@@ -1,0 +1,103 @@
+import { coreMetadata } from "../metadata/metadata-keys.js";
+import { canAccessProvider } from "./can-access-provider.js";
+import type { OwnedProvider } from "../composition/compose.js";
+import type { ModuleClass, ModuleGraph, Provider, ProviderPlan, Token } from "../types/core.js";
+
+function name(token: Token): string {
+  return typeof token === "symbol" ? token.toString() : token.name;
+}
+
+const bindingKinds = ["useClass", "service", "useValue", "useFactory", "useEffect"];
+
+function validateProvider(provider: Provider): void {
+  if (typeof provider.token !== "symbol" && typeof provider.token !== "function") {
+    throw new TypeError("Provider tokens must be classes or symbols");
+  }
+  let bindings = 0;
+  for (const key of bindingKinds) {
+    if (key in provider && ++bindings > 1) break;
+  }
+  if (bindings !== 1) {
+    throw new Error(`Provider ${name(provider.token)} must have exactly one binding`);
+  }
+}
+
+function createPlan(
+  provider: Provider,
+  owners: ReadonlySet<ModuleClass> | undefined,
+  graph: ModuleGraph,
+  moduleTokens: ReadonlySet<Token>,
+): ProviderPlan {
+  const useClass = provider.useClass ?? provider.service;
+  if (("useClass" in provider || "service" in provider) && typeof useClass !== "function") {
+    throw new TypeError(`Class provider ${name(provider.token)} must reference a class`);
+  }
+  const injection = useClass ? graph.metadata.get(coreMetadata.injection, useClass) : undefined;
+  if (useClass && !injection && useClass.length !== 0) {
+    throw new Error(
+      `${useClass.name} has no generated injection metadata; enable @effex/compiler or use a factory provider`,
+    );
+  }
+  let dependencies: readonly Token[] = [];
+  if (useClass) dependencies = injection?.dependencies() ?? [];
+  else if (provider.useFactory || provider.useEffect) dependencies = provider.inject ?? [];
+  return {
+    provider,
+    ...(owners ? { owners } : {}),
+    dependencies,
+    ...(injection?.construct ? { construct: injection.construct } : {}),
+    module: moduleTokens.has(provider.token),
+  };
+}
+
+function orderPlans(plans: ReadonlyMap<Token, ProviderPlan>, graph: ModuleGraph): ProviderPlan[] {
+  const ordered: ProviderPlan[] = [];
+  const visiting: Token[] = [];
+  const positions = new Map<Token, number>();
+  const visited = new Set<Token>();
+  function visit(token: Token): void {
+    const cycle = positions.get(token);
+    if (cycle !== undefined) {
+      throw new Error(
+        `Provider cycle: ${[...visiting.slice(cycle), token].map(name).join(" -> ")}`,
+      );
+    }
+    if (visited.has(token)) return;
+    const plan = plans.get(token);
+    if (!plan) throw new Error(`Missing provider: ${name(token)}`);
+    positions.set(token, visiting.length);
+    visiting.push(token);
+    for (const dependency of plan.dependencies) {
+      const target = plans.get(dependency);
+      if (!target) throw new Error(`Missing provider: ${name(dependency)}`);
+      for (const owner of plan.owners ?? []) {
+        if (!canAccessProvider(owner, dependency, target.owners, graph)) {
+          throw new Error(`${owner.name} cannot access provider: ${name(dependency)}`);
+        }
+      }
+      visit(dependency);
+    }
+    visiting.pop();
+    positions.delete(token);
+    visited.add(token);
+    ordered.push(plan);
+  }
+
+  for (const token of plans.keys()) visit(token);
+  return ordered;
+}
+
+export function planProviders(
+  providers: readonly OwnedProvider[],
+  graph: ModuleGraph,
+): ProviderPlan[] {
+  const plans = new Map<Token, ProviderPlan>();
+  const moduleTokens = new Set<Token>(graph.modules);
+  for (const { provider, owners } of providers) {
+    validateProvider(provider);
+    if (plans.has(provider.token)) throw new Error(`Duplicate provider: ${name(provider.token)}`);
+    const plan = createPlan(provider, owners, graph, moduleTokens);
+    plans.set(provider.token, plan);
+  }
+  return orderPlans(plans, graph);
+}

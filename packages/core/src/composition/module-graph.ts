@@ -1,0 +1,158 @@
+import { coreMetadata } from "../metadata/metadata-keys.js";
+import type { MetadataReader } from "../services/metadata-registry.js";
+import type { ModuleClass, ModuleGraph, ModuleUse, Token } from "../types/core.js";
+
+function collectImports(root: ModuleClass, metadata: MetadataReader) {
+  const modules: ModuleClass[] = [];
+  const uses: ModuleUse[] = [];
+  const visiting: ModuleClass[] = [];
+  const positions = new Map<ModuleClass, number>();
+  const visited = new Set<ModuleClass>();
+  function visit(module: ModuleClass): void {
+    const cycle = positions.get(module);
+    if (cycle !== undefined)
+      throw new Error(
+        `Module cycle: ${[...visiting.slice(cycle), module].map((item) => item.name).join(" -> ")}`,
+      );
+    if (visited.has(module)) return;
+    positions.set(module, visiting.length);
+    visiting.push(module);
+    for (const use of metadata.get(coreMetadata.imports, module) ?? []) {
+      if (use.visibility?.global && module !== root)
+        throw new Error("Global modules must be imported by the application root");
+      uses.push({ owner: module, ...use });
+      visit(use.module);
+    }
+    visiting.pop();
+    positions.delete(module);
+    visited.add(module);
+    modules.push(module);
+  }
+  visit(root);
+  return { modules, uses };
+}
+
+function indexImports(uses: readonly ModuleUse[]) {
+  const imports = new Map<ModuleClass, ModuleUse[]>();
+  const parents = new Map<ModuleClass, ModuleUse[]>();
+  const shared = new Map<ModuleClass, ModuleClass[]>();
+  const globals: ModuleClass[] = [];
+  for (const use of uses) {
+    const imported = imports.get(use.owner) ?? [];
+    imported.push(use);
+    imports.set(use.owner, imported);
+    const owners = parents.get(use.module) ?? [];
+    owners.push(use);
+    parents.set(use.module, owners);
+    if (use.visibility?.shared) {
+      const siblings = shared.get(use.owner) ?? [];
+      siblings.push(use.module);
+      shared.set(use.owner, siblings);
+    }
+    if (use.visibility?.global) globals.push(use.module);
+  }
+  return { imports, parents, shared, globals };
+}
+
+function moduleVisibility(modules: readonly ModuleClass[], index: ReturnType<typeof indexImports>) {
+  const inherited = new Map<ModuleClass, Set<ModuleClass>>();
+  function inheritedFor(module: ModuleClass): Set<ModuleClass> {
+    const previous = inherited.get(module);
+    if (previous) return previous;
+    let result: Set<ModuleClass> | undefined;
+    for (const { owner } of index.parents.get(module) ?? []) {
+      const path = new Set([...inheritedFor(owner), ...(index.shared.get(owner) ?? [])]);
+      if (!result) result = path;
+      else for (const item of result) if (!path.has(item)) result.delete(item);
+      if (result.size === 0) break;
+    }
+    result ??= new Set<ModuleClass>();
+    inherited.set(module, result);
+    return result;
+  }
+  const visible = new Map<ModuleClass, Set<ModuleClass>>();
+  for (const module of modules) {
+    visible.set(
+      module,
+      new Set([
+        module,
+        ...index.globals,
+        ...inheritedFor(module),
+        ...(index.imports.get(module) ?? []).map((use) => use.module),
+      ]),
+    );
+  }
+  return visible;
+}
+
+function moduleRequirements(modules: readonly ModuleClass[], metadata: MetadataReader) {
+  const requirements = new Map<ModuleClass, readonly ModuleClass[]>();
+  for (const module of modules) {
+    const declared = metadata.get(coreMetadata.module, module)?.deps ?? [];
+    const deps = typeof declared === "function" ? declared() : declared;
+    if (!Array.isArray(deps) || deps.some((dependency) => typeof dependency !== "function"))
+      throw new TypeError(`${module.name} module dependencies must be classes`);
+    requirements.set(module, deps);
+  }
+  return requirements;
+}
+
+function orderModules(
+  root: ModuleClass,
+  imports: ReadonlyMap<ModuleClass, readonly ModuleUse[]>,
+  requirements: ReadonlyMap<ModuleClass, readonly ModuleClass[]>,
+) {
+  const ordered: ModuleClass[] = [];
+  const visiting: ModuleClass[] = [];
+  const positions = new Map<ModuleClass, number>();
+  const visited = new Set<ModuleClass>();
+  function visit(module: ModuleClass): void {
+    const cycle = positions.get(module);
+    if (cycle !== undefined)
+      throw new Error(
+        `Module cycle: ${[...visiting.slice(cycle), module].map((item) => item.name).join(" -> ")}`,
+      );
+    if (visited.has(module)) return;
+    positions.set(module, visiting.length);
+    visiting.push(module);
+    for (const use of imports.get(module) ?? []) visit(use.module);
+    for (const dependency of requirements.get(module) ?? [])
+      if (requirements.has(dependency)) visit(dependency);
+    visiting.pop();
+    positions.delete(module);
+    visited.add(module);
+    ordered.push(module);
+  }
+  visit(root);
+  return ordered;
+}
+
+export function createModuleGraph(root: ModuleClass, metadata: MetadataReader) {
+  const { modules, uses } = collectImports(root, metadata);
+  const index = indexImports(uses);
+  const visible = moduleVisibility(modules, index);
+  const requirements = moduleRequirements(modules, metadata);
+  const ordered = orderModules(root, index.imports, requirements);
+  for (const [module, dependencies] of requirements) {
+    for (const dependency of dependencies) {
+      if (!visible.get(module)?.has(dependency))
+        throw new Error(`${module.name} requires inaccessible module: ${dependency.name}`);
+    }
+  }
+  const grants = new Map<ModuleClass, Set<Token>>();
+  const graph: ModuleGraph = Object.freeze({
+    root,
+    modules: Object.freeze(ordered),
+    uses: Object.freeze(uses),
+    metadata,
+    visible,
+    grants,
+  });
+  const configuration = new Map<ModuleClass, unknown[]>();
+  for (const [module, registrations] of index.parents)
+    configuration.set(
+      module,
+      registrations.map((use) => use.options),
+    );
+  return { graph, grants, configuration };
+}

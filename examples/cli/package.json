@@ -1,0 +1,20 @@
+{
+  "name": "@effex/example-cli",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "rolldown -c",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@effex/app": "workspace:*",
+    "@effex/core": "workspace:*",
+    "@effex/events": "workspace:*",
+    "@effex/utils": "workspace:*",
+    "effect": "4.1.4"
+  },
+  "devDependencies": {
+    "@effex/compiler": "workspace:*",
+    "@effex/config": "workspace:*"
+  }
+}

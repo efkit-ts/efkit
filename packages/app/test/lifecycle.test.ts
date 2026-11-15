@@ -1,0 +1,401 @@
+import { Effect } from "effect";
+import { describe, expect, expectTypeOf, it } from "vitest";
+import { ProviderModule, UseModule } from "@effex/core";
+import { bootstrap, createApplication } from "../src/index.js";
+import type { ModuleContribution } from "@effex/core/contracts";
+import { application } from "../src/effect.js";
+import type { ApplicationContext, InjectionToken } from "@effex/core";
+import type { ApplicationOptions } from "../src/index.js";
+
+describe("metadata and application lifecycles", () => {
+  it("prepares without side effects and runs hooks in dependency order with separate shutdown storage", async () => {
+    const calls: string[] = [];
+    const Local: InjectionToken<string> = Symbol("local");
+    const stores = new Set<ApplicationContext["store"]>();
+    let startupStore: ApplicationContext["store"] | undefined;
+    class Dependency {
+      init(context: ApplicationContext) {
+        calls.push(`dependency:init:${context.config.name}`);
+        context.store.set(Local, "startup");
+        startupStore = context.store;
+      }
+      start(context: ApplicationContext) {
+        calls.push(`dependency:start:${context.store.get(Local)}`);
+      }
+      stop(context: ApplicationContext) {
+        expect(context.store.has(Local)).toBe(false);
+        context.store.set(Local, "shutdown");
+        stores.add(context.store);
+        calls.push("dependency:stop");
+      }
+      drain(context: ApplicationContext) {
+        expect(context.store.get(Local)).toBe("shutdown");
+        calls.push("dependency:drain");
+      }
+      dispose() {
+        calls.push("dependency:dispose");
+      }
+    }
+    @UseModule(Dependency)
+    class Root {
+      init(context: ApplicationContext) {
+        expect(context.get(Dependency)).toBeInstanceOf(Dependency);
+        expect(context.store).toBe(startupStore);
+        calls.push("root:init");
+      }
+      start() {
+        calls.push("root:start");
+      }
+      ready() {
+        calls.push("root:ready");
+      }
+      stop(context: ApplicationContext) {
+        stores.add(context.store);
+        expect(context.store).not.toBe(startupStore);
+        calls.push("root:stop");
+      }
+      dispose() {
+        calls.push("root:dispose");
+      }
+    }
+    const app = createApplication(Root, { config: { name: "test" } });
+    expect(app.state).toBe("created");
+    expect(calls).toEqual([]);
+    expect(() => app.get(Dependency)).toThrow("not running");
+    const starting = app.start();
+    expect(app.start()).toBe(starting);
+    await starting;
+    expect(app.state).toBe("running");
+    expect(calls).toEqual([
+      "dependency:init:test",
+      "root:init",
+      "dependency:start:startup",
+      "root:start",
+      "root:ready",
+    ]);
+    const stopping = app.shutdown();
+    expect(app.shutdown()).toBe(stopping);
+    await stopping;
+    expect(app.state).toBe("stopped");
+    expect(stores.size).toBe(1);
+    expect(calls.slice(5)).toEqual([
+      "root:stop",
+      "dependency:stop",
+      "dependency:drain",
+      "root:dispose",
+      "dependency:dispose",
+    ]);
+    await expect(app.start()).rejects.toThrow("cannot be restarted");
+  });
+
+  it("snapshots module declarations per application", async () => {
+    const Name: InjectionToken<string> = Symbol("name");
+    class Root {}
+    const original = createApplication(Root);
+    UseModule(ProviderModule, { provide: [{ token: Name, useValue: "later" }] })(Root);
+    const later = createApplication(Root);
+    await Promise.all([original.start(), later.start()]);
+    expect(() => original.get(Name)).toThrow("Missing provider");
+    expect(later.get(Name)).toBe("later");
+    await Promise.all([original.shutdown(), later.shutdown()]);
+  });
+
+  it("keeps app and root-module options separate without reconfiguring imported modules", async () => {
+    interface Settings {
+      value: string;
+    }
+    const Name: InjectionToken<string> = Symbol("root name");
+    const ChildName: InjectionToken<string> = Symbol("child name");
+    class Child {
+      static configure(options: readonly Settings[]): ModuleContribution {
+        const settings = options[0];
+        if (!settings) throw new Error("Missing child configuration");
+        return { provide: [{ token: ChildName, useValue: settings.value }] };
+      }
+    }
+    @UseModule(Child, { value: "child" })
+    class Root {
+      static configure(options: readonly Settings[]): ModuleContribution {
+        const settings = options[0];
+        if (!settings) throw new Error("Missing root configuration");
+        return { provide: [{ token: Name, useValue: settings.value }] };
+      }
+
+      init(context: ApplicationContext) {
+        expect(context.config).toEqual({ environment: "test" });
+        expect(context.get(ChildName)).toBe("child");
+      }
+    }
+    expectTypeOf<Parameters<typeof createApplication<typeof Root>>[1]>().toEqualTypeOf<
+      ApplicationOptions<Settings> | undefined
+    >();
+    const first = createApplication(Root, {
+      config: { environment: "test" },
+      module: { value: "first" },
+    });
+    const second = createApplication(Root, {
+      config: { environment: "test" },
+      module: { value: "second" },
+    });
+    await Promise.all([first.start(), second.start()]);
+    expect(first.get(Name)).toBe("first");
+    expect(second.get(Name)).toBe("second");
+    await Promise.all([first.shutdown(), second.shutdown()]);
+
+    const started = await bootstrap(Root, {
+      config: { environment: "test" },
+      module: { value: "bootstrap" },
+    });
+    expect(started.get(Name)).toBe("bootstrap");
+    await started.shutdown();
+    expect(
+      await Effect.runPromise(
+        Effect.scoped(
+          Effect.gen(function* () {
+            const app = yield* application(Root, {
+              config: { environment: "test" },
+              module: { value: "effect" },
+            });
+            return app.get(Name);
+          }),
+        ),
+      ),
+    ).toBe("effect");
+  });
+
+  it("rejects module lists and configuration for a non-configurable root", () => {
+    class Root {}
+    // @ts-expect-error Imports belong to the module declaration.
+    expect(() => createApplication(Root, { modules: [] })).toThrow("@UseModule()");
+    const rootOptions = { module: { value: "invalid" } };
+    // @ts-expect-error This root has no configure contract.
+    expect(() => createApplication(Root, rootOptions)).toThrow(
+      "does not accept module configuration",
+    );
+    const obsolete = { config: {}, modules: [] };
+    expect(() => createApplication(Root, obsolete)).toThrow("@UseModule()");
+    const unknown = { config: {}, debug: true };
+    expect(() => createApplication(Root, unknown)).toThrow("Unknown application option: debug");
+  });
+
+  it("disposes partially initialized modules and preserves the initialization failure", async () => {
+    const calls: string[] = [];
+    const failure = new Error("module init failed");
+    class Dependency {
+      init() {
+        calls.push("dependency:init");
+      }
+      dispose() {
+        calls.push("dependency:dispose");
+      }
+    }
+    @UseModule(Dependency)
+    class Root {
+      init() {
+        calls.push("root:init");
+        throw failure;
+      }
+      dispose() {
+        calls.push("root:dispose");
+      }
+    }
+    const app = createApplication(Root);
+    await expect(app.start()).rejects.toBe(failure);
+    expect(app.state).toBe("failed");
+    expect(calls).toEqual(["dependency:init", "root:init", "root:dispose", "dependency:dispose"]);
+    await app.shutdown();
+  });
+
+  it("continues draining and disposal after a stop hook fails", async () => {
+    const calls: string[] = [];
+    const failure = new Error("stop failed");
+    class Root {
+      stop() {
+        calls.push("stop");
+        throw failure;
+      }
+      drain() {
+        calls.push("drain");
+      }
+      dispose() {
+        calls.push("dispose");
+      }
+    }
+    const app = await bootstrap(Root);
+    await expect(app.shutdown()).rejects.toBe(failure);
+    expect(calls).toEqual(["stop", "drain", "dispose"]);
+    expect(app.state).toBe("stopped");
+  });
+
+  it("does not dispose externally owned module values", async () => {
+    let disposed = false;
+    class Root {
+      dispose() {
+        disposed = true;
+      }
+    }
+    const instance = new Root();
+    UseModule(ProviderModule, { provide: [{ token: Root, useValue: instance }] })(Root);
+    const app = createApplication(Root);
+    await app.start();
+    expect(app.get(Root)).toBe(instance);
+    await app.shutdown();
+    expect(disposed).toBe(false);
+  });
+
+  it("rolls back activated modules before disposing resources when readiness fails", async () => {
+    const calls: string[] = [];
+    const failure = new Error("not ready");
+    class Root {
+      start() {
+        calls.push("start");
+      }
+      ready() {
+        throw failure;
+      }
+      stop() {
+        calls.push("stop");
+      }
+      drain() {
+        calls.push("drain");
+      }
+      dispose() {
+        calls.push("dispose");
+      }
+    }
+    const app = createApplication(Root);
+    await expect(app.start()).rejects.toBe(failure);
+    expect(calls).toEqual(["start", "stop", "drain", "dispose"]);
+    expect(app.state).toBe("failed");
+  });
+
+  it("runs Effect and Promise-of-Effect hooks and module disposal in lifecycle order", async () => {
+    const calls: string[] = [];
+    const run = (name: string) =>
+      Effect.sync(() => {
+        calls.push(name);
+      });
+    class Dependency {
+      init() {
+        return run("dependency:init");
+      }
+      stop() {
+        return run("dependency:stop");
+      }
+      dispose() {
+        return run("dependency:dispose");
+      }
+    }
+    @UseModule(Dependency)
+    class Root {
+      init() {
+        return Promise.resolve(run("root:init"));
+      }
+      start() {
+        return run("root:start");
+      }
+      ready() {
+        return run("root:ready");
+      }
+      stop() {
+        return run("root:stop");
+      }
+      drain() {
+        return run("root:drain");
+      }
+      dispose() {
+        return Promise.resolve(run("root:dispose"));
+      }
+    }
+    const app = await bootstrap(Root);
+    expect(calls).toEqual(["dependency:init", "root:init", "root:start", "root:ready"]);
+    await app.shutdown();
+    expect(calls.slice(4)).toEqual([
+      "root:stop",
+      "dependency:stop",
+      "root:drain",
+      "root:dispose",
+      "dependency:dispose",
+    ]);
+  });
+
+  it("rolls back on Effect hook failure and aggregates Effect cleanup failures", async () => {
+    const startup = new Error("ready failed");
+    const stop = new Error("stop failed");
+    const drain = new Error("drain failed");
+    const dispose = new Error("dispose failed");
+    const calls: string[] = [];
+    class Root {
+      ready() {
+        return Effect.fail(startup);
+      }
+      stop() {
+        calls.push("stop");
+        return Effect.fail(stop);
+      }
+      drain() {
+        calls.push("drain");
+        return Effect.fail(drain);
+      }
+      dispose() {
+        calls.push("dispose");
+        return Effect.fail(dispose);
+      }
+    }
+    const app = createApplication(Root);
+    const error: unknown = await app.start().catch((failure: unknown) => failure);
+    expect(error).toBeInstanceOf(AggregateError);
+    const errors = (error as AggregateError).errors;
+    expect(errors[0]).toBe(startup);
+    expect(errors[1]).toBeInstanceOf(AggregateError);
+    expect((errors[1] as AggregateError).errors).toEqual([stop, drain, dispose]);
+    expect(calls).toEqual(["stop", "drain", "dispose"]);
+    expect(app.state).toBe("failed");
+  });
+
+  it("only stops initialized modules when an Effect init fails", async () => {
+    const calls: string[] = [];
+    const failure = new Error("init failed");
+    class Dependency {
+      init() {
+        return Effect.sync(() => {
+          calls.push("dependency:init");
+        });
+      }
+      stop() {
+        return Effect.sync(() => {
+          calls.push("dependency:stop");
+        });
+      }
+      dispose() {
+        return Effect.sync(() => {
+          calls.push("dependency:dispose");
+        });
+      }
+    }
+    @UseModule(Dependency)
+    class Root {
+      init() {
+        return Effect.fail(failure);
+      }
+      stop() {
+        return Effect.sync(() => {
+          calls.push("root:stop");
+        });
+      }
+      dispose() {
+        return Effect.sync(() => {
+          calls.push("root:dispose");
+        });
+      }
+    }
+    const app = createApplication(Root);
+    await expect(app.start()).rejects.toBe(failure);
+    expect(calls).toEqual([
+      "dependency:init",
+      "dependency:stop",
+      "root:dispose",
+      "dependency:dispose",
+    ]);
+  });
+});

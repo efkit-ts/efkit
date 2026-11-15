@@ -1,0 +1,18 @@
+{
+  "extends": "@effex/config/ts-config.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "paths": {
+      "@effex/utils": ["./packages/utils/src/index.ts"],
+      "@effex/core": ["./packages/core/src/index.ts"],
+      "@effex/core/contracts": ["./packages/core/src/contracts.ts"],
+      "@effex/core/extension": ["./packages/core/src/extension.ts"],
+      "@effex/core/runtime": ["./packages/core/src/runtime.ts"],
+      "@effex/app": ["./packages/app/src/index.ts"],
+      "@effex/app/effect": ["./packages/app/src/effect.ts"],
+      "@effex/events": ["./packages/events/src/index.ts"],
+      "@effex/compiler": ["./packages/compiler/src/index.ts"]
+    }
+  },
+  "include": ["packages/**/*.ts", "examples/**/*.ts", "*.config.ts"]
+}

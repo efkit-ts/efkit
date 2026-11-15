@@ -1,0 +1,41 @@
+# Event and middleware guidelines
+
+Inherit [package guidelines](../AGENTS.md) and
+[repository guidelines](../../AGENTS.md). Use core DI, metadata and lifecycle scopes.
+
+## Registration and ownership
+
+- Register handlers explicitly through EventModule options. Each event has one
+  handler; a handler cannot belong to different modules or also be a module.
+- Validate routes, ownership, lifecycle declarations and methods during bootstrap.
+- Module middleware applies only to handlers owned by that module, not imported
+  modules. Handler middleware applies only to its handler.
+- Global middleware must be declared on a module. Reject global/local conflicts
+  and multiple scopes for a handler; preserve supported repeat registrations.
+- Attachment scope controls applicability, not a new instance per dispatch.
+- Use `@UseMiddleware` and public instance `@OnStage` methods, not a class marker,
+  static methods, fields or accessors. Non-callable implementations use `TypeError`.
+
+## Order and reusable definitions
+
+- Stages follow configured order. Before scope order: global, module, handler.
+  After scope order: handler, module, global.
+- Preserve decorator source order, method declaration order and dependency-first
+  module order for globals, including inherited-method shadowing.
+- Reuse global/module stage selections and bound wrappers only for the same
+  instance and function. Do not cache contexts, results or executed Effects.
+
+## Execution
+
+- Preserve direct values, Promises, Effects and Promise-of-Effect results.
+  Execute Effects in the current lifecycle fiber and scope, not a second runtime.
+- Set handler results before after hooks; allow after hooks to transform them.
+- Failure skips later stages; after hooks are not finalizers. Scoped resources
+  remain alive through after stages and release on success, failure or interruption.
+- Stores are per execution, including nested/overlapping/repeated/failed dispatches.
+- Both dispatch APIs participate in stop/drain. Reject new dispatches before
+  draining and release handler dependencies only after active dispatches settle.
+- Preserve concurrent drain behavior and failure aggregation without replaying
+  completed failures. Do not claim cancellation for non-cancellable Promise work.
+- Keep traces free of payloads/results/original errors; caller errors retain identity.
+- Do not impose retries, pub/sub, transport, timeout or separate HTTP execution.

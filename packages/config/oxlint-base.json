@@ -1,0 +1,6 @@
+{
+  "categories": { "correctness": "error" },
+  "rules": {
+    "effex/one-export-per-file": ["error", { "allowBarrelFiles": true }]
+  }
+}

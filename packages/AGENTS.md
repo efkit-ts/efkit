@@ -1,0 +1,36 @@
+# Package source guidelines
+
+Applies to packages. Inherit [repository guidelines](../AGENTS.md); each package's
+AGENTS.md adds ownership and implementation constraints.
+
+## Layout and exports
+
+- Organize `src/` by code kind: `services/`, `decorators/`, `types/`, `lib/` and
+  other appropriate kind folders, not Clean Architecture layers.
+- Package filenames do not repeat their folder's role:
+  `services/application-runtime.ts` and `decorators/use-provider.ts`.
+- A suffix may remain when part of the exported class name, such as
+  `provider.module.ts` exporting `ProviderModule`.
+- Keep public entrypoint barrels at the source root. Preserve exported names
+  instead of changing APIs to satisfy a filename label.
+- `types/` contains type declarations and service interfaces, with type-only
+  imports and re-exports.
+- Place contracts, when present, in `contracts/dtos/`, `contracts/consts/` and
+  `contracts/abstracts/`; additional categories are allowed. Package contract
+  filenames need no category suffix.
+- Contracts contain non-executable declarations. DTOs are type-only; consts
+  contain constants/enums; abstract contracts must not contain concrete methods.
+- `lib/` is general-purpose code. It must not depend on Effex or
+  application-specific/local runtime implementation outside lib.
+- One value export per implementation file; type/interface exports do not count.
+  Pure explicit barrels are allowed. Compiler fixtures use their configured
+  export-rule exemption, not a new package-wide exclusion.
+
+## Profiles
+
+- Portable runtime libraries use `@effex/config/ts-config.module.json`, without
+  ambient Node globals. Compiler/linter tooling uses the separate tooling profile.
+- Package builds extend a shared profile directly, never the workspace root
+  config. The root config supplies source aliases and workspace validation only.
+- Shared profiles must not hard-code workspace paths, rootDir or outDir.
+- Static configuration assets may remain at package roots and require no build.

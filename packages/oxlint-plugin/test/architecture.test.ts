@@ -1,0 +1,453 @@
+import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { RuleTester } from "oxlint/plugins-dev";
+import { afterAll, describe, expect, it } from "vitest";
+import {
+  appArchitecture,
+  appBoundaries,
+  cleanModules,
+  packageArchitecture,
+} from "@effex/config/architecture";
+import architecture from "../src/rules/architecture.js";
+import { defineArchitecture } from "../src/architecture/define-architecture.js";
+
+RuleTester.describe = describe;
+RuleTester.it = it;
+const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } });
+const root = mkdtempSync(join(tmpdir(), "effex-policy-"));
+for (const path of [
+  "code/domain",
+  "code/adapters",
+  "src/modules/orders/domain",
+  "src/modules/users/domain",
+  "src/lib",
+])
+  mkdirSync(join(root, path), { recursive: true });
+writeFileSync(join(root, "code/domain/entity.ts"), "export class Entity {}");
+writeFileSync(join(root, "code/adapters/sql.ts"), "export class Sql {}");
+writeFileSync(join(root, "src/modules/users/domain/user.ts"), "export class User {}");
+symlinkSync(
+  join(root, "src/modules/users/domain"),
+  join(root, "src/modules/orders/domain/user-link"),
+  "dir",
+);
+mkdirSync(join(root, "provider/src"), { recursive: true });
+writeFileSync(join(root, "provider/src/index.ts"), "export class Provider {}");
+writeFileSync(
+  join(root, "provider/package.json"),
+  JSON.stringify({
+    name: "provider",
+    exports: { ".": "./dist/index.js" },
+  }),
+);
+writeFileSync(
+  join(root, "package.json"),
+  JSON.stringify({
+    name: "consumer",
+    dependencies: { effect: "*", "@effex/core": "*", provider: "*" },
+    devDependencies: { vitest: "*" },
+  }),
+);
+writeFileSync(
+  join(root, "tsconfig.json"),
+  JSON.stringify({
+    compilerOptions: {
+      paths: {
+        adapter: ["./code/adapters/sql.ts"],
+        user: ["./src/modules/users/domain/user.ts"],
+        fs: ["./src/modules/users/domain/user.ts"],
+        provider: ["./provider/src/index.ts"],
+        hidden: ["./provider/src/index.ts"],
+      },
+    },
+  }),
+);
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+const file = (path: string) => join(root, path);
+const custom = defineArchitecture(() => ({
+  root: "code",
+  locations: { allow: ["domain/**", "adapters/**"] },
+  dependencies: [{ from: "domain/**", allow: ["domain/**"] }],
+}));
+const app = appArchitecture();
+const disabled = appArchitecture({
+  locations: false,
+  naming: false,
+  declarations: false,
+  dependencies: false,
+  imports: false,
+});
+
+tester.run("architecture", architecture, {
+  valid: [
+    { filename: file("src/unrestricted.ts"), code: "import(name); export function run() {}" },
+    {
+      filename: file("src/services/application-runtime.ts"),
+      code: "export class ApplicationRuntime {}",
+      options: [packageArchitecture()],
+    },
+    {
+      filename: file("src/decorators/use-provider.ts"),
+      code: "export function UseProvider() {}",
+      options: [packageArchitecture()],
+    },
+    {
+      filename: file("src/contracts/abstracts/repository.ts"),
+      code: "export abstract class Repository { abstract find(): void; }",
+      options: [packageArchitecture()],
+    },
+    {
+      filename: file("code/domain/run.ts"),
+      code: 'import { Entity } from "./entity";',
+      options: [custom],
+    },
+    {
+      filename: file("code/domain/run.ts"),
+      code: 'import type { Entity } from "./entity";',
+      options: [JSON.parse(JSON.stringify(custom))],
+    },
+    {
+      filename: file("code/ignored.ts"),
+      code: "export class Ignored {}",
+      options: [{ ...custom, ignore: ["ignored.ts"] }],
+    },
+    {
+      filename: file("src/modules/orders/services/order.ts"),
+      code: 'import { User } from "user";',
+      options: [disabled],
+    },
+    {
+      filename: file("src/modules/orders/application/services/order.service.ts"),
+      code: 'import type { Order } from "../../domain/types/order.types";',
+      options: [app],
+    },
+    {
+      filename: file("src/infrastructure/database/services/database.service.ts"),
+      code: 'import { Cache } from "../../cache/services/cache.service";',
+      options: [app],
+    },
+    {
+      filename: file("src/modules/orders/infrastructure/services/database.service.ts"),
+      code: 'import { Database } from "../../../../infrastructure/database/services/database.service";',
+      options: [app],
+    },
+    {
+      filename: file("src/contracts/consts/limit.ts"),
+      code: "export const LIMIT = 10;",
+      options: [app],
+    },
+    {
+      filename: file("src/contracts/consts/state.enum.ts"),
+      code: "export enum State { Ready }",
+      options: [app],
+    },
+    {
+      filename: file("src/contracts/dtos/order.dto.ts"),
+      code: 'import { type Effect } from "effect"; export type Order = Effect.Effect<string>;',
+      options: [app],
+    },
+    {
+      filename: file("src/index.ts"),
+      code: 'export { Order } from "./services/order.service";',
+      options: [packageArchitecture()],
+    },
+    {
+      filename: file("src/lib/adapter.lib.ts"),
+      code: 'import type { Value } from "../types/value.types";',
+      options: [packageArchitecture()],
+    },
+    {
+      filename: file("src/services/check.service.ts"),
+      code: 'import fs from "node:fs"; import { Effect } from "effect";',
+      options: [packageArchitecture()],
+    },
+    {
+      filename: file("src/services/check.service.ts"),
+      code: 'import { Provider } from "provider";',
+      options: [packageArchitecture()],
+    },
+    {
+      filename: file("src/types/symbol.types.ts"),
+      code: "declare const brand: unique symbol; export type Branded = { [brand]: string };",
+      options: [packageArchitecture()],
+    },
+    {
+      filename: file("src/modules/orders/domain/services/order.service.ts"),
+      code: 'import { Effect } from "effect";',
+      options: [appArchitecture({ imports: false })],
+    },
+  ],
+  invalid: [
+    {
+      filename: file("code/run.ts"),
+      code: "export class Run {}",
+      options: [custom],
+      errors: [{ messageId: "location" }],
+    },
+    {
+      filename: file("code/domain/run.ts"),
+      code: 'import { Sql } from "../adapters/sql";',
+      options: [custom],
+      errors: [{ messageId: "dependency" }],
+    },
+    {
+      filename: file("code/domain/run.ts"),
+      code: 'import { Sql } from "adapter";',
+      options: [custom],
+      errors: [{ messageId: "dependency" }],
+    },
+    {
+      filename: file("src/modules/orders/application/services/order.service.ts"),
+      code: 'import type { User } from "../../../users/domain/user";',
+      options: [app],
+      errors: [{ messageId: "dependency" }],
+    },
+    {
+      filename: file("src/modules/orders/application/services/order.service.ts"),
+      code: 'type User = import("user").User;',
+      options: [app],
+      errors: [{ messageId: "dependency" }],
+    },
+    {
+      filename: file("src/modules/orders/domain/services/order.service.ts"),
+      code: 'export { User } from "../user-link/user.js";',
+      options: [app],
+      errors: [{ messageId: "dependency" }],
+    },
+    {
+      filename: file("src/modules/orders/presentation/handlers/order.handlers.ts"),
+      code: 'import("user");',
+      options: [app],
+      errors: [{ messageId: "dependency" }],
+    },
+    {
+      filename: file("src/modules/orders/presentation/handlers/order.handlers.ts"),
+      code: 'require("user");',
+      options: [app],
+      errors: [{ messageId: "dependency" }],
+    },
+    {
+      filename: file("src/modules/orders/presentation/handlers/order.handlers.ts"),
+      code: 'import fs from "fs";',
+      options: [app],
+      errors: [{ messageId: "dependency" }],
+    },
+    {
+      filename: file("src/modules/orders/application/services/order.service.ts"),
+      code: 'import { Database } from "../../infrastructure/services/database.service";',
+      options: [app],
+      errors: [{ messageId: "dependency" }],
+    },
+    {
+      filename: file("src/modules/orders/application/services/order.service.ts"),
+      code: 'import { Database } from "../../../../infrastructure/database/services/database.service";',
+      options: [app],
+      errors: [{ messageId: "dependency" }],
+    },
+    {
+      filename: file("src/infrastructure/database/services/database.service.ts"),
+      code: 'import { Order } from "../../../modules/orders/domain/order";',
+      options: [app],
+      errors: [{ messageId: "dependency" }],
+    },
+    {
+      filename: file("src/modules/orders/services/order.service.ts"),
+      code: "export class Order {}",
+      options: [app],
+      errors: [{ messageId: "location" }],
+    },
+    {
+      filename: file("src/modules/orders/domain/services/order.ts"),
+      code: "export class Order {}",
+      options: [app],
+      errors: [{ messageId: "naming" }],
+    },
+    {
+      filename: file("src/modules/orders/domain/services/order.service.ts"),
+      code: 'import { Effect } from "effect";',
+      options: [app],
+      errors: [{ messageId: "import" }],
+    },
+    {
+      filename: file("src/contracts/consts/state.ts"),
+      code: "export enum State { Ready }",
+      options: [app],
+      errors: [{ messageId: "naming" }],
+    },
+    {
+      filename: file("src/contracts/dtos/order.dto.ts"),
+      code: "export function create() {}",
+      options: [app],
+      errors: [{ messageId: "declaration" }, { messageId: "declaration" }],
+    },
+    {
+      filename: file("src/contracts/consts/limit.ts"),
+      code: "export const LIMIT = getLimit();",
+      options: [app],
+      errors: [{ messageId: "executable" }],
+    },
+    {
+      filename: file("src/types/order.types.ts"),
+      code: 'import { Effect } from "effect"; export type Order = string;',
+      options: [packageArchitecture()],
+      errors: [{ messageId: "typeImport" }],
+    },
+    {
+      filename: file("src/lib/adapter.lib.ts"),
+      code: 'type Module = import("@effex/core").ModuleClass;',
+      options: [packageArchitecture()],
+      errors: [{ messageId: "import" }],
+    },
+    {
+      filename: file("src/lib/adapter.lib.ts"),
+      code: 'import { Value } from "../types/value.types";',
+      options: [packageArchitecture()],
+      errors: [{ messageId: "dependency" }],
+    },
+    {
+      filename: file("src/services/check.service.ts"),
+      code: 'import { it } from "vitest";',
+      options: [packageArchitecture()],
+      errors: [{ messageId: "undeclared" }],
+    },
+    {
+      filename: file("src/services/check.service.ts"),
+      code: 'export { Module } from "@effex/core/src/module";',
+      options: [packageArchitecture()],
+      errors: [{ messageId: "import" }],
+    },
+    {
+      filename: file("src/services/check.service.ts"),
+      code: 'import { Service } from "consumer";',
+      options: [packageArchitecture()],
+      errors: [{ messageId: "selfImport" }],
+    },
+    {
+      filename: file("src/services/check.service.ts"),
+      code: 'import("#unknown");',
+      options: [packageArchitecture()],
+      errors: [{ messageId: "unresolved" }],
+    },
+    {
+      filename: file("src/services/check.service.ts"),
+      code: "import(name);",
+      options: [packageArchitecture()],
+      errors: [{ messageId: "dynamic" }],
+    },
+    {
+      filename: file("src/services/check.service.ts"),
+      code: 'import { Other } from "../../../other/src/other";',
+      options: [packageArchitecture()],
+      errors: [{ messageId: "outsideRoot" }],
+    },
+    {
+      filename: file("src/services/check.service.ts"),
+      code: 'import { Provider } from "hidden";',
+      options: [packageArchitecture()],
+      errors: [{ messageId: "outsideRoot" }],
+    },
+    {
+      filename: file("src/infrastructure/database/check.ts"),
+      code: "export class Check {}",
+      options: [app],
+      errors: [{ messageId: "naming" }],
+    },
+    {
+      filename: file("src/index.ts"),
+      code: 'export { User } from "./modules/users/domain/user";',
+      options: [app],
+      errors: [{ messageId: "location" }],
+    },
+    {
+      filename: file("src/contracts/dtos/nested/order.ts"),
+      code: "export type Order = string;",
+      options: [app],
+      errors: [{ messageId: "naming" }],
+    },
+    {
+      filename: file("code/domain/run.ts"),
+      code: 'import { Sql } from "../adapters/sql";',
+      options: [
+        {
+          root: "code",
+          dependencies: [
+            { from: "**", allow: ["**"] },
+            { from: "domain/**", deny: ["adapters/**"] },
+          ],
+        },
+      ],
+      errors: [{ messageId: "dependency" }],
+    },
+  ],
+});
+
+describe("declarative configuration", () => {
+  it("rejects unresolved captures and executable configuration", () => {
+    expect(() =>
+      defineArchitecture({
+        dependencies: [{ from: "domain/**", allow: ["{missing}/**"] }],
+      }),
+    ).toThrow("Unknown architecture capture");
+    expect(() =>
+      Reflect.apply(defineArchitecture, undefined, [
+        () => ({
+          root: "src",
+          naming: [() => true],
+        }),
+      ]),
+    ).toThrow("only JSON values");
+  });
+
+  it("presets can be serialized and independently disabled", () => {
+    expect(JSON.parse(JSON.stringify(app))).toEqual(app);
+    expect(disabled).toMatchObject({
+      locations: false,
+      naming: false,
+      declarations: false,
+      dependencies: false,
+      imports: false,
+    });
+    expect(appBoundaries().locations).toBeUndefined();
+    expect(cleanModules().naming).toBeUndefined();
+  });
+
+  it("enforces the same policy from a real JSON Oxlint configuration", () => {
+    const config = file("policy.json");
+    const source = file("code/domain/consumer.ts");
+    writeFileSync(
+      config,
+      JSON.stringify({
+        jsPlugins: [
+          {
+            name: "effex",
+            specifier: fileURLToPath(new URL("../dist/index.js", import.meta.url)),
+          },
+        ],
+        rules: { "effex/architecture": ["error", custom] },
+      }),
+    );
+    const lint = () =>
+      spawnSync(
+        process.execPath,
+        [
+          fileURLToPath(new URL("../../../node_modules/oxlint/bin/oxlint", import.meta.url)),
+          "--config",
+          config,
+          source,
+        ],
+        { cwd: root, encoding: "utf8", timeout: 10000 },
+      );
+    writeFileSync(source, 'import { Sql } from "../adapters/sql"; export { Sql };');
+    const rejected = lint();
+    expect(rejected.error).toBeUndefined();
+    expect(rejected.status).toBe(1);
+    expect(rejected.stdout + rejected.stderr).toContain("must not depend");
+    writeFileSync(source, 'import { Entity } from "./entity"; export { Entity };');
+    const accepted = lint();
+    expect(accepted.error).toBeUndefined();
+    expect(accepted.status).toBe(0);
+  });
+});

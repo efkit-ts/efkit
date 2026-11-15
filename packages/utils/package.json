@@ -1,0 +1,17 @@
+{
+  "name": "@effex/utils",
+  "version": "0.0.0",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build:types": "tsrs -p tsconfig.build.json"
+  }
+}

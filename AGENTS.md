@@ -1,0 +1,86 @@
+# Repository guidelines
+
+Applies repository-wide. Directory-local AGENTS.md files add scoped guidance.
+READMEs document installation, public APIs and runtime behavior.
+
+## Architecture and ownership
+
+- Effex is a TypeScript application toolkit, not an HTTP platform. Do not add a
+  default server, process-exit policy or separate HTTP execution model to core.
+- Use Effect as the single execution backend for DI, resources and lifecycles.
+  Cached synchronous reads and Promise-facing APIs are boundary adapters, not
+  separate engines. Preserve existing public adapters unless an API migration
+  is explicitly requested.
+- Compose or return Effects inside hooks, providers and middleware; keep
+  `Effect.runPromise` and `Effect.runSync` at host/API boundaries.
+- Core depends on utils. Capability modules depend on core and other capabilities,
+  never on app. App composes public core mechanisms with selected capabilities.
+- Module-facing `ApplicationContext` stays in core; application creation, state
+  and startup/shutdown policy stay in app. Core must not re-export app APIs.
+- `@effex/config` is development-only, outside the runtime dependency graph.
+- Capabilities own metadata categories and interpretation, not independent
+  registry or lifecycle-store implementations.
+- Preserve public entrypoints and exported names. Do not rename APIs just to
+  satisfy filename conventions.
+
+## Source rules
+
+- Follow [package guidelines](./packages/AGENTS.md) for library and tooling code
+  and [example guidelines](./examples/AGENTS.md) for application layouts.
+- Each implementation file has at most one value export. Type exports are
+  unrestricted; pure explicit re-export barrels preserve public APIs.
+- Use declared public package exports across package boundaries. Do not use
+  private source/dist imports or self-import a package through its public name.
+- Respect checks on type-only imports, re-exports, aliases, `require` and dynamic
+  imports. Do not bypass boundaries with computed specifiers.
+
+## Development and validation
+
+- Use Node.js 24+ and pnpm 10.30.3. Reuse tsrs, Rolldown, Oxlint, Oxfmt and Vitest.
+- Use standard decorators lowered by tsrs, not legacy decorators or
+  `reflect-metadata`.
+- Keep the Effect dependency pin consistent across packages.
+- Keep package builds independent of workspace source aliases.
+- Start with affected tests and type-checking; run `pnpm check` for changes
+  spanning runtime, compiler or policy boundaries.
+- `pnpm check` runs typecheck, lint, tests, build and formatting. `pnpm lint`
+  builds the workspace plugin before loading profiles.
+- For documentation-only changes, check formatting and links; runtime suites
+  are unnecessary unless examples or executable content change.
+
+## Performance and maintainability
+
+- Prefer indexed lookups, smaller-set intersections, early exits and reused
+  immutable plans over repeated nested scans.
+- Cache definitions and committed bindings, not contexts, mutable results,
+  permissions that can change, or incomplete acquisitions.
+- Preserve ordering, cancellation, scoped cleanup and original error identity
+  when reducing wrappers or Promise scheduling.
+- Treat functions over 30 lines as review signals, not automatic defects.
+  Extract meaningful responsibilities rather than arbitrary helper chains.
+- Keep cognitive complexity within the configured Sonar limit. Fix legitimate
+  findings rather than excluding files or suppressing them to pass a gate.
+- Benchmark identical workloads before and after changes, with warmups and
+  repeated/interleaved samples. Report operation counts and label synthetic
+  results; do not present them as whole-application speedups.
+
+## Test coverage
+
+- Preserve behavioral coverage before reducing test size. Passing remaining
+  tests does not prove coverage equivalence.
+- Review test files over 400 lines for overlap, but do not remove distinct
+  cancellation, concurrency, visibility, rollback or disposal cases.
+- Consolidate duplicate fixtures or parameterize equivalent scenarios while
+  retaining unique assertions and sync/Promise/Effect failure variants.
+- Add focused regressions for behavior changed by a fix; avoid tests that only
+  restate constants or language behavior.
+
+## Scoped guidance
+
+- [Core](./packages/core/AGENTS.md)
+- [Application host](./packages/app/AGENTS.md)
+- [Events and middleware](./packages/events/AGENTS.md)
+- [Compiler](./packages/compiler/AGENTS.md)
+- [Utilities](./packages/utils/AGENTS.md)
+- [Shared configuration](./packages/config/AGENTS.md)
+- [Oxlint plugin](./packages/oxlint-plugin/AGENTS.md)

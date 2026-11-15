@@ -1,0 +1,36 @@
+import { fileURLToPath } from "node:url";
+import { defineConfig } from "vitest/config";
+import { tsrsTransform } from "./packages/compiler/src/compiler/tsrs-transform.js";
+
+export default defineConfig({
+  plugins: [tsrsTransform()],
+  resolve: {
+    alias: [
+      {
+        find: "@effex/utils",
+        replacement: fileURLToPath(new URL("./packages/utils/src/index.ts", import.meta.url)),
+      },
+      {
+        find: /^@effex\/app\/(.+)$/,
+        replacement: fileURLToPath(new URL("./packages/app/src/$1.ts", import.meta.url)),
+      },
+      {
+        find: "@effex/app",
+        replacement: fileURLToPath(new URL("./packages/app/src/index.ts", import.meta.url)),
+      },
+      {
+        find: /^@effex\/core\/(.+)$/,
+        replacement: fileURLToPath(new URL("./packages/core/src/$1.ts", import.meta.url)),
+      },
+      {
+        find: "@effex/core",
+        replacement: fileURLToPath(new URL("./packages/core/src/index.ts", import.meta.url)),
+      },
+      {
+        find: "@effex/events",
+        replacement: fileURLToPath(new URL("./packages/events/src/index.ts", import.meta.url)),
+      },
+    ],
+  },
+  test: { include: ["packages/**/*.test.ts"] },
+});

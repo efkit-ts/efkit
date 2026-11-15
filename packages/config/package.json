@@ -1,0 +1,54 @@
+{
+  "name": "@effex/config",
+  "version": "0.0.0",
+  "files": [
+    "*.json",
+    "*.js",
+    "*.d.ts",
+    "README.md"
+  ],
+  "type": "module",
+  "exports": {
+    "./architecture": {
+      "types": "./architecture.d.ts",
+      "default": "./architecture.js"
+    },
+    "./ts-config.json": "./ts-config.json",
+    "./ts-config.module.json": "./ts-config.module.json",
+    "./ts-config.app.json": "./ts-config.app.json",
+    "./ts-config.tooling.json": "./ts-config.tooling.json",
+    "./oxlint": {
+      "types": "./oxlint.d.ts",
+      "default": "./oxlint.module.js"
+    },
+    "./oxlint/base": {
+      "types": "./oxlint.d.ts",
+      "default": "./oxlint.js"
+    },
+    "./oxlint/module": {
+      "types": "./oxlint.d.ts",
+      "default": "./oxlint.module.js"
+    },
+    "./oxlint/package": {
+      "types": "./oxlint.d.ts",
+      "default": "./oxlint.module.js"
+    },
+    "./oxlint/app": {
+      "types": "./oxlint.d.ts",
+      "default": "./oxlint.app.js"
+    },
+    "./oxlint/tooling": {
+      "types": "./oxlint.d.ts",
+      "default": "./oxlint.tooling.js"
+    }
+  },
+  "dependencies": {
+    "@effex/oxlint-plugin": "workspace:*"
+  },
+  "peerDependencies": {
+    "oxlint": "^1.93.0"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

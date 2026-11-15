@@ -1,0 +1,4 @@
+{
+  "extends": "@effex/config/ts-config.app.json",
+  "include": ["src/**/*.ts", "rolldown.config.ts"]
+}

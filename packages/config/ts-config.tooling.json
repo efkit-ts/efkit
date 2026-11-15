@@ -1,0 +1,4 @@
+{
+  "extends": "./ts-config.json",
+  "compilerOptions": { "types": ["node"] }
+}

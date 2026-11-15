@@ -1,0 +1,350 @@
+import { LifecycleRunner } from "@effex/core/contracts";
+import { EventBus } from "../services/event-bus.js";
+import { eventMetadata } from "../metadata/metadata-keys.js";
+import type {
+  Class,
+  MetadataReader,
+  ModuleContribution,
+  ModuleClass,
+  ModuleGraph,
+  ServiceClass,
+} from "@effex/core/contracts";
+import type {
+  EventContext,
+  EventHandler,
+  EventLifecycle,
+  EventModuleOptions,
+  HandlerClass,
+  MiddlewareClass,
+  RouteDefinition,
+  StageMethod,
+} from "../types/events.js";
+
+function isHandler(value: unknown): value is EventHandler {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "handle" in value &&
+    typeof value.handle === "function"
+  );
+}
+
+function methodsFor(target: MiddlewareClass, metadata: MetadataReader): StageMethod[] {
+  const methods: StageMethod[] = [];
+  const seen = new Set<PropertyKey>();
+  let prototype: object | null = target.prototype;
+  while (prototype && prototype !== Object.prototype) {
+    for (const key of Reflect.ownKeys(prototype)) {
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const method: unknown = Object.getOwnPropertyDescriptor(prototype, key)?.value;
+      if (typeof method !== "function") continue;
+      for (const stage of metadata.get(eventMetadata.methods, method) ?? []) {
+        methods.push({ middleware: target, method: key, stage });
+      }
+    }
+    prototype = Object.getPrototypeOf(prototype);
+  }
+  return methods;
+}
+
+function selectStages(
+  names: readonly string[],
+  classes: readonly MiddlewareClass[],
+  catalog: ReadonlyMap<MiddlewareClass, ReadonlyMap<string, readonly StageMethod[]>>,
+): RouteDefinition["before"] {
+  if (names.length === 0) return [];
+  const selected = new Set(names);
+  const stages = new Map<string, StageMethod[]>();
+  for (const item of classes) {
+    const declared = catalog.get(item);
+    if (!declared) throw new Error(`Missing middleware methods: ${item.name}`);
+    for (const [name, methods] of declared) {
+      if (!selected.has(name)) continue;
+      const group = stages.get(name) ?? [];
+      for (const method of methods) group.push(method);
+      stages.set(name, group);
+    }
+  }
+  return names.map((name) => ({ name, methods: stages.get(name) ?? [] }));
+}
+
+function combineStages(
+  names: readonly string[],
+  ...groups: readonly RouteDefinition["before"][]
+): RouteDefinition["before"] {
+  return names.map((name, index) => ({
+    name,
+    methods: groups.flatMap((group) => group[index]?.methods ?? []),
+  }));
+}
+
+function eventLifecycle(options: readonly EventModuleOptions[]) {
+  const declarations = options.flatMap((option) => (option.lifecycle ? [option.lifecycle] : []));
+  const lifecycle = declarations[0] ?? { before: [], after: [] };
+  for (const declaration of declarations) {
+    if (
+      JSON.stringify(declaration.before) !== JSON.stringify(lifecycle.before) ||
+      JSON.stringify(declaration.after) !== JSON.stringify(lifecycle.after)
+    )
+      throw new Error("Conflicting EventModule lifecycle declarations");
+  }
+  const stages = [...lifecycle.before, ...lifecycle.after];
+  const stageNames = new Set(stages);
+  if (stages.some((stage) => !stage.trim()) || stageNames.size !== stages.length) {
+    throw new Error("Event lifecycle stages must be nonempty and unique");
+  }
+  return { lifecycle, stageNames };
+}
+
+function registeredHandlers(
+  options: readonly EventModuleOptions[],
+  graph: ModuleGraph,
+  eventModule: ModuleClass,
+) {
+  const owners = graph.uses.filter((use) => use.module === eventModule).map((use) => use.owner);
+  if (options.length < owners.length) {
+    throw new Error("Missing EventModule configuration");
+  }
+  const handlers = new Map<HandlerClass, ModuleClass>();
+  const modules = new Set(graph.modules);
+  for (const [index, option] of options.entries()) {
+    const owner = owners[index] ?? (graph.modules.at(-1) === eventModule ? eventModule : undefined);
+    if (!owner) throw new Error("Missing module owner for EventModule configuration");
+    for (const handler of option.handlers ?? []) {
+      const previous = handlers.get(handler);
+      if (previous && previous !== owner) {
+        throw new Error(`${handler.name} is registered by multiple modules`);
+      }
+      if (modules.has(handler)) {
+        throw new Error(`${handler.name} cannot be both a module and an event handler`);
+      }
+      handlers.set(handler, owner);
+    }
+  }
+  return handlers;
+}
+
+function middlewareCatalog(metadata: MetadataReader, stageNames: ReadonlySet<string>) {
+  const services = new Map<ServiceClass, Set<ModuleClass>>();
+  const addService = (service: ServiceClass, owner: ModuleClass): void => {
+    const owners = services.get(service) ?? new Set();
+    owners.add(owner);
+    services.set(service, owners);
+  };
+  const methodsByMiddleware = new Map<MiddlewareClass, Map<string, StageMethod[]>>();
+  const methods = (item: MiddlewareClass, owner: ModuleClass): void => {
+    addService(item, owner);
+    if (methodsByMiddleware.has(item)) return;
+    const declared = methodsFor(item, metadata);
+    if (!declared.length) throw new Error(`${item.name} has no @OnStage methods`);
+    const indexed = new Map<string, StageMethod[]>();
+    for (const method of declared) {
+      if (!stageNames.has(method.stage)) {
+        throw new Error(`Unknown middleware stage: ${method.stage}`);
+      }
+      const group = indexed.get(method.stage) ?? [];
+      group.push(method);
+      indexed.set(method.stage, group);
+    }
+    methodsByMiddleware.set(item, indexed);
+  };
+  return { services, addService, methodsByMiddleware, methods };
+}
+
+function validateScopeOverlap(
+  global: ReadonlySet<MiddlewareClass>,
+  local: ReadonlyMap<ModuleClass, ReadonlySet<MiddlewareClass>>,
+) {
+  for (const [module, middleware] of local) {
+    for (const item of middleware) {
+      if (global.has(item)) {
+        throw new Error(`${item.name} is registered globally and on ${module.name}`);
+      }
+    }
+  }
+}
+
+function moduleMiddleware(
+  graph: ModuleGraph,
+  methods: ReturnType<typeof middlewareCatalog>["methods"],
+) {
+  const global = new Set<MiddlewareClass>();
+  const local = new Map<ModuleClass, Set<MiddlewareClass>>();
+  for (const module of graph.modules) {
+    for (const registration of graph.metadata.get(eventMetadata.attached, module) ?? []) {
+      const list =
+        registration.scope === "global"
+          ? global
+          : (local.get(module) ?? new Set<MiddlewareClass>());
+      if (list.has(registration.middleware)) {
+        throw new Error(
+          `${registration.middleware.name} is registered more than once in the same scope`,
+        );
+      }
+      list.add(registration.middleware);
+      if (registration.scope === "local") local.set(module, list);
+      methods(registration.middleware, module);
+    }
+  }
+  validateScopeOverlap(global, local);
+  return { global, local };
+}
+
+function handlerMiddleware(
+  handler: HandlerClass,
+  owner: ModuleClass,
+  metadata: MetadataReader,
+  scopes: ReturnType<typeof moduleMiddleware>,
+  methods: ReturnType<typeof middlewareCatalog>["methods"],
+) {
+  const attached: MiddlewareClass[] = [];
+  const scoped = scopes.local.get(owner);
+  for (const registration of metadata.get(eventMetadata.attached, handler) ?? []) {
+    const item = registration.middleware;
+    if (registration.scope === "global")
+      throw new Error(`Global middleware must be declared on a module: ${handler.name}`);
+    if (scopes.global.has(item) || scoped?.has(item))
+      throw new Error(`${item.name} is registered in multiple scopes for ${handler.name}`);
+    attached.push(item);
+    methods(item, owner);
+  }
+  return attached;
+}
+
+function routeDescriptors(
+  handlers: ReadonlyMap<HandlerClass, ModuleClass>,
+  metadata: MetadataReader,
+  lifecycle: EventLifecycle,
+  scopes: ReturnType<typeof moduleMiddleware>,
+  catalog: ReturnType<typeof middlewareCatalog>,
+) {
+  const { global, local } = scopes;
+  const { addService, methodsByMiddleware, methods } = catalog;
+  const descriptors: RouteDefinition[] = [];
+  const registered = new Set<Class<object>>();
+  const globalBefore = selectStages(lifecycle.before, [...global], methodsByMiddleware);
+  const globalAfter = selectStages(lifecycle.after, [...global], methodsByMiddleware);
+  const moduleStages = new Map(
+    [...local].map(([module, middleware]) => [
+      module,
+      {
+        before: selectStages(lifecycle.before, [...middleware], methodsByMiddleware),
+        after: selectStages(lifecycle.after, [...middleware], methodsByMiddleware),
+      },
+    ]),
+  );
+  for (const [handler, owner] of handlers) {
+    const event = metadata.get(eventMetadata.event, handler);
+    if (!event) throw new Error(`${handler.name} is missing @On`);
+    if (registered.has(event)) throw new Error(`Multiple handlers for ${event.name}`);
+    registered.add(event);
+    addService(handler, owner);
+    const attached = handlerMiddleware(handler, owner, metadata, scopes, methods);
+    descriptors.push({
+      event,
+      handler,
+      before: combineStages(
+        lifecycle.before,
+        globalBefore,
+        moduleStages.get(owner)?.before ?? [],
+        selectStages(lifecycle.before, attached, methodsByMiddleware),
+      ),
+      after: combineStages(
+        lifecycle.after,
+        selectStages(lifecycle.after, attached, methodsByMiddleware),
+        moduleStages.get(owner)?.after ?? [],
+        globalAfter,
+      ),
+    });
+  }
+  return descriptors;
+}
+
+function buildEventBus(
+  runner: LifecycleRunner,
+  tokens: readonly ServiceClass[],
+  descriptors: readonly RouteDefinition[],
+  instances: readonly unknown[],
+): EventBus {
+  const resolved = new Map(tokens.map((token, index) => [token, instances[index]]));
+  const bound = new WeakMap<object, WeakMap<Function, (context: EventContext) => unknown>>();
+  const handlerFor = (token: HandlerClass): EventHandler => {
+    const instance = resolved.get(token);
+    if (!isHandler(instance)) throw new Error(`${token.name} must implement handle(context)`);
+    return instance;
+  };
+  const stageFor = (stage: RouteDefinition["before"][number]) => ({
+    name: stage.name,
+    hooks: stage.methods.map((declaration) => {
+      const instance = resolved.get(declaration.middleware);
+      if (!instance || typeof instance !== "object")
+        throw new Error(`Missing middleware instance: ${declaration.middleware.name}`);
+      const method: unknown = Reflect.get(instance, declaration.method);
+      if (typeof method !== "function")
+        throw new TypeError(
+          `${declaration.middleware.name}.${String(declaration.method)} must be a method`,
+        );
+      let hooks = bound.get(instance);
+      let hook = hooks?.get(method);
+      if (!hook) {
+        hook = (context: EventContext): unknown => Reflect.apply(method, instance, [context]);
+        if (!hooks) {
+          hooks = new WeakMap();
+          bound.set(instance, hooks);
+        }
+        hooks.set(method, hook);
+      }
+      return hook;
+    }),
+  });
+  return new EventBus(
+    new Map(
+      descriptors.map((descriptor) => [
+        descriptor.event,
+        {
+          handler: handlerFor(descriptor.handler),
+          before: descriptor.before.map(stageFor),
+          after: descriptor.after.map(stageFor),
+        },
+      ]),
+    ),
+    runner,
+  );
+}
+
+function eventContribution(
+  services: ReadonlyMap<ServiceClass, ReadonlySet<ModuleClass>>,
+  descriptors: readonly RouteDefinition[],
+  eventModule: ModuleClass,
+): ModuleContribution {
+  const tokens = [...services.keys()];
+  return {
+    ownedServices: [...services].flatMap(([service, owners]) =>
+      [...owners].map((owner) => ({ owner, service })),
+    ),
+    grants: tokens.map((token) => ({ owner: eventModule, token })),
+    provide: [
+      {
+        token: EventBus,
+        inject: [LifecycleRunner, ...tokens],
+        useFactory: (runner: LifecycleRunner, ...instances: unknown[]) =>
+          buildEventBus(runner, tokens, descriptors, instances),
+        dispose: (bus: EventBus) => bus.close(),
+      },
+    ],
+  };
+}
+
+export function configureEvents(
+  options: readonly EventModuleOptions[],
+  graph: ModuleGraph,
+  eventModule: ModuleClass,
+): ModuleContribution {
+  const { lifecycle, stageNames } = eventLifecycle(options);
+  const handlers = registeredHandlers(options, graph, eventModule);
+  const catalog = middlewareCatalog(graph.metadata, stageNames);
+  const scopes = moduleMiddleware(graph, catalog.methods);
+  const descriptors = routeDescriptors(handlers, graph.metadata, lifecycle, scopes, catalog);
+  return eventContribution(catalog.services, descriptors, eventModule);
+}

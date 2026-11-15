@@ -1,0 +1,232 @@
+import { describe, expect, it } from "vitest";
+import { Context, Effect } from "effect";
+import { ProviderModule, UseModule, createModuleRuntime, createToken } from "../src/index.js";
+import { LifecycleRunner } from "../src/contracts.js";
+import { metadata, MetadataRegistry } from "../src/extension.js";
+import type { MetadataKey } from "../src/extension.js";
+import type { LifecycleContext } from "../src/contracts.js";
+
+describe("core without an application host", () => {
+  it("preserves mixed metadata addition order, frozen views and fork independence", () => {
+    const registry = new MetadataRegistry();
+    const Many = createToken<readonly string[]>("mixed-metadata");
+    const target = {};
+    const base = ["base"];
+    registry.set(Many, target, base);
+    const initial = registry.snapshot();
+    registry.add(Many, target, "tail-one");
+    const first = registry.get(Many, target);
+    expect(Object.isFrozen(first)).toBe(true);
+    base.push("external");
+    expect(initial.get(Many, target)).toBe(base);
+    expect(first).toEqual(["base", "tail-one"]);
+    const snapshot = registry.snapshot();
+    const fork = registry.fork();
+    registry.add(Many, target, "head-one", true);
+    registry.add(Many, target, "tail-two");
+    registry.add(Many, target, "head-two", true);
+    fork.add(Many, target, "fork-tail");
+    fork.add(Many, target, "fork-head", true);
+    expect(registry.get(Many, target)).toEqual([
+      "head-two",
+      "head-one",
+      "base",
+      "tail-one",
+      "tail-two",
+    ]);
+    expect(fork.get(Many, target)).toEqual(["fork-head", "base", "tail-one", "fork-tail"]);
+    expect(snapshot.get(Many, target)).toBe(first);
+  });
+
+  it("preserves caller services through provider acquisition and scoped cleanup", async () => {
+    const Current = Context.Service<never, string>("test/provider-caller");
+    const Value = createToken<string>("caller-value");
+    const released: string[] = [];
+    @UseModule(ProviderModule, {
+      provide: [
+        {
+          token: Value,
+          useEffect: () =>
+            Effect.acquireRelease(Effect.service(Current), () =>
+              Effect.map(Effect.service(Current), (value) => {
+                released.push(value);
+              }),
+            ),
+        },
+      ],
+    })
+    class Root {}
+    const runtime = createModuleRuntime();
+    if (!runtime.resources.openEffect) throw new Error("Expected native resource acquisition");
+    const definition = runtime.composer.compose(Root, metadata.snapshot());
+    const services = await Effect.runPromise(
+      runtime.resources.openEffect(definition).pipe(Effect.provideService(Current, "caller")),
+    );
+    expect(services.get(Value)).toBe("caller");
+    await services.close();
+    expect(released).toEqual(["caller"]);
+  });
+
+  it("keeps forked metadata and snapshots isolated when shared records are changed", () => {
+    const registry = new MetadataRegistry();
+    const Value = createToken<string>("shared-value");
+    const Added = createToken<string>("fork-value");
+    const Many = createToken<readonly string[]>("shared-many");
+    const target = {};
+    registry.set(Value, target, "original");
+    registry.add(Many, target, "original");
+    const fork = registry.fork();
+    const snapshot = fork.snapshot();
+    fork.set(Added, target, "fork");
+    fork.add(Many, target, "fork");
+    registry.add(Many, target, "parent");
+    expect(fork.get(Value, target)).toBe("original");
+    expect(fork.get(Many, target)).toEqual(["original", "fork"]);
+    expect(registry.get(Many, target)).toEqual(["original", "parent"]);
+    expect(snapshot.get(Many, target)).toEqual(["original"]);
+    expect(registry.has(Added, target)).toBe(false);
+    expect(snapshot.has(Added, target)).toBe(false);
+  });
+
+  it("uses typed metadata categories, ordered additions and registration snapshots", () => {
+    const registry = new MetadataRegistry();
+    const One = createToken<string>("one");
+    const Many: MetadataKey<readonly string[]> = createToken<readonly string[]>("many");
+    const target = {};
+    registry.set(One, target, "original");
+    const token = createToken<unknown>("service");
+    registry.set(One, token, "provider");
+    expect(registry.get(One, token)).toBe("provider");
+    registry.add(Many, target, "last");
+    const snapshot = registry.snapshot();
+    registry.add(Many, target, "first", true);
+    expect(snapshot.get(One, target)).toBe("original");
+    expect(snapshot.get(Many, target)).toEqual(["last"]);
+    expect(registry.get(Many, target)).toEqual(["first", "last"]);
+    expect(() => registry.set(One, target, "replacement")).toThrow("already defined");
+  });
+
+  it("composes and resolves module resources using only core", async () => {
+    const Name = createToken<string>("name");
+    const calls: string[] = [];
+    @UseModule(ProviderModule, {
+      provide: [
+        {
+          token: Name,
+          useFactory: () => {
+            calls.push("acquire");
+            return "module";
+          },
+          dispose: () => {
+            calls.push("dispose");
+          },
+        },
+      ],
+    })
+    class Root {}
+    const runtime = createModuleRuntime();
+    const definition = runtime.composer.compose(Root, metadata.snapshot());
+    expect(calls).toEqual([]);
+    const services = await runtime.resources.open(definition);
+    expect(services.get(Name).toUpperCase()).toBe("MODULE");
+    expect(services.get(LifecycleRunner)).toBe(runtime.lifecycle);
+    const closing = services.close();
+    expect(services.close()).toBe(closing);
+    await closing;
+    expect(calls).toEqual(["acquire", "dispose"]);
+    expect(() => services.get(Name)).toThrow("Module runtime is closed");
+  });
+
+  it("isolates concurrent and nested lifecycle executions without app", async () => {
+    const { lifecycle: runner } = createModuleRuntime();
+    const Value = createToken<string>("value");
+    let release!: () => void;
+    let entered = 0;
+    const together = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const execute = (value: string, overlap: boolean): Promise<unknown> =>
+      runner.run({
+        name: "custom",
+        context: (store): LifecycleContext => ({ store, result: undefined }),
+        stages: [
+          {
+            name: "before",
+            hooks: [
+              async (context) => {
+                expect(context.store.has(Value)).toBe(false);
+                context.store.set(Value, value);
+                if (overlap) {
+                  if (++entered === 2) release();
+                  await together;
+                }
+              },
+            ],
+          },
+          {
+            name: "main",
+            hooks: [
+              async (context) => {
+                if (value === "parent") expect(await execute("child", false)).toBe("child");
+                context.result = context.store.get(Value);
+              },
+            ],
+          },
+          {
+            name: "after",
+            hooks: [
+              (context) => {
+                expect(context.result).toBe(value);
+              },
+            ],
+          },
+        ],
+      });
+    expect(await Promise.all([execute("parent", true), execute("other", true)])).toEqual([
+      "parent",
+      "other",
+    ]);
+  });
+
+  it("runs native lifecycles in the caller's context with isolated stores and scoped resources", async () => {
+    const Current = Context.Service<string>("test/current");
+    const stores = new Set<LifecycleContext["store"]>();
+    const calls: string[] = [];
+    const runner = createModuleRuntime().lifecycle;
+    const program = runner.runEffect({
+      name: "test",
+      context: (store): LifecycleContext => ({ store, result: undefined }),
+      stages: [
+        {
+          name: "handle",
+          captureResult: true,
+          hooks: [
+            (context) =>
+              Effect.gen(function* () {
+                stores.add(context.store);
+                const span = yield* Effect.currentSpan;
+                expect(span.name).toBe("effex.lifecycle.stage");
+                yield* Effect.acquireRelease(
+                  Effect.sync(() => calls.push("acquire")),
+                  () =>
+                    Effect.sync(() => {
+                      calls.push("release");
+                    }),
+                );
+                return yield* Current;
+              }),
+          ],
+        },
+      ],
+    });
+    expect(calls).toEqual([]);
+    expect(await Effect.runPromise(program.pipe(Effect.provideService(Current, "first")))).toBe(
+      "first",
+    );
+    expect(await Effect.runPromise(program.pipe(Effect.provideService(Current, "second")))).toBe(
+      "second",
+    );
+    expect(stores.size).toBe(2);
+    expect(calls).toEqual(["acquire", "release", "acquire", "release"]);
+  });
+});
