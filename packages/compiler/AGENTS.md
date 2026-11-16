@@ -7,9 +7,11 @@ Inherit [package guidelines](../AGENTS.md) and
   do not introduce legacy decorators or reflection-based DI.
 - Run inference before transforms erase types. Generate lazy token references
   and constructor factories; runtime graph validation remains authoritative.
-- Analyze module declarations, statically referenced roots/imports, `@On`
+- Analyze module declarations, `@UseLayer` provider inputs, statically referenced roots/imports, `@On`
   handlers, `@UseMiddleware` classes and class providers from declarations/static
   configure contributions.
+  Preserve `@UseProvider` discovery as a compatibility entrypoint. Native Layer
+  values are composed at runtime, not mistaken for injectable classes.
 - Resolve symbols and aliases, not just matching identifier text. Reuse module
   export discovery within a configured project.
 - createApplication roots are marked module classes. Direct Effect programs use

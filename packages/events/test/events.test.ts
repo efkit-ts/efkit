@@ -508,48 +508,136 @@ describe("event execution", () => {
     }
   });
 
-  it.each(["direct", "promise", "effect", "promise-effect"] as const)(
-    "resolves a %s handler result before after-stage middleware",
-    async (kind) => {
-      class Query {}
-      @Middleware()
-      class Observe {
-        @OnStage("before")
-        prepare(context: EventContext) {
-          context.result = "before";
-          return "ignored before result";
-        }
+  it.each([
+    "direct",
+    "promise",
+    "effect",
+    "promise-effect",
+    "generator",
+    "async-generator",
+    "promise-generator",
+  ] as const)("resolves a %s handler result before after-stage middleware", async (kind) => {
+    class Query {}
+    @Middleware()
+    class Observe {
+      @OnStage("before")
+      prepare(context: EventContext) {
+        context.result = "before";
+        return "ignored before result";
+      }
 
-        @OnStage("after")
-        observe(context: EventContext) {
-          expect(context.result).toBe("value");
-          return "ignored after result";
-        }
+      @OnStage("after")
+      observe(context: EventContext) {
+        expect(context.result).toBe("value");
+        return "ignored after result";
       }
-      @On(Query)
-      @UseMiddleware(Observe)
-      class Handler {
-        handle() {
-          if (kind === "direct") return "value";
-          if (kind === "promise") return Promise.resolve("value");
-          if (kind === "effect") return Effect.succeed("value");
-          return Promise.resolve(Effect.succeed("value"));
-        }
+    }
+    @On(Query)
+    @UseMiddleware(Observe)
+    class Handler {
+      handle() {
+        if (kind === "direct") return "value";
+        if (kind === "promise") return Promise.resolve("value");
+        if (kind === "effect") return Effect.succeed("value");
+        if (kind === "generator")
+          return (function* () {
+            return yield* Effect.succeed("value");
+          })();
+        if (kind === "async-generator")
+          return (async function* () {
+            return yield* Effect.succeed("value");
+          })();
+        if (kind === "promise-generator")
+          return Promise.resolve(
+            (function* () {
+              return yield* Effect.succeed("value");
+            })(),
+          );
+        return Promise.resolve(Effect.succeed("value"));
       }
-      @Module()
-      @UseModule(EventModule, {
-        lifecycle: { before: ["before"], after: ["after"] },
-        handlers: [Handler],
-      })
-      class Root {}
-      const app = await bootstrap(Root);
-      try {
-        await expect(app.get(EventBus).dispatch(new Query())).resolves.toBe("value");
-      } finally {
-        await app.shutdown();
+    }
+    @Module()
+    @UseModule(EventModule, {
+      lifecycle: { before: ["before"], after: ["after"] },
+      handlers: [Handler],
+    })
+    class Root {}
+    const app = await bootstrap(Root);
+    try {
+      await expect(app.get(EventBus).dispatch(new Query())).resolves.toBe("value");
+    } finally {
+      await app.shutdown();
+    }
+  });
+
+  it("runs bound generator middleware around generator handlers in one event scope", async () => {
+    const calls: string[] = [];
+    let active = false;
+    class Query {}
+    @Middleware()
+    class Audit {
+      readonly name = "audit";
+      @OnStage("before")
+      *before() {
+        yield* Effect.sync(() => {
+          calls.push(`${this.name}:before`);
+        });
       }
-    },
-  );
+      @OnStage("after")
+      async *after(context: EventContext) {
+        expect(active).toBe(true);
+        expect(context.result).toBe("result");
+        yield* Effect.sync(() => {
+          calls.push(`${this.name}:after`);
+        });
+        context.result = "transformed";
+      }
+    }
+    @On(Query)
+    @UseMiddleware(Audit)
+    class Handler {
+      readonly result = "result";
+      *handle() {
+        yield* Effect.acquireRelease(
+          Effect.sync(() => {
+            active = true;
+            calls.push("acquire");
+          }),
+          () =>
+            Effect.sync(() => {
+              active = false;
+              calls.push("release");
+            }),
+        );
+        return this.result;
+      }
+    }
+    @Module()
+    @UseModule(EventModule, {
+      lifecycle: { before: ["before"], after: ["after"] },
+      handlers: [Handler],
+    })
+    class Root {}
+    const app = await bootstrap(Root);
+    try {
+      expect(await app.get(EventBus).dispatch(new Query())).toBe("transformed");
+      expect(await Effect.runPromise(app.get(EventBus).dispatchEffect(new Query()))).toBe(
+        "transformed",
+      );
+      expect(calls).toEqual([
+        "audit:before",
+        "acquire",
+        "audit:after",
+        "release",
+        "audit:before",
+        "acquire",
+        "audit:after",
+        "release",
+      ]);
+    } finally {
+      await app.shutdown();
+    }
+  });
 
   it.each([false, true])(
     "keeps Effect resources in the event scope and releases them on failure=%s",

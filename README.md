@@ -18,6 +18,7 @@ owns process exit or starts a default server.
 | `@effex/app`           | Scoped Effect application creation, startup/shutdown and platform layer composition     |
 | `@effex/events`        | Event handlers, method-stage middleware and event lifecycle definitions                 |
 | `@effex/logger`        | Backend-independent Effect logger Layers and module/decorator composition               |
+| `@effex/platform-uws`  | Experimental scoped uWebSockets.js transport for Effect HTTP                            |
 | `@effex/compiler`      | tsrs constructor analysis, generated factories and TypeScript emission                  |
 | `@effex/oxlint-plugin` | Export structure and clean-architecture boundary enforcement                            |
 | `@effex/config`        | Dev-only shared TypeScript and Oxlint app/module/tooling profiles                       |
@@ -38,6 +39,9 @@ pnpm install
 pnpm check
 pnpm example:cli Ada
 ```
+
+For an HTTP application with constructor DI and signal-aware shutdown, run
+`pnpm example:uws` and see the [uWebSockets.js example](./examples/uws/README.md).
 
 The CLI logs `Hello, Ada!` through a custom Effect logger, then shuts down. Its
 [greeting module](./examples/cli/src/modules/greeting/greeting.module.ts)
@@ -81,22 +85,67 @@ completion, failure or interruption. The CLI has a small CLI capability and an
 ordinary constructor-injected greeting command. No mandatory run hook, keepAlive
 flag or manual outer scope is required.
 
+### Class methods and Effect interop
+
+Class/decorator-first ergonomics and native Effect composition are both supported.
+Framework-invoked hooks, capability handlers, event handlers/middleware and disposal
+methods may return values, Promises, Effects, sync generators or async generators.
+The framework adapts their results within the current Effect fiber and scope:
+
+```ts
+class SomeService {
+  constructor(private readonly users: UsersService) {}
+
+  async *doStuff() {
+    const user = await this.users.getUser();
+    yield* Effect.logInfo(user.name);
+    return user;
+  }
+}
+```
+
+`Effect` above comes from `effect`. Both `*doStuff()` and `async *doStuff()` work;
+normal sync/async methods remain supported. Return a plain value for the handler
+result. Prefer `yield*` for native Effects and service keys to retain type inference.
+Generators can delegate to other generator methods with `yield*`.
+
+No outer generator or per-method `Effect.gen` wrapper is required at framework
+invocation boundaries. Bootstrap remains
+`const program = createApplication(AppModule, config)`. Module-owned service keys
+remain available in module hooks and capability execution contexts; constructor
+injection remains the ordinary class dependency mechanism.
+
+The optional `invoke(() => service.doStuff())` utility from `@effex/core` or
+`@effex/core/runtime` returns a composable Effect for manual invocation. Native
+`Effect.gen`, `Effect.provide`, Layers and other Effect APIs remain directly usable.
+Neither route starts an internal Promise runner.
+
+Generator `finally` blocks are closed on failure/interruption, and scoped
+resources retain their surrounding lifecycle lifetime. An `await` inside an async
+generator is ordinary non-cancellable Promise work: closing the iterator may wait
+for it to settle. Use yielded Effects and `Effect.acquireRelease` for cancellable
+operations and scoped resource cleanup.
+
+Only invocation results are adapted. Static `configure` stays synchronous and
+definition-only. A `useFactory` returning an Effect or generator still binds that
+object as a value; native acquisition remains explicit through `useEffect`.
+
 Bootstrap alone supplies app settings. Plain objects/arrays are snapshotted
 and frozen. There are no config schemas, validators, mutation APIs, automatic
 value insertion or promotion of module options. Modules document required keys.
-ConfigService exposes ordinary read-only `app` and `module` views.
+SettingsService exposes ordinary read-only `app` and `module` views.
 
 Repeated module registrations remain allowed. A module is composed once with
-all registration options separate. ModuleContext exposes registrations across
+all registration options separate. ModuleInfo exposes registrations across
 the application and grouped by importer so each module can optionally reject
 duplicates in its own scope or across all scopes.
 
-`@Module({ scope: "global" })` grants app-wide visibility and makes that module's
+`@Module({ visibility: "global" })` grants app-wide visibility and makes that module's
 config view read the caller's app settings. Its import options never overwrite
 those settings.
 
-All built-in app-service bindings are fixed, including ConfigService, logging,
-DIContainer, ModuleContext, lifecycle and metadata. LoggingService alone exposes
+All built-in app-service bindings are fixed, including SettingsService, logging,
+DIContainer, ModuleInfo, lifecycle and metadata. LoggingService alone exposes
 `swapProvider` for controlled sink changes behind Effect logging. The logger
 module and shorthand decorator reuse this operation.
 
@@ -111,7 +160,9 @@ direct Effect programs. Promise adapters remain at `@effex/app/host`.
 The runner stays at the platform/host boundary; core owns no server or exit policy.
 
 See [application contracts](./packages/app/README.md) and
-[custom logger composition](./packages/logger/README.md).
+[custom logger composition](./packages/logger/README.md). The optional
+[uWebSockets.js adapter](./packages/platform-uws/README.md) implements Effect HTTP
+without changing core or the application host.
 
 ## Definition metadata
 
@@ -198,13 +249,13 @@ retains committed bindings within one application.
 Only modules reachable from the selected root's declarations participate.
 The registry does not implicitly include every loaded class.
 
-## Providers
+## Layer declarations
 
 ```ts
-@UseProvider({ token: Repository, useClass: SqlRepository })
-@UseProvider(ReportService)
-@UseProvider(Settings, settings)
-@UseProvider({
+@UseLayer({ token: Repository, useClass: SqlRepository })
+@UseLayer(ReportService)
+@UseLayer(Settings, settings)
+@UseLayer({
   token: Connection,
   inject: [Settings],
   useFactory: async (settings: SettingsValue) => Connection.open(settings.url),
@@ -214,12 +265,13 @@ The registry does not implicitly include every loaded class.
 class PersistenceModule {}
 ```
 
-Tokens are classes, abstract classes or typed symbols (`InjectionToken<T>`).
+Tokens are classes, abstract classes, typed symbols (`InjectionToken<T>`) or
+Effect `Context.Service` keys.
 Invalid provider token or class binding types are reported as `TypeError`.
-`@UseProvider(ReportService)` binds the class to itself. For a different token,
+`@UseLayer(ReportService)` binds the class to itself. For a different token,
 use a descriptor with `useClass`. The previous `service` property remains
 available as a deprecated alias for compatibility.
-`@UseProvider(token, value)` binds the value as-is, including functions and
+`@UseLayer(token, value)` binds the value as-is, including functions and
 `undefined`; it does not call or dispose it. Use a provider descriptor for
 class, factory, Effect or disposable bindings. Multiple decorators preserve
 source order. Grouped `@UseModule(ProviderModule, { provide: [...] })`
@@ -228,6 +280,69 @@ providers.
 Providers are eager application singletons. Missing providers, duplicate bindings,
 module cycles and provider cycles are rejected before resource acquisition.
 Provider tokens are unique within an application, including across module scopes.
+
+### Native Effect Layers
+
+`UseLayer` also accepts an actual `Layer.Layer`, without acquiring it during
+decoration or static configuration:
+
+```ts
+import { Module, UseLayer } from "@effex/core";
+import { Context, Effect, Layer } from "effect";
+
+class Database extends Context.Service<Database, { readonly url: string }>()("Database") {}
+const DatabaseLive = Layer.succeed(Database)({ url: "memory:" });
+
+@Module()
+@UseLayer(DatabaseLive)
+class PersistenceModule {
+  ready() {
+    return Effect.flatMap(Database, (database) => Effect.logInfo(database.url));
+  }
+}
+```
+
+Native outputs are available to visible module Effects and explicit provider
+`inject` lists, and to privileged host lookups. Module visibility applies to
+native services as well as constructor bindings. Native Layers acquire before
+ordinary providers, share one application memo map, and own resources through
+Effect scopes. Reusing the same Layer shares its acquisition; competing Layer
+definitions for the same service fail explicitly. Fixed infrastructure cannot
+be replaced through a native Layer.
+
+Compose a native Layer's own dependencies using Effect's `Layer.provide` or
+provide them at the host boundary. Output service keys are checked after native
+acquisition, before ordinary provider acquisition. Arbitrary Layer outputs
+cannot be discovered by running static configuration.
+
+Native programs can use `Context.Service`, `Effect.provide`, `Effect.log*`,
+configuration APIs and scoped resources directly. The ordinary class services
+are optional boundary adapters, not mandatory replacements for Effect APIs.
+
+### Compatibility and vocabulary
+
+The preferred names describe their actual contracts. Old names remain available
+with the same identities, keys and behavior; no event fan-out or lifecycle-order
+change is implied:
+
+| Preferred API                                   | Compatibility name                      |
+| ----------------------------------------------- | --------------------------------------- |
+| `UseLayer`                                      | `UseProvider` (provider input forms)    |
+| `SettingsService`                               | `ConfigService`                         |
+| `ModuleInfo`                                    | `ModuleContext`                         |
+| `ApplicationHookContext`                        | `ApplicationContext`                    |
+| `LifecycleState`                                | `LifecycleStore`                        |
+| `EventDispatcher`                               | `EventBus`                              |
+| `DispatchState`                                 | `EventStore`                            |
+| `createModuleCoordinator` / `ModuleCoordinator` | `createModuleRuntime` / `ModuleRuntime` |
+| `@Module({ visibility: "global" })`             | `@Module({ scope: "global" })`          |
+
+`SettingsService` reads caller-supplied settings; it is not Effect's `Config`
+or `ConfigProvider`. `EventDispatcher` still dispatches to one handler; it is
+not `PubSub`. Lifecycle stages remain ordered application policies, not aliases
+for `Scope`. Logging, metadata and DI façade names remain unchanged where their
+contracts are not Effect primitives. To roll back a call site, the compatibility
+names remain usable together with the preferred names in one application.
 
 ### Module visibility and requirements
 
@@ -287,7 +402,7 @@ be forcibly cancelled; scope cleanup waits for acquisition to settle.
 ### Dynamic dependency injection
 
 `DIContainer` is a fixed app service available by default. `ProviderModule`
-collects provider declarations; `@UseProvider` composes that module automatically. The container can be injected into modules and services:
+collects provider declarations; `@UseLayer` composes that module automatically. The container can be injected into modules and services:
 
 ```ts
 import { DIContainer, MetadataRegistry, ProviderModule, UseModule } from "@effex/core";
@@ -391,7 +506,7 @@ handlers. Module middleware does not extend to imported modules. Global
 middleware must be explicitly declared on a module:
 
 ```ts
-@UseMiddleware(AuditMiddleware, { scope: "global" })
+@UseMiddleware(AuditMiddleware, { visibility: "global" })
 @Module()
 class ObservabilityModule {}
 

@@ -1,15 +1,19 @@
 export { LifecycleRunner } from "./services/lifecycle-runner.js";
 export { LifecycleStore } from "./services/lifecycle-store.js";
+export { LifecycleStore as LifecycleState } from "./services/lifecycle-store.js";
 export { DIContainer } from "./contracts/abstracts/di-container.js";
 export { createToken } from "@effex/utils";
 export type { TypedToken } from "@effex/utils";
+export type { InvocationResult } from "./types/invocation.js";
 export type { MetadataKey, MetadataReader, MetadataTarget } from "./services/metadata-registry.js";
 export type {
   ApplicationContext,
+  ApplicationHookContext,
   Awaitable,
   Class,
   ClassProvider,
   EffectProvider,
+  LayerProvider,
   FactoryProvider,
   InjectionToken,
   LifecycleContext,
@@ -25,6 +29,7 @@ export type {
   ModuleComposer,
   ModuleDefinition,
   ModuleRuntime,
+  ModuleCoordinator,
   ModuleRegistration,
   ModuleUse,
   Provider,

@@ -28,8 +28,8 @@ Factories can use ordinary DI/config reads:
 ```ts
 @Module()
 @UseLogger({
-  inject: [ConfigService],
-  useFactory: (config: ConfigService) =>
+  inject: [SettingsService],
+  useFactory: (config: SettingsService) =>
     Logger.make(({ message }) => console.log(config.app.name, message)),
 })
 class LoggingModule {}

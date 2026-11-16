@@ -13,6 +13,7 @@
       "@effex/app/host": ["./packages/app/src/host.ts"],
       "@effex/events": ["./packages/events/src/index.ts"],
       "@effex/logger": ["./packages/logger/src/index.ts"],
+      "@effex/platform-uws": ["./packages/platform-uws/src/index.ts"],
       "@effex/compiler": ["./packages/compiler/src/index.ts"]
     }
   },

@@ -1,7 +1,11 @@
-import { EventBus } from "./services/event-bus.js";
+import { EventBus as EventDispatcher } from "./services/event-bus.js";
 import { configureEvents } from "./events/configure-events.js";
 import { Module } from "@effex/core";
-import type { ApplicationContext, ModuleContribution, ModuleGraph } from "@effex/core/contracts";
+import type {
+  ApplicationHookContext,
+  ModuleContribution,
+  ModuleGraph,
+} from "@effex/core/contracts";
 import type { EventModuleOptions } from "./types/events.js";
 
 @Module()
@@ -10,11 +14,11 @@ export class EventModule {
     return configureEvents(options, graph, EventModule);
   }
 
-  stop(context: ApplicationContext): void {
-    context.get(EventBus).stop();
+  stop(context: ApplicationHookContext): void {
+    context.get(EventDispatcher).stop();
   }
 
-  drain(context: ApplicationContext): Promise<void> {
-    return context.get(EventBus).drain();
+  drain(context: ApplicationHookContext): Promise<void> {
+    return context.get(EventDispatcher).drain();
   }
 }

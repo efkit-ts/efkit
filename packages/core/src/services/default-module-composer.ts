@@ -12,6 +12,7 @@ import { EffectDIContainer } from "./effect-di-container.js";
 import { MetadataRegistry } from "./metadata-registry.js";
 import { References } from "effect";
 import { isReadonlyToken } from "../providers/is-readonly-token.js";
+import { canAccessLayerService } from "../providers/can-access-layer-service.js";
 import type { MetadataReader } from "./metadata-registry.js";
 import type { ModuleClass, ModuleComposer, ModuleDefinition, Provider } from "../types/core.js";
 
@@ -64,7 +65,10 @@ export class DefaultModuleComposer implements ModuleComposer {
     for (const declaration of [...configuration.applicationLayers, ...configuration.executions])
       for (const token of declaration.inject ?? []) {
         const dependency = indexed.get(token);
-        if (!dependency) throw new Error(`Missing provider: ${tokenName(token)}`);
+        if (!dependency) {
+          if (canAccessLayerService(token, new Set([declaration.owner]), plans, graph)) continue;
+          throw new Error(`Missing provider: ${tokenName(token)}`);
+        }
         if (!canAccessProvider(declaration.owner, token, dependency.owners, graph))
           throw new Error(`${declaration.owner.name} cannot access provider: ${tokenName(token)}`);
       }

@@ -1,19 +1,19 @@
 import { Cause, Context, Effect, Layer } from "effect";
-import { ConfigService, CurrentLifecycle, runLifecycle } from "@effex/core";
+import { SettingsService, CurrentLifecycle, runLifecycle } from "@effex/core";
 import { ApplicationConfig } from "../services/application-config.js";
 import type { Scope } from "effect";
 
 export function createProgram<A, E, R>(
   program: Effect.Effect<A, E, R>,
-): Effect.Effect<A, E, Exclude<R, Scope.Scope | CurrentLifecycle | ConfigService>>;
+): Effect.Effect<A, E, Exclude<R, Scope.Scope | CurrentLifecycle | SettingsService>>;
 export function createProgram<A, E, R, O, EL, RL>(
   program: Effect.Effect<A, E, R>,
   services: Layer.Layer<O, EL, RL>,
 ): Effect.Effect<
   A,
   E | EL,
-  | Exclude<R, O | Scope.Scope | CurrentLifecycle | ConfigService>
-  | Exclude<RL, Scope.Scope | CurrentLifecycle | ConfigService>
+  | Exclude<R, O | Scope.Scope | CurrentLifecycle | SettingsService>
+  | Exclude<RL, Scope.Scope | CurrentLifecycle | SettingsService>
 >;
 export function createProgram(
   program: Effect.Effect<unknown, unknown, unknown>,
@@ -24,10 +24,10 @@ export function createProgram(
   return Effect.scoped(
     Effect.gen(function* () {
       const environment = yield* Effect.context<never>();
-      const existing = Context.getOrUndefined(environment, ConfigService.key);
-      const root = existing ?? (yield* ConfigService.make(yield* ApplicationConfig));
+      const existing = Context.getOrUndefined(environment, SettingsService.key);
+      const root = existing ?? (yield* SettingsService.make(yield* ApplicationConfig));
       const application = Effect.gen(function* () {
-        const config = yield* ConfigService.key;
+        const config = yield* SettingsService.key;
         const settings = config.snapshot;
         const run = runLifecycle(settings.name ?? "application", "run", Effect.scoped(program));
         return yield* run.pipe(Effect.provideContext(config.context()));

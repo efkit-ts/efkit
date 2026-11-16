@@ -1,7 +1,8 @@
 import { Cause, Effect, Exit, Scope } from "effect";
 import { ApplicationConfig, MetadataRegistry } from "@effex/core";
+import { invoke } from "@effex/core/runtime";
 import type {
-  ApplicationContext,
+  ApplicationHookContext,
   ModuleDefinition,
   ModuleRuntime,
   RuntimeServices,
@@ -116,7 +117,7 @@ export class ApplicationRuntime implements Application {
 
   #hooks(
     hook: Hook,
-    context: ApplicationContext,
+    context: ApplicationHookContext,
     failures?: unknown[],
   ): Effect.Effect<void, unknown> {
     return Effect.gen({ self: this }, function* () {
@@ -151,7 +152,7 @@ export class ApplicationRuntime implements Application {
     if (hook === "init") this.#initialized.add(module);
   }
 
-  #scopedContext(context: ApplicationContext, module: ModuleClass): ApplicationContext {
+  #scopedContext(context: ApplicationHookContext, module: ModuleClass): ApplicationHookContext {
     return {
       ...context,
       get result() {
@@ -172,34 +173,18 @@ export class ApplicationRuntime implements Application {
     module: ModuleClass,
     method: unknown,
     instance: object,
-    context: ApplicationContext,
+    context: ApplicationHookContext,
   ): Effect.Effect<void, unknown> {
-    return Effect.gen(function* () {
-      let output: unknown = yield* Effect.try({
-        try: () => {
-          if (typeof method !== "function")
-            throw new Error(`${module.name}.${hook} must be a method`);
-          return Reflect.apply(method, instance, [context]);
-        },
-        catch: (error) => error,
-      });
-      if (Effect.isEffect(output)) {
-        yield* output as Effect.Effect<unknown, unknown>;
-      } else if (
-        output !== null &&
-        (typeof output === "object" || typeof output === "function") &&
-        "then" in output
-      ) {
-        output = yield* Effect.tryPromise({
-          try: () => Promise.resolve(output),
-          catch: (error) => error,
-        });
-        if (Effect.isEffect(output)) yield* output as Effect.Effect<unknown, unknown>;
-      }
-    });
+    return Effect.asVoid(
+      invoke((): unknown => {
+        if (typeof method !== "function")
+          throw new Error(`${module.name}.${hook} must be a method`);
+        return Reflect.apply(method, instance, [context]);
+      }),
+    );
   }
 
-  #context(store: ApplicationContext["store"]): ApplicationContext {
+  #context(store: ApplicationHookContext["store"]): ApplicationHookContext {
     const config = () => this.#config;
     return {
       store,
@@ -291,14 +276,17 @@ export class ApplicationRuntime implements Application {
                 () =>
                   Effect.gen({ self: this }, function* () {
                     const services = this.#services;
-                    const close = services
-                      ? services.closeEffect
-                        ? services.closeEffect()
-                        : Effect.tryPromise({
-                            try: () => services.close(),
-                            catch: (error) => error,
-                          })
-                      : Scope.close(this.#scope, Exit.void);
+                    let close: Effect.Effect<void, unknown>;
+                    if (!services) {
+                      close = Scope.close(this.#scope, Exit.void);
+                    } else if (services.closeEffect) {
+                      close = services.closeEffect();
+                    } else {
+                      close = Effect.tryPromise({
+                        try: () => services.close(),
+                        catch: (error) => error,
+                      });
+                    }
                     const exit = yield* Effect.exit(close);
                     if (Exit.isFailure(exit)) failures.push(Cause.squash(exit.cause));
                   }),

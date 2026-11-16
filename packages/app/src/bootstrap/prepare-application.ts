@@ -1,9 +1,8 @@
-import { ApplicationRuntime } from "../services/application-runtime.js";
-import { createModuleRuntime } from "@effex/core/runtime";
-import { metadata } from "@effex/core/extension";
 import type { ModuleClass, ModuleConfiguration } from "@effex/core/contracts";
+import { metadata } from "@effex/core/extension";
+import { createModuleCoordinator, snapshotConfig } from "@effex/core/runtime";
+import { ApplicationRuntime } from "../services/application-runtime.js";
 import type { ApplicationOptions } from "../types/application.js";
-import { snapshotConfig } from "@effex/core/runtime";
 
 export function prepareApplication<M extends ModuleClass>(
   root: M,
@@ -22,5 +21,5 @@ export function prepareApplication<M extends ModuleClass>(
     ...options,
     ...(options.config ? { config: snapshotConfig(options.config) } : {}),
   };
-  return () => new ApplicationRuntime(root, snapshot, registry.fork(), createModuleRuntime());
+  return () => new ApplicationRuntime(root, snapshot, registry.fork(), createModuleCoordinator());
 }

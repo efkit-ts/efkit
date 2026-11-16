@@ -1,11 +1,12 @@
 import { coreMetadata } from "../metadata/metadata-keys.js";
 import { canAccessProvider } from "./can-access-provider.js";
-import { Context } from "effect";
+import { Context, Layer } from "effect";
+import { canAccessLayerService } from "./can-access-layer-service.js";
 import { tokenName as name } from "./token-name.js";
 import type { OwnedProvider } from "../composition/compose.js";
 import type { ModuleClass, ModuleGraph, Provider, ProviderPlan, Token } from "../types/core.js";
 
-const bindingKinds = ["useClass", "service", "useValue", "useFactory", "useEffect"];
+const bindingKinds = ["useClass", "service", "useValue", "useFactory", "useEffect", "useLayer"];
 
 function validateProvider(provider: Provider): void {
   if (
@@ -22,6 +23,8 @@ function validateProvider(provider: Provider): void {
   if (bindings !== 1) {
     throw new Error(`Provider ${name(provider.token)} must have exactly one binding`);
   }
+  if ("useLayer" in provider && !Layer.isLayer(provider.useLayer))
+    throw new TypeError("useLayer must be an Effect Layer");
 }
 
 function createPlan(
@@ -71,7 +74,10 @@ function orderPlans(plans: ReadonlyMap<Token, ProviderPlan>, graph: ModuleGraph)
     visiting.push(token);
     for (const dependency of plan.dependencies) {
       const target = plans.get(dependency);
-      if (!target) throw new Error(`Missing provider: ${name(dependency)}`);
+      if (!target) {
+        if (canAccessLayerService(dependency, plan.owners, plans.values(), graph)) continue;
+        throw new Error(`Missing provider: ${name(dependency)}`);
+      }
       for (const owner of plan.owners ?? []) {
         if (!canAccessProvider(owner, dependency, target.owners, graph)) {
           throw new Error(`${owner.name} cannot access provider: ${name(dependency)}`);
@@ -85,6 +91,7 @@ function orderPlans(plans: ReadonlyMap<Token, ProviderPlan>, graph: ModuleGraph)
     ordered.push(plan);
   }
 
+  for (const [token, plan] of plans) if (plan.provider.useLayer) visit(token);
   for (const token of plans.keys()) visit(token);
   return ordered;
 }

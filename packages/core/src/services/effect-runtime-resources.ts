@@ -8,11 +8,41 @@ import { LoggingService } from "./logging-service.js";
 import { CurrentLifecycle } from "./current-lifecycle.js";
 import type {
   ModuleDefinition,
+  ModuleClass,
   ProviderPlan,
   RuntimeResources,
   RuntimeServices,
   Token,
 } from "../types/core.js";
+
+function validateNativeInjections(
+  declaration: { readonly inject?: readonly Token[]; readonly owner: ModuleClass },
+  plans: ReadonlyMap<Token, ProviderPlan>,
+  session: ReturnType<typeof createRuntimeSession>,
+): void {
+  const owners = new Set([declaration.owner]);
+  for (const token of declaration.inject ?? [])
+    if (!plans.has(token)) session.layerValue(token, owners);
+}
+
+function prepareNativeLayers(
+  definition: ModuleDefinition,
+  plans: ReadonlyMap<Token, ProviderPlan>,
+  session: ReturnType<typeof createRuntimeSession>,
+  acquire: (plan: ProviderPlan) => Effect.Effect<void, unknown>,
+) {
+  return Effect.gen(function* () {
+    for (const plan of definition.providers) if (plan.provider.useLayer) yield* acquire(plan);
+    for (const plan of definition.providers)
+      for (const token of plan.dependencies)
+        if (!plans.has(token)) session.layerValue(token, plan.owners);
+    for (const declaration of [
+      ...(definition.applicationLayers ?? []),
+      ...(definition.executions ?? []),
+    ])
+      validateNativeInjections(declaration, plans, session);
+  });
+}
 
 function buildProviders(
   definition: ModuleDefinition,
@@ -22,7 +52,8 @@ function buildProviders(
   logging: LoggingService,
 ) {
   return Effect.gen(function* () {
-    const session = createRuntimeSession(definition, scope, keys, config, logging);
+    const memo = Layer.makeMemoMapUnsafe();
+    const session = createRuntimeSession(definition, scope, keys, config, logging, memo);
     let provided: Context.Context<never> = Context.merge(
       yield* Effect.context<never>(),
       Context.merge(config.context(), logging.context()),
@@ -34,8 +65,9 @@ function buildProviders(
       Effect.gen(function* () {
         const key = keys.get(plan.provider.token);
         if (!key) return yield* Effect.die(new Error("Missing provider key"));
-        const added = yield* Layer.buildWithScope(
-          providerLayer(plan, key, keys, session.scopedDependency),
+        const added = yield* Layer.buildWithMemoMap(
+          providerLayer(plan, key, keys, session.scopedDependency, memo),
+          memo,
           scope,
         ).pipe(
           Effect.updateContext((_context: Context.Context<never>) =>
@@ -43,6 +75,7 @@ function buildProviders(
           ),
         );
         const value = Context.get(added, key);
+        session.commit(plan, value);
         provided = Context.add(provided, key, value);
         if (Context.isKey(plan.provider.token))
           provided = Context.add(provided, plan.provider.token, value);
@@ -51,10 +84,14 @@ function buildProviders(
     function required(token: Token, result: Set<Token>): void {
       if (result.has(token)) return;
       const plan = plans.get(token);
-      if (!plan) throw new Error("Missing application layer dependency");
+      if (!plan) {
+        session.layerValue(token);
+        return;
+      }
       for (const dependency of plan.dependencies) required(dependency, result);
       result.add(token);
     }
+    yield* prepareNativeLayers(definition, plans, session, acquire);
     for (const declaration of definition.applicationLayers ?? []) {
       const needed = new Set<Token>();
       for (const token of declaration.inject ?? []) required(token, needed);
@@ -63,7 +100,7 @@ function buildProviders(
           yield* acquire(plan);
       const dependencies = (declaration.inject ?? []).map((token) => {
         const key = keys.get(token);
-        if (!key) throw new Error("Missing application layer dependency key");
+        if (!key) return session.layerValue(token, new Set([declaration.owner]));
         return session.scopedDependency(
           token,
           Context.get(provided, key),
@@ -81,7 +118,7 @@ function buildProviders(
           Context.merge(provided, session.contextFor(new Set([declaration.owner]))).mapUnsafe,
         ),
       );
-      const added = yield* Layer.buildWithScope(layer, scope).pipe(
+      const added = yield* Layer.buildWithMemoMap(layer, memo, scope).pipe(
         Effect.updateContext((_context: Context.Context<never>) => environment),
       );
       const installed = Context.omit(

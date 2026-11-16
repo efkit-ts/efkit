@@ -1,0 +1,90 @@
+# @effex/platform-uws
+
+Experimental HTTP transport for Effect 4.1.4 on uWebSockets.js. This package
+provides Effect's existing `HttpServer` service. It is a pure Effect integration:
+no Effex modules, decorators, process runner or
+dependency on Effex core or app.
+
+For a complete decorated application with constructor DI and signal-aware
+shutdown, see the [runnable example](../../examples/uws/README.md).
+
+```ts
+import * as UwsHttpServer from "@effex/platform-uws";
+import { NodeRuntime } from "@effect/platform-node";
+import { Effect } from "effect";
+import { HttpServer, HttpServerResponse } from "effect/http";
+
+const program = Effect.scoped(
+  Effect.gen(function* () {
+    yield* HttpServer.serveEffect(Effect.succeed(HttpServerResponse.text("Hello")));
+    yield* Effect.never;
+  }),
+).pipe(Effect.provide(UwsHttpServer.layer({ port: 3000 })));
+
+NodeRuntime.runMain(program);
+```
+
+Neither importing this package nor constructing its Layer starts a listener.
+Acquiring the Layer binds the port; serving installs the HTTP application.
+Requests before serving receive 503. Each server can serve once.
+
+## Runtime versus platform services
+
+uWebSockets.js is a native Node.js addon, not a JavaScript runtime like Node or
+Bun. This package can follow Effect's platform conventions while reusing Node's
+implementations rather than implementing a separate operating-system platform.
+
+- The application selects `NodeRuntime.runMain` from `@effect/platform-node`.
+  Effect owns signal interruption, error reporting, teardown and exit codes.
+  The runner does not provide services or start HTTP.
+- `layer(options)` provides only `HttpServer`, implemented using uWebSockets.js.
+  Existing `import * as UwsHttpServer` usage remains supported.
+- `NodeServices.layer` from `@effect/platform-node` supplies `FileSystem`, `Path`,
+  `ChildProcessSpawner`, `Stdio` and `Terminal`. It does not supply an HTTP server.
+  Programs needing those capabilities can depend on that package and explicitly
+  provide its Layer alongside the uWS Layer. This HTTP example does not need it.
+
+The host can explicitly provide both services with
+`Effect.provide([NodeServices.layer, UwsHttpServer.layer(options)])`.
+Only the application needs to depend on `@effect/platform-node`; the transport
+package does not depend on it or alias its runner.
+
+## Options and deployment
+
+- `port`: listening port; use `0` for an OS-assigned port.
+- `host`: numeric IPv4/IPv6 address, default `127.0.0.1`. Hostnames are not accepted.
+
+Requires Node.js 24+ and a platform supported by uWebSockets.js's native addon.
+The package opts into Node types because it is a native Node transport, not a
+portable runtime library. uWebSockets.js is pinned to GitHub tag `v20.70.0`;
+`v20.71.0` has a broken ESM entrypoint and is not used.
+
+## Supported behavior
+
+- Effect HTTP handlers, middleware, request-local services and error responses.
+- Synchronous snapshots of native request metadata before its callback returns.
+- Streamed request bodies with native pause/resume and copied borrowed buffers.
+- Effect's existing JSON, text, URL-encoded and multipart body decoding. Persisted
+  multipart files additionally require filesystem/path services from the host.
+- Standard `HttpIncomingMessage.MaxBodySize` for buffered body reads. There is no
+  implicit request-size limit; configure this reference for untrusted payloads.
+- Response status/headers, separate `Set-Cookie` headers, HEAD and bodyless statuses.
+- Streamed responses with native backpressure, including known content lengths.
+- Disconnect interruption and request-scope cleanup. Closing the serving scope
+  closes native connections, interrupts active fibers and awaits their finalizers.
+
+Like Effect's other HTTP servers, raw handler Effects run uninterruptibly by
+default. Wrap handlers in `Effect.interruptible` to allow disconnect/shutdown to
+interrupt them; Effect HTTP router routes are interruptible by default. Deliberately
+uninterruptible work may delay shutdown.
+
+This initial adapter reuses public Effect request/body conversion APIs and Web
+response streams. It is a correctness-first prototype, not a zero-copy transport
+or a demonstrated performance improvement over Node HTTP.
+
+## Not included yet
+
+WebSocket upgrades/native pub-sub, TLS, graceful drain deadlines, HTTP decorators,
+a packaged Effex HTTP capability and backend comparison benchmarks are separate work.
+Upgrade attempts fail explicitly through Effect's request error channel.
+No HTTP service, process policy or default listener is added to Effex core.

@@ -29,7 +29,8 @@ Inherit [package guidelines](../AGENTS.md) and
 
 ## Execution
 
-- Preserve direct values, Promises, Effects and Promise-of-Effect results.
+- Preserve direct values, Promises, Effects and sync/async generator results,
+  including Promise-wrapped generators. Reuse core invocation normalization.
   Execute Effects in the current lifecycle fiber and scope, not a second runtime.
 - Set handler results before after hooks; allow after hooks to transform them.
 - Failure skips later stages; after hooks are not finalizers. Scoped resources

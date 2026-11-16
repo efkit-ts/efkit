@@ -74,6 +74,90 @@ async function build(
 }
 
 describe("Effex compiler", () => {
+  it.each([false, true])(
+    "wires async=%s generator class methods with direct createApplication bootstrap",
+    async (asynchronous) => {
+      await build(
+        `
+      import { Module, SettingsService, UseLayer } from "@effex/core";
+      import { createApplication } from "@effex/app";
+      import { Effect } from "effect";
+      import { Repository } from "./tokens.js";
+      const calls: string[] = [];
+      class Store extends Repository {
+        constructor() { super(); }
+        read() { return "generator"; }
+      }
+      class Command {
+        constructor(readonly config: SettingsService, readonly repository: Repository) {}
+        ${asynchronous ? "async " : ""}*execute() {
+          ${asynchronous ? "await Promise.resolve();" : ""}
+          const settings = yield* SettingsService.key;
+          const value = this.repository.read();
+          yield* Effect.sync(() => calls.push(value + ":" + settings.app.name + ":" + this.config.app.name));
+          return value;
+        }
+      }
+      @Module()
+      @UseLayer(Command)
+      @UseLayer({ token: Repository, useClass: Store })
+      class Root {
+        static configure() {
+          return { executions: [{ inject: [Command], execute: (command: Command) => command.execute() }] };
+        }
+      }
+      export async function run() {
+        const program = createApplication(Root, { config: { name: "class-first" } });
+        await Effect.runPromise(program);
+        return calls;
+      }
+      `,
+        async (exports) => {
+          if (typeof exports.run !== "function") throw new Error("Missing compiled entry");
+          expect(await exports.run()).toEqual(["generator:class-first:class-first"]);
+        },
+      );
+    },
+  );
+
+  it("infers UseLayer classes and bridges native Layer services without changing legacy wiring", async () => {
+    await build(
+      `
+      import { Module, UseLayer } from "@effex/core";
+      import { bootstrap } from "@effex/app/host";
+      import { Context, Layer } from "effect";
+      import { Repository } from "./tokens.js";
+      class Native extends Context.Service<Native, string>()("test/compiled-native-layer") {}
+      class Store extends Repository {
+        constructor(readonly value: string) { super(); }
+        read() { return this.value; }
+      }
+      class Consumer {
+        constructor(readonly repository: Repository) {}
+      }
+      const live = Layer.succeed(Native)("native layer");
+      @Module()
+      @UseLayer(Consumer)
+      @UseLayer({
+        token: Repository,
+        inject: [Native],
+        useFactory: (value: string) => new Store(value)
+      })
+      @UseLayer(live)
+      class Root {}
+      export async function run() {
+        const app = await bootstrap(Root);
+        try { return app.get(Consumer).repository.read(); }
+        finally { await app.shutdown(); }
+      }
+      `,
+      async (exports) => {
+        if (typeof exports.run !== "function") throw new Error("Missing compiled entry");
+        expect(await exports.run()).toBe("native layer");
+      },
+    );
+  });
+
   it("wires a class-root application and plain command without bootstrap Effect plumbing", async () => {
     await build(
       `

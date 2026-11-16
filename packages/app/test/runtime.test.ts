@@ -1030,11 +1030,16 @@ describe("application composition", () => {
     expect(releases).toBe(3);
   });
 
-  it("acquires scoped Effect providers and keeps useFactory Effect values unchanged", async () => {
+  it("acquires scoped Effect providers and keeps useFactory Effect and generator values unchanged", async () => {
     const calls: string[] = [];
     const Name: InjectionToken<string> = Symbol("Name");
     const Resource: InjectionToken<string> = Symbol("Resource");
     const EffectValue: InjectionToken<Effect.Effect<string>> = Symbol("EffectValue");
+    const IteratorValue = createToken<Generator<string, void, unknown>>("IteratorValue");
+    const iterator = (function* () {
+      calls.push("iterator executed");
+      yield "iterator value";
+    })();
     const value = Effect.sync(() => {
       calls.push("value executed");
       return "effect value";
@@ -1063,12 +1068,14 @@ describe("application composition", () => {
         },
         { token: Name, useValue: "resource" },
         { token: EffectValue, useFactory: () => value },
+        { token: IteratorValue, useFactory: () => iterator },
       ],
     })
     class Root {}
     const app = await bootstrap(Root);
     expect(app.get(Resource)).toBe("resource");
     expect(app.get(EffectValue)).toBe(value);
+    expect(app.get(IteratorValue)).toBe(iterator);
     expect(calls).toEqual(["acquire"]);
     await app.shutdown();
     expect(calls).toEqual(["acquire", "dispose", "release scope"]);

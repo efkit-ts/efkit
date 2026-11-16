@@ -1,4 +1,5 @@
-import { ConfigService, LoggingService } from "@effex/core";
+import { SettingsService } from "@effex/core";
+import { Effect } from "effect";
 import { GreetingService } from "../../application/services/greeting.service.js";
 import { Command } from "../../../../contracts/abstracts/command.abstract.js";
 import { InvalidGreetingName } from "../../domain/errors/invalid-greeting-name.errors.js";
@@ -6,15 +7,14 @@ import { InvalidGreetingName } from "../../domain/errors/invalid-greeting-name.e
 export class GreetCommand extends Command {
   constructor(
     private readonly greetings: GreetingService,
-    private readonly config: ConfigService,
-    private readonly logger: LoggingService,
+    private readonly config: SettingsService,
   ) {
     super();
   }
 
-  execute(): void {
+  *execute() {
     const name = this.config.app.recipient;
     if (typeof name !== "string" || !name.trim()) throw new InvalidGreetingName();
-    this.logger.info(this.greetings.execute(name));
+    yield* Effect.logInfo(this.greetings.execute(name));
   }
 }

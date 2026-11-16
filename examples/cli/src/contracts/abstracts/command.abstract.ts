@@ -1,3 +1,5 @@
+import type { InvocationResult } from "@effex/core/contracts";
+
 export abstract class Command {
-  abstract execute(): void | Promise<void>;
+  abstract execute(): InvocationResult<void>;
 }

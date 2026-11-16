@@ -3,6 +3,7 @@ import type { MetadataReader, MetadataRegistry } from "../services/metadata-regi
 import type { LifecycleRunner } from "../services/lifecycle-runner.js";
 import type { Awaitable, Class, ServiceClass, TypedToken } from "@effex/utils";
 import type { Context, Effect, Layer, Scope } from "effect";
+import type { InvocationResult } from "./invocation.js";
 
 export type { Awaitable, Class, ServiceClass } from "@effex/utils";
 
@@ -10,7 +11,8 @@ export type InjectionToken<T> = TypedToken<T>;
 export type Token<T = unknown> = Class<T> | InjectionToken<T> | Context.Key<unknown, T>;
 
 interface ProviderLifecycle<T> {
-  dispose?(value: T): Awaitable<void | Effect.Effect<void, unknown, unknown>>;
+  readonly useLayer?: never;
+  dispose?(value: T): InvocationResult<void>;
 }
 interface ProviderRegistration {
   readonly replace?: boolean;
@@ -32,6 +34,7 @@ export type ClassProvider<T = unknown> = ProviderLifecycle<T> &
   );
 
 export interface ValueProvider<T = unknown> extends ProviderRegistration {
+  readonly useLayer?: never;
   readonly token: Token<T>;
   readonly useValue: T;
   readonly service?: never;
@@ -62,11 +65,23 @@ export interface EffectProvider<T = unknown, R = unknown>
   readonly useFactory?: never;
 }
 
+export interface LayerProvider extends ProviderRegistration {
+  readonly token: Token<Context.Context<never>>;
+  readonly useLayer: Layer.Layer<never, unknown, unknown>;
+  readonly useClass?: never;
+  readonly service?: never;
+  readonly useValue?: never;
+  readonly useFactory?: never;
+  readonly useEffect?: never;
+  readonly dispose?: never;
+}
+
 export type Provider<T = unknown> =
   | ClassProvider<T>
   | ValueProvider<T>
   | FactoryProvider<T>
-  | EffectProvider<T>;
+  | EffectProvider<T>
+  | LayerProvider;
 
 export interface ModuleContribution {
   readonly executions?: readonly ModuleExecution[];
@@ -98,6 +113,8 @@ export type ModuleClass = ServiceClass & {
 
 export interface ModuleOptionsDefinition {
   readonly deps?: readonly ModuleClass[] | (() => readonly ModuleClass[]);
+  readonly visibility?: "global" | undefined;
+  /** @deprecated Use visibility. */
   readonly scope?: "global" | undefined;
 }
 
@@ -162,6 +179,7 @@ export interface ApplicationContext extends LifecycleContext {
   get<T>(token: Token<T>): T;
 }
 
+export type ApplicationHookContext = ApplicationContext;
 export interface InjectionDefinition {
   readonly dependencies: () => readonly Token[];
   readonly construct?: (dependencies: readonly unknown[]) => unknown;
@@ -221,4 +239,5 @@ export interface ModuleRuntime {
   readonly lifecycle: LifecycleRunner;
 }
 
+export type ModuleCoordinator = ModuleRuntime;
 export type { MetadataReader, MetadataRegistry };

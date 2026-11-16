@@ -7,6 +7,7 @@ function register<T>(provider: Provider<T>): (target: ModuleClass) => void {
   return UseModule(ProviderModule, { provide: [provider] });
 }
 
+/** @deprecated Use UseLayer for provider declarations and native Effect Layers. */
 export function UseProvider<I, T>(
   token: Context.Key<I, T>,
   value: NoInfer<T>,

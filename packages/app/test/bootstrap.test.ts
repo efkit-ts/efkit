@@ -1,9 +1,106 @@
-import { ConfigService, Module, UseModule, UseProvider } from "@effex/core";
-import { Effect } from "effect";
+import {
+  ConfigService,
+  DIContainer,
+  Module,
+  SettingsService,
+  UseLayer,
+  UseModule,
+  UseProvider,
+} from "@effex/core";
+import type { ApplicationHookContext } from "@effex/core";
+import { Context, Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import { createApplication } from "../src/index.js";
 
 describe("complete decorated application programs", () => {
+  it("keeps fully synchronous generator applications runnable synchronously", () => {
+    const calls: string[] = [];
+    @Module()
+    class Root {
+      static configure() {
+        return {
+          executions: [
+            {
+              *execute() {
+                yield* Effect.sync(() => {
+                  calls.push("execute");
+                });
+              },
+            },
+          ],
+        };
+      }
+      *ready() {
+        yield* Effect.sync(() => {
+          calls.push("ready");
+        });
+      }
+      *dispose() {
+        yield* Effect.sync(() => {
+          calls.push("dispose");
+        });
+      }
+    }
+    const program = createApplication(Root);
+    Effect.runSync(program);
+    expect(calls).toEqual(["ready", "execute", "dispose"]);
+  });
+
+  it("runs generator class hooks and injected handlers without changing bootstrap", async () => {
+    const calls: string[] = [];
+    class Late extends Context.Service<Late, string>()("test/generator/late") {}
+    class Handler {
+      constructor(private readonly container: DIContainer) {}
+      *handle() {
+        const value = yield* this.container.resolve(Late);
+        const config = yield* SettingsService.key;
+        calls.push(`${config.app.name}:${value}`);
+        return value;
+      }
+    }
+    @Module()
+    @UseLayer({
+      token: Handler,
+      inject: [DIContainer],
+      useFactory: (container: DIContainer) => new Handler(container),
+    })
+    class Root {
+      static configure() {
+        return {
+          executions: [{ inject: [Handler], execute: (handler: Handler) => handler.handle() }],
+        };
+      }
+      *init(context: ApplicationHookContext) {
+        yield* context.get(DIContainer).register({ token: Late, useValue: "registered" });
+        calls.push("init");
+      }
+      async *ready() {
+        const value = yield* Late;
+        calls.push(`ready:${value}`);
+      }
+      *stop() {
+        yield* Effect.sync(() => {
+          calls.push("stop");
+        });
+      }
+      async *dispose() {
+        yield* Effect.sync(() => {
+          calls.push("dispose");
+        });
+      }
+    }
+    const program = createApplication(Root, { config: { name: "class-first" } });
+    expect(calls).toEqual([]);
+    await Effect.runPromise(program);
+    expect(calls).toEqual([
+      "init",
+      "ready:registered",
+      "class-first:registered",
+      "stop",
+      "dispose",
+    ]);
+  });
+
   it("runs plain capability handlers after readiness and owns cleanup without an outer scope", async () => {
     const calls: string[] = [];
     class Handler {

@@ -1,10 +1,10 @@
+import type { EventContext } from "@effex/events";
 import { On, UseMiddleware } from "@effex/events";
 import { Effect } from "effect";
-import { Greet } from "../../domain/events/greet.events.js";
 import { GreetingService } from "../../application/services/greeting.service.js";
+import { Greet } from "../../domain/events/greet.events.js";
 import { GreetingMiddleware } from "../middleware/greeting.middleware.js";
 import { GreetingName } from "../tokens/greeting-name.tokens.js";
-import type { EventContext } from "@effex/events";
 
 @On(Greet)
 @UseMiddleware(GreetingMiddleware)

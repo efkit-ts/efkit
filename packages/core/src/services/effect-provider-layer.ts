@@ -1,36 +1,9 @@
 import { Context, Effect, Layer, Scope } from "effect";
+import { call } from "../runtime/call.js";
+import { invoke } from "../runtime/invoke.js";
 import type { ModuleClass, ProviderPlan, Token } from "../types/core.js";
 
 type ScopedDependency = (token: Token, value: unknown, owners: ReadonlySet<ModuleClass>) => unknown;
-
-function call(thunk: () => unknown) {
-  return Effect.suspend(() => {
-    try {
-      const value = thunk();
-      if (value instanceof Promise)
-        return Effect.tryPromise({ try: () => Promise.resolve(value), catch: (error) => error });
-      if (value !== null && (typeof value === "object" || typeof value === "function")) {
-        const then: unknown = Reflect.get(value, "then");
-        if (typeof then === "function") {
-          return Effect.tryPromise({
-            // Invoke the captured method asynchronously without reading its accessor again.
-            try: () =>
-              Promise.resolve().then(
-                () =>
-                  new Promise<unknown>((resolve, reject) => {
-                    Reflect.apply(then, value, [resolve, reject]);
-                  }),
-              ),
-            catch: (error) => error,
-          });
-        }
-      }
-      return Effect.succeed(value);
-    } catch (error) {
-      return Effect.fail(error);
-    }
-  });
-}
 
 function dependenciesFor(
   plan: ProviderPlan,
@@ -40,17 +13,31 @@ function dependenciesFor(
   return Effect.gen(function* () {
     const dependencies: unknown[] = [];
     for (const token of plan.dependencies) {
-      const key = keys.get(token);
+      const key = keys.get(token) ?? (Context.isKey(token) ? token : undefined);
       if (!key) return yield* Effect.die(new Error("Missing dependency key"));
-      const value = yield* Effect.service(key);
+      const value = yield* Effect.contextWith((context: Context.Context<never>) =>
+        Effect.sync(() => Context.getUnsafe(context, key)),
+      );
       dependencies.push(plan.owners ? scopedDependency(token, value, plan.owners) : value);
     }
     return dependencies;
   });
 }
 
-function acquireProvider(plan: ProviderPlan, dependencies: unknown[]) {
+function acquireProvider(plan: ProviderPlan, dependencies: unknown[], memo: Layer.MemoMap) {
   const { provider } = plan;
+  if (provider.useLayer)
+    return Effect.gen(function* () {
+      const environment = yield* Effect.context<never>();
+      const context = yield* Layer.buildWithMemoMap(
+        provider.useLayer,
+        memo,
+        yield* Effect.scope,
+      ).pipe(Effect.provideContext(Context.makeUnsafe<unknown>(environment.mapUnsafe)));
+      // Layer builds include their memo map, not just exported services.
+      const services = Context.omit(Layer.CurrentMemoMap)(context);
+      return Context.makeUnsafe<never>(services.mapUnsafe);
+    });
   if (provider.useEffect) {
     return Effect.flatMap(
       call(() => Reflect.apply(provider.useEffect, undefined, dependencies)),
@@ -73,23 +60,20 @@ function acquireProvider(plan: ProviderPlan, dependencies: unknown[]) {
 
 function disposeProvider(plan: ProviderPlan, value: unknown) {
   const { provider } = plan;
-  const output = call(() => {
-    if (provider.dispose) return provider.dispose(value);
-    if (
-      !("useValue" in provider) &&
-      plan.module &&
-      value &&
-      typeof value === "object" &&
-      "dispose" in value
-    ) {
-      if (typeof value.dispose !== "function") throw new Error("Module.dispose must be a method");
-      return value.dispose();
-    }
-  });
   return Effect.orDie(
-    Effect.flatMap(output, (value) =>
-      Effect.isEffect(value) ? (value as Effect.Effect<unknown, unknown>) : Effect.succeed(value),
-    ),
+    invoke((): unknown => {
+      if (provider.dispose) return provider.dispose(value);
+      if (
+        !("useValue" in provider) &&
+        plan.module &&
+        value &&
+        typeof value === "object" &&
+        "dispose" in value
+      ) {
+        if (typeof value.dispose !== "function") throw new Error("Module.dispose must be a method");
+        return value.dispose();
+      }
+    }),
   );
 }
 
@@ -98,9 +82,10 @@ export function providerLayer(
   key: Context.Key<never, unknown>,
   keys: ReadonlyMap<Token, Context.Key<never, unknown>>,
   scopedDependency: ScopedDependency,
+  memo: Layer.MemoMap,
 ): Layer.Layer<never, unknown> {
   const acquire = Effect.flatMap(dependenciesFor(plan, keys, scopedDependency), (dependencies) =>
-    acquireProvider(plan, dependencies),
+    acquireProvider(plan, dependencies, memo),
   );
   return Layer.effect(
     key,

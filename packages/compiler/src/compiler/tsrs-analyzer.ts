@@ -108,6 +108,7 @@ function collectExports(
         "Module",
         "UseModule",
         "UseProvider",
+        "UseLayer",
         "UseLogger",
         "ProviderModule",
         "On",
@@ -285,6 +286,7 @@ class InjectionDiscovery {
         kind === "Module" ||
         kind === "UseModule" ||
         kind === "UseProvider" ||
+        kind === "UseLayer" ||
         kind === "UseLogger"
       ) {
         this.#modules.add(node);
@@ -335,7 +337,7 @@ class InjectionDiscovery {
     if (this.#composerCall(node)) this.#module(first);
     if (kind === "UseModule" && this.#marker(first) === "ProviderModule" && node.arguments[1])
       this.#providers(node.arguments[1]);
-    if (kind === "UseProvider") this.#providerCall(node);
+    if (kind === "UseProvider" || kind === "UseLayer") this.#providerCall(node);
   }
 
   discover(sources: readonly SourceFile[]): void {

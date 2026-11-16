@@ -46,12 +46,47 @@ class GreetCommand {
 }
 ```
 
-Execution callbacks may return a value, Promise, Effect or Promise-of-Effect.
+Execution callbacks may return a value, Promise, Effect, sync generator or async
+generator, including generators/Effects returned through a Promise.
 They run sequentially after all modules are ready. Work completion ends the app;
 a long-lived capability contributes work that stays pending until stopped or
 interrupted. Its scoped providers release listeners/connections on shutdown.
 There is no implicit server, keepAlive switch, or invocation of a module's run
 method. A module graph with no execution work starts and then shuts down.
+
+## Generator-style classes
+
+Generator methods are optional class ergonomics, not a different bootstrap API:
+
+```ts
+class GreetCommand {
+  constructor(private readonly greetings: GreetingService) {}
+
+  *execute() {
+    const message = this.greetings.execute("Ada");
+    yield* Effect.logInfo(message);
+    return;
+  }
+}
+
+const program = createApplication(AppModule, config);
+```
+
+The same adaptation applies to module hooks, event handlers/middleware and
+disposal methods, including `async *` methods. Constructor injection and `this`
+are preserved. Yielded Effects execute in the caller's fiber/context, without
+an internal `Effect.runPromise`. Native Effect methods and ordinary sync/async
+methods remain valid alongside generator methods.
+
+Use `yield*` to compose native Effects, registered service keys available in the
+execution context, or nested generator methods. Outside framework dispatch,
+`invoke(() => instance.execute())` from `@effex/core` supplies the same adapter
+as an ordinary composable Effect; manual Effect composition remains available.
+
+Generator `finally` cleanup is attempted on failure and interruption, preserving
+execution and cleanup failures. Awaiting a non-cancellable Promise inside an
+async generator can delay iterator closing and shutdown until that Promise settles.
+Prefer Effect-scoped resources for cleanup guarantees.
 
 ## Caller-owned configuration
 
@@ -71,6 +106,18 @@ application, allowing hosts to opt into Effect Config or platform-based loading
 without changing bootstrap shape. Imported-module options belong to UseModule,
 not the bootstrap options.
 
+For example, the caller can load settings using native Effect configuration:
+
+```ts
+const options = Effect.gen(function* () {
+  return { config: { name: yield* Config.string("APP_NAME") } };
+});
+const program = createApplication(AppModule, options);
+```
+
+`Config` and `Effect` above come from `effect`. Loading failures stay Effect
+failures; the application does not introduce a second configuration loader.
+
 App values are never merged with module values, automatically inserted, coerced
 or schema-validated. There is no schema/validator service or schema-extension
 mechanism. Modules requiring settings document the keys for the caller.
@@ -78,13 +125,18 @@ Plain objects/arrays are snapshotted and deeply frozen; opaque class instances
 and resource-like values retain identity and should not be used as mutable
 settings. Separate executions never share mutable plain configuration data.
 
-ConfigService is injectable by class for ordinary code, and by ConfigService.key
+SettingsService is injectable by class for ordinary code, and by SettingsService.key
 for optional native Effects. Its ordinary getters/methods are:
 
 - `app` / `getAppConfig()`: the immutable app snapshot.
 - `module` / `getModuleConfig()`: this module's separate registration-options array.
 
-Global modules (`@Module({ scope: "global" })`) receive the same app snapshot in
+`ConfigService` remains a compatibility export of the same class and service key.
+Native programs can consume `ApplicationConfig` directly without this façade.
+`ModuleInfo` likewise retains `ModuleContext` as a compatibility name, and
+`ApplicationHookContext` retains the `ApplicationContext` type.
+
+Global modules (`@Module({ visibility: "global" })`) receive the same app snapshot in
 their module-config view, not a merge of import options. The global declaration
 also grants application-wide provider visibility. Shared services with multiple
 owning modules fail explicitly if they request an ambiguous local config view.
@@ -95,11 +147,11 @@ Repeated module imports are allowed; a class is composed/initialized once and
 receives all registration options separately. It can combine options, create
 named resources, or reject combinations explicitly.
 
-ModuleContext is injectable during module initialization:
+ModuleInfo is injectable during module initialization:
 
 ```ts
-init(context: ApplicationContext) {
-  const module = context.get(ModuleContext);
+init(context: ApplicationHookContext) {
+  const module = context.get(ModuleInfo);
   const allImports = module.getRegistrations();
   for (const [importer, imports] of module.getRegistrationScopes()) {
     // This module may reject imports.length > 1 in an importer scope.
@@ -115,8 +167,8 @@ graph. The bootstrap root itself is not a UseModule import.
 
 ## Fixed infrastructure and swappable logging providers
 
-All built-in app-service DI bindings are fixed: DIContainer, ConfigService,
-ModuleContext, LoggingService, LifecycleRunner, MetadataRegistry, app settings
+All built-in app-service DI bindings are fixed: DIContainer, SettingsService,
+ModuleInfo, LoggingService, LifecycleRunner, MetadataRegistry, app settings
 and their Effect key aliases. Static or dynamic re-registration fails.
 DIContainer can still register ordinary providers, including explicit replacement
 of visible user-service bindings with `replace: true`. Already-acquired consumers

@@ -15,6 +15,11 @@ Inherit [package guidelines](../AGENTS.md) and
 
 - Native modules compose real `Context.Service` keys and Layers. `moduleLayer`
   must retain Layer outputs, inferred errors/requirements and shared memoization.
+- `UseLayer` normalizes provider declarations and native Effect Layers. Retain
+  `UseProvider` compatibility. Native service outputs obey module visibility,
+  acquire before ordinary providers and share the application memo map.
+- Prefer SettingsService, ModuleInfo, ApplicationHookContext, LifecycleState and
+  ModuleCoordinator in new public examples; legacy names retain their identities.
 - Native lifecycle stages are Effects, with `CurrentLifecycle` supplied per
   stage. `runLifecycle` must preserve original typed errors and full Causes.
 - A native module is ready before dependent Layers acquire. Startup stages share
@@ -84,5 +89,9 @@ Inherit [package guidelines](../AGENTS.md) and
 - Presence and undefined values are distinct. Singleton fields are not event-local state.
 - Native execution stays in the caller fiber/context. Promise continuations need
   explicit context/store arguments; do not add AsyncLocalStorage or a global fallback.
+- Normalize framework-invoked value, Promise, Effect and sync/async generator
+  results through `invoke`. Close suspended generators on failure/interruption,
+  preserve both execution and cleanup failures, and retain synchronous execution
+  where possible. Do not reinterpret generator/Effect values from `useFactory`.
 - Traces must not expose results or original errors. Preserve original failures
   for callers while emitting generic span failures.

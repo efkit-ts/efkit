@@ -1,11 +1,11 @@
-import { ConfigService, Module } from "@effex/core";
+import { SettingsService, Module } from "@effex/core";
 import { UseLogger } from "@effex/logger";
 import { Logger } from "effect";
 
-@Module({ scope: "global" })
+@Module({ visibility: "global" })
 @UseLogger({
-  inject: [ConfigService],
-  useFactory: (config: ConfigService) =>
+  inject: [SettingsService],
+  useFactory: (config: SettingsService) =>
     Logger.make(({ message, logLevel, date }) => {
       const settings = config.snapshot;
       const timestamp = settings.includeTimestamp === true ? `${date.toISOString()} ` : "";
