@@ -43,6 +43,12 @@ export default defineConfig([
   },
   {
     plugins: [tsrsTransform()],
+    input: "packages/http/src/index.ts",
+    output: { dir: "packages/http/dist", format: "esm", sourcemap: true, cleanDir: true },
+    external: (id) => !id.startsWith(".") && !id.startsWith("/") && !id.startsWith("packages/"),
+  },
+  {
+    plugins: [tsrsTransform()],
     input: "packages/platform-uws/src/index.ts",
     output: { dir: "packages/platform-uws/dist", format: "esm", sourcemap: true, cleanDir: true },
     external: (id) => !id.startsWith(".") && !id.startsWith("/") && !id.startsWith("packages/"),

@@ -20,6 +20,7 @@ const workspaceFiles: Record<string, string> = {
   "@effex/app/host": "packages/app/src/host.ts",
   "@effex/utils": "packages/utils/src/index.ts",
   "@effex/events": "packages/events/src/index.ts",
+  "@effex/http": "packages/http/src/index.ts",
   "@effex/logger": "packages/logger/src/index.ts",
 };
 
@@ -74,6 +75,266 @@ async function build(
 }
 
 describe("Effex compiler", () => {
+  it("compiles ordinary classes without running DI validation or importing a runtime helper", async () => {
+    await build(
+      `
+      interface Payload { name: string }
+      function Frozen(target: Function) { Object.freeze(target); }
+      @Frozen
+      class Message {
+        constructor(readonly payload: Payload, readonly attempts: number) {}
+      }
+      class Inherited extends Message {}
+      export function run() {
+        return new Inherited({ name: "Ada" }, 2).payload.name;
+      }
+      `,
+      async (exports) => {
+        if (typeof exports.run !== "function") throw new Error("Missing compiled entry");
+        expect(exports.run()).toBe("Ada");
+      },
+    );
+  });
+
+  it("constructs runtime-selected services declared by a custom capability without compiler hints", async () => {
+    await build(
+      `
+      import { Module, UseLayer, UseModule } from "@effex/core";
+      import { bootstrap } from "@effex/app/host";
+      import { Feature } from "./tokens.js";
+      class Users { name() { return "Ada"; } }
+      class First {
+        constructor(readonly users: Users) {}
+        read() { return this.users.name(); }
+      }
+      class Second {
+        constructor(readonly users: Users) {}
+        read() { return this.users.name() + "!"; }
+      }
+      @Feature()
+      @UseLayer(Users)
+      class CustomModule {
+        static configure(options: readonly { alternate: boolean }[]) {
+          const implementation = options[0]?.alternate ? Second : First;
+          return { provide: [{ token: First, useClass: implementation }] };
+        }
+      }
+      @Module()
+      @UseModule(CustomModule, { alternate: true })
+      class Root {}
+      export async function run() {
+        const app = await bootstrap(Root);
+        try { return app.get(First).read(); }
+        finally { await app.shutdown(); }
+      }
+      `,
+      async (exports) => {
+        if (typeof exports.run !== "function") throw new Error("Missing compiled entry");
+        expect(await exports.run()).toBe("Ada!");
+      },
+      `
+      import { Module } from "@effex/core";
+      export function Feature() {
+        const decorate = Module();
+        return (target: Parameters<typeof decorate>[0]) => decorate(target);
+      }
+      `,
+    );
+  });
+
+  it("lets a replacement class retain its own constructor facts", async () => {
+    await build(
+      `
+      import { Module, UseLayer } from "@effex/core";
+      import { bootstrap } from "@effex/app/host";
+      class Users { name() { return "Ada"; } }
+      function Replace() {
+        class Replacement {
+          constructor(readonly users: Users) {}
+        }
+        return () => Replacement;
+      }
+      @Replace()
+      class Service { declare readonly users: Users; }
+      @Module()
+      @UseLayer(Users)
+      @UseLayer(Service)
+      class Root {}
+      export async function run() {
+        const app = await bootstrap(Root);
+        try { return app.get(Service).users.name(); }
+        finally { await app.shutdown(); }
+      }
+      `,
+      async (exports) => {
+        if (typeof exports.run !== "function") throw new Error("Missing compiled entry");
+        expect(await exports.run()).toBe("Ada");
+      },
+    );
+  });
+
+  it("preserves constructor injection through transparent class replacements", async () => {
+    await build(
+      `
+      import { Module, UseLayer } from "@effex/core";
+      import { bootstrap } from "@effex/app/host";
+      import type { ServiceClass } from "@effex/core/contracts";
+      class Users { name() { return "Ada"; } }
+      function Wrap<T extends ServiceClass>(target: T) {
+        return class extends target {};
+      }
+      @Wrap
+      class Service {
+        constructor(readonly users: Users) {}
+      }
+      @Module()
+      @UseLayer(Users)
+      @UseLayer(Service)
+      class Root {}
+      export async function run() {
+        const app = await bootstrap(Root);
+        try { return app.get(Service).users.name(); }
+        finally { await app.shutdown(); }
+      }
+      `,
+      async (exports) => {
+        if (typeof exports.run !== "function") throw new Error("Missing compiled entry");
+        expect(await exports.run()).toBe("Ada");
+      },
+    );
+  });
+
+  it("allows explicit injection metadata to override inferred constructor diagnostics", async () => {
+    await build(
+      `
+      import { Module, UseLayer, createToken } from "@effex/core";
+      import { defineInjection } from "@effex/core/extension";
+      import { bootstrap } from "@effex/app/host";
+      const Value = createToken<string>("manual-value");
+      @defineInjection(() => [Value])
+      class Service {
+        constructor(readonly value: string) {}
+      }
+      @Module()
+      @UseLayer(Value, "explicit")
+      @UseLayer(Service)
+      class Root {}
+      export async function run() {
+        const app = await bootstrap(Root);
+        try { return app.get(Service).value; }
+        finally { await app.shutdown(); }
+      }
+      `,
+      async (exports) => {
+        if (typeof exports.run !== "function") throw new Error("Missing compiled entry");
+        expect(await exports.run()).toBe("explicit");
+      },
+    );
+  });
+
+  it("supports custom decorators and wrappers without compiler contracts", async () => {
+    await build(
+      `
+      import { Module, UseLayer, UseModule } from "@effex/core";
+      import { bootstrap } from "@effex/app/host";
+      import { EventBus, EventModule } from "@effex/events";
+      import { Direct, Forward, DirectEvent, ForwardEvent } from "./tokens.js";
+      class Users { name() { return "Ada"; } }
+      @Direct
+      class First {
+        constructor(readonly users: Users) {}
+        handle() { return this.users.name(); }
+      }
+      @Forward()
+      class Second {
+        constructor(readonly users: Users) {}
+        handle() { return this.users.name(); }
+      }
+      @Module()
+      @UseLayer(Users)
+      @UseModule(EventModule, { handlers: [First, Second] })
+      class Root {}
+      export async function run() {
+        const app = await bootstrap(Root);
+        try {
+          const bus = app.get(EventBus);
+          return [await bus.dispatch(new DirectEvent()), await bus.dispatch(new ForwardEvent())];
+        } finally {
+          await app.shutdown();
+        }
+      }
+      `,
+      async (exports) => {
+        if (typeof exports.run !== "function") throw new Error("Missing compiled entry");
+        expect(await exports.run()).toEqual(["Ada", "Ada"]);
+      },
+      `
+      import { On } from "@effex/events";
+      import type { Class, ServiceClass } from "@effex/core/contracts";
+      import type { EventHandler } from "@effex/events";
+      export class DirectEvent {}
+      export class ForwardEvent {}
+      function Listen(event: Class<object>): (target: ServiceClass<EventHandler>) => void {
+        return (target) => On(event)(target);
+      }
+      export const Direct = Listen(DirectEvent);
+      export function Forward() { return Listen(ForwardEvent); }
+      `,
+    );
+  });
+
+  it("infers constructor injection for HTTP On and all method decorators, including aliases", async () => {
+    const decorators = [
+      'Route({ method: "GET", path: "/user/:id" })',
+      'Read("/get")',
+      'Http.Post("/post")',
+      'Http.Put("/put")',
+      'Http.Patch("/patch")',
+      'Http.Delete("/delete")',
+      'Http.Head("/head")',
+      'Http.Options("/options")',
+      'Http.Trace("/trace")',
+      'Http.Query("/query")',
+    ];
+    const handlers = decorators.map((_, index) => `Handler${index}`);
+    await build(
+      `
+      import { Module, UseLayer, UseModule } from "@effex/core";
+      import { bootstrap } from "@effex/app/host";
+      import { EventModule } from "@effex/events";
+      import { On as Route, Get as Read } from "@effex/http";
+      import * as Http from "@effex/http";
+      class Users { name() { return "Ada"; } }
+      ${decorators
+        .map(
+          (decorator, index) => `
+          @${decorator}
+          class Handler${index} {
+            constructor(readonly users: Users) {}
+            handle() { return this.users.name(); }
+          }`,
+        )
+        .join("\n")}
+      @Module()
+      @UseLayer(Users)
+      @UseModule(EventModule, { handlers: [${handlers.join(", ")}] })
+      class Root {}
+      export async function run() {
+        const app = await bootstrap(Root);
+        try {
+          return [${handlers.map((handler) => `app.get(${handler}).handle()`).join(", ")}];
+        } finally {
+          await app.shutdown();
+        }
+      }
+      `,
+      async (exports) => {
+        if (typeof exports.run !== "function") throw new Error("Missing compiled entry");
+        expect(await exports.run()).toEqual(decorators.map(() => "Ada"));
+      },
+    );
+  });
+
   it.each([false, true])(
     "wires async=%s generator class methods with direct createApplication bootstrap",
     async (asynchronous) => {
@@ -654,18 +915,22 @@ class Root {}
   ])(
     "rejects erased injection tokens with actionable diagnostics",
     async (declaration, type, message) => {
-      await expect(
-        build(
-          `
-        import { UseModule, ProviderModule } from "@effex/core";
+      await build(
+        `
+        import { Module, UseModule, ProviderModule } from "@effex/core";
+        import { bootstrap } from "@effex/app/host";
         ${declaration}
         class Service { constructor(readonly dependency: ${type}) {} }
+        @Module()
         @UseModule(ProviderModule, { provide: [{ token: Service, service: Service }] })
         export class Root {}
+        export async function run() { return bootstrap(Root); }
         `,
-          async () => {},
-        ),
-      ).rejects.toThrow(message);
+        async (exports) => {
+          if (typeof exports.run !== "function") throw new Error("Missing compiled entry");
+          await expect(exports.run()).rejects.toThrow(message);
+        },
+      );
     },
   );
 

@@ -7,25 +7,19 @@ Inherit [package guidelines](../AGENTS.md) and
   do not introduce legacy decorators or reflection-based DI.
 - Run inference before transforms erase types. Generate lazy token references
   and constructor factories; runtime graph validation remains authoritative.
-- Analyze module declarations, `@UseLayer` provider inputs, statically referenced roots/imports, `@On`
-  handlers, `@UseMiddleware` classes and class providers from declarations/static
-  configure contributions.
-  Preserve `@UseProvider` discovery as a compatibility entrypoint. Native Layer
-  values are composed at runtime, not mistaken for injectable classes.
-- Resolve symbols and aliases, not just matching identifier text. Reuse module
-  export discovery within a configured project.
-- createApplication roots are marked module classes. Direct Effect programs use
-  createProgram and must not be discovered as class-root modules.
-- UseLogger is UseModule composition and must mark its owning class for
-  constructor discovery, while logger factories remain explicit factories.
+- Analyze class constructors independently of decorator, API and package names.
+  Emit immutable class-local constructor facts without importing runtime helpers.
+  Runtime module contributions alone decide which classes become services.
+- Resolve constructor token symbols and aliases, not matching identifier text.
+  Do not rediscover module graphs, provider declarations or capability semantics.
 - Constructor tokens must be class/abstract-class values imported as values.
   Erased interfaces, type-only imports, unions, generics and rest parameters
   require explicit factories rather than inferred constructor injection.
-- Name injectable classes. Inherited constructors require an explicit supported
-  constructor or a factory.
-- Factory/value bindings bypass inference; ordinary event payload constructors
-  are not injectable services.
-- Dynamic class selection requires explicit injection metadata or factories.
+- Inherited constructors require an explicit supported constructor or a factory.
+- Defer unsupported-constructor diagnostics until provider planning. Unregistered
+  DTOs and event payloads must remain usable; factory/value bindings bypass
+  inferred construction. Explicit injection declarations override inferred facts.
+- Dynamic selection works for classes whose defining source has been compiled.
 - Preserve source positions, original code and source maps when applying edits.
 - `tsrsTransform()` supports tests without inference. Published packages ship
   generated wiring; do not analyze node_modules or declaration files.

@@ -4,8 +4,10 @@ export interface CompilerOptions {
 
 export interface Injection {
   readonly position: number;
+  readonly outerPosition?: number;
   readonly name: string;
   readonly tokens: readonly string[];
+  readonly error?: string;
 }
 
 export interface SourceEdit {

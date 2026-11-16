@@ -72,6 +72,12 @@ importers:
       '@effex/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@effex/events':
+        specifier: workspace:*
+        version: link:../../packages/events
+      '@effex/http':
+        specifier: workspace:*
+        version: link:../../packages/http
       '@effex/platform-uws':
         specifier: workspace:*
         version: link:../../packages/platform-uws
@@ -133,6 +139,22 @@ importers:
       '@effex/core':
         specifier: workspace:*
         version: link:../core
+      effect:
+        specifier: 4.1.4
+        version: 4.1.4
+    devDependencies:
+      '@effex/app':
+        specifier: workspace:*
+        version: link:../app
+
+  packages/http:
+    dependencies:
+      '@effex/core':
+        specifier: workspace:*
+        version: link:../core
+      '@effex/events':
+        specifier: workspace:*
+        version: link:../events
       effect:
         specifier: 4.1.4
         version: 4.1.4

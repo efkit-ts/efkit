@@ -17,6 +17,7 @@ owns process exit or starts a default server.
 | `@effex/core`          | Module composition, fixed DI infrastructure, resource/lifecycle mechanisms and metadata |
 | `@effex/app`           | Scoped Effect application creation, startup/shutdown and platform layer composition     |
 | `@effex/events`        | Event handlers, method-stage middleware and event lifecycle definitions                 |
+| `@effex/http`          | Transport-independent HTTP module and class route decorators using event dispatch       |
 | `@effex/logger`        | Backend-independent Effect logger Layers and module/decorator composition               |
 | `@effex/platform-uws`  | Experimental scoped uWebSockets.js transport for Effect HTTP                            |
 | `@effex/compiler`      | tsrs constructor analysis, generated factories and TypeScript emission                  |
@@ -166,8 +167,10 @@ without changing core or the application host.
 
 ## Definition metadata
 
-Decorators and compiler-generated wiring write into core's typed `MetadataRegistry`.
-Capabilities define and interpret their own metadata categories.
+Decorators attach typed declarations to their class or method targets through
+core's metadata helpers. Importing a class does not enroll it in a global
+registry or make it a service. Capabilities define and interpret their own
+metadata categories during the application's configure stage.
 
 ```ts
 import { metadata } from "@effex/core/extension";
@@ -213,7 +216,7 @@ should receive that metadata.
 
 The implementation of generic decorator composition and target resolution lives
 in `@effex/utils`; core re-exports module-facing conveniences. Set/GetMetadata
-stay in core because they operate on its registry. Symbol-backed injection and
+stay in core because they operate on its declaration storage. Symbol-backed injection and
 metadata keys share `createToken<T>` from utils, also re-exported by core:
 
 ```ts
@@ -237,11 +240,18 @@ are materialized on reading and reused until the next addition.
 Module configuration receives that view as `graph.metadata`.
 
 `@effex/app` also provides an injectable `MetadataRegistry` per application.
-It starts as a shallow copy of the declarations at application creation; writes
-to one application's registry do not affect another application or the global
-declaration registry. Payloads themselves are not deep-copied. The composition
-graph uses its own snapshot, so later registry changes do not reconfigure modules,
-providers, middleware or events.
+It reads class-local declarations through a revision snapshot captured at
+application creation, without enumerating imported classes. Writes to that
+registry remain application-local. Class declarations retain their own revision
+history, so later decorator calls do not change an earlier application's view.
+Payloads themselves are not deep-copied. The composition graph uses its own
+snapshot, so later registry changes do not reconfigure modules, providers,
+middleware or events.
+
+The compiler emits immutable constructor facts on classes, not service
+registrations. Custom decorators need no compiler markers, package allowlists or
+known API names. Only runtime module contributions decide which classes become
+services. Explicit `defineInjection` declarations override inferred facts.
 
 The registry stores declarations and factories, never resolved application service
 instances. Scoped Effect acquisition resolves services once, and the runtime
@@ -621,24 +631,25 @@ export default defineConfig({
 });
 ```
 
-The compiler analyzes classes decorated with `@Module`, statically referenced root and imported module classes,
-`@On` handlers, middleware registered with `@UseMiddleware`, and class providers
-in `ProviderModule` declarations and module `static configure` contributions.
-It generates lazy token
-references and constructor factories, then tsrs lowers TypeScript/decorators.
-The plugin must run before transforms erase types.
+The compiler analyzes project class declarations independently of decorators,
+module imports and provider configuration. It emits immutable, class-local
+constructor descriptions containing lazy token references and construction
+factories, without importing an Effex runtime helper. tsrs then lowers
+TypeScript/decorators. The plugin must run before transforms erase types.
 
 Constructor tokens must be classes or abstract classes imported as values.
-Interfaces, type-only imports, unions, generics, rest parameters, unnamed classes
-and inherited constructors require explicit factories or explicit constructors.
-Factory/value bindings bypass inference. Ordinary event data constructors are
-not treated as services. Runtime graph validation remains authoritative.
+Interfaces, type-only imports, unions, generics, rest parameters and inherited
+constructors require explicit factories or explicit constructors. Unsupported
+inference is reported during provider planning, before resource acquisition,
+only if that class is registered for construction. Ordinary DTOs and event
+payloads may still have arbitrary constructors. Factory/value bindings bypass
+inferred construction; explicit injection declarations remain supported.
 
 `tsrsTransform()` is available for library tests without injection inference.
 Published packages ship generated wiring; consumers do not analyze `node_modules`.
-Root modules and middleware must be statically identifiable at their registration
-sites for constructor inference; dynamically selected classes need explicit
-injection metadata or factory bindings.
+Runtime-selected classes work when their defining source has been compiled.
+New capability modules, decorator wrappers and registration helpers require no
+compiler changes.
 
 ## Effect hosts
 
@@ -649,5 +660,6 @@ Host completion, failure or interruption triggers application shutdown.
 is the advanced scoped acquisition API. Ordinary module/service code may stay
 synchronous or Promise-based.
 
-HTTP and `@effex/platform-uwebsocket` remain deferred. A future adapter supplies
-transport; HTTP requests will enter the same event model.
+[`@effex/http`](./packages/http/README.md) supplies HTTP contexts and route
+decorators over the same event lifecycle. The host chooses a transport such as
+[`@effex/platform-uws`](./packages/platform-uws/README.md).

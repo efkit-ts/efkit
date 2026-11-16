@@ -1,9 +1,50 @@
 import { describe, expect, it } from "vitest";
 import { GetMetadata, SetMetadata, applyDecorators } from "../src/index.js";
 import { metadata } from "../src/extension.js";
-import type { MetadataKey } from "../src/index.js";
+import type { MetadataKey, MetadataRegistry } from "../src/index.js";
 
 describe("metadata decorator utilities", () => {
+  it("keeps declarations on their own targets and snapshots late additions per application", () => {
+    const Value: MetadataKey<string | undefined> = Symbol("class-value");
+    const Many: MetadataKey<readonly string[]> = Symbol("class-many");
+    class Base {}
+    class Derived extends Base {}
+    SetMetadata(Value, undefined)(Base);
+    metadata.add(Many, Base, "first");
+    const declarations: MetadataRegistry = metadata;
+    const original = declarations.fork();
+    const snapshot = original.snapshot();
+    metadata.add(Many, Base, "later");
+    SetMetadata(Value, "derived")(Derived);
+    original.add(Many, Base, "local");
+    expect(snapshot.has(Value, Base)).toBe(true);
+    expect(snapshot.get(Value, Base)).toBeUndefined();
+    expect(snapshot.has(Value, Derived)).toBe(false);
+    expect(original.get(Many, Base)).toEqual(["first", "local"]);
+    expect(snapshot.get(Many, Base)).toEqual(["first"]);
+    expect(metadata.get(Many, Base)).toEqual(["first", "later"]);
+    expect(metadata.get(Value, Derived)).toBe("derived");
+    expect(original.has(Value, Derived)).toBe(false);
+    expect(Object.getOwnPropertySymbols(Base).length).toBeGreaterThan(0);
+    expect(Object.getOwnPropertySymbols(Derived).length).toBeGreaterThan(0);
+  });
+
+  it("retains symbol-target declarations and immutable constructor facts without inheriting them", () => {
+    const Value: MetadataKey<string> = Symbol("symbol-value");
+    const target = Symbol("target");
+    const before = metadata.snapshot();
+    metadata.set(Value, target, "symbol");
+    expect(before.has(Value, target)).toBe(false);
+    expect(metadata.fork().get(Value, target)).toBe("symbol");
+    const Facts: MetadataKey<{ readonly value: string }> = Symbol("immutable-facts");
+    class Base {}
+    class Derived extends Base {}
+    const facts = Object.freeze({ value: "definition" });
+    Object.defineProperty(Base, Facts, { value: facts });
+    expect(metadata.fork().get(Facts, Base)).toBe(facts);
+    expect(metadata.has(Facts, Derived)).toBe(false);
+  });
+
   it("supports shorthand class decorators and typed callback reads", () => {
     const Flag: MetadataKey<boolean> = Symbol("flag");
     const NewDecorator = (value: boolean) => SetMetadata(Flag, value);

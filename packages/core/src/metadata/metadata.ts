@@ -1,3 +1,3 @@
-import { MetadataRegistry } from "../services/metadata-registry.js";
+import { DeclarationMetadata } from "./declarations.js";
 
-export const metadata = new MetadataRegistry();
+export const metadata = new DeclarationMetadata();

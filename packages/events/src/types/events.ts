@@ -1,17 +1,18 @@
 import type {
-  Awaitable,
-  Class,
   LifecycleContext,
   LifecycleStage,
   ServiceClass,
+  InvocationResult,
 } from "@effex/core/contracts";
+
+export type EventKey = Function | symbol;
 
 export interface EventContext<E extends object = object> extends LifecycleContext {
   readonly event: E;
 }
 
 export interface EventHandler<E extends object = object> {
-  handle(context: EventContext<E>): Awaitable<unknown>;
+  handle(context: E extends EventContext ? E : EventContext<E>): InvocationResult<unknown>;
 }
 
 export type EventMiddleware = object;
@@ -50,7 +51,7 @@ export interface StageMethod {
 }
 
 export interface RouteDefinition {
-  readonly event: Class<object>;
+  readonly event: EventKey;
   readonly handler: HandlerClass;
   readonly before: readonly { readonly name: string; readonly methods: readonly StageMethod[] }[];
   readonly after: readonly { readonly name: string; readonly methods: readonly StageMethod[] }[];

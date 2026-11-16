@@ -78,7 +78,9 @@ Inherit [package guidelines](../AGENTS.md) and
 - Store metadata on class/method definitions, not resolved service instances.
 - Preserve standard/manual decorator equivalence, prototype lookup and rejection
   of fields/accessors/missing methods. Do not invoke property getters for target resolution.
-- `SetMetadata` and `GetMetadata` use core's registry. `GetMetadata` callbacks
+- `SetMetadata` and `GetMetadata` use core's class-local declaration storage.
+  Application registries read revision snapshots without enrolling imported
+  classes globally. `GetMetadata` callbacks
   are synchronous and receive undefined when a definition is absent.
 - Preserve left-to-right decorator replacement forwarding and original errors.
 - `set` rejects duplicates; `add` preserves append/prepend order. Returned

@@ -1,8 +1,8 @@
 import { LifecycleRunner } from "@effex/core/contracts";
 import { EventBus } from "../services/event-bus.js";
 import { eventMetadata } from "../metadata/metadata-keys.js";
+import { eventName } from "./event-name.js";
 import type {
-  Class,
   MetadataReader,
   ModuleContribution,
   ModuleClass,
@@ -18,6 +18,7 @@ import type {
   MiddlewareClass,
   RouteDefinition,
   StageMethod,
+  EventKey,
 } from "../types/events.js";
 
 function isHandler(value: unknown): value is EventHandler {
@@ -228,7 +229,7 @@ function routeDescriptors(
   const { global, local } = scopes;
   const { addService, methodsByMiddleware, methods } = catalog;
   const descriptors: RouteDefinition[] = [];
-  const registered = new Set<Class<object>>();
+  const registered = new Set<EventKey>();
   const globalBefore = selectStages(lifecycle.before, [...global], methodsByMiddleware);
   const globalAfter = selectStages(lifecycle.after, [...global], methodsByMiddleware);
   const moduleStages = new Map(
@@ -243,7 +244,7 @@ function routeDescriptors(
   for (const [handler, owner] of handlers) {
     const event = metadata.get(eventMetadata.event, handler);
     if (!event) throw new Error(`${handler.name} is missing @On`);
-    if (registered.has(event)) throw new Error(`Multiple handlers for ${event.name}`);
+    if (registered.has(event)) throw new Error(`Multiple handlers for ${eventName(event)}`);
     registered.add(event);
     addService(handler, owner);
     const attached = handlerMiddleware(handler, owner, metadata, scopes, methods);

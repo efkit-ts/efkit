@@ -6,12 +6,41 @@ import type {
   ModuleContribution,
   ModuleGraph,
 } from "@effex/core/contracts";
-import type { EventModuleOptions } from "./types/events.js";
+import type { EventModuleOptions, HandlerClass } from "./types/events.js";
+
+function isHandlerClass(value: unknown): value is HandlerClass {
+  return typeof value === "function";
+}
 
 @Module()
 export class EventModule {
-  static configure(options: readonly EventModuleOptions[], graph: ModuleGraph): ModuleContribution {
-    return configureEvents(options, graph, EventModule);
+  static configure(
+    options: readonly (EventModuleOptions | undefined)[],
+    graph: ModuleGraph,
+  ): ModuleContribution {
+    return configureEvents(
+      options.map((option) => option ?? {}),
+      graph,
+      EventModule,
+    );
+  }
+
+  static getHandlers(graph: ModuleGraph): readonly HandlerClass[] {
+    const handlers = new Set<HandlerClass>();
+    for (const use of graph.uses) {
+      if (use.module !== EventModule || use.options === undefined) continue;
+      const options = use.options;
+      if (typeof options !== "object" || options === null)
+        throw new TypeError("EventModule options must be an object");
+      if (!("handlers" in options) || options.handlers === undefined) continue;
+      if (!Array.isArray(options.handlers)) throw new TypeError("Event handlers must be an array");
+      const registered: readonly unknown[] = options.handlers;
+      for (const handler of registered) {
+        if (!isHandlerClass(handler)) throw new TypeError("Event handlers must be classes");
+        handlers.add(handler);
+      }
+    }
+    return [...handlers];
   }
 
   stop(context: ApplicationHookContext): void {

@@ -8,6 +8,7 @@ export type { LifecycleStore as EventStore } from "@effex/core/contracts";
 export type { LifecycleState as DispatchState } from "@effex/core/contracts";
 export type {
   EventContext,
+  EventKey,
   EventHandler,
   EventLifecycle,
   EventMiddleware,

@@ -1,9 +1,10 @@
 import { Module, UseModule } from "@effex/core";
-import { HttpModule } from "./infrastructure/http/http.module.js";
+import { HttpModule } from "@effex/http";
+import { EventModule } from "@effex/events";
 import { GreetingModule } from "./modules/greeting/greeting.module.js";
-import { GreetingRoutes } from "./modules/greeting/presentation/routes/greeting.routes.js";
 
 @Module()
 @UseModule(GreetingModule)
-@UseModule(HttpModule, { routes: GreetingRoutes })
+@UseModule(EventModule, {}, { shared: true })
+@UseModule(HttpModule)
 export class AppModule {}

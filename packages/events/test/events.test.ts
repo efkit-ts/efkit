@@ -5,10 +5,70 @@ import { Cause, Context, Effect, Exit, Tracer } from "effect";
 import { ProviderModule, UseModule } from "@effex/core";
 import { bootstrap } from "@effex/app/host";
 import { EventBus, EventModule, On, OnStage, UseMiddleware } from "../src/index.js";
-import type { EventContext, EventModuleOptions } from "../src/index.js";
+import type { EventContext, EventHandler, EventModuleOptions } from "../src/index.js";
 import type { InjectionToken } from "@effex/core";
 
 describe("event execution", () => {
+  it("shares extended contexts across middleware and isolates concurrent context dispatches", async () => {
+    const key = Symbol("custom-context");
+    const Identity = Symbol("request-identity");
+    interface CustomContext extends EventContext {
+      readonly label: string;
+    }
+    const contexts = new Map<string, CustomContext>();
+    @Middleware()
+    class Observe {
+      @OnStage("before")
+      before(context: CustomContext) {
+        contexts.set(context.label, context);
+        context.store.set(Identity, context.label);
+      }
+      @OnStage("after")
+      after(context: CustomContext) {
+        expect(context).toBe(contexts.get(context.label));
+        context.result = `${String(context.result)}!`;
+      }
+    }
+    @On(key)
+    @UseMiddleware(Observe)
+    class Handler implements EventHandler<CustomContext> {
+      handle(context: CustomContext) {
+        return Effect.gen(function* () {
+          expect(context).toBe(contexts.get(context.label));
+          yield* Effect.yieldNow;
+          return context.store.get(Identity);
+        });
+      }
+    }
+    @Module()
+    @UseModule(EventModule, {
+      handlers: [Handler],
+      lifecycle: { before: ["before"], after: ["after"] },
+    })
+    class Root {}
+    const app = await bootstrap(Root);
+    try {
+      const bus = app.get(EventBus);
+      const results = await Effect.runPromise(
+        Effect.all(
+          ["first", "second"].map((label) =>
+            bus.dispatchContextEffect(key, (store): CustomContext => ({
+              event: {},
+              store,
+              result: undefined,
+              label,
+            })),
+          ),
+          { concurrency: "unbounded" },
+        ),
+      );
+      expect(results).toEqual(["first!", "second!"]);
+      expect(contexts.get("first")?.store).not.toBe(contexts.get("second")?.store);
+    } finally {
+      await app.shutdown();
+    }
+  });
+
   it("rejects attached middleware that is not explicitly marked", async () => {
     class Unmarked {
       @OnStage("guard") check() {}

@@ -84,7 +84,8 @@ or a demonstrated performance improvement over Node HTTP.
 
 ## Not included yet
 
-WebSocket upgrades/native pub-sub, TLS, graceful drain deadlines, HTTP decorators,
-a packaged Effex HTTP capability and backend comparison benchmarks are separate work.
+WebSocket upgrades/native pub-sub, TLS, graceful drain deadlines and backend
+comparison benchmarks are separate work. HTTP decorators and module composition
+are available separately in [`@effex/http`](../http/README.md).
 Upgrade attempts fail explicitly through Effect's request error channel.
 No HTTP service, process policy or default listener is added to Effex core.

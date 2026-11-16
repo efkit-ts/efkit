@@ -1,7 +1,9 @@
 import { LifecycleRunner } from "@effex/core/contracts";
 import { traceEffect } from "@effex/core/runtime";
 import { Cause, Effect, Exit } from "effect";
-import type { EventContext, Route } from "../types/events.js";
+import { eventName } from "../events/event-name.js";
+import type { LifecycleStore } from "@effex/core/contracts";
+import type { EventContext, EventKey, Route } from "../types/events.js";
 
 interface PendingDispatch {
   completion?: Promise<PromiseSettledResult<unknown>>;
@@ -13,7 +15,7 @@ export class EventBus {
   #closed = false;
 
   constructor(
-    private readonly routes: ReadonlyMap<Function, Route>,
+    private readonly routes: ReadonlyMap<EventKey, Route>,
     private readonly runner: LifecycleRunner,
   ) {}
 
@@ -22,13 +24,24 @@ export class EventBus {
   }
 
   dispatchEffect(event: object): Effect.Effect<unknown, unknown> {
+    return this.dispatchContextEffect(event.constructor, (store) => ({
+      event,
+      store,
+      result: undefined,
+    }));
+  }
+
+  dispatchContextEffect<C extends EventContext>(
+    event: EventKey,
+    context: (store: LifecycleStore) => C,
+  ): Effect.Effect<unknown, unknown> {
     return traceEffect(
       Effect.acquireUseRelease(
         Effect.try({
           try: () => {
             if (this.#closed) throw new Error("EventBus is shut down");
-            const route = this.routes.get(event.constructor);
-            if (!route) throw new Error(`No handler registered for ${event.constructor.name}`);
+            const route = this.routes.get(event);
+            if (!route) throw new Error(`No handler registered for ${eventName(event)}`);
             const pending: PendingDispatch = {};
             this.#pending.add(pending);
             return { route, pending };
@@ -36,9 +49,9 @@ export class EventBus {
           catch: (error) => error,
         }),
         ({ route }) =>
-          this.runner.runEffect<EventContext>({
-            name: `event:${event.constructor.name}`,
-            context: (store) => ({ event, store, result: undefined }),
+          this.runner.runEffect<C>({
+            name: `event:${eventName(event)}`,
+            context,
             stages: [
               ...route.before,
               {
