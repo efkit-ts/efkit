@@ -12,6 +12,10 @@ Inherit [package guidelines](../AGENTS.md) and
   configure contributions.
 - Resolve symbols and aliases, not just matching identifier text. Reuse module
   export discovery within a configured project.
+- createApplication roots are marked module classes. Direct Effect programs use
+  createProgram and must not be discovered as class-root modules.
+- UseLogger is UseModule composition and must mark its owning class for
+  constructor discovery, while logger factories remain explicit factories.
 - Constructor tokens must be class/abstract-class values imported as values.
   Erased interfaces, type-only imports, unions, generics and rest parameters
   require explicit factories rather than inferred constructor injection.

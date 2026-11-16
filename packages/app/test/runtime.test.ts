@@ -9,8 +9,8 @@ import {
   UseProvider,
   createToken,
 } from "@effex/core";
-import { bootstrap } from "../src/index.js";
-import { application } from "../src/effect.js";
+import { bootstrap } from "../src/host.js";
+import { createModuleApplication as application } from "../src/effect.js";
 import { defineInjection } from "@effex/core/extension";
 import type { ApplicationContext, InjectionToken } from "@effex/core";
 import type { Provider } from "@effex/core/contracts";
@@ -25,6 +25,7 @@ describe("application composition", () => {
       { token: Service, useClass: 1 },
     ];
     for (const provider of providers) {
+      @Module()
       class Root {}
       UseModule(ProviderModule, { provide: [provider] })(Root);
       await expect(bootstrap(Root)).rejects.toBeInstanceOf(TypeError);
@@ -46,6 +47,8 @@ describe("application composition", () => {
           }
         },
     );
+    for (const module of contributors) Module()(module);
+    @Module()
     class Root {}
     for (const module of contributors) UseModule(module)(Root);
     const app = await bootstrap(Root);
@@ -53,11 +56,13 @@ describe("application composition", () => {
     expect(new Set(instances).size).toBe(1);
     expect(app.get(SharedService)).toBe(instances[0]);
     await app.shutdown();
+    @Module()
     class Outsider {
       init(context: ApplicationContext) {
         context.get(SharedService);
       }
     }
+    @Module()
     class InvalidRoot {}
     UseModule(Outsider)(InvalidRoot);
     for (const module of contributors) UseModule(module)(InvalidRoot);
@@ -83,6 +88,7 @@ describe("application composition", () => {
         },
       },
     );
+    @Module()
     @UseProvider({ token: Value, useFactory: () => thenable })
     class Root {
       init(context: { get<T>(token: InjectionToken<T>): T }) {
@@ -98,6 +104,7 @@ describe("application composition", () => {
   it("keeps deferred DI resolutions lazy through startup and checks closure on reuse", async () => {
     const Value = createToken<string>("deferred-value");
     const Lookup = createToken<Effect.Effect<string, unknown>>("deferred-lookup");
+    @Module()
     @UseProvider(Value, "value")
     @UseProvider({
       token: Lookup,
@@ -119,6 +126,7 @@ describe("application composition", () => {
     const Value = createToken<string>("shared-module-value");
     const instances: object[] = [];
     let starts = 0;
+    @Module()
     @UseProvider(Value, "database")
     class Database {
       init() {
@@ -139,6 +147,7 @@ describe("application composition", () => {
         instances.push({ value: context.get(Value) });
       }
     }
+    @Module()
     @UseModule(First)
     @UseModule(Second)
     @UseModule(Database, { global: true })
@@ -151,6 +160,7 @@ describe("application composition", () => {
 
   it("does not import a module merely because it is required", async () => {
     let acquired = false;
+    @Module()
     @UseProvider({
       token: Symbol("unimported"),
       useFactory: () => {
@@ -160,6 +170,7 @@ describe("application composition", () => {
     class Database {}
     @Module({ deps: [Database] })
     class Feature {}
+    @Module()
     @UseModule(Feature)
     class Root {}
     await expect(bootstrap(Root)).rejects.toThrow("Feature requires inaccessible module: Database");
@@ -170,6 +181,7 @@ describe("application composition", () => {
     const Connection = createToken<string>("configured-connection");
     const seen: string[][] = [];
     let acquisitions = 0;
+    @Module()
     class Database {
       static configure(options: readonly { url: string }[]) {
         seen.push(options.map((option) => option.url));
@@ -189,10 +201,13 @@ describe("application composition", () => {
         };
       }
     }
+    @Module()
     @UseModule(Database, { url: "one" })
     class First {}
+    @Module()
     @UseModule(Database, { url: "one" })
     class Second {}
+    @Module()
     @UseModule(First)
     @UseModule(Second)
     class Root {}
@@ -201,8 +216,10 @@ describe("application composition", () => {
     expect(acquisitions).toBe(1);
     await app.shutdown();
 
+    @Module()
     @UseModule(Database, { url: "two" })
     class Different {}
+    @Module()
     @UseModule(First)
     @UseModule(Different)
     class Conflicting {}
@@ -213,6 +230,7 @@ describe("application composition", () => {
   it("allows explicit shared and global module requirements and initializes dependencies first", async () => {
     const Data = createToken<string>("shared-data");
     const calls: string[] = [];
+    @Module()
     @UseProvider(Data, "database")
     class Database {
       init() {
@@ -227,6 +245,7 @@ describe("application composition", () => {
         calls.push("feature");
       }
     }
+    @Module()
     @UseModule(Feature)
     @UseModule(Database, { shared: true })
     class SharedRoot {}
@@ -235,12 +254,14 @@ describe("application composition", () => {
     expect(shared.get(Feature).data).toBe("database");
     await shared.shutdown();
 
+    @Module()
     @UseModule(Feature)
     @UseModule(Database, { global: true })
     class GlobalRoot {}
     const global = await bootstrap(GlobalRoot);
     await global.shutdown();
 
+    @Module()
     @UseModule(Feature)
     @UseModule(Database)
     class PrivateRoot {}
@@ -261,6 +282,7 @@ describe("application composition", () => {
     class First {}
     @Module({ deps: () => [First] })
     class Second {}
+    @Module()
     @UseModule(First, { shared: true })
     @UseModule(Second, { shared: true })
     class Root {}
@@ -272,10 +294,13 @@ describe("application composition", () => {
     const Secret = createToken<string>("private-secret");
     const Consumer = createToken<string>("consumer");
     let acquired = false;
+    @Module()
     @UseProvider(Secret, "secret")
     class Private {}
+    @Module()
     @UseModule(Private)
     class Parent {}
+    @Module()
     @UseProvider({
       token: Consumer,
       inject: [Secret],
@@ -285,6 +310,7 @@ describe("application composition", () => {
       },
     })
     class Sibling {}
+    @Module()
     @UseModule(Parent)
     @UseModule(Sibling)
     class Root {}
@@ -293,9 +319,12 @@ describe("application composition", () => {
   });
 
   it("does not re-export a module's private imports to its parent", async () => {
+    @Module()
     class Database {}
+    @Module()
     @UseModule(Database)
     class Feature {}
+    @Module()
     @defineInjection(() => [Database])
     @UseModule(Feature)
     class Root {
@@ -305,14 +334,18 @@ describe("application composition", () => {
   });
 
   it("does not grant a shared dependency through only one of several parents", async () => {
+    @Module()
     class Database {}
     @Module({ deps: [Database] })
     class Feature {}
+    @Module()
     @UseModule(Feature)
     @UseModule(Database, { shared: true })
     class First {}
+    @Module()
     @UseModule(Feature)
     class Second {}
+    @Module()
     @UseModule(First)
     @UseModule(Second)
     class Root {}
@@ -321,15 +354,19 @@ describe("application composition", () => {
 
   it("checks module visibility when resolving services in hooks", async () => {
     const Secret = createToken<string>("hook-private");
+    @Module()
     @UseProvider(Secret, "secret")
     class Private {}
+    @Module()
     @UseModule(Private)
     class Parent {}
+    @Module()
     class Sibling {
       init(context: { get<T>(token: InjectionToken<T>): T }) {
         context.get(Secret);
       }
     }
+    @Module()
     @UseModule(Parent)
     @UseModule(Sibling)
     class Root {}
@@ -339,15 +376,18 @@ describe("application composition", () => {
   it("scopes injected containers and dynamic registrations to the owning module", async () => {
     const Secret = createToken<string>("private-secret");
     const Dynamic = createToken<string>("private-dynamic");
+    @Module()
     @defineInjection(() => [DIContainer])
     class First {
       constructor(readonly container: DIContainer) {}
     }
+    @Module()
     @UseProvider(Secret, "secret")
     @defineInjection(() => [DIContainer])
     class Second {
       constructor(readonly container: DIContainer) {}
     }
+    @Module()
     @UseModule(First)
     @UseModule(Second)
     @UseModule(ProviderModule, undefined, { global: true })
@@ -381,6 +421,7 @@ describe("application composition", () => {
     const Label = createToken<string>("label");
     const target = {};
     const calls: string[] = [];
+    @Module()
     @defineInjection(() => [DIContainer, MetadataRegistry])
     @UseModule(ProviderModule)
     class Root {
@@ -421,6 +462,7 @@ describe("application composition", () => {
     const Resource = createToken<string>("dynamic-resource");
     const calls: string[] = [];
     const failure = new Error("acquire failed");
+    @Module()
     @UseModule(ProviderModule)
     class Root {}
     const app = await bootstrap(Root);
@@ -454,6 +496,7 @@ describe("application composition", () => {
     const Value = createToken<string>("isolated-value");
     const Label = createToken<string>("isolated-label");
     const target = {};
+    @Module()
     @UseModule(ProviderModule)
     class Root {}
     const first = await bootstrap(Root);
@@ -481,8 +524,10 @@ describe("application composition", () => {
 
   it("injects the provider module's container into another module", async () => {
     const Value = createToken<string>("module-value");
+    @Module()
     @UseModule(ProviderModule)
     class Providers {}
+    @Module()
     @defineInjection(() => [DIContainer])
     class Consumer {
       constructor(readonly container: DIContainer) {}
@@ -490,6 +535,7 @@ describe("application composition", () => {
         return this.container.register({ token: Value, useValue: "registered" });
       }
     }
+    @Module()
     @UseModule(Providers)
     @UseModule(Consumer)
     @UseModule(ProviderModule, undefined, { shared: true })
@@ -512,6 +558,7 @@ describe("application composition", () => {
     const gate = new Promise<void>((resolve) => {
       finish = resolve;
     });
+    @Module()
     @UseModule(ProviderModule)
     class Root {}
     const app = await bootstrap(Root);
@@ -548,6 +595,7 @@ describe("application composition", () => {
     const Base = createToken<string>("dynamic-base");
     const Derived = createToken<string>("dynamic-derived");
     const calls: string[] = [];
+    @Module()
     @UseProvider(Base, "static")
     class Root {}
     const app = await bootstrap(Root);
@@ -592,6 +640,7 @@ describe("application composition", () => {
 
   it("reports an uninitialized container during static provider acquisition", async () => {
     const Value = createToken<string>("static-acquisition");
+    @Module()
     @UseModule(ProviderModule, {
       provide: [
         {
@@ -616,6 +665,7 @@ describe("application composition", () => {
       finish = resolve;
     });
     const calls: string[] = [];
+    @Module()
     @UseModule(ProviderModule)
     class Root {}
     const app = await bootstrap(Root);
@@ -669,6 +719,7 @@ describe("application composition", () => {
       constructor(readonly repository: Repository) {}
     }
     const calls: string[] = [];
+    @Module()
     @UseProvider({
       token: Repository,
       useClass: SqlRepository,
@@ -688,6 +739,7 @@ describe("application composition", () => {
 
   it("rejects class providers with conflicting binding kinds", async () => {
     class Service {}
+    @Module()
     class Root {}
     // @ts-expect-error A provider cannot specify both class binding names.
     UseProvider({ token: Service, useClass: Service, service: Service })(Root);
@@ -703,6 +755,7 @@ describe("application composition", () => {
     const Derived = createToken<string>("derived");
     const getValue = () => "not a factory";
     const calls: string[] = [];
+    @Module()
     @UseProvider(Value, "value")
     @UseProvider(FunctionValue, getValue)
     @UseProvider(Empty, undefined)
@@ -727,6 +780,7 @@ describe("application composition", () => {
 
   it("validates shorthand providers together with grouped providers", async () => {
     const Value = createToken<string>("value");
+    @Module()
     @UseProvider(Value, "one")
     @UseModule(ProviderModule, { provide: [{ token: Value, useValue: "two" }] })
     class Root {}
@@ -736,6 +790,7 @@ describe("application composition", () => {
   it("initializes shared dependencies once and releases dependents first", async () => {
     const calls: string[] = [];
     const Config: InjectionToken<string> = Symbol("Config");
+    @Module()
     class Database {
       constructor(readonly config: string) {}
     }
@@ -743,6 +798,7 @@ describe("application composition", () => {
     class Repository {
       constructor(readonly database: Database) {}
     }
+    @Module()
     @UseModule(ProviderModule, {
       provide: [
         { token: Config, useValue: "test" },
@@ -767,10 +823,13 @@ describe("application composition", () => {
       ],
     })
     class Shared {}
+    @Module()
     @UseModule(Shared)
     class Left {}
+    @Module()
     @UseModule(Shared)
     class Right {}
+    @Module()
     @UseModule(Left)
     @UseModule(Right)
     class Root {}
@@ -789,6 +848,7 @@ describe("application composition", () => {
   it("validates the full provider graph before acquiring any resources", async () => {
     let acquired = false;
     const Missing = Symbol("Missing");
+    @Module()
     @UseModule(ProviderModule, {
       provide: [
         {
@@ -807,6 +867,7 @@ describe("application composition", () => {
 
   it("cleans up acquired resources when initialization fails", async () => {
     const calls: string[] = [];
+    @Module()
     @UseModule(ProviderModule, {
       provide: [
         {
@@ -831,6 +892,7 @@ describe("application composition", () => {
 
   it("continues cleanup and reports disposal failures", async () => {
     const calls: string[] = [];
+    @Module()
     @UseModule(ProviderModule, {
       provide: [
         {
@@ -860,6 +922,7 @@ describe("application composition", () => {
   it("rejects duplicate providers and provider cycles", async () => {
     const First = Symbol("First");
     const Second = Symbol("Second");
+    @Module()
     @UseModule(ProviderModule, {
       provide: [
         { token: First, useValue: 1 },
@@ -868,6 +931,7 @@ describe("application composition", () => {
     })
     class Duplicate {}
     await expect(bootstrap(Duplicate)).rejects.toThrow("Duplicate provider");
+    @Module()
     @UseModule(ProviderModule, {
       provide: [
         { token: First, inject: [Second], useFactory: () => 1 },
@@ -881,11 +945,14 @@ describe("application composition", () => {
   });
 
   it("accepts plain modules and rejects cycles and missing generated metadata", async () => {
+    @Module()
     class Plain {}
     const app = await bootstrap(Plain);
     expect(app.get(Plain)).toBeInstanceOf(Plain);
     await app.shutdown();
+    @Module()
     class First {}
+    @Module()
     class Second {}
     UseModule(Second)(First);
     UseModule(First)(Second);
@@ -893,6 +960,7 @@ describe("application composition", () => {
     class Service {
       constructor(readonly dependency: string) {}
     }
+    @Module()
     @UseModule(ProviderModule, { provide: [{ token: Service, useClass: Service }] })
     class MissingMetadata {}
     await expect(bootstrap(MissingMetadata)).rejects.toThrow("no generated injection metadata");
@@ -901,6 +969,7 @@ describe("application composition", () => {
   it("isolates separate applications and preserves undefined value bindings", async () => {
     const Empty: InjectionToken<undefined> = Symbol("Empty");
     class Service {}
+    @Module()
     @UseModule(ProviderModule, {
       provide: [
         { token: Service, service: Service },
@@ -920,6 +989,7 @@ describe("application composition", () => {
 
   it("uses the caller's Effect scope and cleans up on success, failure and interruption", async () => {
     let releases = 0;
+    @Module()
     @UseModule(ProviderModule, {
       provide: [
         {
@@ -969,6 +1039,7 @@ describe("application composition", () => {
       calls.push("value executed");
       return "effect value";
     });
+    @Module()
     @UseModule(ProviderModule, {
       provide: [
         {
@@ -1006,6 +1077,7 @@ describe("application composition", () => {
   it("releases earlier Effect providers when a later Effect provider fails", async () => {
     const failure = new Error("effect acquisition failed");
     const calls: string[] = [];
+    @Module()
     @UseModule(ProviderModule, {
       provide: [
         {
@@ -1029,6 +1101,7 @@ describe("application composition", () => {
     let acquired = false;
     const First = Symbol("first");
     const Second = Symbol("second");
+    @Module()
     @UseModule(ProviderModule, {
       provide: [
         {

@@ -44,6 +44,9 @@ importers:
       '@effex/events':
         specifier: workspace:*
         version: link:../../packages/events
+      '@effex/logger':
+        specifier: workspace:*
+        version: link:../../packages/logger
       '@effex/utils':
         specifier: workspace:*
         version: link:../../packages/utils
@@ -101,6 +104,19 @@ importers:
         version: 4.1.4
 
   packages/events:
+    dependencies:
+      '@effex/core':
+        specifier: workspace:*
+        version: link:../core
+      effect:
+        specifier: 4.1.4
+        version: 4.1.4
+    devDependencies:
+      '@effex/app':
+        specifier: workspace:*
+        version: link:../app
+
+  packages/logger:
     dependencies:
       '@effex/core':
         specifier: workspace:*

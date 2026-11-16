@@ -13,8 +13,10 @@ Inherit [package guidelines](../AGENTS.md) and
 - Global middleware must be declared on a module. Reject global/local conflicts
   and multiple scopes for a handler; preserve supported repeat registrations.
 - Attachment scope controls applicability, not a new instance per dispatch.
-- Use `@UseMiddleware` and public instance `@OnStage` methods, not a class marker,
-  static methods, fields or accessors. Non-callable implementations use `TypeError`.
+- Require @Middleware on attached middleware. Read @OnStage only from marked
+  classes, including bases; unmarked base methods still shadow inherited names.
+  Stages must be public instance methods, not static methods, fields or accessors.
+  Non-callable implementations use TypeError. Modules require @Module.
 
 ## Order and reusable definitions
 

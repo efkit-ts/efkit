@@ -108,11 +108,15 @@ function collectExports(
         "Module",
         "UseModule",
         "UseProvider",
+        "UseLogger",
         "ProviderModule",
         "On",
         "UseMiddleware",
         "bootstrap",
         "createApplication",
+        "createModuleApplication",
+        "createApplicationHost",
+        "applicationLayer",
         "application",
       ].includes(symbol.name)
     )
@@ -137,8 +141,10 @@ function collectMarkers(sources: readonly SourceFile[], checker: Checker) {
     "@effex/core/contracts",
     "@effex/core/runtime",
     "@effex/events",
+    "@effex/logger",
     "@effex/app",
     "@effex/app/effect",
+    "@effex/app/host",
   ]);
   for (const source of sources) {
     for (const node of source.statements) {
@@ -205,6 +211,12 @@ class InjectionDiscovery {
     }
   }
 
+  #applicationRoot(node: Node): void {
+    // Effect service keys can be classes without being class-root modules.
+    const type = this.checker.getTypeAtLocation(node);
+    if (!this.checker.getPropertyOfType(type, "~effect/Effect")) this.#module(node);
+  }
+
   #middleware(node: Node, seen = new Set<Node>()): void {
     if (seen.has(node)) return;
     seen.add(node);
@@ -269,7 +281,12 @@ class InjectionDiscovery {
       if (!isDecorator(modifier) || !isCallExpression(modifier.expression)) continue;
       const kind = this.#marker(modifier.expression.expression);
       if (kind === "On") this.injected.add(node);
-      if (kind === "Module" || kind === "UseModule" || kind === "UseProvider") {
+      if (
+        kind === "Module" ||
+        kind === "UseModule" ||
+        kind === "UseProvider" ||
+        kind === "UseLogger"
+      ) {
         this.#modules.add(node);
         this.injected.add(node);
       }
@@ -308,10 +325,12 @@ class InjectionDiscovery {
     if (
       kind === "UseModule" ||
       kind === "bootstrap" ||
-      kind === "createApplication" ||
-      kind === "application"
+      kind === "createModuleApplication" ||
+      kind === "createApplicationHost" ||
+      kind === "applicationLayer"
     )
       this.#module(first);
+    if (kind === "createApplication" || kind === "application") this.#applicationRoot(first);
     if (kind === "UseMiddleware") for (const argument of node.arguments) this.#middleware(argument);
     if (this.#composerCall(node)) this.#module(first);
     if (kind === "UseModule" && this.#marker(first) === "ProviderModule" && node.arguments[1])

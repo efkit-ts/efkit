@@ -1,23 +1,26 @@
 # Effex
 
-A TypeScript application development toolkit, not an HTTP platform.
+A toolkit for constructing Effect applications, not a separate application
+runtime or HTTP platform.
 
-Core supplies module composition, DI, metadata and isolated lifecycle execution.
-`@effex/app` hosts an application on those mechanisms; modules do not import the
-app host. CLI applications, workers and future HTTP adapters use the same
-foundation. Core never owns process exit or starts a default server.
+Modules and ordinary classes are composed through decorators and DI. Internally,
+services are acquired through Effect Layers and the application is a runnable
+Effect. Core supplies module mechanisms and definition metadata. CLI applications, workers and platform
+adapters share Effect's dependency, resource and execution model. Core never
+owns process exit or starts a default server.
 
 ## Packages and boundaries
 
-| Package                | Responsibility                                                                               |
-| ---------------------- | -------------------------------------------------------------------------------------------- |
-| `@effex/utils`         | Framework-free typed tokens, decorator composition/reflection and shared types               |
-| `@effex/core`          | Module definitions/defaults, metadata, DI, resource scopes and isolated lifecycle mechanisms |
-| `@effex/app`           | Application creation/state, startup/shutdown orchestration and host integration              |
-| `@effex/events`        | Event handlers, method-stage middleware and event lifecycle definitions                      |
-| `@effex/compiler`      | tsrs constructor analysis, generated factories and TypeScript emission                       |
-| `@effex/oxlint-plugin` | Export structure and clean-architecture boundary enforcement                                 |
-| `@effex/config`        | Dev-only shared TypeScript and Oxlint app/module/tooling profiles                            |
+| Package                | Responsibility                                                                          |
+| ---------------------- | --------------------------------------------------------------------------------------- |
+| `@effex/utils`         | Framework-free typed tokens, decorator composition/reflection and shared types          |
+| `@effex/core`          | Module composition, fixed DI infrastructure, resource/lifecycle mechanisms and metadata |
+| `@effex/app`           | Scoped Effect application creation, startup/shutdown and platform layer composition     |
+| `@effex/events`        | Event handlers, method-stage middleware and event lifecycle definitions                 |
+| `@effex/logger`        | Backend-independent Effect logger Layers and module/decorator composition               |
+| `@effex/compiler`      | tsrs constructor analysis, generated factories and TypeScript emission                  |
+| `@effex/oxlint-plugin` | Export structure and clean-architecture boundary enforcement                            |
+| `@effex/config`        | Dev-only shared TypeScript and Oxlint app/module/tooling profiles                       |
 
 Repository architecture, dependency restrictions and contribution rules live in
 [AGENTS.md](./AGENTS.md), with scoped [package guidelines](./packages/AGENTS.md)
@@ -36,11 +39,11 @@ pnpm check
 pnpm example:cli Ada
 ```
 
-The CLI prints `Hello, Ada!`, then shuts down. Its
+The CLI logs `Hello, Ada!` through a custom Effect logger, then shuts down. Its
 [greeting module](./examples/cli/src/modules/greeting/greeting.module.ts)
-declares providers and events through `@UseModule`. The
+constructs a real Effect service Layer with validated configuration. The
 [app module](./examples/cli/src/app.ts) imports the greeting module, and the
-[entrypoint](./examples/cli/src/main.ts) creates, starts and uses the application.
+[entrypoint](./examples/cli/src/main.ts) composes and runs the scoped application.
 
 Tools: tsrs, Rolldown, Oxlint, Oxfmt and Vitest. Effect is pinned to 4.1.4.
 Standard decorators are lowered by tsrs; no legacy decorators or
@@ -52,131 +55,63 @@ Compiler/linter packages use `@effex/config/ts-config.tooling.json`.
 Oxlint exports include `@effex/config/oxlint` and `/oxlint/app`, `/oxlint/module`,
 `/oxlint/tooling`. JSON/config assets require no build.
 
-## Application lifecycle
+## Decorated Effect applications
+
+Modules, decorators, constructor injection and ordinary TypeScript services are
+the primary API. Effex translates declarations into Effect-backed DI and scoped
+execution; modules do not have to write Effect code.
 
 ```ts
 import { createApplication } from "@effex/app";
+import { Effect } from "effect";
+import { AppModule } from "./app.js";
+import { config } from "./config/application.js";
 
-const app = createApplication(ApplicationModule, {
-  config: { environment: "development" },
-  module: { url: "local" },
-});
-
-await app.start();
-try {
-  await app.get(GenerateReport).run();
-} finally {
-  await app.shutdown();
-}
+const program = createApplication(AppModule, config);
+await Effect.runPromise(program);
 ```
 
-`createApplication` snapshots metadata but acquires no resources. Its options only
-accept `config` for application-level values and `module` for the selected root's
-`static configure` contract. The root module above must declare a configuration
-shape accepting `url`; the `module` field is inferred from that contract and is
-unavailable for roots without one.
+Every module requires `@Module()`. Use `@UseModule` for imports, providers for
+services, and handlers/commands for business work. Module lifecycle hooks manage
+definitions, resource acquisition, readiness and cleanup—not application tasks.
 
-Declare imports with `@UseModule`, never an application `modules` list. Root
-configuration is passed only to that root's `configure` method, not to its imported
-modules. Their options belong to their `@UseModule` declarations. App-level
-`config` remains available to lifecycle hooks through `ApplicationContext.config`.
-Unknown application options and legacy module lists are rejected explicitly.
-`bootstrap` and the Effect integration accept the same typed option scopes.
+Capabilities contribute `executions` that dispatch their registered handlers
+after readiness. Their work determines lifetime; the app owns cleanup after
+completion, failure or interruption. The CLI has a small CLI capability and an
+ordinary constructor-injected greeting command. No mandatory run hook, keepAlive
+flag or manual outer scope is required.
 
-Startup phases are `configure`, `init`, `start`, `ready`. Configuration collects
-and validates the whole graph before provider acquisition. Dependencies initialize
-before dependents. Initialization acquires providers and invokes module `init`
-methods; activation and readiness follow.
+Bootstrap alone supplies app settings. Plain objects/arrays are snapshotted
+and frozen. There are no config schemas, validators, mutation APIs, automatic
+value insertion or promotion of module options. Modules document required keys.
+ConfigService exposes ordinary read-only `app` and `module` views.
 
-Shutdown phases are `stop`, `drain`, `dispose`, `closed`. Module stop/drain hooks
-run in reverse dependency order. Disposal uses the application Effect scope, with
-dependents released before dependencies. Every shutdown hook and finalizer is
-attempted; one failure is preserved and multiple failures are aggregated.
-Partially completed startup also stops/drains initialized modules and closes the
-resource scope before rejecting.
+Repeated module registrations remain allowed. A module is composed once with
+all registration options separate. ModuleContext exposes registrations across
+the application and grouped by importer so each module can optionally reject
+duplicates in its own scope or across all scopes.
 
-Concurrent starts share the same Promise. Shutdown is idempotent, including its
-failure result. Applications cannot restart after shutdown. `get` requires a
-running application; lifecycle hooks use their supplied context to access services.
+`@Module({ scope: "global" })` grants app-wide visibility and makes that module's
+config view read the caller's app settings. Its import options never overwrite
+those settings.
 
-For compatibility, `await bootstrap(Module, options)` still creates and starts
-the application. Both host functions now live in `@effex/app`; native scoped
-hosting moved from `@effex/core/effect` to `@effex/app/effect`. Core deliberately
-does not re-export app APIs, because that would invert the package dependency.
-New applications can use explicit `createApplication` / `start`.
+All built-in app-service bindings are fixed, including ConfigService, logging,
+DIContainer, ModuleContext, lifecycle and metadata. LoggingService alone exposes
+`swapProvider` for controlled sink changes behind Effect logging. The logger
+module and shorthand decorator reuse this operation.
 
-### Conventional module hooks
+Startup is configure/init/start/ready; shutdown is stop/drain/dispose/closed.
+Dependencies initialize first; stop/drain reverse module order. Cleanup attempts
+all hooks/finalizers and preserves startup/cleanup failures. Resource lifetime
+and interruption are owned by Effect.
 
-```ts
-import type { ApplicationContext } from "@effex/core";
+Advanced hosts can still use `createModuleApplication` for explicitly scoped
+acquisition, `applicationLayer` for Layer composition, and `createProgram` for
+direct Effect programs. Promise adapters remain at `@effex/app/host`.
+The runner stays at the platform/host boundary; core owns no server or exit policy.
 
-class PersistenceModule {
-  static configure(options: readonly PersistenceOptions[], graph: ModuleGraph) {
-    return { provide: buildProviders(options) };
-  }
-
-  async init(context: ApplicationContext) {}
-  async start(context: ApplicationContext) {}
-  async ready(context: ApplicationContext) {}
-  async stop(context: ApplicationContext) {}
-  async drain(context: ApplicationContext) {}
-  async dispose() {}
-}
-```
-
-Modules are ordinary classes: passing a root to the application or importing a
-class with `@UseModule` makes it a module. Use `@Module({ deps: [...] })` only
-when declaring module requirements; the decorator is not required otherwise.
-All methods are optional. `configure` is static definition-time contribution,
-not an instance hook; it must not acquire resources. Module instances are
-DI-managed singletons. `init` participates in initialization after dependencies
-exist; it is pre-start, not before DI exists.
-Hooks and `dispose` may return a value, a Promise, an Effect, or a Promise
-resolving to an Effect. Returned Effects run in the current lifecycle scope.
-Resources acquired by startup hooks are released when startup's lifecycle ends;
-use a scoped provider for resources needed throughout the application.
-The `application` Effect adapter hosts the Promise-based app lifecycle; caller
-Effect services are not propagated into app hooks and must be provided explicitly.
-
-`dispose` is registered as an Effect finalizer as soon as the module is acquired,
-so even a partially failing `init` is cleaned up. An explicit provider `dispose`
-callback takes precedence. Externally owned `useValue` bindings are not disposed.
-Resources that outlive startup belong to the application scope, not startup's
-temporary lifecycle store.
-
-Core also supports custom hosts without app:
-
-```ts
-import { createModuleRuntime } from "@effex/core/runtime";
-import { metadata } from "@effex/core/extension";
-
-const runtime = createModuleRuntime();
-const definition = runtime.composer.compose(MyModule, metadata.snapshot());
-const services = await runtime.resources.open(definition);
-try {
-  // Use module services, or run lifecycle definitions with runtime.lifecycle.
-} finally {
-  await services.close();
-}
-```
-
-The built-in resource runtime also offers `openEffect(definition)` for native
-Effect composition. Its returned services still require an explicit `close()`;
-custom resource runtimes can continue implementing only `open`.
-
-Core indexes module imports, parent relationships and provider bindings rather
-than rescanning the full graph during composition and service resolution.
-Shared visibility still intersects every import path, and dynamic registrations
-still validate dependencies before committing a provider.
-Provider visibility checks intersect the smaller of the visible-module and
-provider-owner sets.
-Providers are acquired sequentially in dependency order without rebuilding a
-merged layer graph. Synchronous acquisition avoids Promise scheduling, and
-service resolution reads committed bindings directly.
-
-Default provider bindings and the lifecycle runner are assembled by core.
-Application startup/readiness/shutdown policies are supplied by app, not by
-modules or the generic module runtime.
+See [application contracts](./packages/app/README.md) and
+[custom logger composition](./packages/logger/README.md).
 
 ## Definition metadata
 
@@ -275,6 +210,7 @@ The registry does not implicitly include every loaded class.
   useFactory: async (settings: SettingsValue) => Connection.open(settings.url),
   dispose: async (connection: Connection) => connection.close(),
 })
+@Module()
 class PersistenceModule {}
 ```
 
@@ -305,6 +241,7 @@ class OrdersModule {}
 
 @UseModule(OrdersModule)
 @UseModule(DatabaseModule, { shared: true })
+@Module()
 class AppModule {}
 ```
 
@@ -349,15 +286,15 @@ be forcibly cancelled; scope cleanup waits for acquisition to settle.
 
 ### Dynamic dependency injection
 
-`ProviderModule` registers `DIContainer` by default.
-Import it with `@UseModule(ProviderModule)` or use `@UseProvider`, which imports
-it automatically. The container can be injected into modules and services:
+`DIContainer` is a fixed app service available by default. `ProviderModule`
+collects provider declarations; `@UseProvider` composes that module automatically. The container can be injected into modules and services:
 
 ```ts
 import { DIContainer, MetadataRegistry, ProviderModule, UseModule } from "@effex/core";
 import { Effect } from "effect";
 
 @UseModule(ProviderModule)
+@Module()
 class AppModule {
   constructor(
     readonly container: DIContainer,
@@ -378,7 +315,9 @@ class AppModule {
 dependency validation, singleton and disposal rules as bootstrap providers, and
 are owned by the registering module. Each module receives its own scoped
 container view; the host can also inspect registered services through `app.get`.
-Registration fails for duplicate tokens,
+Built-in app-service tokens cannot be re-registered. User-service replacement
+requires explicit `replace: true`; existing consumers keep acquired instances.
+Ordinary registration fails for duplicate tokens,
 missing dependencies, failed acquisition or a closed runtime; failed acquisition
 is cleaned up and may be retried. Await a registration before registering a
 provider that depends on it. Shutdown waits for in-flight acquisitions and
@@ -429,9 +368,10 @@ explicitly. There is no AsyncLocalStorage bridge or global current-store fallbac
 ## Event middleware
 
 ```ts
-import { OnStage } from "@effex/events";
+import { Middleware, OnStage } from "@effex/events";
 import type { EventContext } from "@effex/events";
 
+@Middleware()
 class Authorization {
   @OnStage("guard")
   authorize(context: EventContext<GetUser>) {
@@ -452,6 +392,7 @@ middleware must be explicitly declared on a module:
 
 ```ts
 @UseMiddleware(AuditMiddleware, { scope: "global" })
+@Module()
 class ObservabilityModule {}
 
 @UseMiddleware(Authorization)
@@ -459,6 +400,7 @@ class ObservabilityModule {}
   lifecycle: { before: ["request", "guard"], after: ["filter", "response"] },
   handlers: [GetUserHandler],
 })
+@Module()
 class UsersModule {}
 
 @On(GetUser)
@@ -483,8 +425,8 @@ Register handlers explicitly in `EventModule` options:
 }
 ```
 
-Middleware is registered with `@UseMiddleware`; no class marker is required.
-Remove `@Middleware()` and its import when upgrading.
+Middleware requires `@Middleware()` and is attached with `@UseMiddleware`.
+Only marked classes contribute `@OnStage` methods, including inherited bases.
 Use method-level `@OnStage` to select phases. Only public instance methods are
 accepted. One middleware class can participate
 in multiple stages. Stage names follow configured order. Within each before
@@ -585,10 +527,12 @@ injection metadata or factory bindings.
 
 ## Effect hosts
 
-`@effex/app/effect` provides `application(root, options)`, a scoped Effect
-acquisition of a started application. Use it as an Effect CLI command body.
+`@effex/app/effect` provides `application(root, options)` as an alias of the
+complete `createApplication` Effect program.
 Host completion, failure or interruption triggers application shutdown.
-Ordinary application APIs remain Promise-based; Effect-facing APIs are opt-in.
+`createApplication` is the complete Effect program; `createModuleApplication`
+is the advanced scoped acquisition API. Ordinary module/service code may stay
+synchronous or Promise-based.
 
 HTTP and `@effex/platform-uwebsocket` remain deferred. A future adapter supplies
 transport; HTTP requests will enter the same event model.

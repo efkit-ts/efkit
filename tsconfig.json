@@ -10,7 +10,9 @@
       "@effex/core/runtime": ["./packages/core/src/runtime.ts"],
       "@effex/app": ["./packages/app/src/index.ts"],
       "@effex/app/effect": ["./packages/app/src/effect.ts"],
+      "@effex/app/host": ["./packages/app/src/host.ts"],
       "@effex/events": ["./packages/events/src/index.ts"],
+      "@effex/logger": ["./packages/logger/src/index.ts"],
       "@effex/compiler": ["./packages/compiler/src/index.ts"]
     }
   },

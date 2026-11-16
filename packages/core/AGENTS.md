@@ -13,7 +13,28 @@ Inherit [package guidelines](../AGENTS.md) and
 
 ## Modules and visibility
 
-- Modules are ordinary classes; `@Module` declares requirements, not module identity.
+- Native modules compose real `Context.Service` keys and Layers. `moduleLayer`
+  must retain Layer outputs, inferred errors/requirements and shared memoization.
+- Native lifecycle stages are Effects, with `CurrentLifecycle` supplied per
+  stage. `runLifecycle` must preserve original typed errors and full Causes.
+- A native module is ready before dependent Layers acquire. Startup stages share
+  a temporary Scope; long-lived resources belong to service Layers. Attempt both
+  stop/drain finalizers before releasing resources, preserving all defects.
+- Keep native logs on Effect's logger, annotated without raw results/errors.
+- App settings come only from bootstrap. ConfigService exposes immutable
+  snapshots and ordinary synchronous reads, with no writes, schemas or validators.
+- Module config views are owner-scoped. Preserve separate repeated import options
+  and reject ambiguous shared-owner config reads.
+- Class application-layer factories resolve visible declared dependencies before
+  installation; unrelated providers must acquire afterward. Installed context
+  must reach hooks/finalizers without replacing their lifecycle scope/span.
+- Require @Module on every root/imported module. @Module scope global grants
+  application-wide visibility and a caller-app-config view; it never merges options.
+- Preserve repeated registrations, compose a class once, and pass all options.
+  ModuleContext exposes imports per owner/application for optional duplicate checks.
+- Modules declare imports/providers/handlers. Optional hooks manage resources,
+  not business work. Capabilities may contribute application executions that
+  dispatch their handlers after startup and define their work's lifetime.
 - Static `configure` contributes definitions and must not acquire resources.
 - Compose each module once and supply all its import options together. Reject
   incompatible configurations explicitly.
@@ -29,13 +50,17 @@ Inherit [package guidelines](../AGENTS.md) and
 - Use one Effect-backed binding store with eager application singletons.
   Do not introduce per-module token overrides or a parallel resolver backend.
 - Validate missing/duplicate tokens, cycles and ownership before acquisition.
-  Tokens are classes/abstract classes/typed symbols; malformed token/class types
+  Tokens are classes/abstract classes/typed symbols/Effect keys; malformed token/class types
   use `TypeError`.
 - Host reads are application-wide; injected dependencies, hook lookups and
   container views enforce owning-module permissions.
 - Dynamic registrations follow the same ownership/validation rules. Dependencies
   must be committed, failures must roll back, retries must work, and shutdown
   waits for in-flight acquisitions.
+- All built-in app-service bindings are fixed, including ConfigService, logging,
+  ModuleContext, DIContainer, lifecycle and metadata. Reject static and dynamic
+  replacement, including Effect key aliases. LoggingService alone exposes a
+  provider-swap operation; decorators must reuse it, not replace the DI binding.
 - Containers cannot execute resolution/registration during static acquisition;
   use module init or later hooks. Registration does not reconfigure modules/events.
 - `useEffect` executes in the application resource scope; `useFactory` may return

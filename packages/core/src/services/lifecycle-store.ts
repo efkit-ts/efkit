@@ -1,4 +1,5 @@
 import type { Token } from "../types/core.js";
+import { tokenName } from "../providers/token-name.js";
 
 export class LifecycleStore {
   readonly #values = new Map<Token, unknown>();
@@ -9,7 +10,7 @@ export class LifecycleStore {
 
   get<T>(token: Token<T>): T {
     if (!this.#values.has(token)) {
-      const name = typeof token === "symbol" ? token.toString() : token.name;
+      const name = tokenName(token);
       throw new Error(`Missing lifecycle-store value: ${name}`);
     }
     return this.#values.get(token) as T;

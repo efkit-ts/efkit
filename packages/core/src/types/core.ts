@@ -2,23 +2,27 @@ import type { LifecycleStore } from "../services/lifecycle-store.js";
 import type { MetadataReader, MetadataRegistry } from "../services/metadata-registry.js";
 import type { LifecycleRunner } from "../services/lifecycle-runner.js";
 import type { Awaitable, Class, ServiceClass, TypedToken } from "@effex/utils";
-import type { Effect, Scope } from "effect";
+import type { Context, Effect, Layer, Scope } from "effect";
 
 export type { Awaitable, Class, ServiceClass } from "@effex/utils";
 
 export type InjectionToken<T> = TypedToken<T>;
-export type Token<T = unknown> = Class<T> | InjectionToken<T>;
+export type Token<T = unknown> = Class<T> | InjectionToken<T> | Context.Key<unknown, T>;
 
 interface ProviderLifecycle<T> {
-  dispose?(value: T): Awaitable<void | Effect.Effect<void, unknown>>;
+  dispose?(value: T): Awaitable<void | Effect.Effect<void, unknown, unknown>>;
+}
+interface ProviderRegistration {
+  readonly replace?: boolean;
 }
 
-export type ClassProvider<T = unknown> = ProviderLifecycle<T> & {
-  readonly token: Token<T>;
-  readonly useValue?: never;
-  readonly useFactory?: never;
-  readonly useEffect?: never;
-} & (
+export type ClassProvider<T = unknown> = ProviderLifecycle<T> &
+  ProviderRegistration & {
+    readonly token: Token<T>;
+    readonly useValue?: never;
+    readonly useFactory?: never;
+    readonly useEffect?: never;
+  } & (
     | { readonly useClass: ServiceClass<T>; readonly service?: never }
     | {
         /** @deprecated Use useClass instead. */
@@ -27,7 +31,7 @@ export type ClassProvider<T = unknown> = ProviderLifecycle<T> & {
       }
   );
 
-export interface ValueProvider<T = unknown> {
+export interface ValueProvider<T = unknown> extends ProviderRegistration {
   readonly token: Token<T>;
   readonly useValue: T;
   readonly service?: never;
@@ -37,7 +41,7 @@ export interface ValueProvider<T = unknown> {
   readonly dispose?: never;
 }
 
-export interface FactoryProvider<T = unknown> extends ProviderLifecycle<T> {
+export interface FactoryProvider<T = unknown> extends ProviderLifecycle<T>, ProviderRegistration {
   readonly token: Token<T>;
   readonly inject?: readonly Token[];
   readonly useFactory: (...dependencies: never[]) => Awaitable<T>;
@@ -47,10 +51,11 @@ export interface FactoryProvider<T = unknown> extends ProviderLifecycle<T> {
   readonly useEffect?: never;
 }
 
-export interface EffectProvider<T = unknown> extends ProviderLifecycle<T> {
+export interface EffectProvider<T = unknown, R = unknown>
+  extends ProviderLifecycle<T>, ProviderRegistration {
   readonly token: Token<T>;
   readonly inject?: readonly Token[];
-  readonly useEffect: (...dependencies: never[]) => Effect.Effect<T, unknown, Scope.Scope>;
+  readonly useEffect: (...dependencies: never[]) => Effect.Effect<T, unknown, Scope.Scope | R>;
   readonly service?: never;
   readonly useClass?: never;
   readonly useValue?: never;
@@ -64,6 +69,8 @@ export type Provider<T = unknown> =
   | EffectProvider<T>;
 
 export interface ModuleContribution {
+  readonly executions?: readonly ModuleExecution[];
+  readonly applicationLayers?: readonly ModuleApplicationLayer[];
   readonly provide?: readonly Provider[];
   readonly services?: readonly ServiceClass[];
   readonly ownedProviders?: readonly { readonly owner: ModuleClass; readonly provider: Provider }[];
@@ -74,12 +81,24 @@ export interface ModuleContribution {
   readonly grants?: readonly { readonly owner: ModuleClass; readonly token: Token }[];
 }
 
+export interface ModuleExecution {
+  readonly inject?: readonly Token[];
+  readonly execute: (...dependencies: never[]) => Awaitable<unknown>;
+}
+
+export interface ModuleApplicationLayer {
+  readonly owner?: ModuleClass;
+  readonly inject?: readonly Token[];
+  readonly useFactory: (...dependencies: never[]) => Layer.Layer<never, unknown, unknown>;
+}
+
 export type ModuleClass = ServiceClass & {
   configure?(options: readonly unknown[], graph: ModuleGraph): ModuleContribution;
 };
 
 export interface ModuleOptionsDefinition {
   readonly deps?: readonly ModuleClass[] | (() => readonly ModuleClass[]);
+  readonly scope?: "global" | undefined;
 }
 
 export interface ModuleVisibility {
@@ -139,6 +158,7 @@ export interface LifecycleDefinition<C extends LifecycleContext> {
 
 export interface ApplicationContext extends LifecycleContext {
   readonly config: Readonly<Record<string, unknown>>;
+  get<I, S>(token: Context.Key<I, S>): S;
   get<T>(token: Token<T>): T;
 }
 
@@ -158,17 +178,32 @@ export interface ProviderPlan {
 export interface ModuleDefinition {
   readonly graph: ModuleGraph;
   readonly providers: readonly ProviderPlan[];
+  readonly applicationConfig?: Readonly<Record<string, unknown>>;
+  readonly configuration?: ReadonlyMap<ModuleClass, readonly unknown[]>;
+  readonly globals?: ReadonlySet<ModuleClass>;
+  readonly readonlyTokens?: ReadonlySet<Token>;
+  readonly executions?: readonly (ModuleExecution & { readonly owner: ModuleClass })[];
+  readonly applicationLayers?: readonly (ModuleApplicationLayer & {
+    readonly owner: ModuleClass;
+  })[];
 }
 
 export interface RuntimeServices {
+  get<I, S>(token: Context.Key<I, S>): S;
   get<T>(token: Token<T>): T;
+  getFor<I, S>(owner: ModuleClass, token: Context.Key<I, S>): S;
   getFor<T>(owner: ModuleClass, token: Token<T>): T;
   close(): Promise<void>;
+  closeEffect?(): Effect.Effect<void, unknown>;
+  contextFor?(owner: ModuleClass): Context.Context<never>;
 }
 
 export interface RuntimeResources {
   open(definition: ModuleDefinition): Promise<RuntimeServices>;
-  openEffect?(definition: ModuleDefinition): Effect.Effect<RuntimeServices, unknown>;
+  openEffect?(
+    definition: ModuleDefinition,
+    scope?: Scope.Closeable,
+  ): Effect.Effect<RuntimeServices, unknown>;
 }
 
 export interface ModuleComposer {

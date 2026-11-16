@@ -1,12 +1,7 @@
 import { Context, Effect, Layer, Scope } from "effect";
-import { DIContainer } from "../contracts/abstracts/di-container.js";
-import { EffectDIContainer } from "./effect-di-container.js";
 import type { ModuleClass, ProviderPlan, Token } from "../types/core.js";
 
-type ScopedContainer = (
-  container: EffectDIContainer,
-  owners: ReadonlySet<ModuleClass>,
-) => EffectDIContainer;
+type ScopedDependency = (token: Token, value: unknown, owners: ReadonlySet<ModuleClass>) => unknown;
 
 function call(thunk: () => unknown) {
   return Effect.suspend(() => {
@@ -40,7 +35,7 @@ function call(thunk: () => unknown) {
 function dependenciesFor(
   plan: ProviderPlan,
   keys: ReadonlyMap<Token, Context.Key<never, unknown>>,
-  scopedContainer: ScopedContainer,
+  scopedDependency: ScopedDependency,
 ) {
   return Effect.gen(function* () {
     const dependencies: unknown[] = [];
@@ -48,11 +43,7 @@ function dependenciesFor(
       const key = keys.get(token);
       if (!key) return yield* Effect.die(new Error("Missing dependency key"));
       const value = yield* Effect.service(key);
-      dependencies.push(
-        token === DIContainer && value instanceof EffectDIContainer && plan.owners
-          ? scopedContainer(value, plan.owners)
-          : value,
-      );
+      dependencies.push(plan.owners ? scopedDependency(token, value, plan.owners) : value);
     }
     return dependencies;
   });
@@ -106,13 +97,15 @@ export function providerLayer(
   plan: ProviderPlan,
   key: Context.Key<never, unknown>,
   keys: ReadonlyMap<Token, Context.Key<never, unknown>>,
-  scopedContainer: ScopedContainer,
+  scopedDependency: ScopedDependency,
 ): Layer.Layer<never, unknown> {
-  const acquire = Effect.flatMap(dependenciesFor(plan, keys, scopedContainer), (dependencies) =>
+  const acquire = Effect.flatMap(dependenciesFor(plan, keys, scopedDependency), (dependencies) =>
     acquireProvider(plan, dependencies),
   );
   return Layer.effect(
     key,
-    Effect.acquireRelease(acquire, (value) => disposeProvider(plan, value)),
+    Effect.acquireRelease(acquire, (value) => disposeProvider(plan, value), {
+      interruptible: true,
+    }),
   );
 }

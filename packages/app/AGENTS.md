@@ -1,36 +1,45 @@
-# Application host guidelines
+# Application guidelines
 
 Inherit [package guidelines](../AGENTS.md) and
 [repository guidelines](../../AGENTS.md).
 
-## Ownership
+## Application contract
 
-- Own `createApplication`, `bootstrap`, application state/options and
-  startup/shutdown policy here. Scoped host acquisition lives in `@effex/app/effect`.
-- Keep module definitions, providers, metadata, resource scopes, generic
-  lifecycle execution and module hook contexts in core.
-- Capability/module implementations must not depend on app. Core must not
-  re-export host APIs.
+- createApplication(@Module class, config/options) returns a complete runnable
+  Effect. It owns scope, startup, capability execution and cleanup internally.
+- No outer Effect.gen/scoped or manual app.get/provide is required for bootstrap.
+  Modules declare imports/providers/handlers; never make a module an application
+  by invoking business logic from hooks or adding a mandatory run method.
+- Capability-contributed executions dispatch ordinary handlers after readiness.
+  Their completion/interruption determines application lifetime. No default
+  server, process-exit policy or keepAlive switch.
+- createModuleApplication is explicit advanced scoped acquisition. Promise host
+  adapters remain in @effex/app/host. createProgram composes direct Effect code.
+- Core owns module definitions, DI, metadata and generic resource/lifecycle
+  mechanisms. Capabilities never depend on app.
 
-## Preserve lifecycle contracts
+## Settings and services
 
-- `createApplication` snapshots definitions without acquiring resources.
-- Accept only app-level `config` and the selected root's typed `module` settings.
-  Imports belong in `@UseModule`, never an application `modules` option.
-- Pass root configuration only to that root's static `configure`; imported
-  modules receive their declaration options.
-- Startup order is `configure`, `init`, `start`, `ready`. Validate the full graph
-  before acquisition; dependencies initialize first.
-- Shutdown order is `stop`, `drain`, `dispose`, `closed`. Reverse module order
-  for stop/drain and release dependents before dependencies.
-- Attempt every shutdown hook/finalizer, preserve one failure and aggregate
-  multiple failures. Roll back initialized modules on partial startup failure.
-- Concurrent starts share a Promise. Shutdown shares its result, including
-  failure; stopped applications cannot restart.
-- Public `get` requires running state. Hook lookups use module-scoped contexts.
-- Preserve per-application registry isolation and definition snapshots; later
-  writes do not reconfigure running modules, providers or events.
-- Startup and shutdown stores are distinct. Application-scoped resources must
-  outlive startup's temporary lifecycle scope.
-- Preserve direct, Promise, Effect and Promise-of-Effect hook support. The
-  `application` host adapter does not propagate caller Effect services into hooks.
+- Bootstrap alone supplies immutable app values. No schemas, validators,
+  configuration mutation APIs, module defaults or automatic option promotion.
+- Local module options remain separate. Global modules read the same app settings.
+- Built-in service bindings cannot be replaced. LoggingService provides the
+  controlled logging-provider swap API.
+- Default logging uses Effect. Plain logging methods are public API boundary
+  adapters, not another lifecycle or dependency engine.
+
+## Lifecycle preservation
+
+- Snapshot definitions without acquiring resources; every execution isolates
+  runtime state. Root module options go only to its static configure method.
+- Startup phases are configure/init/start/ready. Validate graph/provider
+  declarations before acquisition, not caller configuration schemas.
+- Shutdown phases are stop/drain/dispose/closed. Reverse stop/drain order and
+  release dependents before dependencies. Attempt every hook/finalizer, preserve
+  one failure and aggregate multiple failures. Roll back partial startup.
+- Preserve cancellation, separate startup/shutdown stores, metadata snapshots
+  and module visibility. Application resources outlive temporary hook scopes.
+- Hooks/providers support direct, Promise, Effect and Promise-of-Effect results.
+  Native execution remains in the caller fiber; no runners inside lifecycle work.
+- Advanced get/provide require running state. Promise adapters share concurrent
+  starts and shutdown results; stopped applications cannot restart.

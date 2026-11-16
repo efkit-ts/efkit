@@ -1,1 +1,8 @@
-export { application } from "./bootstrap/effect.js";
+export { createApplication as application } from "./bootstrap/create-application.js";
+export { createProgram } from "./bootstrap/create-program.js";
+export { createModuleApplication } from "./bootstrap/create-module-application.js";
+export { ApplicationConfig } from "./services/application-config.js";
+export type { ApplicationSettings } from "./types/application-config.js";
+export { ConfigService, ModuleContext, LoggingService } from "@effex/core";
+export { applicationLayer } from "./bootstrap/application-layer.js";
+export { Application } from "./services/application.js";

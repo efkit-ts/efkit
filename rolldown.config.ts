@@ -21,8 +21,18 @@ export default defineConfig([
   },
   {
     plugins: [tsrsTransform()],
-    input: { index: "packages/app/src/index.ts", effect: "packages/app/src/effect.ts" },
+    input: {
+      index: "packages/app/src/index.ts",
+      effect: "packages/app/src/effect.ts",
+      host: "packages/app/src/host.ts",
+    },
     output: { dir: "packages/app/dist", format: "esm", sourcemap: true, cleanDir: true },
+    external: (id) => !id.startsWith(".") && !id.startsWith("/") && !id.startsWith("packages/"),
+  },
+  {
+    plugins: [tsrsTransform()],
+    input: "packages/logger/src/index.ts",
+    output: { dir: "packages/logger/dist", format: "esm", sourcemap: true, cleanDir: true },
     external: (id) => !id.startsWith(".") && !id.startsWith("/") && !id.startsWith("packages/"),
   },
   {

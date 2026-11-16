@@ -9,6 +9,8 @@ function collectImports(root: ModuleClass, metadata: MetadataReader) {
   const positions = new Map<ModuleClass, number>();
   const visited = new Set<ModuleClass>();
   function visit(module: ModuleClass): void {
+    if (!metadata.has(coreMetadata.module, module))
+      throw new TypeError(`${module.name} must be marked with @Module()`);
     const cycle = positions.get(module);
     if (cycle !== undefined)
       throw new Error(
@@ -130,6 +132,8 @@ function orderModules(
 export function createModuleGraph(root: ModuleClass, metadata: MetadataReader) {
   const { modules, uses } = collectImports(root, metadata);
   const index = indexImports(uses);
+  for (const module of modules)
+    if (metadata.get(coreMetadata.module, module)?.scope === "global") index.globals.push(module);
   const visible = moduleVisibility(modules, index);
   const requirements = moduleRequirements(modules, metadata);
   const ordered = orderModules(root, index.imports, requirements);

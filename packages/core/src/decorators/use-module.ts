@@ -18,6 +18,8 @@ export function UseModule<M extends ModuleClass>(
   )
     throw new TypeError("Invalid module visibility");
   return (target: ModuleClass): void => {
+    if (!metadata.has(coreMetadata.module, module))
+      throw new TypeError(`${module.name} must be marked with @Module() before @UseModule`);
     metadata.add(
       coreMetadata.imports,
       target,

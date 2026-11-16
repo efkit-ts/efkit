@@ -1,24 +1,24 @@
-import { ApplicationRuntime } from "../services/application-runtime.js";
-import { createModuleRuntime } from "@effex/core/runtime";
-import { metadata } from "@effex/core/extension";
+import { Effect } from "effect";
+import { prepareApplication } from "./prepare-application.js";
 import type { ModuleClass, ModuleConfiguration } from "@effex/core/contracts";
-import type { Application, ApplicationOptions } from "../types/application.js";
+import type { ApplicationOptions } from "../types/application.js";
 
-export function createApplication<M extends ModuleClass>(
+export function createApplication<M extends ModuleClass, R = never>(
   root: M,
-  options: ApplicationOptions<ModuleConfiguration<M>> = {},
-): Application {
-  for (const key of Object.keys(options)) {
-    if (key === "modules") {
-      throw new TypeError("Declare module imports with @UseModule(), not application options");
-    }
-    if (key !== "config" && key !== "module") {
-      throw new TypeError(`Unknown application option: ${key}`);
-    }
-  }
-  if (Object.hasOwn(options, "module") && typeof root.configure !== "function") {
-    throw new TypeError(`${root.name} does not accept module configuration`);
-  }
-  const registry = metadata.fork();
-  return new ApplicationRuntime(root, { ...options }, registry, createModuleRuntime());
+  configuration:
+    | ApplicationOptions<ModuleConfiguration<M>>
+    | Effect.Effect<ApplicationOptions<ModuleConfiguration<M>>, unknown, R> = {},
+): Effect.Effect<void, unknown, R> {
+  const acquire = Effect.isEffect(configuration)
+    ? Effect.flatMap(configuration, (options) => Effect.sync(prepareApplication(root, options)))
+    : Effect.sync(prepareApplication(root, configuration));
+  return Effect.scoped(
+    Effect.gen(function* () {
+      const app = yield* Effect.acquireRelease(acquire, (app) =>
+        Effect.orDie(app.shutdownEffect()),
+      );
+      yield* app.startEffect();
+      yield* app.executeEffect();
+    }),
+  );
 }

@@ -1,15 +1,20 @@
-import { UseModule, UseProvider } from "@effex/core";
-import { EventModule } from "@effex/events";
-import { eventLifecycle } from "../../config/event-lifecycle.js";
-import { GreetingRepository } from "./contracts/abstracts/greeting-repository.abstract.js";
+import { ConfigService, Module, UseProvider } from "@effex/core";
 import { GreetingService } from "./application/services/greeting.service.js";
+import { GreetingRepository } from "./contracts/abstracts/greeting-repository.abstract.js";
 import { InMemoryGreetingRepository } from "./infrastructure/repositories/in-memory-greeting.repositories.js";
-import { GreetHandler } from "./presentation/handlers/greet.handlers.js";
+import { GreetCommand } from "./presentation/commands/greet.commands.js";
 
-@UseProvider({ token: GreetingRepository, useClass: InMemoryGreetingRepository })
-@UseProvider(GreetingService)
-@UseModule(EventModule, {
-  lifecycle: eventLifecycle,
-  handlers: [GreetHandler],
+@Module({ scope: "global" })
+@UseProvider({
+  token: GreetingRepository,
+  inject: [ConfigService],
+  useFactory: (config: ConfigService) => {
+    const { greetingPrefix, greetingSuffix } = config.app;
+    if (typeof greetingPrefix !== "string" || typeof greetingSuffix !== "string")
+      throw new TypeError("Set greetingPrefix and greetingSuffix in bootstrap config");
+    return new InMemoryGreetingRepository(greetingPrefix, greetingSuffix);
+  },
 })
+@UseProvider(GreetingService)
+@UseProvider(GreetCommand)
 export class GreetingModule {}

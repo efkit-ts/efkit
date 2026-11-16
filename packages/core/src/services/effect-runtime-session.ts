@@ -4,6 +4,9 @@ import { canAccessProvider } from "../providers/can-access-provider.js";
 import { planProviders } from "../providers/plan-providers.js";
 import { EffectDIContainer } from "./effect-di-container.js";
 import { providerLayer } from "./effect-provider-layer.js";
+import { tokenName } from "../providers/token-name.js";
+import { ConfigService } from "./config-service.js";
+import { ApplicationConfig } from "./application-config.js";
 import type { OwnedProvider } from "../composition/compose.js";
 import type {
   ModuleClass,
@@ -14,6 +17,9 @@ import type {
   RuntimeServices,
   Token,
 } from "../types/core.js";
+import { ModuleContext } from "./module-context.js";
+import { LoggingService } from "./logging-service.js";
+import { isReadonlyToken } from "../providers/is-readonly-token.js";
 
 interface RuntimeBinding extends OwnedProvider {
   readonly value: unknown;
@@ -27,11 +33,28 @@ interface RuntimeState {
   readonly providers: OwnedProvider[];
   readonly bindings: Map<Token, RuntimeBinding>;
   readonly pending: Map<Token, Deferred.Deferred<void>>;
+  readonly config: ConfigService;
+  readonly logging: LoggingService;
+  readonly modules: ModuleContext;
+  readonly readonlyTokens: ReadonlySet<Token> | undefined;
+  readonly overrides: Context.Context<never>;
+  readonly configOptions: ReadonlyMap<ModuleClass, readonly unknown[]> | undefined;
+  readonly globals: ReadonlySet<ModuleClass> | undefined;
   closed: boolean;
   nextKey: number;
 }
 
 type ProviderOwners = ModuleClass | ReadonlySet<ModuleClass>;
+
+function serviceToken(token: Token): Token {
+  return token === ConfigService.key
+    ? ConfigService
+    : token === LoggingService.key
+      ? LoggingService
+      : token === ModuleContext.key
+        ? ModuleContext
+        : token;
+}
 
 function scopeKey(owners: ProviderOwners, indices: ReadonlyMap<ModuleClass, number>): string {
   if (typeof owners === "function") {
@@ -76,10 +99,6 @@ function containerScopes(graph: ModuleGraph) {
   };
 }
 
-function tokenName(token: Token): string {
-  return typeof token === "symbol" ? token.toString() : token.name;
-}
-
 function resolveProvider<T>(
   state: RuntimeState,
   scopes: ReturnType<typeof containerScopes>,
@@ -87,7 +106,7 @@ function resolveProvider<T>(
   owners?: ProviderOwners,
 ): T {
   if (state.closed) throw new Error("Module runtime is closed");
-  const binding = state.bindings.get(token);
+  const binding = state.bindings.get(serviceToken(token));
   if (!binding) throw new Error(`Missing provider: ${tokenName(token)}`);
   if (typeof owners === "function") {
     if (!canAccessProvider(owners, token, binding?.owners, state.graph))
@@ -98,12 +117,47 @@ function resolveProvider<T>(
         throw new Error(`${owner.name} cannot access provider: ${tokenName(token)}`);
     }
   }
-  const value = binding.value;
-  return (
-    token === DIContainer && value instanceof EffectDIContainer && owners
-      ? scopes.get(value, owners)
-      : value
-  ) as T;
+  const value =
+    Context.isKey(token) && token.key === ApplicationConfig.key
+      ? state.config.snapshot
+      : binding.value;
+  return (owners ? scopedDependency(state, scopes, token, value, owners) : value) as T;
+}
+
+function configurationFor(state: RuntimeState, owners?: ProviderOwners): ConfigService {
+  const owner =
+    typeof owners === "function"
+      ? owners
+      : owners?.size === 1
+        ? owners.values().next().value
+        : owners === undefined
+          ? state.graph.root
+          : undefined;
+  return state.config.forModule(
+    owner ? (state.configOptions?.get(owner) ?? []) : undefined,
+    owner ? state.globals?.has(owner) : false,
+  );
+}
+
+function scopedDependency(
+  state: RuntimeState,
+  scopes: ReturnType<typeof containerScopes>,
+  token: Token,
+  value: unknown,
+  owners: ProviderOwners,
+): unknown {
+  if (token === DIContainer && value instanceof EffectDIContainer) return scopes.get(value, owners);
+  if (token === ConfigService || token === ConfigService.key)
+    return configurationFor(state, owners);
+  if (token === ModuleContext || token === ModuleContext.key)
+    return state.modules.forModule(
+      typeof owners === "function"
+        ? owners
+        : owners.size === 1
+          ? owners.values().next().value
+          : undefined,
+    );
+  return value;
 }
 
 function prepareRegistration(
@@ -114,7 +168,23 @@ function prepareRegistration(
   if (state.closed) throw new Error("Module runtime is closed");
   if (state.pending.has(provider.token))
     throw new Error(`Duplicate provider: ${tokenName(provider.token)}`);
-  const plans = planProviders([...state.providers, { provider, owners }], state.graph);
+  if (isReadonlyToken(provider.token, state.readonlyTokens))
+    throw new TypeError(`Application service is read-only: ${tokenName(provider.token)}`);
+  const previous = state.bindings.get(provider.token);
+  if (previous && provider.replace)
+    for (const owner of owners)
+      if (!canAccessProvider(owner, provider.token, previous.owners, state.graph))
+        throw new Error(`${owner.name} cannot replace provider: ${tokenName(provider.token)}`);
+  const effectiveOwners = previous && provider.replace ? previous.owners : owners;
+  const plans = planProviders(
+    [
+      ...state.providers.filter(
+        (entry) => !provider.replace || entry.provider.token !== provider.token,
+      ),
+      { provider, ...(effectiveOwners ? { owners: effectiveOwners } : {}) },
+    ],
+    state.graph,
+  );
   const plan = plans.find((item) => item.provider === provider);
   if (!plan) throw new Error("Missing dynamic provider plan");
   const key = Context.Service<never, unknown>(`effex/provider/${state.nextKey++}`);
@@ -128,13 +198,14 @@ function acquireRegistration(
   scopes: ReturnType<typeof containerScopes>,
   plan: ProviderPlan,
   key: Context.Key<never, unknown>,
-  owners: ReadonlySet<ModuleClass>,
 ) {
   return Effect.uninterruptible(
     Effect.gen(function* () {
       const child = yield* Scope.fork(state.scope, "sequential");
       const added = yield* Layer.buildWithScope(
-        providerLayer(plan, key, state.keys, scopes.get),
+        providerLayer(plan, key, state.keys, (token, value, owners) =>
+          scopedDependency(state, scopes, token, value, owners),
+        ),
         child,
       ).pipe(
         Effect.provideContext(state.context),
@@ -146,9 +217,19 @@ function acquireRegistration(
       }
       const value = Context.get(added, key);
       state.context = Context.add(state.context, key, value);
+      if (Context.isKey(plan.provider.token))
+        state.context = Context.add(state.context, plan.provider.token, value);
       state.keys.set(plan.provider.token, key);
-      const binding = { provider: plan.provider, owners, value };
-      state.providers.push(binding);
+      const binding = {
+        provider: plan.provider,
+        ...(plan.owners ? { owners: plan.owners } : {}),
+        value,
+      };
+      const previous = state.providers.findIndex(
+        (entry) => entry.provider.token === plan.provider.token,
+      );
+      if (previous === -1) state.providers.push(binding);
+      else state.providers.splice(previous, 1, binding);
       state.bindings.set(plan.provider.token, binding);
     }),
   );
@@ -160,15 +241,17 @@ function registerProvider(
   provider: Provider,
   owners: ReadonlySet<ModuleClass>,
 ) {
+  const token = serviceToken(provider.token);
+  const registration = token === provider.token ? provider : { ...provider, token };
   return Effect.acquireUseRelease(
     Effect.try({
-      try: () => prepareRegistration(state, provider, owners),
+      try: () => prepareRegistration(state, registration, owners),
       catch: (error) => error,
     }),
-    ({ plan, key }) => acquireRegistration(state, scopes, plan, key, owners),
+    ({ plan, key }) => acquireRegistration(state, scopes, plan, key),
     ({ done }) =>
       Effect.sync(() => {
-        state.pending.delete(provider.token);
+        state.pending.delete(registration.token);
         Deferred.doneUnsafe(done, Effect.void);
       }),
   );
@@ -179,22 +262,56 @@ function runtimeServices(
   scopes: ReturnType<typeof containerScopes>,
 ): RuntimeServices {
   let closing: Promise<void> | undefined;
+  let closeEffect: Effect.Effect<void, unknown> | undefined;
+  const close = () =>
+    Effect.suspend(() => {
+      if (!closeEffect) {
+        state.closed = true;
+        const active = [...state.pending.values()];
+        const done = Deferred.makeUnsafe<void, unknown>();
+        closeEffect = Deferred.await(done);
+        return Effect.uninterruptible(
+          Effect.gen(function* () {
+            const exit = yield* Effect.exit(
+              Effect.gen(function* () {
+                for (const pending of active) yield* Deferred.await(pending);
+                yield* Scope.close(state.scope, Exit.void);
+              }),
+            );
+            yield* Deferred.done(done, exit);
+            return yield* exit;
+          }),
+        );
+      }
+      return closeEffect;
+    });
   return {
     get: <T>(token: Token<T>): T => resolveProvider(state, scopes, token),
     getFor: <T>(owner: ModuleClass, token: Token<T>): T =>
       resolveProvider(state, scopes, token, owner),
     close() {
-      if (!closing) {
-        state.closed = true;
-        const active = [...state.pending.values()];
-        closing = Effect.runPromise(
-          Effect.gen(function* () {
-            for (const done of active) yield* Deferred.await(done);
-            yield* Scope.close(state.scope, Exit.void);
-          }),
-        );
-      }
+      closing ??= Effect.runPromise(close());
       return closing;
+    },
+    closeEffect: close,
+    contextFor(owner) {
+      let context = Context.add(
+        Context.merge(state.overrides, configurationFor(state, owner).context()),
+        ApplicationConfig,
+        state.config.snapshot,
+      );
+      context = Context.merge(
+        context,
+        Context.merge(state.modules.forModule(owner).context(), state.logging.context()),
+      );
+      for (const [token, binding] of state.bindings)
+        if (
+          Context.isKey(token) &&
+          !isReadonlyToken(token, state.readonlyTokens) &&
+          canAccessProvider(owner, token, binding.owners, state.graph)
+        )
+          context = Context.add(context, token, binding.value);
+      return context;
     },
   };
 }
@@ -219,11 +336,49 @@ export function createRuntimeSession(
   definition: ModuleDefinition,
   scope: Scope.Closeable,
   keys: Map<Token, Context.Key<never, unknown>>,
+  initialConfig: ConfigService,
+  logging: LoggingService,
 ) {
+  const config = initialConfig;
+  const modules = new ModuleContext(definition.graph, definition.graph.root);
   const scopes = containerScopes(definition.graph);
   return {
-    scopedContainer: scopes.get,
-    attach(context: Context.Context<never>) {
+    scopedDependency(token: Token, value: unknown, owners: ReadonlySet<ModuleClass>) {
+      if (token === DIContainer && value instanceof EffectDIContainer)
+        return scopes.get(value, owners);
+      if (token === ConfigService || token === ConfigService.key) {
+        const owner = owners.size === 1 ? owners.values().next().value : undefined;
+        return config.forModule(
+          owner ? (definition.configuration?.get(owner) ?? []) : undefined,
+          owner ? definition.globals?.has(owner) : false,
+        );
+      }
+      if (token === ModuleContext || token === ModuleContext.key)
+        return modules.forModule(owners.size === 1 ? owners.values().next().value : undefined);
+      return value;
+    },
+    contextFor(owners?: ReadonlySet<ModuleClass>) {
+      const owner =
+        owners === undefined
+          ? definition.graph.root
+          : owners.size === 1
+            ? owners.values().next().value
+            : undefined;
+      return Context.merge(
+        Context.add(
+          config
+            .forModule(
+              owner ? (definition.configuration?.get(owner) ?? []) : undefined,
+              owner ? definition.globals?.has(owner) : false,
+            )
+            .context(),
+          ApplicationConfig,
+          config.snapshot,
+        ),
+        Context.merge(modules.forModule(owner).context(), logging.context()),
+      );
+    },
+    attach(context: Context.Context<never>, overrides: Context.Context<never>) {
       const providers: OwnedProvider[] = [];
       const bindings = new Map<Token, RuntimeBinding>();
       for (const { provider, owners } of definition.providers) {
@@ -245,6 +400,13 @@ export function createRuntimeSession(
         providers,
         bindings,
         pending: new Map(),
+        config,
+        logging,
+        modules,
+        readonlyTokens: definition.readonlyTokens,
+        overrides,
+        configOptions: definition.configuration,
+        globals: definition.globals,
         closed: false,
         nextKey: keys.size,
       };

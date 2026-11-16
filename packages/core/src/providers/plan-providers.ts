@@ -1,17 +1,19 @@
 import { coreMetadata } from "../metadata/metadata-keys.js";
 import { canAccessProvider } from "./can-access-provider.js";
+import { Context } from "effect";
+import { tokenName as name } from "./token-name.js";
 import type { OwnedProvider } from "../composition/compose.js";
 import type { ModuleClass, ModuleGraph, Provider, ProviderPlan, Token } from "../types/core.js";
-
-function name(token: Token): string {
-  return typeof token === "symbol" ? token.toString() : token.name;
-}
 
 const bindingKinds = ["useClass", "service", "useValue", "useFactory", "useEffect"];
 
 function validateProvider(provider: Provider): void {
-  if (typeof provider.token !== "symbol" && typeof provider.token !== "function") {
-    throw new TypeError("Provider tokens must be classes or symbols");
+  if (
+    typeof provider.token !== "symbol" &&
+    typeof provider.token !== "function" &&
+    !Context.isKey(provider.token)
+  ) {
+    throw new TypeError("Provider tokens must be classes, symbols or Effect service keys");
   }
   let bindings = 0;
   for (const key of bindingKinds) {
@@ -95,7 +97,8 @@ export function planProviders(
   const moduleTokens = new Set<Token>(graph.modules);
   for (const { provider, owners } of providers) {
     validateProvider(provider);
-    if (plans.has(provider.token)) throw new Error(`Duplicate provider: ${name(provider.token)}`);
+    if (plans.has(provider.token) && !provider.replace)
+      throw new Error(`Duplicate provider: ${name(provider.token)}`);
     const plan = createPlan(provider, owners, graph, moduleTokens);
     plans.set(provider.token, plan);
   }

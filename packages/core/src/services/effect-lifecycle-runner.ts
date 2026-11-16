@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import { LifecycleRunner } from "./lifecycle-runner.js";
 import { LifecycleStore } from "./lifecycle-store.js";
 import { traceEffect } from "../tracing/trace-effect.js";
+import { runLifecycle } from "../runtime/run-lifecycle.js";
 import type { LifecycleContext, LifecycleDefinition } from "../types/core.js";
 
 export class EffectLifecycleRunner extends LifecycleRunner {
@@ -19,7 +20,9 @@ export class EffectLifecycleRunner extends LifecycleRunner {
           Effect.gen(function* () {
             const context = definition.context(store);
             for (const stage of definition.stages) {
-              yield* traceEffect(
+              yield* runLifecycle(
+                definition.name,
+                stage.name,
                 Effect.gen(function* () {
                   for (const hook of stage.hooks) {
                     let output = yield* Effect.try({
@@ -43,7 +46,6 @@ export class EffectLifecycleRunner extends LifecycleRunner {
                     if (stage.captureResult) context.result = output;
                   }
                 }),
-                "effex.lifecycle.stage",
               );
             }
             return context.result;

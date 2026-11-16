@@ -1,9 +1,10 @@
+import { Module } from "@effex/core";
 import { Effect } from "effect";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { ProviderModule, UseModule } from "@effex/core";
-import { bootstrap, createApplication } from "../src/index.js";
+import { bootstrap, createApplicationHost as createApplication } from "../src/host.js";
 import type { ModuleContribution } from "@effex/core/contracts";
-import { application } from "../src/effect.js";
+import { createModuleApplication as application } from "../src/effect.js";
 import type { ApplicationContext, InjectionToken } from "@effex/core";
 import type { ApplicationOptions } from "../src/index.js";
 
@@ -13,6 +14,7 @@ describe("metadata and application lifecycles", () => {
     const Local: InjectionToken<string> = Symbol("local");
     const stores = new Set<ApplicationContext["store"]>();
     let startupStore: ApplicationContext["store"] | undefined;
+    @Module()
     class Dependency {
       init(context: ApplicationContext) {
         calls.push(`dependency:init:${context.config.name}`);
@@ -36,6 +38,7 @@ describe("metadata and application lifecycles", () => {
         calls.push("dependency:dispose");
       }
     }
+    @Module()
     @UseModule(Dependency)
     class Root {
       init(context: ApplicationContext) {
@@ -90,6 +93,7 @@ describe("metadata and application lifecycles", () => {
 
   it("snapshots module declarations per application", async () => {
     const Name: InjectionToken<string> = Symbol("name");
+    @Module()
     class Root {}
     const original = createApplication(Root);
     UseModule(ProviderModule, { provide: [{ token: Name, useValue: "later" }] })(Root);
@@ -106,6 +110,7 @@ describe("metadata and application lifecycles", () => {
     }
     const Name: InjectionToken<string> = Symbol("root name");
     const ChildName: InjectionToken<string> = Symbol("child name");
+    @Module()
     class Child {
       static configure(options: readonly Settings[]): ModuleContribution {
         const settings = options[0];
@@ -113,6 +118,7 @@ describe("metadata and application lifecycles", () => {
         return { provide: [{ token: ChildName, useValue: settings.value }] };
       }
     }
+    @Module()
     @UseModule(Child, { value: "child" })
     class Root {
       static configure(options: readonly Settings[]): ModuleContribution {
@@ -164,6 +170,7 @@ describe("metadata and application lifecycles", () => {
   });
 
   it("rejects module lists and configuration for a non-configurable root", () => {
+    @Module()
     class Root {}
     // @ts-expect-error Imports belong to the module declaration.
     expect(() => createApplication(Root, { modules: [] })).toThrow("@UseModule()");
@@ -181,6 +188,7 @@ describe("metadata and application lifecycles", () => {
   it("disposes partially initialized modules and preserves the initialization failure", async () => {
     const calls: string[] = [];
     const failure = new Error("module init failed");
+    @Module()
     class Dependency {
       init() {
         calls.push("dependency:init");
@@ -189,6 +197,7 @@ describe("metadata and application lifecycles", () => {
         calls.push("dependency:dispose");
       }
     }
+    @Module()
     @UseModule(Dependency)
     class Root {
       init() {
@@ -209,6 +218,7 @@ describe("metadata and application lifecycles", () => {
   it("continues draining and disposal after a stop hook fails", async () => {
     const calls: string[] = [];
     const failure = new Error("stop failed");
+    @Module()
     class Root {
       stop() {
         calls.push("stop");
@@ -229,6 +239,7 @@ describe("metadata and application lifecycles", () => {
 
   it("does not dispose externally owned module values", async () => {
     let disposed = false;
+    @Module()
     class Root {
       dispose() {
         disposed = true;
@@ -246,6 +257,7 @@ describe("metadata and application lifecycles", () => {
   it("rolls back activated modules before disposing resources when readiness fails", async () => {
     const calls: string[] = [];
     const failure = new Error("not ready");
+    @Module()
     class Root {
       start() {
         calls.push("start");
@@ -275,6 +287,7 @@ describe("metadata and application lifecycles", () => {
       Effect.sync(() => {
         calls.push(name);
       });
+    @Module()
     class Dependency {
       init() {
         return run("dependency:init");
@@ -286,6 +299,7 @@ describe("metadata and application lifecycles", () => {
         return run("dependency:dispose");
       }
     }
+    @Module()
     @UseModule(Dependency)
     class Root {
       init() {
@@ -325,6 +339,7 @@ describe("metadata and application lifecycles", () => {
     const drain = new Error("drain failed");
     const dispose = new Error("dispose failed");
     const calls: string[] = [];
+    @Module()
     class Root {
       ready() {
         return Effect.fail(startup);
@@ -356,6 +371,7 @@ describe("metadata and application lifecycles", () => {
   it("only stops initialized modules when an Effect init fails", async () => {
     const calls: string[] = [];
     const failure = new Error("init failed");
+    @Module()
     class Dependency {
       init() {
         return Effect.sync(() => {
@@ -373,6 +389,7 @@ describe("metadata and application lifecycles", () => {
         });
       }
     }
+    @Module()
     @UseModule(Dependency)
     class Root {
       init() {

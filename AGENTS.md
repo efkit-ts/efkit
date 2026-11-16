@@ -8,6 +8,9 @@ READMEs document installation, public APIs and runtime behavior.
 - Effex is a TypeScript application toolkit, not an HTTP platform. Do not add a
   default server, process-exit policy or separate HTTP execution model to core.
 - Use Effect as the single execution backend for DI, resources and lifecycles.
+  Modules, decorators, constructor DI and ordinary sync/Promise services are the
+  primary user API. Effex translates them into scoped Effect execution; user
+  modules need not write Effect code.
   Cached synchronous reads and Promise-facing APIs are boundary adapters, not
   separate engines. Preserve existing public adapters unless an API migration
   is explicitly requested.

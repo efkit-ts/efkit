@@ -1,14 +1,65 @@
+import { Middleware } from "../src/index.js";
+import { Module } from "@effex/core";
 import { describe, expect, it } from "vitest";
 import { Cause, Context, Effect, Exit, Tracer } from "effect";
 import { ProviderModule, UseModule } from "@effex/core";
-import { bootstrap } from "@effex/app";
+import { bootstrap } from "@effex/app/host";
 import { EventBus, EventModule, On, OnStage, UseMiddleware } from "../src/index.js";
 import type { EventContext, EventModuleOptions } from "../src/index.js";
 import type { InjectionToken } from "@effex/core";
 
 describe("event execution", () => {
+  it("rejects attached middleware that is not explicitly marked", async () => {
+    class Unmarked {
+      @OnStage("guard") check() {}
+    }
+    class Query {}
+    @On(Query)
+    class Handler {
+      handle() {}
+    }
+    @Module()
+    @UseMiddleware(Unmarked)
+    @UseModule(EventModule, { handlers: [Handler], lifecycle: { before: ["guard"], after: [] } })
+    class Root {}
+    await expect(bootstrap(Root)).rejects.toThrow("@Middleware()");
+  });
+
+  it("does not interpret stage annotations declared on an unmarked base class", async () => {
+    const calls: string[] = [];
+    class Base {
+      @OnStage("not-in-lifecycle") ignored() {
+        calls.push("ignored");
+      }
+    }
+    @Middleware()
+    class Audit extends Base {
+      constructor() {
+        super();
+      }
+      @OnStage("guard") check() {
+        calls.push("guard");
+      }
+    }
+    class Query {}
+    @On(Query)
+    class Handler {
+      handle() {
+        calls.push("handler");
+      }
+    }
+    @Module()
+    @UseMiddleware(Audit)
+    @UseModule(EventModule, { handlers: [Handler], lifecycle: { before: ["guard"], after: [] } })
+    class Root {}
+    const app = await bootstrap(Root);
+    await app.get(EventBus).dispatch(new Query());
+    await app.shutdown();
+    expect(calls).toEqual(["guard", "handler"]);
+  });
   it("reports non-callable middleware implementations as TypeError at bootstrap", async () => {
     class Query {}
+    @Middleware()
     class Audit {
       @OnStage("guard")
       check() {}
@@ -19,6 +70,7 @@ describe("event execution", () => {
     class Handler {
       handle() {}
     }
+    @Module()
     @UseMiddleware(Audit)
     @UseModule(ProviderModule, { provide: [{ token: Audit, useValue: instance }] })
     @UseModule(EventModule, {
@@ -33,6 +85,7 @@ describe("event execution", () => {
     const calls: string[] = [];
     class FirstQuery {}
     class SecondQuery {}
+    @Middleware()
     class Base {
       readonly prefix: string = "base";
       @OnStage("guard")
@@ -40,12 +93,16 @@ describe("event execution", () => {
         calls.push(`${this.prefix}:${context.event.constructor.name}`);
       }
     }
+    @Module()
+    @Middleware()
     class Global extends Base {
       override readonly prefix = "global";
     }
+    @Middleware()
     class Local extends Base {
       override readonly prefix = "module";
     }
+    @Middleware()
     class Attached extends Base {
       override readonly prefix = "handler";
     }
@@ -58,12 +115,14 @@ describe("event execution", () => {
     class SecondHandler {
       handle() {}
     }
+    @Module()
     @UseMiddleware(Local)
     @UseModule(EventModule, {
       lifecycle: { before: ["guard"], after: [] },
       handlers: [FirstHandler, SecondHandler],
     })
     class Feature {}
+    @Module()
     @UseMiddleware(Global, { scope: "global" })
     @UseModule(Feature)
     class Root {}
@@ -99,6 +158,7 @@ describe("event execution", () => {
         throw failure;
       }
     }
+    @Module()
     @UseModule(EventModule, { handlers: [Handler] })
     class Root {}
     const app = await bootstrap(Root);
@@ -125,6 +185,8 @@ describe("event execution", () => {
     class AnotherParentQuery {}
     class ChildQuery {}
     class OtherQuery {}
+    @Module()
+    @Middleware()
     class Global {
       constructor() {
         constructed.push("global");
@@ -136,6 +198,7 @@ describe("event execution", () => {
         calls.push("global:after");
       }
     }
+    @Middleware()
     class ModuleFirst {
       constructor() {
         constructed.push("module-first");
@@ -147,6 +210,7 @@ describe("event execution", () => {
         calls.push("module-first:after");
       }
     }
+    @Middleware()
     class ModuleSecond {
       @OnStage("guard") before() {
         calls.push("module-second:before");
@@ -155,6 +219,7 @@ describe("event execution", () => {
         calls.push("module-second:after");
       }
     }
+    @Middleware()
     class HandlerLocal {
       @OnStage("guard") before() {
         calls.push("handler:before");
@@ -188,8 +253,10 @@ describe("event execution", () => {
         calls.push("other:handle");
       }
     }
+    @Module()
     @UseModule(EventModule, { handlers: [ChildHandler] })
     class Child {}
+    @Module()
     @UseMiddleware(ModuleFirst)
     @UseMiddleware(ModuleSecond)
     @UseModule(Child)
@@ -198,10 +265,13 @@ describe("event execution", () => {
       handlers: [ParentHandler, AnotherParentHandler],
     })
     class Parent {}
+    @Module()
     @UseModule(EventModule, { handlers: [OtherHandler] })
     class Other {}
+    @Module()
     @UseMiddleware(Global, { scope: "global" })
     class Observability {}
+    @Module()
     @UseModule(Observability)
     @UseModule(Parent)
     @UseModule(Other)
@@ -247,6 +317,7 @@ describe("event execution", () => {
 
   it("rejects ambiguous ownership and middleware scopes before serving events", async () => {
     class Query {}
+    @Middleware()
     class Audit {
       @OnStage("guard") check() {}
     }
@@ -254,23 +325,32 @@ describe("event execution", () => {
     class Handler {
       handle() {}
     }
+    @Module()
+    @Middleware()
     @UseModule(EventModule, { handlers: [Handler] })
     class First {}
+    @Module()
+    @Middleware()
     @UseModule(EventModule, { handlers: [Handler] })
     class Second {}
+    @Module()
     @UseModule(First)
     @UseModule(Second)
     class Ambiguous {}
     await expect(bootstrap(Ambiguous)).rejects.toThrow("registered by multiple modules");
 
+    @Module()
     @UseMiddleware(Audit)
     @UseModule(EventModule, {
       lifecycle: { before: ["guard"], after: [] },
       handlers: [Handler],
     })
     class WithLocal {}
+    @Module()
+    @Middleware()
     @UseMiddleware(Audit, { scope: "global" })
     class Global {}
+    @Module()
     @UseModule(Global)
     @UseModule(WithLocal)
     class Conflicting {}
@@ -281,6 +361,7 @@ describe("event execution", () => {
     class InvalidHandler {
       handle() {}
     }
+    @Module()
     @UseModule(EventModule, {
       lifecycle: { before: ["guard"], after: [] },
       handlers: [InvalidHandler],
@@ -290,6 +371,7 @@ describe("event execution", () => {
       "Global middleware must be declared on a module",
     );
 
+    @Module()
     @UseMiddleware(Audit)
     @UseModule(EventModule, {})
     class InvalidPhase {}
@@ -304,6 +386,7 @@ describe("event execution", () => {
         return "handled";
       }
     }
+    @Module()
     @UseModule(EventModule, { handlers: [Handler] })
     @UseModule(EventModule, { handlers: [Handler] })
     class Root {}
@@ -330,6 +413,7 @@ describe("event execution", () => {
     });
     const Resource = Symbol("resource");
     class Query {}
+    @Middleware()
     class Observe {
       constructor() {
         setup.push("middleware");
@@ -354,6 +438,7 @@ describe("event execution", () => {
         return "result";
       }
     }
+    @Module()
     @UseModule(ProviderModule, {
       provide: [
         {
@@ -427,6 +512,7 @@ describe("event execution", () => {
     "resolves a %s handler result before after-stage middleware",
     async (kind) => {
       class Query {}
+      @Middleware()
       class Observe {
         @OnStage("before")
         prepare(context: EventContext) {
@@ -450,6 +536,7 @@ describe("event execution", () => {
           return Promise.resolve(Effect.succeed("value"));
         }
       }
+      @Module()
       @UseModule(EventModule, {
         lifecycle: { before: ["before"], after: ["after"] },
         handlers: [Handler],
@@ -472,6 +559,7 @@ describe("event execution", () => {
       const failure = new Error("effect handler failed");
       let active = false;
       class Query {}
+      @Middleware()
       class After {
         @OnStage("after")
         observe(context: EventContext) {
@@ -505,6 +593,7 @@ describe("event execution", () => {
           });
         }
       }
+      @Module()
       @UseModule(EventModule, {
         lifecycle: { before: [], after: ["after"] },
         handlers: [Handler],
@@ -530,6 +619,7 @@ describe("event execution", () => {
   it("runs multiple named methods from one middleware with its instance binding intact", async () => {
     const Identity: InjectionToken<string> = Symbol("identity");
     class Query {}
+    @Middleware()
     class Authorization {
       readonly prefix = "authorized";
 
@@ -550,6 +640,7 @@ describe("event execution", () => {
         return context.store.get(Identity);
       }
     }
+    @Module()
     @UseModule(EventModule, {
       lifecycle: { before: ["guard"], after: ["filter"] },
       handlers: [Handler],
@@ -565,6 +656,7 @@ describe("event execution", () => {
 
   it("rejects static stage methods instead of treating them as instance middleware", () => {
     expect(() => {
+      @Middleware()
       class Invalid {
         @OnStage("guard")
         static authorize() {}
@@ -579,6 +671,8 @@ describe("event execution", () => {
     class Query {
       constructor(readonly value: string) {}
     }
+    @Module()
+    @Middleware()
     class First {
       @OnStage("request")
       handle(context: EventContext) {
@@ -586,18 +680,22 @@ describe("event execution", () => {
         contexts.push(context);
       }
     }
+    @Module()
+    @Middleware()
     class Second {
       @OnStage("request")
       handle() {
         calls.push("second");
       }
     }
+    @Middleware()
     class Guard {
       @OnStage("guard")
       handle() {
         calls.push("guard");
       }
     }
+    @Middleware()
     class After {
       @OnStage("afterHandle")
       handle(context: EventContext) {
@@ -606,6 +704,7 @@ describe("event execution", () => {
         context.result = "transformed";
       }
     }
+    @Middleware()
     class Response {
       @OnStage("response")
       handle(context: EventContext) {
@@ -626,6 +725,7 @@ describe("event execution", () => {
         return context.event.value;
       }
     }
+    @Module()
     @UseModule(EventModule, {
       lifecycle: { before: ["request", "guard"], after: ["afterHandle", "response"] },
       handlers: [Handler],
@@ -643,12 +743,14 @@ describe("event execution", () => {
     const calls: string[] = [];
     let deny = true;
     class Query {}
+    @Middleware()
     class Guard {
       @OnStage("guard")
       handle() {
         if (deny) throw failure;
       }
     }
+    @Middleware()
     class After {
       @OnStage("after")
       handle() {
@@ -663,6 +765,7 @@ describe("event execution", () => {
         throw failure;
       }
     }
+    @Module()
     @UseModule(EventModule, {
       lifecycle: { before: ["guard"], after: ["after"] },
       handlers: [Handler],
@@ -681,10 +784,14 @@ describe("event execution", () => {
 
   it("rejects invalid handler and lifecycle compositions at bootstrap", async () => {
     class Query {}
+    @Module()
+    @Middleware()
     @On(Query)
     class First {
       handle() {}
     }
+    @Module()
+    @Middleware()
     @On(Query)
     class Second {
       handle() {}
@@ -692,10 +799,12 @@ describe("event execution", () => {
     class Undeclared {
       handle() {}
     }
+    @Middleware()
     class Unknown {
       @OnStage("unknown")
       handle() {}
     }
+    @Middleware()
     class NoStage {}
     @On(Query)
     @UseMiddleware(Unknown)
@@ -715,10 +824,12 @@ describe("event execution", () => {
       [{ lifecycle: { before: ["stage"], after: ["stage"] } }, "unique"],
     ];
     for (const [options, message] of cases) {
+      @Module()
       @UseModule(EventModule, options)
       class Root {}
       await expect(bootstrap(Root)).rejects.toThrow(message);
     }
+    @Module()
     @UseModule(EventModule, { lifecycle: { before: ["one"], after: [] } })
     @UseModule(EventModule, { lifecycle: { before: ["two"], after: [] } })
     class Conflicting {}
@@ -739,6 +850,7 @@ describe("event execution", () => {
         calls.push("handled");
       }
     }
+    @Module()
     @UseModule(ProviderModule, {
       provide: [
         {
@@ -799,6 +911,7 @@ describe("event execution", () => {
         });
       }
     }
+    @Module()
     @UseModule(ProviderModule, {
       provide: [
         {
@@ -859,6 +972,7 @@ describe("event execution", () => {
         return Effect.fail(failure);
       }
     }
+    @Module()
     @UseModule(EventModule, { handlers: [Handler] })
     class Root {}
     const app = await bootstrap(Root);
@@ -904,6 +1018,7 @@ describe("event execution", () => {
         });
       }
     }
+    @Module()
     @UseModule(EventModule, { handlers: [Handler] })
     class Root {}
     const app = await bootstrap(Root);
@@ -944,6 +1059,7 @@ describe("event execution", () => {
         });
       }
     }
+    @Module()
     @UseModule(EventModule, { handlers: [Handler] })
     class Root {}
     const app = await bootstrap(Root);
@@ -973,8 +1089,10 @@ describe("event execution", () => {
         return contexts.indexOf(context);
       }
     }
+    @Module()
     @UseModule(EventModule, { handlers: [Handler] })
     class Root {}
+    @Module()
     @UseModule(EventModule, {})
     class Empty {}
     const app = await bootstrap(Root);
@@ -1002,6 +1120,7 @@ describe("event execution", () => {
     class Query {
       constructor(readonly id: string) {}
     }
+    @Middleware()
     class Before {
       @OnStage("before")
       async handle(context: EventContext<Query>) {
@@ -1012,6 +1131,7 @@ describe("event execution", () => {
         await bothEntered;
       }
     }
+    @Middleware()
     class After {
       @OnStage("after")
       async handle(context: EventContext) {
@@ -1027,6 +1147,7 @@ describe("event execution", () => {
         return context.store.get(Identity);
       }
     }
+    @Module()
     @UseModule(EventModule, {
       lifecycle: { before: ["before"], after: ["after"] },
       handlers: [Handler],
@@ -1069,6 +1190,7 @@ describe("event execution", () => {
         return [context.store.get(Identity)];
       }
     }
+    @Module()
     @UseModule(EventModule, { handlers: [Handler] })
     class Root {}
     const app = await bootstrap(Root);
@@ -1106,6 +1228,7 @@ describe("event execution", () => {
         return context.store.get(Empty);
       }
     }
+    @Module()
     @UseModule(EventModule, { handlers: [Handler] })
     class Root {}
     const app = await bootstrap(Root);

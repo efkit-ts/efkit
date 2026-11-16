@@ -17,6 +17,8 @@ export type {
   LifecycleStage,
   ModuleClass,
   ModuleContribution,
+  ModuleApplicationLayer,
+  ModuleExecution,
   ModuleGraph,
   ModuleOptions,
   ModuleConfiguration,

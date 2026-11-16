@@ -1,10 +1,13 @@
 import { createModuleGraph } from "./module-graph.js";
 import { canAccessProvider } from "../providers/can-access-provider.js";
+import { coreMetadata } from "../metadata/metadata-keys.js";
 import type { MetadataReader } from "../services/metadata-registry.js";
 import type {
   ModuleClass,
   ModuleContribution,
   ModuleGraph,
+  ModuleApplicationLayer,
+  ModuleExecution,
   Provider,
   Token,
 } from "../types/core.js";
@@ -76,23 +79,53 @@ export function compose(
   root: ModuleClass,
   metadata: MetadataReader,
   rootConfiguration: readonly unknown[] = [],
-): { graph: ModuleGraph; providers: readonly OwnedProvider[] } {
+) {
   const { graph, grants, configuration } = createModuleGraph(root, metadata);
   const providers: OwnedProvider[] = [];
   const services = new Map<ModuleClass, Set<ModuleClass>>();
+  const globals = new Set(
+    graph.modules.filter((module) => metadata.get(coreMetadata.module, module)?.scope === "global"),
+  );
+  const applicationLayers: (ModuleApplicationLayer & { readonly owner: ModuleClass })[] = [];
+  const executions: (ModuleExecution & { readonly owner: ModuleClass })[] = [];
   for (const module of graph.modules) addService(services, module, module);
   for (const module of graph.modules) {
     const options = configuration.get(module) ?? [];
     if (module === root) options.push(...rootConfiguration);
-    applyContribution(
-      module,
-      module.configure?.(options, graph),
-      graph,
-      providers,
-      services,
-      grants,
-    );
+    configuration.set(module, options);
+    const contribution = module.configure?.(options, graph);
+    applyContribution(module, contribution, graph, providers, services, grants);
+    if (contribution && "applicationConfig" in contribution)
+      throw new TypeError(`${module.name} cannot change application settings`);
+    for (const execution of contribution?.executions ?? [])
+      executions.push({ ...execution, owner: module });
+    for (const layer of contribution?.applicationLayers ?? []) {
+      const owner = layer.owner ?? module;
+      if (!graph.visible.has(owner)) throw new Error(`Unknown layer owner: ${owner.name}`);
+      applicationLayers.push({ ...layer, owner });
+    }
   }
   bindServices(services, providers, graph);
-  return { graph, providers };
+  const moduleOptions = new Map(
+    graph.modules.map((module) => [
+      module,
+      Object.freeze(
+        (configuration.get(module) ?? [])
+          .filter((value) => value !== undefined)
+          .map((value) =>
+            value && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype
+              ? Object.freeze({ ...value })
+              : value,
+          ),
+      ),
+    ]),
+  );
+  return {
+    graph,
+    providers,
+    configuration: moduleOptions,
+    globals,
+    applicationLayers,
+    executions,
+  };
 }

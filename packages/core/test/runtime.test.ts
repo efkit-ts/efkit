@@ -1,3 +1,4 @@
+import { Module } from "../src/index.js";
 import { describe, expect, it } from "vitest";
 import { Context, Effect } from "effect";
 import { ProviderModule, UseModule, createModuleRuntime, createToken } from "../src/index.js";
@@ -42,6 +43,7 @@ describe("core without an application host", () => {
     const Current = Context.Service<never, string>("test/provider-caller");
     const Value = createToken<string>("caller-value");
     const released: string[] = [];
+    @Module()
     @UseModule(ProviderModule, {
       provide: [
         {
@@ -109,6 +111,7 @@ describe("core without an application host", () => {
   it("composes and resolves module resources using only core", async () => {
     const Name = createToken<string>("name");
     const calls: string[] = [];
+    @Module()
     @UseModule(ProviderModule, {
       provide: [
         {

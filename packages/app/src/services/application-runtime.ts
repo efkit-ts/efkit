@@ -1,5 +1,5 @@
-import { Cause, Effect, Exit } from "effect";
-import { MetadataRegistry } from "@effex/core";
+import { Cause, Effect, Exit, Scope } from "effect";
+import { ApplicationConfig, MetadataRegistry } from "@effex/core";
 import type {
   ApplicationContext,
   ModuleDefinition,
@@ -14,13 +14,12 @@ type Hook = "init" | "start" | "ready" | "stop" | "drain";
 
 export class ApplicationRuntime implements Application {
   #state: ApplicationState = "created";
-  #starting: Promise<void> | undefined;
-  #stopping: Promise<void> | undefined;
   #services: RuntimeServices | undefined;
   #definition: ModuleDefinition | undefined;
   readonly #initialized = new Set<ModuleClass>();
-  readonly #config: Readonly<Record<string, unknown>>;
+  #config: Readonly<Record<string, unknown>>;
   readonly #metadata: ReturnType<MetadataRegistry["snapshot"]>;
+  readonly #scope = Scope.makeUnsafe("sequential");
 
   constructor(
     private readonly root: ModuleClass,
@@ -28,7 +27,7 @@ export class ApplicationRuntime implements Application {
     private readonly registry: MetadataRegistry,
     private readonly runtime: ModuleRuntime,
   ) {
-    this.#config = Object.freeze({ ...options.config });
+    this.#config = options.config ?? {};
     this.#metadata = registry.snapshot();
   }
 
@@ -44,19 +43,75 @@ export class ApplicationRuntime implements Application {
           : "Application is not running",
       );
     }
+
     return this.#services.get(token);
   }
 
-  start(): Promise<void> {
-    if (this.#state === "stopping" || this.#state === "stopped") {
-      return Promise.reject(new Error("Application cannot be restarted"));
-    }
-    if (this.#starting) return this.#starting;
-    if (this.#state !== "created")
-      return Promise.reject(new Error("Application cannot be restarted"));
-    this.#state = "starting";
-    this.#starting = this.#start();
-    return this.#starting;
+  provide<A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> {
+    return Effect.suspend(() => {
+      if (this.#state !== "running" || !this.#services)
+        return Effect.die(new Error("Application is not running"));
+      const context = this.#services.contextFor?.(this.root);
+      return context ? effect.pipe(Effect.provideContext(context)) : effect;
+    });
+  }
+
+  executeEffect(): Effect.Effect<void, unknown> {
+    return Effect.gen({ self: this }, function* () {
+      if (this.#state !== "running" || !this.#services)
+        return yield* Effect.fail(new Error("Application is not running"));
+      for (const execution of this.#definition?.executions ?? []) {
+        const services = this.#services;
+        const effect = this.runtime.lifecycle.runEffect({
+          name: "application",
+          context: (store) => this.#context(store),
+          stages: [
+            {
+              name: "execute",
+              hooks: [
+                () =>
+                  Reflect.apply(
+                    execution.execute,
+                    undefined,
+                    (execution.inject ?? []).map((token) =>
+                      services.getFor(execution.owner, token),
+                    ),
+                  ),
+              ],
+            },
+          ],
+        });
+        const context = services.contextFor?.(execution.owner);
+        yield* context ? effect.pipe(Effect.provideContext(context)) : effect;
+      }
+    });
+  }
+
+  startEffect(): Effect.Effect<void, unknown> {
+    return Effect.suspend(() => {
+      if (this.#state !== "created")
+        return Effect.fail(new Error("Application cannot be restarted"));
+      this.#state = "starting";
+      return Effect.uninterruptibleMask((restore) =>
+        Effect.gen({ self: this }, function* () {
+          const exit = yield* Effect.exit(restore(this.#startup()));
+          if (Exit.isSuccess(exit)) {
+            this.#state = "running";
+            return;
+          }
+          this.#state = "failed";
+          const cleanup = yield* Effect.exit(this.#cleanup("failed"));
+          if (Exit.isFailure(cleanup))
+            return yield* Effect.fail(
+              new AggregateError(
+                [Cause.squash(exit.cause), Cause.squash(cleanup.cause)],
+                "Application startup and cleanup failed",
+              ),
+            );
+          return yield* Effect.failCause(exit.cause);
+        }),
+      );
+    });
   }
 
   #hooks(
@@ -77,8 +132,10 @@ export class ApplicationRuntime implements Application {
         }
         const method: unknown = Reflect.get(instance, hook);
         const scopedContext = this.#scopedContext(context, module);
+        const invoke = this.#invokeHook(hook, module, method, instance, scopedContext);
+        const environment = this.#services?.contextFor?.(module);
         const exit = yield* Effect.exit(
-          this.#invokeHook(hook, module, method, instance, scopedContext),
+          environment ? invoke.pipe(Effect.provideContext(environment)) : invoke,
         );
         if (Exit.isFailure(exit)) {
           if (!failures) return yield* Effect.failCause(exit.cause);
@@ -143,10 +200,13 @@ export class ApplicationRuntime implements Application {
   }
 
   #context(store: ApplicationContext["store"]): ApplicationContext {
+    const config = () => this.#config;
     return {
       store,
       result: undefined,
-      config: this.#config,
+      get config() {
+        return config();
+      },
       get: <T>(token: Token<T>): T => {
         if (!this.#services) throw new Error("Application services are not initialized");
         return this.#services.get(token);
@@ -154,9 +214,9 @@ export class ApplicationRuntime implements Application {
     };
   }
 
-  async #start(): Promise<void> {
-    try {
-      await this.runtime.lifecycle.run({
+  #startup(): Effect.Effect<void, unknown> {
+    return this.runtime.lifecycle
+      .runEffect({
         name: "startup",
         context: (store) => this.#context(store),
         stages: [
@@ -170,6 +230,10 @@ export class ApplicationRuntime implements Application {
                   Object.hasOwn(this.options, "module") ? [this.options.module] : [],
                   [{ token: MetadataRegistry, useValue: this.registry }],
                 );
+                this.#definition = {
+                  ...this.#definition,
+                  ...(this.options.config ? { applicationConfig: this.options.config } : {}),
+                };
               },
             ],
           },
@@ -182,11 +246,12 @@ export class ApplicationRuntime implements Application {
                   if (!definition)
                     return yield* Effect.fail(new Error("Application is not configured"));
                   this.#services = yield* this.runtime.resources.openEffect
-                    ? this.runtime.resources.openEffect(definition)
+                    ? this.runtime.resources.openEffect(definition, this.#scope)
                     : Effect.tryPromise({
                         try: () => this.runtime.resources.open(definition),
                         catch: (error) => error,
                       });
+                  this.#config = this.#services.get(ApplicationConfig);
                   yield* this.#hooks("init", context);
                 }),
             ],
@@ -194,68 +259,65 @@ export class ApplicationRuntime implements Application {
           { name: "start", hooks: [(context) => this.#hooks("start", context)] },
           { name: "ready", hooks: [(context) => this.#hooks("ready", context)] },
         ],
-      });
-      this.#state = "running";
-    } catch (error) {
-      this.#state = "failed";
-      if (this.#services) {
-        try {
-          await this.#cleanup("failed");
-        } catch (error_) {
-          throw new AggregateError([error, error_], "Application startup and cleanup failed");
-        }
+      })
+      .pipe(Effect.asVoid);
+  }
+
+  shutdownEffect(): Effect.Effect<void, unknown> {
+    return Effect.suspend(() => {
+      if (this.#state === "stopped") return Effect.void;
+      if (this.#state === "created" || this.#state === "failed") {
+        this.#state = "stopped";
+        return Scope.close(this.#scope, Exit.void);
       }
-      throw error;
-    }
+      this.#state = "stopping";
+      return Effect.uninterruptible(this.#cleanup("stopped"));
+    });
   }
 
-  shutdown(): Promise<void> {
-    this.#stopping ??= this.#shutdown();
-    return this.#stopping;
-  }
-
-  async #shutdown(): Promise<void> {
-    if (this.#state === "starting") await this.#starting;
-    if (this.#state === "created" || this.#state === "failed") {
-      this.#state = "stopped";
-      return;
-    }
-    this.#state = "stopping";
-    await this.#cleanup("stopped");
-  }
-
-  async #cleanup(state: "stopped" | "failed"): Promise<void> {
-    const failures: unknown[] = [];
-    await this.runtime.lifecycle.run({
-      name: "shutdown",
-      context: (store) => this.#context(store),
-      stages: [
-        { name: "stop", hooks: [(context) => this.#hooks("stop", context, failures)] },
-        { name: "drain", hooks: [(context) => this.#hooks("drain", context, failures)] },
-        {
-          name: "dispose",
-          hooks: [
-            async () => {
-              try {
-                await this.#services?.close();
-              } catch (error) {
-                failures.push(error);
-              }
+  #cleanup(state: "stopped" | "failed"): Effect.Effect<void, unknown> {
+    return Effect.suspend(() => {
+      const failures: unknown[] = [];
+      return this.runtime.lifecycle
+        .runEffect({
+          name: "shutdown",
+          context: (store) => this.#context(store),
+          stages: [
+            { name: "stop", hooks: [(context) => this.#hooks("stop", context, failures)] },
+            { name: "drain", hooks: [(context) => this.#hooks("drain", context, failures)] },
+            {
+              name: "dispose",
+              hooks: [
+                () =>
+                  Effect.gen({ self: this }, function* () {
+                    const services = this.#services;
+                    const close = services
+                      ? services.closeEffect
+                        ? services.closeEffect()
+                        : Effect.tryPromise({
+                            try: () => services.close(),
+                            catch: (error) => error,
+                          })
+                      : Scope.close(this.#scope, Exit.void);
+                    const exit = yield* Effect.exit(close);
+                    if (Exit.isFailure(exit)) failures.push(Cause.squash(exit.cause));
+                  }),
+              ],
+            },
+            {
+              name: "closed",
+              hooks: [
+                () => {
+                  this.#state = state;
+                  if (failures.length === 1) throw failures[0];
+                  if (failures.length)
+                    throw new AggregateError(failures, "Application shutdown failed");
+                },
+              ],
             },
           ],
-        },
-        {
-          name: "closed",
-          hooks: [
-            () => {
-              this.#state = state;
-              if (failures.length === 1) throw failures[0];
-              if (failures.length)
-                throw new AggregateError(failures, "Application shutdown failed");
-            },
-          ],
-        },
-      ],
+        })
+        .pipe(Effect.asVoid);
     });
   }
 }

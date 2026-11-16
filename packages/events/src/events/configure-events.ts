@@ -30,15 +30,21 @@ function isHandler(value: unknown): value is EventHandler {
 }
 
 function methodsFor(target: MiddlewareClass, metadata: MetadataReader): StageMethod[] {
+  if (!metadata.has(eventMetadata.middleware, target))
+    throw new TypeError(`${target.name} must be marked with @Middleware()`);
   const methods: StageMethod[] = [];
   const seen = new Set<PropertyKey>();
   let prototype: object | null = target.prototype;
   while (prototype && prototype !== Object.prototype) {
+    const constructor: unknown = Object.getOwnPropertyDescriptor(prototype, "constructor")?.value;
+    const marked =
+      typeof constructor === "function" && metadata.has(eventMetadata.middleware, constructor);
     for (const key of Reflect.ownKeys(prototype)) {
       if (seen.has(key)) continue;
       seen.add(key);
       const method: unknown = Object.getOwnPropertyDescriptor(prototype, key)?.value;
       if (typeof method !== "function") continue;
+      if (!marked) continue;
       for (const stage of metadata.get(eventMetadata.methods, method) ?? []) {
         methods.push({ middleware: target, method: key, stage });
       }

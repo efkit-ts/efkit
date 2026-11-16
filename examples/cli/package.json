@@ -10,6 +10,7 @@
     "@effex/app": "workspace:*",
     "@effex/core": "workspace:*",
     "@effex/events": "workspace:*",
+    "@effex/logger": "workspace:*",
     "@effex/utils": "workspace:*",
     "effect": "4.1.4"
   },
