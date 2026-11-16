@@ -3,10 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "rolldown -c && pnpm -r build:types",
-    "typecheck": "tsrs --noEmit --fast",
+    "build": "tsdown --config-loader unrun && pnpm -r build:types",
+    "typecheck": "effect-tsgo tsc --noEmit",
     "test": "vitest run",
-    "lint": "pnpm --filter @effex/oxlint-plugin build && oxlint",
+    "lint": "pnpm --filter @effex/oxlint-plugin build && effect-tsgo oxlint --type-aware",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "example:cli": "pnpm build && pnpm --filter @effex/example-cli build && pnpm --filter @effex/example-cli start",
@@ -14,17 +14,23 @@
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm format:check"
   },
   "devDependencies": {
+    "@effect/tsgo": "0.69.0",
     "@effex/config": "workspace:*",
     "@effex/oxlint-plugin": "workspace:*",
     "@types/node": "24.10.1",
+    "effect": "4.1.4",
     "oxfmt": "0.78.0",
     "oxlint": "1.93.0",
+    "oxlint-tsgolint": "7.0.2007",
     "rolldown": "1.3.2",
+    "tsdown": "0.23.7",
     "tsrs": "0.25.0-ts7.1.0-beta",
+    "typescript": "7.1.0-beta",
+    "unrun": "0.3.1",
     "vitest": "5.1.0"
   },
   "engines": {
-    "node": ">=24"
+    "node": "^24.11.0 || >=26.0.0"
   },
   "packageManager": "pnpm@10.30.3"
 }

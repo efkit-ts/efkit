@@ -39,7 +39,11 @@ READMEs document installation, public APIs and runtime behavior.
 
 ## Development and validation
 
-- Use Node.js 24+ and pnpm 10.30.3. Reuse tsrs, Rolldown, Oxlint, Oxfmt and Vitest.
+- Use Node.js 24.11+ (24.x) or 26+ and pnpm 10.30.3. Reuse tsdown,
+  tsrs, Rolldown, Oxlint, Oxfmt and Vitest.
+- Use `@effect/tsgo` for workspace type-checking and the TypeScript language
+  server, and `oxlint-tsgolint` for type-aware linting. Keep tsrs for constructor
+  analysis, decorator lowering and declaration emission.
 - Use standard decorators lowered by tsrs, not legacy decorators or
   `reflect-metadata`.
 - Keep the Effect dependency pin consistent across packages.
@@ -87,3 +91,14 @@ READMEs document installation, public APIs and runtime behavior.
 - [Utilities](./packages/utils/AGENTS.md)
 - [Shared configuration](./packages/config/AGENTS.md)
 - [Oxlint plugin](./packages/oxlint-plugin/AGENTS.md)
+
+## Learning more about Effect
+
+This repository uses the Effect TypeScript library.
+
+Before writing any Effect code, first read `node_modules/effect/AGENTS.md`
+completely, and follow the links in the file when required.
+
+If the guide does not cover a particular Effect API or concept, search the
+source code in `node_modules/effect/src`. The repository-local `effect-ts`
+skill is installed in `.agents/skills/effect-ts`.

@@ -17,6 +17,7 @@ owns process exit or starts a default server.
 | `@effex/core`          | Module composition, fixed DI infrastructure, resource/lifecycle mechanisms and metadata |
 | `@effex/app`           | Scoped Effect application creation, startup/shutdown and platform layer composition     |
 | `@effex/events`        | Event handlers, method-stage middleware and event lifecycle definitions                 |
+| `@effex/schema`        | Native Effect models, JSON Schema extraction and OpenAPI operation/response metadata    |
 | `@effex/http`          | Transport-independent HTTP module and class route decorators using event dispatch       |
 | `@effex/logger`        | Backend-independent Effect logger Layers and module/decorator composition               |
 | `@effex/platform-uws`  | Experimental scoped uWebSockets.js transport for Effect HTTP                            |
@@ -33,7 +34,7 @@ See [the plugin policy](./packages/oxlint-plugin/README.md) and
 
 ## Development
 
-Requires Node.js 24+ and pnpm 10.30.3.
+Workspace builds require Node.js 24.11+ (24.x) or 26+ and pnpm 10.30.3.
 
 ```sh
 pnpm install
@@ -50,7 +51,8 @@ constructs a real Effect service Layer with validated configuration. The
 [app module](./examples/cli/src/app.ts) imports the greeting module, and the
 [entrypoint](./examples/cli/src/main.ts) composes and runs the scoped application.
 
-Tools: tsrs, Rolldown, Oxlint, Oxfmt and Vitest. Effect is pinned to 4.1.4.
+Tools: Effect tsgo, tsrs, Rolldown, type-aware Oxlint, Oxfmt and Vitest.
+Effect is pinned to 4.1.4.
 Standard decorators are lowered by tsrs; no legacy decorators or
 `reflect-metadata` are required.
 
@@ -59,6 +61,43 @@ TypeScript consumers can extend `@effex/config/ts-config.json`,
 Compiler/linter packages use `@effex/config/ts-config.tooling.json`.
 Oxlint exports include `@effex/config/oxlint` and `/oxlint/app`, `/oxlint/module`,
 `/oxlint/tooling`. JSON/config assets require no build.
+
+### Effect tooling and local skill
+
+- `pnpm typecheck` runs the Effect-aware native TypeScript 7.1 compiler through
+  `effect-tsgo tsc --noEmit`. TypeScript and Effect errors block the check;
+  Effect warnings remain visible but advisory. Suggestion-level diagnostics
+  remain available in the editor rather than flooding CLI output.
+- `pnpm lint` retains the Effex architecture plugin and enables Oxlint's
+  type-aware engine through `oxlint-tsgolint`.
+- tsrs still owns constructor analysis, standard decorator lowering and
+  declaration emission. Rolldown/Vitest continue using the existing compiler
+  plugins; this setup does not replace the build pipeline.
+
+`@effect/tsgo`, TypeScript, Oxlint and `oxlint-tsgolint` are pinned to a supported
+combination. The wrappers run packaged Effect binaries without rewriting
+`node_modules` or the shared pnpm store. There is no patching `prepare` hook.
+For TypeScript 7, `@effect/tsgo` replaces the legacy
+`@effect/language-service` package; its plugin configuration retains the name
+`@effect/language-service`.
+
+VS Code's workspace settings select the native SDK in
+[.vscode/tsdk](./.vscode/tsdk). Its cross-platform launcher resolves the matching
+Effect compiler from the installed packages rather than hard-coding a platform
+binary path. Select the workspace TypeScript version when prompted, and restart
+the TypeScript server or reload the window if an old server is still running.
+
+The official [Effect skill](./.agents/skills/effect-ts/SKILL.md) is installed
+repository-locally, with its source recorded in [skills-lock.json](./skills-lock.json).
+Root `effect` is installed at the same 4.1.4 pin as the runtime packages so agents
+can read `node_modules/effect/AGENTS.md` and the matching source. Follow the
+[repository guidance](./AGENTS.md#learning-more-about-effect) before writing
+Effect code. To restore the local skill from its lockfile:
+
+```sh
+DISABLE_TELEMETRY=1 DO_NOT_TRACK=1 pnpm dlx skills experimental_install \
+  --agent github-copilot --frozen-lockfile
+```
 
 ## Decorated Effect applications
 
@@ -164,6 +203,47 @@ See [application contracts](./packages/app/README.md) and
 [custom logger composition](./packages/logger/README.md). The optional
 [uWebSockets.js adapter](./packages/platform-uws/README.md) implements Effect HTTP
 without changing core or the application host.
+
+## Schema and middleware parameters
+
+[`@effex/schema`](./packages/schema/README.md) uses native Effect schema-backed
+models as the single source for types, decoding and JSON Schema extraction.
+Handler operation/response declarations are metadata for a future OpenAPI
+generator. HTTP's [`@Payload`](./packages/http/README.md#payload-schemas) maps
+models to query, path, header and body inputs using ordinary event middleware.
+
+Middleware constructors receive DI services. Each attachment can supply a typed
+options object to its stage methods as the second argument:
+
+```ts
+@Middleware()
+class TenantMiddleware {
+  @OnStage("guard")
+  check(context: EventContext, options: { readonly tenant: string }) {
+    // Use this attachment's options; keep execution data in context.store.
+  }
+}
+
+@UseMiddleware(TenantMiddleware, { tenant: "example" })
+class Handler {
+  // Declare @On and implement handle(context) normally.
+}
+```
+
+The same middleware instance can serve handlers with different options.
+Parameters belong to the attachment, never shared instance state. Stage methods
+should use one common options type, and options should be treated as immutable.
+Function/class-valued configuration should be wrapped in an options object.
+Parameterized middleware requires its options; existing parameterless and
+batched registrations remain supported.
+
+Scope remains separate:
+`UseMiddleware(TenantMiddleware, { tenant: "example" }, { scope: "global" })`.
+The existing two-argument `{ scope }` form remains reserved for scope options;
+if a middleware's own options have that same shape (or are empty), pass an
+explicit third argument, such as `{}`, to disambiguate.
+`EventModule.getMiddleware(target, reader)` exposes attachment definitions for
+capability interpreters and documentation tools.
 
 ## Definition metadata
 
@@ -620,16 +700,22 @@ timeout or separate HTTP request/response execution model is imposed.
 ## Compiler integration
 
 ```ts
-import { defineConfig } from "rolldown";
+import { defineConfig } from "tsdown";
 import { effexCompiler } from "@effex/compiler";
 
 export default defineConfig({
-  input: "src/main.ts",
+  entry: "src/main.ts",
   plugins: effexCompiler({ tsconfig: "tsconfig.json" }),
-  external: [/^@effex\/(core|events)(\/|$)/, "effect"],
-  output: { dir: "dist", format: "esm", sourcemap: true },
+  deps: { neverBundle: [/^@effex\/(core|events)(\/|$)/, "effect"] },
+  outDir: "dist",
+  format: "esm",
+  fixedExtension: false,
+  sourcemap: true,
 });
 ```
+
+The compiler also works with Rolldown directly. The workspace uses tsdown for
+JavaScript builds and retains tsrs for declaration generation.
 
 The compiler analyzes project class declarations independently of decorators,
 module imports and provider configuration. It emits immutable, class-local

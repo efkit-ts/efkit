@@ -1021,7 +1021,7 @@ describe("application composition", () => {
         Effect.gen(function* () {
           yield* application(Root);
           controller.abort();
-          yield* Effect.never;
+          return yield* Effect.never;
         }),
       ),
       { signal: controller.signal },

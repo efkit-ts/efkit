@@ -13,7 +13,7 @@
     }
   },
   "scripts": {
-    "build": "rolldown src/index.ts --dir dist --format esm --platform node --external @oxlint/plugins --sourcemap && pnpm build:types",
+    "build": "tsdown && pnpm build:types",
     "build:types": "tsrs -p tsconfig.build.json"
   },
   "dependencies": {

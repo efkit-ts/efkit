@@ -2,6 +2,7 @@ import { createApplication } from "@effex/app";
 import { bootstrap } from "@effex/app/host";
 import { Module, UseLayer, UseModule } from "@effex/core";
 import { defineInjection } from "@effex/core/extension";
+import { Model, Operation, Response, schemaMetadata, toJsonSchema } from "@effex/schema";
 import {
   EventBus,
   EventModule,
@@ -10,7 +11,7 @@ import {
   OnStage,
   UseMiddleware,
 } from "@effex/events";
-import { Cause, Deferred, Effect, Exit, Fiber, References } from "effect";
+import { Cause, Deferred, Effect, Exit, Fiber, References, Schema } from "effect";
 import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
 import { describe, expect, it } from "vitest";
@@ -19,18 +20,20 @@ import {
   Get,
   Head,
   HttpModule,
+  HttpPayloadMiddleware,
   On,
   Options,
   Patch,
+  Payload,
   Post,
   Put,
   Query,
   Trace,
 } from "../src/index.js";
-import type { ApplicationContext, ModuleClass } from "@effex/core/contracts";
+import type { ApplicationContext, ModuleClass, ModuleGraph } from "@effex/core/contracts";
 import type { EventHandler } from "@effex/events";
 import type { Scope } from "effect";
-import type { HttpEventContext } from "../src/index.js";
+import type { HttpEventContext, HttpPayloadContext } from "../src/index.js";
 
 type HttpApp = Effect.Effect<
   HttpServerResponse.HttpServerResponse,
@@ -63,10 +66,17 @@ function withHttp(
   );
 }
 
-function send(app: HttpApp, path: string, method = "GET", body?: string) {
+function send(
+  app: HttpApp,
+  path: string,
+  method = "GET",
+  body?: string,
+  headers?: Record<string, string>,
+) {
   const request = new Request(`http://localhost${path}`, {
     method: method === "TRACE" ? "GET" : method,
     ...(body === undefined ? {} : { body }),
+    ...(headers === undefined ? {} : { headers }),
   });
   if (method === "TRACE") Object.defineProperty(request, "method", { value: method });
   return Effect.scoped(
@@ -84,6 +94,255 @@ function json(response: HttpServerResponse.HttpServerResponse) {
 }
 
 describe("HTTP event handlers", () => {
+  it("decodes location-specific models and exposes the same declarations for future OpenAPI generation", async () => {
+    class Identity extends Model<Identity>("Identity")({ id: Schema.FiniteFromString }) {}
+    class Search extends Model<Search>("Search")({
+      tag: Schema.Array(Schema.String),
+    }) {}
+    class Header extends Model<Header>("RequestHeaders")({ "x-tenant": Schema.String }) {}
+    const input = {
+      path: Identity,
+      query: Search,
+      header: Header,
+      body: { model: Identity, contentType: "application/json" },
+    };
+    @Put("/users/:id")
+    @Payload(input)
+    @Operation({ operationId: "updateUser", summary: "Update a user" })
+    @Response(200, { model: Identity, description: "Updated user" })
+    class Handler {
+      handle(context: HttpPayloadContext<typeof input>) {
+        expect(context.payload.path).toBeInstanceOf(Identity);
+        expect(context.payload.body).toBeInstanceOf(Identity);
+        expect(context.params.id).toBe("7");
+        expect(context.query.tag).toEqual(["one", "two"]);
+        expect(context.headers["content-type"]).toBe("application/json");
+        return HttpServerResponse.jsonUnsafe(context.payload);
+      }
+    }
+    @Module()
+    @UseModule(
+      EventModule,
+      {
+        handlers: [Handler],
+        lifecycle: { before: ["validate"], after: [] },
+      },
+      { shared: true },
+    )
+    @UseModule(HttpModule)
+    class Root {
+      static configure(_options: readonly unknown[], graph: ModuleGraph) {
+        const [route] = HttpModule.getRoutes(graph);
+        expect(route).toMatchObject({ method: "PUT", path: "/users/:id", handler: Handler });
+        const declared = HttpModule.getPayload(Handler, graph.metadata);
+        expect(declared).toBe(input);
+        expect(declared?.body?.model).toBe(Identity);
+        expect(graph.metadata.get(schemaMetadata.operation, Handler)?.operationId).toBe(
+          "updateUser",
+        );
+        expect(graph.metadata.get(schemaMetadata.responses, Handler)?.[0]?.model).toBe(Identity);
+        expect(toJsonSchema(Identity).definitions).toHaveProperty("IdentityEncoded");
+        return {};
+      }
+    }
+    await withHttp(Root, (app) =>
+      Effect.gen(function* () {
+        const response = yield* send(app, "/users/7?tag=one&tag=two", "PUT", '{"id":"8"}', {
+          "content-type": "application/json",
+          "x-tenant": "acme",
+        });
+        expect(yield* json(response)).toEqual({
+          path: { id: 7 },
+          query: { tag: ["one", "two"] },
+          header: { "x-tenant": "acme" },
+          body: { id: 8 },
+        });
+      }),
+    );
+  });
+
+  it("keeps longhand metadata identical, leaves undeclared bodies lazy and skips handlers on validation failures", async () => {
+    class Path extends Model<Path>("Path")({ id: Schema.FiniteFromString }) {}
+    const input = { path: Path };
+    const contexts: HttpEventContext[] = [];
+    let handled = 0;
+    @Middleware()
+    class Observe {
+      @OnStage("before")
+      before(context: HttpEventContext) {
+        contexts.push(context);
+      }
+    }
+    @Post("/lazy/:id")
+    @UseMiddleware(HttpPayloadMiddleware, input)
+    class Handler {
+      handle(context: HttpPayloadContext<typeof input>) {
+        handled++;
+        return HttpServerResponse.jsonUnsafe(context.payload);
+      }
+    }
+    @Module()
+    @UseMiddleware(Observe)
+    @UseModule(
+      EventModule,
+      {
+        handlers: [Handler],
+        lifecycle: { before: ["before", "validate"], after: [] },
+      },
+      { shared: true },
+    )
+    @UseModule(HttpModule)
+    class Root {}
+    expect(HttpModule.getPayload(Handler)).toBe(input);
+    await withHttp(Root, (app) =>
+      Effect.gen(function* () {
+        expect(yield* json(yield* send(app, "/lazy/4", "POST", "not-json"))).toEqual({
+          path: { id: 4 },
+        });
+        const failed = yield* Effect.exit(send(app, "/lazy/invalid", "POST", "not-json"));
+        expect(Exit.isFailure(failed)).toBe(true);
+        if (Exit.isFailure(failed))
+          expect(Schema.isSchemaError(Cause.squash(failed.cause))).toBe(true);
+        expect(handled).toBe(1);
+        expect(contexts[1]?.payload).toBeUndefined();
+        expect(contexts[0]?.store).not.toBe(contexts[1]?.store);
+      }),
+    );
+  });
+
+  it("requires the declared body media type and publishes no partially decoded payload", async () => {
+    const input = {
+      query: Schema.Struct({ q: Schema.String }),
+      body: { model: Schema.Struct({ name: Schema.String }), contentType: "application/json" },
+    };
+    let handled = 0;
+    let seen: HttpEventContext | undefined;
+    @Middleware()
+    class Observe {
+      @OnStage("before")
+      before(context: HttpEventContext) {
+        seen = context;
+      }
+    }
+    @Post("/body")
+    @Payload(input)
+    class Handler {
+      handle() {
+        handled++;
+        return HttpServerResponse.empty();
+      }
+    }
+    @Module()
+    @UseMiddleware(Observe)
+    @UseModule(
+      EventModule,
+      {
+        handlers: [Handler],
+        lifecycle: { before: ["before", "validate"], after: [] },
+      },
+      { shared: true },
+    )
+    @UseModule(HttpModule)
+    class Root {}
+    await withHttp(Root, (app) =>
+      Effect.gen(function* () {
+        for (const [body, headers] of [
+          ['{"name":"Ada"}', { "content-type": "text/plain" }],
+          ["not-json", { "content-type": "application/json" }],
+          ['{"name":1}', { "content-type": "application/json" }],
+        ] as const) {
+          expect(
+            Exit.isFailure(yield* Effect.exit(send(app, "/body?q=ok", "POST", body, headers))),
+          ).toBe(true);
+          expect(seen?.payload).toBeUndefined();
+        }
+        expect(handled).toBe(0);
+        yield* send(app, "/body?q=ok", "POST", '{"name":"Ada"}', {
+          "content-type": "application/json; charset=utf-8",
+        });
+        expect(handled).toBe(1);
+      }),
+    );
+  });
+
+  it("rejects payload declarations with missing stages, duplicate bindings or unsupported media types", async () => {
+    const input = { query: Schema.Struct({ q: Schema.String }) };
+    @Get("/payload")
+    @Payload(input)
+    class Handler {
+      handle() {
+        return HttpServerResponse.empty();
+      }
+    }
+    @Module()
+    @UseModule(EventModule, { handlers: [Handler] }, { shared: true })
+    @UseModule(HttpModule)
+    class MissingStage {}
+    await expect(bootstrap(MissingStage)).rejects.toThrow("Unknown middleware stage: validate");
+    Payload(input)(Handler);
+    expect(() => HttpModule.getPayload(Handler)).toThrow("multiple HTTP payload declarations");
+    @Post("/unsupported")
+    @Payload({ body: { model: Schema.String, contentType: "multipart/form-data" } })
+    class Unsupported {
+      handle() {
+        return HttpServerResponse.empty();
+      }
+    }
+    @Module()
+    @UseModule(
+      EventModule,
+      {
+        handlers: [Unsupported],
+        lifecycle: { before: ["validate"], after: [] },
+      },
+      { shared: true },
+    )
+    @UseModule(HttpModule)
+    class InvalidBody {}
+    await expect(bootstrap(InvalidBody)).rejects.toThrow("HTTP body contentType");
+  });
+
+  it.each([
+    ["text/plain", "hello", Schema.String, "hello"],
+    [
+      "application/vnd.effex+json",
+      '{"name":"Ada"}',
+      Schema.Struct({ name: Schema.String }),
+      { name: "Ada" },
+    ],
+  ] as const)(
+    "decodes explicitly declared %s bodies",
+    async (contentType, body, model, expected) => {
+      const input = { body: { model, contentType } };
+      @Post("/media")
+      @Payload(input)
+      class Handler {
+        handle(context: HttpPayloadContext<typeof input>) {
+          return HttpServerResponse.jsonUnsafe(context.payload.body);
+        }
+      }
+      @Module()
+      @UseModule(
+        EventModule,
+        {
+          handlers: [Handler],
+          lifecycle: { before: ["validate"], after: [] },
+        },
+        { shared: true },
+      )
+      @UseModule(HttpModule)
+      class Root {}
+      await withHttp(Root, (app) =>
+        Effect.gen(function* () {
+          const response = yield* send(app, "/media", "POST", body, {
+            "content-type": contentType,
+          });
+          expect(yield* json(response)).toEqual(expected);
+        }),
+      );
+    },
+  );
+
   it("requires an explicitly visible EventModule instead of importing one implicitly", async () => {
     @Module()
     @UseModule(HttpModule)

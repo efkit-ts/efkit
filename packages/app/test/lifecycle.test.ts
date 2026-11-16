@@ -17,7 +17,7 @@ describe("metadata and application lifecycles", () => {
     @Module()
     class Dependency {
       init(context: ApplicationContext) {
-        calls.push(`dependency:init:${context.config.name}`);
+        calls.push(`dependency:init:${String(context.config.name)}`);
         context.store.set(Local, "startup");
         startupStore = context.store;
       }

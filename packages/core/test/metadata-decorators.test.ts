@@ -67,10 +67,10 @@ describe("metadata decorator utilities", () => {
     const observed: (string | undefined)[] = [];
     class Service {
       @SetMetadata(Role, "guard")
-      guard() {
+      guard(this: void) {
         return "guard result";
       }
-      filter() {
+      filter(this: void) {
         return "filter result";
       }
     }
@@ -108,7 +108,7 @@ describe("metadata decorator utilities", () => {
     @NewDecorator("class")
     class Example {
       @NewDecorator("method")
-      execute() {
+      execute(this: void) {
         return "value";
       }
     }
@@ -125,7 +125,7 @@ describe("metadata decorator utilities", () => {
         (original: () => string) => () => `${original()}!`,
         SetMetadata(Role, "wrapped"),
       )
-      execute() {
+      execute(this: void) {
         return "value";
       }
     }

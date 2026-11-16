@@ -83,6 +83,88 @@ Use `@effex/compiler` for constructor wiring independently of decorators. The
 older `HttpRequestEvent` DTO remains exported as deprecated, but HTTP no longer
 constructs or dispatches it; migrate handlers to `HttpEventContext`.
 
+## Payload schemas
+
+Request schemas are opt-in, using native models from
+[`@effex/schema`](../schema/README.md):
+
+```ts
+import { Model, Operation, Response } from "@effex/schema";
+import { EventModule } from "@effex/events";
+import { Payload, Put } from "@effex/http";
+import { Schema } from "effect";
+import type { HttpPayloadContext, HttpPayloadOptions } from "@effex/http";
+
+class UserPath extends Model<UserPath>("UserPath")({
+  id: Schema.FiniteFromString,
+}) {}
+class UpdateUser extends Model<UpdateUser>("UpdateUser")({
+  name: Schema.String.check(Schema.isMinLength(1)),
+}) {}
+
+const input = {
+  path: UserPath,
+  query: Schema.Struct({ notify: Schema.optionalKey(Schema.String) }),
+  header: Schema.Struct({ "if-match": Schema.optionalKey(Schema.String) }),
+  body: { model: UpdateUser, contentType: "application/json" },
+} satisfies HttpPayloadOptions;
+
+@Put("/users/:id")
+@Payload(input)
+@Operation({ operationId: "updateUser", summary: "Update a user" })
+@Response(204, { description: "User updated" })
+class UpdateUserHandler {
+  handle(context: HttpPayloadContext<typeof input>) {
+    const id = context.payload.path.id; // number
+    const user = context.payload.body; // UpdateUser instance
+    // Update the user, then return an HttpServerResponse.
+  }
+}
+
+@Module()
+@UseModule(EventModule, {
+  handlers: [UpdateUserHandler],
+  lifecycle: { before: ["validate", "guard"], after: [] },
+})
+class UsersModule {}
+```
+
+`Payload(input)` is exactly
+`UseMiddleware(HttpPayloadMiddleware, input)`. Both forms retain identical
+parameters in event middleware metadata. Configure the `"validate"` before
+stage ahead of any middleware that consumes decoded inputs. Missing stages,
+duplicate payload declarations and malformed schemas fail during bootstrap.
+Payload middleware is handler-local; attaching it to a module is rejected.
+
+Each declared location describes its complete input object: `path` reads
+`params`, `query` reads parsed query parameters and `header` reads normalized
+headers. Header model keys should be lowercase. Native Effect's default
+excess-property policy ignores and removes unmodeled properties, including
+unrelated headers. String-to-number coercion and repeated-value handling must
+be explicit in the schema; repeated query values remain arrays.
+
+Bodies require an explicit `contentType`. JSON media types (`application/json`
+and concrete `application/*+json` types) and `text/plain` are supported, and
+the request's media type must match. Undeclared bodies remain unread; multipart,
+binary and streaming bodies remain available through the raw request.
+
+The middleware publishes one `context.payload` envelope only after every
+declared location succeeds. Failures skip the handler and expose no partially
+decoded envelope. Only declared locations are included, and each dispatch gets
+its own envelope and store. Raw `event`, `request`, `params`, `query` and `headers`
+are unchanged. `HttpPayloadContext<typeof input>` gives handlers typed access
+to the validated envelope; ordinary `HttpEventContext` keeps it optional.
+
+Decoding and body-reading errors stay in the current request Effect; this
+feature does not add an error-response or status-mapping policy.
+
+`HttpModule.getRoutes(graph)` exposes registered routes and their handler
+classes. `HttpModule.getPayload(handler, graph.metadata)` reads the original
+model bindings through the graph's metadata snapshot, including longhand
+registrations. Along with operation/response metadata from `@effex/schema`,
+these declarations support a future OpenAPI generator without hand-authored
+request or response JSON Schemas. No OpenAPI document generation runs now.
+
 ## Responses and lifetime
 
 Handlers return an Effect `HttpServerResponse`, directly or through a Promise,

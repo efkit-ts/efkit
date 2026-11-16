@@ -16,6 +16,7 @@ import type {
   EventModuleOptions,
   HandlerClass,
   MiddlewareClass,
+  MiddlewareRegistration,
   RouteDefinition,
   StageMethod,
   EventKey,
@@ -30,6 +31,27 @@ function isHandler(value: unknown): value is EventHandler {
   );
 }
 
+function addStageMethods(
+  target: MiddlewareClass,
+  prototype: object,
+  metadata: MetadataReader,
+  seen: Set<PropertyKey>,
+  methods: StageMethod[],
+): void {
+  const constructor: unknown = Object.getOwnPropertyDescriptor(prototype, "constructor")?.value;
+  const marked =
+    typeof constructor === "function" && metadata.has(eventMetadata.middleware, constructor);
+  for (const key of Reflect.ownKeys(prototype)) {
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const method: unknown = Object.getOwnPropertyDescriptor(prototype, key)?.value;
+    if (typeof method !== "function" || !marked) continue;
+    for (const stage of metadata.get(eventMetadata.methods, method) ?? []) {
+      methods.push({ middleware: target, method: key, stage });
+    }
+  }
+}
+
 function methodsFor(target: MiddlewareClass, metadata: MetadataReader): StageMethod[] {
   if (!metadata.has(eventMetadata.middleware, target))
     throw new TypeError(`${target.name} must be marked with @Middleware()`);
@@ -37,39 +59,34 @@ function methodsFor(target: MiddlewareClass, metadata: MetadataReader): StageMet
   const seen = new Set<PropertyKey>();
   let prototype: object | null = target.prototype;
   while (prototype && prototype !== Object.prototype) {
-    const constructor: unknown = Object.getOwnPropertyDescriptor(prototype, "constructor")?.value;
-    const marked =
-      typeof constructor === "function" && metadata.has(eventMetadata.middleware, constructor);
-    for (const key of Reflect.ownKeys(prototype)) {
-      if (seen.has(key)) continue;
-      seen.add(key);
-      const method: unknown = Object.getOwnPropertyDescriptor(prototype, key)?.value;
-      if (typeof method !== "function") continue;
-      if (!marked) continue;
-      for (const stage of metadata.get(eventMetadata.methods, method) ?? []) {
-        methods.push({ middleware: target, method: key, stage });
-      }
-    }
+    addStageMethods(target, prototype, metadata, seen, methods);
     prototype = Object.getPrototypeOf(prototype);
   }
   return methods;
 }
 
+function attachParameters(method: StageMethod, registration: MiddlewareRegistration): StageMethod {
+  return {
+    ...method,
+    ...("parameters" in registration ? { parameters: registration.parameters } : {}),
+  };
+}
+
 function selectStages(
   names: readonly string[],
-  classes: readonly MiddlewareClass[],
+  registrations: readonly MiddlewareRegistration[],
   catalog: ReadonlyMap<MiddlewareClass, ReadonlyMap<string, readonly StageMethod[]>>,
 ): RouteDefinition["before"] {
   if (names.length === 0) return [];
   const selected = new Set(names);
   const stages = new Map<string, StageMethod[]>();
-  for (const item of classes) {
-    const declared = catalog.get(item);
-    if (!declared) throw new Error(`Missing middleware methods: ${item.name}`);
+  for (const registration of registrations) {
+    const declared = catalog.get(registration.middleware);
+    if (!declared) throw new Error(`Missing middleware methods: ${registration.middleware.name}`);
     for (const [name, methods] of declared) {
       if (!selected.has(name)) continue;
       const group = stages.get(name) ?? [];
-      for (const method of methods) group.push(method);
+      for (const method of methods) group.push(attachParameters(method, registration));
       stages.set(name, group);
     }
   }
@@ -160,11 +177,11 @@ function middlewareCatalog(metadata: MetadataReader, stageNames: ReadonlySet<str
 }
 
 function validateScopeOverlap(
-  global: ReadonlySet<MiddlewareClass>,
-  local: ReadonlyMap<ModuleClass, ReadonlySet<MiddlewareClass>>,
+  global: ReadonlyMap<MiddlewareClass, MiddlewareRegistration>,
+  local: ReadonlyMap<ModuleClass, ReadonlyMap<MiddlewareClass, MiddlewareRegistration>>,
 ) {
   for (const [module, middleware] of local) {
-    for (const item of middleware) {
+    for (const item of middleware.keys()) {
       if (global.has(item)) {
         throw new Error(`${item.name} is registered globally and on ${module.name}`);
       }
@@ -176,20 +193,20 @@ function moduleMiddleware(
   graph: ModuleGraph,
   methods: ReturnType<typeof middlewareCatalog>["methods"],
 ) {
-  const global = new Set<MiddlewareClass>();
-  const local = new Map<ModuleClass, Set<MiddlewareClass>>();
+  const global = new Map<MiddlewareClass, MiddlewareRegistration>();
+  const local = new Map<ModuleClass, Map<MiddlewareClass, MiddlewareRegistration>>();
   for (const module of graph.modules) {
     for (const registration of graph.metadata.get(eventMetadata.attached, module) ?? []) {
       const list =
         registration.scope === "global"
           ? global
-          : (local.get(module) ?? new Set<MiddlewareClass>());
+          : (local.get(module) ?? new Map<MiddlewareClass, MiddlewareRegistration>());
       if (list.has(registration.middleware)) {
         throw new Error(
           `${registration.middleware.name} is registered more than once in the same scope`,
         );
       }
-      list.add(registration.middleware);
+      list.set(registration.middleware, registration);
       if (registration.scope === "local") local.set(module, list);
       methods(registration.middleware, module);
     }
@@ -205,7 +222,7 @@ function handlerMiddleware(
   scopes: ReturnType<typeof moduleMiddleware>,
   methods: ReturnType<typeof middlewareCatalog>["methods"],
 ) {
-  const attached: MiddlewareClass[] = [];
+  const attached: MiddlewareRegistration[] = [];
   const scoped = scopes.local.get(owner);
   for (const registration of metadata.get(eventMetadata.attached, handler) ?? []) {
     const item = registration.middleware;
@@ -213,7 +230,7 @@ function handlerMiddleware(
       throw new Error(`Global middleware must be declared on a module: ${handler.name}`);
     if (scopes.global.has(item) || scoped?.has(item))
       throw new Error(`${item.name} is registered in multiple scopes for ${handler.name}`);
-    attached.push(item);
+    attached.push(registration);
     methods(item, owner);
   }
   return attached;
@@ -230,14 +247,14 @@ function routeDescriptors(
   const { addService, methodsByMiddleware, methods } = catalog;
   const descriptors: RouteDefinition[] = [];
   const registered = new Set<EventKey>();
-  const globalBefore = selectStages(lifecycle.before, [...global], methodsByMiddleware);
-  const globalAfter = selectStages(lifecycle.after, [...global], methodsByMiddleware);
+  const globalBefore = selectStages(lifecycle.before, [...global.values()], methodsByMiddleware);
+  const globalAfter = selectStages(lifecycle.after, [...global.values()], methodsByMiddleware);
   const moduleStages = new Map(
     [...local].map(([module, middleware]) => [
       module,
       {
-        before: selectStages(lifecycle.before, [...middleware], methodsByMiddleware),
-        after: selectStages(lifecycle.after, [...middleware], methodsByMiddleware),
+        before: selectStages(lifecycle.before, [...middleware.values()], methodsByMiddleware),
+        after: selectStages(lifecycle.after, [...middleware.values()], methodsByMiddleware),
       },
     ]),
   );
@@ -275,7 +292,11 @@ function buildEventBus(
   instances: readonly unknown[],
 ): EventBus {
   const resolved = new Map(tokens.map((token, index) => [token, instances[index]]));
-  const bound = new WeakMap<object, WeakMap<Function, (context: EventContext) => unknown>>();
+  const noParameters = Symbol("unparameterized middleware");
+  const bound = new WeakMap<
+    object,
+    WeakMap<Function, Map<unknown, (context: EventContext) => unknown>>
+  >();
   const handlerFor = (token: HandlerClass): EventHandler => {
     const instance = resolved.get(token);
     if (!isHandler(instance)) throw new Error(`${token.name} must implement handle(context)`);
@@ -293,14 +314,25 @@ function buildEventBus(
           `${declaration.middleware.name}.${String(declaration.method)} must be a method`,
         );
       let hooks = bound.get(instance);
-      let hook = hooks?.get(method);
+      let variants = hooks?.get(method);
+      const parameters = "parameters" in declaration ? declaration.parameters : noParameters;
+      let hook = variants?.get(parameters);
       if (!hook) {
-        hook = (context: EventContext): unknown => Reflect.apply(method, instance, [context]);
+        hook = (context: EventContext): unknown =>
+          Reflect.apply(
+            method,
+            instance,
+            parameters === noParameters ? [context] : [context, parameters],
+          );
         if (!hooks) {
           hooks = new WeakMap();
           bound.set(instance, hooks);
         }
-        hooks.set(method, hook);
+        if (!variants) {
+          variants = new Map();
+          hooks.set(method, variants);
+        }
+        variants.set(parameters, hook);
       }
       return hook;
     }),

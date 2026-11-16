@@ -1,4 +1,14 @@
 {
+  "compilerOptions": {
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "includeSuggestionsInTsc": false,
+        "ignoreEffectWarningsInTscExitCode": true,
+        "noExternal": true
+      }
+    ]
+  },
   "extends": "@effex/config/ts-config.app.json",
-  "include": ["src/**/*.ts", "rolldown.config.ts"]
+  "include": ["src/**/*.ts", "tsdown.config.ts"]
 }

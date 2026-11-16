@@ -1,7 +1,8 @@
 # uWebSockets.js example
 
 A DI-managed greeting application served through `@effex/http`, Effect HTTP and
-`@effex/platform-uws`. Requires Node.js 24+ and pnpm 10.30.3.
+`@effex/platform-uws`, with native models from `@effex/schema`.
+Workspace builds require Node.js 24.11+ (24.x) or 26+ and pnpm 10.30.3.
 
 From the repository root:
 
@@ -19,12 +20,35 @@ curl 'http://127.0.0.1:3000/'
 curl 'http://127.0.0.1:3000/?name=Ada'
 # {"message":"Hello, Ada!"}
 
+curl 'http://127.0.0.1:3000/?name=Ada&name=Grace'
+# {"message":"Hello, Ada!"}
+
+curl 'http://127.0.0.1:3000/' \
+  -H 'content-type: application/json' \
+  -d '{"name":"Grace"}'
+# {"message":"Hello, Grace!"}
+
+curl -i 'http://127.0.0.1:3000/' \
+  -H 'content-type: application/json' \
+  -d '{"name":42}'
+# 400, with an empty body
+
+curl -i 'http://127.0.0.1:3000/' \
+  -H 'content-type: application/json' \
+  -d '{"name":""}'
+# 400, with an empty body
+
 curl -I 'http://127.0.0.1:3000/'
 # 200, with the GET representation's content-length and no body
 
 curl -i 'http://127.0.0.1:3000/missing'
 # 404
 ```
+
+Effect HTTP converts native schema errors and malformed JSON into empty `400`
+responses. A mismatched body media type is rejected too, but currently produces
+`500`: payload middleware raises a `TypeError`, and there is no explicit `415`
+mapping yet. This example does not add a custom error-response policy.
 
 Set `HOST` to a numeric IPv4/IPv6 address and `PORT` to change the listener:
 
@@ -45,8 +69,23 @@ failures. The example does not override the runner's exit policy.
   is an ordinary TypeScript service with no framework dependency.
 - [GetGreetingHandler](./src/modules/greeting/presentation/handlers/get-greeting.handlers.ts)
   receives the service through constructor DI. Its `@Get("/")` route is explicitly
-  registered with `EventModule`, reusing event dispatch and middleware. It reads
-  query parameters directly from `HttpEventContext`.
+  registered with `EventModule`, reusing event dispatch and middleware.
+  `@Payload` decodes its query through
+  [GreetingQuery](./src/modules/greeting/presentation/models/greeting-query.models.ts).
+  `Schema.ArrayEnsure` accepts single/repeated names while preserving the original
+  first-value behavior and the `"Effex"` default when no name is supplied.
+- [PostGreetingHandler](./src/modules/greeting/presentation/handlers/post-greeting.handlers.ts)
+  uses `@Post("/")` and an explicit JSON body binding to
+  [GreetingBody](./src/modules/greeting/presentation/models/greeting-body.models.ts).
+  Only nonempty string names reach the handler. Both handlers read typed decoded
+  values through `HttpPayloadContext`, not raw request values.
+- [GreetingModule](./src/modules/greeting/greeting.module.ts) registers both
+  handlers and the `"validate"` before stage. `@Payload` is the shorthand for
+  ordinary parameterized `HttpPayloadMiddleware`, with no separate execution path.
+- `@Operation` supplies operation IDs and summaries; `@Response` references
+  [GreetingResponse](./src/modules/greeting/presentation/models/greeting-response.models.ts).
+  These declarations and the request models can be read by a future OpenAPI
+  module. No document generator or response-schema enforcement runs here.
 - [HttpModule](../../packages/http/src/http.module.ts) contributes one execution
   after application readiness. It consumes Effect's abstract `HttpServer`, serves
   the router and stays pending until interrupted. It does not choose a transport.

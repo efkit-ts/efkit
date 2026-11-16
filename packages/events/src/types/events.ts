@@ -26,7 +26,19 @@ export interface MiddlewareOptions {
 export interface MiddlewareRegistration {
   readonly middleware: MiddlewareClass;
   readonly scope: "local" | "global";
+  readonly parameters?: unknown;
 }
+
+export type MiddlewareParameters<M extends object> = {
+  [K in keyof M]: M[K] extends (...args: infer A) => unknown
+    ? A extends [unknown, ...infer Rest]
+      ? Rest[0]
+      : never
+    : never;
+}[keyof M];
+
+export type UnparameterizedMiddleware<C extends MiddlewareClass> =
+  Exclude<MiddlewareParameters<InstanceType<C>>, undefined> extends never ? C : never;
 
 export interface EventLifecycle {
   readonly before: readonly string[];
@@ -48,6 +60,7 @@ export interface StageMethod {
   readonly middleware: MiddlewareClass;
   readonly stage: string;
   readonly method: PropertyKey;
+  readonly parameters?: unknown;
 }
 
 export interface RouteDefinition {

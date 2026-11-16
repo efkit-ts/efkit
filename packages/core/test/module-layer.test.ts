@@ -52,9 +52,7 @@ describe("native module layers", () => {
     const typed: Layer.Layer<Value | ConfigService, NotReady, Source> = layer;
     const program = Effect.provide(Value, typed);
     expectTypeOf(program).toEqualTypeOf<Effect.Effect<string, NotReady, Source>>();
-    // @ts-expect-error Source must be provided; native requirements are not erased.
-    const missing: Effect.Effect<string, NotReady> = program;
-    void missing;
+    expectTypeOf(program).not.toExtend<Effect.Effect<string, NotReady>>();
     expect(await Effect.runPromise(program.pipe(Effect.provideService(Source, "ready")))).toBe(
       "ready",
     );

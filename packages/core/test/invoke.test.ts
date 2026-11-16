@@ -1,5 +1,5 @@
 import { Cause, Context, Effect } from "effect";
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import { invoke } from "../src/index.js";
 
 class Users extends Context.Service<
@@ -22,9 +22,7 @@ describe("class invocation", () => {
     }
     const service = new Service();
     const unprovided = invoke(() => service.execute());
-    // @ts-expect-error Native service requirements must remain visible to callers.
-    const missing: Effect.Effect<unknown, unknown> = unprovided;
-    void missing;
+    expectTypeOf(unprovided).not.toExtend<Effect.Effect<unknown, unknown>>();
     const program = unprovided.pipe(
       Effect.provideService(Users, { getUser: () => Effect.succeed({ name: "Ada" }) }),
     );

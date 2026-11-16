@@ -9,7 +9,7 @@ import type { HttpEventContext } from "../types/context.js";
 
 export function On(route: HttpRoute) {
   if (!HttpMethod.isHttpMethod(route.method))
-    throw new TypeError(`Unsupported HTTP method: ${route.method}`);
+    throw new TypeError(`Unsupported HTTP method: ${String(route.method)}`);
   if (route.path !== "*" && !route.path.startsWith("/"))
     throw new TypeError("HTTP route paths must start with / or be *");
   const { method, path } = route;

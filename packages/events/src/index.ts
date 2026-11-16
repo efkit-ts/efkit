@@ -13,6 +13,8 @@ export type {
   EventLifecycle,
   EventMiddleware,
   MiddlewareOptions,
+  MiddlewareParameters,
+  MiddlewareRegistration,
   EventModuleOptions,
 } from "./types/events.js";
 export { Middleware } from "./decorators/middleware.js";

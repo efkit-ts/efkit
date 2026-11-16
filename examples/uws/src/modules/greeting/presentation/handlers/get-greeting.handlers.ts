@@ -1,16 +1,23 @@
-import { Get } from "@effex/http";
+import { Get, Payload } from "@effex/http";
+import { Operation, Response } from "@effex/schema";
 import { HttpServerResponse } from "effect/http";
 import { GreetingService } from "../../application/services/greeting.service.js";
+import { GreetingQuery } from "../models/greeting-query.models.js";
+import { GreetingResponse } from "../models/greeting-response.models.js";
 import type { EventHandler } from "@effex/events";
-import type { HttpEventContext } from "@effex/http";
+import type { HttpPayloadContext } from "@effex/http";
+
+const input = { query: GreetingQuery };
 
 @Get("/")
-export class GetGreetingHandler implements EventHandler<HttpEventContext> {
+@Payload(input)
+@Operation({ operationId: "getGreeting", summary: "Greet a name from query parameters" })
+@Response(200, { model: GreetingResponse, description: "Greeting message" })
+export class GetGreetingHandler implements EventHandler<HttpPayloadContext<typeof input>> {
   constructor(private readonly greetings: GreetingService) {}
 
-  handle(context: HttpEventContext) {
-    const names = context.query["name"];
-    const name = typeof names === "string" ? names : (names?.[0] ?? "Effex");
+  handle(context: HttpPayloadContext<typeof input>) {
+    const name = context.payload.query.name?.[0] ?? "Effex";
     return HttpServerResponse.jsonUnsafe({ message: this.greetings.execute(name) });
   }
 }

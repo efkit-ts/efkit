@@ -1,0 +1,66 @@
+import { defineConfig } from "tsdown";
+import { tsrsTransform } from "./packages/compiler/src/compiler/tsrs-transform.js";
+
+const builds: { entry: Record<string, string>; outDir: string }[] = [
+  {
+    entry: { index: "packages/utils/src/index.ts" },
+    outDir: "packages/utils/dist",
+  },
+  {
+    entry: {
+      index: "packages/core/src/index.ts",
+      extension: "packages/core/src/extension.ts",
+      runtime: "packages/core/src/runtime.ts",
+      contracts: "packages/core/src/contracts.ts",
+    },
+    outDir: "packages/core/dist",
+  },
+  {
+    entry: {
+      index: "packages/app/src/index.ts",
+      effect: "packages/app/src/effect.ts",
+      host: "packages/app/src/host.ts",
+    },
+    outDir: "packages/app/dist",
+  },
+  {
+    entry: { index: "packages/logger/src/index.ts" },
+    outDir: "packages/logger/dist",
+  },
+  {
+    entry: { index: "packages/events/src/index.ts" },
+    outDir: "packages/events/dist",
+  },
+  {
+    entry: { index: "packages/schema/src/index.ts" },
+    outDir: "packages/schema/dist",
+  },
+  {
+    entry: { index: "packages/http/src/index.ts" },
+    outDir: "packages/http/dist",
+  },
+  {
+    entry: { index: "packages/platform-uws/src/index.ts" },
+    outDir: "packages/platform-uws/dist",
+  },
+  {
+    entry: { index: "packages/compiler/src/index.ts" },
+    outDir: "packages/compiler/dist",
+  },
+  {
+    entry: { index: "packages/oxlint-plugin/src/index.ts" },
+    outDir: "packages/oxlint-plugin/dist",
+  },
+];
+
+export default defineConfig(
+  builds.map((config) => ({
+    ...config,
+    plugins: [tsrsTransform()],
+    deps: { neverBundle: true as const },
+    format: "esm" as const,
+    fixedExtension: false,
+    sourcemap: true,
+    dts: false,
+  })),
+);

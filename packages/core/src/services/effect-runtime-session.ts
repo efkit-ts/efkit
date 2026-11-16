@@ -430,7 +430,7 @@ export function createRuntimeSession(
         throw new Error(`Missing Layer service: ${tokenName(token)}`);
       return Context.getUnsafe(context, token);
     },
-    scopedDependency(token: Token, value: unknown, owners: ReadonlySet<ModuleClass>) {
+    scopedDependency(this: void, token: Token, value: unknown, owners: ReadonlySet<ModuleClass>) {
       if (token === DIContainer && value instanceof EffectDIContainer)
         return scopes.get(value, owners);
       if (token === ConfigService || token === ConfigService.key) {

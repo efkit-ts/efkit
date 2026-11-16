@@ -17,9 +17,7 @@ describe("Effect application programs", () => {
       }),
     );
     expectTypeOf(application).toEqualTypeOf<Effect.Effect<string, MissingValue, Value>>();
-    // @ts-expect-error An application with unprovided services cannot run.
-    const missing: Effect.Effect<string, MissingValue> = application;
-    void missing;
+    expectTypeOf(application).not.toExtend<Effect.Effect<string, MissingValue>>();
     expect(await Effect.runPromise(application.pipe(Effect.provideService(Value, "native")))).toBe(
       "native",
     );

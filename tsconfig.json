@@ -1,6 +1,15 @@
 {
+  "$schema": "./node_modules/@effect/tsgo/schema.json",
   "extends": "@effex/config/ts-config.json",
   "compilerOptions": {
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "includeSuggestionsInTsc": false,
+        "ignoreEffectWarningsInTscExitCode": true,
+        "noExternal": true
+      }
+    ],
     "types": ["node"],
     "paths": {
       "@effex/utils": ["./packages/utils/src/index.ts"],
@@ -12,6 +21,7 @@
       "@effex/app/effect": ["./packages/app/src/effect.ts"],
       "@effex/app/host": ["./packages/app/src/host.ts"],
       "@effex/events": ["./packages/events/src/index.ts"],
+      "@effex/schema": ["./packages/schema/src/index.ts"],
       "@effex/http": ["./packages/http/src/index.ts"],
       "@effex/logger": ["./packages/logger/src/index.ts"],
       "@effex/platform-uws": ["./packages/platform-uws/src/index.ts"],

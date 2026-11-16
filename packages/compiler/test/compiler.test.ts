@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { rolldown } from "rolldown";
+import { build as buildWithTsdown } from "tsdown";
 import { describe, expect, it } from "vitest";
 import { effexCompiler } from "../src/index.js";
 
@@ -28,6 +29,7 @@ async function build(
   source: string,
   assertions: (exports: Record<string, unknown>) => Promise<void>,
   tokens = "export abstract class Repository { abstract read(): string; }\n",
+  bundler: "rolldown" | "tsdown" = "rolldown",
 ) {
   const directory = await mkdtemp(join(tmpdir(), "effex-compiler-"));
   try {
@@ -49,21 +51,33 @@ async function build(
         include: ["./app.ts", "./tokens.ts"],
       }),
     );
-    const bundle = await rolldown({
-      input: join(directory, "app.ts"),
-      plugins: [
-        ...effexCompiler({ tsconfig: config }),
-        {
-          name: "test:workspace",
-          resolveId(id) {
-            if (workspaceFiles[id]) return join(root, workspaceFiles[id]);
-            if (id === "effect") return { id: effect, external: true };
-          },
+    const plugins = [
+      ...effexCompiler({ tsconfig: config }),
+      {
+        name: "test:workspace",
+        resolveId(id: string) {
+          if (workspaceFiles[id]) return join(root, workspaceFiles[id]);
+          if (id === "effect") return { id: effect, external: true };
         },
-      ],
-    });
+      },
+    ];
+    const output = join(directory, "app.mjs");
+    if (bundler === "tsdown") {
+      await buildWithTsdown({
+        config: false,
+        entry: { app: join(directory, "app.ts") },
+        outDir: directory,
+        clean: false,
+        plugins,
+        sourcemap: true,
+        dts: false,
+        logLevel: "silent",
+      });
+      await assertions(await import(pathToFileURL(output).href));
+      return;
+    }
+    const bundle = await rolldown({ input: join(directory, "app.ts"), plugins });
     try {
-      const output = join(directory, "app.mjs");
       await bundle.write({ file: output, format: "esm", sourcemap: true });
       await assertions(await import(pathToFileURL(output).href));
     } finally {
@@ -96,9 +110,11 @@ describe("Effex compiler", () => {
     );
   });
 
-  it("constructs runtime-selected services declared by a custom capability without compiler hints", async () => {
-    await build(
-      `
+  it.each(["rolldown", "tsdown"] as const)(
+    "constructs runtime-selected services with %s and a custom capability",
+    async (bundler) => {
+      await build(
+        `
       import { Module, UseLayer, UseModule } from "@effex/core";
       import { bootstrap } from "@effex/app/host";
       import { Feature } from "./tokens.js";
@@ -128,19 +144,21 @@ describe("Effex compiler", () => {
         finally { await app.shutdown(); }
       }
       `,
-      async (exports) => {
-        if (typeof exports.run !== "function") throw new Error("Missing compiled entry");
-        expect(await exports.run()).toBe("Ada!");
-      },
-      `
+        async (exports) => {
+          if (typeof exports.run !== "function") throw new Error("Missing compiled entry");
+          expect(await exports.run()).toBe("Ada!");
+        },
+        `
       import { Module } from "@effex/core";
       export function Feature() {
         const decorate = Module();
         return (target: Parameters<typeof decorate>[0]) => decorate(target);
       }
       `,
-    );
-  });
+        bundler,
+      );
+    },
+  );
 
   it("lets a replacement class retain its own constructor facts", async () => {
     await build(

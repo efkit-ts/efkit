@@ -241,7 +241,7 @@ describe("class-root Effect compatibility", () => {
         Effect.gen(function* () {
           application = yield* createApplication(Root);
           yield* Deferred.succeed(ready, undefined);
-          yield* Effect.never;
+          return yield* Effect.never;
         }),
       ).pipe(Effect.provideService(Started, "platform")),
       { signal: controller.signal },

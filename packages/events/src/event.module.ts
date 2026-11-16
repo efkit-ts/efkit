@@ -1,10 +1,14 @@
 import { EventBus as EventDispatcher } from "./services/event-bus.js";
 import { configureEvents } from "./events/configure-events.js";
 import { Module } from "@effex/core";
+import { metadata } from "@effex/core/extension";
+import { eventMetadata } from "./metadata/metadata-keys.js";
 import type {
   ApplicationHookContext,
   ModuleContribution,
   ModuleGraph,
+  MetadataReader,
+  Class,
 } from "@effex/core/contracts";
 import type { EventModuleOptions, HandlerClass } from "./types/events.js";
 
@@ -14,6 +18,10 @@ function isHandlerClass(value: unknown): value is HandlerClass {
 
 @Module()
 export class EventModule {
+  static getMiddleware(target: Class, reader: MetadataReader = metadata) {
+    return reader.get(eventMetadata.attached, target) ?? [];
+  }
+
   static configure(
     options: readonly (EventModuleOptions | undefined)[],
     graph: ModuleGraph,

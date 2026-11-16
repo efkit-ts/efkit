@@ -1162,7 +1162,7 @@ describe("event execution", () => {
                 calls.push("release");
               }),
           );
-          yield* Effect.never;
+          return yield* Effect.never;
         });
       }
     }

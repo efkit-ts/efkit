@@ -37,7 +37,9 @@ describe("module registration and fixed app services", () => {
         expect(module.module).toBe(Reusable);
         expect(module.getRegistrations()).toHaveLength(3);
         expect(
-          [...module.getRegistrationScopes().values()].map((uses) => uses.length).sort(),
+          [...module.getRegistrationScopes().values()]
+            .map((uses) => uses.length)
+            .sort((left, right) => left - right),
         ).toEqual([1, 2]);
       }
     }
