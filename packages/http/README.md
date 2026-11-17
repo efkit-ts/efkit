@@ -6,27 +6,23 @@ transport nor opens a listener by itself.
 
 ```ts
 import { Module, UseModule } from "@effex/core";
-import { EventModule } from "@effex/events";
-import { Get, HttpModule } from "@effex/http";
+import { Get, UseHttp } from "@effex/http";
 import { HttpServerResponse } from "effect/http";
-import type { EventHandler } from "@effex/events";
-import type { HttpEventContext } from "@effex/http";
+import type { HttpEventContext, HttpEventHandler } from "@effex/http";
 
-@Get("/user/:id")
-class GetUserHandler implements EventHandler<HttpEventContext> {
+@Get("/user")
+class GetUserHandler implements HttpEventHandler {
   handle(context: HttpEventContext) {
-    return HttpServerResponse.jsonUnsafe({ id: context.params.id });
+    return HttpServerResponse.jsonUnsafe({ url: context.request.url });
   }
 }
 
 @Module()
-@UseModule(EventModule, { handlers: [GetUserHandler] })
+@UseHttp({ handlers: [GetUserHandler], server: { url: "/api" } })
 class UsersModule {}
 
 @Module()
 @UseModule(UsersModule)
-@UseModule(EventModule, {}, { shared: true })
-@UseModule(HttpModule)
 class AppModule {}
 ```
 
@@ -34,10 +30,32 @@ Provide a concrete HTTP Layer at the entrypoint, for example
 `UwsHttpService.layer({ port: 3000 })` from `@effex/platform-uws`. See the
 [runnable uWS example](../../examples/uws/README.md).
 
-`HttpModule` requires an explicitly registered, visible `EventModule`. Sharing
-the root's registration makes it accessible to HTTP and its other descendants.
-It does not implicitly import or reconfigure the event capability. Handlers stay
-owned by the module that registers them, including `UsersModule` above.
+`UseHttp` composes the existing module registrations. The example is equivalent
+to:
+
+```ts
+import { UseModule } from "@effex/core";
+import { EventModule } from "@effex/events";
+import { HttpModule, HttpRequestLifecycle } from "@effex/http";
+
+@UseModule(
+  EventModule,
+  {
+    handlers: [GetUserHandler],
+    lifecycle: HttpRequestLifecycle,
+  },
+  { shared: true },
+)
+@UseModule(HttpModule, { server: { url: "/api" } })
+class UsersModule {}
+```
+
+`HttpModule` still requires an explicitly registered, visible `EventModule` when
+used without the shorthand. Handlers stay owned by their registering module.
+`HttpRequestLifecycle` has before stages `"validate"`, then `"guard"`, and an
+after stage `"response"`. Its handler-scoped lifecycle is independent of the
+application's ordinary event lifecycle; shared middleware runs only in stages
+present in the handler's lifecycle.
 
 ## Routes and requests
 
@@ -53,21 +71,113 @@ Each handler has one route and must be explicitly registered in an
 `EventModule`. Only registered handlers are served; decorators do not scan or
 auto-register classes. Duplicate method/path pairs fail during bootstrap.
 
+HTTP options belong to the module using `UseHttp` or importing `HttpModule`. The optional
+`server: { url: "/api" }` uses OpenAPI 3 Server Object terminology: its URL path
+prefixes only routes whose handlers are registered by that module. For example,
+`@Get("/user")` becomes `/api/user`, and `@Get("/")` becomes `/api/`.
+Omitting `server`, or using `/`, leaves routes unprefixed. A trailing slash on
+the server URL is normalized. Prefixes do not cascade into imported modules.
+Each module currently supports one absolute-path reference; full URLs, query
+strings, fragments, server variables, encoded reserved characters and multiple
+servers are not supported.
+Duplicate routes are checked after prefixes are applied.
+
+All module registrations contribute to one router and one server execution.
+This option configures routing, not listener addresses, TLS, or external OpenAPI
+server metadata. Middleware and schema declarations can differ by handler or
+owner module.
+
+## CORS, static files and rate limiting
+
+These features are opt-in HTTP-wide settings. Each can be configured at most
+once across all `HttpModule` registrations; unlike `server.url`, they are not
+scoped to the registering module.
+
+```ts
+@Module()
+@UseHttp({
+  handlers: [GetUserHandler],
+  cors: {
+    allowedOrigins: ["https://app.example.com"],
+    credentials: true,
+  },
+  static: { root: "./public", prefix: "/assets", cacheControl: "public, max-age=3600" },
+  rateLimit: { limit: 100, windowMs: 60_000 },
+})
+class UsersModule {}
+```
+
+`cors` uses Effect's HTTP CORS middleware, including OPTIONS preflight
+responses. It wraps the router, including manual and static routes and HTTP
+error responses. Empty `allowedOrigins` allows any origin; credentials require
+an explicit non-wildcard origin list. OPTIONS requests are handled by CORS
+rather than an explicitly registered OPTIONS route. Allowed methods, request
+and exposed headers, max age and credentials are configurable.
+
+`static` uses Effect's `HttpStaticServer`: `root` is the filesystem directory,
+and `prefix` defaults to `/`. It supports `index`, `spa`, `cacheControl` and
+`mimeTypes`. Effect handles MIME types, conditional requests and byte ranges.
+The host must provide Effect's `FileSystem`, `Path` and `HttpPlatform` services.
+Use a trusted asset directory: symbolic links inside it can point outside the
+configured root and must not be writable by untrusted users. Static routes
+participate in router collision checks and are not prefixed by `server.url`.
+
+`rateLimit` runs before CORS, route matching, static serving and all event
+middleware. It uses a fixed window per direct peer address, ignores forwarded
+headers, and requires the transport to supply a peer address. Applications
+behind a proxy therefore limit the proxy address unless the transport exposes
+the original peer; forwarded addresses are not trusted automatically. Missing
+peer addresses and store failures fail the request rather than bypassing the
+limit. Exceeding the limit returns 429 with `Retry-After` and `Cache-Control:
+no-store`. Responses include `X-RateLimit-Limit`, `X-RateLimit-Remaining` and
+`X-RateLimit-Reset` (Unix seconds).
+
+The host supplies Effect's `RateLimiter` service. For example, with the uWS
+transport and an in-memory limiter:
+
+```ts
+import { createApplication } from "@effex/app";
+import * as UwsHttpService from "@effex/platform-uws";
+import { NodeHttpPlatform, NodeRuntime, NodeServices } from "@effect/platform-node";
+import { Effect, Layer } from "effect";
+import { RateLimiter } from "effect/persistence";
+
+const limiter = RateLimiter.layer.pipe(Layer.provide(RateLimiter.layerStoreMemory));
+NodeRuntime.runMain(
+  createApplication(AppModule).pipe(
+    Effect.provide([
+      NodeServices.layer,
+      NodeHttpPlatform.layer,
+      UwsHttpService.layer({ port: 3000 }),
+      limiter,
+    ]),
+  ),
+);
+```
+
+The memory store keeps expiring counters in the process; they are not shared
+between instances and disappear on restart. For shared limits, use Effect's
+`RateLimiter.layerStoreRedis` with a host-provided Redis service instead.
+Neither option replaces upstream network-level DDoS protection.
+
 `HttpEventContext` extends the common `EventContext` and exposes:
 
 - `request`: Effect's original `HttpServerRequest`, including URL, headers,
   cookies, body-decoding Effects and streams.
-- `params`: the matched path parameters.
-- `query`: parsed query parameters, preserving repeated values as arrays.
-- `headers`: the request's normalized headers.
+- `payload`: optional schema-decoded request locations, present after validation.
 - `store` and `result`: the usual isolated event lifecycle state.
-- `event`: an alias of the raw request, retaining the common context contract.
+- `input`: an alias of the raw request, retaining the common context contract.
+- `metadata`: event dispatch details including `invocationId`, `timestamp`,
+  `eventName`, `source`, `correlationId`, `causationId` and `module`. `source`
+  is `"http"` and `module` is `HttpModule`.
+  The optional correlation and causation IDs are not inferred from HTTP headers.
 
 The same context object reaches before middleware, the handler and after
 middleware. Every request has its own context and store. There is no synthetic
 HTTP event payload class. Bodies remain lazy: use `context.request.json`,
 `text`, multipart or streams explicitly. Requests are not automatically parsed
-as JSON.
+as JSON. For raw route data in an Effect handler, `HttpRouter.params` and
+`HttpServerRequest.ParsedSearchParams` expose matched path and query parameters.
 
 Constructor DI, owning-module visibility, global/module/handler middleware,
 stage ordering, stop/drain and cancellation all reuse the event dispatch lifecycle.
@@ -76,8 +186,9 @@ middleware Effects execute in the current request fiber, not a second runtime.
 The generic `EventBus.dispatchContextEffect(key, contextFactory)` entrypoint
 supports capability-specific contexts; ordinary `dispatch(event)` and
 `dispatchEffect(event)` remain compatible. `EventHandler<MyEvent>` keeps its
-payload-based signature, while `EventHandler<HttpEventContext>` accepts the
-extended context directly.
+payload-based signature. `HttpEventHandler` extends `EventHandler` with
+`HttpEventContext` by default; its context and result types can be specified
+as `HttpEventHandler<CustomHttpContext, Result>`.
 
 Use `@effex/compiler` for constructor wiring independently of decorators. The
 older `HttpRequestEvent` DTO remains exported as deprecated, but HTTP no longer
@@ -90,10 +201,9 @@ Request schemas are opt-in, using native models from
 
 ```ts
 import { Model, Operation, Response } from "@effex/schema";
-import { EventModule } from "@effex/events";
-import { Payload, Put } from "@effex/http";
+import { Payload, Put, UseHttp } from "@effex/http";
 import { Schema } from "effect";
-import type { HttpPayloadContext, HttpPayloadOptions } from "@effex/http";
+import type { HttpEventHandler, HttpPayloadContext, HttpPayloadOptions } from "@effex/http";
 
 class UserPath extends Model<UserPath>("UserPath")({
   id: Schema.FiniteFromString,
@@ -113,7 +223,7 @@ const input = {
 @Payload(input)
 @Operation({ operationId: "updateUser", summary: "Update a user" })
 @Response(204, { description: "User updated" })
-class UpdateUserHandler {
+class UpdateUserHandler implements HttpEventHandler<HttpPayloadContext<typeof input>> {
   handle(context: HttpPayloadContext<typeof input>) {
     const id = context.payload.path.id; // number
     const user = context.payload.body; // UpdateUser instance
@@ -122,38 +232,39 @@ class UpdateUserHandler {
 }
 
 @Module()
-@UseModule(EventModule, {
-  handlers: [UpdateUserHandler],
-  lifecycle: { before: ["validate", "guard"], after: [] },
-})
+@UseHttp({ handlers: [UpdateUserHandler] })
 class UsersModule {}
 ```
 
 `Payload(input)` is exactly
 `UseMiddleware(HttpPayloadMiddleware, input)`. Both forms retain identical
-parameters in event middleware metadata. Configure the `"validate"` before
-stage ahead of any middleware that consumes decoded inputs. Missing stages,
+parameters in event middleware metadata. `UseHttp` places `"validate"` before
+`"guard"`; for manual event registrations, configure validation ahead of any
+middleware that consumes decoded inputs. Missing stages,
 duplicate payload declarations and malformed schemas fail during bootstrap.
 Payload middleware is handler-local; attaching it to a module is rejected.
 
 Each declared location describes its complete input object: `path` reads
-`params`, `query` reads parsed query parameters and `header` reads normalized
-headers. Header model keys should be lowercase. Native Effect's default
+the matched path parameters, `query` reads parsed query parameters and `header`
+reads normalized headers. Header model keys should be lowercase. Native Effect's default
 excess-property policy ignores and removes unmodeled properties, including
 unrelated headers. String-to-number coercion and repeated-value handling must
 be explicit in the schema; repeated query values remain arrays.
 
 Bodies require an explicit `contentType`. JSON media types (`application/json`
 and concrete `application/*+json` types) and `text/plain` are supported, and
-the request's media type must match. Undeclared bodies remain unread; multipart,
+the request's media type must match. Multipart body declarations are rejected
+at bootstrap, and a multipart request sent to a declared JSON or text body is
+rejected without consuming it. Undeclared bodies remain unread; multipart,
 binary and streaming bodies remain available through the raw request.
 
-The middleware publishes one `context.payload` envelope only after every
-declared location succeeds. Failures skip the handler and expose no partially
-decoded envelope. Only declared locations are included, and each dispatch gets
-its own envelope and store. Raw `event`, `request`, `params`, `query` and `headers`
-are unchanged. `HttpPayloadContext<typeof input>` gives handlers typed access
-to the validated envelope; ordinary `HttpEventContext` keeps it optional.
+HTTP contexts start without a payload. After all declared locations succeed,
+validation atomically publishes a payload containing only those decoded
+locations. On failure, the handler is skipped and no partially decoded values
+are published. Each dispatch has its own store. The original request remains
+available through `input` and `request`. `HttpPayloadContext<typeof input>`
+types only the declared locations, and is suitable after the validation stage.
+Plain `HttpEventContext` does not assume a payload has been validated.
 
 Decoding and body-reading errors stay in the current request Effect; this
 feature does not add an error-response or status-mapping policy.
@@ -197,3 +308,4 @@ provided by a global module), with
 `register(router: HttpRouter.HttpRouter): Effect.Effect<void>`. Register manual
 routes at most once. They may coexist with decorated routes, but must not claim
 the same method/path; Effect's router validates route conflicts when registering.
+Manual routes specify their own paths and are not prefixed by `server`.

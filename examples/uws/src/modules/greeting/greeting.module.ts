@@ -1,13 +1,13 @@
-import { Module, UseLayer, UseModule } from "@effex/core";
-import { EventModule } from "@effex/events";
+import { Module, UseLayer } from "@effex/core";
+import { UseHttp } from "@effex/http";
 import { GreetingService } from "./application/services/greeting.service.js";
 import { GetGreetingHandler } from "./presentation/handlers/get-greeting.handlers.js";
 import { PostGreetingHandler } from "./presentation/handlers/post-greeting.handlers.js";
 
 @Module()
 @UseLayer(GreetingService)
-@UseModule(EventModule, {
+@UseHttp({
   handlers: [GetGreetingHandler, PostGreetingHandler],
-  lifecycle: { before: ["validate"], after: [] },
+  server: { url: "/greeting" },
 })
 export class GreetingModule {}

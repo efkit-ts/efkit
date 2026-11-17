@@ -900,7 +900,7 @@ class Log {
       class Handler {
         constructor(readonly repository: Store) {}
         handle(context: EventContext<GetUser>) {
-          return context.result + ":" + this.repository.read() + ":" + context.event.id;
+          return context.result + ":" + this.repository.read() + ":" + context.input.id;
         }
       }
       @Use(ProviderModule, { provide: [{ token: Store, useClass: SqlRepository }] })

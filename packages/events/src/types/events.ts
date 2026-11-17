@@ -3,16 +3,36 @@ import type {
   LifecycleStage,
   ServiceClass,
   InvocationResult,
+  ModuleClass,
 } from "@effex/core/contracts";
 
 export type EventKey = Function | symbol;
 
-export interface EventContext<E extends object = object> extends LifecycleContext {
-  readonly event: E;
+export interface EventMetadata {
+  readonly invocationId: string;
+  readonly correlationId?: string | undefined;
+  readonly causationId?: string | undefined;
+  readonly timestamp: number;
+  readonly source: string | undefined;
+  readonly eventName: string;
+  readonly module: ModuleClass | undefined;
 }
 
-export interface EventHandler<E extends object = object> {
-  handle(context: E extends EventContext ? E : EventContext<E>): InvocationResult<unknown>;
+export interface EventDispatchOptions {
+  readonly source?: string;
+  readonly correlationId?: string | undefined;
+  readonly causationId?: string | undefined;
+  readonly module?: ModuleClass | undefined;
+}
+
+export interface EventContext<E extends object = object, P = unknown> extends LifecycleContext {
+  readonly input: E;
+  readonly metadata: EventMetadata;
+  payload?: P;
+}
+
+export interface EventHandler<E extends object = object, R = unknown> {
+  handle(context: E extends EventContext ? E : EventContext<E>): InvocationResult<R>;
 }
 
 export type EventMiddleware = object;
@@ -43,6 +63,13 @@ export type UnparameterizedMiddleware<C extends MiddlewareClass> =
 export interface EventLifecycle {
   readonly before: readonly string[];
   readonly after: readonly string[];
+  readonly scope?: "handlers";
+}
+
+export interface EventLifecycles {
+  readonly fallback: EventLifecycle;
+  readonly handlers: ReadonlyMap<HandlerClass, EventLifecycle>;
+  readonly stageNames: ReadonlySet<string>;
 }
 
 export interface EventModuleOptions {

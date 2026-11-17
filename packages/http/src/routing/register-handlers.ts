@@ -1,6 +1,8 @@
 import { Effect } from "effect";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { httpPayloadInput } from "../payload/input.js";
 import type { EventBus } from "@effex/events";
+import type { ModuleClass } from "@effex/core/contracts";
 import type { HttpRouteDefinition } from "../types/http.js";
 import type { HttpEventContext } from "../types/context.js";
 
@@ -8,6 +10,7 @@ export function registerHandlers(
   router: HttpRouter.HttpRouter,
   bus: EventBus,
   routes: readonly HttpRouteDefinition[],
+  module: ModuleClass,
 ) {
   return router.addAll(
     routes.map((route) =>
@@ -17,15 +20,11 @@ export function registerHandlers(
           const query = yield* HttpServerRequest.ParsedSearchParams;
           const result = yield* bus.dispatchContextEffect<HttpEventContext>(
             route.event,
-            (store) => ({
-              event: request,
-              request,
-              params,
-              query,
-              headers: request.headers,
-              store,
-              result: undefined,
-            }),
+            (store) => {
+              store.set(httpPayloadInput, { path: params, query });
+              return { input: request, request, store, result: undefined };
+            },
+            { source: "http", module },
           );
           if (!HttpServerResponse.isHttpServerResponse(result))
             return yield* Effect.fail(

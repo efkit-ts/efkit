@@ -1,21 +1,76 @@
 import { EventModule } from "@effex/events";
 import { httpRoute } from "../metadata/route.js";
-import type { ModuleGraph } from "@effex/core/contracts";
+import type { ModuleClass, ModuleGraph } from "@effex/core/contracts";
+import type { HttpRouter } from "effect/http";
 import type { RegisteredHttpRoute } from "../types/http.js";
 
-export function registeredRoutes(graph: ModuleGraph): readonly RegisteredHttpRoute[] {
+function serverPath(url: unknown): string {
+  if (typeof url !== "string") throw new TypeError("HttpModule server URL must be a path");
+  let path: string;
+  try {
+    path = decodeURI(url);
+  } catch (error) {
+    if (!(error instanceof URIError)) throw error;
+    throw new TypeError("HttpModule server URL must be an absolute-path reference", {
+      cause: error,
+    });
+  }
+  if (
+    !path.startsWith("/") ||
+    path.includes("//") ||
+    /[;?#{}*:\\%\s]/.test(path) ||
+    path.split("/").some((part) => part === "." || part === "..")
+  )
+    throw new TypeError("HttpModule server URL must be an absolute-path reference");
+  return path === "/" ? "" : path.replace(/\/$/, "");
+}
+
+function configuredServerPath(options: unknown): string | undefined {
+  if (options === undefined) return undefined;
+  if (typeof options !== "object" || options === null)
+    throw new TypeError("HttpModule options must be an object");
+  if ("servers" in options) throw new TypeError("HttpModule option servers was replaced by server");
+  if (!("server" in options) || options.server === undefined) return undefined;
+  const server: unknown = options.server;
+  if (typeof server !== "object" || server === null || Array.isArray(server) || !("url" in server))
+    throw new TypeError("HttpModule server must have a relative URL path");
+  return serverPath(server.url);
+}
+
+function serverPaths(
+  graph: ModuleGraph,
+  httpModule: ModuleClass,
+): ReadonlyMap<ModuleClass, string> {
+  const paths = new Map<ModuleClass, string>();
+  for (const use of graph.uses) {
+    if (use.module !== httpModule) continue;
+    const path = configuredServerPath(use.options);
+    if (path === undefined) continue;
+    const previous = paths.get(use.owner);
+    if (previous !== undefined && previous !== path)
+      throw new Error(`Conflicting HTTP server URLs for ${use.owner.name}`);
+    paths.set(use.owner, path);
+  }
+  return paths;
+}
+
+export function registeredRoutes(
+  graph: ModuleGraph,
+  httpModule: ModuleClass,
+): readonly RegisteredHttpRoute[] {
   const routes: RegisteredHttpRoute[] = [];
-  const seen = new Set<Function>();
+  const prefixes = serverPaths(graph, httpModule);
   const paths = new Set<string>();
-  for (const handler of EventModule.getHandlers(graph)) {
-    if (seen.has(handler)) continue;
-    seen.add(handler);
+  for (const [handler, owner] of EventModule.getHandlerOwners(graph)) {
     const route = graph.metadata.get(httpRoute, handler);
     if (!route) continue;
-    const key = `${route.method} ${route.path}`;
+    const prefix = prefixes.get(owner);
+    const routePath = route.path === "*" ? "/*" : route.path;
+    const path: HttpRouter.PathInput = prefix ? `/${prefix.slice(1)}${routePath}` : route.path;
+    const key = `${route.method} ${path}`;
     if (paths.has(key)) throw new Error(`Multiple HTTP handlers for ${key}`);
     paths.add(key);
-    routes.push({ ...route, handler });
+    routes.push({ ...route, path, handler });
   }
   return routes;
 }

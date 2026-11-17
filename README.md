@@ -545,7 +545,8 @@ Promise-backed `runEffect` adapter.
 
 Startup and shutdown have distinct stores, while sharing application services.
 Events receive the same core isolation mechanism. `EventContext<T>` adds the
-event field to the core context.
+original `input`, dispatch `metadata`, and optional validated `payload` to the
+core context.
 
 ```ts
 import type { InjectionToken } from "@effex/core";
@@ -574,13 +575,13 @@ explicitly. There is no AsyncLocalStorage bridge or global current-store fallbac
 
 ```ts
 import { Middleware, OnStage } from "@effex/events";
-import type { EventContext } from "@effex/events";
+import type { EventContext, EventHandler } from "@effex/events";
 
 @Middleware()
 class Authorization {
   @OnStage("guard")
   authorize(context: EventContext<GetUser>) {
-    context.store.set(CurrentUser, authorize(context.event));
+    context.store.set(CurrentUser, authorize(context.input));
   }
 
   @OnStage("filter")
@@ -610,12 +611,97 @@ class UsersModule {}
 
 @On(GetUser)
 @UseMiddleware(HandlerMiddleware)
-class GetUserHandler {
+class GetUserHandler implements EventHandler<GetUser, User> {
   handle(context: EventContext<GetUser>) {
-    // Handle the event.
+    return findUser(context.input);
   }
 }
 ```
+
+`EventHandler<Event, Result>` checks the handler's result type. Handlers may
+return values, Promises, Effects or supported generators; the result type
+defaults to `unknown` when omitted. Extended contexts can be supplied directly
+as the first type argument.
+
+EventModule lifecycle declarations are application-wide by default and must
+agree. A lifecycle with `scope: "handlers"` instead applies only to handlers
+in that registration, without replacing the application-wide lifecycle. Global
+and module middleware participate only in stages present in each handler's
+lifecycle; handler-local middleware stages must exist in its lifecycle.
+`@effex/http` uses this mechanism for its `HttpRequestLifecycle` and `UseHttp`
+shorthand.
+
+Every dispatch adds immutable `metadata` to its shared `EventContext`:
+`invocationId` is a unique UUID, `timestamp` is the Effect clock's Unix time in
+milliseconds, and `eventName` identifies the registered event (symbols use their
+string representation). Optional `correlationId` links a workflow and optional
+`causationId` identifies the invocation that directly triggered this one. Like
+`source`, they are `undefined` unless supplied as dispatch options:
+
+```ts
+import type { EventBus, EventContext } from "@effex/events";
+
+function sendEmail(bus: EventBus, context: EventContext) {
+  return bus.dispatchEffect(new SendEmail(), {
+    correlationId: context.metadata.correlationId,
+    causationId: context.metadata.invocationId,
+  });
+}
+```
+
+Pass options as the second argument to `dispatch` or `dispatchEffect`, or the
+third argument to `dispatchContextEffect`. IDs are not automatically propagated
+or inferred from HTTP headers. `metadata.module` identifies the module that
+initializes the context: ordinary dispatch defaults to `EventModule`, HTTP
+dispatch uses `HttpModule`, and custom dispatches can provide their module in
+the options. A custom dispatch without one has an undefined module; it is not
+inferred from the handler owner. HTTP dispatches set `source` to `"http"`.
+A new invocation ID and timestamp are created each time an Effect is run,
+including repeated or concurrent dispatches.
+
+Capabilities can extend the context and dispatch with a context factory:
+
+```ts
+import { On } from "@effex/events";
+import type { EventBus, EventContext, EventHandler } from "@effex/events";
+import type { ModuleClass } from "@effex/core/contracts";
+
+interface TenantContext extends EventContext<GetUser> {
+  readonly tenantId: string;
+}
+
+@On(GetUser)
+class TenantHandler implements EventHandler<TenantContext, User> {
+  handle(context: TenantContext) {
+    return findTenantUser(context.tenantId, context.input);
+  }
+}
+
+function dispatchForTenant(bus: EventBus, event: GetUser, tenantId: string, module: ModuleClass) {
+  return bus.dispatchContextEffect<TenantContext>(
+    GetUser,
+    (store) => ({
+      input: event,
+      store,
+      result: undefined,
+      tenantId,
+    }),
+    { module },
+  );
+}
+```
+
+Register the handler with `EventModule` as usual. The capability must use its
+context factory when dispatching: registering a module alone does not extend
+contexts created by ordinary `dispatch`. Factories must return an extensible
+object; the dispatcher reserves and defines `metadata` on that same object.
+Before middleware, the handler and after middleware share it. The optional
+`payload` may be populated by validation middleware; `input` stays unchanged.
+For typed payloads, use `EventContext<Input, Payload>`.
+
+The context API now uses `input` instead of `event` and groups previously
+top-level dispatch fields under `metadata`. Update custom factories and
+handlers accordingly.
 
 Import the observability and users modules from the application composition
 root.
@@ -661,12 +747,12 @@ Effect remains optional for application authors:
 
 ```ts
 handle(context: EventContext<GetUser>) {
-  return this.users.find(context.event.id);
+  return this.users.find(context.input.id);
 }
 
 // Or, in an Effect-using interface adapter:
 handle(context: EventContext<GetUser>) {
-  return Effect.tryPromise(() => this.users.find(context.event.id));
+  return Effect.tryPromise(() => this.users.find(context.input.id));
 }
 ```
 

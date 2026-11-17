@@ -1,7 +1,7 @@
 import { Middleware } from "../src/index.js";
 import { Module } from "@effex/core";
-import { describe, expect, it } from "vitest";
-import { Cause, Context, Effect, Exit, Tracer } from "effect";
+import { describe, expect, expectTypeOf, it } from "vitest";
+import { Cause, Clock, Context, Effect, Exit, Tracer } from "effect";
 import { ProviderModule, UseModule } from "@effex/core";
 import { bootstrap } from "@effex/app/host";
 import { EventBus, EventModule, On, OnStage, UseMiddleware } from "../src/index.js";
@@ -9,6 +9,134 @@ import type { EventContext, EventHandler, EventModuleOptions } from "../src/inde
 import type { InjectionToken } from "@effex/core";
 
 describe("event execution", () => {
+  it("types handler results for ordinary and extended event contexts", () => {
+    class Query {}
+    interface CustomContext extends EventContext<Query> {
+      readonly label: string;
+    }
+    expectTypeOf<Parameters<EventHandler<Query, string>["handle"]>[0]>().toEqualTypeOf<
+      EventContext<Query>
+    >();
+    expectTypeOf<EventContext<Query, { readonly value: string }>["payload"]>().toEqualTypeOf<
+      { readonly value: string } | undefined
+    >();
+    expectTypeOf<
+      Parameters<EventHandler<CustomContext, string>["handle"]>[0]
+    >().toEqualTypeOf<CustomContext>();
+    expectTypeOf<{ handle(context: EventContext<Query>): string }>().toExtend<
+      EventHandler<Query, string>
+    >();
+    expectTypeOf<{ handle(context: EventContext<Query>): Promise<string> }>().toExtend<
+      EventHandler<Query, string>
+    >();
+    expectTypeOf<{ handle(context: EventContext<Query>): Effect.Effect<string, Error> }>().toExtend<
+      EventHandler<Query, string>
+    >();
+    expectTypeOf<{
+      handle(context: EventContext<Query>): Generator<unknown, string, unknown>;
+    }>().toExtend<EventHandler<Query, string>>();
+    expectTypeOf<{ handle(context: EventContext<Query>): number }>().not.toExtend<
+      EventHandler<Query, string>
+    >();
+  });
+
+  it("creates immutable metadata once per event invocation using the current Effect clock", async () => {
+    class Query {}
+    const observed: EventContext<Query>[] = [];
+    @Middleware()
+    class Observe {
+      @OnStage("before")
+      before(context: EventContext<Query>) {
+        observed.push(context);
+      }
+
+      @OnStage("after")
+      after(context: EventContext<Query>) {
+        expect(context).toBe(observed.at(-1));
+      }
+    }
+    @On(Query)
+    class Handler implements EventHandler<Query, string> {
+      handle(context: EventContext<Query>) {
+        expect(context).toBe(observed.at(-1));
+        return context.metadata.invocationId;
+      }
+    }
+    @Module()
+    @UseMiddleware(Observe)
+    @UseModule(EventModule, {
+      handlers: [Handler],
+      lifecycle: { before: ["before"], after: ["after"] },
+    })
+    class Root {}
+    const app = await bootstrap(Root);
+    try {
+      const clock: Clock.Clock = {
+        currentTimeMillisUnsafe: () => 123456,
+        currentTimeMillis: Effect.succeed(123456),
+        currentTimeNanosUnsafe: () => 123456000000n,
+        currentTimeNanos: Effect.succeed(123456000000n),
+        monotonicTimeNanosUnsafe: () => 0n,
+        monotonicTimeNanos: Effect.succeed(0n),
+        sleep: () => Effect.void,
+      };
+      const bus = app.get(EventBus);
+      const input = new Query();
+      const dispatch = bus
+        .dispatchEffect(input, {
+          source: "test",
+          correlationId: "workflow-1",
+          causationId: "parent-1",
+        })
+        .pipe(Effect.provideService(Clock.Clock, clock));
+      expect(observed).toHaveLength(0);
+      const first = await Effect.runPromise(dispatch);
+      const second = await Effect.runPromise(dispatch);
+      const third = await bus.dispatch(new Query());
+      if (typeof first !== "string") throw new Error("Missing parent invocation ID");
+      const fourth = await bus.dispatch(new Query(), {
+        correlationId: observed[0]?.metadata.correlationId,
+        causationId: first,
+        module: Root,
+      });
+      expect(new Set([first, second, third, fourth]).size).toBe(4);
+      expect(observed.map((context) => context.metadata.invocationId)).toEqual([
+        first,
+        second,
+        third,
+        fourth,
+      ]);
+      expect(observed[0]?.metadata).toMatchObject({
+        timestamp: 123456,
+        source: "test",
+        eventName: "Query",
+        correlationId: "workflow-1",
+        causationId: "parent-1",
+        module: EventModule,
+      });
+      expect(observed[0]?.input).toBe(input);
+      expect(observed[0]?.payload).toBeUndefined();
+      expect(observed[1]?.metadata).toMatchObject({
+        timestamp: 123456,
+        source: "test",
+        correlationId: "workflow-1",
+        causationId: "parent-1",
+      });
+      expect(observed[2]?.metadata.source).toBeUndefined();
+      expect(observed[2]?.metadata.correlationId).toBeUndefined();
+      expect(observed[2]?.metadata.causationId).toBeUndefined();
+      expect(observed[3]?.metadata).toMatchObject({
+        correlationId: "workflow-1",
+        causationId: first,
+        module: Root,
+      });
+      expect(Object.getOwnPropertyDescriptor(observed[0], "metadata")?.writable).toBe(false);
+      expect(Object.isFrozen(observed[0]?.metadata)).toBe(true);
+    } finally {
+      await app.shutdown();
+    }
+  });
+
   it("shares extended contexts across middleware and isolates concurrent context dispatches", async () => {
     const key = Symbol("custom-context");
     const Identity = Symbol("request-identity");
@@ -52,18 +180,37 @@ describe("event execution", () => {
       const results = await Effect.runPromise(
         Effect.all(
           ["first", "second"].map((label) =>
-            bus.dispatchContextEffect(key, (store): CustomContext => ({
-              event: {},
-              store,
-              result: undefined,
-              label,
-            })),
+            bus.dispatchContextEffect<CustomContext>(
+              key,
+              (store) => ({
+                input: {},
+                store,
+                result: undefined,
+                label,
+              }),
+              {
+                correlationId: "shared-workflow",
+                causationId: label,
+                module: label === "first" ? Root : undefined,
+              },
+            ),
           ),
           { concurrency: "unbounded" },
         ),
       );
       expect(results).toEqual(["first!", "second!"]);
       expect(contexts.get("first")?.store).not.toBe(contexts.get("second")?.store);
+      expect(contexts.get("first")?.metadata.invocationId).not.toBe(
+        contexts.get("second")?.metadata.invocationId,
+      );
+      expect(contexts.get("first")?.metadata.eventName).toBe("Symbol(custom-context)");
+      expect(contexts.get("first")?.metadata.source).toBeUndefined();
+      expect(contexts.get("first")?.metadata.correlationId).toBe("shared-workflow");
+      expect(contexts.get("second")?.metadata.correlationId).toBe("shared-workflow");
+      expect(contexts.get("first")?.metadata.causationId).toBe("first");
+      expect(contexts.get("second")?.metadata.causationId).toBe("second");
+      expect(contexts.get("first")?.metadata.module).toBe(Root);
+      expect(contexts.get("second")?.metadata.module).toBeUndefined();
     } finally {
       await app.shutdown();
     }
@@ -150,7 +297,7 @@ describe("event execution", () => {
       readonly prefix: string = "base";
       @OnStage("guard")
       check(context: EventContext) {
-        calls.push(`${this.prefix}:${context.event.constructor.name}`);
+        calls.push(`${this.prefix}:${context.input.constructor.name}`);
       }
     }
     @Module()
@@ -870,7 +1017,7 @@ describe("event execution", () => {
       handle(context: EventContext<Query>) {
         calls.push("handler");
         contexts.push(context);
-        return context.event.value;
+        return context.input.value;
       }
     }
     @Module()
@@ -984,6 +1131,25 @@ describe("event execution", () => {
     await expect(bootstrap(Conflicting)).rejects.toThrow("Conflicting");
   });
 
+  it("rejects incompatible lifecycle registrations for the same handler", async () => {
+    class Query {}
+    @On(Query)
+    class Handler {
+      handle() {}
+    }
+    @Module()
+    @UseModule(EventModule, {
+      handlers: [Handler],
+      lifecycle: { before: ["scoped"], after: [], scope: "handlers" },
+    })
+    @UseModule(EventModule, {
+      handlers: [Handler],
+      lifecycle: { before: ["global"], after: [] },
+    })
+    class Root {}
+    await expect(bootstrap(Root)).rejects.toThrow("Conflicting event lifecycles for Handler");
+  });
+
   it("drains in-flight events before releasing handler dependencies", async () => {
     let finish!: () => void;
     const pending = new Promise<void>((resolve) => {
@@ -1055,7 +1221,7 @@ describe("event execution", () => {
           entered();
           yield* Effect.promise(() => gate);
           calls.push("handled");
-          return `${current}:${context.event.secret}`;
+          return `${current}:${context.input.secret}`;
         });
       }
     }
@@ -1203,7 +1369,7 @@ describe("event execution", () => {
         return Effect.gen(function* () {
           if (++count === 2) entered();
           yield* Effect.promise(() => gate);
-          return yield* Effect.fail(failures[context.event.index]);
+          return yield* Effect.fail(failures[context.input.index]);
         });
       }
     }
@@ -1274,7 +1440,7 @@ describe("event execution", () => {
       async handle(context: EventContext<Query>) {
         contexts.push(context);
         initiallyPresent.push(context.store.has(Identity));
-        context.store.set(Identity, context.event.id);
+        context.store.set(Identity, context.input.id);
         if (++entered === 2) release();
         await bothEntered;
       }
@@ -1329,9 +1495,9 @@ describe("event execution", () => {
       async handle(context: EventContext<Query>): Promise<string[]> {
         contexts.push(context);
         expect(context.store.has(Identity)).toBe(false);
-        context.store.set(Identity, context.event.id);
+        context.store.set(Identity, context.input.id);
         await Promise.resolve();
-        if (context.event.id === "parent") {
+        if (context.input.id === "parent") {
           const child = await bus.dispatch(new Query("child"));
           return [context.store.get(Identity), String(child)];
         }

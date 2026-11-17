@@ -3,8 +3,7 @@ import { On as OnEvent } from "@effex/events";
 import { HttpMethod } from "effect/http";
 import { httpRoute } from "../metadata/route.js";
 import type { ServiceClass } from "@effex/core/contracts";
-import type { EventHandler } from "@effex/events";
-import type { HttpRoute } from "../types/http.js";
+import type { HttpEventHandler, HttpRoute } from "../types/http.js";
 import type { HttpEventContext } from "../types/context.js";
 
 export function On(route: HttpRoute) {
@@ -13,7 +12,7 @@ export function On(route: HttpRoute) {
   if (route.path !== "*" && !route.path.startsWith("/"))
     throw new TypeError("HTTP route paths must start with / or be *");
   const { method, path } = route;
-  return (target: ServiceClass<EventHandler<HttpEventContext>>): void => {
+  return (target: ServiceClass<HttpEventHandler>): void => {
     if (metadata.has(httpRoute, target))
       throw new Error(`${target.name} already has an HTTP route declaration`);
     const event = createToken<HttpEventContext>(`http:${method} ${path}`);

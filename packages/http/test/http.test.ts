@@ -11,16 +11,41 @@ import {
   OnStage,
   UseMiddleware,
 } from "@effex/events";
-import { Cause, Deferred, Effect, Exit, Fiber, References, Schema } from "effect";
-import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
+import {
+  ByteSize,
+  Cause,
+  Deferred,
+  Effect,
+  Exit,
+  Fiber,
+  FileSystem,
+  Layer,
+  Option,
+  Path,
+  PlatformError,
+  References,
+  Schema,
+  Stream,
+} from "effect";
+import {
+  Etag,
+  HttpEffect,
+  HttpPlatform,
+  HttpRouter,
+  HttpServer,
+  HttpServerRequest,
+  HttpServerResponse,
+} from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
-import { describe, expect, it } from "vitest";
+import { RateLimiter } from "effect/persistence";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import {
   Delete,
   Get,
   Head,
   HttpModule,
   HttpPayloadMiddleware,
+  HttpRequestLifecycle,
   On,
   Options,
   Patch,
@@ -29,11 +54,12 @@ import {
   Put,
   Query,
   Trace,
+  UseHttp,
 } from "../src/index.js";
 import type { ApplicationContext, ModuleClass, ModuleGraph } from "@effex/core/contracts";
 import type { EventHandler } from "@effex/events";
 import type { Scope } from "effect";
-import type { HttpEventContext, HttpPayloadContext } from "../src/index.js";
+import type { HttpEventContext, HttpEventHandler, HttpPayloadContext } from "../src/index.js";
 
 type HttpApp = Effect.Effect<
   HttpServerResponse.HttpServerResponse,
@@ -44,6 +70,7 @@ type HttpApp = Effect.Effect<
 function withHttp(
   root: ModuleClass,
   test: (app: HttpApp) => Effect.Effect<void, unknown, Scope.Scope>,
+  provide?: (app: Effect.Effect<void, unknown>) => Effect.Effect<void, unknown>,
 ) {
   return Effect.runPromise(
     Effect.scoped(
@@ -53,16 +80,38 @@ function withHttp(
           address: NetAddress.inetAddressFromIpStringUnsafe("127.0.0.1", 3000),
           serve: (app) => Deferred.succeed(served, app).pipe(Effect.asVoid),
         });
-        yield* createApplication(root).pipe(
+        const application = createApplication(root).pipe(
           Effect.provideService(HttpServer.HttpServer, server),
           Effect.onExit((exit) =>
             Exit.isFailure(exit) ? Deferred.failCause(served, exit.cause) : Effect.void,
           ),
-          Effect.forkScoped,
         );
+        yield* (provide ? provide(application) : application).pipe(Effect.forkScoped);
         yield* test(yield* Deferred.await(served));
       }),
     ).pipe(Effect.provideService(References.MinimumLogLevel, "None")),
+  );
+}
+
+function sendHandled(
+  app: HttpApp,
+  path: string,
+  method = "GET",
+  headers: Record<string, string> = {},
+  peer = "127.0.0.1",
+) {
+  const request = HttpServerRequest.fromWeb(
+    new Request(`http://localhost${path}`, { method, headers }),
+  ).modify({ remoteAddress: Option.some(peer) });
+  return Effect.scoped(
+    Effect.gen(function* () {
+      const response = yield* Deferred.make<HttpServerResponse.HttpServerResponse>();
+      yield* HttpEffect.toHandled(app, (_, result) => Deferred.succeed(response, result)).pipe(
+        Effect.provideService(HttpServerRequest.HttpServerRequest, request),
+        Effect.exit,
+      );
+      return yield* Deferred.await(response);
+    }),
   );
 }
 
@@ -72,6 +121,7 @@ function send(
   method = "GET",
   body?: string,
   headers?: Record<string, string>,
+  peer?: string,
 ) {
   const request = new Request(`http://localhost${path}`, {
     method: method === "TRACE" ? "GET" : method,
@@ -83,7 +133,9 @@ function send(
     app.pipe(
       Effect.provideService(
         HttpServerRequest.HttpServerRequest,
-        HttpServerRequest.fromWeb(request),
+        peer
+          ? HttpServerRequest.fromWeb(request).modify({ remoteAddress: Option.some(peer) })
+          : HttpServerRequest.fromWeb(request),
       ),
     ),
   );
@@ -94,6 +146,467 @@ function json(response: HttpServerResponse.HttpServerResponse) {
 }
 
 describe("HTTP event handlers", () => {
+  it("applies CORS to preflight, routed responses and router failures", async () => {
+    @Get("/hello")
+    class Hello {
+      handle() {
+        return HttpServerResponse.text("hello");
+      }
+    }
+    @Module()
+    @UseHttp({
+      handlers: [Hello],
+      cors: { allowedOrigins: ["https://example.com"], credentials: true },
+    })
+    class Root {}
+    await withHttp(Root, (app) =>
+      Effect.gen(function* () {
+        const headers = { origin: "https://example.com" };
+        const preflight = yield* sendHandled(app, "/hello", "OPTIONS", {
+          ...headers,
+          "access-control-request-method": "GET",
+        });
+        expect(preflight.status).toBe(204);
+        expect(preflight.headers["access-control-allow-origin"]).toBe("https://example.com");
+        const response = yield* sendHandled(app, "/hello", "GET", headers);
+        expect(response.headers["access-control-allow-credentials"]).toBe("true");
+        const missing = yield* sendHandled(app, "/missing", "GET", headers);
+        expect(missing.status).toBe(404);
+        expect(missing.headers["access-control-allow-origin"]).toBe("https://example.com");
+        const denied = yield* sendHandled(app, "/hello", "GET", {
+          origin: "https://other.example",
+        });
+        expect(denied.headers["access-control-allow-origin"]).not.toBe("https://other.example");
+      }),
+    );
+  });
+
+  it("serves static files through the Effect platform alongside decorated routes", async () => {
+    const none = Option.none();
+    const info: FileSystem.File.Info = {
+      type: "File",
+      mtime: none,
+      atime: none,
+      birthtime: none,
+      dev: 0n,
+      ino: none,
+      mode: 0,
+      nlink: none,
+      uid: none,
+      gid: none,
+      rdev: none,
+      size: ByteSize.bytes(5),
+      blksize: none,
+      blocks: none,
+    };
+    const filesystem = FileSystem.layerNoop({
+      stat: (path) =>
+        path === "/public/file.txt"
+          ? Effect.succeed(info)
+          : Effect.fail(
+              PlatformError.systemError({ _tag: "NotFound", module: "test", method: "stat" }),
+            ),
+      stream: () => Stream.make(new TextEncoder().encode("hello")),
+    });
+    const platform = HttpPlatform.layer.pipe(Layer.provide([filesystem, Etag.layerWeak]));
+    const limiter = RateLimiter.layer.pipe(Layer.provide(RateLimiter.layerStoreMemory));
+    const services = Layer.mergeAll(filesystem, Path.layer, platform, limiter);
+    @Get("/api")
+    class Api {
+      handle() {
+        return HttpServerResponse.text("api");
+      }
+    }
+    @Module()
+    @UseHttp({
+      handlers: [Api],
+      static: { root: "/public", prefix: "/assets", cacheControl: "public, max-age=60" },
+      rateLimit: { limit: 1, windowMs: 60_000 },
+    })
+    class Root {}
+    await withHttp(
+      Root,
+      (app) =>
+        Effect.gen(function* () {
+          const response = yield* sendHandled(app, "/assets/file.txt", "GET", {}, "10.0.0.1");
+          expect(response.status).toBe(200);
+          expect(response.headers["content-type"]).toBe("text/plain; charset=utf-8");
+          expect(response.headers["cache-control"]).toBe("public, max-age=60");
+          expect(yield* Effect.promise(() => HttpServerResponse.toWeb(response).text())).toBe(
+            "hello",
+          );
+          expect((yield* sendHandled(app, "/api", "GET", {}, "10.0.0.1")).status).toBe(429);
+          expect((yield* sendHandled(app, "/assets/file.txt", "HEAD", {}, "10.0.0.2")).status).toBe(
+            200,
+          );
+          expect(
+            (yield* sendHandled(app, "/assets/missing.txt", "GET", {}, "10.0.0.3")).status,
+          ).toBe(404);
+          expect(
+            (yield* sendHandled(app, "/assets/%2e%2e%2fsecret.txt", "GET", {}, "10.0.0.4")).status,
+          ).toBe(404);
+          expect((yield* sendHandled(app, "/api", "GET", {}, "10.0.0.5")).status).toBe(200);
+        }),
+      (effect) => effect.pipe(Effect.provide(services)),
+    );
+  });
+
+  it("rate limits all HTTP requests before event middleware, using the direct peer", async () => {
+    let calls = 0;
+    @Middleware()
+    class DatabaseWork {
+      @OnStage("guard")
+      guard() {
+        calls++;
+      }
+    }
+    @Get("/hello")
+    @UseMiddleware(DatabaseWork)
+    class Hello {
+      handle() {
+        return HttpServerResponse.text("hello");
+      }
+    }
+    @Module()
+    @UseHttp({
+      handlers: [Hello],
+      cors: { allowedOrigins: ["https://example.com"] },
+      rateLimit: { limit: 1, windowMs: 60_000 },
+    })
+    class Root {}
+    const limiter = RateLimiter.layer.pipe(Layer.provide(RateLimiter.layerStoreMemory));
+    await withHttp(
+      Root,
+      (app) =>
+        Effect.gen(function* () {
+          const headers = { origin: "https://example.com", "x-forwarded-for": "1.1.1.1" };
+          const accepted = yield* sendHandled(app, "/hello", "GET", headers, "10.0.0.1");
+          expect(accepted.status).toBe(200);
+          expect(accepted.headers["x-ratelimit-limit"]).toBe("1");
+          expect(accepted.headers["x-ratelimit-remaining"]).toBe("0");
+          expect(Number(accepted.headers["x-ratelimit-reset"])).toBeGreaterThan(0);
+          const rejected = yield* sendHandled(
+            app,
+            "/hello",
+            "GET",
+            { ...headers, "x-forwarded-for": "2.2.2.2" },
+            "10.0.0.1",
+          );
+          expect(rejected.status).toBe(429);
+          expect(rejected.headers["retry-after"]).toBeDefined();
+          expect(rejected.headers["x-ratelimit-limit"]).toBe("1");
+          expect(rejected.headers["x-ratelimit-remaining"]).toBe("0");
+          expect(rejected.headers["cache-control"]).toBe("no-store");
+          expect(rejected.headers["access-control-allow-origin"]).toBe("https://example.com");
+          expect(calls).toBe(1);
+          expect((yield* sendHandled(app, "/missing", "GET", headers, "10.0.0.2")).status).toBe(
+            404,
+          );
+          expect((yield* sendHandled(app, "/hello", "GET", headers, "10.0.0.2")).status).toBe(429);
+          expect((yield* sendHandled(app, "/hello", "OPTIONS", headers, "10.0.0.3")).status).toBe(
+            204,
+          );
+          const preflight = yield* sendHandled(app, "/hello", "OPTIONS", headers, "10.0.0.3");
+          expect(preflight.status).toBe(429);
+          expect(preflight.headers["access-control-allow-origin"]).toBe("https://example.com");
+          expect(preflight.headers["retry-after"]).toBeDefined();
+          expect(preflight.headers["x-ratelimit-limit"]).toBe("1");
+          expect((yield* sendHandled(app, "/hello", "GET", headers, "10.0.0.4")).status).toBe(200);
+          const concurrent = yield* Effect.all(
+            Array.from({ length: 10 }, () =>
+              sendHandled(app, "/hello", "GET", headers, "10.0.0.5"),
+            ),
+            { concurrency: "unbounded" },
+          );
+          expect(concurrent.filter((response) => response.status === 200)).toHaveLength(1);
+          expect(concurrent.filter((response) => response.status === 429)).toHaveLength(9);
+          expect(calls).toBe(3);
+          const noPeer = yield* Effect.exit(send(app, "/hello"));
+          expect(Exit.isFailure(noPeer)).toBe(true);
+          if (Exit.isFailure(noPeer))
+            expect(String(Cause.squash(noPeer.cause))).toContain("requires a peer address");
+        }),
+      (effect) => effect.pipe(Effect.provide(limiter)),
+    );
+  });
+
+  it("rejects unsafe and conflicting HTTP feature configuration during bootstrap", async () => {
+    @Module()
+    @UseHttp({ handlers: [], cors: { credentials: true } })
+    class InvalidCors {}
+    @Module()
+    @UseHttp({ handlers: [], static: { root: "/public", prefix: "/../private" } })
+    class InvalidStatic {}
+    @Module()
+    @UseHttp({ handlers: [], static: { root: "/public", index: "../private" } })
+    class InvalidIndex {}
+    @Module()
+    @UseHttp({ handlers: [], rateLimit: { limit: 0, windowMs: 1000 } })
+    class InvalidLimit {}
+    @Module()
+    @UseHttp({ handlers: [], cors: {} })
+    class First {}
+    @Module()
+    @UseHttp({ handlers: [], cors: {} })
+    class Second {}
+    @Module()
+    @UseModule(First)
+    @UseModule(Second)
+    class Duplicate {}
+    await expect(bootstrap(InvalidCors)).rejects.toThrow("require explicit allowed origins");
+    await expect(bootstrap(InvalidStatic)).rejects.toThrow("static prefix");
+    await expect(bootstrap(InvalidIndex)).rejects.toThrow("static index");
+    await expect(bootstrap(InvalidLimit)).rejects.toThrow("positive safe integer");
+    await expect(bootstrap(Duplicate)).rejects.toThrow("configured only once");
+  });
+
+  it("propagates limiter storage failures instead of treating them as rate-limit rejections", async () => {
+    const error = new RateLimiter.RateLimiterError({
+      reason: new RateLimiter.RateLimitStoreError({ message: "store unavailable" }),
+    });
+    const limiter = Layer.effect(RateLimiter.RateLimiter)(
+      Effect.map(RateLimiter.make, (service) => ({
+        ...service,
+        consume: () => Effect.fail(error),
+      })),
+    ).pipe(Layer.provide(RateLimiter.layerStoreMemory));
+    @Get("/hello")
+    class Hello {
+      handle() {
+        return HttpServerResponse.text("hello");
+      }
+    }
+    @Module()
+    @UseHttp({
+      handlers: [Hello],
+      cors: { allowedOrigins: ["https://example.com"] },
+      rateLimit: { limit: 1, windowMs: 60_000 },
+    })
+    class Root {}
+    await withHttp(
+      Root,
+      (app) =>
+        Effect.gen(function* () {
+          const exit = yield* Effect.exit(
+            send(app, "/hello", "GET", undefined, undefined, "10.0.0.1"),
+          );
+          expect(Exit.isFailure(exit)).toBe(true);
+          if (Exit.isFailure(exit)) expect(Cause.squash(exit.cause)).toBe(error);
+          for (const method of ["GET", "OPTIONS"]) {
+            const response = yield* sendHandled(
+              app,
+              "/hello",
+              method,
+              { origin: "https://example.com" },
+              "10.0.0.1",
+            );
+            expect(response.status).toBe(500);
+            expect(response.headers["access-control-allow-origin"]).toBe("https://example.com");
+          }
+        }),
+      (effect) => effect.pipe(Effect.provide(limiter)),
+    );
+  });
+
+  it("isolates HTTP lifecycle stages from ordinary events and supports the equivalent longhand", async () => {
+    const calls: string[] = [];
+    let bus: EventBus | undefined;
+    const input = {
+      body: { model: Schema.Struct({ name: Schema.String }), contentType: "application/json" },
+    };
+    class Ping {}
+    @Middleware()
+    class GlobalAudit {
+      @OnStage("guard")
+      guard() {
+        calls.push("global-http");
+      }
+      @OnStage("process")
+      process() {
+        calls.push("global-event");
+      }
+    }
+    @Middleware()
+    class EventAudit {
+      @OnStage("process")
+      before() {
+        calls.push("event-stage");
+      }
+    }
+    @OnEvent(Ping)
+    @UseMiddleware(EventAudit)
+    class PingHandler {
+      handle() {
+        calls.push("event-handler");
+        return "pong";
+      }
+    }
+    @Middleware()
+    class HttpAudit {
+      @OnStage("guard")
+      guard(context: HttpPayloadContext<typeof input>) {
+        calls.push(`guard:${context.payload.body.name}`);
+      }
+      @OnStage("response")
+      response() {
+        calls.push("response");
+      }
+    }
+    @Post("/short")
+    @Payload(input)
+    @UseMiddleware(HttpAudit)
+    class Short {
+      handle(context: HttpPayloadContext<typeof input>) {
+        calls.push("http-handler");
+        return HttpServerResponse.jsonUnsafe(context.payload.body);
+      }
+    }
+    @Get("/long")
+    class Long {
+      handle() {
+        return HttpServerResponse.text("long");
+      }
+    }
+    @Module()
+    @UseModule(EventModule, {
+      handlers: [PingHandler],
+      lifecycle: { before: ["process"], after: [] },
+    })
+    @UseHttp({ server: { url: "/api" }, handlers: [Short] })
+    class ShortFeature {}
+    @Module()
+    @UseModule(EventModule, { handlers: [Long], lifecycle: HttpRequestLifecycle }, { shared: true })
+    @UseModule(HttpModule, { server: { url: "/api" } })
+    class LongFeature {}
+    @Module()
+    @UseMiddleware(GlobalAudit, { scope: "global" })
+    @UseModule(ShortFeature)
+    @UseModule(LongFeature)
+    @UseModule(EventModule, {}, { shared: true })
+    class Root {
+      ready(context: ApplicationContext) {
+        bus = context.get(EventBus);
+      }
+    }
+    await withHttp(Root, (app) =>
+      Effect.gen(function* () {
+        expect(
+          yield* json(
+            yield* send(app, "/api/short", "POST", '{"name":"Ada"}', {
+              "content-type": "application/json",
+            }),
+          ),
+        ).toEqual({ name: "Ada" });
+        expect(calls).toEqual(["global-http", "guard:Ada", "http-handler", "response"]);
+        expect(
+          Exit.isFailure(
+            yield* Effect.exit(
+              send(app, "/api/short", "POST", '{"name":1}', {
+                "content-type": "application/json",
+              }),
+            ),
+          ),
+        ).toBe(true);
+        expect(calls).toEqual(["global-http", "guard:Ada", "http-handler", "response"]);
+        const long = yield* send(app, "/api/long");
+        expect(yield* Effect.promise(() => HttpServerResponse.toWeb(long).text())).toBe("long");
+        if (!bus) throw new Error("Missing dispatcher");
+        expect(yield* bus.dispatchEffect(new Ping())).toBe("pong");
+        expect(calls).toEqual([
+          "global-http",
+          "guard:Ada",
+          "http-handler",
+          "response",
+          "global-http",
+          "global-event",
+          "event-stage",
+          "event-handler",
+        ]);
+      }),
+    );
+  });
+
+  it("rejects HTTP middleware stages that exist only in another lifecycle", async () => {
+    @Middleware()
+    class WrongStage {
+      @OnStage("process")
+      before() {}
+    }
+    @Get("/wrong")
+    @UseMiddleware(WrongStage)
+    class Handler {
+      handle() {
+        return HttpServerResponse.empty();
+      }
+    }
+    @Module()
+    @UseHttp({ handlers: [Handler] })
+    @UseModule(EventModule, { lifecycle: { before: ["process"], after: [] } })
+    class Root {}
+    await expect(bootstrap(Root)).rejects.toThrow("Unknown middleware stage: process");
+  });
+
+  it("rejects module middleware stages unavailable to the module's handlers", async () => {
+    @Middleware()
+    class WrongStage {
+      @OnStage("process")
+      before() {}
+    }
+    @Get("/wrong")
+    class Handler {
+      handle() {
+        return HttpServerResponse.empty();
+      }
+    }
+    @Module()
+    @UseMiddleware(WrongStage)
+    @UseHttp({ handlers: [Handler] })
+    @UseModule(EventModule, { lifecycle: { before: ["process"], after: [] } })
+    class Root {}
+    await expect(bootstrap(Root)).rejects.toThrow("Unknown middleware stage: process");
+  });
+
+  it("types stage-independent payloads without assuming validation", () => {
+    expectTypeOf<HttpEventContext["payload"]>().toEqualTypeOf<unknown>();
+    expectTypeOf<HttpEventContext<{ path: string }>["payload"]>().toEqualTypeOf<
+      { path: string } | undefined
+    >();
+    expectTypeOf<HttpEventHandler>().toExtend<EventHandler<HttpEventContext>>();
+    expectTypeOf<HttpEventHandler<HttpEventContext<{ path: string }>, string>>().toExtend<
+      EventHandler<HttpEventContext<{ path: string }>, string>
+    >();
+  });
+
+  it("keeps an unvalidated request body lazy and available as a request stream", async () => {
+    @Post("/raw/:id")
+    class Handler implements HttpEventHandler {
+      handle(context: HttpEventContext) {
+        return Effect.gen(function* () {
+          expect(context.payload).toBeUndefined();
+          expect((yield* HttpRouter.params).id).toBe("7");
+          expect((yield* HttpServerRequest.ParsedSearchParams).q).toBe("yes");
+          expect(context.request.headers["x-tenant"]).toBe("acme");
+          const chunks = yield* context.request.stream.pipe(Stream.decodeText, Stream.runCollect);
+          return HttpServerResponse.text(chunks.join(""));
+        });
+      }
+    }
+    @Module()
+    @UseModule(EventModule, { handlers: [Handler] }, { shared: true })
+    @UseModule(HttpModule)
+    class Root {}
+    await withHttp(Root, (app) =>
+      Effect.gen(function* () {
+        const response = yield* send(app, "/raw/7?q=yes", "POST", "raw body", {
+          "x-tenant": "acme",
+        });
+        expect(yield* Effect.promise(() => HttpServerResponse.toWeb(response).text())).toBe(
+          "raw body",
+        );
+      }),
+    );
+  });
+
   it("decodes location-specific models and exposes the same declarations for future OpenAPI generation", async () => {
     class Identity extends Model<Identity>("Identity")({ id: Schema.FiniteFromString }) {}
     class Search extends Model<Search>("Search")({
@@ -110,13 +623,14 @@ describe("HTTP event handlers", () => {
     @Payload(input)
     @Operation({ operationId: "updateUser", summary: "Update a user" })
     @Response(200, { model: Identity, description: "Updated user" })
-    class Handler {
+    class Handler implements HttpEventHandler<HttpPayloadContext<typeof input>> {
       handle(context: HttpPayloadContext<typeof input>) {
+        expectTypeOf(context.payload.path.id).toEqualTypeOf<number>();
         expect(context.payload.path).toBeInstanceOf(Identity);
         expect(context.payload.body).toBeInstanceOf(Identity);
-        expect(context.params.id).toBe("7");
-        expect(context.query.tag).toEqual(["one", "two"]);
-        expect(context.headers["content-type"]).toBe("application/json");
+        expect(context.payload.path.id).toBe(7);
+        expect(context.payload.query.tag).toEqual(["one", "two"]);
+        expect(context.request.headers["content-type"]).toBe("application/json");
         return HttpServerResponse.jsonUnsafe(context.payload);
       }
     }
@@ -165,12 +679,14 @@ describe("HTTP event handlers", () => {
     class Path extends Model<Path>("Path")({ id: Schema.FiniteFromString }) {}
     const input = { path: Path };
     const contexts: HttpEventContext[] = [];
+    const originalPayloads: HttpEventContext["payload"][] = [];
     let handled = 0;
     @Middleware()
     class Observe {
       @OnStage("before")
       before(context: HttpEventContext) {
         contexts.push(context);
+        originalPayloads.push(context.payload);
       }
     }
     @Post("/lazy/:id")
@@ -178,7 +694,12 @@ describe("HTTP event handlers", () => {
     class Handler {
       handle(context: HttpPayloadContext<typeof input>) {
         handled++;
-        return HttpServerResponse.jsonUnsafe(context.payload);
+        expectTypeOf<keyof typeof context.payload>().toEqualTypeOf<"path">();
+        expect(Object.keys(context.payload)).toEqual(["path"]);
+        expect(context.request.headers["x-tenant"]).toBe("acme");
+        return Effect.map(context.request.text, (body) =>
+          HttpServerResponse.jsonUnsafe({ path: context.payload.path, body }),
+        );
       }
     }
     @Module()
@@ -196,39 +717,96 @@ describe("HTTP event handlers", () => {
     expect(HttpModule.getPayload(Handler)).toBe(input);
     await withHttp(Root, (app) =>
       Effect.gen(function* () {
-        expect(yield* json(yield* send(app, "/lazy/4", "POST", "not-json"))).toEqual({
+        expect(
+          yield* json(
+            yield* send(app, "/lazy/4?tag=one&tag=two", "POST", "not-json", {
+              "x-tenant": "acme",
+            }),
+          ),
+        ).toEqual({
           path: { id: 4 },
+          body: "not-json",
         });
         const failed = yield* Effect.exit(send(app, "/lazy/invalid", "POST", "not-json"));
         expect(Exit.isFailure(failed)).toBe(true);
         if (Exit.isFailure(failed))
           expect(Schema.isSchemaError(Cause.squash(failed.cause))).toBe(true);
         expect(handled).toBe(1);
+        expect(contexts[1]?.payload).toBe(originalPayloads[1]);
         expect(contexts[1]?.payload).toBeUndefined();
+        expect(contexts[0]?.payload).not.toBe(originalPayloads[0]);
+        expect(originalPayloads[0]).toBeUndefined();
         expect(contexts[0]?.store).not.toBe(contexts[1]?.store);
+        expect(contexts[0]?.metadata.invocationId).not.toBe(contexts[1]?.metadata.invocationId);
+        expect(contexts[0]?.metadata).toMatchObject({
+          source: "http",
+          eventName: "Symbol(http:POST /lazy/:id)",
+          timestamp: expect.any(Number),
+          module: HttpModule,
+        });
+      }),
+    );
+  });
+
+  it("isolates matched path and query values across concurrent requests", async () => {
+    const input = {
+      path: Schema.Struct({ id: Schema.FiniteFromString }),
+      query: Schema.Struct({ q: Schema.String }),
+    };
+    @Get("/concurrent/:id")
+    @Payload(input)
+    class Handler {
+      handle(context: HttpPayloadContext<typeof input>) {
+        return Effect.gen(function* () {
+          yield* Effect.yieldNow;
+          return HttpServerResponse.jsonUnsafe(context.payload);
+        });
+      }
+    }
+    @Module()
+    @UseModule(
+      EventModule,
+      { handlers: [Handler], lifecycle: { before: ["validate"], after: [] } },
+      { shared: true },
+    )
+    @UseModule(HttpModule)
+    class Root {}
+    await withHttp(Root, (app) =>
+      Effect.gen(function* () {
+        const responses = yield* Effect.all(
+          [send(app, "/concurrent/1?q=first"), send(app, "/concurrent/2?q=second")],
+          { concurrency: "unbounded" },
+        );
+        expect(yield* Effect.all(responses.map(json))).toEqual([
+          { path: { id: 1 }, query: { q: "first" } },
+          { path: { id: 2 }, query: { q: "second" } },
+        ]);
       }),
     );
   });
 
   it("requires the declared body media type and publishes no partially decoded payload", async () => {
     const input = {
-      query: Schema.Struct({ q: Schema.String }),
+      query: Schema.Struct({ q: Schema.FiniteFromString }),
       body: { model: Schema.Struct({ name: Schema.String }), contentType: "application/json" },
     };
     let handled = 0;
     let seen: HttpEventContext | undefined;
+    let originalPayload: HttpEventContext["payload"];
     @Middleware()
     class Observe {
       @OnStage("before")
       before(context: HttpEventContext) {
         seen = context;
+        originalPayload = context.payload;
       }
     }
     @Post("/body")
     @Payload(input)
     class Handler {
-      handle() {
+      handle(context: HttpPayloadContext<typeof input>) {
         handled++;
+        expect(context.payload.query.q).toBe(7);
         return HttpServerResponse.empty();
       }
     }
@@ -252,15 +830,100 @@ describe("HTTP event handlers", () => {
           ['{"name":1}', { "content-type": "application/json" }],
         ] as const) {
           expect(
-            Exit.isFailure(yield* Effect.exit(send(app, "/body?q=ok", "POST", body, headers))),
+            Exit.isFailure(yield* Effect.exit(send(app, "/body?q=7", "POST", body, headers))),
           ).toBe(true);
+          expect(seen?.payload).toBe(originalPayload);
           expect(seen?.payload).toBeUndefined();
         }
         expect(handled).toBe(0);
-        yield* send(app, "/body?q=ok", "POST", '{"name":"Ada"}', {
+        yield* send(app, "/body?q=7", "POST", '{"name":"Ada"}', {
           "content-type": "application/json; charset=utf-8",
         });
         expect(handled).toBe(1);
+      }),
+    );
+  });
+
+  it("leaves multipart bodies unread unless the handler explicitly streams them", async () => {
+    const query = { query: Schema.Struct({ q: Schema.String }) };
+    const jsonBody = {
+      body: { model: Schema.Struct({ name: Schema.String }), contentType: "application/json" },
+    };
+    let jsonHandled = false;
+    @Post("/multipart")
+    @Payload(query)
+    class Upload implements HttpEventHandler<HttpPayloadContext<typeof query>> {
+      handle(context: HttpPayloadContext<typeof query>) {
+        return Effect.gen(function* () {
+          const parts: Record<string, string> = {};
+          yield* context.request.multipartStream.pipe(
+            Stream.runForEach((part) =>
+              part._tag === "Field"
+                ? Effect.sync(() => {
+                    parts[part.key] = part.value;
+                  })
+                : part.content.pipe(
+                    Stream.decodeText,
+                    Stream.runCollect,
+                    Effect.map((chunks) => {
+                      parts[part.key] = chunks.join("");
+                    }),
+                  ),
+            ),
+          );
+          return HttpServerResponse.jsonUnsafe({ query: context.payload.query, parts });
+        });
+      }
+    }
+    @Post("/json")
+    @Payload(jsonBody)
+    class Json {
+      handle() {
+        jsonHandled = true;
+        return HttpServerResponse.empty();
+      }
+    }
+    @Module()
+    @UseModule(
+      EventModule,
+      { handlers: [Upload, Json], lifecycle: { before: ["validate"], after: [] } },
+      { shared: true },
+    )
+    @UseModule(HttpModule)
+    class Root {}
+    const body = [
+      "--boundary",
+      'Content-Disposition: form-data; name="title"',
+      "",
+      "hello",
+      "--boundary",
+      'Content-Disposition: form-data; name="file"; filename="note.txt"',
+      "Content-Type: text/plain",
+      "",
+      "file content",
+      "--boundary--",
+      "",
+    ].join("\r\n");
+    const headers = { "content-type": "multipart/form-data; boundary=boundary" };
+    await withHttp(Root, (app) =>
+      Effect.gen(function* () {
+        expect(yield* json(yield* send(app, "/multipart?q=test", "POST", body, headers))).toEqual({
+          query: { q: "test" },
+          parts: { title: "hello", file: "file content" },
+        });
+        const request = new Request("http://localhost/json", { method: "POST", body, headers });
+        const result = yield* Effect.exit(
+          app.pipe(
+            Effect.provideService(
+              HttpServerRequest.HttpServerRequest,
+              HttpServerRequest.fromWeb(request),
+            ),
+          ),
+        );
+        expect(Exit.isFailure(result)).toBe(true);
+        if (Exit.isFailure(result)) expect(Cause.squash(result.cause)).toBeInstanceOf(TypeError);
+        expect(request.bodyUsed).toBe(false);
+        expect(jsonHandled).toBe(false);
       }),
     );
   });
@@ -409,20 +1072,22 @@ describe("HTTP event handlers", () => {
     @On({ method: "POST", path: "/user/:id" })
     @UseMiddleware(Audit)
     @defineInjection(() => [Users])
-    class GetUserHandler implements EventHandler<HttpEventContext> {
+    class GetUserHandler implements HttpEventHandler {
       constructor(private readonly users: Users) {}
 
       *handle(context: HttpEventContext) {
         expect(context).toBe(before);
         const current = yield* HttpServerRequest.HttpServerRequest;
         expect(current).toBe(context.request);
-        expect(context.event).toBe(context.request);
-        expect(context.headers).toBe(context.request.headers);
+        expect(context.input).toBe(context.request);
+        expect(context.payload).toBeUndefined();
+        const params = yield* HttpRouter.params;
+        const query = yield* HttpServerRequest.ParsedSearchParams;
         const body = yield* context.request.json;
-        const user = this.users.get(context.params.id);
+        const user = this.users.get(params.id);
         calls.push("handle");
         return HttpServerResponse.jsonUnsafe(
-          { ...user, body, url: context.request.url, query: context.query },
+          { ...user, body, url: context.request.url, query },
           { status: 201 },
         );
       }
@@ -474,7 +1139,7 @@ describe("HTTP event handlers", () => {
   ] as const)("routes @%s shorthand through EventBus", async (method, decorate) => {
     let seen: HttpEventContext | undefined;
     @decorate("/method/:id")
-    class Handler implements EventHandler<HttpEventContext> {
+    class Handler implements HttpEventHandler {
       async handle(context: HttpEventContext) {
         seen = context;
         return HttpServerResponse.empty({ status: 202 });
@@ -488,7 +1153,8 @@ describe("HTTP event handlers", () => {
       Effect.gen(function* () {
         expect((yield* send(app, "/method/7", method)).status).toBe(202);
         expect(seen?.request.method).toBe(method);
-        expect(seen?.params).toEqual({ id: "7" });
+        expect(seen?.request.url).toBe("/method/7");
+        expect(seen?.payload).toBeUndefined();
       }),
     );
   });
@@ -582,13 +1248,13 @@ describe("HTTP event handlers", () => {
     @Module()
     @UseModule(ManualModule)
     @UseModule(EventModule, { handlers: [User, UserHead] }, { shared: true })
-    @UseModule(HttpModule, { routes: ManualRoutes })
+    @UseModule(HttpModule, { routes: ManualRoutes, server: { url: "/api" } })
     class Root {}
     await withHttp(Root, (app) =>
       Effect.gen(function* () {
-        expect((yield* send(app, "/user/1", "HEAD")).status).toBe(204);
+        expect((yield* send(app, "/api/user/1", "HEAD")).status).toBe(204);
         expect(gets).toBe(0);
-        yield* send(app, "/user/1");
+        yield* send(app, "/api/user/1");
         expect(gets).toBe(1);
         const manual = yield* send(app, "/manual", "HEAD");
         expect(yield* Effect.promise(() => HttpServerResponse.toWeb(manual).text())).toBe("manual");
@@ -663,6 +1329,184 @@ describe("HTTP event handlers", () => {
       }),
     );
   });
+
+  it("mounts each module's handlers under its server URL on one router", async () => {
+    @Get("/")
+    class First {
+      handle() {
+        return HttpServerResponse.text("first");
+      }
+    }
+    @Get("/")
+    class Second {
+      handle() {
+        return HttpServerResponse.text("second");
+      }
+    }
+    @Get("/item/:id")
+    class Item {
+      *handle() {
+        return HttpServerResponse.jsonUnsafe(yield* HttpRouter.params);
+      }
+    }
+    @Get("*")
+    class Wildcard {
+      handle() {
+        return HttpServerResponse.text("wildcard");
+      }
+    }
+    @Get("/unprefixed")
+    class Unprefixed {
+      handle() {
+        return HttpServerResponse.text("unprefixed");
+      }
+    }
+    @Module()
+    @UseModule(EventModule, { handlers: [First, Item] }, { shared: true })
+    @UseModule(HttpModule, { server: { url: "/first/" } })
+    class FirstFeature {}
+    @Module()
+    @UseModule(EventModule, { handlers: [Second] }, { shared: true })
+    @UseModule(HttpModule, { server: { url: "/second" } })
+    class SecondFeature {}
+    @Module()
+    @UseModule(EventModule, { handlers: [Wildcard] }, { shared: true })
+    @UseModule(HttpModule, { server: { url: "/catch" } })
+    class WildcardFeature {}
+    @Module()
+    @UseModule(EventModule, { handlers: [Unprefixed] }, { shared: true })
+    @UseModule(HttpModule, { server: { url: "/" } })
+    class OtherFeature {}
+    @Module()
+    @UseModule(FirstFeature)
+    @UseModule(SecondFeature)
+    @UseModule(WildcardFeature)
+    @UseModule(OtherFeature)
+    class Root {
+      static configure(_options: readonly unknown[], graph: ModuleGraph) {
+        expect(HttpModule.getRoutes(graph).map(({ path }) => path)).toEqual(
+          expect.arrayContaining([
+            "/first/",
+            "/first/item/:id",
+            "/catch/*",
+            "/second/",
+            "/unprefixed",
+          ]),
+        );
+        return {};
+      }
+    }
+    await withHttp(Root, (app) =>
+      Effect.gen(function* () {
+        for (const [path, expected] of [
+          ["/first/", "first"],
+          ["/second/", "second"],
+          ["/unprefixed", "unprefixed"],
+          ["/catch/other", "wildcard"],
+        ] as const) {
+          const response = yield* send(app, path);
+          expect(yield* Effect.promise(() => HttpServerResponse.toWeb(response).text())).toBe(
+            expected,
+          );
+        }
+        expect(yield* json(yield* send(app, "/first/item/7"))).toEqual({ id: "7" });
+        expect(Exit.isFailure(yield* Effect.exit(send(app, "/item/7")))).toBe(true);
+      }),
+    );
+  });
+
+  it("rejects collisions after applying module server URLs", async () => {
+    @Get("/users")
+    class First {
+      handle() {
+        return HttpServerResponse.empty();
+      }
+    }
+    @Get("/v1/users")
+    class Second {
+      handle() {
+        return HttpServerResponse.empty();
+      }
+    }
+    @Module()
+    @UseModule(EventModule, { handlers: [First] }, { shared: true })
+    @UseModule(HttpModule, { server: { url: "/v1" } })
+    class Feature {}
+    @Module()
+    @UseModule(Feature)
+    @UseModule(EventModule, { handlers: [Second] }, { shared: true })
+    @UseModule(HttpModule)
+    class Root {}
+    await expect(bootstrap(Root)).rejects.toThrow("Multiple HTTP handlers for GET /v1/users");
+  });
+
+  it("routes percent-encoded server URLs using their decoded path", async () => {
+    @Get("/item")
+    class Handler {
+      handle() {
+        return HttpServerResponse.text("encoded");
+      }
+    }
+    @Module()
+    @UseModule(EventModule, { handlers: [Handler] }, { shared: true })
+    @UseModule(HttpModule, { server: { url: "/caf%C3%A9" } })
+    class Root {}
+    await withHttp(Root, (app) =>
+      Effect.gen(function* () {
+        const response = yield* send(app, "/caf%C3%A9/item");
+        expect(yield* Effect.promise(() => HttpServerResponse.toWeb(response).text())).toBe(
+          "encoded",
+        );
+      }),
+    );
+  });
+
+  it.each([
+    "https://example.com/api",
+    "api",
+    "//example.com",
+    "/api?x=1",
+    "/api/{version}",
+    "/api;version=1",
+    "/api/%2F",
+    "/api/%FF",
+  ])("rejects unsupported module server URL %s", async (url) => {
+    @Module()
+    @UseModule(EventModule, {}, { shared: true })
+    @UseModule(HttpModule, { server: { url } })
+    class Root {}
+    await expect(bootstrap(Root)).rejects.toThrow("HttpModule server URL");
+  });
+
+  it("rejects conflicting server URLs on the same module", async () => {
+    @Module()
+    @UseModule(EventModule, {}, { shared: true })
+    @UseModule(HttpModule, { server: { url: "/one" } })
+    @UseModule(HttpModule, { server: { url: "/two" } })
+    class Root {}
+    await expect(bootstrap(Root)).rejects.toThrow("Conflicting HTTP server URLs for Root");
+  });
+
+  it.each([false, true])(
+    "rejects the obsolete servers option (server supplied: %s)",
+    async (hasServer) => {
+      class ManualRoutes {
+        register() {
+          return Effect.void;
+        }
+      }
+      const options = {
+        servers: [{ url: "/old" }],
+        routes: ManualRoutes,
+        ...(hasServer ? { server: { url: "/new" } } : {}),
+      };
+      @Module()
+      @UseModule(EventModule, {}, { shared: true })
+      @UseModule(HttpModule, options)
+      class Root {}
+      await expect(bootstrap(Root)).rejects.toThrow("servers was replaced by server");
+    },
+  );
 
   it("rejects duplicate routes during bootstrap and allows repeated registration of the same handler", async () => {
     @Get("/duplicate")

@@ -7,8 +7,8 @@ import type { Greet } from "../../domain/events/greet.events.js";
 export class GreetingMiddleware {
   @OnStage("guard")
   validate(context: EventContext<Greet>): void {
-    if (!context.event.name.trim()) throw new Error("Name must not be empty");
-    context.store.set(GreetingName, context.event.name);
+    if (!context.input.name.trim()) throw new Error("Name must not be empty");
+    context.store.set(GreetingName, context.input.name);
   }
 
   @OnStage("filter")

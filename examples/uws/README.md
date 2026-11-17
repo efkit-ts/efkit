@@ -14,31 +14,31 @@ pnpm example:uws
 In another terminal:
 
 ```sh
-curl 'http://127.0.0.1:3000/'
+curl 'http://127.0.0.1:3000/greeting/'
 # {"message":"Hello, Effex!"}
 
-curl 'http://127.0.0.1:3000/?name=Ada'
+curl 'http://127.0.0.1:3000/greeting/?name=Ada'
 # {"message":"Hello, Ada!"}
 
-curl 'http://127.0.0.1:3000/?name=Ada&name=Grace'
+curl 'http://127.0.0.1:3000/greeting/?name=Ada&name=Grace'
 # {"message":"Hello, Ada!"}
 
-curl 'http://127.0.0.1:3000/' \
+curl 'http://127.0.0.1:3000/greeting/' \
   -H 'content-type: application/json' \
   -d '{"name":"Grace"}'
 # {"message":"Hello, Grace!"}
 
-curl -i 'http://127.0.0.1:3000/' \
+curl -i 'http://127.0.0.1:3000/greeting/' \
   -H 'content-type: application/json' \
   -d '{"name":42}'
 # 400, with an empty body
 
-curl -i 'http://127.0.0.1:3000/' \
+curl -i 'http://127.0.0.1:3000/greeting/' \
   -H 'content-type: application/json' \
   -d '{"name":""}'
 # 400, with an empty body
 
-curl -I 'http://127.0.0.1:3000/'
+curl -I 'http://127.0.0.1:3000/greeting/'
 # 200, with the GET representation's content-length and no body
 
 curl -i 'http://127.0.0.1:3000/missing'
@@ -64,7 +64,7 @@ failures. The example does not override the runner's exit policy.
 
 ## Composition
 
-- [AppModule](./src/app.ts) composes the greeting feature and HTTP infrastructure.
+- [AppModule](./src/app.ts) composes the greeting feature.
 - [GreetingService](./src/modules/greeting/application/services/greeting.service.ts)
   is an ordinary TypeScript service with no framework dependency.
 - [GetGreetingHandler](./src/modules/greeting/presentation/handlers/get-greeting.handlers.ts)
@@ -79,9 +79,11 @@ failures. The example does not override the runner's exit policy.
   [GreetingBody](./src/modules/greeting/presentation/models/greeting-body.models.ts).
   Only nonempty string names reach the handler. Both handlers read typed decoded
   values through `HttpPayloadContext`, not raw request values.
-- [GreetingModule](./src/modules/greeting/greeting.module.ts) registers both
-  handlers and the `"validate"` before stage. `@Payload` is the shorthand for
-  ordinary parameterized `HttpPayloadMiddleware`, with no separate execution path.
+- [GreetingModule](./src/modules/greeting/greeting.module.ts) uses `@UseHttp`
+  to register both handlers with the HTTP request lifecycle, share `EventModule`
+  with HTTP, and mount routes under `/greeting` using `server: { url: "/greeting" }`.
+  `@Payload` is the shorthand for ordinary parameterized `HttpPayloadMiddleware`,
+  with no separate execution path.
 - `@Operation` supplies operation IDs and summaries; `@Response` references
   [GreetingResponse](./src/modules/greeting/presentation/models/greeting-response.models.ts).
   These declarations and the request models can be read by a future OpenAPI
@@ -89,8 +91,6 @@ failures. The example does not override the runner's exit policy.
 - [HttpModule](../../packages/http/src/http.module.ts) contributes one execution
   after application readiness. It consumes Effect's abstract `HttpServer`, serves
   the router and stays pending until interrupted. It does not choose a transport.
-- The root shares `EventModule` so HTTP can consume its dispatcher without
-  implicitly importing or configuring the event capability.
 - [The entrypoint](./src/main.ts) calls `NodeRuntime.runMain` and explicitly provides
   `NodeServices.layer` and the uWS HTTP Layer. Effect owns process signals,
   errors and exit policy; the native Layer owns listener cleanup.

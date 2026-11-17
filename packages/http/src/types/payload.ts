@@ -13,11 +13,11 @@ export interface HttpPayloadOptions {
 }
 
 export type HttpPayload<P extends HttpPayloadOptions> = {
-  readonly [
-    K in keyof P as K extends "path" | "query" | "header" | "body" ? K : never
-  ]: NonNullable<P[K]> extends Schema.Constraint
-    ? NonNullable<P[K]>["Type"]
-    : NonNullable<P[K]> extends HttpBodySchema
+  readonly [K in keyof P & keyof HttpPayloadOptions]: K extends "body"
+    ? NonNullable<P[K]> extends HttpBodySchema
       ? NonNullable<P[K]>["model"]["Type"]
+      : never
+    : NonNullable<P[K]> extends Schema.Constraint
+      ? NonNullable<P[K]>["Type"]
       : never;
 };

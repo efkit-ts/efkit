@@ -4,6 +4,11 @@ import type { Effect } from "effect";
 import type { EventHandler } from "@effex/events";
 import type { HttpEventContext } from "./context.js";
 
+export interface HttpEventHandler<
+  C extends HttpEventContext = HttpEventContext,
+  R = unknown,
+> extends EventHandler<C, R> {}
+
 export interface HttpRoute {
   readonly method: HttpMethod.HttpMethod;
   readonly path: HttpRouter.PathInput;
@@ -14,11 +19,42 @@ export interface HttpRouteDefinition extends HttpRoute {
 }
 
 export interface RegisteredHttpRoute extends HttpRouteDefinition {
-  readonly handler: ServiceClass<EventHandler<HttpEventContext>>;
+  readonly handler: ServiceClass<HttpEventHandler>;
+}
+
+export interface HttpCorsOptions {
+  readonly allowedOrigins?: readonly string[];
+  readonly allowedMethods?: readonly string[];
+  readonly allowedHeaders?: readonly string[];
+  readonly exposedHeaders?: readonly string[];
+  readonly maxAge?: number;
+  readonly credentials?: boolean;
+}
+
+export interface HttpStaticOptions {
+  readonly root: string;
+  readonly prefix?: string;
+  readonly index?: string;
+  readonly spa?: boolean;
+  readonly cacheControl?: string;
+  readonly mimeTypes?: Readonly<Record<string, string>>;
+}
+
+export interface HttpRateLimitOptions {
+  readonly limit: number;
+  readonly windowMs: number;
 }
 
 export interface HttpModuleOptions {
+  readonly server?: { readonly url: string };
+  readonly cors?: HttpCorsOptions;
+  readonly static?: HttpStaticOptions;
+  readonly rateLimit?: HttpRateLimitOptions;
   readonly routes?: ServiceClass<{
     register(router: HttpRouter.HttpRouter): Effect.Effect<void>;
   }>;
+}
+
+export interface UseHttpOptions extends HttpModuleOptions {
+  readonly handlers: readonly ServiceClass<HttpEventHandler>[];
 }
