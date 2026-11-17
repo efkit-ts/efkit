@@ -158,6 +158,6 @@ describe("module registration and fixed app services", () => {
     }
     await Effect.runPromise(createApplication(Root, { config: { name: "caller" } }));
     expect(first).toEqual([["first"]]);
-    expect(second).toEqual([["second"]]);
+    expect(second).toEqual([["second"], ["Application initialized"]]);
   });
 });

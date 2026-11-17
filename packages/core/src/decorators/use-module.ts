@@ -6,7 +6,8 @@ export function UseModule<M extends ModuleClass>(
   module: M,
   ...entries: [...ModuleOptions<M>, visibility?: ModuleVisibility]
 ) {
-  const hasConfiguration = typeof module.configure === "function";
+  const hasConfiguration =
+    typeof module.configure === "function" || module.moduleOptions !== undefined;
   const options = hasConfiguration ? entries[0] : undefined;
   const visibility = (hasConfiguration ? entries[1] : entries[0]) as ModuleVisibility | undefined;
   if (

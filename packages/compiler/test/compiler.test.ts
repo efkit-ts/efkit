@@ -465,7 +465,7 @@ describe("Effex compiler", () => {
       `,
       async (exports) => {
         if (typeof exports.run !== "function") throw new Error("Missing compiled entry");
-        expect(await exports.run()).toEqual([["plain command"]]);
+        expect(await exports.run()).toEqual([["Application initialized"], ["plain command"]]);
       },
     );
   });
@@ -493,7 +493,10 @@ describe("Effex compiler", () => {
       `,
       async (exports) => {
         if (typeof exports.run !== "function") throw new Error("Missing compiled entry");
-        expect(await exports.run()).toEqual([{ name: "compiled" }, [["ready"]]]);
+        expect(await exports.run()).toEqual([
+          { name: "compiled" },
+          [["ready"], ["Application initialized"]],
+        ]);
       },
     );
   });

@@ -1,9 +1,10 @@
 import { Module } from "@effex/core";
-import { metadata } from "@effex/core/extension";
+import { ApplicationReadiness, BackgroundWork, createToken, metadata } from "@effex/core/extension";
 import { EventBus, EventModule } from "@effex/events";
 import { Effect } from "effect";
 import {
   HttpMiddleware,
+  HttpMethod,
   HttpRouter,
   HttpServer,
   HttpServerRespondable,
@@ -16,11 +17,25 @@ import { HttpPayloadMiddleware } from "./middleware/payload.js";
 import { assertPayloadOptions } from "./payload/assert-payload-options.js";
 import { httpFeatures } from "./http/options.js";
 import { rateLimit } from "./middleware/rate-limit.js";
-import type { Class, MetadataReader, ModuleContribution, ModuleGraph } from "@effex/core/contracts";
-import type { HttpModuleOptions } from "./types/http.js";
+import type {
+  ApplicationHookContext,
+  Class,
+  MetadataReader,
+  ModuleContribution,
+  ModuleGraph,
+  ModuleLifecycle,
+} from "@effex/core/contracts";
+import type { HttpEndpoint, HttpModuleOptions, RegisteredHttpRoute } from "./types/http.js";
+
+const HttpPlan = createToken<{
+  readonly routes: readonly RegisteredHttpRoute[];
+  readonly endpoints: readonly HttpEndpoint[];
+  readonly features: ReturnType<typeof httpFeatures>;
+  readonly registrar: HttpModuleOptions["routes"];
+}>("http/plan");
 
 @Module({ deps: [EventModule] })
-export class HttpModule {
+export class HttpModule implements ModuleLifecycle {
   static getRoutes(graph: ModuleGraph) {
     return registeredRoutes(graph, HttpModule);
   }
@@ -60,43 +75,76 @@ export class HttpModule {
     }
     const registrar = registrars[0];
     const features = httpFeatures(options);
-    return {
-      executions: [
-        {
-          inject: [EventBus, ...(registrar ? [registrar] : [])],
-          execute: (
-            bus: EventBus,
-            manual?: InstanceType<NonNullable<HttpModuleOptions["routes"]>>,
-          ) =>
-            Effect.scoped(
-              Effect.gen(function* () {
-                const router = yield* HttpRouter.make;
-                if (manual) yield* manual.register(router);
-                yield* registerHandlers(router, bus, routes, HttpModule);
-                if (features.static) {
-                  const staticApp = yield* HttpStaticServer.make(features.static);
-                  yield* router
-                    .prefixed(features.static.prefix ?? "/")
-                    .add(
-                      "GET",
-                      "/*",
-                      staticApp.pipe(Effect.catch(HttpServerRespondable.toResponse)),
-                    );
-                }
-                let app = router.asHttpEffect();
-                if (features.rateLimit) {
-                  const limiter = yield* RateLimiter.RateLimiter;
-                  app = rateLimit(app, limiter, features.rateLimit, features.cors);
-                } else if (features.cors) {
-                  app = HttpMiddleware.cors(features.cors)(app);
-                }
-                yield* HttpServer.serveEffect(app);
-                yield* HttpServer.logAddress;
-                return yield* Effect.never;
-              }),
+    const endpoints = options.flatMap((option) => {
+      if (option?.endpoints === undefined) return [];
+      if (!Array.isArray(option.endpoints)) throw new TypeError("HTTP endpoints must be an array");
+      return option.endpoints;
+    });
+    const routeKey = (method: string, path: string) => `${method} ${path === "*" ? "/*" : path}`;
+    const paths = new Set(routes.map((route) => routeKey(route.method, route.path)));
+    for (const endpoint of endpoints) {
+      if (
+        !endpoint ||
+        !HttpMethod.isHttpMethod(endpoint.method) ||
+        typeof endpoint.path !== "string" ||
+        (endpoint.path !== "*" && !endpoint.path.startsWith("/")) ||
+        typeof endpoint.dispatch !== "function"
+      )
+        throw new TypeError("Invalid HTTP endpoint");
+      const key = routeKey(endpoint.method, endpoint.path);
+      if (paths.has(key)) throw new Error(`Multiple HTTP handlers for ${key}`);
+      paths.add(key);
+    }
+    return { provide: [{ token: HttpPlan, useValue: { routes, endpoints, features, registrar } }] };
+  }
+
+  onStartupStart(context: ApplicationHookContext) {
+    const { routes, endpoints, features, registrar } = context.get(HttpPlan);
+    const bus = context.get(EventBus);
+    const manual = registrar ? context.get(registrar) : undefined;
+    return Effect.gen(function* () {
+      const background = yield* BackgroundWork;
+      const readiness = yield* ApplicationReadiness;
+      yield* background.start(
+        Effect.gen(function* () {
+          const router = yield* HttpRouter.make;
+          if (manual) yield* manual.register(router);
+          yield* registerHandlers(router, bus, routes, HttpModule);
+          yield* router.addAll(
+            endpoints.map((endpoint) =>
+              HttpRouter.route(endpoint.method, endpoint.path, (request) =>
+                endpoint.dispatch(request, bus, HttpModule),
+              ),
             ),
-        },
-      ],
-    };
+          );
+          if (features.static) {
+            const staticApp = yield* HttpStaticServer.make(features.static);
+            yield* router
+              .prefixed(features.static.prefix ?? "/")
+              .add("GET", "/*", staticApp.pipe(Effect.catch(HttpServerRespondable.toResponse)));
+          }
+          let app = router.asHttpEffect();
+          if (features.rateLimit) {
+            const limiter = yield* RateLimiter.RateLimiter;
+            app = rateLimit(app, limiter, features.rateLimit, features.cors);
+          } else if (features.cors) {
+            app = HttpMiddleware.cors(features.cors)(app);
+          }
+          yield* HttpServer.serveEffect(Effect.andThen(readiness.ready, app));
+          yield* HttpServer.logAddress;
+          yield* Effect.logDebug("HTTP routes registered").pipe(
+            Effect.annotateLogs({
+              handlers: routes.length,
+              endpoints: endpoints.length,
+              manualRoutes: Boolean(manual),
+              cors: features.cors !== undefined,
+              rateLimit: features.rateLimit !== undefined,
+              staticFiles: features.static !== undefined,
+            }),
+          );
+          return Effect.never;
+        }),
+      );
+    });
   }
 }

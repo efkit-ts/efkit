@@ -11,19 +11,23 @@ owns process exit or starts a default server.
 
 ## Packages and boundaries
 
-| Package                | Responsibility                                                                          |
-| ---------------------- | --------------------------------------------------------------------------------------- |
-| `@effex/utils`         | Framework-free typed tokens, decorator composition/reflection and shared types          |
-| `@effex/core`          | Module composition, fixed DI infrastructure, resource/lifecycle mechanisms and metadata |
-| `@effex/app`           | Scoped Effect application creation, startup/shutdown and platform layer composition     |
-| `@effex/events`        | Event handlers, method-stage middleware and event lifecycle definitions                 |
-| `@effex/schema`        | Native Effect models, JSON Schema extraction and OpenAPI operation/response metadata    |
-| `@effex/http`          | Transport-independent HTTP module and class route decorators using event dispatch       |
-| `@effex/logger`        | Backend-independent Effect logger Layers and module/decorator composition               |
-| `@effex/platform-uws`  | Experimental scoped uWebSockets.js transport for Effect HTTP                            |
-| `@effex/compiler`      | tsrs constructor analysis, generated factories and TypeScript emission                  |
-| `@effex/oxlint-plugin` | Export structure and clean-architecture boundary enforcement                            |
-| `@effex/config`        | Dev-only shared TypeScript and Oxlint app/module/tooling profiles                       |
+| Package                  | Responsibility                                                                          |
+| ------------------------ | --------------------------------------------------------------------------------------- |
+| `@effex/utils`           | Framework-free typed tokens, decorator composition/reflection and shared types          |
+| `@effex/core`            | Module composition, fixed DI infrastructure, resource/lifecycle mechanisms and metadata |
+| `@effex/app`             | Scoped Effect application creation, startup/shutdown and platform layer composition     |
+| `@effex/events`          | Event handlers, method-stage middleware and event lifecycle definitions                 |
+| `@effex/schema`          | Native Effect models, JSON Schema extraction and OpenAPI operation/response metadata    |
+| `@effex/http`            | Transport-independent HTTP module and class route decorators using event dispatch       |
+| `@effex/ws`              | Native WebSocket connection handlers over Effect HTTP and sockets                       |
+| `@effex/messaging`       | Transport-neutral messaging clients and EventModule dispatch                            |
+| `@effex/messaging-kafka` | KafkaJS producer and consumer adapter for messaging                                     |
+| `@effex/logger`          | Backend-independent Effect logger Layers and module/decorator composition               |
+| `@effex/logger-pino`     | Pino adapter for Effect logging                                                         |
+| `@effex/platform-uws`    | Experimental scoped uWebSockets.js transport for Effect HTTP                            |
+| `@effex/compiler`        | tsrs constructor analysis, generated factories and TypeScript emission                  |
+| `@effex/oxlint-plugin`   | Export structure and clean-architecture boundary enforcement                            |
+| `@effex/config`          | Dev-only shared TypeScript and Oxlint app/module/tooling profiles                       |
 
 Repository architecture, dependency restrictions and contribution rules live in
 [AGENTS.md](./AGENTS.md), with scoped [package guidelines](./packages/AGENTS.md)
@@ -45,7 +49,7 @@ pnpm example:cli Ada
 For an HTTP application with constructor DI and signal-aware shutdown, run
 `pnpm example:uws` and see the [uWebSockets.js example](./examples/uws/README.md).
 
-The CLI logs `Hello, Ada!` through a custom Effect logger, then shuts down. Its
+The CLI logs `Hello, Ada!` through Pino with pretty output, then shuts down. Its
 [greeting module](./examples/cli/src/modules/greeting/greeting.module.ts)
 constructs a real Effect service Layer with validated configuration. The
 [app module](./examples/cli/src/app.ts) imports the greeting module, and the
@@ -68,11 +72,18 @@ Oxlint exports include `@effex/config/oxlint` and `/oxlint/app`, `/oxlint/module
   `effect-tsgo tsc --noEmit`. TypeScript and Effect errors block the check;
   Effect warnings remain visible but advisory. Suggestion-level diagnostics
   remain available in the editor rather than flooding CLI output.
+  The workspace allowlists specific unstable Effect modules and exports it
+  relies on; other unstable APIs continue to produce warnings. Local diagnostic
+  directives retain existing untagged errors and arbitrary thrown values at
+  interop boundaries rather than changing failure types or identity.
 - `pnpm lint` retains the Effex architecture plugin and enables Oxlint's
   type-aware engine through `oxlint-tsgolint`.
 - tsrs still owns constructor analysis, standard decorator lowering and
   declaration emission. Rolldown/Vitest continue using the existing compiler
   plugins; this setup does not replace the build pipeline.
+- `@effect/vitest` provides scoped Effect tests and a virtual clock for native
+  Effect behavior. Use `it.live` or ordinary Vitest tests when real time, host
+  boundaries or Promise behavior are part of the test.
 
 `@effect/tsgo`, TypeScript, Oxlint and `oxlint-tsgolint` are pinned to a supported
 combination. The wrappers run packaged Effect binaries without rewriting
@@ -120,8 +131,9 @@ services, and handlers/commands for business work. Module lifecycle hooks manage
 definitions, resource acquisition, readiness and cleanup—not application tasks.
 
 Capabilities contribute `executions` that dispatch their registered handlers
-after readiness. Their work determines lifetime; the app owns cleanup after
-completion, failure or interruption. The CLI has a small CLI capability and an
+after readiness. Executions run sequentially; capabilities can start supervised,
+scoped background work without blocking later executions. Their work determines
+lifetime; the app owns cleanup after completion, failure or interruption. The CLI has a small CLI capability and an
 ordinary constructor-injected greeting command. No mandatory run hook, keepAlive
 flag or manual outer scope is required.
 
@@ -189,10 +201,16 @@ DIContainer, ModuleInfo, lifecycle and metadata. LoggingService alone exposes
 `swapProvider` for controlled sink changes behind Effect logging. The logger
 module and shorthand decorator reuse this operation.
 
-Startup is configure/init/start/ready; shutdown is stop/drain/dispose/closed.
+Startup is configure/moduleInit/moduleStart/moduleReady; shutdown is
+moduleStop/moduleDrain/moduleDispose/closed. Modules can implement the matching
+`ModuleLifecycle` hooks; legacy short hook names remain supported.
 Dependencies initialize first; stop/drain reverse module order. Cleanup attempts
 all hooks/finalizers and preserves startup/cleanup failures. Resource lifetime
 and interruption are owned by Effect.
+
+Capability startup logs report useful configuration summaries without raw
+settings: HTTP route counts and enabled features, event handler and CLI command
+counts at debug level, and the number of messaging consumers at info level.
 
 Advanced hosts can still use `createModuleApplication` for explicitly scoped
 acquisition, `applicationLayer` for Layer composition, and `createProgram` for
@@ -595,6 +613,14 @@ Handlers use `@On(Event)` and `handle(context)`. `@UseMiddleware` defaults to
 the decorated target: a handler or the module that directly registers its
 handlers. Module middleware does not extend to imported modules. Global
 middleware must be explicitly declared on a module:
+
+In addition to event classes and symbols, `@On("text")` matches a string,
+`@On({ eventName: "name" })` matches an object property, and
+`@On((value) => ...)` accepts a synchronous boolean predicate over `unknown`.
+Use `@On({ filter: predicate })` for regular functions. `EventBus.dispatch`
+and `dispatchEffect` fail if no handler or multiple handlers match. They do not
+decode input; capabilities such as [`@effex/ws`](./packages/ws/README.md)
+decode messages before matching.
 
 ```ts
 @UseMiddleware(AuditMiddleware, { visibility: "global" })

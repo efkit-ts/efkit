@@ -8,11 +8,174 @@ import {
   UseProvider,
 } from "@effex/core";
 import type { ApplicationHookContext } from "@effex/core";
-import { Context, Effect } from "effect";
+import { BackgroundWork } from "@effex/core/extension";
+import { Context, Deferred, Effect, Exit, Fiber, Logger } from "effect";
 import { describe, expect, it } from "vitest";
 import { createApplication } from "../src/index.js";
+import { CliModule } from "../../../examples/cli/src/infrastructure/cli/cli.module.js";
 
 describe("complete decorated application programs", () => {
+  it("logs the CLI command count across registrations and executes each command", async () => {
+    const records: ReturnType<typeof Logger.formatStructured.log>[] = [];
+    const logger = Logger.layer([
+      Logger.make((options) => records.push(Logger.formatStructured.log(options))),
+    ]);
+    const calls: string[] = [];
+    class First {
+      execute() {
+        calls.push("first");
+      }
+    }
+    class Second {
+      execute() {
+        calls.push("second");
+      }
+    }
+    @Module({ visibility: "global" })
+    @UseLayer(First, new First())
+    @UseLayer(Second, new Second())
+    @UseModule(CliModule, { commands: [First] })
+    @UseModule(CliModule, { commands: [Second] })
+    class Root {}
+    await Effect.runPromise(
+      createApplication(Root, { config: { logger: { level: "Debug" } } }).pipe(
+        Effect.provide(logger),
+      ),
+    );
+    expect(records).toContainEqual(
+      expect.objectContaining({
+        level: "DEBUG",
+        message: "CLI commands registered",
+        annotations: expect.objectContaining({ commands: 2 }),
+      }),
+    );
+    expect(calls).toEqual(["first", "second"]);
+  });
+
+  it("reports initialization and identifies failed module hooks without logging errors or settings", async () => {
+    const records: ReturnType<typeof Logger.formatStructured.log>[] = [];
+    const logger = Logger.layer([
+      Logger.make((options) => records.push(Logger.formatStructured.log(options))),
+    ]);
+    @Module()
+    class Ready {}
+    await Effect.runPromise(createApplication(Ready).pipe(Effect.provide(logger)));
+    expect(records).toContainEqual(
+      expect.objectContaining({
+        level: "INFO",
+        message: "Application initialized",
+        annotations: expect.objectContaining({ application: "Ready" }),
+      }),
+    );
+
+    records.length = 0;
+    const failure = new Error("private diagnostic");
+    @Module()
+    class Broken {
+      onStartupStart() {
+        return Effect.fail(failure);
+      }
+    }
+    await expect(
+      Effect.runPromise(
+        createApplication(Broken, { config: { secret: "private setting" } }).pipe(
+          Effect.provide(logger),
+        ),
+      ),
+    ).rejects.toBe(failure);
+    expect(records).toContainEqual(
+      expect.objectContaining({
+        level: "ERROR",
+        message: "Application startup failed",
+        annotations: expect.objectContaining({
+          application: "Broken",
+          stage: "moduleStart",
+          module: "Broken",
+          hook: "onStartupStart",
+        }),
+      }),
+    );
+    expect(JSON.stringify(records)).not.toContain("private");
+  });
+
+  it("reports configuration failures before a module logger can be installed", async () => {
+    const records: ReturnType<typeof Logger.formatStructured.log>[] = [];
+    const logger = Logger.layer([
+      Logger.make((options) => records.push(Logger.formatStructured.log(options))),
+    ]);
+    const failure = new Error("invalid registration");
+    @Module()
+    class Broken {
+      static configure(): never {
+        throw failure;
+      }
+    }
+    await expect(
+      Effect.runPromise(createApplication(Broken).pipe(Effect.provide(logger))),
+    ).rejects.toBe(failure);
+    expect(records).toContainEqual(
+      expect.objectContaining({
+        level: "ERROR",
+        message: "Application startup failed",
+        annotations: expect.objectContaining({ application: "Broken", stage: "configure" }),
+      }),
+    );
+  });
+
+  it("cleans up and preserves the startup error if error reporting fails", async () => {
+    const startup = new Error("startup");
+    const logging = new Error("logging");
+    let disposed = false;
+    const logger = Logger.layer([
+      Logger.make(({ logLevel }) => {
+        if (logLevel === "Error") throw logging;
+      }),
+    ]);
+    @Module()
+    class Broken {
+      onStartupStart() {
+        return Effect.fail(startup);
+      }
+      onShutdownDispose() {
+        disposed = true;
+      }
+    }
+    const error: unknown = await Effect.runPromise(
+      createApplication(Broken).pipe(Effect.provide(logger)),
+    ).catch((error: unknown) => error);
+    expect(error).toBeInstanceOf(AggregateError);
+    expect((error as AggregateError).errors).toEqual([startup, logging]);
+    expect(disposed).toBe(true);
+  });
+
+  it("does not report an interrupted startup as an error", async () => {
+    const records: ReturnType<typeof Logger.formatStructured.log>[] = [];
+    const logger = Logger.layer([
+      Logger.make((options) => records.push(Logger.formatStructured.log(options))),
+    ]);
+    const entered = Deferred.makeUnsafe<void>();
+    @Module()
+    class Waiting {
+      onStartupStart() {
+        return Effect.andThen(Deferred.succeed(entered, undefined), Effect.never);
+      }
+    }
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fiber = yield* createApplication(Waiting).pipe(
+            Effect.provide(logger),
+            Effect.forkScoped,
+          );
+          yield* Deferred.await(entered);
+          yield* Fiber.interrupt(fiber);
+        }),
+      ),
+    );
+    expect(records.some(({ message }) => message === "Application startup failed")).toBe(false);
+    expect(records.some(({ message }) => message === "Application initialized")).toBe(false);
+  });
+
   it("keeps fully synchronous generator applications runnable synchronously", () => {
     const calls: string[] = [];
     @Module()
@@ -196,6 +359,224 @@ describe("complete decorated application programs", () => {
     }
     await expect(Effect.runPromise(createApplication(AppModule))).rejects.toBe(failure);
     expect(calls).toEqual(["stop", "dispose"]);
+  });
+
+  it("starts supervised resources without blocking later executions and closes them on shutdown", async () => {
+    const first = Deferred.makeUnsafe<void>();
+    const second = Deferred.makeUnsafe<void>();
+    const calls: string[] = [];
+    const server = (name: string, ready: typeof first) =>
+      Effect.gen(function* () {
+        const background = yield* BackgroundWork;
+        yield* background.start(
+          Effect.gen(function* () {
+            yield* Effect.acquireRelease(
+              Effect.sync(() => calls.push(name)),
+              () => Effect.sync(() => calls.push(`${name}:closed`)),
+            );
+            yield* Deferred.succeed(ready, undefined);
+            return Effect.never;
+          }),
+        );
+      });
+    @Module()
+    class Root {
+      static configure() {
+        return {
+          executions: [
+            { execute: () => server("http", first) },
+            { execute: () => calls.push("command:1") },
+            { execute: () => server("messaging", second) },
+            { execute: () => calls.push("command:2") },
+          ],
+        };
+      }
+      stop() {
+        calls.push("stop");
+      }
+      dispose() {
+        calls.push("dispose");
+      }
+    }
+    const controller = new AbortController();
+    const running = Effect.runPromise(createApplication(Root), { signal: controller.signal });
+    const outcome = running.catch((error: unknown) => error);
+    await Effect.runPromise(Effect.all([Deferred.await(first), Deferred.await(second)]));
+    expect(calls.slice(0, 4)).toEqual(["http", "command:1", "messaging", "command:2"]);
+    controller.abort();
+    await outcome;
+    expect(calls).toContain("http:closed");
+    expect(calls).toContain("messaging:closed");
+    expect(calls.indexOf("http:closed")).toBeLessThan(calls.indexOf("stop"));
+    expect(calls.indexOf("messaging:closed")).toBeLessThan(calls.indexOf("stop"));
+  });
+
+  it("releases a failed background acquisition and skips later executions", async () => {
+    const calls: string[] = [];
+    const failure = new Error("server startup failed");
+    @Module()
+    class Root {
+      static configure() {
+        return {
+          executions: [
+            {
+              execute: () =>
+                Effect.gen(function* () {
+                  const background = yield* BackgroundWork;
+                  yield* background.start(
+                    Effect.gen(function* () {
+                      yield* Effect.acquireRelease(Effect.void, () =>
+                        Effect.sync(() => calls.push("released")),
+                      );
+                      return yield* Effect.fail(failure);
+                    }),
+                  );
+                }),
+            },
+            { execute: () => calls.push("unexpected") },
+          ],
+        };
+      }
+    }
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toBe(failure);
+    expect(calls).toEqual(["released"]);
+  });
+
+  it("propagates background failures while a later execution is pending", async () => {
+    const ready = Deferred.makeUnsafe<void>();
+    const failure = new Error("consumer failed");
+    let closed = false;
+    @Module()
+    class Root {
+      static configure() {
+        return {
+          executions: [
+            {
+              execute: () =>
+                Effect.gen(function* () {
+                  const background = yield* BackgroundWork;
+                  yield* background.start(
+                    Effect.succeed(
+                      Effect.andThen(Deferred.await(ready), Effect.fail(failure)).pipe(
+                        Effect.ensuring(
+                          Effect.sync(() => {
+                            closed = true;
+                          }),
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+            },
+            {
+              execute: () => Effect.andThen(Deferred.succeed(ready, undefined), Effect.never),
+            },
+          ],
+        };
+      }
+    }
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toBe(failure);
+    expect(closed).toBe(true);
+  });
+
+  it("propagates background failures while module readiness is pending", async () => {
+    const fail = Deferred.makeUnsafe<void>();
+    const failure = new Error("background failed during startup");
+    const calls: string[] = [];
+    @Module()
+    class Root {
+      *onStartupStart() {
+        const background = yield* BackgroundWork;
+        yield* background.start(
+          Effect.acquireRelease(Effect.void, () => Effect.sync(() => calls.push("closed"))).pipe(
+            Effect.as(Effect.andThen(Deferred.await(fail), Effect.fail(failure))),
+          ),
+        );
+      }
+      onStartupReady() {
+        return Effect.andThen(Deferred.succeed(fail, undefined), Effect.never);
+      }
+      onShutdownStop() {
+        calls.push("stop");
+      }
+    }
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toBe(failure);
+    expect(calls).toEqual(["closed", "stop"]);
+  });
+
+  it("propagates a background failure after all executions finish and closes other resources", async () => {
+    const fail = Deferred.makeUnsafe<void>();
+    const ready = Deferred.makeUnsafe<void>();
+    const failure = new Error("background failed");
+    let closed = false;
+    @Module()
+    class Root {
+      static configure() {
+        return {
+          executions: [
+            {
+              execute: () =>
+                Effect.gen(function* () {
+                  const background = yield* BackgroundWork;
+                  yield* background.start(
+                    Effect.acquireRelease(Effect.void, () =>
+                      Effect.sync(() => {
+                        closed = true;
+                      }),
+                    ).pipe(Effect.as(Effect.never)),
+                  );
+                  yield* background.start(
+                    Effect.succeed(Effect.andThen(Deferred.await(fail), Effect.fail(failure))),
+                  );
+                  yield* Deferred.succeed(ready, undefined);
+                }),
+            },
+          ],
+        };
+      }
+    }
+    const running = Effect.runPromise(createApplication(Root));
+    const outcome = running.catch((error: unknown) => error);
+    await Effect.runPromise(Deferred.await(ready));
+    await Effect.runPromise(Deferred.succeed(fail, undefined));
+    expect(await outcome).toBe(failure);
+    expect(closed).toBe(true);
+  });
+
+  it("reports background cleanup defects on interruption", async () => {
+    const ready = Deferred.makeUnsafe<void>();
+    const failure = new Error("background cleanup failed");
+    @Module()
+    class Root {
+      static configure() {
+        return {
+          executions: [
+            {
+              execute: () =>
+                Effect.gen(function* () {
+                  const background = yield* BackgroundWork;
+                  yield* background.start(
+                    Effect.acquireRelease(Effect.void, () => Effect.die(failure)).pipe(
+                      Effect.as(Effect.never),
+                    ),
+                  );
+                  yield* Deferred.succeed(ready, undefined);
+                }),
+            },
+          ],
+        };
+      }
+    }
+    const controller = new AbortController();
+    const running = Effect.runPromiseExit(createApplication(Root), { signal: controller.signal });
+    await Effect.runPromise(Deferred.await(ready));
+    controller.abort();
+    const exit = await running;
+    expect(Exit.isFailure(exit)).toBe(true);
+    if (Exit.isFailure(exit))
+      expect(
+        exit.cause.reasons.some((reason) => reason._tag === "Die" && reason.defect === failure),
+      ).toBe(true);
   });
 
   it("holds capability resources until execution completes and cleans up on interruption", async () => {

@@ -1,14 +1,148 @@
-import { Module } from "@effex/core";
+import { CurrentLifecycle, Module, moduleOptions, SettingsService } from "@effex/core";
 import { Effect } from "effect";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { ProviderModule, UseModule } from "@effex/core";
 import { bootstrap, createApplicationHost as createApplication } from "../src/host.js";
-import type { ModuleContribution } from "@effex/core/contracts";
+import type { ModuleConfiguration, ModuleContribution } from "@effex/core/contracts";
 import { createModuleApplication as application } from "../src/effect.js";
-import type { ApplicationContext, InjectionToken } from "@effex/core";
+import type {
+  ApplicationContext,
+  InjectionToken,
+  ModuleLifecycle,
+  ModuleVisibility,
+} from "@effex/core";
 import type { ApplicationOptions } from "../src/index.js";
 
 describe("metadata and application lifecycles", () => {
+  it("stores typed module options without a static configure hook", async () => {
+    interface Options {
+      readonly name: string;
+    }
+    const seen: unknown[] = [];
+    @Module()
+    class Dependency implements ModuleLifecycle {
+      static readonly moduleOptions = moduleOptions<Options>();
+      onStartupInit(context: ApplicationContext) {
+        seen.push(context.get(SettingsService).module);
+      }
+    }
+    @Module()
+    @UseModule(Dependency, { name: "child" }, { shared: true })
+    class Root implements ModuleLifecycle {
+      static readonly moduleOptions = moduleOptions<Options>();
+      onStartupInit(context: ApplicationContext) {
+        seen.push(context.get(SettingsService).module);
+      }
+    }
+    expectTypeOf<ModuleConfiguration<typeof Dependency>>().toEqualTypeOf<Options>();
+    expectTypeOf<Parameters<typeof UseModule<typeof Dependency>>>().toEqualTypeOf<
+      [typeof Dependency, Options, ModuleVisibility?]
+    >();
+    const app = createApplication(Root, { module: { name: "root" } });
+    await app.start();
+    expect(seen).toEqual([[{ name: "child" }], [{ name: "root" }]]);
+    await app.shutdown();
+  });
+
+  it("runs explicit module hooks in their lifecycle stages with scoped module configuration", async () => {
+    const calls: string[] = [];
+    interface Options {
+      readonly name: string;
+    }
+    @Module()
+    class Dependency implements ModuleLifecycle {
+      static configure(_options: readonly Options[]): ModuleContribution {
+        calls.push("configure");
+        return {};
+      }
+
+      *onStartupInit(context: ApplicationContext) {
+        const lifecycle = yield* CurrentLifecycle;
+        const config = context.get(SettingsService).module;
+        expect(config).toEqual([{ name: "dependency" }]);
+        calls.push(`${lifecycle.name}:${lifecycle.stage}`);
+      }
+      *onStartupStart() {
+        const lifecycle = yield* CurrentLifecycle;
+        calls.push(`${lifecycle.name}:${lifecycle.stage}`);
+      }
+      onStartupReady() {
+        calls.push("dependency:ready");
+      }
+      onShutdownStop() {
+        calls.push("dependency:stop");
+      }
+      onShutdownDrain() {
+        calls.push("dependency:drain");
+      }
+      *onShutdownDispose() {
+        const lifecycle = yield* CurrentLifecycle;
+        expect(lifecycle.name).toBe("shutdown");
+        expect(lifecycle.stage).toBe("moduleDispose");
+        calls.push("dependency:dispose");
+      }
+    }
+    @Module()
+    @UseModule(Dependency, { name: "dependency" })
+    class Root implements ModuleLifecycle {
+      onStartupInit() {
+        calls.push("root:init");
+      }
+      onShutdownStop() {
+        calls.push("root:stop");
+      }
+      onShutdownDispose() {
+        calls.push("root:dispose");
+      }
+    }
+    const app = createApplication(Root);
+    expect(calls).toEqual([]);
+    await app.start();
+    expect(calls).toEqual([
+      "configure",
+      "startup:moduleInit",
+      "root:init",
+      "startup:moduleStart",
+      "dependency:ready",
+    ]);
+    await app.shutdown();
+    expect(calls.slice(5)).toEqual([
+      "root:stop",
+      "dependency:stop",
+      "dependency:drain",
+      "root:dispose",
+      "dependency:dispose",
+    ]);
+  });
+
+  it("prefers named lifecycle hooks over legacy aliases", async () => {
+    const calls: string[] = [];
+    @Module()
+    class Root implements ModuleLifecycle {
+      init() {
+        calls.push("legacy:init");
+      }
+      onStartupInit() {
+        calls.push("named:init");
+      }
+      stop() {
+        calls.push("legacy:stop");
+      }
+      onShutdownStop() {
+        calls.push("named:stop");
+      }
+      dispose() {
+        calls.push("legacy:dispose");
+      }
+      onShutdownDispose() {
+        calls.push("named:dispose");
+      }
+    }
+    const app = await bootstrap(Root);
+    await app.shutdown();
+    expect(calls).toEqual(["named:init", "named:stop", "named:dispose"]);
+  });
+
   it("prepares without side effects and runs hooks in dependency order with separate shutdown storage", async () => {
     const calls: string[] = [];
     const Local: InjectionToken<string> = Symbol("local");

@@ -54,7 +54,8 @@ function generator(iterator: InvocationIterator): Effect.Effect<unknown, unknown
       (result) =>
         isStep(result)
           ? Effect.succeed(result)
-          : Effect.fail(new TypeError("Generator methods must produce iterator results")),
+          : // @effect-diagnostics-next-line globalErrorInEffectFailure:off
+            Effect.fail(new TypeError("Generator methods must produce iterator results")),
     );
   const consume = (method: "next" | "return") =>
     Effect.gen(function* () {
@@ -77,5 +78,6 @@ export function invoke<F extends () => unknown>(
   thunk: F,
 ): Effect.Effect<InvocationValue<ReturnType<F>>, unknown, InvocationServices<ReturnType<F>>>;
 export function invoke(thunk: () => unknown): Effect.Effect<unknown, unknown, unknown> {
+  // @effect-diagnostics-next-line unknownInEffectCatch:off
   return Effect.flatMap(Effect.try({ try: thunk, catch: (error) => error }), resolve);
 }

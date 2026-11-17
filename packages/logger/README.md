@@ -2,6 +2,7 @@
 
 A backend-independent logging module. It keeps Effect's logging API and routes
 messages through the fixed LoggingService. There is no Pino/backend dependency.
+For Pino integration, see [`@effex/logger-pino`](../logger-pino/README.md).
 
 ```ts
 import { Module } from "@effex/core";
@@ -57,4 +58,4 @@ are externally owned and are not automatically closed.
 
 Logger.make callbacks write/enqueue synchronously; Effect does not execute
 Effects returned from those callbacks. Direct console.log is not monkey-patched.
-See the [custom logger example](../../examples/cli/src/infrastructure/logging/logging.module.ts).
+See the [Pino logger example](../../examples/cli/src/infrastructure/logging/logging.module.ts).

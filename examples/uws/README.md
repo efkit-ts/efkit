@@ -100,5 +100,4 @@ capability contributions sequentially. The [HTTP capability](../../packages/http
 provides route decorators without changing core or the application host.
 The adapter itself is pure Effect and has no dependency on these Effex
 modules. See the [adapter documentation](../../packages/platform-uws/README.md)
-for supported behavior and current limitations, including unsupported WebSocket
-upgrades.
+for supported behavior and current limitations.

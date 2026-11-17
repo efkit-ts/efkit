@@ -249,6 +249,7 @@ function routeDescriptors(
   }
   for (const [handler, owner] of handlers) {
     const event = metadata.get(eventMetadata.event, handler);
+    const matcher = metadata.get(eventMetadata.matcher, handler);
     if (!event) throw new Error(`${handler.name} is missing @On`);
     if (registered.has(event)) throw new Error(`Multiple handlers for ${eventName(event)}`);
     registered.add(event);
@@ -280,6 +281,7 @@ function routeDescriptors(
     validateMiddlewareStages(attached, new Set([...lifecycle.before, ...lifecycle.after]), catalog);
     descriptors.push({
       event,
+      matcher,
       handler,
       before: combineStages(
         lifecycle.before,
@@ -309,7 +311,7 @@ function buildEventBus(
   const noParameters = Symbol("unparameterized middleware");
   const bound = new WeakMap<
     object,
-    WeakMap<Function, Map<unknown, (context: EventContext) => unknown>>
+    WeakMap<Function, Map<unknown, (context: EventContext<unknown>) => unknown>>
   >();
   const handlerFor = (token: HandlerClass): EventHandler => {
     const instance = resolved.get(token);
@@ -332,7 +334,7 @@ function buildEventBus(
       const parameters = "parameters" in declaration ? declaration.parameters : noParameters;
       let hook = variants?.get(parameters);
       if (!hook) {
-        hook = (context: EventContext): unknown =>
+        hook = (context: EventContext<unknown>): unknown =>
           Reflect.apply(
             method,
             instance,
@@ -364,6 +366,18 @@ function buildEventBus(
     ),
     runner,
     eventModule,
+    new Map(
+      descriptors.flatMap((descriptor) =>
+        descriptor.matcher
+          ? [
+              [
+                descriptor.handler,
+                { event: descriptor.event, matcher: descriptor.matcher },
+              ] as const,
+            ]
+          : [],
+      ),
+    ),
   );
 }
 

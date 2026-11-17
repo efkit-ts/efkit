@@ -1,18 +1,28 @@
 import { SettingsService, Module } from "@effex/core";
 import { UseLogger } from "@effex/logger";
-import { Logger } from "effect";
+import { makePinoLogger } from "@effex/logger-pino";
+import pino from "pino";
+import pretty from "pino-pretty";
 
 @Module({ visibility: "global" })
 @UseLogger({
   inject: [SettingsService],
-  useFactory: (config: SettingsService) =>
-    Logger.make(({ message, logLevel, date }) => {
-      const settings = config.snapshot;
-      const timestamp = settings.includeTimestamp === true ? `${date.toISOString()} ` : "";
-      const messages = Array.isArray(message) ? message : [message];
-      console.log(
-        `${timestamp}[${logLevel.toUpperCase()}] ${settings.name ?? "application"}: ${messages.map(String).join(" ")}`,
-      );
-    }),
+  useFactory: (config: SettingsService) => {
+    const settings = config.snapshot;
+    const includeTimestamp = settings.logger?.includeTimestamp === true;
+    return makePinoLogger(
+      pino(
+        { name: String(settings.name ?? "application"), level: "trace" },
+        pretty({
+          sync: true,
+          colorize: process.stdout.isTTY,
+          translateTime: includeTimestamp ? "SYS:standard" : false,
+          ignore: includeTimestamp
+            ? "pid,hostname,effectTimestamp"
+            : "pid,hostname,time,effectTimestamp",
+        }),
+      ),
+    );
+  },
 })
 export class LoggingModule {}

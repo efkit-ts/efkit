@@ -14,7 +14,11 @@ export function prepareApplication<M extends ModuleClass>(
     if (key !== "config" && key !== "module")
       throw new TypeError(`Unknown application option: ${key}`);
   }
-  if (Object.hasOwn(options, "module") && typeof root.configure !== "function")
+  if (
+    Object.hasOwn(options, "module") &&
+    typeof root.configure !== "function" &&
+    root.moduleOptions === undefined
+  )
     throw new TypeError(`${root.name} does not accept module configuration`);
   const registry = metadata.fork();
   const snapshot = {

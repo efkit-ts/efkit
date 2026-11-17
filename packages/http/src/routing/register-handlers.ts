@@ -28,6 +28,7 @@ export function registerHandlers(
           );
           if (!HttpServerResponse.isHttpServerResponse(result))
             return yield* Effect.fail(
+              // @effect-diagnostics-next-line globalErrorInEffectFailure:off
               new TypeError(`${route.method} ${route.path} must return an HttpServerResponse`),
             );
           return result;

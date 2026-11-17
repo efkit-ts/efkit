@@ -4,7 +4,7 @@ import { Exchange } from "./exchange.js";
 import { writeResponse } from "./write-response.js";
 import type { Scope } from "effect";
 import type { HttpMiddleware, HttpServerResponse } from "effect/http";
-import type { HttpRequest, HttpResponse } from "uWebSockets.js";
+import type { HttpRequest, HttpResponse, us_socket_context_t } from "uWebSockets.js";
 
 export function makeHandler(
   httpEffect: Effect.Effect<
@@ -13,7 +13,11 @@ export function makeHandler(
     HttpServerRequest.HttpServerRequest | Scope.Scope
   >,
   middleware?: HttpMiddleware.HttpMiddleware,
-): Effect.Effect<(response: HttpResponse, request: HttpRequest) => void, never, Scope.Scope> {
+): Effect.Effect<
+  (response: HttpResponse, request: HttpRequest, context?: us_socket_context_t) => void,
+  never,
+  Scope.Scope
+> {
   return Effect.gen(function* () {
     const context = yield* Effect.context<never>();
     const active = new Set<Fiber.Fiber<void, never>>();
@@ -29,8 +33,8 @@ export function makeHandler(
       middleware,
     );
     yield* Effect.addFinalizer(() => Fiber.interruptAll(active));
-    return (response, request) => {
-      const exchange = new Exchange(response, request);
+    return (response, request, socketContext) => {
+      const exchange = new Exchange(response, request, socketContext);
       exchanges.set(exchange.request.source, exchange);
       const fiber = Effect.runForkWith(
         Context.add(context, HttpServerRequest.HttpServerRequest, exchange.request),

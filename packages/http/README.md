@@ -4,6 +4,10 @@ Transport-independent HTTP routes backed by `@effex/events`. Requires Effect
 4.1.4. The host supplies Effect's `HttpServer`; this package neither selects a
 transport nor opens a listener by itself.
 
+On startup, the server address is logged at info level. A debug log reports
+registered route and endpoint counts and whether manual routes, CORS, rate
+limiting and static files are enabled, without logging their configuration.
+
 ```ts
 import { Module, UseModule } from "@effex/core";
 import { Get, UseHttp } from "@effex/http";
@@ -71,6 +75,13 @@ Each handler has one route and must be explicitly registered in an
 `EventModule`. Only registered handlers are served; decorators do not scan or
 auto-register classes. Duplicate method/path pairs fail during bootstrap.
 
+Capability integrations may register `endpoints` through `HttpModule` options.
+Each endpoint declares a method, path and dispatch function receiving the
+request, event bus and `HttpModule`. Endpoints share route collision checks
+with decorated HTTP handlers and are not affected by `server.url`.
+Dispatch Effects can use host-provided Effect services; their dynamic service
+requirements are not inferred by `createApplication`.
+
 HTTP options belong to the module using `UseHttp` or importing `HttpModule`. The optional
 `server: { url: "/api" }` uses OpenAPI 3 Server Object terminology: its URL path
 prefixes only routes whose handlers are registered by that module. For example,
@@ -82,7 +93,7 @@ strings, fragments, server variables, encoded reserved characters and multiple
 servers are not supported.
 Duplicate routes are checked after prefixes are applied.
 
-All module registrations contribute to one router and one server execution.
+All module registrations contribute to one router and one server.
 This option configures routing, not listener addresses, TLS, or external OpenAPI
 server metadata. Middleware and schema declarations can differ by handler or
 owner module.
@@ -290,10 +301,12 @@ cleanup. Event-scoped resources remain alive through after stages, then release
 when dispatch finishes; streaming bodies must not depend on resources already
 released by the event lifecycle.
 
-`HttpModule` contributes one long-lived execution after readiness. It registers
-all declared HTTP event routes, serves the router, logs the address and waits
-until interrupted. Effex currently executes capability contributions
-sequentially; place any finite startup executions before this one.
+`HttpModule` registers routes and starts the server during the `moduleStart`
+stage, before application readiness. Incoming requests wait until all modules
+are ready before running the router, including its middleware and manual routes.
+Readiness hooks must not wait for an HTTP request to complete. Startup failure
+closes the server; it remains supervised until shutdown and does not block
+other capabilities from starting.
 
 ## Manual routes
 

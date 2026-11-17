@@ -20,7 +20,8 @@ export class EffectDIContainer extends DIContainer {
     return Effect.suspend(() =>
       this.#runtime
         ? this.#runtime.register(provider)
-        : Effect.fail(new Error("DI container is not initialized")),
+        : // @effect-diagnostics-next-line globalErrorInEffectFailure:off
+          Effect.fail(new Error("DI container is not initialized")),
     );
   }
 
@@ -29,7 +30,8 @@ export class EffectDIContainer extends DIContainer {
     return Effect.suspend(() =>
       this.#runtime
         ? this.#runtime.resolve(token)
-        : Effect.fail(new Error("DI container is not initialized")),
+        : // @effect-diagnostics-next-line globalErrorInEffectFailure:off
+          Effect.fail(new Error("DI container is not initialized")),
     );
   }
 }

@@ -1,5 +1,6 @@
-import { Cause, Context, Effect } from "effect";
-import { describe, expect, expectTypeOf, it } from "vitest";
+import { Cause, Context, Effect, Fiber } from "effect";
+import { TestClock } from "effect/testing";
+import { describe, expect, expectTypeOf, it } from "@effect/vitest";
 import { invoke } from "../src/index.js";
 
 class Users extends Context.Service<
@@ -56,6 +57,24 @@ describe("class invocation", () => {
     }
     expect(await Effect.runPromise(invoke(promises))).toBe("Grace");
   });
+
+  it.effect("resumes generator methods only after their yielded Effect completes", () =>
+    Effect.gen(function* () {
+      const calls: string[] = [];
+      const fiber = yield* Effect.forkChild(
+        invoke(function* () {
+          yield* Effect.sleep("1 second");
+          calls.push("resumed");
+          return "done";
+        }),
+      );
+      yield* TestClock.adjust("999 millis");
+      expect(calls).toEqual([]);
+      yield* TestClock.adjust("1 millis");
+      expect(yield* Fiber.join(fiber)).toBe("done");
+      expect(calls).toEqual(["resumed"]);
+    }),
+  );
 
   it.each([false, true])(
     "retains the caller fiber, scope and span through async=%s methods",

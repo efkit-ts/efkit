@@ -107,11 +107,13 @@ function buildProviders(
           new Set([declaration.owner]),
         );
       });
+      // @effect-diagnostics-next-line unknownInEffectCatch:off
       const layer = yield* Effect.try({
         try: () => Reflect.apply(declaration.useFactory, undefined, dependencies),
         catch: (error) => error,
       });
       if (!Layer.isLayer(layer))
+        // @effect-diagnostics-next-line globalErrorInEffectFailure:off
         return yield* Effect.fail(new TypeError("Application layer factory must return a Layer"));
       const environment = Context.makeUnsafe<unknown>(
         new Map(

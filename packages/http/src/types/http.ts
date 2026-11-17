@@ -1,7 +1,7 @@
-import type { ServiceClass } from "@effex/core/contracts";
-import type { HttpMethod, HttpRouter } from "effect/http";
+import type { ModuleClass, ServiceClass } from "@effex/core/contracts";
+import type { HttpMethod, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { Effect } from "effect";
-import type { EventHandler } from "@effex/events";
+import type { EventBus, EventHandler } from "@effex/events";
 import type { HttpEventContext } from "./context.js";
 
 export interface HttpEventHandler<
@@ -16,6 +16,14 @@ export interface HttpRoute {
 
 export interface HttpRouteDefinition extends HttpRoute {
   readonly event: symbol;
+}
+
+export interface HttpEndpoint extends HttpRoute {
+  readonly dispatch: (
+    request: HttpServerRequest.HttpServerRequest,
+    bus: EventBus,
+    module: ModuleClass,
+  ) => Effect.Effect<HttpServerResponse.HttpServerResponse, unknown, unknown>;
 }
 
 export interface RegisteredHttpRoute extends HttpRouteDefinition {
@@ -50,6 +58,7 @@ export interface HttpModuleOptions {
   readonly cors?: HttpCorsOptions;
   readonly static?: HttpStaticOptions;
   readonly rateLimit?: HttpRateLimitOptions;
+  readonly endpoints?: readonly HttpEndpoint[];
   readonly routes?: ServiceClass<{
     register(router: HttpRouter.HttpRouter): Effect.Effect<void>;
   }>;

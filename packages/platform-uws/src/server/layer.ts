@@ -3,6 +3,7 @@ import { HttpServer, HttpServerError } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
 import * as Uws from "uWebSockets.js";
 import { makeHandler } from "./make-handler.js";
+import type { WebSocketConnection } from "./websocket.js";
 import type { ServerOptions } from "../types/server-options.js";
 
 export function layer(
@@ -15,7 +16,13 @@ export function layer(
         try: () => NetAddress.inetAddressFromIpStringUnsafe(host, options.port),
         catch: (cause) => new HttpServerError.ServeError({ cause }),
       });
-      let handler: ((response: Uws.HttpResponse, request: Uws.HttpRequest) => void) | undefined;
+      let handler:
+        | ((
+            response: Uws.HttpResponse,
+            request: Uws.HttpRequest,
+            context?: Uws.us_socket_context_t,
+          ) => void)
+        | undefined;
       let stopped = false;
       const app = yield* Effect.acquireRelease(
         Effect.try({
@@ -30,6 +37,17 @@ export function layer(
         handler = undefined;
         app.close();
       }
+      app.ws<{ connection: WebSocketConnection }>("/*", {
+        upgrade: (response, request, context) => {
+          if (handler) handler(response, request, context);
+          else response.writeStatus("503 Service Unavailable").end();
+        },
+        open: (socket) => socket.getUserData().connection.open(socket),
+        message: (socket, message, binary) =>
+          socket.getUserData().connection.message(message, binary),
+        drain: (socket) => socket.getUserData().connection.drain(),
+        close: (socket, code, message) => socket.getUserData().connection.closed(code, message),
+      });
       app.any("/*", (response, request) => {
         if (handler) handler(response, request);
         else response.writeStatus("503 Service Unavailable").end();

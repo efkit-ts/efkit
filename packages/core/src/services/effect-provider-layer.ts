@@ -1,6 +1,7 @@
 import { Context, Effect, Layer, Scope } from "effect";
 import { call } from "../runtime/call.js";
 import { invoke } from "../runtime/invoke.js";
+import { CurrentLifecycle } from "./current-lifecycle.js";
 import type { ModuleClass, ProviderPlan, Token } from "../types/core.js";
 
 type ScopedDependency = (token: Token, value: unknown, owners: ReadonlySet<ModuleClass>) => unknown;
@@ -44,7 +45,8 @@ function acquireProvider(plan: ProviderPlan, dependencies: unknown[], memo: Laye
       (output) =>
         Effect.isEffect(output)
           ? (output as Effect.Effect<unknown, unknown, Scope.Scope>)
-          : Effect.fail(new TypeError("useEffect must return an Effect")),
+          : // @effect-diagnostics-next-line globalErrorInEffectFailure:off
+            Effect.fail(new TypeError("useEffect must return an Effect")),
     );
   }
   return call(() => {
@@ -60,20 +62,22 @@ function acquireProvider(plan: ProviderPlan, dependencies: unknown[], memo: Laye
 
 function disposeProvider(plan: ProviderPlan, value: unknown) {
   const { provider } = plan;
+  const dispose = invoke((): unknown => {
+    if (provider.dispose) return provider.dispose(value);
+    if (!("useValue" in provider) && plan.module && value && typeof value === "object") {
+      const name = "onShutdownDispose" in value ? "onShutdownDispose" : "dispose";
+      if (!(name in value)) return;
+      const method: unknown = Reflect.get(value, name);
+      if (typeof method !== "function") throw new Error(`Module.${name} must be a method`);
+      return Reflect.apply(method, value, []);
+    }
+  });
   return Effect.orDie(
-    invoke((): unknown => {
-      if (provider.dispose) return provider.dispose(value);
-      if (
-        !("useValue" in provider) &&
-        plan.module &&
-        value &&
-        typeof value === "object" &&
-        "dispose" in value
-      ) {
-        if (typeof value.dispose !== "function") throw new Error("Module.dispose must be a method");
-        return value.dispose();
-      }
-    }),
+    plan.module
+      ? dispose.pipe(
+          Effect.provideService(CurrentLifecycle, { name: "shutdown", stage: "moduleDispose" }),
+        )
+      : dispose,
   );
 }
 

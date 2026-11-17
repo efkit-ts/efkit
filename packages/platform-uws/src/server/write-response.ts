@@ -5,13 +5,15 @@ import type { Exchange } from "./exchange.js";
 export function writeResponse(
   exchange: Exchange,
   response: HttpServerResponse.HttpServerResponse,
-): Effect.Effect<void, HttpServerError.HttpServerError> {
+): Effect.Effect<void | HttpServerResponse.HttpServerResponse, HttpServerError.HttpServerError> {
   const error = (cause: unknown) =>
     new HttpServerError.HttpServerError({
       reason: new HttpServerError.ResponseError({ request: exchange.request, response, cause }),
     });
   return Effect.gen(function* () {
-    if (exchange.closed) return;
+    if (exchange.upgraded && response.status >= 400) exchange.failWebSocket();
+    if (exchange.closed)
+      return exchange.upgraded ? HttpServerResponse.empty({ status: 101 }) : undefined;
     const context = yield* Effect.context<never>();
     const web = yield* Effect.try({
       try: () =>

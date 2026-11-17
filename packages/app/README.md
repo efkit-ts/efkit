@@ -26,8 +26,9 @@ class AppModule {}
 ```
 
 Every root/imported module requires @Module. Modules declare providers, imports
-and handlers. Optional configure/init/start/ready/stop/drain/dispose hooks handle
-definitions and resource lifecycle, not application business work.
+and handlers. Optional `ModuleLifecycle` hooks manage resources, not application
+business work. Static `configure` remains supported for planning contributions;
+it must not acquire resources.
 
 A capability dispatches its handlers. For example, the CLI capability declares
 `executions: [{ inject: [GreetCommand], execute: command => command.execute() }]`
@@ -48,9 +49,15 @@ class GreetCommand {
 
 Execution callbacks may return a value, Promise, Effect, sync generator or async
 generator, including generators/Effects returned through a Promise.
-They run sequentially after all modules are ready. Work completion ends the app;
-a long-lived capability contributes work that stays pending until stopped or
-interrupted. Its scoped providers release listeners/connections on shutdown.
+They run sequentially after all modules are ready. Capabilities can start
+scoped background work without blocking later executions. The application
+supervises that work, remains alive until it completes, and interrupts it
+before module shutdown. Startup completes before the next execution begins;
+background failures interrupt pending work and are reported to the host.
+Capability authors can use `BackgroundWork` from `@effex/core/extension` inside
+a lifecycle hook or execution. Its `start` method takes a scoped acquisition Effect that returns
+the lifetime Effect. Acquisition must complete before `start` returns; the
+lifetime Effect runs under supervision until it finishes or the app stops.
 There is no implicit server, keepAlive switch, or invocation of a module's run
 method. A module graph with no execution work starts and then shuts down.
 
@@ -93,13 +100,18 @@ Prefer Effect-scoped resources for cleanup guarantees.
 The second argument is an options object with only:
 
 - `config`: caller-supplied app values.
-- `module`: options for the root's typed static configure contract, if it has one.
+- `module`: options for the root's typed module-options declaration or static
+  configure contract, if it has one.
 
 ```ts
 const config = {
-  config: { name: "greetings", logLevel: "Info", recipient: "Ada" },
+  config: { name: "greetings", logger: { level: "Info" }, recipient: "Ada" },
 };
 ```
+
+`logger.level` sets Effect's minimum log level. The former top-level `logLevel`
+is no longer used; move it into `logger.level`. Other logger settings remain
+caller-owned and are interpreted by the selected logger configuration.
 
 An Effect producing those options is also accepted and evaluated inside the
 application, allowing hosts to opt into Effect Config or platform-based loading
@@ -141,6 +153,41 @@ their module-config view, not a merge of import options. The global declaration
 also grants application-wide provider visibility. Shared services with multiple
 owning modules fail explicitly if they request an ambiguous local config view.
 
+Modules that only need options do not need a static `configure` method:
+
+```ts
+import { Module, moduleOptions, SettingsService, UseModule } from "@effex/core";
+import type { ApplicationHookContext, ModuleLifecycle } from "@effex/core";
+
+interface Options {
+  readonly name: string;
+}
+
+@Module()
+class Feature implements ModuleLifecycle {
+  static readonly moduleOptions = moduleOptions<Options>();
+
+  onStartupInit(context: ApplicationHookContext) {
+    const options = context.get(SettingsService).module;
+    // Initialize using this module's registrations.
+  }
+}
+
+@Module()
+@UseModule(Feature, { name: "example" })
+class AppModule {}
+```
+
+`moduleOptions` declares the option type; `UseModule` records the values. The
+module reads its registrations during its lifecycle hook. Existing static
+`configure` methods still plan contributions before resources are acquired.
+
+The application logs successful initialization at info level and startup
+failures at error level, including the failing stage and, for lifecycle hooks,
+the module and hook. It does not log settings or the original error; the failure
+is still returned to the caller. Configuration failures occur before module logger
+installation and use the caller's existing Effect logger.
+
 ## Optional duplicate-registration policy
 
 Repeated module imports are allowed; a class is composed/initialized once and
@@ -150,7 +197,7 @@ named resources, or reject combinations explicitly.
 ModuleInfo is injectable during module initialization:
 
 ```ts
-init(context: ApplicationHookContext) {
+onStartupInit(context: ApplicationHookContext) {
   const module = context.get(ModuleInfo);
   const allImports = module.getRegistrations();
   for (const [importer, imports] of module.getRegistrationScopes()) {
@@ -187,11 +234,21 @@ See [logger usage](../logger/README.md) and the
 
 ## Lifecycles, platforms and advanced APIs
 
-Startup order is configure/init/start/ready. Graph and dependency checks happen
-before acquisition; dependencies initialize first. Shutdown is stop/drain/
-dispose/closed. Stop/drain reverse module order; all hooks/finalizers are attempted,
-including on partial startup failure. Preserve original failures and aggregate
-multiple cleanup failures.
+Startup stages are `configure`, `moduleInit`, `moduleStart`, and `moduleReady`.
+`ModuleLifecycle` exposes `onStartupInit`, `onStartupStart`, and
+`onStartupReady`; each stage runs dependency-first. Shutdown runs
+`moduleStop`, `moduleDrain`, `moduleDispose`, and `closed`. The corresponding
+hooks are `onShutdownStop`, `onShutdownDrain`, and
+`onShutdownDispose`. Stop and drain run in reverse dependency order;
+disposal follows resource ownership and releases dependents first. Dispose takes
+no hook context. Hooks may return values, Promises, Effects or generators.
+Legacy `init`, `start`, `ready`, `stop`, `drain`, and `dispose` remain supported;
+the named hook takes precedence when both are present. `CurrentLifecycle`
+exposes the stage names above.
+
+Graph and dependency checks happen before acquisition. Shutdown attempts all
+hooks/finalizers, including on partial startup failure; original failures are
+preserved and multiple cleanup failures are aggregated.
 
 The application returns a real Effect without calling an internal host runner.
 Use a platform runMain to obtain signal handling/error reporting, or runPromise

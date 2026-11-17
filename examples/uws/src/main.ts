@@ -6,7 +6,7 @@ import { AppModule } from "./app.js";
 import { http } from "./config/http.js";
 
 const program = createApplication(AppModule, {
-  config: { name: "uws-example", logLevel: "Info" },
+  config: { name: "uws-example", logger: { level: "Info" } },
 });
 
 NodeRuntime.runMain(program.pipe(Effect.provide([NodeServices.layer, UwsHttpService.layer(http)])));

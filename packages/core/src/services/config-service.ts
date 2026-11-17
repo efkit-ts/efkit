@@ -44,8 +44,8 @@ export class ConfigService {
     const context = Context.make(ConfigService.key, this).pipe(
       Context.add(ApplicationConfig, this.snapshot),
     );
-    return this.snapshot.logLevel === undefined
+    return this.snapshot.logger?.level === undefined
       ? context
-      : Context.add(context, References.MinimumLogLevel, this.snapshot.logLevel);
+      : Context.add(context, References.MinimumLogLevel, this.snapshot.logger.level);
   }
 }

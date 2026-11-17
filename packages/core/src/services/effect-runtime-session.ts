@@ -248,6 +248,7 @@ function acquireRegistration(
           ),
         ),
         Effect.tap((context) =>
+          // @effect-diagnostics-next-line unknownInEffectCatch:off
           Effect.try({
             try: () =>
               validateLayerBinding(
@@ -262,6 +263,7 @@ function acquireRegistration(
       );
       if (state.closed) {
         yield* Scope.close(child, Exit.void);
+        // @effect-diagnostics-next-line globalErrorInEffectFailure:off
         return yield* Effect.fail(new Error("Module runtime is closed"));
       }
       const value = Context.get(added, key);
@@ -296,6 +298,7 @@ function registerProvider(
   const registration =
     token === provider.token || provider.useLayer ? provider : { ...provider, token };
   return Effect.acquireUseRelease(
+    // @effect-diagnostics-next-line unknownInEffectCatch:off
     Effect.try({
       try: () => prepareRegistration(state, registration, owners),
       catch: (error) => error,
@@ -385,6 +388,7 @@ function attachContainers(state: RuntimeState, scopes: ReturnType<typeof contain
   scopes.attach(container, (container, owners) =>
     container.attach({
       resolve: (token) =>
+        // @effect-diagnostics-next-line unknownInEffectCatch:off
         Effect.try({
           try: () => resolveProvider(state, scopes, token, owners),
           catch: (error) => error,

@@ -27,6 +27,10 @@ export default defineConfig({
         replacement: fileURLToPath(new URL("./packages/core/src/index.ts", import.meta.url)),
       },
       {
+        find: "@effex/logger-pino",
+        replacement: fileURLToPath(new URL("./packages/logger-pino/src/index.ts", import.meta.url)),
+      },
+      {
         find: "@effex/logger",
         replacement: fileURLToPath(new URL("./packages/logger/src/index.ts", import.meta.url)),
       },
@@ -41,6 +45,26 @@ export default defineConfig({
       {
         find: "@effex/http",
         replacement: fileURLToPath(new URL("./packages/http/src/index.ts", import.meta.url)),
+      },
+      {
+        find: "@effex/ws",
+        replacement: fileURLToPath(new URL("./packages/ws/src/index.ts", import.meta.url)),
+      },
+      {
+        find: "@effex/messaging-kafka",
+        replacement: fileURLToPath(
+          new URL("./packages/messaging-kafka/src/index.ts", import.meta.url),
+        ),
+      },
+      {
+        find: "@effex/messaging",
+        replacement: fileURLToPath(new URL("./packages/messaging/src/index.ts", import.meta.url)),
+      },
+      {
+        find: "@effex/platform-uws",
+        replacement: fileURLToPath(
+          new URL("./packages/platform-uws/src/index.ts", import.meta.url),
+        ),
       },
     ],
   },

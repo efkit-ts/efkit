@@ -17,6 +17,7 @@ export { HttpPayloadMiddleware } from "./middleware/payload.js";
 export type {
   HttpCorsOptions,
   HttpEventHandler,
+  HttpEndpoint,
   HttpModuleOptions,
   HttpRateLimitOptions,
   HttpRoute,

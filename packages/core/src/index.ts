@@ -1,5 +1,6 @@
 export { ProviderModule } from "./provider.module.js";
 export { UseModule } from "./decorators/use-module.js";
+export { moduleOptions } from "./decorators/module-options.js";
 export { UseProvider } from "./decorators/use-provider.js";
 export { UseLayer } from "./decorators/use-layer.js";
 export { invoke } from "./runtime/invoke.js";
@@ -45,6 +46,8 @@ export type {
   ModuleRegistration,
   ModuleConfiguration,
   ModuleOptionsDefinition,
+  ModuleOptionsDeclaration,
+  ModuleLifecycle,
   ModuleVisibility,
   ModuleComposer,
   ModuleDefinition,

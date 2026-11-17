@@ -1,13 +1,14 @@
 import { LoggingService, Module, moduleLayer } from "@effex/core";
 import { Context, Effect, Layer, Logger, References } from "effect";
-import type { ModuleContribution, ModuleGraph } from "@effex/core/contracts";
+import type { ModuleContribution, ModuleGraph, ModuleLifecycle } from "@effex/core/contracts";
 import type { LoggerLayerOptions, LoggerModuleOptions, LoggerOptions } from "./types/logger.js";
 import { isLayer } from "./lib/is-layer.js";
 
 function validate(value: unknown) {
   return Logger.isLogger(value)
     ? Effect.succeed(value)
-    : Effect.fail(new TypeError("LoggerModule requires an Effect Logger adapter"));
+    : // @effect-diagnostics-next-line globalErrorInEffectFailure:off
+      Effect.fail(new TypeError("LoggerModule requires an Effect Logger adapter"));
 }
 
 function install<E, R>(layer: Layer.Layer<never, E, R>) {
@@ -32,7 +33,7 @@ function install<E, R>(layer: Layer.Layer<never, E, R>) {
 }
 
 @Module()
-export class LoggerModule {
+export class LoggerModule implements ModuleLifecycle {
   static layer<E = never, R = never, EL = never, RL = never>(
     options: LoggerOptions<E, R> | LoggerLayerOptions<EL, RL>,
   ) {
@@ -75,12 +76,11 @@ export class LoggerModule {
           inject: [...("useFactory" in option ? (option.inject ?? []) : []), LoggingService],
           useFactory: (...dependencies: never[]) => {
             const injected = dependencies.slice(0, -1);
-            const value =
-              "useFactory" in option
-                ? Reflect.apply(option.useFactory, undefined, injected)
-                : "layer" in option
-                  ? option.layer
-                  : option.logger;
+            let value;
+            if ("useFactory" in option)
+              value = Reflect.apply(option.useFactory, undefined, injected);
+            else if ("layer" in option) value = option.layer;
+            else value = option.logger;
             if (isLayer(value)) {
               if ("mergeWithExisting" in option && option.mergeWithExisting !== undefined)
                 throw new TypeError("A logger Layer must configure its own merging policy");
@@ -96,5 +96,9 @@ export class LoggerModule {
         };
       }),
     };
+  }
+
+  onStartupInit() {
+    return Effect.logDebug("Logger provider installed");
   }
 }

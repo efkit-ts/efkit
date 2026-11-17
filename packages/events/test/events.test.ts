@@ -1,14 +1,121 @@
 import { Middleware } from "../src/index.js";
 import { Module } from "@effex/core";
 import { describe, expect, expectTypeOf, it } from "vitest";
-import { Cause, Clock, Context, Effect, Exit, Tracer } from "effect";
+import { Cause, Clock, Context, Effect, Exit, Logger, Tracer } from "effect";
 import { ProviderModule, UseModule } from "@effex/core";
+import { createApplication } from "@effex/app";
 import { bootstrap } from "@effex/app/host";
 import { EventBus, EventModule, On, OnStage, UseMiddleware } from "../src/index.js";
 import type { EventContext, EventHandler, EventModuleOptions } from "../src/index.js";
 import type { InjectionToken } from "@effex/core";
 
 describe("event execution", () => {
+  it("logs the number of unique registered handlers", async () => {
+    const records: ReturnType<typeof Logger.formatStructured.log>[] = [];
+    const logger = Logger.layer([
+      Logger.make((options) => records.push(Logger.formatStructured.log(options))),
+    ]);
+    @On("first")
+    class First {
+      handle() {}
+    }
+    @On("second")
+    class Second {
+      handle() {}
+    }
+    @Module()
+    @UseModule(EventModule, { handlers: [First, Second] })
+    @UseModule(EventModule, { handlers: [First] })
+    class Root {}
+    await Effect.runPromise(
+      createApplication(Root, { config: { logger: { level: "Debug" } } }).pipe(
+        Effect.provide(logger),
+      ),
+    );
+    expect(records).toContainEqual(
+      expect.objectContaining({
+        level: "DEBUG",
+        message: "Event handlers initialized",
+        annotations: expect.objectContaining({ handlers: 2 }),
+      }),
+    );
+  });
+
+  it("matches text, named objects and predicates without changing class events", async () => {
+    class Query {}
+    @On(Query)
+    class QueryHandler {
+      handle() {
+        return "class";
+      }
+    }
+    @On("ping")
+    class TextHandler {
+      handle(context: EventContext<string>) {
+        return context.input;
+      }
+    }
+    @On({ eventName: "subscribe" })
+    class NamedHandler {
+      handle() {
+        return "named";
+      }
+    }
+    function isNumber(value: unknown): boolean {
+      return typeof value === "number";
+    }
+    @On({ filter: isNumber })
+    class NumberHandler {
+      handle() {
+        return "number";
+      }
+    }
+    @Module()
+    @UseModule(EventModule, { handlers: [QueryHandler, TextHandler, NamedHandler, NumberHandler] })
+    class Root {}
+    const app = await bootstrap(Root);
+    try {
+      const bus = app.get(EventBus);
+      expect(await bus.dispatch(new Query())).toBe("class");
+      expect(await bus.dispatch("ping")).toBe("ping");
+      expect(await bus.dispatch({ eventName: "subscribe" })).toBe("named");
+      expect(await bus.dispatch(42)).toBe("number");
+      await expect(bus.dispatch("missing")).rejects.toThrow("No handler registered");
+    } finally {
+      await app.shutdown();
+    }
+  });
+
+  it("rejects overlapping matchers and preserves predicate failures", async () => {
+    const failure = new Error("filter failed");
+    @On("ping")
+    class First {
+      handle() {}
+    }
+    @On((value) => typeof value === "string")
+    class Second {
+      handle() {}
+    }
+    @On((value) => {
+      if (value === 42) throw failure;
+      return false;
+    })
+    class Failing {
+      handle() {}
+    }
+    @Module()
+    @UseModule(EventModule, { handlers: [First, Second, Failing] })
+    class Root {}
+    const app = await bootstrap(Root);
+    try {
+      const bus = app.get(EventBus);
+      await expect(bus.dispatch("ping")).rejects.toThrow("Multiple handlers match");
+      await expect(bus.dispatch(42)).rejects.toBe(failure);
+    } finally {
+      await app.shutdown();
+    }
+  });
+
   it("types handler results for ordinary and extended event contexts", () => {
     class Query {}
     interface CustomContext extends EventContext<Query> {

@@ -8,6 +8,13 @@ import type {
 
 export type EventKey = Function | symbol;
 
+export type EventPredicate = (value: unknown) => boolean;
+
+export type EventMatcher =
+  | { readonly kind: "text"; readonly text: string }
+  | { readonly kind: "eventName"; readonly eventName: string }
+  | { readonly kind: "predicate"; readonly predicate: EventPredicate };
+
 export interface EventMetadata {
   readonly invocationId: string;
   readonly correlationId?: string | undefined;
@@ -25,18 +32,18 @@ export interface EventDispatchOptions {
   readonly module?: ModuleClass | undefined;
 }
 
-export interface EventContext<E extends object = object, P = unknown> extends LifecycleContext {
+export interface EventContext<E = object, P = unknown> extends LifecycleContext {
   readonly input: E;
   readonly metadata: EventMetadata;
   payload?: P;
 }
 
-export interface EventHandler<E extends object = object, R = unknown> {
-  handle(context: E extends EventContext ? E : EventContext<E>): InvocationResult<R>;
+export interface EventHandler<E = object, R = unknown> {
+  handle(context: E extends EventContext<unknown> ? E : EventContext<E>): InvocationResult<R>;
 }
 
 export type EventMiddleware = object;
-export type HandlerClass = ServiceClass<EventHandler>;
+export type HandlerClass = ServiceClass<EventHandler<never>>;
 export type MiddlewareClass = ServiceClass<object>;
 
 export interface MiddlewareOptions {
@@ -78,9 +85,9 @@ export interface EventModuleOptions {
 }
 
 export interface Route {
-  readonly handler: EventHandler;
-  readonly before: readonly LifecycleStage<EventContext>[];
-  readonly after: readonly LifecycleStage<EventContext>[];
+  readonly handler: EventHandler<unknown>;
+  readonly before: readonly LifecycleStage<EventContext<unknown>>[];
+  readonly after: readonly LifecycleStage<EventContext<unknown>>[];
 }
 
 export interface StageMethod {
@@ -92,6 +99,7 @@ export interface StageMethod {
 
 export interface RouteDefinition {
   readonly event: EventKey;
+  readonly matcher: EventMatcher | undefined;
   readonly handler: HandlerClass;
   readonly before: readonly { readonly name: string; readonly methods: readonly StageMethod[] }[];
   readonly after: readonly { readonly name: string; readonly methods: readonly StageMethod[] }[];

@@ -109,7 +109,12 @@ export interface ModuleApplicationLayer {
 
 export type ModuleClass = ServiceClass & {
   configure?(options: readonly unknown[], graph: ModuleGraph): ModuleContribution;
+  readonly moduleOptions?: ModuleOptionsDeclaration<unknown>;
 };
+
+export interface ModuleOptionsDeclaration<Options> {
+  readonly _options?: Options;
+}
 
 export interface ModuleOptionsDefinition {
   readonly deps?: readonly ModuleClass[] | (() => readonly ModuleClass[]);
@@ -148,13 +153,19 @@ export type ModuleOptions<M> = M extends {
   ? undefined extends O
     ? [options?: O]
     : [options: O]
-  : [];
+  : M extends { readonly moduleOptions: ModuleOptionsDeclaration<infer O> }
+    ? undefined extends O
+      ? [options?: O]
+      : [options: O]
+    : [];
 
 export type ModuleConfiguration<M> = M extends {
   configure(options: readonly (infer O)[], graph: ModuleGraph): ModuleContribution;
 }
   ? O
-  : never;
+  : M extends { readonly moduleOptions: ModuleOptionsDeclaration<infer O> }
+    ? O
+    : never;
 
 export interface LifecycleContext {
   readonly store: LifecycleStore;
@@ -180,6 +191,16 @@ export interface ApplicationContext extends LifecycleContext {
 }
 
 export type ApplicationHookContext = ApplicationContext;
+
+export interface ModuleLifecycle {
+  onStartupInit?(context: ApplicationHookContext): InvocationResult<void>;
+  onStartupStart?(context: ApplicationHookContext): InvocationResult<void>;
+  onStartupReady?(context: ApplicationHookContext): InvocationResult<void>;
+  onShutdownStop?(context: ApplicationHookContext): InvocationResult<void>;
+  onShutdownDrain?(context: ApplicationHookContext): InvocationResult<void>;
+  onShutdownDispose?(): InvocationResult<void>;
+}
+
 export interface InjectionDefinition {
   readonly dependencies: () => readonly Token[];
   readonly construct?: (dependencies: readonly unknown[]) => unknown;

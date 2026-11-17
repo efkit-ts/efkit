@@ -70,6 +70,8 @@ portable runtime library. uWebSockets.js is pinned to GitHub tag `v20.70.0`;
   implicit request-size limit; configure this reference for untrusted payloads.
 - Response status/headers, separate `Set-Cookie` headers, HEAD and bodyless statuses.
 - Streamed responses with native backpressure, including known content lengths.
+- WebSocket upgrades through `HttpServerRequest.upgrade`, with text and binary
+  messages represented as Effect `Socket` frames.
 - Disconnect interruption and request-scope cleanup. Closing the serving scope
   closes native connections, interrupts active fibers and awaits their finalizers.
 
@@ -84,8 +86,12 @@ or a demonstrated performance improvement over Node HTTP.
 
 ## Not included yet
 
-WebSocket upgrades/native pub-sub, TLS, graceful drain deadlines and backend
+Native pub-sub, TLS, graceful drain deadlines and backend
 comparison benchmarks are separate work. HTTP decorators and module composition
 are available separately in [`@effex/http`](../http/README.md).
-Upgrade attempts fail explicitly through Effect's request error channel.
+WebSocket routes are available in [`@effex/ws`](../ws/README.md). The adapter
+does not select subprotocols or support custom upgrade response headers. It
+uses uWS's default 16 KiB message limit and 120-second idle timeout; unread
+messages are limited to 64 KiB per connection. Exceeding that buffer closes the
+connection, and an outgoing message dropped by uWS fails the writer.
 No HTTP service, process policy or default listener is added to Effex core.

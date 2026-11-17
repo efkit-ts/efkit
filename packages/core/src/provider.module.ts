@@ -1,12 +1,13 @@
 import { Module } from "./decorators/module.js";
-import type { ModuleContribution, ModuleGraph, Provider } from "./types/core.js";
+import { Effect } from "effect";
+import type { ModuleContribution, ModuleGraph, ModuleLifecycle, Provider } from "./types/core.js";
 
 export interface ProviderModuleOptions {
   readonly provide: readonly Provider[];
 }
 
 @Module()
-export class ProviderModule {
+export class ProviderModule implements ModuleLifecycle {
   static configure(
     options: readonly (ProviderModuleOptions | undefined)[],
     graph: ModuleGraph,
@@ -22,5 +23,9 @@ export class ProviderModule {
         return (option?.provide ?? []).map((provider) => ({ owner, provider }));
       }),
     };
+  }
+
+  onStartupInit() {
+    return Effect.logDebug("Provider bindings initialized");
   }
 }

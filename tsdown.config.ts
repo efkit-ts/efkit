@@ -28,6 +28,10 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
     outDir: "packages/logger/dist",
   },
   {
+    entry: { index: "packages/logger-pino/src/index.ts" },
+    outDir: "packages/logger-pino/dist",
+  },
+  {
     entry: { index: "packages/events/src/index.ts" },
     outDir: "packages/events/dist",
   },
@@ -38,6 +42,18 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
   {
     entry: { index: "packages/http/src/index.ts" },
     outDir: "packages/http/dist",
+  },
+  {
+    entry: { index: "packages/ws/src/index.ts" },
+    outDir: "packages/ws/dist",
+  },
+  {
+    entry: { index: "packages/messaging/src/index.ts" },
+    outDir: "packages/messaging/dist",
+  },
+  {
+    entry: { index: "packages/messaging-kafka/src/index.ts" },
+    outDir: "packages/messaging-kafka/dist",
   },
   {
     entry: { index: "packages/platform-uws/src/index.ts" },

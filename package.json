@@ -15,6 +15,7 @@
   },
   "devDependencies": {
     "@effect/tsgo": "0.69.0",
+    "@effect/vitest": "4.1.4",
     "@effex/config": "workspace:*",
     "@effex/oxlint-plugin": "workspace:*",
     "@types/node": "24.10.1",

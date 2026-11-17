@@ -1,0 +1,27 @@
+{
+  "name": "@effex/ws",
+  "version": "0.0.0",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build:types": "tsrs -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@effex/core": "workspace:*",
+    "@effex/events": "workspace:*",
+    "@effex/http": "workspace:*",
+    "effect": "4.1.4"
+  },
+  "devDependencies": {
+    "@effex/app": "workspace:*",
+    "@effex/platform-uws": "workspace:*"
+  }
+}

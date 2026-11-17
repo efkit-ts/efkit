@@ -3,12 +3,15 @@ import { traceEffect } from "@effex/core/runtime";
 import { Cause, Effect, Exit } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { eventName } from "../events/event-name.js";
+import { matchesEvent } from "../events/matches-event.js";
 import type { LifecycleStore, ModuleClass } from "@effex/core/contracts";
 import type {
   EventContext,
   EventDispatchOptions,
   EventKey,
+  EventMatcher,
   EventMetadata,
+  HandlerClass,
   Route,
 } from "../types/events.js";
 
@@ -25,25 +28,80 @@ export class EventBus {
     private readonly routes: ReadonlyMap<EventKey, Route>,
     private readonly runner: LifecycleRunner,
     private readonly module?: ModuleClass,
+    private readonly matchers: ReadonlyMap<
+      HandlerClass,
+      { readonly event: EventKey; readonly matcher: EventMatcher }
+    > = new Map(),
   ) {}
 
-  dispatch(event: object, options?: EventDispatchOptions): Promise<unknown> {
+  get handlerCount(): number {
+    return this.routes.size;
+  }
+
+  dispatch(event: unknown, options?: EventDispatchOptions): Promise<unknown> {
     return Effect.runPromise(this.dispatchEffect(event, options));
   }
 
-  dispatchEffect(event: object, options?: EventDispatchOptions): Effect.Effect<unknown, unknown> {
-    return this.dispatchContextEffect(
-      event.constructor,
-      (store) => ({
-        input: event,
-        store,
-        result: undefined,
+  dispatchEffect(event: unknown, options?: EventDispatchOptions): Effect.Effect<unknown, unknown> {
+    return Effect.flatMap(
+      // @effect-diagnostics-next-line unknownInEffectCatch:off
+      Effect.try({
+        try: () => this.#select(event),
+        catch: (error) => error,
       }),
-      { ...options, module: options?.module ?? this.module },
+      (key) =>
+        this.dispatchContextEffect<EventContext<unknown>>(
+          key,
+          (store) => ({ input: event, store, result: undefined }),
+          { ...options, module: options?.module ?? this.module },
+        ),
     );
   }
 
-  dispatchContextEffect<C extends EventContext>(
+  dispatchMessageContextEffect<C extends EventContext<unknown>>(
+    value: unknown,
+    handlers: readonly HandlerClass[],
+    context: (store: LifecycleStore) => Omit<C, "metadata">,
+    options?: EventDispatchOptions,
+  ): Effect.Effect<unknown, unknown> {
+    return Effect.flatMap(
+      // @effect-diagnostics-next-line unknownInEffectCatch:off
+      Effect.try({
+        try: () => this.#select(value, handlers),
+        catch: (error) => error,
+      }),
+      (key) => this.dispatchContextEffect<C>(key, context, options),
+    );
+  }
+
+  #select(value: unknown, handlers?: readonly HandlerClass[]): EventKey {
+    if (this.#closed) throw new Error("EventBus is shut down");
+    let selected = handlers === undefined ? this.#classEvent(value) : undefined;
+    const candidates = handlers === undefined ? this.matchers.keys() : new Set(handlers);
+    for (const handler of candidates) {
+      const entry = this.matchers.get(handler);
+      if (!entry || !matchesEvent(entry.matcher, value)) continue;
+      if (selected) throw new Error("Multiple handlers match the event");
+      selected = entry.event;
+    }
+    if (!selected) {
+      const constructor =
+        value !== null && typeof value === "object" ? value.constructor : undefined;
+      const name = typeof constructor === "function" ? eventName(constructor) : "message";
+      throw new Error(`No handler registered for ${name}`);
+    }
+    return selected;
+  }
+
+  #classEvent(value: unknown): EventKey | undefined {
+    if (value === null || typeof value !== "object") return undefined;
+    const constructor: unknown = value.constructor;
+    return typeof constructor === "function" && this.routes.has(constructor)
+      ? constructor
+      : undefined;
+  }
+
+  dispatchContextEffect<C extends EventContext<unknown>>(
     event: EventKey,
     context: (store: LifecycleStore) => Omit<C, "metadata">,
     options?: EventDispatchOptions,
@@ -51,6 +109,7 @@ export class EventBus {
     return traceEffect(
       Effect.acquireUseRelease(
         Effect.clockWith((clock) =>
+          // @effect-diagnostics-next-line unknownInEffectCatch:off
           Effect.try({
             try: () => {
               if (this.#closed) throw new Error("EventBus is shut down");

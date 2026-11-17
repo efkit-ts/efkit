@@ -7,6 +7,7 @@ export abstract class LifecycleRunner {
   runEffect<C extends LifecycleContext>(
     definition: LifecycleDefinition<C>,
   ): Effect.Effect<unknown, unknown> {
+    // @effect-diagnostics-next-line unknownInEffectCatch:off
     return Effect.tryPromise({ try: () => this.run(definition), catch: (error) => error });
   }
 }

@@ -1,6 +1,8 @@
 export { defineInjection } from "./decorators/define-injection.js";
 export { metadata } from "./metadata/metadata.js";
 export { MetadataRegistry } from "./services/metadata-registry.js";
+export { BackgroundWork } from "./services/background-work.js";
+export { ApplicationReadiness } from "./services/application-readiness.js";
 export { SetMetadata } from "./decorators/set-metadata.js";
 export { GetMetadata } from "./decorators/get-metadata.js";
 export { applyDecorators, createToken } from "@effex/utils";
@@ -17,6 +19,7 @@ export type {
   ModuleClass,
   ModuleContribution,
   ModuleGraph,
+  ModuleLifecycle,
   ModuleUse,
   Provider,
   ServiceClass,

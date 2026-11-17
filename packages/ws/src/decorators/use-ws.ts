@@ -1,0 +1,43 @@
+import { UseModule } from "@effex/core";
+import { applyDecorators } from "@effex/core/extension";
+import { EventModule } from "@effex/events";
+import { HttpModule, HttpRequestLifecycle } from "@effex/http";
+import { Schema } from "effect";
+import { PlaintextCodec } from "../codecs/plaintext.js";
+import { dispatchConnection } from "../events/dispatch-connection.js";
+import type { UseWSOptions } from "../types/ws.js";
+
+export function UseWS(options: UseWSOptions) {
+  if (!options || !Array.isArray(options.handlers))
+    throw new TypeError("WebSocket handlers must be an array");
+  if (!options.server || typeof options.server.url !== "string")
+    throw new TypeError("WebSocket server must have a URL path");
+  if (
+    options.codec !== undefined &&
+    (typeof options.codec !== "object" ||
+      options.codec === null ||
+      typeof options.codec.decode !== "function" ||
+      typeof options.codec.encode !== "function")
+  )
+    throw new TypeError("WebSocket codec must provide decode and encode functions");
+  if (options.envelope !== undefined && !Schema.isSchema(options.envelope))
+    throw new TypeError("WebSocket envelope must be an Effect schema");
+  for (const handler of options.handlers) {
+    if (!EventModule.getMatcher(handler))
+      throw new TypeError(`${handler.name} must declare a WebSocket message matcher`);
+  }
+  const handlers = [...options.handlers];
+  const codec = options.codec ?? PlaintextCodec;
+  return applyDecorators(
+    UseModule(HttpModule, {
+      endpoints: [
+        {
+          method: "GET",
+          path: options.server.url,
+          dispatch: dispatchConnection(handlers, codec, options.envelope),
+        },
+      ],
+    }),
+    UseModule(EventModule, { handlers, lifecycle: HttpRequestLifecycle }, { shared: true }),
+  );
+}

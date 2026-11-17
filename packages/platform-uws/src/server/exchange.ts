@@ -1,6 +1,14 @@
 import { Effect, Option } from "effect";
-import { Headers, HttpBody, HttpClientRequest, HttpServerRequest, UrlParams } from "effect/http";
-import type { HttpRequest, HttpResponse } from "uWebSockets.js";
+import {
+  Headers,
+  HttpBody,
+  HttpClientRequest,
+  HttpServerError,
+  HttpServerRequest,
+  UrlParams,
+} from "effect/http";
+import { WebSocketConnection } from "./websocket.js";
+import type { HttpRequest, HttpResponse, us_socket_context_t } from "uWebSockets.js";
 
 export class Exchange {
   readonly request: HttpServerRequest.HttpServerRequest;
@@ -12,10 +20,20 @@ export class Exchange {
   #input: ReadableStreamDefaultController<Uint8Array> | undefined;
   #onAbort: (() => void) | undefined;
   #written = 0;
+  #websocket: WebSocketConnection | undefined;
+
+  get upgraded(): boolean {
+    return this.#websocket !== undefined;
+  }
+
+  failWebSocket(): void {
+    this.#websocket?.close(1011);
+  }
 
   constructor(
     private readonly response: HttpResponse,
     request: HttpRequest,
+    context?: us_socket_context_t,
   ) {
     response.onAborted(() => {
       this.closed = true;
@@ -55,7 +73,7 @@ export class Exchange {
     });
     const query = request.getQuery();
     const url = request.getUrl() + (query ? `?${query}` : "");
-    this.request = HttpServerRequest.fromClientRequest(
+    const original = HttpServerRequest.fromClientRequest(
       HttpClientRequest.makeWith(
         request.getMethod().toUpperCase(),
         url,
@@ -68,6 +86,49 @@ export class Exchange {
       remoteAddress: Option.some(new TextDecoder().decode(response.getRemoteAddressAsText())),
       protocol: "http",
     });
+    const key = request.getHeader("sec-websocket-key");
+    const version = request.getHeader("sec-websocket-version");
+    const wrap = (
+      source: HttpServerRequest.HttpServerRequest,
+    ): HttpServerRequest.HttpServerRequest =>
+      new Proxy(source, {
+        get: (target, property) => {
+          if (property === "modify")
+            return (options: Parameters<typeof target.modify>[0]) => wrap(target.modify(options));
+          if (property === "upgrade") return upgrade({});
+          if (property === "upgradeWith") return upgrade;
+          return Reflect.get(target, property, target);
+        },
+      });
+    const upgrade = (options: { readonly headers?: Headers.Input }) =>
+      Effect.suspend(() => {
+        if (
+          !context ||
+          !/^[A-Za-z0-9+/]{21}[AQgw]==$/.test(key) ||
+          version !== "13" ||
+          this.closed ||
+          (options.headers !== undefined &&
+            Object.keys(Headers.fromInput(options.headers)).length > 0)
+        ) {
+          return Effect.fail(
+            new HttpServerError.HttpServerError({
+              reason: new HttpServerError.RequestParseError({
+                request: this.request,
+                description: "Invalid or unsupported WebSocket upgrade",
+              }),
+            }),
+          );
+        }
+        const connection = new WebSocketConnection(() => {
+          this.controller.abort();
+          this.#onAbort?.();
+        });
+        this.#websocket = connection;
+        this.closed = true;
+        response.cork(() => response.upgrade({ connection }, key, "", "", context));
+        return Effect.succeed(connection.socket);
+      });
+    this.request = wrap(original);
   }
 
   onAbort(f: () => void): void {
@@ -99,6 +160,7 @@ export class Exchange {
       const start = this.#written;
       this.#written += chunk.byteLength;
       if (total !== undefined && this.#written > total)
+        // @effect-diagnostics-next-line globalErrorInEffectFailure:off
         return Effect.fail(new Error("Response body exceeds its content-length"));
       if (this.closed) return Effect.interrupt;
       if (chunk.byteLength === 0) return Effect.void;
@@ -152,6 +214,7 @@ export class Exchange {
   finish(): void {
     this.#closeInput();
     if (!this.closed) this.response.close();
+    this.#websocket?.close();
     this.#onAbort = undefined;
   }
 

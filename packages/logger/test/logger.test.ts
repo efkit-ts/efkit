@@ -30,8 +30,11 @@ describe("generic Effect logger modules", () => {
     );
     await Effect.runPromise(
       createApplication(Effect.logInfo("work"), resources).pipe(
-        Effect.provide(LoggerModule.layer({ logger })),
-        Effect.provide(Logger.layer([Logger.make(({ message }) => prior.push(message))])),
+        Effect.provide(
+          LoggerModule.layer({ logger }).pipe(
+            Layer.provide(Logger.layer([Logger.make(({ message }) => prior.push(message))])),
+          ),
+        ),
       ),
     );
     expect(messages).toEqual([["work"], ["release"]]);
@@ -71,11 +74,45 @@ describe("generic Effect logger modules", () => {
     expect(messages).toEqual([
       ["acquire"],
       ["init"],
+      ["Application initialized"],
       ["stop"],
       ["drain"],
       ["dispose"],
       ["release"],
     ]);
+  });
+
+  it("applies the app's logger level to the installed sink", async () => {
+    const messages: unknown[] = [];
+    @Module()
+    @UseLogger(Logger.make(({ message }) => messages.push(message)))
+    class Root {
+      init() {
+        return Effect.gen(function* () {
+          yield* Effect.logDebug("debug");
+          yield* Effect.logInfo("info");
+          yield* Effect.logError("error");
+        });
+      }
+    }
+    await Effect.runPromise(
+      Effect.scoped(createModuleApplication(Root, { config: { logger: { level: "Error" } } })),
+    );
+    expect(messages).toEqual([["error"]]);
+  });
+
+  it("reports installed logging and provider bindings at debug level", async () => {
+    const messages: unknown[] = [];
+    const Resource = createToken<string>("resource");
+    @Module()
+    @UseLogger(Logger.make(({ message }) => messages.push(message)))
+    @UseProvider(Resource, "ready")
+    class Root {}
+    await Effect.runPromise(
+      Effect.scoped(createModuleApplication(Root, { config: { logger: { level: "Debug" } } })),
+    );
+    expect(messages).toContainEqual(["Logger provider installed"]);
+    expect(messages).toContainEqual(["Provider bindings initialized"]);
   });
 
   it("resolves injected logger factories using the importing module's configuration", async () => {
@@ -108,7 +145,7 @@ describe("generic Effect logger modules", () => {
         }),
       ),
     );
-    expect(messages).toEqual(["host:ready"]);
+    expect(messages).toEqual(["host:ready", "host:Application initialized"]);
   });
 
   it("accepts native logger Layers and explicitly merges only when requested", async () => {
@@ -122,8 +159,11 @@ describe("generic Effect logger modules", () => {
     );
     await Effect.runPromise(
       createApplication(Effect.logInfo("merged")).pipe(
-        Effect.provide(LoggerModule.layer({ logger, mergeWithExisting: true })),
-        Effect.provide(Logger.layer([Logger.make(({ message }) => prior.push(message))])),
+        Effect.provide(
+          LoggerModule.layer({ logger, mergeWithExisting: true }).pipe(
+            Layer.provide(Logger.layer([Logger.make(({ message }) => prior.push(message))])),
+          ),
+        ),
       ),
     );
     expect(messages).toEqual([["layer"], ["merged"]]);

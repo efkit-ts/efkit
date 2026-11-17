@@ -1,6 +1,8 @@
-import { Cause, Effect, Exit, Scope } from "effect";
-import { ApplicationConfig, MetadataRegistry } from "@effex/core";
+import { Cause, Context, Deferred, Effect, Exit, Scope } from "effect";
+import { ApplicationConfig, CurrentLifecycle, MetadataRegistry } from "@effex/core";
+import { ApplicationReadiness, BackgroundWork } from "@effex/core/extension";
 import { invoke } from "@effex/core/runtime";
+import { ApplicationBackgroundWork } from "./background-work.js";
 import type {
   ApplicationHookContext,
   ModuleDefinition,
@@ -13,14 +15,25 @@ import type { Application, ApplicationOptions, ApplicationState } from "../types
 
 type Hook = "init" | "start" | "ready" | "stop" | "drain";
 
+const lifecycleHooks: Readonly<Record<Hook, string>> = {
+  init: "onStartupInit",
+  start: "onStartupStart",
+  ready: "onStartupReady",
+  stop: "onShutdownStop",
+  drain: "onShutdownDrain",
+};
+
 export class ApplicationRuntime implements Application {
   #state: ApplicationState = "created";
   #services: RuntimeServices | undefined;
   #definition: ModuleDefinition | undefined;
+  #startupFailureModule: { readonly module: string; readonly hook: string } | undefined;
   readonly #initialized = new Set<ModuleClass>();
   #config: Readonly<Record<string, unknown>>;
   readonly #metadata: ReturnType<MetadataRegistry["snapshot"]>;
   readonly #scope = Scope.makeUnsafe("sequential");
+  readonly #background = new ApplicationBackgroundWork();
+  readonly #ready = Deferred.makeUnsafe<void, unknown>();
 
   constructor(
     private readonly root: ModuleClass,
@@ -60,53 +73,86 @@ export class ApplicationRuntime implements Application {
   executeEffect(): Effect.Effect<void, unknown> {
     return Effect.gen({ self: this }, function* () {
       if (this.#state !== "running" || !this.#services)
+        // @effect-diagnostics-next-line globalErrorInEffectFailure:off
         return yield* Effect.fail(new Error("Application is not running"));
-      for (const execution of this.#definition?.executions ?? []) {
-        const services = this.#services;
-        const effect = this.runtime.lifecycle.runEffect({
-          name: "application",
-          context: (store) => this.#context(store),
-          stages: [
-            {
-              name: "execute",
-              hooks: [
-                () =>
-                  Reflect.apply(
-                    execution.execute,
-                    undefined,
-                    (execution.inject ?? []).map((token) =>
-                      services.getFor(execution.owner, token),
+      const run = Effect.gen({ self: this }, function* () {
+        for (const execution of this.#definition?.executions ?? []) {
+          const services = this.#services;
+          // @effect-diagnostics-next-line globalErrorInEffectFailure:off
+          if (!services) return yield* Effect.fail(new Error("Application is not running"));
+          const effect = this.runtime.lifecycle.runEffect({
+            name: "application",
+            context: (store) => this.#context(store),
+            stages: [
+              {
+                name: "execute",
+                hooks: [
+                  () =>
+                    Reflect.apply(
+                      execution.execute,
+                      undefined,
+                      (execution.inject ?? []).map((token) =>
+                        services.getFor(execution.owner, token),
+                      ),
                     ),
-                  ),
-              ],
-            },
-          ],
-        });
-        const context = services.contextFor?.(execution.owner);
-        yield* context ? effect.pipe(Effect.provideContext(context)) : effect;
-      }
+                ],
+              },
+            ],
+          });
+          const context = services.contextFor?.(execution.owner);
+          yield* (context ? effect.pipe(Effect.provideContext(context)) : effect).pipe(
+            Effect.provideService(BackgroundWork, this.#background),
+          );
+        }
+      });
+      yield* this.#background.supervise(run);
     });
   }
 
   startEffect(): Effect.Effect<void, unknown> {
     return Effect.suspend(() => {
       if (this.#state !== "created")
+        // @effect-diagnostics-next-line globalErrorInEffectFailure:off
         return Effect.fail(new Error("Application cannot be restarted"));
       this.#state = "starting";
       return Effect.uninterruptibleMask((restore) =>
         Effect.gen({ self: this }, function* () {
-          const exit = yield* Effect.exit(restore(this.#startup()));
+          const exit = yield* Effect.exit(restore(this.#background.watch(this.#startup())));
           if (Exit.isSuccess(exit)) {
             this.#state = "running";
+            yield* Deferred.succeed(this.#ready, undefined);
             return;
           }
           this.#state = "failed";
-          const cleanup = yield* Effect.exit(this.#cleanup("failed"));
-          if (Exit.isFailure(cleanup))
+          yield* Deferred.failCause(this.#ready, exit.cause);
+          let report = Exit.void;
+          if (!Cause.hasInterruptsOnly(exit.cause)) {
+            const annotations = Cause.annotations(exit.cause);
+            const stage = Context.getOrUndefined(annotations, CurrentLifecycle);
+            const environment = this.#services?.contextFor?.(this.root);
+            const log = Effect.logError("Application startup failed").pipe(
+              Effect.annotateLogs({
+                application: this.root.name,
+                stage: stage?.stage ?? "startup",
+                ...this.#startupFailureModule,
+              }),
+            );
+            report = yield* Effect.exit(
+              environment ? log.pipe(Effect.provideContext(environment)) : log,
+            );
+          }
+          const cleanup = yield* Effect.exit(this.#cleanup("failed", exit.cause));
+          if (Exit.isFailure(report) || Exit.isFailure(cleanup))
             return yield* Effect.fail(
               new AggregateError(
-                [Cause.squash(exit.cause), Cause.squash(cleanup.cause)],
-                "Application startup and cleanup failed",
+                [
+                  Cause.squash(exit.cause),
+                  ...(Exit.isFailure(report) ? [Cause.squash(report.cause)] : []),
+                  ...(Exit.isFailure(cleanup) ? [Cause.squash(cleanup.cause)] : []),
+                ],
+                Exit.isFailure(report)
+                  ? "Application startup and reporting or cleanup failed"
+                  : "Application startup and cleanup failed",
               ),
             );
           return yield* Effect.failCause(exit.cause);
@@ -126,25 +172,50 @@ export class ApplicationRuntime implements Application {
       const ordered = shuttingDown ? [...modules].reverse() : modules;
       for (const module of ordered) {
         if (shuttingDown && !this.#initialized.has(module)) continue;
-        const instance = this.#services?.get(module);
-        if (!instance || typeof instance !== "object" || !(hook in instance)) {
-          this.#markInitialized(hook, module);
-          continue;
-        }
-        const method: unknown = Reflect.get(instance, hook);
-        const scopedContext = this.#scopedContext(context, module);
-        const invoke = this.#invokeHook(hook, module, method, instance, scopedContext);
-        const environment = this.#services?.contextFor?.(module);
-        const exit = yield* Effect.exit(
-          environment ? invoke.pipe(Effect.provideContext(environment)) : invoke,
-        );
-        if (Exit.isFailure(exit)) {
-          if (!failures) return yield* Effect.failCause(exit.cause);
-          failures.push(Cause.squash(exit.cause));
-        } else {
-          this.#markInitialized(hook, module);
-        }
+        yield* this.#runModuleHook(module, hook, context, failures);
       }
+    });
+  }
+
+  #runModuleHook(
+    module: ModuleClass,
+    hook: Hook,
+    context: ApplicationHookContext,
+    failures?: unknown[],
+  ): Effect.Effect<void, unknown> {
+    return Effect.gen({ self: this }, function* () {
+      const instance = this.#services?.get(module);
+      const namedHook = lifecycleHooks[hook];
+      if (
+        !instance ||
+        typeof instance !== "object" ||
+        (!(namedHook in instance) && !(hook in instance))
+      ) {
+        this.#markInitialized(hook, module);
+        return;
+      }
+      const methodName = namedHook in instance ? namedHook : hook;
+      const method: unknown = Reflect.get(instance, methodName);
+      const scopedContext = this.#scopedContext(context, module);
+      const invoke = this.#invokeHook(methodName, module, method, instance, scopedContext);
+      const environment = this.#services?.contextFor?.(module);
+      const exit = yield* Effect.exit(
+        (environment ? invoke.pipe(Effect.provideContext(environment)) : invoke).pipe(
+          Effect.provideService(BackgroundWork, this.#background),
+          Effect.provideService(ApplicationReadiness, { ready: Deferred.await(this.#ready) }),
+        ),
+      );
+      if (Exit.isSuccess(exit)) {
+        this.#markInitialized(hook, module);
+        return;
+      }
+      if (failures) {
+        failures.push(Cause.squash(exit.cause));
+        return;
+      }
+      if (!Cause.hasInterruptsOnly(exit.cause))
+        this.#startupFailureModule = { module: module.name, hook: methodName };
+      return yield* Effect.failCause(exit.cause);
     });
   }
 
@@ -169,7 +240,7 @@ export class ApplicationRuntime implements Application {
   }
 
   #invokeHook(
-    hook: Hook,
+    hook: string,
     module: ModuleClass,
     method: unknown,
     instance: object,
@@ -223,16 +294,18 @@ export class ApplicationRuntime implements Application {
             ],
           },
           {
-            name: "init",
+            name: "moduleInit",
             hooks: [
               (context) =>
                 Effect.gen({ self: this }, function* () {
                   const definition = this.#definition;
                   if (!definition)
+                    // @effect-diagnostics-next-line globalErrorInEffectFailure:off
                     return yield* Effect.fail(new Error("Application is not configured"));
                   this.#services = yield* this.runtime.resources.openEffect
                     ? this.runtime.resources.openEffect(definition, this.#scope)
-                    : Effect.tryPromise({
+                    : // @effect-diagnostics-next-line unknownInEffectCatch:off
+                      Effect.tryPromise({
                         try: () => this.runtime.resources.open(definition),
                         catch: (error) => error,
                       });
@@ -241,8 +314,20 @@ export class ApplicationRuntime implements Application {
                 }),
             ],
           },
-          { name: "start", hooks: [(context) => this.#hooks("start", context)] },
-          { name: "ready", hooks: [(context) => this.#hooks("ready", context)] },
+          { name: "moduleStart", hooks: [(context) => this.#hooks("start", context)] },
+          {
+            name: "moduleReady",
+            hooks: [
+              (context) => this.#hooks("ready", context),
+              () => {
+                const environment = this.#services?.contextFor?.(this.root);
+                const log = Effect.logInfo("Application initialized").pipe(
+                  Effect.annotateLogs({ application: this.root.name }),
+                );
+                return environment ? log.pipe(Effect.provideContext(environment)) : log;
+              },
+            ],
+          },
         ],
       })
       .pipe(Effect.asVoid);
@@ -260,7 +345,10 @@ export class ApplicationRuntime implements Application {
     });
   }
 
-  #cleanup(state: "stopped" | "failed"): Effect.Effect<void, unknown> {
+  #cleanup(
+    state: "stopped" | "failed",
+    reported?: Cause.Cause<unknown>,
+  ): Effect.Effect<void, unknown> {
     return Effect.suspend(() => {
       const failures: unknown[] = [];
       return this.runtime.lifecycle
@@ -268,10 +356,21 @@ export class ApplicationRuntime implements Application {
           name: "shutdown",
           context: (store) => this.#context(store),
           stages: [
-            { name: "stop", hooks: [(context) => this.#hooks("stop", context, failures)] },
-            { name: "drain", hooks: [(context) => this.#hooks("drain", context, failures)] },
             {
-              name: "dispose",
+              name: "moduleStop",
+              hooks: [
+                () =>
+                  Effect.flatMap(Effect.exit(this.#background.close(reported)), (exit) =>
+                    Effect.sync(() => {
+                      if (Exit.isFailure(exit)) failures.push(Cause.squash(exit.cause));
+                    }),
+                  ),
+                (context) => this.#hooks("stop", context, failures),
+              ],
+            },
+            { name: "moduleDrain", hooks: [(context) => this.#hooks("drain", context, failures)] },
+            {
+              name: "moduleDispose",
               hooks: [
                 () =>
                   Effect.gen({ self: this }, function* () {
@@ -282,6 +381,7 @@ export class ApplicationRuntime implements Application {
                     } else if (services.closeEffect) {
                       close = services.closeEffect();
                     } else {
+                      // @effect-diagnostics-next-line unknownInEffectCatch:off
                       close = Effect.tryPromise({
                         try: () => services.close(),
                         catch: (error) => error,

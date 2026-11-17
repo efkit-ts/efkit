@@ -37,6 +37,91 @@ async function withServer(app: App, test: (url: string) => Promise<void>): Promi
 }
 
 describe("uWebSockets.js HTTP platform", () => {
+  it("upgrades HTTP requests and echoes text and binary WebSocket messages", async () => {
+    const app = Effect.gen(function* () {
+      const request = yield* HttpServerRequest.HttpServerRequest;
+      if (request.url !== "/socket") return HttpServerResponse.text("http");
+      const socket = yield* request.upgrade;
+      const reader = yield* socket.reader;
+      const writer = yield* socket.writer;
+      while (true) {
+        const frames = yield* reader.pull;
+        yield* writer.writeAll(frames);
+      }
+    }).pipe(Effect.interruptible);
+    await withServer(app, async (url) => {
+      expect(await (await fetch(url)).text()).toBe("http");
+      const socket = new WebSocket(`${url.replace("http:", "ws:")}/socket`);
+      socket.binaryType = "arraybuffer";
+      await new Promise<void>((resolve, reject) => {
+        socket.addEventListener("open", () => resolve(), { once: true });
+        socket.addEventListener("error", reject, { once: true });
+      });
+      const receive = () =>
+        new Promise<MessageEvent>((resolve) =>
+          socket.addEventListener("message", resolve, { once: true }),
+        );
+      const text = receive();
+      socket.send("hello");
+      expect((await text).data).toBe("hello");
+      const binary = receive();
+      socket.send(new Uint8Array([0, 1, 255]));
+      expect(new Uint8Array((await binary).data as ArrayBuffer)).toEqual(
+        new Uint8Array([0, 1, 255]),
+      );
+      const closed = new Promise<void>((resolve) =>
+        socket.addEventListener("close", () => resolve(), { once: true }),
+      );
+      socket.close();
+      await closed;
+    });
+  });
+
+  it("closes a WebSocket when unread messages exceed the bounded buffer", async () => {
+    const app = Effect.gen(function* () {
+      const request = yield* HttpServerRequest.HttpServerRequest;
+      yield* request.upgrade;
+      yield* Effect.sleep("1 second");
+      return HttpServerResponse.empty();
+    }).pipe(Effect.interruptible);
+    await withServer(app, async (url) => {
+      const socket = new WebSocket(`${url.replace("http:", "ws:")}/slow`);
+      const closed = new Promise<CloseEvent>((resolve) =>
+        socket.addEventListener("close", resolve, { once: true }),
+      );
+      await new Promise<void>((resolve, reject) => {
+        socket.addEventListener("open", () => resolve(), { once: true });
+        socket.addEventListener("error", reject, { once: true });
+      });
+      for (let i = 0; i < 5; i++) socket.send(new Uint8Array(16 * 1024));
+      expect((await closed).code).toBe(1009);
+    });
+  });
+
+  it("interrupts a connection handler when the client disconnects without a pending read", async () => {
+    const started = signal();
+    const released = signal();
+    const app = Effect.gen(function* () {
+      const request = yield* HttpServerRequest.HttpServerRequest;
+      yield* request.upgrade;
+      yield* Effect.acquireRelease(
+        Effect.sync(() => started.resolve()),
+        () => Effect.sync(() => released.resolve()),
+      );
+      return yield* Effect.never;
+    }).pipe(Effect.interruptible);
+    await withServer(app, async (url) => {
+      const socket = new WebSocket(`${url.replace("http:", "ws:")}/disconnect`);
+      await started.promise;
+      const closed = new Promise<void>((resolve) =>
+        socket.addEventListener("close", () => resolve(), { once: true }),
+      );
+      socket.close();
+      await closed;
+      await released.promise;
+    });
+  });
+
   it("snapshots request metadata and retains asynchronously delivered body bytes", async () => {
     const body = "hello".repeat(40_000);
     await withServer(

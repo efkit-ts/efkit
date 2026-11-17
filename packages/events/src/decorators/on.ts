@@ -1,14 +1,60 @@
 import { metadata, SetMetadata } from "@effex/core/extension";
 import { eventMetadata } from "../metadata/metadata-keys.js";
 import type { Class } from "@effex/core/contracts";
-import type { HandlerClass } from "../types/events.js";
+import type { EventMatcher, EventPredicate, HandlerClass } from "../types/events.js";
 
-export function On(event: Class<object> | symbol) {
-  const set = SetMetadata(eventMetadata.event, event);
+function isPredicate(value: Function): value is EventPredicate {
+  if (value.prototype !== undefined) return false;
+  try {
+    Reflect.construct(Object, [], value);
+    return false;
+  } catch (error) {
+    if (error instanceof TypeError) return true;
+    throw error;
+  }
+}
+
+type EventDeclaration =
+  | Class<object>
+  | symbol
+  | string
+  | EventPredicate
+  | { readonly eventName: string }
+  | { readonly filter: EventPredicate };
+
+function isCallable(value: unknown): value is EventPredicate {
+  return typeof value === "function";
+}
+
+function objectMatcher(value: object): EventMatcher {
+  if ("eventName" in value && typeof value.eventName === "string")
+    return { kind: "eventName", eventName: value.eventName };
+  if ("filter" in value && isCallable(value.filter))
+    return { kind: "predicate", predicate: value.filter };
+  throw new TypeError("Invalid event matcher");
+}
+
+function matcherFor(event: EventDeclaration): EventMatcher | undefined {
+  if (typeof event === "string") return { kind: "text", text: event };
+  if (typeof event === "function" && isPredicate(event))
+    return { kind: "predicate", predicate: event };
+  if (typeof event === "object" && event !== null) return objectMatcher(event);
+  if (typeof event !== "function" && typeof event !== "symbol")
+    throw new TypeError("Invalid event declaration");
+  return undefined;
+}
+
+export function On(event: EventDeclaration) {
+  const matcher = matcherFor(event);
+  const key = matcher ? Symbol("events:matcher") : event;
+  if (typeof key !== "function" && typeof key !== "symbol")
+    throw new TypeError("Invalid event declaration");
+  const set = SetMetadata(eventMetadata.event, key);
   return (target: HandlerClass): void => {
     if (metadata.has(eventMetadata.event, target)) {
       throw new Error(`${target.name} already has an @On declaration`);
     }
     set(target);
+    if (matcher) SetMetadata(eventMetadata.matcher, matcher)(target);
   };
 }

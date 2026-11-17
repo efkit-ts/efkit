@@ -10,6 +10,8 @@ export type {
   EventContext,
   EventDispatchOptions,
   EventKey,
+  EventMatcher,
+  EventPredicate,
   EventHandler,
   EventLifecycle,
   EventMetadata,

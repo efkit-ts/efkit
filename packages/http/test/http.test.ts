@@ -1,4 +1,4 @@
-import { createApplication } from "@effex/app";
+import { createApplication, createModuleApplication } from "@effex/app";
 import { bootstrap } from "@effex/app/host";
 import { Module, UseLayer, UseModule } from "@effex/core";
 import { defineInjection } from "@effex/core/extension";
@@ -20,6 +20,7 @@ import {
   Fiber,
   FileSystem,
   Layer,
+  Logger,
   Option,
   Path,
   PlatformError,
@@ -146,6 +147,226 @@ function json(response: HttpServerResponse.HttpServerResponse) {
 }
 
 describe("HTTP event handlers", () => {
+  it("reports route counts and enabled features without logging their configuration", async () => {
+    const records: ReturnType<typeof Logger.formatStructured.log>[] = [];
+    const logger = Logger.layer([
+      Logger.make((options) => records.push(Logger.formatStructured.log(options))),
+    ]);
+    @Get("/hello")
+    class Hello {
+      handle() {
+        return HttpServerResponse.text("hello");
+      }
+    }
+    @Module()
+    @UseHttp({ handlers: [Hello], cors: { allowedOrigins: ["https://private.example"] } })
+    class Root {}
+    const server = HttpServer.make({
+      address: NetAddress.inetAddressFromIpStringUnsafe("127.0.0.1", 3000),
+      serve: () => Effect.void,
+    });
+    await Effect.runPromise(
+      Effect.scoped(
+        createModuleApplication(Root, { config: { logger: { level: "Debug" } } }).pipe(
+          Effect.provideService(HttpServer.HttpServer, server),
+          Effect.provide(logger),
+        ),
+      ),
+    );
+    expect(records).toContainEqual(
+      expect.objectContaining({
+        level: "DEBUG",
+        message: "HTTP routes registered",
+        annotations: expect.objectContaining({
+          handlers: 1,
+          endpoints: 0,
+          manualRoutes: false,
+          cors: true,
+          rateLimit: false,
+          staticFiles: false,
+        }),
+      }),
+    );
+    expect(JSON.stringify(records)).not.toContain("private.example");
+
+    records.length = 0;
+    @Module()
+    @UseHttp({
+      handlers: [],
+      static: { root: "/private/files" },
+      rateLimit: { limit: 3, windowMs: 1000 },
+    })
+    class WithFeatures {}
+    const filesystem = FileSystem.layerNoop({});
+    const platform = HttpPlatform.layer.pipe(Layer.provide([filesystem, Etag.layerWeak]));
+    const limiter = RateLimiter.layer.pipe(Layer.provide(RateLimiter.layerStoreMemory));
+    const services = Layer.mergeAll(filesystem, Path.layer, platform, limiter);
+    await Effect.runPromise(
+      Effect.scoped(
+        createModuleApplication(WithFeatures, { config: { logger: { level: "Debug" } } }).pipe(
+          Effect.provideService(HttpServer.HttpServer, server),
+          Effect.provide(Layer.mergeAll(services, logger)),
+        ),
+      ),
+    );
+    expect(records).toContainEqual(
+      expect.objectContaining({
+        message: "HTTP routes registered",
+        annotations: expect.objectContaining({
+          handlers: 0,
+          cors: false,
+          rateLimit: true,
+          staticFiles: true,
+        }),
+      }),
+    );
+    expect(JSON.stringify(records)).not.toContain("/private/files");
+  });
+
+  it("starts HTTP before later executions without blocking them", async () => {
+    const calls: string[] = [];
+    const ran = Deferred.makeUnsafe<void>();
+    @Module()
+    @UseHttp({ handlers: [] })
+    class HttpFeature {
+      ready() {
+        calls.push("dependency ready");
+      }
+    }
+    @Module({ deps: [HttpFeature] })
+    @UseModule(HttpFeature)
+    class Root {
+      static configure() {
+        return {
+          executions: [
+            {
+              execute: () =>
+                Effect.sync(() => {
+                  calls.push("later execution");
+                  Deferred.doneUnsafe(ran, Effect.void);
+                }),
+            },
+          ],
+        };
+      }
+      ready() {
+        calls.push("ready");
+      }
+    }
+    const server = HttpServer.make({
+      address: NetAddress.inetAddressFromIpStringUnsafe("127.0.0.1", 3000),
+      serve: () =>
+        Effect.acquireRelease(
+          Effect.sync(() => {
+            calls.push("server started");
+          }),
+          () =>
+            Effect.sync(() => {
+              calls.push("server stopped");
+            }),
+        ),
+    });
+    const controller = new AbortController();
+    const running = Effect.runPromiseExit(
+      createApplication(Root).pipe(Effect.provideService(HttpServer.HttpServer, server)),
+      { signal: controller.signal },
+    );
+    await Effect.runPromise(Deferred.await(ran));
+    expect(calls).toEqual(["server started", "dependency ready", "ready", "later execution"]);
+    controller.abort();
+    await running;
+    expect(calls).toEqual([
+      "server started",
+      "dependency ready",
+      "ready",
+      "later execution",
+      "server stopped",
+    ]);
+  });
+
+  it("waits for application readiness before dispatching requests", async () => {
+    const release = Deferred.makeUnsafe<void>();
+    let handled = false;
+    @Get("/ready")
+    class Handler {
+      handle() {
+        handled = true;
+        return HttpServerResponse.text("ready");
+      }
+    }
+    @Module()
+    @UseHttp({ handlers: [Handler] })
+    class Root {
+      onStartupReady() {
+        return Deferred.await(release);
+      }
+    }
+    await withHttp(Root, (app) =>
+      Effect.gen(function* () {
+        const request = yield* send(app, "/ready").pipe(Effect.forkScoped);
+        const beforeReady = yield* Fiber.await(request).pipe(Effect.timeoutOption("20 millis"));
+        expect(Option.isNone(beforeReady)).toBe(true);
+        expect(handled).toBe(false);
+        yield* Deferred.succeed(release, undefined);
+        expect((yield* Fiber.join(request)).status).toBe(200);
+        expect(handled).toBe(true);
+      }),
+    );
+  });
+
+  it("closes the HTTP listener when a later readiness hook fails", async () => {
+    const failure = new Error("readiness failed");
+    const calls: string[] = [];
+    @Module()
+    @UseHttp({ handlers: [] })
+    class Root {
+      onStartupReady() {
+        throw failure;
+      }
+    }
+    const server = HttpServer.make({
+      address: NetAddress.inetAddressFromIpStringUnsafe("127.0.0.1", 3000),
+      serve: () =>
+        Effect.acquireRelease(
+          Effect.sync(() => calls.push("start")),
+          () => Effect.sync(() => calls.push("stop")),
+        ),
+    });
+    await expect(
+      Effect.runPromise(
+        createApplication(Root).pipe(Effect.provideService(HttpServer.HttpServer, server)),
+      ),
+    ).rejects.toBe(failure);
+    expect(calls).toEqual(["start", "stop"]);
+  });
+
+  it("starts and stops HTTP through the Promise host", async () => {
+    const calls: string[] = [];
+    const server = HttpServer.make({
+      address: NetAddress.inetAddressFromIpStringUnsafe("127.0.0.1", 3000),
+      serve: () =>
+        Effect.acquireRelease(
+          Effect.sync(() => calls.push("start")),
+          () => Effect.sync(() => calls.push("stop")),
+        ),
+    });
+    @Module({ visibility: "global" })
+    @UseLayer(Layer.succeed(HttpServer.HttpServer)(server))
+    class ServerServices {}
+    @Module()
+    @UseModule(ServerServices)
+    @UseHttp({ handlers: [] })
+    class Root {
+      onStartupReady() {
+        calls.push("ready");
+      }
+    }
+    const app = await bootstrap(Root);
+    expect(calls).toEqual(["start", "ready"]);
+    await app.shutdown();
+    expect(calls).toEqual(["start", "ready", "stop"]);
+  });
+
   it("applies CORS to preflight, routed responses and router failures", async () => {
     @Get("/hello")
     class Hello {

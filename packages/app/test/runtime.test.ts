@@ -1009,6 +1009,7 @@ describe("application composition", () => {
         Effect.scoped(
           Effect.gen(function* () {
             yield* application(Root);
+            // @effect-diagnostics-next-line globalErrorInEffectFailure:off
             return yield* Effect.fail(new Error("command failed"));
           }),
         ),
