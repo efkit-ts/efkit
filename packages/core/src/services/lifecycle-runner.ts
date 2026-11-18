@@ -1,8 +1,16 @@
 import { Effect } from "effect";
-import type { LifecycleContext, LifecycleDefinition } from "../types/core.js";
+import type { LifecycleContext, LifecycleDefinition, LifecycleExecution } from "../types/core.js";
 
 export abstract class LifecycleRunner {
   abstract run<C extends LifecycleContext>(definition: LifecycleDefinition<C>): Promise<unknown>;
+
+  compile<C extends LifecycleContext>(
+    definition: Pick<LifecycleDefinition<C>, "name" | "stages">,
+  ): LifecycleExecution<C> {
+    const { name, stages } = definition;
+    const run = this.runEffect.bind(this);
+    return (context) => run({ name, stages, context });
+  }
 
   runEffect<C extends LifecycleContext>(
     definition: LifecycleDefinition<C>,

@@ -7,6 +7,11 @@ import type {
   MessagingRecord,
 } from "../types/messaging.js";
 
+const retryDispatch = Effect.retry({
+  times: 3,
+  schedule: Schedule.exponential("100 millis").pipe(Schedule.jittered),
+});
+
 export function dispatchMessage(
   bus: EventBus,
   module: ModuleClass,
@@ -26,11 +31,6 @@ export function dispatchMessage(
         (store) => ({ input: message, message, record, store, result: undefined }),
         { source: "messaging", module },
       )
-      .pipe(
-        Effect.retry({
-          times: 3,
-          schedule: Schedule.exponential("100 millis").pipe(Schedule.jittered),
-        }),
-      );
+      .pipe(retryDispatch);
   });
 }

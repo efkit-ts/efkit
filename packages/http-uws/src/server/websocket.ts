@@ -6,11 +6,15 @@ import type { WebSocket } from "uWebSockets.js";
 type Frame = string | Uint8Array;
 type ReadResume = (effect: Effect.Effect<NonEmptyReadonlyArray<Frame>, Socket.SocketError>) => void;
 type WriteResume = (effect: Effect.Effect<void, Socket.SocketError>) => void;
+type NativeSocket = Pick<
+  WebSocket<{ connection: WebSocketConnection }>,
+  "send" | "end" | "getBufferedAmount"
+>;
 
 const decoder = new TextDecoder();
 
 export class WebSocketConnection {
-  #native: WebSocket<{ connection: WebSocketConnection }> | undefined;
+  #native: NativeSocket | undefined;
   #frames: Frame[] = [];
   #bytes = 0;
   #reader: ReadResume | undefined;
@@ -70,7 +74,7 @@ export class WebSocketConnection {
     }),
   });
 
-  open(native: WebSocket<{ connection: WebSocketConnection }>): void {
+  open(native: NativeSocket): void {
     this.#native = native;
   }
 
@@ -161,50 +165,54 @@ export class WebSocketConnection {
   }
 
   #write(frame: Frame | Socket.CloseEvent): Effect.Effect<void, Socket.SocketError> {
-    return Effect.callback((resume) => {
+    return Effect.suspend(() => {
       if (this.#error) {
-        return resume(Effect.fail(this.#error));
+        return Effect.fail(this.#error);
       }
       const native = this.#native;
       if (!native) {
-        return resume(
-          Effect.fail(
-            new Socket.SocketError({
-              reason: new Socket.SocketWriteError({ cause: new Error("WebSocket is not open") }),
-            }),
-          ),
+        return Effect.fail(
+          new Socket.SocketError({
+            reason: new Socket.SocketWriteError({ cause: new Error("WebSocket is not open") }),
+          }),
         );
       }
       if (Socket.isCloseEvent(frame)) {
         this.#closing = true;
         native.end(frame.code, frame.reason);
-        return resume(Effect.void);
+        return Effect.void;
       }
       let result: number;
       try {
         result = native.send(frame, typeof frame !== "string");
       } catch (cause) {
-        return resume(
-          Effect.fail(new Socket.SocketError({ reason: new Socket.SocketWriteError({ cause }) })),
+        return Effect.fail(
+          new Socket.SocketError({ reason: new Socket.SocketWriteError({ cause }) }),
         );
       }
       if (result === 2) {
-        return resume(
-          Effect.fail(
-            new Socket.SocketError({
-              reason: new Socket.SocketWriteError({
-                cause: new Error("WebSocket backpressure limit exceeded"),
-              }),
+        return Effect.fail(
+          new Socket.SocketError({
+            reason: new Socket.SocketWriteError({
+              cause: new Error("WebSocket backpressure limit exceeded"),
             }),
-          ),
+          }),
         );
       }
       if (result === 1) {
-        return resume(Effect.void);
+        return Effect.void;
       }
-      this.#writers.add(resume);
-      return Effect.sync(() => {
-        this.#writers.delete(resume);
+      return Effect.callback((resume) => {
+        if (this.#error) {
+          return resume(Effect.fail(this.#error));
+        }
+        if (native.getBufferedAmount() === 0) {
+          return resume(Effect.void);
+        }
+        this.#writers.add(resume);
+        return Effect.sync(() => {
+          this.#writers.delete(resume);
+        });
       });
     });
   }

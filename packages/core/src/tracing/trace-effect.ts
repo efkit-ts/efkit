@@ -1,30 +1,27 @@
-import { Cause, Effect, Exit, Result } from "effect";
+import { Clock, Effect, Exit, References } from "effect";
 
 export function traceEffect<A, E, R>(
   effect: Effect.Effect<A, E, R>,
   name: string,
 ): Effect.Effect<A, E, R> {
-  return Effect.uninterruptibleMask((restore) => {
-    let outcome: Exit.Exit<A, E> | undefined;
-    // Tracers receive span exits, so retain the real outcome outside the span.
-    const span = Effect.flatMap(Effect.exit(restore(effect)), (exit) => {
-      outcome = exit;
-      return Exit.isFailure(exit) ? Effect.fail("Effex operation failed") : Effect.void;
-    }).pipe(Effect.withSpan(name));
-    return Effect.flatMap(Effect.exit(span), (spanExit) => {
-      if (Exit.isFailure(spanExit)) {
-        const defect = Cause.findDefect(spanExit.cause);
-        if (Result.isSuccess(defect)) {
-          return Effect.die(defect.success);
-        }
-        if (!outcome || Exit.isSuccess(outcome)) {
-          return Effect.die(Cause.squash(spanExit.cause));
-        }
-      }
-      if (!outcome) {
-        return Effect.die(new Error("Traced operation did not run"));
-      }
-      return outcome;
-    });
-  });
+  const makeSpan = Effect.makeSpan(name);
+  return Effect.uninterruptibleMask((restore) =>
+    Effect.flatMap(makeSpan, (span) =>
+      Effect.withFiber((fiber) => {
+        const clock = fiber.getRef(Clock.Clock);
+        const timing = fiber.getRef(References.TracerTimingEnabled);
+        return Effect.flatMap(
+          Effect.exit(restore(Effect.withParentSpan(effect, span, { captureStackTrace: false }))),
+          (outcome) => {
+            // End the span with a redacted exit without replaying the operation.
+            span.end(
+              timing ? clock.currentTimeNanosUnsafe() : 0n,
+              Exit.isFailure(outcome) ? Exit.fail("Effex operation failed") : Exit.void,
+            );
+            return outcome;
+          },
+        );
+      }),
+    ),
+  );
 }

@@ -3,7 +3,10 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { renderReport } from "./render-report.mjs";
 
-export function writeHistory(directory = fileURLToPath(new URL("./results/", import.meta.url))) {
+export function writeHistory(
+  directory = fileURLToPath(new URL("./results/", import.meta.url)),
+  options,
+) {
   mkdirSync(directory, { recursive: true });
   const runs = readdirSync(directory, { withFileTypes: true })
     .filter((entry) => entry.isFile() && entry.name.endsWith(".json"))
@@ -32,7 +35,7 @@ export function writeHistory(directory = fileURLToPath(new URL("./results/", imp
   const path = join(directory, "index.html");
   const temporary = join(directory, `.index-${process.pid}.tmp`);
   try {
-    writeFileSync(temporary, renderReport(runs));
+    writeFileSync(temporary, renderReport(runs, options));
     renameSync(temporary, path);
   } finally {
     rmSync(temporary, { force: true });

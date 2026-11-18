@@ -20,6 +20,7 @@ export type {
   InjectionToken,
   LifecycleContext,
   LifecycleDefinition,
+  LifecycleExecution,
   LifecycleStage,
   ModuleClass,
   ModuleContribution,

@@ -1,10 +1,10 @@
 import { LifecycleRunner } from "@effex/core/contracts";
 import { traceEffect } from "@effex/core/runtime";
 import { Cause, Effect, Exit } from "effect";
-import { SecureRandom } from "effect/crypto";
+import { SecureRandom, WebCrypto } from "effect/crypto";
 import { eventName } from "../events/event-name.js";
 import { matchesEvent } from "../events/matches-event.js";
-import type { LifecycleStore, ModuleClass } from "@effex/core/contracts";
+import type { LifecycleExecution, LifecycleStore, ModuleClass } from "@effex/core/contracts";
 import type {
   EventContext,
   EventDispatchOptions,
@@ -20,19 +20,53 @@ interface PendingDispatch {
   settle?: (result: PromiseSettledResult<unknown>) => void;
 }
 
+interface DispatchRoute {
+  readonly name: string;
+  readonly execute: LifecycleExecution<EventContext<unknown>>;
+}
+
+function invocationId(): string {
+  const crypto = WebCrypto.WebCrypto.defaultValue();
+  return typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : SecureRandom.uuidV4Unsafe();
+}
+
 export class EventBus {
   readonly #pending = new Set<PendingDispatch>();
+  private readonly routes: ReadonlyMap<EventKey, DispatchRoute>;
   #closed = false;
 
   constructor(
-    private readonly routes: ReadonlyMap<EventKey, Route>,
-    private readonly runner: LifecycleRunner,
+    routes: ReadonlyMap<EventKey, Route>,
+    runner: LifecycleRunner,
     private readonly module?: ModuleClass,
     private readonly matchers: ReadonlyMap<
       HandlerClass,
       { readonly event: EventKey; readonly matcher: EventMatcher }
     > = new Map(),
-  ) {}
+  ) {
+    this.routes = new Map(
+      [...routes].map(([event, route]) => {
+        const name = eventName(event);
+        const handle = route.handler.handle.bind(route.handler);
+        return [
+          event,
+          {
+            name,
+            execute: runner.compile<EventContext<unknown>>({
+              name: `event:${name}`,
+              stages: [
+                ...route.before,
+                { name: "handle", captureResult: true, hooks: [handle] },
+                ...route.after,
+              ],
+            }),
+          },
+        ];
+      }),
+    );
+  }
 
   get handlerCount(): number {
     return this.routes.size;
@@ -79,7 +113,12 @@ export class EventBus {
       throw new Error("EventBus is shut down");
     }
     let selected = handlers === undefined ? this.#classEvent(value) : undefined;
-    const candidates = handlers === undefined ? this.matchers.keys() : new Set(handlers);
+    const candidates =
+      handlers === undefined
+        ? this.matchers.keys()
+        : handlers.length < 2
+          ? handlers
+          : new Set(handlers);
     for (const handler of candidates) {
       const entry = this.matchers.get(handler);
       if (!entry || !matchesEvent(entry.matcher, value)) {
@@ -124,17 +163,16 @@ export class EventBus {
                 throw new Error("EventBus is shut down");
               }
               const route = this.routes.get(event);
-              const name = eventName(event);
               if (!route) {
-                throw new Error(`No handler registered for ${name}`);
+                throw new Error(`No handler registered for ${eventName(event)}`);
               }
               const metadata: EventMetadata = Object.freeze({
-                invocationId: SecureRandom.uuidV4Unsafe(),
+                invocationId: invocationId(),
                 correlationId: options?.correlationId,
                 causationId: options?.causationId,
                 timestamp: clock.currentTimeMillisUnsafe(),
                 source: options?.source,
-                eventName: name,
+                eventName: route.name,
                 module: options?.module,
               });
               const pending: PendingDispatch = {};
@@ -145,23 +183,12 @@ export class EventBus {
           }),
         ),
         ({ route, metadata }) =>
-          this.runner.runEffect({
-            name: `event:${metadata.eventName}`,
-            context: (store) => {
-              const instance = context(store);
-              return Object.defineProperties(instance, {
-                metadata: { value: metadata, enumerable: true },
-              }) as Omit<C, "metadata"> & { readonly metadata: EventMetadata };
-            },
-            stages: [
-              ...route.before,
-              {
-                name: "handle",
-                captureResult: true,
-                hooks: [(context) => route.handler.handle(context)],
-              },
-              ...route.after,
-            ],
+          route.execute((store) => {
+            const instance = context(store);
+            return Object.defineProperty(instance, "metadata", {
+              value: metadata,
+              enumerable: true,
+            }) as Omit<C, "metadata"> & { readonly metadata: EventMetadata };
           }),
         ({ pending }, exit) =>
           Effect.sync(() => {

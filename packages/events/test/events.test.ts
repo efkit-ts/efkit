@@ -1,6 +1,6 @@
 import { Middleware } from "../src/index.js";
 import { Module } from "@effex/core";
-import { describe, expect, expectTypeOf, it } from "vitest";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { Cause, Clock, Context, Effect, Exit, Logger, Tracer } from "effect";
 import { ProviderModule, UseModule } from "@effex/core";
 import { createApplication } from "@effex/app";
@@ -10,6 +10,33 @@ import type { EventContext, EventHandler, EventModuleOptions } from "../src/inde
 import type { InjectionToken } from "@effex/core";
 
 describe("event execution", () => {
+  it("binds handler methods to their instances during bootstrap rather than dispatch", async () => {
+    @On("bound")
+    class Handler {
+      calls = 0;
+
+      handle() {
+        return ++this.calls;
+      }
+    }
+    @Module()
+    @UseModule(EventModule, { handlers: [Handler] })
+    class Root {}
+    const app = await bootstrap(Root);
+    try {
+      const handler = app.get(Handler);
+      handler.handle = () => {
+        throw new Error("Handler was resolved again after bootstrap");
+      };
+      const bus = app.get(EventBus);
+      expect(await bus.dispatch("bound")).toBe(1);
+      expect(await Effect.runPromise(bus.dispatchEffect("bound"))).toBe(2);
+      expect(handler.calls).toBe(2);
+    } finally {
+      await app.shutdown();
+    }
+  });
+
   it("logs the number of unique registered handlers", async () => {
     const records: ReturnType<typeof Logger.formatStructured.log>[] = [];
     const logger = Logger.layer([
@@ -210,7 +237,11 @@ describe("event execution", () => {
         causationId: first,
         module: Root,
       });
+
       expect(new Set([first, second, third, fourth]).size).toBe(4);
+      for (const id of [first, second, third, fourth]) {
+        expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+      }
       expect(observed.map((context) => context.metadata.invocationId)).toEqual([
         first,
         second,
@@ -244,6 +275,33 @@ describe("event execution", () => {
       expect(Object.getOwnPropertyDescriptor(observed[0], "metadata")?.writable).toBe(false);
       expect(Object.isFrozen(observed[0]?.metadata)).toBe(true);
     } finally {
+      await app.shutdown();
+    }
+  });
+
+  it("retains secure invocation IDs when native randomUUID is unavailable", async () => {
+    @On("fallback")
+    class Handler {
+      handle(context: EventContext<string>) {
+        return context.metadata.invocationId;
+      }
+    }
+    @Module()
+    @UseModule(EventModule, { handlers: [Handler] })
+    class Root {}
+    const app = await bootstrap(Root);
+    const crypto = globalThis.crypto;
+    vi.stubGlobal("crypto", { getRandomValues: crypto.getRandomValues.bind(crypto) });
+    try {
+      const bus = app.get(EventBus);
+      const first = await bus.dispatch("fallback");
+      const second = await bus.dispatch("fallback");
+      expect(first).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+      );
+      expect(first).not.toBe(second);
+    } finally {
+      vi.unstubAllGlobals();
       await app.shutdown();
     }
   });

@@ -5,7 +5,11 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const results = fileURLToPath(new URL("./results/", import.meta.url));
+const comparison = process.argv.includes("--compare-nestjs");
+const args = process.argv.slice(2).filter((argument) => argument !== "--compare-nestjs");
+const results = fileURLToPath(
+  new URL(comparison ? "./results/nestjs/" : "./results/", import.meta.url),
+);
 const timestamp = new Date().toISOString().replaceAll(":", "-");
 const report = join(results, `${timestamp}-${process.pid}.json`);
 const require = createRequire(import.meta.url);
@@ -22,7 +26,10 @@ const result = spawnSync(
     "--reporter=verbose",
     "--reporter=json",
     `--outputFile.json=${report}`,
-    ...process.argv.slice(2),
+    comparison
+      ? "packages/benchmark/bench/nestjs.bench.ts"
+      : "--exclude=packages/benchmark/bench/nestjs.bench.ts",
+    ...args,
   ],
   { cwd: root, stdio: "inherit" },
 );

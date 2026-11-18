@@ -176,6 +176,10 @@ export interface LifecycleDefinition<C extends LifecycleContext> {
   readonly stages: readonly LifecycleStage<C>[];
 }
 
+export type LifecycleExecution<C extends LifecycleContext> = (
+  context: LifecycleDefinition<C>["context"],
+) => Effect.Effect<unknown, unknown>;
+
 export interface ApplicationContext extends LifecycleContext {
   readonly config: Readonly<Record<string, unknown>>;
   get<I, S>(token: Context.Key<I, S>): S;

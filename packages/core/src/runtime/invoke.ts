@@ -85,6 +85,13 @@ export function invoke<F extends () => unknown>(
   thunk: F,
 ): Effect.Effect<InvocationValue<ReturnType<F>>, unknown, InvocationServices<ReturnType<F>>>;
 export function invoke(thunk: () => unknown): Effect.Effect<unknown, unknown, unknown> {
-  // @effect-diagnostics-next-line unknownInEffectCatch:off
-  return Effect.flatMap(Effect.try({ try: thunk, catch: (error) => error }), resolve);
+  return Effect.suspend(() => {
+    let value: unknown;
+    try {
+      value = thunk();
+    } catch (error) {
+      return Effect.fail(error);
+    }
+    return resolve(value);
+  });
 }

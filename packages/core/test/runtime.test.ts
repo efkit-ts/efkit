@@ -8,11 +8,12 @@ import {
   createToken,
   isConfigurable,
 } from "../src/index.js";
-import { LifecycleRunner } from "../src/contracts.js";
+import { LifecycleRunner, LifecycleStore } from "../src/contracts.js";
 import { metadata, MetadataRegistry } from "../src/extension.js";
 import type { MetadataKey } from "../src/extension.js";
 import type {
   LifecycleContext,
+  LifecycleDefinition,
   ModuleClass,
   ModuleGraph,
   ModuleOptions,
@@ -23,6 +24,56 @@ import type { ConfigurableModule as ExtensionConfigurableModule } from "../src/e
 import type { ConfigurableModule as ContractConfigurableModule } from "../src/contracts.js";
 
 describe("core without an application host", () => {
+  it("compiles hook definitions once without caching invocation contexts or results", async () => {
+    let resolutions = 0;
+    let calls = 0;
+    const stores = new Set<LifecycleStore>();
+    const runner = createModuleRuntime().lifecycle;
+    const execute = runner.compile<LifecycleContext>({
+      name: "compiled",
+      stages: [
+        {
+          name: "handle",
+          captureResult: true,
+          get hooks() {
+            resolutions++;
+            return [
+              (context: LifecycleContext) => {
+                stores.add(context.store);
+                return ++calls;
+              },
+            ];
+          },
+        },
+      ],
+    });
+    expect(resolutions).toBe(1);
+    expect(calls).toBe(0);
+    const program = execute((store) => ({ store, result: undefined }));
+    expect(await Effect.runPromise(program)).toBe(1);
+    expect(await Effect.runPromise(program)).toBe(2);
+    expect(resolutions).toBe(1);
+    expect(stores.size).toBe(2);
+  });
+
+  it("preserves Promise-only lifecycle runner adapters when compiling", async () => {
+    class LegacyRunner extends LifecycleRunner {
+      calls = 0;
+
+      run<C extends LifecycleContext>(definition: LifecycleDefinition<C>): Promise<unknown> {
+        this.calls++;
+        return Promise.resolve(definition.context(new LifecycleStore()).result);
+      }
+    }
+    const runner = new LegacyRunner();
+    const execute = runner.compile<LifecycleContext>({ name: "legacy", stages: [] });
+    const program = execute((store) => ({ store, result: 42 }));
+    expect(runner.calls).toBe(0);
+    expect(await Effect.runPromise(program)).toBe(42);
+    expect(await Effect.runPromise(program)).toBe(42);
+    expect(runner.calls).toBe(2);
+  });
+
   it("detects and narrows modules with a callable static configure method", () => {
     class Configured {
       static configure() {

@@ -563,6 +563,12 @@ do not reuse stores. `run` returns a Promise; `runEffect` executes in the caller
 Effect fiber and context. Custom runners implementing only `run` retain a
 Promise-backed `runEffect` adapter.
 
+`runner.compile({ name, stages })` prepares a reusable execution that accepts a
+context factory. The native runner wires hook order, result capture, lifecycle
+services, logging and tracing definitions once; executing the prepared program
+still creates a fresh context, store and scope in the caller's fiber. Returned
+handler Effects and generators are evaluated anew, never cached.
+
 Startup and shutdown have distinct stores, while sharing application services.
 Events receive the same core isolation mechanism. `EventContext<T>` adds the
 original `input`, dispatch `metadata`, and optional validated `payload` to the
@@ -759,6 +765,10 @@ Middleware and routes are validated and constructed during bootstrap, not per
 event. Global and module stage selections are reused across handlers. Bound hook
 wrappers are shared only for the same instance and function; attachment scope
 does not create a new middleware instance per dispatch.
+Handler methods are also bound to their service instances at bootstrap. Each
+route holds a compiled lifecycle execution, so dispatch does not resolve handler
+methods or rebuild stage/hook orchestration. Replacing a handler or middleware
+method after bootstrap does not rewire the running application.
 Non-callable middleware stage implementations fail bootstrap with `TypeError`.
 A middleware class cannot be registered both globally and locally for a
 module, or in multiple scopes for a handler. Repeated handler-level
