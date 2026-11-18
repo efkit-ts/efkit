@@ -1,5 +1,7 @@
 import type { MessagingCodec } from "../types/messaging.js";
 
+const decoder = new TextDecoder("utf-8", { fatal: true });
+
 export const JsonMessageCodec: MessagingCodec = {
   encode(value) {
     const encoded = JSON.stringify(value);
@@ -12,6 +14,6 @@ export const JsonMessageCodec: MessagingCodec = {
     if (value === null) {
       throw new TypeError("Cannot decode a null JSON message");
     }
-    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(value));
+    return JSON.parse(decoder.decode(value));
   },
 };

@@ -98,6 +98,35 @@ function configureModule(
   return undefined;
 }
 
+function freezeOptions(options: readonly unknown[]): readonly unknown[] {
+  const values: unknown[] = [];
+  for (const value of options) {
+    if (value !== undefined) {
+      values.push(
+        value && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype
+          ? Object.freeze({ ...value })
+          : value,
+      );
+    }
+  }
+  return Object.freeze(values);
+}
+
+function addApplicationLayers(
+  module: ModuleClass,
+  layers: readonly ModuleApplicationLayer[],
+  graph: ModuleGraph,
+  applications: (ModuleApplicationLayer & { readonly owner: ModuleClass })[],
+) {
+  for (const layer of layers) {
+    const owner = layer.owner ?? module;
+    if (!graph.visible.has(owner)) {
+      throw new Error(`Unknown layer owner: ${owner.name}`);
+    }
+    applications.push({ ...layer, owner });
+  }
+}
+
 export function compose(
   root: ModuleClass,
   metadata: MetadataReader,
@@ -106,15 +135,14 @@ export function compose(
   const { graph, grants, configuration } = createModuleGraph(root, metadata);
   const providers: OwnedProvider[] = [];
   const services = new Map<ModuleClass, Set<ModuleClass>>();
-  const globals = new Set(
-    graph.modules.filter(
-      (module) => metadata.get(coreMetadata.module, module)?.visibility === "global",
-    ),
-  );
+  const globals = new Set<ModuleClass>();
   const applicationLayers: (ModuleApplicationLayer & { readonly owner: ModuleClass })[] = [];
   const executions: (ModuleExecution & { readonly owner: ModuleClass })[] = [];
   for (const module of graph.modules) {
     addService(services, module, module);
+    if (metadata.get(coreMetadata.module, module)?.visibility === "global") {
+      globals.add(module);
+    }
   }
   for (const module of graph.modules) {
     const options = configuration.get(module) ?? [];
@@ -130,29 +158,13 @@ export function compose(
     for (const execution of contribution?.executions ?? []) {
       executions.push({ ...execution, owner: module });
     }
-    for (const layer of contribution?.applicationLayers ?? []) {
-      const owner = layer.owner ?? module;
-      if (!graph.visible.has(owner)) {
-        throw new Error(`Unknown layer owner: ${owner.name}`);
-      }
-      applicationLayers.push({ ...layer, owner });
-    }
+    addApplicationLayers(module, contribution?.applicationLayers ?? [], graph, applicationLayers);
   }
   bindServices(services, providers, graph);
-  const moduleOptions = new Map(
-    graph.modules.map((module) => [
-      module,
-      Object.freeze(
-        (configuration.get(module) ?? [])
-          .filter((value) => value !== undefined)
-          .map((value) =>
-            value && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype
-              ? Object.freeze({ ...value })
-              : value,
-          ),
-      ),
-    ]),
-  );
+  const moduleOptions = new Map<ModuleClass, readonly unknown[]>();
+  for (const module of graph.modules) {
+    moduleOptions.set(module, freezeOptions(configuration.get(module) ?? []));
+  }
   return {
     graph,
     providers,

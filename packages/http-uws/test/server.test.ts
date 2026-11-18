@@ -201,6 +201,31 @@ describe("uWebSockets.js HTTP platform", () => {
     );
   });
 
+  it("writes buffered byte views with backpressure and preserves empty responses", async () => {
+    const source = new Uint8Array(8 * 1024 * 1024 + 2).fill(0xff);
+    const bytes = source.subarray(1, -1);
+    bytes[0] = 0;
+    bytes[bytes.length - 1] = 1;
+    await withServer(
+      Effect.map(HttpServerRequest.HttpServerRequest, (request) =>
+        request.url === "/empty"
+          ? HttpServerResponse.uint8Array(new Uint8Array())
+          : HttpServerResponse.uint8Array(bytes),
+      ),
+      async (url) => {
+        const response = await fetch(url);
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        expect(response.headers.get("content-length")).toBe(String(bytes.length));
+        const actual = Buffer.from(await response.arrayBuffer());
+        expect(actual.equals(bytes)).toBe(true);
+        const empty = await fetch(`${url}/empty`);
+        expect(empty.status).toBe(200);
+        expect(empty.headers.get("content-length")).toBe("0");
+        expect((await empty.arrayBuffer()).byteLength).toBe(0);
+      },
+    );
+  });
+
   it.each([false, true])(
     "streams exact bytes with backpressure (content-length: %s)",
     async (knownLength) => {

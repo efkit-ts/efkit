@@ -105,9 +105,10 @@ default. Wrap handlers in `Effect.interruptible` to allow disconnect/shutdown to
 interrupt them; Effect HTTP router routes are interruptible by default. Deliberately
 uninterruptible work may delay shutdown.
 
-This initial adapter reuses public Effect request/body conversion APIs and Web
-response streams. It is a correctness-first prototype, not a zero-copy transport
-or a demonstrated performance improvement over Node HTTP.
+This initial adapter reuses public Effect request/body conversion APIs. Buffered
+response bytes are written directly with native backpressure; other body types
+use Web response streams. It is a correctness-first prototype, not a zero-copy
+transport or a demonstrated performance improvement over Node HTTP.
 
 ## Not included yet
 

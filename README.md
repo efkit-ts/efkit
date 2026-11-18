@@ -28,6 +28,7 @@ owns process exit or starts a default server.
 | `@effex/compiler`        | tsrs constructor analysis, generated factories and TypeScript emission                  |
 | `@effex/oxlint-plugin`   | Export structure and clean-architecture boundary enforcement                            |
 | `@effex/config`          | Dev-only shared TypeScript and Oxlint app/module/tooling profiles                       |
+| `@effex/benchmark`       | Private development benchmarks for framework and transport critical paths               |
 
 Repository architecture, dependency restrictions and contribution rules live in
 [AGENTS.md](./AGENTS.md), with scoped [package guidelines](./packages/AGENTS.md)
@@ -43,8 +44,12 @@ Workspace builds require Node.js 24.11+ (24.x) or 26+ and pnpm 10.30.3.
 ```sh
 pnpm install
 pnpm check
+pnpm benchmark
 pnpm example:cli Ada
 ```
+
+See the [benchmark guide](./packages/benchmark/README.md) for workloads,
+filtering and interpretation.
 
 For an HTTP application with constructor DI and signal-aware shutdown, run
 `pnpm example:uws` and see the [uWebSockets.js example](./examples/uws/README.md).

@@ -134,6 +134,36 @@ importers:
         specifier: 4.1.4
         version: 4.1.4
 
+  packages/benchmark:
+    devDependencies:
+      '@effex/app':
+        specifier: workspace:*
+        version: link:../app
+      '@effex/core':
+        specifier: workspace:*
+        version: link:../core
+      '@effex/events':
+        specifier: workspace:*
+        version: link:../events
+      '@effex/http':
+        specifier: workspace:*
+        version: link:../http
+      '@effex/http-uws':
+        specifier: workspace:*
+        version: link:../http-uws
+      '@effex/messaging':
+        specifier: workspace:*
+        version: link:../messaging
+      '@effex/ws':
+        specifier: workspace:*
+        version: link:../ws
+      effect:
+        specifier: 4.1.4
+        version: 4.1.4
+      vitest:
+        specifier: 5.1.0
+        version: 5.1.0(@types/node@24.10.1)(vite@8.3.8(@types/node@24.10.1))
+
   packages/compiler:
     dependencies:
       '@effex/core':

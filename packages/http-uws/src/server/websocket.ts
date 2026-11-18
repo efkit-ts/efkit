@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Array as Arr, Effect } from "effect";
 import * as Socket from "effect/socket/Socket";
 import type { NonEmptyReadonlyArray } from "effect/Array";
 import type { WebSocket } from "uWebSockets.js";
@@ -6,6 +6,8 @@ import type { WebSocket } from "uWebSockets.js";
 type Frame = string | Uint8Array;
 type ReadResume = (effect: Effect.Effect<NonEmptyReadonlyArray<Frame>, Socket.SocketError>) => void;
 type WriteResume = (effect: Effect.Effect<void, Socket.SocketError>) => void;
+
+const decoder = new TextDecoder();
 
 export class WebSocketConnection {
   #native: WebSocket<{ connection: WebSocketConnection }> | undefined;
@@ -76,8 +78,7 @@ export class WebSocketConnection {
     if (this.#error) {
       return;
     }
-    const bytes = new Uint8Array(data.slice(0));
-    this.#bytes += bytes.byteLength;
+    this.#bytes += data.byteLength;
     if (this.#bytes > 64 * 1024) {
       this.#fail(
         new Socket.SocketError({
@@ -89,7 +90,7 @@ export class WebSocketConnection {
       this.#native?.end(1009, "Read buffer exceeded");
       return;
     }
-    this.#frames.push(binary ? bytes : new TextDecoder().decode(bytes));
+    this.#frames.push(binary ? new Uint8Array(data.slice(0)) : decoder.decode(data));
     if (this.#reader) {
       const resume = this.#reader;
       this.#reader = undefined;
@@ -113,7 +114,7 @@ export class WebSocketConnection {
       new Socket.SocketError({
         reason: new Socket.SocketCloseError({
           code,
-          closeReason: new TextDecoder().decode(reason),
+          closeReason: decoder.decode(reason),
         }),
       }),
     );
@@ -137,13 +138,13 @@ export class WebSocketConnection {
   }
 
   #take(): NonEmptyReadonlyArray<Frame> {
-    const [first, ...rest] = this.#frames;
-    if (first === undefined) {
+    const frames = this.#frames;
+    if (!Arr.isArrayNonEmpty(frames)) {
       throw new Error("WebSocket frame buffer is empty");
     }
     this.#frames = [];
     this.#bytes = 0;
-    return [first, ...rest];
+    return frames;
   }
 
   #fail(error: Socket.SocketError): void {

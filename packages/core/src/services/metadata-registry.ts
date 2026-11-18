@@ -65,11 +65,16 @@ function metadataValue<T>(value: unknown): T | undefined {
 
 export class MetadataRegistry implements MetadataReader {
   #owner = Symbol();
-  readonly #records = new Map<MetadataTarget, MetadataRecord>();
+  #records = new Map<MetadataTarget, MetadataRecord>();
+  #snapshot: MetadataReader | undefined;
 
   constructor(private readonly source?: MetadataReader) {}
 
   #ownedRecord(target: MetadataTarget): MetadataRecord {
+    if (this.#snapshot) {
+      this.#records = new Map(this.#records);
+      this.#snapshot = undefined;
+    }
     const previous = this.#records.get(target);
     if (previous?.owner === this.#owner) {
       return previous;
@@ -79,17 +84,11 @@ export class MetadataRegistry implements MetadataReader {
     return record;
   }
 
-  #sharedRecords(): Map<MetadataTarget, MetadataRecord> {
-    const records = new Map(this.#records);
-    // A new token invalidates write ownership without visiting each shared record.
-    this.#owner = Symbol();
-    return records;
-  }
-
   get<T>(key: MetadataKey<T>, target: MetadataTarget): T | undefined {
     const record = this.#records.get(target);
-    return record?.values.has(key)
-      ? metadataValue<T>(record.values.get(key))
+    const value = record?.values.get(key);
+    return value !== undefined || record?.values.has(key)
+      ? metadataValue<T>(value)
       : this.source?.get(key, target);
   }
 
@@ -132,13 +131,19 @@ export class MetadataRegistry implements MetadataReader {
   }
 
   snapshot(): MetadataReader {
-    const records = this.#sharedRecords();
+    if (this.#snapshot) {
+      return this.#snapshot;
+    }
+    const records = this.#records;
+    // A new token invalidates write ownership without visiting each shared record.
+    this.#owner = Symbol();
     const source = this.source;
-    return Object.freeze({
+    this.#snapshot = Object.freeze({
       get<T>(key: MetadataKey<T>, target: MetadataTarget): T | undefined {
         const record = records.get(target);
-        return record?.values.has(key)
-          ? metadataValue<T>(record.values.get(key))
+        const value = record?.values.get(key);
+        return value !== undefined || record?.values.has(key)
+          ? metadataValue<T>(value)
           : source?.get(key, target);
       },
       has(key: MetadataKey<unknown>, target: MetadataTarget): boolean {
@@ -147,5 +152,6 @@ export class MetadataRegistry implements MetadataReader {
         );
       },
     });
+    return this.#snapshot;
   }
 }

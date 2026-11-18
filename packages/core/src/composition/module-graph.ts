@@ -70,37 +70,45 @@ function moduleVisibility(modules: readonly ModuleClass[], index: ReturnType<typ
     if (previous) {
       return previous;
     }
-    let result: Set<ModuleClass> | undefined;
-    for (const { owner } of index.parents.get(module) ?? []) {
-      const path = new Set([...inheritedFor(owner), ...(index.shared.get(owner) ?? [])]);
-      if (!result) {
-        result = path;
-      } else {
-        for (const item of result) {
-          if (!path.has(item)) {
-            result.delete(item);
-          }
-        }
+    const parents = index.parents.get(module) ?? [];
+    const first = parents[0]?.owner;
+    let result = first ? inheritedFor(first) : new Set<ModuleClass>();
+    const shared = first ? index.shared.get(first) : undefined;
+    if (shared?.length || parents.length > 1) {
+      result = new Set(result);
+      for (const item of shared ?? []) {
+        result.add(item);
       }
+    }
+    for (let indexOfParent = 1; indexOfParent < parents.length; indexOfParent++) {
       if (result.size === 0) {
         break;
       }
+      const owner = parents[indexOfParent]!.owner;
+      const path = inheritedFor(owner);
+      const siblings = index.shared.get(owner);
+      for (const item of result) {
+        if (!path.has(item) && !siblings?.includes(item)) {
+          result.delete(item);
+        }
+      }
     }
-    result ??= new Set<ModuleClass>();
     inherited.set(module, result);
     return result;
   }
   const visible = new Map<ModuleClass, Set<ModuleClass>>();
   for (const module of modules) {
-    visible.set(
-      module,
-      new Set([
-        module,
-        ...index.globals,
-        ...inheritedFor(module),
-        ...(index.imports.get(module) ?? []).map((use) => use.module),
-      ]),
-    );
+    const accessible = new Set([module]);
+    for (const global of index.globals) {
+      accessible.add(global);
+    }
+    for (const shared of inheritedFor(module)) {
+      accessible.add(shared);
+    }
+    for (const use of index.imports.get(module) ?? []) {
+      accessible.add(use.module);
+    }
+    visible.set(module, accessible);
   }
   return visible;
 }

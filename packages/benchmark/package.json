@@ -1,0 +1,21 @@
+{
+  "name": "@effex/benchmark",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bench": "node run.mjs",
+    "report": "node report.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "@effex/app": "workspace:*",
+    "@effex/core": "workspace:*",
+    "@effex/events": "workspace:*",
+    "@effex/http": "workspace:*",
+    "@effex/http-uws": "workspace:*",
+    "@effex/messaging": "workspace:*",
+    "@effex/ws": "workspace:*",
+    "effect": "4.1.4",
+    "vitest": "5.1.0"
+  }
+}

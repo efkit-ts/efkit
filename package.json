@@ -5,7 +5,9 @@
   "scripts": {
     "build": "tsdown --config-loader unrun && pnpm -r build:types",
     "typecheck": "effect-tsgo tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run && pnpm --filter @effex/benchmark test",
+    "benchmark": "node packages/benchmark/run.mjs",
+    "report": "node packages/benchmark/report.mjs",
     "lint": "pnpm --filter @effex/oxlint-plugin build && effect-tsgo oxlint --type-aware",
     "format": "oxfmt",
     "format:check": "oxfmt --check",

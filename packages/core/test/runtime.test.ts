@@ -210,6 +210,30 @@ describe("core without an application host", () => {
     expect(() => registry.set(One, target, "replacement")).toThrow("already defined");
   });
 
+  it("keeps repeated snapshots current after writes and independent fork updates", () => {
+    const registry = new MetadataRegistry();
+    const Value = createToken<string | undefined>("snapshot-value");
+    const Many = createToken<readonly string[]>("snapshot-many");
+    const target = {};
+    registry.set(Value, target, undefined);
+    const before = [registry.snapshot(), registry.snapshot()];
+    const fork = registry.fork();
+    registry.add(Many, target, "parent");
+    const after = [registry.snapshot(), registry.snapshot()];
+    fork.add(Many, target, "fork");
+    registry.add(Many, target, "next");
+    for (const snapshot of before) {
+      expect(snapshot.has(Value, target)).toBe(true);
+      expect(snapshot.get(Value, target)).toBeUndefined();
+      expect(snapshot.has(Many, target)).toBe(false);
+    }
+    for (const snapshot of after) {
+      expect(snapshot.get(Many, target)).toEqual(["parent"]);
+    }
+    expect(registry.snapshot().get(Many, target)).toEqual(["parent", "next"]);
+    expect(fork.snapshot().get(Many, target)).toEqual(["fork"]);
+  });
+
   it("composes and resolves module resources using only core", async () => {
     const Name = createToken<string>("name");
     const calls: string[] = [];
