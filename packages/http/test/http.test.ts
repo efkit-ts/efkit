@@ -1,6 +1,7 @@
 import { createApplication, createModuleApplication } from "@effex/app";
+import { NodeServices } from "@effect/platform-node";
 import { bootstrap } from "@effex/app/host";
-import { Module, UseLayer, UseModule } from "@effex/core";
+import { createToken, Module, UseLayer, UseModule } from "@effex/core";
 import { defineInjection } from "@effex/core/extension";
 import { Model, Operation, Response, schemaMetadata, toJsonSchema } from "@effex/schema";
 import {
@@ -40,13 +41,19 @@ import {
 import * as NetAddress from "effect/net/NetAddress";
 import { RateLimiter } from "effect/persistence";
 import { describe, expect, expectTypeOf, it } from "vitest";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   Delete,
+  BodyParser,
+  FileStorage,
   Get,
   Head,
   HttpModule,
   HttpPayloadMiddleware,
   HttpRequestLifecycle,
+  MultipartUploads,
   On,
   Options,
   Patch,
@@ -172,6 +179,9 @@ describe("HTTP event handlers", () => {
           Effect.provide(logger),
         ),
       ),
+    );
+    expect(records).toContainEqual(
+      expect.objectContaining({ level: "INFO", message: "Listening on 127.0.0.1:3000" }),
     );
     expect(records).toContainEqual(
       expect.objectContaining({
@@ -871,7 +881,7 @@ describe("HTTP event handlers", () => {
         expect(route).toMatchObject({ method: "PUT", path: "/users/:id", handler: Handler });
         const declared = HttpModule.getPayload(Handler, graph.metadata);
         expect(declared).toBe(input);
-        expect(declared?.body?.model).toBe(Identity);
+        expect(declared?.body && "model" in declared.body && declared.body.model).toBe(Identity);
         expect(graph.metadata.get(schemaMetadata.operation, Handler)?.operationId).toBe(
           "updateUser",
         );
@@ -1065,6 +1075,206 @@ describe("HTTP event handlers", () => {
     );
   });
 
+  it("decodes URL-encoded fields and repeated values with the declared schema", async () => {
+    const input = {
+      body: {
+        model: Schema.Struct({
+          name: Schema.String,
+          tag: Schema.Array(Schema.String),
+          age: Schema.FiniteFromString,
+        }),
+        contentType: "application/x-www-form-urlencoded",
+      },
+    };
+    @Post("/form")
+    @Payload(input)
+    class Form {
+      handle(context: HttpPayloadContext<typeof input>) {
+        return HttpServerResponse.jsonUnsafe(context.payload.body);
+      }
+    }
+    @Module()
+    @UseHttp({ handlers: [Form] })
+    class Root {}
+    await withHttp(Root, (app) =>
+      Effect.gen(function* () {
+        const headers = { "content-type": "application/x-www-form-urlencoded; charset=utf-8" };
+        expect(
+          yield* json(yield* send(app, "/form", "POST", "name=Ada&tag=a&tag=b&age=42", headers)),
+        ).toEqual({ name: "Ada", tag: ["a", "b"], age: 42 });
+        expect(
+          Exit.isFailure(
+            yield* Effect.exit(send(app, "/form", "POST", "name=Ada&age=bad", headers)),
+          ),
+        ).toBe(true);
+        expect(
+          Exit.isFailure(
+            yield* Effect.exit(
+              send(app, "/form", "POST", "name=Ada", { "content-type": "text/plain" }),
+            ),
+          ),
+        ).toBe(true);
+      }),
+    );
+  });
+
+  it("selects registered body parsers and lets handlers override them", async () => {
+    class CustomParser extends BodyParser {
+      parse(request: HttpServerRequest.HttpServerRequest) {
+        return request.text.pipe(Effect.map((value) => ({ name: value.toUpperCase() })));
+      }
+    }
+    class OverrideParser extends BodyParser {
+      parse(request: HttpServerRequest.HttpServerRequest) {
+        return request.text.pipe(Effect.map((value) => ({ name: `override:${value}` })));
+      }
+    }
+    const parser = createToken<BodyParser>("test-parser");
+    const schema = Schema.Struct({ name: Schema.String });
+    const input = { body: schema };
+    const override = { body: { model: schema, parser: OverrideParser } };
+    @Post("/custom")
+    @Payload(input)
+    class Custom {
+      handle(context: HttpPayloadContext<typeof input>) {
+        expectTypeOf(context.payload.body.name).toEqualTypeOf<string>();
+        return HttpServerResponse.jsonUnsafe(context.payload.body);
+      }
+    }
+    @Post("/override")
+    @Payload(override)
+    class Override {
+      handle(context: HttpPayloadContext<typeof override>) {
+        return HttpServerResponse.jsonUnsafe(context.payload.body);
+      }
+    }
+    @Post("/raw")
+    class Raw {
+      handle(context: HttpEventContext) {
+        return context.request.text.pipe(Effect.map(HttpServerResponse.text));
+      }
+    }
+    @Module()
+    @UseLayer({ token: parser, useClass: CustomParser })
+    @UseLayer(OverrideParser)
+    @UseHttp({
+      handlers: [Custom, Override, Raw],
+      bodyParser: { "application/x-custom": parser },
+    })
+    class Root {}
+    await withHttp(Root, (app) =>
+      Effect.gen(function* () {
+        expect(
+          yield* json(
+            yield* send(app, "/custom", "POST", "ada", {
+              "content-type": "application/x-custom; charset=utf-8",
+            }),
+          ),
+        ).toEqual({ name: "ADA" });
+        expect(
+          yield* json(
+            yield* send(app, "/custom", "POST", '{"name":"Ada"}', {
+              "content-type": "application/problem+json",
+            }),
+          ),
+        ).toEqual({ name: "Ada" });
+        expect(
+          yield* json(
+            yield* send(app, "/override", "POST", "ada", {
+              "content-type": "application/x-custom",
+            }),
+          ),
+        ).toEqual({ name: "override:ada" });
+        expect(
+          Exit.isFailure(
+            yield* Effect.exit(
+              send(app, "/custom", "POST", "ada", {
+                "content-type": "application/unknown",
+              }),
+            ),
+          ),
+        ).toBe(true);
+        expect(Exit.isFailure(yield* Effect.exit(send(app, "/custom", "POST")))).toBe(true);
+        const raw = yield* send(app, "/raw", "POST", "untouched", {
+          "content-type": "application/unknown",
+        });
+        expect(yield* Effect.promise(() => HttpServerResponse.toWeb(raw).text())).toBe("untouched");
+      }),
+    );
+  });
+
+  it("rejects parser registrations without visible DI providers", async () => {
+    const parser = createToken<BodyParser>("missing-parser");
+    @Post("/missing")
+    @Payload({ body: Schema.String })
+    class Handler {
+      handle() {
+        return HttpServerResponse.empty();
+      }
+    }
+    @Module()
+    @UseHttp({ handlers: [Handler], bodyParser: { "application/example": parser } })
+    class Root {}
+    await expect(bootstrap(Root)).rejects.toThrow();
+  });
+
+  it("uses the body parser configured by each handler's owner module", async () => {
+    class FirstParser extends BodyParser {
+      parse(request: HttpServerRequest.HttpServerRequest) {
+        return request.text.pipe(Effect.map((value) => `first:${value}`));
+      }
+    }
+    class SecondParser extends BodyParser {
+      parse(request: HttpServerRequest.HttpServerRequest) {
+        return request.text.pipe(Effect.map((value) => `second:${value}`));
+      }
+    }
+    const first = createToken<BodyParser>("first");
+    const second = createToken<BodyParser>("second");
+    const input = { body: Schema.String };
+    @Post("/first")
+    @Payload(input)
+    class First {
+      handle(context: HttpPayloadContext<typeof input>) {
+        return HttpServerResponse.text(context.payload.body);
+      }
+    }
+    @Post("/second")
+    @Payload(input)
+    class Second {
+      handle(context: HttpPayloadContext<typeof input>) {
+        return HttpServerResponse.text(context.payload.body);
+      }
+    }
+    @Module()
+    @UseLayer({ token: first, useClass: FirstParser })
+    @UseHttp({ handlers: [First], bodyParser: { "application/example": first } })
+    class FirstModule {}
+    @Module()
+    @UseLayer({ token: second, useClass: SecondParser })
+    @UseHttp({ handlers: [Second], bodyParser: { "application/example": second } })
+    class SecondModule {}
+    @Module()
+    @UseModule(FirstModule)
+    @UseModule(SecondModule)
+    class Root {}
+    await withHttp(Root, (app) =>
+      Effect.gen(function* () {
+        for (const [path, expected] of [
+          ["/first", "first:data"],
+          ["/second", "second:data"],
+        ] as const) {
+          const response = yield* send(app, path, "POST", "data", {
+            "content-type": "application/example",
+          });
+          expect(yield* Effect.promise(() => HttpServerResponse.toWeb(response).text())).toBe(
+            expected,
+          );
+        }
+      }),
+    );
+  });
+
   it("leaves multipart bodies unread unless the handler explicitly streams them", async () => {
     const query = { query: Schema.Struct({ q: Schema.String }) };
     const jsonBody = {
@@ -1147,6 +1357,85 @@ describe("HTTP event handlers", () => {
         expect(jsonHandled).toBe(false);
       }),
     );
+  });
+
+  it("runs guarded multipart uploads with injected local storage", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "effex-http-upload-"));
+    try {
+      @Middleware()
+      class Guard {
+        @OnStage("guard")
+        check(context: HttpEventContext) {
+          if (context.request.headers["x-allowed"] !== "yes") throw new Error("Forbidden");
+        }
+      }
+      @Post("/upload")
+      @UseMiddleware(Guard)
+      @defineInjection(() => [MultipartUploads, FileStorage])
+      class Upload {
+        constructor(
+          private readonly uploads: MultipartUploads,
+          private readonly storage: FileStorage,
+        ) {}
+
+        handle(context: HttpEventContext) {
+          return this.uploads
+            .process({
+              parts: context.request.multipartStream,
+              storage: this.storage,
+              limits: { maxFiles: 1, maxFileSize: 64 },
+            })
+            .pipe(
+              Effect.map((result) =>
+                HttpServerResponse.jsonUnsafe({
+                  fields: result.fields,
+                  files: result.files.length,
+                }),
+              ),
+            );
+        }
+      }
+      @Module()
+      @UseLayer(MultipartUploads)
+      @UseLayer({ token: FileStorage, useFactory: () => new FileStorage(directory) })
+      @UseHttp({ handlers: [Upload] })
+      class Root {}
+      const body = [
+        "--boundary",
+        'Content-Disposition: form-data; name="title"',
+        "",
+        "hello",
+        "--boundary",
+        'Content-Disposition: form-data; name="file"; filename="note.txt"',
+        "Content-Type: text/plain",
+        "",
+        "content",
+        "--boundary--",
+        "",
+      ].join("\r\n");
+      await withHttp(
+        Root,
+        (app) =>
+          Effect.gen(function* () {
+            const headers = { "content-type": "multipart/form-data; boundary=boundary" };
+            expect(
+              Exit.isFailure(yield* Effect.exit(send(app, "/upload", "POST", body, headers))),
+            ).toBe(true);
+            expect(yield* Effect.promise(() => readdir(directory))).toEqual([]);
+            expect(
+              yield* json(
+                yield* send(app, "/upload", "POST", body, {
+                  ...headers,
+                  "x-allowed": "yes",
+                }),
+              ),
+            ).toEqual({ fields: { title: "hello" }, files: 1 });
+          }).pipe(Effect.provide(NodeServices.layer)),
+        (app) => app.pipe(Effect.provide(NodeServices.layer)),
+      );
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
   });
 
   it("rejects payload declarations with missing stages, duplicate bindings or unsupported media types", async () => {

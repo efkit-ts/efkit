@@ -33,6 +33,7 @@ export class Exchange {
   constructor(
     private readonly response: HttpResponse,
     request: HttpRequest,
+    protocol: "http" | "https",
     context?: us_socket_context_t,
   ) {
     response.onAborted(() => {
@@ -84,7 +85,7 @@ export class Exchange {
       ),
     ).modify({
       remoteAddress: Option.some(new TextDecoder().decode(response.getRemoteAddressAsText())),
-      protocol: "http",
+      protocol,
     });
     const key = request.getHeader("sec-websocket-key");
     const version = request.getHeader("sec-websocket-version");

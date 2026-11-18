@@ -12,6 +12,7 @@ export function layer(
   return Layer.effect(HttpServer.HttpServer)(
     Effect.gen(function* () {
       const host = options.host ?? "127.0.0.1";
+      const tls = options.tls;
       const address = yield* Effect.try({
         try: () => NetAddress.inetAddressFromIpStringUnsafe(host, options.port),
         catch: (cause) => new HttpServerError.ServeError({ cause }),
@@ -26,7 +27,20 @@ export function layer(
       let stopped = false;
       const app = yield* Effect.acquireRelease(
         Effect.try({
-          try: () => Uws.App(),
+          try: () => {
+            if (tls === undefined) return Uws.App();
+            if (
+              typeof tls.keyFile !== "string" ||
+              !tls.keyFile ||
+              typeof tls.certFile !== "string" ||
+              !tls.certFile
+            )
+              throw new TypeError("TLS requires keyFile and certFile paths");
+            return Uws.SSLApp({
+              key_file_name: tls.keyFile,
+              cert_file_name: tls.certFile,
+            });
+          },
           catch: (cause) => new HttpServerError.ServeError({ cause }),
         }),
         () => Effect.sync(stop),
@@ -73,7 +87,11 @@ export function layer(
           Effect.gen(function* () {
             if (handler || stopped)
               return yield* Effect.die(new Error("HTTP server can only serve once"));
-            const installed = yield* makeHandler(effect, middleware);
+            const installed = yield* makeHandler(
+              effect,
+              middleware,
+              tls === undefined ? "http" : "https",
+            );
             yield* Effect.addFinalizer(() => Effect.sync(stop));
             handler = installed;
           }),

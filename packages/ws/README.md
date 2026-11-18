@@ -2,7 +2,7 @@
 
 WebSocket endpoints use `@effex/events` message handlers and share
 `@effex/http` routing and its host-provided Effect `HttpServer`. The server
-must support `HttpServerRequest.upgrade`, such as `@effex/platform-uws`.
+must support `HttpServerRequest.upgrade`, such as `@effex/http-uws`.
 This package does not start a listener.
 
 ```ts
@@ -110,4 +110,4 @@ or subprotocol selection.
 The uWS adapter uses its default 16 KiB maximum message size and 120-second idle
 timeout. It closes the connection if unread messages exceed its 64 KiB buffer,
 and reports write backpressure failures. See
-[`@effex/platform-uws`](../platform-uws/README.md).
+[`@effex/http-uws`](../http-uws/README.md).

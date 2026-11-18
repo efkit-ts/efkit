@@ -1,17 +1,27 @@
-import { Schema } from "effect";
+import { Context, Schema } from "effect";
 import type { HttpPayloadOptions } from "../types/payload.js";
 
 function assertBodyOptions(model: unknown): void {
+  if (Schema.isSchema(model)) return;
   if (typeof model !== "object" || model === null || !("model" in model))
-    throw new TypeError("HTTP body requires a model and contentType");
+    throw new TypeError("HTTP body requires a model");
   if (!Schema.isSchema(model.model))
     throw new TypeError("HTTP body model must be an Effect schema");
   if (
-    !("contentType" in model) ||
-    typeof model.contentType !== "string" ||
-    !/^(?:application\/(?:[a-z0-9!#$&^_.+-]+\+)?json|text\/plain)$/.test(model.contentType)
+    "contentType" in model &&
+    model.contentType !== undefined &&
+    (typeof model.contentType !== "string" ||
+      !/^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/.test(model.contentType))
   )
-    throw new TypeError("HTTP body contentType must be JSON or text/plain");
+    throw new TypeError("HTTP body contentType must be a lowercase media type");
+  if (
+    "parser" in model &&
+    model.parser !== undefined &&
+    typeof model.parser !== "function" &&
+    typeof model.parser !== "symbol" &&
+    !Context.isKey(model.parser)
+  )
+    throw new TypeError("HTTP body parser must be a DI token");
 }
 
 export function assertPayloadOptions(value: unknown): asserts value is HttpPayloadOptions {

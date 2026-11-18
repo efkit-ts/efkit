@@ -2,15 +2,23 @@ import { Effect } from "effect";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { httpPayloadInput } from "../payload/input.js";
 import type { EventBus } from "@effex/events";
-import type { ModuleClass } from "@effex/core/contracts";
-import type { HttpRouteDefinition } from "../types/http.js";
+import type { Class, ModuleClass } from "@effex/core/contracts";
+import type { BodyParser } from "../contracts/abstracts/body-parser.js";
+import type { RegisteredHttpRoute } from "../types/http.js";
 import type { HttpEventContext } from "../types/context.js";
 
 export function registerHandlers(
   router: HttpRouter.HttpRouter,
   bus: EventBus,
-  routes: readonly HttpRouteDefinition[],
+  routes: readonly RegisteredHttpRoute[],
   module: ModuleClass,
+  parsers: ReadonlyMap<
+    Class,
+    {
+      readonly custom: ReadonlyMap<string, BodyParser>;
+      readonly explicit?: BodyParser;
+    }
+  >,
 ) {
   return router.addAll(
     routes.map((route) =>
@@ -21,7 +29,12 @@ export function registerHandlers(
           const result = yield* bus.dispatchContextEffect<HttpEventContext>(
             route.event,
             (store) => {
-              store.set(httpPayloadInput, { path: params, query });
+              const bodyParsers = parsers.get(route.handler);
+              store.set(httpPayloadInput, {
+                path: params,
+                query,
+                ...(bodyParsers ? { bodyParsers } : {}),
+              });
               return { input: request, request, store, result: undefined };
             },
             { source: "http", module },

@@ -22,6 +22,6 @@
   },
   "devDependencies": {
     "@effex/app": "workspace:*",
-    "@effex/platform-uws": "workspace:*"
+    "@effex/http-uws": "workspace:*"
   }
 }

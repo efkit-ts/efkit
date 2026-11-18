@@ -1,7 +1,7 @@
 # uWebSockets.js example
 
 A DI-managed greeting application served through `@effex/http`, Effect HTTP and
-`@effex/platform-uws`, with native models from `@effex/schema`.
+`@effex/http-uws`, with native models from `@effex/schema`.
 Workspace builds require Node.js 24.11+ (24.x) or 26+ and pnpm 10.30.3.
 
 From the repository root:
@@ -99,5 +99,5 @@ This example deliberately has one long-lived execution: Effex currently executes
 capability contributions sequentially. The [HTTP capability](../../packages/http/README.md)
 provides route decorators without changing core or the application host.
 The adapter itself is pure Effect and has no dependency on these Effex
-modules. See the [adapter documentation](../../packages/platform-uws/README.md)
+modules. See the [adapter documentation](../../packages/http-uws/README.md)
 for supported behavior and current limitations.

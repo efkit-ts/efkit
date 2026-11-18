@@ -56,8 +56,8 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
     outDir: "packages/messaging-kafka/dist",
   },
   {
-    entry: { index: "packages/platform-uws/src/index.ts" },
-    outDir: "packages/platform-uws/dist",
+    entry: { index: "packages/http-uws/src/index.ts" },
+    outDir: "packages/http-uws/dist",
   },
   {
     entry: { index: "packages/compiler/src/index.ts" },

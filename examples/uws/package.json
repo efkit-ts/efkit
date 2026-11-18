@@ -12,7 +12,7 @@
     "@effex/core": "workspace:*",
     "@effex/events": "workspace:*",
     "@effex/http": "workspace:*",
-    "@effex/platform-uws": "workspace:*",
+    "@effex/http-uws": "workspace:*",
     "@effex/schema": "workspace:*",
     "effect": "4.1.4"
   },

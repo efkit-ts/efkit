@@ -3,7 +3,7 @@ import { bootstrap } from "@effex/app/host";
 import { Module } from "@effex/core";
 import { Middleware, OnStage, UseMiddleware } from "@effex/events";
 import { Get, Payload, UseHttp } from "@effex/http";
-import * as UwsHttpServer from "@effex/platform-uws";
+import * as UwsHttpServer from "@effex/http-uws";
 import { Context, Effect, Layer, References, Schema, SchemaGetter } from "effect";
 import { HttpServer, HttpServerResponse } from "effect/http";
 import { describe, expect, it } from "vitest";

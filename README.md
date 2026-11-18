@@ -24,7 +24,7 @@ owns process exit or starts a default server.
 | `@effex/messaging-kafka` | KafkaJS producer and consumer adapter for messaging                                     |
 | `@effex/logger`          | Backend-independent Effect logger Layers and module/decorator composition               |
 | `@effex/logger-pino`     | Pino adapter for Effect logging                                                         |
-| `@effex/platform-uws`    | Experimental scoped uWebSockets.js transport for Effect HTTP                            |
+| `@effex/http-uws`        | Experimental scoped uWebSockets.js transport for Effect HTTP                            |
 | `@effex/compiler`        | tsrs constructor analysis, generated factories and TypeScript emission                  |
 | `@effex/oxlint-plugin`   | Export structure and clean-architecture boundary enforcement                            |
 | `@effex/config`          | Dev-only shared TypeScript and Oxlint app/module/tooling profiles                       |
@@ -219,7 +219,7 @@ The runner stays at the platform/host boundary; core owns no server or exit poli
 
 See [application contracts](./packages/app/README.md) and
 [custom logger composition](./packages/logger/README.md). The optional
-[uWebSockets.js adapter](./packages/platform-uws/README.md) implements Effect HTTP
+[uWebSockets.js adapter](./packages/http-uws/README.md) implements Effect HTTP
 without changing core or the application host.
 
 ## Schema and middleware parameters
@@ -860,4 +860,4 @@ synchronous or Promise-based.
 
 [`@effex/http`](./packages/http/README.md) supplies HTTP contexts and route
 decorators over the same event lifecycle. The host chooses a transport such as
-[`@effex/platform-uws`](./packages/platform-uws/README.md).
+[`@effex/http-uws`](./packages/http-uws/README.md).

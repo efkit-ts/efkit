@@ -11,12 +11,15 @@ import {
   HttpStaticServer,
 } from "effect/http";
 import { RateLimiter } from "effect/persistence";
+import * as NetAddress from "effect/net/NetAddress";
 import { registerHandlers } from "./routing/register-handlers.js";
 import { registeredRoutes } from "./routing/registered-routes.js";
 import { HttpPayloadMiddleware } from "./middleware/payload.js";
 import { assertPayloadOptions } from "./payload/assert-payload-options.js";
 import { httpFeatures } from "./http/options.js";
 import { rateLimit } from "./middleware/rate-limit.js";
+import { parserPlans } from "./payload/parser-plans.js";
+import type { BodyParser } from "./contracts/abstracts/body-parser.js";
 import type {
   ApplicationHookContext,
   Class,
@@ -32,6 +35,13 @@ const HttpPlan = createToken<{
   readonly endpoints: readonly HttpEndpoint[];
   readonly features: ReturnType<typeof httpFeatures>;
   readonly registrar: HttpModuleOptions["routes"];
+  readonly parsers: ReadonlyMap<
+    Class,
+    {
+      readonly custom: ReadonlyMap<string, BodyParser>;
+      readonly explicit?: BodyParser;
+    }
+  >;
 }>("http/plan");
 
 @Module({ deps: [EventModule] })
@@ -74,6 +84,13 @@ export class HttpModule implements ModuleLifecycle {
         throw new Error(`${handler.name} declares an HTTP payload without an HTTP route`);
     }
     const registrar = registrars[0];
+    const parserPlan = parserPlans(
+      graph,
+      HttpModule,
+      routes,
+      EventModule.getHandlerOwners(graph),
+      (handler) => HttpModule.getPayload(handler, graph.metadata),
+    );
     const features = httpFeatures(options);
     const endpoints = options.flatMap((option) => {
       if (option?.endpoints === undefined) return [];
@@ -95,11 +112,34 @@ export class HttpModule implements ModuleLifecycle {
       if (paths.has(key)) throw new Error(`Multiple HTTP handlers for ${key}`);
       paths.add(key);
     }
-    return { provide: [{ token: HttpPlan, useValue: { routes, endpoints, features, registrar } }] };
+    return {
+      ownedProviders: parserPlan.ownedProviders,
+      grants: parserPlan.grants,
+      provide: [
+        {
+          token: HttpPlan,
+          inject: parserPlan.bindings.map((binding) => binding.token),
+          useFactory: (
+            ...plans: {
+              readonly custom: ReadonlyMap<string, BodyParser>;
+              readonly explicit?: BodyParser;
+            }[]
+          ) => ({
+            routes,
+            endpoints,
+            features,
+            registrar,
+            parsers: new Map(
+              parserPlan.bindings.map((binding, index) => [binding.handler, plans[index]!]),
+            ),
+          }),
+        },
+      ],
+    };
   }
 
   onStartupStart(context: ApplicationHookContext) {
-    const { routes, endpoints, features, registrar } = context.get(HttpPlan);
+    const { routes, endpoints, features, registrar, parsers } = context.get(HttpPlan);
     const bus = context.get(EventBus);
     const manual = registrar ? context.get(registrar) : undefined;
     return Effect.gen(function* () {
@@ -109,7 +149,7 @@ export class HttpModule implements ModuleLifecycle {
         Effect.gen(function* () {
           const router = yield* HttpRouter.make;
           if (manual) yield* manual.register(router);
-          yield* registerHandlers(router, bus, routes, HttpModule);
+          yield* registerHandlers(router, bus, routes, HttpModule, parsers);
           yield* router.addAll(
             endpoints.map((endpoint) =>
               HttpRouter.route(endpoint.method, endpoint.path, (request) =>
@@ -131,7 +171,8 @@ export class HttpModule implements ModuleLifecycle {
             app = HttpMiddleware.cors(features.cors)(app);
           }
           yield* HttpServer.serveEffect(Effect.andThen(readiness.ready, app));
-          yield* HttpServer.logAddress;
+          const server = yield* HttpServer.HttpServer;
+          yield* Effect.logInfo(`Listening on ${NetAddress.formatSocketAddress(server.address)}`);
           yield* Effect.logDebug("HTTP routes registered").pipe(
             Effect.annotateLogs({
               handlers: routes.length,

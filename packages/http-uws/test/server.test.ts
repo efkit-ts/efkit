@@ -132,6 +132,7 @@ describe("uWebSockets.js HTTP platform", () => {
         expect(yield* request.text).toBe(text);
         return HttpServerResponse.jsonUnsafe({
           method: request.method,
+          protocol: request.protocol,
           url: request.url,
           header: request.headers["x-test"],
           cookie: request.cookies.session,
@@ -148,6 +149,7 @@ describe("uWebSockets.js HTTP platform", () => {
         expect(response.status).toBe(200);
         expect(await response.json()).toEqual({
           method: "POST",
+          protocol: "http",
           url: "/echo?name=Ada&name=Grace",
           header: "snapshot",
           cookie: "example",

@@ -61,10 +61,8 @@ export default defineConfig({
         replacement: fileURLToPath(new URL("./packages/messaging/src/index.ts", import.meta.url)),
       },
       {
-        find: "@effex/platform-uws",
-        replacement: fileURLToPath(
-          new URL("./packages/platform-uws/src/index.ts", import.meta.url),
-        ),
+        find: "@effex/http-uws",
+        replacement: fileURLToPath(new URL("./packages/http-uws/src/index.ts", import.meta.url)),
       },
     ],
   },

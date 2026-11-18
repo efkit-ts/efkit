@@ -1,8 +1,9 @@
-import type { ModuleClass, ServiceClass } from "@effex/core/contracts";
+import type { ModuleClass, ServiceClass, Token } from "@effex/core/contracts";
 import type { HttpMethod, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { Effect } from "effect";
 import type { EventBus, EventHandler } from "@effex/events";
 import type { HttpEventContext } from "./context.js";
+import type { BodyParser } from "../contracts/abstracts/body-parser.js";
 
 export interface HttpEventHandler<
   C extends HttpEventContext = HttpEventContext,
@@ -54,6 +55,7 @@ export interface HttpRateLimitOptions {
 }
 
 export interface HttpModuleOptions {
+  readonly bodyParser?: Readonly<Record<string, Token<BodyParser>>>;
   readonly server?: { readonly url: string };
   readonly cors?: HttpCorsOptions;
   readonly static?: HttpStaticOptions;

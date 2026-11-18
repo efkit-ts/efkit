@@ -1,15 +1,18 @@
-# @effex/platform-uws
+# @effex/http-uws
 
 Experimental HTTP transport for Effect 4.1.4 on uWebSockets.js. This package
 provides Effect's existing `HttpServer` service. It is a pure Effect integration:
 no Effex modules, decorators, process runner or
 dependency on Effex core or app.
 
+This package was renamed from `@effex/platform-uws`; update dependency
+declarations and imports to `@effex/http-uws`. No compatibility alias is provided.
+
 For a complete decorated application with constructor DI and signal-aware
 shutdown, see the [runnable example](../../examples/uws/README.md).
 
 ```ts
-import * as UwsHttpServer from "@effex/platform-uws";
+import * as UwsHttpServer from "@effex/http-uws";
 import { NodeRuntime } from "@effect/platform-node";
 import { Effect } from "effect";
 import { HttpServer, HttpServerResponse } from "effect/http";
@@ -38,7 +41,6 @@ implementations rather than implementing a separate operating-system platform.
   Effect owns signal interruption, error reporting, teardown and exit codes.
   The runner does not provide services or start HTTP.
 - `layer(options)` provides only `HttpServer`, implemented using uWebSockets.js.
-  Existing `import * as UwsHttpServer` usage remains supported.
 - `NodeServices.layer` from `@effect/platform-node` supplies `FileSystem`, `Path`,
   `ChildProcessSpawner`, `Stdio` and `Terminal`. It does not supply an HTTP server.
   Programs needing those capabilities can depend on that package and explicitly
@@ -53,6 +55,29 @@ package does not depend on it or alias its runner.
 
 - `port`: listening port; use `0` for an OS-assigned port.
 - `host`: numeric IPv4/IPv6 address, default `127.0.0.1`. Hostnames are not accepted.
+- `tls`: optional `keyFile` and `certFile` paths. Omit it for HTTP.
+
+To serve HTTPS directly:
+
+```ts
+UwsHttpServer.layer({
+  host: "127.0.0.1",
+  port: 8443,
+  tls: { keyFile: "/secure/server.key", certFile: "/secure/server.crt" },
+});
+```
+
+uWS loads the PEM private key and certificate chain when the Layer is acquired;
+missing or invalid files fail startup. Protect the private key using filesystem
+permissions and do not commit it. Changing certificate files requires restarting
+the server; automatic certificate reload is not supported. Requests report
+`https` and WebSocket upgrades use the same TLS listener (`wss`). The transport
+does not interpret forwarded protocol headers.
+
+Effect's `HttpServer.formatAddress` defaults to an `http://` scheme because its
+socket address does not contain TLS information. Use the configured TLS setting
+when constructing an HTTPS URL; `@effex/http` logs the socket address without a
+scheme.
 
 Requires Node.js 24+ and a platform supported by uWebSockets.js's native addon.
 The package opts into Node types because it is a native Node transport, not a
@@ -86,7 +111,7 @@ or a demonstrated performance improvement over Node HTTP.
 
 ## Not included yet
 
-Native pub-sub, TLS, graceful drain deadlines and backend
+Native pub-sub, graceful drain deadlines and backend
 comparison benchmarks are separate work. HTTP decorators and module composition
 are available separately in [`@effex/http`](../http/README.md).
 WebSocket routes are available in [`@effex/ws`](../ws/README.md). The adapter

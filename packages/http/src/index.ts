@@ -14,6 +14,19 @@ export { Trace } from "./decorators/trace.js";
 export { Query } from "./decorators/query.js";
 export { Payload } from "./decorators/payload.js";
 export { HttpPayloadMiddleware } from "./middleware/payload.js";
+export { MultipartUploads } from "./services/multipart-uploads.js";
+export { FileStorage } from "./services/file-storage.js";
+export { UploadStorage } from "./contracts/abstracts/upload-storage.js";
+export { BodyParser } from "./contracts/abstracts/body-parser.js";
+export { JsonBodyParser } from "./services/json-body-parser.js";
+export { NoneParser } from "./services/none-parser.js";
+export { FormBodyParser } from "./services/form-body-parser.js";
+export type {
+  MultipartUpload,
+  MultipartUploadOptions,
+  UploadedFile,
+  UploadLimits,
+} from "./types/upload.js";
 export type {
   HttpCorsOptions,
   HttpEventHandler,

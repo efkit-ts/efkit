@@ -59,7 +59,7 @@
       "@effex/messaging-kafka": ["./packages/messaging-kafka/src/index.ts"],
       "@effex/logger": ["./packages/logger/src/index.ts"],
       "@effex/logger-pino": ["./packages/logger-pino/src/index.ts"],
-      "@effex/platform-uws": ["./packages/platform-uws/src/index.ts"],
+      "@effex/http-uws": ["./packages/http-uws/src/index.ts"],
       "@effex/compiler": ["./packages/compiler/src/index.ts"]
     }
   },

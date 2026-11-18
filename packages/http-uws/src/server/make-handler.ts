@@ -12,7 +12,8 @@ export function makeHandler(
     unknown,
     HttpServerRequest.HttpServerRequest | Scope.Scope
   >,
-  middleware?: HttpMiddleware.HttpMiddleware,
+  middleware: HttpMiddleware.HttpMiddleware | undefined,
+  protocol: "http" | "https",
 ): Effect.Effect<
   (response: HttpResponse, request: HttpRequest, context?: us_socket_context_t) => void,
   never,
@@ -34,7 +35,7 @@ export function makeHandler(
     );
     yield* Effect.addFinalizer(() => Fiber.interruptAll(active));
     return (response, request, socketContext) => {
-      const exchange = new Exchange(response, request, socketContext);
+      const exchange = new Exchange(response, request, protocol, socketContext);
       exchanges.set(exchange.request.source, exchange);
       const fiber = Effect.runForkWith(
         Context.add(context, HttpServerRequest.HttpServerRequest, exchange.request),

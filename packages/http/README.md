@@ -4,7 +4,8 @@ Transport-independent HTTP routes backed by `@effex/events`. Requires Effect
 4.1.4. The host supplies Effect's `HttpServer`; this package neither selects a
 transport nor opens a listener by itself.
 
-On startup, the server address is logged at info level. A debug log reports
+On startup, the server address is logged at info level without a scheme, since
+Effect's server address does not identify whether TLS is enabled. A debug log reports
 registered route and endpoint counts and whether manual routes, CORS, rate
 limiting and static files are enabled, without logging their configuration.
 
@@ -31,7 +32,7 @@ class AppModule {}
 ```
 
 Provide a concrete HTTP Layer at the entrypoint, for example
-`UwsHttpService.layer({ port: 3000 })` from `@effex/platform-uws`. See the
+`UwsHttpService.layer({ port: 3000 })` from `@effex/http-uws`. See the
 [runnable uWS example](../../examples/uws/README.md).
 
 `UseHttp` composes the existing module registrations. The example is equivalent
@@ -148,7 +149,7 @@ transport and an in-memory limiter:
 
 ```ts
 import { createApplication } from "@effex/app";
-import * as UwsHttpService from "@effex/platform-uws";
+import * as UwsHttpService from "@effex/http-uws";
 import { NodeHttpPlatform, NodeRuntime, NodeServices } from "@effect/platform-node";
 import { Effect, Layer } from "effect";
 import { RateLimiter } from "effect/persistence";
@@ -262,12 +263,65 @@ excess-property policy ignores and removes unmodeled properties, including
 unrelated headers. String-to-number coercion and repeated-value handling must
 be explicit in the schema; repeated query values remain arrays.
 
-Bodies require an explicit `contentType`. JSON media types (`application/json`
-and concrete `application/*+json` types) and `text/plain` are supported, and
-the request's media type must match. Multipart body declarations are rejected
-at bootstrap, and a multipart request sent to a declared JSON or text body is
-rejected without consuming it. Undeclared bodies remain unread; multipart,
-binary and streaming bodies remain available through the raw request.
+`body: MyModel` selects a parser using the request's media type. Built-ins are
+`JsonBodyParser` for `application/json` and concrete `application/*+json`,
+`NoneParser` for `text/plain` (returns the text), and `FormBodyParser` for
+`application/x-www-form-urlencoded`. URL-encoded fields are strings; repeated
+names are arrays, as with query parameters. Missing or unsupported media types
+fail validation. Undeclared bodies remain unread.
+
+The existing `body: { model: MyModel, contentType: "application/json" }` form
+also checks that the request has that media type before reading. An explicit
+handler-level parser overrides media-type selection:
+
+```ts
+import { createToken, Module, UseLayer } from "@effex/core";
+import { BodyParser, Payload, Post, UseHttp } from "@effex/http";
+import { Effect, Schema } from "effect";
+import { HttpServerResponse } from "effect/http";
+import type { HttpServerRequest } from "effect/http";
+import type { HttpPayloadContext } from "@effex/http";
+
+class UppercaseParser extends BodyParser {
+  parse(request: HttpServerRequest.HttpServerRequest) {
+    return request.text.pipe(Effect.map((value) => value.toUpperCase()));
+  }
+}
+
+const parser = createToken<BodyParser>("uppercase-parser");
+const input = { body: Schema.String };
+const override = { body: { model: Schema.String, parser } };
+
+@Post("/mapped")
+@Payload(input)
+class MappedHandler {
+  handle(context: HttpPayloadContext<typeof input>) {
+    return HttpServerResponse.text(context.payload.body);
+  }
+}
+
+@Post("/override")
+@Payload(override)
+class OverrideHandler {
+  handle(context: HttpPayloadContext<typeof override>) {
+    return HttpServerResponse.text(context.payload.body);
+  }
+}
+
+@Module()
+@UseLayer({ token: parser, useClass: UppercaseParser })
+@UseHttp({
+  handlers: [MappedHandler, OverrideHandler],
+  bodyParser: { "application/example": parser },
+})
+class ParserModule {}
+```
+
+Parser classes or tokens must be registered and visible to the handler's owning
+module. Mappings belong to that module and override built-ins for exact media
+types. Duplicate mappings for the same module fail at bootstrap. An explicit
+parser can also be a registered class, and does not require a Content-Type
+unless the declaration includes `contentType`. Parser failures propagate.
 
 HTTP contexts start without a payload. After all declared locations succeed,
 validation atomically publishes a payload containing only those decoded
@@ -279,6 +333,76 @@ Plain `HttpEventContext` does not assume a payload has been validated.
 
 Decoding and body-reading errors stay in the current request Effect; this
 feature does not add an error-response or status-mapping policy.
+
+## Multipart uploads
+
+Multipart bodies remain opt-in and are not processed by the built-in body
+parsers. For streaming uploads, use `MultipartUploads` in the handler, after
+guards:
+
+```ts
+import { Module, UseLayer } from "@effex/core";
+import { FileStorage, MultipartUploads, Post, UseHttp } from "@effex/http";
+import { Effect } from "effect";
+import { HttpServerResponse } from "effect/http";
+import type { HttpEventContext, HttpEventHandler } from "@effex/http";
+
+@Post("/upload")
+class UploadHandler implements HttpEventHandler {
+  constructor(
+    private readonly uploads: MultipartUploads,
+    private readonly storage: FileStorage,
+  ) {}
+
+  handle(context: HttpEventContext) {
+    return this.uploads
+      .process({
+        parts: context.request.multipartStream,
+        storage: this.storage,
+        limits: {
+          maxFiles: 5,
+          maxFileSize: 10 * 1024 * 1024,
+          maxTotalSize: 50 * 1024 * 1024,
+          allowedMimeTypes: ["image/jpeg", "image/png"],
+        },
+      })
+      .pipe(
+        Effect.map(({ fields, files }) =>
+          HttpServerResponse.jsonUnsafe({ fields, count: files.length }),
+        ),
+      );
+  }
+}
+
+@Module()
+@UseLayer(MultipartUploads)
+@UseLayer({ token: FileStorage, useFactory: () => new FileStorage("./uploads") })
+@UseHttp({ handlers: [UploadHandler] })
+class UploadModule {}
+```
+
+The host provides Effect's `FileSystem` and `Path` services, for example via
+`NodeServices.layer`. The configured directory must already exist and must be
+trusted: `FileStorage` creates a uniquely named subdirectory and writes its
+file there, without using the client filename as a path. Its returned key is a
+local filesystem path and should not be exposed to untrusted clients.
+
+The result contains repeated fields as arrays and a list of files with their
+field, original name, declared content type, storage key and, when MIME
+validation is enabled, detected MIME type. MIME checks use a bounded prefix;
+unknown and disallowed signatures are rejected before the file is written.
+Signature detection does not prove a file is safe or fully valid. Optional
+`maxFiles`, `maxFileSize`, `maxParts`, `maxFieldSize` and `maxTotalSize`
+limits are in bytes where applicable. Effect's multipart parser defaults to a
+10 MiB field limit even if `maxFieldSize` is omitted; set explicit limits for
+untrusted requests.
+
+`UploadStorage.save` consumes a byte stream within the processing scope.
+Implementations must clean up partial and completed uploads if that scope
+fails or is interrupted. `FileStorage` does this automatically. Files are
+committed when `process` succeeds; failures in the handler afterward do not
+roll them back. Fields and files may arrive in any order, so applications that
+need field validation to roll back uploads must arrange their own transaction.
 
 `HttpModule.getRoutes(graph)` exposes registered routes and their handler
 classes. `HttpModule.getPayload(handler, graph.metadata)` reads the original
