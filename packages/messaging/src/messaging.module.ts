@@ -6,6 +6,7 @@ import { dispatchMessage } from "./events/dispatch-message.js";
 import { messagingClient } from "./services/messaging-client.js";
 import type {
   ApplicationHookContext,
+  ConfigurableModule,
   ModuleContribution,
   ModuleGraph,
   ModuleLifecycle,
@@ -24,7 +25,7 @@ interface Binding {
 
 const MessagingPlan = createToken<readonly Token<Binding>[]>("messaging/plan");
 
-@Module({ deps: [EventModule] })
+@Module<ConfigurableModule<MessagingModuleOptions>>({ deps: [EventModule] })
 export class MessagingModule implements ModuleLifecycle {
   static configure(
     _options: readonly MessagingModuleOptions[],
@@ -37,22 +38,26 @@ export class MessagingModule implements ModuleLifecycle {
     const adapters = new Set<Token>();
     for (const use of uses) {
       const options = use.options as MessagingModuleOptions | undefined;
-      if (!options || !options.adapter || !options.client || !Array.isArray(options.handlers))
+      if (!options || !options.adapter || !options.client || !Array.isArray(options.handlers)) {
         throw new TypeError("Messaging requires an adapter, client token and handlers");
+      }
       if (
         !options.codec ||
         typeof options.codec.encode !== "function" ||
         typeof options.codec.decode !== "function"
-      )
+      ) {
         throw new TypeError("Messaging codec must provide encode and decode");
-      if (adapters.has(options.adapter))
+      }
+      if (adapters.has(options.adapter)) {
         throw new Error("Messaging adapter is registered more than once");
+      }
       adapters.add(options.adapter);
       for (const handler of options.handlers) {
-        if (owners.get(handler) !== use.owner || !EventModule.getMatcher(handler, graph.metadata))
+        if (owners.get(handler) !== use.owner || !EventModule.getMatcher(handler, graph.metadata)) {
           throw new Error(
             `${handler.name} must be a registered message handler owned by ${use.owner.name}`,
           );
+        }
       }
       const token = createToken<Binding>("messaging/binding");
       tokens.push(token);
@@ -67,8 +72,9 @@ export class MessagingModule implements ModuleLifecycle {
                 !adapter ||
                 typeof adapter.publish !== "function" ||
                 typeof adapter.consume !== "function"
-              )
+              ) {
                 throw new TypeError("Messaging adapter must provide publish and consume");
+              }
               return { adapter, options };
             },
           },

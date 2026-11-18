@@ -39,13 +39,21 @@ class MetadataSequence {
   }
 
   values(): readonly unknown[] {
-    if (this.#values) return this.#values;
+    if (this.#values) {
+      return this.#values;
+    }
     const values = Array.from<unknown>({ length: this.length });
     let index = 0;
-    for (let node = this.before; node; node = node.next) values[index++] = node.value;
-    for (const value of this.base) values[index++] = value;
+    for (let node = this.before; node; node = node.next) {
+      values[index++] = node.value;
+    }
+    for (const value of this.base) {
+      values[index++] = value;
+    }
     let end = this.length - 1;
-    for (let node = this.after; node; node = node.next) values[end--] = node.value;
+    for (let node = this.after; node; node = node.next) {
+      values[end--] = node.value;
+    }
     this.#values = Object.freeze(values);
     return this.#values;
   }
@@ -63,7 +71,9 @@ export class MetadataRegistry implements MetadataReader {
 
   #ownedRecord(target: MetadataTarget): MetadataRecord {
     const previous = this.#records.get(target);
-    if (previous?.owner === this.#owner) return previous;
+    if (previous?.owner === this.#owner) {
+      return previous;
+    }
     const record = { owner: this.#owner, values: new Map(previous?.values) };
     this.#records.set(target, record);
     return record;
@@ -91,7 +101,9 @@ export class MetadataRegistry implements MetadataReader {
   }
 
   set<T>(key: MetadataKey<T>, target: MetadataTarget, value: NoInfer<T>): void {
-    if (this.has(key, target)) throw new Error(`Metadata already defined: ${key.description}`);
+    if (this.has(key, target)) {
+      throw new Error(`Metadata already defined: ${key.description}`);
+    }
     this.#ownedRecord(target).values.set(key, value);
   }
 

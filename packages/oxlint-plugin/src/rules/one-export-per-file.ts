@@ -63,7 +63,9 @@ function collectDeclarationNames(
   ) {
     typeNames.add(declaration.id.name);
   } else {
-    for (const binding of declaredBindings(declaration)) valueNames.add(binding.name);
+    for (const binding of declaredBindings(declaration)) {
+      valueNames.add(binding.name);
+    }
   }
 }
 
@@ -75,7 +77,9 @@ function collectNames(program: ESTree.Program) {
       statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
         ? statement.declaration
         : statement;
-    if (declaration) collectDeclarationNames(declaration, typeNames, valueNames);
+    if (declaration) {
+      collectDeclarationNames(declaration, typeNames, valueNames);
+    }
   }
   return (name: string) => typeNames.has(name) && !valueNames.has(name);
 }
@@ -84,7 +88,9 @@ function isBarrelStatement(
   statement: ESTree.Program["body"][number],
   typeOnly: (name: string) => boolean,
 ): boolean {
-  if (isTypeDeclaration(statement) || statement.type === "EmptyStatement") return true;
+  if (isTypeDeclaration(statement) || statement.type === "EmptyStatement") {
+    return true;
+  }
   if (statement.type === "ImportDeclaration") {
     return (
       statement.importKind === "type" ||
@@ -97,7 +103,9 @@ function isBarrelStatement(
   if (statement.type === "ExportAllDeclaration") {
     return statement.exportKind === "type" || statement.exported !== null;
   }
-  if (statement.type !== "ExportNamedDeclaration") return false;
+  if (statement.type !== "ExportNamedDeclaration") {
+    return false;
+  }
   return (
     statement.exportKind === "type" ||
     statement.source !== null ||
@@ -110,7 +118,9 @@ function isBarrelStatement(
 }
 
 function addExport(exported: Map<string, ESTree.Node>, name: string, node: ESTree.Node) {
-  if (!exported.has(name)) exported.set(name, node);
+  if (!exported.has(name)) {
+    exported.set(name, node);
+  }
 }
 
 function collectNamedExports(
@@ -118,16 +128,24 @@ function collectNamedExports(
   exported: Map<string, ESTree.Node>,
   typeOnly: (name: string) => boolean,
 ) {
-  if (statement.exportKind === "type") return;
+  if (statement.exportKind === "type") {
+    return;
+  }
   if (statement.declaration) {
-    if (isTypeDeclaration(statement.declaration)) return;
+    if (isTypeDeclaration(statement.declaration)) {
+      return;
+    }
     for (const binding of declaredBindings(statement.declaration)) {
       addExport(exported, binding.name, binding.node);
     }
   }
   for (const specifier of statement.specifiers) {
-    if (specifier.exportKind === "type") continue;
-    if (!statement.source && typeOnly(exportName(specifier.local))) continue;
+    if (specifier.exportKind === "type") {
+      continue;
+    }
+    if (!statement.source && typeOnly(exportName(specifier.local))) {
+      continue;
+    }
     const name = exportName(specifier.exported);
     addExport(exported, name, specifier.exported);
   }
@@ -139,8 +157,12 @@ function collectDefaultExport(
   typeOnly: (name: string) => boolean,
 ) {
   const declaration = statement.declaration;
-  if (declaration.type === "TSInterfaceDeclaration") return;
-  if (declaration.type === "Identifier" && typeOnly(declaration.name)) return;
+  if (declaration.type === "TSInterfaceDeclaration") {
+    return;
+  }
+  if (declaration.type === "Identifier" && typeOnly(declaration.name)) {
+    return;
+  }
   exported.set("default", statement);
 }
 
@@ -176,7 +198,9 @@ export default defineRule({
             collectDefaultExport(statement, exported, typeOnly);
             break;
           case "ExportAllDeclaration":
-            if (statement.exportKind === "type") break;
+            if (statement.exportKind === "type") {
+              break;
+            }
             if (statement.exported) {
               addExport(exported, exportName(statement.exported), statement.exported);
             } else {

@@ -7,16 +7,20 @@ function findLayer(
   module: string | undefined,
   moduleKind: Location["moduleKind"],
 ): Layer | undefined {
-  if (parts.length > (module ? 3 : 1) && name && Object.hasOwn(architecture, name))
+  if (parts.length > (module ? 3 : 1) && name && Object.hasOwn(architecture, name)) {
     return name as Layer;
-  if (moduleKind === "infrastructure" && parts.length === 3 && name !== "index.ts")
+  }
+  if (moduleKind === "infrastructure" && parts.length === 3 && name !== "index.ts") {
     return "infrastructure";
+  }
 }
 
 export function locate(path: string, layout: Layout): Location | undefined {
   const normalized = path.replaceAll("\\", "/");
   const index = normalized.indexOf("/src/");
-  if (index < 0) return;
+  if (index < 0) {
+    return;
+  }
   const root = normalized.slice(0, index);
   const relative = normalized.slice(index + 5);
   const parts = relative.split("/");

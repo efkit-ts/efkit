@@ -9,7 +9,9 @@ export class LoggingService {
   constructor(private readonly environment: Context.Context<never>) {
     this.#providers = new Set(Context.get(environment, References.CurrentLoggers));
     this.#router = Logger.make((options) => {
-      for (const provider of this.#providers) provider.log(options);
+      for (const provider of this.#providers) {
+        provider.log(options);
+      }
     });
     this.loggers = new Set([this.#router]);
     Object.freeze(this);
@@ -20,8 +22,9 @@ export class LoggingService {
   ): ReadonlySet<Logger.Logger<unknown, unknown>> {
     const previous = this.#providers;
     const providers = Logger.isLogger(provider) ? [provider] : [...provider];
-    if (providers.some((entry) => !Logger.isLogger(entry)))
+    if (providers.some((entry) => !Logger.isLogger(entry))) {
       throw new TypeError("Logging providers must be Effect Logger adapters");
+    }
     this.#providers = new Set(
       providers.flatMap((entry) => (entry === this.#router ? [...previous] : [entry])),
     );

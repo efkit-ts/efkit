@@ -24,8 +24,9 @@ for (const path of [
   "src/modules/orders/domain",
   "src/modules/users/domain",
   "src/lib",
-])
+]) {
   mkdirSync(join(root, path), { recursive: true });
+}
 writeFileSync(join(root, "code/domain/entity.ts"), "export class Entity {}");
 writeFileSync(join(root, "code/adapters/sql.ts"), "export class Sql {}");
 writeFileSync(join(root, "src/modules/users/domain/user.ts"), "export class User {}");
@@ -90,8 +91,8 @@ tester.run("architecture", architecture, {
       options: [packageArchitecture()],
     },
     {
-      filename: file("src/decorators/use-provider.ts"),
-      code: "export function UseProvider() {}",
+      filename: file("src/decorators/use-layer.ts"),
+      code: "export function UseLayer() {}",
       options: [packageArchitecture()],
     },
     {

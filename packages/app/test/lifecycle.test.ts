@@ -143,6 +143,15 @@ describe("metadata and application lifecycles", () => {
     expect(calls).toEqual(["named:init", "named:stop", "named:dispose"]);
   });
 
+  it("reports non-callable module disposal hooks as type errors", async () => {
+    @Module()
+    class Root {
+      readonly dispose = "invalid";
+    }
+    const app = await bootstrap(Root);
+    await expect(app.shutdown()).rejects.toBeInstanceOf(TypeError);
+  });
+
   it("prepares without side effects and runs hooks in dependency order with separate shutdown storage", async () => {
     const calls: string[] = [];
     const Local: InjectionToken<string> = Symbol("local");
@@ -248,7 +257,9 @@ describe("metadata and application lifecycles", () => {
     class Child {
       static configure(options: readonly Settings[]): ModuleContribution {
         const settings = options[0];
-        if (!settings) throw new Error("Missing child configuration");
+        if (!settings) {
+          throw new Error("Missing child configuration");
+        }
         return { provide: [{ token: ChildName, useValue: settings.value }] };
       }
     }
@@ -257,7 +268,9 @@ describe("metadata and application lifecycles", () => {
     class Root {
       static configure(options: readonly Settings[]): ModuleContribution {
         const settings = options[0];
-        if (!settings) throw new Error("Missing root configuration");
+        if (!settings) {
+          throw new Error("Missing root configuration");
+        }
         return { provide: [{ token: Name, useValue: settings.value }] };
       }
 

@@ -1,7 +1,7 @@
 import { Module } from "@effex/core";
 import { Cause, Context, Deferred, Effect, Exit, Layer, Path } from "effect";
 import { describe, expect, expectTypeOf, it } from "vitest";
-import { DIContainer, ProviderModule, UseModule, UseProvider, createToken } from "@effex/core";
+import { DIContainer, ProviderModule, UseModule, UseLayer, createToken } from "@effex/core";
 import {
   Application,
   applicationLayer,
@@ -25,7 +25,7 @@ describe("class-root Effect compatibility", () => {
     const application = createApplication(Root);
     expect(Effect.isEffect(application)).toBe(true);
     expect(calls).toEqual([]);
-    UseProvider(Later, "late")(Root);
+    UseLayer(Later, "late")(Root);
     const instances = await Promise.all(
       [application, application].map((effect) =>
         Effect.runPromise(
@@ -73,7 +73,7 @@ describe("class-root Effect compatibility", () => {
         calls.push(`${phase}:${path.join("tmp", "effex")}`);
       });
     @Module()
-    @UseProvider({
+    @UseLayer({
       token: Value,
       useEffect: () =>
         Effect.acquireRelease(
@@ -152,7 +152,7 @@ describe("class-root Effect compatibility", () => {
       const wait = Effect.andThen(Deferred.succeed(pending, undefined), Effect.never);
       const Resource = createToken<string>("resource");
       @Module()
-      @UseProvider({
+      @UseLayer({
         token: Resource,
         useEffect: () =>
           Effect.acquireRelease(Effect.succeed("resource"), () =>
@@ -183,7 +183,9 @@ describe("class-root Effect compatibility", () => {
       controller.abort();
       const exit = await running;
       expect(Exit.isFailure(exit)).toBe(true);
-      if (Exit.isFailure(exit)) expect(Cause.hasInterruptsOnly(exit.cause)).toBe(true);
+      if (Exit.isFailure(exit)) {
+        expect(Cause.hasInterruptsOnly(exit.cause)).toBe(true);
+      }
       expect(calls).toEqual(phase === "init" ? ["dispose", "release"] : ["release"]);
     },
   );
@@ -217,7 +219,9 @@ describe("class-root Effect compatibility", () => {
     if (Exit.isFailure(exit)) {
       const error = Cause.squash(exit.cause);
       expect(error).toBeInstanceOf(AggregateError);
-      if (!(error instanceof AggregateError)) throw new Error("Expected startup failure aggregate");
+      if (!(error instanceof AggregateError)) {
+        throw new Error("Expected startup failure aggregate");
+      }
       expect(error.errors[0]).toBe(startup);
       expect(error.errors[1]).toBeInstanceOf(AggregateError);
       expect(error.errors[1].errors).toEqual([stop, drain, dispose]);

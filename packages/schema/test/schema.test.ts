@@ -34,7 +34,9 @@ describe("schema models and documentation", () => {
       decode(User)({ name: "", address: { city: "London" } }).pipe(Effect.result),
     );
     expect(failure._tag).toBe("Failure");
-    if (failure._tag === "Failure") expect(Schema.isSchemaError(failure.failure)).toBe(true);
+    if (failure._tag === "Failure") {
+      expect(Schema.isSchemaError(failure.failure)).toBe(true);
+    }
   });
 
   it("exports encoded and type-side transformations without canonicalizing optional keys to null", () => {

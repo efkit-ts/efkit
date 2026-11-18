@@ -202,9 +202,7 @@ payload-based signature. `HttpEventHandler` extends `EventHandler` with
 `HttpEventContext` by default; its context and result types can be specified
 as `HttpEventHandler<CustomHttpContext, Result>`.
 
-Use `@effex/compiler` for constructor wiring independently of decorators. The
-older `HttpRequestEvent` DTO remains exported as deprecated, but HTTP no longer
-constructs or dispatches it; migrate handlers to `HttpEventContext`.
+Use `@effex/compiler` for constructor wiring independently of decorators.
 
 ## Payload schemas
 

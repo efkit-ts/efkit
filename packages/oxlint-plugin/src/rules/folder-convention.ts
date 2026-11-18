@@ -15,14 +15,27 @@ function isBarrel(program: ESTree.Program): boolean {
 
 function isTypeFile(program: ESTree.Program): boolean {
   return program.body.every((statement) => {
-    if (statement.type === "ImportDeclaration") return statement.importKind === "type";
-    if (statement.type === "TSInterfaceDeclaration" || statement.type === "TSTypeAliasDeclaration")
+    if (statement.type === "ImportDeclaration") {
+      return statement.importKind === "type";
+    }
+    if (
+      statement.type === "TSInterfaceDeclaration" ||
+      statement.type === "TSTypeAliasDeclaration"
+    ) {
       return true;
-    if (statement.type === "VariableDeclaration") return statement.declare;
-    if (statement.type === "ExportAllDeclaration") return statement.exportKind === "type";
-    if (statement.type === "ExportDefaultDeclaration")
+    }
+    if (statement.type === "VariableDeclaration") {
+      return statement.declare;
+    }
+    if (statement.type === "ExportAllDeclaration") {
+      return statement.exportKind === "type";
+    }
+    if (statement.type === "ExportDefaultDeclaration") {
       return statement.declaration.type === "TSInterfaceDeclaration";
-    if (statement.type !== "ExportNamedDeclaration") return false;
+    }
+    if (statement.type !== "ExportNamedDeclaration") {
+      return false;
+    }
     return (
       statement.exportKind === "type" ||
       statement.declaration?.type === "TSInterfaceDeclaration" ||
@@ -33,17 +46,21 @@ function isTypeFile(program: ESTree.Program): boolean {
 
 function isContractFile(program: ESTree.Program): boolean {
   return program.body.every((statement) => {
-    if (statement.type === "ImportDeclaration" || statement.type === "ExportAllDeclaration")
+    if (statement.type === "ImportDeclaration" || statement.type === "ExportAllDeclaration") {
       return true;
+    }
     const declaration =
       statement.type === "ExportNamedDeclaration" ? statement.declaration : statement;
-    if (!declaration) return statement.type === "ExportNamedDeclaration";
+    if (!declaration) {
+      return statement.type === "ExportNamedDeclaration";
+    }
     if (
       declaration.type === "TSInterfaceDeclaration" ||
       declaration.type === "TSTypeAliasDeclaration" ||
       declaration.type === "TSEnumDeclaration"
-    )
+    ) {
       return true;
+    }
     if (declaration.type === "VariableDeclaration") {
       return (
         declaration.kind === "const" &&
@@ -69,10 +86,12 @@ function isContractFile(program: ESTree.Program): boolean {
 
 function contractDeclarations(program: ESTree.Program): ESTree.Node[] {
   return program.body.flatMap((statement) => {
-    if (statement.type === "ImportDeclaration" || statement.type === "ExportAllDeclaration")
+    if (statement.type === "ImportDeclaration" || statement.type === "ExportAllDeclaration") {
       return [];
-    if (statement.type === "ExportNamedDeclaration")
+    }
+    if (statement.type === "ExportNamedDeclaration") {
       return statement.declaration ? [statement.declaration] : [];
+    }
     return [statement];
   });
 }
@@ -83,9 +102,15 @@ function matchesSuffix(
   stem: string,
   folders: string[],
 ): boolean {
-  if (category === "consts") return !hasEnum || stem.endsWith(".enum");
-  if (category === "dtos") return stem.endsWith(".dto");
-  if (category === "abstracts") return stem.endsWith(".abstract");
+  if (category === "consts") {
+    return !hasEnum || stem.endsWith(".enum");
+  }
+  if (category === "dtos") {
+    return stem.endsWith(".dto");
+  }
+  if (category === "abstracts") {
+    return stem.endsWith(".abstract");
+  }
   return folders.some(
     (folder) =>
       folder !== "contracts" && stem.endsWith(`.${folder === "services" ? "service" : folder}`),
@@ -121,7 +146,9 @@ export default defineRule({
     let matchPaths: ReturnType<typeof createPathsMatcher> | undefined;
     let layout: "package" | "app" = "package";
     const checkCandidates = (node: ESTree.Node, specifier: string, typeOnly: boolean) => {
-      if (!libRoot || !sourceRoot) return;
+      if (!libRoot || !sourceRoot) {
+        return;
+      }
       const candidates = specifier.startsWith(".")
         ? [resolve(dirname(context.filename), specifier)]
         : (matchPaths?.(specifier) ?? []);
@@ -130,7 +157,9 @@ export default defineRule({
           existingTarget(context.filename, candidate, layout === "app" ? "app" : "module") ??
           (specifier.startsWith(".") ? candidate : undefined)
         )?.replaceAll("\\", "/");
-        if (!target) continue;
+        if (!target) {
+          continue;
+        }
         const inLib =
           target.startsWith(`${libRoot}/`) ||
           Boolean(sharedLibRoot && target.startsWith(`${sharedLibRoot}/`));
@@ -142,7 +171,9 @@ export default defineRule({
       }
     };
     const check = (node: ESTree.Node, specifier: string, typeOnly = false) => {
-      if (!libRoot || !sourceRoot) return;
+      if (!libRoot || !sourceRoot) {
+        return;
+      }
       if (specifier === "@effex" || specifier.startsWith("@effex/")) {
         context.report({ node, messageId: "libDependency" });
         return;
@@ -198,12 +229,15 @@ export default defineRule({
       }
     };
     const checkRootFile = (program: ESTree.Program, file: string) => {
-      if (!(file.endsWith(".module.ts") || isBarrel(program)))
+      if (!(file.endsWith(".module.ts") || isBarrel(program))) {
         context.report({ node: program, messageId: "layout" });
+      }
     };
     const checkFile = (program: ESTree.Program, parts: string[], app: boolean) => {
       const file = parts.at(-1);
-      if (!file) return;
+      if (!file) {
+        return;
+      }
       if (parts.length === 1) {
         checkRootFile(program, file);
         return;
@@ -213,12 +247,15 @@ export default defineRule({
         parts.length === 2 &&
         parts[0] !== "contracts" &&
         (file.endsWith(".module.ts") || (file === "index.ts" && isBarrel(program)))
-      )
+      ) {
         return;
+      }
       const folders = parts.slice(0, -1);
       const stem = file.replace(/\.[cm]?[jt]sx?$/, "");
       const contracts = folders.indexOf("contracts");
-      if (contracts === folders.length - 1 && file === "index.ts" && isBarrel(program)) return;
+      if (contracts === folders.length - 1 && file === "index.ts" && isBarrel(program)) {
+        return;
+      }
       const category = contracts < 0 ? undefined : folders[contracts + 1];
       const declarations = contracts < 0 ? [] : contractDeclarations(program);
       const hasEnum = declarations.some((declaration) => declaration.type === "TSEnumDeclaration");
@@ -243,7 +280,9 @@ export default defineRule({
         matchPaths = undefined;
         const normalized = context.filename.replaceAll("\\", "/");
         const index = normalized.indexOf("/src/");
-        if (index < 0) return;
+        if (index < 0) {
+          return;
+        }
         const root = normalized.slice(0, index + 4);
         const parts = normalized.slice(index + 5).split("/");
         const options = context.options[0];
@@ -277,7 +316,9 @@ export default defineRule({
         check(node.source, node.source.value, node.importKind === "type");
       },
       ExportNamedDeclaration(node) {
-        if (node.source) check(node.source, node.source.value, node.exportKind === "type");
+        if (node.source) {
+          check(node.source, node.source.value, node.exportKind === "type");
+        }
       },
       ExportAllDeclaration(node) {
         check(node.source, node.source.value, node.exportKind === "type");
@@ -285,7 +326,9 @@ export default defineRule({
       ImportExpression(node) {
         if (node.source.type === "Literal" && typeof node.source.value === "string") {
           check(node.source, node.source.value);
-        } else if (libRoot) context.report({ node, messageId: "libDependency" });
+        } else if (libRoot) {
+          context.report({ node, messageId: "libDependency" });
+        }
       },
       TSImportType(node) {
         check(node.source, node.source.value, true);
@@ -297,7 +340,9 @@ export default defineRule({
             typeof node.arguments[0].value === "string"
           ) {
             check(node.arguments[0], node.arguments[0].value);
-          } else if (libRoot) context.report({ node, messageId: "libDependency" });
+          } else if (libRoot) {
+            context.report({ node, messageId: "libDependency" });
+          }
         }
       },
     };

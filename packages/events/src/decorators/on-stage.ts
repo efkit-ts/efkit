@@ -2,7 +2,9 @@ import { metadata } from "@effex/core/extension";
 import { eventMetadata } from "../metadata/metadata-keys.js";
 
 export function OnStage(stage: string) {
-  if (!stage.trim()) throw new Error("Middleware stages must be nonempty");
+  if (!stage.trim()) {
+    throw new Error("Middleware stages must be nonempty");
+  }
   return <This, Arguments extends never[], Result>(
     target: (this: This, ...arguments_: Arguments) => Result,
     context: ClassMethodDecoratorContext<This, (this: This, ...arguments_: Arguments) => Result>,

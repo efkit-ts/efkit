@@ -56,14 +56,22 @@ function* nativeBindings(
 ): Iterable<RuntimeBinding> {
   for (const token of tokens) {
     const binding = bindings.get(token);
-    if (binding) yield binding;
+    if (binding) {
+      yield binding;
+    }
   }
 }
 
 function serviceToken(token: Token): Token {
-  if (token === ConfigService.key) return ConfigService;
-  if (token === LoggingService.key) return LoggingService;
-  if (token === ModuleContext.key) return ModuleContext;
+  if (token === ConfigService.key) {
+    return ConfigService;
+  }
+  if (token === LoggingService.key) {
+    return LoggingService;
+  }
+  if (token === ModuleContext.key) {
+    return ModuleContext;
+  }
   return token;
 }
 
@@ -71,9 +79,15 @@ function moduleOwner(
   owners: ProviderOwners | undefined,
   root?: ModuleClass,
 ): ModuleClass | undefined {
-  if (typeof owners === "function") return owners;
-  if (owners === undefined) return root;
-  if (owners.size === 1) return owners.values().next().value;
+  if (typeof owners === "function") {
+    return owners;
+  }
+  if (owners === undefined) {
+    return root;
+  }
+  if (owners.size === 1) {
+    return owners.values().next().value;
+  }
   return undefined;
 }
 
@@ -101,11 +115,17 @@ function containerScopes(graph: ModuleGraph) {
   return {
     get(base: EffectDIContainer, owners: ProviderOwners) {
       if (typeof owners === "function") {
-        if (owners === graph.root) return base;
-      } else if (owners.size === 1 && owners.has(graph.root)) return base;
+        if (owners === graph.root) {
+          return base;
+        }
+      } else if (owners.size === 1 && owners.has(graph.root)) {
+        return base;
+      }
       const key = scopeKey(owners, indices);
       const previous = containers.get(key);
-      if (previous) return previous.container;
+      if (previous) {
+        return previous.container;
+      }
       const container = new EffectDIContainer();
       const scopedOwners = typeof owners === "function" ? new Set([owners]) : owners;
       containers.set(key, { container, owners: scopedOwners });
@@ -115,7 +135,9 @@ function containerScopes(graph: ModuleGraph) {
     attach(base: EffectDIContainer, attach: NonNullable<typeof bind>) {
       bind = attach;
       bind(base, new Set([graph.root]));
-      for (const entry of containers.values()) bind(entry.container, entry.owners);
+      for (const entry of containers.values()) {
+        bind(entry.container, entry.owners);
+      }
     },
   };
 }
@@ -126,13 +148,21 @@ function assertProviderAccess(
   binding: RuntimeBinding,
   owners?: ProviderOwners,
 ): void {
-  if (!owners) return;
+  if (!owners) {
+    return;
+  }
   const check = (owner: ModuleClass): void => {
-    if (!canAccessProvider(owner, token, binding.owners, state.graph))
+    if (!canAccessProvider(owner, token, binding.owners, state.graph)) {
       throw new Error(`${owner.name} cannot access provider: ${tokenName(token)}`);
+    }
   };
-  if (typeof owners === "function") check(owners);
-  else for (const owner of owners) check(owner);
+  if (typeof owners === "function") {
+    check(owners);
+  } else {
+    for (const owner of owners) {
+      check(owner);
+    }
+  }
 }
 
 function resolveProvider<T>(
@@ -141,7 +171,9 @@ function resolveProvider<T>(
   token: Token<T>,
   owners?: ProviderOwners,
 ): T {
-  if (state.closed) throw new Error("Module runtime is closed");
+  if (state.closed) {
+    throw new Error("Module runtime is closed");
+  }
   const binding = state.bindings.get(serviceToken(token));
   if (!binding) {
     const visible = layerContext(
@@ -149,8 +181,9 @@ function resolveProvider<T>(
       state.graph,
       typeof owners === "function" ? new Set([owners]) : owners,
     );
-    if (Context.isKey(token) && visible.mapUnsafe.has(token.key))
+    if (Context.isKey(token) && visible.mapUnsafe.has(token.key)) {
       return Context.getUnsafe(visible, token);
+    }
     throw new Error(`Missing provider: ${tokenName(token)}`);
   }
   assertProviderAccess(state, token, binding, owners);
@@ -176,11 +209,15 @@ function scopedDependency(
   value: unknown,
   owners: ProviderOwners,
 ): unknown {
-  if (token === DIContainer && value instanceof EffectDIContainer) return scopes.get(value, owners);
-  if (token === ConfigService || token === ConfigService.key)
+  if (token === DIContainer && value instanceof EffectDIContainer) {
+    return scopes.get(value, owners);
+  }
+  if (token === ConfigService || token === ConfigService.key) {
     return configurationFor(state, owners);
-  if (token === ModuleContext || token === ModuleContext.key)
+  }
+  if (token === ModuleContext || token === ModuleContext.key) {
     return state.modules.forModule(moduleOwner(owners));
+  }
   return value;
 }
 
@@ -189,16 +226,23 @@ function prepareRegistration(
   provider: Provider,
   owners: ReadonlySet<ModuleClass>,
 ) {
-  if (state.closed) throw new Error("Module runtime is closed");
-  if (state.pending.has(provider.token))
+  if (state.closed) {
+    throw new Error("Module runtime is closed");
+  }
+  if (state.pending.has(provider.token)) {
     throw new Error(`Duplicate provider: ${tokenName(provider.token)}`);
-  if (isReadonlyToken(provider.token, state.readonlyTokens))
+  }
+  if (isReadonlyToken(provider.token, state.readonlyTokens)) {
     throw new TypeError(`Application service is read-only: ${tokenName(provider.token)}`);
+  }
   const previous = state.bindings.get(provider.token);
-  if (previous && provider.replace)
-    for (const owner of owners)
-      if (!canAccessProvider(owner, provider.token, previous.owners, state.graph))
+  if (previous && provider.replace) {
+    for (const owner of owners) {
+      if (!canAccessProvider(owner, provider.token, previous.owners, state.graph)) {
         throw new Error(`${owner.name} cannot replace provider: ${tokenName(provider.token)}`);
+      }
+    }
+  }
   const effectiveOwners = previous && provider.replace ? previous.owners : owners;
   const plans = planProviders(
     [
@@ -210,7 +254,9 @@ function prepareRegistration(
     state.graph,
   );
   const plan = plans.find((item) => item.provider === provider);
-  if (!plan) throw new Error("Missing dynamic provider plan");
+  if (!plan) {
+    throw new Error("Missing dynamic provider plan");
+  }
   const key = Context.Service<never, unknown>(`effex/provider/${state.nextKey++}`);
   const done = Deferred.makeUnsafe<void>();
   state.pending.set(provider.token, done);
@@ -268,8 +314,9 @@ function acquireRegistration(
       }
       const value = Context.get(added, key);
       state.context = Context.add(state.context, key, value);
-      if (Context.isKey(plan.provider.token))
+      if (Context.isKey(plan.provider.token)) {
         state.context = Context.add(state.context, plan.provider.token, value);
+      }
       state.keys.set(plan.provider.token, key);
       const binding = {
         provider: plan.provider,
@@ -279,11 +326,17 @@ function acquireRegistration(
       const previous = state.providers.findIndex(
         (entry) => entry.provider.token === plan.provider.token,
       );
-      if (previous === -1) state.providers.push(binding);
-      else state.providers.splice(previous, 1, binding);
+      if (previous === -1) {
+        state.providers.push(binding);
+      } else {
+        state.providers.splice(previous, 1, binding);
+      }
       state.bindings.set(plan.provider.token, binding);
-      if (plan.provider.useLayer) state.layerTokens.add(plan.provider.token);
-      else state.layerTokens.delete(plan.provider.token);
+      if (plan.provider.useLayer) {
+        state.layerTokens.add(plan.provider.token);
+      } else {
+        state.layerTokens.delete(plan.provider.token);
+      }
     }),
   );
 }
@@ -329,7 +382,9 @@ function runtimeServices(
           Effect.gen(function* () {
             const exit = yield* Effect.exit(
               Effect.gen(function* () {
-                for (const pending of active) yield* Deferred.await(pending);
+                for (const pending of active) {
+                  yield* Deferred.await(pending);
+                }
                 yield* Scope.close(state.scope, Exit.void);
               }),
             );
@@ -369,13 +424,15 @@ function runtimeServices(
         context,
         Context.merge(state.modules.forModule(owner).context(), state.logging.context()),
       );
-      for (const [token, binding] of state.bindings)
+      for (const [token, binding] of state.bindings) {
         if (
           Context.isKey(token) &&
           !isReadonlyToken(token, state.readonlyTokens) &&
           canAccessProvider(owner, token, binding.owners, state.graph)
-        )
+        ) {
           context = Context.add(context, token, binding.value);
+        }
+      }
       return context;
     },
   };
@@ -384,7 +441,9 @@ function runtimeServices(
 function attachContainers(state: RuntimeState, scopes: ReturnType<typeof containerScopes>) {
   const key = state.keys.get(DIContainer);
   const container = key ? Context.get(state.context, key) : undefined;
-  if (!(container instanceof EffectDIContainer)) return;
+  if (!(container instanceof EffectDIContainer)) {
+    return;
+  }
   scopes.attach(container, (container, owners) =>
     container.attach({
       resolve: (token) =>
@@ -426,17 +485,21 @@ export function createRuntimeSession(
       );
       providers.push(binding);
       bindings.set(plan.provider.token, binding);
-      if (plan.provider.useLayer) layerTokens.add(plan.provider.token);
+      if (plan.provider.useLayer) {
+        layerTokens.add(plan.provider.token);
+      }
     },
     layerValue(token: Token, owners?: ReadonlySet<ModuleClass>): unknown {
       const context = layerContext(nativeBindings(bindings, layerTokens), definition.graph, owners);
-      if (!Context.isKey(token) || !context.mapUnsafe.has(token.key))
+      if (!Context.isKey(token) || !context.mapUnsafe.has(token.key)) {
         throw new Error(`Missing Layer service: ${tokenName(token)}`);
+      }
       return Context.getUnsafe(context, token);
     },
     scopedDependency(this: void, token: Token, value: unknown, owners: ReadonlySet<ModuleClass>) {
-      if (token === DIContainer && value instanceof EffectDIContainer)
+      if (token === DIContainer && value instanceof EffectDIContainer) {
         return scopes.get(value, owners);
+      }
       if (token === ConfigService || token === ConfigService.key) {
         const owner = moduleOwner(owners);
         return config.forModule(
@@ -444,8 +507,9 @@ export function createRuntimeSession(
           owner ? definition.globals?.has(owner) : false,
         );
       }
-      if (token === ModuleContext || token === ModuleContext.key)
+      if (token === ModuleContext || token === ModuleContext.key) {
         return modules.forModule(moduleOwner(owners));
+      }
       return value;
     },
     contextFor(owners?: ReadonlySet<ModuleClass>) {

@@ -19,15 +19,20 @@ export class DeclarationMetadata extends MetadataRegistry {
       typeof target === "symbol"
         ? this.#symbols.get(target)
         : Object.getOwnPropertyDescriptor(target, this.#key)?.value;
-    if (stored !== undefined && !(stored instanceof DeclarationRecord))
+    if (stored !== undefined && !(stored instanceof DeclarationRecord)) {
       throw new TypeError("Invalid class metadata declaration");
+    }
     let record = stored;
-    while (record && record.revision > revision) record = record.previous;
+    while (record && record.revision > revision) {
+      record = record.previous;
+    }
     return record;
   }
 
   #compiled<T>(key: MetadataKey<T>, target: MetadataTarget): PropertyDescriptor | undefined {
-    if (typeof target === "symbol") return undefined;
+    if (typeof target === "symbol") {
+      return undefined;
+    }
     const descriptor = Object.getOwnPropertyDescriptor(target, key);
     return descriptor && "value" in descriptor && !descriptor.writable && !descriptor.configurable
       ? descriptor
@@ -39,8 +44,11 @@ export class DeclarationMetadata extends MetadataRegistry {
     const registry = previous?.registry.fork() ?? new MetadataRegistry();
     update(registry);
     const record = new DeclarationRecord(this.#revision + 1, registry, previous);
-    if (typeof target === "symbol") this.#symbols.set(target, record);
-    else Object.defineProperty(target, this.#key, { value: record, configurable: true });
+    if (typeof target === "symbol") {
+      this.#symbols.set(target, record);
+    } else {
+      Object.defineProperty(target, this.#key, { value: record, configurable: true });
+    }
     this.#revision = record.revision;
   }
 
@@ -54,7 +62,9 @@ export class DeclarationMetadata extends MetadataRegistry {
 
   #get<T>(key: MetadataKey<T>, target: MetadataTarget, revision: number): T | undefined {
     const registry = this.#record(target, revision)?.registry;
-    if (registry?.has(key, target)) return registry.get(key, target);
+    if (registry?.has(key, target)) {
+      return registry.get(key, target);
+    }
     const value: unknown = this.#compiled(key, target)?.value;
     return value as T | undefined;
   }

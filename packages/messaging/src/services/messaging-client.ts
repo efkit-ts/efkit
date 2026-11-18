@@ -16,11 +16,13 @@ export function messagingClient<T>(
         // @effect-diagnostics-next-line unknownInEffectCatch:off
         Effect.try({
           try: () => {
-            if (typeof message.destination !== "string" || !message.destination.trim())
+            if (typeof message.destination !== "string" || !message.destination.trim()) {
               throw new TypeError("Message destination must be a nonempty string");
+            }
             const value = codec.encode(message.payload);
-            if (value !== null && typeof value !== "string" && !(value instanceof Uint8Array))
+            if (value !== null && typeof value !== "string" && !(value instanceof Uint8Array)) {
               throw new TypeError("Messaging codec must encode text, bytes or null");
+            }
             return value;
           },
           catch: (error) => error,

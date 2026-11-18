@@ -16,20 +16,28 @@ interface PackageInfo {
 
 function packageInfo(filename: string): PackageInfo | undefined {
   const root = filename.replaceAll("\\", "/").split("/src/")[0];
-  if (!root) return;
+  if (!root) {
+    return;
+  }
   let text: string;
   try {
     text = readFileSync(`${root}/package.json`, "utf8");
   } catch (error) {
-    if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") return;
+    if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") {
+      return;
+    }
     throw error;
   }
   const value: unknown = JSON.parse(text);
-  if (!value || typeof value !== "object") throw new Error(`Invalid package manifest: ${root}`);
+  if (!value || typeof value !== "object") {
+    throw new Error(`Invalid package manifest: ${root}`);
+  }
   const dependencies: string[] = [];
   for (const key of ["dependencies", "peerDependencies", "optionalDependencies"]) {
     const record: unknown = Reflect.get(value, key);
-    if (record && typeof record === "object") dependencies.push(...Object.keys(record));
+    if (record && typeof record === "object") {
+      dependencies.push(...Object.keys(record));
+    }
   }
   const name: unknown = Reflect.get(value, "name");
   return { name: typeof name === "string" ? name : undefined, dependencies };
@@ -58,13 +66,24 @@ function isBarrel(program: ESTree.Program): boolean {
 
 function isTypeFile(program: ESTree.Program): boolean {
   return program.body.every((statement) => {
-    if (statement.type === "ImportDeclaration") return statement.importKind === "type";
-    if (statement.type === "TSInterfaceDeclaration" || statement.type === "TSTypeAliasDeclaration")
+    if (statement.type === "ImportDeclaration") {
+      return statement.importKind === "type";
+    }
+    if (
+      statement.type === "TSInterfaceDeclaration" ||
+      statement.type === "TSTypeAliasDeclaration"
+    ) {
       return true;
-    if (statement.type === "ExportAllDeclaration") return statement.exportKind === "type";
-    if (statement.type === "ExportDefaultDeclaration")
+    }
+    if (statement.type === "ExportAllDeclaration") {
+      return statement.exportKind === "type";
+    }
+    if (statement.type === "ExportDefaultDeclaration") {
       return statement.declaration.type === "TSInterfaceDeclaration";
-    if (statement.type !== "ExportNamedDeclaration") return false;
+    }
+    if (statement.type !== "ExportNamedDeclaration") {
+      return false;
+    }
     return (
       statement.exportKind === "type" ||
       statement.declaration?.type === "TSInterfaceDeclaration" ||
@@ -74,8 +93,12 @@ function isTypeFile(program: ESTree.Program): boolean {
 }
 
 function isData(value: unknown): boolean {
-  if (!value || typeof value !== "object") return true;
-  if (Array.isArray(value)) return value.every(isData);
+  if (!value || typeof value !== "object") {
+    return true;
+  }
+  if (Array.isArray(value)) {
+    return value.every(isData);
+  }
   const type: unknown = Reflect.get(value, "type");
   if (
     type === "CallExpression" ||
@@ -89,8 +112,9 @@ function isData(value: unknown): boolean {
     type === "ImportExpression" ||
     type === "TaggedTemplateExpression" ||
     type === "Decorator"
-  )
+  ) {
     return false;
+  }
   return Object.entries(value).every(([key, child]) =>
     key === "parent" || key === "loc" || key === "range" ? true : isData(child),
   );
@@ -98,28 +122,33 @@ function isData(value: unknown): boolean {
 
 function isContractFile(program: ESTree.Program): boolean {
   return program.body.every((statement) => {
-    if (statement.type === "ImportDeclaration")
+    if (statement.type === "ImportDeclaration") {
       return statement.importKind === "type" || statement.source.value.startsWith(".");
-    if (statement.type === "ExportAllDeclaration")
+    }
+    if (statement.type === "ExportAllDeclaration") {
       return statement.exportKind === "type" || statement.source.value.startsWith(".");
+    }
     const declaration =
       statement.type === "ExportNamedDeclaration" ? statement.declaration : statement;
-    if (!declaration)
+    if (!declaration) {
       return (
         statement.type === "ExportNamedDeclaration" &&
         (statement.exportKind === "type" ||
           !statement.source ||
           statement.source.value.startsWith("."))
       );
+    }
     if (
       declaration.type === "TSInterfaceDeclaration" ||
       declaration.type === "TSTypeAliasDeclaration" ||
       declaration.type === "TSEnumDeclaration"
-    )
+    ) {
       return isData(declaration);
-    if (declaration.type === "VariableDeclaration")
+    }
+    if (declaration.type === "VariableDeclaration") {
       return declaration.kind === "const" && isData(declaration);
-    if (declaration.type === "ClassDeclaration" && Reflect.get(declaration, "abstract") === true)
+    }
+    if (declaration.type === "ClassDeclaration" && Reflect.get(declaration, "abstract") === true) {
       return (
         !declaration.superClass &&
         isData(declaration) &&
@@ -129,6 +158,7 @@ function isContractFile(program: ESTree.Program): boolean {
             member.type === "TSAbstractPropertyDefinition",
         )
       );
+    }
     return false;
   });
 }
@@ -142,10 +172,15 @@ function validLocation(
     (layout === "app" && Boolean(location?.module)) ||
     (location?.layer &&
       (layout === "module" || location.layer === "lib" || location.layer === "infrastructure"));
-  if (validLayer || location?.shared) return true;
-  if (layout === "app" && (location?.path === "app.ts" || location?.path === "main.ts"))
+  if (validLayer || location?.shared) {
     return true;
-  if (!location) return false;
+  }
+  if (layout === "app" && (location?.path === "app.ts" || location?.path === "main.ts")) {
+    return true;
+  }
+  if (!location) {
+    return false;
+  }
   const rootFile = !location.path.includes("/");
   const moduleIndex =
     location.module &&
@@ -196,18 +231,28 @@ export default defineRule({
       specifier: string,
       dependency: Parameters<typeof checkDependency>[0],
     ) => {
-      if (!matchPaths) return;
+      if (!matchPaths) {
+        return;
+      }
       const source = locate(context.filename, layout);
       for (const candidate of matchPaths(specifier)) {
-        if (locate(candidate, layout)?.root !== source?.root) continue;
+        if (locate(candidate, layout)?.root !== source?.root) {
+          continue;
+        }
         const mapped = existingTarget(context.filename, candidate, layout);
-        if (!mapped) continue;
+        if (!mapped) {
+          continue;
+        }
         const violation = checkDependency({ ...dependency, target: mapped });
-        if (violation) return violation;
+        if (violation) {
+          return violation;
+        }
       }
     };
     const check = (node: ESTree.Node, specifier: string) => {
-      if (!active) return;
+      if (!active) {
+        return;
+      }
       const target = specifier.startsWith(".")
         ? resolve(dirname(context.filename), specifier)
         : undefined;
@@ -223,26 +268,33 @@ export default defineRule({
       let violation;
       if (target && layout === "app") {
         const resolved = existingTarget(context.filename, target, layout);
-        if (resolved) violation = checkDependency({ ...dependency, target: resolved });
+        if (resolved) {
+          violation = checkDependency({ ...dependency, target: resolved });
+        }
       }
       if (!target && matchPaths && !specifier.startsWith("node:")) {
         violation = mappedViolation(specifier, dependency);
       }
       violation ??= checkDependency({ ...dependency, ...(target ? { target } : {}) });
-      if (violation)
+      if (violation) {
         context.report({
           node,
           messageId: violation.messageId,
           data: { reason: violation.reason },
         });
+      }
     };
     const expression = (node: ESTree.Node) => {
-      if (!active) return;
+      if (!active) {
+        return;
+      }
       if (node.type === "Literal" && typeof node.value === "string") {
         check(node, node.value);
       } else if (node.type === "TemplateLiteral" && node.expressions.length === 0) {
         const value = node.quasis[0]?.value.cooked;
-        if (value !== undefined && value !== null) check(node, value);
+        if (value !== undefined && value !== null) {
+          check(node, value);
+        }
       } else {
         context.report({ node, messageId: "dynamic" });
       }
@@ -251,7 +303,9 @@ export default defineRule({
       Program(program) {
         const filename = context.filename.replaceAll("\\", "/");
         active = filename.includes("/src/");
-        if (!active) return;
+        if (!active) {
+          return;
+        }
         manifest = packageInfo(filename);
         const options = context.options[0];
         const object =
@@ -275,7 +329,9 @@ export default defineRule({
         check(node.source, node.source.value);
       },
       ExportNamedDeclaration(node) {
-        if (node.source) check(node.source, node.source.value);
+        if (node.source) {
+          check(node.source, node.source.value);
+        }
       },
       ExportAllDeclaration(node) {
         check(node.source, node.source.value);
@@ -296,8 +352,9 @@ export default defineRule({
         }
       },
       TSImportEqualsDeclaration(node) {
-        if (node.moduleReference.type === "TSExternalModuleReference")
+        if (node.moduleReference.type === "TSExternalModuleReference") {
           expression(node.moduleReference.expression);
+        }
       },
     };
   },

@@ -14,7 +14,9 @@ export class GreetCommand extends Command {
 
   *execute() {
     const name = this.config.app.recipient;
-    if (typeof name !== "string" || !name.trim()) throw new InvalidGreetingName();
+    if (typeof name !== "string" || !name.trim()) {
+      throw new InvalidGreetingName();
+    }
     yield* Effect.logInfo(this.greetings.execute(name));
   }
 }

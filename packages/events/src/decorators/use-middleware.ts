@@ -27,7 +27,8 @@ export function UseMiddleware<C extends MiddlewareClass>(
 export function UseMiddleware(...entries: unknown[]): (target: Target) => void {
   const registrations = middlewareRegistrations(entries);
   return (target: Target): void => {
-    for (const registration of [...registrations].reverse())
+    for (const registration of [...registrations].reverse()) {
       metadata.add(eventMetadata.attached, target, registration, true);
+    }
   };
 }

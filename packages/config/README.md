@@ -49,6 +49,8 @@ export default defineConfig({
 - `/oxlint/tooling`: code-type folders for Node tooling.
 - `/oxlint/base`: common strict rules without a package-role policy.
 
+All profiles require braces around control-flow bodies, including single statements.
+
 The package owns and resolves `@effex/oxlint-plugin`, so consumers do not need to
 guess a plugin path under their own `node_modules`. Ignore patterns remain in
 the consumer configuration because they are relative to that configuration.

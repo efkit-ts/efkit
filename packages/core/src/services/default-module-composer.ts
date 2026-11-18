@@ -14,7 +14,37 @@ import { References } from "effect";
 import { isReadonlyToken } from "../providers/is-readonly-token.js";
 import { canAccessLayerService } from "../providers/can-access-layer-service.js";
 import type { MetadataReader } from "./metadata-registry.js";
-import type { ModuleClass, ModuleComposer, ModuleDefinition, Provider } from "../types/core.js";
+import type {
+  ModuleClass,
+  ModuleComposer,
+  ModuleDefinition,
+  ModuleGraph,
+  Provider,
+  ProviderPlan,
+  Token,
+} from "../types/core.js";
+
+function validateApplicationDependencies(
+  declarations: readonly { readonly owner: ModuleClass; readonly inject?: readonly Token[] }[],
+  plans: readonly ProviderPlan[],
+  graph: ModuleGraph,
+) {
+  const indexed = new Map(plans.map((plan) => [plan.provider.token, plan]));
+  for (const declaration of declarations) {
+    for (const token of declaration.inject ?? []) {
+      const dependency = indexed.get(token);
+      if (!dependency) {
+        if (canAccessLayerService(token, new Set([declaration.owner]), plans, graph)) {
+          continue;
+        }
+        throw new Error(`Missing provider: ${tokenName(token)}`);
+      }
+      if (!canAccessProvider(declaration.owner, token, dependency.owners, graph)) {
+        throw new Error(`${declaration.owner.name} cannot access provider: ${tokenName(token)}`);
+      }
+    }
+  }
+}
 
 export class DefaultModuleComposer implements ModuleComposer {
   constructor(private readonly lifecycle: LifecycleRunner) {}
@@ -52,26 +82,24 @@ export class DefaultModuleComposer implements ModuleComposer {
       { token: References.CurrentLoggers, useEffect: () => References.CurrentLoggers },
     ];
     const indexedDefaults = new Map(defaults.map((provider) => [provider.token, provider]));
-    for (const provider of defaultProviders) indexedDefaults.set(provider.token, provider);
+    for (const provider of defaultProviders) {
+      indexedDefaults.set(provider.token, provider);
+    }
     const readonlyTokens = new Set(indexedDefaults.keys());
-    for (const { provider } of providers)
-      if (isReadonlyToken(provider.token, readonlyTokens))
+    for (const { provider } of providers) {
+      if (isReadonlyToken(provider.token, readonlyTokens)) {
         throw new TypeError(`Application service is read-only: ${tokenName(provider.token)}`);
+      }
+    }
     const plans = planProviders(
       [...Array.from(indexedDefaults.values(), (provider) => ({ provider })), ...providers],
       graph,
     );
-    const indexed = new Map(plans.map((plan) => [plan.provider.token, plan]));
-    for (const declaration of [...configuration.applicationLayers, ...configuration.executions])
-      for (const token of declaration.inject ?? []) {
-        const dependency = indexed.get(token);
-        if (!dependency) {
-          if (canAccessLayerService(token, new Set([declaration.owner]), plans, graph)) continue;
-          throw new Error(`Missing provider: ${tokenName(token)}`);
-        }
-        if (!canAccessProvider(declaration.owner, token, dependency.owners, graph))
-          throw new Error(`${declaration.owner.name} cannot access provider: ${tokenName(token)}`);
-      }
+    validateApplicationDependencies(
+      [...configuration.applicationLayers, ...configuration.executions],
+      plans,
+      graph,
+    );
     return { graph, providers: plans, readonlyTokens, ...configuration };
   }
 }

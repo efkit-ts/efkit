@@ -19,9 +19,15 @@ export class HttpPayloadMiddleware {
         header?: unknown;
         body?: unknown;
       } = {};
-      if (options.path) payload.path = yield* decode(options.path)(path);
-      if (options.query) payload.query = yield* decode(options.query)(query);
-      if (options.header) payload.header = yield* decode(options.header)(context.request.headers);
+      if (options.path) {
+        payload.path = yield* decode(options.path)(path);
+      }
+      if (options.query) {
+        payload.query = yield* decode(options.query)(query);
+      }
+      if (options.header) {
+        payload.header = yield* decode(options.header)(context.request.headers);
+      }
       if (options.body) {
         const model = bodySchema(options.body).model;
         payload.body = yield* decode(model)(yield* readBody(context, options.body));

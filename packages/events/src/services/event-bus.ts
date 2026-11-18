@@ -75,13 +75,19 @@ export class EventBus {
   }
 
   #select(value: unknown, handlers?: readonly HandlerClass[]): EventKey {
-    if (this.#closed) throw new Error("EventBus is shut down");
+    if (this.#closed) {
+      throw new Error("EventBus is shut down");
+    }
     let selected = handlers === undefined ? this.#classEvent(value) : undefined;
     const candidates = handlers === undefined ? this.matchers.keys() : new Set(handlers);
     for (const handler of candidates) {
       const entry = this.matchers.get(handler);
-      if (!entry || !matchesEvent(entry.matcher, value)) continue;
-      if (selected) throw new Error("Multiple handlers match the event");
+      if (!entry || !matchesEvent(entry.matcher, value)) {
+        continue;
+      }
+      if (selected) {
+        throw new Error("Multiple handlers match the event");
+      }
       selected = entry.event;
     }
     if (!selected) {
@@ -94,7 +100,9 @@ export class EventBus {
   }
 
   #classEvent(value: unknown): EventKey | undefined {
-    if (value === null || typeof value !== "object") return undefined;
+    if (value === null || typeof value !== "object") {
+      return undefined;
+    }
     const constructor: unknown = value.constructor;
     return typeof constructor === "function" && this.routes.has(constructor)
       ? constructor
@@ -112,10 +120,14 @@ export class EventBus {
           // @effect-diagnostics-next-line unknownInEffectCatch:off
           Effect.try({
             try: () => {
-              if (this.#closed) throw new Error("EventBus is shut down");
+              if (this.#closed) {
+                throw new Error("EventBus is shut down");
+              }
               const route = this.routes.get(event);
               const name = eventName(event);
-              if (!route) throw new Error(`No handler registered for ${name}`);
+              if (!route) {
+                throw new Error(`No handler registered for ${name}`);
+              }
               const metadata: EventMetadata = Object.freeze({
                 invocationId: SecureRandom.uuidV4Unsafe(),
                 correlationId: options?.correlationId,

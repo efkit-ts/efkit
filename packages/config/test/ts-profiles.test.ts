@@ -31,7 +31,9 @@ async function diagnostics(profile: string, source: string): Promise<string> {
     using api = new API({ cwd: directory });
     const config = join(directory, "tsconfig.json");
     const project = api.createSnapshot({ openProjects: [config] }).getConfiguredProject(config);
-    if (!project) throw new Error("Cannot open consumer configuration");
+    if (!project) {
+      throw new Error("Cannot open consumer configuration");
+    }
     return formatDiagnostics(
       project.program.getSemanticDiagnostics(join(directory, "index.ts")),
       api,

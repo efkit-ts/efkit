@@ -9,19 +9,24 @@ function collectImports(root: ModuleClass, metadata: MetadataReader) {
   const positions = new Map<ModuleClass, number>();
   const visited = new Set<ModuleClass>();
   function visit(module: ModuleClass): void {
-    if (!metadata.has(coreMetadata.module, module))
+    if (!metadata.has(coreMetadata.module, module)) {
       throw new TypeError(`${module.name} must be marked with @Module()`);
+    }
     const cycle = positions.get(module);
-    if (cycle !== undefined)
+    if (cycle !== undefined) {
       throw new Error(
         `Module cycle: ${[...visiting.slice(cycle), module].map((item) => item.name).join(" -> ")}`,
       );
-    if (visited.has(module)) return;
+    }
+    if (visited.has(module)) {
+      return;
+    }
     positions.set(module, visiting.length);
     visiting.push(module);
     for (const use of metadata.get(coreMetadata.imports, module) ?? []) {
-      if (use.visibility?.global && module !== root)
+      if (use.visibility?.global && module !== root) {
         throw new Error("Global modules must be imported by the application root");
+      }
       uses.push({ owner: module, ...use });
       visit(use.module);
     }
@@ -51,7 +56,9 @@ function indexImports(uses: readonly ModuleUse[]) {
       siblings.push(use.module);
       shared.set(use.owner, siblings);
     }
-    if (use.visibility?.global) globals.push(use.module);
+    if (use.visibility?.global) {
+      globals.push(use.module);
+    }
   }
   return { imports, parents, shared, globals };
 }
@@ -60,13 +67,24 @@ function moduleVisibility(modules: readonly ModuleClass[], index: ReturnType<typ
   const inherited = new Map<ModuleClass, Set<ModuleClass>>();
   function inheritedFor(module: ModuleClass): Set<ModuleClass> {
     const previous = inherited.get(module);
-    if (previous) return previous;
+    if (previous) {
+      return previous;
+    }
     let result: Set<ModuleClass> | undefined;
     for (const { owner } of index.parents.get(module) ?? []) {
       const path = new Set([...inheritedFor(owner), ...(index.shared.get(owner) ?? [])]);
-      if (!result) result = path;
-      else for (const item of result) if (!path.has(item)) result.delete(item);
-      if (result.size === 0) break;
+      if (!result) {
+        result = path;
+      } else {
+        for (const item of result) {
+          if (!path.has(item)) {
+            result.delete(item);
+          }
+        }
+      }
+      if (result.size === 0) {
+        break;
+      }
     }
     result ??= new Set<ModuleClass>();
     inherited.set(module, result);
@@ -92,8 +110,9 @@ function moduleRequirements(modules: readonly ModuleClass[], metadata: MetadataR
   for (const module of modules) {
     const declared = metadata.get(coreMetadata.module, module)?.deps ?? [];
     const deps = typeof declared === "function" ? declared() : declared;
-    if (!Array.isArray(deps) || deps.some((dependency) => typeof dependency !== "function"))
+    if (!Array.isArray(deps) || deps.some((dependency) => typeof dependency !== "function")) {
       throw new TypeError(`${module.name} module dependencies must be classes`);
+    }
     requirements.set(module, deps);
   }
   return requirements;
@@ -110,16 +129,24 @@ function orderModules(
   const visited = new Set<ModuleClass>();
   function visit(module: ModuleClass): void {
     const cycle = positions.get(module);
-    if (cycle !== undefined)
+    if (cycle !== undefined) {
       throw new Error(
         `Module cycle: ${[...visiting.slice(cycle), module].map((item) => item.name).join(" -> ")}`,
       );
-    if (visited.has(module)) return;
+    }
+    if (visited.has(module)) {
+      return;
+    }
     positions.set(module, visiting.length);
     visiting.push(module);
-    for (const use of imports.get(module) ?? []) visit(use.module);
-    for (const dependency of requirements.get(module) ?? [])
-      if (requirements.has(dependency)) visit(dependency);
+    for (const use of imports.get(module) ?? []) {
+      visit(use.module);
+    }
+    for (const dependency of requirements.get(module) ?? []) {
+      if (requirements.has(dependency)) {
+        visit(dependency);
+      }
+    }
     visiting.pop();
     positions.delete(module);
     visited.add(module);
@@ -132,15 +159,19 @@ function orderModules(
 export function createModuleGraph(root: ModuleClass, metadata: MetadataReader) {
   const { modules, uses } = collectImports(root, metadata);
   const index = indexImports(uses);
-  for (const module of modules)
-    if (metadata.get(coreMetadata.module, module)?.scope === "global") index.globals.push(module);
+  for (const module of modules) {
+    if (metadata.get(coreMetadata.module, module)?.visibility === "global") {
+      index.globals.push(module);
+    }
+  }
   const visible = moduleVisibility(modules, index);
   const requirements = moduleRequirements(modules, metadata);
   const ordered = orderModules(root, index.imports, requirements);
   for (const [module, dependencies] of requirements) {
     for (const dependency of dependencies) {
-      if (!visible.get(module)?.has(dependency))
+      if (!visible.get(module)?.has(dependency)) {
         throw new Error(`${module.name} requires inaccessible module: ${dependency.name}`);
+      }
     }
   }
   const grants = new Map<ModuleClass, Set<Token>>();
@@ -153,10 +184,11 @@ export function createModuleGraph(root: ModuleClass, metadata: MetadataReader) {
     grants,
   });
   const configuration = new Map<ModuleClass, unknown[]>();
-  for (const [module, registrations] of index.parents)
+  for (const [module, registrations] of index.parents) {
     configuration.set(
       module,
       registrations.map((use) => use.options),
     );
+  }
   return { graph, grants, configuration };
 }

@@ -2,7 +2,7 @@ import {
   ApplicationConfig,
   Module,
   ConfigService,
-  UseProvider,
+  UseLayer,
   createToken,
   moduleLayer,
 } from "@effex/core";
@@ -48,7 +48,7 @@ describe("generic Effect logger modules", () => {
     const Resource = createToken<string>("resource");
     @Module()
     @UseLogger(logger)
-    @UseProvider({
+    @UseLayer({
       token: Resource,
       useEffect: () =>
         Effect.acquireRelease(Effect.as(Effect.logInfo("acquire"), "resource"), () =>
@@ -106,7 +106,7 @@ describe("generic Effect logger modules", () => {
     const Resource = createToken<string>("resource");
     @Module()
     @UseLogger(Logger.make(({ message }) => messages.push(message)))
-    @UseProvider(Resource, "ready")
+    @UseLayer(Resource, "ready")
     class Root {}
     await Effect.runPromise(
       Effect.scoped(createModuleApplication(Root, { config: { logger: { level: "Debug" } } })),
@@ -119,7 +119,7 @@ describe("generic Effect logger modules", () => {
     const messages: string[] = [];
     const Sink = createToken<{ write(message: string): void }>("sink");
     @Module()
-    @UseProvider(Sink, { write: (message: string) => messages.push(message) })
+    @UseLayer(Sink, { write: (message: string) => messages.push(message) })
     @UseLogger({
       inject: [Sink, ConfigService],
       useFactory: (sink: { write(message: string): void }, config: ConfigService) =>
@@ -194,7 +194,7 @@ describe("generic Effect logger modules", () => {
     const Resource = createToken<string>("unrelated");
     const Missing = createToken<string>("missing");
     @Module()
-    @UseProvider({
+    @UseLayer({
       token: Resource,
       useFactory: () => {
         acquired = true;

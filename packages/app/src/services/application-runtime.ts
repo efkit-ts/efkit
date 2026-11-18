@@ -63,8 +63,9 @@ export class ApplicationRuntime implements Application {
 
   provide<A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> {
     return Effect.suspend(() => {
-      if (this.#state !== "running" || !this.#services)
+      if (this.#state !== "running" || !this.#services) {
         return Effect.die(new Error("Application is not running"));
+      }
       const context = this.#services.contextFor?.(this.root);
       return context ? effect.pipe(Effect.provideContext(context)) : effect;
     });
@@ -72,14 +73,17 @@ export class ApplicationRuntime implements Application {
 
   executeEffect(): Effect.Effect<void, unknown> {
     return Effect.gen({ self: this }, function* () {
-      if (this.#state !== "running" || !this.#services)
+      if (this.#state !== "running" || !this.#services) {
         // @effect-diagnostics-next-line globalErrorInEffectFailure:off
         return yield* Effect.fail(new Error("Application is not running"));
+      }
       const run = Effect.gen({ self: this }, function* () {
         for (const execution of this.#definition?.executions ?? []) {
           const services = this.#services;
-          // @effect-diagnostics-next-line globalErrorInEffectFailure:off
-          if (!services) return yield* Effect.fail(new Error("Application is not running"));
+          if (!services) {
+            // @effect-diagnostics-next-line globalErrorInEffectFailure:off
+            return yield* Effect.fail(new Error("Application is not running"));
+          }
           const effect = this.runtime.lifecycle.runEffect({
             name: "application",
             context: (store) => this.#context(store),
@@ -111,9 +115,10 @@ export class ApplicationRuntime implements Application {
 
   startEffect(): Effect.Effect<void, unknown> {
     return Effect.suspend(() => {
-      if (this.#state !== "created")
+      if (this.#state !== "created") {
         // @effect-diagnostics-next-line globalErrorInEffectFailure:off
         return Effect.fail(new Error("Application cannot be restarted"));
+      }
       this.#state = "starting";
       return Effect.uninterruptibleMask((restore) =>
         Effect.gen({ self: this }, function* () {
@@ -142,7 +147,7 @@ export class ApplicationRuntime implements Application {
             );
           }
           const cleanup = yield* Effect.exit(this.#cleanup("failed", exit.cause));
-          if (Exit.isFailure(report) || Exit.isFailure(cleanup))
+          if (Exit.isFailure(report) || Exit.isFailure(cleanup)) {
             return yield* Effect.fail(
               new AggregateError(
                 [
@@ -155,6 +160,7 @@ export class ApplicationRuntime implements Application {
                   : "Application startup and cleanup failed",
               ),
             );
+          }
           return yield* Effect.failCause(exit.cause);
         }),
       );
@@ -171,7 +177,9 @@ export class ApplicationRuntime implements Application {
       const shuttingDown = hook === "stop" || hook === "drain";
       const ordered = shuttingDown ? [...modules].reverse() : modules;
       for (const module of ordered) {
-        if (shuttingDown && !this.#initialized.has(module)) continue;
+        if (shuttingDown && !this.#initialized.has(module)) {
+          continue;
+        }
         yield* this.#runModuleHook(module, hook, context, failures);
       }
     });
@@ -213,14 +221,17 @@ export class ApplicationRuntime implements Application {
         failures.push(Cause.squash(exit.cause));
         return;
       }
-      if (!Cause.hasInterruptsOnly(exit.cause))
+      if (!Cause.hasInterruptsOnly(exit.cause)) {
         this.#startupFailureModule = { module: module.name, hook: methodName };
+      }
       return yield* Effect.failCause(exit.cause);
     });
   }
 
   #markInitialized(hook: Hook, module: ModuleClass): void {
-    if (hook === "init") this.#initialized.add(module);
+    if (hook === "init") {
+      this.#initialized.add(module);
+    }
   }
 
   #scopedContext(context: ApplicationHookContext, module: ModuleClass): ApplicationHookContext {
@@ -233,7 +244,9 @@ export class ApplicationRuntime implements Application {
         context.result = value;
       },
       get: <T>(token: Token<T>): T => {
-        if (!this.#services) throw new Error("Application services are not initialized");
+        if (!this.#services) {
+          throw new Error("Application services are not initialized");
+        }
         return this.#services.getFor(module, token);
       },
     };
@@ -248,8 +261,9 @@ export class ApplicationRuntime implements Application {
   ): Effect.Effect<void, unknown> {
     return Effect.asVoid(
       invoke((): unknown => {
-        if (typeof method !== "function")
-          throw new Error(`${module.name}.${hook} must be a method`);
+        if (typeof method !== "function") {
+          throw new TypeError(`${module.name}.${hook} must be a method`);
+        }
         return Reflect.apply(method, instance, [context]);
       }),
     );
@@ -264,7 +278,9 @@ export class ApplicationRuntime implements Application {
         return config();
       },
       get: <T>(token: Token<T>): T => {
-        if (!this.#services) throw new Error("Application services are not initialized");
+        if (!this.#services) {
+          throw new Error("Application services are not initialized");
+        }
         return this.#services.get(token);
       },
     };
@@ -299,9 +315,10 @@ export class ApplicationRuntime implements Application {
               (context) =>
                 Effect.gen({ self: this }, function* () {
                   const definition = this.#definition;
-                  if (!definition)
+                  if (!definition) {
                     // @effect-diagnostics-next-line globalErrorInEffectFailure:off
                     return yield* Effect.fail(new Error("Application is not configured"));
+                  }
                   this.#services = yield* this.runtime.resources.openEffect
                     ? this.runtime.resources.openEffect(definition, this.#scope)
                     : // @effect-diagnostics-next-line unknownInEffectCatch:off
@@ -335,7 +352,9 @@ export class ApplicationRuntime implements Application {
 
   shutdownEffect(): Effect.Effect<void, unknown> {
     return Effect.suspend(() => {
-      if (this.#state === "stopped") return Effect.void;
+      if (this.#state === "stopped") {
+        return Effect.void;
+      }
       if (this.#state === "created" || this.#state === "failed") {
         this.#state = "stopped";
         return Scope.close(this.#scope, Exit.void);
@@ -362,7 +381,9 @@ export class ApplicationRuntime implements Application {
                 () =>
                   Effect.flatMap(Effect.exit(this.#background.close(reported)), (exit) =>
                     Effect.sync(() => {
-                      if (Exit.isFailure(exit)) failures.push(Cause.squash(exit.cause));
+                      if (Exit.isFailure(exit)) {
+                        failures.push(Cause.squash(exit.cause));
+                      }
                     }),
                   ),
                 (context) => this.#hooks("stop", context, failures),
@@ -388,7 +409,9 @@ export class ApplicationRuntime implements Application {
                       });
                     }
                     const exit = yield* Effect.exit(close);
-                    if (Exit.isFailure(exit)) failures.push(Cause.squash(exit.cause));
+                    if (Exit.isFailure(exit)) {
+                      failures.push(Cause.squash(exit.cause));
+                    }
                   }),
               ],
             },
@@ -397,9 +420,12 @@ export class ApplicationRuntime implements Application {
               hooks: [
                 () => {
                   this.#state = state;
-                  if (failures.length === 1) throw failures[0];
-                  if (failures.length)
+                  if (failures.length === 1) {
+                    throw failures[0];
+                  }
+                  if (failures.length) {
                     throw new AggregateError(failures, "Application shutdown failed");
+                  }
                 },
               ],
             },

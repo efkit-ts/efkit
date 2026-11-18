@@ -19,8 +19,9 @@ export function createProgram(
   program: Effect.Effect<unknown, unknown, unknown>,
   services?: Layer.Layer<unknown, unknown, unknown>,
 ): Effect.Effect<unknown, unknown, unknown> {
-  if (services !== undefined && !Layer.isLayer(services))
+  if (services !== undefined && !Layer.isLayer(services)) {
     throw new TypeError("Native applications require an Effect program and a Layer");
+  }
   return Effect.scoped(
     Effect.gen(function* () {
       const environment = yield* Effect.context<never>();
@@ -34,7 +35,9 @@ export function createProgram(
       });
       return yield* (services ? Effect.provide(application, services) : application).pipe(
         Effect.onError((cause) => {
-          if (Cause.hasInterruptsOnly(cause)) return Effect.void;
+          if (Cause.hasInterruptsOnly(cause)) {
+            return Effect.void;
+          }
           const info = Context.getOrUndefined(Cause.annotations(cause), CurrentLifecycle);
           return Effect.logError("Application failed").pipe(
             Effect.provideContext(root.context()),

@@ -14,8 +14,12 @@ export function traceEffect<A, E, R>(
     return Effect.flatMap(Effect.exit(span), (spanExit) => {
       if (Exit.isFailure(spanExit)) {
         const defect = Cause.findDefect(spanExit.cause);
-        if (Result.isSuccess(defect)) return Effect.die(defect.success);
-        if (!outcome || Exit.isSuccess(outcome)) return Effect.die(Cause.squash(spanExit.cause));
+        if (Result.isSuccess(defect)) {
+          return Effect.die(defect.success);
+        }
+        if (!outcome || Exit.isSuccess(outcome)) {
+          return Effect.die(Cause.squash(spanExit.cause));
+        }
       }
       if (!outcome) {
         return Effect.die(new Error("Traced operation did not run"));

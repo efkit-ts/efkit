@@ -9,9 +9,13 @@ function failWithCors(
   request: HttpServerRequest.HttpServerRequest,
   cors?: HttpCorsOptions,
 ) {
-  if (!cors) return Effect.fail(error);
+  if (!cors) {
+    return Effect.fail(error);
+  }
   const applyCors = HttpMiddleware.cors(cors);
-  if (request.method !== "OPTIONS") return applyCors(Effect.fail(error));
+  if (request.method !== "OPTIONS") {
+    return applyCors(Effect.fail(error));
+  }
   return Effect.gen(function* () {
     const preflight = yield* applyCors(Effect.succeed(HttpServerResponse.empty()));
     yield* HttpEffect.appendPreResponseHandler((_, response) =>
@@ -35,12 +39,13 @@ export function rateLimit(
   return Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest;
     const peer = Option.getOrUndefined(request.peerAddress);
-    if (!peer)
+    if (!peer) {
       return yield* failWithCors(
         new Error("HTTP rate limit requires a peer address"),
         request,
         cors,
       );
+    }
     const result = yield* Effect.result(
       Effect.interruptible(
         limiter.consume({
@@ -53,8 +58,9 @@ export function rateLimit(
     );
     if (result._tag === "Failure") {
       const error = result.failure;
-      if (error.reason._tag !== "RateLimitExceeded")
+      if (error.reason._tag !== "RateLimitExceeded") {
         return yield* failWithCors(error, request, cors);
+      }
       const retryMs = Duration.toMillis(error.reason.retryAfter);
       const now = yield* Effect.clockWith((clock) =>
         Effect.sync(() => clock.currentTimeMillisUnsafe()),
@@ -69,7 +75,9 @@ export function rateLimit(
           "x-ratelimit-reset": String(Math.ceil((now + retryMs) / 1000)),
         },
       });
-      if (!applyCors) return response;
+      if (!applyCors) {
+        return response;
+      }
       const withCors = yield* applyCors(Effect.succeed(response));
       return request.method === "OPTIONS"
         ? HttpServerResponse.setHeaders(response, withCors.headers)

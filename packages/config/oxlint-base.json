@@ -1,6 +1,7 @@
 {
   "categories": { "correctness": "error" },
   "rules": {
+    "curly": ["error", "all"],
     "effex/one-export-per-file": ["error", { "allowBarrelFiles": true }]
   }
 }

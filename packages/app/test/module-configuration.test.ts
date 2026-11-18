@@ -7,7 +7,7 @@ import {
   Module,
   ModuleContext,
   UseModule,
-  UseProvider,
+  UseLayer,
 } from "@effex/core";
 import { LifecycleRunner } from "@effex/core/contracts";
 import { Effect, Logger, References } from "effect";
@@ -62,9 +62,11 @@ describe("module registration and fixed app services", () => {
     @Module()
     class Single {
       init(context: ApplicationContext) {
-        for (const uses of context.get(ModuleContext).getRegistrationScopes().values())
-          if (uses.length > 1)
+        for (const uses of context.get(ModuleContext).getRegistrationScopes().values()) {
+          if (uses.length > 1) {
             throw new Error("Single is registered more than once in an importing scope");
+          }
+        }
       }
     }
     @Module()
@@ -79,9 +81,12 @@ describe("module registration and fixed app services", () => {
     class ApplicationSingleton {
       init(context: ApplicationContext) {
         const module = context.get(ModuleContext);
-        for (const uses of module.getRegistrationScopes().values()) expect(uses).toHaveLength(1);
-        if (module.getRegistrations().length > 1)
+        for (const uses of module.getRegistrationScopes().values()) {
+          expect(uses).toHaveLength(1);
+        }
+        if (module.getRegistrations().length > 1) {
           throw new Error("Only one registration is supported in this application");
+        }
       }
     }
     @Module()
@@ -101,7 +106,7 @@ describe("module registration and fixed app services", () => {
 
   it("keeps global module config equal to the caller settings without promoting options", async () => {
     const seen: unknown[] = [];
-    @Module({ scope: "global" })
+    @Module({ visibility: "global" })
     class Global {
       static configure(_options: readonly { own: string }[]) {
         return {};
@@ -129,7 +134,7 @@ describe("module registration and fixed app services", () => {
     References.CurrentLoggers,
   ])("rejects static and dynamic replacement of fixed app service %s", async (token) => {
     @Module()
-    @UseProvider({ token, useValue: undefined })
+    @UseLayer({ token, useValue: undefined })
     class StaticRoot {}
     await expect(Effect.runPromise(createApplication(StaticRoot))).rejects.toThrow("read-only");
     @Module()

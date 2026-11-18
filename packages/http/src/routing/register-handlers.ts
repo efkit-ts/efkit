@@ -39,11 +39,12 @@ export function registerHandlers(
             },
             { source: "http", module },
           );
-          if (!HttpServerResponse.isHttpServerResponse(result))
+          if (!HttpServerResponse.isHttpServerResponse(result)) {
             return yield* Effect.fail(
               // @effect-diagnostics-next-line globalErrorInEffectFailure:off
               new TypeError(`${route.method} ${route.path} must return an HttpServerResponse`),
             );
+          }
           return result;
         }),
       ),

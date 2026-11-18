@@ -1,4 +1,5 @@
 export { defineInjection } from "./decorators/define-injection.js";
+export { isConfigurable } from "./composition/is-configurable.js";
 export { metadata } from "./metadata/metadata.js";
 export { MetadataRegistry } from "./services/metadata-registry.js";
 export { BackgroundWork } from "./services/background-work.js";
@@ -16,6 +17,7 @@ export type { MetadataKey, MetadataReader, MetadataTarget } from "./services/met
 export type {
   Awaitable,
   Class,
+  ConfigurableModule,
   ModuleClass,
   ModuleContribution,
   ModuleGraph,

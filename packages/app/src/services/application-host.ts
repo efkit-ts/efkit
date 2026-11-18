@@ -22,8 +22,9 @@ export class PromiseApplicationHost implements ApplicationHost {
   }
 
   start(): Promise<void> {
-    if (this.state === "stopping" || this.state === "stopped")
+    if (this.state === "stopping" || this.state === "stopped") {
       return Promise.reject(new Error("Application cannot be restarted"));
+    }
     this.#starting ??= Effect.runPromise(this.runtime.startEffect());
     return this.#starting;
   }
@@ -34,7 +35,9 @@ export class PromiseApplicationHost implements ApplicationHost {
   }
 
   async #shutdown(): Promise<void> {
-    if (this.state === "starting") await this.#starting;
+    if (this.state === "starting") {
+      await this.#starting;
+    }
     await Effect.runPromise(this.runtime.shutdownEffect());
   }
 }

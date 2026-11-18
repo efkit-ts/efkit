@@ -21,8 +21,11 @@ function validateNativeInjections(
   session: ReturnType<typeof createRuntimeSession>,
 ): void {
   const owners = new Set([declaration.owner]);
-  for (const token of declaration.inject ?? [])
-    if (!plans.has(token)) session.layerValue(token, owners);
+  for (const token of declaration.inject ?? []) {
+    if (!plans.has(token)) {
+      session.layerValue(token, owners);
+    }
+  }
 }
 
 function prepareNativeLayers(
@@ -32,15 +35,24 @@ function prepareNativeLayers(
   acquire: (plan: ProviderPlan) => Effect.Effect<void, unknown>,
 ) {
   return Effect.gen(function* () {
-    for (const plan of definition.providers) if (plan.provider.useLayer) yield* acquire(plan);
-    for (const plan of definition.providers)
-      for (const token of plan.dependencies)
-        if (!plans.has(token)) session.layerValue(token, plan.owners);
+    for (const plan of definition.providers) {
+      if (plan.provider.useLayer) {
+        yield* acquire(plan);
+      }
+    }
+    for (const plan of definition.providers) {
+      for (const token of plan.dependencies) {
+        if (!plans.has(token)) {
+          session.layerValue(token, plan.owners);
+        }
+      }
+    }
     for (const declaration of [
       ...(definition.applicationLayers ?? []),
       ...(definition.executions ?? []),
-    ])
+    ]) {
       validateNativeInjections(declaration, plans, session);
+    }
   });
 }
 
@@ -64,7 +76,9 @@ function buildProviders(
     const acquire = (plan: ProviderPlan) =>
       Effect.gen(function* () {
         const key = keys.get(plan.provider.token);
-        if (!key) return yield* Effect.die(new Error("Missing provider key"));
+        if (!key) {
+          return yield* Effect.die(new Error("Missing provider key"));
+        }
         const added = yield* Layer.buildWithMemoMap(
           providerLayer(plan, key, keys, session.scopedDependency, memo),
           memo,
@@ -77,30 +91,41 @@ function buildProviders(
         const value = Context.get(added, key);
         session.commit(plan, value);
         provided = Context.add(provided, key, value);
-        if (Context.isKey(plan.provider.token))
+        if (Context.isKey(plan.provider.token)) {
           provided = Context.add(provided, plan.provider.token, value);
+        }
         committed.add(plan.provider.token);
       });
     function required(token: Token, result: Set<Token>): void {
-      if (result.has(token)) return;
+      if (result.has(token)) {
+        return;
+      }
       const plan = plans.get(token);
       if (!plan) {
         session.layerValue(token);
         return;
       }
-      for (const dependency of plan.dependencies) required(dependency, result);
+      for (const dependency of plan.dependencies) {
+        required(dependency, result);
+      }
       result.add(token);
     }
     yield* prepareNativeLayers(definition, plans, session, acquire);
     for (const declaration of definition.applicationLayers ?? []) {
       const needed = new Set<Token>();
-      for (const token of declaration.inject ?? []) required(token, needed);
-      for (const plan of definition.providers)
-        if (needed.has(plan.provider.token) && !committed.has(plan.provider.token))
+      for (const token of declaration.inject ?? []) {
+        required(token, needed);
+      }
+      for (const plan of definition.providers) {
+        if (needed.has(plan.provider.token) && !committed.has(plan.provider.token)) {
           yield* acquire(plan);
+        }
+      }
       const dependencies = (declaration.inject ?? []).map((token) => {
         const key = keys.get(token);
-        if (!key) return session.layerValue(token, new Set([declaration.owner]));
+        if (!key) {
+          return session.layerValue(token, new Set([declaration.owner]));
+        }
         return session.scopedDependency(
           token,
           Context.get(provided, key),
@@ -112,9 +137,10 @@ function buildProviders(
         try: () => Reflect.apply(declaration.useFactory, undefined, dependencies),
         catch: (error) => error,
       });
-      if (!Layer.isLayer(layer))
+      if (!Layer.isLayer(layer)) {
         // @effect-diagnostics-next-line globalErrorInEffectFailure:off
         return yield* Effect.fail(new TypeError("Application layer factory must return a Layer"));
+      }
       const environment = Context.makeUnsafe<unknown>(
         new Map(
           Context.merge(provided, session.contextFor(new Set([declaration.owner]))).mapUnsafe,
@@ -135,8 +161,11 @@ function buildProviders(
       overrides = Context.merge(overrides, installed);
       provided = Context.merge(provided, installed);
     }
-    for (const plan of definition.providers)
-      if (!committed.has(plan.provider.token)) yield* acquire(plan);
+    for (const plan of definition.providers) {
+      if (!committed.has(plan.provider.token)) {
+        yield* acquire(plan);
+      }
+    }
     return session.attach(provided, overrides);
   });
 }
@@ -152,8 +181,9 @@ export class EffectRuntimeResources implements RuntimeResources {
     return Effect.suspend(() => {
       const scope = resourceScope ?? Scope.makeUnsafe("sequential");
       const keys = new Map<Token, Context.Key<never, unknown>>();
-      for (const [index, plan] of definition.providers.entries())
+      for (const [index, plan] of definition.providers.entries()) {
         keys.set(plan.provider.token, Context.Service<never, unknown>(`effex/provider/${index}`));
+      }
       return Effect.gen(function* () {
         const inherited = yield* ApplicationConfig;
         const config = yield* ConfigService.make(

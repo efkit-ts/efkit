@@ -1,4 +1,5 @@
 import { createModuleGraph } from "./module-graph.js";
+import { isConfigurable } from "./is-configurable.js";
 import { canAccessProvider } from "../providers/can-access-provider.js";
 import { coreMetadata } from "../metadata/metadata-keys.js";
 import type { MetadataReader } from "../services/metadata-registry.js";
@@ -39,16 +40,24 @@ function applyContribution(
     providers.push({ provider, owners: new Set([module]) });
   }
   for (const { owner, provider } of contribution?.ownedProviders ?? []) {
-    if (!graph.visible.has(owner)) throw new Error(`Unknown provider owner: ${owner.name}`);
+    if (!graph.visible.has(owner)) {
+      throw new Error(`Unknown provider owner: ${owner.name}`);
+    }
     providers.push({ provider, owners: new Set([owner]) });
   }
-  for (const service of contribution?.services ?? []) addService(services, service, module);
+  for (const service of contribution?.services ?? []) {
+    addService(services, service, module);
+  }
   for (const { owner, service } of contribution?.ownedServices ?? []) {
-    if (!graph.visible.has(owner)) throw new Error(`Unknown service owner: ${owner.name}`);
+    if (!graph.visible.has(owner)) {
+      throw new Error(`Unknown service owner: ${owner.name}`);
+    }
     addService(services, service, owner);
   }
   for (const { owner, token } of contribution?.grants ?? []) {
-    if (!graph.visible.has(owner)) throw new Error(`Unknown grant owner: ${owner.name}`);
+    if (!graph.visible.has(owner)) {
+      throw new Error(`Unknown grant owner: ${owner.name}`);
+    }
     const tokens = grants.get(owner) ?? new Set();
     tokens.add(token);
     grants.set(owner, tokens);
@@ -75,6 +84,20 @@ function bindServices(
   }
 }
 
+function configureModule(
+  module: ModuleClass,
+  options: readonly unknown[],
+  graph: ModuleGraph,
+): ModuleContribution | undefined {
+  if (isConfigurable(module)) {
+    return module.configure(options, graph);
+  }
+  if (module.configure !== undefined && module.configure !== null) {
+    throw new TypeError(`${module.name}.configure must be a function`);
+  }
+  return undefined;
+}
+
 export function compose(
   root: ModuleClass,
   metadata: MetadataReader,
@@ -84,24 +107,34 @@ export function compose(
   const providers: OwnedProvider[] = [];
   const services = new Map<ModuleClass, Set<ModuleClass>>();
   const globals = new Set(
-    graph.modules.filter((module) => metadata.get(coreMetadata.module, module)?.scope === "global"),
+    graph.modules.filter(
+      (module) => metadata.get(coreMetadata.module, module)?.visibility === "global",
+    ),
   );
   const applicationLayers: (ModuleApplicationLayer & { readonly owner: ModuleClass })[] = [];
   const executions: (ModuleExecution & { readonly owner: ModuleClass })[] = [];
-  for (const module of graph.modules) addService(services, module, module);
+  for (const module of graph.modules) {
+    addService(services, module, module);
+  }
   for (const module of graph.modules) {
     const options = configuration.get(module) ?? [];
-    if (module === root) options.push(...rootConfiguration);
+    if (module === root) {
+      options.push(...rootConfiguration);
+    }
     configuration.set(module, options);
-    const contribution = module.configure?.(options, graph);
+    const contribution = configureModule(module, options, graph);
     applyContribution(module, contribution, graph, providers, services, grants);
-    if (contribution && "applicationConfig" in contribution)
+    if (contribution && "applicationConfig" in contribution) {
       throw new TypeError(`${module.name} cannot change application settings`);
-    for (const execution of contribution?.executions ?? [])
+    }
+    for (const execution of contribution?.executions ?? []) {
       executions.push({ ...execution, owner: module });
+    }
     for (const layer of contribution?.applicationLayers ?? []) {
       const owner = layer.owner ?? module;
-      if (!graph.visible.has(owner)) throw new Error(`Unknown layer owner: ${owner.name}`);
+      if (!graph.visible.has(owner)) {
+        throw new Error(`Unknown layer owner: ${owner.name}`);
+      }
       applicationLayers.push({ ...layer, owner });
     }
   }

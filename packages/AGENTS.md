@@ -8,7 +8,7 @@ AGENTS.md adds ownership and implementation constraints.
 - Organize `src/` by code kind: `services/`, `decorators/`, `types/`, `lib/` and
   other appropriate kind folders, not Clean Architecture layers.
 - Package filenames do not repeat their folder's role:
-  `services/application-runtime.ts` and `decorators/use-provider.ts`.
+  `services/application-runtime.ts` and `decorators/use-layer.ts`.
 - A suffix may remain when part of the exported class name, such as
   `provider.module.ts` exporting `ProviderModule`.
 - Keep public entrypoint barrels at the source root. Preserve exported names

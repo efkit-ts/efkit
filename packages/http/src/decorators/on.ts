@@ -7,14 +7,17 @@ import type { HttpEventHandler, HttpRoute } from "../types/http.js";
 import type { HttpEventContext } from "../types/context.js";
 
 export function On(route: HttpRoute) {
-  if (!HttpMethod.isHttpMethod(route.method))
+  if (!HttpMethod.isHttpMethod(route.method)) {
     throw new TypeError(`Unsupported HTTP method: ${String(route.method)}`);
-  if (route.path !== "*" && !route.path.startsWith("/"))
+  }
+  if (route.path !== "*" && !route.path.startsWith("/")) {
     throw new TypeError("HTTP route paths must start with / or be *");
+  }
   const { method, path } = route;
   return (target: ServiceClass<HttpEventHandler>): void => {
-    if (metadata.has(httpRoute, target))
+    if (metadata.has(httpRoute, target)) {
       throw new Error(`${target.name} already has an HTTP route declaration`);
+    }
     const event = createToken<HttpEventContext>(`http:${method} ${path}`);
     OnEvent(event)(target);
     SetMetadata(httpRoute, Object.freeze({ method, path, event }))(target);

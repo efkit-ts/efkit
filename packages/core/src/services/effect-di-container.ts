@@ -11,12 +11,16 @@ export class EffectDIContainer extends DIContainer {
   #runtime: ContainerRuntime | undefined;
 
   attach(runtime: ContainerRuntime): void {
-    if (this.#runtime) throw new Error("DI container is already initialized");
+    if (this.#runtime) {
+      throw new Error("DI container is already initialized");
+    }
     this.#runtime = runtime;
   }
 
   register<T>(provider: Provider<T>): Effect.Effect<void, unknown> {
-    if (this.#runtime) return this.#runtime.register(provider);
+    if (this.#runtime) {
+      return this.#runtime.register(provider);
+    }
     return Effect.suspend(() =>
       this.#runtime
         ? this.#runtime.register(provider)
@@ -26,7 +30,9 @@ export class EffectDIContainer extends DIContainer {
   }
 
   resolve<T>(token: Token<T>): Effect.Effect<T, unknown> {
-    if (this.#runtime) return this.#runtime.resolve(token);
+    if (this.#runtime) {
+      return this.#runtime.resolve(token);
+    }
     return Effect.suspend(() =>
       this.#runtime
         ? this.#runtime.resolve(token)

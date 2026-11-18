@@ -131,8 +131,9 @@ describe("messaging modules", () => {
           decoded.eventName !== "order" ||
           !("id" in decoded) ||
           typeof decoded.id !== "number"
-        )
+        ) {
           throw new TypeError("Invalid order");
+        }
         return { eventName: "order", id: decoded.id };
       },
     };
@@ -177,7 +178,9 @@ describe("messaging modules", () => {
             { destination: "orders", value: '{"eventName":"order","id":1}' },
           ]);
           expect(audit.publications).toEqual([{ destination: "audit", value: '{"id":2}' }]);
-          if (!orders.dispatch || !audit.dispatch) throw new Error("Missing consumer");
+          if (!orders.dispatch || !audit.dispatch) {
+            throw new Error("Missing consumer");
+          }
           yield* orders.dispatch(record('{"eventName":"order","id":1}'));
           yield* audit.dispatch(record('{"eventName":"audit"}'));
           expect(received).toEqual(["order:topic:messaging", "audit"]);
@@ -351,7 +354,9 @@ describe("messaging modules", () => {
         Effect.gen(function* () {
           const app = yield* createModuleApplication(Root).pipe(Effect.forkScoped);
           yield* Deferred.await(adapter.started);
-          if (!adapter.dispatch) throw new Error("Missing consumer");
+          if (!adapter.dispatch) {
+            throw new Error("Missing consumer");
+          }
           const dispatched = yield* Deferred.make<void, unknown>();
           yield* adapter.dispatch(record("ready")).pipe(
             Effect.tap(() => Deferred.succeed(dispatched, undefined)),
@@ -384,7 +389,9 @@ describe("messaging modules", () => {
     class Handler {
       handle() {
         attempts++;
-        if (attempts <= 3) throw failure;
+        if (attempts <= 3) {
+          throw failure;
+        }
       }
     }
     @Module()
@@ -398,7 +405,9 @@ describe("messaging modules", () => {
         decode: (value) => {
           decodes++;
           const text = new TextDecoder().decode(value ?? undefined);
-          if (text === "bad") throw decodeFailure;
+          if (text === "bad") {
+            throw decodeFailure;
+          }
           return text;
         },
       },
@@ -408,7 +417,9 @@ describe("messaging modules", () => {
       Effect.scoped(
         Effect.gen(function* () {
           yield* createModuleApplication(Root);
-          if (!adapter.dispatch) throw new Error("Missing consumer");
+          if (!adapter.dispatch) {
+            throw new Error("Missing consumer");
+          }
           yield* adapter.dispatch(record("ok"));
           expect(attempts).toBe(4);
           expect(decodes).toBe(1);

@@ -27,7 +27,9 @@ export class EffectLifecycleRunner extends LifecycleRunner {
                 Effect.gen(function* () {
                   for (const hook of stage.hooks) {
                     const output = yield* invoke(() => hook(context));
-                    if (stage.captureResult) context.result = output;
+                    if (stage.captureResult) {
+                      context.result = output;
+                    }
                   }
                 }),
               );

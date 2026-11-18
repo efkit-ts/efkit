@@ -6,8 +6,12 @@ export function defineArchitecture(
 ): ArchitectureOptions {
   const options = typeof input === "function" ? input() : input;
   function json(value: unknown): void {
-    if (value === null || typeof value === "string" || typeof value === "boolean") return;
-    if (typeof value === "number" && Number.isFinite(value)) return;
+    if (value === null || typeof value === "string" || typeof value === "boolean") {
+      return;
+    }
+    if (typeof value === "number" && Number.isFinite(value)) {
+      return;
+    }
     if (Array.isArray(value)) {
       value.forEach(json);
       return;
@@ -32,14 +36,17 @@ export function defineArchitecture(
       ...(rule.allow ?? []),
       ...(rule.allowTypeOnly ?? []),
       ...(rule.deny ?? []),
-    ])
+    ]) {
       compilePattern(target, values);
+    }
   }
   for (const rule of options.naming || []) {
     const source = compilePattern(rule.files);
     const values = Object.fromEntries([...source.names].map((name) => [name, name]));
     compilePattern(rule.match, values);
-    for (const pattern of rule.ignore ?? []) compilePattern(pattern, values);
+    for (const pattern of rule.ignore ?? []) {
+      compilePattern(pattern, values);
+    }
   }
   return options;
 }

@@ -49,7 +49,9 @@ function checkLocalDirection(
         reason: "Modules and shared code must not depend on another module",
       };
     }
-    if (!destination.layer) return;
+    if (!destination.layer) {
+      return;
+    }
   }
   return checkLocalRemaining(dependency, source, destination, sameModule);
 }
@@ -86,9 +88,12 @@ function checkLocalRemaining(
     source.module &&
     destination.module &&
     (sameModule || destination.moduleKind === "infrastructure")
-  )
+  ) {
     return;
-  if (source.path === "main.ts" && /^app(?:\.[cm]?[jt]s)?$/.test(destination.path)) return;
+  }
+  if (source.path === "main.ts" && /^app(?:\.[cm]?[jt]s)?$/.test(destination.path)) {
+    return;
+  }
   return checkLayerDirection(source, destination);
 }
 
@@ -105,7 +110,9 @@ function checkLayerDirection(source: Location, destination: Location): Violation
       reason: "Public contracts may only expose the domain layer",
     };
   }
-  if (!source.layer || destination.shared) return;
+  if (!source.layer || destination.shared) {
+    return;
+  }
   const allowed: readonly Layer[] = architecture[source.layer];
   if (!destination.layer || !allowed.includes(destination.layer)) {
     return {

@@ -30,8 +30,9 @@ export class ConfigService {
     return this.snapshot;
   }
   get module(): readonly unknown[] {
-    if (!this.options)
+    if (!this.options) {
       throw new Error("Current module configuration is ambiguous for a shared provider");
+    }
     return this.options;
   }
   getAppConfig(): ApplicationSettings {

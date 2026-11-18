@@ -182,6 +182,36 @@ class AppModule {}
 module reads its registrations during its lifecycle hook. Existing static
 `configure` methods still plan contributions before resources are acquired.
 
+For modules that contribute definitions through `configure`, use the static-side
+`ConfigurableModule` contract with `@Module`:
+
+```ts
+import { Module, UseModule } from "@effex/core";
+import type { ConfigurableModule } from "@effex/core";
+import type { ModuleGraph } from "@effex/core/contracts";
+
+interface Options {
+  readonly name: string;
+}
+
+@Module<ConfigurableModule<Options>>()
+class Feature {
+  static configure(options: readonly Options[], graph: ModuleGraph) {
+    return {};
+  }
+}
+
+@Module()
+@UseModule(Feature, { name: "example" })
+class AppModule {}
+```
+
+`ConfigurableModule` describes the constructor and its static method; it is not
+an instance-side `implements` contract. Include `undefined` in its option type
+when a registration may omit options. For a `ModuleClass` known only at runtime,
+`isConfigurable(module)` checks for a callable static `configure` method and
+narrows the type. It cannot validate the method's option or return types.
+
 The application logs successful initialization at info level and startup
 failures at error level, including the failing stage and, for lifecycle hooks,
 the module and hook. It does not log settings or the original error; the failure

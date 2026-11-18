@@ -4,7 +4,9 @@ import { UploadStorage } from "../contracts/abstracts/upload-storage.js";
 export class FileStorage extends UploadStorage<FileSystem.FileSystem | Path.Path> {
   constructor(private readonly directory: string) {
     super();
-    if (!directory) throw new TypeError("Upload directory must not be empty");
+    if (!directory) {
+      throw new TypeError("Upload directory must not be empty");
+    }
   }
 
   save(stream: Stream.Stream<Uint8Array, unknown>) {

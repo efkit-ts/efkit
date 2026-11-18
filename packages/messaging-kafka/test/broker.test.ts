@@ -14,7 +14,9 @@ const broker = process.env.EFFEX_TEST_KAFKA_BROKER;
 
 describe.skipIf(!broker)("Kafka broker integration", () => {
   it("publishes, dispatches Kafka context, and commits after successful handling", async () => {
-    if (!broker) throw new Error("Missing test broker");
+    if (!broker) {
+      throw new Error("Missing test broker");
+    }
     const topic = `effex-success-${randomUUID()}`;
     const groupId = `effex-group-${randomUUID()}`;
     const kafka = new Kafka({ brokers: [broker], logLevel: logLevel.NOTHING });
@@ -79,7 +81,9 @@ describe.skipIf(!broker)("Kafka broker integration", () => {
   }, 30_000);
 
   it("stops after exhausted retries without committing the failed record", async () => {
-    if (!broker) throw new Error("Missing test broker");
+    if (!broker) {
+      throw new Error("Missing test broker");
+    }
     const topic = `effex-failure-${randomUUID()}`;
     const groupId = `effex-group-${randomUUID()}`;
     const kafka = new Kafka({ brokers: [broker], logLevel: logLevel.NOTHING });
@@ -129,7 +133,9 @@ describe.skipIf(!broker)("Kafka broker integration", () => {
       await producer.send({ topic, messages: [{ value: '{"eventName":"order"}' }] });
       const exit = await running;
       expect(Exit.isFailure(exit)).toBe(true);
-      if (Exit.isFailure(exit)) expect(Cause.squash(exit.cause)).toBe(failure);
+      if (Exit.isFailure(exit)) {
+        expect(Cause.squash(exit.cause)).toBe(failure);
+      }
       expect(attempts).toBe(4);
       const offsets = await admin.fetchOffsets({ groupId, topics: [topic] });
       expect(offsets[0]?.partitions[0]?.offset).toBe("-1");
@@ -142,7 +148,9 @@ describe.skipIf(!broker)("Kafka broker integration", () => {
   }, 30_000);
 
   it("interrupts in-flight handlers on shutdown without committing their records", async () => {
-    if (!broker) throw new Error("Missing test broker");
+    if (!broker) {
+      throw new Error("Missing test broker");
+    }
     const topic = `effex-shutdown-${randomUUID()}`;
     const groupId = `effex-group-${randomUUID()}`;
     const kafka = new Kafka({ brokers: [broker], logLevel: logLevel.NOTHING });

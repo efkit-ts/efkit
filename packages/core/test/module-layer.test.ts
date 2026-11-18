@@ -39,6 +39,29 @@ describe("native module layers", () => {
     expect(calls).toEqual(["original"]);
   });
 
+  it("provides literal and Effect-based configuration before acquiring the module", async () => {
+    const Configuration = Context.Service<never, readonly unknown[]>("test/native-config");
+    const configs = [
+      { config: { label: "literal" }, expected: "literal" },
+      {
+        config: Effect.map(CurrentLifecycle, (lifecycle) => ({ label: lifecycle.stage })),
+        expected: "configure",
+      },
+    ];
+    for (const { config, expected } of configs) {
+      const layer = moduleLayer(
+        Layer.effect(
+          Configuration,
+          Effect.map(ConfigService.key, (service) => service.module),
+        ),
+        { name: "configured", config },
+      ).pipe(Layer.provide(ConfigService.layer({})));
+      expect(await Effect.runPromise(Effect.provide(Configuration, layer))).toEqual([
+        { label: expected },
+      ]);
+    }
+  });
+
   it("infers services, startup failures and requirements and uses native service keys", async () => {
     const layer = moduleLayer(Layer.effect(Value, Source), {
       name: "value",
@@ -46,7 +69,9 @@ describe("native module layers", () => {
         const value = yield* Value;
         const info = yield* CurrentLifecycle;
         expect(info).toEqual({ name: "value", stage: "ready" });
-        if (value !== "ready") return yield* Effect.fail(new NotReady());
+        if (value !== "ready") {
+          return yield* Effect.fail(new NotReady());
+        }
       }),
     });
     const typed: Layer.Layer<Value | ConfigService, NotReady, Source> = layer;
@@ -170,10 +195,11 @@ describe("native module layers", () => {
     );
     const exit = await Effect.runPromiseExit(Effect.provide(Value, layer));
     expect(Exit.isFailure(exit)).toBe(true);
-    if (Exit.isFailure(exit))
+    if (Exit.isFailure(exit)) {
       expect(
         exit.cause.reasons.flatMap((reason) => (Cause.isDieReason(reason) ? [reason.defect] : [])),
       ).toEqual([stop, drain, release]);
+    }
     expect(calls).toEqual(["stop", "drain", "release"]);
   });
 
@@ -202,7 +228,9 @@ describe("native module layers", () => {
       controller.abort();
       const exit = await running;
       expect(Exit.isFailure(exit)).toBe(true);
-      if (Exit.isFailure(exit)) expect(Cause.hasInterruptsOnly(exit.cause)).toBe(true);
+      if (Exit.isFailure(exit)) {
+        expect(Cause.hasInterruptsOnly(exit.cause)).toBe(true);
+      }
       expect(calls).toEqual(["release"]);
     },
   );
@@ -227,8 +255,9 @@ describe("native module layers", () => {
       ),
     );
     expect(Exit.isFailure(exit)).toBe(true);
-    if (Exit.isFailure(exit))
+    if (Exit.isFailure(exit)) {
       expect(Cause.findDefect(exit.cause)).toMatchObject({ success: defect });
+    }
     const scope = Effect.acquireRelease(Effect.void, () => Effect.void);
     expectTypeOf(runLifecycle("resource", "init", scope)).toEqualTypeOf<
       Effect.Effect<void, never, Scope.Scope>

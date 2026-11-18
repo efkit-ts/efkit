@@ -1,7 +1,7 @@
 export { ProviderModule } from "./provider.module.js";
 export { UseModule } from "./decorators/use-module.js";
 export { moduleOptions } from "./decorators/module-options.js";
-export { UseProvider } from "./decorators/use-provider.js";
+export { isConfigurable } from "./composition/is-configurable.js";
 export { UseLayer } from "./decorators/use-layer.js";
 export { invoke } from "./runtime/invoke.js";
 export type { InvocationResult } from "./types/invocation.js";
@@ -38,6 +38,7 @@ export type {
   Awaitable,
   Class,
   ClassProvider,
+  ConfigurableModule,
   EffectProvider,
   LayerProvider,
   FactoryProvider,

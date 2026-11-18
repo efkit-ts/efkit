@@ -19,7 +19,9 @@ export function injectionPlugin(options: CompilerOptions = {}): Plugin & { enfor
         api ??= new API({ cwd: process.cwd() });
         injections ??= analyze(api, resolve(options.tsconfig ?? "tsconfig.json"));
         const entries = injections.get(realpathSync(id));
-        if (!entries?.length) return null;
+        if (!entries?.length) {
+          return null;
+        }
         const transformed = new MagicString(code);
         for (const edit of injectionEdits(code, entries)) {
           transformed.appendLeft(edit.position, edit.content);

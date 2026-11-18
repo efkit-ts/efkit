@@ -377,8 +377,7 @@ Tokens are classes, abstract classes, typed symbols (`InjectionToken<T>`) or
 Effect `Context.Service` keys.
 Invalid provider token or class binding types are reported as `TypeError`.
 `@UseLayer(ReportService)` binds the class to itself. For a different token,
-use a descriptor with `useClass`. The previous `service` property remains
-available as a deprecated alias for compatibility.
+use a descriptor with `useClass`.
 `@UseLayer(token, value)` binds the value as-is, including functions and
 `undefined`; it does not call or dispose it. Use a provider descriptor for
 class, factory, Effect or disposable bindings. Multiple decorators preserve
@@ -435,7 +434,6 @@ change is implied:
 
 | Preferred API                                   | Compatibility name                      |
 | ----------------------------------------------- | --------------------------------------- |
-| `UseLayer`                                      | `UseProvider` (provider input forms)    |
 | `SettingsService`                               | `ConfigService`                         |
 | `ModuleInfo`                                    | `ModuleContext`                         |
 | `ApplicationHookContext`                        | `ApplicationContext`                    |
@@ -443,7 +441,6 @@ change is implied:
 | `EventDispatcher`                               | `EventBus`                              |
 | `DispatchState`                                 | `EventStore`                            |
 | `createModuleCoordinator` / `ModuleCoordinator` | `createModuleRuntime` / `ModuleRuntime` |
-| `@Module({ visibility: "global" })`             | `@Module({ scope: "global" })`          |
 
 `SettingsService` reads caller-supplied settings; it is not Effect's `Config`
 or `ConfigProvider`. `EventDispatcher` still dispatches to one handler; it is

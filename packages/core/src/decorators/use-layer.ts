@@ -1,7 +1,12 @@
 import { Context, Layer } from "effect";
 import { createToken } from "@effex/utils";
-import { UseProvider } from "./use-provider.js";
+import { ProviderModule } from "../provider.module.js";
+import { UseModule } from "./use-module.js";
 import type { ModuleClass, Provider, ServiceClass, Token } from "../types/core.js";
+
+function register<T>(provider: Provider<T>): (target: ModuleClass) => void {
+  return UseModule(ProviderModule, { provide: [provider] });
+}
 
 export function UseLayer<O, E, R>(layer: Layer.Layer<O, E, R>): (target: ModuleClass) => void;
 export function UseLayer<I, T>(
@@ -18,11 +23,27 @@ export function UseLayer<T>(
   input: Token<T> | Provider<T> | Layer.Layer<never, unknown, unknown>,
   ...value: [] | [T]
 ): (target: ModuleClass) => void {
-  if (value.length) return UseProvider(input as Token<T>, value[0]);
-  if (Layer.isLayer(input))
-    return UseProvider({
+  if (value.length) {
+    if (typeof input !== "symbol" && typeof input !== "function" && !Context.isKey(input)) {
+      throw new TypeError("UseLayer requires a class, symbol or Effect service key");
+    }
+    return register({ token: input, useValue: value[0] });
+  }
+  if (Layer.isLayer(input)) {
+    return register({
       token: createToken<Context.Context<never>>("effex/native-layer"),
       useLayer: input,
     });
-  return UseProvider(input as Provider<T>);
+  }
+  if (Context.isKey(input)) {
+    throw new TypeError("Effect service keys require an explicit provider binding");
+  }
+  if (typeof input === "function") {
+    const service = input as ServiceClass<T>;
+    return register({ token: service, useClass: service });
+  }
+  if (typeof input !== "object" || input === null || !("token" in input)) {
+    throw new TypeError("UseLayer requires a provider descriptor");
+  }
+  return register(input);
 }

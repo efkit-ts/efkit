@@ -5,16 +5,34 @@ import {
   SettingsService,
   UseLayer,
   UseModule,
-  UseProvider,
 } from "@effex/core";
 import type { ApplicationHookContext } from "@effex/core";
 import { BackgroundWork } from "@effex/core/extension";
+import { LifecycleStore } from "@effex/core/contracts";
 import { Context, Deferred, Effect, Exit, Fiber, Logger } from "effect";
 import { describe, expect, it } from "vitest";
 import { createApplication } from "../src/index.js";
 import { CliModule } from "../../../examples/cli/src/infrastructure/cli/cli.module.js";
+import { GreetingMiddleware } from "../../../examples/cli/src/modules/greeting/presentation/middleware/greeting.middleware.js";
+import { Greet } from "../../../examples/cli/src/modules/greeting/domain/events/greet.events.js";
 
 describe("complete decorated application programs", () => {
+  it("rejects a non-string greeting result as a type error", () => {
+    const context = {
+      input: new Greet("Ada"),
+      result: 42,
+      store: new LifecycleStore(),
+      metadata: {
+        invocationId: "test",
+        timestamp: 0,
+        source: undefined,
+        eventName: "greet",
+        module: undefined,
+      },
+    };
+    expect(() => new GreetingMiddleware().validateResult(context)).toThrow(TypeError);
+  });
+
   it("logs the CLI command count across registrations and executes each command", async () => {
     const records: ReturnType<typeof Logger.formatStructured.log>[] = [];
     const logger = Logger.layer([
@@ -128,7 +146,9 @@ describe("complete decorated application programs", () => {
     let disposed = false;
     const logger = Logger.layer([
       Logger.make(({ logLevel }) => {
-        if (logLevel === "Error") throw logging;
+        if (logLevel === "Error") {
+          throw logging;
+        }
       }),
     ]);
     @Module()
@@ -272,7 +292,7 @@ describe("complete decorated application programs", () => {
       }
     }
     @Module()
-    @UseProvider(Handler)
+    @UseLayer(Handler)
     class Capability {
       static configure() {
         return {
@@ -573,10 +593,11 @@ describe("complete decorated application programs", () => {
     controller.abort();
     const exit = await running;
     expect(Exit.isFailure(exit)).toBe(true);
-    if (Exit.isFailure(exit))
+    if (Exit.isFailure(exit)) {
       expect(
         exit.cause.reasons.some((reason) => reason._tag === "Die" && reason.defect === failure),
       ).toBe(true);
+    }
   });
 
   it("holds capability resources until execution completes and cleans up on interruption", async () => {

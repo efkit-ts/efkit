@@ -97,7 +97,9 @@ describe("event execution", () => {
       handle() {}
     }
     @On((value) => {
-      if (value === 42) throw failure;
+      if (value === 42) {
+        throw failure;
+      }
       return false;
     })
     class Failing {
@@ -200,7 +202,9 @@ describe("event execution", () => {
       const first = await Effect.runPromise(dispatch);
       const second = await Effect.runPromise(dispatch);
       const third = await bus.dispatch(new Query());
-      if (typeof first !== "string") throw new Error("Missing parent invocation ID");
+      if (typeof first !== "string") {
+        throw new Error("Missing parent invocation ID");
+      }
       const fourth = await bus.dispatch(new Query(), {
         correlationId: observed[0]?.metadata.correlationId,
         causationId: first,
@@ -850,23 +854,32 @@ describe("event execution", () => {
     @UseMiddleware(Observe)
     class Handler {
       handle() {
-        if (kind === "direct") return "value";
-        if (kind === "promise") return Promise.resolve("value");
-        if (kind === "effect") return Effect.succeed("value");
-        if (kind === "generator")
+        if (kind === "direct") {
+          return "value";
+        }
+        if (kind === "promise") {
+          return Promise.resolve("value");
+        }
+        if (kind === "effect") {
+          return Effect.succeed("value");
+        }
+        if (kind === "generator") {
           return (function* () {
             return yield* Effect.succeed("value");
           })();
-        if (kind === "async-generator")
+        }
+        if (kind === "async-generator") {
           return (async function* () {
             return yield* Effect.succeed("value");
           })();
-        if (kind === "promise-generator")
+        }
+        if (kind === "promise-generator") {
           return Promise.resolve(
             (function* () {
               return yield* Effect.succeed("value");
             })(),
           );
+        }
         return Promise.resolve(Effect.succeed("value"));
       }
     }
@@ -990,7 +1003,9 @@ describe("event execution", () => {
             );
             context.store.set(Resource, resource);
             yield* Effect.promise(() => Promise.resolve());
-            if (fail) return yield* Effect.fail(failure);
+            if (fail) {
+              return yield* Effect.fail(failure);
+            }
             return "effect result";
           });
         }
@@ -1149,7 +1164,9 @@ describe("event execution", () => {
     class Guard {
       @OnStage("guard")
       handle() {
-        if (deny) throw failure;
+        if (deny) {
+          throw failure;
+        }
       }
     }
     @Middleware()
@@ -1371,7 +1388,9 @@ describe("event execution", () => {
       expect(span.status._tag).toBe("Ended");
       if (span.status._tag === "Ended") {
         expect(Exit.isSuccess(span.status.exit)).toBe(true);
-        if (Exit.isSuccess(span.status.exit)) expect(span.status.exit.value).toBeUndefined();
+        if (Exit.isSuccess(span.status.exit)) {
+          expect(span.status.exit.value).toBeUndefined();
+        }
       }
     }
   });
@@ -1474,7 +1493,9 @@ describe("event execution", () => {
     class Handler {
       handle(context: EventContext<Query>) {
         return Effect.gen(function* () {
-          if (++count === 2) entered();
+          if (++count === 2) {
+            entered();
+          }
           yield* Effect.promise(() => gate);
           return yield* Effect.fail(failures[context.input.index]);
         });
@@ -1548,7 +1569,9 @@ describe("event execution", () => {
         contexts.push(context);
         initiallyPresent.push(context.store.has(Identity));
         context.store.set(Identity, context.input.id);
-        if (++entered === 2) release();
+        if (++entered === 2) {
+          release();
+        }
         await bothEntered;
       }
     }

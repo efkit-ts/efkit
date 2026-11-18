@@ -2,8 +2,12 @@ import type { ESTree } from "@oxlint/plugins";
 import type { DeclarationKind } from "../types/policy.js";
 
 function executable(value: unknown): boolean {
-  if (!value || typeof value !== "object") return false;
-  if (Array.isArray(value)) return value.some(executable);
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+  if (Array.isArray(value)) {
+    return value.some(executable);
+  }
   const type: unknown = Reflect.get(value, "type");
   if (
     typeof type === "string" &&
@@ -22,8 +26,9 @@ function executable(value: unknown): boolean {
       "StaticBlock",
       "MethodDefinition",
     ].includes(type)
-  )
+  ) {
     return true;
+  }
   return Object.entries(value).some(
     ([key, child]) => key !== "parent" && key !== "loc" && key !== "range" && executable(child),
   );
@@ -35,7 +40,9 @@ function kind(node: ESTree.Node): DeclarationKind | undefined {
     case "TSTypeAliasDeclaration":
       return "type";
     case "VariableDeclaration":
-      if (node.declare && node.declarations.every(({ init }) => !init)) return "type";
+      if (node.declare && node.declarations.every(({ init }) => !init)) {
+        return "type";
+      }
       return node.kind === "const" ? "const" : undefined;
     case "TSEnumDeclaration":
       return "enum";
@@ -50,8 +57,9 @@ function kind(node: ESTree.Node): DeclarationKind | undefined {
 
 export function inspectProgram(program: ESTree.Program) {
   const declarations = program.body.flatMap((statement) => {
-    if (statement.type === "ImportDeclaration" || statement.type === "ExportAllDeclaration")
+    if (statement.type === "ImportDeclaration" || statement.type === "ExportAllDeclaration") {
       return [];
+    }
     const node =
       statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
         ? statement.declaration

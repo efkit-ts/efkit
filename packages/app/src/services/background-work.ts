@@ -77,10 +77,13 @@ export class ApplicationBackgroundWork {
             reasons.length === previous.length &&
             reasons.every((reason, index) => Equal.equals(reason, previous[index]))
           )
-        )
+        ) {
           failure = Cause.combine(failure, exit.cause);
+        }
       }
-      if (failure.reasons.length) return yield* Effect.failCause(failure);
+      if (failure.reasons.length) {
+        return yield* Effect.failCause(failure);
+      }
     });
   }
 }

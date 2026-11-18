@@ -22,7 +22,9 @@ export class ModuleContext {
     module: ModuleClass | undefined = this.module,
     owner?: ModuleClass,
   ): readonly ModuleUse[] {
-    if (!module) throw new Error("Current module is ambiguous for a shared provider");
+    if (!module) {
+      throw new Error("Current module is ambiguous for a shared provider");
+    }
     return Object.freeze(
       this.graph.uses
         .filter((use) => use.module === module && (owner === undefined || use.owner === owner))

@@ -78,7 +78,9 @@ class EnvelopeMatcherProbe implements WsEventHandler {
 @On((message) => message instanceof Uint8Array)
 class Binary implements WsEventHandler {
   handle(context: WsEventContext) {
-    if (!(context.message instanceof Uint8Array)) throw new TypeError("Expected bytes");
+    if (!(context.message instanceof Uint8Array)) {
+      throw new TypeError("Expected bytes");
+    }
     return context.message;
   }
 }
@@ -141,11 +143,15 @@ class Health implements HttpEventHandler {
 
 const binaryCodec: WsCodec = {
   decode(frame) {
-    if (!(frame instanceof Uint8Array)) throw new TypeError("Expected binary");
+    if (!(frame instanceof Uint8Array)) {
+      throw new TypeError("Expected binary");
+    }
     return new TextDecoder().decode(frame);
   },
   encode(message) {
-    if (typeof message !== "string") throw new TypeError("Expected text");
+    if (typeof message !== "string") {
+      throw new TypeError("Expected text");
+    }
     return new TextEncoder().encode(message);
   },
 };
@@ -273,7 +279,9 @@ describe("@effex/ws", () => {
               }
               await new Promise((resolve) => setTimeout(resolve, 10));
             }
-            if (!ready) throw new Error("HTTP server did not start");
+            if (!ready) {
+              throw new Error("HTTP server did not start");
+            }
             expect((await fetch(`${url}/echo`)).status).toBe(400);
             const socket = await connect(`${wsUrl}/echo`);
             let response = receive(socket);

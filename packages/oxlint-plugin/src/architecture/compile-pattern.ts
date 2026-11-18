@@ -10,11 +10,14 @@ function capture(
 ): string {
   if (values) {
     const value = values[name];
-    if (!Object.hasOwn(values, name) || value === undefined)
+    if (!Object.hasOwn(values, name) || value === undefined) {
       throw new Error(`Unknown architecture capture {${name}} in ${pattern}`);
+    }
     return escape(value);
   }
-  if (names.has(name)) throw new Error(`Duplicate architecture capture {${name}} in ${pattern}`);
+  if (names.has(name)) {
+    throw new Error(`Duplicate architecture capture {${name}} in ${pattern}`);
+  }
   names.add(name);
   return `(?<${name}>[^/]+)`;
 }
@@ -28,8 +31,9 @@ export function compilePattern(pattern: string, values?: Readonly<Record<string,
     if (char === "{") {
       const end = pattern.indexOf("}", index);
       const name = pattern.slice(index + 1, end);
-      if (end < 0 || !/^[a-zA-Z]\w*$/.test(name))
+      if (end < 0 || !/^[a-zA-Z]\w*$/.test(name)) {
         throw new Error(`Invalid architecture capture in ${pattern}`);
+      }
       regex += capture(pattern, name, names, values);
       index = end;
     } else if (char === "*" && pattern[index + 1] === "*") {
@@ -40,9 +44,13 @@ export function compilePattern(pattern: string, values?: Readonly<Record<string,
         regex += ".*";
         index++;
       }
-    } else if (char === "*") regex += "[^/]*";
-    else if (char === "?") regex += "[^/]";
-    else regex += escape(char);
+    } else if (char === "*") {
+      regex += "[^/]*";
+    } else if (char === "?") {
+      regex += "[^/]";
+    } else {
+      regex += escape(char);
+    }
     index++;
   }
   const compiled = new RegExp(`${regex}$`);

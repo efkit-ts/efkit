@@ -187,7 +187,9 @@ describe("class invocation", () => {
       controller.abort();
       const exit = await pending;
       expect(exit._tag).toBe("Failure");
-      if (exit._tag === "Failure") expect(Cause.hasInterruptsOnly(exit.cause)).toBe(true);
+      if (exit._tag === "Failure") {
+        expect(Cause.hasInterruptsOnly(exit.cause)).toBe(true);
+      }
       expect(calls).toEqual(["acquire", "finally", "release"]);
     },
   );
@@ -253,7 +255,9 @@ describe("class invocation", () => {
     class Service {
       *execute() {
         const before = yield* Current;
-        if (++entered === 2) release();
+        if (++entered === 2) {
+          release();
+        }
         yield* Effect.promise(() => together);
         return [before, yield* Current];
       }

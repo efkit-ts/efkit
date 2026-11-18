@@ -45,10 +45,14 @@ function addStageMethods(
   const marked =
     typeof constructor === "function" && metadata.has(eventMetadata.middleware, constructor);
   for (const key of Reflect.ownKeys(prototype)) {
-    if (seen.has(key)) continue;
+    if (seen.has(key)) {
+      continue;
+    }
     seen.add(key);
     const method: unknown = Object.getOwnPropertyDescriptor(prototype, key)?.value;
-    if (typeof method !== "function" || !marked) continue;
+    if (typeof method !== "function" || !marked) {
+      continue;
+    }
     for (const stage of metadata.get(eventMetadata.methods, method) ?? []) {
       methods.push({ middleware: target, method: key, stage });
     }
@@ -56,8 +60,9 @@ function addStageMethods(
 }
 
 function methodsFor(target: MiddlewareClass, metadata: MetadataReader): StageMethod[] {
-  if (!metadata.has(eventMetadata.middleware, target))
+  if (!metadata.has(eventMetadata.middleware, target)) {
     throw new TypeError(`${target.name} must be marked with @Middleware()`);
+  }
   const methods: StageMethod[] = [];
   const seen = new Set<PropertyKey>();
   let prototype: object | null = target.prototype;
@@ -80,16 +85,24 @@ function selectStages(
   registrations: readonly MiddlewareRegistration[],
   catalog: ReadonlyMap<MiddlewareClass, ReadonlyMap<string, readonly StageMethod[]>>,
 ): RouteDefinition["before"] {
-  if (names.length === 0) return [];
+  if (names.length === 0) {
+    return [];
+  }
   const selected = new Set(names);
   const stages = new Map<string, StageMethod[]>();
   for (const registration of registrations) {
     const declared = catalog.get(registration.middleware);
-    if (!declared) throw new Error(`Missing middleware methods: ${registration.middleware.name}`);
+    if (!declared) {
+      throw new Error(`Missing middleware methods: ${registration.middleware.name}`);
+    }
     for (const [name, methods] of declared) {
-      if (!selected.has(name)) continue;
+      if (!selected.has(name)) {
+        continue;
+      }
       const group = stages.get(name) ?? [];
-      for (const method of methods) group.push(attachParameters(method, registration));
+      for (const method of methods) {
+        group.push(attachParameters(method, registration));
+      }
       stages.set(name, group);
     }
   }
@@ -116,9 +129,13 @@ function middlewareCatalog(metadata: MetadataReader, stageNames: ReadonlySet<str
   const methodsByMiddleware = new Map<MiddlewareClass, Map<string, StageMethod[]>>();
   const methods = (item: MiddlewareClass, owner: ModuleClass): void => {
     addService(item, owner);
-    if (methodsByMiddleware.has(item)) return;
+    if (methodsByMiddleware.has(item)) {
+      return;
+    }
     const declared = methodsFor(item, metadata);
-    if (!declared.length) throw new Error(`${item.name} has no @OnStage methods`);
+    if (!declared.length) {
+      throw new Error(`${item.name} has no @OnStage methods`);
+    }
     const indexed = new Map<string, StageMethod[]>();
     for (const method of declared) {
       if (!stageNames.has(method.stage)) {
@@ -164,7 +181,9 @@ function moduleMiddleware(
         );
       }
       list.set(registration.middleware, registration);
-      if (registration.scope === "local") local.set(module, list);
+      if (registration.scope === "local") {
+        local.set(module, list);
+      }
       methods(registration.middleware, module);
     }
   }
@@ -183,10 +202,12 @@ function handlerMiddleware(
   const scoped = scopes.local.get(owner);
   for (const registration of metadata.get(eventMetadata.attached, handler) ?? []) {
     const item = registration.middleware;
-    if (registration.scope === "global")
+    if (registration.scope === "global") {
       throw new Error(`Global middleware must be declared on a module: ${handler.name}`);
-    if (scopes.global.has(item) || scoped?.has(item))
+    }
+    if (scopes.global.has(item) || scoped?.has(item)) {
       throw new Error(`${item.name} is registered in multiple scopes for ${handler.name}`);
+    }
     attached.push(registration);
     methods(item, owner);
   }
@@ -200,9 +221,14 @@ function validateMiddlewareStages(
 ): void {
   for (const registration of registrations) {
     const declared = catalog.methodsByMiddleware.get(registration.middleware);
-    if (!declared) throw new Error(`Missing middleware methods: ${registration.middleware.name}`);
-    for (const stage of declared.keys())
-      if (!stages.has(stage)) throw new Error(`Unknown middleware stage: ${stage}`);
+    if (!declared) {
+      throw new Error(`Missing middleware methods: ${registration.middleware.name}`);
+    }
+    for (const stage of declared.keys()) {
+      if (!stages.has(stage)) {
+        throw new Error(`Unknown middleware stage: ${stage}`);
+      }
+    }
   }
 }
 
@@ -238,7 +264,9 @@ function routeDescriptors(
   for (const [handler, owner] of handlers) {
     const lifecycle = lifecycles.handlers.get(handler) ?? lifecycles.fallback;
     const stages = ownerStages.get(owner) ?? new Set<string>();
-    for (const stage of [...lifecycle.before, ...lifecycle.after]) stages.add(stage);
+    for (const stage of [...lifecycle.before, ...lifecycle.after]) {
+      stages.add(stage);
+    }
     ownerStages.set(owner, stages);
   }
   for (const [owner, middleware] of local) {
@@ -250,8 +278,12 @@ function routeDescriptors(
   for (const [handler, owner] of handlers) {
     const event = metadata.get(eventMetadata.event, handler);
     const matcher = metadata.get(eventMetadata.matcher, handler);
-    if (!event) throw new Error(`${handler.name} is missing @On`);
-    if (registered.has(event)) throw new Error(`Multiple handlers for ${eventName(event)}`);
+    if (!event) {
+      throw new Error(`${handler.name} is missing @On`);
+    }
+    if (registered.has(event)) {
+      throw new Error(`Multiple handlers for ${eventName(event)}`);
+    }
     registered.add(event);
     addService(handler, owner);
     const lifecycle = lifecycles.handlers.get(handler) ?? lifecycles.fallback;
@@ -315,20 +347,24 @@ function buildEventBus(
   >();
   const handlerFor = (token: HandlerClass): EventHandler => {
     const instance = resolved.get(token);
-    if (!isHandler(instance)) throw new Error(`${token.name} must implement handle(context)`);
+    if (!isHandler(instance)) {
+      throw new Error(`${token.name} must implement handle(context)`);
+    }
     return instance;
   };
   const stageFor = (stage: RouteDefinition["before"][number]) => ({
     name: stage.name,
     hooks: stage.methods.map((declaration) => {
       const instance = resolved.get(declaration.middleware);
-      if (!instance || typeof instance !== "object")
+      if (!instance || typeof instance !== "object") {
         throw new Error(`Missing middleware instance: ${declaration.middleware.name}`);
+      }
       const method: unknown = Reflect.get(instance, declaration.method);
-      if (typeof method !== "function")
+      if (typeof method !== "function") {
         throw new TypeError(
           `${declaration.middleware.name}.${String(declaration.method)} must be a method`,
         );
+      }
       let hooks = bound.get(instance);
       let variants = hooks?.get(method);
       const parameters = "parameters" in declaration ? declaration.parameters : noParameters;

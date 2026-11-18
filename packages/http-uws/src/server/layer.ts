@@ -28,14 +28,17 @@ export function layer(
       const app = yield* Effect.acquireRelease(
         Effect.try({
           try: () => {
-            if (tls === undefined) return Uws.App();
+            if (tls === undefined) {
+              return Uws.App();
+            }
             if (
               typeof tls.keyFile !== "string" ||
               !tls.keyFile ||
               typeof tls.certFile !== "string" ||
               !tls.certFile
-            )
+            ) {
               throw new TypeError("TLS requires keyFile and certFile paths");
+            }
             return Uws.SSLApp({
               key_file_name: tls.keyFile,
               cert_file_name: tls.certFile,
@@ -46,15 +49,20 @@ export function layer(
         () => Effect.sync(stop),
       );
       function stop(): void {
-        if (stopped) return;
+        if (stopped) {
+          return;
+        }
         stopped = true;
         handler = undefined;
         app.close();
       }
       app.ws<{ connection: WebSocketConnection }>("/*", {
         upgrade: (response, request, context) => {
-          if (handler) handler(response, request, context);
-          else response.writeStatus("503 Service Unavailable").end();
+          if (handler) {
+            handler(response, request, context);
+          } else {
+            response.writeStatus("503 Service Unavailable").end();
+          }
         },
         open: (socket) => socket.getUserData().connection.open(socket),
         message: (socket, message, binary) =>
@@ -63,8 +71,11 @@ export function layer(
         close: (socket, code, message) => socket.getUserData().connection.closed(code, message),
       });
       app.any("/*", (response, request) => {
-        if (handler) handler(response, request);
-        else response.writeStatus("503 Service Unavailable").end();
+        if (handler) {
+          handler(response, request);
+        } else {
+          response.writeStatus("503 Service Unavailable").end();
+        }
       });
       const socket = yield* Effect.callback<Uws.us_listen_socket, HttpServerError.ServeError>(
         (resume) => {
@@ -85,8 +96,9 @@ export function layer(
         address: NetAddress.inetAddressUnsafe(address.address, Uws.us_socket_local_port(socket)),
         serve: (effect, middleware) =>
           Effect.gen(function* () {
-            if (handler || stopped)
+            if (handler || stopped) {
               return yield* Effect.die(new Error("HTTP server can only serve once"));
+            }
             const installed = yield* makeHandler(
               effect,
               middleware,

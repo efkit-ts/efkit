@@ -1,6 +1,11 @@
 import { LoggingService, Module, moduleLayer } from "@effex/core";
 import { Context, Effect, Layer, Logger, References } from "effect";
-import type { ModuleContribution, ModuleGraph, ModuleLifecycle } from "@effex/core/contracts";
+import type {
+  ConfigurableModule,
+  ModuleContribution,
+  ModuleGraph,
+  ModuleLifecycle,
+} from "@effex/core/contracts";
 import type { LoggerLayerOptions, LoggerModuleOptions, LoggerOptions } from "./types/logger.js";
 import { isLayer } from "./lib/is-layer.js";
 
@@ -32,7 +37,7 @@ function install<E, R>(layer: Layer.Layer<never, E, R>) {
   );
 }
 
-@Module()
+@Module<ConfigurableModule<LoggerModuleOptions>>()
 export class LoggerModule implements ModuleLifecycle {
   static layer<E = never, R = never, EL = never, RL = never>(
     options: LoggerOptions<E, R> | LoggerLayerOptions<EL, RL>,
@@ -41,7 +46,9 @@ export class LoggerModule implements ModuleLifecycle {
       name: "logger",
     };
     if ("layer" in options) {
-      if (!isLayer(options.layer)) throw new TypeError("LoggerModule requires a logger Layer");
+      if (!isLayer(options.layer)) {
+        throw new TypeError("LoggerModule requires a logger Layer");
+      }
       return moduleLayer(install(options.layer), definition);
     }
     const source = Effect.isEffect(options.logger)
@@ -57,33 +64,45 @@ export class LoggerModule implements ModuleLifecycle {
     options: readonly LoggerModuleOptions[],
     graph: ModuleGraph,
   ): ModuleContribution {
-    if (!options.length) throw new TypeError("LoggerModule requires logger configuration");
+    if (!options.length) {
+      throw new TypeError("LoggerModule requires logger configuration");
+    }
     const owners = graph.uses.filter((use) => use.module === LoggerModule).map((use) => use.owner);
-    if (graph.root === LoggerModule) owners.push(LoggerModule);
+    if (graph.root === LoggerModule) {
+      owners.push(LoggerModule);
+    }
     for (const option of options) {
       const bindings = ["logger", "layer", "useFactory"].filter((key) => key in option);
-      if (bindings.length !== 1)
+      if (bindings.length !== 1) {
         throw new TypeError("LoggerModule requires exactly one logger, layer or useFactory");
-      if ("applicationConfig" in option)
+      }
+      if ("applicationConfig" in option) {
         throw new TypeError("LoggerModule cannot change application settings");
+      }
     }
     return {
       applicationLayers: options.map((option, index) => {
         const owner = owners[index];
-        if (!owner) throw new Error("Missing LoggerModule owner");
+        if (!owner) {
+          throw new Error("Missing LoggerModule owner");
+        }
         return {
           owner,
           inject: [...("useFactory" in option ? (option.inject ?? []) : []), LoggingService],
           useFactory: (...dependencies: never[]) => {
             const injected = dependencies.slice(0, -1);
             let value;
-            if ("useFactory" in option)
+            if ("useFactory" in option) {
               value = Reflect.apply(option.useFactory, undefined, injected);
-            else if ("layer" in option) value = option.layer;
-            else value = option.logger;
+            } else if ("layer" in option) {
+              value = option.layer;
+            } else {
+              value = option.logger;
+            }
             if (isLayer(value)) {
-              if ("mergeWithExisting" in option && option.mergeWithExisting !== undefined)
+              if ("mergeWithExisting" in option && option.mergeWithExisting !== undefined) {
                 throw new TypeError("A logger Layer must configure its own merging policy");
+              }
               return LoggerModule.layer({ layer: value });
             }
             return LoggerModule.layer({

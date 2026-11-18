@@ -21,7 +21,7 @@ export class WebSocketConnection {
 
   readonly socket = Socket.make({
     reader: Effect.gen({ self: this }, function* () {
-      if (this.#acquired)
+      if (this.#acquired) {
         return yield* Effect.fail(
           new Socket.SocketError({
             reason: new Socket.SocketReadError({
@@ -29,11 +29,12 @@ export class WebSocketConnection {
             }),
           }),
         );
+      }
       this.#acquired = true;
       yield* Effect.addFinalizer(() => Effect.sync(() => this.close()));
       return {
         pull: Effect.callback<NonEmptyReadonlyArray<Frame>, Socket.SocketError>((resume) => {
-          if (this.#reader)
+          if (this.#reader) {
             return resume(
               Effect.fail(
                 new Socket.SocketError({
@@ -43,11 +44,18 @@ export class WebSocketConnection {
                 }),
               ),
             );
-          if (this.#frames.length > 0) return resume(Effect.succeed(this.#take()));
-          if (this.#error) return resume(Effect.fail(this.#error));
+          }
+          if (this.#frames.length > 0) {
+            return resume(Effect.succeed(this.#take()));
+          }
+          if (this.#error) {
+            return resume(Effect.fail(this.#error));
+          }
           this.#reader = resume;
           return Effect.sync(() => {
-            if (this.#reader === resume) this.#reader = undefined;
+            if (this.#reader === resume) {
+              this.#reader = undefined;
+            }
           });
         }),
         upgrade: Socket.SocketUpgradeError.unsupported,
@@ -65,7 +73,9 @@ export class WebSocketConnection {
   }
 
   message(data: ArrayBuffer, binary: boolean): void {
-    if (this.#error) return;
+    if (this.#error) {
+      return;
+    }
     const bytes = new Uint8Array(data.slice(0));
     this.#bytes += bytes.byteLength;
     if (this.#bytes > 64 * 1024) {
@@ -88,8 +98,12 @@ export class WebSocketConnection {
   }
 
   drain(): void {
-    if (this.#native?.getBufferedAmount() !== 0) return;
-    for (const resume of this.#writers) resume(Effect.void);
+    if (this.#native?.getBufferedAmount() !== 0) {
+      return;
+    }
+    for (const resume of this.#writers) {
+      resume(Effect.void);
+    }
     this.#writers.clear();
   }
 
@@ -103,7 +117,9 @@ export class WebSocketConnection {
         }),
       }),
     );
-    if (!this.#closing) this.onDisconnect();
+    if (!this.#closing) {
+      this.onDisconnect();
+    }
   }
 
   close(code = 1000): void {
@@ -111,17 +127,20 @@ export class WebSocketConnection {
     if (native) {
       this.#closing = true;
       native.end(code);
-    } else if (!this.#error)
+    } else if (!this.#error) {
       this.#fail(
         new Socket.SocketError({
           reason: new Socket.SocketCloseError({ code: 1006 }),
         }),
       );
+    }
   }
 
   #take(): NonEmptyReadonlyArray<Frame> {
     const [first, ...rest] = this.#frames;
-    if (first === undefined) throw new Error("WebSocket frame buffer is empty");
+    if (first === undefined) {
+      throw new Error("WebSocket frame buffer is empty");
+    }
     this.#frames = [];
     this.#bytes = 0;
     return [first, ...rest];
@@ -134,15 +153,19 @@ export class WebSocketConnection {
       this.#reader = undefined;
       resume(this.#frames.length ? Effect.succeed(this.#take()) : Effect.fail(this.#error));
     }
-    for (const resume of this.#writers) resume(Effect.fail(this.#error));
+    for (const resume of this.#writers) {
+      resume(Effect.fail(this.#error));
+    }
     this.#writers.clear();
   }
 
   #write(frame: Frame | Socket.CloseEvent): Effect.Effect<void, Socket.SocketError> {
     return Effect.callback((resume) => {
-      if (this.#error) return resume(Effect.fail(this.#error));
+      if (this.#error) {
+        return resume(Effect.fail(this.#error));
+      }
       const native = this.#native;
-      if (!native)
+      if (!native) {
         return resume(
           Effect.fail(
             new Socket.SocketError({
@@ -150,6 +173,7 @@ export class WebSocketConnection {
             }),
           ),
         );
+      }
       if (Socket.isCloseEvent(frame)) {
         this.#closing = true;
         native.end(frame.code, frame.reason);
@@ -163,7 +187,7 @@ export class WebSocketConnection {
           Effect.fail(new Socket.SocketError({ reason: new Socket.SocketWriteError({ cause }) })),
         );
       }
-      if (result === 2)
+      if (result === 2) {
         return resume(
           Effect.fail(
             new Socket.SocketError({
@@ -173,7 +197,10 @@ export class WebSocketConnection {
             }),
           ),
         );
-      if (result === 1) return resume(Effect.void);
+      }
+      if (result === 1) {
+        return resume(Effect.void);
+      }
       this.#writers.add(resume);
       return Effect.sync(() => {
         this.#writers.delete(resume);

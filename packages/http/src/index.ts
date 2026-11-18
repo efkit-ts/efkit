@@ -1,5 +1,4 @@
 export { HttpModule } from "./http.module.js";
-export { HttpRequestEvent } from "./events/request.js";
 export { HttpRequestLifecycle } from "./events/request-lifecycle.js";
 export { UseHttp } from "./decorators/use-http.js";
 export { On } from "./decorators/on.js";

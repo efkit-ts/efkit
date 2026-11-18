@@ -23,6 +23,7 @@ import type { BodyParser } from "./contracts/abstracts/body-parser.js";
 import type {
   ApplicationHookContext,
   Class,
+  ConfigurableModule,
   MetadataReader,
   ModuleContribution,
   ModuleGraph,
@@ -44,7 +45,7 @@ const HttpPlan = createToken<{
   >;
 }>("http/plan");
 
-@Module({ deps: [EventModule] })
+@Module<ConfigurableModule<HttpModuleOptions | undefined>>({ deps: [EventModule] })
 export class HttpModule implements ModuleLifecycle {
   static getRoutes(graph: ModuleGraph) {
     return registeredRoutes(graph, HttpModule);
@@ -54,10 +55,13 @@ export class HttpModule implements ModuleLifecycle {
     const attached = EventModule.getMiddleware(target, reader).filter(
       (entry) => entry.middleware === HttpPayloadMiddleware,
     );
-    if (attached.length > 1)
+    if (attached.length > 1) {
       throw new Error(`${target.name} has multiple HTTP payload declarations`);
+    }
     const registration = attached[0];
-    if (!registration) return undefined;
+    if (!registration) {
+      return undefined;
+    }
     assertPayloadOptions(registration.parameters);
     return registration.parameters;
   }
@@ -67,21 +71,24 @@ export class HttpModule implements ModuleLifecycle {
     graph: ModuleGraph,
   ): ModuleContribution {
     const registrars = options.flatMap((option) => (option?.routes ? [option.routes] : []));
-    if (registrars.length > 1)
+    if (registrars.length > 1) {
       throw new Error("Register HttpModule with manual routes at most once");
+    }
     const routes = registeredRoutes(graph, HttpModule);
     for (const module of graph.modules) {
       if (
         EventModule.getMiddleware(module, graph.metadata).some(
           (entry) => entry.middleware === HttpPayloadMiddleware,
         )
-      )
+      ) {
         throw new Error("HTTP payload middleware must be attached to a handler");
+      }
     }
     const routed = new Set(routes.map((route) => route.handler));
     for (const handler of EventModule.getHandlers(graph)) {
-      if (HttpModule.getPayload(handler, graph.metadata) && !routed.has(handler))
+      if (HttpModule.getPayload(handler, graph.metadata) && !routed.has(handler)) {
         throw new Error(`${handler.name} declares an HTTP payload without an HTTP route`);
+      }
     }
     const registrar = registrars[0];
     const parserPlan = parserPlans(
@@ -93,8 +100,12 @@ export class HttpModule implements ModuleLifecycle {
     );
     const features = httpFeatures(options);
     const endpoints = options.flatMap((option) => {
-      if (option?.endpoints === undefined) return [];
-      if (!Array.isArray(option.endpoints)) throw new TypeError("HTTP endpoints must be an array");
+      if (option?.endpoints === undefined) {
+        return [];
+      }
+      if (!Array.isArray(option.endpoints)) {
+        throw new TypeError("HTTP endpoints must be an array");
+      }
       return option.endpoints;
     });
     const routeKey = (method: string, path: string) => `${method} ${path === "*" ? "/*" : path}`;
@@ -106,10 +117,13 @@ export class HttpModule implements ModuleLifecycle {
         typeof endpoint.path !== "string" ||
         (endpoint.path !== "*" && !endpoint.path.startsWith("/")) ||
         typeof endpoint.dispatch !== "function"
-      )
+      ) {
         throw new TypeError("Invalid HTTP endpoint");
+      }
       const key = routeKey(endpoint.method, endpoint.path);
-      if (paths.has(key)) throw new Error(`Multiple HTTP handlers for ${key}`);
+      if (paths.has(key)) {
+        throw new Error(`Multiple HTTP handlers for ${key}`);
+      }
       paths.add(key);
     }
     return {
@@ -148,7 +162,9 @@ export class HttpModule implements ModuleLifecycle {
       yield* background.start(
         Effect.gen(function* () {
           const router = yield* HttpRouter.make;
-          if (manual) yield* manual.register(router);
+          if (manual) {
+            yield* manual.register(router);
+          }
           yield* registerHandlers(router, bus, routes, HttpModule, parsers);
           yield* router.addAll(
             endpoints.map((endpoint) =>

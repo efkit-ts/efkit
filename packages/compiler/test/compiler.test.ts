@@ -56,8 +56,12 @@ async function build(
       {
         name: "test:workspace",
         resolveId(id: string) {
-          if (workspaceFiles[id]) return join(root, workspaceFiles[id]);
-          if (id === "effect") return { id: effect, external: true };
+          if (workspaceFiles[id]) {
+            return join(root, workspaceFiles[id]);
+          }
+          if (id === "effect") {
+            return { id: effect, external: true };
+          }
         },
       },
     ];
@@ -104,7 +108,9 @@ describe("Effex compiler", () => {
       }
       `,
       async (exports) => {
-        if (typeof exports.run !== "function") throw new Error("Missing compiled entry");
+        if (typeof exports.run !== "function") {
+          throw new Error("Missing compiled entry");
+        }
         expect(exports.run()).toBe("Ada");
       },
     );
@@ -145,7 +151,9 @@ describe("Effex compiler", () => {
       }
       `,
         async (exports) => {
-          if (typeof exports.run !== "function") throw new Error("Missing compiled entry");
+          if (typeof exports.run !== "function") {
+            throw new Error("Missing compiled entry");
+          }
           expect(await exports.run()).toBe("Ada!");
         },
         `
@@ -185,7 +193,9 @@ describe("Effex compiler", () => {
       }
       `,
       async (exports) => {
-        if (typeof exports.run !== "function") throw new Error("Missing compiled entry");
+        if (typeof exports.run !== "function") {
+          throw new Error("Missing compiled entry");
+        }
         expect(await exports.run()).toBe("Ada");
       },
     );
@@ -216,7 +226,9 @@ describe("Effex compiler", () => {
       }
       `,
       async (exports) => {
-        if (typeof exports.run !== "function") throw new Error("Missing compiled entry");
+        if (typeof exports.run !== "function") {
+          throw new Error("Missing compiled entry");
+        }
         expect(await exports.run()).toBe("Ada");
       },
     );
@@ -244,7 +256,9 @@ describe("Effex compiler", () => {
       }
       `,
       async (exports) => {
-        if (typeof exports.run !== "function") throw new Error("Missing compiled entry");
+        if (typeof exports.run !== "function") {
+          throw new Error("Missing compiled entry");
+        }
         expect(await exports.run()).toBe("explicit");
       },
     );
@@ -283,7 +297,9 @@ describe("Effex compiler", () => {
       }
       `,
       async (exports) => {
-        if (typeof exports.run !== "function") throw new Error("Missing compiled entry");
+        if (typeof exports.run !== "function") {
+          throw new Error("Missing compiled entry");
+        }
         expect(await exports.run()).toEqual(["Ada", "Ada"]);
       },
       `
@@ -347,7 +363,9 @@ describe("Effex compiler", () => {
       }
       `,
       async (exports) => {
-        if (typeof exports.run !== "function") throw new Error("Missing compiled entry");
+        if (typeof exports.run !== "function") {
+          throw new Error("Missing compiled entry");
+        }
         expect(await exports.run()).toEqual(decorators.map(() => "Ada"));
       },
     );
@@ -392,7 +410,9 @@ describe("Effex compiler", () => {
       }
       `,
         async (exports) => {
-          if (typeof exports.run !== "function") throw new Error("Missing compiled entry");
+          if (typeof exports.run !== "function") {
+            throw new Error("Missing compiled entry");
+          }
           expect(await exports.run()).toEqual(["generator:class-first:class-first"]);
         },
       );
@@ -431,7 +451,9 @@ describe("Effex compiler", () => {
       }
       `,
       async (exports) => {
-        if (typeof exports.run !== "function") throw new Error("Missing compiled entry");
+        if (typeof exports.run !== "function") {
+          throw new Error("Missing compiled entry");
+        }
         expect(await exports.run()).toBe("native layer");
       },
     );
@@ -440,7 +462,7 @@ describe("Effex compiler", () => {
   it("wires a class-root application and plain command without bootstrap Effect plumbing", async () => {
     await build(
       `
-      import { Module, UseProvider, ConfigService, LoggingService } from "@effex/core";
+      import { Module, UseLayer, ConfigService, LoggingService } from "@effex/core";
       import { UseLogger } from "@effex/logger";
       import { createApplication } from "@effex/app";
       import { Effect, Logger } from "effect";
@@ -450,7 +472,7 @@ describe("Effex compiler", () => {
         execute() { this.logging.info(this.config.app.message); }
       }
       @Module()
-      @UseProvider(Command)
+      @UseLayer(Command)
       @UseLogger(Logger.make(({ message }) => messages.push(message)))
       class AppModule {
         static configure() {
@@ -464,7 +486,9 @@ describe("Effex compiler", () => {
       }
       `,
       async (exports) => {
-        if (typeof exports.run !== "function") throw new Error("Missing compiled entry");
+        if (typeof exports.run !== "function") {
+          throw new Error("Missing compiled entry");
+        }
         expect(await exports.run()).toEqual([["Application initialized"], ["plain command"]]);
       },
     );
@@ -492,7 +516,9 @@ describe("Effex compiler", () => {
       }
       `,
       async (exports) => {
-        if (typeof exports.run !== "function") throw new Error("Missing compiled entry");
+        if (typeof exports.run !== "function") {
+          throw new Error("Missing compiled entry");
+        }
         expect(await exports.run()).toEqual([
           { name: "compiled" },
           [["ready"], ["Application initialized"]],
@@ -503,7 +529,7 @@ describe("Effex compiler", () => {
   it("infers module injection with declared shared module requirements", async () => {
     await build(
       `
-      import { Module, UseModule, UseProvider } from "@effex/core";
+      import { Module, UseModule, UseLayer } from "@effex/core";
       import { bootstrap } from "@effex/app/host";
       import { Repository } from "./tokens.js";
       class Store extends Repository {
@@ -511,7 +537,7 @@ describe("Effex compiler", () => {
         read() { return "shared"; }
       }
       @Module()
-@UseProvider({ token: Repository, useClass: Store })
+@UseLayer({ token: Repository, useClass: Store })
       class Database {}
       @Module({ deps: [Database] })
       class Feature {
@@ -528,7 +554,9 @@ describe("Effex compiler", () => {
       }
       `,
       async (exports) => {
-        if (typeof exports.run !== "function") throw new Error("Missing compiled entry");
+        if (typeof exports.run !== "function") {
+          throw new Error("Missing compiled entry");
+        }
         expect(await exports.run()).toBe("shared");
       },
     );
@@ -538,7 +566,7 @@ describe("Effex compiler", () => {
     await build(
       `import { Middleware } from "@effex/events";
 
-      import { Module, UseModule, UseProvider } from "@effex/core";
+      import { Module, UseModule, UseLayer } from "@effex/core";
       import { bootstrap } from "@effex/app/host";
       import { EventBus, EventModule, On, OnStage, UseMiddleware } from "@effex/events";
       interface Settings { value: string }
@@ -551,7 +579,7 @@ class Audit {
       class Query {}
       @On(Query)
       class Handler { handle() { return "handled"; } }
-      @UseProvider(Audit, new Audit({ value: "value" }))
+      @UseLayer(Audit, new Audit({ value: "value" }))
       @UseMiddleware(Audit)
       @UseModule(EventModule, {
         lifecycle: { before: ["guard"], after: [] },
@@ -567,7 +595,9 @@ class Root {}
       }
       `,
       async (exports) => {
-        if (typeof exports.run !== "function") throw new Error("Missing compiled entry");
+        if (typeof exports.run !== "function") {
+          throw new Error("Missing compiled entry");
+        }
         expect(await exports.run()).toEqual(["handled", "value"]);
       },
     );
@@ -593,7 +623,9 @@ class Root {
       }
       `,
       async (exports) => {
-        if (typeof exports.run !== "function") throw new Error("Missing compiled entry");
+        if (typeof exports.run !== "function") {
+          throw new Error("Missing compiled entry");
+        }
         expect(await exports.run()).toBe(true);
       },
     );
@@ -603,7 +635,7 @@ class Root {
     await build(
       `import { Middleware } from "@effex/events";
 
-      import { Module, UseModule, UseProvider } from "@effex/core";
+      import { Module, UseModule, UseLayer } from "@effex/core";
       import { bootstrap } from "@effex/app/host";
       import { EventBus, EventModule, On, OnStage, UseMiddleware } from "@effex/events";
       import { Child, Repository } from "./tokens.js";
@@ -612,7 +644,7 @@ class Root {
         read() { return "injected"; }
       }
       @Module()
-@UseProvider({ token: Repository, useClass: Store })
+@UseLayer({ token: Repository, useClass: Store })
       class Database {}
       @Middleware()
 class Base {
@@ -650,7 +682,9 @@ class Root {
       }
       `,
       async (exports) => {
-        if (typeof exports.run !== "function") throw new Error("Missing compiled entry");
+        if (typeof exports.run !== "function") {
+          throw new Error("Missing compiled entry");
+        }
         expect(await exports.run()).toEqual(["injected", "handled", "injected", "guard"]);
       },
       `
@@ -690,7 +724,9 @@ class Root {
       }
       `,
       async (exports) => {
-        if (typeof exports.run !== "function") throw new Error("Missing compiled entry");
+        if (typeof exports.run !== "function") {
+          throw new Error("Missing compiled entry");
+        }
         expect(await exports.run()).toEqual(["dynamic", "metadata"]);
       },
     );
@@ -699,7 +735,7 @@ class Root {
   it("infers constructor injection for useClass and shorthand class providers", async () => {
     await build(
       `
-      import { Module, UseProvider } from "@effex/core";
+      import { Module, UseLayer } from "@effex/core";
       import { bootstrap } from "@effex/app/host";
       import { Repository as Store } from "./tokens.js";
       class SqlRepository { read() { return "repository"; } }
@@ -707,8 +743,8 @@ class Root {
         constructor(readonly repository: Store) {}
       }
       @Module()
-@UseProvider({ token: Store, useClass: SqlRepository })
-      @UseProvider(Service)
+@UseLayer({ token: Store, useClass: SqlRepository })
+      @UseLayer(Service)
       class Root {}
       export async function run() {
         const app = await bootstrap(Root);
@@ -717,17 +753,19 @@ class Root {
       }
       `,
       async (exports) => {
-        if (typeof exports.run !== "function") throw new Error("Missing compiled entry");
+        if (typeof exports.run !== "function") {
+          throw new Error("Missing compiled entry");
+        }
         expect(await exports.run()).toBe("repository");
       },
     );
   });
 
-  it("infers class providers and skips inference for value-bound handlers using UseProvider", async () => {
+  it("infers class providers and skips inference for value-bound handlers using UseLayer", async () => {
     await build(
       `import { Middleware } from "@effex/events";
 
-      import { Module, UseModule, UseProvider } from "@effex/core";
+      import { Module, UseModule, UseLayer } from "@effex/core";
       import { bootstrap } from "@effex/app/host";
       import { EventModule, EventBus, On, OnStage, UseMiddleware } from "@effex/events";
       import { Repository as Store } from "./tokens.js";
@@ -750,9 +788,9 @@ class Log {
         handle() { return this.config.value; }
       }
       @UseMiddleware(Log)
-      @UseProvider(Store, new SqlRepository())
-      @UseProvider({ token: Service, service: Service })
-      @UseProvider(Handler, new Handler({ value: "handler" }))
+      @UseLayer(Store, new SqlRepository())
+      @UseLayer({ token: Service, useClass: Service })
+      @UseLayer(Handler, new Handler({ value: "handler" }))
       @UseModule(EventModule, {
         lifecycle: { before: ["guard"], after: [] },
         handlers: [Handler],
@@ -769,7 +807,9 @@ class Root {}
       }
       `,
       async (exports) => {
-        if (typeof exports.run !== "function") throw new Error("Missing compiled entry");
+        if (typeof exports.run !== "function") {
+          throw new Error("Missing compiled entry");
+        }
         expect(await exports.run()).toEqual(["repository", "handler", "repository"]);
       },
     );
@@ -799,7 +839,7 @@ class Root {}
           if (!settings) throw new Error("Missing root configuration");
           return { provide: [
             { token: Store, useFactory: () => new SqlRepository(settings.prefix) },
-            { token: Service, service: Service },
+            { token: Service, useClass: Service },
           ] };
         }
         constructor(readonly service: Service) {}
@@ -817,7 +857,9 @@ class Root {}
       }
       `,
         async (exports) => {
-          if (typeof exports.run !== "function") throw new Error("Missing compiled entry");
+          if (typeof exports.run !== "function") {
+            throw new Error("Missing compiled entry");
+          }
           expect(await exports.run()).toBe("root");
         },
       );
@@ -835,7 +877,9 @@ class Service extends Context.Service<Service, string>()("test/compiler-native-s
       }
       `,
       async (exports) => {
-        if (typeof exports.run !== "function") throw new Error("Missing compiled entry");
+        if (typeof exports.run !== "function") {
+          throw new Error("Missing compiled entry");
+        }
         expect(await exports.run()).toBe("native");
       },
     );
@@ -868,7 +912,9 @@ class Root {
       }
       `,
       async (exports) => {
-        if (typeof exports.run !== "function") throw new Error("Missing compiled entry");
+        if (typeof exports.run !== "function") {
+          throw new Error("Missing compiled entry");
+        }
         expect(await exports.run()).toBe("platform");
       },
     );
@@ -923,7 +969,9 @@ class Root {}
       }
       `,
       async (exports) => {
-        if (typeof exports.run !== "function") throw new Error("Missing compiled entry");
+        if (typeof exports.run !== "function") {
+          throw new Error("Missing compiled entry");
+        }
         expect(await exports.run()).toBe("user:user:42");
       },
     );
@@ -943,12 +991,14 @@ class Root {}
         ${declaration}
         class Service { constructor(readonly dependency: ${type}) {} }
         @Module()
-        @UseModule(ProviderModule, { provide: [{ token: Service, service: Service }] })
+        @UseModule(ProviderModule, { provide: [{ token: Service, useClass: Service }] })
         export class Root {}
         export async function run() { return bootstrap(Root); }
         `,
         async (exports) => {
-          if (typeof exports.run !== "function") throw new Error("Missing compiled entry");
+          if (typeof exports.run !== "function") {
+            throw new Error("Missing compiled entry");
+          }
           await expect(exports.run()).rejects.toThrow(message);
         },
       );
@@ -984,7 +1034,9 @@ class Root {}
       }
       `,
         async (exports) => {
-          if (typeof exports.run !== "function") throw new Error("Missing compiled entry");
+          if (typeof exports.run !== "function") {
+            throw new Error("Missing compiled entry");
+          }
           expect(await exports.run()).toBe("factory");
         },
       );

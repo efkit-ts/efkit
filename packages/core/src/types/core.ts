@@ -1,5 +1,5 @@
 import type { LifecycleStore } from "../services/lifecycle-store.js";
-import type { MetadataReader, MetadataRegistry } from "../services/metadata-registry.js";
+import type { MetadataReader } from "../services/metadata-registry.js";
 import type { LifecycleRunner } from "../services/lifecycle-runner.js";
 import type { Awaitable, Class, ServiceClass, TypedToken } from "@effex/utils";
 import type { Context, Effect, Layer, Scope } from "effect";
@@ -18,26 +18,18 @@ interface ProviderRegistration {
   readonly replace?: boolean;
 }
 
-export type ClassProvider<T = unknown> = ProviderLifecycle<T> &
-  ProviderRegistration & {
-    readonly token: Token<T>;
-    readonly useValue?: never;
-    readonly useFactory?: never;
-    readonly useEffect?: never;
-  } & (
-    | { readonly useClass: ServiceClass<T>; readonly service?: never }
-    | {
-        /** @deprecated Use useClass instead. */
-        readonly service: ServiceClass<T>;
-        readonly useClass?: never;
-      }
-  );
+export interface ClassProvider<T = unknown> extends ProviderLifecycle<T>, ProviderRegistration {
+  readonly token: Token<T>;
+  readonly useClass: ServiceClass<T>;
+  readonly useValue?: never;
+  readonly useFactory?: never;
+  readonly useEffect?: never;
+}
 
 export interface ValueProvider<T = unknown> extends ProviderRegistration {
   readonly useLayer?: never;
   readonly token: Token<T>;
   readonly useValue: T;
-  readonly service?: never;
   readonly useClass?: never;
   readonly useFactory?: never;
   readonly useEffect?: never;
@@ -48,7 +40,6 @@ export interface FactoryProvider<T = unknown> extends ProviderLifecycle<T>, Prov
   readonly token: Token<T>;
   readonly inject?: readonly Token[];
   readonly useFactory: (...dependencies: never[]) => Awaitable<T>;
-  readonly service?: never;
   readonly useClass?: never;
   readonly useValue?: never;
   readonly useEffect?: never;
@@ -59,7 +50,6 @@ export interface EffectProvider<T = unknown, R = unknown>
   readonly token: Token<T>;
   readonly inject?: readonly Token[];
   readonly useEffect: (...dependencies: never[]) => Effect.Effect<T, unknown, Scope.Scope | R>;
-  readonly service?: never;
   readonly useClass?: never;
   readonly useValue?: never;
   readonly useFactory?: never;
@@ -69,7 +59,7 @@ export interface LayerProvider extends ProviderRegistration {
   readonly token: Token<Context.Context<never>>;
   readonly useLayer: Layer.Layer<never, unknown, unknown>;
   readonly useClass?: never;
-  readonly service?: never;
+
   readonly useValue?: never;
   readonly useFactory?: never;
   readonly useEffect?: never;
@@ -107,6 +97,10 @@ export interface ModuleApplicationLayer {
   readonly useFactory: (...dependencies: never[]) => Layer.Layer<never, unknown, unknown>;
 }
 
+export interface ConfigurableModule<Options = unknown> extends ServiceClass {
+  configure(options: readonly Options[], graph: ModuleGraph): ModuleContribution;
+}
+
 export type ModuleClass = ServiceClass & {
   configure?(options: readonly unknown[], graph: ModuleGraph): ModuleContribution;
   readonly moduleOptions?: ModuleOptionsDeclaration<unknown>;
@@ -119,8 +113,6 @@ export interface ModuleOptionsDeclaration<Options> {
 export interface ModuleOptionsDefinition {
   readonly deps?: readonly ModuleClass[] | (() => readonly ModuleClass[]);
   readonly visibility?: "global" | undefined;
-  /** @deprecated Use visibility. */
-  readonly scope?: "global" | undefined;
 }
 
 export interface ModuleVisibility {
@@ -261,4 +253,4 @@ export interface ModuleRuntime {
 }
 
 export type ModuleCoordinator = ModuleRuntime;
-export type { MetadataReader, MetadataRegistry };
+export type { MetadataReader, MetadataRegistry } from "../services/metadata-registry.js";

@@ -3,7 +3,8 @@ import { schemaMetadata } from "../metadata/metadata-keys.js";
 import type { OperationOptions } from "../types/schema.js";
 
 export function Operation(options: OperationOptions) {
-  if (typeof options !== "object" || options === null || Array.isArray(options))
+  if (typeof options !== "object" || options === null || Array.isArray(options)) {
     throw new TypeError("Operation options must be an object");
+  }
   return SetMetadata(schemaMetadata.operation, Object.freeze({ ...options }));
 }

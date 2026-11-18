@@ -11,9 +11,12 @@ export function writeResponse(
       reason: new HttpServerError.ResponseError({ request: exchange.request, response, cause }),
     });
   return Effect.gen(function* () {
-    if (exchange.upgraded && response.status >= 400) exchange.failWebSocket();
-    if (exchange.closed)
+    if (exchange.upgraded && response.status >= 400) {
+      exchange.failWebSocket();
+    }
+    if (exchange.closed) {
       return exchange.upgraded ? HttpServerResponse.empty({ status: 101 }) : undefined;
+    }
     const context = yield* Effect.context<never>();
     const web = yield* Effect.try({
       try: () =>
@@ -42,7 +45,9 @@ export function writeResponse(
   }).pipe(
     Effect.onError(() =>
       Effect.sync(() => {
-        if (exchange.started) exchange.finish();
+        if (exchange.started) {
+          exchange.finish();
+        }
       }),
     ),
   );

@@ -15,7 +15,9 @@ function dependenciesFor(
     const dependencies: unknown[] = [];
     for (const token of plan.dependencies) {
       const key = keys.get(token) ?? (Context.isKey(token) ? token : undefined);
-      if (!key) return yield* Effect.die(new Error("Missing dependency key"));
+      if (!key) {
+        return yield* Effect.die(new Error("Missing dependency key"));
+      }
       const value = yield* Effect.contextWith((context: Context.Context<never>) =>
         Effect.sync(() => Context.getUnsafe(context, key)),
       );
@@ -27,7 +29,7 @@ function dependenciesFor(
 
 function acquireProvider(plan: ProviderPlan, dependencies: unknown[], memo: Layer.MemoMap) {
   const { provider } = plan;
-  if (provider.useLayer)
+  if (provider.useLayer) {
     return Effect.gen(function* () {
       const environment = yield* Effect.context<never>();
       const context = yield* Layer.buildWithMemoMap(
@@ -39,6 +41,7 @@ function acquireProvider(plan: ProviderPlan, dependencies: unknown[], memo: Laye
       const services = Context.omit(Layer.CurrentMemoMap)(context);
       return Context.makeUnsafe<never>(services.mapUnsafe);
     });
+  }
   if (provider.useEffect) {
     return Effect.flatMap(
       call(() => Reflect.apply(provider.useEffect, undefined, dependencies)),
@@ -50,12 +53,15 @@ function acquireProvider(plan: ProviderPlan, dependencies: unknown[], memo: Laye
     );
   }
   return call(() => {
-    const useClass = provider.useClass ?? provider.service;
-    if (useClass)
+    const useClass = provider.useClass;
+    if (useClass) {
       return plan.construct
         ? plan.construct(dependencies)
         : Reflect.construct(useClass, dependencies);
-    if (provider.useFactory) return Reflect.apply(provider.useFactory, undefined, dependencies);
+    }
+    if (provider.useFactory) {
+      return Reflect.apply(provider.useFactory, undefined, dependencies);
+    }
     return provider.useValue;
   });
 }
@@ -63,12 +69,18 @@ function acquireProvider(plan: ProviderPlan, dependencies: unknown[], memo: Laye
 function disposeProvider(plan: ProviderPlan, value: unknown) {
   const { provider } = plan;
   const dispose = invoke((): unknown => {
-    if (provider.dispose) return provider.dispose(value);
+    if (provider.dispose) {
+      return provider.dispose(value);
+    }
     if (!("useValue" in provider) && plan.module && value && typeof value === "object") {
       const name = "onShutdownDispose" in value ? "onShutdownDispose" : "dispose";
-      if (!(name in value)) return;
+      if (!(name in value)) {
+        return;
+      }
       const method: unknown = Reflect.get(value, name);
-      if (typeof method !== "function") throw new Error(`Module.${name} must be a method`);
+      if (typeof method !== "function") {
+        throw new TypeError(`Module.${name} must be a method`);
+      }
       return Reflect.apply(method, value, []);
     }
   });

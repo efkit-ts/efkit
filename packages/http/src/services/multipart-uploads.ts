@@ -17,15 +17,17 @@ function assertLimits(limits: UploadLimits): void {
     "maxTotalSize",
   ] as const) {
     const value = limits[key];
-    if (value !== undefined && (!Number.isSafeInteger(value) || value < 0))
+    if (value !== undefined && (!Number.isSafeInteger(value) || value < 0)) {
       throw new TypeError(`Upload ${key} must be a nonnegative safe integer`);
+    }
   }
   if (
     limits.allowedMimeTypes !== undefined &&
     (!Array.isArray(limits.allowedMimeTypes) ||
       limits.allowedMimeTypes.some((mime) => typeof mime !== "string" || !mime))
-  )
+  ) {
     throw new TypeError("Upload allowedMimeTypes must be an array of MIME types");
+  }
 }
 
 export class MultipartUploads {
@@ -45,13 +47,18 @@ export class MultipartUploads {
             Effect.gen(function* () {
               if (part._tag === "Field") {
                 const current = fields[part.key];
-                if (current === undefined) fields[part.key] = part.value;
-                else if (Array.isArray(current)) current.push(part.value);
-                else fields[part.key] = [current, part.value];
+                if (current === undefined) {
+                  fields[part.key] = part.value;
+                } else if (Array.isArray(current)) {
+                  current.push(part.value);
+                } else {
+                  fields[part.key] = [current, part.value];
+                }
                 return;
               }
-              if (limits.maxFiles !== undefined && files.length >= limits.maxFiles)
+              if (limits.maxFiles !== undefined && files.length >= limits.maxFiles) {
                 return yield* Effect.fail(new Error("Upload exceeds maximum file count"));
+              }
               const { content, detectedMimeType } = yield* prepareFile(part, limits);
               const key = yield* options.storage
                 .save(content)

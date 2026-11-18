@@ -31,18 +31,25 @@ function isStep(value: unknown): value is IteratorResult<unknown> {
 }
 
 function resolve(value: unknown): Effect.Effect<unknown, unknown, unknown> {
-  if (Effect.isEffect(value)) return value;
-  if (isGenerator(value)) return generator(value);
-  if (isObject(value) && "then" in value)
+  if (Effect.isEffect(value)) {
+    return value;
+  }
+  if (isGenerator(value)) {
+    return generator(value);
+  }
+  if (isObject(value) && "then" in value) {
     return Effect.flatMap(
       call(() => value),
       (result) => (Object.is(result, value) ? Effect.succeed(result) : resolve(result)),
     );
+  }
   return Effect.succeed(value);
 }
 
 function yielded(value: unknown): Effect.Effect<unknown, unknown, unknown> {
-  if (Context.isKey(value)) return Effect.service(value);
+  if (Context.isKey(value)) {
+    return Effect.service(value);
+  }
   return resolve(value);
 }
 

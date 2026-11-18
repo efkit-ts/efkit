@@ -40,7 +40,9 @@ describe("uWebSockets.js HTTP platform", () => {
   it("upgrades HTTP requests and echoes text and binary WebSocket messages", async () => {
     const app = Effect.gen(function* () {
       const request = yield* HttpServerRequest.HttpServerRequest;
-      if (request.url !== "/socket") return HttpServerResponse.text("http");
+      if (request.url !== "/socket") {
+        return HttpServerResponse.text("http");
+      }
       const socket = yield* request.upgrade;
       const reader = yield* socket.reader;
       const writer = yield* socket.writer;
@@ -93,7 +95,9 @@ describe("uWebSockets.js HTTP platform", () => {
         socket.addEventListener("open", () => resolve(), { once: true });
         socket.addEventListener("error", reject, { once: true });
       });
-      for (let i = 0; i < 5; i++) socket.send(new Uint8Array(16 * 1024));
+      for (let i = 0; i < 5; i++) {
+        socket.send(new Uint8Array(16 * 1024));
+      }
       expect((await closed).code).toBe(1009);
     });
   });
@@ -101,12 +105,17 @@ describe("uWebSockets.js HTTP platform", () => {
   it("interrupts a connection handler when the client disconnects without a pending read", async () => {
     const started = signal();
     const released = signal();
+    let releaseCount = 0;
     const app = Effect.gen(function* () {
       const request = yield* HttpServerRequest.HttpServerRequest;
       yield* request.upgrade;
       yield* Effect.acquireRelease(
         Effect.sync(() => started.resolve()),
-        () => Effect.sync(() => released.resolve()),
+        () =>
+          Effect.sync(() => {
+            releaseCount++;
+            released.resolve();
+          }),
       );
       return yield* Effect.never;
     }).pipe(Effect.interruptible);
@@ -119,6 +128,7 @@ describe("uWebSockets.js HTTP platform", () => {
       socket.close();
       await closed;
       await released.promise;
+      expect(releaseCount).toBe(1);
     });
   });
 
@@ -184,7 +194,9 @@ describe("uWebSockets.js HTTP platform", () => {
         const response = await fetch(url);
         expect(response.status).toBe(status);
         expect(await response.text()).toBe("");
-        if (status === 204) expect(response.headers.get("content-length")).toBeNull();
+        if (status === 204) {
+          expect(response.headers.get("content-length")).toBeNull();
+        }
       },
     );
   });
@@ -216,8 +228,9 @@ describe("uWebSockets.js HTTP platform", () => {
           expect(produced).toBeLessThan(count);
           const bytes = new Uint8Array(await response.arrayBuffer());
           expect(bytes.byteLength).toBe(count * size);
-          for (let i = 0; i < count; i++)
+          for (let i = 0; i < count; i++) {
             expect(bytes.subarray(i * size, (i + 1) * size)).toEqual(new Uint8Array(size).fill(i));
+          }
         },
       );
     },

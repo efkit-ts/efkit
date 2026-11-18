@@ -46,11 +46,12 @@ export function dispatchConnection(
                   try: () => codec.encode(result),
                   catch: (error) => error,
                 });
-                if (typeof frame !== "string" && !(frame instanceof Uint8Array))
+                if (typeof frame !== "string" && !(frame instanceof Uint8Array)) {
                   return yield* Effect.fail(
                     // @effect-diagnostics-next-line globalErrorInEffectFailure:off
                     new TypeError("WebSocket codec must encode text or bytes"),
                   );
+                }
                 yield* writer.write(frame);
               }
             }
@@ -61,8 +62,9 @@ export function dispatchConnection(
             if (
               Cause.hasInterruptsOnly(cause) ||
               (Socket.isSocketError(error) && error.reason._tag === "SocketCloseError")
-            )
+            ) {
               return Effect.void;
+            }
             return writer
               .write(new Socket.CloseEvent(1011))
               .pipe(

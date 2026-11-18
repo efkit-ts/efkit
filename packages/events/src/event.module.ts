@@ -7,6 +7,7 @@ import { eventMetadata } from "./metadata/metadata-keys.js";
 import { registeredHandlers } from "./events/registered-handlers.js";
 import type {
   ApplicationHookContext,
+  ConfigurableModule,
   ModuleContribution,
   ModuleClass,
   ModuleGraph,
@@ -16,7 +17,7 @@ import type {
 } from "@effex/core/contracts";
 import type { EventModuleOptions, HandlerClass } from "./types/events.js";
 
-@Module()
+@Module<ConfigurableModule<EventModuleOptions | undefined>>()
 export class EventModule implements ModuleLifecycle {
   static getMiddleware(target: Class, reader: MetadataReader = metadata) {
     return reader.get(eventMetadata.attached, target) ?? [];

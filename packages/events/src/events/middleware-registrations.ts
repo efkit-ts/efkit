@@ -18,11 +18,16 @@ function isScopeOptions(value: unknown): boolean {
 }
 
 function scopeOptions(value: unknown): MiddlewareOptions {
-  if (!isScopeOptions(value)) throw new TypeError("Invalid middleware scope options");
-  if (typeof value !== "object" || value === null || !("scope" in value)) return {};
+  if (!isScopeOptions(value)) {
+    throw new TypeError("Invalid middleware scope options");
+  }
+  if (typeof value !== "object" || value === null || !("scope" in value)) {
+    return {};
+  }
   const scope = value.scope;
-  if (scope !== undefined && scope !== "local" && scope !== "global")
+  if (scope !== undefined && scope !== "local" && scope !== "global") {
     throw new TypeError("Invalid middleware scope");
+  }
   return scope === undefined ? {} : { scope };
 }
 
@@ -37,7 +42,9 @@ export function middlewareRegistrations(
     !isMiddleware(second) &&
     (entries.length === 3 || !isScopeOptions(second))
   ) {
-    if (entries.length > 3) throw new TypeError("Parameterized middleware requires one class");
+    if (entries.length > 3) {
+      throw new TypeError("Parameterized middleware requires one class");
+    }
     const options = entries.length === 3 ? scopeOptions(entries[2]) : {};
     return [{ middleware: first, parameters: second, scope: options.scope ?? "local" }];
   }
@@ -45,10 +52,13 @@ export function middlewareRegistrations(
   const hasOptions = entries.length > 0 && !isMiddleware(last);
   const options = hasOptions ? scopeOptions(last) : {};
   const classes = hasOptions ? entries.slice(0, -1) : entries;
-  if (hasOptions && classes.length === 0)
+  if (hasOptions && classes.length === 0) {
     throw new TypeError("UseMiddleware requires middleware classes");
+  }
   return classes.map((middleware) => {
-    if (!isMiddleware(middleware)) throw new TypeError("UseMiddleware requires middleware classes");
+    if (!isMiddleware(middleware)) {
+      throw new TypeError("UseMiddleware requires middleware classes");
+    }
     return { middleware, scope: options.scope ?? "local" };
   });
 }

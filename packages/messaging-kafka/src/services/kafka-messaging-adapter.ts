@@ -18,9 +18,13 @@ function bytes(value: MessageBytes): string | Buffer | null {
 function headers(values: MessageHeaders): IHeaders {
   const result: IHeaders = {};
   for (const [key, value] of Object.entries(values)) {
-    if (value === undefined || typeof value === "string") result[key] = value;
-    else if (value instanceof Uint8Array) result[key] = Buffer.from(value);
-    else result[key] = value.map((item) => (typeof item === "string" ? item : Buffer.from(item)));
+    if (value === undefined || typeof value === "string") {
+      result[key] = value;
+    } else if (value instanceof Uint8Array) {
+      result[key] = Buffer.from(value);
+    } else {
+      result[key] = value.map((item) => (typeof item === "string" ? item : Buffer.from(item)));
+    }
   }
   return result;
 }
@@ -36,9 +40,10 @@ export class KafkaMessagingAdapter implements MessagingAdapter {
 
   static make(options: KafkaMessagingOptions) {
     return Effect.gen(function* () {
-      if (!options.topics.length)
+      if (!options.topics.length) {
         // @effect-diagnostics-next-line globalErrorInEffectFailure:off
         return yield* Effect.fail(new TypeError("Kafka topics must not be empty"));
+      }
       const kafka = new Kafka(options.kafka);
       const producer = kafka.producer(options.producer);
       yield* Effect.acquireRelease(
@@ -89,8 +94,10 @@ export class KafkaMessagingAdapter implements MessagingAdapter {
 
   consume(dispatch: (record: MessagingRecord) => Effect.Effect<void, unknown>) {
     return Effect.gen({ self: this }, function* () {
-      // @effect-diagnostics-next-line globalErrorInEffectFailure:off
-      if (this.#started) return yield* Effect.fail(new Error("Kafka consumer is already started"));
+      if (this.#started) {
+        // @effect-diagnostics-next-line globalErrorInEffectFailure:off
+        return yield* Effect.fail(new Error("Kafka consumer is already started"));
+      }
       this.#started = true;
       const environment = yield* Effect.context<never>();
       const failure = Deferred.makeUnsafe<never, unknown>();
@@ -98,17 +105,22 @@ export class KafkaMessagingAdapter implements MessagingAdapter {
       let closing = false;
       const onMessageExit = (exit: Exit.Exit<unknown, unknown>) =>
         Effect.sync(() => {
-          if (!closing && Exit.isFailure(exit))
+          if (!closing && Exit.isFailure(exit)) {
             Deferred.doneUnsafe(failure, Effect.failCause(exit.cause));
+          }
         });
       const removeCrash = this.consumer.on(this.consumer.events.CRASH, ({ payload }) => {
-        if (!closing) Deferred.doneUnsafe(failure, Effect.fail(payload.error));
+        if (!closing) {
+          Deferred.doneUnsafe(failure, Effect.fail(payload.error));
+        }
       });
       yield* Effect.addFinalizer(() =>
         Effect.andThen(
           Effect.sync(() => {
             closing = true;
-            for (const controller of active) controller.abort();
+            for (const controller of active) {
+              controller.abort();
+            }
             removeCrash();
           }),
           Effect.orDie(

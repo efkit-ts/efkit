@@ -15,15 +15,52 @@ function shutdown<R, O>(
       ["stop", lifecycle.stop],
       ["drain", lifecycle.drain],
     ] as const) {
-      if (!effect) continue;
+      if (!effect) {
+        continue;
+      }
       const exit = yield* Effect.exit(
         runLifecycle(lifecycle.name, stage, effect).pipe(Effect.provideContext(context())),
       );
-      if (Exit.isFailure(exit)) failure = Cause.combine(failure, exit.cause);
+      if (Exit.isFailure(exit)) {
+        failure = Cause.combine(failure, exit.cause);
+      }
     }
-    if (failure.reasons.length === 0) return;
+    if (failure.reasons.length === 0) {
+      return;
+    }
     return yield* Effect.failCause(failure);
   });
+}
+
+function startup<E, R, O>(
+  lifecycle: Pick<EffectLifecycle<E, R>, "name" | "init" | "start" | "ready">,
+  context: () => Context.Context<O>,
+  markInitialized: () => void,
+) {
+  return Effect.scoped(
+    Effect.gen(function* () {
+      yield* runLifecycle(lifecycle.name, "init", lifecycle.init ?? Effect.void).pipe(
+        Effect.provideContext(context()),
+        Effect.onExit((exit) =>
+          Effect.sync(() => {
+            if (Exit.isSuccess(exit)) {
+              markInitialized();
+            }
+          }),
+        ),
+      );
+      if (lifecycle.start) {
+        yield* runLifecycle(lifecycle.name, "start", lifecycle.start).pipe(
+          Effect.provideContext(context()),
+        );
+      }
+      if (lifecycle.ready) {
+        yield* runLifecycle(lifecycle.name, "ready", lifecycle.ready).pipe(
+          Effect.provideContext(context()),
+        );
+      }
+    }),
+  );
 }
 
 export function moduleLayer<O, E, R, EL = never, RL = never, EC = never, RC = never>(
@@ -31,30 +68,28 @@ export function moduleLayer<O, E, R, EL = never, RL = never, EC = never, RC = ne
   lifecycle: EffectLifecycle<EL, RL, EC, RC>,
 ) {
   const definition = Object.freeze({ ...lifecycle });
-  if ("applicationConfig" in definition)
+  if ("applicationConfig" in definition) {
     throw new TypeError("Modules cannot change application settings");
+  }
   for (const stage of ["init", "start", "ready", "stop", "drain"] as const) {
     const effect = definition[stage];
-    if (effect !== undefined && !Effect.isEffect(effect))
+    if (effect !== undefined && !Effect.isEffect(effect)) {
       throw new TypeError(`${definition.name}.${stage} must be an Effect`);
+    }
   }
   return Layer.fromBuildMemo((memo, scope) =>
     Effect.gen(function* () {
       const environment = yield* Effect.context<never>();
       let root = Context.getOrUndefined(environment, ConfigService.key);
-      if (!root) {
-        root = yield* ConfigService.make(yield* ApplicationConfig);
+      root ??= yield* ConfigService.make(yield* ApplicationConfig);
+      let config = definition.config;
+      if (Effect.isEffect(config)) {
+        config = yield* Effect.scoped(
+          runLifecycle(definition.name, "configure", config).pipe(
+            Effect.provideContext(root.context()),
+          ),
+        );
       }
-      const config =
-        definition.config === undefined
-          ? undefined
-          : Effect.isEffect(definition.config)
-            ? yield* Effect.scoped(
-                runLifecycle(definition.name, "configure", definition.config).pipe(
-                  Effect.provideContext(root.context()),
-                ),
-              )
-            : definition.config;
       const scoped = root.forModule(config ? [snapshotConfig(config)] : []);
       const context = yield* runLifecycle(
         definition.name,
@@ -66,26 +101,9 @@ export function moduleLayer<O, E, R, EL = never, RL = never, EC = never, RC = ne
       yield* Effect.addFinalizer(() =>
         initialized ? Effect.scoped(shutdown(definition, environmentForStage)) : Effect.void,
       ).pipe(Scope.provide(scope));
-      yield* Effect.scoped(
-        Effect.gen(function* () {
-          yield* runLifecycle(definition.name, "init", definition.init ?? Effect.void).pipe(
-            Effect.provideContext(environmentForStage()),
-            Effect.onExit((exit) =>
-              Effect.sync(() => {
-                if (Exit.isSuccess(exit)) initialized = true;
-              }),
-            ),
-          );
-          if (definition.start)
-            yield* runLifecycle(definition.name, "start", definition.start).pipe(
-              Effect.provideContext(environmentForStage()),
-            );
-          if (definition.ready)
-            yield* runLifecycle(definition.name, "ready", definition.ready).pipe(
-              Effect.provideContext(environmentForStage()),
-            );
-        }),
-      );
+      yield* startup(definition, environmentForStage, () => {
+        initialized = true;
+      });
       return Context.merge(context, root.context());
     }),
   );

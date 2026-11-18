@@ -47,8 +47,12 @@ export class Exchange {
         start: (controller) => {
           this.#input = controller;
           response.onData((chunk, last) => {
-            if (this.#inputClosed) return;
-            if (chunk.byteLength > 0) controller.enqueue(new Uint8Array(chunk.slice(0)));
+            if (this.#inputClosed) {
+              return;
+            }
+            if (chunk.byteLength > 0) {
+              controller.enqueue(new Uint8Array(chunk.slice(0)));
+            }
             if (last) {
               this.#closeInput();
               this.#resume();
@@ -59,7 +63,9 @@ export class Exchange {
           });
         },
         pull: () => {
-          if (!this.#inputClosed) this.#resume();
+          if (!this.#inputClosed) {
+            this.#resume();
+          }
         },
         cancel: () => {
           this.#inputClosed = true;
@@ -94,10 +100,15 @@ export class Exchange {
     ): HttpServerRequest.HttpServerRequest =>
       new Proxy(source, {
         get: (target, property) => {
-          if (property === "modify")
+          if (property === "modify") {
             return (options: Parameters<typeof target.modify>[0]) => wrap(target.modify(options));
-          if (property === "upgrade") return upgrade({});
-          if (property === "upgradeWith") return upgrade;
+          }
+          if (property === "upgrade") {
+            return upgrade({});
+          }
+          if (property === "upgradeWith") {
+            return upgrade;
+          }
           return Reflect.get(target, property, target);
         },
       });
@@ -134,7 +145,9 @@ export class Exchange {
 
   onAbort(f: () => void): void {
     this.#onAbort = f;
-    if (this.controller.signal.aborted) f();
+    if (this.controller.signal.aborted) {
+      f();
+    }
   }
 
   writeHead(response: Response): number | undefined {
@@ -147,11 +160,13 @@ export class Exchange {
     this.response.cork(() => {
       this.response.writeStatus(`${response.status} ${response.statusText}`);
       response.headers.forEach((value, key) => {
-        if (key !== "content-length" && key !== "transfer-encoding" && key !== "set-cookie")
+        if (key !== "content-length" && key !== "transfer-encoding" && key !== "set-cookie") {
           this.response.writeHeader(key, value);
+        }
       });
-      for (const cookie of response.headers.getSetCookie())
+      for (const cookie of response.headers.getSetCookie()) {
         this.response.writeHeader("set-cookie", cookie);
+      }
     });
     return total;
   }
@@ -160,18 +175,24 @@ export class Exchange {
     return Effect.suspend(() => {
       const start = this.#written;
       this.#written += chunk.byteLength;
-      if (total !== undefined && this.#written > total)
+      if (total !== undefined && this.#written > total) {
         // @effect-diagnostics-next-line globalErrorInEffectFailure:off
         return Effect.fail(new Error("Response body exceeds its content-length"));
-      if (this.closed) return Effect.interrupt;
-      if (chunk.byteLength === 0) return Effect.void;
+      }
+      if (this.closed) {
+        return Effect.interrupt;
+      }
+      if (chunk.byteLength === 0) {
+        return Effect.void;
+      }
       return Effect.callback<void>((resume) => {
         let waiting = true;
         const attempt = (offset: number): boolean => {
           let ready = false;
           this.response.cork(() => {
-            if (total === undefined) ready = this.response.write(chunk);
-            else {
+            if (total === undefined) {
+              ready = this.response.write(chunk);
+            } else {
               const [ok, done] = this.response.tryEnd(chunk.subarray(offset - start), total);
               this.closed = done;
               ready = ok || done;
@@ -182,9 +203,11 @@ export class Exchange {
         if (attempt(start)) {
           waiting = false;
           resume(Effect.void);
-        } else
+        } else {
           this.response.onWritable((offset) => {
-            if (!waiting || this.closed) return true;
+            if (!waiting || this.closed) {
+              return true;
+            }
             const ready = total === undefined || attempt(offset);
             if (ready) {
               waiting = false;
@@ -192,6 +215,7 @@ export class Exchange {
             }
             return ready;
           });
+        }
         return Effect.sync(() => {
           waiting = false;
         });
@@ -200,34 +224,51 @@ export class Exchange {
   }
 
   end(total?: number, withoutBody = false): void {
-    if (this.closed) return;
-    if (!withoutBody && total !== undefined && this.#written !== total)
+    if (this.closed) {
+      return;
+    }
+    if (!withoutBody && total !== undefined && this.#written !== total) {
       throw new Error("Response body is shorter than its content-length");
+    }
     this.response.cork(() => {
       if (withoutBody || total === 0) {
-        if (total === undefined) this.response.endWithoutBody();
-        else this.response.endWithoutBody(total);
-      } else this.response.end();
+        if (total === undefined) {
+          this.response.endWithoutBody();
+        } else {
+          this.response.endWithoutBody(total);
+        }
+      } else {
+        this.response.end();
+      }
     });
     this.closed = true;
   }
 
   finish(): void {
     this.#closeInput();
-    if (!this.closed) this.response.close();
+    if (!this.closed) {
+      this.response.close();
+    }
     this.#websocket?.close();
     this.#onAbort = undefined;
   }
 
   #closeInput(error?: Error): void {
-    if (this.#inputClosed) return;
+    if (this.#inputClosed) {
+      return;
+    }
     this.#inputClosed = true;
-    if (error) this.#input?.error(error);
-    else this.#input?.close();
+    if (error) {
+      this.#input?.error(error);
+    } else {
+      this.#input?.close();
+    }
   }
 
   #resume(): void {
-    if (this.closed || !this.#paused) return;
+    if (this.closed || !this.#paused) {
+      return;
+    }
     this.#paused = false;
     this.response.resume();
   }

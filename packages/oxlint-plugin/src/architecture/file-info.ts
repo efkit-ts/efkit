@@ -2,8 +2,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 
 export function fileInfo(filename: string, configuredRoot = "src") {
-  if (isAbsolute(configuredRoot) || configuredRoot.split(/[\\/]/).includes(".."))
+  if (isAbsolute(configuredRoot) || configuredRoot.split(/[\\/]/).includes("..")) {
     throw new Error("Architecture root must be a relative directory within the package");
+  }
   let directory = dirname(filename);
   let packageRoot: string | undefined;
   while (true) {
@@ -12,24 +13,33 @@ export function fileInfo(filename: string, configuredRoot = "src") {
       break;
     }
     const parent = dirname(directory);
-    if (parent === directory) break;
+    if (parent === directory) {
+      break;
+    }
     directory = parent;
   }
   const normalized = filename.replaceAll("\\", "/");
   const suffix = `/${configuredRoot.replaceAll("\\", "/").replace(/\/$/, "")}/`;
   let root: string | undefined;
-  if (packageRoot) root = resolve(packageRoot, configuredRoot);
-  else if (normalized.includes(suffix))
+  if (packageRoot) {
+    root = resolve(packageRoot, configuredRoot);
+  } else if (normalized.includes(suffix)) {
     root = normalized.slice(0, normalized.lastIndexOf(suffix) + suffix.length - 1);
-  if (!root) return;
+  }
+  if (!root) {
+    return;
+  }
   const path = relative(root, filename).replaceAll("\\", "/");
-  if (path === ".." || path.startsWith("../") || isAbsolute(path)) return;
+  if (path === ".." || path.startsWith("../") || isAbsolute(path)) {
+    return;
+  }
   let name: string | undefined;
   let dependencies: string[] | undefined;
   if (packageRoot) {
     const manifest: unknown = JSON.parse(readFileSync(`${packageRoot}/package.json`, "utf8"));
-    if (!manifest || typeof manifest !== "object" || Array.isArray(manifest))
+    if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) {
       throw new Error(`Invalid package manifest: ${packageRoot}`);
+    }
     const value: unknown = Reflect.get(manifest, "name");
     name = typeof value === "string" ? value : undefined;
     dependencies = ["dependencies", "peerDependencies", "optionalDependencies"].flatMap((key) => {

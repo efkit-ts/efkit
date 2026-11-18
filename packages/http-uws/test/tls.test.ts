@@ -44,7 +44,9 @@ describe("uWS HTTPS", () => {
           const socket = yield* incoming.upgrade;
           const reader = yield* socket.reader;
           const writer = yield* socket.writer;
-          while (true) yield* writer.writeAll(yield* reader.pull);
+          while (true) {
+            yield* writer.writeAll(yield* reader.pull);
+          }
         }
         return HttpServerResponse.jsonUnsafe({ protocol: incoming.protocol });
       }).pipe(Effect.interruptible);
@@ -98,7 +100,9 @@ describe("uWS HTTPS", () => {
                       let received = Buffer.alloc(0);
                       socket.on("data", (chunk: Buffer) => {
                         received = Buffer.concat([received, chunk]);
-                        if (received.length < 7) return;
+                        if (received.length < 7) {
+                          return;
+                        }
                         try {
                           expect(received.subarray(0, 7)).toEqual(
                             Buffer.from([0x81, 5, 104, 101, 108, 108, 111]),

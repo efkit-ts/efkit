@@ -12,7 +12,9 @@ describe("Effect application programs", () => {
     const application = createApplication(
       Effect.gen(function* () {
         const value = yield* Value;
-        if (!value) return yield* Effect.fail(new MissingValue());
+        if (!value) {
+          return yield* Effect.fail(new MissingValue());
+        }
         return value;
       }),
     );
@@ -155,7 +157,9 @@ describe("Effect application programs", () => {
     );
     const exit = await Effect.runPromiseExit(application);
     expect(Exit.isFailure(exit)).toBe(true);
-    if (Exit.isFailure(exit)) expect(Cause.hasInterruptsOnly(exit.cause)).toBe(true);
+    if (Exit.isFailure(exit)) {
+      expect(Cause.hasInterruptsOnly(exit.cause)).toBe(true);
+    }
     expect(messages).toEqual([]);
   });
 });

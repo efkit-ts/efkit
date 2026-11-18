@@ -136,7 +136,9 @@ function send(
     ...(body === undefined ? {} : { body }),
     ...(headers === undefined ? {} : { headers }),
   });
-  if (method === "TRACE") Object.defineProperty(request, "method", { value: method });
+  if (method === "TRACE") {
+    Object.defineProperty(request, "method", { value: method });
+  }
   return Effect.scoped(
     app.pipe(
       Effect.provideService(
@@ -554,8 +556,9 @@ describe("HTTP event handlers", () => {
           expect(calls).toBe(3);
           const noPeer = yield* Effect.exit(send(app, "/hello"));
           expect(Exit.isFailure(noPeer)).toBe(true);
-          if (Exit.isFailure(noPeer))
+          if (Exit.isFailure(noPeer)) {
             expect(String(Cause.squash(noPeer.cause))).toContain("requires a peer address");
+          }
         }),
       (effect) => effect.pipe(Effect.provide(limiter)),
     );
@@ -622,7 +625,9 @@ describe("HTTP event handlers", () => {
             send(app, "/hello", "GET", undefined, undefined, "10.0.0.1"),
           );
           expect(Exit.isFailure(exit)).toBe(true);
-          if (Exit.isFailure(exit)) expect(Cause.squash(exit.cause)).toBe(error);
+          if (Exit.isFailure(exit)) {
+            expect(Cause.squash(exit.cause)).toBe(error);
+          }
           for (const method of ["GET", "OPTIONS"]) {
             const response = yield* sendHandled(
               app,
@@ -741,7 +746,9 @@ describe("HTTP event handlers", () => {
         expect(calls).toEqual(["global-http", "guard:Ada", "http-handler", "response"]);
         const long = yield* send(app, "/api/long");
         expect(yield* Effect.promise(() => HttpServerResponse.toWeb(long).text())).toBe("long");
-        if (!bus) throw new Error("Missing dispatcher");
+        if (!bus) {
+          throw new Error("Missing dispatcher");
+        }
         expect(yield* bus.dispatchEffect(new Ping())).toBe("pong");
         expect(calls).toEqual([
           "global-http",
@@ -960,8 +967,9 @@ describe("HTTP event handlers", () => {
         });
         const failed = yield* Effect.exit(send(app, "/lazy/invalid", "POST", "not-json"));
         expect(Exit.isFailure(failed)).toBe(true);
-        if (Exit.isFailure(failed))
+        if (Exit.isFailure(failed)) {
           expect(Schema.isSchemaError(Cause.squash(failed.cause))).toBe(true);
+        }
         expect(handled).toBe(1);
         expect(contexts[1]?.payload).toBe(originalPayloads[1]);
         expect(contexts[1]?.payload).toBeUndefined();
@@ -1352,7 +1360,9 @@ describe("HTTP event handlers", () => {
           ),
         );
         expect(Exit.isFailure(result)).toBe(true);
-        if (Exit.isFailure(result)) expect(Cause.squash(result.cause)).toBeInstanceOf(TypeError);
+        if (Exit.isFailure(result)) {
+          expect(Cause.squash(result.cause)).toBeInstanceOf(TypeError);
+        }
         expect(request.bodyUsed).toBe(false);
         expect(jsonHandled).toBe(false);
       }),
@@ -1366,7 +1376,9 @@ describe("HTTP event handlers", () => {
       class Guard {
         @OnStage("guard")
         check(context: HttpEventContext) {
-          if (context.request.headers["x-allowed"] !== "yes") throw new Error("Forbidden");
+          if (context.request.headers["x-allowed"] !== "yes") {
+            throw new Error("Forbidden");
+          }
         }
       }
       @Post("/upload")
@@ -1573,8 +1585,9 @@ describe("HTTP event handlers", () => {
       after(context: HttpEventContext) {
         expect(context).toBe(before);
         expect(calls).toEqual(["before", "handle"]);
-        if (!HttpServerResponse.isHttpServerResponse(context.result))
+        if (!HttpServerResponse.isHttpServerResponse(context.result)) {
           throw new TypeError("Expected a response");
+        }
         context.result = HttpServerResponse.setHeader(context.result, "x-audit", "done");
         calls.push("after");
       }
@@ -1725,7 +1738,9 @@ describe("HTTP event handlers", () => {
       Effect.gen(function* () {
         yield* send(app, "/first");
         yield* send(app, "/second");
-        if (!dispatcher) throw new Error("Missing dispatcher");
+        if (!dispatcher) {
+          throw new Error("Missing dispatcher");
+        }
         expect(yield* dispatcher.dispatchEffect(new Ping())).toBe("pong");
         expect(calls).toEqual(["local", "first", "second", "ping"]);
       }),
@@ -1801,8 +1816,11 @@ describe("HTTP event handlers", () => {
           expect(Exit.isFailure(exit)).toBe(true);
           if (Exit.isFailure(exit)) {
             const error = Cause.squash(exit.cause);
-            if (path === "/failure") expect(error).toBe(failure);
-            else expect(String(error)).toContain(message);
+            if (path === "/failure") {
+              expect(error).toBe(failure);
+            } else {
+              expect(String(error)).toContain(message);
+            }
           }
         }
       }),

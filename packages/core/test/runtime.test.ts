@@ -1,13 +1,113 @@
 import { Module } from "../src/index.js";
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import { Context, Effect } from "effect";
-import { ProviderModule, UseModule, createModuleRuntime, createToken } from "../src/index.js";
+import {
+  ProviderModule,
+  UseModule,
+  createModuleRuntime,
+  createToken,
+  isConfigurable,
+} from "../src/index.js";
 import { LifecycleRunner } from "../src/contracts.js";
 import { metadata, MetadataRegistry } from "../src/extension.js";
 import type { MetadataKey } from "../src/extension.js";
-import type { LifecycleContext } from "../src/contracts.js";
+import type {
+  LifecycleContext,
+  ModuleClass,
+  ModuleGraph,
+  ModuleOptions,
+  ModuleVisibility,
+} from "../src/types/core.js";
+import type { ConfigurableModule } from "../src/index.js";
+import type { ConfigurableModule as ExtensionConfigurableModule } from "../src/extension.js";
+import type { ConfigurableModule as ContractConfigurableModule } from "../src/contracts.js";
 
 describe("core without an application host", () => {
+  it("detects and narrows modules with a callable static configure method", () => {
+    class Configured {
+      static configure() {
+        return {};
+      }
+    }
+    class Inherited extends Configured {}
+    class Unconfigured {}
+    class NonCallable {}
+    Object.defineProperty(NonCallable, "configure", { value: "invalid" });
+
+    const modules: ModuleClass[] = [Configured, Inherited, Unconfigured, NonCallable];
+    expect(modules.map(isConfigurable)).toEqual([true, true, false, false]);
+    const module = modules[0]!;
+    if (isConfigurable(module)) {
+      expectTypeOf(module).toExtend<ConfigurableModule>();
+      expect(module).toBe(Configured);
+    }
+  });
+
+  it("rejects a non-callable static configure during composition", () => {
+    @Module()
+    class Invalid {}
+    Object.defineProperty(Invalid, "configure", { value: "invalid" });
+
+    expect(() => createModuleRuntime().composer.compose(Invalid, metadata.snapshot())).toThrow(
+      "Invalid.configure must be a function",
+    );
+  });
+
+  it("checks static configuration while preserving module option inference", () => {
+    interface Options {
+      readonly name: string;
+    }
+    @Module<ConfigurableModule<Options>>()
+    class Configured {
+      static configure(_options: readonly Options[], _graph: ModuleGraph) {
+        return {};
+      }
+    }
+    class Optional {
+      static configure(_options: readonly (Options | undefined)[], _graph: ModuleGraph) {
+        return {};
+      }
+    }
+    // @ts-expect-error Configurable modules must have a static configure method.
+    @Module<ConfigurableModule<Options>>()
+    class Unconfigured {}
+    // @ts-expect-error configure must return a module contribution.
+    @Module<ConfigurableModule<Options>>()
+    class WrongReturn {
+      static configure(_options: readonly Options[], _graph: ModuleGraph) {
+        return 42;
+      }
+    }
+    // @ts-expect-error configure must accept the declared module options.
+    @Module<ConfigurableModule<Options>>()
+    class WrongOptions {
+      static configure(_options: readonly { readonly count: number }[], _graph: ModuleGraph) {
+        return {};
+      }
+    }
+
+    expectTypeOf<typeof Configured>().toExtend<ConfigurableModule<Options>>();
+    expectTypeOf<typeof Configured>().toExtend<ContractConfigurableModule<Options>>();
+    expectTypeOf<typeof Configured>().toExtend<ExtensionConfigurableModule<Options>>();
+    expectTypeOf<typeof Configured>().toExtend<ModuleClass>();
+    expectTypeOf<typeof Unconfigured>().toExtend<ModuleClass>();
+    expectTypeOf<typeof Unconfigured>().not.toExtend<ConfigurableModule<Options>>();
+    expectTypeOf<typeof WrongReturn>().not.toExtend<ConfigurableModule<Options>>();
+    expectTypeOf<typeof WrongOptions>().not.toExtend<ConfigurableModule<Options>>();
+    expectTypeOf<typeof Configured>().not.toExtend<
+      ConfigurableModule<{ readonly count: number }>
+    >();
+    expectTypeOf<{ configure: typeof Configured.configure }>().not.toExtend<
+      ConfigurableModule<Options>
+    >();
+    expectTypeOf<ModuleOptions<typeof Configured>>().toEqualTypeOf<[options: Options]>();
+    expectTypeOf<ModuleOptions<typeof Optional>>().toEqualTypeOf<[options?: Options | undefined]>();
+    expectTypeOf<ModuleOptions<typeof Unconfigured>>().toEqualTypeOf<[]>();
+    expectTypeOf<Parameters<typeof UseModule<typeof Configured>>>().toEqualTypeOf<
+      [module: typeof Configured, options: Options, visibility?: ModuleVisibility]
+    >();
+  });
+
   it("preserves mixed metadata addition order, frozen views and fork independence", () => {
     const registry = new MetadataRegistry();
     const Many = createToken<readonly string[]>("mixed-metadata");
@@ -59,7 +159,9 @@ describe("core without an application host", () => {
     })
     class Root {}
     const runtime = createModuleRuntime();
-    if (!runtime.resources.openEffect) throw new Error("Expected native resource acquisition");
+    if (!runtime.resources.openEffect) {
+      throw new Error("Expected native resource acquisition");
+    }
     const definition = runtime.composer.compose(Root, metadata.snapshot());
     const services = await Effect.runPromise(
       runtime.resources.openEffect(definition).pipe(Effect.provideService(Current, "caller")),
@@ -160,7 +262,9 @@ describe("core without an application host", () => {
                 expect(context.store.has(Value)).toBe(false);
                 context.store.set(Value, value);
                 if (overlap) {
-                  if (++entered === 2) release();
+                  if (++entered === 2) {
+                    release();
+                  }
                   await together;
                 }
               },
@@ -170,7 +274,9 @@ describe("core without an application host", () => {
             name: "main",
             hooks: [
               async (context) => {
-                if (value === "parent") expect(await execute("child", false)).toBe("child");
+                if (value === "parent") {
+                  expect(await execute("child", false)).toBe("child");
+                }
                 context.result = context.store.get(Value);
               },
             ],

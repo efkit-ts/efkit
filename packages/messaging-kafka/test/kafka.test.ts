@@ -29,7 +29,9 @@ const fake = vi.hoisted(() => {
     producer,
     consumer,
     deliver: (record: EachMessagePayload) => {
-      if (!handler) throw new Error("Consumer is not running");
+      if (!handler) {
+        throw new Error("Consumer is not running");
+      }
       return handler(record);
     },
     crash: (error: Error) => {

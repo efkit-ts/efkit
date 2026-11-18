@@ -6,7 +6,9 @@ export function applyDecorators(...decorators: readonly ComposableDecorator[]): 
     let replaced = false;
     for (const decorator of decorators) {
       const replacement: unknown = Reflect.apply(decorator, undefined, [current, property]);
-      if (replacement === undefined) continue;
+      if (replacement === undefined) {
+        continue;
+      }
       if (typeof current !== "function" || typeof replacement !== "function") {
         throw new TypeError(
           "Class and method decorators may only replace their target with a function",
@@ -16,6 +18,8 @@ export function applyDecorators(...decorators: readonly ComposableDecorator[]): 
       replaced = true;
     }
     // Replacement decorators preserve their target's declared constructor or method type.
-    if (replaced) return current as Target;
+    if (replaced) {
+      return current as Target;
+    }
   };
 }

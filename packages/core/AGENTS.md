@@ -15,8 +15,8 @@ Inherit [package guidelines](../AGENTS.md) and
 
 - Native modules compose real `Context.Service` keys and Layers. `moduleLayer`
   must retain Layer outputs, inferred errors/requirements and shared memoization.
-- `UseLayer` normalizes provider declarations and native Effect Layers. Retain
-  `UseProvider` compatibility. Native service outputs obey module visibility,
+- `UseLayer` normalizes provider declarations and native Effect Layers.
+  Native service outputs obey module visibility,
   acquire before ordinary providers and share the application memo map.
 - Prefer SettingsService, ModuleInfo, ApplicationHookContext, LifecycleState and
   ModuleCoordinator in new public examples; legacy names retain their identities.
@@ -33,7 +33,7 @@ Inherit [package guidelines](../AGENTS.md) and
 - Class application-layer factories resolve visible declared dependencies before
   installation; unrelated providers must acquire afterward. Installed context
   must reach hooks/finalizers without replacing their lifecycle scope/span.
-- Require @Module on every root/imported module. @Module scope global grants
+- Require @Module on every root/imported module. @Module visibility global grants
   application-wide visibility and a caller-app-config view; it never merges options.
 - Preserve repeated registrations, compose a class once, and pass all options.
   ModuleContext exposes imports per owner/application for optional duplicate checks.

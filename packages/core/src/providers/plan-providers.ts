@@ -6,7 +6,7 @@ import { tokenName as name } from "./token-name.js";
 import type { OwnedProvider } from "../composition/compose.js";
 import type { ModuleClass, ModuleGraph, Provider, ProviderPlan, Token } from "../types/core.js";
 
-const bindingKinds = ["useClass", "service", "useValue", "useFactory", "useEffect", "useLayer"];
+const bindingKinds = ["useClass", "useValue", "useFactory", "useEffect", "useLayer"];
 
 function validateProvider(provider: Provider): void {
   if (
@@ -18,13 +18,16 @@ function validateProvider(provider: Provider): void {
   }
   let bindings = 0;
   for (const key of bindingKinds) {
-    if (key in provider && ++bindings > 1) break;
+    if (key in provider && ++bindings > 1) {
+      break;
+    }
   }
   if (bindings !== 1) {
     throw new Error(`Provider ${name(provider.token)} must have exactly one binding`);
   }
-  if ("useLayer" in provider && !Layer.isLayer(provider.useLayer))
+  if ("useLayer" in provider && !Layer.isLayer(provider.useLayer)) {
     throw new TypeError("useLayer must be an Effect Layer");
+  }
 }
 
 function createPlan(
@@ -33,8 +36,8 @@ function createPlan(
   graph: ModuleGraph,
   moduleTokens: ReadonlySet<Token>,
 ): ProviderPlan {
-  const useClass = provider.useClass ?? provider.service;
-  if (("useClass" in provider || "service" in provider) && typeof useClass !== "function") {
+  const useClass = provider.useClass;
+  if ("useClass" in provider && typeof useClass !== "function") {
     throw new TypeError(`Class provider ${name(provider.token)} must reference a class`);
   }
   const injection = useClass ? graph.metadata.get(coreMetadata.injection, useClass) : undefined;
@@ -44,8 +47,11 @@ function createPlan(
     );
   }
   let dependencies: readonly Token[] = [];
-  if (useClass) dependencies = injection?.dependencies() ?? [];
-  else if (provider.useFactory || provider.useEffect) dependencies = provider.inject ?? [];
+  if (useClass) {
+    dependencies = injection?.dependencies() ?? [];
+  } else if (provider.useFactory || provider.useEffect) {
+    dependencies = provider.inject ?? [];
+  }
   return {
     provider,
     ...(owners ? { owners } : {}),
@@ -67,15 +73,21 @@ function orderPlans(plans: ReadonlyMap<Token, ProviderPlan>, graph: ModuleGraph)
         `Provider cycle: ${[...visiting.slice(cycle), token].map(name).join(" -> ")}`,
       );
     }
-    if (visited.has(token)) return;
+    if (visited.has(token)) {
+      return;
+    }
     const plan = plans.get(token);
-    if (!plan) throw new Error(`Missing provider: ${name(token)}`);
+    if (!plan) {
+      throw new Error(`Missing provider: ${name(token)}`);
+    }
     positions.set(token, visiting.length);
     visiting.push(token);
     for (const dependency of plan.dependencies) {
       const target = plans.get(dependency);
       if (!target) {
-        if (canAccessLayerService(dependency, plan.owners, plans.values(), graph)) continue;
+        if (canAccessLayerService(dependency, plan.owners, plans.values(), graph)) {
+          continue;
+        }
         throw new Error(`Missing provider: ${name(dependency)}`);
       }
       for (const owner of plan.owners ?? []) {
@@ -91,8 +103,14 @@ function orderPlans(plans: ReadonlyMap<Token, ProviderPlan>, graph: ModuleGraph)
     ordered.push(plan);
   }
 
-  for (const [token, plan] of plans) if (plan.provider.useLayer) visit(token);
-  for (const token of plans.keys()) visit(token);
+  for (const [token, plan] of plans) {
+    if (plan.provider.useLayer) {
+      visit(token);
+    }
+  }
+  for (const token of plans.keys()) {
+    visit(token);
+  }
   return ordered;
 }
 
@@ -104,8 +122,9 @@ export function planProviders(
   const moduleTokens = new Set<Token>(graph.modules);
   for (const { provider, owners } of providers) {
     validateProvider(provider);
-    if (plans.has(provider.token) && !provider.replace)
+    if (plans.has(provider.token) && !provider.replace) {
       throw new Error(`Duplicate provider: ${name(provider.token)}`);
+    }
     const plan = createPlan(provider, owners, graph, moduleTokens);
     plans.set(provider.token, plan);
   }

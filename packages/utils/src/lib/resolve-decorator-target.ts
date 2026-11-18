@@ -16,7 +16,9 @@ export function resolveDecoratorTarget(
   target: DecoratorTarget,
   property?: unknown,
 ): DecoratorTarget {
-  if (property === undefined) return target;
+  if (property === undefined) {
+    return target;
+  }
   if (property && typeof property === "object" && "kind" in property) {
     if ((property.kind === "class" || property.kind === "method") && typeof target === "function") {
       return target;
@@ -28,7 +30,9 @@ export function resolveDecoratorTarget(
     (typeof property === "string" || typeof property === "number" || typeof property === "symbol")
   ) {
     const method = findMethod(target, property);
-    if (method) return method;
+    if (method) {
+      return method;
+    }
     throw new TypeError(`Metadata property ${String(property)} must refer to a method`);
   }
   throw new TypeError("Invalid metadata decorator target or property");

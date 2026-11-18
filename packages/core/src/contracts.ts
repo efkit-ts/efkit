@@ -1,4 +1,5 @@
 export { LifecycleRunner } from "./services/lifecycle-runner.js";
+export { isConfigurable } from "./composition/is-configurable.js";
 export { LifecycleStore } from "./services/lifecycle-store.js";
 export { LifecycleStore as LifecycleState } from "./services/lifecycle-store.js";
 export { DIContainer } from "./contracts/abstracts/di-container.js";
@@ -12,6 +13,7 @@ export type {
   Awaitable,
   Class,
   ClassProvider,
+  ConfigurableModule,
   EffectProvider,
   LayerProvider,
   FactoryProvider,

@@ -16,8 +16,9 @@ const png = Uint8Array.from(
 );
 
 afterEach(async () => {
-  for (const directory of directories.splice(0))
+  for (const directory of directories.splice(0)) {
     await rm(directory, { recursive: true, force: true });
+  }
 });
 
 async function setup() {
@@ -34,8 +35,9 @@ async function request(form: FormData, chunkSize?: number) {
     const bytes = new Uint8Array(body);
     const stream = new ReadableStream<Uint8Array>({
       start(controller) {
-        for (let offset = 0; offset < bytes.length; offset += chunkSize)
+        for (let offset = 0; offset < bytes.length; offset += chunkSize) {
           controller.enqueue(bytes.subarray(offset, offset + chunkSize));
+        }
         controller.close();
       },
     });
@@ -74,7 +76,9 @@ describe("multipart uploads", () => {
       ).pipe(Effect.provide(NodeServices.layer), Effect.exit),
     );
     expect(Exit.isFailure(result)).toBe(true);
-    if (Exit.isFailure(result)) expect(Cause.squash(result.cause)).toBe("failed");
+    if (Exit.isFailure(result)) {
+      expect(Cause.squash(result.cause)).toBe("failed");
+    }
     expect(exits).toEqual(["Failure"]);
     expect(await readdir(directory)).toEqual([]);
   });

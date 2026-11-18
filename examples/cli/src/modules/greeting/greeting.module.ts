@@ -10,8 +10,9 @@ import { GreetCommand } from "./presentation/commands/greet.commands.js";
   inject: [SettingsService],
   useFactory: (config: SettingsService) => {
     const { greetingPrefix, greetingSuffix } = config.app;
-    if (typeof greetingPrefix !== "string" || typeof greetingSuffix !== "string")
+    if (typeof greetingPrefix !== "string" || typeof greetingSuffix !== "string") {
       throw new TypeError("Set greetingPrefix and greetingSuffix in bootstrap config");
+    }
     return new InMemoryGreetingRepository(greetingPrefix, greetingSuffix);
   },
 })

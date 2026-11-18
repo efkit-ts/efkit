@@ -15,14 +15,17 @@ export function layerContext(
 ): Context.Context<never> {
   let context = Context.empty();
   for (const binding of bindings) {
-    if (!binding.provider.useLayer || !Context.isContext(binding.value)) continue;
+    if (!binding.provider.useLayer || !Context.isContext(binding.value)) {
+      continue;
+    }
     if (
       owners &&
       [...owners].some(
         (owner) => !canAccessProvider(owner, binding.provider.token, binding.owners, graph),
       )
-    )
+    ) {
       continue;
+    }
     context = Context.merge(context, binding.value);
   }
   return context;

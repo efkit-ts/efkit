@@ -7,9 +7,9 @@ import {
   SettingsService,
   UseLayer,
   UseModule,
-  UseProvider,
   createToken,
 } from "../src/index.js";
+import * as core from "../src/index.js";
 import type { ApplicationHookContext } from "../src/contracts.js";
 
 class Database extends Context.Service<Database, { readonly value: string }>()(
@@ -17,10 +17,11 @@ class Database extends Context.Service<Database, { readonly value: string }>()(
 ) {}
 
 describe("UseLayer", () => {
-  it("composes native Layers with class, value, factory and legacy provider declarations", async () => {
+  it("composes native Layers with class, value, factory and descriptor providers", async () => {
     const calls: string[] = [];
     const Name = createToken<string>("layer-name");
     const Message = createToken<string>("layer-message");
+    const Descriptor = createToken<string>("layer-descriptor");
     class OrdinaryService {}
     const database = Layer.effect(Database)(
       Effect.acquireRelease(
@@ -43,7 +44,7 @@ describe("UseLayer", () => {
       },
     })
     @UseLayer(database)
-    @UseProvider({ token: createToken<string>("legacy"), useValue: "supported" })
+    @UseLayer({ token: Descriptor, useValue: "supported" })
     class Root {
       ready() {
         return Effect.map(Database, (db) => {
@@ -56,12 +57,30 @@ describe("UseLayer", () => {
         Effect.gen(function* () {
           const app = yield* createModuleApplication(Root);
           expect(app.get(Message)).toBe("hello native");
+          expect(app.get(Descriptor)).toBe("supported");
           expect(app.get(Database).value).toBe("native");
           expect(app.get(OrdinaryService)).toBeInstanceOf(OrdinaryService);
         }),
       ),
     );
     expect(calls).toEqual(["ready:native", "message released", "database released"]);
+  });
+
+  it("exposes only UseLayer and rejects invalid provider inputs", () => {
+    expect(core).not.toHaveProperty("UseProvider");
+    expect(() => {
+      // @ts-expect-error A value binding requires a valid token.
+      UseLayer("invalid", "value");
+    }).toThrow("UseLayer requires a class, symbol or Effect service key");
+    expect(() => {
+      // @ts-expect-error Provider declarations must be descriptors.
+      UseLayer(null);
+    }).toThrow("UseLayer requires a provider descriptor");
+    const key = Context.Service<never, string>("test/use-layer/key");
+    expect(() => {
+      // @ts-expect-error Effect service keys require a binding.
+      UseLayer(key);
+    }).toThrow("Effect service keys require an explicit provider binding");
   });
 
   it("shares a native Layer across module owners and releases it once", async () => {
@@ -247,7 +266,9 @@ describe("UseLayer", () => {
     controller.abort();
     const exit = await pending;
     expect(exit._tag).toBe("Failure");
-    if (exit._tag === "Failure") expect(Cause.hasInterruptsOnly(exit.cause)).toBe(true);
+    if (exit._tag === "Failure") {
+      expect(Cause.hasInterruptsOnly(exit.cause)).toBe(true);
+    }
     expect(released).toBe(true);
   });
 

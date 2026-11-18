@@ -24,7 +24,9 @@ function preparePolicies<T extends DependencyPolicy>(
 ): PreparedPolicy<T>[] {
   return rules.flatMap((rule) => {
     const captures = compilePattern(rule.from).match(path);
-    if (!captures) return [];
+    if (!captures) {
+      return [];
+    }
     const compile = (pattern: string) => compilePattern(pattern, captures);
     return [
       {
@@ -131,7 +133,9 @@ export default defineRule({
       }
     };
     const check = (node: ESTree.Node, specifier: string, typeOnly = false) => {
-      if (!info || !resolve) return;
+      if (!info || !resolve) {
+        return;
+      }
       const imports = options.imports || {};
       const packageName = specifier.startsWith("@")
         ? specifier.split("/").slice(0, 2).join("/")
@@ -146,20 +150,27 @@ export default defineRule({
         return;
       }
       if (target.kind === "unresolved") {
-        if (imports.unresolved === "deny")
+        if (imports.unresolved === "deny") {
           context.report({ node, messageId: "unresolved", data: { target: specifier } });
+        }
         return;
       }
       checkExternal(node, specifier, target.specifier, info.path, info.dependencies, typeOnly);
     };
     const expression = (node: ESTree.Node) => {
-      if (!info) return;
-      if (node.type === "Literal" && typeof node.value === "string") check(node, node.value);
-      else if (node.type === "TemplateLiteral" && node.expressions.length === 0) {
+      if (!info) {
+        return;
+      }
+      if (node.type === "Literal" && typeof node.value === "string") {
+        check(node, node.value);
+      } else if (node.type === "TemplateLiteral" && node.expressions.length === 0) {
         const value = node.quasis[0]?.value.cooked;
-        if (value != null) check(node, value);
-      } else if (options.imports && options.imports.dynamic === "deny")
+        if (value != null) {
+          check(node, value);
+        }
+      } else if (options.imports && options.imports.dynamic === "deny") {
         context.report({ node, messageId: "dynamic" });
+      }
     };
     const checkNaming = (
       program: ESTree.Program,
@@ -174,14 +185,16 @@ export default defineRule({
           rule.ignore?.some((pattern) => compilePattern(pattern, captures).match(path)) ||
           (rule.when &&
             !inspected.declarations.some((declaration) => declaration.kind === rule.when))
-        )
+        ) {
           continue;
-        if (!compilePattern(rule.match, captures).match(basename(path)))
+        }
+        if (!compilePattern(rule.match, captures).match(basename(path))) {
           context.report({
             node: program,
             messageId: "naming",
             data: { path, pattern: rule.match },
           });
+        }
       }
     };
     const checkDeclarations = (
@@ -190,18 +203,25 @@ export default defineRule({
       inspected: ReturnType<typeof inspectProgram>,
     ) => {
       for (const rule of options.declarations || []) {
-        if (!compilePattern(rule.files).match(path)) continue;
-        if (inspected.declarations.some(({ kind }) => !kind || !rule.allow.includes(kind)))
+        if (!compilePattern(rule.files).match(path)) {
+          continue;
+        }
+        if (inspected.declarations.some(({ kind }) => !kind || !rule.allow.includes(kind))) {
           context.report({
             node: program,
             messageId: "declaration",
             data: { path, allowed: rule.allow.join(", ") || "no" },
           });
-        else if (rule.nonExecutable && inspected.declarations.some(({ executable }) => executable))
+        } else if (
+          rule.nonExecutable &&
+          inspected.declarations.some(({ executable }) => executable)
+        ) {
           context.report({ node: program, messageId: "executable", data: { path } });
+        }
         if (rule.typeOnlyImports) {
-          for (const node of inspected.valueImports)
+          for (const node of inspected.valueImports) {
             context.report({ node, messageId: "typeImport", data: { path } });
+          }
         }
       }
     };
@@ -220,10 +240,13 @@ export default defineRule({
           !options.declarations &&
           !options.dependencies &&
           !options.imports
-        )
+        ) {
           return;
+        }
         info = fileInfo(context.filename, options.root);
-        if (!info) return;
+        if (!info) {
+          return;
+        }
         const path = info.path;
         if (options.ignore?.some((pattern) => compilePattern(pattern).match(path))) {
           info = undefined;
@@ -236,12 +259,14 @@ export default defineRule({
           options.locations &&
           !(options.locations.allowBarrels && inspected.barrel) &&
           !options.locations.allow.some((pattern) => compilePattern(pattern).match(path))
-        )
+        ) {
           context.report({ node: program, messageId: "location", data: { path: info.path } });
+        }
         checkNaming(program, path, inspected);
         checkDeclarations(program, path, inspected);
-        if (options.imports || options.dependencies)
+        if (options.imports || options.dependencies) {
           resolve = resolveImport(context.filename, info.root);
+        }
       },
       ImportDeclaration(node) {
         const typeOnly =
@@ -254,7 +279,7 @@ export default defineRule({
         check(node.source, node.source.value, typeOnly);
       },
       ExportNamedDeclaration(node) {
-        if (node.source)
+        if (node.source) {
           check(
             node.source,
             node.source.value,
@@ -262,6 +287,7 @@ export default defineRule({
               (node.specifiers.length > 0 &&
                 node.specifiers.every((specifier) => specifier.exportKind === "type")),
           );
+        }
       },
       ExportAllDeclaration(node) {
         check(node.source, node.source.value, node.exportKind === "type");
@@ -277,12 +303,14 @@ export default defineRule({
           node.callee.type === "Identifier" &&
           node.callee.name === "require" &&
           node.arguments[0]
-        )
+        ) {
           expression(node.arguments[0]);
+        }
       },
       TSImportEqualsDeclaration(node) {
-        if (node.moduleReference.type === "TSExternalModuleReference")
+        if (node.moduleReference.type === "TSExternalModuleReference") {
           expression(node.moduleReference.expression);
+        }
       },
     };
   },
