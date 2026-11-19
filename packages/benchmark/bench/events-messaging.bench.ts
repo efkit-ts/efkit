@@ -122,6 +122,42 @@ it("event and middleware registration", async ({ bench }) => {
   }).run(options);
 }, 120_000);
 
+it("registered message routing / literal text / last handler", async ({ bench }) => {
+  for (const size of [1, 32, 256]) {
+    const handlers = Object.freeze(
+      Array.from({ length: size }, (_, index) => {
+        @On(`message-${index}`)
+        class Handler {
+          handle() {
+            return index;
+          }
+        }
+        return Handler;
+      }),
+    );
+    @Module()
+    @UseModule(EventModule, { handlers })
+    class Group {}
+    const host = await bootstrap(Group, { config: { logger: { level: "None" } } });
+    try {
+      const dispatcher = host.get(EventBus);
+      const input = `message-${size - 1}`;
+      const run = () =>
+        Effect.runPromise(
+          dispatcher.dispatchMessageContextEffect(input, handlers, (store) => ({
+            input,
+            store,
+            result: undefined,
+          })),
+        );
+      expect(await run()).toBe(size - 1);
+      await bench(`dispatch / ${size} registered text handlers`, run).run(options);
+    } finally {
+      await host.shutdown();
+    }
+  }
+}, 120_000);
+
 it("messaging", async ({ bench }) => {
   await bench("JSON encode", () => codec.encode(message)).run(options);
   await bench("JSON decode bytes", () => codec.decode(record.value)).run(options);

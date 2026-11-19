@@ -17,24 +17,37 @@ export function writeResponse(
     if (exchange.closed) {
       return exchange.upgraded ? HttpServerResponse.empty({ status: 101 }) : undefined;
     }
-    const context = yield* Effect.context<never>();
     const withoutBody = HttpServerResponse.omitsBody(response, exchange.request.method === "HEAD");
-    const buffered = response.body._tag === "Uint8Array" ? response.body.body : undefined;
+    if (response.body._tag === "Uint8Array" || response.body._tag === "Empty") {
+      const total = yield* Effect.try({
+        try: () => exchange.writeBufferedHead(response),
+        catch: error,
+      });
+      if (withoutBody || response.body._tag === "Empty") {
+        const length =
+          response.status === 204 || response.status === 304 || exchange.request.method === "HEAD"
+            ? total
+            : (total ?? 0);
+        yield* Effect.try({ try: () => exchange.end(length, true), catch: error });
+      } else {
+        yield* Effect.mapError(exchange.write(response.body.body, total), error).pipe(
+          Effect.interruptible,
+        );
+        yield* Effect.try({ try: () => exchange.end(total), catch: error });
+      }
+      return;
+    }
+    const context = yield* Effect.context<never>();
     const web = yield* Effect.try({
       try: () =>
         HttpServerResponse.toWeb(response, {
           context,
-          withoutBody: withoutBody || buffered !== undefined,
+          withoutBody,
           signal: exchange.controller.signal,
         }),
       catch: error,
     });
     const total = yield* Effect.try({ try: () => exchange.writeHead(web), catch: error });
-    if (buffered !== undefined && !withoutBody) {
-      yield* Effect.mapError(exchange.write(buffered, total), error).pipe(Effect.interruptible);
-      yield* Effect.try({ try: () => exchange.end(total), catch: error });
-      return;
-    }
     if (web.body === null) {
       const length =
         web.status === 204 || web.status === 304 || exchange.request.method === "HEAD"

@@ -10,6 +10,8 @@ export function messagingClient<T>(
   adapter: MessagingAdapter,
   codec: MessagingCodec<T>,
 ): MessagingClient<T> {
+  const encode = codec.encode.bind(codec);
+  const publish = adapter.publish.bind(adapter);
   return {
     publish: (message: MessagingPublication<T>) =>
       Effect.flatMap(
@@ -19,7 +21,7 @@ export function messagingClient<T>(
             if (typeof message.destination !== "string" || !message.destination.trim()) {
               throw new TypeError("Message destination must be a nonempty string");
             }
-            const value = codec.encode(message.payload);
+            const value = encode(message.payload);
             if (value !== null && typeof value !== "string" && !(value instanceof Uint8Array)) {
               throw new TypeError("Messaging codec must encode text, bytes or null");
             }
@@ -28,7 +30,7 @@ export function messagingClient<T>(
           catch: (error) => error,
         }),
         (value) =>
-          adapter.publish({
+          publish({
             destination: message.destination,
             value,
             ...(message.key === undefined ? {} : { key: message.key }),

@@ -1,8 +1,11 @@
-import { Context, Effect } from "effect";
+import { Context, Effect, LogLevel } from "effect";
 import { LifecycleStore } from "../services/lifecycle-store.js";
-import { traceEffect } from "../tracing/trace-effect.js";
+import { prepareTrace } from "../tracing/prepare.js";
 import { invoke } from "./invoke.js";
-import { runLifecycle } from "./run-lifecycle.js";
+import { prepareStage } from "./prepare-stage.js";
+import { prepareEmptyStage } from "./prepare-empty-stage.js";
+import { prepareTiming } from "./prepare-timing.js";
+import { traceTimingEnabled } from "../configuration/trace-timing-enabled.js";
 import type {
   LifecycleContext,
   LifecycleDefinition,
@@ -10,51 +13,89 @@ import type {
   LifecycleStage,
 } from "../types/core.js";
 
+type Step<C> = (context: C) => Effect.Effect<unknown, unknown>;
+
+function sequence<C>(steps: readonly Step<C>[]): Step<C> {
+  if (steps.length < 2) {
+    return steps[0] ?? (() => Effect.void);
+  }
+  return (context) =>
+    Effect.suspend(() => {
+      let index = 0;
+      return Effect.whileLoop({
+        while: () => index < steps.length,
+        body: () => steps[index]!(context),
+        step: () => {
+          index++;
+        },
+      });
+    });
+}
+
 function compileHook<C extends LifecycleContext>(
-  current: Context.Key<C, C>,
   hook: LifecycleStage<C>["hooks"][number],
   captureResult: boolean,
-): Effect.Effect<void, unknown, C> {
+  name: string,
+  index: number,
+): Step<C> {
+  const call = invoke;
+  const timed = traceTimingEnabled();
+  const timing = prepareTiming("Lifecycle hook", { hook: name, hookIndex: index + 1 });
+  if (captureResult && !timed) {
+    return (context) =>
+      call(
+        () => hook(context),
+        (output) => {
+          context.result = output;
+        },
+      );
+  }
   return captureResult
-    ? Effect.flatMap(current, (context) =>
-        Effect.map(
-          invoke(() => hook(context)),
-          (output) => {
+    ? (context) =>
+        Effect.withFiber((fiber) => {
+          const capture = (output: unknown) => {
             context.result = output;
-          },
-        ),
-      )
-    : Effect.asVoid(Effect.flatMap(current, (context) => invoke(() => hook(context))));
+          };
+          return LogLevel.isGreaterThan(fiber.cache.minimumLogLevel, "Debug")
+            ? call(() => hook(context), capture)
+            : Effect.map(timing(call(() => hook(context))), capture);
+        })
+    : (context) => timing(call(() => hook(context)));
 }
 
 export function compileLifecycle<C extends LifecycleContext>(
   definition: Pick<LifecycleDefinition<C>, "name" | "stages">,
 ): LifecycleExecution<C> {
-  const current = Context.Service<C>("effex/core/CompiledLifecycleContext");
-  const factory = Context.Service<LifecycleDefinition<C>["context"]>(
-    "effex/core/CompiledLifecycleContextFactory",
-  );
-  let stages: Effect.Effect<void, unknown, C> = Effect.void;
-  for (const stage of definition.stages) {
-    let hooks: Effect.Effect<void, unknown, C> = Effect.void;
-    for (const hook of stage.hooks) {
-      hooks = Effect.andThen(hooks, compileHook(current, hook, stage.captureResult === true));
-    }
-    stages = Effect.andThen(stages, runLifecycle(definition.name, stage.name, hooks));
-  }
-  const body = Effect.andThen(
-    stages,
-    Effect.map(current, (context) => context.result),
-  );
-  const program = traceEffect(
-    Effect.scoped(
-      Effect.flatMap(factory, (createContext) =>
-        Effect.suspend(() =>
-          Effect.provideService(body, current, createContext(new LifecycleStore())),
+  const execute = sequence(
+    definition.stages.map((stage): Step<C> => {
+      const callbacks = stage.hooks;
+      if (callbacks.length === 0) {
+        const empty = prepareEmptyStage(definition.name, stage.name);
+        return () => empty;
+      }
+      const run = prepareStage(definition.name, stage.name);
+      const hooks = sequence(
+        callbacks.map((hook, index) =>
+          compileHook(
+            hook,
+            stage.captureResult === true,
+            stage.hookNames?.[index] ?? (hook.name || `hook[${index + 1}]`),
+            index,
+          ),
         ),
-      ),
-    ),
-    "effex.lifecycle",
+      );
+      return (context) => run(hooks(context));
+    }),
   );
-  return (createContext) => Effect.provideService(program, factory, createContext);
+  const trace = prepareTrace("effex.lifecycle", () => Context.empty());
+  const Store = LifecycleStore;
+  return (createContext) =>
+    trace(
+      Effect.scoped(
+        Effect.suspend(() => {
+          const context = createContext(new Store());
+          return Effect.map(execute(context), () => context.result);
+        }),
+      ),
+    );
 }

@@ -1,20 +1,24 @@
-import type { EventMatcher } from "../types/events.js";
+import type { EventMatcher, EventPredicate } from "../types/events.js";
 
-export function matchesEvent(matcher: EventMatcher, value: unknown): boolean {
+export function matchesEvent(matcher: EventMatcher): EventPredicate {
   if (matcher.kind === "text") {
-    return typeof value === "string" && value === matcher.text;
+    const text = matcher.text;
+    return (value) => typeof value === "string" && value === text;
   }
   if (matcher.kind === "eventName") {
-    return (
+    const eventName = matcher.eventName;
+    return (value) =>
       typeof value === "object" &&
       value !== null &&
       "eventName" in value &&
-      value.eventName === matcher.eventName
-    );
+      value.eventName === eventName;
   }
-  const result = matcher.predicate(value);
-  if (typeof result !== "boolean") {
-    throw new TypeError("Event filter must return a boolean");
-  }
-  return result;
+  const predicate = matcher.predicate.bind(matcher);
+  return (value) => {
+    const result = predicate(value);
+    if (typeof result !== "boolean") {
+      throw new TypeError("Event filter must return a boolean");
+    }
+    return result;
+  };
 }

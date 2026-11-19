@@ -168,6 +168,7 @@ export interface LifecycleStage<C extends LifecycleContext> {
   readonly name: string;
   readonly captureResult?: boolean;
   readonly hooks: readonly ((context: C) => Awaitable<unknown>)[];
+  readonly hookNames?: readonly string[];
 }
 
 export interface LifecycleDefinition<C extends LifecycleContext> {

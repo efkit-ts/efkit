@@ -188,6 +188,8 @@ test("labels NestJS comparisons with their transport and sampling limitations", 
   ]);
   assert.doesNotMatch(renderReport([run]), /Effex vs NestJS: methodology/);
   run.report.testResults[0].name = "/workspace/bench/nestjs.bench.ts";
+  run.report.testResults[0].assertionResults[0].benchmarks[0].name =
+    "HTTP GET text / loopback / concurrency 1";
   const html = renderReport([run], { comparison: "nestjs" });
   assert.match(html, /Effex vs NestJS: methodology/);
   assert.match(html, /NestJS\/Fastify/);
@@ -197,6 +199,9 @@ test("labels NestJS comparisons with their transport and sampling limitations", 
   assert.match(html, /No broker, network, persistence or acknowledgement/);
   assert.match(html, /four paired rounds/);
   assert.match(html, /same workload and round/);
+  assert.match(html, /forces EFFEX_TRACE_TIMING=0 in its child process/);
+  assert.match(html, /regular framework span semantics are not disabled/);
+  assert.match(html, /Historical HTTP client: global fetch/);
   assert.doesNotMatch(html, /Rows labelled matched middleware/);
   run.report.testResults[0].assertionResults[0].benchmarks[0].name += " / matched middleware";
   const matched = renderReport([run], { comparison: "nestjs" });
@@ -205,6 +210,25 @@ test("labels NestJS comparisons with their transport and sampling limitations", 
   assert.match(matched, /native interceptors and RxJS finalization/);
   assert.match(matched, /waits for interceptor Observable completion/);
   assert.match(matched, /not all tracing, retry or cancellation semantics/);
+  run.report.testResults[0].assertionResults[0].benchmarks[0].name =
+    "HTTP GET text / node:http keep-alive / loopback / concurrency 1";
+  const corrected = renderReport([run], { comparison: "nestjs" });
+  assert.match(corrected, /HTTP client: node:http with one keep-alive connection per endpoint/);
+  assert.match(corrected, /server remains uWebSockets for Effex and Fastify for NestJS/);
+  assert.match(
+    corrected,
+    /do not compare their timings directly with historical fetch-client runs/,
+  );
+  assert.doesNotMatch(corrected, /Historical HTTP client: global fetch/);
+  run.report.testResults[0].assertionResults[0].benchmarks[0].name +=
+    " / matched middleware / Express baseline";
+  const express = renderReport([run], { comparison: "nestjs" });
+  assert.match(express, /NestJS\/Express/);
+  assert.match(express, /Rows labelled matched middleware/);
+  assert.doesNotMatch(express, /Fastify/);
+  run.report.testResults[0].assertionResults[0].benchmarks[0].name =
+    "WebSocket JSON ping/pong / loopback / concurrency 1";
+  assert.doesNotMatch(renderReport([run], { comparison: "nestjs" }), /HTTP client:/);
 });
 
 test("compares Effex with NestJS in the same round instead of the previous run", () => {
@@ -238,16 +262,81 @@ test("compares Effex with NestJS in the same round instead of the previous run",
   ];
   const html = renderReport([current, previous], { comparison: "nestjs" });
   const currentHtml = html.split('<div class="run" id="panel-1"')[0];
+  const [summary, detail] = currentHtml.split("<details>");
+  assert.equal((summary.match(/<table>/g) ?? []).length, 2);
+  assert.equal((summary.match(/<th scope="row"/g) ?? []).length, 2);
+  assert.match(
+    summary,
+    /<td>1,625<\/td><td>1,500<\/td>\s*<td class="change regressed"[^>]*>\+8\.33% \(slower\)<\/td><td>2<\/td>/,
+  );
+  assert.match(summary, /href="\.\/current\.json">Raw JSON/);
+  assert.match(detail, /Individual rounds \(6 measurements\)/);
   assert.match(currentHtml, /Effex vs NestJS/);
   assert.match(currentHtml, /class="change improved"[^>]*>\+20% \(faster\)/);
   assert.match(currentHtml, /class="change improved"[^>]*>-25% \(faster\)/);
   assert.match(currentHtml, /class="change regressed"[^>]*>-20% \(slower\)/);
   assert.match(currentHtml, /class="change regressed"[^>]*>\+25% \(slower\)/);
-  assert.equal((currentHtml.match(/0% \(unchanged\)/g) ?? []).length, 3);
+  assert.equal((detail.match(/0% \(unchanged\)/g) ?? []).length, 3);
   assert.equal((currentHtml.match(/>Baseline<\/td>/g) ?? []).length, 9);
   assert.match(currentHtml, /title="NestJS: 100 ops \/ sec"/);
   assert.match(currentHtml, /title="NestJS: 1 ms"/);
   assert.doesNotMatch(html, /Change vs prev|previous report|Previous:|badge new/);
+});
+
+test("keeps HTTP, WebSocket and messaging summaries separate and selects an all-capability run", () => {
+  const pair = (mean) => [
+    measuredTask("Effex / uWebSockets / round 1", 100, mean, mean * 2),
+    measuredTask("NestJS / Fastify + ws / round 1", 200, 1, 2),
+  ];
+  const full = benchmarkRun("full.json", 0, []);
+  full.report.testResults[0].assertionResults[0].benchmarks = [
+    { name: "NestJS comparison: HTTP GET text", tasks: pair(2) },
+    { name: "NestJS comparison: WebSocket JSON ping/pong", tasks: pair(3) },
+    { name: "NestJS comparison: Messaging JSON publication / no delivery", tasks: pair(0.5) },
+    {
+      name: "NestJS comparison: Messaging JSON consumption and dispatch / no broker",
+      tasks: pair(4),
+    },
+  ];
+  const partial = benchmarkRun("http-only.json", 1000, []);
+  partial.report.testResults[0].assertionResults[0].benchmarks = [
+    { name: "NestJS comparison: HTTP GET text / Express baseline", tasks: pair(9) },
+  ];
+  const failed = structuredClone(full);
+  failed.name = "failed.json";
+  failed.report.startTime = 500;
+  failed.report.success = false;
+  const html = renderReport([partial, failed, full], { comparison: "nestjs" });
+  assert.match(html, /<option value="0"[^>]*>[^<]*HTTP only<\/option>/);
+  assert.match(
+    html,
+    /<option value="2" selected[^>]*>[^<]*HTTP \+ WebSocket \+ Messaging<\/option>/,
+  );
+  assert.match(html, /<div class="run" id="panel-0" hidden>/);
+  assert.match(html, /<div class="run" id="panel-1" hidden>/);
+  assert.match(html, /<div class="run" id="panel-2" >/);
+  const summary = html.split('<div class="run" id="panel-2"')[1].split("<details>")[0];
+  assert.equal((summary.match(/<table>/g) ?? []).length, 3);
+  assert.equal((summary.match(/<th scope="row"/g) ?? []).length, 4);
+  assert.match(summary, /aria-label="WebSocket comparison"[\s\S]*<td>3,000<\/td>/);
+  assert.match(summary, /aria-label="Messaging comparison"[\s\S]*<td>500<\/td>/);
+  assert.match(summary, /Messaging JSON consumption and dispatch \/ no broker/);
+  const httpOnly = html.split('<div class="run" id="panel-0"')[1].split("<details>")[0];
+  assert.equal((httpOnly.match(/Not measured in this run\./g) ?? []).length, 2);
+  assert.doesNotMatch(httpOnly, /WebSocket JSON ping\/pong|Messaging JSON publication/);
+});
+
+test("selects the newest partial comparison if there is no all-capability run", () => {
+  const run = benchmarkRun("ws.json", 0, [
+    measuredTask("Effex / round 1", 100, 1, 2),
+    measuredTask("NestJS / round 1", 200, 0.5, 1),
+  ]);
+  run.report.testResults[0].assertionResults[0].benchmarks[0].name = "WebSocket JSON ping/pong";
+  const html = renderReport([run], { comparison: "nestjs" });
+  assert.match(html, /<option value="0" selected[^>]*>[^<]*WebSocket only<\/option>/);
+  assert.match(html, /<div class="run" id="panel-0" >/);
+  const summary = html.split("<details>")[0];
+  assert.equal((summary.match(/Not measured in this run\./g) ?? []).length, 2);
 });
 
 test("does not use another round or a previous run when NestJS cannot be compared", () => {
@@ -267,7 +356,12 @@ test("does not use another round or a previous run when NestJS cannot be compare
     const current = benchmarkRun("current.json", 1000, tasks);
     const html = renderReport([current, previous], { comparison: "nestjs" });
     const currentHtml = html.split('<div class="run" id="panel-1"')[0];
-    assert.equal((currentHtml.match(/class="change unavailable"/g) ?? []).length, 3);
+    const [summary, detail] = currentHtml.split("<details>");
+    assert.match(
+      summary,
+      /<td>&mdash;<\/td><td>&mdash;<\/td>\s*<td class="change unavailable"[^>]*>&mdash;<\/td><td>0<\/td>/,
+    );
+    assert.equal((detail.match(/class="change unavailable"/g) ?? []).length, 3);
     assert.match(currentHtml, /No comparable NestJS value/);
     assert.doesNotMatch(currentHtml, /% \((?:faster|slower)\)|NaN|Infinity|badge new/);
   }

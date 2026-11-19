@@ -104,10 +104,9 @@ export class MessagingModule implements ModuleLifecycle {
       const background = yield* BackgroundWork;
       const readiness = yield* ApplicationReadiness;
       for (const { adapter, options } of bindings) {
+        const dispatch = dispatchMessage(bus, MessagingModule, options);
         yield* background.start(
-          adapter.consume((record) =>
-            Effect.andThen(readiness.ready, dispatchMessage(bus, MessagingModule, options, record)),
-          ),
+          adapter.consume((record) => Effect.andThen(readiness.ready, dispatch(record))),
         );
       }
       yield* Effect.logInfo("Messaging consumers started").pipe(

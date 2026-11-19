@@ -338,6 +338,7 @@ function buildEventBus(
   descriptors: readonly RouteDefinition[],
   instances: readonly unknown[],
   eventModule: ModuleClass,
+  groups: readonly (readonly HandlerClass[])[],
 ): EventBus {
   const resolved = new Map(tokens.map((token, index) => [token, instances[index]]));
   const noParameters = Symbol("unparameterized middleware");
@@ -354,6 +355,9 @@ function buildEventBus(
   };
   const stageFor = (stage: RouteDefinition["before"][number]) => ({
     name: stage.name,
+    hookNames: stage.methods.map(
+      (declaration) => `${declaration.middleware.name}.${String(declaration.method)}`,
+    ),
     hooks: stage.methods.map((declaration) => {
       const instance = resolved.get(declaration.middleware);
       if (!instance || typeof instance !== "object") {
@@ -370,12 +374,9 @@ function buildEventBus(
       const parameters = "parameters" in declaration ? declaration.parameters : noParameters;
       let hook = variants?.get(parameters);
       if (!hook) {
-        hook = (context: EventContext<unknown>): unknown =>
-          Reflect.apply(
-            method,
-            instance,
-            parameters === noParameters ? [context] : [context, parameters],
-          );
+        const call: (context: EventContext<unknown>, parameters?: unknown) => unknown =
+          Function.prototype.bind.call(method, instance);
+        hook = parameters === noParameters ? call : (context) => call(context, parameters);
         if (!hooks) {
           hooks = new WeakMap();
           bound.set(instance, hooks);
@@ -395,6 +396,7 @@ function buildEventBus(
         descriptor.event,
         {
           handler: handlerFor(descriptor.handler),
+          handlerName: `${descriptor.handler.name}.handle`,
           before: descriptor.before.map(stageFor),
           after: descriptor.after.map(stageFor),
         },
@@ -414,6 +416,7 @@ function buildEventBus(
           : [],
       ),
     ),
+    groups,
   );
 }
 
@@ -421,6 +424,7 @@ function eventContribution(
   services: ReadonlyMap<ServiceClass, ReadonlySet<ModuleClass>>,
   descriptors: readonly RouteDefinition[],
   eventModule: ModuleClass,
+  groups: readonly (readonly HandlerClass[])[],
 ): ModuleContribution {
   const tokens = [...services.keys()];
   return {
@@ -433,7 +437,7 @@ function eventContribution(
         token: EventBus,
         inject: [LifecycleRunner, ...tokens],
         useFactory: (runner: LifecycleRunner, ...instances: unknown[]) =>
-          buildEventBus(runner, tokens, descriptors, instances, eventModule),
+          buildEventBus(runner, tokens, descriptors, instances, eventModule, groups),
         dispose: (bus: EventBus) => bus.close(),
       },
     ],
@@ -450,5 +454,10 @@ export function configureEvents(
   const catalog = middlewareCatalog(graph.metadata, lifecycles.stageNames);
   const scopes = moduleMiddleware(graph, catalog.methods);
   const descriptors = routeDescriptors(handlers, graph.metadata, lifecycles, scopes, catalog);
-  return eventContribution(catalog.services, descriptors, eventModule);
+  return eventContribution(
+    catalog.services,
+    descriptors,
+    eventModule,
+    options.flatMap(({ handlers }) => (handlers ? [handlers] : [])),
+  );
 }

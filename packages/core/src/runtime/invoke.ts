@@ -30,20 +30,29 @@ function isStep(value: unknown): value is IteratorResult<unknown> {
   return isObject(value) && (!("done" in value) || typeof value.done === "boolean");
 }
 
-function resolve(value: unknown): Effect.Effect<unknown, unknown, unknown> {
+function complete(value: unknown, onSuccess?: (value: unknown) => unknown) {
+  return Effect.succeed(onSuccess ? onSuccess(value) : value);
+}
+
+function resolve(
+  value: unknown,
+  onSuccess?: (value: unknown) => unknown,
+): Effect.Effect<unknown, unknown, unknown> {
   if (Effect.isEffect(value)) {
-    return value;
+    return onSuccess ? Effect.map(value, onSuccess) : value;
   }
   if (isGenerator(value)) {
-    return generator(value);
+    const effect = generator(value);
+    return onSuccess ? Effect.map(effect, onSuccess) : effect;
   }
   if (isObject(value) && "then" in value) {
     return Effect.flatMap(
       call(() => value),
-      (result) => (Object.is(result, value) ? Effect.succeed(result) : resolve(result)),
+      (result) =>
+        Object.is(result, value) ? complete(result, onSuccess) : resolve(result, onSuccess),
     );
   }
-  return Effect.succeed(value);
+  return complete(value, onSuccess);
 }
 
 function yielded(value: unknown): Effect.Effect<unknown, unknown, unknown> {
@@ -84,7 +93,14 @@ function generator(iterator: InvocationIterator): Effect.Effect<unknown, unknown
 export function invoke<F extends () => unknown>(
   thunk: F,
 ): Effect.Effect<InvocationValue<ReturnType<F>>, unknown, InvocationServices<ReturnType<F>>>;
-export function invoke(thunk: () => unknown): Effect.Effect<unknown, unknown, unknown> {
+export function invoke<F extends () => unknown, B>(
+  thunk: F,
+  onSuccess: (value: InvocationValue<ReturnType<F>>) => B,
+): Effect.Effect<B, unknown, InvocationServices<ReturnType<F>>>;
+export function invoke(
+  thunk: () => unknown,
+  onSuccess?: (value: unknown) => unknown,
+): Effect.Effect<unknown, unknown, unknown> {
   return Effect.suspend(() => {
     let value: unknown;
     try {
@@ -92,6 +108,6 @@ export function invoke(thunk: () => unknown): Effect.Effect<unknown, unknown, un
     } catch (error) {
       return Effect.fail(error);
     }
-    return resolve(value);
+    return resolve(value, onSuccess);
   });
 }

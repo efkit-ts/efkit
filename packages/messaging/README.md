@@ -63,6 +63,16 @@ The client returns an Effect; the adapter owns transport-specific publication.
 to text, bytes or null and decode bytes or null, so binary formats do not pass
 through a string conversion.
 
+Codec and adapter publication methods are bound during startup. Mutable state
+inside those instances remains live; replacing their methods after startup does
+not rewire an existing client or consumer. Decoded values, publication results
+and per-message contexts are never cached.
+
+At consumer startup, `prepareMessageDispatch` snapshots that consumer's
+candidate handlers and binds the shared event pipeline. Literal text groups
+use a lookup table. Predicates and named-object matchers still evaluate on
+each decoded message in declaration order, including on retry.
+
 `UseMessaging` registers the handlers with EventModule and imports
 MessagingModule. Each handler must declare an `@On` message matcher; only
 handlers attached to that registration are considered. For manual
@@ -77,7 +87,10 @@ handler. Typed handler/dispatch failures are retried up to three times after
 the initial attempt, with exponential backoff and jitter; decoding failures
 are not retried. Defects and interruption are not retried. The adapter receives
 the final failure and must not acknowledge a failed message. No dead-letter
-policy is applied.
+policy is applied. The retry schedule is acquired only after the first typed
+failure; successful dispatches do not construct a retry driver. The initial
+attempt still receives Effect's initial schedule metadata, and retry attempts
+retain their normal metadata, backoff and jitter.
 
 `MessagingEventContext` exposes `message`, the original decoded `input`, and
 the transport's raw `record`, in addition to the normal event metadata and

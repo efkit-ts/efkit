@@ -69,6 +69,10 @@ receives a `string | Uint8Array` and returns the message to match; its
 their own decoding; no additional JSON parsing runs afterward. Codec failures
 close the connection with code 1011.
 
+Codec and dispatch methods are bound when the connection is established, rather
+than looked up for each frame. Mutable codec instance state remains live, and
+messages, decoded values and handler results are never cached.
+
 `@On("ping")` matches a decoded string exactly,
 `@On({ eventName: "subscribe" })` matches an object with that property, and
 `@On((message) => ...)` matches using a synchronous predicate. Predicates
@@ -89,6 +93,9 @@ decorators, their service requirements are not inferred by `createApplication`;
 the host must provide them.
 
 Each message must match exactly one handler registered for its endpoint.
+The event bus prepares the endpoint's candidate group at bootstrap; each
+connection uses that plan for all its frames. Pure literal text groups use a
+lookup table. Predicates still see each decoded frame and run in declaration order.
 Unmatched or overlapping matches fail and close the connection with code 1011.
 Messages on a connection are handled in order. A handler can return text or
 any value accepted by the selected codec, or `undefined` to send nothing;

@@ -4,8 +4,10 @@ import { FormBodyParser, Get, JsonBodyParser, Payload, Post, UseHttp } from "@ef
 import { layer } from "@effex/http-uws";
 import { JsonCodec, On, PlaintextCodec, UseWS } from "@effex/ws";
 import { Context, Effect, Exit, Layer, References, Schema, Scope } from "effect";
-import { HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { afterAll, beforeAll, expect, it } from "vitest";
+import * as Uws from "uWebSockets.js";
+import { ComparisonHttpClient } from "./fixtures/http-client.js";
 import type { HttpPayloadContext } from "@effex/http";
 
 const options = { time: 250, warmupTime: 100, iterations: 10, warmupIterations: 5 };
@@ -35,7 +37,16 @@ class Ping {
 }
 
 @Module()
-@UseHttp({ handlers: [Health, Validated] })
+@UseHttp({
+  handlers: [Health, Validated],
+  endpoints: [
+    {
+      method: "GET",
+      path: "/manual",
+      dispatch: () => Effect.sync(() => HttpServerResponse.text("ok")),
+    },
+  ],
+})
 @UseWS({ server: { url: "/socket" }, handlers: [Ping] })
 class Root {}
 
@@ -193,4 +204,71 @@ it("WebSocket", async ({ bench }) => {
   await bench("JSON decode", () => jsonCodec.decode(encoded)).run(options);
   await bench("plaintext decode", () => plaintextCodec.decode("ping")).run(options);
   await bench("loopback ping/pong dispatch over uWebSockets", () => exchange("ping")).run(options);
+}, 120_000);
+
+it("GET text stack controls / node:http keep-alive / loopback / concurrency 1", async ({
+  bench,
+}) => {
+  await using resources = new AsyncDisposableStack();
+  const native = Uws.App().get("/health", (response) => {
+    response.writeHeader("content-type", "text/plain; charset=utf-8").end("ok");
+  });
+  resources.defer(() => {
+    native.close();
+  });
+  const port = await new Promise<number>((resolve, reject) =>
+    native.listen("127.0.0.1", 0, (socket) =>
+      socket ? resolve(Uws.us_socket_local_port(socket)) : reject(new Error("Cannot listen")),
+    ),
+  );
+  const controlScope = await Effect.runPromise(Scope.make());
+  resources.defer(() => Effect.runPromise(Scope.close(controlScope, Exit.void)));
+  const minimal = await Effect.runPromise(
+    Effect.gen(function* () {
+      const services = yield* Layer.build(layer({ port: 0 }));
+      const server = Context.get(services, HttpServer.HttpServer);
+      yield* server.serve(
+        Effect.map(HttpServerRequest.HttpServerRequest, (request) =>
+          request.method === "GET" && request.url === "/health"
+            ? HttpServerResponse.text("ok")
+            : HttpServerResponse.empty({ status: 404 }),
+        ),
+      );
+      return HttpServer.formatAddress(server.address);
+    }).pipe(Effect.provideService(Scope.Scope, controlScope)),
+  );
+  const routed = await Effect.runPromise(
+    Effect.gen(function* () {
+      const services = yield* Layer.build(layer({ host: "127.0.0.1", port: 0 }));
+      const server = Context.get(services, HttpServer.HttpServer);
+      const router = yield* HttpRouter.make;
+      yield* router.add("GET", "/health", () => Effect.sync(() => HttpServerResponse.text("ok")));
+      yield* server.serve(router.asHttpEffect());
+      return HttpServer.formatAddress(server.address);
+    }).pipe(Effect.provideService(Scope.Scope, controlScope)),
+  );
+  const targets = [
+    ["bare uWS", `http://127.0.0.1:${port}`, "/health"],
+    ["Effect HttpServer / uWS", minimal, "/health"],
+    ["Effect HttpRouter / uWS", routed, "/health"],
+    ["Effex manual endpoint / uWS", url, "/manual"],
+    ["Effex decorated route / uWS", url, "/health"],
+  ] as const;
+  const clients = targets.map(([name, origin, path]) => ({
+    name,
+    path,
+    client: resources.use(new ComparisonHttpClient(origin)),
+  }));
+  for (const { client, path } of clients) {
+    expect(await client.request(path)).toBe("ok");
+  }
+  for (let round = 0; round < clients.length; round++) {
+    const ordered = [...clients.slice(round), ...clients.slice(0, round)];
+    await bench.compare(
+      ...ordered.map(({ name, client, path }) =>
+        bench(`${name} / round ${round + 1}`, () => client.request(path)),
+      ),
+      { time: 500, warmupTime: 250, iterations: 10, warmupIterations: 5 },
+    );
+  }
 }, 120_000);

@@ -88,8 +88,11 @@ portable runtime library. uWebSockets.js is pinned to GitHub tag `v20.70.0`;
 
 - Effect HTTP handlers, middleware, request-local services and error responses.
 - Synchronous snapshots of native request metadata before its callback returns.
-- Streamed request bodies with native pause/resume and copied borrowed buffers.
-- Effect's existing JSON, text, URL-encoded and multipart body decoding. Persisted
+- Native buffered JSON, text, URL-encoded and ArrayBuffer reads, with shared
+  owned bytes across repeated reads and modified request views.
+- Streamed request bodies with lazily constructed Web streams, native pause/resume
+  and copied borrowed buffers.
+- Effect's existing multipart body decoding. Persisted
   multipart files additionally require filesystem/path services from the host.
 - Standard `HttpIncomingMessage.MaxBodySize` for buffered body reads. There is no
   implicit request-size limit; configure this reference for untrusted payloads.
@@ -105,10 +108,22 @@ default. Wrap handlers in `Effect.interruptible` to allow disconnect/shutdown to
 interrupt them; Effect HTTP router routes are interruptible by default. Deliberately
 uninterruptible work may delay shutdown.
 
-This initial adapter reuses public Effect request/body conversion APIs. Buffered
-response bytes are written directly with native backpressure; other body types
-use Web response streams. It is a correctness-first prototype, not a zero-copy
-transport or a demonstrated performance improvement over Node HTTP.
+Buffered request reads collect copied native chunks directly, without wrapping
+them in a Web `Response` to acquire bytes. Unread input pauses at 64 KiB until a
+buffered or streaming reader starts. The first buffered read initializes the
+shared byte cache in the reader's Effect fiber; subsequent and concurrent reads
+reuse it. Buffered reads continue under the caller's
+`MaxBodySize` setting. Streaming and multipart consumers retain bounded
+pause/resume behavior. A body cannot be consumed both as a stream and as a fresh
+buffered read. ArrayBuffer access returns a copy, so callers cannot mutate the
+shared cached bytes.
+
+Buffered and empty responses write validated status/headers/cookies and bytes
+directly, retaining native backpressure, HEAD lengths and bodyless status rules.
+Raw responses, FormData and streams continue to use public Effect Web response
+conversion. These paths preserve request-scope cleanup, cancellation and error
+mapping. This is not a zero-copy transport or a claim that the complete stack
+outperforms Node HTTP.
 
 ## Not included yet
 

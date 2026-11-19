@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { createEffexComparison } from "./fixtures/effex-comparison.js";
 import { createNestComparison } from "./fixtures/nestjs-comparison.js";
+import { ComparisonHttpClient } from "./fixtures/http-client.js";
 
 const options = { time: 500, warmupTime: 250, iterations: 10, warmupIterations: 5 };
 const payload = { name: "Ada", count: 42 };
@@ -9,10 +10,16 @@ const ping = JSON.stringify({ event: "ping", data: 42 });
 const message = { eventName: "order", id: 42 };
 const record = new TextEncoder().encode(JSON.stringify(message));
 type Fixture = Awaited<ReturnType<typeof createEffexComparison>>;
-type Endpoint = { name: string; fixture: Fixture; socket: WebSocket };
+type Endpoint = {
+  name: string;
+  fixture: Fixture;
+  socket: WebSocket;
+  http: ComparisonHttpClient;
+};
 let resources: AsyncDisposableStack;
 const profiles = [false, true];
 const endpoints = new Map<boolean, Endpoint[]>();
+const express = process.env.EFFEX_BENCH_NEST_ADAPTER === "express";
 
 async function connect(url: string): Promise<WebSocket> {
   const socket = new WebSocket(`${url.replace("http:", "ws:")}/socket`);
@@ -92,30 +99,22 @@ function exchange(socket: WebSocket): Promise<string> {
   });
 }
 
-async function request(fixture: Fixture, path: string, init?: RequestInit): Promise<string> {
-  const response = await fetch(`${fixture.url}${path}`, {
-    ...init,
-    signal: AbortSignal.timeout(10_000),
-  });
-  const text = await response.text();
-  if (response.status !== 200) {
-    throw new Error(`HTTP ${response.status} for ${path}: ${text}`);
-  }
-  return text;
-}
-
 const post = { method: "POST", headers: { "content-type": "application/json" }, body };
 
 beforeAll(async () => {
   resources = new AsyncDisposableStack();
   for (const matchedMiddleware of profiles) {
     const effex = await createEffexComparison(resources, matchedMiddleware);
-    const nest = await createNestComparison(resources, matchedMiddleware);
+    const nest = await createNestComparison(
+      resources,
+      matchedMiddleware,
+      express ? "express" : "fastify",
+    );
     const entries: Endpoint[] = [];
     endpoints.set(matchedMiddleware, entries);
     for (const [name, fixture] of [
       ["Effex / uWebSockets", effex],
-      ["NestJS / Fastify + ws", nest],
+      [express ? "NestJS / Express" : "NestJS / Fastify + ws", nest],
     ] as const) {
       const checkMiddleware = (count: number) => {
         const expected = matchedMiddleware ? count : 0;
@@ -127,10 +126,11 @@ beforeAll(async () => {
         });
       };
       const socket = await connect(fixture.url);
-      entries.push({ name, fixture, socket });
-      expect(await request(fixture, "/health")).toBe("ok");
+      const http = resources.use(new ComparisonHttpClient(fixture.url));
+      entries.push({ name, fixture, socket, http });
+      expect(await http.request("/health")).toBe("ok");
       checkMiddleware(1);
-      expect(JSON.parse(await request(fixture, "/payload", post))).toEqual(payload);
+      expect(JSON.parse(await http.request("/payload", post))).toEqual(payload);
       checkMiddleware(2);
       expect(JSON.parse(await exchange(socket))).toEqual({ event: "pong", data: 42 });
       checkMiddleware(3);
@@ -150,12 +150,12 @@ afterAll(async () => {
 
 const workloads = [
   {
-    name: "HTTP GET text / loopback / concurrency 1",
-    run: ({ fixture }: Endpoint) => request(fixture, "/health"),
+    name: "HTTP GET text / node:http keep-alive / loopback / concurrency 1",
+    run: ({ http }: Endpoint) => http.request("/health"),
   },
   {
-    name: "HTTP POST JSON echo / loopback / concurrency 1",
-    run: ({ fixture }: Endpoint) => request(fixture, "/payload", post),
+    name: "HTTP POST JSON echo / node:http keep-alive / loopback / concurrency 1",
+    run: ({ http }: Endpoint) => http.request("/payload", post),
   },
   {
     name: "WebSocket JSON ping/pong / loopback / concurrency 1",
@@ -174,10 +174,14 @@ const workloads = [
 
 for (const matchedMiddleware of profiles) {
   for (const workload of workloads) {
+    if (express && !workload.name.startsWith("HTTP ")) {
+      continue;
+    }
     if (matchedMiddleware && "publication" in workload) {
       continue;
     }
-    const suffix = matchedMiddleware ? " / matched middleware" : "";
+    const suffix =
+      (matchedMiddleware ? " / matched middleware" : "") + (express ? " / Express baseline" : "");
     it(`NestJS comparison: ${workload.name}${suffix}`, async ({ bench }) => {
       const entries = endpoints.get(matchedMiddleware);
       if (!entries) {

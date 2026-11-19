@@ -2,6 +2,7 @@ import { Body, Controller, Get, Header, HttpCode, Module, Post } from "@nestjs/c
 import { NestFactory } from "@nestjs/core";
 import { BaseRpcContext, ClientProxy, EventPattern, Payload, Server } from "@nestjs/microservices";
 import { FastifyAdapter } from "@nestjs/platform-fastify";
+import { ExpressAdapter } from "@nestjs/platform-express";
 import { WsAdapter } from "@nestjs/platform-ws";
 import { SubscribeMessage, WebSocketGateway } from "@nestjs/websockets";
 import { defer, finalize, lastValueFrom, tap } from "rxjs";
@@ -10,7 +11,6 @@ import type { MiddlewareInvocation } from "./middleware-probe.js";
 import type { CallHandler, ExecutionContext, NestInterceptor } from "@nestjs/common";
 import type { Observable } from "rxjs";
 import type { ReadPacket } from "@nestjs/microservices";
-import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 
 class Routes {
   count = 0;
@@ -186,12 +186,14 @@ class ComparisonInterceptor implements NestInterceptor<unknown, unknown> {
 export async function createNestComparison(
   resources: AsyncDisposableStack,
   matchedMiddleware = false,
+  adapter: "fastify" | "express" = "fastify",
 ) {
-  const app = await NestFactory.create<NestFastifyApplication>(
-    Root,
-    new FastifyAdapter({ logger: false }),
-    { logger: false, abortOnError: false },
-  );
+  const http = adapter === "express" ? new ExpressAdapter() : new FastifyAdapter({ logger: false });
+  if (http instanceof ExpressAdapter) {
+    http.disable("etag");
+    http.disable("x-powered-by");
+  }
+  const app = await NestFactory.create(Root, http, { logger: false, abortOnError: false });
   resources.defer(() => app.close());
   const probe = new MiddlewareProbe();
   if (matchedMiddleware) {

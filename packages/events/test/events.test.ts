@@ -10,6 +10,56 @@ import type { EventContext, EventHandler, EventModuleOptions } from "../src/inde
 import type { InjectionToken } from "@effex/core";
 
 describe("event execution", () => {
+  it("uses registered candidate groups without walking handler declarations after startup", async () => {
+    let enumerations = 0;
+    let predicateCalls = 0;
+    @On((value) => {
+      predicateCalls++;
+      return value === "ping";
+    })
+    class Ping {
+      handle() {
+        return "pong";
+      }
+    }
+    @On("other")
+    class Other {
+      handle() {
+        return "other";
+      }
+    }
+    const handlers = new Proxy(Object.freeze([Ping, Other, Ping]), {
+      get(target, key, receiver) {
+        if (key === Symbol.iterator) {
+          enumerations++;
+        }
+        return Reflect.get(target, key, receiver);
+      },
+    });
+    @Module()
+    @UseModule(EventModule, { handlers })
+    class Root {}
+    const app = await bootstrap(Root);
+    try {
+      const bus = app.get(EventBus);
+      enumerations = 0;
+      const send = (input: string) =>
+        Effect.runPromise(
+          bus.dispatchMessageContextEffect(input, handlers, (store) => ({
+            input,
+            store,
+            result: undefined,
+          })),
+        );
+      expect(await send("ping")).toBe("pong");
+      expect(await send("other")).toBe("other");
+      expect(predicateCalls).toBe(2);
+      expect(enumerations).toBe(0);
+    } finally {
+      await app.shutdown();
+    }
+  });
+
   it("binds handler methods to their instances during bootstrap rather than dispatch", async () => {
     @On("bound")
     class Handler {
@@ -140,6 +190,50 @@ describe("event execution", () => {
       const bus = app.get(EventBus);
       await expect(bus.dispatch("ping")).rejects.toThrow("Multiple handlers match");
       await expect(bus.dispatch(42)).rejects.toBe(failure);
+    } finally {
+      await app.shutdown();
+    }
+  });
+
+  it("reports literal collisions only in groups containing both handlers", async () => {
+    @On("ping")
+    class First {
+      handle() {
+        return "first";
+      }
+    }
+    @On("ping")
+    class Second {
+      handle() {
+        return "second";
+      }
+    }
+    const both = Object.freeze([First, Second]);
+    @Module()
+    @UseModule(EventModule, { handlers: both })
+    class Root {}
+    const app = await bootstrap(Root);
+    try {
+      const bus = app.get(EventBus);
+      const send = (handlers: readonly (typeof First)[], input = "ping") =>
+        Effect.runPromise(
+          bus.dispatchMessageContextEffect(input, handlers, (store) => ({
+            input,
+            store,
+            result: undefined,
+          })),
+        );
+      await expect(send(both)).rejects.toThrow("Multiple handlers match");
+      await expect(send(both, "miss")).rejects.toThrow("No handler registered");
+      const dynamic = [First];
+      const prepared = bus.prepareMessageDispatch(dynamic);
+      const program = prepared("ping", (store) => ({ input: "ping", store, result: undefined }));
+      expect(await send(dynamic)).toBe("first");
+      dynamic[0] = Second;
+      expect(await send(dynamic)).toBe("second");
+      expect(await Effect.runPromise(program)).toBe("first");
+      bus.stop();
+      await expect(Effect.runPromise(program)).rejects.toThrow("EventBus is shut down");
     } finally {
       await app.shutdown();
     }

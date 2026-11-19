@@ -1,5 +1,6 @@
 import { ByteSize, Context, Effect, Layer, Option, Stream } from "effect";
 import {
+  Headers,
   HttpIncomingMessage,
   HttpServer,
   HttpServerRequest,
@@ -277,6 +278,98 @@ describe("uWebSockets.js HTTP platform", () => {
       const valid = await fetch(url, { method: "POST", body: '{"ok":true}' });
       expect(await valid.json()).toEqual({ ok: true });
     });
+  });
+
+  it("shares native buffered bytes across modified request views without exposing mutable storage", async () => {
+    const app = Effect.gen(function* () {
+      const request = yield* HttpServerRequest.HttpServerRequest;
+      const modified = request.modify({ url: "/modified" });
+      const buffer = yield* modified.arrayBuffer;
+      new Uint8Array(buffer).fill(0);
+      const text = yield* request.text;
+      expect(yield* modified.text).toBe(text);
+      const parsed = yield* request.json;
+      return HttpServerResponse.jsonUnsafe(parsed);
+    });
+    await withServer(app, async (url) => {
+      const response = await fetch(url, { method: "POST", body: '{"name":"Ada"}' });
+      expect(await response.json()).toEqual({ name: "Ada" });
+    });
+  });
+
+  it("keeps the original request target and transport peer across rewritten views", async () => {
+    const target = "//other.test/a%2Fb?name=a+b&name=%2B";
+    await withServer(
+      Effect.map(HttpServerRequest.HttpServerRequest, (request) => {
+        const forwarded = request.modify({
+          headers: Headers.fromInput({ cookie: "session=forwarded" }),
+          remoteAddress: Option.some("203.0.113.1"),
+          peerAddress: request.remoteAddress,
+          protocol: "https",
+        });
+        const routed = forwarded.modify({ url: "/rewritten" });
+        expect(routed.source).toBe(request.source);
+        expect(routed.originalUrl).toBe(target);
+        expect(routed.peerAddress).toEqual(Option.some("127.0.0.1"));
+        expect(routed.remoteAddress).toEqual(Option.some("203.0.113.1"));
+        expect(request.cookies.session).toBe("original");
+        expect(routed.cookies.session).toBe("forwarded");
+        return HttpServerResponse.jsonUnsafe([
+          request.url,
+          Option.getOrThrow(HttpServerRequest.toURL(request)).hostname,
+          routed.url,
+          routed.protocol,
+        ]);
+      }),
+      async (url) => {
+        const response = await fetch(url + target, { headers: { cookie: "session=original" } });
+        expect(await response.json()).toEqual([target, "127.0.0.1", "/rewritten", "https"]);
+      },
+    );
+  });
+
+  it("decodes a multipart stream using the modified view's headers", async () => {
+    await withServer(
+      Effect.gen(function* () {
+        const request = yield* HttpServerRequest.HttpServerRequest;
+        const view = request.modify({
+          headers: Headers.set(
+            request.headers,
+            "content-type",
+            "multipart/form-data; boundary=example",
+          ),
+        });
+        const parts = yield* Stream.runCollect(view.multipartStream);
+        return HttpServerResponse.jsonUnsafe(
+          parts.map((part) => [part.key, part._tag === "Field" && part.value]),
+        );
+      }),
+      async (url) => {
+        const response = await fetch(url, {
+          method: "POST",
+          body: '--example\r\nContent-Disposition: form-data; name="who"\r\n\r\nAda\r\n--example--\r\n',
+        });
+        expect(await response.json()).toEqual([["who", "Ada"]]);
+      },
+    );
+  });
+
+  it("preserves form-body question marks and BOMs in the native buffered path", async () => {
+    await withServer(
+      Effect.gen(function* () {
+        const request = yield* HttpServerRequest.HttpServerRequest;
+        return HttpServerResponse.jsonUnsafe(yield* request.urlParamsBody);
+      }),
+      async (url) => {
+        for (const [body, key] of [
+          ["?name=Ada", "?name"],
+          ["\uFEFFname=Ada", "\uFEFFname"],
+        ] as const) {
+          const response = await fetch(url, { method: "POST", body });
+          expect(await response.json()).toMatchObject({ params: { [key]: "Ada" } });
+        }
+      },
+    );
   });
 
   it("interrupts a disconnected request and finalizes its scoped resources", async () => {

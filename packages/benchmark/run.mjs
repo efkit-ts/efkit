@@ -5,8 +5,11 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const comparison = process.argv.includes("--compare-nestjs");
-const args = process.argv.slice(2).filter((argument) => argument !== "--compare-nestjs");
+const express = process.argv.includes("--compare-express");
+const comparison = express || process.argv.includes("--compare-nestjs");
+const args = process.argv
+  .slice(2)
+  .filter((argument) => !["--compare-nestjs", "--compare-express"].includes(argument));
 const results = fileURLToPath(
   new URL(comparison ? "./results/nestjs/" : "./results/", import.meta.url),
 );
@@ -31,7 +34,15 @@ const result = spawnSync(
       : "--exclude=packages/benchmark/bench/nestjs.bench.ts",
     ...args,
   ],
-  { cwd: root, stdio: "inherit" },
+  {
+    cwd: root,
+    stdio: "inherit",
+    env: {
+      ...process.env,
+      EFFEX_TRACE_TIMING: "0",
+      EFFEX_BENCH_NEST_ADAPTER: express ? "express" : "fastify",
+    },
+  },
 );
 if (result.error) {
   throw result.error;

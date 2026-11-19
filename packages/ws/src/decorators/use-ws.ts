@@ -31,7 +31,7 @@ export function UseWS(options: UseWSOptions) {
       throw new TypeError(`${handler.name} must declare a WebSocket message matcher`);
     }
   }
-  const handlers = [...options.handlers];
+  const handlers = Object.freeze([...options.handlers]);
   const codec = options.codec ?? PlaintextCodec;
   return applyDecorators(
     UseModule(HttpModule, {

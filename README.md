@@ -176,6 +176,10 @@ The optional `invoke(() => service.doStuff())` utility from `@effex/core` or
 `@effex/core/runtime` returns a composable Effect for manual invocation. Native
 `Effect.gen`, `Effect.provide`, Layers and other Effect APIs remain directly usable.
 Neither route starts an internal Promise runner.
+`invoke(thunk, onSuccess)` optionally maps the fully normalized success value
+without an extra wrapper for synchronous results. The mapper runs once per
+successful execution; its return value is data, like `Effect.map`, and thrown
+mapper errors remain defects. Service requirements are retained.
 
 Generator `finally` blocks are closed on failure/interruption, and scoped
 resources retain their surrounding lifecycle lifetime. An `await` inside an async
@@ -565,9 +569,18 @@ Promise-backed `runEffect` adapter.
 
 `runner.compile({ name, stages })` prepares a reusable execution that accepts a
 context factory. The native runner wires hook order, result capture, lifecycle
-services, logging and tracing definitions once; executing the prepared program
-still creates a fresh context, store and scope in the caller's fiber. Returned
-handler Effects and generators are evaluated anew, never cached.
+services, logging and tracing definitions once. Bound functions pass the invocation
+context directly, without resolving an invocation service for each hook. Each
+nonempty or observed stage enters one combined lifecycle/logging/span/stack-frame
+context and restores the caller afterward. Empty stages are elided only when
+debug logs are filtered and no tracing backend observes them; enabling either
+retains the declared diagnostics. These settings are checked for each execution.
+Span bindings overlay only the supplied keys onto the inherited context rather
+than bulk-merging its entire service map for each span. Caller services and
+acquisition-time finalizer contexts remain intact.
+Executing the prepared program still creates a fresh
+context, store and scope in the caller's fiber. Returned handler Effects and
+generators are evaluated anew, never cached.
 
 Startup and shutdown have distinct stores, while sharing application services.
 Events receive the same core isolation mechanism. `EventContext<T>` adds the
@@ -769,6 +782,8 @@ Handler methods are also bound to their service instances at bootstrap. Each
 route holds a compiled lifecycle execution, so dispatch does not resolve handler
 methods or rebuild stage/hook orchestration. Replacing a handler or middleware
 method after bootstrap does not rewire the running application.
+Message matcher functions are prepared once; predicate results are still
+evaluated for every event, so changing application state is not cached.
 Non-callable middleware stage implementations fail bootstrap with `TypeError`.
 A middleware class cannot be registered both globally and locally for a
 module, or in multiple scopes for a handler. Repeated handler-level
@@ -820,6 +835,66 @@ declarations and unknown stages fail at startup.
 EventModule's conventional stop/drain hooks reject new dispatches and wait for
 active ones before dependencies are released. No retry, pub/sub, transport,
 timeout or separate HTTP request/response execution model is imposed.
+
+### Lifecycle timing logs
+
+Timing traces are opt-in. Set `EFFEX_TRACE_TIMING=1` before application bootstrap
+and enable Effect's `Debug` log level to measure stages and their individual
+middleware/handler methods:
+
+```sh
+EFFEX_TRACE_TIMING=1 node dist/main.js
+```
+
+For an explicit event dispatch, with the environment flag already set:
+
+```ts
+import { Effect, References } from "effect";
+
+await Effect.runPromise(
+  bus.dispatchEffect(event).pipe(Effect.provideService(References.MinimumLogLevel, "Debug")),
+);
+```
+
+Stage outcome messages (`Lifecycle completed`, `Lifecycle failed`, or
+`Lifecycle interrupted`) include `lifecycle`, `stage` and `durationMs`.
+`Lifecycle hook completed` / `failed` / `interrupted` additionally identify the
+registered method in `hook`, such as `Audit.check` or `GetUser.handle`, and its
+1-based `hookIndex` within that stage. For example:
+
+```text
+Lifecycle hook completed { lifecycle: "event:Query", stage: "guard", hook: "Audit.check", hookIndex: 1, durationMs: 0.125 }
+Lifecycle hook completed { lifecycle: "event:Query", stage: "handle", hook: "GetUser.handle", hookIndex: 1, durationMs: 2.75 }
+Lifecycle completed { lifecycle: "event:Query", stage: "handle", durationMs: 2.9 }
+```
+
+Compare hook durations within each stage to locate the slow method. Timings use
+the current Effect clock's monotonic nanoseconds, reported as fractional
+milliseconds, and cover direct values, awaited Promises, Effects and generators.
+They measure elapsed time, including asynchronous waiting, not exclusive CPU
+time. A timed stage buffers its diagnostic records until its end time is captured.
+Stage totals include hook execution and timestamp bookkeeping, not the cost of
+writing those records. Do not sum stage and hook durations together. Resources released later when the lifecycle
+scope closes are outside the stage/hook interval.
+
+No payloads, results, middleware parameters or original errors are added to these
+logs. The environment flag is read while the lifecycle is prepared; recreate
+the application to change it. Missing, empty, `0` and `false` disable timing;
+`1` and `true` enable it; other values fail explicitly. Hosts without a process
+environment default to disabled.
+
+With timing disabled, per-hook timing logs and timing-clock reads are omitted.
+Ordinary stage start/outcome debug messages remain available without
+`durationMs`. With timing enabled, the debug level is still checked for each
+execution; filtered debug logging does not read the timing clock. This flag
+does not disable regular tracing spans or override a logger configured as
+`None`. Logging perturbs timings. The benchmark runner explicitly forces
+`EFFEX_TRACE_TIMING=0` in its child process, regardless of the parent environment.
+
+Custom `LifecycleStage` definitions can supply an optional `hookNames` array
+aligned with `hooks`. Without a label, timing logs use the function name or a
+`hook[1]`-style positional name. EventModule supplies registered class/method
+names during bootstrap, including inherited middleware and factory providers.
 
 ## Compiler integration
 

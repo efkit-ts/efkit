@@ -187,8 +187,10 @@ Neither option replaces upstream network-level DDoS protection.
 The same context object reaches before middleware, the handler and after
 middleware. Every request has its own context and store. There is no synthetic
 HTTP event payload class. Bodies remain lazy: use `context.request.json`,
-`text`, multipart or streams explicitly. Requests are not automatically parsed
-as JSON. For raw route data in an Effect handler, `HttpRouter.params` and
+`text`, multipart or streams explicitly. A JSON or multipart content type alone
+does not trigger decoding. `@Payload({ query: Model })` decodes only the query
+and leaves the body unread. Effex does not copy matched path or query values into
+the event store. For raw route data in an Effect handler, `HttpRouter.params` and
 `HttpServerRequest.ParsedSearchParams` expose matched path and query parameters.
 
 Constructor DI, owning-module visibility, global/module/handler middleware,
@@ -196,7 +198,10 @@ stage ordering, stop/drain and cancellation all reuse the event dispatch lifecyc
 Ordinary events and HTTP events share the same dispatcher. Handler and
 middleware Effects execute in the current request fiber, not a second runtime.
 The generic `EventBus.dispatchContextEffect(key, contextFactory)` entrypoint
-supports capability-specific contexts; ordinary `dispatch(event)` and
+supports capability-specific contexts. HTTP binds each known event key once
+with `prepareContextDispatch` during route registration. Calling the prepared
+function still checks admission on execution and creates a fresh context and
+scope; it never reuses a previous request. Ordinary `dispatch(event)` and
 `dispatchEffect(event)` remain compatible. `EventHandler<MyEvent>` keeps its
 payload-based signature. `HttpEventHandler` extends `EventHandler` with
 `HttpEventContext` by default; its context and result types can be specified
@@ -331,6 +336,14 @@ Plain `HttpEventContext` does not assume a payload has been validated.
 
 Decoding and body-reading errors stay in the current request Effect; this
 feature does not add an error-response or status-mapping policy.
+
+With `EFFEX_TRACE_TIMING=1` set before bootstrap and `Debug` logging enabled,
+`validate` remains the inclusive stage. Its `Lifecycle phase` outcome logs report
+`body.read` (including waiting for native bytes), `body.parse` (including text
+decoding), and `schema.decode` (one entry per declared location). An unread body
+has no body phases. uWS exposes the read/parse boundary for the built-in parsers;
+custom parsers and transports that expose only a single parse operation report
+`body.read+parse` instead. Timing does not read a body twice.
 
 ## Multipart uploads
 

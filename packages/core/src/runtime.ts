@@ -24,3 +24,5 @@ export type {
   RuntimeServices,
 } from "./types/core.js";
 export { traceEffect } from "./tracing/trace-effect.js";
+export { prepareTrace } from "./tracing/prepare.js";
+export { StageTiming } from "./runtime/stage-timing.js";

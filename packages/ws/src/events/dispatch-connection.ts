@@ -10,8 +10,11 @@ export function dispatchConnection(
   envelope?: Schema.Constraint,
 ): HttpEndpoint["dispatch"] {
   const decodeEnvelope = envelope ? Schema.decodeUnknownEffect(envelope) : undefined;
-  return (request, bus, module) =>
-    Effect.scoped(
+  return (request, bus, module) => {
+    const decode = codec.decode.bind(codec);
+    const encode = codec.encode.bind(codec);
+    const dispatch = bus.prepareMessageDispatch<WsEventContext>(handlers, { source: "ws", module });
+    return Effect.scoped(
       Effect.gen(function* () {
         const socket = yield* request.upgrade;
         const reader = yield* socket.reader;
@@ -22,28 +25,23 @@ export function dispatchConnection(
             for (const rawMessage of frames) {
               // @effect-diagnostics-next-line unknownInEffectCatch:off
               const decoded = yield* Effect.try({
-                try: () => codec.decode(rawMessage),
+                try: () => decode(rawMessage),
                 catch: (error) => error,
               });
               const message = decodeEnvelope ? yield* decodeEnvelope(decoded) : decoded;
-              const result = yield* bus.dispatchMessageContextEffect<WsEventContext>(
+              const result = yield* dispatch(message, (store) => ({
+                input: message,
+                request,
+                socket,
                 message,
-                handlers,
-                (store) => ({
-                  input: message,
-                  request,
-                  socket,
-                  message,
-                  rawMessage,
-                  store,
-                  result: undefined,
-                }),
-                { source: "ws", module },
-              );
+                rawMessage,
+                store,
+                result: undefined,
+              }));
               if (result !== undefined) {
                 // @effect-diagnostics-next-line unknownInEffectCatch:off
                 const frame = yield* Effect.try({
-                  try: () => codec.encode(result),
+                  try: () => encode(result),
                   catch: (error) => error,
                 });
                 if (typeof frame !== "string" && !(frame instanceof Uint8Array)) {
@@ -83,4 +81,5 @@ export function dispatchConnection(
         Effect.as(HttpServerResponse.empty()),
       ),
     );
+  };
 }

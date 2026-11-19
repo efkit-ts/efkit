@@ -1,10 +1,12 @@
 import { Effect } from "effect";
-import { httpPayloadInput } from "./input.js";
+import { httpBodyParsers } from "./body-parsers.js";
 import { JsonBodyParser } from "../services/json-body-parser.js";
 import { NoneParser } from "../services/none-parser.js";
 import { FormBodyParser } from "../services/form-body-parser.js";
 import { bodySchema } from "./body-schema.js";
 import type { Schema } from "effect";
+import type { StageTiming } from "@effex/core/runtime";
+import type { HttpServerRequest } from "effect/http";
 import type { HttpBodySchema } from "../types/payload.js";
 import type { HttpEventContext } from "../types/context.js";
 
@@ -28,17 +30,40 @@ function builtInParser(contentType: string | undefined) {
   return undefined;
 }
 
-export function readBody(context: HttpEventContext, body: HttpBodySchema | Schema.Constraint) {
+interface TimedRequest extends HttpServerRequest.HttpServerRequest {
+  readBodyWithTiming?(
+    kind: "json" | "text" | "form",
+    timing: Pick<StageTiming, "measure">,
+  ): Effect.Effect<unknown, unknown>;
+}
+
+export function readBody(
+  context: HttpEventContext,
+  body: HttpBodySchema | Schema.Constraint,
+  timing?: StageTiming,
+) {
   const options = bodySchema(body);
   const actual = context.request.headers["content-type"]?.split(";")[0]?.trim().toLowerCase();
   if (options.contentType !== undefined && actual !== options.contentType) {
     return Effect.fail(new TypeError(`Expected HTTP body content type ${options.contentType}`));
   }
-  const parsers = context.store.get(httpPayloadInput).bodyParsers;
+  const parsers = context.store.has(httpBodyParsers)
+    ? context.store.get(httpBodyParsers)
+    : undefined;
   const custom = actual === undefined ? undefined : parsers?.custom.get(actual);
   const parser = parsers?.explicit ?? custom ?? builtInParser(actual);
   if (!parser) {
     return Effect.fail(new TypeError(`Unsupported HTTP body content type: ${actual ?? "missing"}`));
   }
-  return parser.parse(context.request);
+  const request: TimedRequest = context.request;
+  if (!timing) {
+    return parser.parse(request);
+  }
+  const kind =
+    parser === json ? "json" : parser === text ? "text" : parser === form ? "form" : undefined;
+  if (kind && request.readBodyWithTiming) {
+    return request.readBodyWithTiming(kind, timing);
+  }
+  // Custom parsers and opaque transports own the read; do not pretend it was all CPU parsing.
+  return timing.measure("body.read+parse", () => parser.parse(request));
 }

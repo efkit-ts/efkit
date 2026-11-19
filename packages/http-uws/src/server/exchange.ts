@@ -1,23 +1,20 @@
-import { Effect, Option } from "effect";
-import {
-  Headers,
-  HttpBody,
-  HttpClientRequest,
-  HttpServerError,
-  HttpServerRequest,
-  UrlParams,
-} from "effect/http";
+import { Effect, Option, Stream } from "effect";
+import { Headers, HttpBody, HttpClientRequest, HttpServerError, UrlParams } from "effect/http";
 import { WebSocketConnection } from "./websocket.js";
+import { RequestBody } from "./request-body.js";
+import { responseHead } from "./response-head.js";
+import { ServerRequest } from "./server-request.js";
+import type { HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { HttpRequest, HttpResponse, us_socket_context_t } from "uWebSockets.js";
+
+const decoder = new TextDecoder();
 
 export class Exchange {
   readonly request: HttpServerRequest.HttpServerRequest;
   readonly controller = new AbortController();
   closed = false;
   started = false;
-  #inputClosed = false;
-  #paused = false;
-  #input: ReadableStreamDefaultController<Uint8Array> | undefined;
+  readonly #body: RequestBody;
   #onAbort: (() => void) | undefined;
   #written = 0;
   #websocket: WebSocketConnection | undefined;
@@ -36,83 +33,34 @@ export class Exchange {
     protocol: "http" | "https",
     context?: us_socket_context_t,
   ) {
+    this.#body = new RequestBody(response);
     response.onAborted(() => {
       this.closed = true;
       this.controller.abort();
-      this.#closeInput(new Error("Client aborted request"));
+      this.#body.close(new Error("Client aborted request"));
       this.#onAbort?.();
     });
-    const body = new ReadableStream<Uint8Array>(
-      {
-        start: (controller) => {
-          this.#input = controller;
-          response.onData((chunk, last) => {
-            if (this.#inputClosed) {
-              return;
-            }
-            if (chunk.byteLength > 0) {
-              controller.enqueue(new Uint8Array(chunk.slice(0)));
-            }
-            if (last) {
-              this.#closeInput();
-              this.#resume();
-            } else if ((controller.desiredSize ?? 0) <= 0 && !this.#paused) {
-              this.#paused = true;
-              response.pause();
-            }
-          });
-        },
-        pull: () => {
-          if (!this.#inputClosed) {
-            this.#resume();
-          }
-        },
-        cancel: () => {
-          this.#inputClosed = true;
-          this.#resume();
-        },
-      },
-      new ByteLengthQueuingStrategy({ highWaterMark: 64 * 1024 }),
-    );
+    const body = Stream.fromReadableStream({
+      evaluate: () => this.#body.stream,
+      onError: (cause) => cause,
+    });
     const headers: Record<string, string> = Object.create(null);
     request.forEach((key, value) => {
       headers[key] = value;
     });
     const query = request.getQuery();
     const url = request.getUrl() + (query ? `?${query}` : "");
-    const original = HttpServerRequest.fromClientRequest(
-      HttpClientRequest.makeWith(
-        request.getMethod().toUpperCase(),
-        url,
-        UrlParams.empty,
-        Option.none(),
-        Headers.fromInput(headers),
-        HttpBody.raw(body),
-      ),
-    ).modify({
-      remoteAddress: Option.some(new TextDecoder().decode(response.getRemoteAddressAsText())),
-      protocol,
-    });
+    const source = HttpClientRequest.makeWith(
+      request.getMethod().toUpperCase(),
+      url,
+      UrlParams.empty,
+      Option.none(),
+      Headers.fromInput(headers),
+      HttpBody.stream(body),
+    );
     const key = request.getHeader("sec-websocket-key");
     const version = request.getHeader("sec-websocket-version");
-    const wrap = (
-      source: HttpServerRequest.HttpServerRequest,
-    ): HttpServerRequest.HttpServerRequest =>
-      new Proxy(source, {
-        get: (target, property) => {
-          if (property === "modify") {
-            return (options: Parameters<typeof target.modify>[0]) => wrap(target.modify(options));
-          }
-          if (property === "upgrade") {
-            return upgrade({});
-          }
-          if (property === "upgradeWith") {
-            return upgrade;
-          }
-          return Reflect.get(target, property, target);
-        },
-      });
-    const upgrade = (options: { readonly headers?: Headers.Input }) =>
+    const upgrade: HttpServerRequest.HttpServerRequest["upgradeWith"] = (options) =>
       Effect.suspend(() => {
         if (
           !context ||
@@ -140,7 +88,13 @@ export class Exchange {
         response.cork(() => response.upgrade({ connection }, key, "", "", context));
         return Effect.succeed(connection.socket);
       });
-    this.request = wrap(original);
+    this.request = ServerRequest.from(
+      source,
+      this.#body,
+      upgrade,
+      decoder.decode(response.getRemoteAddressAsText()),
+      protocol,
+    );
   }
 
   onAbort(f: () => void): void {
@@ -148,6 +102,21 @@ export class Exchange {
     if (this.controller.signal.aborted) {
       f();
     }
+  }
+
+  writeBufferedHead(response: HttpServerResponse.HttpServerResponse): number | undefined {
+    const head = responseHead(response);
+    this.started = true;
+    this.response.cork(() => {
+      this.response.writeStatus(`${head.status} ${head.statusText}`);
+      for (const [name, value] of head.headers) {
+        this.response.writeHeader(name, value);
+      }
+      for (const cookie of head.cookies) {
+        this.response.writeHeader("set-cookie", cookie);
+      }
+    });
+    return head.total;
   }
 
   writeHead(response: Response): number | undefined {
@@ -245,31 +214,11 @@ export class Exchange {
   }
 
   finish(): void {
-    this.#closeInput();
+    this.#body.close();
     if (!this.closed) {
       this.response.close();
     }
     this.#websocket?.close();
     this.#onAbort = undefined;
-  }
-
-  #closeInput(error?: Error): void {
-    if (this.#inputClosed) {
-      return;
-    }
-    this.#inputClosed = true;
-    if (error) {
-      this.#input?.error(error);
-    } else {
-      this.#input?.close();
-    }
-  }
-
-  #resume(): void {
-    if (this.closed || !this.#paused) {
-      return;
-    }
-    this.#paused = false;
-    this.response.resume();
   }
 }

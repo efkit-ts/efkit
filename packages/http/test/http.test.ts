@@ -2,6 +2,7 @@ import { createApplication, createModuleApplication } from "@effex/app";
 import { NodeServices } from "@effect/platform-node";
 import { bootstrap } from "@effex/app/host";
 import { createToken, Module, UseLayer, UseModule } from "@effex/core";
+import { LifecycleStore } from "@effex/core/contracts";
 import { defineInjection } from "@effex/core/extension";
 import { Model, Operation, Response, schemaMetadata, toJsonSchema } from "@effex/schema";
 import {
@@ -40,7 +41,7 @@ import {
 } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
 import { RateLimiter } from "effect/persistence";
-import { describe, expect, expectTypeOf, it } from "vitest";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -835,9 +836,11 @@ describe("HTTP event handlers", () => {
     class Root {}
     await withHttp(Root, (app) =>
       Effect.gen(function* () {
+        using writes = vi.spyOn(LifecycleStore.prototype, "set");
         const response = yield* send(app, "/raw/7?q=yes", "POST", "raw body", {
           "x-tenant": "acme",
         });
+        expect(writes).not.toHaveBeenCalled();
         expect(yield* Effect.promise(() => HttpServerResponse.toWeb(response).text())).toBe(
           "raw body",
         );

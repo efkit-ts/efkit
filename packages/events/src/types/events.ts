@@ -86,6 +86,7 @@ export interface EventModuleOptions {
 
 export interface Route {
   readonly handler: EventHandler<unknown>;
+  readonly handlerName?: string;
   readonly before: readonly LifecycleStage<EventContext<unknown>>[];
   readonly after: readonly LifecycleStage<EventContext<unknown>>[];
 }

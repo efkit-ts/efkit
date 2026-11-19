@@ -1,6 +1,6 @@
 import { Effect } from "effect";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
-import { httpPayloadInput } from "../payload/input.js";
+import { HttpRouter, HttpServerResponse } from "effect/http";
+import { httpBodyParsers } from "../payload/body-parsers.js";
 import type { EventBus } from "@effex/events";
 import type { Class, ModuleClass } from "@effex/core/contracts";
 import type { BodyParser } from "../contracts/abstracts/body-parser.js";
@@ -21,24 +21,20 @@ export function registerHandlers(
   >,
 ) {
   return router.addAll(
-    routes.map((route) =>
-      HttpRouter.route(route.method, route.path, (request) =>
+    routes.map((route) => {
+      const bodyParsers = parsers.get(route.handler);
+      const dispatch = bus.prepareContextDispatch<HttpEventContext>(route.event, {
+        source: "http",
+        module,
+      });
+      return HttpRouter.route(route.method, route.path, (request) =>
         Effect.gen(function* () {
-          const params = yield* HttpRouter.params;
-          const query = yield* HttpServerRequest.ParsedSearchParams;
-          const result = yield* bus.dispatchContextEffect<HttpEventContext>(
-            route.event,
-            (store) => {
-              const bodyParsers = parsers.get(route.handler);
-              store.set(httpPayloadInput, {
-                path: params,
-                query,
-                ...(bodyParsers ? { bodyParsers } : {}),
-              });
-              return { input: request, request, store, result: undefined };
-            },
-            { source: "http", module },
-          );
+          const result = yield* dispatch((store) => {
+            if (bodyParsers) {
+              store.set(httpBodyParsers, bodyParsers);
+            }
+            return { input: request, request, store, result: undefined };
+          });
           if (!HttpServerResponse.isHttpServerResponse(result)) {
             return yield* Effect.fail(
               // @effect-diagnostics-next-line globalErrorInEffectFailure:off
@@ -47,7 +43,7 @@ export function registerHandlers(
           }
           return result;
         }),
-      ),
-    ),
+      );
+    }),
   );
 }

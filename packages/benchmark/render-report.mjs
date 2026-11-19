@@ -86,6 +86,90 @@ function nestBaseline(task, tasks) {
   );
 }
 
+function median(values) {
+  if (!values.length) {
+    return undefined;
+  }
+  values.sort((a, b) => a - b);
+  const middle = Math.floor(values.length / 2);
+  return values.length % 2 ? values[middle] : (values[middle - 1] + values[middle]) / 2;
+}
+
+function workloadCategory(name) {
+  return (
+    /^(HTTP|WebSocket|Messaging)\b/.exec(name.replace(/^NestJS comparison: /, ""))?.[1] ?? "Other"
+  );
+}
+
+function measuredCategories(report) {
+  const categories = new Set();
+  for (const file of report.testResults) {
+    for (const test of file.assertionResults) {
+      for (const benchmark of test.benchmarks ?? []) {
+        if (benchmark.tasks.length) {
+          categories.add(workloadCategory(benchmark.name));
+        }
+      }
+    }
+  }
+  return ["HTTP", "WebSocket", "Messaging"].filter((category) => categories.has(category));
+}
+
+function comparisonRows(test) {
+  const groups = Map.groupBy(
+    (test.benchmarks ?? []).filter(({ tasks }) => tasks.length),
+    (benchmark) => benchmark.name,
+  );
+  return Array.from(groups, ([name, rounds]) => {
+    const effex = [];
+    const nest = [];
+    for (const { tasks } of rounds) {
+      for (const task of tasks) {
+        if (!task.name.startsWith("Effex /")) {
+          continue;
+        }
+        const value = task.latency?.mean;
+        const baseline = nestBaseline(task, tasks)?.latency?.mean;
+        if (Number.isFinite(value) && value >= 0 && Number.isFinite(baseline) && baseline > 0) {
+          effex.push(value * 1000);
+          nest.push(baseline * 1000);
+        }
+      }
+    }
+    const value = median(effex);
+    const baseline = median(nest);
+    const label = name
+      .replace(/^NestJS comparison: /, "")
+      .replace(" / node:http keep-alive", "")
+      .replace(" / loopback / concurrency 1", "")
+      .replace(" / Express baseline", "");
+    return {
+      category: workloadCategory(name),
+      html: `<tr><th scope="row" title="${escape(name)}">${escape(label)}</th>
+      <td>${number(value, 3)}</td><td>${number(baseline, 3)}</td>
+      ${change(value, baseline, false, "µs", "nestjs")}<td>${effex.length}</td></tr>`,
+    };
+  });
+}
+
+function comparisonSummary(rows) {
+  const groups = Map.groupBy(rows, (row) => row.category);
+  const categories = ["HTTP", "WebSocket", "Messaging", ...(groups.has("Other") ? ["Other"] : [])];
+  return categories
+    .map((category) => {
+      const entries = groups.get(category);
+      return `<section aria-label="${category} comparison"><h2>${category}</h2>
+      ${
+        entries?.length
+          ? `<div class="table-wrap"><table>
+        <thead><tr><th scope="col">Workload</th><th scope="col">Effex (µs)</th><th scope="col">NestJS (µs)</th><th scope="col">Effex vs NestJS</th><th scope="col">Paired rounds</th></tr></thead>
+        <tbody>${entries.map((row) => row.html).join("")}</tbody></table></div>`
+          : "<p>Not measured in this run.</p>"
+      }</section>`;
+    })
+    .join("");
+}
+
 function renderFailures(report) {
   const failures = [];
   for (const file of report.testResults) {
@@ -101,16 +185,20 @@ function renderFailures(report) {
   return failures;
 }
 
-function renderRun(report, name, index, previousRun, comparison) {
+function renderRun(report, name, index, previousRun, comparison, selected) {
   const historical = comparison !== "nestjs";
   const previous = historical ? indexTasks(previousRun?.report) : new Map();
   const changeLabel = historical ? "Change vs prev" : "Effex vs NestJS";
   const referenceLabel = historical ? "previous report" : "NestJS (same workload and round)";
   const sections = [];
+  const rows = [];
   const failures = renderFailures(report);
   let measurements = 0;
   for (const file of report.testResults) {
     for (const test of file.assertionResults) {
+      if (!historical) {
+        rows.push(...comparisonRows(test));
+      }
       for (const benchmark of test.benchmarks ?? []) {
         measurements += benchmark.tasks.length;
         if (benchmark.tasks.length === 0) {
@@ -143,31 +231,67 @@ function renderRun(report, name, index, previousRun, comparison) {
   );
   const hasMatchedMiddleware = report.testResults.some((file) =>
     file.assertionResults.some((test) =>
-      (test.benchmarks ?? []).some((benchmark) => benchmark.name.endsWith(" / matched middleware")),
+      (test.benchmarks ?? []).some((benchmark) => benchmark.name.includes(" / matched middleware")),
     ),
   );
+  const hasNodeHttp = report.testResults.some((file) =>
+    file.assertionResults.some((test) =>
+      (test.benchmarks ?? []).some((benchmark) =>
+        benchmark.name.includes(" / node:http keep-alive /"),
+      ),
+    ),
+  );
+  const hasHttp = report.testResults.some((file) =>
+    file.assertionResults.some((test) =>
+      (test.benchmarks ?? []).some((benchmark) => /\bHTTP (?:GET|POST)\b/.test(benchmark.name)),
+    ),
+  );
+  const adapter = report.testResults.some((file) =>
+    file.assertionResults.some((test) =>
+      (test.benchmarks ?? []).some((benchmark) => benchmark.name.endsWith(" / Express baseline")),
+    ),
+  )
+    ? "Express"
+    : "Fastify";
+  const methodology = hasNestBenchmarks
+    ? `<section>
+      <h2>Effex vs NestJS: methodology</h2>
+      <p>HTTP: Effex/uWebSockets vs NestJS/${adapter}. ${adapter === "Express" ? "This run samples HTTP only, with Express ETags and X-Powered-By disabled." : "WebSocket: Effex/uWebSockets vs NestJS/ws, with identical JSON frames."} These are different transport stacks, not an isolated framework-overhead comparison.</p>
+      <p>One operation is one completed HTTP request (including reading the response body), WebSocket request/reply, JSON publication to a memory sink, or byte-record decode and handler dispatch. Network cases use persistent loopback connections at concurrency 1. HTTP JSON echo parses and serializes without schema validation on either side.</p>
+      ${hasHttp ? `<p>${hasNodeHttp ? `HTTP client: node:http with one keep-alive connection per endpoint, identical body reads and a 10-second operation deadline on both stacks. The server remains uWebSockets for Effex and ${adapter} for NestJS. HTTP workload names identify this client; do not compare their timings directly with historical fetch-client runs.` : "Historical HTTP client: global fetch with a 10-second operation deadline. This can include client-side idle-socket validation waits; these HTTP measurements are not equivalent to newer node:http keep-alive workloads."}</p>` : ""}
+      <p>Messaging uses benchmark-only in-memory adapters and NestJS ClientProxy/EventPattern dispatch. Publication records JSON without delivery; consumption decodes the same UTF-8 bytes and waits for the handler. No broker, network, persistence or acknowledgement is measured.</p>
+      ${hasMatchedMiddleware ? "<p>Rows labelled matched middleware retain the original workloads and add shared before/after hooks, immutable UUID/timestamp metadata, a per-invocation store and resource cleanup. Effex uses event middleware and scoped finalizers; NestJS uses native interceptors and RxJS finalization. Setup checks completed hooks and zero active resources after each operation. NestJS consumption waits for interceptor Observable completion through its processing-end hook. Publication is not duplicated. This matches the stated middleware work, not all tracing, retry or cancellation semantics.</p>" : ""}
+      <p>Each workload has four paired rounds, alternating which framework runs first, with at least 250 ms warmup, 500 ms sampling and 10 measured iterations per entry. Samples include client and Promise/Effect boundary overhead, run in the same process through Vitest's source module runner, and exclude startup and shutdown. Each Effex percentage compares against NestJS for the same workload and round. RME and P99 describe these samples, not production throughput or statistical significance.</p>
+      <p>Per-stage/function duration diagnostics are excluded from sampling. The current benchmark runner forces EFFEX_TRACE_TIMING=0 in its child process; regular framework span semantics are not disabled by that flag.</p>
+    </section>`
+    : "";
+  const errors = failures.length ? `<section><h2>Failures</h2>${failures.join("")}</section>` : "";
+  const empty = "<section><h2>No measurements recorded</h2></section>";
+  const badge = `<span class="badge ${status.toLowerCase()}">${status}</span>`;
+  if (!historical) {
+    return `<div class="run" id="panel-${index}" ${selected ? "" : "hidden"}>
+      <div class="summary">${badge}
+        ${hasHttp ? `<span class="badge">HTTP: uWS vs ${adapter} · ${hasNodeHttp ? "node:http keep-alive" : "historical fetch"}</span>` : ""}
+        <a href="./${escape(encodeURIComponent(name))}">Raw JSON</a>
+      </div>
+      ${errors}
+      ${
+        rows.length
+          ? `${comparisonSummary(rows)}
+        <details><summary>Individual rounds (${measurements} measurements)</summary>${sections.join("\n")}</details>`
+          : empty
+      }
+      ${methodology ? `<details><summary>Methodology</summary>${methodology}</details>` : ""}
+    </div>`;
+  }
   return `<div class="run" id="panel-${index}" role="tabpanel" aria-labelledby="tab-${index}" tabindex="0">
-    <div class="summary">
-      <span class="badge ${status.toLowerCase()}">${status}</span>
+    <div class="summary">${badge}
       <span class="badge">${number(measurements, 0)} measurements</span>
       <span class="badge">${number(report.numPassedTests, 0)} passed &middot; ${number(report.numFailedTests, 0)} failed &middot; ${number(report.numPendingTests, 0)} skipped</span>
     </div>
     <p>Source: ${escape(name)}</p>
-    <p>${historical ? (previousRun ? `Compared with previous report: ${escape(previousRun.name)}` : "No previous report available.") : "Baseline: NestJS for the same workload and round in this run."}</p>
-    ${
-      hasNestBenchmarks
-        ? `<section>
-      <h2>Effex vs NestJS: methodology</h2>
-      <p>HTTP: Effex/uWebSockets vs NestJS/Fastify. WebSocket: Effex/uWebSockets vs NestJS/ws, with identical JSON frames. These are different transport stacks, not an isolated framework-overhead comparison. Fastify and ws are NestJS performance-oriented choices, not a proven fastest configuration for every workload.</p>
-      <p>One operation is one completed HTTP request (including reading the response body), WebSocket request/reply, JSON publication to a memory sink, or byte-record decode and handler dispatch. Network cases use persistent loopback connections at concurrency 1. HTTP JSON echo parses and serializes without schema validation on either side.</p>
-      <p>Messaging uses benchmark-only in-memory adapters and NestJS ClientProxy/EventPattern dispatch. Publication records JSON without delivery; consumption decodes the same UTF-8 bytes and waits for the handler. No broker, network, persistence or acknowledgement is measured.</p>
-      ${hasMatchedMiddleware ? "<p>Rows labelled matched middleware retain the original workloads and add shared before/after hooks, immutable UUID/timestamp metadata, a per-invocation store and resource cleanup. Effex uses event middleware and scoped finalizers; NestJS uses native interceptors and RxJS finalization. Setup checks completed hooks and zero active resources after each operation. NestJS consumption waits for interceptor Observable completion through its processing-end hook. Publication is not duplicated. This matches the stated middleware work, not all tracing, retry or cancellation semantics.</p>" : ""}
-      <p>Each workload has four paired rounds, alternating which framework runs first, with at least 250 ms warmup, 500 ms sampling and 10 measured iterations per entry. Samples include client and Promise/Effect boundary overhead, run in the same process through Vitest's source module runner, and exclude startup and shutdown. Each Effex percentage compares against NestJS for the same workload and round. RME and P99 describe these samples, not production throughput or statistical significance.</p>
-    </section>`
-        : ""
-    }
-    ${failures.length ? `<section><h2>Failures</h2>${failures.join("")}</section>` : ""}
-    ${sections.length ? sections.join("\n") : "<section><h2>No measurements recorded</h2></section>"}
+    <p>${previousRun ? `Compared with previous report: ${escape(previousRun.name)}` : "No previous report available."}</p>
+    ${methodology}${errors}${sections.length ? sections.join("\n") : empty}
   </div>`;
 }
 
@@ -179,12 +303,25 @@ export function renderReport(
     comparison = "previous",
   } = {},
 ) {
+  const coverage =
+    comparison === "nestjs" ? runs.map(({ report }) => measuredCategories(report)) : [];
+  const complete = coverage.findIndex(
+    (categories, index) => categories.length === 3 && runs[index].report.success,
+  );
+  const selected = Math.max(0, complete);
   const tabs = runs.map(({ report, name }, index) => {
     const date = new Date(report.startTime).toISOString();
+    if (comparison === "nestjs") {
+      const categories = coverage[index];
+      const label = categories.length
+        ? categories.join(" + ") + (categories.length === 1 ? " only" : "")
+        : "No capability measurements";
+      return `<option value="${index}" ${index === selected ? "selected" : ""} title="${escape(name)}">${escape(date.replace("T", " ").replace("Z", " UTC"))} · ${label}</option>`;
+    }
     return `<button type="button" role="tab" id="tab-${index}" aria-controls="panel-${index}" aria-selected="${index === 0}" tabindex="${index === 0 ? 0 : -1}" title="${escape(name)}">${escape(date)}</button>`;
   });
   const panels = runs.map(({ report, name }, index) =>
-    renderRun(report, name, index, runs[index + 1], comparison),
+    renderRun(report, name, index, runs[index + 1], comparison, index === selected),
   );
   return `<!doctype html>
 <html lang="en">
@@ -219,6 +356,8 @@ export function renderReport(
     .improved { color: #8ae5b4; } .regressed { color: #ff9a9a; }
     .unchanged, .unavailable { color: #aab9cf; }
     .new { color: #7dd3c7; font-size: .75rem; padding: .2rem .4rem; }
+    details { margin: 1rem 0; } summary { cursor: pointer; }
+    select { max-width: 100%; padding: .45rem; } .summary a { align-self: center; color: #7dd3c7; }
     pre { white-space: pre-wrap; overflow-wrap: anywhere; color: #ffb6b6; }
   </style>
 </head>
@@ -226,13 +365,27 @@ export function renderReport(
   <header>
     <div class="eyebrow">Effex / benchmark</div>
     <h1>${escape(heading)}</h1>
-    <p>${comparison === "nestjs" ? "Synthetic matched workloads. Latencies are milliseconds; RME is the relative margin of error for latency. Compare Effex directly with NestJS within each round." : "Synthetic workloads. Latencies are milliseconds; RME is the relative margin of error for latency. Compare identical workloads across repeated runs."}</p>
+    ${
+      comparison === "nestjs"
+        ? "<p>HTTP, WebSocket and messaging. Median of mean latencies from matched rounds; lower is better. Each percentage compares Effex with NestJS in the selected run.</p><p>The latest passing run covering all three capabilities is selected when available. Missing workloads are never filled from another run.</p>"
+        : `<p>Synthetic workloads. Latencies are milliseconds; RME is the relative margin of error for latency. Compare identical workloads across repeated runs.</p>
     <p>Run times are UTC. The newest run appears first.</p>
-    <p>${comparison === "nestjs" ? "Effex vs NestJS percentages use (Effex - NestJS) / NestJS * 100 for the same workload and round in this run. Higher throughput and lower mean/P99 latency mean Effex is faster; green means faster, red means slower. NestJS rows are the baseline; hover over a percentage to see the NestJS value. Missing or zero baselines have no percentage. Tabs select runs, not comparison baselines. Percentages describe measurements, not statistical significance." : "Changes are rounded percentages against the immediately previous JSON report, matching file, test, group and workload names. Higher throughput and lower latency are better; hover over a change to see the previous value. New workloads and unavailable comparisons have no percentage. Changes describe measurements, not statistical significance."}</p>
+    <p>Changes are rounded percentages against the immediately previous JSON report, matching file, test, group and workload names. Higher throughput and lower latency are better; hover over a change to see the previous value. New workloads and unavailable comparisons have no percentage. Changes describe measurements, not statistical significance.</p>`
+    }
   </header>
-  ${tabs.length ? `<div class="tabs" role="tablist" aria-label="Benchmark run time">${tabs.join("")}</div>` : "<section><h2>No benchmark reports found</h2></section>"}
+  ${
+    !tabs.length
+      ? "<section><h2>No benchmark reports found</h2></section>"
+      : comparison === "nestjs"
+        ? `<label>Run (newest first) <select id="run-picker">${tabs.join("")}</select></label>`
+        : `<div class="tabs" role="tablist" aria-label="Benchmark run time">${tabs.join("")}</div>`
+  }
   ${panels.join("\n")}
   <script>
+    const picker = document.getElementById("run-picker");
+    picker?.addEventListener("change", () => {
+      document.querySelectorAll(".run").forEach((panel, i) => { panel.hidden = i !== picker.selectedIndex; });
+    });
     const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
     const panels = Array.from(document.querySelectorAll('[role="tabpanel"]'));
     function select(index, focus) {

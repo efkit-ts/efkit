@@ -48,6 +48,63 @@ const record = (value: string): MessagingRecord => ({
 });
 
 describe("messaging modules", () => {
+  it("binds codec and publication methods at startup while retaining live instance state", async () => {
+    const adapter = new FakeAdapter();
+    const Adapter = createToken<MessagingAdapter>("bound-adapter");
+    const Client = createToken<MessagingClient>("bound-client");
+    const seen: string[] = [];
+    let handled = 0;
+    class Codec implements MessagingCodec {
+      label = "initial";
+
+      encode(value: unknown) {
+        seen.push(this.label);
+        return JsonMessageCodec.encode(value);
+      }
+
+      decode(value: MessagingRecord["value"]) {
+        seen.push(this.label);
+        return JsonMessageCodec.decode(value);
+      }
+    }
+    const codec = new Codec();
+    @On("ready")
+    class Handler {
+      handle() {
+        handled++;
+      }
+    }
+    @Module()
+    @UseLayer(Adapter, adapter)
+    @UseMessaging({ adapter: Adapter, client: Client, handlers: [Handler], codec })
+    class Root {}
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const app = yield* createModuleApplication(Root);
+          codec.label = "live";
+          codec.encode = codec.decode = () => {
+            throw new Error("Codec method was resolved again");
+          };
+          adapter.publish = () => {
+            throw new Error("Adapter method was resolved again");
+          };
+          const publication = app.get(Client).publish({ destination: "orders", payload: "ready" });
+          expect(seen).toEqual([]);
+          yield* publication;
+          if (!adapter.dispatch) {
+            throw new Error("Missing consumer");
+          }
+          yield* adapter.dispatch(record('"ready"'));
+          expect(seen).toEqual(["live", "live"]);
+          expect(adapter.publications).toEqual([{ destination: "orders", value: '"ready"' }]);
+          expect(handled).toBe(1);
+        }),
+      ),
+    );
+    expect(adapter.closed).toBe(true);
+  });
+
   it("reports consumers only after acquisition succeeds", async () => {
     const records: ReturnType<typeof Logger.formatStructured.log>[] = [];
     const logger = Logger.layer([
