@@ -6,6 +6,7 @@ export { DIContainer } from "./contracts/abstracts/di-container.js";
 export { createToken } from "@effex/utils";
 export type { TypedToken } from "@effex/utils";
 export type { InvocationResult } from "./types/invocation.js";
+export type { TimingRecord, TimingKind, TimingOutcome } from "./types/timing.js";
 export type { MetadataKey, MetadataReader, MetadataTarget } from "./services/metadata-registry.js";
 export type {
   ApplicationContext,

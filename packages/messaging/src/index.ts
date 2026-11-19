@@ -1,5 +1,6 @@
 export { MessagingModule } from "./messaging.module.js";
 export { UseMessaging } from "./decorators/use-messaging.js";
+export { On } from "@effex/events";
 export { JsonMessageCodec } from "./codecs/json.js";
 export type {
   MessageBytes,
@@ -7,6 +8,8 @@ export type {
   MessagingAdapter,
   MessagingClient,
   MessagingCodec,
+  MessagingDeliveryContext,
+  MessagingErrorReporter,
   MessagingEventContext,
   MessagingEventHandler,
   MessagingModuleOptions,

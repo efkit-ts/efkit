@@ -1,7 +1,9 @@
 import { metadata, SetMetadata } from "@effex/core/extension";
 import { eventMetadata } from "../metadata/metadata-keys.js";
+import { registrationOrder } from "../events/registration-order.js";
 import type { Class } from "@effex/core/contracts";
-import type { EventMatcher, EventPredicate, HandlerClass } from "../types/events.js";
+import type { EventMatcher, EventOrder, EventPredicate, HandlerClass } from "../types/events.js";
+import type { HttpMethod, HttpRouter } from "effect/http";
 
 function isPredicate(value: Function): value is EventPredicate {
   if (value.prototype !== undefined) {
@@ -24,7 +26,8 @@ type EventDeclaration =
   | string
   | EventPredicate
   | { readonly eventName: string }
-  | { readonly filter: EventPredicate };
+  | { readonly filter: EventPredicate }
+  | { readonly method: HttpMethod.HttpMethod; readonly path: HttpRouter.PathInput };
 
 function isCallable(value: unknown): value is EventPredicate {
   return typeof value === "function";
@@ -56,9 +59,18 @@ function matcherFor(event: EventDeclaration): EventMatcher | undefined {
   return undefined;
 }
 
-export function On(event: EventDeclaration) {
-  const matcher = matcherFor(event);
-  const key = matcher ? Symbol("events:matcher") : event;
+export function On(event: EventDeclaration, options: EventOrder = {}) {
+  const order = registrationOrder(options);
+  const route =
+    typeof event === "object" && event !== null && "method" in event && "path" in event
+      ? Object.freeze({
+          method: event.method,
+          path: event.path,
+          event: Symbol(`http:${event.method} ${event.path}`),
+        })
+      : undefined;
+  const matcher = route ? undefined : matcherFor(event);
+  const key = route?.event ?? (matcher ? Symbol("events:matcher") : event);
   if (typeof key !== "function" && typeof key !== "symbol") {
     throw new TypeError("Invalid event declaration");
   }
@@ -68,8 +80,11 @@ export function On(event: EventDeclaration) {
       throw new Error(`${target.name} already has an @On declaration`);
     }
     set(target);
+    SetMetadata(eventMetadata.order, order)(target);
     if (matcher) {
       SetMetadata(eventMetadata.matcher, matcher)(target);
+    } else if (route) {
+      SetMetadata(eventMetadata.route, route)(target);
     }
   };
 }

@@ -1,6 +1,8 @@
-import { Cause, Clock, Effect, Exit, LogLevel } from "effect";
+import { Cause, Clock, Context, Effect, Exit, LogLevel } from "effect";
 import { traceTimingEnabled } from "../configuration/trace-timing-enabled.js";
 import { StageTiming } from "./stage-timing.js";
+import { TimingRecorder } from "./timing-recorder.js";
+import { CurrentLifecycle } from "../services/current-lifecycle.js";
 
 export function prepareTiming(
   name: string,
@@ -25,11 +27,37 @@ export function prepareTiming(
       const run = stage ? Effect.provideService(effect, StageTiming.current, stage) : effect;
       const timed = Effect.suspend(() => {
         const start = clock?.monotonicTimeNanosUnsafe();
-        return Effect.onExit(run, (exit) => {
+        const owner = fiber.getRef(TimingRecorder.current);
+        const lifecycle = Context.getOrUndefined(fiber.context, CurrentLifecycle);
+        const recorder = owner
+          ? TimingRecorder.begin(
+              started ? "stage" : "hook",
+              started
+                ? `${lifecycle?.name ?? ""}:${lifecycle?.stage ?? name}`
+                : typeof annotations.hook === "string"
+                  ? annotations.hook
+                  : name,
+              owner,
+            )
+          : undefined;
+        const measured = recorder
+          ? Effect.provideService(run, TimingRecorder.current, recorder)
+          : run;
+        return Effect.onExit(measured, (exit) => {
           const duration =
             clock && start !== undefined
               ? { durationMs: Number(clock.monotonicTimeNanosUnsafe() - start) / 1_000_000 }
               : {};
+          if (recorder && duration.durationMs !== undefined) {
+            recorder.complete(
+              duration.durationMs,
+              Exit.isSuccess(exit)
+                ? "completed"
+                : Cause.hasInterruptsOnly(exit.cause)
+                  ? "interrupted"
+                  : "failed",
+            );
+          }
           const log = Exit.isSuccess(exit)
             ? completed
             : Cause.hasInterruptsOnly(exit.cause)

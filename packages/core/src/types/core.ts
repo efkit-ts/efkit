@@ -4,6 +4,7 @@ import type { LifecycleRunner } from "../services/lifecycle-runner.js";
 import type { Awaitable, Class, ServiceClass, TypedToken } from "@effex/utils";
 import type { Context, Effect, Layer, Scope } from "effect";
 import type { InvocationResult } from "./invocation.js";
+import type { TimingRecord } from "./timing.js";
 
 export type { Awaitable, Class, ServiceClass } from "@effex/utils";
 
@@ -161,6 +162,8 @@ export type ModuleConfiguration<M> = M extends {
 
 export interface LifecycleContext {
   readonly store: LifecycleStore;
+  readonly parent?: LifecycleContext;
+  readonly timings?: readonly TimingRecord[];
   result: unknown;
 }
 

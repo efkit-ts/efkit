@@ -32,6 +32,10 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
     outDir: "packages/logger-pino/dist",
   },
   {
+    entry: { index: "packages/retry/src/index.ts" },
+    outDir: "packages/retry/dist",
+  },
+  {
     entry: { index: "packages/events/src/index.ts" },
     outDir: "packages/events/dist",
   },

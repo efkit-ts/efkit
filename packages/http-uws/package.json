@@ -15,6 +15,7 @@
     "build:types": "tsrs -p tsconfig.build.json"
   },
   "dependencies": {
+    "@effex/core": "workspace:*",
     "effect": "4.1.4",
     "uWebSockets.js": "github:uNetworking/uWebSockets.js#v20.70.0"
   },

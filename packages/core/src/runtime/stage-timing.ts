@@ -1,4 +1,5 @@
 import { Cause, Context, Effect, Exit } from "effect";
+import { TimingRecorder } from "./timing-recorder.js";
 import type { Clock } from "effect";
 
 export class StageTiming {
@@ -38,15 +39,23 @@ export class StageTiming {
     work: () => Effect.Effect<A, E, R>,
     location?: string,
   ): Effect.Effect<A, E, R> {
-    return Effect.suspend(() => {
+    return Effect.withFiber((fiber) => {
       const start = this.clock.monotonicTimeNanosUnsafe();
-      return Effect.onExit(Effect.suspend(work), (exit) => {
+      const owner = fiber.getRef(TimingRecorder.current);
+      const recorder = owner
+        ? TimingRecorder.begin("phase", location ? `${phase}:${location}` : phase, owner)
+        : undefined;
+      const workEffect = recorder
+        ? Effect.provideService(Effect.suspend(work), TimingRecorder.current, recorder)
+        : Effect.suspend(work);
+      return Effect.onExit(workEffect, (exit) => {
         const durationMs = Number(this.clock.monotonicTimeNanosUnsafe() - start) / 1_000_000;
         const outcome = Exit.isSuccess(exit)
           ? "completed"
           : Cause.hasInterruptsOnly(exit.cause)
             ? "interrupted"
             : "failed";
+        recorder?.complete(durationMs, outcome);
         return this.defer(
           Effect.annotateLogs(Effect.logDebug(`Lifecycle phase ${outcome}`), {
             phase,

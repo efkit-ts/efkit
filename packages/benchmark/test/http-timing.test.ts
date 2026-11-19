@@ -24,9 +24,11 @@ it("attributes native POST body, parser and schema outcomes without reading unde
   @UseHttp({ handlers: [Body, Query] })
   class Root {}
   const phases: [unknown, unknown, unknown][] = [];
+  const records: ReturnType<typeof Logger.formatStructured.log>[] = [];
   const logger = Logger.layer([
     Logger.make((options) => {
       const { annotations, message } = Logger.formatStructured.log(options);
+      records.push(Logger.formatStructured.log(options));
       if (annotations.phase !== undefined) {
         expect(annotations.stage).toBe("validate");
         expect(annotations.durationMs).toEqual(expect.any(Number));
@@ -74,4 +76,34 @@ it("attributes native POST body, parser and schema outcomes without reading unde
       }),
     ).pipe(Effect.provide(logger)),
   );
+  const totals = records.filter(
+    (record) =>
+      (record.message === "Event total completed" || record.message === "Event total failed") &&
+      record.annotations.eventKind === "request",
+  );
+  expect(totals).toHaveLength(4);
+  for (const { annotations } of totals) {
+    expect(annotations.durationMs).toEqual(expect.any(Number));
+    const request = records.filter((record) => record.annotations.eventId === annotations.eventId);
+    for (const step of [
+      "http.parse",
+      "http.ready",
+      "http.route",
+      "http.write",
+      "http.cleanup",
+      "event.cleanup",
+    ]) {
+      expect(
+        request.some(
+          (record) =>
+            record.annotations.step === step && typeof record.annotations.durationMs === "number",
+        ),
+      ).toBe(true);
+    }
+  }
+  expect(
+    records.filter(
+      (record) => record.message === "Lifecycle completed" && record.annotations.stage === "result",
+    ),
+  ).toHaveLength(2);
 });

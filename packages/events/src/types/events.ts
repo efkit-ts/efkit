@@ -5,10 +5,16 @@ import type {
   InvocationResult,
   ModuleClass,
 } from "@effex/core/contracts";
+import type { Cause } from "effect";
 
 export type EventKey = Function | symbol;
 
 export type EventPredicate = (value: unknown) => boolean;
+
+export interface EventOrder {
+  readonly prepend?: boolean;
+  readonly priority?: number;
+}
 
 export type EventMatcher =
   | { readonly kind: "text"; readonly text: string }
@@ -42,6 +48,21 @@ export interface EventHandler<E = object, R = unknown> {
   handle(context: E extends EventContext<unknown> ? E : EventContext<E>): InvocationResult<R>;
 }
 
+export interface EventErrorContext<E = unknown> extends EventContext<E> {
+  readonly cause: Cause.Cause<unknown>;
+  readonly step: string;
+}
+
+export interface ErrorDispatchOptions extends EventDispatchOptions {
+  readonly source: string;
+  readonly step: string;
+}
+
+export interface ErrorHandlerOptions {
+  readonly errorHandlers?: readonly HandlerClass[];
+  readonly defaultErrorHandler?: HandlerClass;
+}
+
 export type EventMiddleware = object;
 export type HandlerClass = ServiceClass<EventHandler<never>>;
 export type MiddlewareClass = ServiceClass<object>;
@@ -70,30 +91,31 @@ export type UnparameterizedMiddleware<C extends MiddlewareClass> =
 export interface EventLifecycle {
   readonly before: readonly string[];
   readonly after: readonly string[];
-  readonly scope?: "handlers";
 }
 
 export interface EventLifecycles {
   readonly fallback: EventLifecycle;
   readonly handlers: ReadonlyMap<HandlerClass, EventLifecycle>;
-  readonly stageNames: ReadonlySet<string>;
+  readonly declarations: ReadonlySet<EventLifecycle>;
 }
 
-export interface EventModuleOptions {
+export interface EventModuleOptions extends ErrorHandlerOptions {
   readonly lifecycle?: EventLifecycle;
   readonly handlers?: readonly HandlerClass[];
 }
 
-export interface Route {
-  readonly handler: EventHandler<unknown>;
+export interface Route<C extends EventContext<unknown> = EventContext<unknown>> {
+  readonly handler: { handle(context: C): InvocationResult<unknown> };
+  readonly owner?: ModuleClass;
   readonly handlerName?: string;
-  readonly before: readonly LifecycleStage<EventContext<unknown>>[];
-  readonly after: readonly LifecycleStage<EventContext<unknown>>[];
+  readonly before: readonly LifecycleStage<C>[];
+  readonly after: readonly LifecycleStage<C>[];
 }
 
-export interface StageMethod {
+export interface StageMethod extends EventOrder {
   readonly middleware: MiddlewareClass;
   readonly stage: string;
+  readonly lifecycle: EventLifecycle;
   readonly method: PropertyKey;
   readonly parameters?: unknown;
 }
@@ -102,6 +124,15 @@ export interface RouteDefinition {
   readonly event: EventKey;
   readonly matcher: EventMatcher | undefined;
   readonly handler: HandlerClass;
+  readonly owner: ModuleClass;
+  readonly order?: EventOrder;
   readonly before: readonly { readonly name: string; readonly methods: readonly StageMethod[] }[];
   readonly after: readonly { readonly name: string; readonly methods: readonly StageMethod[] }[];
+}
+
+export interface ErrorRouteDefinition {
+  readonly handler: HandlerClass;
+  readonly matches: EventPredicate;
+  readonly priority: number;
+  readonly order: EventOrder;
 }

@@ -80,7 +80,7 @@ describe.skipIf(!broker)("Kafka broker integration", () => {
     }
   }, 30_000);
 
-  it("stops after exhausted retries without committing the failed record", async () => {
+  it("stops on the first failed dispatch without committing the failed record", async () => {
     if (!broker) {
       throw new Error("Missing test broker");
     }
@@ -136,7 +136,7 @@ describe.skipIf(!broker)("Kafka broker integration", () => {
       if (Exit.isFailure(exit)) {
         expect(Cause.squash(exit.cause)).toBe(failure);
       }
-      expect(attempts).toBe(4);
+      expect(attempts).toBe(1);
       const offsets = await admin.fetchOffsets({ groupId, topics: [topic] });
       expect(offsets[0]?.partitions[0]?.offset).toBe("-1");
     } finally {

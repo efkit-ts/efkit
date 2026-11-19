@@ -11,28 +11,32 @@ owns process exit or starts a default server.
 
 ## Packages and boundaries
 
-| Package                  | Responsibility                                                                          |
-| ------------------------ | --------------------------------------------------------------------------------------- |
-| `@effex/utils`           | Framework-free typed tokens, decorator composition/reflection and shared types          |
-| `@effex/core`            | Module composition, fixed DI infrastructure, resource/lifecycle mechanisms and metadata |
-| `@effex/app`             | Scoped Effect application creation, startup/shutdown and platform layer composition     |
-| `@effex/events`          | Event handlers, method-stage middleware and event lifecycle definitions                 |
-| `@effex/schema`          | Native Effect models, JSON Schema extraction and OpenAPI operation/response metadata    |
-| `@effex/http`            | Transport-independent HTTP module and class route decorators using event dispatch       |
-| `@effex/ws`              | Native WebSocket connection handlers over Effect HTTP and sockets                       |
-| `@effex/messaging`       | Transport-neutral messaging clients and EventModule dispatch                            |
-| `@effex/messaging-kafka` | KafkaJS producer and consumer adapter for messaging                                     |
-| `@effex/logger`          | Backend-independent Effect logger Layers and module/decorator composition               |
-| `@effex/logger-pino`     | Pino adapter for Effect logging                                                         |
-| `@effex/http-uws`        | Experimental scoped uWebSockets.js transport for Effect HTTP                            |
-| `@effex/compiler`        | tsrs constructor analysis, generated factories and TypeScript emission                  |
-| `@effex/oxlint-plugin`   | Export structure and clean-architecture boundary enforcement                            |
-| `@effex/config`          | Dev-only shared TypeScript and Oxlint app/module/tooling profiles                       |
-| `@effex/benchmark`       | Private development benchmarks for framework and transport critical paths               |
+| Package                                      | Responsibility                                                                          |
+| -------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `@effex/utils`                               | Framework-free typed tokens, decorator composition/reflection and shared types          |
+| `@effex/core`                                | Module composition, fixed DI infrastructure, resource/lifecycle mechanisms and metadata |
+| `@effex/app`                                 | Scoped Effect application creation, startup/shutdown and platform layer composition     |
+| `@effex/events`                              | Event handlers, method-stage middleware and event lifecycle definitions                 |
+| [`@effex/retry`](./packages/retry/README.md) | Named retry policies for Promise and Effect methods and standalone functions            |
+| `@effex/schema`                              | Native Effect models, JSON Schema extraction and OpenAPI operation/response metadata    |
+| `@effex/http`                                | Transport-independent HTTP module and class route decorators using event dispatch       |
+| `@effex/ws`                                  | Native WebSocket connection handlers over Effect HTTP and sockets                       |
+| `@effex/messaging`                           | Transport-neutral messaging clients and EventModule dispatch                            |
+| `@effex/messaging-kafka`                     | KafkaJS producer and consumer adapter for messaging                                     |
+| `@effex/logger`                              | Backend-independent Effect logger Layers and module/decorator composition               |
+| `@effex/logger-pino`                         | Pino adapter for Effect logging                                                         |
+| `@effex/http-uws`                            | Experimental scoped uWebSockets.js transport for Effect HTTP                            |
+| `@effex/compiler`                            | tsrs constructor analysis, generated factories and TypeScript emission                  |
+| `@effex/oxlint-plugin`                       | Export structure and clean-architecture boundary enforcement                            |
+| `@effex/config`                              | Dev-only shared TypeScript and Oxlint app/module/tooling profiles                       |
+| `@effex/benchmark`                           | Private development benchmarks for framework and transport critical paths               |
 
 Repository architecture, dependency restrictions and contribution rules live in
 [AGENTS.md](./AGENTS.md), with scoped [package guidelines](./packages/AGENTS.md)
 and [application example guidelines](./examples/AGENTS.md).
+
+For the function calls and middleware stages behind each transport, see the
+[HTTP, WebSocket, and messaging lifecycle diagrams](./docs/request-lifecycles.md).
 
 See [the plugin policy](./packages/oxlint-plugin/README.md) and
 [shared configuration](./packages/config/README.md).
@@ -243,9 +247,11 @@ Middleware constructors receive DI services. Each attachment can supply a typed
 options object to its stage methods as the second argument:
 
 ```ts
+import { RouteLifecycle } from "@effex/http";
+
 @Middleware()
 class TenantMiddleware {
-  @OnStage("guard")
+  @OnStage(RouteLifecycle, "guard")
   check(context: EventContext, options: { readonly tenant: string }) {
     // Use this attachment's options; keep execution data in context.store.
   }
@@ -614,16 +620,21 @@ explicitly. There is no AsyncLocalStorage bridge or global current-store fallbac
 
 ```ts
 import { Middleware, OnStage } from "@effex/events";
-import type { EventContext, EventHandler } from "@effex/events";
+import type { EventContext, EventHandler, EventLifecycle } from "@effex/events";
+
+const UserLifecycle = {
+  before: ["request", "guard"],
+  after: ["filter", "response"],
+} as const satisfies EventLifecycle;
 
 @Middleware()
 class Authorization {
-  @OnStage("guard")
+  @OnStage(UserLifecycle, "guard")
   authorize(context: EventContext<GetUser>) {
     context.store.set(CurrentUser, authorize(context.input));
   }
 
-  @OnStage("filter")
+  @OnStage(UserLifecycle, "filter")
   filter(context: EventContext<GetUser>) {
     context.result = filterPersonalInfo(context.result);
   }
@@ -650,7 +661,7 @@ class ObservabilityModule {}
 
 @UseMiddleware(Authorization)
 @UseModule(EventModule, {
-  lifecycle: { before: ["request", "guard"], after: ["filter", "response"] },
+  lifecycle: UserLifecycle,
   handlers: [GetUserHandler],
 })
 @Module()
@@ -670,13 +681,76 @@ return values, Promises, Effects or supported generators; the result type
 defaults to `unknown` when omitted. Extended contexts can be supplied directly
 as the first type argument.
 
-EventModule lifecycle declarations are application-wide by default and must
-agree. A lifecycle with `scope: "handlers"` instead applies only to handlers
-in that registration, without replacing the application-wide lifecycle. Global
+An event lifecycle contains only `before` and `after`. A module that registers
+handlers and a lifecycle selects the stage names and order for those handlers.
+To declare an application-wide fallback, register a lifecycle **without** a
+`handlers` list; multiple fallback declarations must agree. Global
 and module middleware participate only in stages present in each handler's
 lifecycle; handler-local middleware stages must exist in its lifecycle.
 `@effex/http` uses this mechanism for its `HttpRequestLifecycle` and `UseHttp`
 shorthand.
+
+The runner executes `before → handle → after`. A failure stops that sequence
+and propagates to the caller's error path; a stage named `result` processes
+successful output and is not an error handler.
+
+Events can nest. Transport modules compose an outer Request/delivery event around
+an inner Route/Message event using the same scoped runner. Child contexts inherit
+parent data, but have fresh input/result/metadata and stores; `context.parent`
+identifies the parent. Logical output transformation and wire codec stages are
+measured in that pipeline. Native writes and acknowledgement remain protected
+operations after successful processing cleanup.
+
+`@On(eventOrFilter, { priority, prepend })` controls filter order; larger priority
+values run first. `prepend: true` inserts at the beginning of that priority's
+registrations. One handler wins at the highest matching priority; ties that both
+match remain errors. Class-key direct dispatch remains an exact event binding.
+`@OnStage(Lifecycle, stage, { priority, prepend })` provides the same ordering for
+middleware hooks within that lifecycle and stage, across attachment scopes, without
+changing stage order. This is the only supported form: string-only registration
+is removed. Use literal arrays (`as const satisfies EventLifecycle`) so stage names
+are checked strictly. Bootstrap matches the lifecycle object by identity, not its
+shape or a stage-name string; reuse the same constant in `EventModule` registration.
+With default options the existing scope/declaration order is preserved. Use a
+very low finite priority for a final check. Commit, native writes and the final
+wire-type guard remain protected boundaries, not bypassable by reordering hooks.
+
+A module registers error events separately from normal events. An error handler is an
+ordinary DI service with `handle(context)`; `context.input` is the original error,
+`context.cause` is the complete Effect cause and `context.step` identifies the failed
+operation. For example:
+
+```ts
+@On((error) => error instanceof OrderRejected)
+class ReportOrderFailure {
+  handle(context: EventErrorContext<OrderRejected>) {
+    return reportRejection(context.input, context.metadata);
+  }
+}
+
+@UseModule(EventModule, { handlers: [PlaceOrder], errorHandlers: [ReportOrderFailure] })
+@Module()
+class Orders {}
+```
+
+A returned error response is a controlled outcome: it does not dispatch an error event.
+For an escaped failure, the boundary selects at most one handler from the owning module,
+in this order:
+
+1. A specific matcher, such as `@On(predicate)` in `errorHandlers` or `@OnHttpError(404)`.
+2. A category matcher, such as `@OnHttpError()` for Effect HTTP errors.
+3. `@OnError()` for JavaScript `Error` instances. A string or an object with just a
+   `message` property does **not** match.
+4. The module's optional `defaultErrorHandler`. An undecorated default can handle any
+   failure, including thrown strings.
+
+The shorthands can also appear in `handlers`; their classes are never candidates for a
+normal dispatch. Two matches at the same priority are an error, not registration-order
+precedence. Reporting does not recurse if the error handler fails. Generic dispatch,
+WebSocket and messaging propagate the original failure; a failed report retains both
+causes. HTTP can instead use a returned `HttpServerResponse` before writing starts.
+**An uncaught unexpected HTTP error returns 500** without exposing the exception to the
+client. Pure interruptions do not run error handlers.
 
 Every dispatch adds immutable `metadata` to its shared `EventContext`:
 `invocationId` is a unique UUID, `timestamp` is the Effect clock's Unix time in
@@ -855,6 +929,25 @@ await Effect.runPromise(
   bus.dispatchEffect(event).pipe(Effect.provideService(References.MinimumLogLevel, "Debug")),
 );
 ```
+
+All event entry points (including prepared dispatch and error events) have correlated
+`Event total completed` / `failed` / `interrupted` timing records with `eventId`,
+`source`, `eventKind` and `durationMs`. Transport-owned step records use the same
+ID. Error and nested events get a child ID with `parentEventId`. Lifecycle scope
+release is timed as `event.cleanup`. The native HTTP total covers request parsing
+through final cleanup; each WS frame and broker delivery has its own total.
+For available steps, updated diagrams and percentage calculations, see the
+[request lifecycle guide](./docs/request-lifecycles.md#logs-and-percentages).
+
+When timing is enabled, `context.timings` holds the operation's id-indexed records.
+Each record contains `id`, optional `parentId`, `kind`, `name`, optional
+`durationMs`/`outcome` and `children`. `records[id]` is O(1); child arrays reference
+the same records, so displaying the tree needs no reconstruction. `EventTiming.read`
+from `@effex/core/runtime` reads the same array inside an active operation.
+Retain the context/array reference to inspect it after completion. Records contain
+no payloads or results. The flag-off path allocates no collector/record tree and
+performs no monotonic timer reads; WS message trees are bounded per frame.
+Automatically invoked handlers/hooks need no extra timing decorator.
 
 Stage outcome messages (`Lifecycle completed`, `Lifecycle failed`, or
 `Lifecycle interrupted`) include `lifecycle`, `stage` and `durationMs`.

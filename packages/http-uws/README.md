@@ -103,6 +103,12 @@ portable runtime library. uWebSockets.js is pinned to GitHub tag `v20.70.0`;
 - Disconnect interruption and request-scope cleanup. Closing the serving scope
   closes native connections, interrupts active fibers and awaits their finalizers.
 
+When used with `@effex/http` error handlers, the adapter reports native write
+and request-scope cleanup failures to the owning module. If the response head
+has not been written, the handler can supply a replacement; the built-in
+fallback is an empty 500. A failed stream is closed, not replaced with a second
+response. An aborted or upgraded connection receives no HTTP replacement.
+
 Like Effect's other HTTP servers, raw handler Effects run uninterruptibly by
 default. Wrap handlers in `Effect.interruptible` to allow disconnect/shutdown to
 interrupt them; Effect HTTP router routes are interruptible by default. Deliberately

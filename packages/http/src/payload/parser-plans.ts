@@ -63,7 +63,6 @@ export function parserPlans(
   graph: ModuleGraph,
   httpModule: ModuleClass,
   routes: readonly RegisteredHttpRoute[],
-  owners: ReadonlyMap<RegisteredHttpRoute["handler"], ModuleClass>,
   getPayload: (handler: RegisteredHttpRoute["handler"]) => HttpPayloadOptions | undefined,
 ) {
   const modules = moduleParsers(graph, httpModule);
@@ -78,10 +77,7 @@ export function parserPlans(
     if (!body) {
       continue;
     }
-    const owner = owners.get(route.handler);
-    if (!owner) {
-      throw new Error(`Missing HTTP handler owner: ${route.handler.name}`);
-    }
+    const owner = route.owner;
     const custom = modules.get(owner) ?? new Map<string, Token<BodyParser>>();
     const descriptor = bodySchema(body);
     const explicit = descriptor.parser;

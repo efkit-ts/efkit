@@ -8,7 +8,10 @@ export function prepareSpan<State, P = never>(
   extend: <R>(context: Context.Context<R>, state: State) => Context.Context<R | P>,
 ) {
   const makeSpan = Effect.makeSpan(name);
-  return <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, Exclude<R, P>> =>
+  return <A, E, R>(
+    effect: Effect.Effect<A, E, R>,
+    services?: Context.Context<never>,
+  ): Effect.Effect<A, E, Exclude<R, P>> =>
     Effect.withFiber((fiber) => {
       const local = state(fiber.context);
       return Effect.uninterruptibleMask((restore) =>
@@ -22,12 +25,19 @@ export function prepareSpan<State, P = never>(
           };
           const traced = Effect.updateContext(
             effect,
-            (inherited: Context.Context<Exclude<R, P>>) =>
-              Context.add(
-                Context.add(extend(inherited, local), Tracer.ParentSpan, span),
+            (inherited: Context.Context<Exclude<R, P>>) => {
+              let current = extend(inherited, local);
+              if (services) {
+                for (const [key, value] of services.mapUnsafe) {
+                  current = Context.addUnsafe(current, key, value);
+                }
+              }
+              return Context.add(
+                Context.add(current, Tracer.ParentSpan, span),
                 References.CurrentStackFrame,
                 frame,
-              ) as Context.Context<R>,
+              ) as Context.Context<R>;
+            },
           );
           return Effect.matchCauseEffect(restore(traced), {
             onSuccess: (value) => {

@@ -1,11 +1,13 @@
 import { Buffer } from "node:buffer";
 import { Deferred, Effect, Exit } from "effect";
 import { Kafka } from "kafkajs";
+import { EventTiming } from "@effex/core/runtime";
 import type { Consumer, Producer, IHeaders } from "kafkajs";
 import type {
   MessageBytes,
   MessageHeaders,
   MessagingAdapter,
+  MessagingErrorReporter,
   MessagingPublication,
   MessagingRecord,
 } from "@effex/messaging";
@@ -92,7 +94,10 @@ export class KafkaMessagingAdapter implements MessagingAdapter {
     );
   }
 
-  consume(dispatch: (record: MessagingRecord) => Effect.Effect<void, unknown>) {
+  consume(
+    dispatch: (record: MessagingRecord) => Effect.Effect<void, unknown>,
+    reportError?: MessagingErrorReporter,
+  ) {
     return Effect.gen({ self: this }, function* () {
       if (this.#started) {
         // @effect-diagnostics-next-line globalErrorInEffectFailure:off
@@ -166,22 +171,33 @@ export class KafkaMessagingAdapter implements MessagingAdapter {
               };
               const process = Effect.andThen(
                 dispatch(record),
-                // @effect-diagnostics-next-line unknownInEffectCatch:off
-                Effect.tryPromise({
-                  try: () =>
-                    this.consumer.commitOffsets([
-                      {
-                        topic,
-                        partition,
-                        offset: (BigInt(message.offset) + 1n).toString(),
-                      },
-                    ]),
-                  catch: (error) => error,
-                }),
-              ).pipe(Effect.onExit(onMessageExit), Effect.provideContext(environment));
+                EventTiming.step("message.commit", () =>
+                  // @effect-diagnostics-next-line unknownInEffectCatch:off
+                  Effect.tryPromise({
+                    try: () =>
+                      this.consumer.commitOffsets([
+                        {
+                          topic,
+                          partition,
+                          offset: (BigInt(message.offset) + 1n).toString(),
+                        },
+                      ]),
+                    catch: (error) => error,
+                  }),
+                ).pipe(
+                  Effect.catchCause((cause) =>
+                    reportError ? reportError(cause, "message.commit") : Effect.failCause(cause),
+                  ),
+                ),
+              ).pipe(Effect.onExit(onMessageExit));
               try {
                 // KafkaJS invokes its message handler outside the Effect runtime.
-                await Effect.runPromise(process, { signal: controller.signal });
+                await Effect.runPromise(
+                  EventTiming.run("messaging", "message", () => process).pipe(
+                    Effect.provideContext(environment),
+                  ),
+                  { signal: controller.signal },
+                );
               } finally {
                 active.delete(controller);
               }

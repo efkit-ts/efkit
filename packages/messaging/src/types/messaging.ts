@@ -1,6 +1,11 @@
 import type { ServiceClass, Token } from "@effex/core/contracts";
-import type { EventContext, EventHandler } from "@effex/events";
-import type { Effect, Scope } from "effect";
+import type {
+  ErrorHandlerOptions,
+  EventContext,
+  EventErrorContext,
+  EventHandler,
+} from "@effex/events";
+import type { Cause, Effect, Schema, Scope } from "effect";
 
 export type MessageBytes = string | Uint8Array | null;
 export type MessageHeaders = Readonly<
@@ -32,19 +37,33 @@ export interface MessagingAdapter {
   ): Effect.Effect<void, unknown>;
   consume(
     dispatch: (record: MessagingRecord) => Effect.Effect<void, unknown>,
+    reportError?: MessagingErrorReporter,
   ): Effect.Effect<Effect.Effect<void, unknown>, unknown, Scope.Scope>;
 }
+
+/** For adapter-owned record steps only. Dispatch failures have already been reported. */
+export type MessagingErrorReporter = (
+  cause: Cause.Cause<unknown>,
+  step: string,
+) => Effect.Effect<never, unknown>;
 
 export interface MessagingClient<T = unknown> {
   publish(message: MessagingPublication<T>): Effect.Effect<void, unknown>;
 }
 
+export interface MessagingDeliveryContext<
+  R extends MessagingRecord = MessagingRecord,
+  I = R,
+> extends EventContext<I> {
+  readonly record: R;
+}
+
 export interface MessagingEventContext<
   T = unknown,
   R extends MessagingRecord = MessagingRecord,
-> extends EventContext<T> {
+> extends MessagingDeliveryContext<R, T> {
+  readonly parent?: MessagingDeliveryContext<R>;
   readonly message: T;
-  readonly record: R;
 }
 
 export interface MessagingEventHandler<T = unknown, R = unknown> extends EventHandler<
@@ -52,9 +71,12 @@ export interface MessagingEventHandler<T = unknown, R = unknown> extends EventHa
   R
 > {}
 
-export interface MessagingModuleOptions<T = unknown> {
+export interface MessagingModuleOptions<T = unknown> extends ErrorHandlerOptions {
   readonly adapter: Token<MessagingAdapter>;
   readonly client: Token<MessagingClient<T>>;
-  readonly handlers: readonly ServiceClass<MessagingEventHandler>[];
+  readonly handlers: readonly ServiceClass<
+    MessagingEventHandler | EventHandler<EventErrorContext>
+  >[];
   readonly codec: MessagingCodec<T>;
+  readonly envelope?: Schema.Constraint;
 }

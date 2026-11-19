@@ -1,5 +1,5 @@
 import { EventModule } from "@effex/events";
-import { httpRoute } from "../metadata/route.js";
+import { HttpMethod } from "effect/http";
 import type { ModuleClass, ModuleGraph } from "@effex/core/contracts";
 import type { HttpRouter } from "effect/http";
 import type { RegisteredHttpRoute } from "../types/http.js";
@@ -85,19 +85,25 @@ export function registeredRoutes(
   const prefixes = serverPaths(graph, httpModule);
   const paths = new Set<string>();
   for (const [handler, owner] of EventModule.getHandlerOwners(graph)) {
-    const route = graph.metadata.get(httpRoute, handler);
+    const route = EventModule.getRoute(handler, graph.metadata);
     if (!route) {
       continue;
+    }
+    if (!HttpMethod.isHttpMethod(route.method)) {
+      throw new TypeError(`Unsupported HTTP method: ${String(route.method)}`);
+    }
+    if (route.path !== "*" && (typeof route.path !== "string" || !route.path.startsWith("/"))) {
+      throw new TypeError("HTTP route paths must start with / or be *");
     }
     const prefix = prefixes.get(owner);
     const routePath = route.path === "*" ? "/*" : route.path;
     const path: HttpRouter.PathInput = prefix ? `/${prefix.slice(1)}${routePath}` : route.path;
-    const key = `${route.method} ${path}`;
+    const key = `${route.method} ${path === "*" ? "/*" : path}`;
     if (paths.has(key)) {
       throw new Error(`Multiple HTTP handlers for ${key}`);
     }
     paths.add(key);
-    routes.push({ ...route, path, handler });
+    routes.push({ ...route, path, handler, owner });
   }
   return routes;
 }

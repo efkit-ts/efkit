@@ -1,10 +1,23 @@
 import { metadata } from "@effex/core/extension";
 import { eventMetadata } from "../metadata/metadata-keys.js";
+import { registrationOrder } from "../events/registration-order.js";
+import type { EventLifecycle, EventOrder } from "../types/events.js";
 
-export function OnStage(stage: string) {
-  if (!stage.trim()) {
-    throw new Error("Middleware stages must be nonempty");
+export function OnStage<const L extends EventLifecycle>(
+  lifecycle: L,
+  stage: NoInfer<L["before"][number] | L["after"][number]>,
+  options: EventOrder = {},
+) {
+  if (
+    !lifecycle ||
+    !Array.isArray(lifecycle.before) ||
+    !Array.isArray(lifecycle.after) ||
+    typeof stage !== "string" ||
+    ![...lifecycle.before, ...lifecycle.after].includes(stage)
+  ) {
+    throw new Error(`Unknown middleware stage: ${String(stage)}`);
   }
+  const order = registrationOrder(options);
   return <This, Arguments extends never[], Result>(
     target: (this: This, ...arguments_: Arguments) => Result,
     context: ClassMethodDecoratorContext<This, (this: This, ...arguments_: Arguments) => Result>,
@@ -12,9 +25,13 @@ export function OnStage(stage: string) {
     if (context.private || context.static) {
       throw new Error("@OnStage requires a public instance method");
     }
-    if (metadata.get(eventMetadata.methods, target)?.includes(stage)) {
+    if (
+      metadata
+        .get(eventMetadata.methods, target)
+        ?.some(({ name, lifecycle: registered }) => registered === lifecycle && name === stage)
+    ) {
       throw new Error(`Method already registered for stage: ${stage}`);
     }
-    metadata.add(eventMetadata.methods, target, stage, true);
+    metadata.add(eventMetadata.methods, target, { lifecycle, name: stage, ...order }, true);
   };
 }

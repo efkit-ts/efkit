@@ -216,6 +216,7 @@ export class Exchange {
   finish(): void {
     this.#body.close();
     if (!this.closed) {
+      this.closed = true;
       this.response.close();
     }
     this.#websocket?.close();

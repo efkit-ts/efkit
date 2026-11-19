@@ -71,7 +71,7 @@ and per-message contexts are never cached.
 At consumer startup, `prepareMessageDispatch` snapshots that consumer's
 candidate handlers and binds the shared event pipeline. Literal text groups
 use a lookup table. Predicates and named-object matchers still evaluate on
-each decoded message in declaration order, including on retry.
+each decoded message in priority/registration order.
 
 `UseMessaging` registers the handlers with EventModule and imports
 MessagingModule. Each handler must declare an `@On` message matcher; only
@@ -82,16 +82,68 @@ be visible to their registering module. Each adapter token may be registered
 once; use separate tokens and adapters for independent instances.
 
 Consumers start during module startup and wait for application readiness before
-dispatching. A decoded message runs through EventModule middleware and its
-handler. Typed handler/dispatch failures are retried up to three times after
-the initial attempt, with exponential backoff and jitter; decoding failures
-are not retried. Defects and interruption are not retried. The adapter receives
-the final failure and must not acknowledge a failed message. No dead-letter
-policy is applied. The retry schedule is acquired only after the first typed
-failure; successful dispatches do not construct a retry driver. The initial
-attempt still receives Effect's initial schedule metadata, and retry attempts
-retain their normal metadata, backoff and jitter.
+dispatching. A delivery runs a module-owned `Messaging` event on the same
+EventBus. Its compiled `parse` hook calls the bound `codec.decode`; its `handle`
+dispatches a nested message event. The decoded message is matched, then runs
+`validate → handle → result` in a fresh scope and store.
+An optional `envelope` is an Effect schema: middleware validates and transforms
+`input` and `message` in `validate`, after matching. `result` hooks transform
+logical output; no stage can acknowledge the record. The outer event must finish,
+including all inner and outer scope finalizers, before dispatch succeeds and an
+adapter may acknowledge it. Inbound deliveries have no reply channel and do not
+call `codec.encode`; publication encoding stays in the client.
 
-`MessagingEventContext` exposes `message`, the original decoded `input`, and
-the transport's raw `record`, in addition to the normal event metadata and
-store. Individual adapters can provide a more specific record type.
+Message middleware uses `@OnStage(MessageLifecycle, "validate")` or
+`@OnStage(MessageLifecycle, "result")`; import `MessageLifecycle` and `OnStage`
+from `@effex/events`. Lifecycle matching uses object identity: a copied
+lifecycle object does not select these events. String-only stage registrations
+are not supported.
+
+Messaging performs one dispatch per delivered record. Escaped failures terminate
+processing and reach the owning module's error handler; returning from that handler
+does not acknowledge the record. There is no implicit retry, backoff, schedule-metadata
+override, or dead-letter policy. Use [`@effex/retry`](../retry/README.md) to explicitly
+retry safe work within a handler. Its policy governs only that work, not decoding,
+validation, result hooks, processing-scope cleanup, or acknowledgement.
+
+`MessagingDeliveryContext<R, I = R>` exposes the transport's raw `record` and
+normal event fields; the outer `input` is the record.
+`MessagingEventContext<T, R>` extends it with decoded `input` and `message`.
+Its `parent` is the actual delivery context, with automatic inheritance of outer
+fields, but its own input, result, metadata and fresh store. Correlation and
+causation link the nested metadata. `CurrentLifecycleContext` from
+`@effex/core/runtime` refers to the active context inside hooks and handlers.
+Individual adapters can provide a more specific record type.
+
+### Consumer error handlers
+
+Pass `errorHandlers` and/or `defaultErrorHandler` to `@UseMessaging` to observe
+failed deliveries in the module that owns the consumer. An `@On(predicate)`
+class in `errorHandlers` matches the failure value; `@OnError()` from
+`@effex/events` in `handlers` is shorthand for an Error-only error handler, not
+a record matcher. The default handles otherwise unmatched failures, including
+non-Errors. The handler's `EventErrorContext` contains the failure (`input`),
+Effect `cause`, `step`, and `metadata` (`source: "messaging"`, `module`: owner).
+
+`message.ready` identifies readiness failure; `message.decode` is reported once,
+before matching. `message.dispatch` covers matching, middleware
+(including envelope validation), the handler, result processing and dispatch
+scope cleanup. An escaped dispatch failure is reported once, not automatically
+retried. Controlled success and pure interruptions never dispatch an error.
+Reporting happens after processing and scope cleanup terminate. It does not
+acknowledge the record, even when the error handler returns a successful result.
+An error handler's failure is not recursively dispatched as another error.
+
+An adapter can accept a second `consume(dispatch, reportError?)` argument:
+`reportError(cause, step)` returns an Effect that reports the adapter's own
+record failure and re-fails. Apply it only to adapter-owned work such as
+acknowledgement—not to `dispatch(record)`, which already owns its error boundary.
+With timing enabled, each delivery has a `"messaging"` / `"message"` total,
+including protected commit. `event.cleanup` measures each event's scope release. Outer
+and nested contexts share the operation's readonly id-indexed `timings` array,
+including compiled parse/handler hooks.
+`timings[record.id] === record`, and each record's `children` references the same
+nodes for tree rendering. Collection requires
+`EFFEX_TRACE_TIMING=1` and Debug logging; no tree is allocated when disabled. An error
+event has a child `"error"` timer linked through `parentEventId`, after the
+failed step. See the [complete call paths and timing guide](../../docs/request-lifecycles.md).

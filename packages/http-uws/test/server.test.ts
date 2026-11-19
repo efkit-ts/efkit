@@ -1,6 +1,7 @@
 import { ByteSize, Context, Effect, Layer, Option, Stream } from "effect";
 import {
   Headers,
+  HttpEffect,
   HttpIncomingMessage,
   HttpServer,
   HttpServerRequest,
@@ -277,6 +278,17 @@ describe("uWebSockets.js HTTP platform", () => {
       await oversized.arrayBuffer();
       const valid = await fetch(url, { method: "POST", body: '{"ok":true}' });
       expect(await valid.json()).toEqual({ ok: true });
+    });
+  });
+
+  it("returns an empty 500 if an unhandled pre-response hook fails before writing", async () => {
+    const app = HttpEffect.appendPreResponseHandler(() => Effect.die(new Error("private"))).pipe(
+      Effect.as(HttpServerResponse.text("not sent")),
+    );
+    await withServer(app, async (url) => {
+      const response = await fetch(url);
+      expect(response.status).toBe(500);
+      expect(await response.text()).toBe("");
     });
   });
 

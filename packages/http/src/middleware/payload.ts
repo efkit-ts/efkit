@@ -5,6 +5,7 @@ import { Effect } from "effect";
 import { HttpRouter, HttpServerRequest } from "effect/http";
 import { readBody } from "../payload/read-body.js";
 import { bodySchema } from "../payload/body-schema.js";
+import { HttpRouteLifecycle } from "../events/route-lifecycle.js";
 import type { HttpEventContext } from "../types/context.js";
 import type { HttpPayloadOptions } from "../types/payload.js";
 import type { Schema } from "effect";
@@ -22,7 +23,7 @@ function decodeLocation(
 
 @Middleware()
 export class HttpPayloadMiddleware {
-  @OnStage("validate")
+  @OnStage(HttpRouteLifecycle, "validate")
   validate(context: HttpEventContext, options: HttpPayloadOptions) {
     return Effect.gen(function* () {
       const timing = yield* StageTiming.current;

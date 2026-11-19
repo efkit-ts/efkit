@@ -1,4 +1,7 @@
-import { Context, Effect, LogLevel } from "effect";
+import { Context, Effect, LogLevel, Scope } from "effect";
+import { EventTiming } from "./event-timing.js";
+import { TimingRecorder } from "./timing-recorder.js";
+import { CurrentLifecycleContext } from "../services/current-lifecycle-context.js";
 import { LifecycleStore } from "../services/lifecycle-store.js";
 import { prepareTrace } from "../tracing/prepare.js";
 import { invoke } from "./invoke.js";
@@ -106,13 +109,26 @@ export function compileLifecycle<C extends LifecycleContext>(
   const trace = prepareTrace("effex.lifecycle", () => Context.empty());
   const Store = LifecycleStore;
   return (createContext) =>
-    trace(
-      Effect.scoped(
-        Effect.withFiber((fiber) => {
-          const context = createContext(new Store());
-          const run = onlyStage && !observesEmptyStages(fiber.cache) ? onlyStage : execute;
-          return Effect.map(run(context), () => context.result);
-        }),
-      ),
-    );
+    Effect.withFiber((fiber) => {
+      const context = createContext(new Store());
+      const recorder = fiber.getRef(TimingRecorder.current);
+      if (recorder) {
+        Object.defineProperty(context, "timings", { value: recorder.records, enumerable: true });
+      }
+      return trace(
+        Effect.acquireUseRelease(
+          Scope.make(),
+          (scope) =>
+            Scope.provide(
+              Effect.withFiber((fiber) => {
+                const run = onlyStage && !observesEmptyStages(fiber.cache) ? onlyStage : execute;
+                return Effect.map(run(context), () => context.result);
+              }),
+              scope,
+            ),
+          (scope, exit) => EventTiming.step("event.cleanup", () => Scope.close(scope, exit)),
+        ),
+        Context.make(CurrentLifecycleContext, context),
+      );
+    });
 }

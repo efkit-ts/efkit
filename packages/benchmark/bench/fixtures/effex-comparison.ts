@@ -1,7 +1,7 @@
 import { createModuleApplication } from "@effex/app";
-import { createToken, Module, UseLayer, UseModule } from "@effex/core";
-import { EventModule, Middleware, On as Message, OnStage, UseMiddleware } from "@effex/events";
-import { Get, Post, UseHttp } from "@effex/http";
+import { createToken, Module, UseLayer } from "@effex/core";
+import { MessageLifecycle, Middleware, On as Message, OnStage, UseMiddleware } from "@effex/events";
+import { Get, HttpRouteLifecycle, Post, UseHttp } from "@effex/http";
 import { layer } from "@effex/http-uws";
 import { JsonMessageCodec, UseMessaging } from "@effex/messaging";
 import { JsonCodec, On, UseWS } from "@effex/ws";
@@ -77,7 +77,8 @@ export async function createEffexComparison(
   const probe = new MiddlewareProbe();
   @Middleware()
   class Observer {
-    @OnStage("validate")
+    @OnStage(HttpRouteLifecycle, "validate")
+    @OnStage(MessageLifecycle, "validate")
     before(context: EventContext<unknown>) {
       return Effect.acquireRelease(
         Effect.sync(() => {
@@ -89,7 +90,8 @@ export async function createEffexComparison(
       );
     }
 
-    @OnStage("response")
+    @OnStage(HttpRouteLifecycle, "result")
+    @OnStage(MessageLifecycle, "result")
     after(context: EventContext<unknown>) {
       probe.after(context.store.get(MiddlewareProbe.invocation));
     }
@@ -102,9 +104,6 @@ export async function createEffexComparison(
   class Root {}
   if (matchedMiddleware) {
     UseMiddleware(Observer)(Root);
-    UseModule(EventModule, {
-      lifecycle: { before: ["validate"], after: ["response"] },
-    })(Root);
   }
 
   const scope = await Effect.runPromise(Scope.make());

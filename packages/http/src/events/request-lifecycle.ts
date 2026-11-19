@@ -1,7 +1,6 @@
 import type { EventLifecycle } from "@effex/events";
 
-export const HttpRequestLifecycle: EventLifecycle = Object.freeze({
-  before: Object.freeze(["validate", "guard"]),
-  after: Object.freeze(["response"]),
-  scope: "handlers",
-});
+export const HttpRequestLifecycle = Object.freeze({
+  before: Object.freeze(["request", "parse"] as const),
+  after: Object.freeze(["response"] as const),
+}) satisfies EventLifecycle;

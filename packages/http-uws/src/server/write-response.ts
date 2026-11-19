@@ -62,13 +62,5 @@ export function writeResponse(
       (chunk) => Effect.mapError(exchange.write(chunk, total), error),
     ).pipe(Effect.interruptible);
     yield* Effect.try({ try: () => exchange.end(total), catch: error });
-  }).pipe(
-    Effect.onError(() =>
-      Effect.sync(() => {
-        if (exchange.started) {
-          exchange.finish();
-        }
-      }),
-    ),
-  );
+  });
 }

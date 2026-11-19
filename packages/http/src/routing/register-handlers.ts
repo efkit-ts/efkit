@@ -1,17 +1,19 @@
 import { Effect } from "effect";
-import { HttpRouter, HttpServerResponse } from "effect/http";
+import { HttpRouter } from "effect/http";
 import { httpBodyParsers } from "../payload/body-parsers.js";
 import type { EventBus } from "@effex/events";
-import type { Class, ModuleClass } from "@effex/core/contracts";
+import type { Class } from "@effex/core/contracts";
 import type { BodyParser } from "../contracts/abstracts/body-parser.js";
 import type { RegisteredHttpRoute } from "../types/http.js";
 import type { HttpEventContext } from "../types/context.js";
+import type { RequestErrors } from "./request-errors.js";
+import type { HttpServerResponse } from "effect/http";
 
 export function registerHandlers(
   router: HttpRouter.HttpRouter,
   bus: EventBus,
   routes: readonly RegisteredHttpRoute[],
-  module: ModuleClass,
+  errors: RequestErrors | undefined,
   parsers: ReadonlyMap<
     Class,
     {
@@ -25,23 +27,17 @@ export function registerHandlers(
       const bodyParsers = parsers.get(route.handler);
       const dispatch = bus.prepareContextDispatch<HttpEventContext>(route.event, {
         source: "http",
-        module,
+        module: route.owner,
       });
       return HttpRouter.route(route.method, route.path, (request) =>
         Effect.gen(function* () {
-          const result = yield* dispatch((store) => {
+          errors?.match(request, route.owner);
+          return (yield* dispatch((store) => {
             if (bodyParsers) {
               store.set(httpBodyParsers, bodyParsers);
             }
             return { input: request, request, store, result: undefined };
-          });
-          if (!HttpServerResponse.isHttpServerResponse(result)) {
-            return yield* Effect.fail(
-              // @effect-diagnostics-next-line globalErrorInEffectFailure:off
-              new TypeError(`${route.method} ${route.path} must return an HttpServerResponse`),
-            );
-          }
-          return result;
+          })) as HttpServerResponse.HttpServerResponse;
         }),
       );
     }),

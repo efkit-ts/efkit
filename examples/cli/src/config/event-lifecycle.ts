@@ -1,4 +1,1 @@
-export const eventLifecycle = {
-  before: ["guard"],
-  after: ["filter"],
-};
+export { eventLifecycle } from "../contracts/consts/event-lifecycle.js";

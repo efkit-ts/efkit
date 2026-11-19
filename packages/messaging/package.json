@@ -21,6 +21,7 @@
   },
   "devDependencies": {
     "@effex/app": "workspace:*",
-    "@effex/http": "workspace:*"
+    "@effex/http": "workspace:*",
+    "@effex/retry": "workspace:*"
   }
 }

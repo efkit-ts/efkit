@@ -1,12 +1,14 @@
 import { Module } from "@effex/core";
 import { ApplicationReadiness, BackgroundWork, createToken, metadata } from "@effex/core/extension";
 import { EventBus, EventModule } from "@effex/events";
+import { EventTiming } from "@effex/core/runtime";
 import { Effect } from "effect";
 import {
   HttpMiddleware,
   HttpMethod,
   HttpRouter,
   HttpServer,
+  HttpServerRequest,
   HttpServerRespondable,
   HttpStaticServer,
 } from "effect/http";
@@ -14,12 +16,17 @@ import { RateLimiter } from "effect/persistence";
 import * as NetAddress from "effect/net/NetAddress";
 import { registerHandlers } from "./routing/register-handlers.js";
 import { registeredRoutes } from "./routing/registered-routes.js";
+import { RequestErrors } from "./routing/request-errors.js";
 import { HttpPayloadMiddleware } from "./middleware/payload.js";
+import { HttpRequestHandler } from "./events/request-handler.js";
+import { dispatchRequest } from "./events/dispatch-request.js";
+import { httpRequestHandler } from "./metadata/request-handler.js";
 import { assertPayloadOptions } from "./payload/assert-payload-options.js";
 import { httpFeatures } from "./http/options.js";
 import { rateLimit } from "./middleware/rate-limit.js";
 import { parserPlans } from "./payload/parser-plans.js";
 import type { BodyParser } from "./contracts/abstracts/body-parser.js";
+import type { EventKey } from "@effex/events";
 import type {
   ApplicationHookContext,
   Class,
@@ -27,15 +34,20 @@ import type {
   MetadataReader,
   ModuleContribution,
   ModuleGraph,
+  ModuleClass,
   ModuleLifecycle,
 } from "@effex/core/contracts";
 import type { HttpEndpoint, HttpModuleOptions, RegisteredHttpRoute } from "./types/http.js";
 
 const HttpPlan = createToken<{
   readonly routes: readonly RegisteredHttpRoute[];
-  readonly endpoints: readonly HttpEndpoint[];
+  readonly endpoints: readonly (HttpEndpoint & { readonly owner: ModuleClass })[];
   readonly features: ReturnType<typeof httpFeatures>;
   readonly registrar: HttpModuleOptions["routes"];
+  readonly manualOwner?: ModuleClass;
+  readonly staticOwner?: ModuleClass;
+  readonly root: ModuleClass;
+  readonly requestEvent?: EventKey;
   readonly parsers: ReadonlyMap<
     Class,
     {
@@ -91,14 +103,24 @@ export class HttpModule implements ModuleLifecycle {
       }
     }
     const registrar = registrars[0];
-    const parserPlan = parserPlans(
-      graph,
-      HttpModule,
-      routes,
-      EventModule.getHandlerOwners(graph),
-      (handler) => HttpModule.getPayload(handler, graph.metadata),
+    const requestHandler =
+      graph.metadata.get(httpRequestHandler, graph.root) ??
+      (EventModule.getHandlers(graph).includes(HttpRequestHandler)
+        ? HttpRequestHandler
+        : undefined);
+    const requestEvent = requestHandler
+      ? EventModule.getEvent(requestHandler, graph.metadata)
+      : undefined;
+    const parserPlan = parserPlans(graph, HttpModule, routes, (handler) =>
+      HttpModule.getPayload(handler, graph.metadata),
     );
     const features = httpFeatures(options);
+    const owners = new Map(
+      graph.uses.filter((use) => use.module === HttpModule).map((use) => [use.options, use.owner]),
+    );
+    const ownerOf = (option: HttpModuleOptions) => owners.get(option) ?? graph.root;
+    const manualOptions = options.find((option) => option?.routes);
+    const staticOptions = options.find((option) => option?.static);
     const endpoints = options.flatMap((option) => {
       if (option?.endpoints === undefined) {
         return [];
@@ -106,7 +128,7 @@ export class HttpModule implements ModuleLifecycle {
       if (!Array.isArray(option.endpoints)) {
         throw new TypeError("HTTP endpoints must be an array");
       }
-      return option.endpoints;
+      return option.endpoints.map((endpoint) => ({ ...endpoint, owner: ownerOf(option) }));
     });
     const routeKey = (method: string, path: string) => `${method} ${path === "*" ? "/*" : path}`;
     const paths = new Set(routes.map((route) => routeKey(route.method, route.path)));
@@ -116,6 +138,7 @@ export class HttpModule implements ModuleLifecycle {
         !HttpMethod.isHttpMethod(endpoint.method) ||
         typeof endpoint.path !== "string" ||
         (endpoint.path !== "*" && !endpoint.path.startsWith("/")) ||
+        (endpoint.errorBoundary !== undefined && endpoint.errorBoundary !== "endpoint") ||
         typeof endpoint.dispatch !== "function"
       ) {
         throw new TypeError("Invalid HTTP endpoint");
@@ -143,6 +166,10 @@ export class HttpModule implements ModuleLifecycle {
             endpoints,
             features,
             registrar,
+            root: graph.root,
+            requestEvent,
+            ...(manualOptions && { manualOwner: ownerOf(manualOptions) }),
+            ...(staticOptions && { staticOwner: ownerOf(staticOptions) }),
             parsers: new Map(
               parserPlan.bindings.map((binding, index) => [binding.handler, plans[index]!]),
             ),
@@ -153,40 +180,85 @@ export class HttpModule implements ModuleLifecycle {
   }
 
   onStartupStart(context: ApplicationHookContext) {
-    const { routes, endpoints, features, registrar, parsers } = context.get(HttpPlan);
+    const {
+      routes,
+      endpoints,
+      features,
+      registrar,
+      parsers,
+      manualOwner,
+      staticOwner,
+      root,
+      requestEvent,
+    } = context.get(HttpPlan);
     const bus = context.get(EventBus);
+    const request = dispatchRequest(bus, root, requestEvent);
     const manual = registrar ? context.get(registrar) : undefined;
+    const errors =
+      bus.hasErrorHandlers() ||
+      [...routes, ...endpoints].some(({ owner }) => bus.hasErrorHandlers(owner)) ||
+      bus.hasErrorHandlers(manualOwner) ||
+      bus.hasErrorHandlers(staticOwner)
+        ? new RequestErrors(bus)
+        : undefined;
     return Effect.gen(function* () {
       const background = yield* BackgroundWork;
       const readiness = yield* ApplicationReadiness;
       yield* background.start(
         Effect.gen(function* () {
           const router = yield* HttpRouter.make;
-          if (manual) {
-            yield* manual.register(router);
+          if (manual && manualOwner) {
+            const register = manual.register(router);
+            yield* errors
+              ? register.pipe(
+                  Effect.provide(
+                    HttpRouter.middleware((app) =>
+                      Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) => {
+                        errors.match(request, manualOwner);
+                        return app;
+                      }),
+                    ).layer,
+                  ),
+                )
+              : register;
           }
-          yield* registerHandlers(router, bus, routes, HttpModule, parsers);
+          yield* registerHandlers(router, bus, routes, errors, parsers);
           yield* router.addAll(
             endpoints.map((endpoint) =>
-              HttpRouter.route(endpoint.method, endpoint.path, (request) =>
-                endpoint.dispatch(request, bus, HttpModule),
-              ),
+              HttpRouter.route(endpoint.method, endpoint.path, (request) => {
+                errors?.match(request, endpoint.errorBoundary ?? endpoint.owner);
+                return endpoint.dispatch(request, bus, endpoint.owner);
+              }),
             ),
           );
           if (features.static) {
             const staticApp = yield* HttpStaticServer.make(features.static);
-            yield* router
-              .prefixed(features.static.prefix ?? "/")
-              .add("GET", "/*", staticApp.pipe(Effect.catch(HttpServerRespondable.toResponse)));
+            yield* router.prefixed(features.static.prefix ?? "/").add("GET", "/*", (request) => {
+              if (staticOwner) {
+                errors?.match(request, staticOwner);
+              }
+              return errors
+                ? staticApp
+                : staticApp.pipe(Effect.catch(HttpServerRespondable.toResponse));
+            });
           }
-          let app = router.asHttpEffect();
+          const routing = router.asHttpEffect();
+          let app = request(EventTiming.step("http.route", () => routing));
           if (features.rateLimit) {
             const limiter = yield* RateLimiter.RateLimiter;
             app = rateLimit(app, limiter, features.rateLimit, features.cors);
           } else if (features.cors) {
             app = HttpMiddleware.cors(features.cors)(app);
           }
-          yield* HttpServer.serveEffect(Effect.andThen(readiness.ready, app));
+          const readyApp = EventTiming.ensure("http", "request", () =>
+            Effect.andThen(
+              EventTiming.step("http.ready", () => readiness.ready),
+              app,
+            ),
+          );
+          yield* errors
+            ? HttpServer.serveEffect(errors.handle(readyApp), errors.middleware)
+            : HttpServer.serveEffect(readyApp);
           const server = yield* HttpServer.HttpServer;
           yield* Effect.logInfo(`Listening on ${NetAddress.formatSocketAddress(server.address)}`);
           yield* Effect.logDebug("HTTP routes registered").pipe(

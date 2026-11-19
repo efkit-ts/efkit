@@ -1,7 +1,14 @@
 import { createApplication } from "@effex/app";
 import { bootstrap } from "@effex/app/host";
-import { Module } from "@effex/core";
-import { Middleware, OnStage, UseMiddleware } from "@effex/events";
+import { Module, UseModule } from "@effex/core";
+import {
+  EventModule,
+  MessageLifecycle,
+  Middleware,
+  OnError,
+  OnStage,
+  UseMiddleware,
+} from "@effex/events";
 import { Get, Payload, UseHttp } from "@effex/http";
 import * as UwsHttpServer from "@effex/http-uws";
 import { Context, Effect, Layer, References, Schema, SchemaGetter } from "effect";
@@ -9,6 +16,7 @@ import { HttpServer, HttpServerResponse } from "effect/http";
 import { describe, expect, it } from "vitest";
 import { JsonCodec, On, PlaintextCodec, UseWS } from "../src/index.js";
 import type { HttpEventHandler } from "@effex/http";
+import type { EventErrorContext } from "@effex/events";
 import type { UseWSOptions, WsCodec, WsEventContext, WsEventHandler } from "../src/index.js";
 
 const pingContexts: WsEventContext[] = [];
@@ -17,6 +25,17 @@ let validatedMessages = 0;
 let envelopeMatcherCalls = 0;
 
 const NormalizeEvent = Context.Service<(value: string) => string>("test/ws/normalize-event");
+const ObserveError = Context.Service<(context: EventErrorContext) => void>("test/ws/observe-error");
+
+@OnError()
+class SocketFailure {
+  handle(context: EventErrorContext) {
+    return Effect.map(ObserveError, (observe) => {
+      observe(context);
+      return "not a reply";
+    });
+  }
+}
 const NormalizedEvent = Schema.String.pipe(
   Schema.decodeTo(Schema.String, {
     decode: SchemaGetter.transformEffect((value) =>
@@ -32,7 +51,7 @@ const Envelope = Schema.Struct({
 
 @Middleware()
 class PingGuard {
-  @OnStage("guard")
+  @OnStage(MessageLifecycle, "validate")
   guard(context: WsEventContext) {
     pingContexts.push(context);
   }
@@ -54,7 +73,14 @@ class Subscribe implements WsEventHandler {
   }
 }
 
-@On({ eventName: "subscribe" })
+@On(
+  (message) =>
+    typeof message === "object" &&
+    message !== null &&
+    "eventName" in message &&
+    typeof message.eventName === "string" &&
+    message.eventName.trim().toLowerCase() === "subscribe",
+)
 class ValidatedSubscribe implements WsEventHandler<typeof Envelope.Type> {
   handle(context: WsEventContext<typeof Envelope.Type>) {
     validatedMessages++;
@@ -168,7 +194,7 @@ const failingCodec: WsCodec = {
 @Module()
 @UseWS({
   server: { url: "/echo" },
-  handlers: [Ping, Binary, QuotedText, NumberText, JsonText, Notice],
+  handlers: [Ping, Binary, QuotedText, NumberText, JsonText, Notice, SocketFailure],
 })
 @UseWS({ server: { url: "/json" }, handlers: [Ping, Subscribe, NumberMessage], codec: JsonCodec })
 @UseWS({
@@ -229,9 +255,7 @@ describe("@effex/ws", () => {
     @UseWS({ server: { url: "/invalid" }, handlers: [Invalid] })
     class InvalidApp {}
 
-    await expect(bootstrap(InvalidApp)).rejects.toThrow(
-      "declares an HTTP payload without an HTTP route",
-    );
+    await expect(bootstrap(InvalidApp)).rejects.toThrow("Unknown middleware stage: validate");
   });
 
   it("rejects an endpoint that conflicts with an HTTP route", async () => {
@@ -251,6 +275,16 @@ describe("@effex/ws", () => {
   });
 
   it("routes messages on the shared HTTP server and rejects missing or overlapping matches", async () => {
+    const errors: EventErrorContext[] = [];
+    class RootFailure {
+      handle(context: EventErrorContext) {
+        errors.push(context);
+      }
+    }
+    @Module()
+    @UseModule(App)
+    @UseModule(EventModule, { defaultErrorHandler: RootFailure }, { shared: true })
+    class Root {}
     pingContexts.length = 0;
     notices = 0;
     validatedMessages = 0;
@@ -263,9 +297,12 @@ describe("@effex/ws", () => {
           const server = Context.get(services, HttpServer.HttpServer);
           const url = HttpServer.formatAddress(server.address);
           const wsUrl = url.replace("http:", "ws:");
-          yield* createApplication(App).pipe(
+          yield* createApplication(Root).pipe(
             Effect.provideService(HttpServer.HttpServer, server),
             Effect.provideService(NormalizeEvent, (value) => value.trim().toLowerCase()),
+            Effect.provideService(ObserveError, (error) => {
+              errors.push(error);
+            }),
             Effect.forkScoped,
           );
           yield* Effect.tryPromise(async () => {
@@ -294,6 +331,7 @@ describe("@effex/ws", () => {
             expect(pingContexts[0]?.message).toBe("ping");
             expect(pingContexts[0]?.input).toBe("ping");
             expect(pingContexts[0]?.metadata.source).toBe("ws");
+            expect(pingContexts[0]?.metadata.module).toBe(App);
             socket.send("notice");
             response = receive(socket);
             socket.send("ping");
@@ -340,7 +378,7 @@ describe("@effex/ws", () => {
             validated.send('{"eventName":"subscribe","payload":"invalid"}');
             expect((await invalidEnvelope).code).toBe(1011);
             expect(validatedMessages).toBe(1);
-            expect(envelopeMatcherCalls).toBe(1);
+            expect(envelopeMatcherCalls).toBe(2);
 
             const custom = await connect(`${wsUrl}/binary`);
             response = receive(custom);
@@ -360,6 +398,22 @@ describe("@effex/ws", () => {
             overlapping.send("ping");
             expect((await overlapClose).code).toBe(1011);
 
+            const normal = await connect(`${wsUrl}/echo`);
+            const done = closed(normal);
+            normal.close(1000);
+            expect((await done).code).toBe(1000);
+            expect(errors.map(({ step }) => step)).toEqual([
+              "ws.upgrade",
+              "ws.dispatch",
+              "ws.decode",
+              "ws.dispatch",
+              "ws.decode",
+              "ws.encode",
+              "ws.dispatch",
+            ]);
+            expect(
+              errors.every(({ metadata }) => metadata.module === App && metadata.source === "ws"),
+            ).toBe(true);
             const active = await connect(`${wsUrl}/echo`);
             shutdownClose = closed(active);
           });

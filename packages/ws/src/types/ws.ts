@@ -1,5 +1,10 @@
 import type { ServiceClass } from "@effex/core/contracts";
-import type { EventContext, EventHandler } from "@effex/events";
+import type {
+  ErrorHandlerOptions,
+  EventContext,
+  EventErrorContext,
+  EventHandler,
+} from "@effex/events";
 import type { Socket } from "effect/socket/Socket";
 import type { HttpRouter, HttpServerRequest } from "effect/http";
 import type { Schema } from "effect";
@@ -11,11 +16,18 @@ export interface WsCodec {
   encode(message: unknown): WsFrame;
 }
 
-export interface WsEventContext<M = unknown> extends EventContext<M> {
+export interface WsConnectionContext {
   readonly request: HttpServerRequest.HttpServerRequest;
   readonly socket: Socket;
-  readonly message: M;
+}
+
+export interface WsFrameContext<I = WsFrame> extends EventContext<I>, WsConnectionContext {
   readonly rawMessage: WsFrame;
+}
+
+export interface WsEventContext<M = unknown> extends WsFrameContext<M> {
+  readonly parent?: WsFrameContext;
+  readonly message: M;
 }
 
 export interface WsEventHandler<M = unknown, R = unknown> extends EventHandler<
@@ -23,9 +35,9 @@ export interface WsEventHandler<M = unknown, R = unknown> extends EventHandler<
   R
 > {}
 
-export interface UseWSOptions {
+export interface UseWSOptions extends ErrorHandlerOptions {
   readonly server: { readonly url: HttpRouter.PathInput };
-  readonly handlers: readonly ServiceClass<WsEventHandler>[];
+  readonly handlers: readonly ServiceClass<WsEventHandler | EventHandler<EventErrorContext>>[];
   readonly codec?: WsCodec;
   readonly envelope?: Schema.Constraint;
 }

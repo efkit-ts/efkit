@@ -1,10 +1,11 @@
 import { UseModule } from "@effex/core";
 import { applyDecorators } from "@effex/core/extension";
-import { EventModule } from "@effex/events";
-import { HttpModule, HttpRequestLifecycle } from "@effex/http";
+import { EventModule, MessageLifecycle, UseMiddleware } from "@effex/events";
+import { HttpModule } from "@effex/http";
 import { Schema } from "effect";
 import { PlaintextCodec } from "../codecs/plaintext.js";
 import { dispatchConnection } from "../events/dispatch-connection.js";
+import { WsEnvelope } from "../middleware/envelope.js";
 import type { UseWSOptions } from "../types/ws.js";
 
 export function UseWS(options: UseWSOptions) {
@@ -27,22 +28,41 @@ export function UseWS(options: UseWSOptions) {
     throw new TypeError("WebSocket envelope must be an Effect schema");
   }
   for (const handler of options.handlers) {
-    if (!EventModule.getMatcher(handler)) {
+    if (!EventModule.getEvent(handler)) {
       throw new TypeError(`${handler.name} must declare a WebSocket message matcher`);
     }
   }
   const handlers = Object.freeze([...options.handlers]);
   const codec = options.codec ?? PlaintextCodec;
+  const { errorHandlers, defaultErrorHandler } = options;
   return applyDecorators(
     UseModule(HttpModule, {
       endpoints: [
         {
           method: "GET",
           path: options.server.url,
+          errorBoundary: "endpoint",
           dispatch: dispatchConnection(handlers, codec, options.envelope),
         },
       ],
     }),
-    UseModule(EventModule, { handlers, lifecycle: HttpRequestLifecycle }, { shared: true }),
+    UseModule(
+      EventModule,
+      {
+        handlers,
+        lifecycle: MessageLifecycle,
+        ...(errorHandlers !== undefined && { errorHandlers }),
+        ...(defaultErrorHandler !== undefined && { defaultErrorHandler }),
+      },
+      { shared: true },
+    ),
+    (target) => {
+      if (
+        options.envelope &&
+        !EventModule.getMiddleware(target).some(({ middleware }) => middleware === WsEnvelope)
+      ) {
+        UseMiddleware(WsEnvelope)(target);
+      }
+    },
   );
 }

@@ -49,6 +49,14 @@ export class EventModule implements ModuleLifecycle {
     return reader.get(eventMetadata.matcher, target);
   }
 
+  static getRoute(target: Class, reader: MetadataReader = metadata) {
+    return reader.get(eventMetadata.route, target);
+  }
+
+  static getEvent(target: Class, reader: MetadataReader = metadata) {
+    return reader.get(eventMetadata.event, target);
+  }
+
   onStartupInit(context: ApplicationHookContext) {
     return Effect.logDebug("Event handlers initialized").pipe(
       Effect.annotateLogs({ handlers: context.get(EventDispatcher).handlerCount }),

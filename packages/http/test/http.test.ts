@@ -10,6 +10,7 @@ import {
   EventModule,
   Middleware,
   On as OnEvent,
+  OnError,
   OnStage,
   UseMiddleware,
 } from "@effex/events";
@@ -54,6 +55,7 @@ import {
   HttpModule,
   HttpPayloadMiddleware,
   HttpRequestLifecycle,
+  HttpRouteLifecycle,
   MultipartUploads,
   On,
   Options,
@@ -66,9 +68,15 @@ import {
   UseHttp,
 } from "../src/index.js";
 import type { ApplicationContext, ModuleClass, ModuleGraph } from "@effex/core/contracts";
-import type { EventHandler } from "@effex/events";
+import type { EventContext, EventErrorContext, EventHandler, EventLifecycle } from "@effex/events";
 import type { Scope } from "effect";
-import type { HttpEventContext, HttpEventHandler, HttpPayloadContext } from "../src/index.js";
+import type {
+  HttpEventContext,
+  HttpEventHandler,
+  HttpPayloadContext,
+  RequestContext,
+  RouteContext,
+} from "../src/index.js";
 
 type HttpApp = Effect.Effect<
   HttpServerResponse.HttpServerResponse,
@@ -157,6 +165,259 @@ function json(response: HttpServerResponse.HttpServerResponse) {
 }
 
 describe("HTTP event handlers", () => {
+  it("runs request authorization before body parsing and the response invariant after result/response transformations", async () => {
+    const seen: string[] = [];
+    const forbidden = new Error("Forbidden");
+    @Middleware()
+    class Auth {
+      @OnStage(HttpRequestLifecycle, "request")
+      authorize(context: HttpEventContext) {
+        if (context.request.headers["x-allowed"] !== "yes") {
+          throw forbidden;
+        }
+      }
+      @OnStage(HttpRouteLifecycle, "guard")
+      guard(context: RouteContext) {
+        expect(context.payload).toBeUndefined();
+        seen.push("guard");
+      }
+      @OnStage(HttpRouteLifecycle, "result")
+      transform(context: HttpEventContext) {
+        seen.push("result");
+        context.result = { data: context.result };
+      }
+      @OnStage(HttpRequestLifecycle, "response")
+      response(context: HttpEventContext) {
+        seen.push("response");
+        context.result = HttpServerResponse.jsonUnsafe(context.result);
+        if (context.request.headers["x-break-response"] === "yes") {
+          context.result = "invalid";
+        }
+      }
+    }
+    @Post("/lifecycle")
+    @Payload({ body: Schema.Struct({ name: Schema.String }) })
+    class Handler {
+      handle(context: HttpEventContext) {
+        seen.push("handle");
+        return context.payload;
+      }
+    }
+    @Module()
+    @UseMiddleware(Auth)
+    @UseHttp({ handlers: [Handler] })
+    class Root {}
+    await withHttp(Root, (app) =>
+      Effect.gen(function* () {
+        const denied = yield* Effect.exit(
+          send(app, "/lifecycle", "POST", "{", { "content-type": "application/json" }),
+        );
+        expect(Exit.isFailure(denied) && Cause.squash(denied.cause)).toBe(forbidden);
+        expect(seen).toEqual([]);
+        const response = yield* send(app, "/lifecycle", "POST", '{"name":"Ada"}', {
+          "content-type": "application/json",
+          "x-allowed": "yes",
+        });
+        expect(response.status).toBe(200);
+        expect(yield* json(response)).toEqual({ data: { body: { name: "Ada" } } });
+        expect(seen).toEqual(["guard", "handle", "result", "response"]);
+        const invalid = yield* Effect.exit(
+          send(app, "/lifecycle", "POST", '{"name":"Ada"}', {
+            "content-type": "application/json",
+            "x-allowed": "yes",
+            "x-break-response": "yes",
+          }),
+        );
+        expect(Exit.isFailure(invalid) && Cause.squash(invalid.cause)).toBeInstanceOf(TypeError);
+      }),
+    );
+  });
+
+  it("inherits one root request context while keeping sibling guards local and authorizing misses before routing", async () => {
+    const calls: string[] = [];
+    const forbidden = new Error("Forbidden");
+    const parentValue = createToken<string>("parent");
+    let outer: (RequestContext & { principal?: string }) | undefined;
+    @Middleware()
+    class RequestAudit {
+      @OnStage(HttpRequestLifecycle, "request")
+      authorize(context: RequestContext & { principal?: string }) {
+        calls.push("request");
+        if (context.request.headers["authorization"] !== "allowed") {
+          throw forbidden;
+        }
+        outer = context;
+        context.principal = "Ada";
+        context.store.set(parentValue, "request only");
+        return Effect.acquireRelease(Effect.void, () => Effect.sync(() => calls.push("release")));
+      }
+      @OnStage(HttpRequestLifecycle, "parse")
+      parse(context: RequestContext) {
+        expect(context).toBe(outer);
+        calls.push("parse");
+      }
+      @OnStage(HttpRequestLifecycle, "response")
+      response(context: RequestContext) {
+        expect(context).toBe(outer);
+        expect(HttpServerResponse.isHttpServerResponse(context.result)).toBe(true);
+        context.result = HttpServerResponse.setStatus(
+          context.result as HttpServerResponse.HttpServerResponse,
+          202,
+        );
+        calls.push("response");
+      }
+    }
+    @Middleware()
+    class GlobalAudit {
+      @OnStage(HttpRequestLifecycle, "request")
+      request() {
+        calls.push("global");
+      }
+    }
+    @Middleware()
+    class FeatureAudit {
+      @OnStage(HttpRequestLifecycle, "request")
+      request() {
+        throw new Error("Feature request hooks must not become request-wide");
+      }
+      @OnStage(HttpRouteLifecycle, "guard")
+      guard(context: RouteContext & { principal?: string }) {
+        expect(Object.getPrototypeOf(context)).toBe(outer);
+        expect(context.parent).toBe(outer);
+        expect(context.principal).toBe("Ada");
+        expect(context.store).not.toBe(outer?.store);
+        expect(context.store.has(parentValue)).toBe(false);
+        expect(context.result).toBeUndefined();
+        expect(context.metadata).toMatchObject({
+          module: Feature,
+          causationId: outer?.metadata.invocationId,
+          correlationId: outer?.metadata.invocationId,
+        });
+        calls.push("feature");
+      }
+    }
+    @Middleware()
+    class SiblingAudit {
+      @OnStage(HttpRouteLifecycle, "guard")
+      guard() {
+        calls.push("sibling");
+      }
+    }
+    @Get("/feature")
+    class Handler {
+      handle() {
+        calls.push("handle");
+        return HttpServerResponse.text("feature");
+      }
+    }
+    @Get("/sibling")
+    class Sibling {
+      handle() {
+        calls.push("handle");
+        return HttpServerResponse.text("sibling");
+      }
+    }
+    @Module()
+    @UseMiddleware(FeatureAudit)
+    @UseHttp({ handlers: [Handler] })
+    class Feature {}
+    @Module()
+    @UseMiddleware(SiblingAudit)
+    @UseHttp({ handlers: [Sibling] })
+    class SiblingFeature {}
+    @Module()
+    @UseMiddleware(GlobalAudit, { scope: "global" })
+    @UseMiddleware(RequestAudit)
+    @UseHttp({ handlers: [] })
+    @UseModule(Feature)
+    @UseModule(SiblingFeature)
+    class Root {}
+    await withHttp(Root, (app) =>
+      Effect.gen(function* () {
+        expect(
+          (yield* send(app, "/feature", "GET", undefined, { authorization: "allowed" })).status,
+        ).toBe(202);
+        expect(calls).toEqual([
+          "global",
+          "request",
+          "parse",
+          "feature",
+          "handle",
+          "response",
+          "release",
+        ]);
+        calls.length = 0;
+        expect(
+          (yield* send(app, "/sibling", "GET", undefined, { authorization: "allowed" })).status,
+        ).toBe(202);
+        expect(calls).toEqual([
+          "global",
+          "request",
+          "parse",
+          "sibling",
+          "handle",
+          "response",
+          "release",
+        ]);
+        calls.length = 0;
+        const denied = yield* Effect.exit(send(app, "/missing"));
+        expect(Exit.isFailure(denied) && Cause.squash(denied.cause)).toBe(forbidden);
+        expect(calls).toEqual(["global", "request"]);
+        calls.length = 0;
+        expect(
+          Exit.isFailure(
+            yield* Effect.exit(
+              send(app, "/missing", "GET", undefined, { authorization: "allowed" }),
+            ),
+          ),
+        ).toBe(true);
+        expect(calls).toEqual(["global", "request", "parse", "release"]);
+      }),
+    );
+  });
+
+  it("runs global request middleware without promoting an imported feature's local request hooks", async () => {
+    const calls: string[] = [];
+    @Middleware()
+    class Global {
+      @OnStage(HttpRequestLifecycle, "request")
+      request() {
+        calls.push("global");
+      }
+    }
+    @Middleware()
+    class Local {
+      @OnStage(HttpRequestLifecycle, "request")
+      request() {
+        calls.push("local request");
+      }
+      @OnStage(HttpRouteLifecycle, "guard")
+      guard() {
+        calls.push("guard");
+      }
+    }
+    @Get("/feature")
+    class Handler {
+      handle() {
+        return HttpServerResponse.empty();
+      }
+    }
+    @Module()
+    @UseMiddleware(Local)
+    @UseHttp({ handlers: [Handler] })
+    class Feature {}
+    @Module()
+    @UseMiddleware(Global, { scope: "global" })
+    @UseModule(Feature)
+    class Root {}
+    await withHttp(Root, (app) =>
+      Effect.gen(function* () {
+        expect((yield* send(app, "/feature")).status).toBe(204);
+        expect(calls).toEqual(["global", "guard"]);
+      }),
+    );
+  });
+
   it("reports route counts and enabled features without logging their configuration", async () => {
     const records: ReturnType<typeof Logger.formatStructured.log>[] = [];
     const logger = Logger.layer([
@@ -489,19 +750,19 @@ describe("HTTP event handlers", () => {
     let calls = 0;
     @Middleware()
     class DatabaseWork {
-      @OnStage("guard")
+      @OnStage(HttpRequestLifecycle, "request")
       guard() {
         calls++;
       }
     }
     @Get("/hello")
-    @UseMiddleware(DatabaseWork)
     class Hello {
       handle() {
         return HttpServerResponse.text("hello");
       }
     }
     @Module()
+    @UseMiddleware(DatabaseWork)
     @UseHttp({
       handlers: [Hello],
       cors: { allowedOrigins: ["https://example.com"] },
@@ -554,7 +815,7 @@ describe("HTTP event handlers", () => {
           );
           expect(concurrent.filter((response) => response.status === 200)).toHaveLength(1);
           expect(concurrent.filter((response) => response.status === 429)).toHaveLength(9);
-          expect(calls).toBe(3);
+          expect(calls).toBe(4);
           const noPeer = yield* Effect.exit(send(app, "/hello"));
           expect(Exit.isFailure(noPeer)).toBe(true);
           if (Exit.isFailure(noPeer)) {
@@ -596,6 +857,13 @@ describe("HTTP event handlers", () => {
   });
 
   it("propagates limiter storage failures instead of treating them as rate-limit rejections", async () => {
+    const reports: EventErrorContext[] = [];
+    @OnError()
+    class Report {
+      handle(context: EventErrorContext) {
+        reports.push(context);
+      }
+    }
     const error = new RateLimiter.RateLimiterError({
       reason: new RateLimiter.RateLimitStoreError({ message: "store unavailable" }),
     });
@@ -614,6 +882,7 @@ describe("HTTP event handlers", () => {
     @Module()
     @UseHttp({
       handlers: [Hello],
+      errorHandlers: [Report],
       cors: { allowedOrigins: ["https://example.com"] },
       rateLimit: { limit: 1, windowMs: 60_000 },
     })
@@ -640,6 +909,12 @@ describe("HTTP event handlers", () => {
             expect(response.status).toBe(500);
             expect(response.headers["access-control-allow-origin"]).toBe("https://example.com");
           }
+          expect(reports).toHaveLength(3);
+          for (const context of reports) {
+            expect(context.input).toBe(error);
+            expect(context.metadata.module).toBe(Root);
+            expect(context.step).toBe("route");
+          }
         }),
       (effect) => effect.pipe(Effect.provide(limiter)),
     );
@@ -647,6 +922,7 @@ describe("HTTP event handlers", () => {
 
   it("isolates HTTP lifecycle stages from ordinary events and supports the equivalent longhand", async () => {
     const calls: string[] = [];
+    const OrdinaryLifecycle = { before: ["request"], after: [] } as const satisfies EventLifecycle;
     let bus: EventBus | undefined;
     const input = {
       body: { model: Schema.Struct({ name: Schema.String }), contentType: "application/json" },
@@ -654,18 +930,15 @@ describe("HTTP event handlers", () => {
     class Ping {}
     @Middleware()
     class GlobalAudit {
-      @OnStage("guard")
-      guard() {
-        calls.push("global-http");
-      }
-      @OnStage("process")
-      process() {
-        calls.push("global-event");
+      @OnStage(HttpRequestLifecycle, "request")
+      @OnStage(OrdinaryLifecycle, "request")
+      guard(context: EventContext) {
+        calls.push(context.metadata.source === "http" ? "global-http" : "global-event");
       }
     }
     @Middleware()
     class EventAudit {
-      @OnStage("process")
+      @OnStage(OrdinaryLifecycle, "request")
       before() {
         calls.push("event-stage");
       }
@@ -680,13 +953,18 @@ describe("HTTP event handlers", () => {
     }
     @Middleware()
     class HttpAudit {
-      @OnStage("guard")
+      @OnStage(HttpRouteLifecycle, "validate")
       guard(context: HttpPayloadContext<typeof input>) {
         calls.push(`guard:${context.payload.body.name}`);
       }
-      @OnStage("response")
-      response() {
-        calls.push("response");
+    }
+    @Middleware()
+    class HttpResponseAudit {
+      @OnStage(HttpRequestLifecycle, "response")
+      response(context: RequestContext) {
+        if (context.request.url.includes("/short")) {
+          calls.push("response");
+        }
       }
     }
     @Post("/short")
@@ -707,19 +985,20 @@ describe("HTTP event handlers", () => {
     @Module()
     @UseModule(EventModule, {
       handlers: [PingHandler],
-      lifecycle: { before: ["process"], after: [] },
+      lifecycle: OrdinaryLifecycle,
     })
     @UseHttp({ server: { url: "/api" }, handlers: [Short] })
     class ShortFeature {}
     @Module()
-    @UseModule(EventModule, { handlers: [Long], lifecycle: HttpRequestLifecycle }, { shared: true })
+    @UseModule(EventModule, { handlers: [Long], lifecycle: HttpRouteLifecycle }, { shared: true })
     @UseModule(HttpModule, { server: { url: "/api" } })
     class LongFeature {}
     @Module()
     @UseMiddleware(GlobalAudit, { scope: "global" })
+    @UseMiddleware(HttpResponseAudit)
     @UseModule(ShortFeature)
     @UseModule(LongFeature)
-    @UseModule(EventModule, {}, { shared: true })
+    @UseHttp({ handlers: [] })
     class Root {
       ready(context: ApplicationContext) {
         bus = context.get(EventBus);
@@ -744,7 +1023,13 @@ describe("HTTP event handlers", () => {
             ),
           ),
         ).toBe(true);
-        expect(calls).toEqual(["global-http", "guard:Ada", "http-handler", "response"]);
+        expect(calls).toEqual([
+          "global-http",
+          "guard:Ada",
+          "http-handler",
+          "response",
+          "global-http",
+        ]);
         const long = yield* send(app, "/api/long");
         expect(yield* Effect.promise(() => HttpServerResponse.toWeb(long).text())).toBe("long");
         if (!bus) {
@@ -757,6 +1042,7 @@ describe("HTTP event handlers", () => {
           "http-handler",
           "response",
           "global-http",
+          "global-http",
           "global-event",
           "event-stage",
           "event-handler",
@@ -766,9 +1052,10 @@ describe("HTTP event handlers", () => {
   });
 
   it("rejects HTTP middleware stages that exist only in another lifecycle", async () => {
+    const ProcessLifecycle = { before: ["process"], after: [] } as const satisfies EventLifecycle;
     @Middleware()
     class WrongStage {
-      @OnStage("process")
+      @OnStage(ProcessLifecycle, "process")
       before() {}
     }
     @Get("/wrong")
@@ -780,15 +1067,16 @@ describe("HTTP event handlers", () => {
     }
     @Module()
     @UseHttp({ handlers: [Handler] })
-    @UseModule(EventModule, { lifecycle: { before: ["process"], after: [] } })
+    @UseModule(EventModule, { lifecycle: ProcessLifecycle })
     class Root {}
     await expect(bootstrap(Root)).rejects.toThrow("Unknown middleware stage: process");
   });
 
   it("rejects module middleware stages unavailable to the module's handlers", async () => {
+    const ProcessLifecycle = { before: ["process"], after: [] } as const satisfies EventLifecycle;
     @Middleware()
     class WrongStage {
-      @OnStage("process")
+      @OnStage(ProcessLifecycle, "process")
       before() {}
     }
     @Get("/wrong")
@@ -800,7 +1088,7 @@ describe("HTTP event handlers", () => {
     @Module()
     @UseMiddleware(WrongStage)
     @UseHttp({ handlers: [Handler] })
-    @UseModule(EventModule, { lifecycle: { before: ["process"], after: [] } })
+    @UseModule(EventModule, { lifecycle: ProcessLifecycle })
     class Root {}
     await expect(bootstrap(Root)).rejects.toThrow("Unknown middleware stage: process");
   });
@@ -880,7 +1168,7 @@ describe("HTTP event handlers", () => {
       EventModule,
       {
         handlers: [Handler],
-        lifecycle: { before: ["validate"], after: [] },
+        lifecycle: HttpRouteLifecycle,
       },
       { shared: true },
     )
@@ -924,7 +1212,7 @@ describe("HTTP event handlers", () => {
     let handled = 0;
     @Middleware()
     class Observe {
-      @OnStage("before")
+      @OnStage(HttpRouteLifecycle, "guard")
       before(context: HttpEventContext) {
         contexts.push(context);
         originalPayloads.push(context.payload);
@@ -949,7 +1237,7 @@ describe("HTTP event handlers", () => {
       EventModule,
       {
         handlers: [Handler],
-        lifecycle: { before: ["before", "validate"], after: [] },
+        lifecycle: HttpRouteLifecycle,
       },
       { shared: true },
     )
@@ -984,7 +1272,7 @@ describe("HTTP event handlers", () => {
           source: "http",
           eventName: "Symbol(http:POST /lazy/:id)",
           timestamp: expect.any(Number),
-          module: HttpModule,
+          module: Root,
         });
       }),
     );
@@ -1008,7 +1296,7 @@ describe("HTTP event handlers", () => {
     @Module()
     @UseModule(
       EventModule,
-      { handlers: [Handler], lifecycle: { before: ["validate"], after: [] } },
+      { handlers: [Handler], lifecycle: HttpRouteLifecycle },
       { shared: true },
     )
     @UseModule(HttpModule)
@@ -1037,7 +1325,7 @@ describe("HTTP event handlers", () => {
     let originalPayload: HttpEventContext["payload"];
     @Middleware()
     class Observe {
-      @OnStage("before")
+      @OnStage(HttpRouteLifecycle, "guard")
       before(context: HttpEventContext) {
         seen = context;
         originalPayload = context.payload;
@@ -1058,7 +1346,7 @@ describe("HTTP event handlers", () => {
       EventModule,
       {
         handlers: [Handler],
-        lifecycle: { before: ["before", "validate"], after: [] },
+        lifecycle: HttpRouteLifecycle,
       },
       { shared: true },
     )
@@ -1328,7 +1616,7 @@ describe("HTTP event handlers", () => {
     @Module()
     @UseModule(
       EventModule,
-      { handlers: [Upload, Json], lifecycle: { before: ["validate"], after: [] } },
+      { handlers: [Upload, Json], lifecycle: HttpRouteLifecycle },
       { shared: true },
     )
     @UseModule(HttpModule)
@@ -1377,7 +1665,7 @@ describe("HTTP event handlers", () => {
     try {
       @Middleware()
       class Guard {
-        @OnStage("guard")
+        @OnStage(HttpRouteLifecycle, "guard")
         check(context: HttpEventContext) {
           if (context.request.headers["x-allowed"] !== "yes") {
             throw new Error("Forbidden");
@@ -1481,7 +1769,7 @@ describe("HTTP event handlers", () => {
       EventModule,
       {
         handlers: [Unsupported],
-        lifecycle: { before: ["validate"], after: [] },
+        lifecycle: HttpRouteLifecycle,
       },
       { shared: true },
     )
@@ -1514,7 +1802,7 @@ describe("HTTP event handlers", () => {
         EventModule,
         {
           handlers: [Handler],
-          lifecycle: { before: ["validate"], after: [] },
+          lifecycle: HttpRouteLifecycle,
         },
         { shared: true },
       )
@@ -1566,6 +1854,7 @@ describe("HTTP event handlers", () => {
 
   it("uses constructor DI, path/query/body data and existing scoped event middleware", async () => {
     const calls: string[] = [];
+    const Lifecycle = { before: ["guard"], after: ["response"] } as const satisfies EventLifecycle;
     let before: HttpEventContext | undefined;
     class Users {
       get(id: string | undefined) {
@@ -1574,7 +1863,7 @@ describe("HTTP event handlers", () => {
     }
     @Middleware()
     class Audit {
-      @OnStage("guard")
+      @OnStage(Lifecycle, "guard")
       before(context: HttpEventContext) {
         before = context;
         calls.push("before");
@@ -1584,7 +1873,7 @@ describe("HTTP event handlers", () => {
           }),
         );
       }
-      @OnStage("response")
+      @OnStage(Lifecycle, "response")
       after(context: HttpEventContext) {
         expect(context).toBe(before);
         expect(calls).toEqual(["before", "handle"]);
@@ -1622,7 +1911,7 @@ describe("HTTP event handlers", () => {
     @UseLayer(Users)
     @UseModule(EventModule, {
       handlers: [GetUserHandler],
-      lifecycle: { before: ["guard"], after: ["response"] },
+      lifecycle: Lifecycle,
     })
     class Feature {}
     @Module()
@@ -1687,6 +1976,7 @@ describe("HTTP event handlers", () => {
 
   it("keeps module middleware local and ordinary events on the same dispatcher", async () => {
     const calls: string[] = [];
+    const Lifecycle = { before: ["guard"], after: [] } as const satisfies EventLifecycle;
     let dispatcher: EventBus | undefined;
     class Ping {}
     @OnEvent(Ping)
@@ -1698,7 +1988,7 @@ describe("HTTP event handlers", () => {
     }
     @Middleware()
     class Local {
-      @OnStage("guard")
+      @OnStage(Lifecycle, "guard")
       before() {
         calls.push("local");
       }
@@ -1721,7 +2011,7 @@ describe("HTTP event handlers", () => {
     @UseMiddleware(Local)
     @UseModule(EventModule, {
       handlers: [First],
-      lifecycle: { before: ["guard"], after: [] },
+      lifecycle: Lifecycle,
     })
     class FirstFeature {}
     @Module()
@@ -1833,6 +2123,14 @@ describe("HTTP event handlers", () => {
   it("cancels requests in the caller fiber and releases event resources", async () => {
     const entered = Deferred.makeUnsafe<void>();
     let released = false;
+    const cleanup: string[] = [];
+    @Middleware()
+    class RequestResource {
+      @OnStage(HttpRequestLifecycle, "request")
+      acquire() {
+        return Effect.acquireRelease(Effect.void, () => Effect.sync(() => cleanup.push("request")));
+      }
+    }
     @Get("/pending")
     class Pending {
       handle() {
@@ -1840,6 +2138,7 @@ describe("HTTP event handlers", () => {
           yield* Effect.acquireRelease(Effect.void, () =>
             Effect.sync(() => {
               released = true;
+              cleanup.push("route");
             }),
           );
           yield* Deferred.succeed(entered, undefined);
@@ -1848,8 +2147,9 @@ describe("HTTP event handlers", () => {
       }
     }
     @Module()
+    @UseMiddleware(RequestResource)
     @UseModule(EventModule, { handlers: [Pending] }, { shared: true })
-    @UseModule(HttpModule)
+    @UseHttp({ handlers: [] })
     class Root {}
     await withHttp(Root, (app) =>
       Effect.gen(function* () {
@@ -1857,6 +2157,7 @@ describe("HTTP event handlers", () => {
         yield* Deferred.await(entered);
         yield* Fiber.interrupt(request);
         expect(released).toBe(true);
+        expect(cleanup).toEqual(["route", "request"]);
       }),
     );
   });
@@ -2076,7 +2377,7 @@ describe("HTTP event handlers", () => {
       }
     }
     Get("/registered")(Handler);
-    expect(() => Post("/other")(Handler)).toThrow("already has an HTTP route");
+    expect(() => Post("/other")(Handler)).toThrow("already has an @On declaration");
     @Module()
     @UseModule(EventModule, {}, { shared: true })
     @UseModule(HttpModule)

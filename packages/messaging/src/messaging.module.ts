@@ -1,12 +1,14 @@
 import { Module } from "@effex/core";
 import { ApplicationReadiness, BackgroundWork, createToken } from "@effex/core/extension";
 import { EventBus, EventModule } from "@effex/events";
+import { EventTiming } from "@effex/core/runtime";
 import { Effect } from "effect";
 import { dispatchMessage } from "./events/dispatch-message.js";
 import { messagingClient } from "./services/messaging-client.js";
 import type {
   ApplicationHookContext,
   ConfigurableModule,
+  ModuleClass,
   ModuleContribution,
   ModuleGraph,
   ModuleLifecycle,
@@ -15,12 +17,14 @@ import type {
 import type {
   MessagingAdapter,
   MessagingClient,
+  MessagingErrorReporter,
   MessagingModuleOptions,
 } from "./types/messaging.js";
 
 interface Binding {
   readonly adapter: MessagingAdapter;
   readonly options: MessagingModuleOptions;
+  readonly owner: ModuleClass;
 }
 
 const MessagingPlan = createToken<readonly Token<Binding>[]>("messaging/plan");
@@ -53,7 +57,7 @@ export class MessagingModule implements ModuleLifecycle {
       }
       adapters.add(options.adapter);
       for (const handler of options.handlers) {
-        if (owners.get(handler) !== use.owner || !EventModule.getMatcher(handler, graph.metadata)) {
+        if (owners.get(handler) !== use.owner || !EventModule.getEvent(handler, graph.metadata)) {
           throw new Error(
             `${handler.name} must be a registered message handler owned by ${use.owner.name}`,
           );
@@ -75,7 +79,7 @@ export class MessagingModule implements ModuleLifecycle {
               ) {
                 throw new TypeError("Messaging adapter must provide publish and consume");
               }
-              return { adapter, options };
+              return { adapter, options, owner: use.owner };
             },
           },
         },
@@ -103,10 +107,23 @@ export class MessagingModule implements ModuleLifecycle {
     return Effect.gen(function* () {
       const background = yield* BackgroundWork;
       const readiness = yield* ApplicationReadiness;
-      for (const { adapter, options } of bindings) {
-        const dispatch = dispatchMessage(bus, MessagingModule, options);
+      for (const { adapter, options, owner } of bindings) {
+        const dispatch = dispatchMessage(bus, owner, options);
+        const reportError: MessagingErrorReporter = (cause, step) =>
+          bus.reportError(cause, { source: "messaging", module: owner, step });
         yield* background.start(
-          adapter.consume((record) => Effect.andThen(readiness.ready, dispatch(record))),
+          adapter.consume(
+            (record) =>
+              EventTiming.join("messaging", "message", () =>
+                Effect.andThen(
+                  EventTiming.step("message.ready", () => readiness.ready).pipe(
+                    Effect.catchCause((cause) => reportError(cause, "message.ready")),
+                  ),
+                  dispatch(record),
+                ),
+              ),
+            reportError,
+          ),
         );
       }
       yield* Effect.logInfo("Messaging consumers started").pipe(

@@ -1,7 +1,11 @@
 export { HttpModule } from "./http.module.js";
 export { HttpRequestLifecycle } from "./events/request-lifecycle.js";
+export { HttpRequestLifecycle as RequestLifecycle } from "./events/request-lifecycle.js";
+export { HttpRouteLifecycle as RouteLifecycle } from "./events/route-lifecycle.js";
+export { HttpRouteLifecycle } from "./events/route-lifecycle.js";
 export { UseHttp } from "./decorators/use-http.js";
 export { On } from "./decorators/on.js";
+export { OnHttpError } from "./decorators/on-http-error.js";
 export { Get } from "./decorators/get.js";
 export { Post } from "./decorators/post.js";
 export { Put } from "./decorators/put.js";
@@ -13,6 +17,7 @@ export { Trace } from "./decorators/trace.js";
 export { Query } from "./decorators/query.js";
 export { Payload } from "./decorators/payload.js";
 export { HttpPayloadMiddleware } from "./middleware/payload.js";
+export { HttpResponseMiddleware } from "./middleware/response.js";
 export { MultipartUploads } from "./services/multipart-uploads.js";
 export { FileStorage } from "./services/file-storage.js";
 export { UploadStorage } from "./contracts/abstracts/upload-storage.js";
@@ -37,5 +42,10 @@ export type {
   RegisteredHttpRoute,
   UseHttpOptions,
 } from "./types/http.js";
-export type { HttpEventContext, HttpPayloadContext } from "./types/context.js";
+export type {
+  RequestContext,
+  RouteContext,
+  HttpEventContext,
+  HttpPayloadContext,
+} from "./types/context.js";
 export type { HttpBodySchema, HttpPayloadOptions, HttpPayload } from "./types/payload.js";

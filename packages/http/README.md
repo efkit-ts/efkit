@@ -35,19 +35,19 @@ Provide a concrete HTTP Layer at the entrypoint, for example
 `UwsHttpService.layer({ port: 3000 })` from `@effex/http-uws`. See the
 [runnable uWS example](../../examples/uws/README.md).
 
-`UseHttp` composes the existing module registrations. The example is equivalent
-to:
+`UseHttp` composes the existing module registrations and an internal, module-owned
+request handler. Route-only longhand registrations remain supported:
 
 ```ts
 import { UseModule } from "@effex/core";
 import { EventModule } from "@effex/events";
-import { HttpModule, HttpRequestLifecycle } from "@effex/http";
+import { HttpModule, HttpRouteLifecycle } from "@effex/http";
 
 @UseModule(
   EventModule,
   {
     handlers: [GetUserHandler],
-    lifecycle: HttpRequestLifecycle,
+    lifecycle: HttpRouteLifecycle,
   },
   { shared: true },
 )
@@ -57,10 +57,40 @@ class UsersModule {}
 
 `HttpModule` still requires an explicitly registered, visible `EventModule` when
 used without the shorthand. Handlers stay owned by their registering module.
-`HttpRequestLifecycle` has before stages `"validate"`, then `"guard"`, and an
-after stage `"response"`. Its handler-scoped lifecycle is independent of the
-application's ordinary event lifecycle; shared middleware runs only in stages
-present in the handler's lifecycle.
+HTTP dispatch nests two ordinary events, using the same lifecycle runner,
+admission, drain and scoped cleanup as other events:
+
+- The outer **Request** uses `HttpRequestLifecycle`: before `"request"`, then
+  `"parse"`; its handler runs the router; after `"response"`.
+- A matched decorated **Route** uses `HttpRouteLifecycle`: before `"guard"`,
+  then `"validate"`; its handler runs application code; after `"result"`.
+
+Hooks must name their lifecycle: `@OnStage(HttpRequestLifecycle, "request")`
+or `@OnStage(HttpRouteLifecycle, "guard", { priority: 10, prepend: true })`.
+The stage argument is restricted to that lifecycle's literal before/after tuples;
+string-only declarations are not supported. Matching uses lifecycle **object
+identity**, not equal stage names or equal-shaped objects. Register the exact
+same lifecycle constant used by its decorators. A shared method that handles two
+lifecycles needs two `@OnStage` declarations, one for each object.
+
+Only root-module and global middleware participates in Request stages
+(`request`, `parse`, `response`). Request hooks run before routing, including for
+manual/static routes and misses. Put request-wide authentication, such as JWT
+verification, there. Use `@UseHttp({ handlers: [] })` on the root when only
+imported features declare routes but root-local request/response hooks are needed.
+Global request/response middleware also runs when the root only imports features.
+Feature-local middleware is never promoted to request-wide policy: move former
+feature-local `request` hooks to `guard`, which runs only after its owner matches.
+Attach handler-local policy to `guard`, not `request`. Route guards run before
+schema validation; use `validate` hooks ordered after payload decoding when
+decoded input is required. Move handler- or feature-local response transformations to
+`result`; request-wide status/header work belongs to root/global `response`.
+
+`UseHttp` attaches `HttpResponseMiddleware` to the outer request handler. Its
+low-priority response hook checks the type after user response transformations;
+both the HTTP boundary and transport retain defensive response-type checks.
+Ordinary application events retain their own lifecycle; shared middleware runs
+only in stages present in each event.
 
 ## Routes and requests
 
@@ -78,8 +108,10 @@ auto-register classes. Duplicate method/path pairs fail during bootstrap.
 
 Capability integrations may register `endpoints` through `HttpModule` options.
 Each endpoint declares a method, path and dispatch function receiving the
-request, event bus and `HttpModule`. Endpoints share route collision checks
+request, event bus and registering module. Endpoints share route collision checks
 with decorated HTTP handlers and are not affected by `server.url`.
+An endpoint that dispatches its own errors (such as a WebSocket upgrade)
+declares `errorBoundary: "endpoint"` so HTTP does not report them a second time.
 Dispatch Effects can use host-provided Effect services; their dynamic service
 requirements are not inferred by `createApplication`.
 
@@ -172,20 +204,30 @@ between instances and disappear on restart. For shared limits, use Effect's
 `RateLimiter.layerStoreRedis` with a host-provided Redis service instead.
 Neither option replaces upstream network-level DDoS protection.
 
-`HttpEventContext` extends the common `EventContext` and exposes:
+`RequestContext` extends the common `EventContext`; `RouteContext` extends
+`RequestContext`, and `HttpEventContext` remains an alias of `RouteContext`.
+They expose:
 
 - `request`: Effect's original `HttpServerRequest`, including URL, headers,
   cookies, body-decoding Effects and streams.
 - `payload`: optional schema-decoded request locations, present after validation.
-- `store` and `result`: the usual isolated event lifecycle state.
+- `store` and `result`: isolated for each request and each nested route.
 - `input`: an alias of the raw request, retaining the common context contract.
 - `metadata`: event dispatch details including `invocationId`, `timestamp`,
   `eventName`, `source`, `correlationId`, `causationId` and `module`. `source`
-  is `"http"` and `module` is `HttpModule`.
-  The optional correlation and causation IDs are not inferred from HTTP headers.
+  is `"http"`; `module` is the root module for Request and the registering owner
+  for Route. A route inherits its request's correlation ID (or invocation ID)
+  and uses the request invocation ID as its causation ID. IDs are not inferred
+  from HTTP headers.
+- `parent`: the outer lifecycle context for nested dispatch. A route's prototype
+  is its Request context, so request-wide custom fields are inherited without
+  copying. The route has its own `input`, `result`, `metadata` and fresh `store`.
+- `timings`: when timing is enabled, the shared append-only, id-indexed records
+  (`context.timings[record.id] === record`). Each record's `children` references
+  the same nodes for tree rendering; the first root is at index zero.
 
 The same context object reaches before middleware, the handler and after
-middleware. Every request has its own context and store. There is no synthetic
+middleware within one event; Request and Route use distinct contexts. There is no synthetic
 HTTP event payload class. Bodies remain lazy: use `context.request.json`,
 `text`, multipart or streams explicitly. A JSON or multipart content type alone
 does not trigger decoding. `@Payload({ query: Model })` decodes only the query
@@ -197,9 +239,13 @@ Constructor DI, owning-module visibility, global/module/handler middleware,
 stage ordering, stop/drain and cancellation all reuse the event dispatch lifecycle.
 Ordinary events and HTTP events share the same dispatcher. Handler and
 middleware Effects execute in the current request fiber, not a second runtime.
+Request and Route middleware resources close in their own event scopes, including
+on cancellation. Manual-route and capability-endpoint resources retain the host
+request scope, so their cleanup still follows the transport's response write.
 The generic `EventBus.dispatchContextEffect(key, contextFactory)` entrypoint
 supports capability-specific contexts. HTTP binds each known event key once
-with `prepareContextDispatch` during route registration. Calling the prepared
+with `prepareContextDispatch` during route registration, and uses `prepareEvent`
+for a low-level outer request when no shorthand request registration exists. Calling the prepared
 function still checks admission on execution and creates a fresh context and
 scope; it never reuses a previous request. Ordinary `dispatch(event)` and
 `dispatchEffect(event)` remain compatible. `EventHandler<MyEvent>` keeps its
@@ -253,9 +299,12 @@ class UsersModule {}
 
 `Payload(input)` is exactly
 `UseMiddleware(HttpPayloadMiddleware, input)`. Both forms retain identical
-parameters in event middleware metadata. `UseHttp` places `"validate"` before
-`"guard"`; for manual event registrations, configure validation ahead of any
-middleware that consumes decoded inputs. Missing stages,
+parameters in event middleware metadata. Payload decoding binds specifically to
+`HttpRouteLifecycle`; longhand registrations must use that exact lifecycle
+constant, not a copied object. `UseHttp` places `"guard"` before
+`"validate"`; guards can reject a request before decoding its body. Put middleware
+that consumes decoded inputs in a later validation hook or after validation in
+custom event lifecycles. Missing stages,
 duplicate payload declarations and malformed schemas fail during bootstrap.
 Payload middleware is handler-local; attaching it to a module is rejected.
 
@@ -334,8 +383,9 @@ available through `input` and `request`. `HttpPayloadContext<typeof input>`
 types only the declared locations, and is suitable after the validation stage.
 Plain `HttpEventContext` does not assume a payload has been validated.
 
-Decoding and body-reading errors stay in the current request Effect; this
-feature does not add an error-response or status-mapping policy.
+Decoding and body-reading failures enter the request's [error handler selection](#request-errors).
+An Effect schema validation failure normally renders as 400, but is a schema
+error, not an `HttpServerError`; `@OnHttpError(400)` does not match it.
 
 With `EFFEX_TRACE_TIMING=1` set before bootstrap and `Debug` logging enabled,
 `validate` remains the inclusive stage. Its `Lifecycle phase` outcome logs report
@@ -430,8 +480,7 @@ Effect or generator. Use `HttpServerResponse.json` / `jsonUnsafe`, `text`,
 After-stage middleware may replace the response through `context.result`; the
 final result must still be an `HttpServerResponse`.
 
-Failures remain in the Effect HTTP error channel. Effect and the selected server
-adapter own error responses, HEAD body suppression, streaming and request-scope
+Effect and the selected server adapter own response writing, HEAD body suppression, streaming and request-scope
 cleanup. Event-scoped resources remain alive through after stages, then release
 when dispatch finishes; streaming bodies must not depend on resources already
 released by the event lifecycle.
@@ -442,6 +491,55 @@ are ready before running the router, including its middleware and manual routes.
 Readiness hooks must not wait for an HTTP request to complete. Startup failure
 closes the server; it remains supervised until shutdown and does not block
 other capabilities from starting.
+
+## Request errors
+
+`@OnHttpError(status?)` matches **failed requests**, not response status codes.
+For example, the Effect router fails with `HttpServerError` / `RouteNotFound`
+when no route matches. Returning `HttpServerResponse.empty({ status: 404 })`
+from a route succeeds and does not run an error handler.
+
+```ts
+import { Module } from "@effex/core";
+import { OnHttpError, UseHttp } from "@effex/http";
+import { HttpServerResponse } from "effect/http";
+
+@OnHttpError(404)
+class NotFound {
+  handle() {
+    return HttpServerResponse.text("Not found", { status: 404 });
+  }
+}
+
+@Module()
+@UseHttp({ handlers: [], errorHandlers: [NotFound] })
+class AppModule {}
+```
+
+Register handlers on the module that owns the route. An unmatched route or
+pre-routing failure uses the **application root**, not the module with the
+nearest URL prefix. WebSocket endpoints report their own failures.
+
+The numeric form matches the status of an Effect server error (404 for
+`RouteNotFound`, 400/413 for a request parse error, 500 for an internal or
+response-write error) or the upstream response attached to an Effect client
+error. `@OnHttpError()` also matches client errors without a response and
+Effect's `ServeError`. A plain `{ status: 404 }` matches neither form.
+
+A matching numeric handler has priority over the HTTP category handler,
+followed by `@OnError()` from `@effex/events` for `Error` values, then the
+module's `defaultErrorHandler` for any other unmatched failure. Shorthands can
+also be registered in `handlers`. An ordinary `@On(...)` error matcher belongs
+in `errorHandlers`. The error handler receives an `EventErrorContext` with
+`input`, the original `cause`, `step`, and `metadata` (including `source: "http"`).
+
+Return an `HttpServerResponse` to replace the response before the write starts.
+Returning nothing leaves Effect's protocol response in place. Unexpected
+uncaught exceptions and failures of the error handler produce an empty 500;
+exception messages and stacks are not sent to clients. On uWS, native write
+and request-scope cleanup failures are also reported. Once writing has
+started, a handler's return value cannot replace the response. A client abort
+is not an opportunity to write another response.
 
 ## Manual routes
 

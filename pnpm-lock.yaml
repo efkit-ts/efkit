@@ -270,9 +270,15 @@ importers:
       '@effex/app':
         specifier: workspace:*
         version: link:../app
+      '@effex/http-uws':
+        specifier: workspace:*
+        version: link:../http-uws
 
   packages/http-uws:
     dependencies:
+      '@effex/core':
+        specifier: workspace:*
+        version: link:../core
       effect:
         specifier: 4.1.4
         version: 4.1.4
@@ -328,9 +334,15 @@ importers:
       '@effex/http':
         specifier: workspace:*
         version: link:../http
+      '@effex/retry':
+        specifier: workspace:*
+        version: link:../retry
 
   packages/messaging-kafka:
     dependencies:
+      '@effex/core':
+        specifier: workspace:*
+        version: link:../core
       '@effex/messaging':
         specifier: workspace:*
         version: link:../messaging
@@ -344,9 +356,6 @@ importers:
       '@effex/app':
         specifier: workspace:*
         version: link:../app
-      '@effex/core':
-        specifier: workspace:*
-        version: link:../core
       '@effex/events':
         specifier: workspace:*
         version: link:../events
@@ -366,6 +375,19 @@ importers:
       oxlint:
         specifier: 1.93.0
         version: 1.93.0(oxlint-tsgolint@7.0.2007)
+
+  packages/retry:
+    dependencies:
+      '@effex/core':
+        specifier: workspace:*
+        version: link:../core
+      effect:
+        specifier: 4.1.4
+        version: 4.1.4
+    devDependencies:
+      '@effex/app':
+        specifier: workspace:*
+        version: link:../app
 
   packages/schema:
     dependencies:

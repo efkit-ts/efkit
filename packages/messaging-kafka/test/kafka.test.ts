@@ -1,5 +1,18 @@
-import { Effect, Exit } from "effect";
+import { createApplication } from "@effex/app";
+import { Module, UseLayer, UseModule, createToken } from "@effex/core";
+import { LifecycleRunner } from "@effex/core/contracts";
+import { CurrentLifecycleContext } from "@effex/core/runtime";
+import { On } from "@effex/events";
+import { UseMessaging } from "@effex/messaging";
+import { Cause, Deferred, Effect, Exit, Fiber } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { EventErrorContext } from "@effex/events";
+import type {
+  MessagingAdapter,
+  MessagingClient,
+  MessagingDeliveryContext,
+  MessagingEventContext,
+} from "@effex/messaging";
 import type { ConsumerRunConfig, EachMessageHandler, EachMessagePayload } from "kafkajs";
 
 const fake = vi.hoisted(() => {
@@ -85,6 +98,136 @@ beforeEach(() => {
 });
 
 describe("Kafka messaging adapter", () => {
+  it.each(["none", "inner", "outer"] as const)(
+    "keeps commit after the complete nested delivery lifecycle (%s cleanup failure)",
+    async (failedCleanup) => {
+      const calls: string[] = [];
+      const failure = new Error(`${failedCleanup} cleanup failed`);
+      const reports: EventErrorContext[] = [];
+      const ready = Deferred.makeUnsafe<void>();
+      const Adapter = createToken<MessagingAdapter>("cleanup-adapter");
+      const Client = createToken<MessagingClient>("cleanup-client");
+      let outer: MessagingDeliveryContext | undefined;
+      let restoreCompile: (() => void) | undefined;
+      const release = (scope: "inner" | "outer") =>
+        Effect.suspend(() => {
+          calls.push(`${scope}.cleanup`);
+          return failedCleanup === scope ? Effect.die(failure) : Effect.void;
+        });
+      if (failedCleanup === "none") {
+        fake.consumer.commitOffsets.mockImplementationOnce(async () => {
+          expect(calls.at(-1)).toBe("outer.cleanup");
+          calls.push("commit");
+        });
+      }
+      @On("value")
+      class Process {
+        handle(context: MessagingEventContext) {
+          return Effect.gen(function* () {
+            expect(yield* CurrentLifecycleContext).toBe(context);
+            expect(context.parent).toBe(outer);
+            expect(context.record).toBe(outer!.record);
+            expect(context.metadata.module).toBe(Orders);
+            calls.push("handle");
+            yield* Effect.addFinalizer(() => release("inner"));
+            return "processed";
+          });
+        }
+      }
+      class Report {
+        handle(context: EventErrorContext) {
+          expect(calls.at(-1)).toBe("outer.cleanup");
+          reports.push(context);
+        }
+      }
+      @Module()
+      @UseLayer({
+        token: Adapter,
+        inject: [LifecycleRunner],
+        useEffect: (runner: LifecycleRunner) => {
+          const compile = runner.compile.bind(runner);
+          const spy = vi.spyOn(runner, "compile").mockImplementation((definition) =>
+            compile({
+              ...definition,
+              stages: definition.stages.map((stage) =>
+                stage.name === "parse"
+                  ? {
+                      ...stage,
+                      hooks: [
+                        (context) =>
+                          Effect.gen(function* () {
+                            expect(yield* CurrentLifecycleContext).toBe(context);
+                            outer = context as MessagingDeliveryContext;
+                            calls.push("parse");
+                            yield* Effect.addFinalizer(() => release("outer"));
+                          }),
+                        ...stage.hooks,
+                      ],
+                    }
+                  : stage,
+              ),
+            }),
+          );
+          restoreCompile = () => spy.mockRestore();
+          return KafkaMessagingAdapter.make(options);
+        },
+      })
+      @UseMessaging({
+        adapter: Adapter,
+        client: Client,
+        handlers: [Process],
+        defaultErrorHandler: Report,
+        codec: {
+          encode: () => {
+            throw new Error("Inbound deliveries must not encode a publication");
+          },
+          decode: (bytes) => {
+            calls.push("decode");
+            return new TextDecoder().decode(bytes ?? undefined);
+          },
+        },
+      })
+      class Orders {
+        onStartupReady() {
+          return Deferred.succeed(ready, undefined).pipe(Effect.asVoid);
+        }
+      }
+      try {
+        await Effect.runPromise(
+          Effect.scoped(
+            Effect.gen(function* () {
+              const app = yield* createApplication(Orders).pipe(Effect.forkScoped);
+              yield* Deferred.await(ready);
+              if (failedCleanup === "none") {
+                yield* Effect.promise(() => fake.deliver(message));
+              } else {
+                yield* Effect.promise(() =>
+                  expect(fake.deliver(message)).rejects.toThrow(failure.message),
+                );
+                const exit = yield* Fiber.await(app);
+                expect(Exit.isFailure(exit) && Cause.squash(exit.cause)).toBe(failure);
+              }
+            }),
+          ),
+        );
+      } finally {
+        restoreCompile?.();
+      }
+      expect(calls).toEqual([
+        "parse",
+        "decode",
+        "handle",
+        "inner.cleanup",
+        "outer.cleanup",
+        ...(failedCleanup === "none" ? ["commit"] : []),
+      ]);
+      expect(fake.consumer.commitOffsets).toHaveBeenCalledTimes(failedCleanup === "none" ? 1 : 0);
+      expect(reports.map((report) => [report.input, report.step, report.metadata.module])).toEqual(
+        failedCleanup === "none" ? [] : [[failure, "message.dispatch", Orders]],
+      );
+    },
+  );
+
   it("publishes, dispatches Kafka metadata and commits only after processing", async () => {
     const calls: string[] = [];
     await Effect.runPromise(
@@ -176,26 +319,78 @@ describe("Kafka messaging adapter", () => {
     });
   });
 
-  it("reports offset commit failure after successful handling", async () => {
-    const failure = new Error("commit failed");
-    fake.consumer.commitOffsets.mockRejectedValueOnce(failure);
-    await Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          const adapter = yield* KafkaMessagingAdapter.make(options);
-          const lifetime = yield* adapter.consume(() => Effect.void);
-          yield* Effect.exit(
-            // @effect-diagnostics-next-line unknownInEffectCatch:off
-            Effect.tryPromise({
-              try: () => fake.deliver(message),
-              catch: (error) => error,
-            }),
-          );
-          expect(yield* Effect.flip(lifetime)).toBe(failure);
-        }),
-      ),
-    );
-  });
+  it.each(["dispatch", "commit"] as const)(
+    "reports %s failure exactly once to the owning module",
+    async (step) => {
+      const failure = new Error(`${step} failed`);
+      const reports: EventErrorContext[] = [];
+      let attempts = 0;
+      if (step === "commit") {
+        fake.consumer.commitOffsets.mockRejectedValueOnce(failure);
+      }
+      const ready = Deferred.makeUnsafe<void>();
+      const Adapter = createToken<MessagingAdapter>("kafka-adapter");
+      const Client = createToken<MessagingClient>("orders-client");
+      @On("value")
+      class Process {
+        handle() {
+          attempts++;
+          if (step === "dispatch") {
+            throw failure;
+          }
+        }
+      }
+      class Report {
+        handle(context: EventErrorContext) {
+          reports.push(context);
+          return "still failed";
+        }
+      }
+      @Module()
+      @UseLayer({ token: Adapter, useEffect: () => KafkaMessagingAdapter.make(options) })
+      @UseMessaging({
+        adapter: Adapter,
+        client: Client,
+        handlers: [Process],
+        defaultErrorHandler: Report,
+        codec: {
+          encode: () => null,
+          decode: (bytes) => new TextDecoder().decode(bytes ?? undefined),
+        },
+      })
+      class Orders {}
+      @Module()
+      @UseModule(Orders)
+      class Root {
+        onStartupReady() {
+          return Deferred.succeed(ready, undefined).pipe(Effect.asVoid);
+        }
+      }
+      await Effect.runPromise(
+        Effect.scoped(
+          Effect.gen(function* () {
+            const running = yield* createApplication(Root).pipe(Effect.forkScoped);
+            yield* Deferred.await(ready);
+            yield* Effect.promise(() =>
+              expect(fake.deliver(message)).rejects.toThrow(failure.message),
+            );
+            const exit = yield* Fiber.await(running);
+            expect(Exit.isFailure(exit) && Cause.squash(exit.cause)).toBe(failure);
+          }),
+        ),
+      );
+      expect(attempts).toBe(1);
+      expect(fake.consumer.commitOffsets).toHaveBeenCalledTimes(step === "commit" ? 1 : 0);
+      expect(
+        reports.map((report) => [
+          report.input,
+          report.step,
+          report.metadata.source,
+          report.metadata.module,
+        ]),
+      ).toEqual([[failure, `message.${step}`, "messaging", Orders]]);
+    },
+  );
 
   it("reports an unexpected Kafka consumer crash", async () => {
     const failure = new Error("broker failed");

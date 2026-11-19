@@ -1,85 +1,100 @@
-import { Cause, Effect, Schema } from "effect";
+import { EventTiming } from "@effex/core/runtime";
+import { Cause, Effect, Schema, Scope } from "effect";
 import { HttpServerResponse } from "effect/http";
 import * as Socket from "effect/socket/Socket";
+import { prepareFrameDispatch } from "./prepare-frame-dispatch.js";
 import type { HttpEndpoint } from "@effex/http";
-import type { UseWSOptions, WsCodec, WsEventContext } from "../types/ws.js";
+import type { UseWSOptions, WsCodec, WsFrame } from "../types/ws.js";
+
+function isClose(cause: Cause.Cause<unknown>, normalOnly: boolean): boolean {
+  return (
+    cause.reasons.length > 0 &&
+    cause.reasons.every((reason) => {
+      if (!Cause.isFailReason(reason) || !Socket.isSocketError(reason.error)) {
+        return false;
+      }
+      const close = reason.error.reason;
+      return (
+        close._tag === "SocketCloseError" &&
+        (!normalOnly || close.code === 1000 || close.code === 1001 || close.code === 1005)
+      );
+    })
+  );
+}
+
+function closeOnFailure(writer: Socket.Writer, cause: Cause.Cause<unknown>) {
+  if (Cause.hasInterruptsOnly(cause) || isClose(cause, false)) {
+    return Effect.void;
+  }
+  return Effect.suspend(() => writer.write(new Socket.CloseEvent(1011))).pipe(
+    Effect.catchCause(() => Effect.logWarning("WebSocket error-close failed")),
+  );
+}
 
 export function dispatchConnection(
   handlers: UseWSOptions["handlers"],
   codec: WsCodec,
   envelope?: Schema.Constraint,
-): HttpEndpoint["dispatch"] {
+): (
+  ...args: Parameters<HttpEndpoint["dispatch"]>
+) => Effect.Effect<HttpServerResponse.HttpServerResponse, unknown> {
   const decodeEnvelope = envelope ? Schema.decodeUnknownEffect(envelope) : undefined;
   return (request, bus, module) => {
-    const decode = codec.decode.bind(codec);
-    const encode = codec.encode.bind(codec);
-    const dispatch = bus.prepareMessageDispatch<WsEventContext>(handlers, { source: "ws", module });
-    return Effect.scoped(
-      Effect.gen(function* () {
-        const socket = yield* request.upgrade;
-        const reader = yield* socket.reader;
-        const writer = yield* socket.writer;
-        return yield* Effect.gen(function* () {
-          while (true) {
-            const frames = yield* reader.pull;
-            for (const rawMessage of frames) {
-              // @effect-diagnostics-next-line unknownInEffectCatch:off
-              const decoded = yield* Effect.try({
-                try: () => decode(rawMessage),
-                catch: (error) => error,
-              });
-              const message = decodeEnvelope ? yield* decodeEnvelope(decoded) : decoded;
-              const result = yield* dispatch(message, (store) => ({
-                input: message,
-                request,
-                socket,
-                message,
-                rawMessage,
-                store,
-                result: undefined,
-              }));
-              if (result !== undefined) {
-                // @effect-diagnostics-next-line unknownInEffectCatch:off
-                const frame = yield* Effect.try({
-                  try: () => encode(result),
-                  catch: (error) => error,
-                });
-                if (typeof frame !== "string" && !(frame instanceof Uint8Array)) {
-                  return yield* Effect.fail(
-                    // @effect-diagnostics-next-line globalErrorInEffectFailure:off
-                    new TypeError("WebSocket codec must encode text or bytes"),
-                  );
-                }
-                yield* writer.write(frame);
-              }
-            }
-          }
-        }).pipe(
-          Effect.onError((cause) => {
-            const error = Cause.squash(cause);
-            if (
-              Cause.hasInterruptsOnly(cause) ||
-              (Socket.isSocketError(error) && error.reason._tag === "SocketCloseError")
-            ) {
-              return Effect.void;
-            }
-            return writer
-              .write(new Socket.CloseEvent(1011))
-              .pipe(
-                Effect.catch((closeError) =>
-                  Effect.logWarning("WebSocket error-close failed", closeError),
-                ),
-              );
-          }),
+    const step = <A, E, R>(name: string, work: () => Effect.Effect<A, E, R>) =>
+      Effect.catchCause(EventTiming.step(name, work), (cause) =>
+        isClose(cause, true) || Cause.hasInterruptsOnly(cause)
+          ? Effect.failCause(cause)
+          : bus.reportError(cause, { source: "ws", module, step: name }),
+      );
+    const connection = Effect.gen(function* () {
+      const dispatchFrame = yield* step("ws.prepare", () =>
+        Effect.sync(() => prepareFrameDispatch(bus, module, handlers, codec, decodeEnvelope)),
+      );
+      const socket = yield* step("ws.upgrade", () => request.upgrade);
+      const reader = yield* step("ws.reader", () => socket.reader);
+      const writer = yield* step("ws.writer", () => socket.writer);
+      const frame = Effect.fnUntraced(function* (rawMessage: WsFrame) {
+        const processing = { step: "ws.dispatch" };
+        const reply = yield* dispatchFrame((store) => ({
+          input: rawMessage,
+          rawMessage,
+          request,
+          socket,
+          processing,
+          store,
+          result: undefined,
+        })).pipe(
+          Effect.catchCause((cause) =>
+            isClose(cause, true) || Cause.hasInterruptsOnly(cause)
+              ? Effect.failCause(cause)
+              : bus.reportError(cause, { source: "ws", module, step: processing.step }),
+          ),
         );
-      }).pipe(
-        Effect.catch((error) =>
-          Socket.isSocketError(error) && error.reason._tag === "SocketCloseError"
-            ? Effect.void
-            : Effect.fail(error),
-        ),
-        Effect.as(HttpServerResponse.empty()),
+        if (reply !== undefined) {
+          yield* step("ws.write", () => writer.write(reply as WsFrame));
+        }
+      });
+      return yield* Effect.gen(function* () {
+        while (true) {
+          const frames = yield* step("ws.read", () => reader.pull);
+          for (const rawMessage of frames) {
+            yield* EventTiming.operation("ws", "message", () => frame(rawMessage));
+          }
+        }
+      }).pipe(Effect.onError((cause) => closeOnFailure(writer, cause)));
+    }).pipe(
+      Effect.catchCauseIf(
+        (cause) => isClose(cause, true),
+        () => Effect.void,
       ),
     );
+    // Report release defects at their own boundary, never the connection failure a second time.
+    return EventTiming.run("ws", "connection", () =>
+      Effect.acquireUseRelease(
+        Scope.make(),
+        (scope) => Scope.provide(connection, scope),
+        (scope, exit) => step("ws.cleanup", () => Scope.close(scope, exit)),
+      ),
+    ).pipe(Effect.as(HttpServerResponse.empty()));
   };
 }

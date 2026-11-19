@@ -52,6 +52,7 @@
       "@effex/app/effect": ["./packages/app/src/effect.ts"],
       "@effex/app/host": ["./packages/app/src/host.ts"],
       "@effex/events": ["./packages/events/src/index.ts"],
+      "@effex/retry": ["./packages/retry/src/index.ts"],
       "@effex/schema": ["./packages/schema/src/index.ts"],
       "@effex/http": ["./packages/http/src/index.ts"],
       "@effex/ws": ["./packages/ws/src/index.ts"],

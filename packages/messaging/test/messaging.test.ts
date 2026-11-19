@@ -1,12 +1,14 @@
 import { createModuleApplication } from "@effex/app";
 import { Module, UseLayer, UseModule, createToken } from "@effex/core";
-import { On } from "@effex/events";
+import { MessageLifecycle, Middleware, On, OnError, OnStage, UseMiddleware } from "@effex/events";
 import { Get, UseHttp } from "@effex/http";
-import { Deferred, Effect, Fiber, Logger, Option } from "effect";
+import { Retry, UseRetry } from "@effex/retry";
+import { Cause, Deferred, Effect, Exit, Fiber, Logger, Option, References, Schema } from "effect";
 import { HttpServer, HttpServerResponse } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { JsonMessageCodec, UseMessaging } from "../src/index.js";
+import type { EventErrorContext } from "@effex/events";
 import type {
   MessagingAdapter,
   MessagingClient,
@@ -48,6 +50,81 @@ const record = (value: string): MessagingRecord => ({
 });
 
 describe("messaging modules", () => {
+  it("validates after matching and leaves validation failures to the consumer, not the result stage", async () => {
+    vi.stubEnv("EFFEX_TRACE_TIMING", "1");
+    const adapter = new FakeAdapter();
+    const Adapter = createToken<MessagingAdapter>("schema-adapter");
+    const Client = createToken<MessagingClient>("schema-client");
+    const seen: unknown[] = [];
+    const logs: ReturnType<typeof Logger.formatStructured.log>[] = [];
+    const logger = Logger.layer([
+      Logger.make((options) => logs.push(Logger.formatStructured.log(options))),
+    ]);
+    @Middleware()
+    class ObserveResult {
+      @OnStage(MessageLifecycle, "result")
+      finish() {
+        seen.push("result");
+      }
+    }
+    @On((value) => typeof value === "string")
+    @UseMiddleware(ObserveResult)
+    class Converted {
+      handle(ctx: MessagingEventContext<number>) {
+        seen.push(ctx.message);
+        expect(ctx.input).toBe(ctx.message);
+      }
+    }
+    @Module()
+    @UseLayer(Adapter, adapter)
+    @UseMessaging({
+      adapter: Adapter,
+      client: Client,
+      handlers: [Converted],
+      codec: JsonMessageCodec,
+      envelope: Schema.FiniteFromString,
+    })
+    class Root {}
+    try {
+      await Effect.runPromise(
+        Effect.scoped(
+          Effect.gen(function* () {
+            yield* createModuleApplication(Root, { config: { logger: { level: "Debug" } } });
+            const [, invalid] = yield* Effect.all(
+              [
+                adapter.dispatch!(record('"42"')),
+                Effect.result(adapter.dispatch!(record('"not-a-number"'))),
+              ],
+              { concurrency: "unbounded" },
+            );
+            expect(invalid._tag).toBe("Failure");
+          }),
+        ).pipe(Effect.provide(logger), Effect.provideService(References.MinimumLogLevel, "Debug")),
+      );
+      expect(seen).toEqual([42, "result"]);
+      const totals = logs.filter(
+        (l) => l.message === "Event total completed" || l.message === "Event total failed",
+      );
+      expect(totals).toHaveLength(2);
+      expect(new Set(totals.map((l) => l.annotations.eventId)).size).toBe(2);
+      for (const total of totals) {
+        expect(total.annotations.durationMs).toEqual(expect.any(Number));
+        const event = logs.filter((l) => l.annotations.eventId === total.annotations.eventId);
+        const succeeded = total.message === "Event total completed";
+        expect(
+          event.some(
+            (l) => l.message === "Lifecycle completed" && l.annotations.stage === "result",
+          ),
+        ).toBe(succeeded);
+        expect(
+          event.some((l) => l.message === "Lifecycle failed" && l.annotations.stage === "validate"),
+        ).toBe(!succeeded);
+      }
+      expect(JSON.stringify(logs)).not.toContain("not-a-number");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
   it("binds codec and publication methods at startup while retaining live instance state", async () => {
     const adapter = new FakeAdapter();
     const Adapter = createToken<MessagingAdapter>("bound-adapter");
@@ -434,19 +511,128 @@ describe("messaging modules", () => {
     );
   });
 
-  it("retries handler failures at most three times but does not retry decoding", async () => {
+  it("retries selected handler work only when a named policy is explicitly registered", async () => {
+    const adapter = new FakeAdapter();
+    const Adapter = createToken<MessagingAdapter>("explicit-retry/adapter");
+    const Client = createToken<MessagingClient>("explicit-retry/client");
+    const Policy = Symbol("transient-work");
+    const failure = new Error("transient");
+    let attempts = 0;
+    let validations = 0;
+    let results = 0;
+    let reports = 0;
+    let acknowledgements = 0;
+    let alwaysFail = false;
+    @Middleware()
+    class Observe {
+      @OnStage(MessageLifecycle, "validate")
+      validate() {
+        validations++;
+      }
+      @OnStage(MessageLifecycle, "result")
+      result() {
+        results++;
+      }
+    }
+    @On("work")
+    @UseMiddleware(Observe)
+    class Handler {
+      @Retry(Policy)
+      handle() {
+        return Effect.suspend(() => {
+          attempts++;
+          return alwaysFail || attempts < 3 ? Effect.fail(failure) : Effect.succeed("done");
+        });
+      }
+    }
+    class Report {
+      handle() {
+        reports++;
+        return "not an acknowledgement";
+      }
+    }
+    const decode = vi.fn((value: Uint8Array | null) => JsonMessageCodec.decode(value));
+    @Module()
+    @UseLayer(Adapter, adapter)
+    @UseRetry({
+      name: Policy,
+      useFactory: () => ({ attempts: 3, failPolicy: (error) => error === failure }),
+    })
+    @UseMessaging({
+      adapter: Adapter,
+      client: Client,
+      handlers: [Handler],
+      defaultErrorHandler: Report,
+      codec: { encode: (value) => JsonMessageCodec.encode(value), decode },
+    })
+    class Owner {}
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          yield* createModuleApplication(Owner);
+          if (!adapter.dispatch) {
+            throw new Error("Missing consumer");
+          }
+          const deliver = () =>
+            adapter.dispatch!(record('"work"')).pipe(
+              Effect.tap(() =>
+                Effect.sync(() => {
+                  acknowledgements++;
+                }),
+              ),
+            );
+          yield* deliver();
+          expect([attempts, validations, results, reports, acknowledgements]).toEqual([
+            3, 1, 1, 0, 1,
+          ]);
+          alwaysFail = true;
+          attempts = 0;
+          expect(yield* Effect.flip(deliver())).toBe(failure);
+          expect([attempts, validations, results, reports, acknowledgements]).toEqual([
+            3, 2, 1, 1, 1,
+          ]);
+          expect(decode).toHaveBeenCalledTimes(2);
+        }),
+      ),
+    );
+  });
+
+  it("reports escaped decode and dispatch errors once, never on success or pure interrupt", async () => {
     const adapter = new FakeAdapter();
     const Adapter = createToken<MessagingAdapter>("adapter");
     const Client = createToken<MessagingClient>("client");
     let attempts = 0;
     let decodes = 0;
+    let matches = 0;
+    const reports: EventErrorContext[] = [];
     const failure = new Error("handler failed");
     const decodeFailure = new Error("decode failed");
-    @On("ok")
+    const secondary = new Error("report failed");
+    @On((input) => input === decodeFailure)
+    class ReportDecode {
+      handle(context: EventErrorContext) {
+        reports.push(context);
+        throw secondary;
+      }
+    }
+    @OnError()
+    class ReportDispatch {
+      handle(context: EventErrorContext) {
+        reports.push(context);
+        return "not an acknowledgement";
+      }
+    }
+    @On(() => {
+      matches++;
+      return true;
+    })
     class Handler {
-      handle() {
+      handle(context: MessagingEventContext) {
         attempts++;
-        if (attempts <= 3) {
+        if (context.input === "stop") {
+          return Effect.interrupt;
+        }
+        if (context.input === "fail") {
           throw failure;
         }
       }
@@ -456,7 +642,8 @@ describe("messaging modules", () => {
     @UseMessaging({
       adapter: Adapter,
       client: Client,
-      handlers: [Handler],
+      handlers: [Handler, ReportDispatch],
+      errorHandlers: [ReportDecode],
       codec: {
         encode: (value) => String(value),
         decode: (value) => {
@@ -469,6 +656,9 @@ describe("messaging modules", () => {
         },
       },
     })
+    class Consumer {}
+    @Module()
+    @UseModule(Consumer)
     class Root {}
     await Effect.runPromise(
       Effect.scoped(
@@ -478,11 +668,37 @@ describe("messaging modules", () => {
             throw new Error("Missing consumer");
           }
           yield* adapter.dispatch(record("ok"));
-          expect(attempts).toBe(4);
+          expect(attempts).toBe(1);
           expect(decodes).toBe(1);
-          expect(yield* Effect.flip(adapter.dispatch(record("bad")))).toBe(decodeFailure);
+          expect(reports).toEqual([]);
+          const invalid = yield* Effect.exit(adapter.dispatch(record("bad")));
+          if (!Exit.isFailure(invalid)) {
+            throw new Error("Expected failed delivery");
+          }
+          expect(
+            invalid.cause.reasons.filter(Cause.isFailReason).map((reason) => reason.error),
+          ).toEqual([decodeFailure, secondary]);
           expect(decodes).toBe(2);
-          expect(attempts).toBe(4);
+          expect(attempts).toBe(1);
+          expect(matches).toBe(1);
+          expect(yield* Effect.flip(adapter.dispatch(record("fail")))).toBe(failure);
+          expect(attempts).toBe(2);
+          expect(decodes).toBe(3);
+          const interrupted = yield* Effect.exit(adapter.dispatch(record("stop")));
+          expect(Exit.isFailure(interrupted) && Cause.hasInterruptsOnly(interrupted.cause)).toBe(
+            true,
+          );
+          expect(
+            reports.map((report) => [
+              report.input,
+              report.step,
+              report.metadata.module,
+              report.metadata.source,
+            ]),
+          ).toEqual([
+            [decodeFailure, "message.decode", Consumer, "messaging"],
+            [failure, "message.dispatch", Consumer, "messaging"],
+          ]);
         }),
       ),
     );

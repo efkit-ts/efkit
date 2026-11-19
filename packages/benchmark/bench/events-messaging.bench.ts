@@ -5,10 +5,11 @@ import { JsonMessageCodec, UseMessaging } from "@effex/messaging";
 import { Effect } from "effect";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import type { ApplicationHost } from "@effex/app/host";
-import type { EventContext } from "@effex/events";
+import type { EventContext, EventLifecycle } from "@effex/events";
 import type { MessagingAdapter, MessagingClient, MessagingRecord } from "@effex/messaging";
 
 const options = { time: 250, warmupTime: 100, iterations: 10, warmupIterations: 5 };
+const Lifecycle = { before: ["before"], after: ["after"] } as const satisfies EventLifecycle;
 class PlainEvent {
   readonly value = 42;
 }
@@ -25,12 +26,12 @@ class PlainHandler {
 
 @Middleware()
 class Observer {
-  @OnStage("before")
+  @OnStage(Lifecycle, "before")
   before() {
     // Intentionally no-op to measure middleware invocation overhead.
   }
 
-  @OnStage("after")
+  @OnStage(Lifecycle, "after")
   after() {
     // Intentionally no-op to measure middleware invocation overhead.
   }
@@ -72,7 +73,7 @@ const Client = createToken<MessagingClient>("benchmark/client");
 @UseLayer(Adapter, adapter)
 @UseModule(EventModule, {
   handlers: [PlainHandler, MiddlewareHandler],
-  lifecycle: { before: ["before"], after: ["after"] },
+  lifecycle: Lifecycle,
 })
 @UseMessaging({
   adapter: Adapter,

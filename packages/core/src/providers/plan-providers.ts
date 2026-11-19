@@ -3,6 +3,7 @@ import { canAccessProvider } from "./can-access-provider.js";
 import { Context, Layer } from "effect";
 import { canAccessLayerService } from "./can-access-layer-service.js";
 import { tokenName as name } from "./token-name.js";
+import { methodBindings } from "./method-bindings.js";
 import type { OwnedProvider } from "../composition/compose.js";
 import type { ModuleClass, ModuleGraph, Provider, ProviderPlan, Token } from "../types/core.js";
 
@@ -52,11 +53,30 @@ function createPlan(
   } else if (provider.useFactory || provider.useEffect) {
     dependencies = provider.inject ?? [];
   }
+  let construct = injection?.construct;
+  if (useClass) {
+    const bindings = methodBindings(useClass, graph.metadata);
+    if (bindings.length) {
+      const arity = dependencies.length;
+      dependencies = [...dependencies, ...bindings.map(({ token }) => token)];
+      construct = (values) => {
+        const args = values.slice(0, arity);
+        const instance = injection?.construct
+          ? injection.construct(args)
+          : Reflect.construct(useClass, args);
+        if (typeof instance !== "object" || instance === null) {
+          throw new TypeError(`${useClass.name} did not construct a service instance`);
+        }
+        bindings.forEach((binding, i) => binding.bind(instance, values[arity + i]));
+        return instance;
+      };
+    }
+  }
   return {
     provider,
     ...(owners ? { owners } : {}),
     dependencies,
-    ...(injection?.construct ? { construct: injection.construct } : {}),
+    ...(construct ? { construct } : {}),
     module: moduleTokens.has(provider.token),
   };
 }

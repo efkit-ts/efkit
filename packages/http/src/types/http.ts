@@ -1,7 +1,7 @@
 import type { ModuleClass, ServiceClass, Token } from "@effex/core/contracts";
 import type { HttpMethod, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { Effect } from "effect";
-import type { EventBus, EventHandler } from "@effex/events";
+import type { ErrorHandlerOptions, EventBus, EventHandler, HandlerClass } from "@effex/events";
 import type { HttpEventContext } from "./context.js";
 import type { BodyParser } from "../contracts/abstracts/body-parser.js";
 
@@ -20,6 +20,8 @@ export interface HttpRouteDefinition extends HttpRoute {
 }
 
 export interface HttpEndpoint extends HttpRoute {
+  /** The capability reports its own failures, including failed upgrades. */
+  readonly errorBoundary?: "endpoint";
   readonly dispatch: (
     request: HttpServerRequest.HttpServerRequest,
     bus: EventBus,
@@ -28,6 +30,7 @@ export interface HttpEndpoint extends HttpRoute {
 }
 
 export interface RegisteredHttpRoute extends HttpRouteDefinition {
+  readonly owner: ModuleClass;
   readonly handler: ServiceClass<HttpEventHandler>;
 }
 
@@ -66,6 +69,6 @@ export interface HttpModuleOptions {
   }>;
 }
 
-export interface UseHttpOptions extends HttpModuleOptions {
-  readonly handlers: readonly ServiceClass<HttpEventHandler>[];
+export interface UseHttpOptions extends HttpModuleOptions, ErrorHandlerOptions {
+  readonly handlers: readonly HandlerClass[];
 }

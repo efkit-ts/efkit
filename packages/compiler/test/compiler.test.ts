@@ -569,12 +569,14 @@ describe("Effex compiler", () => {
       import { Module, UseModule, UseLayer } from "@effex/core";
       import { bootstrap } from "@effex/app/host";
       import { EventBus, EventModule, On, OnStage, UseMiddleware } from "@effex/events";
+      import type { EventLifecycle } from "@effex/events";
+      const Lifecycle = { before: ["guard"], after: [] } as const satisfies EventLifecycle;
       interface Settings { value: string }
       const calls: string[] = [];
       @Middleware()
 class Audit {
         constructor(readonly settings: Settings) {}
-        @OnStage("guard") log() { calls.push(this.settings.value); }
+        @OnStage(Lifecycle, "guard") log() { calls.push(this.settings.value); }
       }
       class Query {}
       @On(Query)
@@ -582,7 +584,7 @@ class Audit {
       @UseLayer(Audit, new Audit({ value: "value" }))
       @UseMiddleware(Audit)
       @UseModule(EventModule, {
-        lifecycle: { before: ["guard"], after: [] },
+        lifecycle: Lifecycle,
         handlers: [Handler],
       })
       @Module()
@@ -638,7 +640,9 @@ class Root {
       import { Module, UseModule, UseLayer } from "@effex/core";
       import { bootstrap } from "@effex/app/host";
       import { EventBus, EventModule, On, OnStage, UseMiddleware } from "@effex/events";
+      import type { EventLifecycle } from "@effex/events";
       import { Child, Repository } from "./tokens.js";
+      const Lifecycle = { before: ["guard"], after: [] } as const satisfies EventLifecycle;
       class Store extends Repository {
         constructor() { super(); }
         read() { return "injected"; }
@@ -648,12 +652,12 @@ class Root {
       class Database {}
       @Middleware()
 class Base {
-        @OnStage("guard") check() { calls.push("guard"); }
+        @OnStage(Lifecycle, "guard") check() { calls.push("guard"); }
       }
       @Middleware()
 class Audit extends Base {
         constructor(readonly repository: Repository) { super(); }
-        @OnStage("guard") log() { calls.push(this.repository.read()); }
+        @OnStage(Lifecycle, "guard") log() { calls.push(this.repository.read()); }
       }
       const middleware = [Audit] as const;
       const calls: string[] = [];
@@ -666,7 +670,7 @@ class Audit extends Base {
       @UseModule(Database, { shared: true })
       @UseMiddleware(...middleware)
       @UseModule(EventModule, {
-        lifecycle: { before: ["guard"], after: [] },
+        lifecycle: Lifecycle,
         handlers: [Handler],
       })
       @Module()
@@ -768,7 +772,9 @@ class Root {
       import { Module, UseModule, UseLayer } from "@effex/core";
       import { bootstrap } from "@effex/app/host";
       import { EventModule, EventBus, On, OnStage, UseMiddleware } from "@effex/events";
+      import type { EventLifecycle } from "@effex/events";
       import { Repository as Store } from "./tokens.js";
+      const Lifecycle = { before: ["guard"], after: [] } as const satisfies EventLifecycle;
       interface Config { value: string }
       class SqlRepository { read() { return "repository"; } }
       class Service {
@@ -778,7 +784,7 @@ class Root {
       @Middleware()
 class Log {
         constructor(readonly service: Service) {}
-        @OnStage("guard")
+        @OnStage(Lifecycle, "guard")
         log() { calls.push(this.service.repository.read()); }
       }
       class Query {}
@@ -792,7 +798,7 @@ class Log {
       @UseLayer({ token: Service, useClass: Service })
       @UseLayer(Handler, new Handler({ value: "handler" }))
       @UseModule(EventModule, {
-        lifecycle: { before: ["guard"], after: [] },
+        lifecycle: Lifecycle,
         handlers: [Handler],
       })
       @Module()
@@ -928,8 +934,9 @@ class Root {
       import { bootstrap } from "@effex/app/host";
       import { EventModule, EventBus, On, OnStage, UseMiddleware } from "@effex/events";
       import { Repository as Store } from "./tokens.js";
-      import type { EventContext } from "@effex/events";
+      import type { EventContext, EventLifecycle } from "@effex/events";
 
+      const Lifecycle = { before: ["request"], after: [] } as const satisfies EventLifecycle;
       class SqlRepository {
         read() { return "user"; }
       }
@@ -939,7 +946,7 @@ class Root {
       @Middleware()
 class Log {
         constructor(readonly repository: Store) {}
-        @OnStage("request")
+        @OnStage(Lifecycle, "request")
         handle(context: EventContext) {
           context.result = this.repository.read();
         }
@@ -954,7 +961,7 @@ class Log {
       }
       @Use(ProviderModule, { provide: [{ token: Store, useClass: SqlRepository }] })
       @Use(EventModule, {
-        lifecycle: { before: ["request"], after: [] },
+        lifecycle: Lifecycle,
         handlers: [Handler],
       })
       @Module()

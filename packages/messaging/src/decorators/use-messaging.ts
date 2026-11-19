@@ -1,12 +1,37 @@
 import { UseModule } from "@effex/core";
 import { applyDecorators } from "@effex/core/extension";
-import { EventModule } from "@effex/events";
+import { EventModule, MessageLifecycle, UseMiddleware } from "@effex/events";
+import { Schema } from "effect";
 import { MessagingModule } from "../messaging.module.js";
+import { MessagingEnvelope } from "../middleware/envelope.js";
 import type { MessagingModuleOptions } from "../types/messaging.js";
 
 export function UseMessaging<T>(options: MessagingModuleOptions<T>) {
+  if (options.envelope !== undefined && !Schema.isSchema(options.envelope)) {
+    throw new TypeError("Messaging envelope must be an Effect schema");
+  }
+  const { handlers, errorHandlers, defaultErrorHandler } = options;
   return applyDecorators(
     UseModule(MessagingModule, options),
-    UseModule(EventModule, { handlers: options.handlers }, { shared: true }),
+    UseModule(
+      EventModule,
+      {
+        handlers,
+        lifecycle: MessageLifecycle,
+        ...(errorHandlers !== undefined && { errorHandlers }),
+        ...(defaultErrorHandler !== undefined && { defaultErrorHandler }),
+      },
+      { shared: true },
+    ),
+    (target) => {
+      if (
+        options.envelope &&
+        !EventModule.getMiddleware(target).some(
+          ({ middleware }) => middleware === MessagingEnvelope,
+        )
+      ) {
+        UseMiddleware(MessagingEnvelope)(target);
+      }
+    },
   );
 }

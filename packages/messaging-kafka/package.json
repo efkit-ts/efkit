@@ -15,13 +15,13 @@
     "build:types": "tsrs -p tsconfig.build.json"
   },
   "dependencies": {
+    "@effex/core": "workspace:*",
     "@effex/messaging": "workspace:*",
     "effect": "4.1.4",
     "kafkajs": "2.2.4"
   },
   "devDependencies": {
     "@effex/app": "workspace:*",
-    "@effex/core": "workspace:*",
     "@effex/events": "workspace:*",
     "@types/node": "24.10.1"
   }

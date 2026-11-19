@@ -1,12 +1,11 @@
 import { createModuleRuntime, createToken } from "@effex/core";
 import { EventBus } from "@effex/events";
-import { Cause, Effect, Exit, Fiber, Schedule } from "effect";
-import { TestClock } from "effect/testing";
+import { Cause, Effect, Exit, Schedule } from "effect";
 import { describe, expect, it } from "@effect/vitest";
 import { dispatchMessage } from "../src/events/dispatch-message.js";
 import type { MessagingAdapter, MessagingClient, MessagingRecord } from "../src/index.js";
 
-function fixture(failures: number, kind: "failure" | "defect" | "interrupt" = "failure") {
+function fixture(kind: "failure" | "defect" | "interrupt" | "success") {
   const failure = new Error("dispatch failed");
   const attempts: Schedule.Metadata[] = [];
   let decodes = 0;
@@ -20,7 +19,7 @@ function fixture(failures: number, kind: "failure" | "defect" | "interrupt" = "f
         if (kind === "interrupt") {
           return yield* Effect.interrupt;
         }
-        if (attempts.length <= failures) {
+        if (kind === "failure") {
           return yield* Effect.fail(failure);
         }
       });
@@ -55,13 +54,16 @@ function fixture(failures: number, kind: "failure" | "defect" | "interrupt" = "f
   };
 }
 
-describe("message dispatch retries", () => {
-  for (const kind of ["defect", "interrupt"] as const) {
-    it.effect(`does not retry ${kind}`, () =>
+describe("message dispatch failure boundary", () => {
+  for (const kind of ["failure", "defect", "interrupt", "success"] as const) {
+    it.effect(`dispatches ${kind} once without replacing the caller's schedule metadata`, () =>
       Effect.gen(function* () {
-        const test = fixture(4, kind);
-        const exit = yield* Effect.exit(test.run);
-        expect(Exit.isFailure(exit)).toBe(true);
+        const test = fixture(kind);
+        const outer = { ...Schedule.CurrentMetadata.defaultValue(), attempt: 99 };
+        const exit = yield* Effect.exit(
+          test.run.pipe(Effect.provideService(Schedule.CurrentMetadata, outer)),
+        );
+        expect(Exit.isFailure(exit)).toBe(kind !== "success");
         if (Exit.isFailure(exit)) {
           if (kind === "interrupt") {
             expect(Cause.hasInterruptsOnly(exit.cause)).toBe(true);
@@ -70,37 +72,7 @@ describe("message dispatch retries", () => {
           }
         }
         expect(test.attempts).toHaveLength(1);
-        expect(test.decodes()).toBe(1);
-      }),
-    );
-  }
-
-  for (const failures of [0, 3, 4]) {
-    it.effect(`retains schedule metadata and backoff with ${failures} failures`, () =>
-      Effect.gen(function* () {
-        const test = fixture(failures);
-        const outer = { ...Schedule.CurrentMetadata.defaultValue(), attempt: 99 };
-        const fiber = yield* test.run.pipe(
-          Effect.provideService(Schedule.CurrentMetadata, outer),
-          Effect.forkChild({ startImmediately: true }),
-        );
-        yield* TestClock.adjust("1 millis");
-        expect(test.attempts).toHaveLength(1);
-        expect(test.attempts[0]).toBe(Schedule.CurrentMetadata.defaultValue());
-        yield* TestClock.adjust("2 seconds");
-        const result = yield* Fiber.join(fiber).pipe(Effect.result);
-        if (failures === 4) {
-          expect(result).toMatchObject({ _tag: "Failure", failure: test.failure });
-        } else {
-          expect(result._tag).toBe("Success");
-        }
-        expect(test.attempts.map((metadata) => metadata.attempt)).toEqual(
-          failures === 0 ? [0] : [0, 1, 2, 3],
-        );
-        for (const metadata of test.attempts.slice(1)) {
-          expect(metadata.input).toBe(test.failure);
-          expect(metadata.duration).toBeDefined();
-        }
+        expect(test.attempts[0]).toBe(outer);
         expect(test.decodes()).toBe(1);
       }),
     );

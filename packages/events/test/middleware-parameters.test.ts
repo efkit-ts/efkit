@@ -3,10 +3,14 @@ import { Module, UseModule } from "@effex/core";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import { EventBus, EventModule, Middleware, On, OnStage, UseMiddleware } from "../src/index.js";
-import type { EventContext } from "../src/index.js";
+import type { EventContext, EventLifecycle } from "../src/index.js";
 
 describe("middleware attachment parameters", () => {
   it("keeps different handler parameters isolated across concurrent dispatches on one instance", async () => {
+    const Lifecycle = {
+      before: ["validate"],
+      after: ["response"],
+    } as const satisfies EventLifecycle;
     let instances = 0;
     const Label = Symbol("label");
     const calls: string[] = [];
@@ -15,14 +19,14 @@ describe("middleware attachment parameters", () => {
     }
     @Middleware()
     class Base {
-      @OnStage("validate")
+      @OnStage(Lifecycle, "validate")
       before(context: EventContext, options: Options) {
         return Effect.gen(function* () {
           yield* Effect.yieldNow;
           context.store.set(Label, options.label);
         });
       }
-      @OnStage("response")
+      @OnStage(Lifecycle, "response")
       after(context: EventContext, options: Options) {
         calls.push(`${options.label}:${String(context.result)}`);
       }
@@ -53,7 +57,7 @@ describe("middleware attachment parameters", () => {
     @Module()
     @UseModule(EventModule, {
       handlers: [FirstHandler, SecondHandler],
-      lifecycle: { before: ["validate"], after: ["response"] },
+      lifecycle: Lifecycle,
     })
     class Root {}
     const app = await bootstrap(Root);
@@ -79,17 +83,18 @@ describe("middleware attachment parameters", () => {
   });
 
   it("passes independent global and module parameters while preserving before/after scope order", async () => {
+    const Lifecycle = { before: ["before"], after: ["after"] } as const satisfies EventLifecycle;
     const calls: string[] = [];
     interface Options {
       readonly label: string;
     }
     @Middleware()
     class Global {
-      @OnStage("before")
+      @OnStage(Lifecycle, "before")
       before(_context: EventContext, options: Options) {
         calls.push(`${options.label}:before`);
       }
-      @OnStage("after")
+      @OnStage(Lifecycle, "after")
       after(_context: EventContext, options: Options) {
         calls.push(`${options.label}:after`);
       }
@@ -111,7 +116,7 @@ describe("middleware attachment parameters", () => {
     @UseMiddleware(Local, { label: "module" })
     @UseModule(EventModule, {
       handlers: [Handler],
-      lifecycle: { before: ["before"], after: ["after"] },
+      lifecycle: Lifecycle,
     })
     class Feature {}
     @Module()
@@ -137,9 +142,10 @@ describe("middleware attachment parameters", () => {
   });
 
   it("preserves the original single-argument invocation of parameterless middleware", async () => {
+    const Lifecycle = { before: ["before"], after: [] } as const satisfies EventLifecycle;
     @Middleware()
     class Observe {
-      @OnStage("before")
+      @OnStage(Lifecycle, "before")
       before(_context: EventContext) {
         expect(arguments).toHaveLength(1);
       }
@@ -153,7 +159,7 @@ describe("middleware attachment parameters", () => {
     @Module()
     @UseModule(EventModule, {
       handlers: [Handler],
-      lifecycle: { before: ["before"], after: [] },
+      lifecycle: Lifecycle,
     })
     class Root {}
     const app = await bootstrap(Root);

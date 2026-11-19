@@ -38,13 +38,23 @@ are passed to KafkaJS; headers may contain strings, bytes or arrays of these.
 `partition`, `offset`, `timestamp`, `key`, `headers`, and a `heartbeat` Effect.
 Long-running handlers should heartbeat as needed for their Kafka session.
 
-Automatic offset commits are disabled. After successful processing the adapter
-commits the next offset for that partition. Decode failure, exhausted retries,
+Automatic offset commits are disabled. Only after the complete outer delivery
+event and nested message event succeed, including both scopes' finalizers, the
+adapter commits the next offset for that partition. Commit is protected
+adapter-owned work, never a user-editable lifecycle stage. Decode or dispatch failure,
 commit failure, interruption and shutdown stop processing without committing
 the failed record. Earlier successful records can already be committed.
 Delivery is at least once, not exactly once: a crash after a handler succeeds
 but before its offset is committed can result in redelivery. Handlers should
 be idempotent. There is no automatic dead-letter topic or transaction.
+
+An offset-commit failure is reported once to the module that registered the
+consumer (`source: "messaging"`, `step: "message.commit"`) and still fails both
+the delivery and the consumer lifetime. The commit is timed within the same
+record as dispatch. There is no automatic delivery retry: decode, dispatch,
+outer cleanup and commit are not replayed. Kafka does not report an
+already failed dispatch again or commit its offset. An error handler failure
+does not recursively dispatch another error.
 
 KafkaJS 2.2.4 emitted a `TimeoutNegativeWarning` during local testing with
 Node.js 24 and Kafka 4.1.1. Its request queue schedules a negative timeout
