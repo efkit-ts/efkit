@@ -91,6 +91,37 @@ compare different workloads as if one were a faster implementation of another.
 pnpm --filter @effex/benchmark compare:nestjs
 ```
 
+### HTTP POST with and without validation
+
+```sh
+pnpm benchmark packages/benchmark/bench/http-validation.bench.ts
+```
+
+All six configurations echo the path parameters, query parameters and parsed
+JSON body from `POST /orders/42?view=brief` with `{"name":"Ada","count":2}`.
+With validation off they still extract and return all three inputs. With it on,
+Effex uses `@Payload` with Effect Schema; NestJS uses `ValidationPipe`
+(`transform: true`, `whitelist: true`) with `class-validator` 0.14.2 and
+`class-transformer` 0.5.1. Both require a digits-only path ID, a `brief` or
+`full` query view, a nonempty string name and an integer count from 1 to 100.
+Setup checks a valid echo and five invalid inputs per configuration: the invalid
+inputs must return 400 with validation on and 200 with it off. Only successful
+requests are timed.
+
+Node 24.17.0, loopback keep-alive, one outstanding request, timing logs off.
+Values are end-to-end means (µs), weighting each of 18 rotated rounds equally
+across three fresh runs; 842,792 measured requests in total, warmup excluded.
+
+| Stack            | Validation off | Validation on | Added latency |
+| ---------------- | -------------: | ------------: | ------------: |
+| Effex / uWS      |           72.0 |          76.0 |          +4.0 |
+| NestJS / Fastify |           53.9 |          62.6 |          +8.7 |
+| NestJS / Express |           59.0 |          67.2 |          +8.2 |
+
+Validation added less latency on Effex in these runs, but NestJS was faster
+end to end in both modes. The differences include each framework's validation
+pipeline and DTO handling, not just validator CPU time.
+
 ### Bodyless GET: routing versus event dispatch
 
 The `GET text stack controls` benchmark includes bare uWS, Effect `HttpServer`,
@@ -126,6 +157,52 @@ their context handling account for part, not all, of the dispatch cost. This
 changes observable tracing and is **not** a production optimization. Increasing
 Effect context overlay depth from its default to 24 did not improve decorated
 GET CPU in the tested configuration; neither experiment changes runtime defaults.
+
+“Decorated” describes how the route was registered, not work done per request.
+Both frameworks bind handlers at startup. To locate the difference, a separate
+diagnostic placed monotonic timestamps in their already-matched route callbacks
+on 3,000 warmed `GET /health` requests per stack. Median elapsed time from route
+entry to the user method was **7.88 µs on Effex versus 0.29 µs on Nest/Fastify**.
+From the captured result to returning it for the HTTP response, the medians
+were **1.58 versus 1.75 µs**. These instrumented intervals exclude routing and
+socket I/O and are not additive to the round-trip means above.
+
+On this static Nest controller, no guard, pipe or interceptor runs, and the
+empty interceptor list calls the bound method without creating an RxJS chain.
+Effex enters dispatch, lifecycle and handler-stage spans and a fresh event
+scope before invoking the bound method. On the Effex side, the intervals for
+entering dispatch, entering the scoped lifecycle, and reaching the hook from
+the prepared context were respectively 2.13, 2.42 and 2.13 µs. Creating the
+UUID/timestamp metadata and adding the pending entry was 0.50 µs. These are
+intervals around groups of operations, not isolated costs of individual spans.
+
+The orders POST corroborated this with timing logs off. In nine rotated rounds
+(16,200 requests per configuration, client on a worker), manual Effex JSON echo
+used **29.36 µs** of server CPU versus **36.61 µs** through the event bus with
+the same routing, body read, JSON parse and response. For the decorated route,
+using the parsed object instead of reading text and echoing the known fixture
+added **0.75 µs**, and enabling path/query/body validation added **3.36 µs**.
+These are control differences for this small payload, not general parser costs.
+
+### Handler-only lifecycle fast path
+
+When exactly one stage has hooks, Effex can run that compiled stage without
+walking the surrounding empty stages. It checks the current fiber on each run:
+debug logging or an enabled custom tracer still sees the complete stage
+sequence. The populated stage keeps its span, invocation scope and cleanup.
+
+On `GET /health`, matched-route-to-handler medians fell from 5.88 to 5.52 µs
+and from 5.96 to 5.61 µs in two fresh processes. The candidate reached the
+handler sooner in all 20 paired rounds (70,000 measured GETs per version).
+Separate runs without timing probes put server CPU at 27.65 → 27.44,
+27.60 → 26.88 and 28.02 → 27.29 µs/request (105,000 GETs per version).
+Middleware GET and validated POST controls showed no consistent change.
+Round-trip GET latency did not improve consistently either; the demonstrated
+gain is in dispatch, not a whole-stack speedup.
+
+The `compiled lifecycle / handler only / three empty HTTP stages` case in
+`pnpm benchmark packages/benchmark/bench/lifecycle.bench.ts` exercises this
+shape without the network.
 
 For the same HTTP handlers and middleware with NestJS/Express instead of
 NestJS/Fastify, run `pnpm --filter @effex/benchmark compare:express`. It adds a

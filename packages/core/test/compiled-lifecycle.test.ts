@@ -129,6 +129,38 @@ describe("fused lifecycle execution", () => {
     ]);
   });
 
+  it("keeps the handle span and releases its scope on the unobserved handler-only path", async () => {
+    const failure = new Error("handler failed");
+    const releases: string[] = [];
+    const execute = createModuleRuntime().lifecycle.compile<LifecycleContext>({
+      name: "handler-only",
+      stages: [
+        { name: "before", hooks: [] },
+        {
+          name: "handle",
+          captureResult: true,
+          hooks: [
+            () =>
+              Effect.gen(function* () {
+                const span = yield* Effect.currentSpan;
+                expect(span.name).toBe("effex.lifecycle.stage");
+                yield* Effect.addFinalizer(() =>
+                  Effect.gen(function* () {
+                    releases.push((yield* CurrentLifecycle).stage);
+                  }),
+                );
+                return yield* Effect.fail(failure);
+              }),
+          ],
+        },
+        { name: "after", hooks: [] },
+      ],
+    });
+    const program = execute((store) => ({ store, result: undefined }));
+    await expect(Effect.runPromise(program)).rejects.toBe(failure);
+    expect(releases).toEqual(["handle"]);
+  });
+
   it.each([1, 3])("enters one combined context per stage with %s stages", async (count) => {
     const runner = createModuleRuntime().lifecycle;
     const execute = runner.compile<LifecycleContext>({

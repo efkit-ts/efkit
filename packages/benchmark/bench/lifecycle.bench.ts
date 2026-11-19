@@ -28,6 +28,12 @@ const cases = [
   { name: "prepared trace / synchronous value", run: () => run(traced) },
   { name: "three nested prepared traces / synchronous value", run: () => run(triple) },
   lifecycle("compiled lifecycle / one stage / captured value", [capture]),
+  lifecycle("compiled lifecycle / handler only / three empty HTTP stages", [
+    { name: "validate", hooks: [] },
+    { name: "guard", hooks: [] },
+    capture,
+    { name: "response", hooks: [] },
+  ]),
   lifecycle("compiled lifecycle / three stages / four value hooks", [
     { name: "before", hooks: [() => 1, () => 2] },
     capture,

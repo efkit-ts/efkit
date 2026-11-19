@@ -3,7 +3,7 @@ import { LifecycleStore } from "../services/lifecycle-store.js";
 import { prepareTrace } from "../tracing/prepare.js";
 import { invoke } from "./invoke.js";
 import { prepareStage } from "./prepare-stage.js";
-import { prepareEmptyStage } from "./prepare-empty-stage.js";
+import { observesEmptyStages } from "./observes-empty-stages.js";
 import { prepareTiming } from "./prepare-timing.js";
 import { traceTimingEnabled } from "../configuration/trace-timing-enabled.js";
 import type {
@@ -63,38 +63,55 @@ function compileHook<C extends LifecycleContext>(
     : (context) => timing(call(() => hook(context)));
 }
 
+function compileStage<C extends LifecycleContext>(
+  name: string,
+  stage: LifecycleStage<C>,
+  callbacks: LifecycleStage<C>["hooks"],
+): Step<C> {
+  const run = prepareStage(name, stage.name);
+  if (!callbacks.length) {
+    const observed = run(Effect.void);
+    const empty = Effect.withFiber((fiber) =>
+      observesEmptyStages(fiber.cache) ? observed : Effect.void,
+    );
+    return () => empty;
+  }
+  const hooks = sequence(
+    callbacks.map((hook, index) =>
+      compileHook(
+        hook,
+        stage.captureResult === true,
+        stage.hookNames?.[index] ?? (hook.name || `hook[${index + 1}]`),
+        index,
+      ),
+    ),
+  );
+  return (context) => run(hooks(context));
+}
+
 export function compileLifecycle<C extends LifecycleContext>(
   definition: Pick<LifecycleDefinition<C>, "name" | "stages">,
 ): LifecycleExecution<C> {
-  const execute = sequence(
-    definition.stages.map((stage): Step<C> => {
-      const callbacks = stage.hooks;
-      if (callbacks.length === 0) {
-        const empty = prepareEmptyStage(definition.name, stage.name);
-        return () => empty;
-      }
-      const run = prepareStage(definition.name, stage.name);
-      const hooks = sequence(
-        callbacks.map((hook, index) =>
-          compileHook(
-            hook,
-            stage.captureResult === true,
-            stage.hookNames?.[index] ?? (hook.name || `hook[${index + 1}]`),
-            index,
-          ),
-        ),
-      );
-      return (context) => run(hooks(context));
-    }),
-  );
+  const populated: Step<C>[] = [];
+  const steps = definition.stages.map((stage) => {
+    const callbacks = stage.hooks;
+    const step = compileStage(definition.name, stage, callbacks);
+    if (callbacks.length) {
+      populated.push(step);
+    }
+    return step;
+  });
+  const execute = sequence(steps);
+  const onlyStage = steps.length > 1 && populated.length === 1 ? populated[0] : undefined;
   const trace = prepareTrace("effex.lifecycle", () => Context.empty());
   const Store = LifecycleStore;
   return (createContext) =>
     trace(
       Effect.scoped(
-        Effect.suspend(() => {
+        Effect.withFiber((fiber) => {
           const context = createContext(new Store());
-          return Effect.map(execute(context), () => context.result);
+          const run = onlyStage && !observesEmptyStages(fiber.cache) ? onlyStage : execute;
+          return Effect.map(run(context), () => context.result);
         }),
       ),
     );
