@@ -1,0 +1,75 @@
+# @effex/cli
+
+Declare commands as Effex event handlers. Effect CLI parses arguments and
+generates `--help`; the selected handler runs with Effex DI, middleware and
+scoped cleanup. The host supplies the invocation and platform services.
+On Node.js, `NodeServices.layer` includes Effect's `Terminal` for interactive
+input and output.
+
+```ts
+import { NodeRuntime, NodeServices } from "@effect/platform-node";
+import { createApplication } from "@effex/app";
+import { CliInvocation, On, Payload, UseCli } from "@effex/cli";
+import { Module } from "@effex/core";
+import { Effect, Schema, Terminal } from "effect";
+import type { CommandContext, CommandPayload } from "@effex/cli";
+
+const name = Schema.NonEmptyString;
+const fields = { user: { name } };
+
+@On({ command: "cmd", doc: "Greet a user." })
+@Payload(fields)
+class CmdCommandHandler {
+  handle(ctx: CommandContext<CommandPayload<typeof fields>>) {
+    return Effect.flatMap(Terminal.Terminal, (terminal) =>
+      terminal.display(`Hello, ${ctx.payload.user.name}!\n`),
+    );
+  }
+}
+
+@Module()
+@UseCli({ handlers: [CmdCommandHandler] })
+class AppModule {}
+
+NodeRuntime.runMain(
+  createApplication(AppModule).pipe(
+    Effect.provideService(CliInvocation, {
+      name: "example",
+      version: "1.0.0",
+      args: process.argv.slice(2),
+    }),
+    Effect.provide(NodeServices.layer),
+  ),
+);
+```
+
+```sh
+node dist/cli.js cmd --user.name="Ada"
+```
+
+Keys become flag names: `@Payload({ name })` declares `--name`,
+and `@Payload({ user: { name } })` declares `--user.name`. Nested plain objects
+group flags; schema leaves decode and validate their text values. The first
+version supports required flags with single text values. Omit `@Payload` for a
+command with no flags. Unknown flags and missing required flags fail before
+dispatch. Invalid values fail in the selected command's `validate` stage.
+
+The [command lifecycle](../../docs/request-lifecycles.md#cli-one-lifecycle-per-command)
+starts with `@OnStage(CliInvocationLifecycle, "command")`, which runs before
+Effect CLI selects a command. Use global middleware for app-wide hooks, or
+`@UseCli({ handlers: [] })` to attach root-local hooks when commands live in
+feature modules. The selected command runs its own `CommandLifecycle`:
+`validate` → `handle` → `result`.
+
+Register `@OnError()` handlers with `@UseCli({ handlers, errorHandlers })`.
+Usage errors before the command event go to the root module; schema validation,
+handler and result failures go to the command's owner. Successful `--help`
+does not dispatch an error. Error handlers report failures without swallowing them.
+
+Interactive prompts and the work between them belong in the handler. A handler's
+return value is not printed automatically; use Effect's `Console` or `Terminal`
+for output. Keep listeners out of the CLI module graph so the application can
+exit when the command finishes.
+
+See the [gRPC example](../../examples/grpc/README.md) for a runnable command
+that exports a server contract without starting the server.

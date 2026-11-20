@@ -12,6 +12,7 @@ export function appArchitecture(overrides = {}) {
       allow: [
         "app.ts",
         "main.ts",
+        "cli.ts",
         "contracts/**",
         "config/**",
         "lib/**",

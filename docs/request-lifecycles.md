@@ -9,6 +9,9 @@ There is no second HTTP/message execution engine.
 | --------------- | ------------------- | ----------------------------- | ---------- |
 | HTTP Request    | `request`, `parse`  | Route through the HTTP router | `response` |
 | HTTP Route      | `guard`, `validate` | Application route handler     | `result`   |
+| gRPC Call       | `guard`, `validate` | Application RPC handler       | `result`   |
+| CLI Invocation  | `command`           | Effect CLI selects a command  | —          |
+| CLI Command     | `validate`          | Application command handler   | `result`   |
 | Broker delivery | `parse`             | Message dispatch              | —          |
 | WebSocket frame | `parse`             | Message dispatch              | `return`   |
 | Message         | `validate`          | Application message handler   | `result`   |
@@ -81,6 +84,36 @@ non-bypassable even if hooks are reordered.
 Manual/static routes need not dispatch an application Route event, but still pass
 through the request/transport boundary. A deliberately returned 404 is a controlled
 response, not an error event. A real missing route is eligible for `OnHttpError(404)`.
+
+## gRPC: one lifecycle per call
+
+[`UseGrpc`](../packages/grpc/README.md) registers unary handlers through `EventModule`.
+`grpc-js` selects the method before Effex runs `GrpcLifecycle`.
+`guard` hooks can use `context.request.metadata` before `@Payload` decodes the
+protobuf message in `validate`. `result` hooks can transform the handler's reply
+before the call scope closes.
+
+Module-local hooks apply only to methods owned by that module. Use global
+middleware for app-wide guards and result hooks, including for methods in
+imported modules. Unknown RPC paths never enter the lifecycle.
+
+Reply encoding and the native gRPC write run after the call scope closes.
+Client cancellation interrupts scoped execution rather than reporting an
+application error.
+
+## CLI: one lifecycle per command
+
+[`UseCli`](../packages/cli/README.md) registers commands through `EventModule`.
+`CliInvocationLifecycle` runs `command` before handing `argv` to Effect CLI.
+Root-local and global hooks can run even for `--help` or invalid arguments.
+Effect CLI selects the command and parses flags; the child `CommandLifecycle`
+decodes the typed payload in `validate`, runs the handler, then `result`.
+Interactive steps belong in the handler. There is no outer after stage.
+
+Once processing scopes close, invocation and parser failures go to the root
+error handler, and failures inside the child event go to the command's owner.
+The original failure still propagates. Successful help and ordinary cancellation
+are not error events.
 
 ## WebSocket: frame → Message
 

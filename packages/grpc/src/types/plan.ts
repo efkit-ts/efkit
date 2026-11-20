@@ -1,0 +1,22 @@
+import type { ModuleClass } from "@effex/core/contracts";
+import type { Type } from "protobufjs";
+import type { GrpcMethod, GrpcProtoFile } from "./grpc.js";
+import type { GrpcMessage } from "./message.js";
+
+export interface GrpcBinding {
+  readonly method: GrpcMethod;
+  readonly event: symbol;
+  readonly owner: ModuleClass;
+  readonly request: GrpcMessage;
+  readonly response: GrpcMessage;
+}
+
+export interface GrpcRpc extends GrpcBinding {
+  readonly decode: (bytes: Uint8Array) => Readonly<Record<string, unknown>>;
+  readonly output: Type;
+}
+
+export interface GrpcPlan {
+  readonly protoFiles: readonly GrpcProtoFile[];
+  readonly services: ReadonlyMap<string, readonly GrpcRpc[]>;
+}

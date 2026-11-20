@@ -1,0 +1,279 @@
+import { mkdtemp, rmdir } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Client, Metadata, ServerCredentials, credentials, status } from "@grpc/grpc-js";
+import { createModuleApplication } from "@effex/app";
+import { Module, UseModule } from "@effex/core";
+import { Middleware, OnStage, UseMiddleware } from "@effex/events";
+import {
+  GrpcLifecycle,
+  GrpcModule,
+  GrpcServer,
+  On,
+  Payload,
+  Response,
+  UseGrpc,
+  defineMessage,
+} from "@effex/grpc";
+import { Deferred, Effect } from "effect";
+import { parse } from "protobufjs";
+import { describe, expect, it } from "vitest";
+import type { ClientUnaryCall, CallOptions, ServiceError } from "@grpc/grpc-js";
+import type { GrpcEventContext, GrpcEventHandler, GrpcRequestContext } from "@effex/grpc";
+
+const Request = defineMessage({
+  name: "SayRequest",
+  fields: {
+    user_name: { number: 1, type: "string" },
+    scores: { number: 2, type: "uint32", repeated: true },
+  },
+});
+const Reply = defineMessage({
+  name: "SayReply",
+  fields: { greeting: { number: 1, type: "string" } },
+});
+const Say = { service: "demo.v1.Greeter", rpc: "Say", doc: "Say hello." } as const;
+const path = "/demo.v1.Greeter/Say";
+
+function invoke(
+  client: Client,
+  payload: Buffer,
+  metadata = new Metadata(),
+  rpcPath = path,
+): { result: Promise<Buffer>; cancel: () => void } {
+  let call: ClientUnaryCall;
+  const result = new Promise<Buffer>((resolve, reject) => {
+    const options: CallOptions = { deadline: Date.now() + 3000 };
+    call = client.makeUnaryRequest(
+      rpcPath,
+      (bytes: Buffer) => bytes,
+      (bytes) => bytes,
+      payload,
+      metadata,
+      options,
+      (error: ServiceError | null, reply?: Buffer) => (error ? reject(error) : resolve(reply!)),
+    );
+  });
+  return { result, cancel: () => call.cancel() };
+}
+
+async function serveWithClient(
+  root: Parameters<typeof GrpcModule.getProtoFiles>[0],
+  run: (client: Client) => Promise<void>,
+) {
+  const directory = await mkdtemp(join(tmpdir(), "effex-grpc-"));
+  const address = `unix:${join(directory, "server.sock")}`;
+  try {
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          yield* createModuleApplication(root);
+          const client = yield* Effect.acquireRelease(
+            Effect.sync(() => new Client(address, credentials.createInsecure())),
+            (native) => Effect.sync(() => native.close()),
+          );
+          yield* Effect.promise(() => run(client));
+        }),
+      ).pipe(
+        Effect.provide(
+          GrpcServer.layer({ address, credentials: ServerCredentials.createInsecure() }),
+        ),
+      ),
+    );
+  } finally {
+    await rmdir(directory);
+  }
+}
+
+describe("@effex/grpc", () => {
+  it("runs one lifecycle for the selected method and guards before decoding", async () => {
+    const stages: string[] = [];
+    @Middleware()
+    class RootStages {
+      @OnStage(GrpcLifecycle, "guard")
+      guard(context: GrpcRequestContext) {
+        expect(context.request.metadata.get("prefix")).toEqual(["Hi"]);
+        stages.push("global guard");
+      }
+
+      @OnStage(GrpcLifecycle, "result")
+      result(context: GrpcRequestContext) {
+        stages.push("global result");
+        if (context.request.metadata.get("invalid-response").length) {
+          context.result = {};
+        }
+      }
+    }
+
+    @Middleware()
+    class FeatureStages {
+      @OnStage(GrpcLifecycle, "guard")
+      guard(context: GrpcRequestContext) {
+        expect(context.payload).toBeUndefined();
+        stages.push("guard");
+      }
+
+      @OnStage(GrpcLifecycle, "result")
+      result(context: GrpcEventContext<typeof Request>) {
+        stages.push("result");
+        context.result = { greeting: `${(context.result as { greeting: string }).greeting}!` };
+      }
+    }
+
+    @On(Say)
+    @Payload(Request)
+    @Response(Reply)
+    class Greeter implements GrpcEventHandler<typeof Request, typeof Reply> {
+      handle(context: GrpcEventContext<typeof Request>) {
+        stages.push("handle");
+        expect(context.parent).toBeUndefined();
+        const { metadata, data } = context.payload;
+        const reply = {
+          greeting: `${String(metadata.get("prefix")[0])} ${data.user_name} (${data.scores.length})`,
+        };
+        return Effect.acquireRelease(Effect.succeed(reply), () =>
+          Effect.sync(() => {
+            stages.push("cleanup");
+          }),
+        );
+      }
+    }
+
+    @Module()
+    @UseGrpc({ handlers: [Greeter] })
+    @UseMiddleware(FeatureStages)
+    class Feature {}
+
+    @Module()
+    @UseModule(Feature)
+    @UseMiddleware(RootStages, { scope: "global" })
+    class Root {}
+
+    const files = GrpcModule.getProtoFiles(Root);
+    expect(files.map(({ name }) => name)).toEqual(["demo.v1.proto"]);
+    expect(files[0]!.content).toContain("// Say hello.");
+    const schema = parse(files[0]!.content).root;
+    const method = schema.resolveAll().lookupService(Say.service).methods.Say!;
+    const input = method.resolvedRequestType!;
+    const output = method.resolvedResponseType!;
+    const request = Buffer.from(input.encode({ userName: "Ada" }).finish());
+    const metadata = new Metadata();
+    metadata.add("prefix", "Hi");
+    await serveWithClient(Root, async (client) => {
+      const response = await invoke(client, request, metadata).result;
+      expect(output.toObject(output.decode(response))).toEqual({ greeting: "Hi Ada (0)!" });
+      expect(stages).toEqual([
+        "global guard",
+        "guard",
+        "handle",
+        "result",
+        "global result",
+        "cleanup",
+      ]);
+      stages.length = 0;
+      await expect(
+        invoke(client, request, metadata, "/demo.v1.Greeter/Missing").result,
+      ).rejects.toMatchObject({ code: status.UNIMPLEMENTED });
+      expect(stages).toEqual([]);
+      await expect(
+        invoke(client, Buffer.from([0x0a, 0x05]), metadata).result,
+      ).rejects.toMatchObject({ code: status.INVALID_ARGUMENT });
+      expect(stages).toEqual(["global guard", "guard"]);
+      metadata.add("invalid-response", "yes");
+      await expect(invoke(client, request, metadata).result).rejects.toMatchObject({
+        code: status.INTERNAL,
+        details: "gRPC request failed",
+      });
+    });
+  });
+
+  it("interrupts a cancelled RPC and releases its method scope", async () => {
+    const entered = Deferred.makeUnsafe<void>();
+    const released = Deferred.makeUnsafe<void>();
+    @On(Say)
+    @Payload(Request)
+    @Response(Reply)
+    class Greeter {
+      handle() {
+        return Effect.acquireRelease(Deferred.succeed(entered, undefined), () =>
+          Deferred.succeed(released, undefined),
+        ).pipe(Effect.andThen(Effect.never));
+      }
+    }
+    @Module()
+    @UseGrpc({ handlers: [Greeter] })
+    class Root {}
+    await serveWithClient(Root, async (client) => {
+      const { result, cancel } = invoke(client, Buffer.alloc(0));
+      const cancelled = expect(result).rejects.toMatchObject({ code: status.CANCELLED });
+      await Effect.runPromise(Deferred.await(entered).pipe(Effect.timeout("2 seconds")));
+      cancel();
+      await cancelled;
+      await Effect.runPromise(Deferred.await(released).pipe(Effect.timeout("2 seconds")));
+    });
+  });
+
+  it("rejects missing declarations and duplicate RPCs before binding", () => {
+    @On(Say)
+    @Payload(Request)
+    class MissingResponse {
+      handle() {}
+    }
+    @Module()
+    @UseGrpc({ handlers: [MissingResponse] })
+    class Incomplete {}
+    expect(() => GrpcModule.getProtoFiles(Incomplete)).toThrow("@On, @Payload and @Response");
+
+    @On(Say)
+    @Payload(Request)
+    @Response(Reply)
+    class First {
+      handle() {
+        return { greeting: "first" };
+      }
+    }
+    @On(Say)
+    @Payload(Request)
+    @Response(Reply)
+    class Second {
+      handle() {
+        return { greeting: "second" };
+      }
+    }
+    @Module()
+    @UseGrpc({ handlers: [First, Second] })
+    class Duplicate {}
+    expect(() => GrpcModule.getProtoFiles(Duplicate)).toThrow(`Multiple gRPC handlers for ${path}`);
+  });
+
+  it("rejects streaming declarations and duplicate field numbers", () => {
+    // @ts-expect-error Streaming is not part of the public decorator API.
+    expect(() => On({ ...Say, unary: false })).toThrow("Invalid unary gRPC method");
+    expect(() =>
+      defineMessage({
+        name: "DuplicateFields",
+        fields: { first: { number: 1, type: "string" }, second: { number: 1, type: "bool" } },
+      }),
+    ).toThrow("duplicate protobuf field number 1");
+  });
+});
+
+// Checked by the same TypeScript diagnostics used in the editor.
+function invalidDecorators() {
+  // @ts-expect-error The handler must be able to consume Request, not Reply.
+  @Payload(Request)
+  class WrongInput {
+    handle(context: GrpcEventContext<typeof Reply>) {
+      return context.payload.data;
+    }
+  }
+  // @ts-expect-error Reply declares greeting as a string.
+  @Response(Reply)
+  class WrongOutput {
+    handle() {
+      return { greeting: 42 };
+    }
+  }
+  return [WrongInput, WrongOutput];
+}
+void invalidDecorators;

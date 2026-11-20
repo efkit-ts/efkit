@@ -1,0 +1,106 @@
+# @effex/grpc
+
+Code-first unary gRPC for Node.js, using the same event machinery as
+[`@effex/http`](../http/README.md). Each RPC uses one Effex lifecycle after
+`grpc-js` selects the method. Add `@effex/grpc` and `@grpc/grpc-js` to the
+application. Each served handler requires `@On`, `@Payload` and `@Response`.
+
+See the [runnable gRPC greeter](../../examples/grpc/README.md) for a complete
+server, `.proto` export, and a `grpcurl` call.
+
+```ts
+import { Module } from "@effex/core";
+import { On, Payload, Response, UseGrpc, defineMessage } from "@effex/grpc";
+import type { GrpcEventContext, GrpcEventHandler, GrpcMethod } from "@effex/grpc";
+
+const SayHello = {
+  service: "greeter.v1.Greeter",
+  rpc: "SayHello",
+  doc: "Return a greeting.",
+} satisfies GrpcMethod;
+
+const HelloRequest = defineMessage({
+  name: "HelloRequest",
+  fields: { name: { number: 1, type: "string" } },
+});
+const HelloReply = defineMessage({
+  name: "HelloReply",
+  fields: { greeting: { number: 1, type: "string" } },
+});
+
+@On(SayHello)
+@Payload(HelloRequest)
+@Response(HelloReply)
+class SayHelloHandler implements GrpcEventHandler<typeof HelloRequest, typeof HelloReply> {
+  handle(context: GrpcEventContext<typeof HelloRequest>) {
+    const { data } = context.payload;
+    return { greeting: `Hello ${data.name}` };
+  }
+}
+
+@Module()
+@UseGrpc({ handlers: [SayHelloHandler] })
+export class AppModule {}
+```
+
+Provide the address and credentials explicitly at the entrypoint:
+
+```ts
+import { createApplication } from "@effex/app";
+import { GrpcServer } from "@effex/grpc";
+import { ServerCredentials } from "@grpc/grpc-js";
+import { Effect } from "effect";
+import { AppModule } from "./app.module.js";
+
+await Effect.runPromise(
+  createApplication(AppModule).pipe(
+    Effect.provide(
+      GrpcServer.layer({
+        address: "127.0.0.1:50051",
+        credentials: ServerCredentials.createInsecure(),
+      }),
+    ),
+  ),
+);
+```
+
+`service` can include a protobuf package; `rpc` is the case-sensitive wire
+name. `unary` defaults to `true`; streaming is not supported. The decorators
+check an explicitly typed handler's request context and response type in
+TypeScript, so VS Code displays mismatches without generating client code.
+Incomplete declarations and duplicate RPC paths fail during module composition.
+
+`GrpcLifecycle` runs `guard`, `validate`, the handler, then `result`.
+Effex decodes the wire request in `validate` and populates
+`context.payload` with `{ metadata, data }`. `metadata` is gRPC call
+metadata, not a protobuf field or Effex's `context.metadata`. Handling may be
+synchronous, asynchronous, or Effect-based. See the [request lifecycle
+guide](../../docs/request-lifecycles.md) for middleware scoping.
+
+## Export the contract
+
+```ts
+import { writeFile } from "node:fs/promises";
+import { GrpcModule } from "@effex/grpc";
+import { AppModule } from "./app.module.js";
+
+for (const { name, content } of GrpcModule.getProtoFiles(AppModule)) {
+  await writeFile(name, content);
+}
+```
+
+This composes the module graph without opening a listener. It emits one proto3
+file per protobuf package from the same registered methods the server uses.
+The files are for clients and tooling and are not needed at server startup.
+
+Message declarations support singular and repeated `bool`, `bytes`, `double`,
+`fixed32`, `float`, `int32`, `sfixed32`, `sint32`, `string`, and `uint32` fields.
+Use the protobuf field names in handlers. Missing request fields decode to
+protobuf defaults (an empty array for repeated fields). Return all declared
+response fields. Nested messages, enums, maps, presence and 64-bit fields
+are not supported in this version.
+
+The generated files describe the current server, not compatibility with older
+clients. Keep published service and RPC names and field numbers stable. Never
+reuse a removed field number; compare the exported files with the last published
+contract in CI (for example with `buf breaking`).

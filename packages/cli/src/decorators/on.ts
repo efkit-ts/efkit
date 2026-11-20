@@ -1,0 +1,19 @@
+import { metadata } from "@effex/core/extension";
+import { On as OnEvent } from "@effex/events";
+import { isCommandName } from "../commands/name.js";
+import { declarations } from "../metadata/declarations.js";
+import type { HandlerClass } from "@effex/events";
+import type { CommandModel } from "../types/command.js";
+
+export function On(model: CommandModel): (handler: HandlerClass) => void {
+  if (!isCommandName(model.command) || (model.doc !== undefined && typeof model.doc !== "string")) {
+    throw new TypeError("Invalid CLI command declaration");
+  }
+  const event = Symbol(`cli:${model.command}`);
+  const declare = OnEvent(event);
+  const binding = { model: Object.freeze({ ...model }), event };
+  return (target) => {
+    declare(target);
+    metadata.set(declarations.command, target, binding);
+  };
+}

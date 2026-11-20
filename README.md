@@ -20,6 +20,8 @@ owns process exit or starts a default server.
 | [`@effex/retry`](./packages/retry/README.md) | Named retry policies for Promise and Effect methods and standalone functions            |
 | `@effex/schema`                              | Native Effect models, JSON Schema extraction and OpenAPI operation/response metadata    |
 | `@effex/http`                                | Transport-independent HTTP module and class route decorators using event dispatch       |
+| [`@effex/grpc`](./packages/grpc/README.md)   | Code-first unary gRPC handlers and protobuf export                                      |
+| [`@effex/cli`](./packages/cli/README.md)     | Decorated commands with schema-backed flags and scoped event dispatch                   |
 | `@effex/ws`                                  | Native WebSocket connection handlers over Effect HTTP and sockets                       |
 | `@effex/messaging`                           | Transport-neutral messaging clients and EventModule dispatch                            |
 | `@effex/messaging-kafka`                     | KafkaJS producer and consumer adapter for messaging                                     |

@@ -6,6 +6,8 @@ stricter than the suffix-free library conventions in packages.
 ## Layout and naming
 
 - Use `src/app.ts` as the composition root.
+- Use `src/main.ts` for the primary entrypoint. A separate `src/cli.ts` may
+  consume the same composition root for commands that do not start the server.
 - Feature modules live in `src/modules/<name>/`. Keep module composition at the
   module root; use `domain/`, `application/`, `infrastructure/` and `presentation/`
   with code-kind folders inside each layer.

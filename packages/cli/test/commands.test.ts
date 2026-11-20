@@ -1,0 +1,204 @@
+import { NodeServices } from "@effect/platform-node";
+import { createApplication } from "@effex/app";
+import { CliInvocation, CommandLifecycle, On, Payload, UseCli } from "@effex/cli";
+import { Module, UseModule } from "@effex/core";
+import { Middleware, OnError, OnStage, UseMiddleware } from "@effex/events";
+import { Effect, Schema } from "effect";
+import { describe, expect, it } from "vitest";
+import { CliInvocationLifecycle } from "@effex/cli";
+import type {
+  CliInvocationContext,
+  CommandContext,
+  CommandModel,
+  CommandPayload,
+} from "@effex/cli";
+import type { ModuleClass } from "@effex/core/contracts";
+import type { EventErrorContext } from "@effex/events";
+
+function run(root: ModuleClass, args: readonly string[]) {
+  return Effect.runPromise(
+    createApplication(root, { config: { logger: { level: "None" } } }).pipe(
+      Effect.provideService(CliInvocation, { name: "test-cli", version: "1.0.0", args }),
+      Effect.provide(NodeServices.layer),
+    ),
+  );
+}
+
+const fields = { user: { name: Schema.NonEmptyString }, count: Schema.Int };
+type Payload = CommandPayload<typeof fields>;
+
+describe("@effex/cli", () => {
+  it("dispatches a named command with a decoded nested payload and closes its scope", async () => {
+    const calls: unknown[] = [];
+    const model = { command: "cmd", doc: "Run the command." } satisfies CommandModel;
+    let invocation: CliInvocationContext | undefined;
+
+    @Middleware()
+    class InvocationStages {
+      @OnStage(CliInvocationLifecycle, "command")
+      command(context: CliInvocationContext) {
+        invocation = context;
+        calls.push(context.input.args);
+        return Effect.addFinalizer(() =>
+          Effect.sync(() => {
+            calls.push("invocation closed");
+          }),
+        );
+      }
+    }
+
+    @Middleware()
+    class Stages {
+      @OnStage(CliInvocationLifecycle, "command")
+      unreachable() {
+        throw new Error("Feature-local hooks must not run on the root invocation");
+      }
+
+      @OnStage(CommandLifecycle, "validate")
+      validate(context: CommandContext<Payload>) {
+        expect(context.parent).toBe(invocation);
+        calls.push(context.payload.count);
+      }
+
+      @OnStage(CommandLifecycle, "result")
+      result(context: CommandContext) {
+        calls.push(context.result);
+      }
+    }
+
+    @On(model)
+    @Payload(fields)
+    class CommandHandler {
+      handle(context: CommandContext<Payload>) {
+        calls.push(context.input.command, context.payload);
+        return Effect.acquireRelease(Effect.succeed("done"), () =>
+          Effect.sync(() => {
+            calls.push("closed");
+          }),
+        );
+      }
+    }
+
+    @On({ command: "other" })
+    class OtherHandler {
+      handle() {
+        throw new Error("Unselected command ran");
+      }
+    }
+
+    @Module()
+    @UseCli({ handlers: [CommandHandler, OtherHandler] })
+    @UseMiddleware(Stages)
+    class Commands {}
+
+    @Module()
+    @UseModule(Commands)
+    @UseCli({ handlers: [] })
+    @UseMiddleware(InvocationStages)
+    class Root {}
+
+    const args = ["cmd", "--user.name=Ada Lovelace", "--count=2"];
+    await run(Root, args);
+    expect(calls).toEqual([
+      args,
+      2,
+      "cmd",
+      { user: { name: "Ada Lovelace" }, count: 2 },
+      "done",
+      "closed",
+      "invocation closed",
+    ]);
+  });
+
+  it("rejects a guard hook on a CLI command", () => {
+    // @ts-expect-error CLI commands do not expose a guard stage.
+    expect(() => OnStage(CommandLifecycle, "guard")).toThrow("Unknown middleware stage");
+  });
+
+  it.each([
+    ["cmd", "--name=Ada", "--count=1"],
+    ["cmd", "--user.name=Ada"],
+    ["cmd", "--user.name=", "--count=1"],
+    ["cmd", "--user.name=Ada", "--count=abc"],
+  ])("rejects malformed or undeclared flags before dispatch: %j %j %j", async (...args) => {
+    const calls: string[] = [];
+    @On({ command: "cmd" })
+    @Payload(fields)
+    class CommandHandler {
+      handle() {
+        calls.push("handle");
+      }
+    }
+
+    @Module()
+    @UseCli({ handlers: [CommandHandler] })
+    class Root {}
+
+    await expect(run(Root, args)).rejects.toMatchObject({ _tag: "ShowHelp" });
+    expect(calls).toEqual([]);
+  });
+
+  it("reports usage failures at the root and selected-command failures to their owner once", async () => {
+    const reports: unknown[] = [];
+    const failure = new Error("command failed");
+
+    @OnError()
+    class RootErrors {
+      handle(context: EventErrorContext) {
+        reports.push(["root", context.step, context.input]);
+      }
+    }
+
+    @OnError()
+    class FeatureErrors {
+      handle(context: EventErrorContext) {
+        reports.push(["feature", context.step, context.input]);
+      }
+    }
+
+    @On({ command: "cmd" })
+    @Payload({ count: Schema.Int })
+    class CommandHandler {
+      handle() {
+        throw failure;
+      }
+    }
+
+    @Module()
+    @UseCli({ handlers: [CommandHandler], errorHandlers: [FeatureErrors] })
+    class Feature {}
+
+    @Module()
+    @UseModule(Feature)
+    @UseCli({ handlers: [], errorHandlers: [RootErrors] })
+    class Root {}
+
+    await run(Root, ["--help"]);
+    expect(reports).toEqual([]);
+    await expect(run(Root, ["missing"])).rejects.toMatchObject({ _tag: "ShowHelp" });
+    await expect(run(Root, ["cmd", "--count=abc"])).rejects.toMatchObject({ _tag: "ShowHelp" });
+    await expect(run(Root, ["cmd", "--count=1"])).rejects.toBe(failure);
+    expect(reports).toEqual([
+      ["root", "cli.invocation", expect.objectContaining({ _tag: "ShowHelp" })],
+      ["feature", "cli.command", expect.objectContaining({ _tag: "ShowHelp" })],
+      ["feature", "cli.command", failure],
+    ]);
+  });
+
+  it("rejects duplicate command names during composition", async () => {
+    @On({ command: "cmd" })
+    class First {
+      handle() {}
+    }
+    @On({ command: "cmd" })
+    class Second {
+      handle() {}
+    }
+
+    @Module()
+    @UseCli({ handlers: [First, Second] })
+    class Root {}
+
+    await expect(run(Root, ["cmd"])).rejects.toThrow("Multiple CLI handlers for cmd");
+  });
+});

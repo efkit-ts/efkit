@@ -48,6 +48,14 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
     outDir: "packages/http/dist",
   },
   {
+    entry: { index: "packages/grpc/src/index.ts" },
+    outDir: "packages/grpc/dist",
+  },
+  {
+    entry: { index: "packages/cli/src/index.ts" },
+    outDir: "packages/cli/dist",
+  },
+  {
     entry: { index: "packages/ws/src/index.ts" },
     outDir: "packages/ws/dist",
   },

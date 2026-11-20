@@ -51,6 +51,14 @@ export default defineConfig({
         replacement: fileURLToPath(new URL("./packages/http/src/index.ts", import.meta.url)),
       },
       {
+        find: "@effex/grpc",
+        replacement: fileURLToPath(new URL("./packages/grpc/src/index.ts", import.meta.url)),
+      },
+      {
+        find: "@effex/cli",
+        replacement: fileURLToPath(new URL("./packages/cli/src/index.ts", import.meta.url)),
+      },
+      {
         find: "@effex/ws",
         replacement: fileURLToPath(new URL("./packages/ws/src/index.ts", import.meta.url)),
       },
