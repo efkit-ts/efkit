@@ -45,6 +45,12 @@ describe("@effex/cli", () => {
           }),
         );
       }
+
+      @OnStage(CliInvocationLifecycle, "out")
+      out(context: CliInvocationContext) {
+        expect(context).toBe(invocation);
+        calls.push(["out", context.result]);
+      }
     }
 
     @Middleware()
@@ -63,6 +69,7 @@ describe("@effex/cli", () => {
       @OnStage(CommandLifecycle, "result")
       result(context: CommandContext) {
         calls.push(context.result);
+        context.result = { status: "done" };
       }
     }
 
@@ -106,6 +113,7 @@ describe("@effex/cli", () => {
       { user: { name: "Ada Lovelace" }, count: 2 },
       "done",
       "closed",
+      ["out", { status: "done" }],
       "invocation closed",
     ]);
   });
@@ -138,9 +146,22 @@ describe("@effex/cli", () => {
     expect(calls).toEqual([]);
   });
 
-  it("reports usage failures at the root and selected-command failures to their owner once", async () => {
+  it("reports usage and output failures to the root and command failures to their owner", async () => {
     const reports: unknown[] = [];
+    const outputs: unknown[] = [];
     const failure = new Error("command failed");
+    const outputFailure = new Error("output failed");
+
+    @Middleware()
+    class Output {
+      @OnStage(CliInvocationLifecycle, "out")
+      out(context: CliInvocationContext) {
+        outputs.push(context.result);
+        if (context.result !== undefined) {
+          throw outputFailure;
+        }
+      }
+    }
 
     @OnError()
     class RootErrors {
@@ -159,8 +180,11 @@ describe("@effex/cli", () => {
     @On({ command: "cmd" })
     @Payload({ count: Schema.Int })
     class CommandHandler {
-      handle() {
-        throw failure;
+      handle(context: CommandContext<{ count: number }>) {
+        if (context.payload.count === 1) {
+          throw failure;
+        }
+        return context.payload.count;
       }
     }
 
@@ -171,6 +195,7 @@ describe("@effex/cli", () => {
     @Module()
     @UseModule(Feature)
     @UseCli({ handlers: [], errorHandlers: [RootErrors] })
+    @UseMiddleware(Output)
     class Root {}
 
     await run(Root, ["--help"]);
@@ -178,10 +203,13 @@ describe("@effex/cli", () => {
     await expect(run(Root, ["missing"])).rejects.toMatchObject({ _tag: "ShowHelp" });
     await expect(run(Root, ["cmd", "--count=abc"])).rejects.toMatchObject({ _tag: "ShowHelp" });
     await expect(run(Root, ["cmd", "--count=1"])).rejects.toBe(failure);
+    await expect(run(Root, ["cmd", "--count=0"])).rejects.toBe(outputFailure);
+    expect(outputs).toEqual([undefined, 0]);
     expect(reports).toEqual([
       ["root", "cli.invocation", expect.objectContaining({ _tag: "ShowHelp" })],
       ["feature", "cli.command", expect.objectContaining({ _tag: "ShowHelp" })],
       ["feature", "cli.command", failure],
+      ["root", "cli.invocation", outputFailure],
     ]);
   });
 

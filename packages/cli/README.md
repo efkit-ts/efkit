@@ -59,17 +59,21 @@ starts with `@OnStage(CliInvocationLifecycle, "command")`, which runs before
 Effect CLI selects a command. Use global middleware for app-wide hooks, or
 `@UseCli({ handlers: [] })` to attach root-local hooks when commands live in
 feature modules. The selected command runs its own `CommandLifecycle`:
-`validate` → `handle` → `result`.
+`validate` → `handle` → `result`. After the command scope closes, the outer
+`@OnStage(CliInvocationLifecycle, "out")` hook can read the command's final
+`context.result`, format it and write it to stdout. Successful `--help` also
+reaches `out`, but has no command result.
 
 Register `@OnError()` handlers with `@UseCli({ handlers, errorHandlers })`.
-Usage errors before the command event go to the root module; schema validation,
-handler and result failures go to the command's owner. Successful `--help`
-does not dispatch an error. Error handlers report failures without swallowing them.
+Usage errors before the command event and `out` failures go to the root
+module; schema validation, handler and result failures go to the command's
+owner. Successful `--help` does not dispatch an error. Error handlers
+report failures without swallowing them.
 
 Interactive prompts and the work between them belong in the handler. A handler's
-return value is not printed automatically; use Effect's `Console` or `Terminal`
-for output. Keep listeners out of the CLI module graph so the application can
-exit when the command finishes.
+return value is not printed automatically; opt in by writing from an `out`
+hook. Keep listeners out of the CLI module graph so the application can exit
+when the command finishes.
 
 See the [gRPC example](../../examples/grpc/README.md) for a runnable command
 that exports a server contract without starting the server.

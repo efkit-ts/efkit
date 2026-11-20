@@ -36,7 +36,7 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
     outDir: "packages/retry/dist",
   },
   {
-    entry: { index: "packages/events/src/index.ts" },
+    entry: { index: "packages/events/src/index.ts", chain: "packages/events/src/chain.ts" },
     outDir: "packages/events/dist",
   },
   {

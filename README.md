@@ -618,6 +618,45 @@ Effect Context is fiber-local, not automatically ambient in arbitrary JavaScript
 Promise continuations. Async application helpers receive the context or store
 explicitly. There is no AsyncLocalStorage bridge or global current-store fallback.
 
+## Event chains
+
+`createChainHandler` from `@effex/events/chain` creates an ordinary handler
+class from one or more step classes passed as separate arguments. The first step receives the
+event context; each subsequent step receives the previous step's resolved
+output. TypeScript checks that the first step accepts an event context and that
+every possible output fits the next step's input. You can also spread a typed
+tuple of steps. Register the steps as providers
+with `@UseLayer` and register only the resulting class as the event handler.
+
+```ts
+import { applyDecorators, Module, UseLayer } from "@effex/core";
+import { createChainHandler } from "@effex/events/chain";
+import { UseMiddleware } from "@effex/events";
+import { On, Payload, UseHttp } from "@effex/http";
+
+const Register = createChainHandler(CreateAccount, CreateOrganization, PrepareReply);
+const RegisterHandler =
+  applyDecorators(
+    On({ method: "POST", path: "/register" }),
+    Payload({ body: RegisterDto }),
+    UseMiddleware(RegistrationAudit),
+  )(Register) ?? Register;
+
+@Module()
+@UseLayer(CreateAccount)
+@UseLayer(CreateOrganization)
+@UseLayer(PrepareReply)
+@UseHttp({ handlers: [RegisterHandler] })
+class AccountsModule {}
+```
+
+In this example the first step reads the validated `context.payload.body`.
+The final step (or a route `result` hook) produces the HTTP response. The
+chain itself has no HTTP dependency. All steps run in the same event scope;
+a failure stops the chain without rolling back completed work. Decorators
+such as `On`, `Payload`, and `UseMiddleware` annotate the class in place, so
+use `?? Register` when calling `applyDecorators` as a function.
+
 ## Event middleware
 
 ```ts

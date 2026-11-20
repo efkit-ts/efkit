@@ -39,6 +39,10 @@ export default defineConfig({
         replacement: fileURLToPath(new URL("./packages/retry/src/index.ts", import.meta.url)),
       },
       {
+        find: "@effex/events/chain",
+        replacement: fileURLToPath(new URL("./packages/events/src/chain.ts", import.meta.url)),
+      },
+      {
         find: "@effex/events",
         replacement: fileURLToPath(new URL("./packages/events/src/index.ts", import.meta.url)),
       },

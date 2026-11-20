@@ -10,7 +10,7 @@ There is no second HTTP/message execution engine.
 | HTTP Request    | `request`, `parse`  | Route through the HTTP router | `response` |
 | HTTP Route      | `guard`, `validate` | Application route handler     | `result`   |
 | gRPC Call       | `guard`, `validate` | Application RPC handler       | `result`   |
-| CLI Invocation  | `command`           | Effect CLI selects a command  | —          |
+| CLI Invocation  | `command`           | Effect CLI selects a command  | `out`      |
 | CLI Command     | `validate`          | Application command handler   | `result`   |
 | Broker delivery | `parse`             | Message dispatch              | —          |
 | WebSocket frame | `parse`             | Message dispatch              | `return`   |
@@ -108,10 +108,14 @@ application error.
 Root-local and global hooks can run even for `--help` or invalid arguments.
 Effect CLI selects the command and parses flags; the child `CommandLifecycle`
 decodes the typed payload in `validate`, runs the handler, then `result`.
-Interactive steps belong in the handler. There is no outer after stage.
+After the child scope closes, the invocation's `out` hooks decide how to
+present the final command result. Returning a value does not print it
+automatically. Successful help has no command result; prompts and progress
+still belong in the handler.
 
-Once processing scopes close, invocation and parser failures go to the root
-error handler, and failures inside the child event go to the command's owner.
+Once processing scopes close, invocation failures (including parser and `out`
+failures) go to the root error handler, and failures inside the child event go
+to the command's owner.
 The original failure still propagates. Successful help and ordinary cancellation
 are not error events.
 

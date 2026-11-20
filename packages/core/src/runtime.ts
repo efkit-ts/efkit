@@ -4,7 +4,7 @@ export { snapshotConfig } from "./configuration/snapshot-config.js";
 export { moduleLayer } from "./runtime/module-layer.js";
 export { runLifecycle } from "./runtime/run-lifecycle.js";
 export { invoke } from "./runtime/invoke.js";
-export type { InvocationResult } from "./types/invocation.js";
+export type { InvocationResult, InvocationValue } from "./types/invocation.js";
 export { CurrentLifecycle } from "./services/current-lifecycle.js";
 export { ApplicationConfig } from "./services/application-config.js";
 export { ConfigService } from "./services/config-service.js";

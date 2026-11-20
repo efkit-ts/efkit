@@ -1,7 +1,7 @@
 import { createApplication, createModuleApplication } from "@effex/app";
 import { NodeServices } from "@effect/platform-node";
 import { bootstrap } from "@effex/app/host";
-import { createToken, Module, UseLayer, UseModule } from "@effex/core";
+import { applyDecorators, createToken, Module, UseLayer, UseModule } from "@effex/core";
 import { LifecycleStore } from "@effex/core/contracts";
 import { defineInjection } from "@effex/core/extension";
 import { Model, Operation, Response, schemaMetadata, toJsonSchema } from "@effex/schema";
@@ -14,6 +14,7 @@ import {
   OnStage,
   UseMiddleware,
 } from "@effex/events";
+import { createChainHandler } from "@effex/events/chain";
 import {
   ByteSize,
   Cause,
@@ -165,6 +166,57 @@ function json(response: HttpServerResponse.HttpServerResponse) {
 }
 
 describe("HTTP event handlers", () => {
+  it("uses a decorated event chain as an ordinary HTTP handler", async () => {
+    const input = { body: Schema.Struct({ name: Schema.String }) };
+
+    class CreateAccount {
+      handle(context: HttpPayloadContext<typeof input>) {
+        return { accountId: `account:${context.payload.body.name}` };
+      }
+    }
+
+    class PrepareReply {
+      handle(account: { accountId: string }) {
+        return HttpServerResponse.jsonUnsafe(account, { status: 201 });
+      }
+    }
+
+    @Middleware()
+    class RegistrationHeaders {
+      @OnStage(HttpRouteLifecycle, "result")
+      result(context: HttpEventContext) {
+        if (HttpServerResponse.isHttpServerResponse(context.result)) {
+          context.result = HttpServerResponse.setHeader(context.result, "x-registration", "done");
+        }
+      }
+    }
+
+    const Register = createChainHandler(CreateAccount, PrepareReply);
+    const RegisterHandler =
+      applyDecorators(
+        On({ method: "POST", path: "/register" }),
+        Payload(input),
+        UseMiddleware(RegistrationHeaders),
+      )(Register) ?? Register;
+
+    @Module()
+    @UseLayer(CreateAccount)
+    @UseLayer(PrepareReply)
+    @UseHttp({ handlers: [RegisterHandler] })
+    class Root {}
+
+    await withHttp(Root, (app) =>
+      Effect.gen(function* () {
+        const response = yield* send(app, "/register", "POST", '{"name":"Ada"}', {
+          "content-type": "application/json",
+        });
+        expect(response.status).toBe(201);
+        expect(response.headers["x-registration"]).toBe("done");
+        expect(yield* json(response)).toEqual({ accountId: "account:Ada" });
+      }),
+    );
+  });
+
   it("runs request authorization before body parsing and the response invariant after result/response transformations", async () => {
     const seen: string[] = [];
     const forbidden = new Error("Forbidden");
