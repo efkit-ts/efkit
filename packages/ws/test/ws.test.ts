@@ -14,7 +14,7 @@ import * as UwsHttpServer from "@effex/http-uws";
 import { Context, Effect, Layer, References, Schema, SchemaGetter } from "effect";
 import { HttpServer, HttpServerResponse } from "effect/http";
 import { describe, expect, it } from "vitest";
-import { JsonCodec, On, PlaintextCodec, UseWS } from "../src/index.js";
+import { JsonCodec, On, PlaintextCodec, UseWS, WsMiddlewareId } from "../src/index.js";
 import type { HttpEventHandler } from "@effex/http";
 import type { EventErrorContext } from "@effex/events";
 import type { UseWSOptions, WsCodec, WsEventContext, WsEventHandler } from "../src/index.js";
@@ -228,6 +228,12 @@ function closed(socket: WebSocket): Promise<CloseEvent> {
 }
 
 describe("@effex/ws", () => {
+  it("identifies the automatically attached envelope middleware", () => {
+    expect(EventModule.getMiddleware(App)).toContainEqual(
+      expect.objectContaining({ id: WsMiddlewareId.envelope }),
+    );
+  });
+
   it("rejects an invalid envelope schema", () => {
     const options: UseWSOptions = { server: { url: "/invalid" }, handlers: [] };
     Reflect.set(options, "envelope", {});

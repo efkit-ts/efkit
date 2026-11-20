@@ -1,6 +1,7 @@
 export { CliModule } from "./cli.module.js";
 export { On } from "./decorators/on.js";
 export { Payload } from "./decorators/payload.js";
+export { CliMiddlewareId } from "./middleware/ids.js";
 export { UseCli } from "./decorators/use-cli.js";
 export { CommandLifecycle } from "./events/command-lifecycle.js";
 export { CliInvocationLifecycle } from "./events/invocation-lifecycle.js";

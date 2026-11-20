@@ -1,0 +1,253 @@
+import assert from "node:assert/strict";
+import { createModuleApplication } from "@effex/app";
+import { Module, UseLayer } from "@effex/core";
+import { CurrentLifecycleContext } from "@effex/core/runtime";
+import { MessageLifecycle, Middleware, OnStage, UseMiddleware } from "@effex/events";
+import {
+  GrpcLifecycle,
+  GrpcServer,
+  On as OnRpc,
+  Payload as RpcPayload,
+  Response,
+  UseGrpc,
+  defineMessage,
+} from "@effex/grpc";
+import { Payload, Post, RouteLifecycle, UseHttp } from "@effex/http";
+import { layer as uws } from "@effex/http-uws";
+import { UseMessaging } from "@effex/messaging";
+import { JsonCodec, On, UseWS } from "@effex/ws";
+import { ServerCredentials } from "@grpc/grpc-js";
+import { ByteSize, Effect, Exit, Layer, Logger, Option, Schema, Scope } from "effect";
+import {
+  HttpIncomingMessage,
+  HttpRouter,
+  HttpServer,
+  HttpServerRequest,
+  HttpServerResponse,
+} from "effect/http";
+import { workload } from "./workload.js";
+import type { GrpcEventContext } from "@effex/grpc";
+import type { EventContext } from "@effex/events";
+import type { HttpEventContext } from "@effex/http";
+import type { MessagingAdapter, MessagingEventContext, MessagingRecord } from "@effex/messaging";
+import type { WsEventContext } from "@effex/ws";
+import type { Application, Cell, Input, RecordBytes, Work } from "./workload.js";
+
+type Frame = { event: string; data: Input };
+const adapterToken = Symbol("mock-adapter");
+const clientToken = Symbol("mock-client");
+const input = defineMessage({ name: "Input", fields: { value: { number: 1, type: "string" } } });
+const output = defineMessage({ name: "Output", fields: { value: { number: 1, type: "string" } } });
+
+function middleware(cell: Cell, work: Work) {
+  return work.hooks.map(({ stage, name }) => {
+    const lifecycle =
+      cell.transport === "HTTP"
+        ? RouteLifecycle
+        : cell.transport === "gRPC"
+          ? GrpcLifecycle
+          : MessageLifecycle;
+
+    @Middleware()
+    class Hook {
+      @OnStage(lifecycle, stage)
+      run() {
+        work.hit(name);
+      }
+    }
+
+    return Hook;
+  });
+}
+
+function verifyOperation<A>(work: Work, context: EventContext<unknown>, result: A) {
+  const audit = work.contextAudit;
+  return Effect.gen(function* () {
+    const active = yield* CurrentLifecycleContext;
+    assert.equal(active, context, "Effex handler has no active operation scope");
+    const id = context.metadata.invocationId;
+    yield* Effect.addFinalizer(() => Effect.sync(() => audit.release(id)));
+    const parent = context.parent;
+    yield* Effect.promise(() =>
+      audit.arrive(
+        id,
+        context.store,
+        parent && {
+          id: context.metadata.causationId ?? "",
+          store: parent.store,
+        },
+      ),
+    );
+    assert.equal(
+      yield* CurrentLifecycleContext,
+      active,
+      "Effex lost operation context after await",
+    );
+    return result;
+  });
+}
+
+function http(work: Work, cell: Cell) {
+  @Post(workload.path)
+  class Route {
+    handle(context: HttpEventContext<{ body?: unknown }>) {
+      const response = HttpServerResponse.jsonUnsafe(work.handle(context.payload?.body));
+      return work.contextAudit.active
+        ? Effect.gen(function* () {
+            const query = yield* HttpServerRequest.ParsedSearchParams;
+            assert.equal(query.trial, workload.query.trial);
+            return yield* verifyOperation(work, context, response);
+          })
+        : response;
+    }
+  }
+  if (cell.profile !== "Bare") {
+    Payload({ body: Schema.Unknown })(Route);
+  }
+  return UseHttp({ handlers: [Route], responseValidation: false });
+}
+
+function ws(work: Work) {
+  @On(
+    (message) =>
+      typeof message === "object" &&
+      message !== null &&
+      "event" in message &&
+      message.event === workload.event,
+  )
+  class FrameHandler {
+    handle(context: WsEventContext<Frame>) {
+      const response = work.handle(context.message.data);
+      return work.contextAudit.active ? verifyOperation(work, context, response) : response;
+    }
+  }
+  return UseWS({ server: { url: workload.path }, codec: JsonCodec, handlers: [FrameHandler] });
+}
+
+function grpc(work: Work) {
+  @OnRpc({ service: "benchmark.Dispatch", rpc: "Invoke" })
+  @RpcPayload(input)
+  @Response(output)
+  class Invoke {
+    handle(context: GrpcEventContext<typeof input>) {
+      const response = work.handle(context.payload.data);
+      return work.contextAudit.active ? verifyOperation(work, context, response) : response;
+    }
+  }
+  return UseGrpc({ handlers: [Invoke] });
+}
+
+function messaging(work: Work, adapter: MessagingAdapter) {
+  @On(
+    (message) =>
+      typeof message === "object" &&
+      message !== null &&
+      "event" in message &&
+      message.event === workload.event,
+  )
+  class Delivery {
+    handle(context: MessagingEventContext<Frame>) {
+      work.handle(context.message.data);
+      return work.contextAudit.active ? verifyOperation(work, context, undefined) : undefined;
+    }
+  }
+  return [
+    UseLayer(adapterToken, adapter),
+    UseMessaging({
+      adapter: adapterToken,
+      client: clientToken,
+      handlers: [Delivery],
+      codec: {
+        encode: (frame: Frame) => JSON.stringify(frame),
+        decode: (bytes) => {
+          assert(bytes !== null, "Mock deliveries must carry JSON bytes");
+          return workload.decode(bytes);
+        },
+      },
+    }),
+  ];
+}
+
+export async function startEffex(cell: Cell, work: Work, rpcPort?: number): Promise<Application> {
+  let dispatch: ((record: MessagingRecord) => Effect.Effect<void, unknown>) | undefined;
+  const adapter: MessagingAdapter = {
+    publish: () => Effect.die("Benchmark measures inbound delivery only"),
+    consume: (receive) =>
+      Effect.sync(() => {
+        dispatch = receive;
+        return Effect.never;
+      }),
+  };
+  @Module()
+  class Root {}
+  switch (cell.transport) {
+    case "HTTP":
+      http(work, cell)(Root);
+      break;
+    case "WebSocket":
+      ws(work)(Root);
+      break;
+    case "gRPC":
+      grpc(work)(Root);
+      break;
+    case "Messaging":
+      for (const apply of messaging(work, adapter)) {
+        apply(Root);
+      }
+      break;
+  }
+  UseMiddleware(...middleware(cell, work))(Root);
+  for (const { token, value } of work.providers) {
+    UseLayer(token, value)(Root);
+  }
+
+  const network = cell.transport === "HTTP" || cell.transport === "WebSocket";
+  const platform = network
+    ? uws({ host: workload.host, port: 0 })
+    : cell.transport === "gRPC"
+      ? GrpcServer.layer({
+          address: `${workload.host}:${rpcPort}`,
+          credentials: ServerCredentials.createInsecure(),
+        })
+      : Layer.empty;
+  const scope = Scope.makeUnsafe();
+  const close = () => Effect.runPromise(Scope.close(scope, Exit.void));
+  const start = Effect.gen(function* () {
+    const app = yield* createModuleApplication(Root);
+    work.bind((token) => app.get(token));
+    if (!network) {
+      return rpcPort;
+    }
+    const { address } = Option.getOrThrow(yield* Effect.serviceOption(HttpServer.HttpServer));
+    assert(address._tag !== "UnixPathAddress");
+    return address.port;
+  });
+  try {
+    const port = await Effect.runPromise(
+      Effect.gen(function* () {
+        const services = yield* Layer.build(Layer.merge(Logger.layer([]), platform));
+        return yield* start.pipe(Effect.provideContext(services));
+      }).pipe(
+        Scope.provide(scope),
+        Effect.provideService(HttpRouter.RouterConfig, {
+          caseSensitive: true,
+          ignoreTrailingSlash: false,
+        }),
+        Effect.provideService(
+          HttpIncomingMessage.MaxBodySize,
+          ByteSize.bytes(workload.httpBodyLimit),
+        ),
+      ),
+    );
+    if (cell.transport !== "Messaging") {
+      assert(port);
+      return { port, close };
+    }
+    const receive = dispatch;
+    assert(receive, "Mock consumer was not installed");
+    return { close, deliver: (record: RecordBytes) => Effect.runPromise(receive(record)) };
+  } catch (error) {
+    await close();
+    throw error;
+  }
+}

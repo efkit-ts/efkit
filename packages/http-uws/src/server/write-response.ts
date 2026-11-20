@@ -33,7 +33,9 @@ export function writeResponse(
         yield* Effect.mapError(exchange.write(response.body.body, total), error).pipe(
           Effect.interruptible,
         );
-        yield* Effect.try({ try: () => exchange.end(total), catch: error });
+        if (!exchange.closed) {
+          yield* Effect.try({ try: () => exchange.end(total), catch: error });
+        }
       }
       return;
     }
@@ -43,7 +45,7 @@ export function writeResponse(
         HttpServerResponse.toWeb(response, {
           context,
           withoutBody,
-          signal: exchange.controller.signal,
+          signal: exchange.signal,
         }),
       catch: error,
     });

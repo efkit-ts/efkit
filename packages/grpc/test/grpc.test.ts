@@ -4,10 +4,11 @@ import { join } from "node:path";
 import { Client, Metadata, ServerCredentials, credentials, status } from "@grpc/grpc-js";
 import { createModuleApplication } from "@effex/app";
 import { Module, UseModule } from "@effex/core";
-import { Middleware, OnStage, UseMiddleware } from "@effex/events";
+import { EventModule, Middleware, OnStage, UseMiddleware } from "@effex/events";
 import {
   GrpcLifecycle,
   GrpcModule,
+  GrpcMiddlewareId,
   GrpcServer,
   On,
   Payload,
@@ -138,6 +139,9 @@ describe("@effex/grpc", () => {
         );
       }
     }
+    expect(EventModule.getMiddleware(Greeter)).toContainEqual(
+      expect.objectContaining({ id: GrpcMiddlewareId.payload }),
+    );
 
     @Module()
     @UseGrpc({ handlers: [Greeter] })

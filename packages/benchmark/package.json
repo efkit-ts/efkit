@@ -3,22 +3,22 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "bench": "node run.mjs",
-    "compare:nestjs": "node run.mjs --compare-nestjs && node report.mjs --compare-nestjs",
-    "compare:express": "node run.mjs --compare-express && node report.mjs --compare-nestjs",
-    "compare:load": "tsrs -p tsconfig.load.json && node dist/load/http-load.js",
-    "report": "node report.mjs",
-    "test": "node --test test/*.test.mjs"
+    "build": "tsrs -p tsconfig.json",
+    "start": "node dist/run.js",
+    "test": "pnpm build && node dist/run.js --verify"
   },
   "devDependencies": {
     "@effex/app": "workspace:*",
     "@effex/config": "workspace:*",
     "@effex/core": "workspace:*",
     "@effex/events": "workspace:*",
+    "@effex/grpc": "workspace:*",
     "@effex/http": "workspace:*",
     "@effex/http-uws": "workspace:*",
     "@effex/messaging": "workspace:*",
     "@effex/ws": "workspace:*",
+    "@grpc/grpc-js": "1.14.7",
+    "@grpc/proto-loader": "0.8.1",
     "@nestjs/common": "12.5.1",
     "@nestjs/core": "12.5.1",
     "@nestjs/microservices": "12.5.1",
@@ -26,11 +26,13 @@
     "@nestjs/platform-fastify": "12.5.1",
     "@nestjs/platform-ws": "12.5.1",
     "@nestjs/websockets": "12.5.1",
-    "class-transformer": "0.5.1",
-    "class-validator": "0.14.2",
+    "@types/express": "5.0.6",
+    "@types/ws": "8.18.2",
     "effect": "4.1.4",
+    "express": "5.3.0",
+    "nestjs-cls": "7.0.2",
+    "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2",
-    "uWebSockets.js": "github:uNetworking/uWebSockets.js#v20.70.0",
-    "vitest": "5.1.0"
+    "ws": "8.23.0"
   }
 }

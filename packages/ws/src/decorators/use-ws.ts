@@ -6,6 +6,7 @@ import { Schema } from "effect";
 import { PlaintextCodec } from "../codecs/plaintext.js";
 import { dispatchConnection } from "../events/dispatch-connection.js";
 import { WsEnvelope } from "../middleware/envelope.js";
+import { WsMiddlewareId } from "../middleware/ids.js";
 import type { UseWSOptions } from "../types/ws.js";
 
 export function UseWS(options: UseWSOptions) {
@@ -61,7 +62,7 @@ export function UseWS(options: UseWSOptions) {
         options.envelope &&
         !EventModule.getMiddleware(target).some(({ middleware }) => middleware === WsEnvelope)
       ) {
-        UseMiddleware(WsEnvelope)(target);
+        UseMiddleware(WsEnvelope, undefined, { id: WsMiddlewareId.envelope })(target);
       }
     },
   );

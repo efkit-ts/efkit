@@ -1,5 +1,11 @@
 {
-  "cSpell.words": ["effex", "tsgolint", "tsrs", "unrun"],
+  "cSpell.words": [
+    "effex",
+    "interruptible",
+    "tsgolint",
+    "tsrs",
+    "unrun"
+  ],
   "js/ts.experimental.useTsgo": true,
   "js/ts.tsdk.path": "./.vscode/tsdk",
   "js/ts.tsdk.promptToUseWorkspaceVersion": true,

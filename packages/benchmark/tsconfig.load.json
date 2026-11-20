@@ -1,5 +1,0 @@
-{
-  "extends": "@effex/config/ts-config.tooling.json",
-  "compilerOptions": { "noEmit": false, "outDir": "dist/load", "rootDir": "bench" },
-  "include": ["bench/http-load.ts"]
-}

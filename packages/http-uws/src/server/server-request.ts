@@ -11,12 +11,6 @@ import type { RequestBody } from "./request-body.js";
 
 type Request = HttpServerRequest.HttpServerRequest;
 type Overrides = Parameters<Request["modify"]>[0];
-type BodyTiming = {
-  measure<A, E>(
-    phase: "body.read" | "body.parse",
-    work: () => Effect.Effect<A, E>,
-  ): Effect.Effect<A, E>;
-};
 const decoder = new TextDecoder();
 const formDecoder = new TextDecoder("utf-8", { ignoreBOM: true });
 
@@ -108,24 +102,6 @@ export class ServerRequest extends Inspectable.Class implements Request {
 
   get urlParamsBody(): Request["urlParamsBody"] {
     return Effect.flatMap(this.body.bytes(this), (bytes) => this.#form(bytes));
-  }
-
-  // Optional transport capability: expose the real byte/parse boundary without rereading the body.
-  readBodyWithTiming(kind: "json" | "form" | "text", timing: BodyTiming) {
-    return Effect.flatMap(
-      timing.measure("body.read", () => this.body.bytes(this)),
-      (bytes) =>
-        timing.measure(
-          "body.parse",
-          (): Effect.Effect<unknown, HttpServerError.HttpServerError> => {
-            if (kind === "form") {
-              return Effect.map(this.#form(bytes), UrlParams.toReadonlyRecord);
-            }
-            const text = decoder.decode(bytes);
-            return kind === "text" ? Effect.succeed(text) : this.#json(text);
-          },
-        ),
-    );
   }
 
   #json(text: string): Request["json"] {

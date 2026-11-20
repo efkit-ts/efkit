@@ -77,3 +77,8 @@ when the command finishes.
 
 See the [gRPC example](../../examples/grpc/README.md) for a runnable command
 that exports a server contract without starting the server.
+
+## Middleware replacement
+
+`CliMiddlewareId.payload` identifies the middleware attached by `@Payload`.
+See [replacing middleware](../../README.md#replacing-middleware).

@@ -1,6 +1,6 @@
 import { createModuleApplication } from "@effex/app";
 import { Module, UseLayer, UseModule } from "@effex/core";
-import { OnError } from "@effex/events";
+import { Middleware, OnError, OnStage, UseMiddleware } from "@effex/events";
 import * as UwsHttpServer from "@effex/http-uws";
 import { Context, Effect, Layer, Schema, Stream } from "effect";
 import {
@@ -13,7 +13,7 @@ import {
   HttpServerResponse,
 } from "effect/http";
 import { describe, expect, it } from "vitest";
-import { Get, OnHttpError, Payload, Post, UseHttp } from "../src/index.js";
+import { Get, HttpRequestLifecycle, OnHttpError, Payload, Post, UseHttp } from "../src/index.js";
 import type { ModuleClass } from "@effex/core/contracts";
 import type { EventErrorContext } from "@effex/events";
 import type { HttpEventContext } from "../src/index.js";
@@ -114,14 +114,32 @@ describe("HTTP request errors", () => {
       defaultErrorHandler: OtherFailure,
     })
     class Feature {}
+    @Middleware()
+    class RootPolicy {
+      @OnStage(HttpRequestLifecycle, "request")
+      authorize(context: HttpEventContext) {
+        if (context.request.url === "/test/blocked") {
+          calls.push("policy");
+          return Effect.fail(
+            new HttpServerError.HttpServerError({
+              reason: new HttpServerError.RouteNotFound({ request: context.request }),
+            }),
+          );
+        }
+      }
+    }
     @Module()
     @UseModule(Feature)
+    @UseMiddleware(RootPolicy)
     @UseHttp({ handlers: [RootMissing] })
     class Root {}
     await withServer(Root, async (url) => {
       const missing = await fetch(`${url}/missing`);
       expect(missing.status).toBe(404);
       expect(await missing.text()).toBe("root 404");
+      const blocked = await fetch(`${url}/test/blocked`);
+      expect(blocked.status).toBe(404);
+      expect(await blocked.text()).toBe("root 404");
       for (const [kind, status, body] of [
         ["404", 404, "ordinary"],
         ["upstream", 404, "feature 404"],
@@ -134,7 +152,16 @@ describe("HTTP request errors", () => {
         expect(response.status).toBe(status);
         expect(await response.text()).toBe(body);
       }
-      expect(calls).toEqual(["root:route", "specific", "http", "http", "generic", "default"]);
+      expect(calls).toEqual([
+        "root:route",
+        "policy",
+        "root:route",
+        "specific",
+        "http",
+        "http",
+        "generic",
+        "default",
+      ]);
     });
   });
 

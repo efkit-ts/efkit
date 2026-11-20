@@ -54,6 +54,7 @@ import {
   Get,
   Head,
   HttpModule,
+  HttpMiddlewareId,
   HttpPayloadMiddleware,
   HttpRequestLifecycle,
   HttpRouteLifecycle,
@@ -166,6 +167,56 @@ function json(response: HttpServerResponse.HttpServerResponse) {
 }
 
 describe("HTTP event handlers", () => {
+  it("replaces built-in payload and response middleware across HTTP handlers", async () => {
+    const calls: string[] = [];
+    @Middleware()
+    class CustomPayload {
+      @OnStage(HttpRouteLifecycle, "validate")
+      validate(context: HttpEventContext, options: { value: string }) {
+        calls.push("payload");
+        context.payload = { value: options.value };
+      }
+    }
+    @Middleware()
+    class CustomResponse {
+      @OnStage(HttpRequestLifecycle, "response")
+      response() {
+        calls.push("response");
+      }
+    }
+    @Get("/replacement")
+    @Payload({ query: Schema.Struct({ required: Schema.String }) })
+    class Handler {
+      handle(context: HttpEventContext) {
+        return HttpServerResponse.jsonUnsafe(context.payload);
+      }
+    }
+    @Module()
+    @UseMiddleware(
+      CustomPayload,
+      { value: "custom" },
+      {
+        id: HttpMiddlewareId.payload,
+        replace: true,
+        scope: "global",
+      },
+    )
+    @UseMiddleware(CustomResponse, undefined, {
+      id: HttpMiddlewareId.response,
+      replace: true,
+      scope: "global",
+    })
+    @UseHttp({ handlers: [Handler] })
+    class Root {}
+    await withHttp(Root, (app) =>
+      Effect.gen(function* () {
+        const response = yield* send(app, "/replacement");
+        expect(yield* json(response)).toEqual({ value: "custom" });
+        expect(calls).toEqual(["payload", "response"]);
+      }),
+    );
+  });
+
   it("uses a decorated event chain as an ordinary HTTP handler", async () => {
     const input = { body: Schema.Struct({ name: Schema.String }) };
 
@@ -217,78 +268,87 @@ describe("HTTP event handlers", () => {
     );
   });
 
-  it("runs request authorization before body parsing and the response invariant after result/response transformations", async () => {
-    const seen: string[] = [];
-    const forbidden = new Error("Forbidden");
-    @Middleware()
-    class Auth {
-      @OnStage(HttpRequestLifecycle, "request")
-      authorize(context: HttpEventContext) {
-        if (context.request.headers["x-allowed"] !== "yes") {
-          throw forbidden;
+  it.each([
+    [undefined, "HTTP response stage must return an HttpServerResponse"],
+    [false, "HTTP request must return an HttpServerResponse"],
+  ] as const)(
+    "preserves the response invariant with responseValidation=%s",
+    async (responseValidation, message) => {
+      const seen: string[] = [];
+      const forbidden = new Error("Forbidden");
+      @Middleware()
+      class Auth {
+        @OnStage(HttpRequestLifecycle, "request")
+        authorize(context: HttpEventContext) {
+          if (context.request.headers["x-allowed"] !== "yes") {
+            throw forbidden;
+          }
+        }
+        @OnStage(HttpRouteLifecycle, "guard")
+        guard(context: RouteContext) {
+          expect(context.payload).toBeUndefined();
+          seen.push("guard");
+        }
+        @OnStage(HttpRouteLifecycle, "result")
+        transform(context: HttpEventContext) {
+          seen.push("result");
+          context.result = { data: context.result };
+        }
+        @OnStage(HttpRequestLifecycle, "response")
+        response(context: HttpEventContext) {
+          seen.push("response");
+          context.result = HttpServerResponse.jsonUnsafe(context.result);
+          if (context.request.headers["x-break-response"] === "yes") {
+            context.result = "invalid";
+          }
         }
       }
-      @OnStage(HttpRouteLifecycle, "guard")
-      guard(context: RouteContext) {
-        expect(context.payload).toBeUndefined();
-        seen.push("guard");
-      }
-      @OnStage(HttpRouteLifecycle, "result")
-      transform(context: HttpEventContext) {
-        seen.push("result");
-        context.result = { data: context.result };
-      }
-      @OnStage(HttpRequestLifecycle, "response")
-      response(context: HttpEventContext) {
-        seen.push("response");
-        context.result = HttpServerResponse.jsonUnsafe(context.result);
-        if (context.request.headers["x-break-response"] === "yes") {
-          context.result = "invalid";
+      @Post("/lifecycle")
+      @Payload({ body: Schema.Struct({ name: Schema.String }) })
+      class Handler {
+        handle(context: HttpEventContext) {
+          seen.push("handle");
+          return context.payload;
         }
       }
-    }
-    @Post("/lifecycle")
-    @Payload({ body: Schema.Struct({ name: Schema.String }) })
-    class Handler {
-      handle(context: HttpEventContext) {
-        seen.push("handle");
-        return context.payload;
-      }
-    }
-    @Module()
-    @UseMiddleware(Auth)
-    @UseHttp({ handlers: [Handler] })
-    class Root {}
-    await withHttp(Root, (app) =>
-      Effect.gen(function* () {
-        const denied = yield* Effect.exit(
-          send(app, "/lifecycle", "POST", "{", { "content-type": "application/json" }),
-        );
-        expect(Exit.isFailure(denied) && Cause.squash(denied.cause)).toBe(forbidden);
-        expect(seen).toEqual([]);
-        const response = yield* send(app, "/lifecycle", "POST", '{"name":"Ada"}', {
-          "content-type": "application/json",
-          "x-allowed": "yes",
-        });
-        expect(response.status).toBe(200);
-        expect(yield* json(response)).toEqual({ data: { body: { name: "Ada" } } });
-        expect(seen).toEqual(["guard", "handle", "result", "response"]);
-        const invalid = yield* Effect.exit(
-          send(app, "/lifecycle", "POST", '{"name":"Ada"}', {
+      @Module()
+      @UseMiddleware(Auth)
+      @UseHttp({ handlers: [Handler], ...(responseValidation === false && { responseValidation }) })
+      class Root {}
+      await withHttp(Root, (app) =>
+        Effect.gen(function* () {
+          const denied = yield* Effect.exit(
+            send(app, "/lifecycle", "POST", "{", { "content-type": "application/json" }),
+          );
+          expect(Exit.isFailure(denied) && Cause.squash(denied.cause)).toBe(forbidden);
+          expect(seen).toEqual([]);
+          const response = yield* send(app, "/lifecycle", "POST", '{"name":"Ada"}', {
             "content-type": "application/json",
             "x-allowed": "yes",
-            "x-break-response": "yes",
-          }),
-        );
-        expect(Exit.isFailure(invalid) && Cause.squash(invalid.cause)).toBeInstanceOf(TypeError);
-      }),
-    );
-  });
+          });
+          expect(response.status).toBe(200);
+          expect(yield* json(response)).toEqual({ data: { body: { name: "Ada" } } });
+          expect(seen).toEqual(["guard", "handle", "result", "response"]);
+          const invalid = yield* Effect.exit(
+            send(app, "/lifecycle", "POST", '{"name":"Ada"}', {
+              "content-type": "application/json",
+              "x-allowed": "yes",
+              "x-break-response": "yes",
+            }),
+          );
+          expect(Exit.isFailure(invalid) && Cause.squash(invalid.cause)).toEqual(
+            new TypeError(message),
+          );
+        }),
+      );
+    },
+  );
 
-  it("inherits one root request context while keeping sibling guards local and authorizing misses before routing", async () => {
+  it("uses one routed context, keeps sibling guards local and authorizes misses", async () => {
     const calls: string[] = [];
     const forbidden = new Error("Forbidden");
     const parentValue = createToken<string>("parent");
+    const parsedBody = createToken<unknown>("parsed body");
     let outer: (RequestContext & { principal?: string }) | undefined;
     @Middleware()
     class RequestAudit {
@@ -301,12 +361,18 @@ describe("HTTP event handlers", () => {
         outer = context;
         context.principal = "Ada";
         context.store.set(parentValue, "request only");
-        return Effect.acquireRelease(Effect.void, () => Effect.sync(() => calls.push("release")));
-      }
-      @OnStage(HttpRequestLifecycle, "parse")
-      parse(context: RequestContext) {
-        expect(context).toBe(outer);
-        calls.push("parse");
+        return Effect.gen(function* () {
+          const route = yield* Effect.serviceOption(HttpRouter.RouteContext);
+          expect(Option.isSome(route)).toBe(context.request.url !== "/missing");
+          if (context.request.method === "POST") {
+            context.store.set(parsedBody, yield* context.request.json);
+          }
+          yield* Effect.addFinalizer(() =>
+            Effect.sync(() => {
+              calls.push("release");
+            }),
+          );
+        });
       }
       @OnStage(HttpRequestLifecycle, "response")
       response(context: RequestContext) {
@@ -334,16 +400,14 @@ describe("HTTP event handlers", () => {
       }
       @OnStage(HttpRouteLifecycle, "guard")
       guard(context: RouteContext & { principal?: string }) {
-        expect(Object.getPrototypeOf(context)).toBe(outer);
-        expect(context.parent).toBe(outer);
+        expect(context).toBe(outer);
+        expect(context.parent).toBeUndefined();
         expect(context.principal).toBe("Ada");
-        expect(context.store).not.toBe(outer?.store);
-        expect(context.store.has(parentValue)).toBe(false);
+        expect(context.store.get(parentValue)).toBe("request only");
+        expect(context.store.get(parsedBody)).toEqual({ value: "parsed in request" });
         expect(context.result).toBeUndefined();
         expect(context.metadata).toMatchObject({
           module: Feature,
-          causationId: outer?.metadata.invocationId,
-          correlationId: outer?.metadata.invocationId,
         });
         calls.push("feature");
       }
@@ -355,11 +419,18 @@ describe("HTTP event handlers", () => {
         calls.push("sibling");
       }
     }
-    @Get("/feature")
+    @Post("/feature")
     class Handler {
       handle() {
         calls.push("handle");
-        return HttpServerResponse.text("feature");
+        return Effect.as(
+          Effect.addFinalizer(() =>
+            Effect.sync(() => {
+              calls.push("route.release");
+            }),
+          ),
+          HttpServerResponse.text("feature"),
+        );
       }
     }
     @Get("/sibling")
@@ -387,30 +458,25 @@ describe("HTTP event handlers", () => {
     await withHttp(Root, (app) =>
       Effect.gen(function* () {
         expect(
-          (yield* send(app, "/feature", "GET", undefined, { authorization: "allowed" })).status,
+          (yield* send(app, "/feature", "POST", '{"value":"parsed in request"}', {
+            authorization: "allowed",
+            "content-type": "application/json",
+          })).status,
         ).toBe(202);
         expect(calls).toEqual([
           "global",
           "request",
-          "parse",
           "feature",
           "handle",
           "response",
+          "route.release",
           "release",
         ]);
         calls.length = 0;
         expect(
           (yield* send(app, "/sibling", "GET", undefined, { authorization: "allowed" })).status,
         ).toBe(202);
-        expect(calls).toEqual([
-          "global",
-          "request",
-          "parse",
-          "sibling",
-          "handle",
-          "response",
-          "release",
-        ]);
+        expect(calls).toEqual(["global", "request", "sibling", "handle", "response", "release"]);
         calls.length = 0;
         const denied = yield* Effect.exit(send(app, "/missing"));
         expect(Exit.isFailure(denied) && Cause.squash(denied.cause)).toBe(forbidden);
@@ -423,7 +489,7 @@ describe("HTTP event handlers", () => {
             ),
           ),
         ).toBe(true);
-        expect(calls).toEqual(["global", "request", "parse", "release"]);
+        expect(calls).toEqual(["global", "request", "release"]);
       }),
     );
   });

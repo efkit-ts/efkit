@@ -1,7 +1,6 @@
 import { Module } from "@effex/core";
 import { ApplicationReadiness, BackgroundWork, createToken } from "@effex/core/extension";
 import { EventBus, EventModule } from "@effex/events";
-import { EventTiming } from "@effex/core/runtime";
 import { Effect } from "effect";
 import { dispatchMessage } from "./events/dispatch-message.js";
 import { messagingClient } from "./services/messaging-client.js";
@@ -114,13 +113,9 @@ export class MessagingModule implements ModuleLifecycle {
         yield* background.start(
           adapter.consume(
             (record) =>
-              EventTiming.join("messaging", "message", () =>
-                Effect.andThen(
-                  EventTiming.step("message.ready", () => readiness.ready).pipe(
-                    Effect.catchCause((cause) => reportError(cause, "message.ready")),
-                  ),
-                  dispatch(record),
-                ),
+              Effect.andThen(
+                Effect.catchCause(readiness.ready, (cause) => reportError(cause, "message.ready")),
+                dispatch(record),
               ),
             reportError,
           ),

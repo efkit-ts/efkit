@@ -17,18 +17,41 @@ function isScopeOptions(value: unknown): boolean {
   );
 }
 
+function isMiddlewareOptions(value: unknown): boolean {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.keys(value).every((key) => key === "scope" || key === "id" || key === "replace")
+  );
+}
+
 function scopeOptions(value: unknown): MiddlewareOptions {
-  if (!isScopeOptions(value)) {
-    throw new TypeError("Invalid middleware scope options");
+  if (!isMiddlewareOptions(value)) {
+    throw new TypeError("Invalid middleware options");
   }
-  if (typeof value !== "object" || value === null || !("scope" in value)) {
-    return {};
+  if (typeof value !== "object" || value === null) {
+    throw new TypeError("Invalid middleware options");
   }
-  const scope = value.scope;
+  const scope = "scope" in value ? value.scope : undefined;
   if (scope !== undefined && scope !== "local" && scope !== "global") {
     throw new TypeError("Invalid middleware scope");
   }
-  return scope === undefined ? {} : { scope };
+  const id = "id" in value ? value.id : undefined;
+  const replace = "replace" in value ? value.replace : undefined;
+  if (id !== undefined && (typeof id !== "string" || id.trim().length === 0)) {
+    throw new TypeError("Middleware id must be a non-empty string");
+  }
+  if (replace !== undefined && typeof replace !== "boolean") {
+    throw new TypeError("Invalid middleware replacement option");
+  }
+  if (replace === true && id === undefined) {
+    throw new TypeError("Middleware replacement requires an id");
+  }
+  if (replace === true && typeof id === "string") {
+    return { ...(scope === undefined ? {} : { scope }), id, replace: true };
+  }
+  return { ...(scope === undefined ? {} : { scope }), ...(id === undefined ? {} : { id }) };
 }
 
 export function middlewareRegistrations(
@@ -46,7 +69,14 @@ export function middlewareRegistrations(
       throw new TypeError("Parameterized middleware requires one class");
     }
     const options = entries.length === 3 ? scopeOptions(entries[2]) : {};
-    return [{ middleware: first, parameters: second, scope: options.scope ?? "local" }];
+    return [
+      {
+        middleware: first,
+        ...(second === undefined ? {} : { parameters: second }),
+        ...options,
+        scope: options.scope ?? "local",
+      },
+    ];
   }
   const last = entries.at(-1);
   const hasOptions = entries.length > 0 && !isMiddleware(last);
@@ -55,10 +85,13 @@ export function middlewareRegistrations(
   if (hasOptions && classes.length === 0) {
     throw new TypeError("UseMiddleware requires middleware classes");
   }
+  if (options.id !== undefined && classes.length !== 1) {
+    throw new TypeError("A middleware id requires exactly one class");
+  }
   return classes.map((middleware) => {
     if (!isMiddleware(middleware)) {
       throw new TypeError("UseMiddleware requires middleware classes");
     }
-    return { middleware, scope: options.scope ?? "local" };
+    return { middleware, ...options, scope: options.scope ?? "local" };
   });
 }

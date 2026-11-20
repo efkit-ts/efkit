@@ -1,6 +1,6 @@
 import { NodeServices } from "@effect/platform-node";
 import { createApplication } from "@effex/app";
-import { CliInvocation, CommandLifecycle, On, Payload, UseCli } from "@effex/cli";
+import { CliInvocation, CliMiddlewareId, CommandLifecycle, On, Payload, UseCli } from "@effex/cli";
 import { Module, UseModule } from "@effex/core";
 import { Middleware, OnError, OnStage, UseMiddleware } from "@effex/events";
 import { Effect, Schema } from "effect";
@@ -28,6 +28,30 @@ const fields = { user: { name: Schema.NonEmptyString }, count: Schema.Int };
 type Payload = CommandPayload<typeof fields>;
 
 describe("@effex/cli", () => {
+  it("replaces the payload attachment by its built-in ID", async () => {
+    const calls: unknown[] = [];
+    @Middleware()
+    class CustomPayload {
+      @OnStage(CommandLifecycle, "validate")
+      validate(context: CommandContext) {
+        Object.assign(context, { payload: { count: 99 } });
+      }
+    }
+    @On({ command: "custom" })
+    @Payload({ count: Schema.Int })
+    @UseMiddleware(CustomPayload, undefined, { id: CliMiddlewareId.payload, replace: true })
+    class Handler {
+      handle(context: CommandContext) {
+        calls.push(context.payload);
+      }
+    }
+    @Module()
+    @UseCli({ handlers: [Handler] })
+    class Root {}
+    await run(Root, ["custom", "--count=2"]);
+    expect(calls).toEqual([{ count: 99 }]);
+  });
+
   it("dispatches a named command with a decoded nested payload and closes its scope", async () => {
     const calls: unknown[] = [];
     const model = { command: "cmd", doc: "Run the command." } satisfies CommandModel;

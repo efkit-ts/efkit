@@ -54,8 +54,8 @@ pnpm benchmark
 pnpm example:cli Ada
 ```
 
-See the [benchmark guide](./packages/benchmark/README.md) for workloads,
-filtering and interpretation.
+See the [benchmark guide](./packages/benchmark/README.md) for the dispatch workloads
+and the [benchmark report](./packages/benchmark/REPORT.md) for measured results.
 
 For an HTTP application with constructor DI and signal-aware shutdown, run
 `pnpm example:uws` and see the [uWebSockets.js example](./examples/uws/README.md).
@@ -279,6 +279,55 @@ if a middleware's own options have that same shape (or are empty), pass an
 explicit third argument, such as `{}`, to disambiguate.
 `EventModule.getMiddleware(target, reader)` exposes attachment definitions for
 capability interpreters and documentation tools.
+
+### Replacing middleware
+
+Give an attachment a stable ID, then replace that slot using the same ID:
+
+```ts
+@UseMiddleware(DefaultAudit, undefined, { id: "myapp.audit" })
+class Handler {
+  // Declare @On and implement handle(context) normally.
+}
+
+@Module()
+@UseMiddleware(CustomAudit, undefined, {
+  id: "myapp.audit",
+  replace: true,
+  scope: "global",
+})
+class AppModule {}
+```
+
+The third argument holds attachment options; pass `undefined` for middleware
+without parameters. Use the second argument for the replacement's own typed
+parameters. The original parameters are not inherited. Existing two-argument
+parameter objects, including objects with an `id` property, remain parameters.
+
+A global replacement applies to every matching attachment in the application.
+A module-local replacement applies only to handlers owned by that module; a
+handler-local replacement applies only to that handler. The replacement keeps
+the target's scope and position, but its own `@OnStage` priorities still apply.
+The original is not constructed if no handler uses it. IDs must be non-empty
+and unique within each effective handler chain. Missing targets, duplicate IDs
+and overlapping replacements fail during bootstrap. A replacement must declare
+hooks for the target lifecycle and provide any behavior the application needs.
+
+Built-in attachment IDs are exported as constants:
+
+| Package            | Constant                         | ID                         | Attached when                                   |
+| ------------------ | -------------------------------- | -------------------------- | ----------------------------------------------- |
+| `@effex/http`      | `HttpMiddlewareId.payload`       | `effex.http.payload`       | HTTP `@Payload`                                 |
+| `@effex/http`      | `HttpMiddlewareId.response`      | `effex.http.response`      | `UseHttp`, unless `responseValidation` is false |
+| `@effex/cli`       | `CliMiddlewareId.payload`        | `effex.cli.payload`        | CLI `@Payload`                                  |
+| `@effex/grpc`      | `GrpcMiddlewareId.payload`       | `effex.grpc.payload`       | gRPC `@Payload`                                 |
+| `@effex/ws`        | `WsMiddlewareId.envelope`        | `effex.ws.envelope`        | `UseWS` with an envelope                        |
+| `@effex/messaging` | `MessagingMiddlewareId.envelope` | `effex.messaging.envelope` | `UseMessaging` with an envelope                 |
+
+These IDs identify decorator-created attachments, not manual registrations of
+the same classes. The longhand HTTP fallback without `UseHttp` creates its
+response check directly and is not an attachment. Replacing the response hook
+does not disable HTTP boundary or transport response validation.
 
 ## Definition metadata
 
@@ -735,12 +784,11 @@ The runner executes `before → handle → after`. A failure stops that sequence
 and propagates to the caller's error path; a stage named `result` processes
 successful output and is not an error handler.
 
-Events can nest. Transport modules compose an outer Request/delivery event around
-an inner Route/Message event using the same scoped runner. Child contexts inherit
-parent data, but have fresh input/result/metadata and stores; `context.parent`
-identifies the parent. Logical output transformation and wire codec stages are
-measured in that pipeline. Native writes and acknowledgement remain protected
-operations after successful processing cleanup.
+Events can nest. WebSocket frames and message deliveries dispatch child events
+using the same scoped runner. Child contexts inherit parent data but have fresh
+input, result, metadata, and stores. HTTP instead matches a route and runs one
+lifecycle from `request` through `response`. Native writes and acknowledgement
+remain protected operations after successful processing cleanup.
 
 `@On(eventOrFilter, { priority, prepend })` controls filter order; larger priority
 values run first. `prepend: true` inserts at the beginning of that priority's
@@ -951,84 +999,10 @@ EventModule's conventional stop/drain hooks reject new dispatches and wait for
 active ones before dependencies are released. No retry, pub/sub, transport,
 timeout or separate HTTP request/response execution model is imposed.
 
-### Lifecycle timing logs
+### Lifecycle debug logs
 
-Timing traces are opt-in. Set `EFFEX_TRACE_TIMING=1` before application bootstrap
-and enable Effect's `Debug` log level to measure stages and their individual
-middleware/handler methods:
-
-```sh
-EFFEX_TRACE_TIMING=1 node dist/main.js
-```
-
-For an explicit event dispatch, with the environment flag already set:
-
-```ts
-import { Effect, References } from "effect";
-
-await Effect.runPromise(
-  bus.dispatchEffect(event).pipe(Effect.provideService(References.MinimumLogLevel, "Debug")),
-);
-```
-
-All event entry points (including prepared dispatch and error events) have correlated
-`Event total completed` / `failed` / `interrupted` timing records with `eventId`,
-`source`, `eventKind` and `durationMs`. Transport-owned step records use the same
-ID. Error and nested events get a child ID with `parentEventId`. Lifecycle scope
-release is timed as `event.cleanup`. The native HTTP total covers request parsing
-through final cleanup; each WS frame and broker delivery has its own total.
-For available steps, updated diagrams and percentage calculations, see the
-[request lifecycle guide](./docs/request-lifecycles.md#logs-and-percentages).
-
-When timing is enabled, `context.timings` holds the operation's id-indexed records.
-Each record contains `id`, optional `parentId`, `kind`, `name`, optional
-`durationMs`/`outcome` and `children`. `records[id]` is O(1); child arrays reference
-the same records, so displaying the tree needs no reconstruction. `EventTiming.read`
-from `@effex/core/runtime` reads the same array inside an active operation.
-Retain the context/array reference to inspect it after completion. Records contain
-no payloads or results. The flag-off path allocates no collector/record tree and
-performs no monotonic timer reads; WS message trees are bounded per frame.
-Automatically invoked handlers/hooks need no extra timing decorator.
-
-Stage outcome messages (`Lifecycle completed`, `Lifecycle failed`, or
-`Lifecycle interrupted`) include `lifecycle`, `stage` and `durationMs`.
-`Lifecycle hook completed` / `failed` / `interrupted` additionally identify the
-registered method in `hook`, such as `Audit.check` or `GetUser.handle`, and its
-1-based `hookIndex` within that stage. For example:
-
-```text
-Lifecycle hook completed { lifecycle: "event:Query", stage: "guard", hook: "Audit.check", hookIndex: 1, durationMs: 0.125 }
-Lifecycle hook completed { lifecycle: "event:Query", stage: "handle", hook: "GetUser.handle", hookIndex: 1, durationMs: 2.75 }
-Lifecycle completed { lifecycle: "event:Query", stage: "handle", durationMs: 2.9 }
-```
-
-Compare hook durations within each stage to locate the slow method. Timings use
-the current Effect clock's monotonic nanoseconds, reported as fractional
-milliseconds, and cover direct values, awaited Promises, Effects and generators.
-They measure elapsed time, including asynchronous waiting, not exclusive CPU
-time. A timed stage buffers its diagnostic records until its end time is captured.
-Stage totals include hook execution and timestamp bookkeeping, not the cost of
-writing those records. Do not sum stage and hook durations together. Resources released later when the lifecycle
-scope closes are outside the stage/hook interval.
-
-No payloads, results, middleware parameters or original errors are added to these
-logs. The environment flag is read while the lifecycle is prepared; recreate
-the application to change it. Missing, empty, `0` and `false` disable timing;
-`1` and `true` enable it; other values fail explicitly. Hosts without a process
-environment default to disabled.
-
-With timing disabled, per-hook timing logs and timing-clock reads are omitted.
-Ordinary stage start/outcome debug messages remain available without
-`durationMs`. With timing enabled, the debug level is still checked for each
-execution; filtered debug logging does not read the timing clock. This flag
-does not disable regular tracing spans or override a logger configured as
-`None`. Logging perturbs timings. The benchmark runner explicitly forces
-`EFFEX_TRACE_TIMING=0` in its child process, regardless of the parent environment.
-
-Custom `LifecycleStage` definitions can supply an optional `hookNames` array
-aligned with `hooks`. Without a label, timing logs use the function name or a
-`hook[1]`-style positional name. EventModule supplies registered class/method
-names during bootstrap, including inherited middleware and factory providers.
+At Debug level, lifecycle stages log their start and outcome with lifecycle and
+stage labels. These messages do not record durations, payloads, or results.
 
 ## Compiler integration
 

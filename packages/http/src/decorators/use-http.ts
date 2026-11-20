@@ -8,6 +8,7 @@ import { HttpRequestHandler } from "../events/request-handler.js";
 import { HttpRequestModule } from "../events/request.module.js";
 import { httpRequestHandler } from "../metadata/request-handler.js";
 import { HttpResponseMiddleware } from "../middleware/response.js";
+import { HttpMiddlewareId } from "../middleware/ids.js";
 import type { ModuleClass } from "@effex/core/contracts";
 import type { UseHttpOptions } from "../types/http.js";
 
@@ -15,11 +16,15 @@ export function UseHttp(options: UseHttpOptions): (target: ModuleClass) => void 
   if (!Array.isArray(options.handlers)) {
     throw new TypeError("HTTP handlers must be an array");
   }
-  const { handlers, errorHandlers, defaultErrorHandler, ...httpOptions } = options;
+  const { handlers, errorHandlers, defaultErrorHandler, responseValidation, ...httpOptions } =
+    options;
 
   @On(Symbol("Request"))
-  @UseMiddleware(HttpResponseMiddleware)
   class Request extends HttpRequestHandler {}
+
+  if (responseValidation !== false) {
+    UseMiddleware(HttpResponseMiddleware, undefined, { id: HttpMiddlewareId.response })(Request);
+  }
 
   return applyDecorators(
     (target) => metadata.set(httpRequestHandler, target, Request),

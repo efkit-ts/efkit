@@ -1,0 +1,15 @@
+syntax = "proto3";
+
+package benchmark;
+
+service Dispatch {
+  rpc Invoke (Input) returns (Output);
+}
+
+message Input {
+  string value = 1;
+}
+
+message Output {
+  string value = 1;
+}

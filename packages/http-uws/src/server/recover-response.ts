@@ -21,7 +21,7 @@ export const recoverResponse = Effect.fnUntraced(function* (
   if (
     Cause.hasInterruptsOnly(cause) ||
     exchange.upgraded ||
-    (step === "write" && exchange.controller.signal.aborted)
+    (step === "write" && exchange.aborted)
   ) {
     return;
   }

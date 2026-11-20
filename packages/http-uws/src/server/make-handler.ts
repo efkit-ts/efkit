@@ -3,7 +3,6 @@ import { HttpEffect, HttpServerError, HttpServerRequest } from "effect/http";
 import { Exchange } from "./exchange.js";
 import { writeResponse } from "./write-response.js";
 import { recoverResponse } from "./recover-response.js";
-import { EventTiming } from "@effex/core/runtime";
 import type { ResponseErrorHandler } from "./recover-response.js";
 import type { Scope } from "effect";
 import type { HttpMiddleware, HttpServerResponse } from "effect/http";
@@ -25,7 +24,9 @@ export function makeHandler(
   Scope.Scope
 > {
   return Effect.gen(function* () {
-    const context = yield* Effect.context<never>();
+    const services = yield* Effect.context<never>();
+    // Keep nested request and event overlays on one captured server context.
+    const context = Context.makeUnsafe(services.mapUnsafe, { maxDepth: 24 });
     const active = new Set<Fiber.Fiber<void, never>>();
     const exchanges = new WeakMap<object, Exchange>();
     const report = middleware?.onResponseError;
@@ -34,9 +35,8 @@ export function makeHandler(
       (request, response) => {
         const exchange = exchanges.get(request.source);
         return exchange
-          ? Effect.catchCause(
-              EventTiming.step("http.write", () => writeResponse(exchange, response)),
-              (cause) => recoverResponse(exchange, cause, "write", report),
+          ? Effect.catchCause(writeResponse(exchange, response), (cause) =>
+              recoverResponse(exchange, cause, "write", report),
             )
           : Effect.die(new Error("Missing native HTTP exchange"));
       },
@@ -44,29 +44,29 @@ export function makeHandler(
     );
     yield* Effect.addFinalizer(() => Fiber.interruptAll(active));
     return (response, request, socketContext) => {
-      const timing = EventTiming.open("http", "request", context);
-      const create = () => new Exchange(response, request, protocol, socketContext);
-      const exchange = timing ? timing.sync("http.parse", create) : create();
+      const exchange = new Exchange(response, request, protocol, socketContext);
       exchanges.set(exchange.request.source, exchange);
       // When middleware is installed, toHandled has already consumed rendered
       // request failures. Its request scope closes *after* that middleware.
       const requestEffect = Effect.onExit(handled, (exit) => {
-        const finish = EventTiming.step("http.cleanup", () => Effect.sync(() => exchange.finish()));
+        const finish = Effect.sync(() => exchange.finish());
         // Without middleware, a failed pre-response hook can leave toHandled
         // without ever calling the writer.
         return Exit.isFailure(exit) && !middleware && !exchange.started && !exchange.closed
           ? recoverResponse(exchange, exit.cause, "write").pipe(Effect.ensuring(finish))
           : finish;
       });
-      const work = () =>
-        report
-          ? Effect.catchCause(requestEffect, (cause) =>
-              recoverResponse(exchange, cause, "cleanup", report),
-            ).pipe(Effect.asVoid)
-          : requestEffect;
+      const work = report
+        ? Effect.catchCause(requestEffect, (cause) =>
+            recoverResponse(exchange, cause, "cleanup", report),
+          ).pipe(Effect.asVoid)
+        : requestEffect;
       const fiber = Effect.runForkWith(
         Context.add(context, HttpServerRequest.HttpServerRequest, exchange.request),
-      )(timing ? timing.run(work) : work());
+      )(work);
+      if (fiber.pollUnsafe() !== undefined) {
+        return;
+      }
       active.add(fiber);
       fiber.addObserver(() => active.delete(fiber));
       exchange.onAbort(() =>

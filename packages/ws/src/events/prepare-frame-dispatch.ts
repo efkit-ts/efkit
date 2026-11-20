@@ -24,11 +24,9 @@ export function prepareFrameDispatch(
     frameEvent,
     {
       owner: module,
-      handlerName: "WsFrame.handle",
       before: [
         {
           name: "parse",
-          hookNames: ["codec.decode"],
           hooks: [
             (context) => {
               context.processing.step = "ws.decode";
@@ -60,7 +58,6 @@ export function prepareFrameDispatch(
       after: [
         {
           name: "return",
-          hookNames: ["codec.encode"],
           captureResult: true,
           hooks: [
             (context) => {

@@ -30,11 +30,9 @@ export function dispatchMessage(
     deliveryEvent,
     {
       owner: module,
-      handlerName: "Messaging.handle",
       before: [
         {
           name: "parse",
-          hookNames: ["codec.decode"],
           hooks: [
             (context) => {
               context.processing.step = "message.decode";

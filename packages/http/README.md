@@ -57,13 +57,12 @@ class UsersModule {}
 
 `HttpModule` still requires an explicitly registered, visible `EventModule` when
 used without the shorthand. Handlers stay owned by their registering module.
-HTTP dispatch nests two ordinary events, using the same lifecycle runner,
-admission, drain and scoped cleanup as other events:
-
-- The outer **Request** uses `HttpRequestLifecycle`: before `"request"`, then
-  `"parse"`; its handler runs the router; after `"response"`.
-- A matched decorated **Route** uses `HttpRouteLifecycle`: before `"guard"`,
-  then `"validate"`; its handler runs application code; after `"result"`.
+HTTP matches the route first, then runs one scoped event:
+`request → guard → validate → handle → result → response`. At startup, the
+request and response hooks from `HttpRequestLifecycle` are combined with the
+matched handler's `HttpRouteLifecycle` hooks. There is no separate `parse`
+stage; put request-wide parsing in `request` and keep route payload decoding
+in `validate`.
 
 Hooks must name their lifecycle: `@OnStage(HttpRequestLifecycle, "request")`
 or `@OnStage(HttpRouteLifecycle, "guard", { priority: 10, prepend: true })`.
@@ -74,9 +73,9 @@ same lifecycle constant used by its decorators. A shared method that handles two
 lifecycles needs two `@OnStage` declarations, one for each object.
 
 Only root-module and global middleware participates in Request stages
-(`request`, `parse`, `response`). Request hooks run before routing, including for
-manual/static routes and misses. Put request-wide authentication, such as JWT
-verification, there. Use `@UseHttp({ handlers: [] })` on the root when only
+(`request`, `response`). The `request` stage runs after route lookup, before the
+handler and before reporting a miss. Put request-wide authentication, such as
+JWT verification, there. Use `@UseHttp({ handlers: [] })` on the root when only
 imported features declare routes but root-local request/response hooks are needed.
 Global request/response middleware also runs when the root only imports features.
 Feature-local middleware is never promoted to request-wide policy: move former
@@ -86,9 +85,16 @@ schema validation; use `validate` hooks ordered after payload decoding when
 decoded input is required. Move handler- or feature-local response transformations to
 `result`; request-wide status/header work belongs to root/global `response`.
 
-`UseHttp` attaches `HttpResponseMiddleware` to the outer request handler. Its
+`UseHttp` attaches `HttpResponseMiddleware` to the request policy. Its
 low-priority response hook checks the type after user response transformations;
 both the HTTP boundary and transport retain defensive response-type checks.
+Set `responseValidation: false` on `UseHttp` to omit the response-stage hook
+without disabling the checks at the HTTP boundary or transport.
+`HttpMiddlewareId.response` identifies this attachment for replacement;
+`HttpMiddlewareId.payload` identifies each HTTP `@Payload` attachment. See
+[replacing middleware](../../README.md#replacing-middleware) for scopes and
+examples. The longhand HTTP fallback without `UseHttp` creates its response
+check directly rather than attaching it as middleware.
 Ordinary application events retain their own lifecycle; shared middleware runs
 only in stages present in each event.
 
@@ -211,24 +217,16 @@ They expose:
 - `request`: Effect's original `HttpServerRequest`, including URL, headers,
   cookies, body-decoding Effects and streams.
 - `payload`: optional schema-decoded request locations, present after validation.
-- `store` and `result`: isolated for each request and each nested route.
+- `store` and `result`: shared by every stage of this request, and isolated
+  from other requests.
 - `input`: an alias of the raw request, retaining the common context contract.
 - `metadata`: event dispatch details including `invocationId`, `timestamp`,
   `eventName`, `source`, `correlationId`, `causationId` and `module`. `source`
-  is `"http"`; `module` is the root module for Request and the registering owner
-  for Route. A route inherits its request's correlation ID (or invocation ID)
-  and uses the request invocation ID as its causation ID. IDs are not inferred
-  from HTTP headers.
-- `parent`: the outer lifecycle context for nested dispatch. A route's prototype
-  is its Request context, so request-wide custom fields are inherited without
-  copying. The route has its own `input`, `result`, `metadata` and fresh `store`.
-- `timings`: when timing is enabled, the shared append-only, id-indexed records
-  (`context.timings[record.id] === record`). Each record's `children` references
-  the same nodes for tree rendering; the first root is at index zero.
+  is `"http"`; `module` is the registering owner for a decorated route. IDs
+  are not inferred from HTTP headers. There is no separate Request parent.
 
-The same context object reaches before middleware, the handler and after
-middleware within one event; Request and Route use distinct contexts. There is no synthetic
-HTTP event payload class. Bodies remain lazy: use `context.request.json`,
+The same context object reaches request middleware, the route handler and
+response middleware. Bodies remain lazy: use `context.request.json`,
 `text`, multipart or streams explicitly. A JSON or multipart content type alone
 does not trigger decoding. `@Payload({ query: Model })` decodes only the query
 and leaves the body unread. Effex does not copy matched path or query values into
@@ -239,13 +237,13 @@ Constructor DI, owning-module visibility, global/module/handler middleware,
 stage ordering, stop/drain and cancellation all reuse the event dispatch lifecycle.
 Ordinary events and HTTP events share the same dispatcher. Handler and
 middleware Effects execute in the current request fiber, not a second runtime.
-Request and Route middleware resources close in their own event scopes, including
-on cancellation. Manual-route and capability-endpoint resources retain the host
+Decorated-route resources are available through `response` and close before
+the transport writes, including on cancellation. Manual-route and capability-endpoint resources retain the host
 request scope, so their cleanup still follows the transport's response write.
 The generic `EventBus.dispatchContextEffect(key, contextFactory)` entrypoint
 supports capability-specific contexts. HTTP binds each known event key once
-with `prepareContextDispatch` during route registration, and uses `prepareEvent`
-for a low-level outer request when no shorthand request registration exists. Calling the prepared
+with `prepareContextDispatch` during route registration. Raw endpoints and route
+misses use the request policy without route-specific hooks. Calling the prepared
 function still checks admission on execution and creates a fresh context and
 scope; it never reuses a previous request. Ordinary `dispatch(event)` and
 `dispatchEffect(event)` remain compatible. `EventHandler<MyEvent>` keeps its
@@ -387,14 +385,6 @@ Decoding and body-reading failures enter the request's [error handler selection]
 An Effect schema validation failure normally renders as 400, but is a schema
 error, not an `HttpServerError`; `@OnHttpError(400)` does not match it.
 
-With `EFFEX_TRACE_TIMING=1` set before bootstrap and `Debug` logging enabled,
-`validate` remains the inclusive stage. Its `Lifecycle phase` outcome logs report
-`body.read` (including waiting for native bytes), `body.parse` (including text
-decoding), and `schema.decode` (one entry per declared location). An unread body
-has no body phases. uWS exposes the read/parse boundary for the built-in parsers;
-custom parsers and transports that expose only a single parse operation report
-`body.read+parse` instead. Timing does not read a body twice.
-
 ## Multipart uploads
 
 Multipart bodies remain opt-in and are not processed by the built-in body
@@ -517,7 +507,7 @@ class AppModule {}
 ```
 
 Register handlers on the module that owns the route. An unmatched route or
-pre-routing failure uses the **application root**, not the module with the
+`request`-stage failure uses the **application root**, not the module with the
 nearest URL prefix. WebSocket endpoints report their own failures.
 
 The numeric form matches the status of an Effect server error (404 for

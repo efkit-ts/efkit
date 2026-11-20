@@ -71,4 +71,6 @@ export interface HttpModuleOptions {
 
 export interface UseHttpOptions extends HttpModuleOptions, ErrorHandlerOptions {
   readonly handlers: readonly HandlerClass[];
+  /** Skip the response-stage middleware check. The HTTP boundary still checks the response. */
+  readonly responseValidation?: boolean;
 }

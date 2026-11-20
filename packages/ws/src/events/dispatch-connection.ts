@@ -1,4 +1,3 @@
-import { EventTiming } from "@effex/core/runtime";
 import { Cause, Effect, Schema, Scope } from "effect";
 import { HttpServerResponse } from "effect/http";
 import * as Socket from "effect/socket/Socket";
@@ -41,7 +40,7 @@ export function dispatchConnection(
   const decodeEnvelope = envelope ? Schema.decodeUnknownEffect(envelope) : undefined;
   return (request, bus, module) => {
     const step = <A, E, R>(name: string, work: () => Effect.Effect<A, E, R>) =>
-      Effect.catchCause(EventTiming.step(name, work), (cause) =>
+      Effect.catchCause(Effect.suspend(work), (cause) =>
         isClose(cause, true) || Cause.hasInterruptsOnly(cause)
           ? Effect.failCause(cause)
           : bus.reportError(cause, { source: "ws", module, step: name }),
@@ -78,7 +77,7 @@ export function dispatchConnection(
         while (true) {
           const frames = yield* step("ws.read", () => reader.pull);
           for (const rawMessage of frames) {
-            yield* EventTiming.operation("ws", "message", () => frame(rawMessage));
+            yield* frame(rawMessage);
           }
         }
       }).pipe(Effect.onError((cause) => closeOnFailure(writer, cause)));
@@ -89,12 +88,10 @@ export function dispatchConnection(
       ),
     );
     // Report release defects at their own boundary, never the connection failure a second time.
-    return EventTiming.run("ws", "connection", () =>
-      Effect.acquireUseRelease(
-        Scope.make(),
-        (scope) => Scope.provide(connection, scope),
-        (scope, exit) => step("ws.cleanup", () => Scope.close(scope, exit)),
-      ),
+    return Effect.acquireUseRelease(
+      Scope.make(),
+      (scope) => Scope.provide(connection, scope),
+      (scope, exit) => step("ws.cleanup", () => Scope.close(scope, exit)),
     ).pipe(Effect.as(HttpServerResponse.empty()));
   };
 }

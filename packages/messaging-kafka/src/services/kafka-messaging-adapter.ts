@@ -1,7 +1,6 @@
 import { Buffer } from "node:buffer";
 import { Deferred, Effect, Exit } from "effect";
 import { Kafka } from "kafkajs";
-import { EventTiming } from "@effex/core/runtime";
 import type { Consumer, Producer, IHeaders } from "kafkajs";
 import type {
   MessageBytes,
@@ -171,20 +170,18 @@ export class KafkaMessagingAdapter implements MessagingAdapter {
               };
               const process = Effect.andThen(
                 dispatch(record),
-                EventTiming.step("message.commit", () =>
-                  // @effect-diagnostics-next-line unknownInEffectCatch:off
-                  Effect.tryPromise({
-                    try: () =>
-                      this.consumer.commitOffsets([
-                        {
-                          topic,
-                          partition,
-                          offset: (BigInt(message.offset) + 1n).toString(),
-                        },
-                      ]),
-                    catch: (error) => error,
-                  }),
-                ).pipe(
+                // @effect-diagnostics-next-line unknownInEffectCatch:off
+                Effect.tryPromise({
+                  try: () =>
+                    this.consumer.commitOffsets([
+                      {
+                        topic,
+                        partition,
+                        offset: (BigInt(message.offset) + 1n).toString(),
+                      },
+                    ]),
+                  catch: (error) => error,
+                }).pipe(
                   Effect.catchCause((cause) =>
                     reportError ? reportError(cause, "message.commit") : Effect.failCause(cause),
                   ),
@@ -192,12 +189,9 @@ export class KafkaMessagingAdapter implements MessagingAdapter {
               ).pipe(Effect.onExit(onMessageExit));
               try {
                 // KafkaJS invokes its message handler outside the Effect runtime.
-                await Effect.runPromise(
-                  EventTiming.run("messaging", "message", () => process).pipe(
-                    Effect.provideContext(environment),
-                  ),
-                  { signal: controller.signal },
-                );
+                await Effect.runPromise(process.pipe(Effect.provideContext(environment)), {
+                  signal: controller.signal,
+                });
               } finally {
                 active.delete(controller);
               }

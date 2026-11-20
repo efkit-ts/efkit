@@ -1,0 +1,112 @@
+import assert from "node:assert/strict";
+import { availableParallelism, cpus, release } from "node:os";
+import { sampling } from "./sampling.js";
+import { workload } from "./workload.js";
+import type { Sample } from "./sampling.js";
+import type { Cell } from "./workload.js";
+
+type Result = { cell: Cell; sample: Sample };
+const whole = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+
+function median(values: readonly number[]) {
+  const sorted = [...values].sort((a, b) => a - b);
+  assert.equal(sorted.length, sampling.rounds);
+  return sorted[Math.floor(sorted.length / 2)]!;
+}
+
+function summarize(results: readonly Result[], cell: Cell) {
+  const samples = results
+    .filter(
+      ({ cell: actual }) =>
+        actual.transport === cell.transport &&
+        actual.profile === cell.profile &&
+        actual.stack === cell.stack,
+    )
+    .map(({ sample }) => sample);
+  const rates = samples.map(({ opsPerSecond }) => opsPerSecond);
+  return {
+    stack: cell.stack,
+    rate: median(rates),
+    row: [
+      cell.transport,
+      cell.profile,
+      cell.stack,
+      whole.format(median(rates)),
+      `${whole.format(Math.min(...rates))}-${whole.format(Math.max(...rates))}`,
+      median(samples.map(({ medianMs }) => medianMs)).toFixed(3),
+      median(samples.map(({ p99Ms }) => p99Ms)).toFixed(3),
+      samples.map(({ operations }) => whole.format(operations)).join(" / "),
+    ].join(" | "),
+  };
+}
+
+function compareRates(rates: readonly number[]) {
+  const fastest = Math.max(...rates);
+  return rates
+    .map((rate) => {
+      const formatted = whole.format(rate);
+      if (rate === fastest) {
+        return `**${formatted} (baseline)**`;
+      }
+      const gap = ((fastest - rate) / fastest) * 100;
+      return `${formatted} (${gap < 0.01 ? "<0.01% below" : `-${gap.toFixed(2)}%`})`;
+    })
+    .join(" | ");
+}
+
+export function report(results: readonly Result[]) {
+  const groups = workload.transports.flatMap((transport) =>
+    workload.profiles.map((profile) => ({
+      transport,
+      profile,
+      summaries: workload.stacks.map((stack) => summarize(results, { transport, profile, stack })),
+    })),
+  );
+  assert.equal(results.length, groups.length * workload.stacks.length * sampling.rounds);
+  return `# Effex vs. NestJS: transport dispatch benchmark
+
+Run on ${new Date().toISOString().slice(0, 10)} with Node ${process.version} on
+${process.platform} ${release()} (${process.arch}, ${cpus()[0]?.model}, ${availableParallelism()} logical CPUs available).
+Versions are pinned in the lockfile. See the [benchmark guide](./README.md) for reproduction.
+
+## What ran
+
+- **Bare:** no workload middleware and no DI lookups. The parity scopes below stay enabled. HTTP sends no request body; gRPC protobuf and WebSocket/messaging JSON are required wire codecs.
+- **Middleware:** 48 independent no-op handlers across guard/validate/result (16 each) or validate/result for WebSocket and Messaging (24 each).
+- **DI:** 6 no-op handlers across the same stages, plus 128 distinct singleton token lookups in the application handler on every operation. This times runtime lookup, not constructor injection, service construction, or request-scoped providers.
+- Across all transports, Effex uses native Effect lifecycle scopes and Nest uses \`nestjs-cls\` (\`ClsModule\`), isolated stores, IDs, timestamps, and disposable stacks. HTTP and gRPC use one application scope; WebSocket and Messaging use nested scopes. Two overlapping audit operations verify scope topology, context isolation and propagation across an asynchronous boundary, and handler cleanup before completion. See the [parity guide](./README.md#feature-parity) for remaining differences.
+- HTTP uses the same case-sensitive routing with significant trailing slashes and one parsed query string. Loaded HTTP uses each stack's JSON parser with a 1 MiB limit and no shape constraints. All three send HTTP 200 with a JSON reply. Effex skips its duplicate response-stage check; native response checks remain. No application logging, validation schemas, auth, compression, or business logic were added.
+- Nest/Fastify and Nest/Express use the same Nest \`ws\` adapter, \`grpc-js\` server, or in-memory custom transport outside HTTP. Those rows are independent repeats with different application configurations, not performance comparisons between Fastify and Express as non-HTTP transports. Effex uses uWS for HTTP/WebSocket, \`grpc-js\` for gRPC and its in-memory adapter for Messaging.
+- Every sample audits one real operation before warm-up: the input, exact order and number of hooks, token identity, and response or completed mock delivery. The audit is off during measurement. Each of the ${groups.length * workload.stacks.length} cells ran ${sampling.rounds} times in rotating order, one cell at a time, with ${sampling.warmupMs} ms warm-up and ${sampling.measureMs} ms measured per sample.
+- ${sampling.lanes} closed-loop lanes, at most one operation per lane: HTTP/1.1 keep-alive connections, persistent WebSockets, and unary calls on a shared gRPC channel. Network clients and servers run in separate processes on loopback. Messaging measures in-process delivery from raw JSON bytes through dispatch completion; there is no broker, network, reply, retry, or publication.
+
+## Median throughput at a glance
+
+Higher is better. These are synthetic workloads, not estimates of application capacity.
+The highest median throughput in each row is the baseline. Percentages show how
+far each other stack falls below it (\`(stack - baseline) / baseline × 100\`).
+
+| Transport | Profile | Effex/uWS (ops/s) | Nest/Fastify (ops/s) | Nest/Express (ops/s) |
+| --- | --- | ---: | ---: | ---: |
+${groups
+  .map(
+    ({ transport, profile, summaries }) =>
+      `| ${transport} | ${profile} | ${compareRates(summaries.map(({ rate }) => rate))} |`,
+  )
+  .join("\n")}
+
+## Per-cell detail
+
+Throughput uses each round's actual elapsed time, including in-flight completion.
+p50 and p99 are medians of the per-round latency percentiles, not pooled percentiles.
+Latency includes the client/transport where applicable. Open-loop queueing,
+startup, and dependency acquisition are not measured. The rate range is min-max
+over three rounds, not a confidence interval. Don't treat small or overlapping differences as wins.
+HTTP Bare omits parsing; subtracting it from a loaded HTTP result does not isolate middleware or DI.
+The middleware and DI profiles also differ in hook count, so they do not isolate the cost of a token lookup.
+
+| Transport | Profile | Stack | Median ops/s | Range ops/s | p50 ms | p99 ms | Completed operations per round |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+${groups.flatMap(({ summaries }) => summaries.map(({ row }) => `| ${row} |`)).join("\n")}
+`;
+}

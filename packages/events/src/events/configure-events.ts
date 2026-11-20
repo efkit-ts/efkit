@@ -6,6 +6,7 @@ import { registeredHandlers } from "./registered-handlers.js";
 import { eventLifecycles } from "./lifecycles.js";
 import { errorRoutes } from "./error-routes.js";
 import { ordered } from "./ordered.js";
+import { middlewareReplacements } from "./middleware-replacements.js";
 import type {
   MetadataReader,
   ModuleContribution,
@@ -181,8 +182,12 @@ function moduleMiddleware(
 ) {
   const global = new Map<MiddlewareClass, MiddlewareRegistration>();
   const local = new Map<ModuleClass, Map<MiddlewareClass, MiddlewareRegistration>>();
+  const owners = new Map<MiddlewareRegistration, ModuleClass>();
   for (const module of graph.modules) {
     for (const registration of graph.metadata.get(eventMetadata.attached, module) ?? []) {
+      if (registration.replace) {
+        continue;
+      }
       const list =
         registration.scope === "global"
           ? global
@@ -193,6 +198,7 @@ function moduleMiddleware(
         );
       }
       list.set(registration.middleware, registration);
+      owners.set(registration, module);
       if (registration.scope === "local") {
         local.set(module, list);
       }
@@ -200,7 +206,7 @@ function moduleMiddleware(
     }
   }
   validateScopeOverlap(global, local);
-  return { global, local };
+  return { global, local, owners };
 }
 
 function handlerMiddleware(
@@ -216,6 +222,9 @@ function handlerMiddleware(
     const item = registration.middleware;
     if (registration.scope === "global") {
       throw new Error(`Global middleware must be declared on a module: ${handler.name}`);
+    }
+    if (registration.replace) {
+      continue;
     }
     if (scopes.global.has(item) || scoped?.has(item)) {
       throw new Error(`${item.name} is registered in multiple scopes for ${handler.name}`);
@@ -249,6 +258,7 @@ function routeDescriptors(
   lifecycles: EventLifecycles,
   scopes: ReturnType<typeof moduleMiddleware>,
   catalog: ReturnType<typeof middlewareCatalog>,
+  replacements: ReturnType<typeof middlewareReplacements>,
 ) {
   const { global, local } = scopes;
   const { addService, methodsByMiddleware, methods } = catalog;
@@ -272,6 +282,7 @@ function routeDescriptors(
     >
   >();
   const ownerStages = new Map<ModuleClass, Set<EventLifecycle>>();
+  const originalLifecycles = new Map<MiddlewareClass, ReadonlySet<EventLifecycle>>();
   for (const [handler, owner] of handlers) {
     const lifecycle = lifecycles.handlers.get(handler) ?? lifecycles.fallback;
     const stages = ownerStages.get(owner) ?? new Set<EventLifecycle>();
@@ -280,7 +291,14 @@ function routeDescriptors(
   }
   for (const [owner, middleware] of local) {
     const stages = ownerStages.get(owner) ?? new Set([lifecycles.fallback]);
-    validateMiddlewareStages(middleware.values(), stages, catalog);
+    if (!replacements.hasReplacements || !ownerStages.has(owner)) {
+      if (replacements.hasReplacements) {
+        for (const registration of middleware.values()) {
+          methods(registration.middleware, owner);
+        }
+      }
+      validateMiddlewareStages(middleware.values(), stages, catalog);
+    }
   }
   for (const [handler, owner] of handlers) {
     const event = metadata.get(eventMetadata.event, handler);
@@ -294,6 +312,67 @@ function routeDescriptors(
     registered.add(event);
     addService(handler, owner);
     const lifecycle = lifecycles.handlers.get(handler) ?? lifecycles.fallback;
+    const attached = handlerMiddleware(
+      handler,
+      owner,
+      metadata,
+      scopes,
+      replacements.hasReplacements ? () => {} : methods,
+    );
+    const groups = replacements.resolve(
+      handler,
+      owner,
+      [[...global.values()], [...(local.get(owner)?.values() ?? [])], attached],
+      scopes.owners,
+    );
+    if (replacements.hasReplacements) {
+      for (const registration of groups.flat()) {
+        const registrationOwner = scopes.owners.get(registration) ?? owner;
+        methods(registration.middleware, registrationOwner);
+        const original = replacements.original(registration);
+        if (original) {
+          let declared = originalLifecycles.get(original.middleware);
+          if (!declared) {
+            declared = new Set(
+              methodsFor(original.middleware, metadata).map((method) => method.lifecycle),
+            );
+            originalLifecycles.set(original.middleware, declared);
+          }
+          if (
+            declared.has(lifecycle) &&
+            !methodsByMiddleware.get(registration.middleware)?.has(lifecycle)
+          ) {
+            throw new Error(
+              `Middleware replacement "${registration.id}" has no hooks for ${handler.name}`,
+            );
+          }
+        }
+      }
+      validateMiddlewareStages(groups[0], lifecycles.declarations, catalog);
+      validateMiddlewareStages(groups[1], ownerStages.get(owner) ?? new Set([lifecycle]), catalog);
+      validateMiddlewareStages(groups[2], new Set([lifecycle]), catalog);
+      descriptors.push({
+        event,
+        matcher,
+        handler,
+        owner,
+        order: metadata.get(eventMetadata.order, handler) ?? {},
+        ...(metadata.has(eventMetadata.route, handler) && { deferred: true as const }),
+        before: combineStages(
+          lifecycle.before,
+          ...groups.map((group) =>
+            selectStages(lifecycle, lifecycle.before, group, methodsByMiddleware),
+          ),
+        ),
+        after: combineStages(
+          lifecycle.after,
+          ...[...groups]
+            .reverse()
+            .map((group) => selectStages(lifecycle, lifecycle.after, group, methodsByMiddleware)),
+        ),
+      });
+      continue;
+    }
     let globalPlan = globalStages.get(lifecycle);
     if (!globalPlan) {
       globalPlan = {
@@ -321,7 +400,6 @@ function routeDescriptors(
       };
       ownerPlans.set(lifecycle, ownerPlan);
     }
-    const attached = handlerMiddleware(handler, owner, metadata, scopes, methods);
     validateMiddlewareStages(attached, new Set([lifecycle]), catalog);
     descriptors.push({
       event,
@@ -329,6 +407,7 @@ function routeDescriptors(
       handler,
       owner,
       order: metadata.get(eventMetadata.order, handler) ?? {},
+      ...(metadata.has(eventMetadata.route, handler) && { deferred: true as const }),
       before: combineStages(
         lifecycle.before,
         globalPlan.before,
@@ -343,6 +422,7 @@ function routeDescriptors(
       ),
     });
   }
+  replacements.finish();
   return descriptors;
 }
 
@@ -371,9 +451,6 @@ function buildEventBus(
   };
   const stageFor = (stage: RouteDefinition["before"][number]) => ({
     name: stage.name,
-    hookNames: stage.methods.map(
-      (declaration) => `${declaration.middleware.name}.${String(declaration.method)}`,
-    ),
     hooks: stage.methods.map((declaration) => {
       const instance = resolved.get(declaration.middleware);
       if (!instance || typeof instance !== "object") {
@@ -413,9 +490,9 @@ function buildEventBus(
         {
           handler: handlerFor(descriptor.handler),
           owner: descriptor.owner,
-          handlerName: `${descriptor.handler.name}.handle`,
           before: descriptor.before.map(stageFor),
           after: descriptor.after.map(stageFor),
+          ...(descriptor.deferred && { deferCompilation: true as const }),
         },
       ]),
     ),
@@ -481,9 +558,19 @@ export function configureEvents(
   const errors = errorRoutes(options, graph, eventModule, handlers);
   const lifecycles = eventLifecycles(options);
   const catalog = middlewareCatalog(graph.metadata);
-  const scopes = moduleMiddleware(graph, catalog.methods);
-  validateMiddlewareStages(scopes.global.values(), lifecycles.declarations, catalog);
-  const descriptors = routeDescriptors(handlers, graph.metadata, lifecycles, scopes, catalog);
+  const replacements = middlewareReplacements(graph, handlers);
+  const scopes = moduleMiddleware(graph, replacements.hasReplacements ? () => {} : catalog.methods);
+  if (!replacements.hasReplacements) {
+    validateMiddlewareStages(scopes.global.values(), lifecycles.declarations, catalog);
+  }
+  const descriptors = routeDescriptors(
+    handlers,
+    graph.metadata,
+    lifecycles,
+    scopes,
+    catalog,
+    replacements,
+  );
   for (const [owner, routes] of errors) {
     for (const handler of routes.keys()) {
       catalog.addService(handler, owner);

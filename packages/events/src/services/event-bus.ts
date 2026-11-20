@@ -1,5 +1,5 @@
 import { LifecycleRunner } from "@effex/core/contracts";
-import { CurrentLifecycleContext, EventTiming, prepareTrace } from "@effex/core/runtime";
+import { CurrentLifecycleContext, prepareTrace } from "@effex/core/runtime";
 import { Cause, Clock, Context, Effect, Exit } from "effect";
 import { SecureRandom, WebCrypto } from "effect/crypto";
 import { eventName } from "../events/event-name.js";
@@ -30,10 +30,26 @@ interface DispatchRoute<C extends EventContext<unknown> = EventContext<unknown>>
   readonly execute: LifecycleExecution<C>;
 }
 
+type BoundRoute<C extends EventContext<unknown> = EventContext<unknown>> = Omit<
+  Route<C>,
+  "handler"
+> & {
+  readonly handle: (this: void, context: C) => ReturnType<Route<C>["handler"]["handle"]>;
+};
+
 type Action<C extends EventContext<unknown> = EventContext<unknown>> = (
   context: (store: LifecycleStore) => Omit<C, "metadata">,
   options?: EventDispatchOptions,
+  inherit?: typeof copyContext,
 ) => Effect.Effect<unknown, unknown>;
+
+function copyContext(own: object, parent: EventContext<unknown>): object {
+  return Object.create(parent, Object.getOwnPropertyDescriptors(own)) as object;
+}
+
+function adoptContext(own: object, parent: EventContext<unknown>): object {
+  return Object.setPrototypeOf(own, parent);
+}
 
 interface Candidate extends EventOrder {
   readonly action: Action;
@@ -111,6 +127,7 @@ function invocationId(): string {
 export class EventBus {
   readonly #pending = new Set<PendingDispatch>();
   readonly #traceDispatch = prepareTrace("effex.event.dispatch", () => Context.empty());
+  readonly #definitions: ReadonlyMap<EventKey, BoundRoute>;
   private readonly routes: ReadonlyMap<EventKey, Action>;
   private readonly matchers: ReadonlyMap<HandlerClass, Candidate>;
   readonly #groups = new WeakMap<readonly HandlerClass[], Select>();
@@ -130,25 +147,19 @@ export class EventBus {
     groups: readonly (readonly HandlerClass[])[] = [],
     private readonly errors?: ErrorPlans,
   ) {
+    this.#definitions = new Map(
+      [...routes].map(([event, { handler, ...route }]) => [
+        event,
+        { ...route, handle: handler.handle.bind(handler) },
+      ]),
+    );
     this.routes = new Map(
-      [...routes].map(([event, route]) => {
+      [...this.#definitions].map(([event, route]) => {
         const name = eventName(event);
-        const handle = route.handler.handle.bind(route.handler);
+        let execute = route.deferCompilation ? undefined : this.#compileRoute(name, route);
         const action = this.#bind(event, {
           name,
-          execute: runner.compile<EventContext<unknown>>({
-            name: `event:${name}`,
-            stages: [
-              ...route.before,
-              {
-                name: "handle",
-                captureResult: true,
-                hooks: [handle],
-                hookNames: [route.handlerName ?? `${route.handler.constructor.name}.handle`],
-              },
-              ...route.after,
-            ],
-          }),
+          execute: execute ?? ((context) => (execute ??= this.#compileRoute(name, route))(context)),
         });
         if (route.owner) {
           this.#owners.set(action, route.owner);
@@ -189,7 +200,6 @@ export class EventBus {
                 name: "handle",
                 captureResult: true,
                 hooks: [handler.handle.bind(handler)],
-                hookNames: [`${name}.handle`],
               },
             ],
           }),
@@ -228,7 +238,7 @@ export class EventBus {
 
   dispatchEffect(event: unknown, options?: EventDispatchOptions): Effect.Effect<unknown, unknown> {
     const source = options?.source ?? "events";
-    return EventTiming.run(source, "event", () => {
+    return Effect.suspend(() => {
       let owner = options?.module ?? this.errors?.root;
       let step = "event.filter";
       const execution = this.#dispatchSelected<EventContext<unknown>>(
@@ -267,29 +277,25 @@ export class EventBus {
     if (!select || Cause.hasInterruptsOnly(cause) || this.#closed) {
       return Effect.void;
     }
-    return EventTiming.run(options.source, "error", () =>
-      Effect.withFiber((fiber) => {
-        if (fiber.getRef(handlingError)) {
-          return Effect.void;
-        }
-        const input = Cause.squash(cause);
-        const dispatch = Effect.flatMap(
-          EventTiming.step("event.filter", () => Effect.sync(() => select(input))),
-          (action) => {
-            return action
-              ? action(
-                  (store) => ({ input, cause, step: options.step, store, result: undefined }),
-                  { ...options, module },
-                )
-              : Effect.void;
-          },
-        );
-        return EventTiming.step("event.error", () => dispatch).pipe(
-          Effect.provideService(handlingError, true),
-          Effect.catchCause((secondary) => Effect.failCause(Cause.combine(cause, secondary))),
-        );
-      }),
-    );
+    return Effect.withFiber((fiber) => {
+      if (fiber.getRef(handlingError)) {
+        return Effect.void;
+      }
+      const input = Cause.squash(cause);
+      return Effect.flatMap(
+        Effect.sync(() => select(input)),
+        (action) =>
+          action
+            ? action((store) => ({ input, cause, step: options.step, store, result: undefined }), {
+                ...options,
+                module,
+              })
+            : Effect.void,
+      ).pipe(
+        Effect.provideService(handlingError, true),
+        Effect.catchCause((secondary) => Effect.failCause(Cause.combine(cause, secondary))),
+      );
+    });
   }
 
   reportError(
@@ -305,9 +311,7 @@ export class EventBus {
     context: (store: LifecycleStore) => Omit<C, "metadata">,
     options?: EventDispatchOptions,
   ): Effect.Effect<unknown, unknown> {
-    return EventTiming.ensure(options?.source ?? "events", "event", () =>
-      this.#dispatchSelected<C>(() => this.#select(value, handlers), context, options),
-    );
+    return this.#dispatchSelected<C>(() => this.#select(value, handlers), context, options);
   }
 
   prepareMessageDispatch<C extends EventContext<unknown>>(
@@ -316,9 +320,7 @@ export class EventBus {
   ) {
     const select = this.#groups.get(handlers) ?? prepareGroup(this.#resolveCandidates(handlers));
     return (value: unknown, context: (store: LifecycleStore) => Omit<C, "metadata">) =>
-      EventTiming.ensure(options?.source ?? "events", "event", () =>
-        this.#dispatchSelected<C>(() => this.#select(value, handlers, select), context, options),
-      );
+      this.#dispatchSelected<C>(() => this.#select(value, handlers, select), context, options);
   }
 
   #dispatchSelected<C extends EventContext<unknown>>(
@@ -327,13 +329,11 @@ export class EventBus {
     options?: EventDispatchOptions,
   ) {
     return Effect.flatMap(
-      EventTiming.step("event.filter", () =>
-        Effect.try({
-          try: select,
-          // @effect-diagnostics-next-line unknownInEffectCatch:off
-          catch: (error) => error,
-        }),
-      ),
+      Effect.try({
+        try: select,
+        // @effect-diagnostics-next-line unknownInEffectCatch:off
+        catch: (error) => error,
+      }),
       (action) => action(context, options),
     );
   }
@@ -394,32 +394,59 @@ export class EventBus {
   prepareContextDispatch<C extends EventContext<unknown>>(
     event: EventKey,
     options?: EventDispatchOptions,
+    /** `owned` requires a fresh, extensible plain object from every call to the factory. */
+    contextKind: "copy" | "owned" = "copy",
+    envelope?: EventKey | Pick<Route, "before" | "after">,
   ) {
-    const action = this.routes.get(event) ?? this.#bind(event);
-    return (context: (store: LifecycleStore) => Omit<C, "metadata">) => action(context, options);
+    const action =
+      envelope === undefined
+        ? (this.routes.get(event) ?? this.#bind(event))
+        : this.#prepareEnveloped(event, envelope);
+    const inherit = contextKind === "owned" ? adoptContext : copyContext;
+    return (context: (store: LifecycleStore) => Omit<C, "metadata">) =>
+      action(context, options, inherit);
+  }
+
+  #prepareEnveloped(event: EventKey, envelope: EventKey | Pick<Route, "before" | "after">) {
+    const route = this.#definitions.get(event);
+    const policy = typeof envelope === "object" ? envelope : this.#definitions.get(envelope);
+    if (!route || !policy) {
+      throw new Error(`Missing lifecycle route or envelope for ${eventName(event)}`);
+    }
+    const name = eventName(event);
+    return this.#bind(event, {
+      name,
+      execute: this.#compileRoute(name, {
+        ...route,
+        before: [...policy.before, ...route.before],
+        after: [...route.after, ...policy.after],
+      }),
+    });
+  }
+
+  #compileRoute<C extends EventContext<unknown>>(name: string, route: BoundRoute<C>) {
+    return this.runner.compile<C>({
+      name: `event:${name}`,
+      stages: [
+        ...route.before,
+        { name: "handle", captureResult: true, hooks: [route.handle] },
+        ...route.after,
+      ],
+    });
   }
 
   /** Compile a module-owned envelope once; dispatch uses the same scopes and admission as registered events. */
   prepareEvent<C extends EventContext<unknown>>(
     event: EventKey,
-    definition: Route<C>,
+    { handler, ...definition }: Route<C>,
     options?: EventDispatchOptions,
   ) {
     const name = eventName(event);
     const action = this.#bind<C>(event, {
       name,
-      execute: this.runner.compile<C>({
-        name: `event:${name}`,
-        stages: [
-          ...definition.before,
-          {
-            name: "handle",
-            captureResult: true,
-            hooks: [definition.handler.handle.bind(definition.handler)],
-            hookNames: [definition.handlerName ?? `${definition.handler.constructor.name}.handle`],
-          },
-          ...definition.after,
-        ],
+      execute: this.#compileRoute(name, {
+        ...definition,
+        handle: handler.handle.bind(handler),
       }),
     });
     return (context: (store: LifecycleStore) => Omit<C, "metadata">) => action(context, options);
@@ -429,19 +456,15 @@ export class EventBus {
     event: EventKey,
     route?: DispatchRoute<C>,
   ): Action<C> {
-    return (context, options) =>
-      EventTiming.ensure(options?.source ?? "events", "event", () =>
-        EventTiming.event(route?.name ?? eventName(event), () =>
-          EventTiming.step("event.dispatch", () => this.#runRoute(route, event, context, options)),
-        ),
-      );
+    return (context, options, inherit) => this.#runRoute(route, event, context, options, inherit);
   }
 
   #runRoute<C extends EventContext<unknown>>(
     route: DispatchRoute<C> | undefined,
     event: EventKey,
     context: (store: LifecycleStore) => Omit<C, "metadata">,
-    options?: EventDispatchOptions,
+    options: EventDispatchOptions | undefined,
+    inherit = copyContext,
   ) {
     return this.#traceDispatch(
       Effect.suspend(() => {
@@ -481,9 +504,7 @@ export class EventBus {
             this.#pending.add(pending);
             return route.execute((store) => {
               const own = context(store);
-              const child = parent
-                ? (Object.create(parent, Object.getOwnPropertyDescriptors(own)) as C)
-                : (own as C);
+              const child = parent ? inherit(own, parent) : own;
               if (parent) {
                 Object.defineProperty(child, "parent", { value: parent, enumerable: true });
               }

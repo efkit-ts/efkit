@@ -9,13 +9,11 @@ import {
   Scheduler,
   Tracer,
 } from "effect";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { createModuleRuntime, createToken, CurrentLifecycle } from "../src/index.js";
 import type { LifecycleContext, LifecycleExecution } from "../src/contracts.js";
 
 describe("fused lifecycle execution", () => {
-  afterEach(() => vi.unstubAllEnvs());
-
   it("allows cancellation between compiled synchronous hooks and releases the invocation scope", async () => {
     const controller = new AbortController();
     const calls: number[] = [];
@@ -60,7 +58,6 @@ describe("fused lifecycle execution", () => {
   });
 
   it("elides empty stages only while neither logging nor a tracing backend observes them", async () => {
-    vi.stubEnv("EFFEX_TRACE_TIMING", "1");
     const spans: Tracer.NativeSpan[] = [];
     const logs: { message: unknown; stage: string | undefined }[] = [];
     const tracer = Tracer.make({
@@ -114,7 +111,6 @@ describe("fused lifecycle execution", () => {
       "before",
       "handle",
       "handle",
-      "handle",
       "after",
       "after",
     ]);
@@ -122,11 +118,99 @@ describe("fused lifecycle execution", () => {
       ["Lifecycle started"],
       ["Lifecycle completed"],
       ["Lifecycle started"],
-      ["Lifecycle hook completed"],
       ["Lifecycle completed"],
       ["Lifecycle started"],
       ["Lifecycle completed"],
     ]);
+  });
+
+  it.each(["throw", "promise", "effect", "generator", "defect"] as const)(
+    "logs a failed stage without exposing or replacing the %s failure",
+    async (variant) => {
+      const failure = new Error("private failure");
+      const later: string[] = [];
+      const records: ReturnType<typeof Logger.formatStructured.log>[] = [];
+      const execute = createModuleRuntime().lifecycle.compile<LifecycleContext>({
+        name: "test",
+        stages: [
+          {
+            name: "guard",
+            hooks: [
+              () => {
+                switch (variant) {
+                  case "throw":
+                    throw failure;
+                  case "promise":
+                    return Promise.reject(failure);
+                  case "effect":
+                    return Effect.fail(failure);
+                  case "generator":
+                    return (function* () {
+                      yield* Effect.fail(failure);
+                    })();
+                  case "defect":
+                    return Effect.die(failure);
+                }
+              },
+              () => later.push("next"),
+            ],
+          },
+        ],
+      });
+      const exit = await Effect.runPromiseExit(
+        execute((store) => ({ store, result: undefined })).pipe(
+          Effect.provide(
+            Logger.layer([
+              Logger.make((options) => records.push(Logger.formatStructured.log(options))),
+            ]),
+          ),
+          Effect.provideService(References.MinimumLogLevel, "Debug"),
+        ),
+      );
+      expect(Exit.isFailure(exit) && Cause.squash(exit.cause)).toBe(failure);
+      expect(later).toEqual([]);
+      expect(records.map(({ message }) => message)).toEqual([
+        "Lifecycle started",
+        "Lifecycle failed",
+      ]);
+      expect(JSON.stringify(records)).not.toContain(failure.message);
+    },
+  );
+
+  it("logs interruption after hook cleanup without changing cancellation", async () => {
+    const started = Deferred.makeUnsafe<void>();
+    const controller = new AbortController();
+    const calls: unknown[] = [];
+    const execute = createModuleRuntime().lifecycle.compile<LifecycleContext>({
+      name: "test",
+      stages: [
+        {
+          name: "handle",
+          hooks: [
+            () =>
+              Effect.andThen(Deferred.succeed(started, undefined), Effect.never).pipe(
+                Effect.ensuring(
+                  Effect.sync(() => {
+                    calls.push("cleanup");
+                  }),
+                ),
+              ),
+          ],
+        },
+      ],
+    });
+    const pending = Effect.runPromiseExit(
+      execute((store) => ({ store, result: undefined })).pipe(
+        Effect.provide(Logger.layer([Logger.make(({ message }) => calls.push(message))])),
+        Effect.provideService(References.MinimumLogLevel, "Debug"),
+      ),
+      { signal: controller.signal },
+    );
+    await Effect.runPromise(Deferred.await(started));
+    controller.abort();
+    const exit = await pending;
+    expect(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)).toBe(true);
+    expect(calls).toEqual([["Lifecycle started"], "cleanup", ["Lifecycle interrupted"]]);
   });
 
   it("keeps the handle span and releases its scope on the unobserved handler-only path", async () => {

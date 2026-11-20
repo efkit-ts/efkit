@@ -1,0 +1,119 @@
+import assert from "node:assert/strict";
+import { fork } from "node:child_process";
+import { on, once } from "node:events";
+import { writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { connect } from "./client.js";
+import { report } from "./summary.js";
+import { sampling } from "./sampling.js";
+import { workload } from "./workload.js";
+import type { ChildProcess } from "node:child_process";
+import type { Sample } from "./sampling.js";
+import type { WorkerMessage } from "./worker.js";
+import type { Cell } from "./workload.js";
+
+async function network(
+  child: ChildProcess,
+  next: () => Promise<WorkerMessage>,
+  cell: Cell,
+  port: number,
+  verify: boolean,
+) {
+  const lanes = [await connect(cell, port)];
+  try {
+    await lanes[0]!.call();
+    child.send("audit");
+    assert("verified" in (await next()));
+    if (cell.transport !== "gRPC") {
+      lanes.push(await connect(cell, port));
+    }
+    await Promise.all([lanes[0]!.call(), (lanes[1] ?? lanes[0]!).call()]);
+    child.send("context-audit");
+    assert("verified" in (await next()));
+    if (verify) {
+      await lanes[0]!.auditHttp?.();
+      return;
+    }
+    if (cell.transport === "gRPC") {
+      return await sampling.measure(Array.from({ length: sampling.lanes }, () => lanes[0]!.call));
+    }
+    while (lanes.length < sampling.lanes) {
+      lanes.push(await connect(cell, port));
+    }
+    return await sampling.measure(lanes.map(({ call }) => call));
+  } finally {
+    for (const lane of lanes) {
+      lane.close();
+    }
+    child.send("stop");
+  }
+}
+
+async function runCell(cell: Cell, verify: boolean): Promise<Sample | undefined> {
+  const child = fork(
+    fileURLToPath(new URL("./worker.js", import.meta.url)),
+    [JSON.stringify(cell), ...(verify ? ["--verify"] : [])],
+    {
+      env: { ...process.env, NODE_ENV: "production" },
+    },
+  );
+  const exit = once(child, "exit");
+  const timeout = setTimeout(() => child.kill("SIGKILL"), 30_000);
+  const messages = on(child, "message", { close: ["exit"] });
+  const next = async (): Promise<WorkerMessage> => {
+    const message = await messages.next();
+    assert(!message.done, "Benchmark worker exited before sending its result");
+    return message.value[0] as WorkerMessage;
+  };
+  try {
+    const ready = await next();
+    const sample =
+      "port" in ready
+        ? await network(child, next, cell, ready.port, verify)
+        : "sample" in ready
+          ? ready.sample
+          : undefined;
+    const [code, signal] = await exit;
+    assert.equal(code, 0, `Benchmark worker failed (${code ?? signal})`);
+    if (!verify) {
+      assert(sample, "Worker returned no sample");
+    }
+    return sample;
+  } catch (error) {
+    child.kill();
+    throw new Error(`${cell.transport} / ${cell.profile} / ${cell.stack}`, { cause: error });
+  } finally {
+    clearTimeout(timeout);
+    await messages.return?.();
+  }
+}
+
+const groups = workload.transports.flatMap((transport) =>
+  workload.profiles.map((profile) => ({ transport, profile })),
+);
+const verify = process.argv.includes("--verify");
+assert(
+  process.argv.slice(2).every((arg) => arg === "--verify"),
+  "Supported option: --verify",
+);
+const results: { cell: Cell; sample: Sample }[] = [];
+for (let round = 0; round < (verify ? 1 : sampling.rounds); round++) {
+  for (let group = 0; group < groups.length; group++) {
+    const selected = groups[(group + round * 4) % groups.length]!;
+    for (let family = 0; family < workload.stacks.length; family++) {
+      const stack = workload.stacks[(family + group + round) % workload.stacks.length]!;
+      const cell = { ...selected, stack };
+      const sample = await runCell(cell, verify);
+      if (sample) {
+        results.push({ cell, sample });
+      }
+      process.stdout.write(
+        `${round + 1} ${cell.transport} / ${cell.profile} / ${stack}: ${sample ? `${Math.round(sample.opsPerSecond)} ops/s` : "verified"}\n`,
+      );
+    }
+  }
+}
+
+if (!verify) {
+  await writeFile(new URL("../REPORT.md", import.meta.url), report(results));
+}

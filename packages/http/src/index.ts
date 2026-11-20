@@ -18,6 +18,7 @@ export { Query } from "./decorators/query.js";
 export { Payload } from "./decorators/payload.js";
 export { HttpPayloadMiddleware } from "./middleware/payload.js";
 export { HttpResponseMiddleware } from "./middleware/response.js";
+export { HttpMiddlewareId } from "./middleware/ids.js";
 export { MultipartUploads } from "./services/multipart-uploads.js";
 export { FileStorage } from "./services/file-storage.js";
 export { UploadStorage } from "./contracts/abstracts/upload-storage.js";

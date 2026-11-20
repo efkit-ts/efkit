@@ -1,13 +1,21 @@
 import { createModuleApplication } from "@effex/app";
 import { Module, UseLayer, UseModule, createToken } from "@effex/core";
-import { MessageLifecycle, Middleware, On, OnError, OnStage, UseMiddleware } from "@effex/events";
+import {
+  EventModule,
+  MessageLifecycle,
+  Middleware,
+  On,
+  OnError,
+  OnStage,
+  UseMiddleware,
+} from "@effex/events";
 import { Get, UseHttp } from "@effex/http";
 import { Retry, UseRetry } from "@effex/retry";
 import { Cause, Deferred, Effect, Exit, Fiber, Logger, Option, References, Schema } from "effect";
 import { HttpServer, HttpServerResponse } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
 import { describe, expect, it, vi } from "vitest";
-import { JsonMessageCodec, UseMessaging } from "../src/index.js";
+import { JsonMessageCodec, MessagingMiddlewareId, UseMessaging } from "../src/index.js";
 import type { EventErrorContext } from "@effex/events";
 import type {
   MessagingAdapter,
@@ -50,8 +58,51 @@ const record = (value: string): MessagingRecord => ({
 });
 
 describe("messaging modules", () => {
+  it("replaces the built-in envelope validator", async () => {
+    const adapter = new FakeAdapter();
+    const Adapter = createToken<MessagingAdapter>("replacement-adapter");
+    const Client = createToken<MessagingClient>("replacement-client");
+    const seen: unknown[] = [];
+    @Middleware()
+    class CustomEnvelope {
+      @OnStage(MessageLifecycle, "validate")
+      validate(context: MessagingEventContext) {
+        Object.assign(context, { input: 99, message: 99 });
+      }
+    }
+    @On((value) => typeof value === "string")
+    class Handler {
+      handle(context: MessagingEventContext) {
+        seen.push(context.message);
+      }
+    }
+    @Module()
+    @UseLayer(Adapter, adapter)
+    @UseMiddleware(CustomEnvelope, undefined, {
+      id: MessagingMiddlewareId.envelope,
+      replace: true,
+      scope: "global",
+    })
+    @UseMessaging({
+      adapter: Adapter,
+      client: Client,
+      handlers: [Handler],
+      codec: JsonMessageCodec,
+      envelope: Schema.FiniteFromString,
+    })
+    class Root {}
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          yield* createModuleApplication(Root);
+          yield* adapter.dispatch!(record('"not-a-number"'));
+        }),
+      ),
+    );
+    expect(seen).toEqual([99]);
+  });
+
   it("validates after matching and leaves validation failures to the consumer, not the result stage", async () => {
-    vi.stubEnv("EFFEX_TRACE_TIMING", "1");
     const adapter = new FakeAdapter();
     const Adapter = createToken<MessagingAdapter>("schema-adapter");
     const Client = createToken<MessagingClient>("schema-client");
@@ -85,45 +136,32 @@ describe("messaging modules", () => {
       envelope: Schema.FiniteFromString,
     })
     class Root {}
-    try {
-      await Effect.runPromise(
-        Effect.scoped(
-          Effect.gen(function* () {
-            yield* createModuleApplication(Root, { config: { logger: { level: "Debug" } } });
-            const [, invalid] = yield* Effect.all(
-              [
-                adapter.dispatch!(record('"42"')),
-                Effect.result(adapter.dispatch!(record('"not-a-number"'))),
-              ],
-              { concurrency: "unbounded" },
-            );
-            expect(invalid._tag).toBe("Failure");
-          }),
-        ).pipe(Effect.provide(logger), Effect.provideService(References.MinimumLogLevel, "Debug")),
-      );
-      expect(seen).toEqual([42, "result"]);
-      const totals = logs.filter(
-        (l) => l.message === "Event total completed" || l.message === "Event total failed",
-      );
-      expect(totals).toHaveLength(2);
-      expect(new Set(totals.map((l) => l.annotations.eventId)).size).toBe(2);
-      for (const total of totals) {
-        expect(total.annotations.durationMs).toEqual(expect.any(Number));
-        const event = logs.filter((l) => l.annotations.eventId === total.annotations.eventId);
-        const succeeded = total.message === "Event total completed";
-        expect(
-          event.some(
-            (l) => l.message === "Lifecycle completed" && l.annotations.stage === "result",
-          ),
-        ).toBe(succeeded);
-        expect(
-          event.some((l) => l.message === "Lifecycle failed" && l.annotations.stage === "validate"),
-        ).toBe(!succeeded);
-      }
-      expect(JSON.stringify(logs)).not.toContain("not-a-number");
-    } finally {
-      vi.unstubAllEnvs();
-    }
+    expect(EventModule.getMiddleware(Root)).toContainEqual(
+      expect.objectContaining({ id: MessagingMiddlewareId.envelope }),
+    );
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          yield* createModuleApplication(Root, { config: { logger: { level: "Debug" } } });
+          const [, invalid] = yield* Effect.all(
+            [
+              adapter.dispatch!(record('"42"')),
+              Effect.result(adapter.dispatch!(record('"not-a-number"'))),
+            ],
+            { concurrency: "unbounded" },
+          );
+          expect(invalid._tag).toBe("Failure");
+        }),
+      ).pipe(Effect.provide(logger), Effect.provideService(References.MinimumLogLevel, "Debug")),
+    );
+    expect(seen).toEqual([42, "result"]);
+    expect(
+      logs.filter((l) => l.message === "Lifecycle completed" && l.annotations.stage === "result"),
+    ).toHaveLength(1);
+    expect(
+      logs.filter((l) => l.message === "Lifecycle failed" && l.annotations.stage === "validate"),
+    ).toHaveLength(1);
+    expect(JSON.stringify(logs)).not.toContain("not-a-number");
   });
   it("binds codec and publication methods at startup while retaining live instance state", async () => {
     const adapter = new FakeAdapter();

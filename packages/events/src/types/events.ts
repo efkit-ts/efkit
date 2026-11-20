@@ -67,14 +67,19 @@ export type EventMiddleware = object;
 export type HandlerClass = ServiceClass<EventHandler<never>>;
 export type MiddlewareClass = ServiceClass<object>;
 
-export interface MiddlewareOptions {
+export type MiddlewareOptions = {
   readonly scope?: "local" | "global";
-}
+} & (
+  | { readonly id?: string; readonly replace?: false }
+  | { readonly id: string; readonly replace: true }
+);
 
 export interface MiddlewareRegistration {
   readonly middleware: MiddlewareClass;
   readonly scope: "local" | "global";
   readonly parameters?: unknown;
+  readonly id?: string;
+  readonly replace?: boolean;
 }
 
 export type MiddlewareParameters<M extends object> = {
@@ -107,9 +112,10 @@ export interface EventModuleOptions extends ErrorHandlerOptions {
 export interface Route<C extends EventContext<unknown> = EventContext<unknown>> {
   readonly handler: { handle(context: C): InvocationResult<unknown> };
   readonly owner?: ModuleClass;
-  readonly handlerName?: string;
   readonly before: readonly LifecycleStage<C>[];
   readonly after: readonly LifecycleStage<C>[];
+  /** Capabilities can prepare an enveloped plan instead of using the standalone route. */
+  readonly deferCompilation?: true;
 }
 
 export interface StageMethod extends EventOrder {
@@ -126,6 +132,7 @@ export interface RouteDefinition {
   readonly handler: HandlerClass;
   readonly owner: ModuleClass;
   readonly order?: EventOrder;
+  readonly deferred?: true;
   readonly before: readonly { readonly name: string; readonly methods: readonly StageMethod[] }[];
   readonly after: readonly { readonly name: string; readonly methods: readonly StageMethod[] }[];
 }

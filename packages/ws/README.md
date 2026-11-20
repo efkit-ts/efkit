@@ -160,17 +160,7 @@ reported. Its result is never a
 reply; a frame failure still ends processing and attempts a 1011 close. A socket
 that is already closed needs no further close. Normal closes (1000, 1001, or no
 status code) and pure interruptions do not dispatch errors. HTTP does not report
-a WebSocket-owned failure again. With timing enabled, connection steps belong
-to `source: "ws", eventKind: "connection"`; each frame has its own `"message"`
-timer. Error dispatch gets a child `"error"` timer with `parentEventId` pointing
-to the failed operation. `event.cleanup` measures each event's scope release.
-The frame and nested message share the operation's readonly `context.timings`
-array, including the compiled `codec.decode` and `codec.encode` hooks. Records
-are indexed by id (`timings[record.id] === record`); each record's `children`
-references the same nodes for tree rendering. Every frame has its own array,
-so connection lifetime does not accumulate all prior frames. Timing
-collection is opt-in through `EFFEX_TRACE_TIMING=1` and Debug logging; without
-timing, no tree is allocated.
+a WebSocket-owned failure again.
 
 The HTTP upgrade occurs before event middleware and handlers. Validate origins
 and authenticate upgrades in HTTP middleware or an upstream proxy: CORS response
@@ -182,3 +172,8 @@ The uWS adapter uses its default 16 KiB maximum message size and 120-second idle
 timeout. It closes the connection if unread messages exceed its 64 KiB buffer,
 and reports write backpressure failures. See
 [`@effex/http-uws`](../http-uws/README.md).
+
+## Middleware replacement
+
+`WsMiddlewareId.envelope` identifies the optional envelope middleware attached
+by `UseWS`. See [replacing middleware](../../README.md#replacing-middleware).

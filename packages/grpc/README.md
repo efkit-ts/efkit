@@ -104,3 +104,8 @@ The generated files describe the current server, not compatibility with older
 clients. Keep published service and RPC names and field numbers stable. Never
 reuse a removed field number; compare the exported files with the last published
 contract in CI (for example with `buf breaking`).
+
+## Middleware replacement
+
+`GrpcMiddlewareId.payload` identifies the middleware attached by `@Payload`.
+See [replacing middleware](../../README.md#replacing-middleware).

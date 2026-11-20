@@ -16,8 +16,13 @@ export function UseMiddleware<const C extends readonly MiddlewareClass[]>(
   ...classes: C & { [K in keyof C]: UnparameterizedMiddleware<C[K]> }
 ): (target: Target) => void;
 export function UseMiddleware<const C extends readonly MiddlewareClass[]>(
-  ...entries: [...C, MiddlewareOptions] &
-    [...{ [K in keyof C]: UnparameterizedMiddleware<C[K]> }, MiddlewareOptions]
+  ...entries: [...C, Pick<MiddlewareOptions, "scope">] &
+    [...{ [K in keyof C]: UnparameterizedMiddleware<C[K]> }, Pick<MiddlewareOptions, "scope">]
+): (target: Target) => void;
+export function UseMiddleware<C extends MiddlewareClass>(
+  middleware: UnparameterizedMiddleware<C>,
+  parameters: undefined,
+  options: MiddlewareOptions,
 ): (target: Target) => void;
 export function UseMiddleware<C extends MiddlewareClass>(
   middleware: C,

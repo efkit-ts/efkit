@@ -1,14 +1,10 @@
-import { Context, Effect, LogLevel, Scope } from "effect";
-import { EventTiming } from "./event-timing.js";
-import { TimingRecorder } from "./timing-recorder.js";
+import { Context, Effect, Scope } from "effect";
 import { CurrentLifecycleContext } from "../services/current-lifecycle-context.js";
 import { LifecycleStore } from "../services/lifecycle-store.js";
 import { prepareTrace } from "../tracing/prepare.js";
 import { invoke } from "./invoke.js";
 import { prepareStage } from "./prepare-stage.js";
 import { observesEmptyStages } from "./observes-empty-stages.js";
-import { prepareTiming } from "./prepare-timing.js";
-import { traceTimingEnabled } from "../configuration/trace-timing-enabled.js";
 import type {
   LifecycleContext,
   LifecycleDefinition,
@@ -38,95 +34,70 @@ function sequence<C>(steps: readonly Step<C>[]): Step<C> {
 function compileHook<C extends LifecycleContext>(
   hook: LifecycleStage<C>["hooks"][number],
   captureResult: boolean,
-  name: string,
-  index: number,
 ): Step<C> {
-  const call = invoke;
-  const timed = traceTimingEnabled();
-  const timing = prepareTiming("Lifecycle hook", { hook: name, hookIndex: index + 1 });
-  if (captureResult && !timed) {
-    return (context) =>
-      call(
-        () => hook(context),
-        (output) => {
-          context.result = output;
-        },
-      );
-  }
   return captureResult
     ? (context) =>
-        Effect.withFiber((fiber) => {
-          const capture = (output: unknown) => {
+        invoke(
+          () => hook(context),
+          (output) => {
             context.result = output;
-          };
-          return LogLevel.isGreaterThan(fiber.cache.minimumLogLevel, "Debug")
-            ? call(() => hook(context), capture)
-            : Effect.map(timing(call(() => hook(context))), capture);
-        })
-    : (context) => timing(call(() => hook(context)));
+          },
+        )
+    : (context) => invoke(() => hook(context));
 }
 
 function compileStage<C extends LifecycleContext>(
-  name: string,
-  stage: LifecycleStage<C>,
+  lifecycle: string,
+  stage: string,
   callbacks: LifecycleStage<C>["hooks"],
+  captureResult: boolean,
 ): Step<C> {
-  const run = prepareStage(name, stage.name);
-  if (!callbacks.length) {
-    const observed = run(Effect.void);
-    const empty = Effect.withFiber((fiber) =>
-      observesEmptyStages(fiber.cache) ? observed : Effect.void,
-    );
-    return () => empty;
-  }
-  const hooks = sequence(
-    callbacks.map((hook, index) =>
-      compileHook(
-        hook,
-        stage.captureResult === true,
-        stage.hookNames?.[index] ?? (hook.name || `hook[${index + 1}]`),
-        index,
-      ),
-    ),
-  );
+  const run = prepareStage(lifecycle, stage);
+  const hooks = sequence(callbacks.map((hook) => compileHook(hook, captureResult)));
   return (context) => run(hooks(context));
+}
+
+function compileStages<C extends LifecycleContext>({
+  name,
+  stages,
+}: Pick<LifecycleDefinition<C>, "name" | "stages">): Step<C> {
+  const plan = stages.map(({ name: stage, hooks, captureResult }) => ({
+    stage,
+    run: hooks.length ? compileStage(name, stage, hooks, captureResult === true) : undefined,
+  }));
+  const active = plan.flatMap(({ run }) => (run ? [run] : []));
+  const populated = sequence(active);
+  if (active.length === plan.length) {
+    return populated;
+  }
+  // Keep the debug/tracing plan lazy without recompiling populated stages.
+  let observed: Step<C> | undefined;
+  return (context) =>
+    Effect.withFiber((fiber) =>
+      observesEmptyStages(fiber.cache)
+        ? (observed ??= sequence(
+            plan.map(({ stage, run }) => run ?? compileStage<C>(name, stage, [], false)),
+          ))(context)
+        : populated(context),
+    );
 }
 
 export function compileLifecycle<C extends LifecycleContext>(
   definition: Pick<LifecycleDefinition<C>, "name" | "stages">,
 ): LifecycleExecution<C> {
-  const populated: Step<C>[] = [];
-  const steps = definition.stages.map((stage) => {
-    const callbacks = stage.hooks;
-    const step = compileStage(definition.name, stage, callbacks);
-    if (callbacks.length) {
-      populated.push(step);
-    }
-    return step;
-  });
-  const execute = sequence(steps);
-  const onlyStage = steps.length > 1 && populated.length === 1 ? populated[0] : undefined;
+  const execute = compileStages(definition);
   const trace = prepareTrace("effex.lifecycle", () => Context.empty());
-  const Store = LifecycleStore;
   return (createContext) =>
-    Effect.withFiber((fiber) => {
-      const context = createContext(new Store());
-      const recorder = fiber.getRef(TimingRecorder.current);
-      if (recorder) {
-        Object.defineProperty(context, "timings", { value: recorder.records, enumerable: true });
-      }
+    Effect.suspend(() => {
+      const context = createContext(new LifecycleStore());
+      const scope = Scope.makeUnsafe();
       return trace(
-        Effect.acquireUseRelease(
-          Scope.make(),
-          (scope) =>
-            Scope.provide(
-              Effect.withFiber((fiber) => {
-                const run = onlyStage && !observesEmptyStages(fiber.cache) ? onlyStage : execute;
-                return Effect.map(run(context), () => context.result);
-              }),
-              scope,
-            ),
-          (scope, exit) => EventTiming.step("event.cleanup", () => Scope.close(scope, exit)),
+        Effect.onExitPrimitive(
+          Scope.provide(
+            Effect.map(execute(context), () => context.result),
+            scope,
+          ),
+          (exit) => Scope.closeUnsafe(scope, exit),
         ),
         Context.make(CurrentLifecycleContext, context),
       );

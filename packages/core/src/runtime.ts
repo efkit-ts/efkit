@@ -25,7 +25,4 @@ export type {
 } from "./types/core.js";
 export { traceEffect } from "./tracing/trace-effect.js";
 export { prepareTrace } from "./tracing/prepare.js";
-export { StageTiming } from "./runtime/stage-timing.js";
-export { EventTiming } from "./runtime/event-timing.js";
 export { CurrentLifecycleContext } from "./services/current-lifecycle-context.js";
-export type { TimingRecord, TimingKind, TimingOutcome } from "./types/timing.js";

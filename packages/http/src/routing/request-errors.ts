@@ -1,3 +1,4 @@
+import { CurrentLifecycle } from "@effex/core";
 import { Cause, Context, Effect } from "effect";
 import { HttpMiddleware, HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { EventBus } from "@effex/events";
@@ -19,7 +20,7 @@ export class RequestErrors {
   }
 
   #dispatch(request: Request, cause: Cause.Cause<unknown>, step: string) {
-    const module = this.#matched.get(request.source);
+    const module = step === "route" ? undefined : this.#matched.get(request.source);
     if (module === "endpoint" || Cause.hasInterruptsOnly(cause)) {
       return Effect.void;
     }
@@ -42,9 +43,11 @@ export class RequestErrors {
 
   handle<E, R>(app: Effect.Effect<Response, E, R>) {
     return Effect.catchCause(app, (cause) =>
-      Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) =>
-        this.#recover(request, cause, this.#matched.has(request.source) ? "dispatch" : "route"),
-      ),
+      Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) => {
+        const stage = Context.getOrUndefined(Cause.annotations(cause), CurrentLifecycle)?.stage;
+        const matched = stage !== "request" && this.#matched.has(request.source);
+        return this.#recover(request, cause, matched ? "dispatch" : "route");
+      }),
     );
   }
 

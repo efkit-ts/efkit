@@ -11,22 +11,19 @@ import {
   OnStage,
   UseMiddleware,
 } from "@effex/events";
-import { Cause, Deferred, Effect, Exit, Logger, References } from "effect";
+import { Cause, Deferred, Effect, Exit } from "effect";
 import { HttpServer, HttpServerRequest } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
 import * as Socket from "effect/socket/Socket";
-import { afterEach, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 import { UseWS } from "../src/index.js";
 import { dispatchConnection } from "../src/events/dispatch-connection.js";
 import type { EventErrorContext } from "@effex/events";
 import type { WsEventContext, WsFrameContext } from "../src/index.js";
 
-afterEach(() => vi.unstubAllEnvs());
-
 it.each(["none", "inner", "outer"] as const)(
   "inherits frame identity and releases both event scopes before writing (%s cleanup failure)",
   async (failedCleanup) => {
-    vi.stubEnv("EFFEX_TRACE_TIMING", "1");
     const calls: string[] = [];
     const failure = new Error(`${failedCleanup} cleanup failed`);
     const reports: EventErrorContext[] = [];
@@ -47,7 +44,6 @@ it.each(["none", "inner", "outer"] as const)(
         calls.push("validate");
         expect(context.parent).toBe(parent);
         expect(context.payload).toBeUndefined();
-        expect(context.timings).toBe(parent!.timings);
         expect(context.store).not.toBe(parent!.store);
         expect(context.metadata).not.toBe(parent!.metadata);
         expect(context.metadata.causationId).toBe(parent!.metadata.invocationId);
@@ -174,9 +170,6 @@ it.each(["none", "inner", "outer"] as const)(
             spy.mockRestore();
           }
         }),
-      ).pipe(
-        Effect.provide(Logger.layer([])),
-        Effect.provideService(References.MinimumLogLevel, "Debug"),
       ),
     );
     const lifecycle = [
@@ -196,21 +189,8 @@ it.each(["none", "inner", "outer"] as const)(
     );
     if (failedCleanup === "none") {
       expect(parents).toHaveLength(2);
-      expect(parents[0]!.timings).not.toBe(parents[1]!.timings);
-      for (const context of messages) {
-        const timings = context.timings!;
-        expect(timings.filter(({ kind }) => kind === "hook").map(({ name }) => name)).toEqual(
-          expect.arrayContaining([
-            "codec.decode",
-            "WsFrame.handle",
-            "Handler.handle",
-            "codec.encode",
-          ]),
-        );
-        for (const record of timings) {
-          expect(timings[record.id]).toBe(record);
-        }
-      }
+      expect(messages.map((context) => context.parent)).toEqual(parents);
+      expect(parents[0]?.store).not.toBe(parents[1]?.store);
     }
     expect(reports.map((report) => [report.input, report.step, report.metadata.module])).toEqual(
       failedCleanup === "none" ? [] : [[failure, "ws.dispatch", Owner]],

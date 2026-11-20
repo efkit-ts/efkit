@@ -138,12 +138,9 @@ An adapter can accept a second `consume(dispatch, reportError?)` argument:
 `reportError(cause, step)` returns an Effect that reports the adapter's own
 record failure and re-fails. Apply it only to adapter-owned work such as
 acknowledgement—not to `dispatch(record)`, which already owns its error boundary.
-With timing enabled, each delivery has a `"messaging"` / `"message"` total,
-including protected commit. `event.cleanup` measures each event's scope release. Outer
-and nested contexts share the operation's readonly id-indexed `timings` array,
-including compiled parse/handler hooks.
-`timings[record.id] === record`, and each record's `children` references the same
-nodes for tree rendering. Collection requires
-`EFFEX_TRACE_TIMING=1` and Debug logging; no tree is allocated when disabled. An error
-event has a child `"error"` timer linked through `parentEventId`, after the
-failed step. See the [complete call paths and timing guide](../../docs/request-lifecycles.md).
+See the [request lifecycle guide](../../docs/request-lifecycles.md) for the full dispatch path.
+
+## Middleware replacement
+
+`MessagingMiddlewareId.envelope` identifies the optional envelope middleware
+attached by `UseMessaging`. See [replacing middleware](../../README.md#replacing-middleware).

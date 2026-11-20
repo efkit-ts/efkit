@@ -4,6 +4,7 @@ import { EventModule, MessageLifecycle, UseMiddleware } from "@effex/events";
 import { Schema } from "effect";
 import { MessagingModule } from "../messaging.module.js";
 import { MessagingEnvelope } from "../middleware/envelope.js";
+import { MessagingMiddlewareId } from "../middleware/ids.js";
 import type { MessagingModuleOptions } from "../types/messaging.js";
 
 export function UseMessaging<T>(options: MessagingModuleOptions<T>) {
@@ -30,7 +31,7 @@ export function UseMessaging<T>(options: MessagingModuleOptions<T>) {
           ({ middleware }) => middleware === MessagingEnvelope,
         )
       ) {
-        UseMiddleware(MessagingEnvelope)(target);
+        UseMiddleware(MessagingEnvelope, undefined, { id: MessagingMiddlewareId.envelope })(target);
       }
     },
   );

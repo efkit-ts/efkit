@@ -1,7 +1,6 @@
 import { Module } from "@effex/core";
 import { ApplicationReadiness, BackgroundWork, createToken, metadata } from "@effex/core/extension";
 import { EventBus, EventModule } from "@effex/events";
-import { EventTiming } from "@effex/core/runtime";
 import { Effect } from "effect";
 import {
   HttpMiddleware,
@@ -192,7 +191,7 @@ export class HttpModule implements ModuleLifecycle {
       requestEvent,
     } = context.get(HttpPlan);
     const bus = context.get(EventBus);
-    const request = dispatchRequest(bus, root, requestEvent);
+    const requestPolicy = dispatchRequest(bus, root, requestEvent);
     const manual = registrar ? context.get(registrar) : undefined;
     const errors =
       bus.hasErrorHandlers() ||
@@ -209,25 +208,26 @@ export class HttpModule implements ModuleLifecycle {
           const router = yield* HttpRouter.make;
           if (manual && manualOwner) {
             const register = manual.register(router);
-            yield* errors
-              ? register.pipe(
-                  Effect.provide(
-                    HttpRouter.middleware((app) =>
-                      Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) => {
-                        errors.match(request, manualOwner);
-                        return app;
-                      }),
-                    ).layer,
-                  ),
-                )
-              : register;
+            yield* register.pipe(
+              Effect.provide(
+                HttpRouter.middleware((app) =>
+                  Effect.flatMap(HttpServerRequest.HttpServerRequest, (incoming) => {
+                    errors?.match(incoming, manualOwner);
+                    return requestPolicy.run(app, incoming);
+                  }),
+                ).layer,
+              ),
+            );
           }
-          yield* registerHandlers(router, bus, routes, errors, parsers);
+          yield* registerHandlers(router, bus, routes, requestPolicy.envelope, errors, parsers);
           yield* router.addAll(
             endpoints.map((endpoint) =>
               HttpRouter.route(endpoint.method, endpoint.path, (request) => {
                 errors?.match(request, endpoint.errorBoundary ?? endpoint.owner);
-                return endpoint.dispatch(request, bus, endpoint.owner);
+                return requestPolicy.run(
+                  Effect.suspend(() => endpoint.dispatch(request, bus, endpoint.owner)),
+                  request,
+                );
               }),
             ),
           );
@@ -237,25 +237,20 @@ export class HttpModule implements ModuleLifecycle {
               if (staticOwner) {
                 errors?.match(request, staticOwner);
               }
-              return errors
+              const handler = errors
                 ? staticApp
                 : staticApp.pipe(Effect.catch(HttpServerRespondable.toResponse));
+              return requestPolicy.run(handler, request);
             });
           }
-          const routing = router.asHttpEffect();
-          let app = request(EventTiming.step("http.route", () => routing));
+          let app = requestPolicy.withMisses(router.asHttpEffect());
           if (features.rateLimit) {
             const limiter = yield* RateLimiter.RateLimiter;
             app = rateLimit(app, limiter, features.rateLimit, features.cors);
           } else if (features.cors) {
             app = HttpMiddleware.cors(features.cors)(app);
           }
-          const readyApp = EventTiming.ensure("http", "request", () =>
-            Effect.andThen(
-              EventTiming.step("http.ready", () => readiness.ready),
-              app,
-            ),
-          );
+          const readyApp = Effect.andThen(readiness.ready, app);
           yield* errors
             ? HttpServer.serveEffect(errors.handle(readyApp), errors.middleware)
             : HttpServer.serveEffect(readyApp);

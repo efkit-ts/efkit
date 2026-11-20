@@ -1,4 +1,4 @@
-import { Effect, Option, Stream } from "effect";
+import { Deferred, Effect, Option, Stream } from "effect";
 import { Headers, HttpBody, HttpClientRequest, HttpServerError, UrlParams } from "effect/http";
 import { WebSocketConnection } from "./websocket.js";
 import { RequestBody } from "./request-body.js";
@@ -11,9 +11,10 @@ const decoder = new TextDecoder();
 
 export class Exchange {
   readonly request: HttpServerRequest.HttpServerRequest;
-  readonly controller = new AbortController();
   closed = false;
   started = false;
+  #aborted = false;
+  #controller: AbortController | undefined;
   readonly #body: RequestBody;
   #onAbort: (() => void) | undefined;
   #written = 0;
@@ -21,6 +22,20 @@ export class Exchange {
 
   get upgraded(): boolean {
     return this.#websocket !== undefined;
+  }
+
+  get aborted(): boolean {
+    return this.#aborted;
+  }
+
+  get signal(): AbortSignal {
+    if (!this.#controller) {
+      this.#controller = new AbortController();
+      if (this.#aborted) {
+        this.#controller.abort();
+      }
+    }
+    return this.#controller.signal;
   }
 
   failWebSocket(): void {
@@ -36,7 +51,7 @@ export class Exchange {
     this.#body = new RequestBody(response);
     response.onAborted(() => {
       this.closed = true;
-      this.controller.abort();
+      this.#abort();
       this.#body.close(new Error("Client aborted request"));
       this.#onAbort?.();
     });
@@ -46,7 +61,7 @@ export class Exchange {
     });
     const headers: Record<string, string> = Object.create(null);
     request.forEach((key, value) => {
-      headers[key] = value;
+      headers[key.toLowerCase()] = value;
     });
     const query = request.getQuery();
     const url = request.getUrl() + (query ? `?${query}` : "");
@@ -55,11 +70,11 @@ export class Exchange {
       url,
       UrlParams.empty,
       Option.none(),
-      Headers.fromInput(headers),
+      Headers.fromRecordUnsafe(headers),
       HttpBody.stream(body),
     );
-    const key = request.getHeader("sec-websocket-key");
-    const version = request.getHeader("sec-websocket-version");
+    const key = context ? request.getHeader("sec-websocket-key") : "";
+    const version = context ? request.getHeader("sec-websocket-version") : "";
     const upgrade: HttpServerRequest.HttpServerRequest["upgradeWith"] = (options) =>
       Effect.suspend(() => {
         if (
@@ -80,7 +95,7 @@ export class Exchange {
           );
         }
         const connection = new WebSocketConnection(() => {
-          this.controller.abort();
+          this.#abort();
           this.#onAbort?.();
         });
         this.#websocket = connection;
@@ -99,9 +114,14 @@ export class Exchange {
 
   onAbort(f: () => void): void {
     this.#onAbort = f;
-    if (this.controller.signal.aborted) {
+    if (this.#aborted) {
       f();
     }
+  }
+
+  #abort(): void {
+    this.#aborted = true;
+    this.#controller?.abort();
   }
 
   writeBufferedHead(response: HttpServerResponse.HttpServerResponse): number | undefined {
@@ -154,41 +174,44 @@ export class Exchange {
       if (chunk.byteLength === 0) {
         return Effect.void;
       }
-      return Effect.callback<void>((resume) => {
-        let waiting = true;
-        const attempt = (offset: number): boolean => {
-          let ready = false;
-          this.response.cork(() => {
-            if (total === undefined) {
-              ready = this.response.write(chunk);
-            } else {
-              const [ok, done] = this.response.tryEnd(chunk.subarray(offset - start), total);
-              this.closed = done;
-              ready = ok || done;
-            }
-          });
-          return ready;
-        };
-        if (attempt(start)) {
-          waiting = false;
-          resume(Effect.void);
-        } else {
-          this.response.onWritable((offset) => {
-            if (!waiting || this.closed) {
-              return true;
-            }
-            const ready = total === undefined || attempt(offset);
-            if (ready) {
-              waiting = false;
-              resume(Effect.void);
-            }
-            return ready;
-          });
-        }
-        return Effect.sync(() => {
-          waiting = false;
+      const attempt = (offset: number): boolean => {
+        let ready = false;
+        this.response.cork(() => {
+          if (total === undefined) {
+            ready = this.response.write(chunk);
+          } else {
+            const remaining = offset === start ? chunk : chunk.subarray(offset - start);
+            const [ok, done] = this.response.tryEnd(remaining, total);
+            this.closed = done;
+            ready = ok || done;
+          }
         });
+        return ready;
+      };
+      if (attempt(start)) {
+        return Effect.void;
+      }
+      const written = Deferred.makeUnsafe<void>();
+      let waiting = true;
+      // Register before yielding to the runtime so a writable notification cannot be missed.
+      this.response.onWritable((offset) => {
+        if (!waiting || this.closed) {
+          return true;
+        }
+        const ready = total === undefined || attempt(offset);
+        if (ready) {
+          waiting = false;
+          Deferred.doneUnsafe(written, Effect.void);
+        }
+        return ready;
       });
+      return Deferred.await(written).pipe(
+        Effect.onInterrupt(() =>
+          Effect.sync(() => {
+            waiting = false;
+          }),
+        ),
+      );
     });
   }
 
