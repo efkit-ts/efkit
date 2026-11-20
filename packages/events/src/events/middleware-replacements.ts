@@ -95,6 +95,11 @@ export function middlewareReplacements(
       }
       const globals = new Set(groups[0].map(({ middleware }) => middleware));
       const locals = new Set(groups[1].map(({ middleware }) => middleware));
+      if (globals.size !== groups[0].length || locals.size !== groups[1].length) {
+        throw new Error(
+          `Middleware is registered more than once in the same scope for ${handler.name}`,
+        );
+      }
       for (const item of locals) {
         if (globals.has(item)) {
           throw new Error(`${item.name} is registered globally and on ${owner.name}`);

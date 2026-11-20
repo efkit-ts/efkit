@@ -248,6 +248,30 @@ describe("middleware replacement", () => {
     await expect(bootstrap(Root)).rejects.toThrow('Middleware replacement "slot" has no hooks');
   });
 
+  it("rejects a replacement that duplicates a class in the target scope", async () => {
+    @Middleware()
+    class Original {
+      @OnStage(Lifecycle, "before")
+      before() {}
+    }
+    @Middleware()
+    class Custom {
+      @OnStage(Lifecycle, "before")
+      before() {}
+    }
+    @On("event")
+    class Handler {
+      handle() {}
+    }
+    @Module()
+    @UseMiddleware(Original, undefined, { id: "slot" })
+    @UseMiddleware(Custom)
+    @UseMiddleware(Custom, undefined, { id: "slot", replace: true })
+    @UseModule(EventModule, { handlers: [Handler], lifecycle: Lifecycle })
+    class Root {}
+    await expect(bootstrap(Root)).rejects.toThrow("registered more than once in the same scope");
+  });
+
   it("validates ID options without confusing them with middleware parameters", () => {
     @Middleware()
     class Parameterized {

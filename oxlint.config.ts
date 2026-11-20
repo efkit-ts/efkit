@@ -6,7 +6,7 @@ import tooling from "@effex/config/oxlint/tooling";
 
 export default defineConfig({
   extends: [base],
-  ignorePatterns: ["**/dist/**"],
+  ignorePatterns: ["**/dist/**", ".vscode/**"],
   env: { node: true },
   overrides: [
     { files: ["packages/*/src/**/*.ts"], rules: packages.rules },

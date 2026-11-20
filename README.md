@@ -308,7 +308,7 @@ A global replacement applies to every matching attachment in the application.
 A module-local replacement applies only to handlers owned by that module; a
 handler-local replacement applies only to that handler. The replacement keeps
 the target's scope and position, but its own `@OnStage` priorities still apply.
-The original is not constructed if no handler uses it. IDs must be non-empty
+The original is not constructed solely for handlers where it is replaced. IDs must be non-empty
 and unique within each effective handler chain. Missing targets, duplicate IDs
 and overlapping replacements fail during bootstrap. A replacement must declare
 hooks for the target lifecycle and provide any behavior the application needs.
