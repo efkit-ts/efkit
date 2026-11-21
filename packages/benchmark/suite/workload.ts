@@ -72,6 +72,7 @@ function prepare({ profile, transport }: Cell) {
       ? ["guard", "validate", "result"]
       : ["validate", "result"];
   const count = profile === "Bare" ? 0 : (profile === "Middleware" ? 48 : 6) / stages.length;
+  const skipLookups = process.env.BENCH_SKIP_LOOKUPS === "1";
   const providers = Array.from({ length: profile === "DI" ? 128 : 0 }, (_, id) => ({
     token: Symbol(`benchmark:${id}`),
     value: Object.freeze({ id }),
@@ -99,10 +100,12 @@ function prepare({ profile, transport }: Cell) {
         assert.deepEqual(value, transport === "HTTP" && profile === "Bare" ? undefined : input);
         audit.push("handler");
       }
-      for (const provider of providers) {
-        const service = resolve(provider.token);
-        if (verifying) {
-          assert.equal(service, provider.value);
+      if (!skipLookups) {
+        for (const provider of providers) {
+          const service = resolve(provider.token);
+          if (verifying) {
+            assert.equal(service, provider.value);
+          }
         }
       }
       return reply;

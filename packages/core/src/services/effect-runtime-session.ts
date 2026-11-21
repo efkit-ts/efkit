@@ -35,6 +35,8 @@ interface RuntimeState {
   readonly keys: Map<Token, Context.Key<never, unknown>>;
   readonly providers: OwnedProvider[];
   readonly bindings: Map<Token, RuntimeBinding>;
+  /** Symbol and class tokens that resolve to `binding.value` without owners; aliases and Layer keys use `bindings`. */
+  readonly committed: Map<Token, unknown>;
   readonly layerTokens: Set<Token>;
   readonly pending: Map<Token, Deferred.Deferred<void>>;
   readonly config: ConfigService;
@@ -73,6 +75,12 @@ function serviceToken(token: Token): Token {
     return ModuleContext;
   }
   return token;
+}
+
+function trackCommitted(committed: Map<Token, unknown>, token: Token, value: unknown): void {
+  if (token === serviceToken(token) && !Context.isKey(token)) {
+    committed.set(token, value);
+  }
 }
 
 function moduleOwner(
@@ -173,6 +181,15 @@ function resolveProvider<T>(
 ): T {
   if (state.closed) {
     throw new Error("Module runtime is closed");
+  }
+  // Fast path for ownerless lookups of committed symbol/class bindings. Values
+  // are never `undefined`, so a miss falls through to the general path, which
+  // also resolves alias keys and native Layer services.
+  if (owners === undefined) {
+    const value = state.committed.get(token);
+    if (value !== undefined) {
+      return value as T;
+    }
   }
   const binding = state.bindings.get(serviceToken(token));
   if (!binding) {
@@ -332,6 +349,7 @@ function acquireRegistration(
         state.providers.splice(previous, 1, binding);
       }
       state.bindings.set(plan.provider.token, binding);
+      trackCommitted(state.committed, plan.provider.token, binding.value);
       if (plan.provider.useLayer) {
         state.layerTokens.add(plan.provider.token);
       } else {
@@ -470,6 +488,7 @@ export function createRuntimeSession(
   const scopes = containerScopes(definition.graph);
   const providers: OwnedProvider[] = [];
   const bindings = new Map<Token, RuntimeBinding>();
+  const committed = new Map<Token, unknown>();
   const layerTokens = new Set<Token>();
   return {
     commit(plan: ProviderPlan, value: unknown) {
@@ -485,6 +504,7 @@ export function createRuntimeSession(
       );
       providers.push(binding);
       bindings.set(plan.provider.token, binding);
+      trackCommitted(committed, plan.provider.token, value);
       if (plan.provider.useLayer) {
         layerTokens.add(plan.provider.token);
       }
@@ -540,6 +560,7 @@ export function createRuntimeSession(
         keys,
         providers,
         bindings,
+        committed,
         layerTokens,
         pending: new Map(),
         config,

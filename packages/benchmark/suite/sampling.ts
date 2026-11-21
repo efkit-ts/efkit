@@ -41,4 +41,15 @@ async function measure(calls: readonly (() => Promise<void>)[]): Promise<Sample>
   };
 }
 
-export const sampling = { lanes: 8, rounds: 3, warmupMs: 500, measureMs: 1000, measure };
+const setting = (name: string, fallback: number) => {
+  const value = Number(process.env[name]);
+  return Number.isFinite(value) && value > 0 ? value : fallback;
+};
+
+export const sampling = {
+  lanes: setting("BENCH_LANES", 8),
+  rounds: setting("BENCH_ROUNDS", 3),
+  warmupMs: setting("BENCH_WARMUP_MS", 500),
+  measureMs: setting("BENCH_MEASURE_MS", 1000),
+  measure,
+};
