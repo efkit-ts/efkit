@@ -22,10 +22,20 @@ export function dispatchMessage(
 ): (record: MessagingRecord) => Effect.Effect<void, unknown> {
   const decode = options.codec.decode.bind(options.codec);
   const decodeEnvelope = options.envelope && Schema.decodeUnknownEffect(options.envelope);
-  const dispatch = bus.prepareMessageDispatch<MessagingEventContext>(options.handlers, {
-    source: "messaging",
-    module,
-  }, "owned");
+  const select = options.handlers;
+  const dispatch = (message: unknown, parent: MessagingDeliveryContext) =>
+    bus.dispatchOwnedChild<MessagingEventContext>(message, select, parent, (childStore) => {
+      if (decodeEnvelope) {
+        childStore.set(MessagingEnvelope.decoder, decodeEnvelope);
+      }
+      return {
+        input: message,
+        message,
+        record: parent.record,
+        store: childStore,
+        result: undefined,
+      };
+    }, { source: "messaging", module });
   const deliver = bus.prepareEvent<DeliveryContext>(
     deliveryEvent,
     {
@@ -44,13 +54,7 @@ export function dispatchMessage(
       ],
       handler: {
         handle(context) {
-          const message = context.processing.message;
-          return dispatch(message, (store) => {
-            if (decodeEnvelope) {
-              store.set(MessagingEnvelope.decoder, decodeEnvelope);
-            }
-            return { input: message, message, record: context.record, store, result: undefined };
-          });
+          return dispatch(context.processing.message, context);
         },
       },
       after: [],

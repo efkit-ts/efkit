@@ -80,6 +80,25 @@ const handlingError = Context.Reference<boolean>("effex/events/handlingError", {
   defaultValue: () => false,
 });
 
+const currentClock = Clock.Clock;
+
+function childMetadata(
+  route: { readonly name: string },
+  parent: EventMetadata,
+  options: EventDispatchOptions | undefined,
+  clock: { currentTimeMillisUnsafe(): number },
+): EventMetadata {
+  return Object.freeze({
+    invocationId: invocationId(),
+    correlationId: options?.correlationId ?? parent.correlationId ?? parent.invocationId,
+    causationId: options?.causationId ?? parent.invocationId,
+    timestamp: clock.currentTimeMillisUnsafe(),
+    source: options?.source,
+    eventName: route.name,
+    module: options?.module,
+  });
+}
+
 function selectOrdered(entries: readonly Candidate[], value: unknown, selected?: Action) {
   let priority: number | undefined;
   for (const entry of entries) {
@@ -188,13 +207,61 @@ export class EventBus {
   readonly #pending = new Set<PendingDispatch>();
   readonly #traceDispatch = prepareTrace("effex.event.dispatch", () => Context.empty());
   readonly #definitions: ReadonlyMap<EventKey, BoundRoute>;
+  readonly #dispatches = new Map<EventKey, DispatchRoute>();
   private readonly routes: ReadonlyMap<EventKey, Action>;
   private readonly matchers: ReadonlyMap<HandlerClass, Candidate>;
   readonly #groups = new WeakMap<readonly HandlerClass[], Select>();
   readonly #all: Select;
   readonly #errorGroups = new Map<ModuleClass, Select>();
   readonly #owners = new WeakMap<Action, ModuleClass>();
+  readonly #actionEvents = new WeakMap<Action, EventKey>();
   #closed = false;
+
+  /** Expose a route's compiled lifecycle for owned child dispatch that skips the generic wrapper. */
+  #dispatchRoute(event: EventKey): DispatchRoute {
+    let route = this.#dispatches.get(event);
+    if (!route) {
+      const bound = this.#definitions.get(event);
+      route = bound
+        ? { name: eventName(event), execute: this.#compileRoute(eventName(event), bound) }
+        : undefined!;
+      this.#dispatches.set(event, route);
+    }
+    return route;
+  }
+
+  /**
+   * Run a message route as an owned child of `parent` on the current fiber:
+   * one metadata object and context, fresh store and scope, no generic-dispatch
+   * wrapper. Reuses the compiled lifecycle; failures keep the route's identity.
+   */
+  #dispatchChild<C extends EventContext<unknown>>(
+    event: EventKey,
+    parent: EventContext<unknown>,
+    context: (store: LifecycleStore) => Omit<C, "metadata">,
+    options: EventDispatchOptions | undefined,
+  ) {
+    return Effect.withFiber((fiber) => {
+      if (this.#closed) {
+        // @effect-diagnostics-next-line globalErrorInEffectFailure:off
+        return Effect.fail(new Error("EventBus is shut down"));
+      }
+      const route = this.#dispatchRoute(event);
+      if (!route) {
+        // @effect-diagnostics-next-line globalErrorInEffectFailure:off
+        return Effect.fail(new Error(`No handler registered for ${eventName(event)}`));
+      }
+      const metadata = childMetadata(route, parent.metadata, options, fiber.getRef(currentClock));
+      return route.execute((store) => {
+        const child = adoptContext(context(store), parent);
+        Object.defineProperty(child, "parent", { value: parent, enumerable: true });
+        return Object.defineProperty(child, "metadata", {
+          value: metadata,
+          enumerable: true,
+        }) as C;
+      });
+    });
+  }
 
   constructor(
     routes: ReadonlyMap<EventKey, Route>,
@@ -230,9 +297,10 @@ export class EventBus {
     const allMatchers: Candidate[] = [];
     this.matchers = new Map(
       [...matchers].map(([handler, { event, matcher, ...order }]) => {
+        const bound = this.routes.get(event) ?? this.#bind(event);
         const candidate: Candidate = {
           ...order,
-          action: this.routes.get(event) ?? this.#bind(event),
+          action: bound,
           matches: matcher
             ? matchesEvent(matcher)
             : (value) =>
@@ -243,6 +311,7 @@ export class EventBus {
           ...(matcher?.kind === "eventName" ? { keyedEventName: matcher.eventName } : {}),
           ...(matcher ? {} : { event }),
         };
+        this.#actionEvents.set(bound as Action, event);
         if (matcher) {
           allMatchers.push(candidate);
         }
@@ -374,6 +443,33 @@ export class EventBus {
     options?: EventDispatchOptions,
   ): Effect.Effect<unknown, unknown> {
     return this.#dispatchSelected<C>(() => this.#select(value, handlers), context, options);
+  }
+
+  /**
+   * Dispatch a selected handler as an owned child of a framework parent context
+   * without the generic wrapper: matching still runs through the group selector,
+   * and the child lifecycle keeps its own store, scope and metadata.
+   */
+  dispatchOwnedChild<C extends EventContext<unknown>>(
+    value: unknown,
+    handlers: readonly HandlerClass[],
+    parent: EventContext<unknown>,
+    context: (store: LifecycleStore) => Omit<C, "metadata">,
+    options?: EventDispatchOptions,
+  ): Effect.Effect<unknown, unknown> {
+    return Effect.flatMap(
+      Effect.try({
+        try: () => this.#select(value, handlers),
+        // @effect-diagnostics-next-line unknownInEffectCatch:off
+        catch: (error) => error,
+      }),
+      (action) => {
+        const event = this.#actionEvents.get(action as Action);
+        return event === undefined
+          ? (action as Action<C>)(context, options)
+          : this.#dispatchChild<C>(event, parent, context, options);
+      },
+    );
   }
 
   prepareMessageDispatch<C extends EventContext<unknown>>(
@@ -522,7 +618,10 @@ export class EventBus {
     event: EventKey,
     route?: DispatchRoute<C>,
   ): Action<C> {
-    return (context, options, inherit) => this.#runRoute(route, event, context, options, inherit);
+    const action: Action<C> = (context, options, inherit) =>
+      this.#runRoute(route, event, context, options, inherit);
+    this.#actionEvents.set(action as Action, event);
+    return action;
   }
 
   #runRoute<C extends EventContext<unknown>>(
