@@ -55,6 +55,9 @@ interface Candidate extends EventOrder {
   readonly action: Action;
   readonly matches: EventPredicate;
   readonly text?: string;
+  readonly event?: EventKey;
+  /** Literal `eventName` matcher; declared, not read off incoming events. */
+  readonly keyedEventName?: string;
 }
 
 type Select = (value: unknown, initial?: Action) => Action | undefined;
@@ -94,23 +97,80 @@ function selectOrdered(entries: readonly Candidate[], value: unknown, selected?:
   return selected;
 }
 
+const ambiguous: unique symbol = Symbol("effex/events/ambiguous");
+type KeyedFamily = "text" | "eventName" | "identity";
+type KeyedMap = Map<unknown, Action | typeof ambiguous>;
+
+function keyCandidates(entries: readonly Candidate[]): { family: KeyedFamily; map: KeyedMap } | undefined {
+  let family: KeyedFamily | undefined;
+  const map: KeyedMap = new Map();
+  for (const entry of entries) {
+    let kind: KeyedFamily;
+    let key: unknown;
+    if (entry.text !== undefined) {
+      kind = "text";
+      key = entry.text;
+    } else if (entry.keyedEventName !== undefined) {
+      kind = "eventName";
+      key = entry.keyedEventName;
+    } else if (typeof entry.event === "symbol") {
+      kind = "identity";
+      key = entry.event;
+    } else if (typeof entry.event === "function") {
+      kind = "identity";
+      key = entry.event;
+    } else {
+      // Predicates and reads of application-defined eventName getters stay ordered.
+      return undefined;
+    }
+    if (family === undefined) {
+      family = kind;
+    } else if (family !== kind) {
+      // Mixed families cannot preserve ordered ambiguity; keep scanning.
+      return undefined;
+    }
+    map.set(key, map.has(key) ? ambiguous : entry.action);
+  }
+  return family === undefined ? undefined : { family, map };
+}
+
+function selectKeyed(
+  family: KeyedFamily,
+  map: KeyedMap,
+  value: unknown,
+): Action | typeof ambiguous | undefined {
+  if (family === "text") {
+    return typeof value === "string" ? map.get(value) : undefined;
+  }
+  if (family === "eventName") {
+    return typeof value === "object" &&
+      value !== null &&
+      "eventName" in value &&
+      typeof value.eventName === "string"
+      ? map.get(value.eventName)
+      : undefined;
+  }
+  if (typeof value === "symbol") {
+    return map.get(value);
+  }
+  return value !== null && typeof value === "object"
+    ? map.get((value as object).constructor)
+    : undefined;
+}
+
 function prepareGroup(entries: readonly Candidate[]): Select {
   const sorted = ordered(entries);
   if (sorted.some((entry) => (entry.priority ?? 0) !== 0)) {
     return (value, initial) => selectOrdered(sorted, value, initial);
   }
-  if (entries.length < 2 || !entries.every((entry) => entry.text !== undefined)) {
+  const keyed = entries.length >= 2 ? keyCandidates(entries) : undefined;
+  if (!keyed) {
     return (value, initial) => selectOrdered(sorted, value, initial);
   }
-  // Only literal text matches are pure. Do not reorder predicates or reads of
-  // application-defined eventName getters; duplicate declarations still fail on dispatch.
-  const index = new Map<string, Action | null>();
-  for (const { text, action } of entries) {
-    index.set(text!, index.has(text!) ? null : action);
-  }
+  const { family, map } = keyed;
   return (value, initial) => {
-    const found = typeof value === "string" ? index.get(value) : undefined;
-    if (found === null || (found !== undefined && initial !== undefined)) {
+    const found = selectKeyed(family, map, value);
+    if (found === ambiguous || (found !== undefined && initial !== undefined)) {
       throw new Error("Multiple handlers match the event");
     }
     return found ?? initial;
@@ -180,6 +240,8 @@ export class EventBus {
                   ? value === event
                   : typeof value === "object" && value !== null && value.constructor === event,
           ...(matcher?.kind === "text" ? { text: matcher.text } : {}),
+          ...(matcher?.kind === "eventName" ? { keyedEventName: matcher.eventName } : {}),
+          ...(matcher ? {} : { event }),
         };
         if (matcher) {
           allMatchers.push(candidate);
