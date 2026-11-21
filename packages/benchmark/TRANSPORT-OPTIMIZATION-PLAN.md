@@ -1,49 +1,335 @@
-# Transport optimization todo list
+# Required transport refactoring plan
 
-Goal: beat the faster NestJS fixture on every profile these changes touch — HTTP, WebSocket and Messaging. Each item lists the transports it affects; measure each change on those transports against both Nest fixtures in the same run. Baselines and detail live in the [report](./REPORT.md#median-throughput-at-a-glance) and [benchmark guide](./README.md#feature-parity). Do not change the fixtures or the workloads.
+Goal: improve HTTP, WebSocket and Messaging dispatch, ultimately beating the faster
+NestJS fixture on each affected profile. **All three items are required refactoring,
+not experiments.** Implement one item at a time and test before delivery. Measure
+performance to assess the implementation, not to decide whether to do the work.
 
-Status after the 2026-11-21 pass (base `492ec31`, Node v24.17.0, pnpm 10.30.3, darwin 27.2.0 arm64): five runtime experiments ran one at a time in isolated worktrees with a 7-round rotated A/B driver (fresh worker per sample, both audits, 8 lanes, 750 ms warm-up / 1.5 s measured). Kept: DI fast path (+5–6% on DI profiles, 0-vs-128 control isolates the win), keyed EventBus selector (benchmark-neutral, 31% faster keyed hits/misses at 512 handlers), owned child contexts (+5–6% Bare), fused child dispatch in messaging (+9–17%) and the same transfer in WebSocket (+6–9%). Dropped: HTTP lazy query join (the router reads `request.url` on every request, so the join cannot be deferred) and structured-selector runtime integration (prototype validated nested equality maps at ~13 ns vs 1.2–9.5 µs linear miss scans and a 44 ns trie miss, but no current `@On` declaration exposes equality fields; revisit when one does). Milestones unmet: no profile beats the faster Nest fixture yet; Messaging Middleware now ties it (58.4k vs 58.4k/58.0k, 4–5 of 7 same-round wins). Remaining gap is Effect runtime machinery (spans, context overlays, exits) — WS is I/O-bound at the socket write.
+Current measurements are in [REPORT.md](./REPORT.md); workloads and parity rules
+are in the [benchmark guide](./README.md#feature-parity). Current execution semantics
+are documented in [Event lifecycles](../../docs/request-lifecycles.md).
 
-## Start in an isolated worktree
+## Starting point
 
-- [x] Bring over the exact starting state. Start from a commit that contains this plan, the intended runtime changes, and the benchmark fixtures, or apply a reviewed patch to the same base commit. `git diff --binary HEAD` includes staged and unstaged tracked changes; include any required untracked files separately. Check the patch with `git apply --check` before applying it. A fresh worktree at the base commit does not inherit local edits.
-- [x] From the isolated repo root, read the [repository guidelines](../../AGENTS.md) and the relevant package guidelines. Use Node.js 24.11+ on 24.x or Node.js 26+, and pnpm 10.30.3. Run `pnpm install --frozen-lockfile` and `pnpm benchmark:verify` before editing. Record the base commit, any applied patch, tool versions, and host. Keep an unchanged checkout of that same starting state for A/B comparisons.
+The 2026-11-21 pass started at `492ec31`; its delivered runtime and report are in
+`2106a4b`. These are historical decisions, not a fresh baseline:
 
-## Do
+| Previous work                                              | Outcome                                                                                                                                                                                                                                          |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Committed DI binding fast path                             | Kept; repeatable gains on DI profiles                                                                                                                                                                                                            |
+| Keyed EventBus selector                                    | Kept; improved keyed groups, not the predicate-based transport fixture                                                                                                                                                                           |
+| Framework-owned child contexts                             | Kept; reduced context-copy overhead                                                                                                                                                                                                              |
+| Messaging child dispatch without a second generic wrapper  | Kept; still preserves delivery and message scopes                                                                                                                                                                                                |
+| Same child-dispatch optimization in WebSocket              | Kept; still preserves frame and message scopes                                                                                                                                                                                                   |
+| Lazy HTTP query URL assembly                               | Not built; Effect routing needs the full URL on every request                                                                                                                                                                                    |
+| Structured equality maps and topic trie                    | Standalone prototype only; no public declaration integration                                                                                                                                                                                     |
+| Structured string event identities and context restructure | Partially kept 2026-11-22: pattern declarations kept as dynamic-event routing; context renames (`input` removal, `wsclient`, `route`) dropped — pipelines already flatten at bootstrap and renames add a public migration without dispatch gains |
+| Compiler-generated handler runners                         | Not attempted; outside this refactoring plan                                                                                                                                                                                                     |
 
-All transports (HTTP, WebSocket, Messaging):
+No profile met the faster-Nest milestone. Messaging Middleware was within 0.77%
+in the published matrix. Earlier profiles suggest context/lifecycle overhead is
+worth investigating; they do not prove that WebSocket is exclusively I/O-bound
+or that a particular router will be faster.
 
-- [x] Capture a fresh baseline against both Nest fixtures before testing candidates. Profile warmed cases (e.g. HTTP Bare, Messaging Bare/Middleware) separately from timed samples. Use the existing report for context, not as the before build.
-- [x] DI lookup fast path — return committed symbol/class bindings directly in [resolveProvider](../core/src/services/effect-runtime-session.ts), leaving alias keys and native Layer lookups on the existing path. Preserve shutdown checks, module visibility, dynamic registration. Use a separate 0-vs-128-lookup control on HTTP and Messaging: keep the same providers and six hooks in both runs, and test Effex and both Nest fixtures. **Kept**: 7/7 wins on HTTP/DI and Messaging/DI; control shows 4/7 (noise); per-lookup cost fell from ~43 ns to ~22 ns (Nest ~32 ns).
-- [x] Prepare a shared [EventBus selector](../events/src/services/event-bus.ts) per handler group at bootstrap — reuse `Map` lookups for exact text, symbols, and constructor identity, and index `{ eventName }` when the incoming event provides a stable key. Resolve exact-key hits and misses without scanning the group when only keyed rules apply. For mixed groups, preserve priority, `prepend`, registration order, predicate errors, and ambiguous matches. Keep ordered evaluation where getters, proxies, or mutation make early lookup unsafe. **Kept**: benchmark groups are predicate-only (unchanged by design); separate fixture shows flat selection cost as handler count grows (hit 5.91→4.07 µs, miss 5.07→3.49 µs at 512 handlers; mixed groups unchanged).
-- [x] Prototype structured selectors for generic events, WebSocket, and messaging — use nested maps for declared equality fields (e.g. `domain` then `type`). Test a segment trie when the workload needs prefix or wildcard topics (e.g. `orders.*.created`). Use the declared key or segments to narrow candidates before running any remaining predicate. Compare exact hits, misses, and mixed groups against the current selector in a separate fixture as the handler count grows. **Prototype only, not integrated**: no declaration path exposes equality fields or wildcard topics yet, so no profile can move; numbers above are from the standalone fixture.
+## Preparation for each work item
 
-HTTP:
+- [ ] Create isolated baseline and candidate worktrees from the same exact state.
+      Record the commit, reviewed patch and required untracked files, if any.
+      A worktree does not inherit local edits. Keep the baseline unchanged.
+- [ ] Read repository and affected package guidance. Use Node.js 24.11+ on 24.x
+      or 26+, and pnpm 10.30.3. Record tool versions and host.
+- [ ] Run `pnpm install --frozen-lockfile`, `pnpm benchmark:verify` and a fresh
+      baseline before editing. Profile separately from timed samples.
 
-- [ ] Lazy query-string assembly — snapshot `getQuery()` while the native request is valid, then test deferring the URL join in the [uWS Exchange](../http-uws/src/server/exchange.ts) until the full URL is needed. Preserve `url`/`originalUrl` and prefix-sliced views. Measure on HTTP Bare; the router may need the full URL on every request. **Dropped without a build**: `HttpRouter.find` and prefix slicing read `request.url` on every request, so the join always happens; deferral adds a lazy getter for nothing.
+## 1. Select-once dispatch, dynamic event patterns and the common payload
 
-Messaging (then WebSocket):
+**Required refactoring.** Two scoped changes to the event dispatch seam. The
+existing `@On` declarations, `@OnStage` registration, lifecycle compilation and
+context property names stay as they are.
 
-- [x] Owned child contexts — reuse the existing owned-context path ([EventBus](../events/src/services/event-bus.ts)) for fresh framework-supplied context objects in messaging and WS message dispatch; keep descriptor-copy semantics for caller-supplied contexts. Verify parent link, inherited fields, and store isolation; measure alone. **Kept**: 7/7 wins on Messaging/Bare (+6%) and WebSocket/Bare (+5%), loaded profiles positive or neutral, p99 flat.
-- [x] One admission per delivery — prepare envelope steps at consumer/connection setup ([dispatchMessage](../messaging/src/events/dispatch-message.ts), [prepareFrameDispatch](../ws/src/events/prepare-frame-dispatch.ts)); prototype `ready → admit → decode → select → validate → handle → result → cleanup` on one Effect fiber, reusing the core lifecycle executor and EventBus admission/matching/error reporting. Remove the redundant outer generic-dispatch bookkeeping only — keep both observable scopes, `context.parent`, and stop/drain boundaries. HTTP is already fused this way; match its shape. **Kept**: the message child runs its own compiled lifecycle (own store, scope, metadata, `context.parent`) on the delivery fiber through `EventBus.dispatchOwnedChild`, without the second generic wrapper (span, pending admission, inherited-parent lookup); 7/7 wins on all messaging profiles (Bare +15%, Middleware +9%, DI +17%).
+### Select-once dispatch
 
-WebSocket (after a messaging win):
+Handler selection must return the final runnable pipeline, not an intermediate
+action that is re-resolved later.
 
-- [x] Transfer the verified win — bind codec and dispatch plan at connection setup ([dispatchConnection](../ws/src/events/dispatch-connection.ts)); keep message cleanup before encoding and frame cleanup before the socket write. Same WS workload first; profile the queue-to-fiber handoff only if the remaining gap warrants it. **Kept**: 7/7 wins on all WS profiles (+6–9%). **Not profiled further**: the WS profile is now dominated by idle + `writev` (socket write), not dispatch — the queue-to-fiber handoff is not the remaining gap.
+Why: [event setup](../events/src/events/configure-events.ts) already binds
+middleware methods to resolved instances and the [lifecycle compiler](../core/src/runtime/compile-lifecycle.ts)
+flattens all populated stages into one precompiled step loop. There is no stage
+lookup left to eliminate and no shared handler/stage index to build. The
+remaining lookup waste is structural: [dispatchOwnedChild](../events/src/services/event-bus.ts)
+selects an `Action`, then re-looks up its route through `#actionEvents` and
+`#dispatchRoute` on every dispatch.
 
-Compiler (only after a runtime prototype wins):
+- [ ] Make the selector return the prepared execution (compiled route plus
+      event identity) so one lookup yields what dispatch runs. Remove the
+      per-dispatch `#actionEvents` → `#dispatchRoute` → `#compileRoute` hop;
+      compiled routes are prepared once at bootstrap or on first use, never
+      rebuilt per dispatch.
+- [ ] Preserve exactly-once semantics when two matched candidates are
+      ambiguous, priority-gated, prepended or predicate-based: a selector that
+      cannot index must still scan in registration order and fail on multiple
+      matches. Keep the ordered predicate path for arbitrary `@On` declarations.
+- [ ] Keep per-dispatch context, store, scope and metadata creation inside the
+      returned execution; binding a pipeline must never cache invocation state
+      or results across dispatches.
+- [ ] Keep `metadata.eventName` as the resolved routing identity for error
+      reporting and tracing; selecting a pipeline does not change event names,
+      ownership or failure boundaries.
 
-- [ ] Resolve static handler targets at build time — use [compiler](../compiler/AGENTS.md) symbol analysis to identify each statically known `@On` handler class and its `handle` entry point. Emit literal match keys, declared route and stage metadata, constructor factories, and an executable runner factory for each supported handler, not just a manifest. Precompile fixed calls and sequences against slots for the actual handler and hooks. Preserve class and symbol identity; defer references only when early reads are unsafe. **Not attempted**: the runtime prototype won, but this is a new codegen subsystem (emitted runner factories plus bootstrap slot-binding with middleware replacement integration and runtime fallbacks) and deserves its own session; the remaining profile gaps are dominated by per-dispatch Effect machinery (span/context-overlay/exit costs), which the compiler item does not remove while the lifecycle executor is reused.
-- [ ] Bind live instances at bootstrap — select the generated entries the app registers, apply middleware replacements and ordering, resolve the actual handler and middleware instances through Effect DI, and bind their effective methods once. Fill the runner's slots and link the final route prefixes and selector entries before readiness. Install one Effect-returning action per handler through the existing lifecycle. Use the runtime path for declarations or pipeline shapes the compiler cannot prove. Verify missing dependencies fail at bootstrap and the first dispatch needs no handler discovery or singleton linking. **Not attempted** (see above).
+### Dynamic event patterns
 
-## Preserve in every change
+Structured event identities have one retained purpose: **dynamic events** —
+declarative parameter/wildcard routing over a single declared dimension, like
+path patterns in a router but for events. Today such routing requires a
+hand-written predicate; the convention makes it a declaration. This is a
+capability, not a lookup optimization, and it is independent of the context
+renames that were dropped.
 
-- Per-layer invocation ID, timestamp, store, resource scope, correlation/causation; real `context.parent`; no caching of invocation state or results.
-- Hook order, result transformation, sync/Promise/Effect/generator returns, lifecycle tracing.
-- Readiness gating, stop/drain, cancellation, exactly-once cleanup before completion; decode/dispatch failures reported once with original error and stage; no retries, no acknowledging failed deliveries.
-- Raw record/frame data, envelope validation, unmatched/ambiguous handling, `undefined` → no reply, frame size limit, per-connection ordering, backpressure.
+- [ ] Define an opt-in pattern declaration over one declared routing dimension
+      per transport: the decoded WS event name, or for messaging either the
+      topic or the decoded event name — declared explicitly, never inferred
+      from the payload. Syntax is provisional (`messaging:topic:orders.*.created`,
+      `ws:message:room.{roomId}.join`); define namespace, parameter (`{name}`),
+      wildcard (`*`) and escaping rules precisely.
+- [ ] Existing `@On(string)` remains a literal event; `@On({ eventName })`
+      remains exact equality. Do not reinterpret either. Pattern declarations
+      are a new opt-in form, not a re-reading of current ones.
+- [ ] Matching precedence mirrors routers: exact keys resolve through a plain
+      `Map` first; only pattern declarations match afterward, static segments
+      before parameters before wildcards within one dimension. Multiple
+      same-tier matches are ambiguity errors; `priority`, `prepend` and
+      registration order keep today's semantics.
+- [ ] Extract parameter values once at selection and expose them as a frozen
+      `context.params` object on the event context; hooks must never re-parse
+      the event key. Named `{name}` segments capture one segment each:
+      `ws:message:room.{roomId}.join` matching `ws:message:room.5.join`
+      yields `context.params = { roomId: "5" }`. `*` is **anonymous** — it
+      matches one segment and captures nothing (`orders.*.created` yields
+      `{}`); declare a name (`orders.{region}.created`) to read the value.
+      No positional wildcard slots: pattern edits would silently shift them.
+      Precedent: find-my-way keys its one trailing catch-all as
+      `params["*"]`; it disallows mid-pattern stars entirely. If a trailing
+      multi-segment catch-all is ever needed, adopt that convention
+      (`*` last, remainder into `params["*"]`) rather than extending the
+      mid-pattern star. Unmatched required parameters are selection failures
+      with the receiving module's error boundary.
+- [ ] Compile pattern declarations once at bootstrap into a two-tier matcher
+      per routing dimension: exact literals resolve through the plain `Map`;
+      patterns compile to segment matchers (split once on the separator;
+      `{name}` captures one segment; `*` matches one segment) held in a
+      specificity-ordered flat list — static before parameter before wildcard,
+      first match wins, same-specificity double matches are ambiguity errors.
+      If a group's pattern count makes the scan measurably hot, upgrade to a
+      segment trie (static edges, one parameter node, then wildcard) behind
+      the same interface; compiled-regex alternation over all patterns is
+      rejected for now. Groups without patterns take no pattern path at all,
+      and predicates are never analyzed or converted into patterns.
+- [ ] Keep HTTP method/path out of this convention — native uWS registration
+      (item 2) owns it. An `http:` namespace is not part of this item.
 
-## Verify
+### Pattern-tier algorithm
+
+Two interchangeable implementations behind one `select(key)` interface; pick
+per group by measured pattern count.
+
+**Flat scan — compiled matchers, sorted once at bootstrap:**
+
+```text
+Matcher = {
+  arity,                     // segment count; integer compare rejects first
+  firstStatic?: string,      // first static segment, for fast reject
+  segments: [ {s:text} | {p:name} | {w} ... ],
+  pipeline                   // prepared execution, bound at bootstrap
+}
+compile(pattern): split body once on the separator → segments → Matcher
+sort: more static segments first; ties by declaration order (stable)
+bootstrap ambiguity check: two matchers whose statics never disagree
+and whose arity matches can both hit one key → reject at bootstrap
+```
+
+```text
+select(key):
+  1. exact map hit → return                       (previous tier)
+  2. n = countSeparator(key)+1                     // no allocation
+  3. for m of matchers:
+       if m.arity !== n: continue
+       if m.firstStatic && !key.contains(m.firstStatic): continue
+       walk key by indexOf(sep):                   // zero allocation
+         static → startsWith(text, i) && sep-or-end at i+len
+         param   → non-empty segment; record (name, i, end) in scratch
+         wildcard→ non-empty segment; no capture
+       on success → build frozen params from scratch (only allocation),
+                    return { pipeline, params }
+  4. fall through to no-handler error
+```
+
+**Segment trie — same semantics, logarithmic fan-out at scale:** this is a
+radix tree over the segment alphabet (each edge one whole segment; shared
+segment prefixes collapse into shared nodes). Nodes hold a
+static-children map, one `{name}` parameter child and one wildcard child;
+terminals hold pipelines. Walk the key segment-by-segment trying static →
+parameter → wildcard at each level, with an explicit DFS stack for the
+limited backtracking mid-pattern stars require. First terminal wins; that
+reproduces the flat scan's specificity order exactly, so tier choice cannot
+change which handler runs — only how fast it is found. If profiles ever show
+long segments sharing character prefixes, compressing edges to character
+radix (find-my-way style) is an internal change behind the same walk.
+
+Both tiers: no key splitting, no closures, no `try/catch`, captures in
+scratch until a hit allocates the frozen `params`.
+
+### Matcher performance requirements
+
+The matcher is a hot path; treat speed as an acceptance criterion, not a
+byproduct. Numbers below are targets for the selector microbenchmark, with
+operation counts reported; re-measure on delivery hardware.
+
+- [ ] Exact tier stays a monomorphic `Map.get` with zero per-dispatch
+      allocations, including on misses. Groups with no patterns must never
+      touch pattern code.
+- [ ] Pattern tier avoids per-dispatch garbage: no splitting the incoming key
+      into arrays, no closures, no `try/catch` on the hot path. Precompiled
+      matchers hold static segments, parameter/wildcard kinds and a
+      first-segment fast-reject; compare segment-by-segment against the raw
+      key and allocate the frozen `params` object only on a hit.
+- [ ] Budgets (fixture, warmed, median): exact hit/miss ≈ tens of ns; pattern
+      hit ≤ ~200 ns and miss ≤ ~100 ns at 512 patterns on the trie tier;
+      flat-scan tier within a small factor at ≤ 32 patterns. p99 in the
+      transport benchmark must not regress.
+- [ ] The trie upgrade triggers on measurement, not speculation: switch tiers
+      when the flat scan's miss cost at the group's pattern count exceeds the
+      trie's, reusing the same fixture used for the budgets above.
+
+### Common payload contract
+
+`payload` is the one shared context property for application data, with one
+semantic on every transport:
+
+- [ ] With a configured payload schema, `payload` contains only successfully
+      schema-parsed output; parsing failures skip the handler and never publish
+      an invalid payload. Without a schema, `payload` is the decoded application
+      value without schema parsing.
+- [ ] Publish WS and messaging application data through `payload` under this
+      contract. Existing transport context properties (`message`, `record`,
+      `rawMessage`, `request`) keep their current names and raw values; this
+      plan does not rename or remove them.
+- [ ] HTTP already implements this contract through its declared payload
+      locations; do not add implicit body parsing or change declared-location
+      behavior.
+
+**Acceptance:** one selection per dispatch reaches the executed lifecycle with
+no intermediate re-lookup; `payload` follows the contract above; dynamic
+event patterns resolve parameters once with router-like precedence while
+literal, exact and predicate declarations behave exactly as today; and the
+matcher meets its performance budgets above with operation counts recorded.
+Focused tests cover ambiguous/priority groups, predicate-only groups, pattern
+hits/misses/captures, schema-parsed and schema-less payloads, and parsing
+failures that skip the handler; the existing nested-scope audit stays unchanged.
+Measure dispatch throughput/p99 and resolve regressions; this item is required
+regardless of the gain size.
+
+## 2. Native uWS method/path registration
+
+Current HTTP routing is `app.any("/*") -> Effect HttpRouter -> prepared lifecycle`.
+[registerHandlers](../http/src/routing/register-handlers.ts) registers Effect
+routes; the [uWS layer](../http-uws/src/server/layer.ts) installs the catch-all.
+
+- [ ] Implement native `app.get("/users", preparedDispatch)`,
+      `app.get("/users/:user_id", preparedDispatch)` and
+      `app.post("/users", preparedDispatch)` for supported route shapes.
+      Register prebound Effect lifecycle adapters, **not** raw `Handler.handle`.
+      Matched native routes must skip the second Effect router lookup.
+- [ ] Design a declared public seam between HTTP route composition and the uWS
+      adapter. Keep ordinary Effect HTTP applications and other adapters working;
+      core must not gain an HTTP server or a separate execution engine.
+- [ ] Snapshot native path parameters, URL/query, headers and other borrowed
+      request data before the native callback returns. Preserve prefix-sliced
+      views, `url`/`originalUrl`, parameter decoding, method/case/trailing-slash
+      semantics, HEAD/OPTIONS, precedence and request-wide policy on misses.
+      Do not rebuild routing metadata per request.
+- [ ] Preserve manual/static routes, WebSocket upgrades, CORS/rate limiting,
+      middleware and error ownership. Retain an explicit fallback for unsupported
+      route shapes; prove it cannot shadow native routes or execute a handler twice.
+      Keep readiness, abort interruption, streaming/backpressure and cleanup.
+- [ ] Compare native registration with the current router at 1, 32 and 512
+      static/parameter routes. Run HTTP Bare, Middleware and DI against both Nest
+      fixtures without changing the published workloads.
+
+**Acceptance:** supported routes register directly with native uWS methods and
+execute prepared Effect lifecycles without a second router lookup. Routing,
+middleware, error behavior and transport safety remain equivalent; verify fallback
+behavior and report performance without making implementation conditional on a gain.
+
+## 3. Flatten WebSocket and messaging nested events
+
+Today a delivery/frame event contains a child message event. Implement one scoped
+application event per inbound record/frame, starting with messaging, then WS:
+
+```text
+ready -> admit operation
+  -> codec.decode [transport boundary, when needed]
+  -> derive metadata.eventName / select handler
+  -> receive [policy hooks, not codec decoding]
+  -> validate [parse configured schema, then assign payload per item 1]
+  -> handle
+  -> result [when configured]
+  -> codec.encode [WS reply only; transport boundary, not a stage hook]
+  -> close processing scope
+  -> protected messaging commit / WS reply write
+  -> complete
+```
+
+- [ ] Bind codecs and dispatch plans at consumer or connection setup; keep
+      decode/encode separate from `receive`, `validate` and `result` registration.
+      Decode before matching, then run the selected owner's receive/validate/result
+      hooks. Select-once (item 1) supplies the prepared pipeline; publish
+      application data through the common `payload` contract.
+- [ ] Use one EventBus admission, context, invocation ID, store and processing
+      scope on one Effect fiber; reuse core invocation normalization. The admitted
+      operation tracks codec/matching work as well as the selected lifecycle so
+      stop/drain and cancellation cannot lose pre-selection work. No extra child
+      event or fiber is needed just to decode.
+- [ ] Preserve original decoded matcher input during compatibility migration,
+      envelope/schema validation and raw record/frame data. Publish successful
+      schema output as `payload` per item 1; never overwrite raw transport
+      values (`rawMessage`, `record`) or routing metadata. Without a payload
+      schema, `payload` is the decoded application value.
+- [ ] Treat removal of the transport parent context as an **observable topology
+      change**, not a transparent optimization. Document the replacement context
+      fields and metadata; retain any genuine enclosing application event as
+      `context.parent`. Do not fabricate a second parent scope for parity.
+      Migrate the existing nested APIs and their dependent call sites explicitly;
+      document the changed context and resource-lifetime contract.
+- [ ] Keep configured result middleware and reply-producing handlers. Messaging
+      consumption has no implicit reply; undefined WS results still mean no
+      reply. WS reply encoding is separate transport work after result processing
+      and before processing-scope cleanup, with the native write only after cleanup
+      succeeds. Codec separation must not weaken encode-error reporting or cleanup.
+- [ ] Define `commit` as a protected transport completion boundary, **not** a
+      reorderable middleware hook. Kafka commits only after all processing and
+      finalizers succeed. WS writes an existing reply or an explicitly specified
+      protocol acknowledgement; add no automatic ACK, retry or publication.
+- [ ] Preserve stop/drain, cancellation, exactly-once cleanup and reporting of
+      original decode/select/validate/handle/result/encode/cleanup/commit failures.
+      A commit/write failure must never rerun business work. Keep connection
+      lifetime separate from frame processing, per-connection ordering, frame
+      limits and backpressure.
+- [ ] Build a separately labelled flat-topology fixture using the same payload,
+      hooks and logical work. The existing parity audit requires nested contexts,
+      so leave it intact and report topology changes separately. Measure nested
+      versus flat execution and both Nest fixtures; do not claim scope parity
+      or attribute all gains to lookup optimization.
+
+**Acceptance:** one admitted operation and one processing event per frame/delivery,
+with the shared context contract, separate transport codecs and protected completion.
+Verify cleanup, cancellation, reporting and ordering, and document the intentional
+topology migration. Performance measurements assess the delivered flat lifecycle;
+they do not make flattening optional.
+
+## Verification and delivery
+
+For every runtime candidate, start with affected tests and type-checking. Before
+delivery run:
 
 ```sh
 pnpm exec vitest run packages/app/test packages/core/test packages/compiler/test packages/events/test packages/messaging/test packages/messaging-kafka/test packages/ws/test packages/http/test packages/http-uws/test
@@ -51,6 +337,20 @@ pnpm check
 pnpm benchmark:verify
 ```
 
-- [x] Test one change at a time. Build the baseline and candidate in their own checkouts with `pnpm build` and `pnpm --filter @effex/benchmark build`. The [runner](./suite/run.ts) runs the full matrix; `pnpm benchmark` overwrites [REPORT.md](./REPORT.md), so save the existing report first. For focused A/B timings, use a local driver around the existing [worker](./suite/worker.ts), [client](./suite/client.ts), and [sampler](./suite/sampling.ts).
-- [x] Compare before, after, and both Nest fixtures in the same run. Use a fresh worker per sample, both preflight audits, 8 closed-loop lanes, and identical warm-up and measurement windows (e.g. 750 ms / 1.5 s). Rotate order across at least 7 rounds. Record commands, per-round operation counts, throughput median/range, p50/p99, and the decision for each change in the report.
-- [x] Retain a change only after the relevant tests and audits pass, the gain over the before build repeats, and p99 does not consistently worsen. Beating the faster Nest median and winning at least 5 of 7 same-round comparisons is the per-profile milestone. Record failed experiments and unmet milestones so the next session can resume without repeating them.
+- Build baseline and candidate in their own checkouts with `pnpm build` and
+  `pnpm --filter @effex/benchmark build`. Save the report before `pnpm benchmark`
+  overwrites it. Keep published workloads unchanged; label new fixtures separately.
+- Use the existing worker/client/sampler: fresh worker per sample, both preflight
+  audits, 8 closed-loop lanes, identical warm-up/measurement windows (e.g.
+  750 ms / 1.5 s), and rotating order across at least 7 rounds.
+- Record commands, revisions, per-round operation counts, median/range, p50/p99,
+  failures and implementation findings in the report. For changed topology, record
+  the changed audit contract explicitly.
+- All three items must meet their structural, behavioral and migration acceptance
+  criteria. Record performance and resolve regressions; completion is not
+  conditional on a speedup. Beating the faster Nest median
+  and winning at least 5/7 same-round comparisons is the per-profile milestone,
+  not permission to weaken correctness.
+- Update this plan after each work item. Preserve unsuccessful findings so they
+  are not repeated; do not combine unverified implementations or start compiler work
+  merely because the previous list included it.

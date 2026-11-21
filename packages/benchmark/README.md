@@ -17,7 +17,12 @@ pass. Both commands build the workspace packages so the Effex cases use current
 code. Run timings on an otherwise idle machine.
 
 For the next performance pass, see the
-[messaging and WebSocket optimization plan](./TRANSPORT-OPTIMIZATION-PLAN.md).
+[required transport refactoring plan](./TRANSPORT-OPTIMIZATION-PLAN.md):
+select-once dispatch with dynamic event patterns and the common payload
+contract, native uWS routing and flat message lifecycles. All three are
+required, not conditional on benchmark gains. These are not current runtime
+behavior; flat-topology measurements must be reported separately from the
+existing nested-scope parity fixture.
 
 Fixtures register actual framework endpoints, not local functions pretending to
 be handlers. [workload.ts](./suite/workload.ts) defines the common payload, hook

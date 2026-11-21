@@ -5,6 +5,11 @@ and scoped [lifecycle executor](../packages/core/src/runtime/compile-lifecycle.t
 A module declares `before` and `after`; `handle` can dispatch a child event.
 There is no second HTTP/message execution engine.
 
+The application model treats every execution as an event, regardless of transport.
+Receive, validation, handling and output are stages of that execution; this does
+not require a separate event dispatch or scope for every hook or native operation.
+The descriptions below document the current runtime, not the planned refactoring.
+
 | Layer           | Before                         | Handle                       | After                |
 | --------------- | ------------------------------ | ---------------------------- | -------------------- |
 | HTTP Route      | `request`, `guard`, `validate` | Application route handler    | `result`, `response` |
@@ -27,7 +32,8 @@ whole context or consulting a global registry. Fields produced on the outer
 context are readable in the child context. HTTP does not create a child event
 for its matched route.
 
-Each child owns its own `input`, `result`, `metadata` and `store`. `context.parent`
+In the current runtime, each child owns its own `input`, `result`, `metadata` and
+`store`. `context.parent`
 points to the parent; `causationId` defaults to its invocation ID, and correlation
 continues across the chain. Closing a child scope releases child resources before
 the parent continues. Concurrent requests never share contexts or mutable stores.
@@ -37,6 +43,10 @@ the parent continues. Concurrent requests never share contexts or mutable stores
 [HttpModule](../packages/http/src/http.module.ts) prepares one dispatch plan per
 route at startup. [UseHttp](../packages/http/src/decorators/use-http.ts) registers
 both the route handlers and the request/response policy.
+
+The [uWS adapter](../packages/http-uws/src/server/layer.ts) currently installs
+`app.any("/*")`; Effect's `HttpRouter` performs method/path selection. Preparing
+one lifecycle per route does not register that route with native uWS methods.
 
 ```mermaid
 flowchart TD
@@ -231,3 +241,49 @@ the **same lifecycle constant** in both decorators and module registration. For 
 lifecycles, use `as const satisfies EventLifecycle` instead of widening it to
 `EventLifecycle`, so the stage parameter stays strictly typed. This matching and hook
 ordering happen at bootstrap, not by scanning metadata during each event.
+
+## Required refactoring, not current behavior
+
+The [transport optimization plan](../packages/benchmark/TRANSPORT-OPTIMIZATION-PLAN.md)
+requires all three changes below, implemented and verified one at a time.
+Benchmarks measure the results; all three remain mandatory regardless of gains:
+
+1. Select-once dispatch, dynamic event patterns and the common payload
+   contract. The selector returns the prepared pipeline directly; bootstrap
+   already resolves, orders and binds `@OnStage` hooks into one flattened step
+   loop, so stages are not routing keys and need no separate runtime lookup.
+   Opt-in event patterns (`messaging:topic:orders.*.created`) give declared
+   parameter/wildcard routing one dimension — like router paths, but for
+   events — without hand-written predicates; literals stay exact and
+   predicates stay ordered. Shared `payload` carries only successfully
+   schema-parsed output when a schema is configured, or the decoded
+   application value otherwise; transport property names are unchanged.
+2. Native uWS method/path registration that selects prepared Effect lifecycles
+   without a second router lookup, while preserving routing and transport safety.
+3. One scoped event per incoming WS frame or messaging delivery:
+   `transport decode -> identify/select -> receive -> validate -> handle -> result
+   -> transport encode (WS reply) -> cleanup -> protected commit/write`.
+   Decode/encode are not registered receive/result hooks. Configured result hooks
+   are retained even without a reply; writes still follow successful cleanup.
+
+The earlier structured-identity/context-restructure draft was split: dynamic
+event patterns survive as declared parameter/wildcard routing over one
+dimension, while the context renames (`input` removal, `message`→`payload`
+migration, `wsclient`, `route`) were dropped — handler pipelines already
+flatten at bootstrap, so those renames add a public migration without a
+dispatch win. The known remaining waste — the selected action being
+re-resolved to its route on every owned-child dispatch — is what item 1 removes.
+
+WS must decode before extracting the application event name and selecting a
+handler. KafkaJS handles broker protocol decoding, but the current Kafka adapter
+still supplies raw message-value bytes; application codecs remain necessary unless
+an adapter explicitly delivers already-decoded application data. These boundary
+steps stay in the admitted Effect operation for cancellation, error reporting and
+drain, without becoming separately dispatched child events.
+
+Flattening would remove the current transport-parent/message-child topology and
+change observable context, metadata and resource lifetime. It is not implemented
+or a compatibility-preserving replacement. Connection resources retain their own
+lifetime, and a genuine enclosing application event remains a parent. Commit is
+still a protected transport operation, not a reorderable stage hook; there is no
+new automatic WS acknowledgement.
