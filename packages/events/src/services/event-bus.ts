@@ -120,7 +120,9 @@ const ambiguous: unique symbol = Symbol("effex/events/ambiguous");
 type KeyedFamily = "text" | "eventName" | "identity";
 type KeyedMap = Map<unknown, Action | typeof ambiguous>;
 
-function keyCandidates(entries: readonly Candidate[]): { family: KeyedFamily; map: KeyedMap } | undefined {
+function keyCandidates(
+  entries: readonly Candidate[],
+): { family: KeyedFamily; map: KeyedMap } | undefined {
   let family: KeyedFamily | undefined;
   const map: KeyedMap = new Map();
   for (const entry of entries) {
@@ -481,7 +483,12 @@ export class EventBus {
     const select = this.#groups.get(handlers) ?? prepareGroup(this.#resolveCandidates(handlers));
     const inherit = contextKind === "owned" ? adoptContext : copyContext;
     return (value: unknown, context: (store: LifecycleStore) => Omit<C, "metadata">) =>
-      this.#dispatchSelected<C>(() => this.#select(value, handlers, select), context, options, inherit);
+      this.#dispatchSelected<C>(
+        () => this.#select(value, handlers, select),
+        context,
+        options,
+        inherit,
+      );
   }
 
   #dispatchSelected<C extends EventContext<unknown>>(

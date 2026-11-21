@@ -20,20 +20,26 @@ export function prepareFrameDispatch(
   const decode = codec.decode.bind(codec);
   const encode = codec.encode.bind(codec);
   const dispatch = (message: unknown, parent: WsFrameContext) =>
-    bus.dispatchOwnedChild<WsEventContext>(message, handlers, parent, (childStore) => {
-      if (decodeEnvelope) {
-        childStore.set(WsEnvelope.decoder, decodeEnvelope);
-      }
-      return {
-        input: message,
-        message,
-        request: parent.request,
-        socket: parent.socket,
-        rawMessage: parent.rawMessage,
-        store: childStore,
-        result: undefined,
-      };
-    }, { source: "ws", module });
+    bus.dispatchOwnedChild<WsEventContext>(
+      message,
+      handlers,
+      parent,
+      (childStore) => {
+        if (decodeEnvelope) {
+          childStore.set(WsEnvelope.decoder, decodeEnvelope);
+        }
+        return {
+          input: message,
+          message,
+          request: parent.request,
+          socket: parent.socket,
+          rawMessage: parent.rawMessage,
+          store: childStore,
+          result: undefined,
+        };
+      },
+      { source: "ws", module },
+    );
   return bus.prepareEvent<FrameContext>(
     frameEvent,
     {

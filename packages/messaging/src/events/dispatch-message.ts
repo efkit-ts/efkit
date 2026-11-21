@@ -24,18 +24,24 @@ export function dispatchMessage(
   const decodeEnvelope = options.envelope && Schema.decodeUnknownEffect(options.envelope);
   const select = options.handlers;
   const dispatch = (message: unknown, parent: MessagingDeliveryContext) =>
-    bus.dispatchOwnedChild<MessagingEventContext>(message, select, parent, (childStore) => {
-      if (decodeEnvelope) {
-        childStore.set(MessagingEnvelope.decoder, decodeEnvelope);
-      }
-      return {
-        input: message,
-        message,
-        record: parent.record,
-        store: childStore,
-        result: undefined,
-      };
-    }, { source: "messaging", module });
+    bus.dispatchOwnedChild<MessagingEventContext>(
+      message,
+      select,
+      parent,
+      (childStore) => {
+        if (decodeEnvelope) {
+          childStore.set(MessagingEnvelope.decoder, decodeEnvelope);
+        }
+        return {
+          input: message,
+          message,
+          record: parent.record,
+          store: childStore,
+          result: undefined,
+        };
+      },
+      { source: "messaging", module },
+    );
   const deliver = bus.prepareEvent<DeliveryContext>(
     deliveryEvent,
     {
