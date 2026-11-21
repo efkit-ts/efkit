@@ -4,17 +4,79 @@ import type { HandlerClass, MiddlewareRegistration } from "../types/events.js";
 
 type Declaration = { readonly registration: MiddlewareRegistration; readonly owner: ModuleClass };
 type Groups = [MiddlewareRegistration[], MiddlewareRegistration[], MiddlewareRegistration[]];
+type Slots = ReadonlyMap<string, number>;
+type Declarations = Map<string, Declaration[]>;
+
+function indexSlots(
+  handler: HandlerClass,
+  registrations: readonly MiddlewareRegistration[],
+  global?: Slots,
+  local?: Slots,
+): Slots {
+  const slots = new Map<string, number>();
+  for (const [index, { id }] of registrations.entries()) {
+    if (id === undefined) {
+      continue;
+    }
+    if (slots.has(id) || global?.has(id) || local?.has(id)) {
+      throw new Error(`Duplicate middleware id "${id}" for ${handler.name}`);
+    }
+    slots.set(id, index);
+  }
+  return slots;
+}
+
+function addDeclaration(declarations: Declarations, declaration: Declaration) {
+  const { id } = declaration.registration;
+  if (id === undefined) {
+    throw new Error("Middleware replacement requires an id");
+  }
+  const entries = declarations.get(id);
+  if (entries) {
+    entries.push(declaration);
+  } else {
+    declarations.set(id, [declaration]);
+  }
+}
+
+function forMatches(
+  declarations: Declarations | undefined,
+  slots: Slots,
+  replace: (index: number, declaration: Declaration) => void,
+): void {
+  if (!declarations || declarations.size === 0 || slots.size === 0) {
+    return;
+  }
+  if (declarations.size <= slots.size) {
+    for (const [id, entries] of declarations) {
+      const index = slots.get(id);
+      if (index !== undefined) {
+        for (const declaration of entries) {
+          replace(index, declaration);
+        }
+      }
+    }
+  } else {
+    for (const [id, index] of slots) {
+      for (const declaration of declarations.get(id) ?? []) {
+        replace(index, declaration);
+      }
+    }
+  }
+}
 
 export function middlewareReplacements(
   graph: ModuleGraph,
   handlers: ReadonlyMap<HandlerClass, ModuleClass>,
 ) {
-  const global: Declaration[] = [];
-  const local = new Map<ModuleClass, Declaration[]>();
-  const attached = new Map<HandlerClass, Declaration[]>();
+  const global: Declarations = new Map();
+  const local = new Map<ModuleClass, Declarations>();
+  const attached = new Map<HandlerClass, Declarations>();
   const all: Declaration[] = [];
   const used = new Set<Declaration>();
   const originals = new WeakMap<MiddlewareRegistration, MiddlewareRegistration>();
+  let globalSlots: Slots | undefined;
+  const moduleSlots = new Map<ModuleClass, Slots>();
   for (const owner of graph.modules) {
     for (const registration of graph.metadata.get(eventMetadata.attached, owner) ?? []) {
       if (!registration.replace) {
@@ -23,10 +85,10 @@ export function middlewareReplacements(
       const declaration = { registration, owner };
       all.push(declaration);
       if (registration.scope === "global") {
-        global.push(declaration);
+        addDeclaration(global, declaration);
       } else {
-        const entries = local.get(owner) ?? [];
-        entries.push(declaration);
+        const entries = local.get(owner) ?? new Map();
+        addDeclaration(entries, declaration);
         local.set(owner, entries);
       }
     }
@@ -41,8 +103,8 @@ export function middlewareReplacements(
       }
       const declaration = { registration, owner };
       all.push(declaration);
-      const entries = attached.get(handler) ?? [];
-      entries.push(declaration);
+      const entries = attached.get(handler) ?? new Map();
+      addDeclaration(entries, declaration);
       attached.set(handler, entries);
     }
   }
@@ -54,44 +116,38 @@ export function middlewareReplacements(
       groups: Groups,
       owners: Map<MiddlewareRegistration, ModuleClass>,
     ): Groups {
-      const slots = new Map<string, { group: number; index: number }>();
-      for (const [group, registrations] of groups.entries()) {
-        for (const [index, registration] of registrations.entries()) {
-          if (registration.id === undefined) {
-            continue;
+      globalSlots ??= indexSlots(handler, groups[0]);
+      let ownerSlots = moduleSlots.get(owner);
+      if (!ownerSlots) {
+        ownerSlots = indexSlots(handler, groups[1], globalSlots);
+        moduleSlots.set(owner, ownerSlots);
+      }
+      const handlerSlots = indexSlots(handler, groups[2], globalSlots, ownerSlots);
+      const sources = [global, local.get(owner), attached.get(handler)];
+      let modified = false;
+      for (const [group, slots] of [globalSlots, ownerSlots, handlerSlots].entries()) {
+        const entries = groups[group]!;
+        const replace = (index: number, declaration: Declaration) => {
+          const original = entries[index]!;
+          if (originals.has(original)) {
+            throw new Error(
+              `Conflicting middleware replacements for "${original.id}" on ${handler.name}`,
+            );
           }
-          if (slots.has(registration.id)) {
-            throw new Error(`Duplicate middleware id "${registration.id}" for ${handler.name}`);
-          }
-          slots.set(registration.id, { group, index });
+          const { replace: _replace, scope: _scope, ...replacement } = declaration.registration;
+          const resolved = { ...replacement, scope: original.scope };
+          entries[index] = resolved;
+          owners.set(resolved, declaration.owner);
+          originals.set(resolved, original);
+          used.add(declaration);
+          modified = true;
+        };
+        for (const source of sources) {
+          forMatches(source, slots, replace);
         }
       }
-      const replaced = new Set<string>();
-      for (const declaration of [
-        ...global,
-        ...(local.get(owner) ?? []),
-        ...(attached.get(handler) ?? []),
-      ]) {
-        const id = declaration.registration.id;
-        if (id === undefined) {
-          throw new Error("Middleware replacement requires an id");
-        }
-        const slot = slots.get(id);
-        if (!slot) {
-          continue;
-        }
-        if (replaced.has(id)) {
-          throw new Error(`Conflicting middleware replacements for "${id}" on ${handler.name}`);
-        }
-        replaced.add(id);
-        used.add(declaration);
-        const entries = groups[slot.group]!;
-        const original = entries[slot.index]!;
-        const { replace: _replace, scope: _scope, ...replacement } = declaration.registration;
-        const resolved = { ...replacement, scope: original.scope };
-        entries[slot.index] = resolved;
-        owners.set(resolved, declaration.owner);
-        originals.set(resolved, original);
+      if (!modified) {
+        return groups;
       }
       const globals = new Set(groups[0].map(({ middleware }) => middleware));
       const locals = new Set(groups[1].map(({ middleware }) => middleware));

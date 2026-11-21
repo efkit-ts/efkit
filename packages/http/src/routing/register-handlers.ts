@@ -1,10 +1,10 @@
 import { Effect } from "effect";
 import { HttpRouter } from "effect/http";
-import { httpBodyParsers } from "../payload/body-parsers.js";
+import { httpPayloadPlan } from "../payload/payload-binding.js";
 import { requireResponse } from "./require-response.js";
 import type { EventBus, EventKey, Route } from "@effex/events";
 import type { Class, LifecycleStore } from "@effex/core/contracts";
-import type { BodyParser } from "../contracts/abstracts/body-parser.js";
+import type { preparePayload } from "../payload/payload-plan.js";
 import type { RegisteredHttpRoute } from "../types/http.js";
 import type { HttpEventContext } from "../types/context.js";
 import type { RequestErrors } from "./request-errors.js";
@@ -18,17 +18,11 @@ export function registerHandlers(
   routes: readonly RegisteredHttpRoute[],
   envelope: EventKey | Pick<Route, "before" | "after">,
   errors: RequestErrors | undefined,
-  parsers: ReadonlyMap<
-    Class,
-    {
-      readonly custom: ReadonlyMap<string, BodyParser>;
-      readonly explicit?: BodyParser;
-    }
-  >,
+  payloads: ReadonlyMap<Class, ReturnType<typeof preparePayload>>,
 ) {
   return router.addAll(
     routes.map((route) => {
-      const bodyParsers = parsers.get(route.handler);
+      const payload = payloads.get(route.handler);
       const dispatch = bus.prepareContextDispatch<HttpEventContext>(
         route.event,
         { source: "http", module: route.owner },
@@ -41,11 +35,11 @@ export function registerHandlers(
         store,
         result: undefined,
       });
-      const createContext = bodyParsers
-        ? (request: Request, store: LifecycleStore) => {
-            store.set(httpBodyParsers, bodyParsers);
-            return requestContext(request, store);
-          }
+      const createContext = payload
+        ? (request: Request, store: LifecycleStore) => ({
+            ...requestContext(request, store),
+            [httpPayloadPlan]: payload,
+          })
         : requestContext;
       const run = (request: Request) =>
         Effect.flatMap(

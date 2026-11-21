@@ -28,12 +28,12 @@ export function makeHandler(
     // Keep nested request and event overlays on one captured server context.
     const context = Context.makeUnsafe(services.mapUnsafe, { maxDepth: 24 });
     const active = new Set<Fiber.Fiber<void, never>>();
-    const exchanges = new WeakMap<object, Exchange>();
+    const exchanges = new WeakMap<HttpServerRequest.HttpServerRequest, Exchange>();
     const report = middleware?.onResponseError;
     const handled = HttpEffect.toHandled(
       httpEffect,
       (request, response) => {
-        const exchange = exchanges.get(request.source);
+        const exchange = exchanges.get(request);
         return exchange
           ? Effect.catchCause(writeResponse(exchange, response), (cause) =>
               recoverResponse(exchange, cause, "write", report),
@@ -45,7 +45,7 @@ export function makeHandler(
     yield* Effect.addFinalizer(() => Fiber.interruptAll(active));
     return (response, request, socketContext) => {
       const exchange = new Exchange(response, request, protocol, socketContext);
-      exchanges.set(exchange.request.source, exchange);
+      exchanges.set(exchange.request, exchange);
       // When middleware is installed, toHandled has already consumed rendered
       // request failures. Its request scope closes *after* that middleware.
       const requestEffect = Effect.onExit(handled, (exit) => {

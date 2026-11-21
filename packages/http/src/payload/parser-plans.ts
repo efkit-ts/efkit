@@ -1,15 +1,12 @@
 import { createToken } from "@effex/core/contracts";
 import { Context } from "effect";
 import { bodySchema } from "./body-schema.js";
+import { builtInParser } from "./body-parsers.js";
 import type { ModuleClass, ModuleContribution, ModuleGraph, Token } from "@effex/core/contracts";
 import type { BodyParser } from "../contracts/abstracts/body-parser.js";
+import type { BodyParsers } from "./read-body.js";
 import type { RegisteredHttpRoute } from "../types/http.js";
 import type { HttpPayloadOptions } from "../types/payload.js";
-
-type ParserPlan = {
-  readonly custom: ReadonlyMap<string, BodyParser>;
-  readonly explicit?: BodyParser;
-};
 
 function isToken(value: unknown): value is Token<BodyParser> {
   return typeof value === "symbol" || typeof value === "function" || Context.isKey(value);
@@ -50,15 +47,6 @@ function moduleParsers(graph: ModuleGraph, httpModule: ModuleClass) {
   return modules;
 }
 
-function isBuiltIn(mediaType: string) {
-  return (
-    mediaType === "application/json" ||
-    mediaType === "text/plain" ||
-    mediaType === "application/x-www-form-urlencoded" ||
-    /^application\/[a-z0-9!#$&^_.+-]+\+json$/.test(mediaType)
-  );
-}
-
 export function parserPlans(
   graph: ModuleGraph,
   httpModule: ModuleClass,
@@ -70,7 +58,7 @@ export function parserPlans(
   const grants: NonNullable<ModuleContribution["grants"]>[number][] = [];
   const bindings: {
     readonly handler: RegisteredHttpRoute["handler"];
-    readonly token: Token<ParserPlan>;
+    readonly token: Token<BodyParsers>;
   }[] = [];
   for (const route of routes) {
     const body = getPayload(route.handler)?.body;
@@ -85,7 +73,7 @@ export function parserPlans(
       descriptor.contentType &&
       !explicit &&
       !custom.has(descriptor.contentType) &&
-      !isBuiltIn(descriptor.contentType)
+      !builtInParser(descriptor.contentType)
     ) {
       throw new TypeError(`HTTP body contentType has no parser: ${descriptor.contentType}`);
     }
@@ -96,7 +84,7 @@ export function parserPlans(
     if (!tokens.length) {
       continue;
     }
-    const plan = createToken<ParserPlan>(`http:parsers:${route.handler.name}`);
+    const plan = createToken<BodyParsers>(`http:parsers:${route.handler.name}`);
     ownedProviders.push({
       owner,
       provider: {

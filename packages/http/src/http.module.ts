@@ -24,7 +24,8 @@ import { assertPayloadOptions } from "./payload/assert-payload-options.js";
 import { httpFeatures } from "./http/options.js";
 import { rateLimit } from "./middleware/rate-limit.js";
 import { parserPlans } from "./payload/parser-plans.js";
-import type { BodyParser } from "./contracts/abstracts/body-parser.js";
+import { preparePayload } from "./payload/payload-plan.js";
+import type { BodyParsers } from "./payload/read-body.js";
 import type { EventKey } from "@effex/events";
 import type {
   ApplicationHookContext,
@@ -37,6 +38,7 @@ import type {
   ModuleLifecycle,
 } from "@effex/core/contracts";
 import type { HttpEndpoint, HttpModuleOptions, RegisteredHttpRoute } from "./types/http.js";
+import type { HttpPayloadOptions } from "./types/payload.js";
 
 const HttpPlan = createToken<{
   readonly routes: readonly RegisteredHttpRoute[];
@@ -47,13 +49,7 @@ const HttpPlan = createToken<{
   readonly staticOwner?: ModuleClass;
   readonly root: ModuleClass;
   readonly requestEvent?: EventKey;
-  readonly parsers: ReadonlyMap<
-    Class,
-    {
-      readonly custom: ReadonlyMap<string, BodyParser>;
-      readonly explicit?: BodyParser;
-    }
-  >;
+  readonly payloads: ReadonlyMap<Class, ReturnType<typeof preparePayload>>;
 }>("http/plan");
 
 @Module<ConfigurableModule<HttpModuleOptions | undefined>>({ deps: [EventModule] })
@@ -96,9 +92,14 @@ export class HttpModule implements ModuleLifecycle {
       }
     }
     const routed = new Set(routes.map((route) => route.handler));
+    const payloads = new Map<Class, HttpPayloadOptions>();
     for (const handler of EventModule.getHandlers(graph)) {
-      if (HttpModule.getPayload(handler, graph.metadata) && !routed.has(handler)) {
-        throw new Error(`${handler.name} declares an HTTP payload without an HTTP route`);
+      const payload = HttpModule.getPayload(handler, graph.metadata);
+      if (payload) {
+        if (!routed.has(handler)) {
+          throw new Error(`${handler.name} declares an HTTP payload without an HTTP route`);
+        }
+        payloads.set(handler, payload);
       }
     }
     const registrar = registrars[0];
@@ -110,9 +111,7 @@ export class HttpModule implements ModuleLifecycle {
     const requestEvent = requestHandler
       ? EventModule.getEvent(requestHandler, graph.metadata)
       : undefined;
-    const parserPlan = parserPlans(graph, HttpModule, routes, (handler) =>
-      HttpModule.getPayload(handler, graph.metadata),
-    );
+    const parserPlan = parserPlans(graph, HttpModule, routes, (handler) => payloads.get(handler));
     const features = httpFeatures(options);
     const owners = new Map(
       graph.uses.filter((use) => use.module === HttpModule).map((use) => [use.options, use.owner]),
@@ -155,24 +154,27 @@ export class HttpModule implements ModuleLifecycle {
         {
           token: HttpPlan,
           inject: parserPlan.bindings.map((binding) => binding.token),
-          useFactory: (
-            ...plans: {
-              readonly custom: ReadonlyMap<string, BodyParser>;
-              readonly explicit?: BodyParser;
-            }[]
-          ) => ({
-            routes,
-            endpoints,
-            features,
-            registrar,
-            root: graph.root,
-            requestEvent,
-            ...(manualOptions && { manualOwner: ownerOf(manualOptions) }),
-            ...(staticOptions && { staticOwner: ownerOf(staticOptions) }),
-            parsers: new Map(
+          useFactory: (...plans: BodyParsers[]) => {
+            const parsers = new Map<Class, BodyParsers>(
               parserPlan.bindings.map((binding, index) => [binding.handler, plans[index]!]),
-            ),
-          }),
+            );
+            return {
+              routes,
+              endpoints,
+              features,
+              registrar,
+              root: graph.root,
+              requestEvent,
+              ...(manualOptions && { manualOwner: ownerOf(manualOptions) }),
+              ...(staticOptions && { staticOwner: ownerOf(staticOptions) }),
+              payloads: new Map(
+                [...payloads].map(([handler, payload]) => [
+                  handler,
+                  preparePayload(payload, parsers.get(handler)),
+                ]),
+              ),
+            };
+          },
         },
       ],
     };
@@ -184,7 +186,7 @@ export class HttpModule implements ModuleLifecycle {
       endpoints,
       features,
       registrar,
-      parsers,
+      payloads,
       manualOwner,
       staticOwner,
       root,
@@ -219,7 +221,7 @@ export class HttpModule implements ModuleLifecycle {
               ),
             );
           }
-          yield* registerHandlers(router, bus, routes, requestPolicy.envelope, errors, parsers);
+          yield* registerHandlers(router, bus, routes, requestPolicy.envelope, errors, payloads);
           yield* router.addAll(
             endpoints.map((endpoint) =>
               HttpRouter.route(endpoint.method, endpoint.path, (request) => {

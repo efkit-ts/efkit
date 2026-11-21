@@ -1,5 +1,5 @@
-import { Deferred, Effect, Option, Stream } from "effect";
-import { Headers, HttpBody, HttpClientRequest, HttpServerError, UrlParams } from "effect/http";
+import { Deferred, Effect } from "effect";
+import { Headers, HttpServerError } from "effect/http";
 import { WebSocketConnection } from "./websocket.js";
 import { RequestBody } from "./request-body.js";
 import { responseHead } from "./response-head.js";
@@ -55,24 +55,17 @@ export class Exchange {
       this.#body.close(new Error("Client aborted request"));
       this.#onAbort?.();
     });
-    const body = Stream.fromReadableStream({
-      evaluate: () => this.#body.stream,
-      onError: (cause) => cause,
-    });
     const headers: Record<string, string> = Object.create(null);
     request.forEach((key, value) => {
       headers[key.toLowerCase()] = value;
     });
     const query = request.getQuery();
     const url = request.getUrl() + (query ? `?${query}` : "");
-    const source = HttpClientRequest.makeWith(
-      request.getMethod().toUpperCase(),
+    const snapshot = {
+      method: request.getMethod().toUpperCase(),
       url,
-      UrlParams.empty,
-      Option.none(),
-      Headers.fromRecordUnsafe(headers),
-      HttpBody.stream(body),
-    );
+      headers: Headers.fromRecordUnsafe(headers),
+    };
     const key = context ? request.getHeader("sec-websocket-key") : "";
     const version = context ? request.getHeader("sec-websocket-version") : "";
     const upgrade: HttpServerRequest.HttpServerRequest["upgradeWith"] = (options) =>
@@ -104,7 +97,7 @@ export class Exchange {
         return Effect.succeed(connection.socket);
       });
     this.request = ServerRequest.from(
-      source,
+      snapshot,
       this.#body,
       upgrade,
       decoder.decode(response.getRemoteAddressAsText()),

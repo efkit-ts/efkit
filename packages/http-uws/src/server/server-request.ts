@@ -1,18 +1,42 @@
-import { Effect, Inspectable, Option } from "effect";
+import { Effect, Inspectable, Option, Stream } from "effect";
 import {
   Cookies,
+  HttpBody,
+  HttpClientRequest,
   HttpIncomingMessage,
   HttpServerError,
   HttpServerRequest,
   UrlParams,
 } from "effect/http";
-import type { Headers, HttpClientRequest } from "effect/http";
+import type { Headers } from "effect/http";
 import type { RequestBody } from "./request-body.js";
 
 type Request = HttpServerRequest.HttpServerRequest;
 type Overrides = Parameters<Request["modify"]>[0];
+interface Snapshot {
+  readonly method: string;
+  readonly url: string;
+  readonly headers: Headers.Headers;
+  source?: HttpClientRequest.HttpClientRequest;
+}
 const decoder = new TextDecoder();
 const formDecoder = new TextDecoder("utf-8", { ignoreBOM: true });
+
+function source(snapshot: Snapshot, body: RequestBody): HttpClientRequest.HttpClientRequest {
+  return (snapshot.source ??= HttpClientRequest.makeWith(
+    snapshot.method,
+    snapshot.url,
+    UrlParams.empty,
+    Option.none(),
+    snapshot.headers,
+    HttpBody.stream(
+      Stream.fromReadableStream({
+        evaluate: () => body.stream,
+        onError: (cause) => cause,
+      }),
+    ),
+  ));
+}
 
 export class ServerRequest extends Inspectable.Class implements Request {
   readonly [HttpIncomingMessage.TypeId] = HttpIncomingMessage.TypeId;
@@ -21,7 +45,7 @@ export class ServerRequest extends Inspectable.Class implements Request {
   #cookies?: Request["cookies"];
 
   private constructor(
-    readonly source: HttpClientRequest.HttpClientRequest,
+    private readonly snapshot: Snapshot,
     private readonly body: RequestBody,
     readonly upgradeWith: Request["upgradeWith"],
     readonly originalUrl: string,
@@ -35,23 +59,23 @@ export class ServerRequest extends Inspectable.Class implements Request {
   }
 
   static from(
-    source: HttpClientRequest.HttpClientRequest,
+    snapshot: Snapshot,
     body: RequestBody,
     upgrade: Request["upgradeWith"],
     address: string,
     protocol: "http" | "https",
   ): Request {
     // Origin-form targets are already the exact server URL, not absolute client URLs.
-    const other = source.url.startsWith("/")
+    const other = snapshot.url.startsWith("/")
       ? undefined
-      : HttpServerRequest.fromClientRequest(source);
+      : HttpServerRequest.fromClientRequest(source(snapshot, body));
     return new ServerRequest(
-      source,
+      snapshot,
       body,
       upgrade,
-      other?.originalUrl ?? source.url,
-      other?.url ?? source.url,
-      source.headers,
+      other?.originalUrl ?? snapshot.url,
+      other?.url ?? snapshot.url,
+      snapshot.headers,
       Option.some(address),
       undefined,
       protocol,
@@ -60,7 +84,7 @@ export class ServerRequest extends Inspectable.Class implements Request {
 
   modify(options: Overrides): Request {
     return new ServerRequest(
-      this.source,
+      this.snapshot,
       this.body,
       this.upgradeWith,
       this.originalUrl,
@@ -73,7 +97,11 @@ export class ServerRequest extends Inspectable.Class implements Request {
   }
 
   get method() {
-    return this.source.method;
+    return this.snapshot.method;
+  }
+
+  get source() {
+    return source(this.snapshot, this.body);
   }
 
   get peerAddress() {

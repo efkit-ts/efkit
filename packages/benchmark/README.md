@@ -16,6 +16,9 @@ run takes a few minutes and writes [REPORT.md](./REPORT.md) only after all cells
 pass. Both commands build the workspace packages so the Effex cases use current
 code. Run timings on an otherwise idle machine.
 
+For the next performance pass, see the
+[messaging and WebSocket optimization plan](./TRANSPORT-OPTIMIZATION-PLAN.md).
+
 Fixtures register actual framework endpoints, not local functions pretending to
 be handlers. [workload.ts](./suite/workload.ts) defines the common payload, hook
 and DI workload. The audit fails on missing or out-of-order hooks, unequal

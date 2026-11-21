@@ -305,6 +305,8 @@ that consumes decoded inputs in a later validation hook or after validation in
 custom event lifecycles. Missing stages,
 duplicate payload declarations and malformed schemas fail during bootstrap.
 Payload middleware is handler-local; attaching it to a module is rejected.
+The route prepares its declared decoders and any fixed body parser at startup.
+The `validate` stage still reads and decodes each request independently.
 
 Each declared location describes its complete input object: `path` reads
 the matched path parameters, `query` reads parsed query parameters and `header`
