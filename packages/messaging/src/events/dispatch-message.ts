@@ -25,7 +25,7 @@ export function dispatchMessage(
   const dispatch = bus.prepareMessageDispatch<MessagingEventContext>(options.handlers, {
     source: "messaging",
     module,
-  });
+  }, "owned");
   const deliver = bus.prepareEvent<DeliveryContext>(
     deliveryEvent,
     {

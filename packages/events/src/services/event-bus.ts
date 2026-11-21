@@ -379,16 +379,20 @@ export class EventBus {
   prepareMessageDispatch<C extends EventContext<unknown>>(
     handlers: readonly HandlerClass[],
     options?: EventDispatchOptions,
+    /** `owned` requires a fresh, extensible plain object from every call to the factory. */
+    contextKind: "copy" | "owned" = "copy",
   ) {
     const select = this.#groups.get(handlers) ?? prepareGroup(this.#resolveCandidates(handlers));
+    const inherit = contextKind === "owned" ? adoptContext : copyContext;
     return (value: unknown, context: (store: LifecycleStore) => Omit<C, "metadata">) =>
-      this.#dispatchSelected<C>(() => this.#select(value, handlers, select), context, options);
+      this.#dispatchSelected<C>(() => this.#select(value, handlers, select), context, options, inherit);
   }
 
   #dispatchSelected<C extends EventContext<unknown>>(
     select: () => Action,
     context: (store: LifecycleStore) => Omit<C, "metadata">,
     options?: EventDispatchOptions,
+    inherit?: typeof copyContext,
   ) {
     return Effect.flatMap(
       Effect.try({
@@ -396,7 +400,7 @@ export class EventBus {
         // @effect-diagnostics-next-line unknownInEffectCatch:off
         catch: (error) => error,
       }),
-      (action) => action(context, options),
+      (action) => action(context, options, inherit),
     );
   }
 

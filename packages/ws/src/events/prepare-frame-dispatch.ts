@@ -19,7 +19,7 @@ export function prepareFrameDispatch(
 ) {
   const decode = codec.decode.bind(codec);
   const encode = codec.encode.bind(codec);
-  const dispatch = bus.prepareMessageDispatch<WsEventContext>(handlers, { source: "ws", module });
+  const dispatch = bus.prepareMessageDispatch<WsEventContext>(handlers, { source: "ws", module }, "owned");
   return bus.prepareEvent<FrameContext>(
     frameEvent,
     {
