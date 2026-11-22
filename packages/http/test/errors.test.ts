@@ -146,7 +146,7 @@ describe("HTTP request errors", () => {
         ["transport", 502, ""],
         ["serve", 502, ""],
         ["error", 503, ""],
-        ["plain", 409, ""],
+        ["plain", 503, ""],
       ] as const) {
         const response = await fetch(`${url}/test/${kind}`);
         expect(response.status).toBe(status);
@@ -160,7 +160,7 @@ describe("HTTP request errors", () => {
         "http",
         "http",
         "generic",
-        "default",
+        "generic",
       ]);
     });
   });

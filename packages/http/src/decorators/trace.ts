@@ -1,6 +1,6 @@
-import { On } from "./on.js";
+import { declareRouteEvent } from "@effex/events";
 import type { HttpRouter } from "effect/http";
 
 export function Trace(path: HttpRouter.PathInput) {
-  return On({ method: "TRACE", path });
+  return declareRouteEvent({ method: "TRACE", path });
 }

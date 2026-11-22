@@ -16,6 +16,7 @@ import { Payload, Post, RouteLifecycle, UseHttp } from "@effex/http";
 import { layer as uws } from "@effex/http-uws";
 import { UseMessaging } from "@effex/messaging";
 import { JsonCodec, On, UseWS } from "@effex/ws";
+import type { WsCodec } from "@effex/ws";
 import { ServerCredentials } from "@grpc/grpc-js";
 import { ByteSize, Effect, Exit, Layer, Logger, Option, Schema, Scope } from "effect";
 import {
@@ -34,6 +35,13 @@ import type { WsEventContext } from "@effex/ws";
 import type { Application, Cell, Input, RecordBytes, Work } from "./workload.js";
 
 type Frame = { event: string; data: Input };
+type Routed = { eventName: string; data: Input };
+/** Route on the declared event-name dimension while the wire stays `{ event, data }`. */
+const normalize = (frame: Frame): Routed => ({ eventName: frame.event, data: frame.data });
+const denormalize = (message: unknown): unknown =>
+  typeof message === "object" && message !== null && "eventName" in message
+    ? { event: (message as Routed).eventName, data: (message as Routed).data }
+    : message;
 const adapterToken = Symbol("mock-adapter");
 const clientToken = Symbol("mock-client");
 const input = defineMessage({ name: "Input", fields: { value: { number: 1, type: "string" } } });
@@ -108,20 +116,23 @@ function http(work: Work, cell: Cell) {
 }
 
 function ws(work: Work) {
-  @On(
-    (message) =>
-      typeof message === "object" &&
-      message !== null &&
-      "event" in message &&
-      message.event === workload.event,
-  )
+  @On(workload.event)
   class FrameHandler {
     handle(context: WsEventContext<Frame>) {
       const response = work.handle(context.message.data);
       return work.contextAudit.active ? verifyOperation(work, context, response) : response;
     }
   }
-  return UseWS({ server: { url: workload.path }, codec: JsonCodec, handlers: [FrameHandler] });
+  // The wire frame stays `{ event, data }`; routing decodes it to the declared
+  // event-name dimension without changing the published workload.
+  const codec: WsCodec = {
+    decode: (frame) => {
+      const text = typeof frame === "string" ? frame : new TextDecoder().decode(frame);
+      return normalize(JSON.parse(text) as Frame);
+    },
+    encode: (message) => JsonCodec.encode(denormalize(message)),
+  };
+  return UseWS({ server: { url: workload.path }, codec, handlers: [FrameHandler] });
 }
 
 function grpc(work: Work) {
@@ -138,13 +149,7 @@ function grpc(work: Work) {
 }
 
 function messaging(work: Work, adapter: MessagingAdapter) {
-  @On(
-    (message) =>
-      typeof message === "object" &&
-      message !== null &&
-      "event" in message &&
-      message.event === workload.event,
-  )
+  @On(workload.event)
   class Delivery {
     handle(context: MessagingEventContext<Frame>) {
       work.handle(context.message.data);
@@ -158,10 +163,10 @@ function messaging(work: Work, adapter: MessagingAdapter) {
       client: clientToken,
       handlers: [Delivery],
       codec: {
-        encode: (frame: Frame) => JSON.stringify(frame),
+        encode: (message: unknown) => JSON.stringify(denormalize(message)),
         decode: (bytes) => {
           assert(bytes !== null, "Mock deliveries must carry JSON bytes");
-          return workload.decode(bytes);
+          return normalize(workload.decode(bytes as Uint8Array)) as unknown as Frame;
         },
       },
     }),

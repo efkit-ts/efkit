@@ -1,5 +1,6 @@
-import { Effect, Schema } from "effect";
+import { Effect, Exit, Schema } from "effect";
 import { MessagingEnvelope } from "../middleware/envelope.js";
+import { eventRoutingKey } from "@effex/events";
 import type { EventBus } from "@effex/events";
 import type { ModuleClass } from "@effex/core/contracts";
 import type {
@@ -12,7 +13,7 @@ import type {
 const deliveryEvent = Symbol("Messaging");
 
 interface DeliveryContext extends MessagingDeliveryContext {
-  readonly processing: { step: string; message?: unknown };
+  readonly processing: { step: string; message?: unknown; key?: unknown };
 }
 
 export function dispatchMessage(
@@ -23,9 +24,9 @@ export function dispatchMessage(
   const decode = options.codec.decode.bind(options.codec);
   const decodeEnvelope = options.envelope && Schema.decodeUnknownEffect(options.envelope);
   const select = options.handlers;
-  const dispatch = (message: unknown, parent: MessagingDeliveryContext) =>
+  const dispatch = (key: unknown, message: unknown, parent: MessagingDeliveryContext) =>
     bus.dispatchOwnedChild<MessagingEventContext>(
-      message,
+      key,
       select,
       parent,
       (childStore) => {
@@ -52,15 +53,35 @@ export function dispatchMessage(
           hooks: [
             (context) => {
               context.processing.step = "message.decode";
-              context.processing.message = decode(context.record.value);
-              context.processing.step = "message.dispatch";
+              const message = decode(context.record.value);
+              if (!decodeEnvelope) {
+                context.processing.step = "message.dispatch";
+                context.processing.message = message;
+                return;
+              }
+              // Envelopes may normalize the event name: derive the routing key
+              // from the envelope when it decodes and names the event, else
+              // fall back to the codec value and leave validation to the
+              // child's stage. Never fail selection on envelope shape.
+              return Effect.exit(decodeEnvelope(message)).pipe(
+                Effect.map((exit) => {
+                  context.processing.step = "message.dispatch";
+                  context.processing.message = message;
+                  const envelope = Exit.isSuccess(exit) ? exit.value : undefined;
+                  const key = envelope === undefined ? undefined : eventRoutingKey(envelope);
+                  if (typeof key === "string") {
+                    context.processing.key = key;
+                  }
+                }),
+              );
             },
           ],
         },
       ],
       handler: {
         handle(context) {
-          return dispatch(context.processing.message, context);
+          const { message, key } = context.processing;
+          return dispatch(key ?? eventRoutingKey(message), message, context);
         },
       },
       after: [],

@@ -70,7 +70,7 @@ describe("messaging modules", () => {
         Object.assign(context, { input: 99, message: 99 });
       }
     }
-    @On((value) => typeof value === "string")
+    @On("text")
     class Handler {
       handle(context: MessagingEventContext) {
         seen.push(context.message);
@@ -95,7 +95,7 @@ describe("messaging modules", () => {
       Effect.scoped(
         Effect.gen(function* () {
           yield* createModuleApplication(Root);
-          yield* adapter.dispatch!(record('"not-a-number"'));
+          yield* adapter.dispatch!(record('{"eventName":"text"}'));
         }),
       ),
     );
@@ -118,7 +118,7 @@ describe("messaging modules", () => {
         seen.push("result");
       }
     }
-    @On((value) => typeof value === "string")
+    @On("text")
     @UseMiddleware(ObserveResult)
     class Converted {
       handle(ctx: MessagingEventContext<number>) {
@@ -133,7 +133,10 @@ describe("messaging modules", () => {
       client: Client,
       handlers: [Converted],
       codec: JsonMessageCodec,
-      envelope: Schema.FiniteFromString,
+      envelope: Schema.Struct({
+        eventName: Schema.Literal("text"),
+        payload: Schema.FiniteFromString,
+      }),
     })
     class Root {}
     expect(EventModule.getMiddleware(Root)).toContainEqual(
@@ -145,8 +148,10 @@ describe("messaging modules", () => {
           yield* createModuleApplication(Root, { config: { logger: { level: "Debug" } } });
           const [, invalid] = yield* Effect.all(
             [
-              adapter.dispatch!(record('"42"')),
-              Effect.result(adapter.dispatch!(record('"not-a-number"'))),
+              adapter.dispatch!(record('{"eventName":"text","payload":"42"}')),
+              Effect.result(
+                adapter.dispatch!(record('{"eventName":"text","payload":"not-a-number"}')),
+              ),
             ],
             { concurrency: "unbounded" },
           );
@@ -154,7 +159,7 @@ describe("messaging modules", () => {
         }),
       ).pipe(Effect.provide(logger), Effect.provideService(References.MinimumLogLevel, "Debug")),
     );
-    expect(seen).toEqual([42, "result"]);
+    expect(seen).toEqual([{ eventName: "text", payload: 42 }, "result"]);
     expect(
       logs.filter((l) => l.message === "Lifecycle completed" && l.annotations.stage === "result"),
     ).toHaveLength(1);
@@ -309,13 +314,13 @@ describe("messaging modules", () => {
         return { eventName: "order", id: decoded.id };
       },
     };
-    @On({ eventName: "order" })
+    @On("order")
     class OrderHandler {
       handle(context: MessagingEventContext) {
         received.push(`order:${context.record.destination}:${context.metadata.source}`);
       }
     }
-    @On({ eventName: "audit" })
+    @On("audit")
     class AuditHandler {
       handle() {
         received.push("audit");
@@ -398,11 +403,11 @@ describe("messaging modules", () => {
     const SecondAdapter = createToken<MessagingAdapter>("second-adapter");
     const FirstClient = createToken<MessagingClient>("first-client");
     const SecondClient = createToken<MessagingClient>("second-client");
-    @On({ eventName: "first" })
+    @On("first")
     class FirstHandler {
       handle() {}
     }
-    @On({ eventName: "second" })
+    @On("second")
     class SecondHandler {
       handle() {}
     }
@@ -641,12 +646,12 @@ describe("messaging modules", () => {
     const Client = createToken<MessagingClient>("client");
     let attempts = 0;
     let decodes = 0;
-    let matches = 0;
     const reports: EventErrorContext[] = [];
     const failure = new Error("handler failed");
-    const decodeFailure = new Error("decode failed");
+    class DecodeFailure extends Error {}
+    const decodeFailure = new DecodeFailure("decode failed");
     const secondary = new Error("report failed");
-    @On((input) => input === decodeFailure)
+    @OnError("DecodeFailure")
     class ReportDecode {
       handle(context: EventErrorContext) {
         reports.push(context);
@@ -660,10 +665,7 @@ describe("messaging modules", () => {
         return "not an acknowledgement";
       }
     }
-    @On(() => {
-      matches++;
-      return true;
-    })
+    @On("{value}")
     class Handler {
       handle(context: MessagingEventContext) {
         attempts++;
@@ -718,7 +720,6 @@ describe("messaging modules", () => {
           ).toEqual([decodeFailure, secondary]);
           expect(decodes).toBe(2);
           expect(attempts).toBe(1);
-          expect(matches).toBe(1);
           expect(yield* Effect.flip(adapter.dispatch(record("fail")))).toBe(failure);
           expect(attempts).toBe(2);
           expect(decodes).toBe(3);

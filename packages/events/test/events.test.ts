@@ -1,4 +1,4 @@
-import { Middleware } from "../src/index.js";
+import { Middleware, declareTransportEvent } from "../src/index.js";
 import { Module } from "@effex/core";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { Cause, Clock, Context, Effect, Exit, Logger, Tracer } from "effect";
@@ -42,7 +42,7 @@ describe("event execution", () => {
         throw "another failure";
       }
     }
-    @On((error) => error instanceof OrderFailure)
+    @OnError("OrderFailure")
     class Report {
       async handle(context: EventErrorContext) {
         expect(context.input).toBe(failure);
@@ -82,7 +82,7 @@ describe("event execution", () => {
     }
   });
 
-  it("selects only the owning module's handlers and keeps non-Errors out of @OnError()", async () => {
+  it("routes error reports through the error: namespace and per-module owners", async () => {
     const seen: string[] = [];
     class Specific extends Error {}
     @On("order")
@@ -97,7 +97,7 @@ describe("event execution", () => {
         seen.push("error");
       }
     }
-    @On(Specific)
+    @OnError("Specific")
     class SpecificOnly {
       handle() {
         seen.push("specific");
@@ -135,8 +135,11 @@ describe("event execution", () => {
       await Effect.runPromise(
         bus.dispatchError(Cause.fail("text failure"), { ...options, module: Other }),
       );
-      expect(seen).toEqual(["specific", "error", "default"]);
-      await expect(bus.dispatch(new Specific())).rejects.toThrow("No handler registered");
+      // Name-based routing: `error:Specific` beats the bare `error` handler;
+      // non-Errors land on the root `error` handler too, and the sibling
+      // module's own handler takes its failures.
+      expect(seen).toEqual(["specific", "error", "error", "sibling"]);
+      await expect(bus.dispatch("Specific")).rejects.toThrow("No handler registered");
     } finally {
       await app.shutdown();
     }
@@ -144,11 +147,7 @@ describe("event execution", () => {
 
   it("uses registered candidate groups without walking handler declarations after startup", async () => {
     let enumerations = 0;
-    let predicateCalls = 0;
-    @On((value) => {
-      predicateCalls++;
-      return value === "ping";
-    })
+    @On("ping")
     class Ping {
       handle() {
         return "pong";
@@ -185,7 +184,6 @@ describe("event execution", () => {
         );
       expect(await send("ping")).toBe("pong");
       expect(await send("other")).toBe("other");
-      expect(predicateCalls).toBe(2);
       expect(enumerations).toBe(0);
     } finally {
       await app.shutdown();
@@ -250,9 +248,9 @@ describe("event execution", () => {
     );
   });
 
-  it("matches text, named objects and predicates without changing class events", async () => {
+  it("matches exact event names and patterns with captured params", async () => {
     class Query {}
-    @On(Query)
+    @On("Query")
     class QueryHandler {
       handle() {
         return "class";
@@ -264,16 +262,13 @@ describe("event execution", () => {
         return context.input;
       }
     }
-    @On({ eventName: "subscribe" })
+    @On("subscribe")
     class NamedHandler {
       handle() {
         return "named";
       }
     }
-    function isNumber(value: unknown): boolean {
-      return typeof value === "number";
-    }
-    @On({ filter: isNumber })
+    @On("number")
     class NumberHandler {
       handle() {
         return "number";
@@ -285,43 +280,33 @@ describe("event execution", () => {
     const app = await bootstrap(Root);
     try {
       const bus = app.get(EventBus);
-      expect(await bus.dispatch(new Query())).toBe("class");
+      expect(await bus.dispatch("Query")).toBe("class");
       expect(await bus.dispatch("ping")).toBe("ping");
-      expect(await bus.dispatch({ eventName: "subscribe" })).toBe("named");
-      expect(await bus.dispatch(42)).toBe("number");
+      expect(await bus.dispatch("subscribe")).toBe("named");
+      expect(await bus.dispatch("number")).toBe("number");
       await expect(bus.dispatch("missing")).rejects.toThrow("No handler registered");
     } finally {
       await app.shutdown();
     }
   });
 
-  it("rejects overlapping matchers and preserves predicate failures", async () => {
-    const failure = new Error("filter failed");
+  it("rejects overlapping literal declarations while unmatched inputs stay failures", async () => {
     @On("ping")
     class First {
       handle() {}
     }
-    @On((value) => typeof value === "string")
+    @On("ping")
     class Second {
       handle() {}
     }
-    @On((value) => {
-      if (value === 42) {
-        throw failure;
-      }
-      return false;
-    })
-    class Failing {
-      handle() {}
-    }
     @Module()
-    @UseModule(EventModule, { handlers: [First, Second, Failing] })
+    @UseModule(EventModule, { handlers: [First, Second] })
     class Root {}
     const app = await bootstrap(Root);
     try {
       const bus = app.get(EventBus);
       await expect(bus.dispatch("ping")).rejects.toThrow("Multiple handlers match");
-      await expect(bus.dispatch(42)).rejects.toBe(failure);
+      await expect(bus.dispatch(42)).rejects.toThrow("No handler registered");
     } finally {
       await app.shutdown();
     }
@@ -418,7 +403,7 @@ describe("event execution", () => {
         expect(context).toBe(observed.at(-1));
       }
     }
-    @On(Query)
+    @On("Query")
     class Handler implements EventHandler<Query, string> {
       handle(context: EventContext<Query>) {
         expect(context).toBe(observed.at(-1));
@@ -444,7 +429,7 @@ describe("event execution", () => {
         sleep: () => Effect.void,
       };
       const bus = app.get(EventBus);
-      const input = new Query();
+      const input = "Query";
       const dispatch = bus
         .dispatchEffect(input, {
           source: "test",
@@ -455,11 +440,11 @@ describe("event execution", () => {
       expect(observed).toHaveLength(0);
       const first = await Effect.runPromise(dispatch);
       const second = await Effect.runPromise(dispatch);
-      const third = await bus.dispatch(new Query());
+      const third = await bus.dispatch("Query");
       if (typeof first !== "string") {
         throw new Error("Missing parent invocation ID");
       }
-      const fourth = await bus.dispatch(new Query(), {
+      const fourth = await bus.dispatch("Query", {
         correlationId: observed[0]?.metadata.correlationId,
         causationId: first,
         module: Root,
@@ -554,7 +539,7 @@ describe("event execution", () => {
         context.result = `${String(context.result)}!`;
       }
     }
-    @On(key)
+    @declareTransportEvent(key)
     @UseMiddleware(Observe)
     class Handler implements EventHandler<CustomContext> {
       handle(context: CustomContext) {
@@ -600,7 +585,7 @@ describe("event execution", () => {
       expect(contexts.get("first")?.metadata.invocationId).not.toBe(
         contexts.get("second")?.metadata.invocationId,
       );
-      expect(contexts.get("first")?.metadata.eventName).toBe("Symbol(custom-context)");
+      expect(contexts.get("first")?.metadata.eventName).toBe("custom-context");
       expect(contexts.get("first")?.metadata.source).toBeUndefined();
       expect(contexts.get("first")?.metadata.correlationId).toBe("shared-workflow");
       expect(contexts.get("second")?.metadata.correlationId).toBe("shared-workflow");
@@ -619,7 +604,7 @@ describe("event execution", () => {
       @OnStage(Lifecycle, "guard") check() {}
     }
     class Query {}
-    @On(Query)
+    @On("Query")
     class Handler {
       handle() {}
     }
@@ -652,7 +637,7 @@ describe("event execution", () => {
       }
     }
     class Query {}
-    @On(Query)
+    @On("Query")
     class Handler {
       handle() {
         calls.push("handler");
@@ -663,7 +648,7 @@ describe("event execution", () => {
     @UseModule(EventModule, { handlers: [Handler], lifecycle: Lifecycle })
     class Root {}
     const app = await bootstrap(Root);
-    await app.get(EventBus).dispatch(new Query());
+    await app.get(EventBus).dispatch("Query");
     await app.shutdown();
     expect(calls).toEqual(["guard", "handler"]);
   });
@@ -677,7 +662,7 @@ describe("event execution", () => {
     }
     const instance = new Audit();
     Object.defineProperty(instance, "check", { value: 1 });
-    @On(Query)
+    @On("Query")
     class Handler {
       handle() {}
     }
@@ -702,7 +687,7 @@ describe("event execution", () => {
       readonly prefix: string = "base";
       @OnStage(Lifecycle, "guard")
       check(context: EventContext) {
-        calls.push(`${this.prefix}:${context.input.constructor.name}`);
+        calls.push(`${this.prefix}:${String(context.input)}`);
       }
     }
     @Module()
@@ -718,12 +703,12 @@ describe("event execution", () => {
     class Attached extends Base {
       override readonly prefix = "handler";
     }
-    @On(FirstQuery)
+    @On("FirstQuery")
     @UseMiddleware(Attached)
     class FirstHandler {
       handle() {}
     }
-    @On(SecondQuery)
+    @On("SecondQuery")
     class SecondHandler {
       handle() {}
     }
@@ -739,8 +724,8 @@ describe("event execution", () => {
     @UseModule(Feature)
     class Root {}
     const app = await bootstrap(Root);
-    await app.get(EventBus).dispatch(new FirstQuery());
-    await app.get(EventBus).dispatch(new SecondQuery());
+    await app.get(EventBus).dispatch("FirstQuery");
+    await app.get(EventBus).dispatch("SecondQuery");
     expect(calls).toEqual([
       "global:FirstQuery",
       "module:FirstQuery",
@@ -762,7 +747,7 @@ describe("event execution", () => {
       finish = resolve;
     });
     class Query {}
-    @On(Query)
+    @On("Query")
     class Handler {
       async handle() {
         enter();
@@ -775,7 +760,7 @@ describe("event execution", () => {
     class Root {}
     const app = await bootstrap(Root);
     const bus = app.get(EventBus);
-    const dispatch = bus.dispatch(new Query()).catch((error: unknown) => error);
+    const dispatch = bus.dispatch("Query").catch((error: unknown) => error);
     await entered;
     bus.stop();
     const first = bus.drain().catch((error: unknown) => error);
@@ -841,26 +826,26 @@ describe("event execution", () => {
         calls.push("handler:after");
       }
     }
-    @On(ParentQuery)
+    @On("ParentQuery")
     @UseMiddleware(HandlerLocal)
     class ParentHandler {
       handle() {
         calls.push("parent:handle");
       }
     }
-    @On(AnotherParentQuery)
+    @On("AnotherParentQuery")
     class AnotherParentHandler {
       handle() {
         calls.push("another-parent:handle");
       }
     }
-    @On(ChildQuery)
+    @On("ChildQuery")
     class ChildHandler {
       handle() {
         calls.push("child:handle");
       }
     }
-    @On(OtherQuery)
+    @On("OtherQuery")
     class OtherHandler {
       handle() {
         calls.push("other:handle");
@@ -891,7 +876,7 @@ describe("event execution", () => {
     try {
       expect(constructed).toEqual(["global", "module-first"]);
       const bus = app.get(EventBus);
-      await bus.dispatch(new ParentQuery());
+      await bus.dispatch("ParentQuery");
       expect(calls).toEqual([
         "global:before",
         "module-first:before",
@@ -904,7 +889,7 @@ describe("event execution", () => {
         "global:after",
       ]);
       calls.length = 0;
-      await bus.dispatch(new AnotherParentQuery());
+      await bus.dispatch("AnotherParentQuery");
       expect(calls).toEqual([
         "global:before",
         "module-first:before",
@@ -915,10 +900,10 @@ describe("event execution", () => {
         "global:after",
       ]);
       calls.length = 0;
-      await bus.dispatch(new ChildQuery());
+      await bus.dispatch("ChildQuery");
       expect(calls).toEqual(["global:before", "child:handle", "global:after"]);
       calls.length = 0;
-      await bus.dispatch(new OtherQuery());
+      await bus.dispatch("OtherQuery");
       expect(calls).toEqual(["global:before", "other:handle", "global:after"]);
       expect(constructed).toEqual(["global", "module-first"]);
     } finally {
@@ -933,7 +918,7 @@ describe("event execution", () => {
     class Audit {
       @OnStage(Lifecycle, "guard") check() {}
     }
-    @On(Query)
+    @On("Query")
     class Handler {
       handle() {}
     }
@@ -968,7 +953,7 @@ describe("event execution", () => {
     class Conflicting {}
     await expect(bootstrap(Conflicting)).rejects.toThrow("registered globally and on");
 
-    @On(class OtherQuery {})
+    @On("OtherQuery")
     @UseMiddleware(Audit, { scope: "global" })
     class InvalidHandler {
       handle() {}
@@ -992,7 +977,7 @@ describe("event execution", () => {
 
   it("allows repeat handler registration by one owner and supports EventModule as the root", async () => {
     class Query {}
-    @On(Query)
+    @On("Query")
     class Handler {
       handle() {
         return "handled";
@@ -1005,8 +990,8 @@ describe("event execution", () => {
     const app = await bootstrap(Root);
     const direct = await bootstrap(EventModule, { module: { handlers: [Handler] } });
     try {
-      await expect(app.get(EventBus).dispatch(new Query())).resolves.toBe("handled");
-      await expect(direct.get(EventBus).dispatch(new Query())).resolves.toBe("handled");
+      await expect(app.get(EventBus).dispatch("Query")).resolves.toBe("handled");
+      await expect(direct.get(EventBus).dispatch("Query")).resolves.toBe("handled");
     } finally {
       await Promise.all([app.shutdown(), direct.shutdown()]);
     }
@@ -1040,7 +1025,7 @@ describe("event execution", () => {
         execution.push("after");
       }
     }
-    @On(Query)
+    @On("Query")
     @UseMiddleware(Observe)
     class Handler {
       constructor() {
@@ -1112,8 +1097,8 @@ describe("event execution", () => {
     try {
       const beforeDispatch = [...setup];
       const bus = app.get(EventBus);
-      await expect(bus.dispatch(new Query())).resolves.toBe("result");
-      await expect(Effect.runPromise(bus.dispatchEffect(new Query()))).resolves.toBe("result");
+      await expect(bus.dispatch("Query")).resolves.toBe("result");
+      await expect(Effect.runPromise(bus.dispatchEffect("Query"))).resolves.toBe("result");
       expect(setup).toEqual(beforeDispatch);
       expect(execution).toEqual(["before", "handle", "after", "before", "handle", "after"]);
     } finally {
@@ -1146,7 +1131,7 @@ describe("event execution", () => {
         return "ignored after result";
       }
     }
-    @On(Query)
+    @On("Query")
     @UseMiddleware(Observe)
     class Handler {
       handle() {
@@ -1187,7 +1172,7 @@ describe("event execution", () => {
     class Root {}
     const app = await bootstrap(Root);
     try {
-      await expect(app.get(EventBus).dispatch(new Query())).resolves.toBe("value");
+      await expect(app.get(EventBus).dispatch("Query")).resolves.toBe("value");
     } finally {
       await app.shutdown();
     }
@@ -1217,7 +1202,7 @@ describe("event execution", () => {
         context.result = "transformed";
       }
     }
-    @On(Query)
+    @On("Query")
     @UseMiddleware(Audit)
     class Handler {
       readonly result = "result";
@@ -1244,8 +1229,8 @@ describe("event execution", () => {
     class Root {}
     const app = await bootstrap(Root);
     try {
-      expect(await app.get(EventBus).dispatch(new Query())).toBe("transformed");
-      expect(await Effect.runPromise(app.get(EventBus).dispatchEffect(new Query()))).toBe(
+      expect(await app.get(EventBus).dispatch("Query")).toBe("transformed");
+      expect(await Effect.runPromise(app.get(EventBus).dispatchEffect("Query"))).toBe(
         "transformed",
       );
       expect(calls).toEqual([
@@ -1282,7 +1267,7 @@ describe("event execution", () => {
           calls.push("after");
         }
       }
-      @On(Query)
+      @On("Query")
       @UseMiddleware(After)
       class Handler {
         handle(context: EventContext) {
@@ -1316,7 +1301,7 @@ describe("event execution", () => {
       class Root {}
       const app = await bootstrap(Root);
       try {
-        const dispatch = app.get(EventBus).dispatch(new Query());
+        const dispatch = app.get(EventBus).dispatch("Query");
         if (fail) {
           await expect(dispatch).rejects.toBe(failure);
           expect(calls).toEqual(["acquire", "release"]);
@@ -1349,7 +1334,7 @@ describe("event execution", () => {
         context.result = `${String(context.result)}:${this.prefix}:filtered`;
       }
     }
-    @On(Query)
+    @On("Query")
     @UseMiddleware(Authorization)
     class Handler {
       handle(context: EventContext) {
@@ -1364,7 +1349,7 @@ describe("event execution", () => {
     class Root {}
     const app = await bootstrap(Root);
     try {
-      expect(await app.get(EventBus).dispatch(new Query())).toBe("authorized:authorized:filtered");
+      expect(await app.get(EventBus).dispatch("Query")).toBe("authorized:authorized:filtered");
     } finally {
       await app.shutdown();
     }
@@ -1421,7 +1406,7 @@ describe("event execution", () => {
       @OnStage(Lifecycle, "afterHandle")
       handle(context: EventContext) {
         calls.push("after");
-        expect(context.result).toBe("value");
+        expect(context.result).toBe("Query");
         context.result = "transformed";
       }
     }
@@ -1433,7 +1418,7 @@ describe("event execution", () => {
         contexts.push(context);
       }
     }
-    @On(Query)
+    @On("Query")
     @UseMiddleware(Guard)
     @UseMiddleware(First)
     @UseMiddleware(Second)
@@ -1443,7 +1428,7 @@ describe("event execution", () => {
       handle(context: EventContext<Query>) {
         calls.push("handler");
         contexts.push(context);
-        return context.input.value;
+        return context.input;
       }
     }
     @Module()
@@ -1453,7 +1438,7 @@ describe("event execution", () => {
     })
     class Root {}
     const app = await bootstrap(Root);
-    expect(await app.get(EventBus).dispatch(new Query("value"))).toBe("transformed");
+    expect(await app.get(EventBus).dispatch("Query")).toBe("transformed");
     expect(calls).toEqual(["first", "second", "guard", "handler", "after", "response"]);
     expect(new Set(contexts).size).toBe(1);
     await app.shutdown();
@@ -1481,7 +1466,7 @@ describe("event execution", () => {
         calls.push("after");
       }
     }
-    @On(Query)
+    @On("Query")
     @UseMiddleware(Guard, After)
     class Handler {
       handle() {
@@ -1497,27 +1482,28 @@ describe("event execution", () => {
     class Root {}
     const app = await bootstrap(Root);
     const bus = app.get(EventBus);
-    await expect(bus.dispatch(new Query())).rejects.toBe(failure);
+    await expect(bus.dispatch("Query")).rejects.toBe(failure);
     expect(calls).toEqual([]);
     deny = false;
-    await expect(bus.dispatch(new Query())).rejects.toBe(failure);
+    await expect(bus.dispatch("Query")).rejects.toBe(failure);
     expect(calls).toEqual(["handler"]);
     await app.shutdown();
-    await expect(bus.dispatch(new Query())).rejects.toThrow("shut down");
+    await expect(bus.dispatch("Query")).rejects.toThrow("shut down");
   });
 
   it("rejects invalid handler and lifecycle compositions at bootstrap", async () => {
     const UnknownLifecycle = { before: ["unknown"], after: [] } as const satisfies EventLifecycle;
     class Query {}
+    const shared = Symbol("Query");
     @Module()
     @Middleware()
-    @On(Query)
+    @declareTransportEvent(shared)
     class First {
       handle() {}
     }
     @Module()
     @Middleware()
-    @On(Query)
+    @declareTransportEvent(shared)
     class Second {
       handle() {}
     }
@@ -1531,12 +1517,12 @@ describe("event execution", () => {
     }
     @Middleware()
     class NoStage {}
-    @On(Query)
+    @On("Query")
     @UseMiddleware(Unknown)
     class WithUnknown {
       handle() {}
     }
-    @On(class OtherQuery {})
+    @On("OtherQuery")
     @UseMiddleware(NoStage)
     class WithNoStage {
       handle() {}
@@ -1563,7 +1549,7 @@ describe("event execution", () => {
 
   it("rejects incompatible lifecycle registrations for the same handler", async () => {
     class Query {}
-    @On(Query)
+    @On("Query")
     class Handler {
       handle() {}
     }
@@ -1587,7 +1573,7 @@ describe("event execution", () => {
     });
     const calls: string[] = [];
     class Query {}
-    @On(Query)
+    @On("Query")
     class Handler {
       async handle() {
         await pending;
@@ -1610,9 +1596,9 @@ describe("event execution", () => {
     class Root {}
     const app = await bootstrap(Root);
     const bus = app.get(EventBus);
-    const dispatch = bus.dispatch(new Query());
+    const dispatch = bus.dispatch("Query");
     const shutdown = app.shutdown();
-    await expect(bus.dispatch(new Query())).rejects.toThrow("shut down");
+    await expect(bus.dispatch("Query")).rejects.toThrow("shut down");
     expect(calls).toEqual([]);
     finish();
     await Promise.all([dispatch, shutdown]);
@@ -1641,7 +1627,7 @@ describe("event execution", () => {
     class Query {
       readonly secret = "sensitive-payload";
     }
-    @On(Query)
+    @On("Query")
     class Handler {
       handle(context: EventContext<Query>) {
         return Effect.gen(function* () {
@@ -1651,7 +1637,7 @@ describe("event execution", () => {
           entered();
           yield* Effect.promise(() => gate);
           calls.push("handled");
-          return `${current}:${context.input.secret}`;
+          return `${current}:${context.input}`;
         });
       }
     }
@@ -1673,15 +1659,15 @@ describe("event execution", () => {
     const bus = app.get(EventBus);
     const dispatch = Effect.runPromise(
       bus
-        .dispatchEffect(new Query())
+        .dispatchEffect("Query")
         .pipe(Effect.provideService(Current, "caller"), Effect.withTracer(tracer)),
     );
     await started;
     const shutdown = app.shutdown();
-    await expect(Effect.runPromise(bus.dispatchEffect(new Query()))).rejects.toThrow("shut down");
+    await expect(Effect.runPromise(bus.dispatchEffect("Query"))).rejects.toThrow("shut down");
     expect(calls).toEqual([]);
     finish();
-    await expect(dispatch).resolves.toBe("caller:sensitive-payload");
+    await expect(dispatch).resolves.toBe("caller:Query");
     await shutdown;
     expect(calls).toEqual(["handled", "released"]);
     expect(spans.map((span) => span.name)).toEqual([
@@ -1712,7 +1698,7 @@ describe("event execution", () => {
       },
     });
     class Query {}
-    @On(Query)
+    @On("Query")
     class Handler {
       handle() {
         return Effect.fail(failure);
@@ -1724,7 +1710,7 @@ describe("event execution", () => {
     const app = await bootstrap(Root);
     await expect(
       Effect.runPromise(
-        app.get(EventBus).dispatchEffect(new Query()).pipe(Effect.withTracer(tracer)),
+        app.get(EventBus).dispatchEffect("Query").pipe(Effect.withTracer(tracer)),
       ),
     ).rejects.toBe(failure);
     await app.shutdown();
@@ -1746,7 +1732,7 @@ describe("event execution", () => {
     });
     const calls: string[] = [];
     class Query {}
-    @On(Query)
+    @On("Query")
     class Handler {
       handle() {
         return Effect.gen(function* () {
@@ -1769,7 +1755,7 @@ describe("event execution", () => {
     class Root {}
     const app = await bootstrap(Root);
     const controller = new AbortController();
-    const dispatch = Effect.runPromise(app.get(EventBus).dispatchEffect(new Query()), {
+    const dispatch = Effect.runPromise(app.get(EventBus).dispatchEffect("Query"), {
       signal: controller.signal,
     });
     await started;
@@ -1792,18 +1778,15 @@ describe("event execution", () => {
       entered = resolve;
     });
     const failures = [new Error("first"), new Error("second")];
-    class Query {
-      constructor(readonly index: number) {}
-    }
-    @On(Query)
+    @On("failure.{index}")
     class Handler {
-      handle(context: EventContext<Query>) {
+      handle(context: EventContext<string>) {
         return Effect.gen(function* () {
           if (++count === 2) {
             entered();
           }
           yield* Effect.promise(() => gate);
-          return yield* Effect.fail(failures[context.input.index]);
+          return yield* Effect.fail(failures[Number(context.params?.index)]);
         });
       }
     }
@@ -1812,8 +1795,8 @@ describe("event execution", () => {
     class Root {}
     const app = await bootstrap(Root);
     const bus = app.get(EventBus);
-    const first = bus.dispatch(new Query(0)).catch((error: unknown) => error);
-    const second = Effect.runPromise(bus.dispatchEffect(new Query(1))).catch(
+    const first = bus.dispatch("failure.0").catch((error: unknown) => error);
+    const second = Effect.runPromise(bus.dispatchEffect("failure.1")).catch(
       (error: unknown) => error,
     );
     await started;
@@ -1829,7 +1812,7 @@ describe("event execution", () => {
   it("keeps contexts and registrations isolated across dispatches and applications", async () => {
     class Query {}
     const contexts: EventContext[] = [];
-    @On(Query)
+    @On("Query")
     class Handler {
       async handle(context: EventContext) {
         contexts.push(context);
@@ -1847,35 +1830,32 @@ describe("event execution", () => {
     const empty = await bootstrap(Empty);
     expect(
       await Promise.all([
-        app.get(EventBus).dispatch(new Query()),
-        app.get(EventBus).dispatch(new Query()),
+        app.get(EventBus).dispatch("Query"),
+        app.get(EventBus).dispatch("Query"),
       ]),
     ).toEqual([0, 1]);
     expect(new Set(contexts).size).toBe(2);
-    await expect(empty.get(EventBus).dispatch(new Query())).rejects.toThrow("No handler");
+    await expect(empty.get(EventBus).dispatch("Query")).rejects.toThrow("No handler");
     await Promise.all([app.shutdown(), empty.shutdown()]);
   });
 
   it("isolates stores across overlapping events while sharing them through all stages", async () => {
     const Lifecycle = { before: ["before"], after: ["after"] } as const satisfies EventLifecycle;
     const Identity: InjectionToken<string> = Symbol("Identity");
-    const contexts: EventContext[] = [];
+    const contexts: EventContext<string>[] = [];
     const initiallyPresent: boolean[] = [];
     let entered = 0;
     let release!: () => void;
     const bothEntered = new Promise<void>((resolve) => {
       release = resolve;
     });
-    class Query {
-      constructor(readonly id: string) {}
-    }
     @Middleware()
     class Before {
       @OnStage(Lifecycle, "before")
-      async handle(context: EventContext<Query>) {
+      async handle(context: EventContext<string>) {
         contexts.push(context);
         initiallyPresent.push(context.store.has(Identity));
-        context.store.set(Identity, context.input.id);
+        context.store.set(Identity, context.params!.id!);
         if (++entered === 2) {
           release();
         }
@@ -1890,7 +1870,7 @@ describe("event execution", () => {
         context.result = { stored: context.store.get(Identity), handled: context.result };
       }
     }
-    @On(Query)
+    @On("{id}")
     @UseMiddleware(Before, After)
     class Handler {
       async handle(context: EventContext) {
@@ -1908,7 +1888,7 @@ describe("event execution", () => {
     try {
       const bus = app.get(EventBus);
       expect(
-        await Promise.all([bus.dispatch(new Query("first")), bus.dispatch(new Query("second"))]),
+        await Promise.all([bus.dispatch("first"), bus.dispatch("second")]),
       ).toEqual([
         { stored: "first", handled: "first" },
         { stored: "second", handled: "second" },
@@ -1924,18 +1904,15 @@ describe("event execution", () => {
     const Identity: InjectionToken<string> = Symbol("Identity");
     const contexts: EventContext[] = [];
     let bus!: EventBus;
-    class Query {
-      constructor(readonly id: string) {}
-    }
-    @On(Query)
+    @On("{id}")
     class Handler {
-      async handle(context: EventContext<Query>): Promise<string[]> {
+      async handle(context: EventContext): Promise<string[]> {
         contexts.push(context);
         expect(context.store.has(Identity)).toBe(false);
-        context.store.set(Identity, context.input.id);
+        context.store.set(Identity, context.params!.id!);
         await Promise.resolve();
-        if (context.input.id === "parent") {
-          const child = await bus.dispatch(new Query("child"));
+        if (context.params!.id === "parent") {
+          const child = await bus.dispatch("child");
           return [context.store.get(Identity), String(child)];
         }
         return [context.store.get(Identity)];
@@ -1947,7 +1924,7 @@ describe("event execution", () => {
     const app = await bootstrap(Root);
     try {
       bus = app.get(EventBus);
-      expect(await bus.dispatch(new Query("parent"))).toEqual(["parent", "child"]);
+      expect(await bus.dispatch("parent")).toEqual(["parent", "child"]);
       expect(new Set(contexts.map((context) => context.store)).size).toBe(2);
     } finally {
       await app.shutdown();
@@ -1960,8 +1937,7 @@ describe("event execution", () => {
     const contexts: EventContext[] = [];
     const failure = new Error("handler failed");
     let fail = true;
-    class Query {}
-    @On(Query)
+    @On("Query")
     class Handler {
       async handle(context: EventContext) {
         contexts.push(context);
@@ -1984,11 +1960,10 @@ describe("event execution", () => {
     class Root {}
     const app = await bootstrap(Root);
     try {
-      const event = new Query();
       const bus = app.get(EventBus);
-      await expect(bus.dispatch(event)).rejects.toBe(failure);
+      await expect(bus.dispatch("Query")).rejects.toBe(failure);
       fail = false;
-      expect(await bus.dispatch(event)).toBeUndefined();
+      expect(await bus.dispatch("Query")).toBeUndefined();
       expect(new Set(contexts.map((context) => context.store)).size).toBe(2);
     } finally {
       await app.shutdown();

@@ -27,7 +27,7 @@ describe.skipIf(!broker)("Kafka broker integration", () => {
       const received = Deferred.makeUnsafe<KafkaMessagingEventContext>();
       const Adapter = createToken<MessagingAdapter>("kafka-adapter");
       const Client = createToken<MessagingClient>("orders-client");
-      @On({ eventName: "order" })
+      @On("order")
       class Handler {
         handle(context: KafkaMessagingEventContext) {
           Deferred.doneUnsafe(received, Effect.succeed(context));
@@ -99,7 +99,7 @@ describe.skipIf(!broker)("Kafka broker integration", () => {
       let attempts = 0;
       const Adapter = createToken<MessagingAdapter>("kafka-adapter");
       const Client = createToken<MessagingClient>("client");
-      @On({ eventName: "order" })
+      @On("order")
       class Handler {
         handle() {
           attempts++;
@@ -166,7 +166,7 @@ describe.skipIf(!broker)("Kafka broker integration", () => {
       let interrupted = false;
       const Adapter = createToken<MessagingAdapter>("kafka-adapter");
       const Client = createToken<MessagingClient>("client");
-      @On({ eventName: "order" })
+      @On("order")
       class Handler {
         handle() {
           return Effect.andThen(Deferred.succeed(entered, undefined), Effect.never).pipe(

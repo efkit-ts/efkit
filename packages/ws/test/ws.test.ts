@@ -22,7 +22,6 @@ import type { UseWSOptions, WsCodec, WsEventContext, WsEventHandler } from "../s
 const pingContexts: WsEventContext[] = [];
 let notices = 0;
 let validatedMessages = 0;
-let envelopeMatcherCalls = 0;
 
 const NormalizeEvent = Context.Service<(value: string) => string>("test/ws/normalize-event");
 const ObserveError = Context.Service<(context: EventErrorContext) => void>("test/ws/observe-error");
@@ -65,7 +64,7 @@ class Ping implements WsEventHandler {
   }
 }
 
-@On({ eventName: "subscribe" })
+@On("subscribe")
 class Subscribe implements WsEventHandler {
   handle(context: WsEventContext) {
     expect(context.message).toEqual({ eventName: "subscribe" });
@@ -73,14 +72,7 @@ class Subscribe implements WsEventHandler {
   }
 }
 
-@On(
-  (message) =>
-    typeof message === "object" &&
-    message !== null &&
-    "eventName" in message &&
-    typeof message.eventName === "string" &&
-    message.eventName.trim().toLowerCase() === "subscribe",
-)
+@On("subscribe")
 class ValidatedSubscribe implements WsEventHandler<typeof Envelope.Type> {
   handle(context: WsEventContext<typeof Envelope.Type>) {
     validatedMessages++;
@@ -88,33 +80,6 @@ class ValidatedSubscribe implements WsEventHandler<typeof Envelope.Type> {
     expect(context.message).toBe(context.input);
     expect(context.rawMessage).toBe('{"eventName":" SUBSCRIBE ","payload":"42"}');
     return { payload: context.message.payload };
-  }
-}
-
-@On(() => {
-  envelopeMatcherCalls++;
-  return false;
-})
-class EnvelopeMatcherProbe implements WsEventHandler {
-  handle() {
-    throw new Error("Unmatched handler must not run");
-  }
-}
-
-@On((message) => message instanceof Uint8Array)
-class Binary implements WsEventHandler {
-  handle(context: WsEventContext) {
-    if (!(context.message instanceof Uint8Array)) {
-      throw new TypeError("Expected bytes");
-    }
-    return context.message;
-  }
-}
-
-@On((message) => typeof message === "number" && message > 0)
-class NumberMessage implements WsEventHandler {
-  handle() {
-    return 124;
   }
 }
 
@@ -132,8 +97,8 @@ class NumberText implements WsEventHandler {
   }
 }
 
-@On('{"eventName":"subscribe"}')
-class JsonText implements WsEventHandler {
+@On("raw")
+class RawText implements WsEventHandler {
   handle(context: WsEventContext) {
     return context.message;
   }
@@ -153,13 +118,12 @@ class First implements WsEventHandler {
   }
 }
 
-@On((message) => typeof message === "string")
+@On("ping")
 class AlsoMatches implements WsEventHandler {
   handle() {
     return "second";
   }
 }
-
 @Get("/health")
 class Health implements HttpEventHandler {
   handle() {
@@ -194,12 +158,12 @@ const failingCodec: WsCodec = {
 @Module()
 @UseWS({
   server: { url: "/echo" },
-  handlers: [Ping, Binary, QuotedText, NumberText, JsonText, Notice, SocketFailure],
+  handlers: [Ping, QuotedText, NumberText, RawText, Notice, SocketFailure],
 })
-@UseWS({ server: { url: "/json" }, handlers: [Ping, Subscribe, NumberMessage], codec: JsonCodec })
+@UseWS({ server: { url: "/json" }, handlers: [Ping, Subscribe], codec: JsonCodec })
 @UseWS({
   server: { url: "/envelope" },
-  handlers: [ValidatedSubscribe, EnvelopeMatcherProbe],
+  handlers: [ValidatedSubscribe],
   codec: JsonCodec,
   envelope: Envelope,
 })
@@ -294,7 +258,6 @@ describe("@effex/ws", () => {
     pingContexts.length = 0;
     notices = 0;
     validatedMessages = 0;
-    envelopeMatcherCalls = 0;
     let shutdownClose: Promise<CloseEvent> | undefined;
     await Effect.runPromise(
       Effect.scoped(
@@ -346,32 +309,35 @@ describe("@effex/ws", () => {
             expect(pingContexts).toHaveLength(2);
             expect(pingContexts[0]?.store).not.toBe(pingContexts[1]?.store);
             response = receive(socket);
-            socket.send('{"eventName":"subscribe"}');
-            expect((await response).data).toBe('{"eventName":"subscribe"}');
+            socket.send("raw");
+            expect((await response).data).toBe("raw");
             response = receive(socket);
             socket.send("123");
             expect((await response).data).toBe("plain number");
-            response = receive(socket);
-            socket.send(new Uint8Array([0, 1, 255]));
-            expect(new Uint8Array((await response).data as ArrayBuffer)).toEqual(
-              new Uint8Array([0, 1, 255]),
-            );
             const unmatched = closed(socket);
             socket.send("unknown");
             expect((await unmatched).code).toBe(1011);
+
+            const unnamedSocket = await connect(`${wsUrl}/echo`);
+            // Name-routed transports cannot match unnamed binary frames;
+            // they close as selection failures like any unmatched message.
+            const unnamed = closed(unnamedSocket);
+            unnamedSocket.send(new Uint8Array([0, 1, 255]));
+            expect((await unnamed).code).toBe(1011);
 
             const json = await connect(`${wsUrl}/json`);
             response = receive(json);
             json.send('{"eventName":"subscribe"}');
             expect(JSON.parse((await response).data as string)).toEqual({ subscribed: true });
-            response = receive(json);
+            const unnamedNumber = closed(json);
             json.send("123");
-            expect(JSON.parse((await response).data as string)).toBe(124);
-            response = receive(json);
-            json.send('"ping"');
+            expect((await unnamedNumber).code).toBe(1011);
+            const reopened = await connect(`${wsUrl}/json`);
+            response = receive(reopened);
+            reopened.send('"ping"');
             expect(JSON.parse((await response).data as string)).toBe("pong");
-            const malformed = closed(json);
-            json.send("{invalid");
+            const malformed = closed(reopened);
+            reopened.send("{invalid");
             expect((await malformed).code).toBe(1011);
 
             const validated = await connect(`${wsUrl}/envelope`);
@@ -379,12 +345,10 @@ describe("@effex/ws", () => {
             validated.send('{"eventName":" SUBSCRIBE ","payload":"42"}');
             expect(JSON.parse((await response).data as string)).toEqual({ payload: 42 });
             expect(validatedMessages).toBe(1);
-            expect(envelopeMatcherCalls).toBe(1);
             const invalidEnvelope = closed(validated);
             validated.send('{"eventName":"subscribe","payload":"invalid"}');
             expect((await invalidEnvelope).code).toBe(1011);
             expect(validatedMessages).toBe(1);
-            expect(envelopeMatcherCalls).toBe(2);
 
             const custom = await connect(`${wsUrl}/binary`);
             response = receive(custom);
@@ -410,6 +374,8 @@ describe("@effex/ws", () => {
             expect((await done).code).toBe(1000);
             expect(errors.map(({ step }) => step)).toEqual([
               "ws.upgrade",
+              "ws.dispatch",
+              "ws.dispatch",
               "ws.dispatch",
               "ws.decode",
               "ws.dispatch",

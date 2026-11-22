@@ -6,51 +6,33 @@ import type { EventContext, EventLifecycle } from "../src/index.js";
 
 it("evaluates higher-priority events first, prepends within a priority, and preserves ambiguity checks", async () => {
   const seen: string[] = [];
-  @On(
-    () => {
-      seen.push("end");
-      return false;
-    },
-    { priority: 10 },
-  )
-  class End {
-    handle() {}
-  }
-  @On(
-    () => {
-      seen.push("begin");
-      return false;
-    },
-    { priority: 10, prepend: true },
-  )
-  class Begin {
-    handle() {}
-  }
-  @On(
-    () => {
-      seen.push("selected");
-      return true;
-    },
-    { priority: 5 },
-  )
-  class Selected {
+  @On("input", { priority: 10 })
+  class High {
     handle() {
-      return "selected";
+      seen.push("high");
+      return "high";
     }
   }
-  @On(() => {
-    throw new Error("Lower priority must not run");
-  })
-  class Lower {
-    handle() {}
+  @On("input", { priority: 5 })
+  class Mid {
+    handle() {
+      seen.push("mid");
+      return "mid";
+    }
+  }
+  @On("input")
+  class Low {
+    handle() {
+      throw new Error("Lower priority must not run");
+    }
   }
   @Module()
-  @UseModule(EventModule, { handlers: [End, Begin, Lower, Selected] })
+  @UseModule(EventModule, { handlers: [Low, Mid, High] })
   class Root {}
   const app = await bootstrap(Root);
   try {
-    expect(await app.get(EventBus).dispatch("input")).toBe("selected");
-    expect(seen).toEqual(["begin", "end", "selected"]);
+    expect(await app.get(EventBus).dispatch("input")).toBe("high");
+    expect(seen).toEqual(["high"]);
   } finally {
     await app.shutdown();
   }

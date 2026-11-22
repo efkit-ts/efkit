@@ -1,5 +1,6 @@
 import { eventMetadata } from "../metadata/metadata-keys.js";
 import { matchesEvent } from "./matches-event.js";
+import { matchPattern, parseEventPattern, isPattern } from "./event-pattern.js";
 import type { MetadataReader, ModuleClass, ModuleGraph } from "@effex/core/contracts";
 import type { ErrorRouteDefinition, EventModuleOptions, HandlerClass } from "../types/events.js";
 
@@ -14,6 +15,16 @@ function definition(
   if (!matcher && !key && !fallback) {
     throw new TypeError(`${handler.name} must declare an @On or @OnError error matcher`);
   }
+  if (matcher?.kind === "pattern") {
+    const pattern = matcher.pattern;
+    return {
+      handler,
+      matches: (input) =>
+        typeof input === "string" && matchPattern(pattern, input) !== undefined,
+      priority: fallback ? 3 : kind === "error" ? 2 : kind === "category" ? 1 : 0,
+      order: reader.get(eventMetadata.order, handler) ?? {},
+    };
+  }
   const matches = matcher
     ? matchesEvent(matcher)
     : typeof key === "function"
@@ -27,6 +38,22 @@ function definition(
     priority: fallback ? 3 : kind === "error" ? 2 : kind === "category" ? 1 : 0,
     order: reader.get(eventMetadata.order, handler) ?? {},
   };
+}
+
+/** Derive the routing name for a reported failure; callers may add detail (e.g. http.400). */
+/**
+ * Derive the `error:` namespace identity for a reported failure. Named error
+ * subclasses route to `error:<name>` even when they inherit the default
+ * `"Error"` name; plain Errors and non-Errors fall back to the `error` root.
+ */
+export function errorEventName(error: unknown): string {
+  if (error instanceof Error) {
+    const name = error.name !== "Error" ? error.name : (error.constructor as { name?: string }).name;
+    if (typeof name === "string" && name !== "Error") {
+      return `error:${name}`;
+    }
+  }
+  return "error";
 }
 
 export function errorRoutes(

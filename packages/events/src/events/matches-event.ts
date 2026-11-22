@@ -5,20 +5,9 @@ export function matchesEvent(matcher: EventMatcher): EventPredicate {
     const text = matcher.text;
     return (value) => typeof value === "string" && value === text;
   }
-  if (matcher.kind === "eventName") {
-    const eventName = matcher.eventName;
-    return (value) =>
-      typeof value === "object" &&
-      value !== null &&
-      "eventName" in value &&
-      value.eventName === eventName;
-  }
-  const predicate = matcher.predicate.bind(matcher);
-  return (value) => {
-    const result = predicate(value);
-    if (typeof result !== "boolean") {
-      throw new TypeError("Event filter must return a boolean");
-    }
-    return result;
+  // Pattern candidates route through the compiled pattern tier; the ordered
+  // predicate scan never sees them, so reaching this branch is a wiring bug.
+  return () => {
+    throw new Error("Pattern matchers must be selected through the pattern tier");
   };
 }

@@ -270,7 +270,7 @@ describe("Effex compiler", () => {
       import { Module, UseLayer, UseModule } from "@effex/core";
       import { bootstrap } from "@effex/app/host";
       import { EventBus, EventModule } from "@effex/events";
-      import { Direct, Forward, DirectEvent, ForwardEvent } from "./tokens.js";
+      import { Direct, Forward } from "./tokens.js";
       class Users { name() { return "Ada"; } }
       @Direct
       class First {
@@ -290,7 +290,7 @@ describe("Effex compiler", () => {
         const app = await bootstrap(Root);
         try {
           const bus = app.get(EventBus);
-          return [await bus.dispatch(new DirectEvent()), await bus.dispatch(new ForwardEvent())];
+          return [await bus.dispatch("DirectEvent"), await bus.dispatch("ForwardEvent")];
         } finally {
           await app.shutdown();
         }
@@ -304,22 +304,20 @@ describe("Effex compiler", () => {
       },
       `
       import { On } from "@effex/events";
-      import type { Class, ServiceClass } from "@effex/core/contracts";
+      import type { ServiceClass } from "@effex/core/contracts";
       import type { EventHandler } from "@effex/events";
-      export class DirectEvent {}
-      export class ForwardEvent {}
-      function Listen(event: Class<object>): (target: ServiceClass<EventHandler>) => void {
+      function Listen(event: string): (target: ServiceClass<EventHandler>) => void {
         return (target) => On(event)(target);
       }
-      export const Direct = Listen(DirectEvent);
-      export function Forward() { return Listen(ForwardEvent); }
+      export const Direct = Listen("DirectEvent");
+      export function Forward() { return Listen("ForwardEvent"); }
       `,
     );
   });
 
   it("infers constructor injection for HTTP On and all method decorators, including aliases", async () => {
     const decorators = [
-      'Route({ method: "GET", path: "/user/:id" })',
+      'Read("/user/:id")',
       'Read("/get")',
       'Http.Post("/post")',
       'Http.Put("/put")',
@@ -336,7 +334,7 @@ describe("Effex compiler", () => {
       import { Module, UseLayer, UseModule } from "@effex/core";
       import { bootstrap } from "@effex/app/host";
       import { EventModule } from "@effex/events";
-      import { On as Route, Get as Read } from "@effex/http";
+      import { Get as Read } from "@effex/http";
       import * as Http from "@effex/http";
       class Users { name() { return "Ada"; } }
       ${decorators
@@ -579,7 +577,7 @@ class Audit {
         @OnStage(Lifecycle, "guard") log() { calls.push(this.settings.value); }
       }
       class Query {}
-      @On(Query)
+      @On("Query")
       class Handler { handle() { return "handled"; } }
       @UseLayer(Audit, new Audit({ value: "value" }))
       @UseMiddleware(Audit)
@@ -592,7 +590,7 @@ class Root {}
       export async function run() {
         const app = await bootstrap(Root);
         try {
-          return [await app.get(EventBus).dispatch(new Query()), ...calls];
+          return [await app.get(EventBus).dispatch("Query"), ...calls];
         } finally { await app.shutdown(); }
       }
       `,
@@ -662,7 +660,7 @@ class Audit extends Base {
       const middleware = [Audit] as const;
       const calls: string[] = [];
       class Query {}
-      @On(Query)
+      @On("Query")
       class Handler {
         handle() { return "handled"; }
       }
@@ -680,7 +678,7 @@ class Root {
       export async function run() {
         const app = await bootstrap(Root);
         try {
-          const result = await app.get(EventBus).dispatch(new Query());
+          const result = await app.get(EventBus).dispatch("Query");
           return [app.get(Root).child.repository.read(), result, ...calls];
         } finally { await app.shutdown(); }
       }
@@ -788,7 +786,7 @@ class Log {
         log() { calls.push(this.service.repository.read()); }
       }
       class Query {}
-      @On(Query)
+      @On("Query")
       class Handler {
         constructor(readonly config: Config) {}
         handle() { return this.config.value; }
@@ -806,7 +804,7 @@ class Root {}
       export async function run() {
         const app = await bootstrap(Root);
         try {
-          const result = await app.get(EventBus).dispatch(new Query());
+          const result = await app.get(EventBus).dispatch("Query");
           return [app.get(Service).repository.read(), result, ...calls];
         }
         finally { await app.shutdown(); }
@@ -951,12 +949,12 @@ class Log {
           context.result = this.repository.read();
         }
       }
-      @On(GetUser)
+      @On("GetUser.{id}")
       @UseMiddleware(Log)
       class Handler {
         constructor(readonly repository: Store) {}
         handle(context: EventContext<GetUser>) {
-          return context.result + ":" + this.repository.read() + ":" + context.input.id;
+          return context.result + ":" + this.repository.read() + ":" + context.params?.id ?? "";
         }
       }
       @Use(ProviderModule, { provide: [{ token: Store, useClass: SqlRepository }] })
@@ -969,7 +967,7 @@ class Root {}
       export async function run() {
         const app = await bootstrap(Root);
         try {
-          return await app.get(EventBus).dispatch(new GetUser("42"));
+          return await app.get(EventBus).dispatch("GetUser.42");
         } finally {
           await app.shutdown();
         }
@@ -1023,7 +1021,7 @@ class Root {}
       import { Effect } from "effect";
       interface Config { value: string }
       class Query {}
-      @On(Query)
+      @On("Query")
       class Handler {
         constructor(readonly config: Config) {}
         handle() { return this.config.value; }
@@ -1036,7 +1034,7 @@ class Root {}
       class Root {}
       export async function run() {
         const app = await bootstrap(Root);
-        try { return await app.get(EventBus).dispatch(new Query()); }
+        try { return await app.get(EventBus).dispatch("Query"); }
         finally { await app.shutdown(); }
       }
       `,

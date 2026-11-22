@@ -1,6 +1,6 @@
-import { On } from "./on.js";
+import { declareRouteEvent } from "@effex/events";
 import type { HttpRouter } from "effect/http";
 
 export function Patch(path: HttpRouter.PathInput) {
-  return On({ method: "PATCH", path });
+  return declareRouteEvent({ method: "PATCH", path });
 }

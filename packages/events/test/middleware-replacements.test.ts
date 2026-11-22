@@ -41,7 +41,7 @@ describe("middleware replacement", () => {
     }
     class First {}
     class Second {}
-    @On(First)
+    @On("First")
     @UseMiddleware(Surround)
     @UseMiddleware(Original, undefined, { id: "slot" })
     class FirstHandler {
@@ -49,7 +49,7 @@ describe("middleware replacement", () => {
         calls.push("handle");
       }
     }
-    @On(Second)
+    @On("Second")
     @UseMiddleware(Original, undefined, { id: "slot" })
     class SecondHandler {
       handle() {
@@ -65,8 +65,8 @@ describe("middleware replacement", () => {
     class Root {}
     const app = await bootstrap(Root);
     try {
-      await app.get(EventBus).dispatch(new First());
-      await app.get(EventBus).dispatch(new Second());
+      await app.get(EventBus).dispatch("First");
+      await app.get(EventBus).dispatch("Second");
       expect(calls).toEqual([
         "surround",
         "custom",
@@ -101,12 +101,12 @@ describe("middleware replacement", () => {
     }
     class First {}
     class Second {}
-    @On(First)
+    @On("First")
     @UseMiddleware(Custom, undefined, { id: "slot", replace: true })
     class FirstHandler {
       handle() {}
     }
-    @On(Second)
+    @On("Second")
     class SecondHandler {
       handle() {}
     }
@@ -116,8 +116,8 @@ describe("middleware replacement", () => {
     class Root {}
     const app = await bootstrap(Root);
     try {
-      await app.get(EventBus).dispatch(new First());
-      await app.get(EventBus).dispatch(new Second());
+      await app.get(EventBus).dispatch("First");
+      await app.get(EventBus).dispatch("Second");
       expect(calls).toEqual(["custom", "original"]);
     } finally {
       await app.shutdown();
@@ -142,12 +142,12 @@ describe("middleware replacement", () => {
     }
     class First {}
     class Second {}
-    @On(First)
+    @On("First")
     @UseMiddleware(Original, undefined, { id: "slot" })
     class FirstHandler {
       handle() {}
     }
-    @On(Second)
+    @On("Second")
     @UseMiddleware(Original, undefined, { id: "slot" })
     class SecondHandler {
       handle() {}
@@ -165,8 +165,8 @@ describe("middleware replacement", () => {
     class Root {}
     const app = await bootstrap(Root);
     try {
-      await app.get(EventBus).dispatch(new First());
-      await app.get(EventBus).dispatch(new Second());
+      await app.get(EventBus).dispatch("First");
+      await app.get(EventBus).dispatch("Second");
       expect(calls).toEqual(["custom", "original"]);
     } finally {
       await app.shutdown();
