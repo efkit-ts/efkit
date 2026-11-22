@@ -91,6 +91,13 @@ renames that were dropped.
       from the payload. Syntax is provisional (`messaging:topic:orders.*.created`,
       `ws:message:room.{roomId}.join`); define namespace, parameter (`{name}`),
       wildcard (`*`) and escaping rules precisely.
+- [ ] Route on the **full event-name string**, never a decomposed
+      `{ module, namespace, eventName }` object: one internalized-string key
+      and one `Map.get` beat three nested lookups or a per-dispatch composite
+      key allocation, and single-field reads keep V8 inline caches
+      monomorphic. `module:namespace:` prefixes are convention and
+      diagnostics; only pattern declarations split into segments, and
+      fully-static identities stay whole-string exact-map keys.
 - [ ] Existing `@On(string)` remains a literal event; `@On({ eventName })`
       remains exact equality. Do not reinterpret either. Pattern declarations
       are a new opt-in form, not a re-reading of current ones.
