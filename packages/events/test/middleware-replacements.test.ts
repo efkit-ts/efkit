@@ -39,8 +39,6 @@ describe("middleware replacement", () => {
         calls.push("surround:after");
       }
     }
-    class First {}
-    class Second {}
     @On("First")
     @UseMiddleware(Surround)
     @UseMiddleware(Original, undefined, { id: "slot" })
@@ -99,8 +97,6 @@ describe("middleware replacement", () => {
         calls.push("custom");
       }
     }
-    class First {}
-    class Second {}
     @On("First")
     @UseMiddleware(Custom, undefined, { id: "slot", replace: true })
     class FirstHandler {
@@ -140,8 +136,6 @@ describe("middleware replacement", () => {
         calls.push("custom");
       }
     }
-    class First {}
-    class Second {}
     @On("First")
     @UseMiddleware(Original, undefined, { id: "slot" })
     class FirstHandler {

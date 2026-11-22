@@ -4,7 +4,7 @@ import { eventMetadata } from "../metadata/metadata-keys.js";
 import { eventName } from "./event-name.js";
 import { registeredHandlers } from "./registered-handlers.js";
 import { eventLifecycles } from "./lifecycles.js";
-import { errorRoutes } from "./error-routes.js";
+import { errorRoutes } from "./error-routes-plan.js";
 import { ordered } from "./ordered.js";
 import { middlewareReplacements } from "./middleware-replacements.js";
 import type {

@@ -38,8 +38,6 @@ describe("middleware attachment parameters", () => {
         instances++;
       }
     }
-    class First {}
-    class Second {}
     @On("First")
     @UseMiddleware(Shared, { label: "first" })
     class FirstHandler {
@@ -105,7 +103,6 @@ describe("middleware attachment parameters", () => {
         super();
       }
     }
-    class Query {}
     @On("Query")
     class Handler {
       handle() {
@@ -150,7 +147,6 @@ describe("middleware attachment parameters", () => {
         expect(arguments).toHaveLength(1);
       }
     }
-    class Query {}
     @On("Query")
     @UseMiddleware(Observe)
     class Handler {

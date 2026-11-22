@@ -60,7 +60,6 @@ import {
   HttpRequestLifecycle,
   HttpRouteLifecycle,
   MultipartUploads,
-  On,
   Options,
   Patch,
   Payload,
@@ -1046,7 +1045,6 @@ describe("HTTP event handlers", () => {
     const input = {
       body: { model: Schema.Struct({ name: Schema.String }), contentType: "application/json" },
     };
-    class Ping {}
     @Middleware()
     class GlobalAudit {
       @OnStage(HttpRequestLifecycle, "request")

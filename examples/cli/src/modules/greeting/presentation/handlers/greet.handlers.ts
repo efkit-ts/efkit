@@ -1,4 +1,4 @@
-import type { EventContext, EventHandler } from "@effex/events";
+import type { EventContext } from "@effex/events";
 import { On, UseMiddleware } from "@effex/events";
 import { Effect } from "effect";
 import { GreetingService } from "../../application/services/greeting.service.js";

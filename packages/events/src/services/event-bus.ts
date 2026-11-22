@@ -5,7 +5,7 @@ import { SecureRandom, WebCrypto } from "effect/crypto";
 import { eventName } from "../events/event-name.js";
 import { matchesEvent } from "../events/matches-event.js";
 import { ordered } from "../events/ordered.js";
-import { patternGroup } from "../events/event-pattern.js";
+import { patternGroup } from "../events/pattern-group.js";
 import { errorEventName } from "../events/error-routes.js";
 import type { EventPattern } from "../events/event-pattern.js";
 import type { LifecycleExecution, LifecycleStore, ModuleClass } from "@effex/core/contracts";
@@ -241,10 +241,7 @@ function prepareGroup(entries: readonly Candidate[]): Select {
   };
 }
 
-function identitySelect(
-  map: Map<unknown, Prepared>,
-  value: unknown,
-): Prepared | undefined {
+function identitySelect(map: Map<unknown, Prepared>, value: unknown): Prepared | undefined {
   if (typeof value === "symbol") {
     return map.get(value);
   }

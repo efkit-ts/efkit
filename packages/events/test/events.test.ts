@@ -249,7 +249,6 @@ describe("event execution", () => {
   });
 
   it("matches exact event names and patterns with captured params", async () => {
-    class Query {}
     @On("Query")
     class QueryHandler {
       handle() {
@@ -603,7 +602,6 @@ describe("event execution", () => {
     class Unmarked {
       @OnStage(Lifecycle, "guard") check() {}
     }
-    class Query {}
     @On("Query")
     class Handler {
       handle() {}
@@ -636,7 +634,6 @@ describe("event execution", () => {
         calls.push("guard");
       }
     }
-    class Query {}
     @On("Query")
     class Handler {
       handle() {
@@ -654,7 +651,6 @@ describe("event execution", () => {
   });
   it("reports non-callable middleware implementations as TypeError at bootstrap", async () => {
     const Lifecycle = { before: ["guard"], after: [] } as const satisfies EventLifecycle;
-    class Query {}
     @Middleware()
     class Audit {
       @OnStage(Lifecycle, "guard")
@@ -680,14 +676,14 @@ describe("event execution", () => {
   it("keeps inherited middleware methods bound to each instance across all attachment scopes", async () => {
     const Lifecycle = { before: ["guard"], after: [] } as const satisfies EventLifecycle;
     const calls: string[] = [];
-    class FirstQuery {}
-    class SecondQuery {}
     @Middleware()
     class Base {
       readonly prefix: string = "base";
       @OnStage(Lifecycle, "guard")
       check(context: EventContext) {
-        calls.push(`${this.prefix}:${String(context.input)}`);
+        calls.push(
+          `${this.prefix}:${typeof context.input === "string" ? context.input : JSON.stringify(context.input)}`,
+        );
       }
     }
     @Module()
@@ -746,7 +742,6 @@ describe("event execution", () => {
     const gate = new Promise<void>((resolve) => {
       finish = resolve;
     });
-    class Query {}
     @On("Query")
     class Handler {
       async handle() {
@@ -779,10 +774,6 @@ describe("event execution", () => {
     const Lifecycle = { before: ["guard"], after: ["response"] } as const satisfies EventLifecycle;
     const calls: string[] = [];
     const constructed: string[] = [];
-    class ParentQuery {}
-    class AnotherParentQuery {}
-    class ChildQuery {}
-    class OtherQuery {}
     @Module()
     @Middleware()
     class Global {
@@ -913,7 +904,6 @@ describe("event execution", () => {
 
   it("rejects ambiguous ownership and middleware scopes before serving events", async () => {
     const Lifecycle = { before: ["guard"], after: [] } as const satisfies EventLifecycle;
-    class Query {}
     @Middleware()
     class Audit {
       @OnStage(Lifecycle, "guard") check() {}
@@ -976,7 +966,6 @@ describe("event execution", () => {
   });
 
   it("allows repeat handler registration by one owner and supports EventModule as the root", async () => {
-    class Query {}
     @On("Query")
     class Handler {
       handle() {
@@ -1010,7 +999,6 @@ describe("event execution", () => {
       finishReady = resolve;
     });
     const Resource = Symbol("resource");
-    class Query {}
     @Middleware()
     class Observe {
       constructor() {
@@ -1116,7 +1104,6 @@ describe("event execution", () => {
     "promise-generator",
   ] as const)("resolves a %s handler result before after-stage middleware", async (kind) => {
     const Lifecycle = { before: ["before"], after: ["after"] } as const satisfies EventLifecycle;
-    class Query {}
     @Middleware()
     class Observe {
       @OnStage(Lifecycle, "before")
@@ -1182,7 +1169,6 @@ describe("event execution", () => {
     const Lifecycle = { before: ["before"], after: ["after"] } as const satisfies EventLifecycle;
     const calls: string[] = [];
     let active = false;
-    class Query {}
     @Middleware()
     class Audit {
       readonly name = "audit";
@@ -1256,7 +1242,6 @@ describe("event execution", () => {
       const Resource: InjectionToken<string> = Symbol("resource");
       const failure = new Error("effect handler failed");
       let active = false;
-      class Query {}
       @Middleware()
       class After {
         @OnStage(Lifecycle, "after")
@@ -1319,7 +1304,6 @@ describe("event execution", () => {
   it("runs multiple named methods from one middleware with its instance binding intact", async () => {
     const Lifecycle = { before: ["guard"], after: ["filter"] } as const satisfies EventLifecycle;
     const Identity: InjectionToken<string> = Symbol("identity");
-    class Query {}
     @Middleware()
     class Authorization {
       readonly prefix = "authorized";
@@ -1449,7 +1433,6 @@ describe("event execution", () => {
     const failure = new Error("denied");
     const calls: string[] = [];
     let deny = true;
-    class Query {}
     @Middleware()
     class Guard {
       @OnStage(Lifecycle, "guard")
@@ -1493,7 +1476,6 @@ describe("event execution", () => {
 
   it("rejects invalid handler and lifecycle compositions at bootstrap", async () => {
     const UnknownLifecycle = { before: ["unknown"], after: [] } as const satisfies EventLifecycle;
-    class Query {}
     const shared = Symbol("Query");
     @Module()
     @Middleware()
@@ -1548,7 +1530,6 @@ describe("event execution", () => {
   });
 
   it("rejects incompatible lifecycle registrations for the same handler", async () => {
-    class Query {}
     @On("Query")
     class Handler {
       handle() {}
@@ -1572,7 +1553,6 @@ describe("event execution", () => {
       finish = resolve;
     });
     const calls: string[] = [];
-    class Query {}
     @On("Query")
     class Handler {
       async handle() {
@@ -1637,7 +1617,7 @@ describe("event execution", () => {
           entered();
           yield* Effect.promise(() => gate);
           calls.push("handled");
-          return `${current}:${context.input}`;
+          return `${current}:${typeof context.input === "string" ? context.input : JSON.stringify(context.input)}`;
         });
       }
     }
@@ -1697,7 +1677,6 @@ describe("event execution", () => {
         return span;
       },
     });
-    class Query {}
     @On("Query")
     class Handler {
       handle() {
@@ -1709,9 +1688,7 @@ describe("event execution", () => {
     class Root {}
     const app = await bootstrap(Root);
     await expect(
-      Effect.runPromise(
-        app.get(EventBus).dispatchEffect("Query").pipe(Effect.withTracer(tracer)),
-      ),
+      Effect.runPromise(app.get(EventBus).dispatchEffect("Query").pipe(Effect.withTracer(tracer))),
     ).rejects.toBe(failure);
     await app.shutdown();
     expect(spans).toHaveLength(3);
@@ -1731,7 +1708,6 @@ describe("event execution", () => {
       entered = resolve;
     });
     const calls: string[] = [];
-    class Query {}
     @On("Query")
     class Handler {
       handle() {
@@ -1810,7 +1786,6 @@ describe("event execution", () => {
   });
 
   it("keeps contexts and registrations isolated across dispatches and applications", async () => {
-    class Query {}
     const contexts: EventContext[] = [];
     @On("Query")
     class Handler {
@@ -1829,10 +1804,7 @@ describe("event execution", () => {
     const app = await bootstrap(Root);
     const empty = await bootstrap(Empty);
     expect(
-      await Promise.all([
-        app.get(EventBus).dispatch("Query"),
-        app.get(EventBus).dispatch("Query"),
-      ]),
+      await Promise.all([app.get(EventBus).dispatch("Query"), app.get(EventBus).dispatch("Query")]),
     ).toEqual([0, 1]);
     expect(new Set(contexts).size).toBe(2);
     await expect(empty.get(EventBus).dispatch("Query")).rejects.toThrow("No handler");
@@ -1887,9 +1859,7 @@ describe("event execution", () => {
     const app = await bootstrap(Root);
     try {
       const bus = app.get(EventBus);
-      expect(
-        await Promise.all([bus.dispatch("first"), bus.dispatch("second")]),
-      ).toEqual([
+      expect(await Promise.all([bus.dispatch("first"), bus.dispatch("second")])).toEqual([
         { stored: "first", handled: "first" },
         { stored: "second", handled: "second" },
       ]);
