@@ -88,8 +88,12 @@ renames that were dropped.
 - [ ] Define an opt-in pattern declaration over one declared routing dimension
       per transport: the decoded WS event name, or for messaging either the
       topic or the decoded event name — declared explicitly, never inferred
-      from the payload. Syntax is provisional (`messaging:topic:orders.*.created`,
-      `ws:message:room.{roomId}.join`); define namespace, parameter (`{name}`),
+      from the payload. Event names are **domain-oriented and carry no
+      transport prefix**: selector groups are already transport-scoped and
+      `metadata.source` records the transport, so `ws:`/`messaging:` prefixes
+      would duplicate a boundary registration already enforces and drift on
+      transport moves (`room.{roomId}.join`, `orders.{region}.created`;
+      domain namespaces like `chat:` are fine). Define parameter (`{name}`),
       wildcard (`*`) and escaping rules precisely.
 - [ ] Route on the **full event-name string**, never a decomposed
       `{ module, namespace, eventName }` object: one internalized-string key
