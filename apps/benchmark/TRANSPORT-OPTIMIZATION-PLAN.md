@@ -13,27 +13,6 @@ WS/messaging topology; the combined `HttpRequestLifecycle`; class-based
 (`pnpm bench:selector`); event-count batches on all three stacks
 (`events=N/mix`); startup/cold/warm measurements (`pnpm bench:temps`).
 
-## Settled decisions (do not revisit)
-
-- No public switches that select between approaches (e.g. `native: false`), and
-  no config or env toggles for transport variants. Pick one approach.
-- `On` is the only declaration; event names are strings. Predicate/object
-  forms, `{ method, path }` identities and context renames (`input`,
-  `wsclient`, `route`) are dropped.
-- `OnError` matches by class only (`instanceof`, or `_tag === class name`);
-  first registered match wins; `defaultErrorHandler` is the only fallback.
-- One HTTP lifecycle: `request, guard, validate | result, response`.
-  Request-wide policy attaches by scope, not by envelope merging.
-- Nest batch shape is one class with N decorated methods. N gateways fan every
-  frame out through N rxjs pipelines and N connection listeners, which measures
-  the adapter, not dispatch.
-- HTTP lifecycles are prebound at bootstrap, so HTTP has no runtime selector.
-- Lazy HTTP query URL assembly is not buildable: Effect routing needs the full
-  URL per request.
-- Structured-equality maps, topic-trie prototypes and flat-scan matchers are
-  superseded by the segment trie.
-- Compiler-generated handler runners are outside this plan.
-
 ## Baseline
 
 Medians from [REPORT.md](./REPORT.md) (3 rounds, 2026-11-23). Gap is Effex
@@ -132,15 +111,15 @@ Measure: Bare, labelled experiment cells against the same-run in-process
 baseline, 5 rounds minimum (`BENCH_ROUNDS=5`), audits on.
 
 Kill criteria: reject if the ws Bare or messaging 1/map median is more than 5%
-below the in-process baseline. Either way, add the outcome to Settled decisions.
+below the in-process baseline. Record the outcome in REPORT.md either way.
 
 Pointers: [ws prepare-frame-dispatch](../../packages/ws/src/events/prepare-frame-dispatch.ts),
 [messaging dispatch-message](../../packages/messaging/src/events/dispatch-message.ts),
 [http-uws make-handler](../../packages/http-uws/src/server/make-handler.ts),
 [benchmark effex.ts](./suite/effex.ts) (`ws`, `messaging` wiring).
 
-Done when: the result is in REPORT.md (labelled) and this plan, and the
-settled-decisions list records accept or reject.
+Done when: the result is in REPORT.md (labelled) and this plan records accept
+or reject.
 
 ### 2. Bare-profile gaps: HTTP, WebSocket, gRPC, Messaging
 
@@ -240,5 +219,5 @@ pnpm benchmark
 - Record commands, revisions, per-round operation counts, median/range, p50/p99,
   server CPU per operation (item 2a) and failures in the report. Measurement
   assesses delivered behavior; it never weakens correctness.
-- Update this plan after each item: move results to REPORT.md, and keep settled
-  decisions listed so rejected approaches are not repeated.
+- Update this plan after each item: move results to REPORT.md and mark each
+  item's outcome here.
