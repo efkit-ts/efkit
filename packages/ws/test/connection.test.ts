@@ -44,7 +44,7 @@ it.each(["none", "inner", "outer"] as const)(
       validate(context: WsEventContext) {
         calls.push("validate");
         expect(context.parent).toBe(parent);
-        expect(context.payload).toBeUndefined();
+        expect(context.payload).toBe(context.message);
         expect(context.store).not.toBe(parent!.store);
         expect(context.metadata).not.toBe(parent!.metadata);
         expect(context.metadata.causationId).toBe(parent!.metadata.invocationId);

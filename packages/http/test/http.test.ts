@@ -4,7 +4,7 @@ import { bootstrap } from "@effex/app/host";
 import { applyDecorators, createToken, Module, UseLayer, UseModule } from "@effex/core";
 import { LifecycleStore } from "@effex/core/contracts";
 import { defineInjection } from "@effex/core/extension";
-import { Model, Operation, Response, schemaMetadata, toJsonSchema } from "@effex/schema";
+import { Model, Operation, schemaMetadata, toJsonSchema } from "@effex/schema";
 import {
   EventBus,
   EventModule,
@@ -61,13 +61,13 @@ import {
   MultipartUploads,
   Options,
   Patch,
-  Payload,
   Post,
   Put,
   Query,
   Trace,
   UseHttp,
 } from "../src/index.js";
+import { Payload, Response } from "@effex/schema/http";
 import type { ApplicationContext, ModuleClass, ModuleGraph } from "@effex/core/contracts";
 import type { EventContext, EventErrorContext, EventHandler, EventLifecycle } from "@effex/events";
 import type { Scope } from "effect";
@@ -1267,7 +1267,7 @@ describe("HTTP event handlers", () => {
     @Put("/users/:id")
     @Payload(input)
     @Operation({ operationId: "updateUser", summary: "Update a user" })
-    @Response(200, { model: Identity, description: "Updated user" })
+    @Response(200, Identity)
     class Handler implements HttpEventHandler<HttpPayloadContext<typeof input>> {
       handle(context: HttpPayloadContext<typeof input>) {
         expectTypeOf(context.payload.path.id).toEqualTypeOf<number>();
@@ -1299,7 +1299,10 @@ describe("HTTP event handlers", () => {
         expect(graph.metadata.get(schemaMetadata.operation, Handler)?.operationId).toBe(
           "updateUser",
         );
-        expect(graph.metadata.get(schemaMetadata.responses, Handler)?.[0]?.model).toBe(Identity);
+        expect(graph.metadata.get(schemaMetadata.responses, Handler)?.[0]).toMatchObject({
+          status: 200,
+          model: Identity,
+        });
         expect(toJsonSchema(Identity).definitions).toHaveProperty("IdentityEncoded");
         return {};
       }

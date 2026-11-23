@@ -11,11 +11,10 @@ import {
   GrpcMiddlewareId,
   GrpcServer,
   Unary,
-  Payload,
-  Response,
   UseGrpc,
   defineMessage,
 } from "@effex/grpc";
+import { Payload, Response } from "@effex/schema/grpc";
 import { Deferred, Effect } from "effect";
 import { parse } from "protobufjs";
 import { describe, expect, it } from "vitest";

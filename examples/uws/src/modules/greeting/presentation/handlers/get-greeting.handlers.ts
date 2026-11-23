@@ -1,5 +1,6 @@
-import { Get, Payload } from "@effex/http";
-import { Operation, Response } from "@effex/schema";
+import { Get } from "@effex/http";
+import { Operation } from "@effex/schema";
+import { Payload, Response } from "@effex/schema/http";
 import { HttpServerResponse } from "effect/http";
 import { GreetingService } from "../../application/services/greeting.service.js";
 import { GreetingQuery } from "../models/greeting-query.models.js";
@@ -11,7 +12,7 @@ const input = { query: GreetingQuery };
 @Get("/")
 @Payload(input)
 @Operation({ operationId: "getGreeting", summary: "Greet a name from query parameters" })
-@Response(200, { model: GreetingResponse, description: "Greeting message" })
+@Response(200, GreetingResponse)
 export class GetGreetingHandler implements HttpEventHandler<
   HttpPayloadContext<typeof input>,
   HttpServerResponse.HttpServerResponse

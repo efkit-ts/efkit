@@ -17,7 +17,6 @@
   "dependencies": {
     "@effex/core": "workspace:*",
     "@effex/events": "workspace:*",
-    "@effex/schema": "workspace:*",
     "effect": "4.1.4",
     "file-type": "22.3.0"
   },

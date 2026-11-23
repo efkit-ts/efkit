@@ -50,7 +50,7 @@ it.each([false, true])(
         expect(Reflect.get(context, "marker")).toBe(marker);
         expect(Object.hasOwn(context, "marker")).toBe(false);
         expect(context.input).toEqual({ eventName: "message" });
-        expect(context.payload).toBeUndefined();
+        expect(context.payload).toBe(context.message);
         expect(context.result).toBeUndefined();
         children.push(context);
         context.store.set(attemptValue, children.length);

@@ -1,11 +1,12 @@
-import { decode } from "@effex/schema";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { HttpRouter, HttpServerRequest } from "effect/http";
 import { bodySchema } from "./body-schema.js";
 import { prepareBodyReader } from "./read-body.js";
 import type { BodyParsers } from "./read-body.js";
 import type { HttpEventContext } from "../types/context.js";
 import type { HttpPayloadOptions } from "../types/payload.js";
+
+const decode = Schema.decodeUnknownEffect;
 
 export function preparePayload(options: HttpPayloadOptions, parsers?: BodyParsers) {
   const path = options.path && decode(options.path);

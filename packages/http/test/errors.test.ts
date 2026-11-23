@@ -13,7 +13,8 @@ import {
   HttpServerResponse,
 } from "effect/http";
 import { describe, expect, it } from "vitest";
-import { Get, HttpRequestLifecycle, OnHttpError, Payload, Post, UseHttp } from "../src/index.js";
+import { Get, HttpRequestLifecycle, OnHttpError, Post, UseHttp } from "../src/index.js";
+import { Payload } from "@effex/schema/http";
 import type { ModuleClass } from "@effex/core/contracts";
 import type { EventErrorContext } from "@effex/events";
 import type { HttpEventContext } from "../src/index.js";

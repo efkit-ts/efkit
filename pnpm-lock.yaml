@@ -108,6 +108,9 @@ importers:
       '@effex/grpc':
         specifier: workspace:*
         version: link:../../packages/grpc
+      '@effex/schema':
+        specifier: workspace:*
+        version: link:../../packages/schema
       '@grpc/grpc-js':
         specifier: 1.14.7
         version: 1.14.7
@@ -344,9 +347,6 @@ importers:
       '@effex/events':
         specifier: workspace:*
         version: link:../events
-      '@effex/schema':
-        specifier: workspace:*
-        version: link:../schema
       effect:
         specifier: 4.1.4
         version: 4.1.4
@@ -478,9 +478,27 @@ importers:
 
   packages/schema:
     dependencies:
+      '@effex/cli':
+        specifier: workspace:*
+        version: link:../cli
       '@effex/core':
         specifier: workspace:*
         version: link:../core
+      '@effex/events':
+        specifier: workspace:*
+        version: link:../events
+      '@effex/grpc':
+        specifier: workspace:*
+        version: link:../grpc
+      '@effex/http':
+        specifier: workspace:*
+        version: link:../http
+      '@effex/messaging':
+        specifier: workspace:*
+        version: link:../messaging
+      '@effex/ws':
+        specifier: workspace:*
+        version: link:../ws
       effect:
         specifier: 4.1.4
         version: 4.1.4

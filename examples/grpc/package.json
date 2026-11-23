@@ -13,6 +13,7 @@
     "@effex/cli": "workspace:*",
     "@effex/core": "workspace:*",
     "@effex/grpc": "workspace:*",
+    "@effex/schema": "workspace:*",
     "@grpc/grpc-js": "1.14.7",
     "effect": "4.1.4"
   },

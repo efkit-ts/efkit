@@ -1,5 +1,6 @@
-import { Payload, Post } from "@effex/http";
-import { Operation, Response } from "@effex/schema";
+import { Post } from "@effex/http";
+import { Operation } from "@effex/schema";
+import { Payload, Response } from "@effex/schema/http";
 import { HttpServerResponse } from "effect/http";
 import { GreetingService } from "../../application/services/greeting.service.js";
 import { GreetingBody } from "../models/greeting-body.models.js";
@@ -11,7 +12,7 @@ const input = { body: { model: GreetingBody, contentType: "application/json" } }
 @Post("/")
 @Payload(input)
 @Operation({ operationId: "postGreeting", summary: "Greet a name from a JSON body" })
-@Response(200, { model: GreetingResponse, description: "Greeting message" })
+@Response(200, GreetingResponse)
 export class PostGreetingHandler implements HttpEventHandler<
   HttpPayloadContext<typeof input>,
   HttpServerResponse.HttpServerResponse

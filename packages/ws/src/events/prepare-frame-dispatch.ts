@@ -33,6 +33,7 @@ export function prepareFrameDispatch(
         return {
           input: message,
           message,
+          payload: message,
           request: parent.request,
           socket: parent.socket,
           rawMessage: parent.rawMessage,

@@ -9,7 +9,8 @@ import {
   OnStage,
   UseMiddleware,
 } from "@effex/events";
-import { Get, Payload, UseHttp } from "@effex/http";
+import { Get, UseHttp } from "@effex/http";
+import { Payload } from "@effex/schema/http";
 import * as UwsHttpServer from "@effex/http-uws";
 import { Context, Effect, Layer, References, Schema, SchemaGetter } from "effect";
 import { HttpServer, HttpServerResponse } from "effect/http";

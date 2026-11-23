@@ -1,13 +1,7 @@
 import { NodeServices } from "@effect/platform-node";
 import { createApplication } from "@effex/app";
-import {
-  CliInvocation,
-  CliMiddlewareId,
-  Command,
-  CommandLifecycle,
-  Payload,
-  UseCli,
-} from "@effex/cli";
+import { CliInvocation, CliMiddlewareId, Command, CommandLifecycle, UseCli } from "@effex/cli";
+import { Payload } from "@effex/schema/cli";
 import { Module, UseModule } from "@effex/core";
 import { Middleware, OnError, OnStage, UseMiddleware } from "@effex/events";
 import { Effect, Schema } from "effect";

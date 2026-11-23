@@ -36,6 +36,7 @@ export function dispatchMessage(
         return {
           input: message,
           message,
+          payload: message,
           record: parent.record,
           store: childStore,
           result: undefined,

@@ -40,7 +40,14 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
     outDir: "packages/events/dist",
   },
   {
-    entry: { index: "packages/schema/src/index.ts" },
+    entry: {
+      index: "packages/schema/src/index.ts",
+      http: "packages/schema/src/events/http/index.ts",
+      ws: "packages/schema/src/events/ws/index.ts",
+      messaging: "packages/schema/src/events/messaging/index.ts",
+      cli: "packages/schema/src/events/cli/index.ts",
+      grpc: "packages/schema/src/events/grpc/index.ts",
+    },
     outDir: "packages/schema/dist",
   },
   {

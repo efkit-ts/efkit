@@ -242,17 +242,25 @@ operation counts reported; re-measure on delivery hardware.
 `payload` is the one shared context property for application data, with one
 semantic on every transport:
 
-- [ ] With a configured payload schema, `payload` contains only successfully
+- [x] With a configured payload schema, `payload` contains only successfully
       schema-parsed output; parsing failures skip the handler and never publish
       an invalid payload. Without a schema, `payload` is the decoded application
-      value without schema parsing.
-- [ ] Publish WS and messaging application data through `payload` under this
+      value without schema parsing. Delivered by `@effex/schema` transport
+      subpaths (`@effex/schema/http`, `/ws`, `/messaging`, `/cli`, `/grpc`):
+      the root owns pure base declarations (`BasePayload`, `BaseResponse`,
+      `parsePayload`); each subpath composes `UseMiddleware` with its own
+      transport middleware. Transports have no `@effex/schema` runtime
+      dependency; schema declares the transports as optional peers.
+- [x] Publish WS and messaging application data through `payload` under this
       contract. Existing transport context properties (`message`, `record`,
       `rawMessage`, `request`) keep their current names and raw values; this
       plan does not rename or remove them.
-- [ ] HTTP already implements this contract through its declared payload
+- [x] HTTP already implements this contract through its declared payload
       locations; do not add implicit body parsing or change declared-location
-      behavior.
+      behavior. `@effex/schema/http` also delivers plain-data responses:
+      `@Response(status, Model)` handlers return data and the serialization
+      middleware validates, serializes and sets the status; native
+      `HttpServerResponse` results pass through.
 
 **Acceptance:** one selection per dispatch reaches the executed lifecycle with
 no intermediate re-lookup; `payload` follows the contract above; dynamic

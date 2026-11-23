@@ -1,9 +1,9 @@
 export { GrpcModule } from "./grpc.module.js";
 export { GrpcServer } from "./services/grpc-server.js";
 export { Unary } from "./decorators/unary.js";
-export { Payload } from "./decorators/payload.js";
 export { GrpcMiddlewareId } from "./middleware/ids.js";
-export { Response } from "./decorators/response.js";
+export { GrpcPayloadMiddleware } from "./middleware/payload.js";
+export { grpcDeclarations } from "./metadata/declarations.js";
 export { UseGrpc } from "./decorators/use-grpc.js";
 export {
   GrpcLifecycle,

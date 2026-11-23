@@ -14,7 +14,6 @@ export { Head } from "./decorators/head.js";
 export { Options } from "./decorators/options.js";
 export { Trace } from "./decorators/trace.js";
 export { Query } from "./decorators/query.js";
-export { Payload } from "./decorators/payload.js";
 export { HttpPayloadMiddleware } from "./middleware/payload.js";
 export { HttpResponseMiddleware } from "./middleware/response.js";
 export { HttpMiddlewareId } from "./middleware/ids.js";

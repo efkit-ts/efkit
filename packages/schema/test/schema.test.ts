@@ -1,7 +1,15 @@
 import { metadata } from "@effex/core/extension";
 import { Effect, Schema } from "effect";
 import { describe, expect, it } from "vitest";
-import { Model, Operation, Response, decode, schemaMetadata, toJsonSchema } from "../src/index.js";
+import {
+  BasePayload,
+  BaseResponse,
+  Model,
+  Operation,
+  decode,
+  schemaMetadata,
+  toJsonSchema,
+} from "../src/index.js";
 
 describe("schema models and documentation", () => {
   it("derives decoded instances and referenced JSON schemas from annotated native models", async () => {
@@ -63,8 +71,9 @@ describe("schema models and documentation", () => {
       security: [{ bearerAuth: [] }],
       "x-owner": "users",
     })
-    @Response(200, { model: User, description: "The user" })
-    @Response(404, { description: "User not found" })
+    @BaseResponse(200, User)
+    @BaseResponse(404, Schema.String)
+    @BasePayload({ body: User })
     class Handler {}
 
     const reader = metadata.snapshot();
@@ -74,13 +83,12 @@ describe("schema models and documentation", () => {
       "x-owner": "users",
     });
     expect(reader.get(schemaMetadata.responses, Handler)).toEqual([
-      { status: 200, model: User, description: "The user", contentType: "application/json" },
-      { status: 404, description: "User not found" },
+      { status: 200, model: User },
+      { status: 404, model: Schema.String },
     ]);
-    expect(() => Response(200, { description: "Duplicate" })(Handler)).toThrow(
-      "Response already declared",
-    );
+    expect(reader.get(schemaMetadata.payload, Handler)).toEqual({ body: User });
+    expect(() => BaseResponse(200, User)(Handler)).toThrow("Response already declared");
     expect(() => Operation({ summary: "Duplicate" })(Handler)).toThrow("Metadata already defined");
-    expect(() => Response(99, { description: "Invalid" })).toThrow("Response status");
+    expect(() => BaseResponse(99, User)).toThrow("Response status");
   });
 });

@@ -9,6 +9,26 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./http": {
+      "types": "./dist/http/index.d.ts",
+      "import": "./dist/http/index.js"
+    },
+    "./ws": {
+      "types": "./dist/ws/index.d.ts",
+      "import": "./dist/ws/index.js"
+    },
+    "./messaging": {
+      "types": "./dist/messaging/index.d.ts",
+      "import": "./dist/messaging/index.js"
+    },
+    "./cli": {
+      "types": "./dist/cli/index.d.ts",
+      "import": "./dist/cli/index.js"
+    },
+    "./grpc": {
+      "types": "./dist/grpc/index.d.ts",
+      "import": "./dist/grpc/index.js"
     }
   },
   "scripts": {
@@ -16,7 +36,32 @@
   },
   "dependencies": {
     "@effex/core": "workspace:*",
+    "@effex/events": "workspace:*",
     "effect": "4.1.4",
     "openapi-types": "12.1.3"
+  },
+  "peerDependencies": {
+    "@effex/cli": "workspace:*",
+    "@effex/grpc": "workspace:*",
+    "@effex/http": "workspace:*",
+    "@effex/messaging": "workspace:*",
+    "@effex/ws": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@effex/cli": {
+      "optional": true
+    },
+    "@effex/grpc": {
+      "optional": true
+    },
+    "@effex/http": {
+      "optional": true
+    },
+    "@effex/messaging": {
+      "optional": true
+    },
+    "@effex/ws": {
+      "optional": true
+    }
   }
 }
