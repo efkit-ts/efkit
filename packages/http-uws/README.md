@@ -9,7 +9,7 @@ This package was renamed from `@effex/platform-uws`; update dependency
 declarations and imports to `@effex/http-uws`. No compatibility alias is provided.
 
 For a complete decorated application with constructor DI and signal-aware
-shutdown, see the [runnable example](../../examples/uws/README.md).
+shutdown, see the [runnable example](../../apps/example-uws/README.md).
 
 ```ts
 import * as UwsHttpServer from "@effex/http-uws";

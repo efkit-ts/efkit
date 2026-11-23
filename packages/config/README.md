@@ -82,7 +82,7 @@ export default defineConfig({
   extends: [base],
   overrides: [
     {
-      files: ["examples/*/source/**/*.ts"],
+      files: ["apps/*/source/**/*.ts"],
       rules: { "effex/architecture": ["error", appArchitecture({ root: "source" })] },
     },
     {
@@ -101,4 +101,4 @@ options. See [the full policy API](../oxlint-plugin/README.md#architecture).
 
 Repository layout and boundary requirements are documented in the
 [shared package guidelines](../AGENTS.md) and
-[application example guidelines](../../examples/AGENTS.md).
+[application example guidelines](../../apps/AGENTS.md).

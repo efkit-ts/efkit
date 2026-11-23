@@ -75,7 +75,7 @@ return value is not printed automatically; opt in by writing from an `out`
 hook. Keep listeners out of the CLI module graph so the application can exit
 when the command finishes.
 
-See the [gRPC example](../../examples/grpc/README.md) for a runnable command
+See the [gRPC example](../../apps/example-grpc/README.md) for a runnable command
 that exports a server contract without starting the server.
 
 ## Middleware replacement

@@ -29,7 +29,7 @@ READMEs document installation, public APIs and runtime behavior.
 ## Source rules
 
 - Follow [package guidelines](./packages/AGENTS.md) for library and tooling code
-  and [example guidelines](./examples/AGENTS.md) for application layouts.
+  and [example guidelines](./apps/AGENTS.md) for application layouts.
 - Each implementation file has at most one value export. Type exports are
   unrestricted; pure explicit re-export barrels preserve public APIs.
 - Use declared public package exports across package boundaries. Do not use
@@ -53,7 +53,7 @@ READMEs document installation, public APIs and runtime behavior.
 - `pnpm check` runs typecheck, lint, tests, build and formatting. `pnpm lint`
   builds the workspace plugin before loading profiles.
 - For documentation-only changes, check formatting and links; runtime suites
-  are unnecessary unless examples or executable content change.
+  are unnecessary unless apps or executable content change.
 
 ## Performance and maintainability
 

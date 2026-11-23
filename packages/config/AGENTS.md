@@ -30,4 +30,4 @@ Inherit [package guidelines](../AGENTS.md) and
 - Package filename suffix enforcement is off by default. Application/example
   conventions remain stricter; do not rename public exports to satisfy labels.
 - Follow [package layout](../AGENTS.md) and
-  [application boundaries](../../examples/AGENTS.md) when updating presets.
+  [application boundaries](../../apps/AGENTS.md) when updating presets.

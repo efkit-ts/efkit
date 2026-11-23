@@ -33,7 +33,7 @@ class AppModule {}
 
 Provide a concrete HTTP Layer at the entrypoint, for example
 `UwsHttpService.layer({ port: 3000 })` from `@effex/http-uws`. See the
-[runnable uWS example](../../examples/uws/README.md).
+[runnable uWS example](../../apps/example-uws/README.md).
 
 `UseHttp` composes the existing module registrations and an internal, module-owned
 request handler. Route-only longhand registrations remain supported:

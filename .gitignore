@@ -1,6 +1,7 @@
 node_modules/
 dist/
 coverage/
-/packages/benchmark/results/
+/apps/benchmark/results/
 *.tsbuildinfo
 __ref__
+results

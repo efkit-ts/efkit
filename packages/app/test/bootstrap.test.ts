@@ -12,9 +12,9 @@ import { LifecycleStore } from "@effex/core/contracts";
 import { Context, Deferred, Effect, Exit, Fiber, Logger } from "effect";
 import { describe, expect, it } from "vitest";
 import { createApplication } from "../src/index.js";
-import { CliModule } from "../../../examples/cli/src/infrastructure/cli/cli.module.js";
-import { GreetingMiddleware } from "../../../examples/cli/src/modules/greeting/presentation/middleware/greeting.middleware.js";
-import { Greet } from "../../../examples/cli/src/modules/greeting/domain/events/greet.events.js";
+import { CliModule } from "../../../apps/example-cli/src/infrastructure/cli/cli.module.js";
+import { GreetingMiddleware } from "../../../apps/example-cli/src/modules/greeting/presentation/middleware/greeting.middleware.js";
+import { Greet } from "../../../apps/example-cli/src/modules/greeting/domain/events/greet.events.js";
 
 describe("complete decorated application programs", () => {
   it("rejects a non-string greeting result as a type error", () => {

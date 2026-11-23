@@ -244,7 +244,7 @@ ordering happen at bootstrap, not by scanning metadata during each event.
 
 ## Required refactoring, not current behavior
 
-The [transport optimization plan](../packages/benchmark/TRANSPORT-OPTIMIZATION-PLAN.md)
+The [transport optimization plan](../apps/benchmark/TRANSPORT-OPTIMIZATION-PLAN.md)
 requires all three changes below, implemented and verified one at a time.
 Benchmarks measure the results; all three remain mandatory regardless of gains:
 

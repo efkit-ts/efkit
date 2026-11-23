@@ -260,7 +260,7 @@ use Effect.log* directly to retain its current fiber annotations.
 @effex/logger's LoggerModule/UseLogger reuse that swap mechanism. A custom logger
 owns only its backend resources; scoped sources can acquire and flush them.
 See [logger usage](../logger/README.md) and the
-[CLI example](../../examples/cli/src/main.ts).
+[CLI example](../../apps/example-cli/src/main.ts).
 
 ## Lifecycles, platforms and advanced APIs
 

@@ -5,7 +5,7 @@ Code-first unary gRPC for Node.js, using the same event machinery as
 `grpc-js` selects the method. Add `@effex/grpc` and `@grpc/grpc-js` to the
 application. Each served handler requires `@On`, `@Payload` and `@Response`.
 
-See the [runnable gRPC greeter](../../examples/grpc/README.md) for a complete
+See the [runnable gRPC greeter](../../apps/example-grpc/README.md) for a complete
 server, `.proto` export, and a `grpcurl` call.
 
 ```ts

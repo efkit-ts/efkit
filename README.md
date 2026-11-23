@@ -35,7 +35,7 @@ owns process exit or starts a default server.
 
 Repository architecture, dependency restrictions and contribution rules live in
 [AGENTS.md](./AGENTS.md), with scoped [package guidelines](./packages/AGENTS.md)
-and [application example guidelines](./examples/AGENTS.md).
+and [application example guidelines](./apps/AGENTS.md).
 
 For the function calls and middleware stages behind each transport, see the
 [HTTP, WebSocket, and messaging lifecycle diagrams](./docs/request-lifecycles.md).
@@ -54,17 +54,17 @@ pnpm benchmark
 pnpm example:cli Ada
 ```
 
-See the [benchmark guide](./packages/benchmark/README.md) for the dispatch workloads
-and the [benchmark report](./packages/benchmark/REPORT.md) for measured results.
+See the [benchmark guide](./apps/benchmark/README.md) for the dispatch workloads
+and the [benchmark report](./apps/benchmark/REPORT.md) for measured results.
 
 For an HTTP application with constructor DI and signal-aware shutdown, run
-`pnpm example:uws` and see the [uWebSockets.js example](./examples/uws/README.md).
+`pnpm example:uws` and see the [uWebSockets.js example](./apps/example-uws/README.md).
 
 The CLI logs `Hello, Ada!` through Pino with pretty output, then shuts down. Its
-[greeting module](./examples/cli/src/modules/greeting/greeting.module.ts)
+[greeting module](./apps/example-cli/src/modules/greeting/greeting.module.ts)
 constructs a real Effect service Layer with validated configuration. The
-[app module](./examples/cli/src/app.ts) imports the greeting module, and the
-[entrypoint](./examples/cli/src/main.ts) composes and runs the scoped application.
+[app module](./apps/example-cli/src/app.ts) imports the greeting module, and the
+[entrypoint](./apps/example-cli/src/main.ts) composes and runs the scoped application.
 
 Tools: Effect tsgo, tsrs, Rolldown, type-aware Oxlint, Oxfmt and Vitest.
 Effect is pinned to 4.1.4.

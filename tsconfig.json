@@ -75,5 +75,5 @@
       "@effex/compiler": ["./packages/compiler/src/index.ts"]
     }
   },
-  "include": ["packages/**/*.ts", "examples/**/*.ts", "*.config.ts"]
+  "include": ["packages/**/*.ts", "apps/**/*.ts", "*.config.ts"]
 }

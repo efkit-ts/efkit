@@ -11,7 +11,7 @@ export default defineConfig({
   overrides: [
     { files: ["packages/*/src/**/*.ts"], rules: packages.rules },
     {
-      files: ["examples/*/src/**/*.ts"],
+      files: ["apps/*/src/**/*.ts"],
       rules: app.rules,
     },
     {
