@@ -51,18 +51,48 @@ transport benchmark) and record operation counts:
 - [ ] Report the measured numbers here; resolve budget misses in the
       selector, not by loosening the budgets.
 
-## 2. Native-vs-router route-count comparison
+## 2. Event-count batches: map and pattern tiers at scale
 
-Native uWS registration shipped (mechanism + equivalence covered by
-`packages/http-uws/test/native-routes.test.ts`). The comparison measurement
-is open:
+The transport benchmark grows **labeled batches** (published workloads
+unchanged) declaring a huge number of events on every transport — HTTP
+routes, gRPC methods, WS frames, messaging records — in two declaration
+mixes, so the selector's two tiers are measured under real protocol traffic
+and not only in the microbenchmark:
 
-- [ ] Labeled fixtures at 1, 32 and 512 static/parameter routes comparing
-      native registration against the composed router, plus HTTP Bare,
-      Middleware and DI against both Nest fixtures. Published workloads stay
-      unchanged; label the new fixtures separately.
+- [ ] **Exact-map batch:** N distinct literal declarations (no patterns);
+      every dispatch resolves through the `Map` tier and the group must
+      never touch pattern code.
+- [ ] **Pattern batch:** N pattern declarations mixing `{name}` parameters
+      and `*` wildcards across depths; every dispatch walks the segment
+      trie. This is where the trie budget is validated at scale.
+- [ ] Counts N ∈ {1, 32, 512}; add 2048 if the trie budget holds. One
+      declared handler per event with identical hook/DI profiles per batch;
+      the per-cell audits stay on so a broken fixture cannot time silently.
+- [ ] HTTP runs each count twice — composed router and native uWS
+      registration — which also delivers the original native-vs-router
+      comparison; gRPC/WS/messaging dispatch through their normal adapters.
+- [ ] Measure misses too (a dispatch to an undeclared event must stay
+      allocation-free) and record per-count throughput and p99 in REPORT.md
+      under the batch labels.
 
-## 3. Faster-Nest milestone on remaining profiles
+## 3. Startup, cold-start and warm-start batches
+
+Lifecycles compile lazily and memoize on first dispatch; trie groups build
+at bootstrap. Measure both temperatures using the event-count batches above,
+reported separately so cold-start cost cannot hide inside warm medians:
+
+- [ ] **Startup:** module composition + bootstrap time at each event count
+      and declaration mix — metadata resolution, ambiguity checks, trie
+      construction, `prepareGroup`. Compilation of never-run events must not
+      appear (lazy by design).
+- [ ] **Cold start:** the first dispatch per event (route compilation +
+      first trie walk), reported as a distribution across all N events, not
+      a median.
+- [ ] **Warm start:** steady-state dispatch on the memoized execution — the
+      number the throughput batches already report; keep the labels distinct
+      so regressions attribute to the right temperature.
+
+## 4. Faster-Nest milestone on remaining profiles
 
 Per the current report: WebSocket Middleware/DI and Messaging Middleware lead;
 HTTP Bare (−14%), HTTP DI (−24%) and all gRPC profiles trail the faster Nest
