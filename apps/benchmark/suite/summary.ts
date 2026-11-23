@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { availableParallelism, cpus, release } from "node:os";
 import { sampling } from "./sampling.js";
+import { eventBatches } from "./event-batch.js";
 import { workload } from "./workload.js";
 import type { Sample } from "./sampling.js";
 import type { Cell } from "./workload.js";
@@ -55,14 +56,44 @@ function compareRates(rates: readonly number[]) {
 }
 
 export function report(results: readonly Result[]) {
+  const published = results.filter(({ cell }) => cell.events === undefined);
+  const batches = results.filter(({ cell }) => cell.events !== undefined);
   const groups = workload.transports.flatMap((transport) =>
     workload.profiles.map((profile) => ({
       transport,
       profile,
-      summaries: workload.stacks.map((stack) => summarize(results, { transport, profile, stack })),
+      summaries: workload.stacks.map((stack) =>
+        summarize(published, { transport, profile, stack }),
+      ),
     })),
   );
-  assert.equal(results.length, groups.length * workload.stacks.length * sampling.rounds);
+  assert.equal(published.length, groups.length * workload.stacks.length * sampling.rounds);
+  const batchRow = (cell: Cell) => {
+    const samples = batches
+      .filter(
+        ({ cell: actual }) =>
+          actual.events?.count === cell.events?.count &&
+          actual.events?.mix === cell.events?.mix &&
+          actual.transport === cell.transport &&
+          actual.stack === cell.stack,
+      )
+      .map(({ sample }) => sample);
+    const rates = samples.map(({ opsPerSecond }) => opsPerSecond);
+    if (!rates.length) {
+      return undefined;
+    }
+    return [
+      cell.transport,
+      `${cell.events?.count}/${cell.events?.mix}`,
+      whole.format(median(rates)),
+      `${whole.format(Math.min(...rates))}-${whole.format(Math.max(...rates))}`,
+      median(samples.map(({ medianMs }) => medianMs)).toFixed(3),
+      median(samples.map(({ p99Ms }) => p99Ms)).toFixed(3),
+    ].join(" | ");
+  };
+  const batchRows = eventBatches.cells
+    .map((cell) => batchRow(cell))
+    .filter((row): row is string => row !== undefined);
   return `# Effex vs. NestJS: transport dispatch benchmark
 
 Run on ${new Date().toISOString().slice(0, 10)} with Node ${process.version} on
@@ -108,5 +139,18 @@ The middleware and DI profiles also differ in hook count, so they do not isolate
 | Transport | Profile | Stack | Median ops/s | Range ops/s | p50 ms | p99 ms | Completed operations per round |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
 ${groups.flatMap(({ summaries }) => summaries.map(({ row }) => `| ${row} |`)).join("\n")}
+
+## Event-count batches (Effex only, Bare)
+
+One declared handler per event; HTTP mixes literal and parameterized paths,
+ws/messaging mix literal events and trie patterns, gRPC generates N methods.
+Same audits and lanes as the published matrix. Selector costs: HTTP holds
+bootstrap-prebound lifecycles; ws/messaging/gRPC dispatch through per-adapter
+selector groups. Miss behavior is measured in the selector microbenchmark
+(see the plan); HTTP misses answer the bare 404 catch-all.
+
+| Transport | Count/Mix | Median ops/s | Range ops/s | p50 ms | p99 ms |
+| --- | --- | ---: | ---: | ---: | ---: |
+${batchRows.map((row) => `| ${row} |`).join("\n")}
 `;
 }

@@ -1,28 +1,29 @@
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 
-export type Transport = "HTTP" | "WebSocket" | "gRPC" | "Messaging";
-export type Stack = "Effex/uWS" | "Nest/Fastify" | "Nest/Express";
-export type Profile = "Bare" | "Middleware" | "DI";
-export type Cell = { stack: Stack; transport: Transport; profile: Profile };
-export type Stage = "guard" | "validate" | "result";
-export type Input = { value: string };
-export type RecordBytes = { destination: string; value: Uint8Array };
-export type Application = {
-  port?: number;
-  deliver?: (record: RecordBytes) => Promise<void>;
-  close: () => Promise<void>;
-};
+import { dimensions } from "./types.js";
+import type { Cell, Input, Stage } from "./types.js";
 
-const stacks: readonly Stack[] = ["Effex/uWS", "Nest/Fastify", "Nest/Express"];
-const transports: readonly Transport[] = ["HTTP", "WebSocket", "gRPC", "Messaging"];
-const profiles: readonly Profile[] = ["Bare", "Middleware", "DI"];
 const event = "invoke";
 const path = "/invoke" as const;
 const query = { trial: "benchmark" };
 const input = { value: "benchmark-input" };
 const reply = { value: "ok" };
 const frame = JSON.stringify({ event, data: input });
+
+export type {
+  Application,
+  Cell,
+  EventBatch,
+  EventMix,
+  Input,
+  Profile,
+  RecordBytes,
+  Stack,
+  Stage,
+  Transport,
+} from "./types.js";
+
 const decoder = new TextDecoder("utf-8", { fatal: true });
 
 /**
@@ -135,9 +136,7 @@ function prepare(cell: Cell) {
 export type Work = ReturnType<typeof prepare>;
 
 export const workload = {
-  stacks,
-  transports,
-  profiles,
+  ...dimensions,
   prepare,
   event,
   host: "127.0.0.1",
@@ -150,8 +149,22 @@ export const workload = {
   reply,
   frame,
   httpBody: JSON.stringify(input),
-  proto: fileURLToPath(new URL("../benchmark.proto", import.meta.url)),
+  proto: fileURLToPath(new URL("../../benchmark.proto", import.meta.url)),
   record: { destination: "mock", value: new TextEncoder().encode(frame) },
+  /** Batch wire payloads: the frame targets the batch's mid event. */
+  frameFor: (key: string) => JSON.stringify({ event: key, data: input }),
+  recordFor: (key: string) => ({
+    destination: "mock",
+    value: new TextEncoder().encode(JSON.stringify({ event: key, data: input })),
+  }),
+  /** Deterministic N-method proto the gRPC batch client loads. */
+  protoText: (count: number) =>
+    `syntax = "proto3";\n\npackage benchmark;\n\nservice Dispatch {\n${Array.from(
+      { length: count },
+      (_, index) => `  rpc M${index} (Input) returns (Output);`,
+    ).join(
+      "\n",
+    )}\n}\n\nmessage Input {\n  string value = 1;\n}\n\nmessage Output {\n  string value = 1;\n}\n`,
   decode: (bytes: Uint8Array) =>
     JSON.parse(decoder.decode(bytes)) as { event: string; data: Input },
 };

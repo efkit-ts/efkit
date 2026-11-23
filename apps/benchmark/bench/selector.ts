@@ -65,7 +65,8 @@ function benchTrie(count: number) {
   return timings;
 }
 
-const row = (cells: readonly string[]) => cells.map((c, i) => pad(c, i === 0 ? 8 : i === 1 ? 10 : 12)).join("");
+const row = (cells: readonly string[]) =>
+  cells.map((c, i) => pad(c, i === 0 ? 8 : i === 1 ? 10 : 12)).join("");
 
 console.log(`selector microbenchmark — warmed medians, ns/op (inner=${inner} outer=${outer})`);
 console.log(row(["count", "tier", "hit", "miss"]));

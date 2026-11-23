@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer } from "node:net";
 import { sampling } from "./sampling.js";
+import { eventBatches } from "./event-batch.js";
 import { workload } from "./workload.js";
 import type { AddressInfo } from "node:net";
 import type { Sample } from "./sampling.js";
@@ -33,12 +34,14 @@ async function runWorker() {
   try {
     if (app.deliver) {
       const deliver = app.deliver;
-      await deliver(workload.record);
+      const batchKey = cell.events ? eventBatches.names(cell.events, cell.transport) : undefined;
+      const record = batchKey ? workload.recordFor(batchKey.key(batchKey.mid)) : workload.record;
+      await deliver(record);
       work.finishAudit();
       work.contextAudit.start();
-      await Promise.all([deliver(workload.record), deliver(workload.record)]);
+      await Promise.all([deliver(record), deliver(record)]);
       work.contextAudit.finish();
-      const call = () => deliver(workload.record);
+      const call = () => deliver(record);
       const sample = verify
         ? undefined
         : await sampling.measure(Array.from({ length: sampling.lanes }, () => call));

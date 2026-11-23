@@ -270,7 +270,7 @@ export async function startNest(cell: Cell, work: Work, rpcPort?: number): Promi
     const mock = new MockServer(scope);
     const service = app.connectMicroservice({ strategy: mock });
     await service.listen();
-    return { close, deliver: (record) => mock.deliver(record) };
+    return { close, deliver: (record: RecordBytes) => mock.deliver(record) };
   } catch (error) {
     await close();
     throw error;

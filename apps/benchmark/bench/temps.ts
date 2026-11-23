@@ -75,7 +75,13 @@ async function measure(count: number, mix: Mix) {
     warm.sort((a, b) => a - b);
     const warmMedian = warm[Math.floor(warm.length / 2)]!;
     void warmRepeats;
-    return { startupMs, coldP50: coldP(0.5), coldP99: coldP(0.99), coldMax: cold.at(-1)!, warmMedian };
+    return {
+      startupMs,
+      coldP50: coldP(0.5),
+      coldP99: coldP(0.99),
+      coldMax: cold.at(-1)!,
+      warmMedian,
+    };
   } finally {
     await app.shutdown();
   }
@@ -85,7 +91,15 @@ const pad = (value: string, width: number) => value.padEnd(width);
 console.log(
   `dispatch temperatures — bus level, lazy compile memoized (rounds=${rounds}, per-count events)`,
 );
-console.log(pad("count", 8) + pad("mix", 9) + pad("startup", 12) + pad("cold p50", 12) + pad("cold p99", 12) + pad("cold max", 12) + "warm p50");
+console.log(
+  pad("count", 8) +
+    pad("mix", 9) +
+    pad("startup", 12) +
+    pad("cold p50", 12) +
+    pad("cold p99", 12) +
+    pad("cold max", 12) +
+    "warm p50",
+);
 for (const mix of ["map", "pattern"] as const) {
   for (const count of counts) {
     const r = await Effect.runPromise(Effect.promise(() => measure(count, mix)));

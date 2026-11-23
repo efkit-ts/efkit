@@ -61,34 +61,29 @@ transport benchmark) and record operation counts:
       params capturing body-relative offsets (`chat:room.5.join` captured
       `"r"` instead of `"5"` — regression test added).
 
-## 2. Event-count batches: map and pattern tiers at scale
+## 2. Event-count batches: map and pattern tiers at scale — delivered
 
-The transport benchmark grows **labeled batches** (published workloads
-unchanged) declaring a huge number of events on every transport — HTTP
-routes, gRPC methods, WS frames, messaging records — in two declaration
-mixes, so the selector's two tiers are measured under real protocol traffic
-and not only in the microbenchmark:
+Labeled batches ship in the protocol benchmark (the published 36-cell matrix
+is unchanged; batch cells are Effex-only, Bare profile, labeled
+`events=N/mix`). One declared handler per event with the audits on; HTTP
+mixes literal and parameterized paths, ws/messaging mix literal events and
+trie patterns, gRPC generates an N-method proto. `BENCH_EVENT_COUNTS`
+overrides the default `1,32,512` (2048 not run — see item 1's flat
+microbenchmark numbers).
 
-- [ ] **Exact-map batch:** N distinct literal declarations (no patterns);
-      every dispatch resolves through the `Map` tier and the group must
-      never touch pattern code.
-- [ ] **Pattern batch:** N pattern declarations mixing `{name}` parameters
-      and `*` wildcards across depths; every dispatch walks the segment
-      trie. This is where the trie budget is validated at scale.
-- [ ] Counts N ∈ {1, 32, 512}; add 2048 if the trie budget holds. One
-      declared handler per event with identical hook/DI profiles per batch;
-      the per-cell audits stay on so a broken fixture cannot time silently.
-- [ ] Selector cost only exists on ws/messaging/gRPC dispatch (and CLI):
-      both HTTP paths hold a bootstrap-prebound lifecycle (`route.run`), so
-      HTTP counts measure uWS-native vs Effect-router table scale with N
-      prebound routes — no bus lookup on either path.
-- [ ] HTTP runs each count twice — composed router and native uWS
-      registration — which also delivers the original native-vs-router
-      comparison; gRPC/WS/messaging dispatch through their normal adapters
-      (per-adapter handler groups, namespace-partitioned tries).
-- [ ] Measure misses too (a dispatch to an undeclared event must stay
-      allocation-free) and record per-count throughput and p99 in REPORT.md
-      under the batch labels.
+Measured 2026-11-23 (3 rounds, REPORT.md "Event-count batches"):
+dispatch throughput is essentially flat from 1 to 512 events on every
+transport — HTTP 58.5k → 53.4k ops/s (−8%), WebSocket 74.9k → 69.3k (−7%),
+gRPC 22.2k → 21.8k (flat), Messaging 192k → 166k at 512/pattern (−13% from
+1/map). The map-vs-pattern gap per transport is within round noise at N ≤ 32
+and small at 512: the trie holds under real protocol traffic.
+
+Scope decisions recorded: the native-vs-router variant was dropped — both
+HTTP paths hold the same bootstrap-prebound lifecycles, so the comparison
+measured third-party routers rather than our pipeline, and a public
+`native:false` switch for one approach was rejected. Miss behavior is
+covered by the selector microbenchmark (item 1) and the bare 404 catch-all
+assertion.
 
 ## 3. Startup, cold-start and warm-start batches
 

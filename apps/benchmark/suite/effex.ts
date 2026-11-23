@@ -20,9 +20,10 @@ import {
   HttpServerRequest,
   HttpServerResponse,
 } from "effect/http";
+import { eventBatches } from "./event-batch.js";
 import { workload } from "./workload.js";
 import type { GrpcEventContext } from "@effex/grpc";
-import type { EventContext } from "@effex/events";
+import type { EventContext, HandlerClass } from "@effex/events";
 import type { HttpEventContext } from "@effex/http";
 import type { MessagingAdapter, MessagingEventContext, MessagingRecord } from "@effex/messaging";
 import type { WsEventContext } from "@effex/ws";
@@ -109,6 +110,14 @@ function http(work: Work, cell: Cell) {
   return UseHttp({ handlers: [Route], responseValidation: false });
 }
 
+const wsCodec: WsCodec = {
+  decode: (frame) => {
+    const text = typeof frame === "string" ? frame : new TextDecoder().decode(frame);
+    return normalize(JSON.parse(text) as Frame);
+  },
+  encode: (message) => JsonCodec.encode(denormalize(message)),
+};
+
 function ws(work: Work) {
   @On(workload.event)
   class FrameHandler {
@@ -119,14 +128,7 @@ function ws(work: Work) {
   }
   // The wire frame stays `{ event, data }`; routing decodes it to the declared
   // event-name dimension without changing the published workload.
-  const codec: WsCodec = {
-    decode: (frame) => {
-      const text = typeof frame === "string" ? frame : new TextDecoder().decode(frame);
-      return normalize(JSON.parse(text) as Frame);
-    },
-    encode: (message) => JsonCodec.encode(denormalize(message)),
-  };
-  return UseWS({ server: { url: workload.path }, codec, handlers: [FrameHandler] });
+  return UseWS({ server: { url: workload.path }, codec: wsCodec, handlers: [FrameHandler] });
 }
 
 function grpc(work: Work) {
@@ -142,7 +144,7 @@ function grpc(work: Work) {
   return UseGrpc({ handlers: [Invoke] });
 }
 
-function messaging(work: Work, adapter: MessagingAdapter) {
+function messaging(work: Work, adapter: MessagingAdapter, batchHandlers?: readonly HandlerClass[]) {
   @On(workload.event)
   class Delivery {
     handle(context: MessagingEventContext<Frame>) {
@@ -155,7 +157,7 @@ function messaging(work: Work, adapter: MessagingAdapter) {
     UseMessaging({
       adapter: adapterToken,
       client: clientToken,
-      handlers: [Delivery],
+      handlers: batchHandlers ?? [Delivery],
       codec: {
         encode: (message: unknown) => JSON.stringify(denormalize(message)),
         decode: (bytes) => {
@@ -165,6 +167,64 @@ function messaging(work: Work, adapter: MessagingAdapter) {
       },
     }),
   ];
+}
+
+/**
+ * Event-count fixtures (plan item 2): N declared events in one mix behind the
+ * same audited handler shape as the published workload. HTTP mixes literal
+ * and parameterized router paths (router-side matching); ws/messaging mix
+ * literal events and trie patterns; gRPC generates an N-method proto.
+ */
+function batchHandlers(cell: Cell, work: Work): readonly HandlerClass[] {
+  const batch = cell.events!;
+  const { name } = eventBatches.names(batch, cell.transport);
+  const audit = work.contextAudit;
+  return Array.from({ length: batch.count }, (_, index) => {
+    switch (cell.transport) {
+      case "HTTP": {
+        class Route {
+          handle(context: HttpEventContext<{ body?: unknown }>) {
+            const response = HttpServerResponse.jsonUnsafe(work.handle(context.payload?.body));
+            return audit.active ? verifyOperation(work, context, response) : response;
+          }
+        }
+        Post(name(index) as HttpRouter.PathInput)(Route);
+        return Route;
+      }
+      case "gRPC": {
+        class Call {
+          handle(context: GrpcEventContext<typeof input>) {
+            const response = work.handle(context.payload.data);
+            return audit.active ? verifyOperation(work, context, response) : response;
+          }
+        }
+        OnRpc({ service: "benchmark.Dispatch", rpc: `M${index}` })(Call);
+        RpcPayload(input)(Call);
+        Response(output)(Call);
+        return Call;
+      }
+      case "WebSocket": {
+        class Message {
+          handle(context: WsEventContext<Frame>) {
+            const response = work.handle(context.message.data);
+            return audit.active ? verifyOperation(work, context, response) : response;
+          }
+        }
+        On(name(index))(Message);
+        return Message;
+      }
+      default: {
+        class Delivery {
+          handle(context: MessagingEventContext<Frame>) {
+            work.handle(context.message.data);
+            return audit.active ? verifyOperation(work, context, undefined) : undefined;
+          }
+        }
+        On(name(index))(Delivery);
+        return Delivery;
+      }
+    }
+  });
 }
 
 export async function startEffex(cell: Cell, work: Work, rpcPort?: number): Promise<Application> {
@@ -179,21 +239,41 @@ export async function startEffex(cell: Cell, work: Work, rpcPort?: number): Prom
   };
   @Module()
   class Root {}
-  switch (cell.transport) {
-    case "HTTP":
-      http(work, cell)(Root);
-      break;
-    case "WebSocket":
-      ws(work)(Root);
-      break;
-    case "gRPC":
-      grpc(work)(Root);
-      break;
-    case "Messaging":
-      for (const apply of messaging(work, adapter)) {
-        apply(Root);
-      }
-      break;
+  if (cell.events) {
+    const handlers = batchHandlers(cell, work);
+    switch (cell.transport) {
+      case "HTTP":
+        UseHttp({ handlers })(Root);
+        break;
+      case "WebSocket":
+        UseWS({ server: { url: workload.path }, codec: wsCodec, handlers })(Root);
+        break;
+      case "gRPC":
+        UseGrpc({ handlers })(Root);
+        break;
+      case "Messaging":
+        for (const apply of messaging(work, adapter, handlers)) {
+          apply(Root);
+        }
+        break;
+    }
+  } else {
+    switch (cell.transport) {
+      case "HTTP":
+        http(work, cell)(Root);
+        break;
+      case "WebSocket":
+        ws(work)(Root);
+        break;
+      case "gRPC":
+        grpc(work)(Root);
+        break;
+      case "Messaging":
+        for (const apply of messaging(work, adapter)) {
+          apply(Root);
+        }
+        break;
+    }
   }
   UseMiddleware(...middleware(cell, work))(Root);
   for (const { token, value } of work.providers) {

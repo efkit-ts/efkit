@@ -4,9 +4,13 @@ import { Agent, request } from "node:http";
 import { credentials, loadPackageDefinition } from "@grpc/grpc-js";
 import { loadSync } from "@grpc/proto-loader";
 import WebSocket from "ws";
+import { eventBatches } from "./event-batch.js";
 import { workload } from "./workload.js";
 import type { Client, ServiceError } from "@grpc/grpc-js";
 import type { Cell, Input } from "./workload.js";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 type Lane = { call: () => Promise<void>; close: () => void; auditHttp?: () => Promise<void> };
 type Callback = (error: ServiceError | null, result: Input) => void;
@@ -19,7 +23,7 @@ function isDispatchClient(client: Client): client is DispatchClient {
   return "invoke" in client && typeof client.invoke === "function";
 }
 
-function http(port: number, parse: boolean): Lane {
+function http(port: number, parse: boolean, target = workload.httpTarget): Lane {
   const agent = new Agent({ keepAlive: true, maxSockets: 1 });
   const headersFor = (body: string | undefined) =>
     body
@@ -53,7 +57,7 @@ function http(port: number, parse: boolean): Lane {
     });
   return {
     async call() {
-      const response = await post(workload.httpTarget, body, headers);
+      const response = await post(target, body, headers);
       assert.deepEqual(response, { status: 200, body: expectedJson });
     },
     async auditHttp() {
@@ -73,7 +77,7 @@ function http(port: number, parse: boolean): Lane {
   };
 }
 
-async function websocket(port: number): Promise<Lane> {
+async function websocket(port: number, frame = workload.frame): Promise<Lane> {
   const socket = new WebSocket(`ws://${workload.host}:${port}${workload.path}`, {
     perMessageDeflate: false,
     handshakeTimeout: 5000,
@@ -83,7 +87,7 @@ async function websocket(port: number): Promise<Lane> {
     async call() {
       const signal = AbortSignal.timeout(5000);
       const received = once(socket, "message", { signal });
-      socket.send(workload.frame);
+      socket.send(frame);
       const [data] = await received;
       assert.equal(String(data), expectedJson);
     },
@@ -91,17 +95,34 @@ async function websocket(port: number): Promise<Lane> {
   };
 }
 
-function grpc(port: number): Lane {
-  const { benchmark } = loadPackageDefinition(loadSync(workload.proto));
+function grpc(port: number, rpc?: string, protoText?: string): Lane {
+  const proto =
+    protoText === undefined
+      ? workload.proto
+      : join(mkdtempSync(join(tmpdir(), "bench-proto-")), "batch.proto");
+  if (protoText !== undefined) {
+    writeFileSync(proto, protoText);
+  }
+  const { benchmark } = loadPackageDefinition(loadSync(proto));
   assert(benchmark && typeof benchmark === "object" && "Dispatch" in benchmark);
   const { Dispatch } = benchmark;
   assert(typeof Dispatch === "function");
   const client = new Dispatch(`${workload.host}:${port}`, credentials.createInsecure());
-  assert(isDispatchClient(client));
+  if (rpc === undefined) {
+    assert(isDispatchClient(client));
+  }
+  const invoke = rpc ?? "invoke";
+  const method = (
+    client as unknown as Record<
+      string,
+      (input: Input, options: { deadline: number }, callback: Callback) => void
+    >
+  )[invoke];
+  assert(typeof method === "function", `Missing gRPC method ${invoke}`);
   return {
     call: () =>
       new Promise((resolve, reject) => {
-        client.invoke(workload.input, { deadline: Date.now() + 5000 }, (error, result) => {
+        method.call(client, workload.input, { deadline: Date.now() + 5000 }, (error, result) => {
           if (error) {
             reject(error);
           } else if (result.value === workload.reply.value) {
@@ -116,6 +137,19 @@ function grpc(port: number): Lane {
 }
 
 export async function connect(cell: Cell, port: number): Promise<Lane> {
+  if (cell.events) {
+    const { mid, key } = eventBatches.names(cell.events, cell.transport);
+    switch (cell.transport) {
+      case "HTTP":
+        return http(port, false, `${key(mid)}?trial=${workload.query.trial}`);
+      case "WebSocket":
+        return websocket(port, workload.frameFor(key(mid)));
+      case "gRPC":
+        return grpc(port, `M${mid}`, workload.protoText(cell.events.count));
+      case "Messaging":
+        throw new Error("Mock messaging does not use a socket");
+    }
+  }
   switch (cell.transport) {
     case "HTTP":
       return http(port, cell.profile !== "Bare");

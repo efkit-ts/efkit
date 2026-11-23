@@ -5,9 +5,9 @@
   "scripts": {
     "bench:selector": "pnpm build && node dist/bench/selector.js",
     "bench:temps": "pnpm build && node dist/bench/temps.js",
-    "build": "tsrs -p tsconfig.json",
-    "start": "node dist/run.js",
-    "test": "pnpm build && node dist/run.js --verify"
+    "build": "rm -rf dist && tsrs -p tsconfig.json",
+    "start": "node dist/suite/run.js",
+    "test": "pnpm build && node dist/suite/run.js --verify"
   },
   "devDependencies": {
     "@effex/app": "workspace:*",

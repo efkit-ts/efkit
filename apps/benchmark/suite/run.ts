@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { connect } from "./client.js";
 import { report } from "./summary.js";
 import { sampling } from "./sampling.js";
+import { eventBatches } from "./event-batch.js";
 import { workload } from "./workload.js";
 import type { ChildProcess } from "node:child_process";
 import type { Sample } from "./sampling.js";
@@ -112,8 +113,19 @@ for (let round = 0; round < (verify ? 1 : sampling.rounds); round++) {
       );
     }
   }
+  // Event-count batches (plan item 2): Effex only, Bare profile, labeled cells.
+  for (let index = 0; index < eventBatches.cells.length; index += 1) {
+    const cell = eventBatches.cells[(index + round * 3) % eventBatches.cells.length]!;
+    const sample = await runCell(cell, verify);
+    if (sample) {
+      results.push({ cell, sample });
+    }
+    process.stdout.write(
+      `${round + 1} ${cell.transport} / ${cell.profile} / ${cell.stack} / events=${cell.events?.count}/${cell.events?.mix}: ${sample ? `${Math.round(sample.opsPerSecond)} ops/s` : "verified"}\n`,
+    );
+  }
 }
 
 if (!verify) {
-  await writeFile(new URL("../REPORT.md", import.meta.url), report(results));
+  await writeFile(new URL("../../REPORT.md", import.meta.url), report(results));
 }
