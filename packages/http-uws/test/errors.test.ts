@@ -1,6 +1,6 @@
 import { createModuleApplication } from "@effex/app";
 import { Module, UseModule } from "@effex/core";
-import { Middleware, OnError, OnStage, UseMiddleware } from "@effex/events";
+import { Middleware, OnStage, UseMiddleware } from "@effex/events";
 import * as UwsHttpServer from "../src/index.js";
 import { Context, Effect, Layer, Schema, Stream } from "effect";
 import {
@@ -60,17 +60,10 @@ describe("HTTP request errors", () => {
         return HttpServerResponse.empty({ status: 502 });
       }
     }
-    @OnError()
     class GenericError {
       handle() {
         calls.push("generic");
         return HttpServerResponse.empty({ status: 503 });
-      }
-    }
-    class OtherFailure {
-      handle() {
-        calls.push("default");
-        return HttpServerResponse.empty({ status: 409 });
       }
     }
     @Get("/test/:kind")
@@ -110,8 +103,8 @@ describe("HTTP request errors", () => {
     @Module()
     @UseHttp({
       handlers: [Route, FeatureMissing],
-      errorHandlers: [GenericError, HttpFailure],
-      defaultErrorHandler: OtherFailure,
+      errorHandlers: [HttpFailure],
+      defaultErrorHandler: GenericError,
     })
     class Feature {}
     @Middleware()
@@ -130,7 +123,8 @@ describe("HTTP request errors", () => {
     }
     @Module()
     @UseModule(Feature)
-    @UseMiddleware(RootPolicy)
+    // Combined lifecycle: request-wide policies are global scope.
+    @UseMiddleware(RootPolicy, { scope: "global" })
     @UseHttp({ handlers: [RootMissing] })
     class Root {}
     await withServer(Root, async (url) => {

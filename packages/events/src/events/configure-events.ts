@@ -508,11 +508,10 @@ function buildEventBus(
       routes: new Map(
         [...errors].map(([owner, plan]) => [
           owner,
-          [...plan.values()].map(({ handler, matches, priority, order }) => ({
-            name: handler.name,
+          [...plan.values()].map(({ handler, matches, fallback, order }) => ({
             handler: handlerFor(handler),
             matches,
-            priority,
+            fallback,
             order,
           })),
         ]),

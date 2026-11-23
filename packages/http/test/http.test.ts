@@ -57,7 +57,6 @@ import {
   HttpMiddlewareId,
   HttpPayloadMiddleware,
   HttpRequestLifecycle,
-  HttpRouteLifecycle,
   MultipartUploads,
   Options,
   Patch,
@@ -170,7 +169,7 @@ describe("HTTP event handlers", () => {
     const calls: string[] = [];
     @Middleware()
     class CustomPayload {
-      @OnStage(HttpRouteLifecycle, "validate")
+      @OnStage(HttpRequestLifecycle, "validate")
       validate(context: HttpEventContext, options: { value: string }) {
         calls.push("payload");
         context.payload = { value: options.value };
@@ -233,7 +232,7 @@ describe("HTTP event handlers", () => {
 
     @Middleware()
     class RegistrationHeaders {
-      @OnStage(HttpRouteLifecycle, "result")
+      @OnStage(HttpRequestLifecycle, "result")
       result(context: HttpEventContext) {
         if (HttpServerResponse.isHttpServerResponse(context.result)) {
           context.result = HttpServerResponse.setHeader(context.result, "x-registration", "done");
@@ -283,12 +282,12 @@ describe("HTTP event handlers", () => {
             throw forbidden;
           }
         }
-        @OnStage(HttpRouteLifecycle, "guard")
+        @OnStage(HttpRequestLifecycle, "guard")
         guard(context: RouteContext) {
           expect(context.payload).toBeUndefined();
           seen.push("guard");
         }
-        @OnStage(HttpRouteLifecycle, "result")
+        @OnStage(HttpRequestLifecycle, "result")
         transform(context: HttpEventContext) {
           seen.push("result");
           context.result = { data: context.result };
@@ -395,9 +394,9 @@ describe("HTTP event handlers", () => {
     class FeatureAudit {
       @OnStage(HttpRequestLifecycle, "request")
       request() {
-        throw new Error("Feature request hooks must not become request-wide");
+        calls.push("feature.request");
       }
-      @OnStage(HttpRouteLifecycle, "guard")
+      @OnStage(HttpRequestLifecycle, "guard")
       guard(context: RouteContext & { principal?: string }) {
         expect(context).toBe(outer);
         expect(context.parent).toBeUndefined();
@@ -413,7 +412,7 @@ describe("HTTP event handlers", () => {
     }
     @Middleware()
     class SiblingAudit {
-      @OnStage(HttpRouteLifecycle, "guard")
+      @OnStage(HttpRequestLifecycle, "guard")
       guard() {
         calls.push("sibling");
       }
@@ -449,7 +448,8 @@ describe("HTTP event handlers", () => {
     class SiblingFeature {}
     @Module()
     @UseMiddleware(GlobalAudit, { scope: "global" })
-    @UseMiddleware(RequestAudit)
+    // Combined lifecycle: request-wide policies are global scope.
+    @UseMiddleware(RequestAudit, { scope: "global" })
     @UseHttp({ handlers: [] })
     @UseModule(Feature)
     @UseModule(SiblingFeature)
@@ -465,6 +465,7 @@ describe("HTTP event handlers", () => {
         expect(calls).toEqual([
           "global",
           "request",
+          "feature.request",
           "feature",
           "handle",
           "response",
@@ -493,7 +494,7 @@ describe("HTTP event handlers", () => {
     );
   });
 
-  it("runs global request middleware without promoting an imported feature's local request hooks", async () => {
+  it("runs global request middleware alongside an imported feature's local request hooks", async () => {
     const calls: string[] = [];
     @Middleware()
     class Global {
@@ -508,7 +509,7 @@ describe("HTTP event handlers", () => {
       request() {
         calls.push("local request");
       }
-      @OnStage(HttpRouteLifecycle, "guard")
+      @OnStage(HttpRequestLifecycle, "guard")
       guard() {
         calls.push("guard");
       }
@@ -530,7 +531,8 @@ describe("HTTP event handlers", () => {
     await withHttp(Root, (app) =>
       Effect.gen(function* () {
         expect((yield* send(app, "/feature")).status).toBe(204);
-        expect(calls).toEqual(["global", "guard"]);
+        // Combined lifecycle: the feature's request hook runs on its own routes.
+        expect(calls).toEqual(["global", "local request", "guard"]);
       }),
     );
   });
@@ -975,7 +977,7 @@ describe("HTTP event handlers", () => {
 
   it("propagates limiter storage failures instead of treating them as rate-limit rejections", async () => {
     const reports: EventErrorContext[] = [];
-    @OnError()
+    @OnError(Error)
     class Report {
       handle(context: EventErrorContext) {
         reports.push(context);
@@ -1069,7 +1071,7 @@ describe("HTTP event handlers", () => {
     }
     @Middleware()
     class HttpAudit {
-      @OnStage(HttpRouteLifecycle, "validate")
+      @OnStage(HttpRequestLifecycle, "validate")
       guard(context: HttpPayloadContext<typeof input>) {
         calls.push(`guard:${context.payload.body.name}`);
       }
@@ -1106,12 +1108,13 @@ describe("HTTP event handlers", () => {
     @UseHttp({ server: { url: "/api" }, handlers: [Short] })
     class ShortFeature {}
     @Module()
-    @UseModule(EventModule, { handlers: [Long], lifecycle: HttpRouteLifecycle }, { shared: true })
+    @UseModule(EventModule, { handlers: [Long], lifecycle: HttpRequestLifecycle }, { shared: true })
     @UseModule(HttpModule, { server: { url: "/api" } })
     class LongFeature {}
     @Module()
     @UseMiddleware(GlobalAudit, { scope: "global" })
-    @UseMiddleware(HttpResponseAudit)
+    // Combined lifecycle: response-stage policies are global scope.
+    @UseMiddleware(HttpResponseAudit, { scope: "global" })
     @UseModule(ShortFeature)
     @UseModule(LongFeature)
     @UseHttp({ handlers: [] })
@@ -1284,7 +1287,7 @@ describe("HTTP event handlers", () => {
       EventModule,
       {
         handlers: [Handler],
-        lifecycle: HttpRouteLifecycle,
+        lifecycle: HttpRequestLifecycle,
       },
       { shared: true },
     )
@@ -1331,7 +1334,7 @@ describe("HTTP event handlers", () => {
     let handled = 0;
     @Middleware()
     class Observe {
-      @OnStage(HttpRouteLifecycle, "guard")
+      @OnStage(HttpRequestLifecycle, "guard")
       before(context: HttpEventContext) {
         contexts.push(context);
         originalPayloads.push(context.payload);
@@ -1356,7 +1359,7 @@ describe("HTTP event handlers", () => {
       EventModule,
       {
         handlers: [Handler],
-        lifecycle: HttpRouteLifecycle,
+        lifecycle: HttpRequestLifecycle,
       },
       { shared: true },
     )
@@ -1415,7 +1418,7 @@ describe("HTTP event handlers", () => {
     @Module()
     @UseModule(
       EventModule,
-      { handlers: [Handler], lifecycle: HttpRouteLifecycle },
+      { handlers: [Handler], lifecycle: HttpRequestLifecycle },
       { shared: true },
     )
     @UseModule(HttpModule)
@@ -1444,7 +1447,7 @@ describe("HTTP event handlers", () => {
     let originalPayload: HttpEventContext["payload"];
     @Middleware()
     class Observe {
-      @OnStage(HttpRouteLifecycle, "guard")
+      @OnStage(HttpRequestLifecycle, "guard")
       before(context: HttpEventContext) {
         seen = context;
         originalPayload = context.payload;
@@ -1465,7 +1468,7 @@ describe("HTTP event handlers", () => {
       EventModule,
       {
         handlers: [Handler],
-        lifecycle: HttpRouteLifecycle,
+        lifecycle: HttpRequestLifecycle,
       },
       { shared: true },
     )
@@ -1735,7 +1738,7 @@ describe("HTTP event handlers", () => {
     @Module()
     @UseModule(
       EventModule,
-      { handlers: [Upload, Json], lifecycle: HttpRouteLifecycle },
+      { handlers: [Upload, Json], lifecycle: HttpRequestLifecycle },
       { shared: true },
     )
     @UseModule(HttpModule)
@@ -1784,7 +1787,7 @@ describe("HTTP event handlers", () => {
     try {
       @Middleware()
       class Guard {
-        @OnStage(HttpRouteLifecycle, "guard")
+        @OnStage(HttpRequestLifecycle, "guard")
         check(context: HttpEventContext) {
           if (context.request.headers["x-allowed"] !== "yes") {
             throw new Error("Forbidden");
@@ -1888,7 +1891,7 @@ describe("HTTP event handlers", () => {
       EventModule,
       {
         handlers: [Unsupported],
-        lifecycle: HttpRouteLifecycle,
+        lifecycle: HttpRequestLifecycle,
       },
       { shared: true },
     )
@@ -1921,7 +1924,7 @@ describe("HTTP event handlers", () => {
         EventModule,
         {
           handlers: [Handler],
-          lifecycle: HttpRouteLifecycle,
+          lifecycle: HttpRequestLifecycle,
         },
         { shared: true },
       )
@@ -2265,8 +2268,13 @@ describe("HTTP event handlers", () => {
       }
     }
     @Module()
-    @UseMiddleware(RequestResource)
-    @UseModule(EventModule, { handlers: [Pending] }, { shared: true })
+    @UseMiddleware(RequestResource, { scope: "global" })
+    // HTTP routes declare the combined lifecycle to carry its stages.
+    @UseModule(
+      EventModule,
+      { handlers: [Pending], lifecycle: HttpRequestLifecycle },
+      { shared: true },
+    )
     @UseHttp({ handlers: [] })
     class Root {}
     await withHttp(Root, (app) =>

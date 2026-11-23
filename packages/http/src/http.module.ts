@@ -223,14 +223,7 @@ export class HttpModule implements ModuleLifecycle {
               ),
             );
           }
-          const native = yield* registerHandlers(
-            router,
-            bus,
-            routes,
-            requestPolicy.envelope,
-            errors,
-            payloads,
-          );
+          const native = yield* registerHandlers(router, bus, routes, errors, payloads);
           yield* router.addAll(
             endpoints.map((endpoint) =>
               HttpRouter.route(endpoint.method, endpoint.path, (request) => {

@@ -1,46 +1,27 @@
 import { eventMetadata } from "../metadata/metadata-keys.js";
 import type { ModuleClass, ModuleGraph } from "@effex/core/contracts";
-import { matchesEvent } from "./matches-event.js";
-import { matchPattern } from "./match-pattern.js";
 import type { MetadataReader } from "@effex/core/contracts";
 import type { ErrorRouteDefinition, EventModuleOptions, HandlerClass } from "../types/events.js";
+import type { ErrorMatch } from "../decorators/on-error.js";
 
 function definition(
   handler: HandlerClass,
   fallback: boolean,
   reader: MetadataReader,
 ): ErrorRouteDefinition {
-  const matcher = reader.get(eventMetadata.matcher, handler);
-  const key = reader.get(eventMetadata.event, handler);
-  const kind = reader.get(eventMetadata.errorMatch, handler);
-  if (!matcher && !key && !fallback) {
-    throw new TypeError(`${handler.name} must declare an @On or @OnError error matcher`);
+  const declared = reader.get(eventMetadata.errorMatch, handler) as ErrorMatch | undefined;
+  if (declared === undefined && !fallback) {
+    throw new TypeError(`${handler.name} must declare @OnError or be the default error handler`);
   }
-  if (matcher?.kind === "pattern") {
-    const pattern = matcher.pattern;
-    return {
-      handler,
-      matches: (input) => typeof input === "string" && matchPattern(pattern, input) !== undefined,
-      priority: fallback ? 3 : kind === "error" ? 2 : kind === "category" ? 1 : 0,
-      order: reader.get(eventMetadata.order, handler) ?? {},
-    };
-  }
-  const matches = matcher
-    ? matchesEvent(matcher)
-    : typeof key === "function"
-      ? (input: unknown) => input instanceof key
-      : key !== undefined
-        ? (input: unknown) => input === key
-        : () => true;
+  // Non-fallback handlers match in registration order; the default handler is
+  // the last resort and never preempts an earlier match.
   return {
     handler,
-    matches,
-    priority: fallback ? 3 : kind === "error" ? 2 : kind === "category" ? 1 : 0,
+    matches: declared?.matches ?? (() => true),
+    fallback: declared?.fallback ?? true,
     order: reader.get(eventMetadata.order, handler) ?? {},
   };
 }
-
-/** Derive the routing name for a reported failure; callers may add detail (e.g. http.400). */
 
 export function errorRoutes(
   options: readonly EventModuleOptions[],
@@ -83,13 +64,12 @@ export function errorRoutes(
         throw new Error(`${handler.name} is registered as an error handler by multiple modules`);
       }
       owners.set(handler, owner);
-      const route = definition(handler, option.defaultErrorHandler === handler, graph.metadata);
-      if (routes.has(handler) && routes.get(handler)?.priority !== route.priority) {
-        throw new Error(`Conflicting error handler registrations: ${handler.name}`);
-      }
-      routes.set(handler, route);
+      routes.set(
+        handler,
+        definition(handler, option.defaultErrorHandler === handler, graph.metadata),
+      );
     }
-    if ([...routes.values()].filter((route) => route.priority === 3).length > 1) {
+    if ([...routes.values()].filter((route) => route.fallback).length > 1) {
       throw new Error(`Multiple default error handlers for ${owner.name}`);
     }
     result.set(owner, routes);

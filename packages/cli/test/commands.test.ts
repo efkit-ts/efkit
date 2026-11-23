@@ -188,14 +188,14 @@ describe("@effex/cli", () => {
       }
     }
 
-    @OnError()
+    @OnError(Error)
     class RootErrors {
       handle(context: EventErrorContext) {
         reports.push(["root", context.step, context.input]);
       }
     }
 
-    @OnError()
+    @OnError(Error)
     class FeatureErrors {
       handle(context: EventErrorContext) {
         reports.push(["feature", context.step, context.input]);

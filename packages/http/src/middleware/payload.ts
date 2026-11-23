@@ -2,14 +2,14 @@ import { Middleware, OnStage } from "@effex/events";
 import { Effect } from "effect";
 import { preparePayload } from "../payload/payload-plan.js";
 import { httpPayloadPlan } from "../payload/payload-binding.js";
-import { HttpRouteLifecycle } from "../events/route-lifecycle.js";
+import { HttpRequestLifecycle } from "../events/request-lifecycle.js";
 import type { PayloadContext } from "../payload/payload-binding.js";
 import type { HttpEventContext } from "../types/context.js";
 import type { HttpPayloadOptions } from "../types/payload.js";
 
 @Middleware()
 export class HttpPayloadMiddleware {
-  @OnStage(HttpRouteLifecycle, "validate")
+  @OnStage(HttpRequestLifecycle, "validate")
   validate(context: HttpEventContext, options: HttpPayloadOptions) {
     const scoped: PayloadContext = context;
     const plan = scoped[httpPayloadPlan];

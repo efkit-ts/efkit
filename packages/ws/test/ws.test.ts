@@ -27,7 +27,7 @@ let validatedMessages = 0;
 const NormalizeEvent = Context.Service<(value: string) => string>("test/ws/normalize-event");
 const ObserveError = Context.Service<(context: EventErrorContext) => void>("test/ws/observe-error");
 
-@OnError()
+@OnError(Error)
 class SocketFailure {
   handle(context: EventErrorContext) {
     return Effect.map(ObserveError, (observe) => {
@@ -146,7 +146,8 @@ const failingCodec: WsCodec = {
 @Module()
 @UseWS({
   server: { url: "/echo" },
-  handlers: [SocketFailure],
+  handlers: [],
+  errorHandlers: [SocketFailure],
 })
 @UseWS({
   server: { url: "/json" },

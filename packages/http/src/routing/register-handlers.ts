@@ -3,7 +3,7 @@ import { HttpRouter, HttpServerRequest } from "effect/http";
 import { httpPayloadPlan } from "../payload/payload-binding.js";
 import { requireResponse } from "./require-response.js";
 import { nativeRoutes } from "./native-routes.js";
-import type { EventBus, EventKey, Route } from "@effex/events";
+import type { EventBus } from "@effex/events";
 import type { Class, LifecycleStore } from "@effex/core/contracts";
 import type { preparePayload } from "../payload/payload-plan.js";
 import type { RegisteredHttpRoute } from "../types/http.js";
@@ -24,12 +24,11 @@ export function registerHandlers(
   router: HttpRouter.HttpRouter,
   bus: EventBus,
   routes: readonly RegisteredHttpRoute[],
-  envelope: EventKey | Pick<Route, "before" | "after">,
   errors: RequestErrors | undefined,
   payloads: ReadonlyMap<Class, ReturnType<typeof preparePayload>>,
 ): Effect.Effect<readonly HttpNativeRoute[]> {
   return Effect.flatMap(
-    Effect.forEach(routes, (route) => prepareRoute(bus, route, envelope, errors, payloads)),
+    Effect.forEach(routes, (route) => prepareRoute(bus, route, errors, payloads)),
     (prepared) =>
       Effect.map(
         router.addAll(prepared.map((entry) => entry.routerRoute)) as Effect.Effect<void>,
@@ -46,7 +45,6 @@ interface PreparedRoute {
 function prepareRoute(
   bus: EventBus,
   route: RegisteredHttpRoute,
-  envelope: EventKey | Pick<Route, "before" | "after">,
   errors: RequestErrors | undefined,
   payloads: ReadonlyMap<Class, ReturnType<typeof preparePayload>>,
 ): Effect.Effect<PreparedRoute> {
@@ -55,7 +53,6 @@ function prepareRoute(
       route.event,
       { source: "http", module: route.owner },
       "owned",
-      envelope,
     );
     const payload = payloads.get(route.handler);
     const createContext = (request: Request) => (store: LifecycleStore) =>

@@ -12,7 +12,7 @@ export const eventMetadata = {
   event: createToken<EventKey>("events:handler"),
   matcher: createToken<EventMatcher>("events:matcher"),
   order: createToken<EventOrder>("events:order"),
-  errorMatch: createToken<"specific" | "category" | "error">("events:error-match"),
+  errorMatch: createToken<import("../decorators/on-error.js").ErrorMatch>("events:error-match"),
   methods:
     createToken<
       readonly ({ readonly name: string; readonly lifecycle: EventLifecycle } & EventOrder)[]

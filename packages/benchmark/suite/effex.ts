@@ -5,7 +5,7 @@ import { CurrentLifecycleContext } from "@effex/core/runtime";
 import { MessageLifecycle, Middleware, OnStage, UseMiddleware } from "@effex/events";
 import { GrpcLifecycle, GrpcServer, Unary as OnRpc, UseGrpc, defineMessage } from "@effex/grpc";
 import { Payload as RpcPayload, Response } from "@effex/schema/grpc";
-import { HttpRouteLifecycle as RouteLifecycle, Post, UseHttp } from "@effex/http";
+import { HttpRequestLifecycle as RouteLifecycle, Post, UseHttp } from "@effex/http";
 import { Payload } from "@effex/schema/http";
 import { layer as uws } from "@effex/http-uws";
 import { UseMessaging } from "@effex/messaging";

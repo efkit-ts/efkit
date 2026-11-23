@@ -6,7 +6,6 @@ import { eventName } from "../events/event-name.js";
 import { matchesEvent } from "../events/matches-event.js";
 import { ordered } from "../events/ordered.js";
 import { patternGroup } from "../events/pattern-group.js";
-import { errorEventName } from "../events/error-routes.js";
 import type { EventPattern } from "../events/event-pattern.js";
 import type { LifecycleExecution, LifecycleStore, ModuleClass } from "@effex/core/contracts";
 import type {
@@ -84,10 +83,9 @@ interface ErrorPlans {
   readonly routes: ReadonlyMap<
     ModuleClass,
     readonly {
-      readonly name: string;
       readonly handler: EventHandler<unknown>;
       readonly matches: EventPredicate;
-      readonly priority: number;
+      readonly fallback: boolean;
       readonly order?: EventOrder;
     }[]
   >;
@@ -384,12 +382,13 @@ export class EventBus {
     );
     this.#all = prepareGroup(allMatchers);
     for (const [owner, routes] of errors?.routes ?? []) {
-      const tiers = new Map<number, Candidate[]>();
-      for (const { name, handler, priority, matches, order } of routes) {
+      // First registered match wins; a trailing fallback only runs when
+      // nothing matched. No namespace, no priority tiers.
+      const ordered = routes.map(({ handler, matches, fallback, order }) => {
         const action = this.#bind(handler.constructor, {
-          name,
+          name: handler.constructor.name,
           execute: runner.compile({
-            name: `error:${name}`,
+            name: `error:${handler.constructor.name}`,
             stages: [
               {
                 name: "handle",
@@ -399,26 +398,25 @@ export class EventBus {
             ],
           }),
         });
-        const tier = tiers.get(priority) ?? [];
-        tier.push({
-          matches,
+        const prepared: Prepared = {
           action,
-          ...order,
-          prepared: { action, declared: handler.constructor, child: () => undefined },
-        });
-        tiers.set(priority, tier);
-      }
-      const tiersInOrder = [...tiers.entries()]
-        .sort(([a], [b]) => a - b)
-        .map(([, entries]) => prepareGroup(entries));
+          declared: handler.constructor,
+          child: () => undefined,
+        };
+        return { matches, fallback, order, prepared, action };
+      });
       this.#errorGroups.set(owner, (input) => {
-        for (const tier of tiersInOrder) {
-          const selected = tier(input);
-          if (selected) {
-            return selected;
+        let lastResort: Prepared | undefined;
+        for (const entry of ordered) {
+          if (!entry.matches(input)) {
+            continue;
           }
+          if (!entry.fallback) {
+            return entry.prepared;
+          }
+          lastResort ??= entry.prepared;
         }
-        return undefined;
+        return lastResort;
       });
     }
     for (const group of groups) {
@@ -482,9 +480,8 @@ export class EventBus {
         return Effect.void;
       }
       const input = Cause.squash(cause);
-      const routeName = options.errorName ?? errorEventName(input);
       return Effect.flatMap(
-        Effect.sync(() => select(routeName) ?? select("error")),
+        Effect.sync(() => select(input)),
         (prepared) =>
           prepared
             ? prepared.action(

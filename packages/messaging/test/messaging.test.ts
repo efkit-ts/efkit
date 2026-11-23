@@ -656,14 +656,14 @@ describe("messaging modules", () => {
     class DecodeFailure extends Error {}
     const decodeFailure = new DecodeFailure("decode failed");
     const secondary = new Error("report failed");
-    @OnError("DecodeFailure")
+    @OnError(DecodeFailure)
     class ReportDecode {
       handle(context: EventErrorContext) {
         reports.push(context);
         throw secondary;
       }
     }
-    @OnError()
+    @OnError(Error)
     class ReportDispatch {
       handle(context: EventErrorContext) {
         reports.push(context);
@@ -687,8 +687,9 @@ describe("messaging modules", () => {
     @UseMessaging({
       adapter: Adapter,
       client: Client,
-      handlers: [Handler, ReportDispatch],
-      errorHandlers: [ReportDecode],
+      // First registered match wins: the specific decode class precedes the
+      // broad Error handler.
+      handlers: [Handler, ReportDecode, ReportDispatch],
       codec: {
         encode: (value) => String(value),
         decode: (value) => {

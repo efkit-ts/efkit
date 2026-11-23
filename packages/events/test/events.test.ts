@@ -42,7 +42,7 @@ describe("event execution", () => {
         throw "another failure";
       }
     }
-    @OnError("OrderFailure")
+    @OnError(OrderFailure)
     class Report {
       async handle(context: EventErrorContext) {
         expect(context.input).toBe(failure);
@@ -91,13 +91,13 @@ describe("event execution", () => {
         throw new Specific();
       }
     }
-    @OnError()
+    @OnError(Error)
     class ErrorOnly {
       handle() {
         seen.push("error");
       }
     }
-    @OnError("Specific")
+    @OnError(Specific)
     class SpecificOnly {
       handle() {
         seen.push("specific");
@@ -108,7 +108,7 @@ describe("event execution", () => {
         seen.push("default");
       }
     }
-    @OnError()
+    @OnError(Error)
     class Sibling {
       handle() {
         seen.push("sibling");
@@ -116,8 +116,8 @@ describe("event execution", () => {
     }
     @Module()
     @UseModule(EventModule, {
-      handlers: [Order, ErrorOnly],
-      errorHandlers: [SpecificOnly],
+      // First registered match wins: SpecificOnly precedes the catch-all.
+      handlers: [Order, SpecificOnly, ErrorOnly],
       defaultErrorHandler: Default,
     })
     class Owner {}
@@ -135,10 +135,10 @@ describe("event execution", () => {
       await Effect.runPromise(
         bus.dispatchError(Cause.fail("text failure"), { ...options, module: Other }),
       );
-      // Name-based routing: `error:Specific` beats the bare `error` handler;
-      // non-Errors land on the root `error` handler too, and the sibling
-      // module's own handler takes its failures.
-      expect(seen).toEqual(["specific", "error", "error", "sibling"]);
+      // Class-based routing: `OnError(Specific)` beats `OnError(Error)`;
+      // non-Error failures match no class handler and fall to the module's
+      // default (nothing on the sibling, which has none).
+      expect(seen).toEqual(["specific", "error", "default"]);
       await expect(bus.dispatch("Specific")).rejects.toThrow("No handler registered");
     } finally {
       await app.shutdown();
@@ -328,39 +328,43 @@ describe("event execution", () => {
     }
   });
 
-  it("routes error reports by error code before name", async () => {
+  it("routes error reports to the first registered class match", async () => {
     const seen: string[] = [];
     class Coded extends Error {
       constructor(readonly code: string) {
         super("coded failure");
       }
     }
-    @OnError("AUTH_EXPIRED")
-    class ByCode {
-      handle() {
-        seen.push("code");
+    class AuthExpired extends Coded {
+      constructor() {
+        super("AUTH_EXPIRED");
       }
     }
-    @OnError("Coded")
-    class ByName {
+    @OnError(AuthExpired)
+    class BySubclass {
       handle() {
-        seen.push("name");
+        seen.push("subclass");
+      }
+    }
+    @OnError(Coded)
+    class ByBase {
+      handle() {
+        seen.push("base");
       }
     }
     @Module()
-    @UseModule(EventModule, { handlers: [], errorHandlers: [ByCode, ByName] })
+    @UseModule(EventModule, { handlers: [], errorHandlers: [BySubclass, ByBase] })
     class Root {}
     const app = await bootstrap(Root);
     try {
       const bus = app.get(EventBus);
       const report = (error: unknown) =>
         bus.dispatchError(Cause.fail(error), { module: Root, source: "test", step: "handle" });
-      await Effect.runPromise(report(new Coded("AUTH_EXPIRED")));
-      // Without a code the same failure falls back to its error name.
-      const uncoded = new Coded("ignored-code");
-      Object.defineProperty(uncoded, "code", { value: undefined });
-      await Effect.runPromise(report(uncoded));
-      expect(seen).toEqual(["code", "name"]);
+      await Effect.runPromise(report(new AuthExpired()));
+      await Effect.runPromise(report(new Coded("other")));
+      // First registered match wins; the subclass match never preempts the
+      // earlier registration when only the base class matches.
+      expect(seen).toEqual(["subclass", "base"]);
     } finally {
       await app.shutdown();
     }

@@ -1,11 +1,43 @@
-import { OnError } from "@effex/events";
+import { eventMetadata } from "@effex/events";
+import { HttpClientError, HttpServerError } from "effect/http";
+import { SetMetadata } from "@effex/core/extension";
+import type { HandlerClass } from "@effex/events";
+import { serverStatus } from "./server-status.js";
 
-export function OnHttpError(status?: number) {
-  if (status === undefined) {
-    return OnError("http.{status}");
+function isHttpFailure(input: unknown): boolean {
+  return (
+    HttpServerError.isHttpServerError(input) ||
+    input instanceof HttpServerError.ServeError ||
+    HttpClientError.isHttpClientError(input)
+  );
+}
+
+function httpStatus(input: unknown): number | undefined {
+  if (input instanceof HttpServerError.ServeError) {
+    return 503;
   }
-  if (!Number.isInteger(status) || status < 100 || status > 599) {
+  if (HttpServerError.isHttpServerError(input)) {
+    return serverStatus(input);
+  }
+  if (HttpClientError.isHttpClientError(input)) {
+    return input.response?.status;
+  }
+  return undefined;
+}
+
+/**
+ * Declare an HTTP error handler. `OnHttpError(status)` matches protocol
+ * failures carrying that status (server or upstream); `OnHttpError()`
+ * matches any HTTP protocol failure. Registration order decides among
+ * handlers.
+ */
+export function OnHttpError(status?: number): (target: HandlerClass) => void {
+  if (status !== undefined && (!Number.isInteger(status) || status < 100 || status > 599)) {
     throw new TypeError("OnHttpError requires an HTTP status code");
   }
-  return OnError(`http.${status}`, "specific");
+  return SetMetadata(eventMetadata.errorMatch, {
+    matches: (input: unknown) =>
+      status === undefined ? isHttpFailure(input) : httpStatus(input) === status,
+    fallback: false,
+  });
 }

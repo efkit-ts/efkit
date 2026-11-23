@@ -1,7 +1,6 @@
 import { CurrentLifecycle } from "@effex/core";
 import { Cause, Context, Effect } from "effect";
 import { HttpMiddleware, HttpServerRequest, HttpServerResponse } from "effect/http";
-import { httpErrorName } from "../decorators/http-error-name.js";
 import type { EventBus } from "@effex/events";
 import type { ModuleClass } from "@effex/core/contracts";
 
@@ -29,7 +28,6 @@ export class RequestErrors {
       source: "http",
       module,
       step,
-      errorName: httpErrorName(Cause.squash(cause)),
     });
   }
 

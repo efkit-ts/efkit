@@ -1,12 +1,12 @@
 import { Effect, Schema } from "effect";
 import { HttpServerResponse } from "effect/http";
 import { Middleware, OnStage } from "@effex/events";
-import { HttpRouteLifecycle } from "@effex/http";
+import { HttpRequestLifecycle } from "@effex/http";
 import type { HttpEventContext } from "@effex/http";
 
 @Middleware()
 export class HttpResponseSerializationMiddleware {
-  @OnStage(HttpRouteLifecycle, "result")
+  @OnStage(HttpRequestLifecycle, "result")
   serialize(
     context: HttpEventContext,
     options: { readonly status: number; readonly model: Schema.Constraint },

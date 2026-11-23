@@ -63,7 +63,6 @@ export interface ErrorDispatchOptions extends EventDispatchOptions {
   readonly source: string;
   readonly step: string;
   /** Routing name for the reported failure (e.g. "error:http.400"); defaults by error identity. */
-  readonly errorName?: string | undefined;
 }
 
 export interface ErrorHandlerOptions {
@@ -145,6 +144,7 @@ export interface RouteDefinition {
 export interface ErrorRouteDefinition {
   readonly handler: HandlerClass;
   readonly matches: EventPredicate;
-  readonly priority: number;
+  /** Last-resort handler: runs only when no earlier match did. */
+  readonly fallback: boolean;
   readonly order: EventOrder;
 }

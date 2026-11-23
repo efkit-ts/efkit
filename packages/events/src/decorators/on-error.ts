@@ -1,32 +1,41 @@
-import { On } from "./on.js";
 import { eventMetadata } from "../metadata/metadata-keys.js";
-import { SetMetadata, applyDecorators } from "@effex/core/extension";
+import { SetMetadata } from "@effex/core/extension";
 import type { HandlerClass } from "../types/events.js";
 
-/** Default error handler: matches every reported failure. */
-export function OnError(kind?: "category" | "specific"): (target: HandlerClass) => void;
-export function OnError(
-  name: string,
-  kind?: "category" | "specific",
-): (target: HandlerClass) => void;
 /**
- * Error handlers are ordinary string-routed events in the `error:` namespace.
- * The reporter derives the failed event's error name (`error`, `error:http.400`);
- * `@On("error:http.{status}")` patterns work like any other declaration.
+ * Error matcher metadata: a plain predicate over the reported failure plus
+ * whether the handler is a last-resort fallback. Matching is first-registered
+ * wins within the owning module; a `defaultErrorHandler` runs only when
+ * nothing matched.
+ */
+export interface ErrorMatch {
+  matches: (input: unknown) => boolean;
+  fallback: boolean;
+}
+
+/** Effect failures are values: tagged objects carry `_tag` as their identity. */
+function isTagged(input: unknown): input is { readonly _tag: string } {
+  return (
+    input !== null &&
+    typeof input === "object" &&
+    typeof (input as { readonly _tag?: unknown })._tag === "string"
+  );
+}
+
+/**
+ * Declare an error handler for one error class: `OnError(SomeError)` matches
+ * `input instanceof SomeError` and failures tagged with the class name
+ * (`_tag === "SomeError"` — Effect's identity for `Data.TaggedError` and
+ * plain tagged failures). No namespace, no priority tiers — registration
+ * order decides, and the module's `defaultErrorHandler` is the only
+ * fallback.
  */
 export function OnError(
-  name?: string,
-  kind: "category" | "specific" = "category",
+  match: abstract new (...args: never[]) => Error,
 ): (target: HandlerClass) => void {
-  const eventName =
-    typeof name === "string" && name !== "category" && name !== "specific"
-      ? `error:${name}`
-      : "error";
-  const matchKind =
-    typeof name === "string" && name !== "category" && name !== "specific"
-      ? kind
-      : name === "specific"
-        ? "specific"
-        : "category";
-  return applyDecorators(On(eventName), SetMetadata(eventMetadata.errorMatch, matchKind));
+  return SetMetadata(eventMetadata.errorMatch, {
+    matches: (input: unknown) =>
+      input instanceof match || (isTagged(input) && input._tag === match.name),
+    fallback: false,
+  } satisfies ErrorMatch);
 }
