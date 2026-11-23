@@ -135,6 +135,7 @@ renames that were dropped.
       and `prepend` keeps registration-order semantics.
       (Delivered 2026-11-23: two-tier `prepareGroup` with priority tiers and
       bootstrap ambiguity checks between overlapping patterns.)
+
 - [x] Extract parameter values once at selection and expose them as a frozen
       `context.params` object on the event context; hooks must never re-parse
       the event key. Named `{name}` segments capture one segment each:
