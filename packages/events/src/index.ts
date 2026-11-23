@@ -5,7 +5,6 @@ export { MessageLifecycle } from "./events/message-lifecycle.js";
 export { On } from "./decorators/on.js";
 export { eventMetadata } from "./metadata/metadata-keys.js";
 export { eventName } from "./events/event-name.js";
-export { declareTransportEvent } from "./decorators/declare-transport-event.js";
 export { eventRoutingKey } from "./events/event-routing-key.js";
 export { OnError } from "./decorators/on-error.js";
 export { OnStage } from "./decorators/on-stage.js";

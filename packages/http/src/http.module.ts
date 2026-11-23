@@ -105,14 +105,14 @@ export class HttpModule implements ModuleLifecycle {
       }
     }
     const registrar = registrars[0];
+    // Plumbing handlers are class-keyed: the handler class itself is the
+    // request envelope's event key (no public declaration, no symbol seam).
     const requestHandler =
       graph.metadata.get(httpRequestHandler, graph.root) ??
       (EventModule.getHandlers(graph).includes(HttpRequestHandler)
         ? HttpRequestHandler
         : undefined);
-    const requestEvent = requestHandler
-      ? EventModule.getEvent(requestHandler, graph.metadata)
-      : undefined;
+    const requestEvent = requestHandler;
     const parserPlan = parserPlans(graph, HttpModule, routes, (handler) => payloads.get(handler));
     const features = httpFeatures(options);
     const owners = new Map(

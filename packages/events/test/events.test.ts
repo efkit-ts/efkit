@@ -1,4 +1,4 @@
-import { Middleware, declareTransportEvent } from "../src/index.js";
+import { Middleware } from "../src/index.js";
 import { Module } from "@effex/core";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { Cause, Clock, Context, Effect, Exit, Logger, Tracer } from "effect";
@@ -596,7 +596,6 @@ describe("event execution", () => {
 
   it("shares extended contexts across middleware and isolates concurrent context dispatches", async () => {
     const Lifecycle = { before: ["before"], after: ["after"] } as const satisfies EventLifecycle;
-    const key = Symbol("custom-context");
     const Identity = Symbol("request-identity");
     interface CustomContext extends EventContext {
       readonly label: string;
@@ -615,7 +614,7 @@ describe("event execution", () => {
         context.result = `${String(context.result)}!`;
       }
     }
-    @declareTransportEvent(key)
+    // Transport plumbing: no public declaration — the handler class is the key.
     @UseMiddleware(Observe)
     class Handler implements EventHandler<CustomContext> {
       handle(context: CustomContext) {
@@ -639,7 +638,7 @@ describe("event execution", () => {
         Effect.all(
           ["first", "second"].map((label) =>
             bus.dispatchContextEffect<CustomContext>(
-              key,
+              Handler,
               (store) => ({
                 input: {},
                 store,
@@ -661,7 +660,7 @@ describe("event execution", () => {
       expect(contexts.get("first")?.metadata.invocationId).not.toBe(
         contexts.get("second")?.metadata.invocationId,
       );
-      expect(contexts.get("first")?.metadata.eventName).toBe("custom-context");
+      expect(contexts.get("first")?.metadata.eventName).toBe("Handler");
       expect(contexts.get("first")?.metadata.source).toBeUndefined();
       expect(contexts.get("first")?.metadata.correlationId).toBe("shared-workflow");
       expect(contexts.get("second")?.metadata.correlationId).toBe("shared-workflow");
@@ -1553,22 +1552,6 @@ describe("event execution", () => {
 
   it("rejects invalid handler and lifecycle compositions at bootstrap", async () => {
     const UnknownLifecycle = { before: ["unknown"], after: [] } as const satisfies EventLifecycle;
-    const shared = Symbol("Query");
-    @Module()
-    @Middleware()
-    @declareTransportEvent(shared)
-    class First {
-      handle() {}
-    }
-    @Module()
-    @Middleware()
-    @declareTransportEvent(shared)
-    class Second {
-      handle() {}
-    }
-    class Undeclared {
-      handle() {}
-    }
     @Middleware()
     class Unknown {
       @OnStage(UnknownLifecycle, "unknown")
@@ -1587,8 +1570,6 @@ describe("event execution", () => {
       handle() {}
     }
     const cases: [EventModuleOptions, string][] = [
-      [{ handlers: [First, Second] }, "Multiple handlers"],
-      [{ handlers: [Undeclared] }, "missing @On"],
       [{ handlers: [WithUnknown] }, "Unknown middleware stage"],
       [{ handlers: [WithNoStage] }, "has no @OnStage methods"],
       [{ lifecycle: { before: ["stage"], after: ["stage"] } }, "unique"],

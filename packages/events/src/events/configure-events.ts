@@ -301,11 +301,12 @@ function routeDescriptors(
     }
   }
   for (const [handler, owner] of handlers) {
-    const event = metadata.get(eventMetadata.event, handler);
+    const declared = metadata.get(eventMetadata.event, handler);
     const matcher = metadata.get(eventMetadata.matcher, handler);
-    if (!event) {
-      throw new Error(`${handler.name} is missing @On`);
-    }
+    // Handlers without a public @On declaration are transport-owned lifecycle
+    // plumbing (request/invocation envelopes): the handler class itself is
+    // their key and they are never group-selected.
+    const event = declared ?? handler;
     if (registered.has(event)) {
       throw new Error(`Multiple handlers for ${eventName(event)}`);
     }
@@ -357,9 +358,6 @@ function routeDescriptors(
         handler,
         owner,
         order: metadata.get(eventMetadata.order, handler) ?? {},
-        ...(metadata.get(eventMetadata.order, handler)?.defer === true && {
-          deferred: true as const,
-        }),
         before: combineStages(
           lifecycle.before,
           ...groups.map((group) =>
@@ -409,9 +407,6 @@ function routeDescriptors(
       handler,
       owner,
       order: metadata.get(eventMetadata.order, handler) ?? {},
-      ...(metadata.get(eventMetadata.order, handler)?.defer === true && {
-        deferred: true as const,
-      }),
       before: combineStages(
         lifecycle.before,
         globalPlan.before,
@@ -496,7 +491,6 @@ function buildEventBus(
           owner: descriptor.owner,
           before: descriptor.before.map(stageFor),
           after: descriptor.after.map(stageFor),
-          ...(descriptor.deferred && { deferCompilation: true as const }),
         },
       ]),
     ),

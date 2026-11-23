@@ -15,8 +15,6 @@ export type EventPredicate = (value: unknown) => boolean;
 export interface EventOrder {
   readonly prepend?: boolean;
   readonly priority?: number;
-  /** Defer lifecycle compilation until first dispatch (route-shaped events). */
-  readonly defer?: true;
 }
 
 export type EventMatcher =
@@ -124,8 +122,6 @@ export interface Route<C extends EventContext<unknown> = EventContext<unknown>> 
   readonly owner?: ModuleClass;
   readonly before: readonly LifecycleStage<C>[];
   readonly after: readonly LifecycleStage<C>[];
-  /** Capabilities can prepare an enveloped plan instead of using the standalone route. */
-  readonly deferCompilation?: true;
 }
 
 export interface StageMethod extends EventOrder {
@@ -142,7 +138,6 @@ export interface RouteDefinition {
   readonly handler: HandlerClass;
   readonly owner: ModuleClass;
   readonly order?: EventOrder;
-  readonly deferred?: true;
   readonly before: readonly { readonly name: string; readonly methods: readonly StageMethod[] }[];
   readonly after: readonly { readonly name: string; readonly methods: readonly StageMethod[] }[];
 }

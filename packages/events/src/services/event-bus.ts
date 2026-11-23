@@ -333,10 +333,15 @@ export class EventBus {
     this.routes = new Map(
       [...this.#definitions].map(([event, route]) => {
         const name = eventName(event);
-        let execute = route.deferCompilation ? undefined : this.#compileRoute(name, route);
+        // Compilation is uniformly lazy and memoized on first dispatch:
+        // startup never pays for events that never run.
+        let execute: ((context: never) => Effect.Effect<unknown, unknown, unknown>) | undefined;
         const action = this.#bind(event, {
           name,
-          execute: execute ?? ((context) => (execute ??= this.#compileRoute(name, route))(context)),
+          execute: ((context: never) =>
+            (execute ??= this.#compileRoute(name, route))(context)) as LifecycleExecution<
+            EventContext<unknown>
+          >,
         });
         if (route.owner) {
           this.#owners.set(action, route.owner);

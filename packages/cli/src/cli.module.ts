@@ -12,10 +12,9 @@ export class CliModule {
   static configure(_options: readonly UseCliOptions[], graph: ModuleGraph): ModuleContribution {
     const bindings = commandBindings(graph, CliModule);
     const root = graph.root;
-    const invocation = graph.metadata.get(declarations.invocation, root) ?? CliInvocationHandler;
-    const event = EventModule.getHandlers(graph).includes(invocation)
-      ? EventModule.getEvent(invocation, graph.metadata)
-      : undefined;
+    // Plumbing handlers are class-keyed: the class itself is the invocation
+    // envelope's event key (no public declaration, no symbol seam).
+    const event = graph.metadata.get(declarations.invocation, root) ?? CliInvocationHandler;
     return {
       executions: [
         { inject: [EventBus], execute: (bus: EventBus) => runCommands(bus, bindings, root, event) },

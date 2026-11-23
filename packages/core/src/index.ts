@@ -7,6 +7,7 @@ export { invoke } from "./runtime/invoke.js";
 export type { InvocationResult } from "./types/invocation.js";
 export { DIContainer } from "./contracts/abstracts/di-container.js";
 export { MetadataRegistry } from "./services/metadata-registry.js";
+export { documentation } from "./metadata/documentation.js";
 export { createModuleRuntime } from "./runtime/create-module-runtime.js";
 export { createModuleRuntime as createModuleCoordinator } from "./runtime/create-module-runtime.js";
 export { moduleLayer } from "./runtime/module-layer.js";

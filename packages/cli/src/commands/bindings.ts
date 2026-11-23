@@ -1,5 +1,6 @@
 import { EventModule, eventName } from "@effex/events";
 import { declarations } from "../metadata/declarations.js";
+import { documentation } from "@effex/core";
 import type { ModuleClass, ModuleGraph } from "@effex/core/contracts";
 import type { HandlerClass } from "@effex/events";
 import type { CommandBinding } from "../types/binding.js";
@@ -31,7 +32,7 @@ export function commandBindings(
         throw new Error(`Multiple CLI handlers for ${name}`);
       }
       const flags = graph.metadata.get(declarations.payload, handler) ?? {};
-      const doc = graph.metadata.get(declarations.doc, handler);
+      const doc = graph.metadata.get(documentation.operation, handler)?.summary;
       bindings.set(name, {
         model: { command: name, ...(doc !== undefined && { doc }) },
         event: declared as symbol,
