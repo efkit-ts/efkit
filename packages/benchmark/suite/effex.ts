@@ -6,7 +6,7 @@ import { MessageLifecycle, Middleware, OnStage, UseMiddleware } from "@effex/eve
 import {
   GrpcLifecycle,
   GrpcServer,
-  On as OnRpc,
+  Unary as OnRpc,
   Payload as RpcPayload,
   Response,
   UseGrpc,

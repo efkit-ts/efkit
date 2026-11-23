@@ -361,12 +361,11 @@ export class EventBus {
         const candidate: Candidate = {
           ...order,
           action: prepared.action,
+          // Transport-seam identities (symbol keys) match by identity alone;
+          // routed declarations always carry a text or pattern matcher.
           matches: matcher
             ? matchesEvent(matcher)
-            : (value) =>
-                typeof event === "symbol"
-                  ? value === event
-                  : typeof value === "object" && value !== null && value.constructor === event,
+            : (value) => typeof event === "symbol" && value === event,
           ...(matcher?.kind === "text" ? { text: matcher.text } : {}),
           ...(matcher?.kind === "pattern" ? { pattern: matcher.pattern } : {}),
           ...(matcher ? {} : { event }),

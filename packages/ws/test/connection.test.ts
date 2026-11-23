@@ -154,7 +154,7 @@ it.each(["none", "inner", "outer"] as const)(
                 decode(frame) {
                   expect(frame).toBe("raw");
                   calls.push("decode");
-                  return "decoded";
+                  return { eventName: "decoded" };
                 },
                 encode(value) {
                   expect(value).toBe("logical!");

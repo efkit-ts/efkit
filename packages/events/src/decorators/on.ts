@@ -5,11 +5,15 @@ import { isPattern } from "../events/is-pattern.js";
 import { parseEventPattern } from "../events/parse-event-pattern.js";
 import type { EventKey, EventOrder, HandlerClass } from "../types/events.js";
 
+/** Namespaces are plain identifiers: `chat:room.join`, never `{ns}:x` or `chat.*:x`. */
+const namespacePattern = /^[A-Za-z][A-Za-z0-9_-]*$/;
+
 /**
  * The public event declaration is one string: an exact event name, or a
- * pattern when any segment carries `{name}` or `*`. Identity is
- * `${namespace}:${event}` (HTTP `get:/users/{user_id}`, CLI `command:<name>`,
- * gRPC `${package}:${service}.${rpc}`, errors `error:<name>`).
+ * pattern when the event part carries `{name}` or `*`. Identity is
+ * `${namespace}:${event}` (HTTP `get:/users/{user_id}`, CLI `cmd:<name>`,
+ * gRPC `${package}:${service}.${rpc}`, errors `error:{code}` with name
+ * fallback). Patterns live only in the event part, never the namespace.
  */
 export type EventDeclaration = string;
 
@@ -17,6 +21,13 @@ export function On(event: EventDeclaration, options: EventOrder = {}) {
   const order = registrationOrder(options);
   if (typeof event !== "string" || event === "") {
     throw new TypeError("@On expects a non-empty event name string");
+  }
+  const separator = event.indexOf(":");
+  if (separator !== -1) {
+    const namespace = event.slice(0, separator);
+    if (!namespacePattern.test(namespace)) {
+      throw new TypeError(`Invalid event namespace in ${event}`);
+    }
   }
   const pattern = isPattern(event) ? parseEventPattern(event) : undefined;
   const matcher = pattern

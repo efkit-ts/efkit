@@ -289,6 +289,83 @@ describe("event execution", () => {
     }
   });
 
+  it("matches trie patterns with specificity precedence and rejects pattern namespaces", async () => {
+    const seen: string[] = [];
+    @On("orders.{region}.created")
+    class Regional {
+      handle(context: EventContext) {
+        seen.push(`regional:${JSON.stringify(context.params)}`);
+      }
+    }
+    @On("orders.*.created")
+    class AnyRegion {
+      handle() {
+        seen.push("any");
+      }
+    }
+    @On("orders.eu.*")
+    class EuEvent {
+      handle() {
+        seen.push("eu");
+      }
+    }
+    @Module()
+    @UseModule(EventModule, { handlers: [Regional, AnyRegion, EuEvent] })
+    class Root {}
+    const app = await bootstrap(Root);
+    try {
+      const bus = app.get(EventBus);
+      await bus.dispatch("orders.eu.created");
+      await bus.dispatch("orders.us.created");
+      await bus.dispatch("orders.eu.deleted");
+      // Router precedence at the first differing position: the static `eu`
+      // edge beats `{region}` even though both patterns carry two statics.
+      expect(seen).toEqual(["eu", 'regional:{"region":"us"}', "eu"]);
+      expect(() => On("chat.*:room" as never)).toThrow("Invalid event namespace");
+      expect(() => On("{ns}:event" as never)).toThrow("Invalid event namespace");
+    } finally {
+      await app.shutdown();
+    }
+  });
+
+  it("routes error reports by error code before name", async () => {
+    const seen: string[] = [];
+    class Coded extends Error {
+      constructor(readonly code: string) {
+        super("coded failure");
+      }
+    }
+    @OnError("AUTH_EXPIRED")
+    class ByCode {
+      handle() {
+        seen.push("code");
+      }
+    }
+    @OnError("Coded")
+    class ByName {
+      handle() {
+        seen.push("name");
+      }
+    }
+    @Module()
+    @UseModule(EventModule, { handlers: [], errorHandlers: [ByCode, ByName] })
+    class Root {}
+    const app = await bootstrap(Root);
+    try {
+      const bus = app.get(EventBus);
+      const report = (error: unknown) =>
+        bus.dispatchError(Cause.fail(error), { module: Root, source: "test", step: "handle" });
+      await Effect.runPromise(report(new Coded("AUTH_EXPIRED")));
+      // Without a code the same failure falls back to its error name.
+      const uncoded = new Coded("ignored-code");
+      Object.defineProperty(uncoded, "code", { value: undefined });
+      await Effect.runPromise(report(uncoded));
+      expect(seen).toEqual(["code", "name"]);
+    } finally {
+      await app.shutdown();
+    }
+  });
+
   it("rejects overlapping literal declarations while unmatched inputs stay failures", async () => {
     @On("ping")
     class First {

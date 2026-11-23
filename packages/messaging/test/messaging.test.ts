@@ -209,15 +209,19 @@ describe("messaging modules", () => {
           adapter.publish = () => {
             throw new Error("Adapter method was resolved again");
           };
-          const publication = app.get(Client).publish({ destination: "orders", payload: "ready" });
+          const publication = app
+            .get(Client)
+            .publish({ destination: "orders", payload: { eventName: "ready" } });
           expect(seen).toEqual([]);
           yield* publication;
           if (!adapter.dispatch) {
             throw new Error("Missing consumer");
           }
-          yield* adapter.dispatch(record('"ready"'));
+          yield* adapter.dispatch(record('{"eventName":"ready"}'));
           expect(seen).toEqual(["live", "live"]);
-          expect(adapter.publications).toEqual([{ destination: "orders", value: '"ready"' }]);
+          expect(adapter.publications).toEqual([
+            { destination: "orders", value: '{"eventName":"ready"}' },
+          ]);
           expect(handled).toBe(1);
         }),
       ),
@@ -517,8 +521,9 @@ describe("messaging modules", () => {
       client: Client,
       handlers: [Handler],
       codec: {
-        encode: (value) => String(value),
-        decode: (value) => new TextDecoder().decode(value ?? undefined),
+        encode: (value) => JSON.stringify(value),
+        decode: (value) =>
+          JSON.parse(new TextDecoder().decode(value ?? undefined)) as { eventName: string },
       },
     })
     class Root {
@@ -535,7 +540,7 @@ describe("messaging modules", () => {
             throw new Error("Missing consumer");
           }
           const dispatched = yield* Deferred.make<void, unknown>();
-          yield* adapter.dispatch(record("ready")).pipe(
+          yield* adapter.dispatch(record('{"eventName":"ready"}')).pipe(
             Effect.tap(() => Deferred.succeed(dispatched, undefined)),
             Effect.forkScoped,
           );
@@ -617,7 +622,7 @@ describe("messaging modules", () => {
             throw new Error("Missing consumer");
           }
           const deliver = () =>
-            adapter.dispatch!(record('"work"')).pipe(
+            adapter.dispatch!(record('{"eventName":"work"}')).pipe(
               Effect.tap(() =>
                 Effect.sync(() => {
                   acknowledgements++;
@@ -667,12 +672,12 @@ describe("messaging modules", () => {
     }
     @On("{value}")
     class Handler {
-      handle(context: MessagingEventContext) {
+      handle(context: MessagingEventContext<{ eventName: string }>) {
         attempts++;
-        if (context.input === "stop") {
+        if (context.input.eventName === "stop") {
           return Effect.interrupt;
         }
-        if (context.input === "fail") {
+        if (context.input.eventName === "fail") {
           throw failure;
         }
       }
@@ -689,10 +694,15 @@ describe("messaging modules", () => {
         decode: (value) => {
           decodes++;
           const text = new TextDecoder().decode(value ?? undefined);
-          if (text === "bad") {
+          const decoded: unknown = JSON.parse(text);
+          if (typeof decoded !== "object" || decoded === null) {
             throw decodeFailure;
           }
-          return text;
+          const name = (decoded as { eventName?: unknown }).eventName;
+          if (name !== "ok" && name !== "fail" && name !== "stop") {
+            throw decodeFailure;
+          }
+          return decoded;
         },
       },
     })
@@ -707,11 +717,11 @@ describe("messaging modules", () => {
           if (!adapter.dispatch) {
             throw new Error("Missing consumer");
           }
-          yield* adapter.dispatch(record("ok"));
+          yield* adapter.dispatch(record('{"eventName":"ok"}'));
           expect(attempts).toBe(1);
           expect(decodes).toBe(1);
           expect(reports).toEqual([]);
-          const invalid = yield* Effect.exit(adapter.dispatch(record("bad")));
+          const invalid = yield* Effect.exit(adapter.dispatch(record('{"eventName":"bad"}')));
           if (!Exit.isFailure(invalid)) {
             throw new Error("Expected failed delivery");
           }
@@ -720,10 +730,12 @@ describe("messaging modules", () => {
           ).toEqual([decodeFailure, secondary]);
           expect(decodes).toBe(2);
           expect(attempts).toBe(1);
-          expect(yield* Effect.flip(adapter.dispatch(record("fail")))).toBe(failure);
+          expect(yield* Effect.flip(adapter.dispatch(record('{"eventName":"fail"}')))).toBe(
+            failure,
+          );
           expect(attempts).toBe(2);
           expect(decodes).toBe(3);
-          const interrupted = yield* Effect.exit(adapter.dispatch(record("stop")));
+          const interrupted = yield* Effect.exit(adapter.dispatch(record('{"eventName":"stop"}')));
           expect(Exit.isFailure(interrupted) && Cause.hasInterruptsOnly(interrupted.cause)).toBe(
             true,
           );

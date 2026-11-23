@@ -82,7 +82,7 @@ const message: EachMessagePayload = {
   partition: 2,
   message: {
     key: Buffer.from("key"),
-    value: Buffer.from("value"),
+    value: Buffer.from('{"eventName":"value"}'),
     offset: "9007199254740993",
     timestamp: "42",
     attributes: 0,
@@ -183,7 +183,9 @@ describe("Kafka messaging adapter", () => {
           },
           decode: (bytes) => {
             calls.push("decode");
-            return new TextDecoder().decode(bytes ?? undefined);
+            return JSON.parse(new TextDecoder().decode(bytes ?? undefined)) as {
+              eventName: string;
+            };
           },
         },
       })
@@ -234,12 +236,16 @@ describe("Kafka messaging adapter", () => {
       Effect.scoped(
         Effect.gen(function* () {
           const adapter = yield* KafkaMessagingAdapter.make(options);
-          yield* adapter.publish({ destination: "orders", value: "published", key: "key" });
+          yield* adapter.publish({
+            destination: "orders",
+            value: '{"eventName":"published"}',
+            key: "key",
+          });
           yield* Effect.asVoid(
             adapter.consume((record) =>
               Effect.sync(() => {
                 expect(record.destination).toBe("orders");
-                expect(record.value).toEqual(Buffer.from("value"));
+                expect(record.value).toEqual(Buffer.from('{"eventName":"value"}'));
                 expect(record).toMatchObject({
                   topic: "orders",
                   partition: 2,
@@ -264,7 +270,7 @@ describe("Kafka messaging adapter", () => {
     expect(calls).toEqual(["handled"]);
     expect(fake.producer.send).toHaveBeenCalledWith({
       topic: "orders",
-      messages: [{ value: "published", key: "key" }],
+      messages: [{ value: '{"eventName":"published"}', key: "key" }],
     });
     expect(fake.consumer.stop).toHaveBeenCalledOnce();
     expect(fake.consumer.disconnect).toHaveBeenCalledOnce();
@@ -355,7 +361,8 @@ describe("Kafka messaging adapter", () => {
         defaultErrorHandler: Report,
         codec: {
           encode: () => null,
-          decode: (bytes) => new TextDecoder().decode(bytes ?? undefined),
+          decode: (bytes) =>
+            JSON.parse(new TextDecoder().decode(bytes ?? undefined)) as { eventName: string },
         },
       })
       class Orders {}

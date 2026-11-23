@@ -1,9 +1,9 @@
 import { Effect, Exit } from "effect";
+import type { Schema } from "effect";
 import { WsEnvelope } from "../middleware/envelope.js";
 import { eventRoutingKey } from "@effex/events";
 import type { ModuleClass } from "@effex/core/contracts";
 import type { EventBus } from "@effex/events";
-import type { Schema } from "effect";
 import type { UseWSOptions, WsCodec, WsEventContext, WsFrameContext } from "../types/ws.js";
 
 interface FrameContext extends WsFrameContext {

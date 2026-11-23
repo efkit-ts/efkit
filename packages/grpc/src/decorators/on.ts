@@ -5,7 +5,7 @@ import { isProtoIdentifier } from "../protobuf/identifier.js";
 import type { GrpcMethod } from "../types/grpc.js";
 import type { HandlerClass } from "@effex/events";
 
-export function On(method: GrpcMethod): (handler: HandlerClass) => void {
+export function Unary(method: GrpcMethod): (handler: HandlerClass) => void {
   if (
     typeof method.service !== "string" ||
     !method.service.split(".").every(isProtoIdentifier) ||

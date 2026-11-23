@@ -4,7 +4,6 @@ export { HttpRequestLifecycle as RequestLifecycle } from "./events/request-lifec
 export { HttpRouteLifecycle as RouteLifecycle } from "./events/route-lifecycle.js";
 export { HttpRouteLifecycle } from "./events/route-lifecycle.js";
 export { UseHttp } from "./decorators/use-http.js";
-export { On } from "./decorators/on.js";
 export { OnHttpError } from "./decorators/on-http-error.js";
 export { Get } from "./decorators/get.js";
 export { Post } from "./decorators/post.js";

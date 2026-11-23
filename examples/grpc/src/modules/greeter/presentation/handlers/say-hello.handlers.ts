@@ -1,4 +1,4 @@
-import { On, Payload, Response, defineMessage } from "@effex/grpc";
+import { Unary, Payload, Response, defineMessage } from "@effex/grpc";
 import type { GrpcEventContext, GrpcEventHandler } from "@effex/grpc";
 
 const HelloRequest = defineMessage({
@@ -11,7 +11,7 @@ const HelloReply = defineMessage({
   fields: { greeting: { number: 1, type: "string" } },
 });
 
-@On({ service: "greeter.v1.Greeter", rpc: "SayHello", doc: "Return a greeting." })
+@Unary({ service: "greeter.v1.Greeter", rpc: "SayHello", doc: "Return a greeting." })
 @Payload(HelloRequest)
 @Response(HelloReply)
 export class SayHelloHandler implements GrpcEventHandler<typeof HelloRequest, typeof HelloReply> {

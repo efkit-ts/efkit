@@ -1,13 +1,13 @@
 import { writeFile } from "node:fs/promises";
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import { createApplication } from "@effex/app";
-import { CliInvocation, On, UseCli } from "@effex/cli";
+import { CliInvocation, Command, UseCli } from "@effex/cli";
 import { Module } from "@effex/core";
 import { GrpcModule } from "@effex/grpc";
 import { Effect } from "effect";
 import { AppModule } from "./app.js";
 
-@On({ command: "proto", doc: "Export the server's protobuf contract." })
+@Command({ command: "proto", doc: "Export the server's protobuf contract." })
 class ExportProtoHandler {
   async handle() {
     for (const proto of GrpcModule.getProtoFiles(AppModule)) {

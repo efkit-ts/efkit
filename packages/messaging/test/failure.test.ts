@@ -41,7 +41,7 @@ function fixture(kind: "failure" | "defect" | "interrupt" | "success") {
       encode: () => null,
       decode: () => {
         decodes++;
-        return "order";
+        return { eventName: "order" };
       },
     },
   });
