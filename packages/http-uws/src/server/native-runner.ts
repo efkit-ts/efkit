@@ -1,7 +1,7 @@
-import type { Exchange } from "./exchange.js";
 import type { Effect } from "effect";
-import type { HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { Scope } from "effect";
+import type { HttpServerRequest, HttpServerResponse } from "effect/http";
+import type { Exchange } from "./exchange.js";
 
 /**
  * Runs one prebound route effect against a native exchange. The uWS layer

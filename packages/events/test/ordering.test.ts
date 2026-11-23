@@ -1,8 +1,8 @@
 import { bootstrap } from "@effex/app/host";
 import { Module, UseModule } from "@effex/core";
 import { expect, it } from "vitest";
-import { EventBus, EventModule, Middleware, On, OnStage, UseMiddleware } from "../src/index.js";
 import type { EventContext, EventLifecycle } from "../src/index.js";
+import { EventBus, EventModule, Middleware, On, OnStage, UseMiddleware } from "../src/index.js";
 
 it("evaluates higher-priority events first, prepends within a priority, and preserves ambiguity checks", async () => {
   const seen: string[] = [];

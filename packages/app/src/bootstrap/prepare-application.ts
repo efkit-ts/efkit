@@ -1,8 +1,8 @@
 import type { ModuleClass, ModuleConfiguration } from "@effex/core/contracts";
 import { isConfigurable, metadata } from "@effex/core/extension";
 import { createModuleCoordinator, snapshotConfig } from "@effex/core/runtime";
-import { ApplicationRuntime } from "../services/application-runtime.js";
 import type { ApplicationOptions } from "../types/application.js";
+import { ApplicationRuntime } from "../services/application-runtime.js";
 
 export function prepareApplication<M extends ModuleClass>(
   root: M,

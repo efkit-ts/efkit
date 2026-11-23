@@ -1,13 +1,13 @@
-import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { isBuiltin } from "node:module";
+import type { ESTree } from "@oxlint/plugins";
 import { defineRule } from "@oxlint/plugins";
 import { createPathsMatcher, getTsconfig } from "get-tsconfig";
-import { checkDependency } from "../architecture/check-dependency.js";
-import { locate } from "../architecture/locate.js";
-import { existingTarget } from "../architecture/existing-target.js";
+import { readFileSync } from "node:fs";
+import { isBuiltin } from "node:module";
+import { dirname, resolve } from "node:path";
 import type { Layout, Location } from "../types/architecture.js";
-import type { ESTree } from "@oxlint/plugins";
+import { checkDependency } from "../architecture/check-dependency.js";
+import { existingTarget } from "../architecture/existing-target.js";
+import { locate } from "../architecture/locate.js";
 
 interface PackageInfo {
   readonly name: string | undefined;

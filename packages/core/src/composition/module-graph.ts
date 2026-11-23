@@ -1,6 +1,6 @@
-import { coreMetadata } from "../metadata/metadata-keys.js";
 import type { MetadataReader } from "../services/metadata-registry.js";
 import type { ModuleClass, ModuleGraph, ModuleUse, Token } from "../types/core.js";
+import { coreMetadata } from "../metadata/metadata-keys.js";
 
 function collectImports(root: ModuleClass, metadata: MetadataReader) {
   const modules: ModuleClass[] = [];

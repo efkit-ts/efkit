@@ -1,7 +1,3 @@
-import { createModuleGraph } from "./module-graph.js";
-import { isConfigurable } from "./is-configurable.js";
-import { canAccessProvider } from "../providers/can-access-provider.js";
-import { coreMetadata } from "../metadata/metadata-keys.js";
 import type { MetadataReader } from "../services/metadata-registry.js";
 import type {
   ModuleClass,
@@ -12,6 +8,10 @@ import type {
   Provider,
   Token,
 } from "../types/core.js";
+import { coreMetadata } from "../metadata/metadata-keys.js";
+import { canAccessProvider } from "../providers/can-access-provider.js";
+import { isConfigurable } from "./is-configurable.js";
+import { createModuleGraph } from "./module-graph.js";
 
 export interface OwnedProvider {
   readonly provider: Provider;

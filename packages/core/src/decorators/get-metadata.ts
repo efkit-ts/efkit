@@ -1,7 +1,7 @@
-import { metadata } from "../metadata/metadata.js";
 import { resolveDecoratorTarget } from "@effex/utils";
 import type { MetadataKey } from "../services/metadata-registry.js";
 import type { MetadataDecorator } from "../types/metadata-decorator.js";
+import { metadata } from "../metadata/metadata.js";
 
 export function GetMetadata<T>(
   key: MetadataKey<T>,

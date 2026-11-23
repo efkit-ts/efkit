@@ -1,3 +1,4 @@
+import type { EventErrorContext } from "@effex/events";
 import { createModuleApplication } from "@effex/app";
 import { Module, UseModule } from "@effex/core";
 import { CurrentLifecycleContext } from "@effex/core/runtime";
@@ -16,10 +17,9 @@ import { HttpServer, HttpServerRequest } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
 import * as Socket from "effect/socket/Socket";
 import { expect, it, vi } from "vitest";
-import { UseWS } from "../src/index.js";
-import { dispatchConnection } from "../src/events/dispatch-connection.js";
-import type { EventErrorContext } from "@effex/events";
 import type { WsEventContext } from "../src/index.js";
+import { dispatchConnection } from "../src/events/dispatch-connection.js";
+import { UseWS } from "../src/index.js";
 
 it.each([false, true])(
   "runs one flat frame event per message and releases its scope before writing (cleanup fails: %s)",

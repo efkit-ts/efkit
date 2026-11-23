@@ -1,7 +1,7 @@
+import type { Scope } from "effect";
+import type { RateLimiter } from "effect/persistence";
 import { Duration, Effect, Option } from "effect";
 import { HttpEffect, HttpMiddleware, HttpServerRequest, HttpServerResponse } from "effect/http";
-import type { RateLimiter } from "effect/persistence";
-import type { Scope } from "effect";
 import type { HttpCorsOptions, HttpRateLimitOptions } from "../types/http.js";
 
 function failWithCors(

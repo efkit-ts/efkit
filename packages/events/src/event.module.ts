@@ -1,10 +1,3 @@
-import { EventBus as EventDispatcher } from "./services/event-bus.js";
-import { configureEvents } from "./events/configure-events.js";
-import { Module } from "@effex/core";
-import { Effect } from "effect";
-import { metadata } from "@effex/core/extension";
-import { eventMetadata } from "./metadata/metadata-keys.js";
-import { registeredHandlers } from "./events/registered-handlers.js";
 import type {
   ApplicationHookContext,
   ConfigurableModule,
@@ -15,7 +8,14 @@ import type {
   MetadataReader,
   Class,
 } from "@effex/core/contracts";
+import { Module } from "@effex/core";
+import { metadata } from "@effex/core/extension";
+import { Effect } from "effect";
 import type { EventModuleOptions, HandlerClass } from "./types/events.js";
+import { configureEvents } from "./events/configure-events.js";
+import { registeredHandlers } from "./events/registered-handlers.js";
+import { eventMetadata } from "./metadata/metadata-keys.js";
+import { EventBus as EventDispatcher } from "./services/event-bus.js";
 
 @Module<ConfigurableModule<EventModuleOptions | undefined>>()
 export class EventModule implements ModuleLifecycle {

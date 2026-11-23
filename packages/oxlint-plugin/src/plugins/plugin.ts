@@ -1,8 +1,8 @@
 import { eslintCompatPlugin } from "@oxlint/plugins";
-import oneExportPerFile from "../rules/one-export-per-file.js";
+import architecture from "../rules/architecture.js";
 import cleanArchitecture from "../rules/clean-architecture.js";
 import folderConvention from "../rules/folder-convention.js";
-import architecture from "../rules/architecture.js";
+import oneExportPerFile from "../rules/one-export-per-file.js";
 
 export default eslintCompatPlugin({
   meta: { name: "@effex/oxlint-plugin" },

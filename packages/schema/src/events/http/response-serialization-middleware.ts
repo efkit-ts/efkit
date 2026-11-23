@@ -1,8 +1,8 @@
-import { Effect, Schema } from "effect";
-import { HttpServerResponse } from "effect/http";
+import type { HttpEventContext } from "@effex/http";
 import { Middleware, OnStage } from "@effex/events";
 import { HttpRequestLifecycle } from "@effex/http";
-import type { HttpEventContext } from "@effex/http";
+import { Effect, Schema } from "effect";
+import { HttpServerResponse } from "effect/http";
 
 @Middleware()
 export class HttpResponseSerializationMiddleware {

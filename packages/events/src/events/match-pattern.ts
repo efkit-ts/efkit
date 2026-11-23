@@ -1,5 +1,5 @@
-import { walk } from "./walk-pattern.js";
 import type { EventPattern } from "./event-pattern.js";
+import { walk } from "./walk-pattern.js";
 
 const namespaceOf = (source: string): string => {
   const separator = source.indexOf(":");

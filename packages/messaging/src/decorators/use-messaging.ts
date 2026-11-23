@@ -2,10 +2,10 @@ import { UseModule } from "@effex/core";
 import { applyDecorators } from "@effex/core/extension";
 import { EventModule, MessageLifecycle, UseMiddleware } from "@effex/events";
 import { Schema } from "effect";
+import type { MessagingModuleOptions } from "../types/messaging.js";
 import { MessagingModule } from "../messaging.module.js";
 import { MessagingEnvelope } from "../middleware/envelope.js";
 import { MessagingMiddlewareId } from "../middleware/ids.js";
-import type { MessagingModuleOptions } from "../types/messaging.js";
 
 export function UseMessaging<T>(options: MessagingModuleOptions<T>) {
   if (options.envelope !== undefined && !Schema.isSchema(options.envelope)) {

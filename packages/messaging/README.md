@@ -7,15 +7,15 @@ Install a transport adapter such as [`@effex/messaging-kafka`](../messaging-kafk
 separately.
 
 ```ts
-import { Module, UseLayer, createToken } from "@effex/core";
-import { On } from "@effex/events";
-import { UseMessaging } from "@effex/messaging";
 import type {
   MessagingAdapter,
   MessagingClient,
   MessagingCodec,
   MessagingEventContext,
 } from "@effex/messaging";
+import { Module, UseLayer, createToken } from "@effex/core";
+import { On } from "@effex/events";
+import { UseMessaging } from "@effex/messaging";
 
 type Order = { eventName: "order"; id: string };
 const OrdersAdapter = createToken<MessagingAdapter>("orders-adapter");

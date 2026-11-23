@@ -1,8 +1,8 @@
+import type { ModuleClass } from "@effex/core/contracts";
+import type { EventBus } from "@effex/events";
 import { CurrentLifecycle } from "@effex/core";
 import { Cause, Context, Effect } from "effect";
 import { HttpMiddleware, HttpServerRequest, HttpServerResponse } from "effect/http";
-import type { EventBus } from "@effex/events";
-import type { ModuleClass } from "@effex/core/contracts";
 
 type Request = HttpServerRequest.HttpServerRequest;
 type Response = HttpServerResponse.HttpServerResponse;

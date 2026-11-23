@@ -1,10 +1,10 @@
-import { status } from "@grpc/grpc-js";
-import { Cause, Effect, Exit } from "effect";
-import { InvalidGrpcPayload } from "../errors/invalid-payload.js";
-import type { Buffer } from "node:buffer";
 import type { handleUnaryCall } from "@grpc/grpc-js";
 import type { Context } from "effect";
+import type { Buffer } from "node:buffer";
+import { status } from "@grpc/grpc-js";
+import { Cause, Effect, Exit } from "effect";
 import type { GrpcMethod, GrpcRequest } from "../types/grpc.js";
+import { InvalidGrpcPayload } from "../errors/invalid-payload.js";
 
 export function unaryCall(
   environment: Context.Context<never>,

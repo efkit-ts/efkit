@@ -1,8 +1,8 @@
-import { Layer } from "effect";
-import { createModuleApplication } from "./create-module-application.js";
-import { Application } from "../services/application.js";
 import type { ModuleClass, ModuleConfiguration } from "@effex/core/contracts";
+import { Layer } from "effect";
 import type { ApplicationOptions } from "../types/application.js";
+import { Application } from "../services/application.js";
+import { createModuleApplication } from "./create-module-application.js";
 
 export function applicationLayer<M extends ModuleClass, R = never>(
   root: M,

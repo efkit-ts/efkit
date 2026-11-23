@@ -1,3 +1,4 @@
+import type { HttpEventContext } from "@effex/http";
 import { createModuleApplication } from "@effex/app";
 import { Module } from "@effex/core";
 import { Get, Post, UseHttp } from "@effex/http";
@@ -5,7 +6,6 @@ import { Payload } from "@effex/schema/http";
 import { Context, Effect, Layer, Schema } from "effect";
 import { HttpServer, HttpServerResponse } from "effect/http";
 import { describe, expect, it } from "vitest";
-import type { HttpEventContext } from "@effex/http";
 import { layer } from "../src/server/layer.js";
 
 async function withServer(

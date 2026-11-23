@@ -1,11 +1,11 @@
-import { resolve } from "node:path";
-import { realpathSync } from "node:fs";
-import MagicString from "magic-string";
-import { API } from "tsrs/sync";
-import { analyze } from "./tsrs-analyzer.js";
-import { injectionEdits } from "./injection-edits.js";
 import type { Plugin } from "rolldown";
+import MagicString from "magic-string";
+import { realpathSync } from "node:fs";
+import { resolve } from "node:path";
+import { API } from "tsrs/sync";
 import type { CompilerOptions, Injection } from "../types/compiler.js";
+import { injectionEdits } from "./injection-edits.js";
+import { analyze } from "./tsrs-analyzer.js";
 
 export function injectionPlugin(options: CompilerOptions = {}): Plugin & { enforce: "pre" } {
   let api: API | undefined;

@@ -1,12 +1,3 @@
-import { NodeServices } from "@effect/platform-node";
-import { createApplication } from "@effex/app";
-import { CliInvocation, CliMiddlewareId, Command, CommandLifecycle, UseCli } from "@effex/cli";
-import { Payload } from "@effex/schema/cli";
-import { Module, UseModule } from "@effex/core";
-import { Middleware, OnError, OnStage, UseMiddleware } from "@effex/events";
-import { Effect, Schema } from "effect";
-import { describe, expect, it } from "vitest";
-import { CliInvocationLifecycle } from "@effex/cli";
 import type {
   CliInvocationContext,
   CommandContext,
@@ -15,6 +6,15 @@ import type {
 } from "@effex/cli";
 import type { ModuleClass } from "@effex/core/contracts";
 import type { EventErrorContext } from "@effex/events";
+import { NodeServices } from "@effect/platform-node";
+import { createApplication } from "@effex/app";
+import { CliInvocation, CliMiddlewareId, Command, CommandLifecycle, UseCli } from "@effex/cli";
+import { CliInvocationLifecycle } from "@effex/cli";
+import { Module, UseModule } from "@effex/core";
+import { Middleware, OnError, OnStage, UseMiddleware } from "@effex/events";
+import { Payload } from "@effex/schema/cli";
+import { Effect, Schema } from "effect";
+import { describe, expect, it } from "vitest";
 
 function run(root: ModuleClass, args: readonly string[]) {
   return Effect.runPromise(

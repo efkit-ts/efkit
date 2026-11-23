@@ -1,7 +1,7 @@
 import { Context, Layer, Scope } from "effect";
-import { CurrentLifecycle } from "../services/current-lifecycle.js";
-import type { LayerBinding } from "./layer-context.js";
 import type { Token } from "../types/core.js";
+import type { LayerBinding } from "./layer-context.js";
+import { CurrentLifecycle } from "../services/current-lifecycle.js";
 
 const executionServices = new Set([
   Scope.Scope.key,

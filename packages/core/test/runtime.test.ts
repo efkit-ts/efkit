@@ -1,16 +1,9 @@
-import { Module } from "../src/index.js";
-import { describe, expect, expectTypeOf, it } from "vitest";
 import { Context, Effect } from "effect";
-import {
-  ProviderModule,
-  UseModule,
-  createModuleRuntime,
-  createToken,
-  isConfigurable,
-} from "../src/index.js";
-import { LifecycleRunner, LifecycleStore } from "../src/contracts.js";
-import { metadata, MetadataRegistry } from "../src/extension.js";
+import { describe, expect, expectTypeOf, it } from "vitest";
+import type { ConfigurableModule as ContractConfigurableModule } from "../src/contracts.js";
 import type { MetadataKey } from "../src/extension.js";
+import type { ConfigurableModule as ExtensionConfigurableModule } from "../src/extension.js";
+import type { ConfigurableModule } from "../src/index.js";
 import type {
   LifecycleContext,
   LifecycleDefinition,
@@ -19,9 +12,16 @@ import type {
   ModuleOptions,
   ModuleVisibility,
 } from "../src/types/core.js";
-import type { ConfigurableModule } from "../src/index.js";
-import type { ConfigurableModule as ExtensionConfigurableModule } from "../src/extension.js";
-import type { ConfigurableModule as ContractConfigurableModule } from "../src/contracts.js";
+import { LifecycleRunner, LifecycleStore } from "../src/contracts.js";
+import { metadata, MetadataRegistry } from "../src/extension.js";
+import { Module } from "../src/index.js";
+import {
+  ProviderModule,
+  UseModule,
+  createModuleRuntime,
+  createToken,
+  isConfigurable,
+} from "../src/index.js";
 
 describe("core without an application host", () => {
   it("compiles hook definitions once without caching invocation contexts or results", async () => {

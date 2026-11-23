@@ -1,6 +1,6 @@
-import { prepareStage } from "./prepare-stage.js";
 import type { Effect } from "effect";
 import type { CurrentLifecycle } from "../services/current-lifecycle.js";
+import { prepareStage } from "./prepare-stage.js";
 
 export function runLifecycle<A, E, R>(
   name: string,

@@ -1,6 +1,6 @@
+import type { Dependency, Layer, Location, Violation } from "../types/architecture.js";
 import { architecture } from "../contracts/consts/architecture.js";
 import { locate } from "./locate.js";
-import type { Dependency, Layer, Location, Violation } from "../types/architecture.js";
 
 function matches(specifier: string, pattern: string): boolean {
   return pattern.endsWith("/*")

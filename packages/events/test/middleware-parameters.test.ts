@@ -2,8 +2,8 @@ import { bootstrap } from "@effex/app/host";
 import { Module, UseModule } from "@effex/core";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
-import { EventBus, EventModule, Middleware, On, OnStage, UseMiddleware } from "../src/index.js";
 import type { EventContext, EventLifecycle } from "../src/index.js";
+import { EventBus, EventModule, Middleware, On, OnStage, UseMiddleware } from "../src/index.js";
 
 describe("middleware attachment parameters", () => {
   it("keeps different handler parameters isolated across concurrent dispatches on one instance", async () => {

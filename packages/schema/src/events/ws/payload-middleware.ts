@@ -1,6 +1,6 @@
-import { Effect, Schema } from "effect";
-import { MessageLifecycle, Middleware, OnStage } from "@effex/events";
 import type { WsEventContext } from "@effex/ws";
+import { MessageLifecycle, Middleware, OnStage } from "@effex/events";
+import { Effect, Schema } from "effect";
 
 @Middleware()
 export class WsPayloadMiddleware {

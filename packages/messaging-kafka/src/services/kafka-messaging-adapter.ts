@@ -1,7 +1,3 @@
-import { Buffer } from "node:buffer";
-import { Deferred, Effect, Exit } from "effect";
-import { Kafka } from "kafkajs";
-import type { Consumer, Producer, IHeaders } from "kafkajs";
 import type {
   MessageBytes,
   MessageHeaders,
@@ -10,6 +6,10 @@ import type {
   MessagingPublication,
   MessagingRecord,
 } from "@effex/messaging";
+import type { Consumer, Producer, IHeaders } from "kafkajs";
+import { Deferred, Effect, Exit } from "effect";
+import { Kafka } from "kafkajs";
+import { Buffer } from "node:buffer";
 import type { KafkaMessagingOptions, KafkaMessagingRecord } from "../types/kafka.js";
 
 function bytes(value: MessageBytes): string | Buffer | null {

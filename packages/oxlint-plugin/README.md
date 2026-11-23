@@ -173,10 +173,10 @@ type-only files.
 ### Factories
 
 ```ts
-import { defineConfig } from "oxlint";
+import { appArchitecture } from "@effex/config/architecture";
 import base from "@effex/config/oxlint/base";
 import { defineArchitecture } from "@effex/oxlint-plugin";
-import { appArchitecture } from "@effex/config/architecture";
+import { defineConfig } from "oxlint";
 
 const policy = defineArchitecture(() =>
   appArchitecture({

@@ -1,6 +1,6 @@
+import type { HttpServerRequest } from "effect/http";
 import { Effect } from "effect";
 import { HttpIncomingMessage, HttpServerError } from "effect/http";
-import type { HttpServerRequest } from "effect/http";
 
 interface NativeInput {
   onData(callback: (buffer: ArrayBuffer, last: boolean) => void): unknown;

@@ -1,11 +1,11 @@
-import { coreMetadata } from "../metadata/metadata-keys.js";
-import { canAccessProvider } from "./can-access-provider.js";
 import { Context, Layer } from "effect";
-import { canAccessLayerService } from "./can-access-layer-service.js";
-import { tokenName as name } from "./token-name.js";
-import { methodBindings } from "./method-bindings.js";
 import type { OwnedProvider } from "../composition/compose.js";
 import type { ModuleClass, ModuleGraph, Provider, ProviderPlan, Token } from "../types/core.js";
+import { coreMetadata } from "../metadata/metadata-keys.js";
+import { canAccessLayerService } from "./can-access-layer-service.js";
+import { canAccessProvider } from "./can-access-provider.js";
+import { methodBindings } from "./method-bindings.js";
+import { tokenName as name } from "./token-name.js";
 
 const bindingKinds = ["useClass", "useValue", "useFactory", "useEffect", "useLayer"];
 

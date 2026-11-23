@@ -1,7 +1,7 @@
 import { existsSync, realpathSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
-import { locate } from "./locate.js";
 import type { Layout } from "../types/architecture.js";
+import { locate } from "./locate.js";
 
 export function existingTarget(filename: string, path: string, layout: Layout): string | undefined {
   const typescript = path.replace(/\.(?:mjs|cjs|js|jsx)$/, (extension) => {

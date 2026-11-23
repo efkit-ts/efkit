@@ -1,5 +1,5 @@
-import { Context, Layer } from "effect";
 import type { ServerCredentials } from "@grpc/grpc-js";
+import { Context, Layer } from "effect";
 
 export interface GrpcServerOptions {
   readonly address: string;

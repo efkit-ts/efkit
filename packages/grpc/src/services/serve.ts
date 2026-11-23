@@ -1,14 +1,14 @@
+import type { EventBus } from "@effex/events";
+import type { handleUnaryCall, MethodDefinition, ServerCredentials } from "@grpc/grpc-js";
+import type { Buffer } from "node:buffer";
+import { ApplicationReadiness } from "@effex/core/extension";
 import { Server } from "@grpc/grpc-js";
 import { Effect } from "effect";
-import { ApplicationReadiness } from "@effex/core/extension";
+import type { GrpcPlan } from "../types/plan.js";
 import { dispatchRpc } from "../events/dispatch.js";
 import { encodeResponse } from "../protobuf/encode-response.js";
 import { GrpcServer } from "./grpc-server.js";
 import { unaryCall } from "./unary-call.js";
-import type { Buffer } from "node:buffer";
-import type { handleUnaryCall, MethodDefinition, ServerCredentials } from "@grpc/grpc-js";
-import type { EventBus } from "@effex/events";
-import type { GrpcPlan } from "../types/plan.js";
 
 function bind(server: Server, address: string, credentials: ServerCredentials) {
   return Effect.callback<number, Error>((resume) => {

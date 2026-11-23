@@ -1,7 +1,5 @@
-import { mkdtemp, rmdir } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { Client, Metadata, ServerCredentials, credentials, status } from "@grpc/grpc-js";
+import type { GrpcEventContext, GrpcEventHandler, GrpcRequestContext } from "@effex/grpc";
+import type { ClientUnaryCall, CallOptions, ServiceError } from "@grpc/grpc-js";
 import { createModuleApplication } from "@effex/app";
 import { Module, UseModule } from "@effex/core";
 import { EventModule, Middleware, OnStage, UseMiddleware } from "@effex/events";
@@ -15,11 +13,13 @@ import {
   defineMessage,
 } from "@effex/grpc";
 import { Payload, Response } from "@effex/schema/grpc";
+import { Client, Metadata, ServerCredentials, credentials, status } from "@grpc/grpc-js";
 import { Deferred, Effect } from "effect";
+import { mkdtemp, rmdir } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { parse } from "protobufjs";
 import { describe, expect, it } from "vitest";
-import type { ClientUnaryCall, CallOptions, ServiceError } from "@grpc/grpc-js";
-import type { GrpcEventContext, GrpcEventHandler, GrpcRequestContext } from "@effex/grpc";
 
 const Request = defineMessage({
   name: "SayRequest",

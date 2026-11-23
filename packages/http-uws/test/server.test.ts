@@ -1,3 +1,4 @@
+import type { Scope } from "effect";
 import { ByteSize, Context, Effect, Layer, Option, Stream } from "effect";
 import {
   Headers,
@@ -9,7 +10,6 @@ import {
 } from "effect/http";
 import { describe, expect, it } from "vitest";
 import { layer } from "../src/index.js";
-import type { Scope } from "effect";
 
 type App = Effect.Effect<
   HttpServerResponse.HttpServerResponse,

@@ -1,6 +1,6 @@
 import { defineArchitecture } from "@effex/oxlint-plugin";
-import { conventions } from "./architecture-conventions.js";
 import { appBoundaries } from "./architecture-boundaries.js";
+import { conventions } from "./architecture-conventions.js";
 import { cleanModules } from "./architecture-modules.js";
 
 export function appArchitecture(overrides = {}) {

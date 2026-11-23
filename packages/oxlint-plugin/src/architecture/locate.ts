@@ -1,5 +1,5 @@
-import { architecture } from "../contracts/consts/architecture.js";
 import type { Layer, Layout, Location } from "../types/architecture.js";
+import { architecture } from "../contracts/consts/architecture.js";
 
 function findLayer(
   parts: string[],

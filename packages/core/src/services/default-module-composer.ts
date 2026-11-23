@@ -1,19 +1,4 @@
-import { LifecycleRunner } from "./lifecycle-runner.js";
-import { compose } from "../composition/compose.js";
-import { planProviders } from "../providers/plan-providers.js";
-import { canAccessProvider } from "../providers/can-access-provider.js";
-import { tokenName } from "../providers/token-name.js";
-import { ApplicationConfig } from "./application-config.js";
-import { ConfigService } from "./config-service.js";
-import { ModuleContext } from "./module-context.js";
-import { LoggingService } from "./logging-service.js";
-import { DIContainer } from "../contracts/abstracts/di-container.js";
-import { EffectDIContainer } from "./effect-di-container.js";
-import { MetadataRegistry } from "./metadata-registry.js";
 import { References } from "effect";
-import { isReadonlyToken } from "../providers/is-readonly-token.js";
-import { canAccessLayerService } from "../providers/can-access-layer-service.js";
-import type { MetadataReader } from "./metadata-registry.js";
 import type {
   ModuleClass,
   ModuleComposer,
@@ -23,6 +8,21 @@ import type {
   ProviderPlan,
   Token,
 } from "../types/core.js";
+import type { MetadataReader } from "./metadata-registry.js";
+import { compose } from "../composition/compose.js";
+import { DIContainer } from "../contracts/abstracts/di-container.js";
+import { canAccessLayerService } from "../providers/can-access-layer-service.js";
+import { canAccessProvider } from "../providers/can-access-provider.js";
+import { isReadonlyToken } from "../providers/is-readonly-token.js";
+import { planProviders } from "../providers/plan-providers.js";
+import { tokenName } from "../providers/token-name.js";
+import { ApplicationConfig } from "./application-config.js";
+import { ConfigService } from "./config-service.js";
+import { EffectDIContainer } from "./effect-di-container.js";
+import { LifecycleRunner } from "./lifecycle-runner.js";
+import { LoggingService } from "./logging-service.js";
+import { MetadataRegistry } from "./metadata-registry.js";
+import { ModuleContext } from "./module-context.js";
 
 function validateApplicationDependencies(
   declarations: readonly { readonly owner: ModuleClass; readonly inject?: readonly Token[] }[],

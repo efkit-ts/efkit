@@ -2,8 +2,8 @@ import { createModuleRuntime } from "@effex/core";
 import { CurrentLifecycleContext } from "@effex/core/runtime";
 import { Cause, Effect, Exit } from "effect";
 import { expect, it } from "vitest";
-import { EventBus } from "../src/index.js";
 import type { EventContext } from "../src/index.js";
+import { EventBus } from "../src/index.js";
 
 interface RequestContext extends EventContext<string> {
   readonly requestId: string;

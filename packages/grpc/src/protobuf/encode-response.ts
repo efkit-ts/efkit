@@ -1,7 +1,7 @@
-import { Buffer } from "node:buffer";
-import { Effect, Predicate } from "effect";
-import { InvalidGrpcResponse } from "../errors/invalid-response.js";
 import type { Field, Type } from "protobufjs";
+import { Effect, Predicate } from "effect";
+import { Buffer } from "node:buffer";
+import { InvalidGrpcResponse } from "../errors/invalid-response.js";
 
 function inRange(field: Field, value: unknown): boolean {
   switch (field.type) {

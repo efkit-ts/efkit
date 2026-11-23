@@ -1,5 +1,5 @@
-import { createToken } from "@effex/utils";
 import type { TypedToken } from "@effex/utils";
+import { createToken } from "@effex/utils";
 import type {
   InjectionDefinition,
   ModuleOptionsDefinition,

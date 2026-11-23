@@ -1,9 +1,3 @@
-import { Module } from "@effex/core";
-import { ApplicationReadiness, BackgroundWork, createToken } from "@effex/core/extension";
-import { EventBus, EventModule, eventMetadata } from "@effex/events";
-import { Effect } from "effect";
-import { dispatchMessage } from "./events/dispatch-message.js";
-import { messagingClient } from "./services/messaging-client.js";
 import type {
   ApplicationHookContext,
   ConfigurableModule,
@@ -13,12 +7,18 @@ import type {
   ModuleLifecycle,
   Token,
 } from "@effex/core/contracts";
+import { Module } from "@effex/core";
+import { ApplicationReadiness, BackgroundWork, createToken } from "@effex/core/extension";
+import { EventBus, EventModule, eventMetadata } from "@effex/events";
+import { Effect } from "effect";
 import type {
   MessagingAdapter,
   MessagingClient,
   MessagingErrorReporter,
   MessagingModuleOptions,
 } from "./types/messaging.js";
+import { dispatchMessage } from "./events/dispatch-message.js";
+import { messagingClient } from "./services/messaging-client.js";
 
 interface Binding {
   readonly adapter: MessagingAdapter;

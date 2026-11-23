@@ -1,9 +1,9 @@
-import { bootstrap } from "@effex/app/host";
-import { Effect } from "effect";
-import { EventBus, EventModule, On } from "@effex/events";
-import { Module, UseModule } from "@effex/core";
-import type { EventContext } from "@effex/events";
 import type { ModuleClass } from "@effex/core/contracts";
+import type { EventContext } from "@effex/events";
+import { bootstrap } from "@effex/app/host";
+import { Module, UseModule } from "@effex/core";
+import { EventBus, EventModule, On } from "@effex/events";
+import { Effect } from "effect";
 
 /**
  * Dispatch-temperature benchmark (transport plan item 3): startup, cold-start

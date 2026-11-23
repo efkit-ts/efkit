@@ -1,10 +1,3 @@
-import { Module } from "@effex/core";
-import { BackgroundWork, createToken, metadata } from "@effex/core/extension";
-import { createModuleRuntime } from "@effex/core/runtime";
-import { EventBus, EventModule } from "@effex/events";
-import { Effect } from "effect";
-import { compilePlan } from "./protobuf/compile-plan.js";
-import { serve } from "./services/serve.js";
 import type {
   ApplicationHookContext,
   ConfigurableModule,
@@ -14,8 +7,15 @@ import type {
   ModuleLifecycle,
   ModuleOptions,
 } from "@effex/core/contracts";
-import type { GrpcPlan } from "./types/plan.js";
+import { Module } from "@effex/core";
+import { BackgroundWork, createToken, metadata } from "@effex/core/extension";
+import { createModuleRuntime } from "@effex/core/runtime";
+import { EventBus, EventModule } from "@effex/events";
+import { Effect } from "effect";
 import type { GrpcProtoFile, UseGrpcOptions } from "./types/grpc.js";
+import type { GrpcPlan } from "./types/plan.js";
+import { compilePlan } from "./protobuf/compile-plan.js";
+import { serve } from "./services/serve.js";
 
 const planToken = createToken<GrpcPlan>("grpc/plan");
 

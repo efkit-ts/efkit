@@ -1,3 +1,6 @@
+import type { EventErrorContext } from "@effex/events";
+import type { MessagingAdapter, MessagingClient, MessagingEventContext } from "@effex/messaging";
+import type { ConsumerRunConfig, EachMessageHandler, EachMessagePayload } from "kafkajs";
 import { createApplication } from "@effex/app";
 import { Module, UseLayer, UseModule, createToken } from "@effex/core";
 import { LifecycleRunner } from "@effex/core/contracts";
@@ -6,9 +9,6 @@ import { On } from "@effex/events";
 import { UseMessaging } from "@effex/messaging";
 import { Cause, Deferred, Effect, Exit, Fiber } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { EventErrorContext } from "@effex/events";
-import type { MessagingAdapter, MessagingClient, MessagingEventContext } from "@effex/messaging";
-import type { ConsumerRunConfig, EachMessageHandler, EachMessagePayload } from "kafkajs";
 
 const fake = vi.hoisted(() => {
   let handler: EachMessageHandler | undefined;

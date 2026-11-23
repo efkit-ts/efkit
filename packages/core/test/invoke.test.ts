@@ -1,6 +1,6 @@
+import { describe, expect, expectTypeOf, it } from "@effect/vitest";
 import { Cause, Context, Effect, Fiber } from "effect";
 import { TestClock } from "effect/testing";
-import { describe, expect, expectTypeOf, it } from "@effect/vitest";
 import { invoke } from "../src/index.js";
 
 class Users extends Context.Service<

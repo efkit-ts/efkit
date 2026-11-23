@@ -1,11 +1,10 @@
-import { Middleware } from "../src/index.js";
-import { Module } from "@effex/core";
-import { describe, expect, expectTypeOf, it, vi } from "vitest";
-import { Cause, Clock, Context, Effect, Exit, Logger, Tracer } from "effect";
-import { ProviderModule, UseModule } from "@effex/core";
+import type { InjectionToken } from "@effex/core";
 import { createApplication } from "@effex/app";
 import { bootstrap } from "@effex/app/host";
-import { EventBus, EventModule, On, OnError, OnStage, UseMiddleware } from "../src/index.js";
+import { Module } from "@effex/core";
+import { ProviderModule, UseModule } from "@effex/core";
+import { Cause, Clock, Context, Effect, Exit, Logger, Tracer } from "effect";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import type {
   EventContext,
   EventErrorContext,
@@ -14,7 +13,8 @@ import type {
   EventMetadata,
   EventModuleOptions,
 } from "../src/index.js";
-import type { InjectionToken } from "@effex/core";
+import { Middleware } from "../src/index.js";
+import { EventBus, EventModule, On, OnError, OnStage, UseMiddleware } from "../src/index.js";
 
 describe("event execution", () => {
   it("reports escaped failures to the selected event's handler without changing its outcome", async () => {

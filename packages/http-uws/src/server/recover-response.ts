@@ -1,8 +1,8 @@
+import type { HttpServerRequest } from "effect/http";
 import { Cause, Effect, ErrorReporter } from "effect";
 import { HttpServerResponse } from "effect/http";
-import { writeResponse } from "./write-response.js";
-import type { HttpServerRequest } from "effect/http";
 import type { Exchange } from "./exchange.js";
+import { writeResponse } from "./write-response.js";
 
 export type ResponseErrorHandler = (
   request: HttpServerRequest.HttpServerRequest,

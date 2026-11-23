@@ -1,5 +1,5 @@
-import { On } from "@effex/events";
 import type { HttpRouter } from "effect/http";
+import { On } from "@effex/events";
 
 /** Declare the `QUERY:<path>` event; the HTTP adapter derives method and path from it. */
 export function Query(path: HttpRouter.PathInput) {

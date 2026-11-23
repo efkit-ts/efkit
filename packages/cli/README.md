@@ -7,12 +7,12 @@ On Node.js, `NodeServices.layer` includes Effect's `Terminal` for interactive
 input and output.
 
 ```ts
+import type { CommandContext, CommandPayload } from "@effex/cli";
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import { createApplication } from "@effex/app";
 import { CliInvocation, On, Payload, UseCli } from "@effex/cli";
 import { Module } from "@effex/core";
 import { Effect, Schema, Terminal } from "effect";
-import type { CommandContext, CommandPayload } from "@effex/cli";
 
 const name = Schema.NonEmptyString;
 const fields = { user: { name } };

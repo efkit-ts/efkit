@@ -1,10 +1,10 @@
-import { Cause, Effect, Schema, Scope } from "effect";
+import type { HttpEndpoint } from "@effex/http";
 import { CurrentLifecycleContext } from "@effex/core/runtime";
+import { Cause, Effect, Schema, Scope } from "effect";
 import { HttpServerResponse } from "effect/http";
 import * as Socket from "effect/socket/Socket";
-import { prepareFrameDispatch } from "./prepare-frame-dispatch.js";
-import type { HttpEndpoint } from "@effex/http";
 import type { UseWSOptions, WsCodec, WsFrame } from "../types/ws.js";
+import { prepareFrameDispatch } from "./prepare-frame-dispatch.js";
 
 function isClose(cause: Cause.Cause<unknown>, normalOnly: boolean): boolean {
   return (

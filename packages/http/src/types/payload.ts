@@ -1,5 +1,5 @@
-import type { Schema } from "effect";
 import type { Token } from "@effex/core/contracts";
+import type { Schema } from "effect";
 import type { BodyParser } from "../contracts/abstracts/body-parser.js";
 
 export interface HttpBodySchema {

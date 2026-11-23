@@ -1,7 +1,7 @@
+import type { HandlerClass } from "@effex/events";
+import { SetMetadata } from "@effex/core/extension";
 import { eventMetadata } from "@effex/events";
 import { HttpClientError, HttpServerError } from "effect/http";
-import { SetMetadata } from "@effex/core/extension";
-import type { HandlerClass } from "@effex/events";
 import { serverStatus } from "./server-status.js";
 
 function isHttpFailure(input: unknown): boolean {

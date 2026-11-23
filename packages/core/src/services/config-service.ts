@@ -1,7 +1,7 @@
 import { Context, Effect, Layer, References } from "effect";
+import type { ApplicationSettings } from "../types/configuration.js";
 import { snapshotConfig } from "../configuration/snapshot-config.js";
 import { ApplicationConfig } from "./application-config.js";
-import type { ApplicationSettings } from "../types/configuration.js";
 
 export class ConfigService {
   static readonly key = Context.Service<ConfigService, ConfigService>("effex/ConfigService");

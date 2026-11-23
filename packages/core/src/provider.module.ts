@@ -1,4 +1,3 @@
-import { Module } from "./decorators/module.js";
 import { Effect } from "effect";
 import type {
   ConfigurableModule,
@@ -7,6 +6,7 @@ import type {
   ModuleLifecycle,
   Provider,
 } from "./types/core.js";
+import { Module } from "./decorators/module.js";
 
 export interface ProviderModuleOptions {
   readonly provide: readonly Provider[];

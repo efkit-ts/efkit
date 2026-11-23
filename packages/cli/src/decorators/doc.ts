@@ -1,6 +1,6 @@
+import type { HandlerClass } from "@effex/events";
 import { documentation } from "@effex/core";
 import { metadata } from "@effex/core/extension";
-import type { HandlerClass } from "@effex/events";
 
 /**
  * Attach the CLI command description shown in help output. Documentation is

@@ -1,6 +1,6 @@
 import { Context, Effect } from "effect";
-import { call } from "./call.js";
 import type { InvocationServices, InvocationValue } from "../types/invocation.js";
+import { call } from "./call.js";
 
 interface InvocationIterator {
   next(value?: unknown): IteratorResult<unknown> | PromiseLike<IteratorResult<unknown>>;

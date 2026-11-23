@@ -1,5 +1,5 @@
-import type { Effect, Layer, Logger } from "effect";
 import type { Token } from "@effex/core/contracts";
+import type { Effect, Layer, Logger } from "effect";
 
 export interface LoggerOptions<E = never, R = never> {
   readonly logger:

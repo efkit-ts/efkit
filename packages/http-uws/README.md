@@ -12,8 +12,8 @@ For a complete decorated application with constructor DI and signal-aware
 shutdown, see the [runnable example](../../apps/example-uws/README.md).
 
 ```ts
-import * as UwsHttpServer from "@effex/http-uws";
 import { NodeRuntime } from "@effect/platform-node";
+import * as UwsHttpServer from "@effex/http-uws";
 import { Effect } from "effect";
 import { HttpServer, HttpServerResponse } from "effect/http";
 

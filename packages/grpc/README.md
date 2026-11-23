@@ -9,9 +9,9 @@ See the [runnable gRPC greeter](../../apps/example-grpc/README.md) for a complet
 server, `.proto` export, and a `grpcurl` call.
 
 ```ts
+import type { GrpcEventContext, GrpcEventHandler, GrpcMethod } from "@effex/grpc";
 import { Module } from "@effex/core";
 import { On, Payload, Response, UseGrpc, defineMessage } from "@effex/grpc";
-import type { GrpcEventContext, GrpcEventHandler, GrpcMethod } from "@effex/grpc";
 
 const SayHello = {
   service: "greeter.v1.Greeter",
@@ -80,8 +80,8 @@ guide](../../docs/request-lifecycles.md) for middleware scoping.
 ## Export the contract
 
 ```ts
-import { writeFile } from "node:fs/promises";
 import { GrpcModule } from "@effex/grpc";
+import { writeFile } from "node:fs/promises";
 import { AppModule } from "./app.module.js";
 
 for (const { name, content } of GrpcModule.getProtoFiles(AppModule)) {

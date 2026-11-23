@@ -1,13 +1,13 @@
-import { basename, isAbsolute } from "node:path";
-import { defineRule } from "@oxlint/plugins";
 import type { ESTree } from "@oxlint/plugins";
-import { policySchema } from "../contracts/consts/policy-schema.js";
-import { defineArchitecture } from "../architecture/define-architecture.js";
-import { compilePattern } from "../architecture/compile-pattern.js";
-import { fileInfo } from "../architecture/file-info.js";
-import { resolveImport } from "../architecture/resolve-import.js";
-import { inspectProgram } from "../architecture/inspect-program.js";
+import { defineRule } from "@oxlint/plugins";
+import { basename, isAbsolute } from "node:path";
 import type { ArchitectureOptions, DependencyPolicy, ImportPolicy } from "../types/policy.js";
+import { compilePattern } from "../architecture/compile-pattern.js";
+import { defineArchitecture } from "../architecture/define-architecture.js";
+import { fileInfo } from "../architecture/file-info.js";
+import { inspectProgram } from "../architecture/inspect-program.js";
+import { resolveImport } from "../architecture/resolve-import.js";
+import { policySchema } from "../contracts/consts/policy-schema.js";
 
 type Pattern = ReturnType<typeof compilePattern>;
 

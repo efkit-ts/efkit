@@ -337,8 +337,8 @@ registry or make it a service. Capabilities define and interpret their own
 metadata categories during the application's configure stage.
 
 ```ts
-import { metadata } from "@effex/core/extension";
 import type { MetadataKey } from "@effex/core/extension";
+import { metadata } from "@effex/core/extension";
 
 const Description: MetadataKey<string> = Symbol("capability:description");
 metadata.set(Description, MyModule, "example");
@@ -348,8 +348,8 @@ For custom decorators, use the helpers from `@effex/core` or
 `@effex/core/extension`:
 
 ```ts
-import { SetMetadata, GetMetadata, applyDecorators } from "@effex/core";
 import type { MetadataKey } from "@effex/core";
+import { SetMetadata, GetMetadata, applyDecorators } from "@effex/core";
 
 const Role: MetadataKey<string> = Symbol("role");
 
@@ -679,8 +679,8 @@ with `@UseLayer` and register only the resulting class as the event handler.
 
 ```ts
 import { applyDecorators, Module, UseLayer } from "@effex/core";
-import { createChainHandler } from "@effex/events/chain";
 import { UseMiddleware } from "@effex/events";
+import { createChainHandler } from "@effex/events/chain";
 import { On, Payload, UseHttp } from "@effex/http";
 
 const Register = createChainHandler(CreateAccount, CreateOrganization, PrepareReply);
@@ -709,8 +709,8 @@ use `?? Register` when calling `applyDecorators` as a function.
 ## Event middleware
 
 ```ts
-import { Middleware, OnStage } from "@effex/events";
 import type { EventContext, EventHandler, EventLifecycle } from "@effex/events";
+import { Middleware, OnStage } from "@effex/events";
 
 const UserLifecycle = {
   before: ["request", "guard"],
@@ -872,9 +872,9 @@ including repeated or concurrent dispatches.
 Capabilities can extend the context and dispatch with a context factory:
 
 ```ts
-import { On } from "@effex/events";
-import type { EventBus, EventContext, EventHandler } from "@effex/events";
 import type { ModuleClass } from "@effex/core/contracts";
+import type { EventBus, EventContext, EventHandler } from "@effex/events";
+import { On } from "@effex/events";
 
 interface TenantContext extends EventContext<GetUser> {
   readonly tenantId: string;
@@ -1007,8 +1007,8 @@ stage labels. These messages do not record durations, payloads, or results.
 ## Compiler integration
 
 ```ts
-import { defineConfig } from "tsdown";
 import { effexCompiler } from "@effex/compiler";
+import { defineConfig } from "tsdown";
 
 export default defineConfig({
   entry: "src/main.ts",

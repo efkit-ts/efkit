@@ -10,10 +10,10 @@ registered route and endpoint counts and whether manual routes, CORS, rate
 limiting and static files are enabled, without logging their configuration.
 
 ```ts
+import type { HttpEventContext, HttpEventHandler } from "@effex/http";
 import { Module, UseModule } from "@effex/core";
 import { Get, UseHttp } from "@effex/http";
 import { HttpServerResponse } from "effect/http";
-import type { HttpEventContext, HttpEventHandler } from "@effex/http";
 
 @Get("/user")
 class GetUserHandler implements HttpEventHandler {
@@ -186,9 +186,9 @@ The host supplies Effect's `RateLimiter` service. For example, with the uWS
 transport and an in-memory limiter:
 
 ```ts
+import { NodeHttpPlatform, NodeRuntime, NodeServices } from "@effect/platform-node";
 import { createApplication } from "@effex/app";
 import * as UwsHttpService from "@effex/http-uws";
-import { NodeHttpPlatform, NodeRuntime, NodeServices } from "@effect/platform-node";
 import { Effect, Layer } from "effect";
 import { RateLimiter } from "effect/persistence";
 
@@ -259,10 +259,10 @@ Request schemas are opt-in, using native models from
 [`@effex/schema`](../schema/README.md):
 
 ```ts
-import { Model, Operation, Response } from "@effex/schema";
-import { Payload, Put, UseHttp } from "@effex/http";
-import { Schema } from "effect";
 import type { HttpEventHandler, HttpPayloadContext, HttpPayloadOptions } from "@effex/http";
+import { Payload, Put, UseHttp } from "@effex/http";
+import { Model, Operation, Response } from "@effex/schema";
+import { Schema } from "effect";
 
 class UserPath extends Model<UserPath>("UserPath")({
   id: Schema.FiniteFromString,
@@ -327,12 +327,12 @@ also checks that the request has that media type before reading. An explicit
 handler-level parser overrides media-type selection:
 
 ```ts
+import type { HttpPayloadContext } from "@effex/http";
+import type { HttpServerRequest } from "effect/http";
 import { createToken, Module, UseLayer } from "@effex/core";
 import { BodyParser, Payload, Post, UseHttp } from "@effex/http";
 import { Effect, Schema } from "effect";
 import { HttpServerResponse } from "effect/http";
-import type { HttpServerRequest } from "effect/http";
-import type { HttpPayloadContext } from "@effex/http";
 
 class UppercaseParser extends BodyParser {
   parse(request: HttpServerRequest.HttpServerRequest) {
@@ -394,11 +394,11 @@ parsers. For streaming uploads, use `MultipartUploads` in the handler, after
 guards:
 
 ```ts
+import type { HttpEventContext, HttpEventHandler } from "@effex/http";
 import { Module, UseLayer } from "@effex/core";
 import { FileStorage, MultipartUploads, Post, UseHttp } from "@effex/http";
 import { Effect } from "effect";
 import { HttpServerResponse } from "effect/http";
-import type { HttpEventContext, HttpEventHandler } from "@effex/http";
 
 @Post("/upload")
 class UploadHandler implements HttpEventHandler {

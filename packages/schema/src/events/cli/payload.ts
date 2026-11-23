@@ -1,10 +1,10 @@
+import type { CommandFields } from "@effex/cli";
+import type { Class } from "@effex/core/contracts";
+import { CliMiddlewareId, CliPayloadMiddleware, commandFlags, declarations } from "@effex/cli";
 import { metadata } from "@effex/core/extension";
 import { applyDecorators } from "@effex/core/extension";
 import { UseMiddleware } from "@effex/events";
-import { CliMiddlewareId, CliPayloadMiddleware, commandFlags, declarations } from "@effex/cli";
 import { BasePayload } from "../../payload/base-payload.js";
-import type { Class } from "@effex/core/contracts";
-import type { CommandFields } from "@effex/cli";
 
 /** `@Payload({ name: Model, ... })` — flags parsed by the CLI payload middleware. */
 export function Payload<const Fields extends CommandFields>(fields: Fields) {

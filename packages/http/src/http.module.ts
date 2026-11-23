@@ -1,3 +1,14 @@
+import type {
+  ApplicationHookContext,
+  Class,
+  ConfigurableModule,
+  MetadataReader,
+  ModuleContribution,
+  ModuleGraph,
+  ModuleClass,
+  ModuleLifecycle,
+} from "@effex/core/contracts";
+import type { EventKey } from "@effex/events";
 import { Module } from "@effex/core";
 import { ApplicationReadiness, BackgroundWork, createToken, metadata } from "@effex/core/extension";
 import { EventBus, EventModule } from "@effex/events";
@@ -11,36 +22,25 @@ import {
   HttpServerRespondable,
   HttpStaticServer,
 } from "effect/http";
-import { RateLimiter } from "effect/persistence";
 import * as NetAddress from "effect/net/NetAddress";
-import { registerHandlers } from "./routing/register-handlers.js";
-import { NativeHttpRoutes } from "./routing/native-http-routes.js";
-import type { HttpNativeRoute } from "./routing/native-routes.js";
-import { registeredRoutes } from "./routing/registered-routes.js";
-import { RequestErrors } from "./routing/request-errors.js";
-import { HttpPayloadMiddleware } from "./middleware/payload.js";
-import { HttpRequestHandler } from "./events/request-handler.js";
-import { dispatchRequest } from "./events/dispatch-request.js";
-import { httpRequestHandler } from "./metadata/request-handler.js";
-import { assertPayloadOptions } from "./payload/assert-payload-options.js";
-import { httpFeatures } from "./http/options.js";
-import { rateLimit } from "./middleware/rate-limit.js";
-import { parserPlans } from "./payload/parser-plans.js";
-import { preparePayload } from "./payload/payload-plan.js";
+import { RateLimiter } from "effect/persistence";
 import type { BodyParsers } from "./payload/read-body.js";
-import type { EventKey } from "@effex/events";
-import type {
-  ApplicationHookContext,
-  Class,
-  ConfigurableModule,
-  MetadataReader,
-  ModuleContribution,
-  ModuleGraph,
-  ModuleClass,
-  ModuleLifecycle,
-} from "@effex/core/contracts";
+import type { HttpNativeRoute } from "./routing/native-routes.js";
 import type { HttpEndpoint, HttpModuleOptions, RegisteredHttpRoute } from "./types/http.js";
 import type { HttpPayloadOptions } from "./types/payload.js";
+import { dispatchRequest } from "./events/dispatch-request.js";
+import { HttpRequestHandler } from "./events/request-handler.js";
+import { httpFeatures } from "./http/options.js";
+import { httpRequestHandler } from "./metadata/request-handler.js";
+import { HttpPayloadMiddleware } from "./middleware/payload.js";
+import { rateLimit } from "./middleware/rate-limit.js";
+import { assertPayloadOptions } from "./payload/assert-payload-options.js";
+import { parserPlans } from "./payload/parser-plans.js";
+import { preparePayload } from "./payload/payload-plan.js";
+import { NativeHttpRoutes } from "./routing/native-http-routes.js";
+import { registerHandlers } from "./routing/register-handlers.js";
+import { registeredRoutes } from "./routing/registered-routes.js";
+import { RequestErrors } from "./routing/request-errors.js";
 
 const HttpPlan = createToken<{
   readonly routes: readonly RegisteredHttpRoute[];

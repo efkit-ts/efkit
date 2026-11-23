@@ -1,13 +1,9 @@
+import type { LifecycleExecution, LifecycleStore, ModuleClass } from "@effex/core/contracts";
 import { LifecycleRunner } from "@effex/core/contracts";
 import { CurrentLifecycleContext, prepareTrace } from "@effex/core/runtime";
 import { Cause, Clock, Context, Effect, Exit } from "effect";
 import { SecureRandom, WebCrypto } from "effect/crypto";
-import { eventName } from "../events/event-name.js";
-import { matchesEvent } from "../events/matches-event.js";
-import { ordered } from "../events/ordered.js";
-import { patternGroup } from "../events/pattern-group.js";
 import type { EventPattern } from "../events/event-pattern.js";
-import type { LifecycleExecution, LifecycleStore, ModuleClass } from "@effex/core/contracts";
 import type {
   EventContext,
   EventOrder,
@@ -22,6 +18,10 @@ import type {
   HandlerClass,
   Route,
 } from "../types/events.js";
+import { eventName } from "../events/event-name.js";
+import { matchesEvent } from "../events/matches-event.js";
+import { ordered } from "../events/ordered.js";
+import { patternGroup } from "../events/pattern-group.js";
 
 interface PendingDispatch {
   completion?: Promise<PromiseSettledResult<unknown>>;

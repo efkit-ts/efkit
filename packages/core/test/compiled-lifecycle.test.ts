@@ -10,8 +10,8 @@ import {
   Tracer,
 } from "effect";
 import { describe, expect, it } from "vitest";
-import { createModuleRuntime, createToken, CurrentLifecycle } from "../src/index.js";
 import type { LifecycleContext, LifecycleExecution } from "../src/contracts.js";
+import { createModuleRuntime, createToken, CurrentLifecycle } from "../src/index.js";
 
 describe("fused lifecycle execution", () => {
   it("allows cancellation between compiled synchronous hooks and releases the invocation scope", async () => {

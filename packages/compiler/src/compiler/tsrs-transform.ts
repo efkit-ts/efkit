@@ -1,6 +1,6 @@
-import { API, ModuleKind, formatDiagnostics } from "tsrs/sync";
-import { ScriptTarget } from "tsrs/ast";
 import type { Plugin } from "rolldown";
+import { ScriptTarget } from "tsrs/ast";
+import { API, ModuleKind, formatDiagnostics } from "tsrs/sync";
 
 export function tsrsTransform(): Plugin & { enforce: "pre" } {
   let api: API | undefined;

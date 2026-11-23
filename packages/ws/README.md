@@ -6,10 +6,10 @@ must support `HttpServerRequest.upgrade`, such as `@effex/http-uws`.
 This package does not start a listener.
 
 ```ts
+import type { WsEventContext, WsEventHandler } from "@effex/ws";
 import { Module } from "@effex/core";
 import { JsonCodec, On, UseWS } from "@effex/ws";
 import { Schema } from "effect";
-import type { WsEventContext, WsEventHandler } from "@effex/ws";
 
 const Envelope = Schema.Struct({
   eventName: Schema.String,

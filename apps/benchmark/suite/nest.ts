@@ -1,5 +1,7 @@
-import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import type { NestInterceptor } from "@nestjs/common";
+import type { CustomTransportStrategy } from "@nestjs/microservices";
+import type { ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
 import {
   Body,
   Controller,
@@ -18,14 +20,16 @@ import { WsAdapter } from "@nestjs/platform-ws";
 import { MessageBody, SubscribeMessage, WebSocketGateway } from "@nestjs/websockets";
 import express from "express";
 import { ClsModule, ClsService } from "nestjs-cls";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { isObservable, lastValueFrom, tap } from "rxjs";
+import type { Application, Cell, RecordBytes, Work } from "./workload.js";
+import { eventBatches } from "./event-batch.js";
 import { NestScope } from "./nest-scope.js";
 import { workload } from "./workload.js";
-import type { NestInterceptor } from "@nestjs/common";
-import type { CustomTransportStrategy } from "@nestjs/microservices";
-import type { AddressInfo } from "node:net";
-import type { ServerResponse } from "node:http";
-import type { Application, Cell, RecordBytes, Work } from "./workload.js";
 
 class MockServer extends Server implements CustomTransportStrategy {
   constructor(private readonly scope: NestScope) {
@@ -94,59 +98,84 @@ function installHttpContext(adapter: ExpressAdapter | FastifyAdapter, scope: Nes
   }
 }
 
-function entrypoint(cell: Cell, work: Work, scope: NestScope) {
+function invokeBody(cell: Cell, work: Work, scope: NestScope) {
   const audit = work.contextAudit;
-  class Handler {
-    invoke(input?: unknown) {
-      const value = work.handle(input);
-      const result = cell.transport === "Messaging" ? undefined : value;
-      if (audit.active) {
-        const operation = scope.current();
-        assert(operation, "Nest handler has no operation scope");
-        if (cell.transport === "HTTP") {
-          assert.equal((operation.query as { trial?: string })?.trial, workload.query.trial);
-        }
-        operation.resources.defer(() => audit.release(operation.id));
-        return audit.arrive(operation.id, operation.store, operation.parent).then(() => {
-          assert.equal(scope.current(), operation, "Nest lost operation context after await");
-          return result;
-        });
+  return (input?: unknown) => {
+    const value = work.handle(input);
+    const result = cell.transport === "Messaging" ? undefined : value;
+    if (audit.active) {
+      const operation = scope.current();
+      assert(operation, "Nest handler has no operation scope");
+      if (cell.transport === "HTTP") {
+        assert.equal((operation.query as { trial?: string })?.trial, workload.query.trial);
       }
-      return result;
+      operation.resources.defer(() => audit.release(operation.id));
+      return audit.arrive(operation.id, operation.store, operation.parent).then(() => {
+        assert.equal(scope.current(), operation, "Nest lost operation context after await");
+        return result;
+      });
     }
-  }
-  const target = Handler.prototype;
-  const key = "invoke";
-  const descriptor = Object.getOwnPropertyDescriptor(target, key)!;
-  switch (cell.transport) {
-    case "HTTP":
-      Controller()(Handler);
-      Post(workload.path)(target, key, descriptor);
-      HttpCode(200)(target, key, descriptor);
-      if (cell.profile !== "Bare") {
-        Body()(target, key, 0);
-      }
-      break;
-    case "WebSocket":
-      WebSocketGateway({ path: workload.path, perMessageDeflate: false })(Handler);
-      SubscribeMessage(workload.event)(target, key, descriptor);
-      MessageBody()(target, key, 0);
-      break;
-    case "gRPC":
-      Controller()(Handler);
-      GrpcMethod("Dispatch", "Invoke")(target, key, descriptor);
-      Payload()(target, key, 0);
-      break;
-    case "Messaging":
-      Controller()(Handler);
-      EventPattern(workload.event)(target, key, descriptor);
-      Payload()(target, key, 0);
-      break;
-  }
-  return Handler;
+    return result;
+  };
 }
 
-function attach(Handler: ReturnType<typeof entrypoint>, work: Work) {
+// One class holding every handler: a single gateway/controller with N
+// decorated methods is the idiomatic "many handlers" shape in Nest, and keeps
+// one connection listener instead of one gateway per event.
+function entrypoint(
+  cell: Cell,
+  work: Work,
+  scope: NestScope,
+  names: readonly (string | undefined)[],
+) {
+  class Handler {}
+  const target = Handler.prototype;
+  const keys = names.map((name, index) => `invoke${index}`);
+  for (const [index, batchName] of names.entries()) {
+    const key = keys[index]!;
+    // Route decorators store metadata on the method function itself, so each
+    // method needs its own function, not a shared reference.
+    Object.defineProperty(target, key, {
+      value: invokeBody(cell, work, scope),
+      writable: true,
+      enumerable: false,
+      configurable: true,
+    });
+    const descriptor = Object.getOwnPropertyDescriptor(target, key)!;
+    switch (cell.transport) {
+      case "HTTP":
+        Controller()(Handler);
+        Post((batchName ?? workload.path) as never)(target, key, descriptor);
+        HttpCode(200)(target, key, descriptor);
+        if (cell.profile !== "Bare") {
+          Body()(target, key, 0);
+        }
+        break;
+      case "WebSocket":
+        WebSocketGateway({ path: workload.path, perMessageDeflate: false })(Handler);
+        SubscribeMessage(batchName ?? workload.event)(target, key, descriptor);
+        MessageBody()(target, key, 0);
+        break;
+      case "gRPC":
+        Controller()(Handler);
+        GrpcMethod("Dispatch", batchName ?? "Invoke")(target, key, descriptor);
+        Payload()(target, key, 0);
+        break;
+      case "Messaging":
+        Controller()(Handler);
+        EventPattern(batchName ?? workload.event)(target, key, descriptor);
+        Payload()(target, key, 0);
+        break;
+    }
+  }
+  return { Handler, keys };
+}
+
+function attach(
+  Handler: ReturnType<typeof entrypoint>["Handler"],
+  work: Work,
+  keys: readonly string[],
+) {
   const guards = [];
   const pipes = [];
   const interceptors: NestInterceptor[] = [];
@@ -172,15 +201,17 @@ function attach(Handler: ReturnType<typeof entrypoint>, work: Work) {
     }
   }
   const target = Handler.prototype;
-  const descriptor = Object.getOwnPropertyDescriptor(target, "invoke")!;
-  if (guards.length) {
-    UseGuards(...guards)(target, "invoke", descriptor);
-  }
-  if (pipes.length) {
-    UsePipes(...pipes)(target, "invoke", descriptor);
-  }
-  if (interceptors.length) {
-    UseInterceptors(...interceptors.reverse())(target, "invoke", descriptor);
+  for (const key of keys) {
+    const descriptor = Object.getOwnPropertyDescriptor(target, key)!;
+    if (guards.length) {
+      UseGuards(...guards)(target, key, descriptor);
+    }
+    if (pipes.length) {
+      UsePipes(...pipes)(target, key, descriptor);
+    }
+    if (interceptors.length) {
+      UseInterceptors(...interceptors.reverse())(target, key, descriptor);
+    }
   }
 }
 
@@ -204,21 +235,36 @@ export async function startNest(cell: Cell, work: Work, rpcPort?: number): Promi
           genReqId: () => randomUUID(),
         })
       : expressAdapter();
-  const Handler = entrypoint(cell, work, scope);
   const websocket = cell.transport === "WebSocket";
-  attach(Handler, work);
+  // Event-count batches register one handler per event, exactly like the
+  // published single-handler cells; HTTP/WS/gRPC/messaging differ only in
+  // the decorated route, event or method name.
+  // Batch handler keys: HTTP registers the route (`:id` parameterized for
+  // the pattern mix), gRPC the generated method, and ws/messaging register
+  // the concrete event name the client dispatches — Nest matches exactly,
+  // so its "pattern" rows measure N exact handlers against our trie.
+  const names = cell.events
+    ? Array.from({ length: cell.events.count }, (_, index) => {
+        const naming = eventBatches.names(cell.events!, cell.transport);
+        return cell.transport === "HTTP" || cell.transport === "gRPC"
+          ? naming.name(index)
+          : naming.key(index);
+      })
+    : [undefined];
+  const { Handler: Entrypoint, keys } = entrypoint(cell, work, scope, names);
+  attach(Entrypoint, work, keys);
   UseInterceptors({
     intercept: (_context, next) =>
       cell.transport === "HTTP"
         ? scope.finish(() => next.handle())
         : scope.stream(() => next.handle()),
-  } satisfies NestInterceptor)(Handler);
+  } satisfies NestInterceptor)(Entrypoint);
   class Root {}
   Module({
     imports: [ClsModule.forRoot()],
-    controllers: websocket ? [] : [Handler],
+    controllers: websocket ? [] : [Entrypoint],
     providers: [
-      ...(websocket ? [Handler] : []),
+      ...(websocket ? [Entrypoint] : []),
       ...work.providers.map(({ token, value }) => ({ provide: token, useValue: value })),
     ],
   })(Root);
@@ -256,12 +302,21 @@ export async function startNest(cell: Cell, work: Work, rpcPort?: number): Promi
     }
     if (cell.transport === "gRPC") {
       assert(rpcPort);
+      // Batch cells load the same deterministic N-method proto the client
+      // generates; the published matrix keeps the checked-in single-method
+      // proto.
+      const protoPath = cell.events
+        ? join(mkdtempSync(join(tmpdir(), "bench-proto-")), "batch.proto")
+        : workload.proto;
+      if (cell.events) {
+        writeFileSync(protoPath, workload.protoText(cell.events.count));
+      }
       const rpc = app.connectMicroservice({
         transport: Transport.GRPC,
         options: {
           url: `${workload.host}:${rpcPort}`,
           package: "benchmark",
-          protoPath: workload.proto,
+          protoPath,
         },
       });
       await rpc.listen();

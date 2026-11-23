@@ -1,7 +1,7 @@
+import type { Schema } from "effect";
 import { createToken } from "@effex/core/contracts";
 import { MessageLifecycle, Middleware, OnStage } from "@effex/events";
 import { Effect } from "effect";
-import type { Schema } from "effect";
 import type { WsEventContext } from "../types/ws.js";
 
 @Middleware()

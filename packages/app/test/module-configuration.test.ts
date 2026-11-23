@@ -1,3 +1,4 @@
+import type { ApplicationContext } from "@effex/core";
 import {
   ApplicationConfig,
   ConfigService,
@@ -13,7 +14,6 @@ import { LifecycleRunner } from "@effex/core/contracts";
 import { Effect, Logger, References } from "effect";
 import { describe, expect, it } from "vitest";
 import { createApplication } from "../src/index.js";
-import type { ApplicationContext } from "@effex/core";
 
 describe("module registration and fixed app services", () => {
   it("requires explicit module identity for roots and imports", async () => {

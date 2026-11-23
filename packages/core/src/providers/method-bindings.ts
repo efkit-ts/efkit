@@ -1,6 +1,6 @@
-import { coreMetadata } from "../metadata/metadata-keys.js";
 import type { MetadataReader } from "../services/metadata-registry.js";
 import type { ServiceClass, Token } from "../types/core.js";
+import { coreMetadata } from "../metadata/metadata-keys.js";
 
 export function methodBindings(service: ServiceClass, metadata: MetadataReader) {
   const bindings: { readonly token: Token; bind(receiver: object, value: unknown): void }[] = [];

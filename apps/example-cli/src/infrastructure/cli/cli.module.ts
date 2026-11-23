@@ -1,11 +1,11 @@
-import { createToken, Module } from "@effex/core";
-import { Effect } from "effect";
 import type {
   ApplicationHookContext,
   ModuleContribution,
   ModuleLifecycle,
   ServiceClass,
 } from "@effex/core/contracts";
+import { createToken, Module } from "@effex/core";
+import { Effect } from "effect";
 import type { Command } from "../../contracts/abstracts/command.abstract.js";
 
 interface CliOptions {

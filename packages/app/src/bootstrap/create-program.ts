@@ -1,7 +1,7 @@
-import { Cause, Context, Effect, Layer } from "effect";
-import { SettingsService, CurrentLifecycle, runLifecycle } from "@effex/core";
-import { ApplicationConfig } from "../services/application-config.js";
 import type { Scope } from "effect";
+import { SettingsService, CurrentLifecycle, runLifecycle } from "@effex/core";
+import { Cause, Context, Effect, Layer } from "effect";
+import { ApplicationConfig } from "../services/application-config.js";
 
 export function createProgram<A, E, R>(
   program: Effect.Effect<A, E, R>,

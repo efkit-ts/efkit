@@ -1,16 +1,16 @@
-import assert from "node:assert/strict";
-import { once } from "node:events";
-import { Agent, request } from "node:http";
+import type { Client, ServiceError } from "@grpc/grpc-js";
 import { credentials, loadPackageDefinition } from "@grpc/grpc-js";
 import { loadSync } from "@grpc/proto-loader";
-import WebSocket from "ws";
-import { eventBatches } from "./event-batch.js";
-import { workload } from "./workload.js";
-import type { Client, ServiceError } from "@grpc/grpc-js";
-import type { Cell, Input } from "./workload.js";
+import assert from "node:assert/strict";
+import { once } from "node:events";
 import { mkdtempSync, writeFileSync } from "node:fs";
+import { Agent, request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import WebSocket from "ws";
+import type { Cell, Input } from "./workload.js";
+import { eventBatches } from "./event-batch.js";
+import { workload } from "./workload.js";
 
 type Lane = { call: () => Promise<void>; close: () => void; auditHttp?: () => Promise<void> };
 type Callback = (error: ServiceError | null, result: Input) => void;

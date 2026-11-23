@@ -1,8 +1,8 @@
+import type { ServiceClass } from "@effex/core/contracts";
+import type { InvocationValue } from "@effex/core/runtime";
 import { defineInjection } from "@effex/core/extension";
 import { invoke } from "@effex/core/runtime";
 import { Effect } from "effect";
-import type { ServiceClass } from "@effex/core/contracts";
-import type { InvocationValue } from "@effex/core/runtime";
 import type { EventContext } from "../types/events.js";
 
 type Step = ServiceClass<{ handle(input: never): unknown }>;

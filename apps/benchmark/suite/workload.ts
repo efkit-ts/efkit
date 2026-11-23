@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
-
-import { dimensions } from "./types.js";
 import type { Cell, Input, Stage } from "./types.js";
+import { dimensions } from "./types.js";
 
 const event = "invoke";
 const path = "/invoke" as const;

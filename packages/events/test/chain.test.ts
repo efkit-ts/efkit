@@ -4,8 +4,8 @@ import { defineInjection } from "@effex/core/extension";
 import { createChainHandler } from "@effex/events/chain";
 import { Deferred, Effect, Fiber } from "effect";
 import { expect, it } from "vitest";
-import { EventBus, EventModule, On } from "../src/index.js";
 import type { EventContext } from "../src/index.js";
+import { EventBus, EventModule, On } from "../src/index.js";
 
 class Start {
   handle(context: EventContext<string>) {

@@ -4,10 +4,10 @@ KafkaJS adapter for [`@effex/messaging`](../messaging/README.md). It connects a
 producer and consumer through an Effect-scoped provider:
 
 ```ts
+import type { MessagingAdapter } from "@effex/messaging";
+import type { KafkaMessagingOptions } from "@effex/messaging-kafka";
 import { UseLayer, createToken } from "@effex/core";
 import { KafkaMessagingAdapter } from "@effex/messaging-kafka";
-import type { KafkaMessagingOptions } from "@effex/messaging-kafka";
-import type { MessagingAdapter } from "@effex/messaging";
 
 const OrdersAdapter = createToken<MessagingAdapter>("orders-adapter");
 const KafkaOptions = createToken<KafkaMessagingOptions>("kafka-options");

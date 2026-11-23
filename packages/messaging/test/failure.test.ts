@@ -1,9 +1,9 @@
+import { describe, expect, it } from "@effect/vitest";
 import { createModuleRuntime, createToken } from "@effex/core";
 import { EventBus } from "@effex/events";
 import { Cause, Effect, Exit, Schedule } from "effect";
-import { describe, expect, it } from "@effect/vitest";
-import { dispatchMessage } from "../src/events/dispatch-message.js";
 import type { MessagingAdapter, MessagingClient, MessagingRecord } from "../src/index.js";
+import { dispatchMessage } from "../src/events/dispatch-message.js";
 
 function fixture(kind: "failure" | "defect" | "interrupt" | "success") {
   const failure = new Error("dispatch failed");

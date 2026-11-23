@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
-import { API, SymbolFlags } from "tsrs/sync";
 import { isClassDeclaration, isConstructorDeclaration, isTypeReferenceNode } from "tsrs/ast";
+import { API, SymbolFlags } from "tsrs/sync";
+import { describe, expect, it } from "vitest";
 
 describe("tsrs constructor analysis", () => {
   it("distinguishes imported class aliases from erased interfaces", () => {

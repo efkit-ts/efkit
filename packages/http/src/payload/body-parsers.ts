@@ -1,6 +1,6 @@
+import { FormBodyParser } from "../services/form-body-parser.js";
 import { JsonBodyParser } from "../services/json-body-parser.js";
 import { NoneParser } from "../services/none-parser.js";
-import { FormBodyParser } from "../services/form-body-parser.js";
 
 const json = new JsonBodyParser();
 const text = new NoneParser();

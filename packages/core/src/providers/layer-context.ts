@@ -1,6 +1,6 @@
 import { Context } from "effect";
-import { canAccessProvider } from "./can-access-provider.js";
 import type { ModuleClass, ModuleGraph, Provider } from "../types/core.js";
+import { canAccessProvider } from "./can-access-provider.js";
 
 export interface LayerBinding {
   readonly provider: Provider;

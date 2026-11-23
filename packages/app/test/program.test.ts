@@ -1,6 +1,6 @@
+import { CurrentLifecycle, moduleLayer } from "@effex/core";
 import { Cause, Context, Data, Effect, Exit, Layer, Logger, Path, Ref, References } from "effect";
 import { describe, expect, expectTypeOf, it } from "vitest";
-import { CurrentLifecycle, moduleLayer } from "@effex/core";
 import { createProgram as createApplication } from "../src/index.js";
 
 class MissingValue extends Data.TaggedError("MissingValue")<{}> {}

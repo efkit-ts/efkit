@@ -31,9 +31,9 @@ type-checking only. Library declaration builds can override `noEmit: false`,
 ## Oxlint
 
 ```ts
+import modules from "@effex/config/oxlint";
 // oxlint.config.ts
 import { defineConfig } from "oxlint";
-import modules from "@effex/config/oxlint";
 
 export default defineConfig({
   extends: [modules],
@@ -74,9 +74,9 @@ return declarative `effex/architecture` options:
 - `appArchitecture()`: app locations and naming plus both application policies.
 
 ```ts
-import { defineConfig } from "oxlint";
-import base from "@effex/config/oxlint/base";
 import { appArchitecture, packageArchitecture } from "@effex/config/architecture";
+import base from "@effex/config/oxlint/base";
+import { defineConfig } from "oxlint";
 
 export default defineConfig({
   extends: [base],

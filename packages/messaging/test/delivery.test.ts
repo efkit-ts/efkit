@@ -1,3 +1,4 @@
+import type { EventErrorContext } from "@effex/events";
 import { createModuleApplication } from "@effex/app";
 import { Module, UseModule, createToken } from "@effex/core";
 import { CurrentLifecycleContext } from "@effex/core/runtime";
@@ -12,10 +13,9 @@ import {
 } from "@effex/events";
 import { Effect, Exit } from "effect";
 import { expect, it, vi } from "vitest";
-import { JsonMessageCodec } from "../src/index.js";
-import { dispatchMessage } from "../src/events/dispatch-message.js";
-import type { EventErrorContext } from "@effex/events";
 import type { MessagingAdapter, MessagingClient, MessagingEventContext } from "../src/index.js";
+import { dispatchMessage } from "../src/events/dispatch-message.js";
+import { JsonMessageCodec } from "../src/index.js";
 
 it.each([false, true])(
   "dispatches one flat delivery event with a fresh scope (cleanup fails: %s)",

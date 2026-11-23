@@ -1,6 +1,6 @@
+import type { Token } from "../types/core.js";
 import { coreMetadata } from "../metadata/metadata-keys.js";
 import { metadata } from "../metadata/metadata.js";
-import type { Token } from "../types/core.js";
 
 /** Declare a DI dependency of a method decorator without changing the method signature. */
 export function methodDependency<T>(method: Function, token: Token<T>): (receiver: object) => T {

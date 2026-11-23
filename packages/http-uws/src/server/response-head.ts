@@ -1,6 +1,6 @@
-import { validateHeaderName, validateHeaderValue } from "node:http";
-import { Cookies } from "effect/http";
 import type { HttpServerResponse } from "effect/http";
+import { Cookies } from "effect/http";
+import { validateHeaderName, validateHeaderValue } from "node:http";
 
 export function responseHead(response: HttpServerResponse.HttpServerResponse) {
   const { status } = response;

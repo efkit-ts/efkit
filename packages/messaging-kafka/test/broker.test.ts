@@ -1,14 +1,14 @@
-import { randomUUID } from "node:crypto";
+import type { MessagingAdapter, MessagingClient } from "@effex/messaging";
 import { createApplication, createModuleApplication } from "@effex/app";
 import { Module, UseLayer, createToken } from "@effex/core";
 import { On } from "@effex/events";
 import { JsonMessageCodec, UseMessaging } from "@effex/messaging";
 import { Cause, Deferred, Effect, Exit, Schedule } from "effect";
 import { Kafka, logLevel } from "kafkajs";
+import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { KafkaMessagingAdapter } from "../src/index.js";
-import type { MessagingAdapter, MessagingClient } from "@effex/messaging";
 import type { KafkaMessagingEventContext } from "../src/index.js";
+import { KafkaMessagingAdapter } from "../src/index.js";
 
 const broker = process.env.EFFEX_TEST_KAFKA_BROKER;
 

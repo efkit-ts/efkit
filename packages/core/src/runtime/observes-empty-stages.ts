@@ -1,5 +1,5 @@
-import { LogLevel, Tracer } from "effect";
 import type { Fiber } from "effect";
+import { LogLevel, Tracer } from "effect";
 
 export function observesEmptyStages(cache: Fiber.Fiber.Cache): boolean {
   return (

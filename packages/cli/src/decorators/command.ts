@@ -1,6 +1,6 @@
 import { On } from "@effex/events";
-import { isCommandName } from "../commands/name.js";
 import type { CommandModel } from "../types/command.js";
+import { isCommandName } from "../commands/name.js";
 
 /** Declare the `cmd:<name>` event; the CLI adapter derives the command name from it. */
 export function Command(

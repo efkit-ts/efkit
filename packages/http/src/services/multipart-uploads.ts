@@ -1,12 +1,12 @@
 import { Effect, Scope, Stream } from "effect";
 import { Multipart } from "effect/http";
-import { prepareFile } from "../upload/prepare-file.js";
 import type {
   MultipartUpload,
   MultipartUploadOptions,
   UploadLimits,
   UploadedFile,
 } from "../types/upload.js";
+import { prepareFile } from "../upload/prepare-file.js";
 
 function assertLimits(limits: UploadLimits): void {
   for (const key of [

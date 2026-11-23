@@ -1,6 +1,6 @@
-import { Effect, Schema } from "effect";
-import { MessageLifecycle, Middleware, OnStage } from "@effex/events";
 import type { MessagingEventContext } from "@effex/messaging";
+import { MessageLifecycle, Middleware, OnStage } from "@effex/events";
+import { Effect, Schema } from "effect";
 
 @Middleware()
 export class MessagingPayloadMiddleware {

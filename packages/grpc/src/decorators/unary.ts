@@ -1,8 +1,8 @@
 import { SetMetadata, applyDecorators } from "@effex/core/extension";
 import { On } from "@effex/events";
+import type { GrpcMethod } from "../types/grpc.js";
 import { grpcDeclarations } from "../metadata/declarations.js";
 import { isProtoIdentifier } from "../protobuf/identifier.js";
-import type { GrpcMethod } from "../types/grpc.js";
 
 /** Declare the `<package>:<service>.<rpc>` event; the adapter derives the proto path from it. */
 export function Unary(method: GrpcMethod) {

@@ -1,3 +1,4 @@
+import type { ApplicationHookContext } from "@effex/core";
 import {
   ConfigService,
   DIContainer,
@@ -6,15 +7,14 @@ import {
   UseLayer,
   UseModule,
 } from "@effex/core";
-import type { ApplicationHookContext } from "@effex/core";
-import { BackgroundWork } from "@effex/core/extension";
 import { LifecycleStore } from "@effex/core/contracts";
+import { BackgroundWork } from "@effex/core/extension";
 import { Context, Deferred, Effect, Exit, Fiber, Logger } from "effect";
 import { describe, expect, it } from "vitest";
-import { createApplication } from "../src/index.js";
 import { CliModule } from "../../../apps/example-cli/src/infrastructure/cli/cli.module.js";
-import { GreetingMiddleware } from "../../../apps/example-cli/src/modules/greeting/presentation/middleware/greeting.middleware.js";
 import { Greet } from "../../../apps/example-cli/src/modules/greeting/domain/events/greet.events.js";
+import { GreetingMiddleware } from "../../../apps/example-cli/src/modules/greeting/presentation/middleware/greeting.middleware.js";
+import { createApplication } from "../src/index.js";
 
 describe("complete decorated application programs", () => {
   it("rejects a non-string greeting result as a type error", () => {

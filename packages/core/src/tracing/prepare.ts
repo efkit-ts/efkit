@@ -1,6 +1,6 @@
+import type { Effect } from "effect";
 import { Context } from "effect";
 import { prepareSpan } from "./prepare-span.js";
-import type { Effect } from "effect";
 
 export function prepareTrace<P = never>(
   name: string,

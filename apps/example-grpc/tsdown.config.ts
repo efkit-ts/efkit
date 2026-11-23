@@ -1,5 +1,5 @@
-import { defineConfig } from "tsdown";
 import { effexCompiler } from "@effex/compiler";
+import { defineConfig } from "tsdown";
 
 export default defineConfig({
   entry: { index: "src/main.ts", cli: "src/cli.ts" },

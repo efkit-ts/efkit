@@ -1,6 +1,6 @@
-import { SetMetadata } from "./set-metadata.js";
-import { coreMetadata } from "../metadata/metadata-keys.js";
 import type { Class, Token } from "../types/core.js";
+import { coreMetadata } from "../metadata/metadata-keys.js";
+import { SetMetadata } from "./set-metadata.js";
 
 export function defineInjection(
   dependencies: () => readonly Token[],

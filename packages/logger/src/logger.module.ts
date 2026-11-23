@@ -1,11 +1,11 @@
-import { LoggingService, Module, moduleLayer } from "@effex/core";
-import { Context, Effect, Layer, Logger, References } from "effect";
 import type {
   ConfigurableModule,
   ModuleContribution,
   ModuleGraph,
   ModuleLifecycle,
 } from "@effex/core/contracts";
+import { LoggingService, Module, moduleLayer } from "@effex/core";
+import { Context, Effect, Layer, Logger, References } from "effect";
 import type { LoggerLayerOptions, LoggerModuleOptions, LoggerOptions } from "./types/logger.js";
 import { isLayer } from "./lib/is-layer.js";
 

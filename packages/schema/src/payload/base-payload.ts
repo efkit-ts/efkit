@@ -1,6 +1,6 @@
+import type { Class } from "@effex/core/contracts";
 import { metadata } from "@effex/core/extension";
 import { schemaMetadata } from "../metadata/metadata-keys.js";
-import type { Class } from "@effex/core/contracts";
 
 /**
  * Base payload declaration: pure data describing what a handler accepts.

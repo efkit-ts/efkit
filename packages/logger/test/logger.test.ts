@@ -1,3 +1,5 @@
+import type { ApplicationContext } from "@effex/core";
+import { createProgram as createApplication, createModuleApplication } from "@effex/app";
 import {
   ApplicationConfig,
   Module,
@@ -6,11 +8,9 @@ import {
   createToken,
   moduleLayer,
 } from "@effex/core";
-import { createProgram as createApplication, createModuleApplication } from "@effex/app";
 import { Effect, Layer, Logger } from "effect";
 import { describe, expect, it } from "vitest";
 import { LoggerModule, UseLogger } from "../src/index.js";
-import type { ApplicationContext } from "@effex/core";
 
 describe("generic Effect logger modules", () => {
   it("replaces the caller's console sink and keeps an owned logger alive through cleanup", async () => {

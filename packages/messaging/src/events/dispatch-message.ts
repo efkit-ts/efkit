@@ -1,13 +1,13 @@
-import { Effect, Exit, Schema } from "effect";
-import { eventRoutingKey } from "@effex/events";
-import { MessagingEnvelope } from "../middleware/envelope.js";
-import type { EventBus } from "@effex/events";
 import type { ModuleClass } from "@effex/core/contracts";
+import type { EventBus } from "@effex/events";
+import { eventRoutingKey } from "@effex/events";
+import { Effect, Exit, Schema } from "effect";
 import type {
   MessagingEventContext,
   MessagingModuleOptions,
   MessagingRecord,
 } from "../types/messaging.js";
+import { MessagingEnvelope } from "../middleware/envelope.js";
 
 /** Per-record processing state; `step` names the transport boundary in flight. */
 interface ProcessingState {

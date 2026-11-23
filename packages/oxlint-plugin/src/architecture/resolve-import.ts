@@ -1,7 +1,7 @@
+import { createPathsMatcher, getTsconfig } from "get-tsconfig";
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { isBuiltin } from "node:module";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
-import { createPathsMatcher, getTsconfig } from "get-tsconfig";
 import { compilePattern } from "./compile-pattern.js";
 
 function existing(path: string): string | undefined {

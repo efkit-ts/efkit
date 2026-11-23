@@ -1,7 +1,7 @@
+import type { Class } from "@effex/core/contracts";
 import { metadata } from "@effex/core/extension";
 import { Schema } from "effect";
 import { schemaMetadata } from "../metadata/metadata-keys.js";
-import type { Class } from "@effex/core/contracts";
 
 /**
  * Base response declaration: `Response(status, Model)` — what a handler

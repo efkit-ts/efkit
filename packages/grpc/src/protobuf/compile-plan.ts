@@ -1,11 +1,11 @@
-import { Root, parse } from "protobufjs";
+import type { ModuleClass, ModuleGraph } from "@effex/core/contracts";
+import type { HandlerClass } from "@effex/events";
 import { EventModule, eventName } from "@effex/events";
+import { Root, parse } from "protobufjs";
+import type { UseGrpcOptions } from "../types/grpc.js";
+import type { GrpcBinding, GrpcPlan, GrpcRpc } from "../types/plan.js";
 import { grpcDeclarations } from "../metadata/declarations.js";
 import { emitProto } from "./emit-proto.js";
-import type { ModuleClass, ModuleGraph } from "@effex/core/contracts";
-import type { GrpcBinding, GrpcPlan, GrpcRpc } from "../types/plan.js";
-import type { UseGrpcOptions } from "../types/grpc.js";
-import type { HandlerClass } from "@effex/events";
 
 function bindings(graph: ModuleGraph, grpcModule: ModuleClass) {
   const services = new Map<string, GrpcBinding[]>();

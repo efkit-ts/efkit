@@ -1,15 +1,15 @@
+import type { ModuleClass } from "@effex/core/contracts";
 import { UseModule } from "@effex/core";
 import { applyDecorators, metadata } from "@effex/core/extension";
 import { EventModule, UseMiddleware } from "@effex/events";
-import { HttpModule } from "../http.module.js";
-import { HttpRequestLifecycle } from "../events/request-lifecycle.js";
-import { HttpRequestHandler } from "../events/request-handler.js";
-import { HttpRequestModule } from "../events/request.module.js";
-import { httpRequestHandler } from "../metadata/request-handler.js";
-import { HttpResponseMiddleware } from "../middleware/response.js";
-import { HttpMiddlewareId } from "../middleware/ids.js";
-import type { ModuleClass } from "@effex/core/contracts";
 import type { UseHttpOptions } from "../types/http.js";
+import { HttpRequestHandler } from "../events/request-handler.js";
+import { HttpRequestLifecycle } from "../events/request-lifecycle.js";
+import { HttpRequestModule } from "../events/request.module.js";
+import { HttpModule } from "../http.module.js";
+import { httpRequestHandler } from "../metadata/request-handler.js";
+import { HttpMiddlewareId } from "../middleware/ids.js";
+import { HttpResponseMiddleware } from "../middleware/response.js";
 
 export function UseHttp(options: UseHttpOptions): (target: ModuleClass) => void {
   if (!Array.isArray(options.handlers)) {

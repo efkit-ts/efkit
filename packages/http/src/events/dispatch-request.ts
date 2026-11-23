@@ -1,12 +1,12 @@
-import { Cause, Context, Effect, Scope } from "effect";
-import { HttpRouter, HttpServerError, HttpServerRequest } from "effect/http";
-import { HttpRequestHandler } from "./request-handler.js";
-import { HttpResponseMiddleware } from "../middleware/response.js";
-import { requireResponse } from "../routing/require-response.js";
 import type { ModuleClass } from "@effex/core/contracts";
 import type { EventBus, EventKey, Route } from "@effex/events";
 import type { HttpServerResponse } from "effect/http";
+import { Cause, Context, Effect, Scope } from "effect";
+import { HttpRouter, HttpServerError, HttpServerRequest } from "effect/http";
 import type { RequestDispatchContext } from "./request-handler.js";
+import { HttpResponseMiddleware } from "../middleware/response.js";
+import { requireResponse } from "../routing/require-response.js";
+import { HttpRequestHandler } from "./request-handler.js";
 
 type HttpApp = Effect.Effect<HttpServerResponse.HttpServerResponse, unknown, unknown>;
 

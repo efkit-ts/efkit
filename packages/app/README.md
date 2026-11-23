@@ -156,8 +156,8 @@ owning modules fail explicitly if they request an ambiguous local config view.
 Modules that only need options do not need a static `configure` method:
 
 ```ts
-import { Module, moduleOptions, SettingsService, UseModule } from "@effex/core";
 import type { ApplicationHookContext, ModuleLifecycle } from "@effex/core";
+import { Module, moduleOptions, SettingsService, UseModule } from "@effex/core";
 
 interface Options {
   readonly name: string;
@@ -186,9 +186,9 @@ For modules that contribute definitions through `configure`, use the static-side
 `ConfigurableModule` contract with `@Module`:
 
 ```ts
-import { Module, UseModule } from "@effex/core";
 import type { ConfigurableModule } from "@effex/core";
 import type { ModuleGraph } from "@effex/core/contracts";
+import { Module, UseModule } from "@effex/core";
 
 interface Options {
   readonly name: string;

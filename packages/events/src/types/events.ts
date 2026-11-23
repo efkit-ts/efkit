@@ -5,8 +5,8 @@ import type {
   InvocationResult,
   ModuleClass,
 } from "@effex/core/contracts";
-import type { EventPattern } from "../events/event-pattern.js";
 import type { Cause } from "effect";
+import type { EventPattern } from "../events/event-pattern.js";
 
 export type EventKey = Function | symbol;
 

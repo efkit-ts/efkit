@@ -1,7 +1,7 @@
 import { metadata } from "@effex/core/extension";
-import { eventMetadata } from "../metadata/metadata-keys.js";
-import { registrationOrder } from "../events/registration-order.js";
 import type { EventLifecycle, EventOrder } from "../types/events.js";
+import { registrationOrder } from "../events/registration-order.js";
+import { eventMetadata } from "../metadata/metadata-keys.js";
 
 export function OnStage<const L extends EventLifecycle>(
   lifecycle: L,

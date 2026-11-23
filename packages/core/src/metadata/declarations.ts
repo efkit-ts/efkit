@@ -1,5 +1,5 @@
-import { MetadataRegistry } from "../services/metadata-registry.js";
 import type { MetadataKey, MetadataReader, MetadataTarget } from "../services/metadata-registry.js";
+import { MetadataRegistry } from "../services/metadata-registry.js";
 
 class DeclarationRecord {
   constructor(

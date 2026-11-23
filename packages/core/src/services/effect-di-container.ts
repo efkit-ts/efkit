@@ -1,6 +1,6 @@
 import { Effect } from "effect";
-import { DIContainer } from "../contracts/abstracts/di-container.js";
 import type { Provider, Token } from "../types/core.js";
+import { DIContainer } from "../contracts/abstracts/di-container.js";
 
 interface ContainerRuntime {
   register<T>(provider: Provider<T>): Effect.Effect<void, unknown>;

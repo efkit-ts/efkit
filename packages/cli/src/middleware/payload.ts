@@ -1,9 +1,9 @@
+import type { Schema } from "effect";
 import { Middleware, OnStage } from "@effex/events";
 import { Effect } from "effect";
 import { CliError } from "effect/cli";
-import { CommandLifecycle } from "../events/command-lifecycle.js";
-import type { Schema } from "effect";
 import type { CommandDispatchContext } from "../types/dispatch.js";
+import { CommandLifecycle } from "../events/command-lifecycle.js";
 
 @Middleware()
 export class CliPayloadMiddleware {

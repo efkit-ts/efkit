@@ -1,5 +1,5 @@
-import { isProtoIdentifier } from "./identifier.js";
 import type { GrpcField, GrpcMessage, GrpcScalar } from "../types/message.js";
+import { isProtoIdentifier } from "./identifier.js";
 
 const scalars = new Set<GrpcScalar>([
   "bool",

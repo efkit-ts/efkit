@@ -1,17 +1,17 @@
+import type { ChildProcess } from "node:child_process";
 import assert from "node:assert/strict";
 import { fork } from "node:child_process";
 import { on, once } from "node:events";
 import { writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { connect } from "./client.js";
-import { report } from "./summary.js";
-import { sampling } from "./sampling.js";
-import { eventBatches } from "./event-batch.js";
-import { workload } from "./workload.js";
-import type { ChildProcess } from "node:child_process";
 import type { Sample } from "./sampling.js";
 import type { WorkerMessage } from "./worker.js";
 import type { Cell } from "./workload.js";
+import { connect } from "./client.js";
+import { eventBatches } from "./event-batch.js";
+import { sampling } from "./sampling.js";
+import { report } from "./summary.js";
+import { workload } from "./workload.js";
 
 async function network(
   child: ChildProcess,

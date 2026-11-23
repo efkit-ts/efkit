@@ -1,9 +1,9 @@
 import { metadata, SetMetadata } from "@effex/core/extension";
-import { eventMetadata } from "../metadata/metadata-keys.js";
-import { registrationOrder } from "../events/registration-order.js";
+import type { EventKey, EventOrder, HandlerClass } from "../types/events.js";
 import { isPattern } from "../events/is-pattern.js";
 import { parseEventPattern } from "../events/parse-event-pattern.js";
-import type { EventKey, EventOrder, HandlerClass } from "../types/events.js";
+import { registrationOrder } from "../events/registration-order.js";
+import { eventMetadata } from "../metadata/metadata-keys.js";
 
 /** Namespaces are plain identifiers: `chat:room.join`, never `{ns}:x` or `chat.*:x`. */
 const namespacePattern = /^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z_][A-Za-z0-9_-]*)*$/;

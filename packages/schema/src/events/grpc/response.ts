@@ -1,8 +1,8 @@
-import { metadata } from "@effex/core/extension";
-import { defineMessage, grpcDeclarations } from "@effex/grpc";
 import type { Class, ServiceClass } from "@effex/core/contracts";
 import type { EventHandler } from "@effex/events";
 import type { GrpcMessage, GrpcMessageData } from "@effex/grpc";
+import { metadata } from "@effex/core/extension";
+import { defineMessage, grpcDeclarations } from "@effex/grpc";
 
 /** `@Response(Message)` — declares the proto output type; the transport encodes the handler result. */
 export function Response<const M extends GrpcMessage>(message: M) {

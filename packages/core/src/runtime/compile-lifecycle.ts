@@ -1,16 +1,16 @@
 import { Context, Effect, Scope } from "effect";
-import { CurrentLifecycleContext } from "../services/current-lifecycle-context.js";
-import { LifecycleStore } from "../services/lifecycle-store.js";
-import { prepareTrace } from "../tracing/prepare.js";
-import { invoke } from "./invoke.js";
-import { prepareStage } from "./prepare-stage.js";
-import { observesEmptyStages } from "./observes-empty-stages.js";
 import type {
   LifecycleContext,
   LifecycleDefinition,
   LifecycleExecution,
   LifecycleStage,
 } from "../types/core.js";
+import { CurrentLifecycleContext } from "../services/current-lifecycle-context.js";
+import { LifecycleStore } from "../services/lifecycle-store.js";
+import { prepareTrace } from "../tracing/prepare.js";
+import { invoke } from "./invoke.js";
+import { observesEmptyStages } from "./observes-empty-stages.js";
+import { prepareStage } from "./prepare-stage.js";
 
 type Step<C> = (context: C) => Effect.Effect<unknown, unknown>;
 

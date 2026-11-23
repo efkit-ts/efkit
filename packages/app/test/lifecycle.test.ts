@@ -1,17 +1,17 @@
-import { CurrentLifecycle, Module, moduleOptions, SettingsService } from "@effex/core";
-import { Effect } from "effect";
-import { describe, expect, expectTypeOf, it } from "vitest";
-import { ProviderModule, UseModule } from "@effex/core";
-import { bootstrap, createApplicationHost as createApplication } from "../src/host.js";
-import type { ModuleConfiguration, ModuleContribution } from "@effex/core/contracts";
-import { createModuleApplication as application } from "../src/effect.js";
 import type {
   ApplicationContext,
   InjectionToken,
   ModuleLifecycle,
   ModuleVisibility,
 } from "@effex/core";
+import type { ModuleConfiguration, ModuleContribution } from "@effex/core/contracts";
+import { CurrentLifecycle, Module, moduleOptions, SettingsService } from "@effex/core";
+import { ProviderModule, UseModule } from "@effex/core";
+import { Effect } from "effect";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import type { ApplicationOptions } from "../src/index.js";
+import { createModuleApplication as application } from "../src/effect.js";
+import { bootstrap, createApplicationHost as createApplication } from "../src/host.js";
 
 describe("metadata and application lifecycles", () => {
   it("stores typed module options without a static configure hook", async () => {

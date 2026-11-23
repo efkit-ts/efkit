@@ -1,4 +1,5 @@
-import { API, SymbolFlags } from "tsrs/sync";
+import type { ClassDeclaration, Node, ParameterDeclaration } from "tsrs/ast";
+import type { Checker } from "tsrs/sync";
 import { realpathSync } from "node:fs";
 import {
   SyntaxKind,
@@ -10,8 +11,7 @@ import {
   isQualifiedName,
   isTypeReferenceNode,
 } from "tsrs/ast";
-import type { Checker } from "tsrs/sync";
-import type { ClassDeclaration, Node, ParameterDeclaration } from "tsrs/ast";
+import { API, SymbolFlags } from "tsrs/sync";
 import type { Injection } from "../types/compiler.js";
 
 interface Diagnostic {

@@ -1,18 +1,18 @@
-import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { spawnSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
-import { RuleTester } from "oxlint/plugins-dev";
-import { afterAll, describe, expect, it } from "vitest";
 import {
   appArchitecture,
   appBoundaries,
   cleanModules,
   packageArchitecture,
 } from "@effex/config/architecture";
-import architecture from "../src/rules/architecture.js";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { RuleTester } from "oxlint/plugins-dev";
+import { afterAll, describe, expect, it } from "vitest";
 import { defineArchitecture } from "../src/architecture/define-architecture.js";
+import architecture from "../src/rules/architecture.js";
 
 RuleTester.describe = describe;
 RuleTester.it = it;

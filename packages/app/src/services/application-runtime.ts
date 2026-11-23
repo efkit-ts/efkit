@@ -1,8 +1,3 @@
-import { Cause, Context, Deferred, Effect, Exit, Scope } from "effect";
-import { ApplicationConfig, CurrentLifecycle, MetadataRegistry } from "@effex/core";
-import { ApplicationReadiness, BackgroundWork } from "@effex/core/extension";
-import { invoke } from "@effex/core/runtime";
-import { ApplicationBackgroundWork } from "./background-work.js";
 import type {
   ApplicationHookContext,
   ModuleDefinition,
@@ -11,7 +6,12 @@ import type {
   ModuleClass,
   Token,
 } from "@effex/core/contracts";
+import { ApplicationConfig, CurrentLifecycle, MetadataRegistry } from "@effex/core";
+import { ApplicationReadiness, BackgroundWork } from "@effex/core/extension";
+import { invoke } from "@effex/core/runtime";
+import { Cause, Context, Deferred, Effect, Exit, Scope } from "effect";
 import type { Application, ApplicationOptions, ApplicationState } from "../types/application.js";
+import { ApplicationBackgroundWork } from "./background-work.js";
 
 type Hook = "init" | "start" | "ready" | "stop" | "drain";
 

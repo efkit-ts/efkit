@@ -1,10 +1,10 @@
-import { EventModule, eventName } from "@effex/events";
-import { declarations } from "../metadata/declarations.js";
-import { documentation } from "@effex/core";
 import type { ModuleClass, ModuleGraph } from "@effex/core/contracts";
 import type { HandlerClass } from "@effex/events";
+import { documentation } from "@effex/core";
+import { EventModule, eventName } from "@effex/events";
 import type { CommandBinding } from "../types/binding.js";
 import type { UseCliOptions } from "../types/command.js";
+import { declarations } from "../metadata/declarations.js";
 
 export function commandBindings(
   graph: ModuleGraph,

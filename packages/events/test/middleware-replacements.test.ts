@@ -1,8 +1,8 @@
 import { bootstrap } from "@effex/app/host";
 import { Module, UseModule } from "@effex/core";
 import { describe, expect, it } from "vitest";
-import { EventBus, EventModule, Middleware, On, OnStage, UseMiddleware } from "../src/index.js";
 import type { EventContext, EventLifecycle } from "../src/index.js";
+import { EventBus, EventModule, Middleware, On, OnStage, UseMiddleware } from "../src/index.js";
 
 const Lifecycle = { before: ["before"], after: ["after"] } as const satisfies EventLifecycle;
 

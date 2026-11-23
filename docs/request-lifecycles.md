@@ -260,9 +260,9 @@ The only registration form is `OnStage(Lifecycle, stage, options?)`. The stage
 argument is a literal union from that lifecycle's `before` and `after` arrays:
 
 ```ts
+import type { RequestContext } from "@effex/http";
 import { Middleware, OnStage } from "@effex/events";
 import { HttpRequestLifecycle } from "@effex/http";
-import type { RequestContext } from "@effex/http";
 
 @Middleware()
 class Authorization {

@@ -1,5 +1,5 @@
-import type { HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { Effect, Scope } from "effect";
+import type { HttpServerRequest, HttpServerResponse } from "effect/http";
 
 /**
  * Prepared route adapter for native server registration. The HTTP

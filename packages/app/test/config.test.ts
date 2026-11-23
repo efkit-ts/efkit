@@ -1,8 +1,8 @@
+import type { ApplicationContext } from "@effex/core";
+import { ConfigService, Module, UseModule } from "@effex/core";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
-import { ConfigService, Module, UseModule } from "@effex/core";
 import { createApplication } from "../src/index.js";
-import type { ApplicationContext } from "@effex/core";
 
 describe("bootstrap-only app settings", () => {
   it("does not insert application values when bootstrap omits config", async () => {

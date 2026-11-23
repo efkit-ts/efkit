@@ -1,12 +1,4 @@
 import { Context, Deferred, Effect, Exit, Layer, Scope } from "effect";
-import { DIContainer } from "../contracts/abstracts/di-container.js";
-import { canAccessProvider } from "../providers/can-access-provider.js";
-import { planProviders } from "../providers/plan-providers.js";
-import { EffectDIContainer } from "./effect-di-container.js";
-import { providerLayer } from "./effect-provider-layer.js";
-import { tokenName } from "../providers/token-name.js";
-import { ConfigService } from "./config-service.js";
-import { ApplicationConfig } from "./application-config.js";
 import type { OwnedProvider } from "../composition/compose.js";
 import type {
   ModuleClass,
@@ -17,11 +9,19 @@ import type {
   RuntimeServices,
   Token,
 } from "../types/core.js";
-import { ModuleContext } from "./module-context.js";
-import { LoggingService } from "./logging-service.js";
+import { DIContainer } from "../contracts/abstracts/di-container.js";
+import { canAccessProvider } from "../providers/can-access-provider.js";
 import { isReadonlyToken } from "../providers/is-readonly-token.js";
 import { layerContext } from "../providers/layer-context.js";
+import { planProviders } from "../providers/plan-providers.js";
+import { tokenName } from "../providers/token-name.js";
 import { validateLayerBinding } from "../providers/validate-layer-binding.js";
+import { ApplicationConfig } from "./application-config.js";
+import { ConfigService } from "./config-service.js";
+import { EffectDIContainer } from "./effect-di-container.js";
+import { providerLayer } from "./effect-provider-layer.js";
+import { LoggingService } from "./logging-service.js";
+import { ModuleContext } from "./module-context.js";
 
 interface RuntimeBinding extends OwnedProvider {
   readonly value: unknown;

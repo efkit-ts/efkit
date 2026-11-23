@@ -1,11 +1,11 @@
-import { Effect, Exit, Schema } from "effect";
-import { eventRoutingKey } from "@effex/events";
-import { WsEnvelope } from "../middleware/envelope.js";
 import type { ModuleClass } from "@effex/core/contracts";
 import type { EventBus } from "@effex/events";
-import type { UseWSOptions, WsCodec, WsEventContext, WsFrame } from "../types/ws.js";
-import type * as Socket from "effect/socket/Socket";
 import type { HttpServerRequest } from "effect/http";
+import type * as Socket from "effect/socket/Socket";
+import { eventRoutingKey } from "@effex/events";
+import { Effect, Exit, Schema } from "effect";
+import type { UseWSOptions, WsCodec, WsEventContext, WsFrame } from "../types/ws.js";
+import { WsEnvelope } from "../middleware/envelope.js";
 
 /** Per-frame processing state; `step` names the transport boundary in flight. */
 export interface FrameProcessing {

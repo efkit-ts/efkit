@@ -1,5 +1,5 @@
-import { Logger } from "effect";
 import type { Logger as PinoLogger } from "pino";
+import { Logger } from "effect";
 
 export function makePinoLogger(pino: PinoLogger): Logger.Logger<unknown, void> {
   return Logger.make((options) => {

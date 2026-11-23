@@ -1,8 +1,8 @@
-import { Effect } from "effect";
 import type { EventBus } from "@effex/events";
-import type { GrpcRpc } from "../types/plan.js";
-import type { GrpcRequest } from "../types/grpc.js";
+import { Effect } from "effect";
 import type { GrpcDispatchContext } from "../types/dispatch.js";
+import type { GrpcRequest } from "../types/grpc.js";
+import type { GrpcRpc } from "../types/plan.js";
 
 export function dispatchRpc(bus: EventBus, rpc: GrpcRpc) {
   const dispatch = bus.prepareContextDispatch<GrpcDispatchContext>(rpc.event, {

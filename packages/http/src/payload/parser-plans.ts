@@ -1,12 +1,12 @@
+import type { ModuleClass, ModuleContribution, ModuleGraph, Token } from "@effex/core/contracts";
 import { createToken } from "@effex/core/contracts";
 import { Context } from "effect";
-import { bodySchema } from "./body-schema.js";
-import { builtInParser } from "./body-parsers.js";
-import type { ModuleClass, ModuleContribution, ModuleGraph, Token } from "@effex/core/contracts";
 import type { BodyParser } from "../contracts/abstracts/body-parser.js";
-import type { BodyParsers } from "./read-body.js";
 import type { RegisteredHttpRoute } from "../types/http.js";
 import type { HttpPayloadOptions } from "../types/payload.js";
+import type { BodyParsers } from "./read-body.js";
+import { builtInParser } from "./body-parsers.js";
+import { bodySchema } from "./body-schema.js";
 
 function isToken(value: unknown): value is Token<BodyParser> {
   return typeof value === "symbol" || typeof value === "function" || Context.isKey(value);

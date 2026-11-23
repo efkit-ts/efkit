@@ -1,9 +1,9 @@
 import { Cause, Context, Effect, Exit, Layer, Scope } from "effect";
-import { runLifecycle } from "./run-lifecycle.js";
 import type { EffectLifecycle } from "../types/effect-lifecycle.js";
-import { ConfigService } from "../services/config-service.js";
-import { ApplicationConfig } from "../services/application-config.js";
 import { snapshotConfig } from "../configuration/snapshot-config.js";
+import { ApplicationConfig } from "../services/application-config.js";
+import { ConfigService } from "../services/config-service.js";
+import { runLifecycle } from "./run-lifecycle.js";
 
 function shutdown<R, O>(
   lifecycle: Pick<EffectLifecycle<unknown, R>, "name" | "stop" | "drain">,

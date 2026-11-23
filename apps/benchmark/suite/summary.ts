@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { availableParallelism, cpus, release } from "node:os";
-import { sampling } from "./sampling.js";
-import { eventBatches } from "./event-batch.js";
-import { workload } from "./workload.js";
 import type { Sample } from "./sampling.js";
+import type { EventMix, Stack, Transport } from "./types.js";
 import type { Cell } from "./workload.js";
+import { sampling } from "./sampling.js";
+import { dimensions } from "./types.js";
+import { workload } from "./workload.js";
 
 type Result = { cell: Cell; sample: Sample };
 const whole = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
@@ -68,31 +69,36 @@ export function report(results: readonly Result[]) {
     })),
   );
   assert.equal(published.length, groups.length * workload.stacks.length * sampling.rounds);
-  const batchRow = (cell: Cell) => {
+  const batchRate = (transport: Transport, count: number, mix: EventMix, stack: Stack) => {
     const samples = batches
       .filter(
         ({ cell: actual }) =>
-          actual.events?.count === cell.events?.count &&
-          actual.events?.mix === cell.events?.mix &&
-          actual.transport === cell.transport &&
-          actual.stack === cell.stack,
+          actual.events?.count === count &&
+          actual.events?.mix === mix &&
+          actual.transport === transport &&
+          actual.stack === stack,
       )
-      .map(({ sample }) => sample);
-    const rates = samples.map(({ opsPerSecond }) => opsPerSecond);
+      .map(({ sample }) => sample.opsPerSecond);
+    return samples.length ? median(samples) : undefined;
+  };
+  const batchRow = (transport: Transport, count: number, mix: EventMix) => {
+    const rates = dimensions.stacks
+      .map((stack) => batchRate(transport, count, mix, stack))
+      .filter((rate): rate is number => rate !== undefined);
     if (!rates.length) {
       return undefined;
     }
-    return [
-      cell.transport,
-      `${cell.events?.count}/${cell.events?.mix}`,
-      whole.format(median(rates)),
-      `${whole.format(Math.min(...rates))}-${whole.format(Math.max(...rates))}`,
-      median(samples.map(({ medianMs }) => medianMs)).toFixed(3),
-      median(samples.map(({ p99Ms }) => p99Ms)).toFixed(3),
-    ].join(" | ");
+    return [transport, `${count}/${mix}`, compareRates(rates)].join(" | ");
   };
-  const batchRows = eventBatches.cells
-    .map((cell) => batchRow(cell))
+  const batchRows = [
+    ...new Set(
+      batches.map(({ cell }) => `${cell.transport}:${cell.events?.count}:${cell.events?.mix}`),
+    ),
+  ]
+    .map((key) => {
+      const [transport, count, mix] = key.split(":");
+      return batchRow(transport as Transport, Number(count), mix as EventMix);
+    })
     .filter((row): row is string => row !== undefined);
   return `# Effex vs. NestJS: transport dispatch benchmark
 

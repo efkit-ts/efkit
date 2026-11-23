@@ -1,10 +1,12 @@
-import { createApplication, createModuleApplication } from "@effex/app";
+import type { ApplicationContext, ModuleClass, ModuleGraph } from "@effex/core/contracts";
+import type { EventContext, EventErrorContext, EventHandler, EventLifecycle } from "@effex/events";
+import type { Scope } from "effect";
 import { NodeServices } from "@effect/platform-node";
+import { createApplication, createModuleApplication } from "@effex/app";
 import { bootstrap } from "@effex/app/host";
 import { applyDecorators, createToken, Module, UseLayer, UseModule } from "@effex/core";
 import { LifecycleStore } from "@effex/core/contracts";
 import { defineInjection } from "@effex/core/extension";
-import { Model, Operation, schemaMetadata, toJsonSchema } from "@effex/schema";
 import {
   EventBus,
   EventModule,
@@ -15,6 +17,8 @@ import {
   UseMiddleware,
 } from "@effex/events";
 import { createChainHandler } from "@effex/events/chain";
+import { Model, Operation, schemaMetadata, toJsonSchema } from "@effex/schema";
+import { Payload, Response } from "@effex/schema/http";
 import {
   ByteSize,
   Cause,
@@ -43,10 +47,17 @@ import {
 } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
 import { RateLimiter } from "effect/persistence";
-import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
+import type {
+  HttpEventContext,
+  HttpEventHandler,
+  HttpPayloadContext,
+  RequestContext,
+  RouteContext,
+} from "../src/index.js";
 import {
   Delete,
   BodyParser,
@@ -65,17 +76,6 @@ import {
   Query,
   Trace,
   UseHttp,
-} from "../src/index.js";
-import { Payload, Response } from "@effex/schema/http";
-import type { ApplicationContext, ModuleClass, ModuleGraph } from "@effex/core/contracts";
-import type { EventContext, EventErrorContext, EventHandler, EventLifecycle } from "@effex/events";
-import type { Scope } from "effect";
-import type {
-  HttpEventContext,
-  HttpEventHandler,
-  HttpPayloadContext,
-  RequestContext,
-  RouteContext,
 } from "../src/index.js";
 
 type HttpApp = Effect.Effect<

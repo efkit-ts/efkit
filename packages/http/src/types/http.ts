@@ -1,9 +1,9 @@
 import type { ModuleClass, ServiceClass, Token } from "@effex/core/contracts";
-import type { HttpMethod, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
-import type { Effect } from "effect";
 import type { ErrorHandlerOptions, EventBus, EventHandler, HandlerClass } from "@effex/events";
-import type { HttpEventContext } from "./context.js";
+import type { Effect } from "effect";
+import type { HttpMethod, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { BodyParser } from "../contracts/abstracts/body-parser.js";
+import type { HttpEventContext } from "./context.js";
 
 export interface HttpEventHandler<
   C extends HttpEventContext = HttpEventContext,

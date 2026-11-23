@@ -1,5 +1,5 @@
-import { Effect } from "effect";
-import { describe, expect, it } from "vitest";
+import type { ApplicationContext, InjectionToken } from "@effex/core";
+import type { Provider } from "@effex/core/contracts";
 import {
   DIContainer,
   MetadataRegistry,
@@ -9,11 +9,11 @@ import {
   UseLayer,
   createToken,
 } from "@effex/core";
-import { bootstrap } from "../src/host.js";
-import { createModuleApplication as application } from "../src/effect.js";
 import { defineInjection } from "@effex/core/extension";
-import type { ApplicationContext, InjectionToken } from "@effex/core";
-import type { Provider } from "@effex/core/contracts";
+import { Effect } from "effect";
+import { describe, expect, it } from "vitest";
+import { createModuleApplication as application } from "../src/effect.js";
+import { bootstrap } from "../src/host.js";
 
 describe("application composition", () => {
   it("reports invalid provider token and class types as TypeError", async () => {

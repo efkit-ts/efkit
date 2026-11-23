@@ -1,8 +1,8 @@
-import { dirname, isAbsolute, resolve } from "node:path";
+import type { ESTree } from "@oxlint/plugins";
 import { defineRule } from "@oxlint/plugins";
 import { createPathsMatcher, getTsconfig } from "get-tsconfig";
+import { dirname, isAbsolute, resolve } from "node:path";
 import { existingTarget } from "../architecture/existing-target.js";
-import type { ESTree } from "@oxlint/plugins";
 
 function isBarrel(program: ESTree.Program): boolean {
   return (

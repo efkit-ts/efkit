@@ -1,6 +1,6 @@
 import { SetMetadata } from "@effex/core/extension";
-import { schemaMetadata } from "../metadata/metadata-keys.js";
 import type { OperationOptions } from "../types/schema.js";
+import { schemaMetadata } from "../metadata/metadata-keys.js";
 
 export function Operation(options: OperationOptions) {
   if (typeof options !== "object" || options === null || Array.isArray(options)) {

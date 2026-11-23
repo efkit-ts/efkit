@@ -1,3 +1,4 @@
+import type { HttpEventHandler, HttpPayloadContext } from "@effex/http";
 import { Post } from "@effex/http";
 import { Operation } from "@effex/schema";
 import { Payload, Response } from "@effex/schema/http";
@@ -5,7 +6,6 @@ import { HttpServerResponse } from "effect/http";
 import { GreetingService } from "../../application/services/greeting.service.js";
 import { GreetingBody } from "../models/greeting-body.models.js";
 import { GreetingResponse } from "../models/greeting-response.models.js";
-import type { HttpEventHandler, HttpPayloadContext } from "@effex/http";
 
 const input = { body: { model: GreetingBody, contentType: "application/json" } };
 

@@ -1,11 +1,4 @@
 import { Context, Effect, Exit, Layer, Scope } from "effect";
-import { providerLayer } from "./effect-provider-layer.js";
-import { createRuntimeSession } from "./effect-runtime-session.js";
-import { ApplicationConfig } from "./application-config.js";
-import { ConfigService } from "./config-service.js";
-import { ModuleContext } from "./module-context.js";
-import { LoggingService } from "./logging-service.js";
-import { CurrentLifecycle } from "./current-lifecycle.js";
 import type {
   ModuleDefinition,
   ModuleClass,
@@ -14,6 +7,13 @@ import type {
   RuntimeServices,
   Token,
 } from "../types/core.js";
+import { ApplicationConfig } from "./application-config.js";
+import { ConfigService } from "./config-service.js";
+import { CurrentLifecycle } from "./current-lifecycle.js";
+import { providerLayer } from "./effect-provider-layer.js";
+import { createRuntimeSession } from "./effect-runtime-session.js";
+import { LoggingService } from "./logging-service.js";
+import { ModuleContext } from "./module-context.js";
 
 function validateNativeInjections(
   declaration: { readonly inject?: readonly Token[]; readonly owner: ModuleClass },

@@ -1,6 +1,6 @@
-import { prepareTrace } from "./prepare.js";
-import { Context } from "effect";
 import type { Effect } from "effect";
+import { Context } from "effect";
+import { prepareTrace } from "./prepare.js";
 
 export function traceEffect<A, E, R>(
   effect: Effect.Effect<A, E, R>,

@@ -5,9 +5,9 @@ import type {
   EventErrorContext,
   EventHandler,
 } from "@effex/events";
-import type { Socket } from "effect/socket/Socket";
-import type { HttpRouter, HttpServerRequest } from "effect/http";
 import type { Schema } from "effect";
+import type { HttpRouter, HttpServerRequest } from "effect/http";
+import type { Socket } from "effect/socket/Socket";
 
 export type WsFrame = string | Uint8Array;
 

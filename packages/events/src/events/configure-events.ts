@@ -1,12 +1,3 @@
-import { LifecycleRunner } from "@effex/core/contracts";
-import { EventBus } from "../services/event-bus.js";
-import { eventMetadata } from "../metadata/metadata-keys.js";
-import { eventName } from "./event-name.js";
-import { registeredHandlers } from "./registered-handlers.js";
-import { eventLifecycles } from "./lifecycles.js";
-import { errorRoutes } from "./error-routes-plan.js";
-import { ordered } from "./ordered.js";
-import { middlewareReplacements } from "./middleware-replacements.js";
 import type {
   MetadataReader,
   ModuleContribution,
@@ -14,6 +5,7 @@ import type {
   ModuleGraph,
   ServiceClass,
 } from "@effex/core/contracts";
+import { LifecycleRunner } from "@effex/core/contracts";
 import type {
   EventContext,
   EventHandler,
@@ -27,6 +19,14 @@ import type {
   StageMethod,
   EventKey,
 } from "../types/events.js";
+import { eventMetadata } from "../metadata/metadata-keys.js";
+import { EventBus } from "../services/event-bus.js";
+import { errorRoutes } from "./error-routes-plan.js";
+import { eventName } from "./event-name.js";
+import { eventLifecycles } from "./lifecycles.js";
+import { middlewareReplacements } from "./middleware-replacements.js";
+import { ordered } from "./ordered.js";
+import { registeredHandlers } from "./registered-handlers.js";
 
 function isHandler(value: unknown): value is EventHandler {
   return (

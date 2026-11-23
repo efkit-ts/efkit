@@ -1,7 +1,7 @@
-import { EventModule, eventName } from "@effex/events";
-import { HttpMethod } from "effect/http";
 import type { ModuleClass, ModuleGraph } from "@effex/core/contracts";
 import type { HttpRouter } from "effect/http";
+import { EventModule, eventName } from "@effex/events";
+import { HttpMethod } from "effect/http";
 import type { RegisteredHttpRoute } from "../types/http.js";
 
 function serverPath(url: unknown): string {

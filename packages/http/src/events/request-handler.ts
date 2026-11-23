@@ -1,9 +1,9 @@
-import { UseMiddleware } from "@effex/events";
-import { HttpResponseMiddleware } from "../middleware/response.js";
-import { HttpMiddlewareId } from "../middleware/ids.js";
 import type { Effect } from "effect";
 import type { HttpServerResponse } from "effect/http";
+import { UseMiddleware } from "@effex/events";
 import type { RequestContext } from "../types/context.js";
+import { HttpMiddlewareId } from "../middleware/ids.js";
+import { HttpResponseMiddleware } from "../middleware/response.js";
 
 export interface RequestDispatchContext extends RequestContext {
   readonly dispatch: Effect.Effect<HttpServerResponse.HttpServerResponse, unknown, unknown>;

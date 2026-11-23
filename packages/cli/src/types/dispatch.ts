@@ -1,5 +1,5 @@
-import type { Effect } from "effect";
 import type { EventContext } from "@effex/events";
+import type { Effect } from "effect";
 import type { CliInvocationContext, CommandModel } from "./command.js";
 
 export interface CliDispatchContext extends CliInvocationContext {

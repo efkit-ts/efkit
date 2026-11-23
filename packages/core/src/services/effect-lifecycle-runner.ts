@@ -1,7 +1,7 @@
 import { Effect } from "effect";
-import { LifecycleRunner } from "./lifecycle-runner.js";
-import { compileLifecycle } from "../runtime/compile-lifecycle.js";
 import type { LifecycleContext, LifecycleDefinition, LifecycleExecution } from "../types/core.js";
+import { compileLifecycle } from "../runtime/compile-lifecycle.js";
+import { LifecycleRunner } from "./lifecycle-runner.js";
 
 export class EffectLifecycleRunner extends LifecycleRunner {
   run<C extends LifecycleContext>(definition: LifecycleDefinition<C>): Promise<unknown> {

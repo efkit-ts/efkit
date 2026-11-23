@@ -1,6 +1,6 @@
-import { eventMetadata } from "../metadata/metadata-keys.js";
 import type { ModuleClass, ModuleGraph } from "@effex/core/contracts";
 import type { HandlerClass, MiddlewareRegistration } from "../types/events.js";
+import { eventMetadata } from "../metadata/metadata-keys.js";
 
 type Declaration = { readonly registration: MiddlewareRegistration; readonly owner: ModuleClass };
 type Groups = [MiddlewareRegistration[], MiddlewareRegistration[], MiddlewareRegistration[]];

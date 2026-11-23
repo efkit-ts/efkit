@@ -3,11 +3,11 @@ import { applyDecorators } from "@effex/core/extension";
 import { EventModule, MessageLifecycle, UseMiddleware } from "@effex/events";
 import { HttpModule } from "@effex/http";
 import { Schema } from "effect";
+import type { UseWSOptions } from "../types/ws.js";
 import { PlaintextCodec } from "../codecs/plaintext.js";
 import { dispatchConnection } from "../events/dispatch-connection.js";
 import { WsEnvelope } from "../middleware/envelope.js";
 import { WsMiddlewareId } from "../middleware/ids.js";
-import type { UseWSOptions } from "../types/ws.js";
 
 export function UseWS(options: UseWSOptions) {
   if (!options || !Array.isArray(options.handlers)) {

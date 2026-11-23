@@ -1,8 +1,8 @@
-import { Context, Layer } from "effect";
 import { createToken } from "@effex/utils";
+import { Context, Layer } from "effect";
+import type { ModuleClass, Provider, ServiceClass, Token } from "../types/core.js";
 import { ProviderModule } from "../provider.module.js";
 import { UseModule } from "./use-module.js";
-import type { ModuleClass, Provider, ServiceClass, Token } from "../types/core.js";
 
 function register<T>(provider: Provider<T>): (target: ModuleClass) => void {
   return UseModule(ProviderModule, { provide: [provider] });

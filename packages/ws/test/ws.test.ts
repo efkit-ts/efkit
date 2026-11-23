@@ -1,3 +1,5 @@
+import type { EventErrorContext } from "@effex/events";
+import type { HttpEventHandler } from "@effex/http";
 import { createApplication } from "@effex/app";
 import { bootstrap } from "@effex/app/host";
 import { Module, UseModule } from "@effex/core";
@@ -10,15 +12,13 @@ import {
   UseMiddleware,
 } from "@effex/events";
 import { Get, UseHttp } from "@effex/http";
-import { Payload } from "@effex/schema/http";
 import * as UwsHttpServer from "@effex/http-uws";
+import { Payload } from "@effex/schema/http";
 import { Context, Effect, Layer, References, Schema, SchemaGetter } from "effect";
 import { HttpServer, HttpServerResponse } from "effect/http";
 import { describe, expect, it } from "vitest";
-import { JsonCodec, On, PlaintextCodec, UseWS, WsMiddlewareId } from "../src/index.js";
-import type { HttpEventHandler } from "@effex/http";
-import type { EventErrorContext } from "@effex/events";
 import type { UseWSOptions, WsCodec, WsEventContext, WsEventHandler } from "../src/index.js";
+import { JsonCodec, On, PlaintextCodec, UseWS, WsMiddlewareId } from "../src/index.js";
 
 const pingContexts: WsEventContext[] = [];
 let notices = 0;

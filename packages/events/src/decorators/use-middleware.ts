@@ -1,7 +1,5 @@
-import { metadata } from "@effex/core/extension";
-import { eventMetadata } from "../metadata/metadata-keys.js";
-import { middlewareRegistrations } from "../events/middleware-registrations.js";
 import type { ModuleClass } from "@effex/core/contracts";
+import { metadata } from "@effex/core/extension";
 import type {
   HandlerClass,
   MiddlewareClass,
@@ -9,6 +7,8 @@ import type {
   MiddlewareParameters,
   UnparameterizedMiddleware,
 } from "../types/events.js";
+import { middlewareRegistrations } from "../events/middleware-registrations.js";
+import { eventMetadata } from "../metadata/metadata-keys.js";
 
 type Target = HandlerClass | ModuleClass;
 

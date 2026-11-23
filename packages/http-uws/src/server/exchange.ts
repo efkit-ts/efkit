@@ -1,11 +1,11 @@
+import type { HttpServerRequest, HttpServerResponse } from "effect/http";
+import type { HttpRequest, HttpResponse, us_socket_context_t } from "uWebSockets.js";
 import { Deferred, Effect } from "effect";
 import { Headers, HttpServerError } from "effect/http";
-import { WebSocketConnection } from "./websocket.js";
 import { RequestBody } from "./request-body.js";
 import { responseHead } from "./response-head.js";
 import { ServerRequest } from "./server-request.js";
-import type { HttpServerRequest, HttpServerResponse } from "effect/http";
-import type { HttpRequest, HttpResponse, us_socket_context_t } from "uWebSockets.js";
+import { WebSocketConnection } from "./websocket.js";
 
 const decoder = new TextDecoder();
 

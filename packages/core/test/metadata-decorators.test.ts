@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { GetMetadata, SetMetadata, applyDecorators } from "../src/index.js";
-import { metadata } from "../src/extension.js";
 import type { MetadataKey, MetadataRegistry } from "../src/index.js";
+import { metadata } from "../src/extension.js";
+import { GetMetadata, SetMetadata, applyDecorators } from "../src/index.js";
 
 describe("metadata decorator utilities", () => {
   it("keeps declarations on their own targets and snapshots late additions per application", () => {

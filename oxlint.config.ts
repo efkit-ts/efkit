@@ -1,8 +1,8 @@
-import { defineConfig } from "oxlint";
+import app from "@effex/config/oxlint/app";
 import base from "@effex/config/oxlint/base";
 import packages from "@effex/config/oxlint/package";
-import app from "@effex/config/oxlint/app";
 import tooling from "@effex/config/oxlint/tooling";
+import { defineConfig } from "oxlint";
 
 export default defineConfig({
   extends: [base],

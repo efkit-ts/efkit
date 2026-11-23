@@ -1,7 +1,7 @@
+import type { LifecycleContext } from "@effex/core/contracts";
 import { Middleware, OnStage } from "@effex/events";
 import { HttpServerResponse } from "effect/http";
 import { HttpRequestLifecycle } from "../events/request-lifecycle.js";
-import type { LifecycleContext } from "@effex/core/contracts";
 
 @Middleware()
 export class HttpResponseMiddleware {

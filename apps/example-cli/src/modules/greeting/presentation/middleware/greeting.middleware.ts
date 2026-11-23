@@ -1,8 +1,8 @@
+import type { EventContext } from "@effex/events";
 import { Middleware, OnStage } from "@effex/events";
+import type { Greet } from "../../domain/events/greet.events.js";
 import { eventLifecycle } from "../../../../contracts/consts/event-lifecycle.js";
 import { GreetingName } from "../tokens/greeting-name.tokens.js";
-import type { EventContext } from "@effex/events";
-import type { Greet } from "../../domain/events/greet.events.js";
 
 @Middleware()
 export class GreetingMiddleware {

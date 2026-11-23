@@ -1,8 +1,8 @@
 import { Predicate, Schema } from "effect";
 import { Flag } from "effect/cli";
-import { isCommandName } from "./name.js";
 import type { CommandFlags } from "../types/binding.js";
 import type { CommandFields } from "../types/command.js";
+import { isCommandName } from "./name.js";
 
 function isField(field: unknown): field is Schema.ConstraintDecoder<unknown> {
   return Schema.isSchema(field);

@@ -1,7 +1,7 @@
-import { Effect } from "effect";
-import type { ApplicationRuntime } from "./application-runtime.js";
-import type { ApplicationHost, ApplicationState } from "../types/application.js";
 import type { Token } from "@effex/core/contracts";
+import { Effect } from "effect";
+import type { ApplicationHost, ApplicationState } from "../types/application.js";
+import type { ApplicationRuntime } from "./application-runtime.js";
 
 export class PromiseApplicationHost implements ApplicationHost {
   #starting: Promise<void> | undefined;

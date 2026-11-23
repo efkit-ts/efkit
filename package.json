@@ -3,18 +3,19 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsdown --config-loader unrun && pnpm -r build:types",
-    "typecheck": "effect-tsgo tsc --noEmit",
-    "test": "vitest run",
     "benchmark": "pnpm build && pnpm --filter @effex/benchmark build && pnpm --filter @effex/benchmark start && oxfmt apps/benchmark/REPORT.md",
     "benchmark:verify": "pnpm build && pnpm --filter @effex/benchmark test",
-    "lint": "pnpm --filter @effex/oxlint-plugin build && effect-tsgo oxlint --type-aware",
+    "build": "tsdown --config-loader unrun && pnpm -r build:types",
+    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm format:check",
+    "example:cli": "pnpm build && pnpm --filter @effex/example-cli build && pnpm --filter @effex/example-cli start",
+    "example:grpc": "pnpm build && pnpm --filter @effex/example-grpc build && pnpm --filter @effex/example-grpc start",
+    "example:uws": "pnpm build && pnpm --filter @effex/example-uws build && pnpm --filter @effex/example-uws start",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
-    "example:cli": "pnpm build && pnpm --filter @effex/example-cli build && pnpm --filter @effex/example-cli start",
-    "example:uws": "pnpm build && pnpm --filter @effex/example-uws build && pnpm --filter @effex/example-uws start",
-    "example:grpc": "pnpm build && pnpm --filter @effex/example-grpc build && pnpm --filter @effex/example-grpc start",
-    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm format:check"
+    "lint": "pnpm --filter @effex/oxlint-plugin build && effect-tsgo oxlint --type-aware --fix",
+    "lint:fix": "pnpm --filter @effex/oxlint-plugin build && effect-tsgo oxlint --type-aware --fix-suggestions",
+    "test": "vitest run",
+    "typecheck": "effect-tsgo tsc --noEmit"
   },
   "devDependencies": {
     "@effect/tsgo": "0.69.0",

@@ -1,6 +1,6 @@
-import { eventMetadata } from "../metadata/metadata-keys.js";
 import { SetMetadata } from "@effex/core/extension";
 import type { HandlerClass } from "../types/events.js";
+import { eventMetadata } from "../metadata/metadata-keys.js";
 
 /**
  * Error matcher metadata: a plain predicate over the reported failure plus

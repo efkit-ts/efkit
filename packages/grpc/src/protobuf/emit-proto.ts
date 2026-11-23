@@ -1,6 +1,6 @@
-import type { GrpcBinding } from "../types/plan.js";
-import type { GrpcMessage } from "../types/message.js";
 import type { GrpcProtoFile } from "../types/grpc.js";
+import type { GrpcMessage } from "../types/message.js";
+import type { GrpcBinding } from "../types/plan.js";
 
 interface ProtoPackage {
   readonly messages: Map<string, string>;

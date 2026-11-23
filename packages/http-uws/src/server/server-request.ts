@@ -1,3 +1,4 @@
+import type { Headers } from "effect/http";
 import { Effect, Inspectable, Option, Stream } from "effect";
 import {
   Cookies,
@@ -8,7 +9,6 @@ import {
   HttpServerRequest,
   UrlParams,
 } from "effect/http";
-import type { Headers } from "effect/http";
 import type { RequestBody } from "./request-body.js";
 
 type Request = HttpServerRequest.HttpServerRequest;

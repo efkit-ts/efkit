@@ -1,6 +1,6 @@
 import { Effect, Schema } from "effect";
-import { describe, expect, it } from "vitest";
 import { HttpServerResponse } from "effect/http";
+import { describe, expect, it } from "vitest";
 import { HttpResponseSerializationMiddleware } from "../src/events/http/response-serialization-middleware.js";
 import { MessagingPayloadMiddleware } from "../src/events/messaging/payload-middleware.js";
 import { WsPayloadMiddleware } from "../src/events/ws/payload-middleware.js";

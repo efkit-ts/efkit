@@ -1,8 +1,8 @@
 import type { Class, ServiceClass } from "@effex/core/contracts";
-import { applyDecorators, metadata } from "@effex/core/extension";
 import type { EventHandler, HandlerClass } from "@effex/events";
-import { UseMiddleware } from "@effex/events";
 import type { GrpcEventContext, GrpcMessage } from "@effex/grpc";
+import { applyDecorators, metadata } from "@effex/core/extension";
+import { UseMiddleware } from "@effex/events";
 import {
   GrpcMiddlewareId,
   GrpcPayloadMiddleware,

@@ -94,9 +94,9 @@ Documentation consumers read core's definition metadata, including a graph's
 revision snapshot, without constructing handlers:
 
 ```ts
-import { schemaMetadata } from "@effex/schema";
 import { EventModule } from "@effex/events";
 import { HttpModule } from "@effex/http";
+import { schemaMetadata } from "@effex/schema";
 
 for (const handler of EventModule.getHandlers(graph)) {
   const operation = graph.metadata.get(schemaMetadata.operation, handler);

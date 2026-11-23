@@ -1,7 +1,7 @@
-import { metadata } from "../metadata/metadata.js";
-import { coreMetadata } from "../metadata/metadata-keys.js";
-import { isConfigurable } from "../composition/is-configurable.js";
 import type { ModuleClass, ModuleOptions, ModuleVisibility } from "../types/core.js";
+import { isConfigurable } from "../composition/is-configurable.js";
+import { coreMetadata } from "../metadata/metadata-keys.js";
+import { metadata } from "../metadata/metadata.js";
 
 export function UseModule<M extends ModuleClass>(
   module: M,

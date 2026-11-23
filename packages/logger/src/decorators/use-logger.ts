@@ -1,9 +1,9 @@
-import { UseModule } from "@effex/core";
-import { LoggerModule } from "../logger.module.js";
-import { Effect, Logger } from "effect";
 import type { Layer } from "effect";
-import { isLayer } from "../lib/is-layer.js";
+import { UseModule } from "@effex/core";
+import { Effect, Logger } from "effect";
 import type { LoggerModuleOptions, LoggerOptions } from "../types/logger.js";
+import { isLayer } from "../lib/is-layer.js";
+import { LoggerModule } from "../logger.module.js";
 
 export function UseLogger(
   options:

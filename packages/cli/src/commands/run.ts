@@ -1,12 +1,12 @@
+import type { ModuleClass } from "@effex/core/contracts";
+import type { EventBus, EventKey } from "@effex/events";
 import { Effect } from "effect";
 import { Command } from "effect/cli";
+import type { CommandBinding } from "../types/binding.js";
+import type { CliDispatchContext, CommandDispatchContext } from "../types/dispatch.js";
 import { CliInvocationHandler } from "../events/invocation-handler.js";
 import { CliInvocationLifecycle } from "../events/invocation-lifecycle.js";
 import { CliInvocation } from "../services/cli-invocation.js";
-import type { ModuleClass } from "@effex/core/contracts";
-import type { EventBus, EventKey } from "@effex/events";
-import type { CommandBinding } from "../types/binding.js";
-import type { CliDispatchContext, CommandDispatchContext } from "../types/dispatch.js";
 
 interface InvocationState {
   owner: ModuleClass | undefined;

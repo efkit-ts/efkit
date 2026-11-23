@@ -1,7 +1,7 @@
-import { Array as Arr, Effect } from "effect";
-import * as Socket from "effect/socket/Socket";
 import type { NonEmptyReadonlyArray } from "effect/Array";
 import type { WebSocket } from "uWebSockets.js";
+import { Array as Arr, Effect } from "effect";
+import * as Socket from "effect/socket/Socket";
 
 type Frame = string | Uint8Array;
 type ReadResume = (effect: Effect.Effect<NonEmptyReadonlyArray<Frame>, Socket.SocketError>) => void;

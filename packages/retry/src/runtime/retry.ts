@@ -1,6 +1,6 @@
 import { Effect, Schedule } from "effect";
-import { validateOptions } from "../lib/validate-options.js";
 import type { RetryOptions } from "../types/retry.js";
+import { validateOptions } from "../lib/validate-options.js";
 
 type AsyncResult<A, E, R> = Promise<A> | Effect.Effect<A, E, R>;
 

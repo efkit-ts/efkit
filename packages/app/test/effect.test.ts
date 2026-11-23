@@ -1,13 +1,13 @@
 import { Module } from "@effex/core";
+import { DIContainer, ProviderModule, UseModule, UseLayer, createToken } from "@effex/core";
 import { Cause, Context, Deferred, Effect, Exit, Layer, Path } from "effect";
 import { describe, expect, expectTypeOf, it } from "vitest";
-import { DIContainer, ProviderModule, UseModule, UseLayer, createToken } from "@effex/core";
+import type { ApplicationServices } from "../src/index.js";
 import {
   Application,
   applicationLayer,
   createModuleApplication as createApplication,
 } from "../src/index.js";
-import type { ApplicationServices } from "../src/index.js";
 
 describe("class-root Effect compatibility", () => {
   it("creates a lazy, reusable Effect with isolated instances and a definition snapshot", async () => {

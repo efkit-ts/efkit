@@ -1,12 +1,12 @@
+import type { AddressInfo } from "node:net";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer } from "node:net";
-import { sampling } from "./sampling.js";
-import { eventBatches } from "./event-batch.js";
-import { workload } from "./workload.js";
-import type { AddressInfo } from "node:net";
 import type { Sample } from "./sampling.js";
 import type { Cell } from "./workload.js";
+import { eventBatches } from "./event-batch.js";
+import { sampling } from "./sampling.js";
+import { workload } from "./workload.js";
 
 export type WorkerMessage = { port: number } | { verified: true } | { sample: Sample };
 

@@ -1,5 +1,5 @@
-import base from "./oxlint.js";
 import { packageArchitecture } from "./architecture.js";
+import base from "./oxlint.js";
 
 export default {
   ...base,

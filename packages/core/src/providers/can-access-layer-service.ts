@@ -1,6 +1,6 @@
 import { Context } from "effect";
-import { canAccessProvider } from "./can-access-provider.js";
 import type { ModuleClass, ModuleGraph, ProviderPlan, Token } from "../types/core.js";
+import { canAccessProvider } from "./can-access-provider.js";
 
 export function canAccessLayerService(
   token: Token,

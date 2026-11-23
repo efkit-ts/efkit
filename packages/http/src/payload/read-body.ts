@@ -1,8 +1,8 @@
-import { Effect } from "effect";
-import { builtInParser } from "./body-parsers.js";
-import type { BodyParser } from "../contracts/abstracts/body-parser.js";
 import type { HttpServerRequest } from "effect/http";
+import { Effect } from "effect";
+import type { BodyParser } from "../contracts/abstracts/body-parser.js";
 import type { HttpBodySchema } from "../types/payload.js";
+import { builtInParser } from "./body-parsers.js";
 
 export interface BodyParsers {
   readonly custom: ReadonlyMap<string, BodyParser>;

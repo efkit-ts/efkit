@@ -1,5 +1,5 @@
-import { Schema } from "effect";
 import type { GrpcField, GrpcMessage } from "@effex/grpc";
+import { Schema } from "effect";
 
 /**
  * Converts an Effect struct schema to a protobuf message declaration usable

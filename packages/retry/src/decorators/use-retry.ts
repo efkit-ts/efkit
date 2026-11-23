@@ -1,8 +1,8 @@
-import { UseLayer } from "@effex/core";
-import { policyToken } from "../policies/token.js";
-import { validateOptions } from "../lib/validate-options.js";
 import type { ModuleClass } from "@effex/core/contracts";
+import { UseLayer } from "@effex/core";
 import type { RetryOptions, UseRetryOptions } from "../types/retry.js";
+import { validateOptions } from "../lib/validate-options.js";
+import { policyToken } from "../policies/token.js";
 
 export function UseRetry({
   name,

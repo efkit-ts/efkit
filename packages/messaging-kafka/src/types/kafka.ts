@@ -1,6 +1,6 @@
+import type { MessagingEventContext, MessagingRecord } from "@effex/messaging";
 import type { Effect } from "effect";
 import type { ConsumerConfig, KafkaConfig, ProducerConfig } from "kafkajs";
-import type { MessagingEventContext, MessagingRecord } from "@effex/messaging";
 
 export interface KafkaMessagingOptions {
   readonly kafka: KafkaConfig;

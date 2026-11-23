@@ -1,8 +1,8 @@
 import { Context, Effect, Layer, Scope } from "effect";
+import type { ModuleClass, ProviderPlan, Token } from "../types/core.js";
 import { call } from "../runtime/call.js";
 import { invoke } from "../runtime/invoke.js";
 import { CurrentLifecycle } from "./current-lifecycle.js";
-import type { ModuleClass, ProviderPlan, Token } from "../types/core.js";
 
 type ScopedDependency = (token: Token, value: unknown, owners: ReadonlySet<ModuleClass>) => unknown;
 

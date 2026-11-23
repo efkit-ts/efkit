@@ -1,8 +1,8 @@
 import { Middleware, OnStage } from "@effex/events";
 import { Effect } from "effect";
-import { GrpcLifecycle } from "../events/method-lifecycle.js";
-import { InvalidGrpcPayload } from "../errors/invalid-payload.js";
 import type { GrpcDispatchContext } from "../types/dispatch.js";
+import { InvalidGrpcPayload } from "../errors/invalid-payload.js";
+import { GrpcLifecycle } from "../events/method-lifecycle.js";
 
 @Middleware()
 export class GrpcPayloadMiddleware {

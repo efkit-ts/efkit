@@ -1,8 +1,8 @@
-import { eventMetadata } from "../metadata/metadata-keys.js";
 import type { ModuleClass, ModuleGraph } from "@effex/core/contracts";
 import type { MetadataReader } from "@effex/core/contracts";
-import type { ErrorRouteDefinition, EventModuleOptions, HandlerClass } from "../types/events.js";
 import type { ErrorMatch } from "../decorators/on-error.js";
+import type { ErrorRouteDefinition, EventModuleOptions, HandlerClass } from "../types/events.js";
+import { eventMetadata } from "../metadata/metadata-keys.js";
 
 function definition(
   handler: HandlerClass,

@@ -1,8 +1,8 @@
-import { Effect } from "effect";
-import { prepareApplication } from "./prepare-application.js";
-import type { Scope } from "effect";
 import type { ModuleClass, ModuleConfiguration } from "@effex/core/contracts";
+import type { Scope } from "effect";
+import { Effect } from "effect";
 import type { Application, ApplicationOptions } from "../types/application.js";
+import { prepareApplication } from "./prepare-application.js";
 
 export function createModuleApplication<M extends ModuleClass, R = never>(
   root: M,

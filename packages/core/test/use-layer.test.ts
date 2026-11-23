@@ -1,6 +1,7 @@
+import { createModuleApplication } from "@effex/app";
 import { Cause, Context, Effect, Layer, Scope } from "effect";
 import { describe, expect, it } from "vitest";
-import { createModuleApplication } from "@effex/app";
+import type { ApplicationHookContext } from "../src/contracts.js";
 import {
   DIContainer,
   Module,
@@ -10,7 +11,6 @@ import {
   createToken,
 } from "../src/index.js";
 import * as core from "../src/index.js";
-import type { ApplicationHookContext } from "../src/contracts.js";
 
 class Database extends Context.Service<Database, { readonly value: string }>()(
   "test/use-layer/database",

@@ -1,16 +1,19 @@
-import assert from "node:assert/strict";
+import type { EventContext, HandlerClass } from "@effex/events";
+import type { GrpcEventContext } from "@effex/grpc";
+import type { HttpEventContext } from "@effex/http";
+import type { MessagingAdapter, MessagingEventContext, MessagingRecord } from "@effex/messaging";
+import type { WsCodec, WsEventContext } from "@effex/ws";
 import { createModuleApplication } from "@effex/app";
 import { Module, UseLayer } from "@effex/core";
 import { CurrentLifecycleContext } from "@effex/core/runtime";
 import { MessageLifecycle, Middleware, OnStage, UseMiddleware } from "@effex/events";
 import { GrpcLifecycle, GrpcServer, Unary as OnRpc, UseGrpc, defineMessage } from "@effex/grpc";
-import { Payload as RpcPayload, Response } from "@effex/schema/grpc";
-import { HttpRequestLifecycle as RouteLifecycle, Post, UseHttp } from "@effex/http";
-import { Payload } from "@effex/schema/http";
+import { Post, HttpRequestLifecycle as RouteLifecycle, UseHttp } from "@effex/http";
 import { layer as uws } from "@effex/http-uws";
 import { UseMessaging } from "@effex/messaging";
+import { Response, Payload as RpcPayload } from "@effex/schema/grpc";
+import { Payload } from "@effex/schema/http";
 import { JsonCodec, On, UseWS } from "@effex/ws";
-import type { WsCodec } from "@effex/ws";
 import { ServerCredentials } from "@grpc/grpc-js";
 import { ByteSize, Effect, Exit, Layer, Logger, Option, Schema, Scope } from "effect";
 import {
@@ -20,14 +23,10 @@ import {
   HttpServerRequest,
   HttpServerResponse,
 } from "effect/http";
+import assert from "node:assert/strict";
+import type { Application, Cell, Input, RecordBytes, Work } from "./workload.js";
 import { eventBatches } from "./event-batch.js";
 import { workload } from "./workload.js";
-import type { GrpcEventContext } from "@effex/grpc";
-import type { EventContext, HandlerClass } from "@effex/events";
-import type { HttpEventContext } from "@effex/http";
-import type { MessagingAdapter, MessagingEventContext, MessagingRecord } from "@effex/messaging";
-import type { WsEventContext } from "@effex/ws";
-import type { Application, Cell, Input, RecordBytes, Work } from "./workload.js";
 
 type Frame = { event: string; data: Input };
 type Routed = { eventName: string; data: Input };
