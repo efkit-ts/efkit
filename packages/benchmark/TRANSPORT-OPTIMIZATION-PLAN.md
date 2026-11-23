@@ -89,12 +89,19 @@ renames that were dropped.
       resolves through the direct map; a string containing `{name}` or `*` is a
       pattern. Predicate functions and the `{eventName}`, `{filter}` and
       `{ method, path }` object forms are removed. HTTP, CLI and gRPC declare
-      through their own decorators, never through `@On` objects.
+      through their own decorators (`Get`/`Post`/…, `Command`, `Unary`), never
+      through an object-accepting `On`; events keeps the only public `On`.
 - [x] Event identity is `${namespace}:${event}` (decided 2026-11-23): HTTP
-      `get:/users/{user_id}`, CLI `command:<name>`, gRPC
-      `${package}:${service}.${rpc}`, error routes `error:<name>`. The
-      namespace segment is part of the identity; event names carry no module
+      `get:/users/{user_id}`, CLI `cmd:<name>`, gRPC
+      `${package}:${service}.${rpc}`, error routes `error:{code}` with the
+      error name as fallback. The namespace segment is a plain identifier —
+      patterns live only in the event part — and event names carry no module
       segment.
+- [x] Pattern matching compiles to segment **tries** (required 2026-11-23):
+      static edges before the parameter child before the wildcard child at
+      each position, with backtracking; same-shape declarations are the only
+      ambiguity errors. Bare strings are application data, never events —
+      routed messages are envelope objects extending the metadata shape.
 
 - [ ] Define an opt-in pattern declaration over one declared routing dimension
       per transport: the decoded WS event name, or for messaging either the
