@@ -110,11 +110,11 @@ Known constraints:
 Measure: Bare, labelled experiment cells against the same-run in-process
 baseline, 5 rounds minimum (`BENCH_ROUNDS=5`), audits on.
 
-Target: keep a candidate only if its median is more than 5% faster than the
-current in-process base in the same run, on ws Bare, messaging 1/map and the
-literal 512/map cells, and it is feasible: audits pass, hook semantics are
-unchanged, and it adds no public switch. Otherwise reject. Record the outcome
-in REPORT.md either way.
+Target: keep a candidate only if its median is more than 5% above the current
+Effex base for every WebSocket and Messaging cell in REPORT.md (published
+Bare, Middleware and DI, and all batch cells), measured in the same run, and
+it is feasible: audits pass, hook semantics are unchanged, and it adds no
+public switch. Otherwise reject. Record the outcome in REPORT.md either way.
 
 Pointers: [ws prepare-frame-dispatch](../../packages/ws/src/events/prepare-frame-dispatch.ts),
 [messaging dispatch-message](../../packages/messaging/src/events/dispatch-message.ts),
