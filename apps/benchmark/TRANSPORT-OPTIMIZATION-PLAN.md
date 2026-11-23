@@ -64,19 +64,31 @@ transport benchmark) and record operation counts:
 ## 2. Event-count batches: map and pattern tiers at scale — delivered
 
 Labeled batches ship in the protocol benchmark (the published 36-cell matrix
-is unchanged; batch cells are Effex-only, Bare profile, labeled
-`events=N/mix`). One declared handler per event with the audits on; HTTP
-mixes literal and parameterized paths, ws/messaging mix literal events and
-trie patterns, gRPC generates an N-method proto. `BENCH_EVENT_COUNTS`
-overrides the default `1,32,512` (2048 not run — see item 1's flat
-microbenchmark numbers).
+is unchanged; batch cells are Bare profile, labeled `events=N/mix`). **Every
+stack runs every batch cell** — one class/controller with one handler per
+event on Nest, one declared handler per event on Effex. HTTP mixes literal
+and parameterized routes, ws/messaging mix literal events and trie patterns,
+gRPC generates an N-method proto on both sides. Nest matches ws/messaging
+events exactly, so its pattern rows register the concrete event names; the
+map-vs-pattern delta is the measurement. `BENCH_EVENT_COUNTS` overrides the
+default `1,32,512` (2048 not run — see item 1's flat microbenchmark
+numbers).
 
-Measured 2026-11-23 (3 rounds, REPORT.md "Event-count batches"):
-dispatch throughput is essentially flat from 1 to 512 events on every
-transport — HTTP 58.5k → 53.4k ops/s (−8%), WebSocket 74.9k → 69.3k (−7%),
-gRPC 22.2k → 21.8k (flat), Messaging 192k → 166k at 512/pattern (−13% from
-1/map). The map-vs-pattern gap per transport is within round noise at N ≤ 32
-and small at 512: the trie holds under real protocol traffic.
+Measured 2026-11-23 (3 rounds, 108/108 verify cells, REPORT.md
+"Event-count batches"): Effex dispatch throughput is essentially flat from 1
+to 512 events on every transport — HTTP 58.5k → 53.4k ops/s (−8%), WebSocket
+74.9k → 69.3k (−7%), gRPC 22.2k → 21.8k (flat), Messaging 192k → 166k at
+512/pattern (−13% from 1/map). The map-vs-pattern gap per transport is
+within round noise at N ≤ 32 and small at 512: the trie holds under real
+protocol traffic. Cross-stack: the batch rows reproduce the published-matrix
+ordering — the faster Nest fixture leads every Bare transport (HTTP −18 to
+−21%, WebSocket −7 to −20%, gRPC −2 to −11%, Messaging −51 to −53% at 512),
+so handler-count scaling does not change the item-4 gaps in either
+direction.
+
+Nest batch-shape note: one gateway class with N decorated methods, not N
+gateways — N gateways fan every frame out through N rxjs pipelines and N
+connection listeners, measuring the adapter rather than dispatch.
 
 Scope decisions recorded: the native-vs-router variant was dropped — both
 HTTP paths hold the same bootstrap-prebound lifecycles, so the comparison
@@ -114,10 +126,12 @@ reported separately so cold-start cost cannot hide inside warm medians:
 
 ## 4. Faster-Nest milestone on remaining profiles
 
-Per the current report: WebSocket Middleware/DI and Messaging Middleware lead;
-HTTP Bare (−14%), HTTP DI (−24%) and all gRPC profiles trail the faster Nest
-fixture. The milestone — beating the faster Nest median and winning at least
-5/7 same-round comparisons — is open on those profiles:
+Per the current report: WebSocket Middleware/DI and Messaging Middleware
+lead; HTTP Bare (−19%), HTTP DI (−16%), both Messaging Bare/DI and all gRPC
+profiles trail the faster Nest fixture, and the event-count batches show the
+same ordering at every handler count. The milestone — beating the faster
+Nest median and winning at least 5/7 same-round comparisons — is open on
+those profiles:
 
 - [ ] Investigate the HTTP Bare and DI gaps (request pipeline overhead,
       payload middleware, DI lookup paths) with profiles separate from timed

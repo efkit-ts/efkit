@@ -146,17 +146,20 @@ The middleware and DI profiles also differ in hook count, so they do not isolate
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
 ${groups.flatMap(({ summaries }) => summaries.map(({ row }) => `| ${row} |`)).join("\n")}
 
-## Event-count batches (Effex only, Bare)
+## Event-count batches (Bare)
 
-One declared handler per event; HTTP mixes literal and parameterized paths,
-ws/messaging mix literal events and trie patterns, gRPC generates N methods.
-Same audits and lanes as the published matrix. Selector costs: HTTP holds
-bootstrap-prebound lifecycles; ws/messaging/gRPC dispatch through per-adapter
-selector groups. Miss behavior is measured in the selector microbenchmark
-(see the plan); HTTP misses answer the bare 404 catch-all.
+How dispatch scales with the number of registered handlers (1/32/512), on
+every stack. Each side registers one handler per event: HTTP mixes literal
+and parameterized routes, ws/messaging mix literal events and trie patterns,
+gRPC generates N proto methods. Nest matches ws/messaging events exactly, so
+its pattern rows register the concrete event names; the difference between
+map and pattern dispatch is itself what these rows measure. Effex selector
+costs: HTTP holds bootstrap-prebound lifecycles; ws/messaging/gRPC dispatch
+through per-adapter, namespace-partitioned tries. Same audits and lanes as
+the published matrix; misses are covered by the selector microbenchmark.
 
-| Transport | Count/Mix | Median ops/s | Range ops/s | p50 ms | p99 ms |
-| --- | --- | ---: | ---: | ---: | ---: |
+| Transport | Count/Mix | Effex/uWS (ops/s) | Nest/Fastify (ops/s) | Nest/Express (ops/s) |
+| --- | --- | ---: | ---: | ---: |
 ${batchRows.map((row) => `| ${row} |`).join("\n")}
 `;
 }
