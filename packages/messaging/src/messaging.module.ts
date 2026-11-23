@@ -107,7 +107,11 @@ export class MessagingModule implements ModuleLifecycle {
       const background = yield* BackgroundWork;
       const readiness = yield* ApplicationReadiness;
       for (const { adapter, options, owner } of bindings) {
-        const dispatch = dispatchMessage(bus, owner, options);
+        // Frozen groups let the dispatcher cache its prepared selection plan.
+        const dispatch = dispatchMessage(bus, owner, {
+          ...options,
+          handlers: Object.freeze([...options.handlers]),
+        });
         const reportError: MessagingErrorReporter = (cause, step) =>
           bus.reportError(cause, { source: "messaging", module: owner, step });
         yield* background.start(

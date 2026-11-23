@@ -85,6 +85,24 @@ hand-written predicate; the convention makes it a declaration. This is a
 capability, not a lookup optimization, and it is independent of the context
 renames that were dropped.
 
+- [x] `@On` accepts **strings only** (decided 2026-11-23): an exact event name
+      resolves through the direct map; a string containing `{name}` or `*` is a
+      pattern. Predicate functions and the `{eventName}`, `{filter}` and
+      `{ method, path }` object forms are removed. HTTP, CLI and gRPC declare
+      through their own decorators (`Get`/`Post`/…, `Command`, `Unary`), never
+      through an object-accepting `On`; events keeps the only public `On`.
+- [x] Event identity is `${namespace}:${event}` (decided 2026-11-23): HTTP
+      `get:/users/{user_id}`, CLI `cmd:<name>`, gRPC
+      `${package}:${service}.${rpc}`, error routes `error:{code}` with the
+      error name as fallback. The namespace segment is a plain identifier —
+      patterns live only in the event part — and event names carry no module
+      segment.
+- [x] Pattern matching compiles to segment **tries** (required 2026-11-23):
+      static edges before the parameter child before the wildcard child at
+      each position, with backtracking; same-shape declarations are the only
+      ambiguity errors. Bare strings are application data, never events —
+      routed messages are envelope objects extending the metadata shape.
+
 - [ ] Define an opt-in pattern declaration over one declared routing dimension
       per transport: the decoded WS event name, or for messaging either the
       topic or the decoded event name — declared explicitly, never inferred
@@ -95,25 +113,32 @@ renames that were dropped.
       transport moves (`room.{roomId}.join`, `orders.{region}.created`;
       domain namespaces like `chat:` are fine). Define parameter (`{name}`),
       wildcard (`*`) and escaping rules precisely.
-- [ ] Route on the **full event-name string**, never a decomposed
+- [x] Route on the **full event-name string**, never a decomposed
       `{ module, namespace, eventName }` object: one internalized-string key
       and one `Map.get` beat three nested lookups or a per-dispatch composite
       key allocation, and single-field reads keep V8 inline caches
-      monomorphic. `module:namespace:` prefixes are convention and
-      diagnostics; only pattern declarations split into segments, and
+      monomorphic. Event names carry no module segment: `namespace:`
+      prefixes are convention and diagnostics only; only pattern declarations split into segments, and
       fully-static identities stay whole-string exact-map keys.
-- [ ] Existing `@On(string)` remains a literal event; `@On({ eventName })`
-      remains exact equality. Do not reinterpret either. Pattern declarations
-      are a new opt-in form, not a re-reading of current ones.
-- [ ] Matching precedence mirrors routers: exact keys resolve through a plain
+      (Delivered 2026-11-23: exact literals resolve through one `Map.get`;
+      WS and messaging hand the bus the decoded event-name key via
+      `eventRoutingKey`, envelopes decode before selection and never fail it.)
+- [x] `@On(string)` is a literal event or a `{name}`/`*` pattern; predicate,
+      `{ eventName }`, `{ filter }` and `{ method, path }` object forms are
+      removed (decided 2026-11-23). Pattern declarations are the only
+      opt-in routing form beyond literals.
+- [x] Matching precedence mirrors routers: exact keys resolve through a plain
+
       `Map` first; only pattern declarations match afterward, static segments
       before parameters before wildcards within one dimension. Multiple
-      same-tier matches are ambiguity errors; `priority`, `prepend` and
-      registration order keep today's semantics.
-- [ ] Extract parameter values once at selection and expose them as a frozen
+      same-tier matches are ambiguity errors; `priority` orders whole tiers,
+      and `prepend` keeps registration-order semantics.
+      (Delivered 2026-11-23: two-tier `prepareGroup` with priority tiers and
+      bootstrap ambiguity checks between overlapping patterns.)
+- [x] Extract parameter values once at selection and expose them as a frozen
       `context.params` object on the event context; hooks must never re-parse
       the event key. Named `{name}` segments capture one segment each:
-      `ws:message:room.{roomId}.join` matching `ws:message:room.5.join`
+      `message:room.{roomId}.join` matching `message:room.5.join`
       yields `context.params = { roomId: "5" }`. `*` is **anonymous** — it
       matches one segment and captures nothing (`orders.*.created` yields
       `{}`); declare a name (`orders.{region}.created`) to read the value.

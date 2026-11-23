@@ -1,6 +1,7 @@
 import { CurrentLifecycle } from "@effex/core";
 import { Cause, Context, Effect } from "effect";
 import { HttpMiddleware, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { httpErrorName } from "../decorators/http-error-name.js";
 import type { EventBus } from "@effex/events";
 import type { ModuleClass } from "@effex/core/contracts";
 
@@ -24,7 +25,12 @@ export class RequestErrors {
     if (module === "endpoint" || Cause.hasInterruptsOnly(cause)) {
       return Effect.void;
     }
-    return this.bus.dispatchError(cause, { source: "http", module, step });
+    return this.bus.dispatchError(cause, {
+      source: "http",
+      module,
+      step,
+      errorName: httpErrorName(Cause.squash(cause)),
+    });
   }
 
   #recover(request: Request, cause: Cause.Cause<unknown>, step: string) {

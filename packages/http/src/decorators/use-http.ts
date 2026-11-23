@@ -1,6 +1,6 @@
 import { UseModule } from "@effex/core";
 import { applyDecorators, metadata } from "@effex/core/extension";
-import { EventModule, On, UseMiddleware } from "@effex/events";
+import { EventModule, UseMiddleware, declareTransportEvent } from "@effex/events";
 import { HttpModule } from "../http.module.js";
 import { HttpRequestLifecycle } from "../events/request-lifecycle.js";
 import { HttpRouteLifecycle } from "../events/route-lifecycle.js";
@@ -19,7 +19,7 @@ export function UseHttp(options: UseHttpOptions): (target: ModuleClass) => void 
   const { handlers, errorHandlers, defaultErrorHandler, responseValidation, ...httpOptions } =
     options;
 
-  @On(Symbol("Request"))
+  @declareTransportEvent(Symbol("Request"))
   class Request extends HttpRequestHandler {}
 
   if (responseValidation !== false) {

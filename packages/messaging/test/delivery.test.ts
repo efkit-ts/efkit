@@ -49,7 +49,7 @@ it.each([false, true])(
         expect(context.metadata.correlationId).toBe(parent!.metadata.invocationId);
         expect(Reflect.get(context, "marker")).toBe(marker);
         expect(Object.hasOwn(context, "marker")).toBe(false);
-        expect(context.input).toBe("message");
+        expect(context.input).toEqual({ eventName: "message" });
         expect(context.payload).toBeUndefined();
         expect(context.result).toBeUndefined();
         children.push(context);
@@ -140,7 +140,7 @@ it.each([false, true])(
             });
             const record = {
               destination: "topic",
-              value: new TextEncoder().encode('"message"'),
+              value: new TextEncoder().encode('{"eventName":"message"}'),
             };
             const exit = yield* Effect.exit(
               dispatch(record).pipe(

@@ -38,16 +38,14 @@ describe("middleware attachment parameters", () => {
         instances++;
       }
     }
-    class First {}
-    class Second {}
-    @On(First)
+    @On("First")
     @UseMiddleware(Shared, { label: "first" })
     class FirstHandler {
       handle(context: EventContext) {
         return context.store.get(Label);
       }
     }
-    @On(Second)
+    @On("Second")
     @UseMiddleware(Shared, { label: "second" })
     class SecondHandler {
       handle(context: EventContext) {
@@ -65,12 +63,12 @@ describe("middleware attachment parameters", () => {
       const bus = app.get(EventBus);
       expect(
         await Effect.runPromise(
-          Effect.all([bus.dispatchEffect(new First()), bus.dispatchEffect(new Second())], {
+          Effect.all([bus.dispatchEffect("First"), bus.dispatchEffect("Second")], {
             concurrency: "unbounded",
           }),
         ),
       ).toEqual(["first", "second"]);
-      await expect(bus.dispatch(new First())).resolves.toBe("first");
+      await expect(bus.dispatch("First")).resolves.toBe("first");
       expect(calls.sort()).toEqual(["first:first", "first:first", "second:second"]);
       expect(instances).toBe(1);
       // @ts-expect-error Attachment parameters must match the middleware method.
@@ -105,8 +103,7 @@ describe("middleware attachment parameters", () => {
         super();
       }
     }
-    class Query {}
-    @On(Query)
+    @On("Query")
     class Handler {
       handle() {
         calls.push("handle");
@@ -125,7 +122,7 @@ describe("middleware attachment parameters", () => {
     class Root {}
     const app = await bootstrap(Root);
     try {
-      await app.get(EventBus).dispatch(new Query());
+      await app.get(EventBus).dispatch("Query");
       expect(calls).toEqual([
         "global:before",
         "module:before",
@@ -150,8 +147,7 @@ describe("middleware attachment parameters", () => {
         expect(arguments).toHaveLength(1);
       }
     }
-    class Query {}
-    @On(Query)
+    @On("Query")
     @UseMiddleware(Observe)
     class Handler {
       handle() {}
@@ -164,7 +160,7 @@ describe("middleware attachment parameters", () => {
     class Root {}
     const app = await bootstrap(Root);
     try {
-      await app.get(EventBus).dispatch(new Query());
+      await app.get(EventBus).dispatch("Query");
     } finally {
       await app.shutdown();
     }

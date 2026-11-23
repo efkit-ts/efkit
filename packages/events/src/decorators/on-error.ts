@@ -1,15 +1,32 @@
-import { applyDecorators, SetMetadata } from "@effex/core/extension";
 import { On } from "./on.js";
 import { eventMetadata } from "../metadata/metadata-keys.js";
-import type { EventPredicate, HandlerClass } from "../types/events.js";
+import { SetMetadata, applyDecorators } from "@effex/core/extension";
+import type { HandlerClass } from "../types/events.js";
 
-/** Bare @OnError is deliberately narrower than a module's unconditional fallback. */
+/** Default error handler: matches every reported failure. */
+export function OnError(kind?: "category" | "specific"): (target: HandlerClass) => void;
 export function OnError(
-  filter?: EventPredicate,
-  kind: "specific" | "category" = "category",
+  name: string,
+  kind?: "category" | "specific",
+): (target: HandlerClass) => void;
+/**
+ * Error handlers are ordinary string-routed events in the `error:` namespace.
+ * The reporter derives the failed event's error name (`error`, `error:http.400`);
+ * `@On("error:http.{status}")` patterns work like any other declaration.
+ */
+export function OnError(
+  name?: string,
+  kind: "category" | "specific" = "category",
 ): (target: HandlerClass) => void {
-  return applyDecorators(
-    On({ filter: filter ?? ((input) => input instanceof Error) }),
-    SetMetadata(eventMetadata.errorMatch, filter ? kind : "error"),
-  );
+  const eventName =
+    typeof name === "string" && name !== "category" && name !== "specific"
+      ? `error:${name}`
+      : "error";
+  const matchKind =
+    typeof name === "string" && name !== "category" && name !== "specific"
+      ? kind
+      : name === "specific"
+        ? "specific"
+        : "category";
+  return applyDecorators(On(eventName), SetMetadata(eventMetadata.errorMatch, matchKind));
 }

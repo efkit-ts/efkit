@@ -5,10 +5,14 @@ import { SecureRandom, WebCrypto } from "effect/crypto";
 import { eventName } from "../events/event-name.js";
 import { matchesEvent } from "../events/matches-event.js";
 import { ordered } from "../events/ordered.js";
+import { patternGroup } from "../events/pattern-group.js";
+import { errorEventName } from "../events/error-routes.js";
+import type { EventPattern } from "../events/event-pattern.js";
 import type { LifecycleExecution, LifecycleStore, ModuleClass } from "@effex/core/contracts";
 import type {
   EventContext,
   EventOrder,
+  EventParams,
   ErrorDispatchOptions,
   EventHandler,
   EventDispatchOptions,
@@ -41,6 +45,7 @@ type Action<C extends EventContext<unknown> = EventContext<unknown>> = (
   context: (store: LifecycleStore) => Omit<C, "metadata">,
   options?: EventDispatchOptions,
   inherit?: typeof copyContext,
+  params?: EventParams,
 ) => Effect.Effect<unknown, unknown>;
 
 function copyContext(own: object, parent: EventContext<unknown>): object {
@@ -56,11 +61,23 @@ interface Candidate extends EventOrder {
   readonly matches: EventPredicate;
   readonly text?: string;
   readonly event?: EventKey;
-  /** Literal `eventName` matcher; declared, not read off incoming events. */
-  readonly keyedEventName?: string;
+  /** Compiled declaration when matched through the pattern tier. */
+  readonly pattern?: EventPattern;
+  /** Selected bundle: action plus everything dispatch needs, no re-lookup. */
+  readonly prepared: Prepared;
 }
 
-type Select = (value: unknown, initial?: Action) => Action | undefined;
+/** A selected handler with everything dispatch needs: no re-lookup after selection. */
+interface Prepared {
+  readonly action: Action;
+  readonly declared: EventKey;
+  /** Compiled child lifecycle for owned dispatch; memoized on first use. */
+  readonly child: () => DispatchRoute | undefined;
+  /** Pattern parameters when selected through the pattern tier. */
+  readonly params?: EventParams;
+}
+
+type Select = (value: unknown, initial?: Prepared) => Prepared | undefined;
 
 interface ErrorPlans {
   readonly root: ModuleClass;
@@ -99,7 +116,7 @@ function childMetadata(
   });
 }
 
-function selectOrdered(entries: readonly Candidate[], value: unknown, selected?: Action) {
+function selectOrdered(entries: readonly Candidate[], value: unknown, selected?: Prepared) {
   let priority: number | undefined;
   for (const entry of entries) {
     if (priority !== undefined && (entry.priority ?? 0) < priority) {
@@ -109,7 +126,7 @@ function selectOrdered(entries: readonly Candidate[], value: unknown, selected?:
       if (selected !== undefined) {
         throw new Error("Multiple handlers match the event");
       }
-      selected = entry.action;
+      selected = entry.prepared;
       priority = entry.priority ?? 0;
     }
   }
@@ -117,85 +134,118 @@ function selectOrdered(entries: readonly Candidate[], value: unknown, selected?:
 }
 
 const ambiguous: unique symbol = Symbol("effex/events/ambiguous");
-type KeyedFamily = "text" | "eventName" | "identity";
-type KeyedMap = Map<unknown, Action | typeof ambiguous>;
 
+/**
+ * Exact literal tier: one family per group, monomorphic `Map.get` with zero
+ * per-dispatch allocations. Literal string names are the common case; symbol
+ * and class identities serve the transport-seam declarations.
+ */
 function keyCandidates(
   entries: readonly Candidate[],
-): { family: KeyedFamily; map: KeyedMap } | undefined {
-  let family: KeyedFamily | undefined;
-  const map: KeyedMap = new Map();
+): Map<unknown, Prepared | typeof ambiguous> | undefined {
+  const map = new Map<unknown, Prepared | typeof ambiguous>();
   for (const entry of entries) {
-    let kind: KeyedFamily;
-    let key: unknown;
-    if (entry.text !== undefined) {
-      kind = "text";
-      key = entry.text;
-    } else if (entry.keyedEventName !== undefined) {
-      kind = "eventName";
-      key = entry.keyedEventName;
-    } else if (typeof entry.event === "symbol") {
-      kind = "identity";
-      key = entry.event;
-    } else if (typeof entry.event === "function") {
-      kind = "identity";
-      key = entry.event;
-    } else {
-      // Predicates and reads of application-defined eventName getters stay ordered.
+    if (entry.text === undefined) {
+      // Patterns and transport identities do not join the literal map.
       return undefined;
     }
-    if (family === undefined) {
-      family = kind;
-    } else if (family !== kind) {
-      // Mixed families cannot preserve ordered ambiguity; keep scanning.
-      return undefined;
-    }
-    map.set(key, map.has(key) ? ambiguous : entry.action);
+    map.set(entry.text, map.has(entry.text) ? ambiguous : entry.prepared);
   }
-  return family === undefined ? undefined : { family, map };
+  return map;
 }
 
-function selectKeyed(
-  family: KeyedFamily,
-  map: KeyedMap,
+function selectLiteral(
+  map: Map<unknown, Prepared | typeof ambiguous>,
   value: unknown,
-): Action | typeof ambiguous | undefined {
-  if (family === "text") {
-    return typeof value === "string" ? map.get(value) : undefined;
+  initial: Prepared | undefined,
+): Prepared | undefined {
+  if (typeof value !== "string") {
+    return initial;
   }
-  if (family === "eventName") {
-    return typeof value === "object" &&
-      value !== null &&
-      "eventName" in value &&
-      typeof value.eventName === "string"
-      ? map.get(value.eventName)
-      : undefined;
+  const found = map.get(value);
+  if (found === ambiguous || (found !== undefined && initial !== undefined)) {
+    throw new Error("Multiple handlers match the event");
   }
-  if (typeof value === "symbol") {
-    return map.get(value);
-  }
-  return value !== null && typeof value === "object"
-    ? map.get((value as object).constructor)
-    : undefined;
+  return found ?? initial;
 }
 
+/**
+ * Two-tier selection: exact literals through the plain map, then compiled
+ * patterns in specificity order. Transport symbol/class identities resolve
+ * through the same group's identity path. `priority` orders whole tiers, each
+ * with its own keyed/pattern/ordered lookup; the first tier that selects
+ * wins, and ambiguity within a tier still throws at dispatch.
+ */
 function prepareGroup(entries: readonly Candidate[]): Select {
   const sorted = ordered(entries);
   if (sorted.some((entry) => (entry.priority ?? 0) !== 0)) {
-    return (value, initial) => selectOrdered(sorted, value, initial);
-  }
-  const keyed = entries.length >= 2 ? keyCandidates(entries) : undefined;
-  if (!keyed) {
-    return (value, initial) => selectOrdered(sorted, value, initial);
-  }
-  const { family, map } = keyed;
-  return (value, initial) => {
-    const found = selectKeyed(family, map, value);
-    if (found === ambiguous || (found !== undefined && initial !== undefined)) {
-      throw new Error("Multiple handlers match the event");
+    const tiers = new Map<number, Candidate[]>();
+    for (const entry of sorted) {
+      const key = entry.priority ?? 0;
+      const tier = tiers.get(key) ?? [];
+      // Priority is consumed here; tiers select internally at equal priority.
+      tier.push(entry.priority === undefined ? entry : { ...entry, priority: 0 });
+      tiers.set(key, tier);
     }
-    return found ?? initial;
+    const selects = [...tiers.entries()]
+      .sort(([a], [b]) => b - a)
+      .map(([, tier]) => prepareGroup(tier));
+    return (value, initial) => {
+      for (const select of selects) {
+        const selected = select(value, initial);
+        if (selected !== undefined) {
+          return selected;
+        }
+      }
+      return undefined;
+    };
+  }
+  const patterns = entries.filter((entry) => entry.pattern !== undefined);
+  const literals = entries.filter(
+    (entry) => entry.pattern === undefined && entry.text !== undefined,
+  );
+  const identities = new Map<unknown, Prepared>();
+  for (const entry of entries) {
+    if (entry.pattern === undefined && entry.text === undefined && entry.event !== undefined) {
+      identities.set(entry.event, entry.prepared);
+    }
+  }
+  const keyed = literals.length >= 1 ? keyCandidates(literals) : undefined;
+  const compiled = patterns.length
+    ? patternGroup(patterns.map((entry) => ({ pattern: entry.pattern!, value: entry.prepared })))
+    : undefined;
+  const byIdentity = identities.size ? identities : undefined;
+  if (!keyed && !compiled && !byIdentity) {
+    return (value, initial) => selectOrdered(sorted, value, initial);
+  }
+  return (value, initial) => {
+    if (byIdentity !== undefined) {
+      const identity = identitySelect(byIdentity, value);
+      if (identity !== undefined) {
+        return identity;
+      }
+    }
+    if (keyed !== undefined) {
+      const literal = selectLiteral(keyed, value, initial);
+      if (literal !== undefined) {
+        return literal;
+      }
+    }
+    if (compiled !== undefined && typeof value === "string") {
+      const hit = compiled.select(value);
+      if (hit) {
+        return { ...hit.value, params: hit.params };
+      }
+    }
+    return selectOrdered(sorted, value, initial);
   };
+}
+
+function identitySelect(map: Map<unknown, Prepared>, value: unknown): Prepared | undefined {
+  if (typeof value === "symbol") {
+    return map.get(value);
+  }
+  return undefined;
 }
 
 function invocationId(): string {
@@ -209,27 +259,25 @@ export class EventBus {
   readonly #pending = new Set<PendingDispatch>();
   readonly #traceDispatch = prepareTrace("effex.event.dispatch", () => Context.empty());
   readonly #definitions: ReadonlyMap<EventKey, BoundRoute>;
-  readonly #dispatches = new Map<EventKey, DispatchRoute>();
   private readonly routes: ReadonlyMap<EventKey, Action>;
   private readonly matchers: ReadonlyMap<HandlerClass, Candidate>;
   readonly #groups = new WeakMap<readonly HandlerClass[], Select>();
+  readonly #byKey = new Map<EventKey, Prepared>();
   readonly #all: Select;
   readonly #errorGroups = new Map<ModuleClass, Select>();
   readonly #owners = new WeakMap<Action, ModuleClass>();
-  readonly #actionEvents = new WeakMap<Action, EventKey>();
   #closed = false;
 
-  /** Expose a route's compiled lifecycle for owned child dispatch that skips the generic wrapper. */
-  #dispatchRoute(event: EventKey): DispatchRoute {
-    let route = this.#dispatches.get(event);
-    if (!route) {
-      const bound = this.#definitions.get(event);
-      route = bound
-        ? { name: eventName(event), execute: this.#compileRoute(eventName(event), bound) }
-        : undefined!;
-      this.#dispatches.set(event, route);
-    }
-    return route;
+  /** Memoize the compiled child lifecycle for one declared event; compiled once, never per dispatch. */
+  #childFactory(event: EventKey) {
+    let cached: DispatchRoute | undefined;
+    return () =>
+      (cached ??= (() => {
+        const bound = this.#definitions.get(event);
+        return bound
+          ? { name: eventName(event), execute: this.#compileRoute(eventName(event), bound) }
+          : undefined;
+      })());
   }
 
   /**
@@ -237,30 +285,30 @@ export class EventBus {
    * one metadata object and context, fresh store and scope, no generic-dispatch
    * wrapper. Reuses the compiled lifecycle; failures keep the route's identity.
    */
-  #dispatchChild<C extends EventContext<unknown>>(
-    event: EventKey,
+  #dispatchChildRoute<C extends EventContext<unknown>>(
+    route: DispatchRoute,
     parent: EventContext<unknown>,
     context: (store: LifecycleStore) => Omit<C, "metadata">,
     options: EventDispatchOptions | undefined,
+    params: EventParams | undefined,
   ) {
     return Effect.withFiber((fiber) => {
       if (this.#closed) {
         // @effect-diagnostics-next-line globalErrorInEffectFailure:off
         return Effect.fail(new Error("EventBus is shut down"));
       }
-      const route = this.#dispatchRoute(event);
-      if (!route) {
-        // @effect-diagnostics-next-line globalErrorInEffectFailure:off
-        return Effect.fail(new Error(`No handler registered for ${eventName(event)}`));
-      }
       const metadata = childMetadata(route, parent.metadata, options, fiber.getRef(currentClock));
       return route.execute((store) => {
         const child = adoptContext(context(store), parent);
         Object.defineProperty(child, "parent", { value: parent, enumerable: true });
-        return Object.defineProperty(child, "metadata", {
+        Object.defineProperty(child, "metadata", {
           value: metadata,
           enumerable: true,
-        }) as C;
+        });
+        if (params !== undefined) {
+          Object.defineProperty(child, "params", { value: params, enumerable: true });
+        }
+        return child as C;
       });
     });
   }
@@ -293,27 +341,36 @@ export class EventBus {
         if (route.owner) {
           this.#owners.set(action, route.owner);
         }
+        this.#byKey.set(event, { action, declared: event, child: this.#childFactory(event) });
         return [event, action];
       }),
     );
     const allMatchers: Candidate[] = [];
     this.matchers = new Map(
       [...matchers].map(([handler, { event, matcher, ...order }]) => {
-        const bound = this.routes.get(event) ?? this.#bind(event);
+        const prepared =
+          this.#byKey.get(event) ??
+          ((prepared) => {
+            this.#byKey.set(event, prepared);
+            return prepared;
+          })({
+            action: this.#bind(event),
+            declared: event,
+            child: this.#childFactory(event),
+          });
         const candidate: Candidate = {
           ...order,
-          action: bound,
+          action: prepared.action,
+          // Transport-seam identities (symbol keys) match by identity alone;
+          // routed declarations always carry a text or pattern matcher.
           matches: matcher
             ? matchesEvent(matcher)
-            : (value) =>
-                typeof event === "symbol"
-                  ? value === event
-                  : typeof value === "object" && value !== null && value.constructor === event,
+            : (value) => typeof event === "symbol" && value === event,
           ...(matcher?.kind === "text" ? { text: matcher.text } : {}),
-          ...(matcher?.kind === "eventName" ? { keyedEventName: matcher.eventName } : {}),
+          ...(matcher?.kind === "pattern" ? { pattern: matcher.pattern } : {}),
           ...(matcher ? {} : { event }),
+          prepared,
         };
-        this.#actionEvents.set(bound as Action, event);
         if (matcher) {
           allMatchers.push(candidate);
         }
@@ -338,7 +395,12 @@ export class EventBus {
           }),
         });
         const tier = tiers.get(priority) ?? [];
-        tier.push({ matches, action, ...order });
+        tier.push({
+          matches,
+          action,
+          ...order,
+          prepared: { action, declared: handler.constructor, child: () => undefined },
+        });
         tiers.set(priority, tier);
       }
       const tiersInOrder = [...tiers.entries()]
@@ -376,10 +438,10 @@ export class EventBus {
       let step = "event.filter";
       const execution = this.#dispatchSelected<EventContext<unknown>>(
         () => {
-          const action = this.#select(event);
-          owner = this.#owners.get(action) ?? owner;
+          const prepared = this.#select(event);
+          owner = this.#owners.get(prepared.action) ?? owner;
           step = "event.dispatch";
-          return action;
+          return prepared;
         },
         (store) => ({ input: event, store, result: undefined }),
         { ...options, module: options?.module ?? this.module },
@@ -415,14 +477,15 @@ export class EventBus {
         return Effect.void;
       }
       const input = Cause.squash(cause);
+      const routeName = options.errorName ?? errorEventName(input);
       return Effect.flatMap(
-        Effect.sync(() => select(input)),
-        (action) =>
-          action
-            ? action((store) => ({ input, cause, step: options.step, store, result: undefined }), {
-                ...options,
-                module,
-              })
+        Effect.sync(() => select(routeName) ?? select("error")),
+        (prepared) =>
+          prepared
+            ? prepared.action(
+                (store) => ({ input, cause, step: options.step, store, result: undefined }),
+                { ...options, module },
+              )
             : Effect.void,
       ).pipe(
         Effect.provideService(handlingError, true),
@@ -448,12 +511,13 @@ export class EventBus {
   }
 
   /**
-   * Dispatch a selected handler as an owned child of a framework parent context
-   * without the generic wrapper: matching still runs through the group selector,
-   * and the child lifecycle keeps its own store, scope and metadata.
+   * Dispatch a handler selected by routing key as an owned child of a
+   * framework parent context without the generic wrapper: matching runs
+   * through the group selector on the key (decoded event name), and the child
+   * lifecycle keeps its own store, scope and metadata.
    */
   dispatchOwnedChild<C extends EventContext<unknown>>(
-    value: unknown,
+    key: unknown,
     handlers: readonly HandlerClass[],
     parent: EventContext<unknown>,
     context: (store: LifecycleStore) => Omit<C, "metadata">,
@@ -461,15 +525,15 @@ export class EventBus {
   ): Effect.Effect<unknown, unknown> {
     return Effect.flatMap(
       Effect.try({
-        try: () => this.#select(value, handlers),
+        try: () => this.#select(key, handlers),
         // @effect-diagnostics-next-line unknownInEffectCatch:off
         catch: (error) => error,
       }),
-      (action) => {
-        const event = this.#actionEvents.get(action as Action);
-        return event === undefined
-          ? (action as Action<C>)(context, options)
-          : this.#dispatchChild<C>(event, parent, context, options);
+      (prepared) => {
+        const route = prepared.child();
+        return route
+          ? this.#dispatchChildRoute<C>(route, parent, context, options, prepared.params)
+          : prepared.action(context, options, undefined, prepared.params);
       },
     );
   }
@@ -492,7 +556,7 @@ export class EventBus {
   }
 
   #dispatchSelected<C extends EventContext<unknown>>(
-    select: () => Action,
+    select: () => Prepared,
     context: (store: LifecycleStore) => Omit<C, "metadata">,
     options?: EventDispatchOptions,
     inherit?: typeof copyContext,
@@ -503,22 +567,28 @@ export class EventBus {
         // @effect-diagnostics-next-line unknownInEffectCatch:off
         catch: (error) => error,
       }),
-      (action) => action(context, options, inherit),
+      (prepared) => prepared.action(context, options, inherit, prepared.params),
     );
   }
 
-  #select(value: unknown, handlers?: readonly HandlerClass[], plan?: Select): Action {
+  #select(value: unknown, handlers?: readonly HandlerClass[], plan?: Select): Prepared {
     if (this.#closed) {
       throw new Error("EventBus is shut down");
     }
-    let selected: Action | undefined;
+    let selected: Prepared | undefined;
     if (handlers === undefined) {
       selected = this.#all(value, this.#classEvent(value));
     } else {
-      const prepared = plan ?? this.#groups.get(handlers);
-      selected = prepared
-        ? prepared(value)
-        : selectOrdered(ordered(this.#resolveCandidates(handlers)), value);
+      // Frozen groups cache their prepared plan; mutable arrays keep live
+      // composition by resolving per dispatch.
+      let group = plan ?? this.#groups.get(handlers);
+      if (!group) {
+        group = prepareGroup(this.#resolveCandidates(handlers));
+        if (Object.isFrozen(handlers)) {
+          this.#groups.set(handlers, group);
+        }
+      }
+      selected = group(value);
     }
     if (!selected) {
       const constructor =
@@ -540,15 +610,15 @@ export class EventBus {
     return candidates;
   }
 
-  #classEvent(value: unknown): Action | undefined {
+  #classEvent(value: unknown): Prepared | undefined {
     if (typeof value === "symbol") {
-      return this.routes.get(value);
+      return this.#byKey.get(value);
     }
     if (value === null || typeof value !== "object") {
       return undefined;
     }
     const constructor: unknown = value.constructor;
-    return typeof constructor === "function" ? this.routes.get(constructor) : undefined;
+    return typeof constructor === "function" ? this.#byKey.get(constructor) : undefined;
   }
 
   dispatchContextEffect<C extends EventContext<unknown>>(
@@ -625,10 +695,8 @@ export class EventBus {
     event: EventKey,
     route?: DispatchRoute<C>,
   ): Action<C> {
-    const action: Action<C> = (context, options, inherit) =>
-      this.#runRoute(route, event, context, options, inherit);
-    this.#actionEvents.set(action as Action, event);
-    return action;
+    return (context, options, inherit, params) =>
+      this.#runRoute(route, event, context, options, inherit, params);
   }
 
   #runRoute<C extends EventContext<unknown>>(
@@ -637,6 +705,7 @@ export class EventBus {
     context: (store: LifecycleStore) => Omit<C, "metadata">,
     options: EventDispatchOptions | undefined,
     inherit = copyContext,
+    params?: EventParams,
   ) {
     return this.#traceDispatch(
       Effect.suspend(() => {
@@ -680,10 +749,14 @@ export class EventBus {
               if (parent) {
                 Object.defineProperty(child, "parent", { value: parent, enumerable: true });
               }
-              return Object.defineProperty(child, "metadata", {
+              Object.defineProperty(child, "metadata", {
                 value: metadata,
                 enumerable: true,
-              }) as C;
+              });
+              if (params !== undefined) {
+                Object.defineProperty(child, "params", { value: params, enumerable: true });
+              }
+              return child as C;
             });
           }),
           (exit) => {

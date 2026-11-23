@@ -22,7 +22,6 @@ import type { UseWSOptions, WsCodec, WsEventContext, WsEventHandler } from "../s
 const pingContexts: WsEventContext[] = [];
 let notices = 0;
 let validatedMessages = 0;
-let envelopeMatcherCalls = 0;
 
 const NormalizeEvent = Context.Service<(value: string) => string>("test/ws/normalize-event");
 const ObserveError = Context.Service<(context: EventErrorContext) => void>("test/ws/observe-error");
@@ -65,7 +64,7 @@ class Ping implements WsEventHandler {
   }
 }
 
-@On({ eventName: "subscribe" })
+@On("subscribe")
 class Subscribe implements WsEventHandler {
   handle(context: WsEventContext) {
     expect(context.message).toEqual({ eventName: "subscribe" });
@@ -73,14 +72,7 @@ class Subscribe implements WsEventHandler {
   }
 }
 
-@On(
-  (message) =>
-    typeof message === "object" &&
-    message !== null &&
-    "eventName" in message &&
-    typeof message.eventName === "string" &&
-    message.eventName.trim().toLowerCase() === "subscribe",
-)
+@On("subscribe")
 class ValidatedSubscribe implements WsEventHandler<typeof Envelope.Type> {
   handle(context: WsEventContext<typeof Envelope.Type>) {
     validatedMessages++;
@@ -91,49 +83,8 @@ class ValidatedSubscribe implements WsEventHandler<typeof Envelope.Type> {
   }
 }
 
-@On(() => {
-  envelopeMatcherCalls++;
-  return false;
-})
-class EnvelopeMatcherProbe implements WsEventHandler {
-  handle() {
-    throw new Error("Unmatched handler must not run");
-  }
-}
-
-@On((message) => message instanceof Uint8Array)
-class Binary implements WsEventHandler {
-  handle(context: WsEventContext) {
-    if (!(context.message instanceof Uint8Array)) {
-      throw new TypeError("Expected bytes");
-    }
-    return context.message;
-  }
-}
-
-@On((message) => typeof message === "number" && message > 0)
-class NumberMessage implements WsEventHandler {
-  handle() {
-    return 124;
-  }
-}
-
-@On('"ping"')
-class QuotedText implements WsEventHandler {
-  handle() {
-    return "quoted";
-  }
-}
-
-@On("123")
-class NumberText implements WsEventHandler {
-  handle() {
-    return "plain number";
-  }
-}
-
-@On('{"eventName":"subscribe"}')
-class JsonText implements WsEventHandler {
+@On("raw")
+class RawText implements WsEventHandler {
   handle(context: WsEventContext) {
     return context.message;
   }
@@ -153,13 +104,12 @@ class First implements WsEventHandler {
   }
 }
 
-@On((message) => typeof message === "string")
+@On("ping")
 class AlsoMatches implements WsEventHandler {
   handle() {
     return "second";
   }
 }
-
 @Get("/health")
 class Health implements HttpEventHandler {
   handle() {
@@ -172,7 +122,7 @@ const binaryCodec: WsCodec = {
     if (!(frame instanceof Uint8Array)) {
       throw new TypeError("Expected binary");
     }
-    return new TextDecoder().decode(frame);
+    return JSON.parse(new TextDecoder().decode(frame)) as { eventName: string };
   },
   encode(message) {
     if (typeof message !== "string") {
@@ -184,7 +134,8 @@ const binaryCodec: WsCodec = {
 
 const failingCodec: WsCodec = {
   decode(frame) {
-    return PlaintextCodec.decode(frame);
+    const text = typeof frame === "string" ? frame : new TextDecoder().decode(frame);
+    return JSON.parse(text) as { eventName: string };
   },
   encode() {
     throw new Error("Cannot encode reply");
@@ -194,18 +145,22 @@ const failingCodec: WsCodec = {
 @Module()
 @UseWS({
   server: { url: "/echo" },
-  handlers: [Ping, Binary, QuotedText, NumberText, JsonText, Notice, SocketFailure],
+  handlers: [SocketFailure],
 })
-@UseWS({ server: { url: "/json" }, handlers: [Ping, Subscribe, NumberMessage], codec: JsonCodec })
+@UseWS({
+  server: { url: "/json" },
+  handlers: [Ping, Subscribe, RawText, Notice],
+  codec: JsonCodec,
+})
 @UseWS({
   server: { url: "/envelope" },
-  handlers: [ValidatedSubscribe, EnvelopeMatcherProbe],
+  handlers: [ValidatedSubscribe],
   codec: JsonCodec,
   envelope: Envelope,
 })
 @UseWS({ server: { url: "/binary" }, handlers: [Ping], codec: binaryCodec })
 @UseWS({ server: { url: "/encode-error" }, handlers: [Ping], codec: failingCodec })
-@UseWS({ server: { url: "/overlap" }, handlers: [First, AlsoMatches] })
+@UseWS({ server: { url: "/overlap" }, handlers: [First, AlsoMatches], codec: JsonCodec })
 @UseHttp({ handlers: [Health] })
 class App {}
 
@@ -294,7 +249,6 @@ describe("@effex/ws", () => {
     pingContexts.length = 0;
     notices = 0;
     validatedMessages = 0;
-    envelopeMatcherCalls = 0;
     let shutdownClose: Promise<CloseEvent> | undefined;
     await Effect.runPromise(
       Effect.scoped(
@@ -326,69 +280,66 @@ describe("@effex/ws", () => {
               throw new Error("HTTP server did not start");
             }
             expect((await fetch(`${url}/echo`)).status).toBe(400);
-            const socket = await connect(`${wsUrl}/echo`);
+
+            // /json is the primary routed server: frames are envelope objects.
+            const socket = await connect(`${wsUrl}/json`);
             let response = receive(socket);
-            socket.send("ping");
-            expect((await response).data).toBe("pong");
-            response = receive(socket);
-            socket.send('"ping"');
-            expect((await response).data).toBe("quoted");
+            socket.send('{"eventName":"ping"}');
+            expect(JSON.parse((await response).data as string)).toBe("pong");
             expect(pingContexts).toHaveLength(1);
-            expect(pingContexts[0]?.message).toBe("ping");
-            expect(pingContexts[0]?.input).toBe("ping");
+            expect(pingContexts[0]?.message).toEqual({ eventName: "ping" });
+            expect(pingContexts[0]?.input).toBe(pingContexts[0]?.message);
             expect(pingContexts[0]?.metadata.source).toBe("ws");
             expect(pingContexts[0]?.metadata.module).toBe(App);
-            socket.send("notice");
+            socket.send('{"eventName":"notice"}');
             response = receive(socket);
-            socket.send("ping");
-            expect((await response).data).toBe("pong");
+            socket.send('{"eventName":"ping"}');
+            expect(JSON.parse((await response).data as string)).toBe("pong");
             expect(notices).toBe(1);
             expect(pingContexts).toHaveLength(2);
             expect(pingContexts[0]?.store).not.toBe(pingContexts[1]?.store);
             response = receive(socket);
+            socket.send('{"eventName":"raw"}');
+            expect(JSON.parse((await response).data as string)).toEqual({ eventName: "raw" });
+            response = receive(socket);
             socket.send('{"eventName":"subscribe"}');
-            expect((await response).data).toBe('{"eventName":"subscribe"}');
-            response = receive(socket);
-            socket.send("123");
-            expect((await response).data).toBe("plain number");
-            response = receive(socket);
-            socket.send(new Uint8Array([0, 1, 255]));
-            expect(new Uint8Array((await response).data as ArrayBuffer)).toEqual(
-              new Uint8Array([0, 1, 255]),
-            );
+            expect(JSON.parse((await response).data as string)).toEqual({ subscribed: true });
             const unmatched = closed(socket);
-            socket.send("unknown");
+            socket.send('{"eventName":"unknown"}');
             expect((await unmatched).code).toBe(1011);
 
-            const json = await connect(`${wsUrl}/json`);
-            response = receive(json);
-            json.send('{"eventName":"subscribe"}');
-            expect(JSON.parse((await response).data as string)).toEqual({ subscribed: true });
-            response = receive(json);
-            json.send("123");
-            expect(JSON.parse((await response).data as string)).toBe(124);
-            response = receive(json);
-            json.send('"ping"');
-            expect(JSON.parse((await response).data as string)).toBe("pong");
-            const malformed = closed(json);
-            json.send("{invalid");
+            // Bare strings are application data, never events: they close as
+            // selection failures like any unmatched frame.
+            const stringSocket = await connect(`${wsUrl}/json`);
+            const unmatchedString = closed(stringSocket);
+            stringSocket.send('"ping"');
+            expect((await unmatchedString).code).toBe(1011);
+
+            const reopened = await connect(`${wsUrl}/json`);
+            const malformed = closed(reopened);
+            reopened.send("{invalid");
             expect((await malformed).code).toBe(1011);
+
+            const echo = await connect(`${wsUrl}/echo`);
+            // Name-routed transports cannot match unnamed binary frames;
+            // they close as selection failures like any unmatched message.
+            const unnamed = closed(echo);
+            echo.send(new Uint8Array([0, 1, 255]));
+            expect((await unnamed).code).toBe(1011);
 
             const validated = await connect(`${wsUrl}/envelope`);
             response = receive(validated);
             validated.send('{"eventName":" SUBSCRIBE ","payload":"42"}');
             expect(JSON.parse((await response).data as string)).toEqual({ payload: 42 });
             expect(validatedMessages).toBe(1);
-            expect(envelopeMatcherCalls).toBe(1);
             const invalidEnvelope = closed(validated);
             validated.send('{"eventName":"subscribe","payload":"invalid"}');
             expect((await invalidEnvelope).code).toBe(1011);
             expect(validatedMessages).toBe(1);
-            expect(envelopeMatcherCalls).toBe(2);
 
             const custom = await connect(`${wsUrl}/binary`);
             response = receive(custom);
-            custom.send(new TextEncoder().encode("ping"));
+            custom.send(new TextEncoder().encode('{"eventName":"ping"}'));
             expect(new TextDecoder().decode((await response).data as ArrayBuffer)).toBe("pong");
             const invalidFrame = closed(custom);
             custom.send("ping");
@@ -396,12 +347,12 @@ describe("@effex/ws", () => {
 
             const encodingError = await connect(`${wsUrl}/encode-error`);
             const encodingClose = closed(encodingError);
-            encodingError.send("ping");
+            encodingError.send('{"eventName":"ping"}');
             expect((await encodingClose).code).toBe(1011);
 
             const overlapping = await connect(`${wsUrl}/overlap`);
             const overlapClose = closed(overlapping);
-            overlapping.send("ping");
+            overlapping.send('{"eventName":"ping"}');
             expect((await overlapClose).code).toBe(1011);
 
             const normal = await connect(`${wsUrl}/echo`);
@@ -411,7 +362,9 @@ describe("@effex/ws", () => {
             expect(errors.map(({ step }) => step)).toEqual([
               "ws.upgrade",
               "ws.dispatch",
+              "ws.dispatch",
               "ws.decode",
+              "ws.dispatch",
               "ws.dispatch",
               "ws.decode",
               "ws.encode",

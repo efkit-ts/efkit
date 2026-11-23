@@ -10,7 +10,7 @@ import {
   GrpcModule,
   GrpcMiddlewareId,
   GrpcServer,
-  On,
+  Unary,
   Payload,
   Response,
   UseGrpc,
@@ -121,7 +121,7 @@ describe("@effex/grpc", () => {
       }
     }
 
-    @On(Say)
+    @Unary(Say)
     @Payload(Request)
     @Response(Reply)
     class Greeter implements GrpcEventHandler<typeof Request, typeof Reply> {
@@ -194,7 +194,7 @@ describe("@effex/grpc", () => {
   it("interrupts a cancelled RPC and releases its method scope", async () => {
     const entered = Deferred.makeUnsafe<void>();
     const released = Deferred.makeUnsafe<void>();
-    @On(Say)
+    @Unary(Say)
     @Payload(Request)
     @Response(Reply)
     class Greeter {
@@ -218,7 +218,7 @@ describe("@effex/grpc", () => {
   });
 
   it("rejects missing declarations and duplicate RPCs before binding", () => {
-    @On(Say)
+    @Unary(Say)
     @Payload(Request)
     class MissingResponse {
       handle() {}
@@ -226,9 +226,9 @@ describe("@effex/grpc", () => {
     @Module()
     @UseGrpc({ handlers: [MissingResponse] })
     class Incomplete {}
-    expect(() => GrpcModule.getProtoFiles(Incomplete)).toThrow("@On, @Payload and @Response");
+    expect(() => GrpcModule.getProtoFiles(Incomplete)).toThrow("@Unary, @Payload and @Response");
 
-    @On(Say)
+    @Unary(Say)
     @Payload(Request)
     @Response(Reply)
     class First {
@@ -236,7 +236,7 @@ describe("@effex/grpc", () => {
         return { greeting: "first" };
       }
     }
-    @On(Say)
+    @Unary(Say)
     @Payload(Request)
     @Response(Reply)
     class Second {
@@ -252,7 +252,7 @@ describe("@effex/grpc", () => {
 
   it("rejects streaming declarations and duplicate field numbers", () => {
     // @ts-expect-error Streaming is not part of the public decorator API.
-    expect(() => On({ ...Say, unary: false })).toThrow("Invalid unary gRPC method");
+    expect(() => Unary({ ...Say, unary: false })).toThrow("Invalid unary gRPC method");
     expect(() =>
       defineMessage({
         name: "DuplicateFields",

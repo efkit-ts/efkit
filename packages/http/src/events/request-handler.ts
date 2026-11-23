@@ -1,4 +1,4 @@
-import { On, UseMiddleware } from "@effex/events";
+import { declareTransportEvent, UseMiddleware } from "@effex/events";
 import { HttpResponseMiddleware } from "../middleware/response.js";
 import { HttpMiddlewareId } from "../middleware/ids.js";
 import type { Effect } from "effect";
@@ -9,7 +9,7 @@ export interface RequestDispatchContext extends RequestContext {
   readonly dispatch: Effect.Effect<HttpServerResponse.HttpServerResponse, unknown, unknown>;
 }
 
-@On(Symbol("Request"))
+@declareTransportEvent(Symbol("Request"))
 @UseMiddleware(HttpResponseMiddleware, undefined, { id: HttpMiddlewareId.response })
 export class HttpRequestHandler {
   handle(context: RequestDispatchContext) {

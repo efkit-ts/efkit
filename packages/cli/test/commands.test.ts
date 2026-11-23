@@ -1,6 +1,13 @@
 import { NodeServices } from "@effect/platform-node";
 import { createApplication } from "@effex/app";
-import { CliInvocation, CliMiddlewareId, CommandLifecycle, On, Payload, UseCli } from "@effex/cli";
+import {
+  CliInvocation,
+  CliMiddlewareId,
+  Command,
+  CommandLifecycle,
+  Payload,
+  UseCli,
+} from "@effex/cli";
 import { Module, UseModule } from "@effex/core";
 import { Middleware, OnError, OnStage, UseMiddleware } from "@effex/events";
 import { Effect, Schema } from "effect";
@@ -37,7 +44,7 @@ describe("@effex/cli", () => {
         Object.assign(context, { payload: { count: 99 } });
       }
     }
-    @On({ command: "custom" })
+    @Command({ command: "custom" })
     @Payload({ count: Schema.Int })
     @UseMiddleware(CustomPayload, undefined, { id: CliMiddlewareId.payload, replace: true })
     class Handler {
@@ -97,7 +104,7 @@ describe("@effex/cli", () => {
       }
     }
 
-    @On(model)
+    @Command(model)
     @Payload(fields)
     class CommandHandler {
       handle(context: CommandContext<Payload>) {
@@ -110,7 +117,7 @@ describe("@effex/cli", () => {
       }
     }
 
-    @On({ command: "other" })
+    @Command({ command: "other" })
     class OtherHandler {
       handle() {
         throw new Error("Unselected command ran");
@@ -154,7 +161,7 @@ describe("@effex/cli", () => {
     ["cmd", "--user.name=Ada", "--count=abc"],
   ])("rejects malformed or undeclared flags before dispatch: %j %j %j", async (...args) => {
     const calls: string[] = [];
-    @On({ command: "cmd" })
+    @Command({ command: "cmd" })
     @Payload(fields)
     class CommandHandler {
       handle() {
@@ -201,7 +208,7 @@ describe("@effex/cli", () => {
       }
     }
 
-    @On({ command: "cmd" })
+    @Command({ command: "cmd" })
     @Payload({ count: Schema.Int })
     class CommandHandler {
       handle(context: CommandContext<{ count: number }>) {
@@ -238,11 +245,11 @@ describe("@effex/cli", () => {
   });
 
   it("rejects duplicate command names during composition", async () => {
-    @On({ command: "cmd" })
+    @Command({ command: "cmd" })
     class First {
       handle() {}
     }
-    @On({ command: "cmd" })
+    @Command({ command: "cmd" })
     class Second {
       handle() {}
     }

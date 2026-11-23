@@ -13,6 +13,7 @@ import {
   OnError,
   OnStage,
   UseMiddleware,
+  declareRouteEvent,
 } from "@effex/events";
 import { createChainHandler } from "@effex/events/chain";
 import {
@@ -59,7 +60,6 @@ import {
   HttpRequestLifecycle,
   HttpRouteLifecycle,
   MultipartUploads,
-  On,
   Options,
   Patch,
   Payload,
@@ -245,7 +245,7 @@ describe("HTTP event handlers", () => {
     const Register = createChainHandler(CreateAccount, PrepareReply);
     const RegisterHandler =
       applyDecorators(
-        On({ method: "POST", path: "/register" }),
+        declareRouteEvent({ method: "POST", path: "/register" }),
         Payload(input),
         UseMiddleware(RegistrationHeaders),
       )(Register) ?? Register;
@@ -1045,7 +1045,6 @@ describe("HTTP event handlers", () => {
     const input = {
       body: { model: Schema.Struct({ name: Schema.String }), contentType: "application/json" },
     };
-    class Ping {}
     @Middleware()
     class GlobalAudit {
       @OnStage(HttpRequestLifecycle, "request")
@@ -1061,7 +1060,7 @@ describe("HTTP event handlers", () => {
         calls.push("event-stage");
       }
     }
-    @OnEvent(Ping)
+    @OnEvent("ping")
     @UseMiddleware(EventAudit)
     class PingHandler {
       handle() {
@@ -1153,7 +1152,7 @@ describe("HTTP event handlers", () => {
         if (!bus) {
           throw new Error("Missing dispatcher");
         }
-        expect(yield* bus.dispatchEffect(new Ping())).toBe("pong");
+        expect(yield* bus.dispatchEffect("ping")).toBe("pong");
         expect(calls).toEqual([
           "global-http",
           "guard:Ada",
@@ -1388,7 +1387,7 @@ describe("HTTP event handlers", () => {
         expect(contexts[0]?.metadata.invocationId).not.toBe(contexts[1]?.metadata.invocationId);
         expect(contexts[0]?.metadata).toMatchObject({
           source: "http",
-          eventName: "Symbol(http:POST /lazy/:id)",
+          eventName: "POST:/lazy/:id",
           timestamp: expect.any(Number),
           module: Root,
         });
@@ -2002,7 +2001,7 @@ describe("HTTP event handlers", () => {
         calls.push("after");
       }
     }
-    @On({ method: "POST", path: "/user/:id" })
+    @declareRouteEvent({ method: "POST", path: "/user/:id" })
     @UseMiddleware(Audit)
     @defineInjection(() => [Users])
     class GetUserHandler implements HttpEventHandler {
@@ -2096,8 +2095,7 @@ describe("HTTP event handlers", () => {
     const calls: string[] = [];
     const Lifecycle = { before: ["guard"], after: [] } as const satisfies EventLifecycle;
     let dispatcher: EventBus | undefined;
-    class Ping {}
-    @OnEvent(Ping)
+    @OnEvent("ping")
     class PingHandler {
       handle() {
         calls.push("ping");
@@ -2152,7 +2150,7 @@ describe("HTTP event handlers", () => {
         if (!dispatcher) {
           throw new Error("Missing dispatcher");
         }
-        expect(yield* dispatcher.dispatchEffect(new Ping())).toBe("pong");
+        expect(yield* dispatcher.dispatchEffect("ping")).toBe("pong");
         expect(calls).toEqual(["local", "first", "second", "ping"]);
       }),
     );
@@ -2465,7 +2463,7 @@ describe("HTTP event handlers", () => {
         return HttpServerResponse.empty();
       }
     }
-    @On({ method: "GET", path: "/duplicate" })
+    @declareRouteEvent({ method: "GET", path: "/duplicate" })
     class Second {
       handle() {
         return HttpServerResponse.empty();

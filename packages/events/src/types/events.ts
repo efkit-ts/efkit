@@ -5,6 +5,7 @@ import type {
   InvocationResult,
   ModuleClass,
 } from "@effex/core/contracts";
+import type { EventPattern } from "../events/event-pattern.js";
 import type { Cause } from "effect";
 
 export type EventKey = Function | symbol;
@@ -18,8 +19,11 @@ export interface EventOrder {
 
 export type EventMatcher =
   | { readonly kind: "text"; readonly text: string }
-  | { readonly kind: "eventName"; readonly eventName: string }
-  | { readonly kind: "predicate"; readonly predicate: EventPredicate };
+  | { readonly kind: "pattern"; readonly pattern: EventPattern };
+
+export interface EventParams {
+  readonly [name: string]: string | undefined;
+}
 
 export interface EventMetadata {
   readonly invocationId: string;
@@ -41,6 +45,8 @@ export interface EventDispatchOptions {
 export interface EventContext<E = object, P = unknown> extends LifecycleContext {
   readonly input: E;
   readonly metadata: EventMetadata;
+  /** Pattern parameters when routed through a pattern declaration. */
+  readonly params?: EventParams;
   payload?: P;
 }
 
@@ -56,6 +62,8 @@ export interface EventErrorContext<E = unknown> extends EventContext<E> {
 export interface ErrorDispatchOptions extends EventDispatchOptions {
   readonly source: string;
   readonly step: string;
+  /** Routing name for the reported failure (e.g. "error:http.400"); defaults by error identity. */
+  readonly errorName?: string | undefined;
 }
 
 export interface ErrorHandlerOptions {

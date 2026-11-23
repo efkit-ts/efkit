@@ -26,7 +26,7 @@ function bindings(graph: ModuleGraph, grpcModule: ModuleClass) {
       const response = metadata.get(grpcDeclarations.response, handler);
       if (!binding || !request || !response || owners.get(handler) !== use.owner) {
         throw new Error(
-          `${handler.name} must be a registered gRPC handler with @On, @Payload and @Response`,
+          `${handler.name} must be a registered gRPC handler with @Unary, @Payload and @Response`,
         );
       }
       const { service, rpc } = binding.method;

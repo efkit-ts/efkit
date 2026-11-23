@@ -8,6 +8,7 @@ import {
   MessageLifecycle,
   Middleware,
   On,
+  OnError,
   OnStage,
   UseMiddleware,
 } from "@effex/events";
@@ -153,7 +154,7 @@ it.each(["none", "inner", "outer"] as const)(
                 decode(frame) {
                   expect(frame).toBe("raw");
                   calls.push("decode");
-                  return "decoded";
+                  return { eventName: "decoded" };
                 },
                 encode(value) {
                   expect(value).toBe("logical!");
@@ -205,7 +206,7 @@ it("reports an abnormal peer close and independent release defect without report
   const close = new Socket.SocketError({ reason: new Socket.SocketCloseError({ code: 1006 }) });
   const cleanup = new Error("reader release failed");
   const reports: EventErrorContext[] = [];
-  @On(() => true)
+  @OnError()
   class Report {
     handle(context: EventErrorContext) {
       reports.push(context);

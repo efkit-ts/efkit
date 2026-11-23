@@ -1,6 +1,6 @@
-import { On } from "./on.js";
+import { declareRouteEvent } from "@effex/events";
 import type { HttpRouter } from "effect/http";
 
 export function Delete(path: HttpRouter.PathInput) {
-  return On({ method: "DELETE", path });
+  return declareRouteEvent({ method: "DELETE", path });
 }
