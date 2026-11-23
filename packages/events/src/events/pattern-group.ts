@@ -1,10 +1,25 @@
 import type { EventPattern, PatternGroup, PatternHit, Segment } from "./event-pattern.js";
 
+interface StaticEdge<T> {
+  readonly text: string;
+  readonly node: TrieNode<T>;
+}
+
 interface TrieNode<T> {
-  readonly statics: Map<string, TrieNode<T>>;
+  /** Static edges bucketed by segment hash: lookup stays allocation-free. */
+  readonly statics: Map<number, StaticEdge<T>[]>;
   param?: { readonly name: string; readonly node: TrieNode<T> };
   wildcard?: TrieNode<T>;
   terminal?: { readonly value: T };
+}
+
+/** djb2 over the segment's characters; hashes, never allocates. */
+function hashSegment(source: string, start: number, end: number): number {
+  let hash = 5381;
+  for (let index = start; index < end; index += 1) {
+    hash = (hash * 33 + source.charCodeAt(index)) | 0;
+  }
+  return hash;
 }
 
 const staticCount = (pattern: EventPattern) =>
@@ -32,12 +47,18 @@ function insert<T>(root: TrieNode<T>, segments: readonly Segment[], value: T): v
   let node = root;
   for (const segment of segments) {
     if (segment.kind === "static") {
-      let child = node.statics.get(segment.text);
-      if (!child) {
-        child = { statics: new Map() };
-        node.statics.set(segment.text, child);
+      const hash = hashSegment(segment.text, 0, segment.text.length);
+      let bucket = node.statics.get(hash);
+      if (!bucket) {
+        bucket = [];
+        node.statics.set(hash, bucket);
       }
-      node = child;
+      let edge = bucket.find((candidate) => candidate.text === segment.text);
+      if (!edge) {
+        edge = { text: segment.text, node: { statics: new Map() } };
+        bucket.push(edge);
+      }
+      node = edge.node;
     } else if (segment.kind === "param") {
       if (!node.param) {
         node.param = { name: segment.name, node: { statics: new Map() } };
@@ -81,11 +102,15 @@ function walk<T>(
   const last = end === key.length;
   // Specificity order is the walk order: static edges before the parameter
   // child before the wildcard child, so the first terminal reached wins.
-  for (const [text, child] of node.statics) {
-    if (matchesSegment(key, start, end, text)) {
-      const hit = last ? child.terminal : walk(child, key, end + 1, names, bounds);
-      if (hit) {
-        return hit;
+  // Static edges live in hash buckets: one hash computation, no allocation.
+  const bucket = node.statics.get(hashSegment(key, start, end));
+  if (bucket !== undefined) {
+    for (const edge of bucket) {
+      if (matchesSegment(key, start, end, edge.text)) {
+        const hit = last ? edge.node.terminal : walk(edge.node, key, end + 1, names, bounds);
+        if (hit) {
+          return hit;
+        }
       }
     }
   }
@@ -158,10 +183,12 @@ export function patternGroup<T>(
       if (root === undefined) {
         return undefined;
       }
-      const body = separator === -1 ? key : key.slice(separator + 1);
+      // Walk the full key from the body offset: captures keep absolute
+      // positions, so the frozen params slice the original key directly and
+      // namespaced patterns report correct values. No body slice is taken.
       const names: string[] = [];
       const bounds: [number, number][] = [];
-      const hit = walk(root, body, 0, names, bounds);
+      const hit = walk(root, key, separator + 1, names, bounds);
       if (hit === undefined) {
         return undefined;
       }

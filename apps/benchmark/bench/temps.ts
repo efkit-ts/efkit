@@ -1,0 +1,102 @@
+import { bootstrap } from "@effex/app/host";
+import { Effect } from "effect";
+import { EventBus, EventModule, On } from "@effex/events";
+import { Module, UseModule } from "@effex/core";
+import type { EventContext } from "@effex/events";
+import type { ModuleClass } from "@effex/core/contracts";
+
+/**
+ * Dispatch-temperature benchmark (transport plan item 3): startup, cold-start
+ * and warm-start over the same event-count fixtures as item 2, measured at the
+ * bus level so wire overhead cannot mask the dispatch machinery. Lifecycles
+ * compile lazily and memoize on first dispatch; tries build at bootstrap.
+ * Run with `pnpm bench:temps`.
+ */
+
+const counts = [1, 32, 512, 2048] as const;
+const warmRepeats = 20;
+const rounds = 7;
+
+/** Distinct pattern shapes: static head + param — never ambiguous. */
+const literalFor = (index: number) => `evt${index}`;
+const patternFor = (index: number) => `room${index}.{id}`;
+const keyFor = (index: number, mix: Mix) => (mix === "map" ? literalFor(index) : `room${index}.42`);
+
+type Mix = "map" | "pattern";
+
+function buildRoot(count: number, mix: Mix): ModuleClass {
+  const handlers = Array.from({ length: count }, (_, index) => {
+    const name = mix === "map" ? literalFor(index) : patternFor(index);
+    class Handler {
+      handle(context: EventContext) {
+        return context.metadata.eventName;
+      }
+    }
+    On(name)(Handler);
+    Object.defineProperty(Handler, "name", { value: `Bench${index}` });
+    return Handler;
+  });
+  class Root {}
+  Module()(Root);
+  UseModule(EventModule, { handlers })(Root);
+  return Root;
+}
+
+async function measure(count: number, mix: Mix) {
+  // Startup: composition + bootstrap (metadata, ambiguity checks, trie
+  // construction, prepareGroup). Lazy compilation must keep route compile
+  // out of this number.
+  const startupStarted = performance.now();
+  const app = await bootstrap(buildRoot(count, mix), { config: { logger: { level: "None" } } });
+  const startupMs = performance.now() - startupStarted;
+  const bus = app.get(EventBus);
+  try {
+    // Cold start: first dispatch per event — route compilation plus the
+    // first trie walk. Reported as a distribution across all N events.
+    const cold: number[] = [];
+    for (let index = 0; index < count; index += 1) {
+      const key = keyFor(index, mix);
+      const started = performance.now();
+      await bus.dispatch(key);
+      cold.push(performance.now() - started);
+    }
+    cold.sort((a, b) => a - b);
+    const coldP = (p: number) => cold[Math.min(cold.length - 1, Math.floor(cold.length * p))]!;
+    // Warm start: steady-state dispatch on the memoized execution, median of
+    // rounds over every event.
+    const warm: number[] = [];
+    for (let round = 0; round < rounds; round += 1) {
+      const started = performance.now();
+      for (let index = 0; index < count; index += 1) {
+        await bus.dispatch(keyFor(index, mix));
+      }
+      warm.push((performance.now() - started) / count);
+    }
+    warm.sort((a, b) => a - b);
+    const warmMedian = warm[Math.floor(warm.length / 2)]!;
+    void warmRepeats;
+    return { startupMs, coldP50: coldP(0.5), coldP99: coldP(0.99), coldMax: cold.at(-1)!, warmMedian };
+  } finally {
+    await app.shutdown();
+  }
+}
+
+const pad = (value: string, width: number) => value.padEnd(width);
+console.log(
+  `dispatch temperatures — bus level, lazy compile memoized (rounds=${rounds}, per-count events)`,
+);
+console.log(pad("count", 8) + pad("mix", 9) + pad("startup", 12) + pad("cold p50", 12) + pad("cold p99", 12) + pad("cold max", 12) + "warm p50");
+for (const mix of ["map", "pattern"] as const) {
+  for (const count of counts) {
+    const r = await Effect.runPromise(Effect.promise(() => measure(count, mix)));
+    console.log(
+      pad(String(count), 8) +
+        pad(mix, 9) +
+        pad(`${r.startupMs.toFixed(1)}ms`, 12) +
+        pad(`${r.coldP50.toFixed(3)}ms`, 12) +
+        pad(`${r.coldP99.toFixed(3)}ms`, 12) +
+        pad(`${r.coldMax.toFixed(3)}ms`, 12) +
+        `${r.warmMedian.toFixed(3)}ms`,
+    );
+  }
+}

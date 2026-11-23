@@ -328,6 +328,27 @@ describe("event execution", () => {
     }
   });
 
+  it("captures namespaced pattern params against the full key", async () => {
+    const seen: string[] = [];
+    @On("chat:room.{roomId}.join")
+    class Join {
+      handle(context: EventContext) {
+        seen.push(JSON.stringify(context.params));
+      }
+    }
+    @Module()
+    @UseModule(EventModule, { handlers: [Join] })
+    class Root {}
+    const app = await bootstrap(Root);
+    try {
+      const bus = app.get(EventBus);
+      await bus.dispatch("chat:room.5.join");
+      expect(seen).toEqual(['{"roomId":"5"}']);
+    } finally {
+      await app.shutdown();
+    }
+  });
+
   it("routes error reports to the first registered class match", async () => {
     const seen: string[] = [];
     class Coded extends Error {

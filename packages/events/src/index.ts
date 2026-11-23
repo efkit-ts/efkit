@@ -6,6 +6,8 @@ export { On } from "./decorators/on.js";
 export { eventMetadata } from "./metadata/metadata-keys.js";
 export { eventName } from "./events/event-name.js";
 export { eventRoutingKey } from "./events/event-routing-key.js";
+export { patternGroup } from "./events/pattern-group.js";
+export { parseEventPattern } from "./events/parse-event-pattern.js";
 export { OnError } from "./decorators/on-error.js";
 export { OnStage } from "./decorators/on-stage.js";
 export { UseMiddleware } from "./decorators/use-middleware.js";

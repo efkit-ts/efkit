@@ -2,9 +2,9 @@
   "extends": "@effex/config/ts-config.tooling.json",
   "compilerOptions": {
     "noEmit": false,
-    "rootDir": "suite",
+    "rootDir": ".",
     "outDir": "dist",
     "declaration": false
   },
-  "include": ["suite/**/*.ts"]
+  "include": ["suite/**/*.ts", "bench/**/*.ts"]
 }

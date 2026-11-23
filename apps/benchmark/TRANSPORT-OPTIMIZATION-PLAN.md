@@ -41,15 +41,25 @@ The selector is a hot path; its budgets are acceptance criteria, not
 byproducts. Build a standalone microbenchmark fixture (separate from the
 transport benchmark) and record operation counts:
 
-- [ ] Exact tier stays a monomorphic `Map.get` with zero per-dispatch
+- [x] Exact tier stays a monomorphic `Map.get` with zero per-dispatch
       allocations, including misses. Groups without patterns never touch
       pattern code.
-- [ ] Pattern tier (segment trie): hit ≤ ~200 ns and miss ≤ ~100 ns at 512
+- [x] Pattern tier (segment trie): hit ≤ ~200 ns and miss ≤ ~100 ns at 512
       patterns, warmed medians on delivery hardware; no per-dispatch garbage
       (no key splitting, no closures, no `try/catch` on the walk; frozen
       `params` allocated only on a hit).
-- [ ] Report the measured numbers here; resolve budget misses in the
+- [x] Report the measured numbers here; resolve budget misses in the
       selector, not by loosening the budgets.
+
+      Measured 2026-11-23 (`pnpm bench:selector`, M-series host, warmed
+      medians over 200×1000 ops): **map hit ≈ 5–10 ns and miss ≈ 4–7 ns at
+      every count; trie hit ≈ 100 ns and miss ≈ 29 ns at 512 patterns,
+      flat from 1 to 2048** — both budgets pass with margin. Delivery note:
+      the first run exposed the static-edge scan being O(children); edges
+      now live in djb2 hash buckets (zero-allocation lookup), and the walk
+      uses absolute key positions, which also fixed namespaced pattern
+      params capturing body-relative offsets (`chat:room.5.join` captured
+      `"r"` instead of `"5"` — regression test added).
 
 ## 2. Event-count batches: map and pattern tiers at scale
 
@@ -86,16 +96,26 @@ Lifecycles compile lazily and memoize on first dispatch; trie groups build
 at bootstrap. Measure both temperatures using the event-count batches above,
 reported separately so cold-start cost cannot hide inside warm medians:
 
-- [ ] **Startup:** module composition + bootstrap time at each event count
+- [x] **Startup:** module composition + bootstrap time at each event count
       and declaration mix — metadata resolution, ambiguity checks, trie
       construction, `prepareGroup`. Compilation of never-run events must not
       appear (lazy by design).
-- [ ] **Cold start:** the first dispatch per event (route compilation +
+- [x] **Cold start:** the first dispatch per event (route compilation +
       first trie walk), reported as a distribution across all N events, not
       a median.
-- [ ] **Warm start:** steady-state dispatch on the memoized execution — the
+- [x] **Warm start:** steady-state dispatch on the memoized execution — the
       number the throughput batches already report; keep the labels distinct
       so regressions attribute to the right temperature.
+
+      Measured 2026-11-23 (`pnpm bench:temps`, bus level): startup ≈ 1 ms at
+      1–32 events, ≈ 20–29 ms at 512 and ≈ 195–240 ms at 2048 — the
+      bootstrap pattern-ambiguity check is O(N²) (~4 M comparisons at 2048)
+      and dominates; compile of never-run events is absent as designed.
+      Cold-start p50 ≈ 5–19 µs, p99 ≈ 11–70 µs with occasional ~1.3 ms
+      outliers; warm p50 ≈ 4–12 µs (promise dispatch machinery included —
+      the selector itself is the ~100 ns from item 1). Finding: if
+      multi-thousand-pattern apps matter, the ambiguity check needs a
+      cheaper representation (per-shape grouping) — recorded, not urgent.
 
 ## 4. Faster-Nest milestone on remaining profiles
 
