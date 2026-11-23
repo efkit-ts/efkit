@@ -194,6 +194,9 @@ importers:
       '@effex/messaging':
         specifier: workspace:*
         version: link:../messaging
+      '@effex/schema':
+        specifier: workspace:*
+        version: link:../schema
       '@effex/ws':
         specifier: workspace:*
         version: link:../ws

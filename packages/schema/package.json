@@ -11,24 +11,24 @@
       "import": "./dist/index.js"
     },
     "./http": {
-      "types": "./dist/http/index.d.ts",
-      "import": "./dist/http/index.js"
+      "types": "./dist/events/http/index.d.ts",
+      "import": "./dist/http.js"
     },
     "./ws": {
-      "types": "./dist/ws/index.d.ts",
-      "import": "./dist/ws/index.js"
+      "types": "./dist/events/ws/index.d.ts",
+      "import": "./dist/ws.js"
     },
     "./messaging": {
-      "types": "./dist/messaging/index.d.ts",
-      "import": "./dist/messaging/index.js"
+      "types": "./dist/events/messaging/index.d.ts",
+      "import": "./dist/messaging.js"
     },
     "./cli": {
-      "types": "./dist/cli/index.d.ts",
-      "import": "./dist/cli/index.js"
+      "types": "./dist/events/cli/index.d.ts",
+      "import": "./dist/cli.js"
     },
     "./grpc": {
-      "types": "./dist/grpc/index.d.ts",
-      "import": "./dist/grpc/index.js"
+      "types": "./dist/events/grpc/index.d.ts",
+      "import": "./dist/grpc.js"
     }
   },
   "scripts": {

@@ -16,6 +16,7 @@
     "@effex/http": "workspace:*",
     "@effex/http-uws": "workspace:*",
     "@effex/messaging": "workspace:*",
+    "@effex/schema": "workspace:*",
     "@effex/ws": "workspace:*",
     "@grpc/grpc-js": "1.14.7",
     "@grpc/proto-loader": "0.8.1",

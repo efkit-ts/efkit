@@ -25,12 +25,22 @@ const reply = { value: "ok" };
 const frame = JSON.stringify({ event, data: input });
 const decoder = new TextDecoder("utf-8", { fatal: true });
 
-function operationAudit(transport: Transport) {
+/**
+ * Topology per stack: Effex runs one admitted operation per record/frame
+ * (flat, transport plan item 3); Nest's CLS genuinely nests a message scope
+ * inside its connection scope, which its own audit keeps asserting.
+ */
+function nestedTopology(cell: Pick<Cell, "stack" | "transport">): boolean {
+  return (
+    cell.stack !== "Effex/uWS" && (cell.transport === "WebSocket" || cell.transport === "Messaging")
+  );
+}
+
+function operationAudit(nested: boolean) {
   const ready = Promise.withResolvers<void>();
   const ids = new Set<string>();
   const stores = new Set<object>();
   const finalized = new Set<string>();
-  const nested = transport === "WebSocket" || transport === "Messaging";
   let active = false;
   return {
     get active() {
@@ -66,7 +76,8 @@ function operationAudit(transport: Transport) {
   };
 }
 
-function prepare({ profile, transport }: Cell) {
+function prepare(cell: Cell) {
+  const { transport, profile } = cell;
   const stages: readonly Stage[] =
     transport === "HTTP" || transport === "gRPC"
       ? ["guard", "validate", "result"]
@@ -86,7 +97,7 @@ function prepare({ profile, transport }: Cell) {
   return {
     hooks,
     providers,
-    contextAudit: operationAudit(transport),
+    contextAudit: operationAudit(nestedTopology(cell)),
     bind(resolver: (token: symbol) => unknown) {
       resolve = resolver;
     },

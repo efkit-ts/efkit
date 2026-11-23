@@ -1,4 +1,5 @@
 import { Cause, Effect, Schema, Scope } from "effect";
+import { CurrentLifecycleContext } from "@effex/core/runtime";
 import { HttpServerResponse } from "effect/http";
 import * as Socket from "effect/socket/Socket";
 import { prepareFrameDispatch } from "./prepare-frame-dispatch.js";
@@ -54,7 +55,10 @@ export function dispatchConnection(
       const writer = yield* step("ws.writer", () => socket.writer);
       const frame = Effect.fnUntraced(function* (rawMessage: WsFrame) {
         const processing = { step: "ws.dispatch" };
+        // Frames are top-level operations (flat topology): the enclosing
+        // request envelope is host plumbing, not a parent application event.
         const reply = yield* dispatchFrame(rawMessage, { request, socket }, processing).pipe(
+          Effect.provideService(CurrentLifecycleContext, undefined),
           Effect.catchCause((cause) =>
             isClose(cause, true) || Cause.hasInterruptsOnly(cause)
               ? Effect.failCause(cause)

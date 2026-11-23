@@ -15,6 +15,7 @@ import { RateLimiter } from "effect/persistence";
 import * as NetAddress from "effect/net/NetAddress";
 import { registerHandlers } from "./routing/register-handlers.js";
 import { NativeHttpRoutes } from "./routing/native-http-routes.js";
+import type { HttpNativeRoute } from "./routing/native-routes.js";
 import { registeredRoutes } from "./routing/registered-routes.js";
 import { RequestErrors } from "./routing/request-errors.js";
 import { HttpPayloadMiddleware } from "./middleware/payload.js";
@@ -265,9 +266,13 @@ export class HttpModule implements ModuleLifecycle {
           const served = errors
             ? HttpServer.serveEffect(errors.handle(readyApp), errors.middleware)
             : HttpServer.serveEffect(readyApp);
-          // Native routes run the same request-wide pipeline (rate limit,
-          // CORS, readiness, request policy and error handling) with the
-          // prebound dispatch replacing the router lookup.
+          // Native routes mirror the composed-router path exactly: one event
+          // dispatch per request (the route, whose envelope carries the
+          // request/response stages), with the same request-wide plain
+          // wrappers around it. Wrapping in requestPolicy.run would dispatch
+          // a Request event and nest a parent context the router never had.
+          // Endpoints (WebSocket upgrades and friends) keep their request
+          // envelope: they are host-lifetime handlers the Request event owns.
           const wrap = (routeApp: typeof app) => {
             const limited =
               limiter === undefined
@@ -278,22 +283,30 @@ export class HttpModule implements ModuleLifecycle {
             const ready = Effect.andThen(readiness.ready, limited);
             return errors ? errors.handle(ready) : ready;
           };
-          const nativeTable = native.map((route) => ({
-            ...route,
-            run: (
-              request: Parameters<(typeof route)["run"]>[0],
-              params: Parameters<(typeof route)["run"]>[1],
-              searchParams: Parameters<(typeof route)["run"]>[2],
-            ) =>
-              wrap(
-                Effect.suspend(() =>
+          const nativeTable: readonly HttpNativeRoute[] = [
+            ...native.map((route) => ({
+              ...route,
+              run: (
+                request: Parameters<(typeof route)["run"]>[0],
+                params: Parameters<(typeof route)["run"]>[1],
+                searchParams: Parameters<(typeof route)["run"]>[2],
+              ) => wrap(Effect.suspend(() => route.run(request, params, searchParams))),
+            })),
+            ...endpoints.map((endpoint) => ({
+              method: endpoint.method,
+              path: endpoint.path,
+              paramNames: [],
+              run: (request: HttpServerRequest.HttpServerRequest) => {
+                errors?.match(request, endpoint.errorBoundary ?? endpoint.owner);
+                return wrap(
                   requestPolicy.run(
-                    Effect.suspend(() => route.run(request, params, searchParams)),
+                    Effect.suspend(() => endpoint.dispatch(request, bus, endpoint.owner)),
                     request,
                   ),
-                ),
-              ),
-          }));
+                );
+              },
+            })),
+          ];
           yield* Effect.provideService(served, NativeHttpRoutes, nativeTable);
           const server = yield* HttpServer.HttpServer;
           yield* Effect.logInfo(`Listening on ${NetAddress.formatSocketAddress(server.address)}`);

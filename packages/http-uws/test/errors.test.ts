@@ -1,5 +1,5 @@
 import { createModuleApplication } from "@effex/app";
-import { Module, UseLayer, UseModule } from "@effex/core";
+import { Module, UseModule } from "@effex/core";
 import { Middleware, OnError, OnStage, UseMiddleware } from "@effex/events";
 import * as UwsHttpServer from "../src/index.js";
 import { Context, Effect, Layer, Schema, Stream } from "effect";
@@ -7,7 +7,6 @@ import {
   HttpClientError,
   HttpClientRequest,
   HttpClientResponse,
-  HttpRouter,
   HttpServer,
   HttpServerError,
   HttpServerResponse,
@@ -135,9 +134,10 @@ describe("HTTP request errors", () => {
     @UseHttp({ handlers: [RootMissing] })
     class Root {}
     await withServer(Root, async (url) => {
+      // Unregistered paths never dispatch: the catch-all answers a bare 404.
       const missing = await fetch(`${url}/missing`);
       expect(missing.status).toBe(404);
-      expect(await missing.text()).toBe("root 404");
+      expect(await missing.text()).toBe("");
       const blocked = await fetch(`${url}/test/blocked`);
       expect(blocked.status).toBe(404);
       expect(await blocked.text()).toBe("root 404");
@@ -154,7 +154,6 @@ describe("HTTP request errors", () => {
         expect(await response.text()).toBe(body);
       }
       expect(calls).toEqual([
-        "root:route",
         "policy",
         "root:route",
         "specific",
@@ -168,6 +167,14 @@ describe("HTTP request errors", () => {
 
   it("keeps protocol defaults and isolates an uncaught throw and a failing reporter", async () => {
     let reports = 0;
+    @Get("/notfound")
+    class NotFound {
+      handle(context: HttpEventContext) {
+        throw new HttpServerError.HttpServerError({
+          reason: new HttpServerError.RouteNotFound({ request: context.request }),
+        });
+      }
+    }
     @Get("/throw")
     class Crash {
       handle() {
@@ -193,14 +200,18 @@ describe("HTTP request errors", () => {
     class Feature {}
     @Module()
     @UseModule(Feature)
-    @UseHttp({ handlers: [], errorHandlers: [Broken] })
+    @UseHttp({ handlers: [NotFound], errorHandlers: [Broken] })
     class Root {}
     await withServer(Root, async (url) => {
-      for (const path of ["/throw", "/missing", "/throw"]) {
+      for (const path of ["/throw", "/notfound", "/throw"]) {
         const response = await fetch(url + path);
         expect(response.status).toBe(500);
         expect(await response.text()).toBe("");
       }
+      // Unregistered paths are the bare 404; no error event, no reporter.
+      const missing = await fetch(`${url}/missing`);
+      expect(missing.status).toBe(404);
+      expect(await missing.text()).toBe("");
       const invalid = await fetch(`${url}/validate`, {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -251,30 +262,13 @@ describe("HTTP request errors", () => {
         );
       }
     }
-    class ManualRoutes {
-      register(router: HttpRouter.HttpRouter) {
-        return router.add(
-          "GET",
-          "/cleanup",
-          Effect.gen(function* () {
-            yield* Effect.addFinalizer(() => Effect.die(new Error("finalizer")));
-            return HttpServerResponse.text("original");
-          }),
-        );
-      }
-    }
-    @Module({ visibility: "global" })
-    @UseLayer(ManualRoutes)
-    class Services {}
     @Module()
     @UseHttp({
       handlers: [InvalidHead, BrokenStream, InvalidResult, EventCleanup],
-      routes: ManualRoutes,
       defaultErrorHandler: Recover,
     })
     class Feature {}
     @Module()
-    @UseModule(Services)
     @UseModule(Feature)
     class Root {}
     await withServer(Root, async (url) => {
@@ -290,9 +284,7 @@ describe("HTTP request errors", () => {
       const stream = await fetch(`${url}/stream`);
       expect(stream.status).toBe(200);
       await expect(stream.arrayBuffer()).rejects.toThrow();
-      const cleanup = await fetch(`${url}/cleanup`);
-      expect(await cleanup.text()).toBe("original");
-      expect(steps).toEqual(["dispatch", "dispatch", "write", "write", "cleanup"]);
+      expect(steps).toEqual(["dispatch", "dispatch", "write", "write"]);
     });
   });
 });

@@ -90,23 +90,38 @@ export function layer(
         if (register === undefined) {
           return;
         }
-        register.call(app, route.path, (response: Uws.HttpResponse, request: Uws.HttpRequest) => {
-          if (!installed || stopped) {
-            response.writeStatus("503 Service Unavailable").end();
-            return;
-          }
-          const exchange = new Exchange(response, request, protocol);
-          // Borrowed uWS request data must be snapshotted before returning.
-          const params: Record<string, string | undefined> = {};
-          route.paramNames.forEach((name, index) => {
-            const raw = request.getParameter(index);
-            params[name] = raw === undefined ? undefined : decodeParam(raw);
-          });
-          built.native(
-            route.run(exchange.request, params, searchRecord(request.getQuery())),
-            exchange,
-          );
-        });
+        register.call(
+          app,
+          route.path,
+          (
+            response: Uws.HttpResponse,
+            request: Uws.HttpRequest,
+            socketContext?: Uws.us_socket_context_t,
+          ) => {
+            if (!installed || stopped) {
+              response.writeStatus("503 Service Unavailable").end();
+              return;
+            }
+            // WebSocket upgrades keep the app.ws flow: only its callback
+            // receives the socket context the handshake needs, and the composed
+            // app owns the upgrade endpoints.
+            if (request.getHeader("upgrade") !== undefined && handler) {
+              handler(response, request, socketContext);
+              return;
+            }
+            const exchange = new Exchange(response, request, protocol);
+            // Borrowed uWS request data must be snapshotted before returning.
+            const params: Record<string, string | undefined> = {};
+            route.paramNames.forEach((name, index) => {
+              const raw = request.getParameter(index);
+              params[name] = raw === undefined ? undefined : decodeParam(raw);
+            });
+            built.native(
+              route.run(exchange.request, params, searchRecord(request.getQuery())),
+              exchange,
+            );
+          },
+        );
       }
 
       function stop(): void {
@@ -131,13 +146,7 @@ export function layer(
         drain: (socket) => socket.getUserData().connection.drain(),
         close: (socket, code, message) => socket.getUserData().connection.closed(code, message),
       });
-      app.any("/*", (response, request) => {
-        if (handler) {
-          handler(response, request);
-        } else {
-          response.writeStatus("503 Service Unavailable").end();
-        }
-      });
+
       const socket = yield* Effect.callback<Uws.us_listen_socket, HttpServerError.ServeError>(
         (resume) => {
           app.listen(host, options.port, (socket) =>
@@ -161,16 +170,28 @@ export function layer(
               return yield* Effect.die(new Error("HTTP server can only serve once"));
             }
             const built: Installed = yield* makeHandler(effect, middleware, protocol);
-            // Native registration: when the composition provides prepared
-            // routes, bind them straight to the uWS app. They execute the
-            // prebound Effect lifecycle without the composed router; the
-            // catch-all stays authoritative for everything else and uWS
-            // prefers concrete patterns, so requests run exactly once.
             const table = yield* Effect.serviceOption(NativeHttpRoutes);
             if (Option.isSome(table)) {
+              // Effex composition: declared routes and endpoints bind straight
+              // to the uWS app and run their prebound lifecycles without the
+              // composed router. Everything unregistered — wildcard-only
+              // declarations, manual Effect-router routes, static files —
+              // has no entry here, so the catch-all is a bare 404.
               for (const route of table.value) {
                 registerNative(route, built);
               }
+              app.any("/*", (response) => {
+                response.writeStatus("404 Not Found").end();
+              });
+            } else {
+              // Plain Effect application: the served effect is the whole app.
+              app.any("/*", (response, request) => {
+                if (handler) {
+                  handler(response, request);
+                } else {
+                  response.writeStatus("503 Service Unavailable").end();
+                }
+              });
             }
             yield* Effect.addFinalizer(() => Effect.sync(stop));
             installed = built;
