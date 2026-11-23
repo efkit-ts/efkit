@@ -61,7 +61,7 @@ describe("@effex/cli", () => {
 
   it("dispatches a named command with a decoded nested payload and closes its scope", async () => {
     const calls: unknown[] = [];
-    const model = { command: "cmd", doc: "Run the command." } satisfies CommandModel;
+    const model = { command: "cmd" } satisfies CommandModel;
     let invocation: CliInvocationContext | undefined;
 
     @Middleware()

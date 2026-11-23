@@ -134,15 +134,34 @@ export function patternGroup<T>(
       }
     }
   }
-  const root: TrieNode<T> = { statics: new Map() };
+  // Namespaces are whole-string literals: one trie per namespace, and the
+  // key's namespace must match exactly before its body is walked.
+  const tries = new Map<string, TrieNode<T>>();
+  const trieOf = (namespace: string): TrieNode<T> => {
+    let root = tries.get(namespace);
+    if (!root) {
+      root = { statics: new Map() };
+      tries.set(namespace, root);
+    }
+    return root;
+  };
   for (const entry of ordered) {
-    insert(root, entry.pattern.segments, entry.value);
+    const separator = entry.pattern.source.indexOf(":");
+    const namespace = separator === -1 ? "" : entry.pattern.source.slice(0, separator);
+    insert(trieOf(namespace), entry.pattern.segments, entry.value);
   }
   return {
     select(key: string): PatternHit<T> | undefined {
+      const separator = key.indexOf(":");
+      const namespace = separator === -1 ? "" : key.slice(0, separator);
+      const root = tries.get(namespace);
+      if (root === undefined) {
+        return undefined;
+      }
+      const body = separator === -1 ? key : key.slice(separator + 1);
       const names: string[] = [];
       const bounds: [number, number][] = [];
-      const hit = walk(root, key, 0, names, bounds);
+      const hit = walk(root, body, 0, names, bounds);
       if (hit === undefined) {
         return undefined;
       }

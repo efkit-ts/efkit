@@ -1,4 +1,4 @@
-import { EventModule } from "@effex/events";
+import { EventModule, eventName } from "@effex/events";
 import { HttpMethod } from "effect/http";
 import type { ModuleClass, ModuleGraph } from "@effex/core/contracts";
 import type { HttpRouter } from "effect/http";
@@ -85,25 +85,34 @@ export function registeredRoutes(
   const prefixes = serverPaths(graph, httpModule);
   const paths = new Set<string>();
   for (const [handler, owner] of EventModule.getHandlerOwners(graph)) {
-    const route = EventModule.getRoute(handler, graph.metadata);
-    if (!route) {
+    const declared = EventModule.getEvent(handler, graph.metadata);
+    // Routes are events in an HTTP method namespace: `get:/users/:id`.
+    const identity = declared === undefined ? undefined : eventName(declared);
+    const separator = identity === undefined ? -1 : identity.indexOf(":");
+    if (separator === -1) {
       continue;
     }
-    if (!HttpMethod.isHttpMethod(route.method)) {
-      throw new TypeError(`Unsupported HTTP method: ${String(route.method)}`);
+    const method = identity!.slice(0, separator);
+    if (!HttpMethod.isHttpMethod(method)) {
+      continue;
     }
-    if (route.path !== "*" && (typeof route.path !== "string" || !route.path.startsWith("/"))) {
-      throw new TypeError("HTTP route paths must start with / or be *");
+    const declaredPath = identity!.slice(separator + 1);
+    if (declaredPath === "" || (declaredPath !== "*" && !declaredPath.startsWith("/"))) {
+      throw new TypeError(`HTTP route paths must start with / or be *: ${identity!}`);
     }
+    const route = { method: method as HttpMethod.HttpMethod, path: declaredPath };
+    const event = declared as symbol;
     const prefix = prefixes.get(owner);
     const routePath = route.path === "*" ? "/*" : route.path;
-    const path: HttpRouter.PathInput = prefix ? `/${prefix.slice(1)}${routePath}` : route.path;
+    const path: HttpRouter.PathInput = prefix
+      ? `/${prefix.slice(1)}${routePath}`
+      : (routePath as HttpRouter.PathInput);
     const key = `${route.method} ${path === "*" ? "/*" : path}`;
     if (paths.has(key)) {
       throw new Error(`Multiple HTTP handlers for ${key}`);
     }
     paths.add(key);
-    routes.push({ ...route, path, handler, owner });
+    routes.push({ ...route, event, path, handler, owner });
   }
   return routes;
 }

@@ -357,7 +357,9 @@ function routeDescriptors(
         handler,
         owner,
         order: metadata.get(eventMetadata.order, handler) ?? {},
-        ...(metadata.has(eventMetadata.route, handler) && { deferred: true as const }),
+        ...(metadata.get(eventMetadata.order, handler)?.defer === true && {
+          deferred: true as const,
+        }),
         before: combineStages(
           lifecycle.before,
           ...groups.map((group) =>
@@ -407,7 +409,9 @@ function routeDescriptors(
       handler,
       owner,
       order: metadata.get(eventMetadata.order, handler) ?? {},
-      ...(metadata.has(eventMetadata.route, handler) && { deferred: true as const }),
+      ...(metadata.get(eventMetadata.order, handler)?.defer === true && {
+        deferred: true as const,
+      }),
       before: combineStages(
         lifecycle.before,
         globalPlan.before,

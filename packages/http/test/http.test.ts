@@ -13,7 +13,6 @@ import {
   OnError,
   OnStage,
   UseMiddleware,
-  declareRouteEvent,
 } from "@effex/events";
 import { createChainHandler } from "@effex/events/chain";
 import {
@@ -245,7 +244,7 @@ describe("HTTP event handlers", () => {
     const Register = createChainHandler(CreateAccount, PrepareReply);
     const RegisterHandler =
       applyDecorators(
-        declareRouteEvent({ method: "POST", path: "/register" }),
+        Post("/register"),
         Payload(input),
         UseMiddleware(RegistrationHeaders),
       )(Register) ?? Register;
@@ -2001,7 +2000,7 @@ describe("HTTP event handlers", () => {
         calls.push("after");
       }
     }
-    @declareRouteEvent({ method: "POST", path: "/user/:id" })
+    @Post("/user/:id")
     @UseMiddleware(Audit)
     @defineInjection(() => [Users])
     class GetUserHandler implements HttpEventHandler {
@@ -2463,7 +2462,7 @@ describe("HTTP event handlers", () => {
         return HttpServerResponse.empty();
       }
     }
-    @declareRouteEvent({ method: "GET", path: "/duplicate" })
+    @Get("/duplicate")
     class Second {
       handle() {
         return HttpServerResponse.empty();

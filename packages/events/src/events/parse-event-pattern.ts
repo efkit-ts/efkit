@@ -4,7 +4,11 @@ import type { EventPattern, Segment } from "./event-pattern.js";
 const paramName = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 
 export function parseEventPattern(source: string): EventPattern {
-  const segments = source.split(".").map((text): Segment => {
+  // The `namespace:` prefix is a whole-string literal; only the event part
+  // after the first colon is segmented.
+  const separator = source.indexOf(":");
+  const body = separator === -1 ? source : source.slice(separator + 1);
+  const segments = body.split(".").map((text): Segment => {
     if (text === "*") {
       return { kind: "wildcard" };
     }

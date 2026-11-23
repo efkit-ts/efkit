@@ -15,6 +15,8 @@ export type EventPredicate = (value: unknown) => boolean;
 export interface EventOrder {
   readonly prepend?: boolean;
   readonly priority?: number;
+  /** Defer lifecycle compilation until first dispatch (route-shaped events). */
+  readonly defer?: true;
 }
 
 export type EventMatcher =

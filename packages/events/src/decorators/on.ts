@@ -6,7 +6,7 @@ import { parseEventPattern } from "../events/parse-event-pattern.js";
 import type { EventKey, EventOrder, HandlerClass } from "../types/events.js";
 
 /** Namespaces are plain identifiers: `chat:room.join`, never `{ns}:x` or `chat.*:x`. */
-const namespacePattern = /^[A-Za-z][A-Za-z0-9_-]*$/;
+const namespacePattern = /^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z_][A-Za-z0-9_-]*)*$/;
 
 /**
  * The public event declaration is one string: an exact event name, or a

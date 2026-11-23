@@ -4,7 +4,6 @@ import type { CliInvocationOptions } from "../services/cli-invocation.js";
 
 export interface CommandModel {
   readonly command: string;
-  readonly doc?: string;
 }
 
 export interface CommandFields {

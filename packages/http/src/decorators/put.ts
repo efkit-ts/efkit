@@ -1,6 +1,7 @@
-import { declareRouteEvent } from "@effex/events";
+import { On } from "@effex/events";
 import type { HttpRouter } from "effect/http";
 
+/** Declare the `PUT:<path>` event; the HTTP adapter derives method and path from it. */
 export function Put(path: HttpRouter.PathInput) {
-  return declareRouteEvent({ method: "PUT", path });
+  return On(`PUT:${String(path)}`, { defer: true });
 }

@@ -1,4 +1,4 @@
-import { EventModule } from "@effex/events";
+import { EventModule, eventName } from "@effex/events";
 import { declarations } from "../metadata/declarations.js";
 import type { ModuleClass, ModuleGraph } from "@effex/core/contracts";
 import type { HandlerClass } from "@effex/events";
@@ -20,15 +20,24 @@ export function commandBindings(
       throw new TypeError("CLI handlers must be an array");
     }
     for (const handler of options.handlers as readonly HandlerClass[]) {
-      const command = graph.metadata.get(declarations.command, handler);
-      if (!command || owners.get(handler) !== use.owner) {
-        throw new Error(`${handler.name} must be a registered CLI handler with @On`);
+      const declared = EventModule.getEvent(handler, graph.metadata);
+      const identity = declared === undefined ? undefined : eventName(declared);
+      const name =
+        identity !== undefined && identity.startsWith("cmd:") ? identity.slice(4) : undefined;
+      if (declared === undefined || name === undefined || owners.get(handler) !== use.owner) {
+        throw new Error(`${handler.name} must be a registered CLI handler with @Command`);
       }
-      if (bindings.has(command.model.command)) {
-        throw new Error(`Multiple CLI handlers for ${command.model.command}`);
+      if (bindings.has(name)) {
+        throw new Error(`Multiple CLI handlers for ${name}`);
       }
       const flags = graph.metadata.get(declarations.payload, handler) ?? {};
-      bindings.set(command.model.command, { ...command, owner: use.owner, flags });
+      const doc = graph.metadata.get(declarations.doc, handler);
+      bindings.set(name, {
+        model: { command: name, ...(doc !== undefined && { doc }) },
+        event: declared as symbol,
+        owner: use.owner,
+        flags,
+      });
     }
   }
   return [...bindings.values()];

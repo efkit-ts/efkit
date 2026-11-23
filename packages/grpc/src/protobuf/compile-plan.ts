@@ -1,5 +1,5 @@
 import { Root, parse } from "protobufjs";
-import { EventModule } from "@effex/events";
+import { EventModule, eventName } from "@effex/events";
 import { grpcDeclarations } from "../metadata/declarations.js";
 import { emitProto } from "./emit-proto.js";
 import type { ModuleClass, ModuleGraph } from "@effex/core/contracts";
@@ -21,15 +21,30 @@ function bindings(graph: ModuleGraph, grpcModule: ModuleClass) {
     }
     for (const handler of options.handlers as readonly HandlerClass[]) {
       const { metadata } = graph;
-      const binding = metadata.get(grpcDeclarations.method, handler);
-      const request = metadata.get(grpcDeclarations.payload, handler);
-      const response = metadata.get(grpcDeclarations.response, handler);
-      if (!binding || !request || !response || owners.get(handler) !== use.owner) {
+      const declared = EventModule.getEvent(handler, metadata);
+      const identity = declared === undefined ? undefined : eventName(declared);
+      const separator = identity === undefined ? -1 : identity.indexOf(":");
+      const event =
+        identity === undefined || separator === -1 ? undefined : identity.slice(separator + 1);
+      const rpcSeparator = event === undefined ? -1 : event.lastIndexOf(".");
+      if (declared === undefined || separator === -1 || rpcSeparator === -1) {
         throw new Error(
           `${handler.name} must be a registered gRPC handler with @Unary, @Payload and @Response`,
         );
       }
-      const { service, rpc } = binding.method;
+      const pkg = identity!.slice(0, separator);
+      const svc = event!.slice(0, rpcSeparator);
+      const rpc = event!.slice(rpcSeparator + 1);
+      const service = pkg === "" ? svc : `${pkg}.${svc}`;
+      const doc = metadata.get(grpcDeclarations.doc, handler);
+      const binding = { method: { service, rpc, ...(doc !== undefined && { doc }) } };
+      const request = metadata.get(grpcDeclarations.payload, handler);
+      const response = metadata.get(grpcDeclarations.response, handler);
+      if (!request || !response || owners.get(handler) !== use.owner) {
+        throw new Error(
+          `${handler.name} must be a registered gRPC handler with @Unary, @Payload and @Response`,
+        );
+      }
       const path = `/${service}/${rpc}`;
       if (paths.has(path)) {
         throw new Error(`Multiple gRPC handlers for ${path}`);
@@ -37,7 +52,13 @@ function bindings(graph: ModuleGraph, grpcModule: ModuleClass) {
       paths.add(path);
       const rpcs = services.get(service) ?? [];
       services.set(service, rpcs);
-      rpcs.push({ ...binding, owner: use.owner, request, response });
+      rpcs.push({
+        ...binding,
+        event: declared as symbol,
+        owner: use.owner,
+        request,
+        response,
+      });
     }
   }
   return services;
