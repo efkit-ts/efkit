@@ -19,6 +19,14 @@
     "uWebSockets.js": "github:uNetworking/uWebSockets.js#v20.70.0"
   },
   "devDependencies": {
-    "@types/node": "24.10.1"
+    "@effex/http": "workspace:*"
+  },
+  "peerDependencies": {
+    "@effex/http": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@effex/http": {
+      "optional": true
+    }
   }
 }

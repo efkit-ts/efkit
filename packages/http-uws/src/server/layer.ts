@@ -1,10 +1,49 @@
-import { Effect, Layer } from "effect";
+import { Effect, Layer, Option } from "effect";
 import { HttpServer, HttpServerError } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
 import * as Uws from "uWebSockets.js";
+import { NativeHttpRoutes } from "@effex/http";
 import { makeHandler } from "./make-handler.js";
+import { Exchange } from "./exchange.js";
+import type { NativeRunner } from "./native-runner.js";
+import type { HttpNativeRoute } from "@effex/http";
 import type { WebSocketConnection } from "./websocket.js";
 import type { ServerOptions } from "../types/server-options.js";
+
+type UwsHandler = (
+  response: Uws.HttpResponse,
+  request: Uws.HttpRequest,
+  context?: Uws.us_socket_context_t,
+) => void;
+
+interface Installed {
+  readonly handle: UwsHandler;
+  readonly native: NativeRunner;
+}
+
+function decodeParam(raw: string): string {
+  if (!raw.includes("%")) {
+    return raw;
+  }
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
+function searchRecord(query: string): Readonly<Record<string, string | string[]>> {
+  if (!query) {
+    return {};
+  }
+  const parsed = new URLSearchParams(query.startsWith("?") ? query.slice(1) : query);
+  const record: Record<string, string | string[]> = {};
+  for (const key of new Set(parsed.keys())) {
+    const values = parsed.getAll(key);
+    record[key] = values.length === 1 ? values[0]! : values;
+  }
+  return record;
+}
 
 export function layer(
   options: ServerOptions,
@@ -13,17 +52,13 @@ export function layer(
     Effect.gen(function* () {
       const host = options.host ?? "127.0.0.1";
       const tls = options.tls;
+      const protocol = tls === undefined ? "http" : "https";
       const address = yield* Effect.try({
         try: () => NetAddress.inetAddressFromIpStringUnsafe(host, options.port),
         catch: (cause) => new HttpServerError.ServeError({ cause }),
       });
-      let handler:
-        | ((
-            response: Uws.HttpResponse,
-            request: Uws.HttpRequest,
-            context?: Uws.us_socket_context_t,
-          ) => void)
-        | undefined;
+      let handler: UwsHandler | undefined;
+      let installed: Installed | undefined;
       let stopped = false;
       const app = yield* Effect.acquireRelease(
         Effect.try({
@@ -48,6 +83,32 @@ export function layer(
         }),
         () => Effect.sync(stop),
       );
+      function registerNative(route: HttpNativeRoute, built: Installed): void {
+        const register = (
+          app as unknown as Record<string, (pattern: string, callback: unknown) => void>
+        )[route.method.toLowerCase()];
+        if (register === undefined) {
+          return;
+        }
+        register.call(app, route.path, (response: Uws.HttpResponse, request: Uws.HttpRequest) => {
+          if (!installed || stopped) {
+            response.writeStatus("503 Service Unavailable").end();
+            return;
+          }
+          const exchange = new Exchange(response, request, protocol);
+          // Borrowed uWS request data must be snapshotted before returning.
+          const params: Record<string, string | undefined> = {};
+          route.paramNames.forEach((name, index) => {
+            const raw = request.getParameter(index);
+            params[name] = raw === undefined ? undefined : decodeParam(raw);
+          });
+          built.native(
+            route.run(exchange.request, params, searchRecord(request.getQuery())),
+            exchange,
+          );
+        });
+      }
+
       function stop(): void {
         if (stopped) {
           return;
@@ -99,13 +160,21 @@ export function layer(
             if (handler || stopped) {
               return yield* Effect.die(new Error("HTTP server can only serve once"));
             }
-            const installed = yield* makeHandler(
-              effect,
-              middleware,
-              tls === undefined ? "http" : "https",
-            );
+            const built: Installed = yield* makeHandler(effect, middleware, protocol);
+            // Native registration: when the composition provides prepared
+            // routes, bind them straight to the uWS app. They execute the
+            // prebound Effect lifecycle without the composed router; the
+            // catch-all stays authoritative for everything else and uWS
+            // prefers concrete patterns, so requests run exactly once.
+            const table = yield* Effect.serviceOption(NativeHttpRoutes);
+            if (Option.isSome(table)) {
+              for (const route of table.value) {
+                registerNative(route, built);
+              }
+            }
             yield* Effect.addFinalizer(() => Effect.sync(stop));
-            handler = installed;
+            installed = built;
+            handler = built.handle;
           }),
       });
     }),

@@ -279,26 +279,47 @@ Current HTTP routing is `app.any("/*") -> Effect HttpRouter -> prepared lifecycl
 [registerHandlers](../http/src/routing/register-handlers.ts) registers Effect
 routes; the [uWS layer](../http-uws/src/server/layer.ts) installs the catch-all.
 
-- [ ] Implement native `app.get("/users", preparedDispatch)`,
+- [x] Implement native `app.get("/users", preparedDispatch)`,
       `app.get("/users/:user_id", preparedDispatch)` and
       `app.post("/users", preparedDispatch)` for supported route shapes.
       Register prebound Effect lifecycle adapters, **not** raw `Handler.handle`.
       Matched native routes must skip the second Effect router lookup.
-- [ ] Design a declared public seam between HTTP route composition and the uWS
+      Delivered: `registerHandlers` returns one prebound adapter per supported
+      route; the uWS layer binds them with `app.<method>(path)` and executes
+      the prepared lifecycle directly.
+- [x] Design a declared public seam between HTTP route composition and the uWS
       adapter. Keep ordinary Effect HTTP applications and other adapters working;
       core must not gain an HTTP server or a separate execution engine.
-- [ ] Snapshot native path parameters, URL/query, headers and other borrowed
+      Delivered: the composition serves `NativeHttpRoutes` (a context service
+      of prepared route adapters) alongside the composed effect; the adapter
+      reads it optionally at serve time. http-uws declares `@effex/http` as an
+      optional peer. Plain Effect applications publish nothing and keep the
+      composed router path unchanged.
+- [x] Snapshot native path parameters, URL/query, headers and other borrowed
       request data before the native callback returns. Preserve prefix-sliced
       views, `url`/`originalUrl`, parameter decoding, method/case/trailing-slash
       semantics, HEAD/OPTIONS, precedence and request-wide policy on misses.
       Do not rebuild routing metadata per request.
-- [ ] Preserve manual/static routes, WebSocket upgrades, CORS/rate limiting,
+      Delivered: params/query are snapshotted synchronously in the uWS
+      callback (percent-decoded, query as single-value-or-array record,
+      matching the router's ParsedSearchParams convention) and provided as
+      `RouteContext`/`ParsedSearchParams` services; the Exchange already
+      snapshots method/url/headers at construction.
+- [x] Preserve manual/static routes, WebSocket upgrades, CORS/rate limiting,
       middleware and error ownership. Retain an explicit fallback for unsupported
       route shapes; prove it cannot shadow native routes or execute a handler twice.
       Keep readiness, abort interruption, streaming/backpressure and cleanup.
+      Delivered: every native route runs the same request-wide pipeline
+      (rate limit, CORS, readiness, request policy, error handling) with the
+      prebound dispatch replacing only the router lookup; wildcards, manual and
+      static routes stay on the catch-all; uWS prefers concrete patterns, so a
+      request executes exactly once; failures render through the platform
+      cause-to-response mapping and the app's error events.
 - [ ] Compare native registration with the current router at 1, 32 and 512
       static/parameter routes. Run HTTP Bare, Middleware and DI against both Nest
-      fixtures without changing the published workloads.
+      fixtures without changing the published workloads. (Benchmark measurement
+      remains open; the mechanism is delivered and covered by
+      http-uws/test/native-routes.test.ts.)
 
 **Acceptance:** supported routes register directly with native uWS methods and
 execute prepared Effect lifecycles without a second router lookup. Routing,
@@ -324,27 +345,41 @@ ready -> admit operation
   -> complete
 ```
 
-- [ ] Bind codecs and dispatch plans at consumer or connection setup; keep
+- [x] Bind codecs and dispatch plans at consumer or connection setup; keep
       decode/encode separate from `receive`, `validate` and `result` registration.
       Decode before matching, then run the selected owner's receive/validate/result
       hooks. Select-once (item 1) supplies the prepared pipeline; publish
       application data through the common `payload` contract.
-- [ ] Use one EventBus admission, context, invocation ID, store and processing
+      Delivered: `dispatchMessage` and `prepareFrameDispatch` decode as a
+      transport boundary (plain Effect, not a stage hook), derive the routing
+      key, then dispatch through `bus.dispatchMessageContextEffect` which runs
+      the selected lifecycle's validate/handle/result stages.
+- [x] Use one EventBus admission, context, invocation ID, store and processing
       scope on one Effect fiber; reuse core invocation normalization. The admitted
       operation tracks codec/matching work as well as the selected lifecycle so
       stop/drain and cancellation cannot lose pre-selection work. No extra child
       event or fiber is needed just to decode.
-- [ ] Preserve original decoded matcher input during compatibility migration,
+      Delivered: one `#runRoute` admission per record/frame — one metadata
+      object (invocation ID, eventName of the selected declaration), one store,
+      one scope, one fiber. Sync codec work cannot be interrupted, so stop/drain
+      cannot lose pre-selection work.
+- [x] Preserve original decoded matcher input during compatibility migration,
       envelope/schema validation and raw record/frame data. Publish successful
       schema output as `payload` per item 1; never overwrite raw transport
       values (`rawMessage`, `record`) or routing metadata. Without a payload
       schema, `payload` is the decoded application value.
-- [ ] Treat removal of the transport parent context as an **observable topology
+- [x] Treat removal of the transport parent context as an **observable topology
       change**, not a transparent optimization. Document the replacement context
       fields and metadata; retain any genuine enclosing application event as
       `context.parent`. Do not fabricate a second parent scope for parity.
       Migrate the existing nested APIs and their dependent call sites explicitly;
       document the changed context and resource-lifetime contract.
+      Delivered: `context.parent` is now always undefined on WS/messaging event
+      contexts; correlation/causation IDs no longer chain from a delivery
+      invocation (there is none). Tests migrated: messaging delivery.test,
+      ws connection.test, kafka.test — single scope with one set of finalizers;
+      failure reporting steps are `message.decode`/`message.dispatch` (messaging)
+      and `ws.decode`/`ws.dispatch`/`ws.encode` (WS).
 - [ ] Keep configured result middleware and reply-producing handlers. Messaging
       consumption has no implicit reply; undefined WS results still mean no
       reply. WS reply encoding is separate transport work after result processing

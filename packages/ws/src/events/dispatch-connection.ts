@@ -54,15 +54,7 @@ export function dispatchConnection(
       const writer = yield* step("ws.writer", () => socket.writer);
       const frame = Effect.fnUntraced(function* (rawMessage: WsFrame) {
         const processing = { step: "ws.dispatch" };
-        const reply = yield* dispatchFrame((store) => ({
-          input: rawMessage,
-          rawMessage,
-          request,
-          socket,
-          processing,
-          store,
-          result: undefined,
-        })).pipe(
+        const reply = yield* dispatchFrame(rawMessage, { request, socket }, processing).pipe(
           Effect.catchCause((cause) =>
             isClose(cause, true) || Cause.hasInterruptsOnly(cause)
               ? Effect.failCause(cause)

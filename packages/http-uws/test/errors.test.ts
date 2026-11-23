@@ -1,7 +1,7 @@
 import { createModuleApplication } from "@effex/app";
 import { Module, UseLayer, UseModule } from "@effex/core";
 import { Middleware, OnError, OnStage, UseMiddleware } from "@effex/events";
-import * as UwsHttpServer from "@effex/http-uws";
+import * as UwsHttpServer from "../src/index.js";
 import { Context, Effect, Layer, Schema, Stream } from "effect";
 import {
   HttpClientError,
@@ -13,11 +13,11 @@ import {
   HttpServerResponse,
 } from "effect/http";
 import { describe, expect, it } from "vitest";
-import { Get, HttpRequestLifecycle, OnHttpError, Post, UseHttp } from "../src/index.js";
+import { Get, HttpRequestLifecycle, OnHttpError, Post, UseHttp } from "@effex/http";
 import { Payload } from "@effex/schema/http";
 import type { ModuleClass } from "@effex/core/contracts";
 import type { EventErrorContext } from "@effex/events";
-import type { HttpEventContext } from "../src/index.js";
+import type { HttpEventContext } from "@effex/http";
 
 function withServer(root: ModuleClass, test: (url: string) => Promise<void>) {
   return Effect.runPromise(

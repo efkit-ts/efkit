@@ -14,6 +14,7 @@ import {
 import { RateLimiter } from "effect/persistence";
 import * as NetAddress from "effect/net/NetAddress";
 import { registerHandlers } from "./routing/register-handlers.js";
+import { NativeHttpRoutes } from "./routing/native-http-routes.js";
 import { registeredRoutes } from "./routing/registered-routes.js";
 import { RequestErrors } from "./routing/request-errors.js";
 import { HttpPayloadMiddleware } from "./middleware/payload.js";
@@ -221,7 +222,14 @@ export class HttpModule implements ModuleLifecycle {
               ),
             );
           }
-          yield* registerHandlers(router, bus, routes, requestPolicy.envelope, errors, payloads);
+          const native = yield* registerHandlers(
+            router,
+            bus,
+            routes,
+            requestPolicy.envelope,
+            errors,
+            payloads,
+          );
           yield* router.addAll(
             endpoints.map((endpoint) =>
               HttpRouter.route(endpoint.method, endpoint.path, (request) => {
@@ -246,16 +254,47 @@ export class HttpModule implements ModuleLifecycle {
             });
           }
           let app = requestPolicy.withMisses(router.asHttpEffect());
+          let limiter: RateLimiter.RateLimiter | undefined;
           if (features.rateLimit) {
-            const limiter = yield* RateLimiter.RateLimiter;
+            limiter = yield* RateLimiter.RateLimiter;
             app = rateLimit(app, limiter, features.rateLimit, features.cors);
           } else if (features.cors) {
             app = HttpMiddleware.cors(features.cors)(app);
           }
           const readyApp = Effect.andThen(readiness.ready, app);
-          yield* errors
+          const served = errors
             ? HttpServer.serveEffect(errors.handle(readyApp), errors.middleware)
             : HttpServer.serveEffect(readyApp);
+          // Native routes run the same request-wide pipeline (rate limit,
+          // CORS, readiness, request policy and error handling) with the
+          // prebound dispatch replacing the router lookup.
+          const wrap = (routeApp: typeof app) => {
+            const limited =
+              limiter === undefined
+                ? features.cors
+                  ? HttpMiddleware.cors(features.cors)(routeApp)
+                  : routeApp
+                : rateLimit(routeApp, limiter, features.rateLimit!, features.cors);
+            const ready = Effect.andThen(readiness.ready, limited);
+            return errors ? errors.handle(ready) : ready;
+          };
+          const nativeTable = native.map((route) => ({
+            ...route,
+            run: (
+              request: Parameters<(typeof route)["run"]>[0],
+              params: Parameters<(typeof route)["run"]>[1],
+              searchParams: Parameters<(typeof route)["run"]>[2],
+            ) =>
+              wrap(
+                Effect.suspend(() =>
+                  requestPolicy.run(
+                    Effect.suspend(() => route.run(request, params, searchParams)),
+                    request,
+                  ),
+                ),
+              ),
+          }));
+          yield* Effect.provideService(served, NativeHttpRoutes, nativeTable);
           const server = yield* HttpServer.HttpServer;
           yield* Effect.logInfo(`Listening on ${NetAddress.formatSocketAddress(server.address)}`);
           yield* Effect.logDebug("HTTP routes registered").pipe(

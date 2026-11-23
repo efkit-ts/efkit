@@ -7,12 +7,7 @@ import { UseMessaging } from "@effex/messaging";
 import { Cause, Deferred, Effect, Exit, Fiber } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { EventErrorContext } from "@effex/events";
-import type {
-  MessagingAdapter,
-  MessagingClient,
-  MessagingDeliveryContext,
-  MessagingEventContext,
-} from "@effex/messaging";
+import type { MessagingAdapter, MessagingClient, MessagingEventContext } from "@effex/messaging";
 import type { ConsumerRunConfig, EachMessageHandler, EachMessagePayload } from "kafkajs";
 
 const fake = vi.hoisted(() => {
@@ -98,25 +93,23 @@ beforeEach(() => {
 });
 
 describe("Kafka messaging adapter", () => {
-  it.each(["none", "inner", "outer"] as const)(
-    "keeps commit after the complete nested delivery lifecycle (%s cleanup failure)",
-    async (failedCleanup) => {
+  it.each([false, true as const])(
+    "commits only after the complete flat processing scope (cleanup fails: %s)",
+    async (cleanupFails) => {
       const calls: string[] = [];
-      const failure = new Error(`${failedCleanup} cleanup failed`);
+      const failure = new Error("cleanup failed");
       const reports: EventErrorContext[] = [];
       const ready = Deferred.makeUnsafe<void>();
       const Adapter = createToken<MessagingAdapter>("cleanup-adapter");
       const Client = createToken<MessagingClient>("cleanup-client");
-      let outer: MessagingDeliveryContext | undefined;
-      let restoreCompile: (() => void) | undefined;
-      const release = (scope: "inner" | "outer") =>
+      const release = () =>
         Effect.suspend(() => {
-          calls.push(`${scope}.cleanup`);
-          return failedCleanup === scope ? Effect.die(failure) : Effect.void;
+          calls.push("inner.cleanup");
+          return cleanupFails ? Effect.die(failure) : Effect.void;
         });
-      if (failedCleanup === "none") {
+      if (!cleanupFails) {
         fake.consumer.commitOffsets.mockImplementationOnce(async () => {
-          expect(calls.at(-1)).toBe("outer.cleanup");
+          expect(calls.at(-1)).toBe("inner.cleanup");
           calls.push("commit");
         });
       }
@@ -125,18 +118,16 @@ describe("Kafka messaging adapter", () => {
         handle(context: MessagingEventContext) {
           return Effect.gen(function* () {
             expect(yield* CurrentLifecycleContext).toBe(context);
-            expect(context.parent).toBe(outer);
-            expect(context.record).toBe(outer!.record);
-            expect(context.metadata.module).toBe(Orders);
+            expect(context.parent).toBeUndefined();
+            expect(context.payload).toBe(context.message);
             calls.push("handle");
-            yield* Effect.addFinalizer(() => release("inner"));
+            yield* Effect.addFinalizer(release);
             return "processed";
           });
         }
       }
       class Report {
         handle(context: EventErrorContext) {
-          expect(calls.at(-1)).toBe("outer.cleanup");
           reports.push(context);
         }
       }
@@ -144,33 +135,7 @@ describe("Kafka messaging adapter", () => {
       @UseLayer({
         token: Adapter,
         inject: [LifecycleRunner],
-        useEffect: (runner: LifecycleRunner) => {
-          const compile = runner.compile.bind(runner);
-          const spy = vi.spyOn(runner, "compile").mockImplementation((definition) =>
-            compile({
-              ...definition,
-              stages: definition.stages.map((stage) =>
-                stage.name === "parse"
-                  ? {
-                      ...stage,
-                      hooks: [
-                        (context) =>
-                          Effect.gen(function* () {
-                            expect(yield* CurrentLifecycleContext).toBe(context);
-                            outer = context as MessagingDeliveryContext;
-                            calls.push("parse");
-                            yield* Effect.addFinalizer(() => release("outer"));
-                          }),
-                        ...stage.hooks,
-                      ],
-                    }
-                  : stage,
-              ),
-            }),
-          );
-          restoreCompile = () => spy.mockRestore();
-          return KafkaMessagingAdapter.make(options);
-        },
+        useEffect: () => KafkaMessagingAdapter.make(options),
       })
       @UseMessaging({
         adapter: Adapter,
@@ -194,38 +159,32 @@ describe("Kafka messaging adapter", () => {
           return Deferred.succeed(ready, undefined).pipe(Effect.asVoid);
         }
       }
-      try {
-        await Effect.runPromise(
-          Effect.scoped(
-            Effect.gen(function* () {
-              const app = yield* createApplication(Orders).pipe(Effect.forkScoped);
-              yield* Deferred.await(ready);
-              if (failedCleanup === "none") {
-                yield* Effect.promise(() => fake.deliver(message));
-              } else {
-                yield* Effect.promise(() =>
-                  expect(fake.deliver(message)).rejects.toThrow(failure.message),
-                );
-                const exit = yield* Fiber.await(app);
-                expect(Exit.isFailure(exit) && Cause.squash(exit.cause)).toBe(failure);
-              }
-            }),
-          ),
-        );
-      } finally {
-        restoreCompile?.();
-      }
+      await Effect.runPromise(
+        Effect.scoped(
+          Effect.gen(function* () {
+            const app = yield* createApplication(Orders).pipe(Effect.forkScoped);
+            yield* Deferred.await(ready);
+            if (!cleanupFails) {
+              yield* Effect.promise(() => fake.deliver(message));
+            } else {
+              yield* Effect.promise(() =>
+                expect(fake.deliver(message)).rejects.toThrow(failure.message),
+              );
+              const exit = yield* Fiber.await(app);
+              expect(Exit.isFailure(exit) && Cause.squash(exit.cause)).toBe(failure);
+            }
+          }),
+        ),
+      );
       expect(calls).toEqual([
-        "parse",
         "decode",
         "handle",
         "inner.cleanup",
-        "outer.cleanup",
-        ...(failedCleanup === "none" ? ["commit"] : []),
+        ...(cleanupFails ? [] : ["commit"]),
       ]);
-      expect(fake.consumer.commitOffsets).toHaveBeenCalledTimes(failedCleanup === "none" ? 1 : 0);
+      expect(fake.consumer.commitOffsets).toHaveBeenCalledTimes(cleanupFails ? 0 : 1);
       expect(reports.map((report) => [report.input, report.step, report.metadata.module])).toEqual(
-        failedCleanup === "none" ? [] : [[failure, "message.dispatch", Orders]],
+        cleanupFails ? [[failure, "message.dispatch", Orders]] : [],
       );
     },
   );

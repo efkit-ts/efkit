@@ -1,6 +1,5 @@
 import { createModuleApplication } from "@effex/app";
 import { Module, UseModule } from "@effex/core";
-import { LifecycleRunner } from "@effex/core/contracts";
 import { CurrentLifecycleContext } from "@effex/core/runtime";
 import {
   EventBus,
@@ -20,45 +19,27 @@ import { expect, it, vi } from "vitest";
 import { UseWS } from "../src/index.js";
 import { dispatchConnection } from "../src/events/dispatch-connection.js";
 import type { EventErrorContext } from "@effex/events";
-import type { WsEventContext, WsFrameContext } from "../src/index.js";
+import type { WsEventContext } from "../src/index.js";
 
-it.each(["none", "inner", "outer"] as const)(
-  "inherits frame identity and releases both event scopes before writing (%s cleanup failure)",
-  async (failedCleanup) => {
+it.each([false, true])(
+  "runs one flat frame event per message and releases its scope before writing (cleanup fails: %s)",
+  async (cleanupFails) => {
     const calls: string[] = [];
-    const failure = new Error(`${failedCleanup} cleanup failed`);
+    const failure = new Error("inner cleanup failed");
     const reports: EventErrorContext[] = [];
-    const marker = {};
-    let parent: WsFrameContext | undefined;
     let message: WsEventContext | undefined;
-    const parents: WsFrameContext[] = [];
     const messages: WsEventContext[] = [];
-    const release = (scope: "inner" | "outer") =>
-      Effect.suspend(() => {
-        calls.push(`${scope}.cleanup`);
-        return failedCleanup === scope ? Effect.die(failure) : Effect.void;
-      });
     @Middleware()
     class Stages {
       @OnStage(MessageLifecycle, "validate")
       validate(context: WsEventContext) {
-        calls.push("validate");
-        expect(context.parent).toBe(parent);
+        // Flat topology: no parent frame context, one invocation per frame.
+        expect(context.parent).toBeUndefined();
         expect(context.payload).toBe(context.message);
-        expect(context.store).not.toBe(parent!.store);
-        expect(context.metadata).not.toBe(parent!.metadata);
-        expect(context.metadata.causationId).toBe(parent!.metadata.invocationId);
-        expect(context.metadata.correlationId).toBe(parent!.metadata.invocationId);
-        expect(context.request).toBe(parent!.request);
-        expect(context.socket).toBe(parent!.socket);
-        expect(context.rawMessage).toBe(parent!.rawMessage);
-        expect(Reflect.get(context, "marker")).toBe(marker);
-        expect(Object.hasOwn(context, "marker")).toBe(false);
-        for (const field of ["input", "result", "metadata", "store"]) {
-          expect(Object.hasOwn(context, field)).toBe(true);
-        }
+        expect(context.store).not.toBe(messages[0]?.store);
         message = context;
         messages.push(context);
+        calls.push("validate");
       }
 
       @OnStage(MessageLifecycle, "result")
@@ -75,14 +56,19 @@ it.each(["none", "inner", "outer"] as const)(
           expect(yield* CurrentLifecycleContext).toBe(context);
           expect(context).toBe(message);
           calls.push("handle");
-          yield* Effect.addFinalizer(() => release("inner"));
+          yield* Effect.addFinalizer(() =>
+            Effect.suspend(() => {
+              calls.push("inner.cleanup");
+              return cleanupFails ? Effect.die(failure) : Effect.void;
+            }),
+          );
           return "logical";
         });
       }
     }
     class Report {
       handle(context: EventErrorContext) {
-        expect(calls.at(-1)).toBe("outer.cleanup");
+        expect(calls.at(-1)).toBe("inner.cleanup");
         reports.push(context);
       }
     }
@@ -119,84 +105,43 @@ it.each(["none", "inner", "outer"] as const)(
     await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {
-          const app = yield* createModuleApplication(Owner, {
-            config: { logger: { level: "Debug" } },
-          });
-          const runner = app.get(LifecycleRunner);
-          const compile = runner.compile.bind(runner);
-          const spy = vi.spyOn(runner, "compile").mockImplementation((definition) =>
-            compile({
-              ...definition,
-              stages: definition.stages.map((stage) =>
-                stage.name === "parse"
-                  ? {
-                      ...stage,
-                      hooks: [
-                        (context) =>
-                          Effect.gen(function* () {
-                            expect(yield* CurrentLifecycleContext).toBe(context);
-                            parent = context as WsFrameContext;
-                            parents.push(parent);
-                            Object.assign(context, { marker });
-                            calls.push("parse");
-                            yield* Effect.addFinalizer(() => release("outer"));
-                          }),
-                        ...stage.hooks,
-                      ],
-                    }
-                  : stage,
-              ),
-            }),
+          const app = yield* createModuleApplication(Owner);
+          const exit = yield* Effect.exit(
+            dispatchConnection([Handler], {
+              decode(frame) {
+                expect(frame).toBe("raw");
+                calls.push("decode");
+                return { eventName: "decoded" };
+              },
+              encode(value) {
+                expect(value).toBe("logical!");
+                calls.push("encode");
+                return `encoded:${String(value)}`;
+              },
+            })(request, app.get(EventBus), Owner),
           );
-          try {
-            const exit = yield* Effect.exit(
-              dispatchConnection([Handler], {
-                decode(frame) {
-                  expect(frame).toBe("raw");
-                  calls.push("decode");
-                  return { eventName: "decoded" };
-                },
-                encode(value) {
-                  expect(value).toBe("logical!");
-                  calls.push("encode");
-                  return `encoded:${String(value)}`;
-                },
-              })(request, app.get(EventBus), Owner),
-            );
-            expect(Exit.isFailure(exit)).toBe(failedCleanup !== "none");
-            if (Exit.isFailure(exit)) {
-              expect(Cause.squash(exit.cause)).toBe(failure);
-            }
-          } finally {
-            spy.mockRestore();
+          expect(Exit.isFailure(exit)).toBe(cleanupFails);
+          if (Exit.isFailure(exit)) {
+            expect(Cause.squash(exit.cause)).toBe(failure);
           }
         }),
       ),
     );
-    const lifecycle = [
-      "parse",
-      "decode",
-      "validate",
-      "handle",
-      "result",
-      "inner.cleanup",
-      ...(failedCleanup === "inner" ? [] : ["encode"]),
-      "outer.cleanup",
-    ];
+    const lifecycle = ["decode", "validate", "handle", "result", "inner.cleanup", "encode"];
     expect(calls).toEqual(
-      failedCleanup === "none"
-        ? [...lifecycle, "write:encoded:logical!", ...lifecycle, "write:encoded:logical!"]
-        : [...lifecycle, "close"],
+      cleanupFails
+        ? [...lifecycle.slice(0, -1), "close"]
+        : [...lifecycle, "write:encoded:logical!", ...lifecycle, "write:encoded:logical!"],
     );
-    if (failedCleanup === "none") {
-      expect(parents).toHaveLength(2);
-      expect(messages.map((context) => context.parent)).toEqual(parents);
-      expect(parents[0]?.store).not.toBe(parents[1]?.store);
+    if (!cleanupFails) {
+      expect(messages).toHaveLength(2);
+      expect(messages.map((context) => context.parent)).toEqual([undefined, undefined]);
+      expect(messages[0]?.store).not.toBe(messages[1]?.store);
     }
     expect(reports.map((report) => [report.input, report.step, report.metadata.module])).toEqual(
-      failedCleanup === "none" ? [] : [[failure, "ws.dispatch", Owner]],
+      cleanupFails ? [[failure, "ws.dispatch", Owner]] : [],
     );
-    if (failedCleanup !== "none") {
+    if (cleanupFails) {
       expect(write).toHaveBeenCalledExactlyOnceWith(new Socket.CloseEvent(1011));
     }
   },

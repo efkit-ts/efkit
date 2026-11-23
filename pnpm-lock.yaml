@@ -360,9 +360,6 @@ importers:
       '@effex/app':
         specifier: workspace:*
         version: link:../app
-      '@effex/http-uws':
-        specifier: workspace:*
-        version: link:../http-uws
 
   packages/http-uws:
     dependencies:
@@ -373,9 +370,9 @@ importers:
         specifier: github:uNetworking/uWebSockets.js#v20.70.0
         version: https://codeload.github.com/uNetworking/uWebSockets.js/tar.gz/b1092c70692ddbcc87464a77da44848614f6342a
     devDependencies:
-      '@types/node':
-        specifier: 24.10.1
-        version: 24.10.1
+      '@effex/http':
+        specifier: workspace:*
+        version: link:../http
 
   packages/logger:
     dependencies:
