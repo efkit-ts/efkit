@@ -68,9 +68,14 @@ and not only in the microbenchmark:
 - [ ] Counts N ∈ {1, 32, 512}; add 2048 if the trie budget holds. One
       declared handler per event with identical hook/DI profiles per batch;
       the per-cell audits stay on so a broken fixture cannot time silently.
+- [ ] Selector cost only exists on ws/messaging/gRPC dispatch (and CLI):
+      both HTTP paths hold a bootstrap-prebound lifecycle (`route.run`), so
+      HTTP counts measure uWS-native vs Effect-router table scale with N
+      prebound routes — no bus lookup on either path.
 - [ ] HTTP runs each count twice — composed router and native uWS
       registration — which also delivers the original native-vs-router
-      comparison; gRPC/WS/messaging dispatch through their normal adapters.
+      comparison; gRPC/WS/messaging dispatch through their normal adapters
+      (per-adapter handler groups, namespace-partitioned tries).
 - [ ] Measure misses too (a dispatch to an undeclared event must stay
       allocation-free) and record per-count throughput and p99 in REPORT.md
       under the batch labels.
