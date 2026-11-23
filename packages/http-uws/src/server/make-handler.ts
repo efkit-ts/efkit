@@ -101,28 +101,21 @@ export function makeHandler(
           exchange,
           Effect.flatMap(
             Effect.catchCause(work, (cause) =>
-              Effect.flatMap(
-                Effect.sync(() => console.error("NATIVE CAUSE:", String(cause).slice(0, 300))),
-                () =>
-                  Effect.flatMap(causeResponse(cause), ([response, remaining]) =>
-                    Effect.as(
-                      Effect.all(
-                        [
-                          Effect.asVoid(write(exchange.request, response)),
-                          Effect.asVoid(
-                            remaining.reasons.length === 0
-                              ? Effect.void
-                              : Effect.catchCause(
-                                  ErrorReporter.report(remaining),
-                                  () => Effect.void,
-                                ),
-                          ),
-                        ],
-                        { discard: true },
+              Effect.flatMap(causeResponse(cause), ([response, remaining]) =>
+                Effect.as(
+                  Effect.all(
+                    [
+                      Effect.asVoid(write(exchange.request, response)),
+                      Effect.asVoid(
+                        remaining.reasons.length === 0
+                          ? Effect.void
+                          : Effect.catchCause(ErrorReporter.report(remaining), () => Effect.void),
                       ),
-                      response,
-                    ),
+                    ],
+                    { discard: true },
                   ),
+                  response,
+                ),
               ),
             ),
             (response) => Effect.asVoid(write(exchange.request, response)),
