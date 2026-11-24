@@ -26,6 +26,7 @@ import { eventName } from "./event-name.js";
 import { eventLifecycles } from "./lifecycles.js";
 import { middlewareReplacements } from "./middleware-replacements.js";
 import { ordered } from "./ordered.js";
+import { prepareEventBus } from "./prepare-event-bus.js";
 import { registeredHandlers } from "./registered-handlers.js";
 
 function isHandler(value: unknown): value is EventHandler {
@@ -482,8 +483,8 @@ function buildEventBus(
       return hook;
     }),
   });
-  return new EventBus(
-    new Map(
+  return prepareEventBus({
+    routes: new Map(
       descriptors.map((descriptor) => [
         descriptor.event,
         {
@@ -495,15 +496,15 @@ function buildEventBus(
       ]),
     ),
     runner,
-    eventModule,
-    new Map(
+    module: eventModule,
+    matchers: new Map(
       descriptors.map(({ handler, event, matcher, order }) => [
         handler,
         { event, matcher, ...order },
       ]),
     ),
     groups,
-    {
+    errors: {
       root,
       routes: new Map(
         [...errors].map(([owner, plan]) => [
@@ -517,7 +518,7 @@ function buildEventBus(
         ]),
       ),
     },
-  );
+  });
 }
 
 function eventContribution(

@@ -16,6 +16,7 @@
     }
   },
   "scripts": {
+    "bench:bus": "BENCH_SEAMS=1 vitest run --root ../.. packages/events/test/event-bus.bench.test.ts",
     "build:types": "tsrs -p tsconfig.build.json"
   },
   "dependencies": {

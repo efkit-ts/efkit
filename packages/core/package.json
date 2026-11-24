@@ -24,6 +24,7 @@
     }
   },
   "scripts": {
+    "bench:di": "BENCH_SEAMS=1 vitest run --root ../.. packages/core/test/di-session.bench.test.ts",
     "build:types": "tsrs -p tsconfig.build.json"
   },
   "dependencies": {

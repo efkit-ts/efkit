@@ -3,7 +3,8 @@
 Goal: make the DI resolving runtime and the event bus directly constructible and
 measurable **inside their owning packages**, so their behavior and cost can be
 tested and regression-checked without booting an application or dispatching
-through a transport. Not a package split: seams stay inside `@effex/core` and
+through a transport. **Status: complete (2026-11-24) — items 1, 2 and 3 are
+done; see each section for outcomes and baselines.** Not a package split: seams stay inside `@effex/core` and
 `@effex/events` as internal, parameterized versions of the real composition
 code. Update this document after every item and record the outcome inline.
 
@@ -66,7 +67,26 @@ code. Update this document after every item and record the outcome inline.
   baseline recorded) or _revert_ (seam removed) per item. Never leave a seam
   half-landed; a duplicated seam is a revert, not a done.
 
-## Item 1 — DI session seam (`packages/core`) — open
+## Item 1 — DI session seam (`packages/core`) — DONE (2026-11-24)
+
+The seam required **zero production changes**: the compose→open pipeline
+(`createModuleRuntime` → `composer.compose` → `resources.open`) is already
+the real path and was simply never written down. Landed:
+
+- [test/support/open-runtime.ts](../packages/core/test/support/open-runtime.ts)
+  — the `metadata.fork` → compose → open pipeline `ApplicationRuntime` runs,
+  called directly (test-dir only; not shipped in `dist`).
+- [di-session.test.ts](../packages/core/test/di-session.test.ts) — isolated
+  coverage for committed resolve identity, `getFor` permission denial,
+  dynamic register/replace/cross-view invalidation through the public
+  `DIContainer` (the caching-pass regression, now session-level),
+  `contextFor` rebuild after registration, close clearing derived caches
+  (memoized resolves reject with the closed error), per-owner
+  `ModuleContext` views.
+- No public API diff; application-level tests unchanged; `pnpm check` green
+  and `pnpm benchmark:verify` green on all cells.
+
+## Item 1 (recorded scope)
 
 Expose the runtime session to its own tests by parameterizing composition,
 then cover correctness that is currently only observable through applications.
@@ -87,7 +107,32 @@ then cover correctness that is currently only observable through applications.
   `pnpm check` passes with no public API diff (checked by diffing each
   package's `index` exports before/after).
 
-## Item 2 — event bus seam (`packages/events`) — open
+## Item 2 — event bus seam (`packages/events`) — DONE (2026-11-24)
+
+- New one-value seam [prepare-event-bus.ts](../packages/events/src/events/prepare-event-bus.ts)
+  (`prepareEventBus(options)`) with bus-constructor parameter types via
+  `ConstructorParameters<typeof EventBus>` — one source of truth, no copied
+  types. `buildEventBus` in configure-events now constructs **through the
+  seam** (argument shapes byte-identical to the previous `new EventBus(...)`
+  call, so composition behavior is unchanged).
+- [event-bus.test.ts](../packages/events/test/event-bus.test.ts) — isolated
+  semantics with no `@effex/app`: literal select→compile→execute with fresh
+  metadata per dispatch, pattern tier via `parseEventPattern` with `params`
+  capture, dispatch-time ambiguity and miss error identities ("Multiple
+  handlers match" / "No handler registered"), stop/drain/close rejection
+  ("EventBus is shut down"), error routes dispatching on squashed causes with
+  `reportError` failing the original cause, and `prepareMessageDispatch`
+  pre-bound literals falling back for misses with unchanged error identities.
+  Fixture note learned here: route/matcher **keys are declaration symbols**
+  (`Symbol("ping")`), matched by `eventName`'s description; string keys
+  silently get `undefined` event names (production shape is symbols).
+- The conditional dev-dependency drop did **not** happen: module-level
+  composition tests still boot applications, which is their legitimate
+  subject. `@effex/app` remains a test-only dev-dependency of `@effex/events`.
+- All 76 events tests green (69 previous + 7 new), `pnpm check` green,
+  `pnpm benchmark:verify` green.
+
+## Item 2 (recorded scope) — original open item
 
 Today bus behavior is verified by booting a full application
 ([events.test.ts](../packages/events/test/events.test.ts) imports
@@ -108,7 +153,39 @@ Today bus behavior is verified by booting a full application
   `packages/events/package.json`; application-level bus tests (if any remain)
   stay green; `pnpm check` green with no public API diff.
 
-## Item 3 — isolated microbenches — open (after 1 and 2)
+## Item 3 — isolated microbenches — DONE (2026-11-24)
+
+Mechanism decision, recorded: `vitest bench` mode exists in vitest 5, but the
+`bench` API is **not exported** from the installed vitest's entry — fallback
+triggered per this plan. Each bench is a gated vitest file
+(`*.bench.test.ts`, `describe.skipIf(!process.env.BENCH_SEAMS)`) using
+warmed-median helpers (sync split from async for the one-value-export rule),
+wired as one command per package: `pnpm bench:di` in
+[packages/core](../packages/core), `pnpm bench:bus` in
+[packages/events](../packages/events).
+
+Baselines (this machine, Apple M5, darwin arm64, Node v24.17.0, warmed
+medians, 2026-11-24 — synthetic component costs, never application claims):
+
+| Bench                       | Result         |
+| --------------------------- | -------------- |
+| `Effect.succeed(1)`         | ~9–11 ns/op    |
+| host committed get          | ~11–13 ns/op   |
+| owned `getFor`              | ~90–100 ns/op  |
+| `Effect.runPromise` pacing  | ~230 ns/op     |
+| container memoized resolve  | ~215 ns/op     |
+| replace + full view rebuild | ~136–145 µs/op |
+| pre-bound literal dispatch  | ~2.8 µs/op     |
+| generic literal dispatch    | ~2.3 µs/op     |
+| pattern tier dispatch       | ~2.0 µs/op     |
+| selection miss (throws)     | ~4.1 µs/op     |
+
+Findings worth keeping: dispatch-cost is wrapper-dominated (the item-2
+conclusion reproduced at bench level — literal vs pattern differ by ~300 ns);
+registration + rebuild is ~140 µs (startup-time cost, once per dynamic
+registration), so invalidation expense is fine on hot paths.
+
+## Item 3 (recorded scope)
 
 Per-op cost regression checks next to the units they measure, in the owning
 packages — not in `apps/benchmark` (its fixtures must keep using public
