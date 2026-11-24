@@ -225,6 +225,19 @@ calculation.** Worktree `experiment/di-single-container`.
 - Judge identically to 1a, then pick the winner between 1a and 1b on measured
   numbers; do not merge both.
 
+**1b — DONE, DROP (2026-11-24).** Implemented per-scope containers on top of
+the merged 1a (epoch-lazy bulk token tables per attached owners view, rebuilt
+on every invalidation; view tokens/aliases keep the general path; core tests
+green). `BENCH_ROUNDS=7`, same day, audits on: di=128/0 66,469 → 67,203 ops/s
+(+1.1%), di=128/32 67,320 → 68,953 (+2.4%), di=0/32 +0.2%; Nest control cells
+−3.2%…0.0% (noise). All inside the noise band, while the shape adds per-view
+epoch/fill state and eager table memory that grows with scopes — the exact
+risk 1b's constraints flagged. Decision: 1a (merged, `95b1356`) is the
+winner; 1b discarded (worktree removed, branch deleted; per-round data kept
+locally in `results/baseline/di-only-2026-11-24-1b.jsonl`). The open DI item
+is closed without an architecture split — one container, cached committed
+views.
+
 ### 2. Apply uWS direct routing in the adapters — shipping candidate
 
 Worktree `experiment/uws-direct`. This turns the closed experiment's
