@@ -305,3 +305,34 @@ describe("UseLayer", () => {
     await Effect.runPromise(Effect.scoped(createModuleApplication(Root)));
   });
 });
+
+describe("DI runtime caches", () => {
+  it("memoized resolve effects and context views never outlive a dynamic registration", async () => {
+    const Token = createToken<string>("cache-invalidation");
+    const Other = createToken<string>("cache-invalidation-other");
+    @Module()
+    class Later {
+      init(context: ApplicationHookContext) {
+        const container = context.get(DIContainer);
+        return Effect.gen(function* () {
+          yield* container.register({ token: Token, useValue: "first" });
+          yield* container.register({ token: Other, useValue: "other" });
+          const first = yield* container.resolve(Token);
+          expect(first).toBe("first");
+          expect(yield* container.resolve(Token)).toBe(first);
+          expect(yield* container.resolve(Other)).toBe("other");
+          // A replacement invalidates the memoized success effect and every
+          // derived context view: later resolves see the new binding.
+          yield* container.register({ token: Token, useValue: "after", replace: true });
+          expect(yield* container.resolve(Token)).toBe("after");
+          expect(yield* container.resolve(Other)).toBe("other");
+        });
+      }
+    }
+    const exit = await Effect.runPromiseExit(Effect.scoped(createModuleApplication(Later)));
+    if (exit._tag === "Failure") {
+      throw Cause.squash(exit.cause);
+    }
+    expect(exit._tag).toBe("Success");
+  });
+});

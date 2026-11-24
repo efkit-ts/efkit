@@ -48,9 +48,61 @@ interface RuntimeState {
   readonly globals: ReadonlySet<ModuleClass> | undefined;
   closed: boolean;
   nextKey: number;
+  /** Caches derived from committed bindings; invalidated on every mutation. */
+  readonly views: RuntimeViews;
 }
 
 type ProviderOwners = ModuleClass | ReadonlySet<ModuleClass>;
+
+/**
+ * Caches derived from committed bindings, rebuilt lazily after a mutation.
+ * Committed bindings are immutable between dynamic registrations, so
+ * permission and context derivations are safe to cache behind an explicit
+ * invalidation on every registration and on close — permissions can never
+ * serve stale results.
+ */
+interface RuntimeViews {
+  /** Per-owner accessible-token sets; one Set.has replaces the grants/visible scan. */
+  readonly access: Map<ModuleClass, Set<Token>>;
+  /** Per-owner merged contexts, including only committed bindings. */
+  readonly contexts: Map<ModuleClass, Context.Context<never>>;
+  /** Per-container memoized resolve effects, cleared with the other caches. */
+  readonly containers: Map<Token, Effect.Effect<unknown, unknown>>[];
+  invalidate(): void;
+}
+
+function runtimeViews(): RuntimeViews {
+  const access = new Map<ModuleClass, Set<Token>>();
+  const contexts = new Map<ModuleClass, Context.Context<never>>();
+  const containers: Map<Token, Effect.Effect<unknown, unknown>>[] = [];
+  return {
+    access,
+    contexts,
+    containers,
+    invalidate() {
+      access.clear();
+      contexts.clear();
+      for (const resolved of containers) {
+        resolved.clear();
+      }
+    },
+  };
+}
+
+/**
+ * A token is memoizable when resolution is a committed value shared by every
+ * resolve for one owners view. The container, configuration and module-context
+ * views are built per resolve, so they always re-evaluate.
+ */
+function memoizable(token: Token): boolean {
+  return (
+    token !== DIContainer &&
+    token !== ConfigService &&
+    token !== ConfigService.key &&
+    token !== ModuleContext &&
+    token !== ModuleContext.key
+  );
+}
 
 function* nativeBindings(
   bindings: ReadonlyMap<Token, RuntimeBinding>,
@@ -150,25 +202,41 @@ function containerScopes(graph: ModuleGraph) {
   };
 }
 
-function assertProviderAccess(
-  state: RuntimeState,
-  token: Token,
-  binding: RuntimeBinding,
-  owners?: ProviderOwners,
-): void {
+/** Per-owner accessible-token set, built once from committed bindings. */
+function accessibleTokens(state: RuntimeState, owner: ModuleClass): Set<Token> {
+  const cached = state.views.access.get(owner);
+  if (cached) {
+    return cached;
+  }
+  const accessible = new Set<Token>();
+  for (const [token, binding] of state.bindings) {
+    if (canAccessProvider(owner, token, binding.owners, state.graph)) {
+      accessible.add(token);
+    }
+  }
+  state.views.access.set(owner, accessible);
+  return accessible;
+}
+
+function assertProviderAccess(state: RuntimeState, token: Token, owners?: ProviderOwners): void {
   if (!owners) {
     return;
   }
-  const check = (owner: ModuleClass): void => {
-    if (!canAccessProvider(owner, token, binding.owners, state.graph)) {
-      throw new Error(`${owner.name} cannot access provider: ${tokenName(token)}`);
-    }
+  const forbid = (owner: ModuleClass): void => {
+    throw new Error(`${owner.name} cannot access provider: ${tokenName(token)}`);
   };
+  // The access index stores binding keys (serviceToken-canonical); built-in
+  // aliases like ConfigService.key must hit the same entry as the class token.
+  const canonical = serviceToken(token);
   if (typeof owners === "function") {
-    check(owners);
+    if (!accessibleTokens(state, owners).has(canonical)) {
+      forbid(owners);
+    }
   } else {
     for (const owner of owners) {
-      check(owner);
+      if (!accessibleTokens(state, owner).has(canonical)) {
+        forbid(owner);
+      }
     }
   }
 }
@@ -203,7 +271,7 @@ function resolveProvider<T>(
     }
     throw new Error(`Missing provider: ${tokenName(token)}`);
   }
-  assertProviderAccess(state, token, binding, owners);
+  assertProviderAccess(state, token, owners);
   const value =
     Context.isKey(token) && token.key === ApplicationConfig.key
       ? state.config.snapshot
@@ -355,6 +423,8 @@ function acquireRegistration(
       } else {
         state.layerTokens.delete(plan.provider.token);
       }
+      // Committed bindings changed: every derived cache may now be stale.
+      state.views.invalidate();
     }),
   );
 }
@@ -393,6 +463,7 @@ function runtimeServices(
     Effect.suspend(() => {
       if (!closeEffect) {
         state.closed = true;
+        state.views.invalidate();
         const active = [...state.pending.values()];
         const done = Deferred.makeUnsafe<void, unknown>();
         closeEffect = Deferred.await(done);
@@ -423,6 +494,10 @@ function runtimeServices(
     },
     closeEffect: close,
     contextFor(owner) {
+      const cached = state.views.contexts.get(owner);
+      if (cached) {
+        return cached;
+      }
       let context = Context.add(
         Context.merge(
           Context.merge(
@@ -446,11 +521,12 @@ function runtimeServices(
         if (
           Context.isKey(token) &&
           !isReadonlyToken(token, state.readonlyTokens) &&
-          canAccessProvider(owner, token, binding.owners, state.graph)
+          accessibleTokens(state, owner).has(token)
         ) {
           context = Context.add(context, token, binding.value);
         }
       }
+      state.views.contexts.set(owner, context);
       return context;
     },
   };
@@ -462,17 +538,34 @@ function attachContainers(state: RuntimeState, scopes: ReturnType<typeof contain
   if (!(container instanceof EffectDIContainer)) {
     return;
   }
-  scopes.attach(container, (container, owners) =>
+  scopes.attach(container, (container, owners) => {
+    // Memoized success effects per token: committed binding values are
+    // immutable between registrations, so one success Effect can serve every
+    // resolve for this owners view. Each registration and close clears the
+    // cache, so permissions and re-registered values are never served stale.
+    const resolved = new Map<Token, Effect.Effect<unknown, unknown>>();
+    state.views.containers.push(resolved);
     container.attach({
-      resolve: (token) =>
+      resolve: <T>(token: Token<T>): Effect.Effect<T, unknown> => {
+        const cached = resolved.get(token);
+        if (cached !== undefined) {
+          return cached as Effect.Effect<T, unknown>;
+        }
         // @effect-diagnostics-next-line unknownInEffectCatch:off
-        Effect.try({
-          try: () => resolveProvider(state, scopes, token, owners),
+        return Effect.try({
+          try: () => {
+            const value = resolveProvider(state, scopes, token, owners);
+            if (memoizable(token)) {
+              resolved.set(token, Effect.succeed(value));
+            }
+            return value;
+          },
           catch: (error) => error,
-        }),
+        }) as Effect.Effect<T, unknown>;
+      },
       register: (provider) => registerProvider(state, scopes, provider, owners),
-    }),
-  );
+    });
+  });
 }
 
 export function createRuntimeSession(
@@ -554,6 +647,7 @@ export function createRuntimeSession(
     attach(context: Context.Context<never>, overrides: Context.Context<never>) {
       const state: RuntimeState = {
         context,
+        views: runtimeViews(),
         graph: definition.graph,
         scope,
         memo,
