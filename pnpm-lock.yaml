@@ -134,6 +134,9 @@ importers:
       rxjs:
         specifier: 7.8.2
         version: 7.8.2
+      uWebSockets.js:
+        specifier: github:uNetworking/uWebSockets.js#v20.70.0
+        version: https://codeload.github.com/uNetworking/uWebSockets.js/tar.gz/b1092c70692ddbcc87464a77da44848614f6342a
       ws:
         specifier: 8.23.0
         version: 8.23.0

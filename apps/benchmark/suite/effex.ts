@@ -6,7 +6,7 @@ import type { WsCodec, WsEventContext } from "@effex/ws";
 import { createModuleApplication } from "@effex/app";
 import { Module, UseLayer } from "@effex/core";
 import { CurrentLifecycleContext } from "@effex/core/runtime";
-import { MessageLifecycle, Middleware, OnStage, UseMiddleware } from "@effex/events";
+import { EventBus, MessageLifecycle, Middleware, OnStage, UseMiddleware } from "@effex/events";
 import { GrpcLifecycle, GrpcServer, Unary as OnRpc, UseGrpc, defineMessage } from "@effex/grpc";
 import { Post, HttpRequestLifecycle as RouteLifecycle, UseHttp } from "@effex/http";
 import { layer as uws } from "@effex/http-uws";
@@ -117,7 +117,7 @@ const wsCodec: WsCodec = {
   encode: (message) => JsonCodec.encode(denormalize(message)),
 };
 
-function ws(work: Work) {
+function ws(work: Work, direct: HandlerClass[]) {
   @On(workload.event)
   class FrameHandler {
     handle(context: WsEventContext<Frame>) {
@@ -127,6 +127,7 @@ function ws(work: Work) {
   }
   // The wire frame stays `{ event, data }`; routing decodes it to the declared
   // event-name dimension without changing the published workload.
+  direct.push(FrameHandler);
   return UseWS({ server: { url: workload.path }, codec: wsCodec, handlers: [FrameHandler] });
 }
 
@@ -143,7 +144,12 @@ function grpc(work: Work) {
   return UseGrpc({ handlers: [Invoke] });
 }
 
-function messaging(work: Work, adapter: MessagingAdapter, batchHandlers?: readonly HandlerClass[]) {
+function messaging(
+  work: Work,
+  adapter: MessagingAdapter,
+  handlers?: readonly HandlerClass[],
+  direct: HandlerClass[] = [],
+) {
   @On(workload.event)
   class Delivery {
     handle(context: MessagingEventContext<Frame>) {
@@ -151,12 +157,13 @@ function messaging(work: Work, adapter: MessagingAdapter, batchHandlers?: readon
       return work.contextAudit.active ? verifyOperation(work, context, undefined) : undefined;
     }
   }
+  direct.push(...(handlers ?? [Delivery]));
   return [
     UseLayer(adapterToken, adapter),
     UseMessaging({
       adapter: adapterToken,
       client: clientToken,
-      handlers: batchHandlers ?? [Delivery],
+      handlers: handlers ?? [Delivery],
       codec: {
         encode: (message: unknown) => JSON.stringify(denormalize(message)),
         decode: (bytes) => {
@@ -226,8 +233,13 @@ function batchHandlers(cell: Cell, work: Work): readonly HandlerClass[] {
   });
 }
 
-export async function startEffex(cell: Cell, work: Work, rpcPort?: number): Promise<Application> {
+export async function startEffex(
+  cell: Cell,
+  work: Work,
+  rpcPort?: number,
+): Promise<Application & { readonly invoke: (data: string | Uint8Array) => Promise<unknown> }> {
   let dispatch: ((record: MessagingRecord) => Effect.Effect<void, unknown>) | undefined;
+  const directHandlers: HandlerClass[] = [];
   const adapter: MessagingAdapter = {
     publish: () => Effect.die("Benchmark measures inbound delivery only"),
     consume: (receive) =>
@@ -245,13 +257,14 @@ export async function startEffex(cell: Cell, work: Work, rpcPort?: number): Prom
         UseHttp({ handlers })(Root);
         break;
       case "WebSocket":
+        directHandlers.push(...handlers);
         UseWS({ server: { url: workload.path }, codec: wsCodec, handlers })(Root);
         break;
       case "gRPC":
         UseGrpc({ handlers })(Root);
         break;
       case "Messaging":
-        for (const apply of messaging(work, adapter, handlers)) {
+        for (const apply of messaging(work, adapter, handlers, directHandlers)) {
           apply(Root);
         }
         break;
@@ -262,13 +275,13 @@ export async function startEffex(cell: Cell, work: Work, rpcPort?: number): Prom
         http(work, cell)(Root);
         break;
       case "WebSocket":
-        ws(work)(Root);
+        ws(work, directHandlers)(Root);
         break;
       case "gRPC":
         grpc(work)(Root);
         break;
       case "Messaging":
-        for (const apply of messaging(work, adapter)) {
+        for (const apply of messaging(work, adapter, undefined, directHandlers)) {
           apply(Root);
         }
         break;
@@ -294,14 +307,14 @@ export async function startEffex(cell: Cell, work: Work, rpcPort?: number): Prom
     const app = yield* createModuleApplication(Root);
     work.bind((token) => app.get(token));
     if (!network) {
-      return rpcPort;
+      return { app, port: rpcPort as number };
     }
     const { address } = Option.getOrThrow(yield* Effect.serviceOption(HttpServer.HttpServer));
     assert(address._tag !== "UnixPathAddress");
-    return address.port;
+    return { app, port: address.port };
   });
   try {
-    const port = await Effect.runPromise(
+    const { app, port } = await Effect.runPromise(
       Effect.gen(function* () {
         const services = yield* Layer.build(Layer.merge(Logger.layer([]), platform));
         return yield* start.pipe(Effect.provideContext(services));
@@ -317,13 +330,47 @@ export async function startEffex(cell: Cell, work: Work, rpcPort?: number): Prom
         ),
       ),
     );
+    // Direct invocation (experiment only): the fixture's handler classes,
+    // pre-bound through the bus's prepared dispatch, callable straight from a
+    // transport callback — the `uwsApp.invokeHandler(path, data)` shape with
+    // no loopback fetch. Literal selection is one keyed map hit per frame.
+    // The application context is snapshotted once: app.provide rebuilds it
+    // per call (O(services)), which would dominate at high handler counts.
+    const decode = wsCodec.decode.bind(wsCodec);
+    const bus = app.get(EventBus);
+    const dispatchDirect = bus.prepareMessageDispatch(directHandlers, {
+      source: cell.transport === "Messaging" ? "messaging" : "ws",
+      module: Root,
+    });
+    const context = Effect.runSync(app.provide(Effect.context<never>()));
+    const invoke = (data: string | Uint8Array): Promise<unknown> => {
+      const message = decode(data) as { eventName?: unknown };
+      const eventName = message.eventName;
+      assert(typeof eventName === "string", "Direct invocation requires a named event");
+      return Effect.runPromise(
+        Effect.provideContext(
+          dispatchDirect(eventName, (store) => ({
+            input: message,
+            message,
+            payload: message,
+            store,
+            result: undefined,
+          })),
+          context,
+        ),
+      );
+    };
     if (cell.transport !== "Messaging") {
       assert(port);
-      return { port, close };
+      return { port, close, invoke };
     }
     const receive = dispatch;
     assert(receive, "Mock consumer was not installed");
-    return { close, deliver: (record: RecordBytes) => Effect.runPromise(receive(record)) };
+    return {
+      close,
+      deliver: (record: RecordBytes) => Effect.runPromise(receive(record)),
+      invoke,
+    };
   } catch (error) {
     await close();
     throw error;

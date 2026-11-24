@@ -7,6 +7,7 @@
     "bench:selector": "pnpm build && node dist/bench/selector.js",
     "bench:stage": "pnpm build && node dist/bench/stage.js",
     "bench:temps": "pnpm build && node dist/bench/temps.js",
+    "bench:uws": "pnpm build && node dist/bench/uws-experiment.js",
     "build": "rm -rf dist && tsrs -p tsconfig.json",
     "start": "node dist/suite/run.js",
     "test": "pnpm build && node dist/suite/run.js --verify"
@@ -38,6 +39,7 @@
     "nestjs-cls": "7.0.2",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2",
+    "uWebSockets.js": "github:uNetworking/uWebSockets.js#v20.70.0",
     "ws": "8.23.0"
   }
 }

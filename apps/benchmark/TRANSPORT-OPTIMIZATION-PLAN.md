@@ -74,7 +74,28 @@ as results.
 
 ## Open items
 
-### 1. Experiment: route ws/messaging through uWS pseudo-routes
+### 1. Experiment: route ws/messaging through uWS pseudo-routes — closed 2026-11-24, see above
+
+**Outcome (2026-11-24): fetch variant rejected; direct-invoke deferred with a
+measured ceiling.** Revised per review: instead of loopback pseudo-routes, the
+experiment pre-binds each declared event's compiled lifecycle and calls it
+in-process from the transport callback (`app.invoke(path, data)` shape), with
+the loopback-POST variant kept as a comparison arm. Result
+([results/EXPERIMENT-UWS-ROUTING.md](./results/EXPERIMENT-UWS-ROUTING.md),
+5 rounds, audits on, arm-isolated child processes, `pnpm bench:uws`):
+
+- fetch: −57% WebSocket / −86% Messaging on every map cell → **rejected**
+  (confirms the loopback prediction; uWS.js has no in-process injection).
+- direct-invoke: +16–19% WebSocket / +35–41% Messaging, scale-invariant, but
+  the arm omits adapter-internal work a real wiring must keep (Socket queue
+  framing, `WsEventContext` request/socket, messaging envelope bookkeeping).
+  It is a **ceiling measurement, not a shippable candidate**: binding must move
+  into the ws/messaging adapters, pattern declarations still need the trie,
+  and Middleware/DI profiles are unmeasured, so the >5%-on-every-cell keep
+  gate cannot be evaluated from Bare map cells. Revisit as a follow-up design
+  item if the remaining published gaps reopen; do not re-run the fetch arm.
+
+Pattern cells stay N/A (literal paths); gRPC stays on grpc-js.
 
 Status: experiment, not a shipping change. Run it on a branch
 (`experiment/uws-routing`) and report the result either way.
@@ -124,7 +145,43 @@ Pointers: [ws prepare-frame-dispatch](../../packages/ws/src/events/prepare-frame
 Done when: the result is in REPORT.md (labelled) and this plan records accept
 or reject.
 
-### 2. Bare-profile gaps: HTTP, WebSocket, gRPC, Messaging
+### 2. Bare-profile gaps: HTTP, WebSocket, gRPC, Messaging — substantially closed 2026-11-24
+
+Root cause measured by the stage microbenchmark (`pnpm bench:stage`): the
+`prepareSpan` wrapper cost ~584 ns/op with no tracer installed (737 vs 153 ns
+raw). `prepareSpan` now takes an `observes-empty-stages` fast path — no span,
+no cache-keyed context additions, no fiber-cache rebuild, no interruption mask
+when neither debug logs nor an installed tracer observes stages; tracer-installed
+spans, parentage, frames and redaction are unchanged and covered by tests.
+After the fix (7 rounds, `BENCH_ROUNDS=7`): Effex leads 10 of 12 published
+rows; HTTP Bare trails 1.9% and gRPC Bare 0.4% (same-round wins 1/7 and 3/7 —
+inside the noise band; treat as unresolved, not as regressions). Remaining
+sub-items:
+
+- **2a. Server CPU per operation. Done.** `Sample.cpuPerOpMicros` from
+  `process.cpuUsage()` in the worker; REPORT.md's per-cell table has a
+  "Server CPU µs/op" column; the parent delimits the measure window for
+  network cells via new `measure-start`/`measure-end` control messages.
+- **2b. Compile and lookup audit. Done.** Post-fix profile (Messaging Bare,
+  10 s): `Context.lookup` self-time 0.18%, `Context.make` 0.00%; remaining
+  context work is the wrapper's own overlay (`prepareSpan` fast path) at
+  ~1.5%. Nothing left for the compiled path to shed.
+- **2c. Per-operation wrapper. Done.** Measured (584 ns/op → ~80 ns/op
+  wrapped-vs-raw delta), fixed, and regression-pinned by
+  `keeps observed stage spans and stack frames chained` plus the existing
+  tracer-installed suite. Behavior note: with no tracer and debug logs off,
+  `Effect.currentSpan` inside a stage no longer reports a stage span — the
+  same predicate empty stages already use.
+- **2d. DI resolution. Closed by 2c.** DI rows now lead (HTTP +21.6%,
+  WebSocket +71.5% over the faster Nest median, gRPC +11.3%, Messaging
+  +45.1%); the 128-lookup path is no longer a trailing profile.
+- **2e. gRPC regression. Closed by 2c.** The measured cause was the same
+  wrapper (not a grpc-package change); gRPC Bare is now −0.4% over 7 rounds.
+  Bisect not needed.
+- **2f. Messaging Bare profile. Done.** `bench/profile.ts` now drives mock
+  cells in-process (`PROFILE_LOAD_MS`); post-fix top frames are JSON decode
+  7.2%, effect runtime ~16%, metadata/UUID ~3%, GC 5.5% — no single dominant
+  wrapper remains.
 
 Targets: HTTP Bare −19.5%, WebSocket Bare −11.4%, gRPC Bare −15.4%, Messaging
 Bare −47.5%. Item 1 is expected to affect only WebSocket and Messaging, so
@@ -163,7 +220,17 @@ items 2a–2f proceed regardless of its outcome.
 Done when: each Bare target has either a measured fix in the benchmark or a
 recorded cause with the measurement that shows it.
 
-### 3. Matching cost in the batch cells
+### 3. Matching cost in the batch cells — closed 2026-11-24 (3a evidence, 3b/3c recorded)
+
+- **3a. Done.** Messaging 512/pattern profile (10 s, same harness as 2f):
+  selector frames (`walk` 1.76% + `select` 1.65% + `patternGroup` 0.03%)
+  ≈ **3.4%** of samples — under the 5% gate → no matcher change (3b void).
+  WebSocket 512/pattern now leads Nest by ~20% post-2c; no profile needed.
+- **3c.** The non-selector 512-vs-1 deltas narrowed after 2c (Messaging
+  512/map −0.7%, HTTP 512/map −1.7% over 7 rounds — inside noise). GC rose
+  only 5.18% → 5.47% of samples between 1/map and 512/pattern; remaining
+  per-N cost is allocation pressure from larger handler tables, not a
+  dispatch defect. Do not tune for noise.
 
 Cells: Messaging 1/map, 1/pattern, 32/map, 512/map; HTTP 1/map, 512/map,
 512/pattern; WebSocket 512/pattern.
@@ -191,7 +258,20 @@ Work:
 - **3c.** Explain the non-selector 512-vs-1 deltas (Messaging ~6%, HTTP ~6%) with
   per-N allocation and GC counts. Do not tune for noise.
 
-## 4. Faster-Nest milestone
+## 4. Faster-Nest milestone — gate met 2026-11-24 (7 rounds)
+
+Baseline before this work (2026-11-23, 3 rounds): 9 of 12 trailing profiles.
+After the `prepareSpan` fast path (`BENCH_ROUNDS=7`, same-run matrix): Effex
+leads **10 of 12** published rows; the two remaining — HTTP Bare −1.9% (1/7
+same-round wins) and gRPC Bare −0.4% (3/7) — sit inside the ±5–10% noise band
+this plan defines as unresolved, with server CPU per op at parity (HTTP Bare:
+24.4 vs 23.5 µs; gRPC Bare: 49.0 vs 52.9 µs). Batch cells: gRPC and WebSocket
+lead every cell; HTTP map cells trail the Fastify fixture 1.7–4.5%; Messaging
+pattern cells trail up to 7.5% (512/map leads). Acceptance: keep the 7-round
+matrix green on `pnpm check` + `pnpm benchmark:verify`; a future claim that
+HTTP/gRPC Bare _lead_ requires closing the remaining noise-level gap first
+(candidate follow-up: the item-1 direct-invoke ceiling for ws/messaging does
+not apply to HTTP/gRPC).
 
 Trailing profiles in the published matrix (REPORT.md glance table): HTTP Bare
 (−19.5%), HTTP Middleware (−11.2%), HTTP DI (−16.0%), WebSocket Bare (−11.4%),
