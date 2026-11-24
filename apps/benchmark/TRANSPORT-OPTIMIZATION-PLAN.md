@@ -5,16 +5,21 @@ audits. Measurements live in [REPORT.md](./REPORT.md); workloads and parity
 rules in the [benchmark guide](./README.md#feature-parity); runtime semantics in
 [Event lifecycles](../../docs/request-lifecycles.md).
 
+**State 2026-11-24:** item 1 closed (1.0 cells shipped, 1a merged `95b1356`,
+1b dropped). The only open item is 2 (uWS direct routing).
+
 This document is written to be picked up cold by a new session: read
 [Standing context](#standing-context-for-a-new-session) first, then the open
 items. Update it after every item: move results to REPORT.md
 (or `results/`) and record the outcome inline.
 
-## Baseline — current state (2026-11-24, 7 rounds)
+## Baseline — current state (2026-11-24, 7 rounds, post item-1 wave)
 
 The 2026-11-24 wave (unobserved-span fast path, see
 [Closed](#closed-do-not-re-open)) moved Effex to leading **10 of 12** published
-rows. Remaining trailing cells, gap against the faster Nest fixture in the same
+rows; the item-1 wave (1a: cached committed-binding views, memoized container
+resolves) kept the published matrix inside the noise band and moved the
+DI-only cells to ~118 ns/resolve (was 176; Nest 37). Remaining trailing cells, gap against the faster Nest fixture in the same
 row:
 
 | Cell                      | Effex/uWS | Faster Nest     |        Gap | Notes                      |
