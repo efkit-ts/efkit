@@ -5,8 +5,8 @@ audits. Measurements live in [REPORT.md](./REPORT.md); workloads and parity
 rules in the [benchmark guide](./README.md#feature-parity); runtime semantics in
 [Event lifecycles](../../docs/request-lifecycles.md).
 
-**State 2026-11-24:** item 1 closed (1.0 cells shipped, 1a merged `95b1356`,
-1b dropped). The only open item is 2 (uWS direct routing).
+**State 2026-11-24:** items 1 and 2 are closed (1.0 cells shipped, 1a merged
+`95b1356`, 1b dropped; item 2 measured, below gate, dropped). No open items.
 
 This document is written to be picked up cold by a new session: read
 [Standing context](#standing-context-for-a-new-session) first, then the open
@@ -275,6 +275,38 @@ fetch, no per-frame selector walk.
   if ws cannot clear +5% everywhere after paying the real adapter costs,
   drop the ws half and evaluate messaging alone.
 - Done when: skip (merge) or drop is recorded here with per-cell numbers.
+
+**Item 2 — DONE, DROP (2026-11-24, worktree `experiment/uws-direct`).**
+Implementation: literal event names pre-bind in
+[prepareMessageDispatch](../../packages/events/src/services/event-bus.ts) at
+bind time (pinned selector plan, one keyed action call per literal frame;
+unambiguous literals only — duplicates and thrown selections keep the
+per-dispatch path and error identity), wired through the ws and messaging
+adapters so the context factory, `MessageLifecycle` hooks, audits, envelope,
+processing steps, `reportError` paths and close/error semantics are unchanged
+(`pnpm benchmark:verify` green, all workspace tests green).
+
+Measurement vs the same-day post-1a base (`BENCH_ROUNDS=7`, audits on;
+Nest cells moved +0.4…+3.2% in the same runs, so part of the movement is
+drift):
+
+| Cell                         |                            Base → candidate |               Δ |
+| ---------------------------- | ------------------------------------------: | --------------: |
+| WS published Bare/MW/DI      |     110.8k/69.7k/90.1k → 113.5k/72.8k/89.7k | +2.4/+4.5/−0.4% |
+| Messaging publ. B/MW/DI      | 366.8k/140.9k/207.0k → 380.2k/144.6k/215.6k | +3.7/+2.6/+4.1% |
+| WS batch map 1/32/512        |                             +4.9/+2.9/+0.9% |      under gate |
+| Messaging batch map 1/32/512 |                             +8.3/+8.2/+6.7% |       over gate |
+| Pattern cells                |                                 −0.2%…+3.4% |   no regression |
+
+Decision: the keep gate (median >5% on **every** WS and Messaging cell) is
+not met by the ws half (and dropping ws leaves messaging published cells at
++2.6…+4.1%, still under). The pre-bound selector is a ~tens-of-ns slice; the
+adapter machinery the fixture arm bypassed (Socket queue/reader framing,
+readiness/reportError wrappers, envelope/decode effect chain) is what the
+direct-invoke ceiling measured, and it must survive in a real wiring. Both
+halves below gate → **drop**; worktree removed, branch deleted. Do not re-run
+the fetch arm (closed). Run artifact:
+`results/experiments/REPORT-2026-11-24-uws-direct.md` (gitignored, local).
 
 ## Worktree workflow (every open item)
 
