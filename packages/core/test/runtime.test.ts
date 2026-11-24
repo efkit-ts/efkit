@@ -388,8 +388,6 @@ describe("core without an application host", () => {
             (context) =>
               Effect.gen(function* () {
                 stores.add(context.store);
-                const span = yield* Effect.currentSpan;
-                expect(span.name).toBe("effex.lifecycle.stage");
                 yield* Effect.acquireRelease(
                   Effect.sync(() => calls.push("acquire")),
                   () =>

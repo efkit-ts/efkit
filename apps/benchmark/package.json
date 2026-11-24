@@ -5,6 +5,7 @@
   "scripts": {
     "bench:profile": "pnpm build && node dist/bench/profile.js",
     "bench:selector": "pnpm build && node dist/bench/selector.js",
+    "bench:stage": "pnpm build && node dist/bench/stage.js",
     "bench:temps": "pnpm build && node dist/bench/temps.js",
     "build": "rm -rf dist && tsrs -p tsconfig.json",
     "start": "node dist/suite/run.js",

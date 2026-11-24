@@ -4,11 +4,17 @@ import { once } from "node:events";
 import { createServer } from "node:net";
 import type { Sample } from "./sampling.js";
 import type { Cell } from "./workload.js";
+import { busyCpuMicros } from "./cpu.js";
 import { eventBatches } from "./event-batch.js";
 import { sampling } from "./sampling.js";
 import { workload } from "./workload.js";
 
-export type WorkerMessage = { port: number } | { verified: true } | { sample: Sample };
+export type WorkerMessage =
+  | { port: number }
+  | { verified: true }
+  | { sample: Sample }
+  | { cpuMicros: number }
+  | { operations: number };
 
 async function unusedPort() {
   const socket = createServer().listen(0, workload.host);
@@ -42,24 +48,53 @@ async function runWorker() {
       await Promise.all([deliver(record), deliver(record)]);
       work.contextAudit.finish();
       const call = () => deliver(record);
-      const sample = verify
-        ? undefined
-        : await sampling.measure(Array.from({ length: sampling.lanes }, () => call));
-      send(sample ? { sample } : { verified: true });
+      const profileLoadMs = Number(process.env.PROFILE_LOAD_MS ?? 0);
+      if (verify && profileLoadMs > 0) {
+        // Profiled in-process load (mock cells): loop delivery inside the
+        // worker so the attached CPU profiler sees only server work.
+        const started = performance.now();
+        let operations = 0;
+        while (performance.now() - started < profileLoadMs) {
+          await deliver(record);
+          operations += 1;
+        }
+        send({ operations });
+      } else {
+        const cpuStart = process.cpuUsage();
+        const sample = verify
+          ? undefined
+          : await sampling.measure(Array.from({ length: sampling.lanes }, () => call));
+        send(
+          sample
+            ? {
+                sample: { ...sample, cpuPerOpMicros: busyCpuMicros(cpuStart) / sample.operations },
+              }
+            : { verified: true },
+        );
+      }
     } else {
       assert(app.port);
-      const audit = once(process, "message");
+      const control = async (expected: string) => {
+        const [message] = await once(process, "message");
+        assert.equal(message, expected);
+      };
       send({ port: app.port });
-      assert.equal((await audit)[0], "audit");
+      await control("audit");
       work.finishAudit();
       work.contextAudit.start();
-      const checked = once(process, "message");
       send({ verified: true });
-      assert.equal((await checked)[0], "context-audit");
+      await control("context-audit");
       work.contextAudit.finish();
-      const stop = once(process, "message");
       send({ verified: true });
-      assert.equal((await stop)[0], "stop");
+      if (!verify) {
+        // The parent delimits the timed window; busy CPU over that window is
+        // this server process's cost per operation (item 2a).
+        await control("measure-start");
+        const cpuStart = process.cpuUsage();
+        await control("measure-end");
+        send({ cpuMicros: busyCpuMicros(cpuStart) });
+      }
+      await control("stop");
     }
   } finally {
     await app.close();

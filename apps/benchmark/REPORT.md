@@ -1,6 +1,6 @@
 # Effex vs. NestJS: transport dispatch benchmark
 
-Run on 2026-11-23 with Node v24.17.0 on
+Run on 2026-11-24 with Node v24.17.0 on
 darwin 27.2.0 (arm64, Apple M5, 10 logical CPUs available).
 Versions are pinned in the lockfile. See the [benchmark guide](./README.md) for reproduction.
 
@@ -12,7 +12,7 @@ Versions are pinned in the lockfile. See the [benchmark guide](./README.md) for 
 - Across all transports, Effex uses native Effect lifecycle scopes and Nest uses `nestjs-cls` (`ClsModule`), isolated stores, IDs, timestamps, and disposable stacks. HTTP and gRPC use one application scope. WebSocket and Messaging run the flat topology (transport plan item 3): one admitted operation per frame/record with no enclosing delivery scope — a documented topology change, audited as such. Nest keeps its nested CLS scopes (connection → message), and its audit still asserts that nesting. On both stacks, two overlapping audit operations verify scope topology, context isolation and propagation across an asynchronous boundary, and handler cleanup before completion. See the [parity guide](./README.md#feature-parity) for remaining differences.
 - HTTP uses the same case-sensitive routing with significant trailing slashes and one parsed query string. Loaded HTTP uses each stack's JSON parser with a 1 MiB limit and no shape constraints. All three send HTTP 200 with a JSON reply. Effex skips its duplicate response-stage check; native response checks remain. No application logging, validation schemas, auth, compression, or business logic were added.
 - Nest/Fastify and Nest/Express use the same Nest `ws` adapter, `grpc-js` server, or in-memory custom transport outside HTTP. Those rows are independent repeats with different application configurations, not performance comparisons between Fastify and Express as non-HTTP transports. Effex uses uWS for HTTP/WebSocket, `grpc-js` for gRPC and its in-memory adapter for Messaging.
-- Every sample audits one real operation before warm-up: the input, exact order and number of hooks, token identity, and response or completed mock delivery. The audit is off during measurement. Each of the 36 cells ran 5 times in rotating order, one cell at a time, with 500 ms warm-up and 1000 ms measured per sample.
+- Every sample audits one real operation before warm-up: the input, exact order and number of hooks, token identity, and response or completed mock delivery. The audit is off during measurement. Each of the 36 cells ran 7 times in rotating order, one cell at a time, with 500 ms warm-up and 1000 ms measured per sample.
 - 8 closed-loop lanes, at most one operation per lane: HTTP/1.1 keep-alive connections, persistent WebSockets, and unary calls on a shared gRPC channel. Network clients and servers run in separate processes on loopback. Messaging measures in-process delivery from raw JSON bytes through dispatch completion; there is no broker, network, reply, retry, or publication.
 
 ## Median throughput at a glance
@@ -21,69 +21,72 @@ Higher is better. These are synthetic workloads, not estimates of application ca
 The highest median throughput in each row is the baseline. Percentages show how
 far each other stack falls below it (`(stack - baseline) / baseline × 100`).
 
-| Transport | Profile    |     Effex/uWS (ops/s) |  Nest/Fastify (ops/s) |   Nest/Express (ops/s) |
-| --------- | ---------- | --------------------: | --------------------: | ---------------------: |
-| HTTP      | Bare       |      56,884 (-19.46%) | **70,631 (baseline)** |        63,706 (-9.80%) |
-| HTTP      | Middleware |      32,764 (-11.16%) | **36,879 (baseline)** |       32,282 (-12.46%) |
-| HTTP      | DI         |      36,275 (-16.01%) | **43,192 (baseline)** |       36,037 (-16.57%) |
-| WebSocket | Bare       |      75,594 (-11.43%) |       85,177 (-0.20%) |  **85,350 (baseline)** |
-| WebSocket | Middleware | **48,760 (baseline)** |      33,839 (-30.60%) |       33,309 (-31.69%) |
-| WebSocket | DI         | **55,349 (baseline)** |      48,993 (-11.48%) |        53,192 (-3.90%) |
-| gRPC      | Bare       |      19,986 (-15.39%) |       23,278 (-1.46%) |  **23,623 (baseline)** |
-| gRPC      | Middleware |       18,540 (-1.55%) |       18,732 (-0.53%) |  **18,831 (baseline)** |
-| gRPC      | DI         |       19,725 (-2.21%) |       19,909 (-1.29%) |  **20,170 (baseline)** |
-| Messaging | Bare       |     185,872 (-47.50%) |      351,154 (-0.81%) | **354,031 (baseline)** |
-| Messaging | Middleware | **88,699 (baseline)** |      57,818 (-34.81%) |       57,435 (-35.25%) |
-| Messaging | DI         |     102,551 (-11.81%) |      110,006 (-5.40%) | **116,279 (baseline)** |
+| Transport | Profile    |      Effex/uWS (ops/s) |  Nest/Fastify (ops/s) | Nest/Express (ops/s) |
+| --------- | ---------- | ---------------------: | --------------------: | -------------------: |
+| HTTP      | Bare       |        72,116 (-1.89%) | **73,504 (baseline)** |      66,605 (-9.39%) |
+| HTTP      | Middleware |  **47,048 (baseline)** |      36,878 (-21.62%) |     31,703 (-32.61%) |
+| HTTP      | DI         |  **55,194 (baseline)** |      46,420 (-15.90%) |     36,379 (-34.09%) |
+| WebSocket | Bare       | **112,477 (baseline)** |      86,243 (-23.32%) |     90,284 (-19.73%) |
+| WebSocket | Middleware |  **74,531 (baseline)** |      33,579 (-54.95%) |     33,347 (-55.26%) |
+| WebSocket | DI         |  **89,282 (baseline)** |      53,227 (-40.38%) |     52,480 (-41.22%) |
+| gRPC      | Bare       |        24,337 (-0.35%) | **24,423 (baseline)** |      24,238 (-0.75%) |
+| gRPC      | Middleware |  **22,310 (baseline)** |      19,197 (-13.95%) |     18,532 (-16.93%) |
+| gRPC      | DI         |  **23,235 (baseline)** |      20,607 (-11.31%) |     20,714 (-10.85%) |
+| Messaging | Bare       | **369,462 (baseline)** |      365,374 (-1.11%) |     362,503 (-1.88%) |
+| Messaging | Middleware | **141,823 (baseline)** |      57,685 (-59.33%) |     57,524 (-59.44%) |
+| Messaging | DI         | **210,565 (baseline)** |     115,613 (-45.09%) |    115,342 (-45.22%) |
 
 ## Per-cell detail
 
 Throughput uses each round's actual elapsed time, including in-flight completion.
 p50 and p99 are medians of the per-round latency percentiles, not pooled percentiles.
 Latency includes the client/transport where applicable. Open-loop queueing,
-startup, and dependency acquisition are not measured. The rate range is min-max
-over three rounds, not a confidence interval. Don't treat small or overlapping differences as wins.
+startup, and dependency acquisition are not measured. Server CPU per operation
+is the worker process's busy CPU (user + system) divided by completed
+operations in the measured window; it separates server cost from client and
+loopback load but still includes idle-time bookkeeping between requests.
+The rate range is min-max over three rounds, not a confidence interval. Don't treat small or overlapping differences as wins.
 HTTP Bare omits parsing; subtracting it from a loaded HTTP result does not isolate middleware or DI.
 The middleware and DI profiles also differ in hook count, so they do not isolate the cost of a token lookup.
 
-| Transport | Profile    | Stack        | Median ops/s |     Range ops/s | p50 ms | p99 ms |                  Completed operations per round |
-| --------- | ---------- | ------------ | -----------: | --------------: | -----: | -----: | ----------------------------------------------: |
-| HTTP      | Bare       | Effex/uWS    |       56,884 |   54,283-67,831 |  0.108 |  0.552 |      56,546 / 63,407 / 56,888 / 54,288 / 67,837 |
-| HTTP      | Bare       | Nest/Fastify |       70,631 |   66,327-76,889 |  0.105 |  0.378 |      72,150 / 67,191 / 70,635 / 66,331 / 76,894 |
-| HTTP      | Bare       | Nest/Express |       63,706 |   48,948-67,271 |  0.098 |  0.364 |      63,712 / 64,513 / 48,954 / 56,159 / 67,278 |
-| HTTP      | Middleware | Effex/uWS    |       32,764 |   31,849-33,270 |  0.201 |  0.689 |      32,324 / 31,855 / 33,029 / 33,278 / 32,771 |
-| HTTP      | Middleware | Nest/Fastify |       36,879 |   34,456-37,389 |  0.185 |  0.498 |      36,047 / 37,397 / 34,463 / 36,886 / 37,290 |
-| HTTP      | Middleware | Nest/Express |       32,282 |   30,108-32,311 |  0.213 |  0.552 |      30,118 / 32,318 / 31,070 / 32,321 / 32,290 |
-| HTTP      | DI         | Effex/uWS    |       36,275 |   28,267-37,033 |  0.183 |  0.552 |      35,995 / 37,040 / 28,273 / 36,557 / 36,283 |
-| HTTP      | DI         | Nest/Fastify |       43,192 |   36,673-47,790 |  0.144 |  0.531 |      44,389 / 42,054 / 36,678 / 43,199 / 47,798 |
-| HTTP      | DI         | Nest/Express |       36,037 |   34,206-36,943 |  0.188 |  0.512 |      34,213 / 36,949 / 34,989 / 36,046 / 36,468 |
-| WebSocket | Bare       | Effex/uWS    |       75,594 |   73,179-79,042 |  0.083 |  0.305 |      74,302 / 73,186 / 75,620 / 77,473 / 79,050 |
-| WebSocket | Bare       | Nest/Fastify |       85,177 |   78,777-92,772 |  0.071 |  0.246 |      84,930 / 78,784 / 85,187 / 89,795 / 92,780 |
-| WebSocket | Bare       | Nest/Express |       85,350 |   82,700-92,354 |  0.070 |  0.234 |      88,487 / 82,708 / 85,359 / 84,815 / 92,361 |
-| WebSocket | Middleware | Effex/uWS    |       48,760 |   45,050-50,491 |  0.133 |  0.435 |      45,057 / 50,498 / 48,767 / 46,008 / 50,166 |
-| WebSocket | Middleware | Nest/Fastify |       33,839 |   30,913-35,174 |  0.202 |  0.497 |      30,919 / 35,184 / 33,889 / 33,846 / 33,145 |
-| WebSocket | Middleware | Nest/Express |       33,309 |   31,942-34,184 |  0.202 |  0.498 |      31,959 / 32,863 / 34,191 / 33,598 / 33,316 |
-| WebSocket | DI         | Effex/uWS    |       55,349 |   49,937-56,921 |  0.112 |  0.400 |      56,353 / 56,928 / 49,945 / 51,169 / 55,356 |
-| WebSocket | DI         | Nest/Fastify |       48,993 |   45,495-55,192 |  0.126 |  0.531 |      48,733 / 45,500 / 55,200 / 48,999 / 52,687 |
-| WebSocket | DI         | Nest/Express |       53,192 |   41,575-53,721 |  0.126 |  0.338 |      48,417 / 53,690 / 53,728 / 41,579 / 53,199 |
-| gRPC      | Bare       | Effex/uWS    |       19,986 |   17,446-21,438 |  0.326 |  1.794 |      19,991 / 17,929 / 17,448 / 21,440 / 21,377 |
-| gRPC      | Bare       | Nest/Fastify |       23,278 |   21,415-24,145 |  0.287 |  1.865 |      23,280 / 22,677 / 21,416 / 23,461 / 24,160 |
-| gRPC      | Bare       | Nest/Express |       23,623 |   20,893-24,299 |  0.284 |  1.797 |      24,256 / 23,620 / 23,624 / 20,896 / 24,336 |
-| gRPC      | Middleware | Effex/uWS    |       18,540 |   17,926-18,692 |  0.390 |  1.376 |      18,440 / 18,696 / 18,544 / 17,928 / 18,664 |
-| gRPC      | Middleware | Nest/Fastify |       18,732 |   18,074-19,637 |  0.363 |  1.294 |      18,648 / 18,080 / 19,640 / 18,769 / 19,336 |
-| gRPC      | Middleware | Nest/Express |       18,831 |   17,548-19,332 |  0.369 |  1.301 |      17,552 / 18,424 / 18,832 / 19,336 / 19,048 |
-| gRPC      | DI         | Effex/uWS    |       19,725 |   19,496-19,983 |  0.354 |  1.434 |      19,952 / 19,501 / 19,985 / 19,600 / 19,728 |
-| gRPC      | DI         | Nest/Fastify |       19,909 |   18,132-20,596 |  0.338 |  1.388 |      18,136 / 19,912 / 19,850 / 19,952 / 20,600 |
-| gRPC      | DI         | Nest/Express |       20,170 |   18,917-21,099 |  0.338 |  1.365 |      20,192 / 18,920 / 20,440 / 19,208 / 21,104 |
-| Messaging | Bare       | Effex/uWS    |      185,872 | 179,032-203,601 |  0.039 |  0.090 | 179,035 / 185,875 / 181,157 / 197,139 / 203,604 |
-| Messaging | Bare       | Nest/Fastify |      351,154 | 331,372-368,768 |  0.021 |  0.042 | 331,380 / 351,160 / 368,776 / 350,467 / 367,837 |
-| Messaging | Bare       | Nest/Express |      354,031 | 336,929-376,430 |  0.021 |  0.042 | 336,936 / 354,040 / 376,440 / 350,936 / 369,568 |
-| Messaging | Middleware | Effex/uWS    |       88,699 |   74,766-91,257 |  0.087 |  0.170 |      86,567 / 88,701 / 74,768 / 91,121 / 91,259 |
-| Messaging | Middleware | Nest/Fastify |       57,818 |   54,898-58,677 |  0.131 |  0.298 |      56,000 / 57,824 / 58,488 / 54,904 / 58,680 |
-| Messaging | Middleware | Nest/Express |       57,435 |   56,582-58,758 |  0.131 |  0.294 |      56,584 / 57,440 / 58,344 / 57,216 / 58,760 |
-| Messaging | DI         | Effex/uWS    |      102,551 | 100,911-113,794 |  0.069 |  0.235 | 105,275 / 100,913 / 102,555 / 102,543 / 113,796 |
-| Messaging | DI         | Nest/Fastify |      110,006 |  96,034-120,009 |  0.067 |  0.169 |  108,008 / 96,040 / 110,008 / 117,264 / 120,016 |
-| Messaging | DI         | Nest/Express |      116,279 | 112,122-119,324 |  0.065 |  0.141 | 112,256 / 112,128 / 118,328 / 116,288 / 119,328 |
+| Transport | Profile    | Stack        | Median ops/s |     Range ops/s | p50 ms | p99 ms | Server CPU µs/op |                                      Completed operations per round |
+| --------- | ---------- | ------------ | -----------: | --------------: | -----: | -----: | ---------------: | ------------------------------------------------------------------: |
+| HTTP      | Bare       | Effex/uWS    |       72,116 |   64,376-74,825 |  0.078 |  0.307 |            24.42 |        64,380 / 72,498 / 74,309 / 72,048 / 72,125 / 74,829 / 65,657 |
+| HTTP      | Bare       | Nest/Fastify |       73,504 |   71,510-77,062 |  0.100 |  0.313 |            23.50 |        71,514 / 74,157 / 72,504 / 73,513 / 73,589 / 77,066 / 72,554 |
+| HTTP      | Bare       | Nest/Express |       66,605 |   63,160-67,985 |  0.096 |  0.282 |            26.01 |        67,628 / 66,612 / 66,718 / 63,168 / 65,219 / 67,991 / 64,907 |
+| HTTP      | Middleware | Effex/uWS    |       47,048 |   45,679-47,753 |  0.126 |  0.393 |            39.60 |        47,760 / 47,101 / 47,327 / 46,306 / 45,692 / 47,253 / 45,685 |
+| HTTP      | Middleware | Nest/Fastify |       36,878 |   35,997-37,473 |  0.186 |  0.476 |            49.03 |        36,946 / 36,884 / 37,481 / 36,005 / 36,253 / 37,145 / 36,264 |
+| HTTP      | Middleware | Nest/Express |       31,703 |   31,096-32,179 |  0.215 |  0.524 |            57.47 |        32,136 / 32,009 / 32,186 / 31,155 / 31,103 / 31,711 / 31,392 |
+| HTTP      | DI         | Effex/uWS    |       55,194 |   53,275-55,655 |  0.106 |  0.317 |            34.11 |        55,662 / 54,947 / 55,422 / 55,201 / 54,339 / 55,577 / 53,280 |
+| HTTP      | DI         | Nest/Fastify |       46,420 |   45,749-48,263 |  0.139 |  0.373 |            38.53 |        45,756 / 46,790 / 46,205 / 47,561 / 45,816 / 48,270 / 46,427 |
+| HTTP      | DI         | Nest/Express |       36,379 |   35,626-37,394 |  0.188 |  0.455 |            50.03 |        37,401 / 35,703 / 36,386 / 36,762 / 35,946 / 37,004 / 35,633 |
+| WebSocket | Bare       | Effex/uWS    |      112,477 | 110,380-114,684 |  0.056 |  0.194 |            14.08 | 112,484 / 111,945 / 113,486 / 116,279 / 111,226 / 114,690 / 110,386 |
+| WebSocket | Bare       | Nest/Fastify |       86,243 |   83,956-91,528 |  0.069 |  0.225 |            18.54 |        84,601 / 83,963 / 86,251 / 91,535 / 89,033 / 87,823 / 86,108 |
+| WebSocket | Bare       | Nest/Express |       90,284 |   86,280-92,033 |  0.070 |  0.207 |            17.98 |        89,509 / 86,287 / 90,292 / 90,921 / 90,661 / 92,040 / 89,219 |
+| WebSocket | Middleware | Effex/uWS    |       74,531 |   72,475-77,128 |  0.084 |  0.294 |            21.42 |        72,513 / 72,482 / 74,539 / 75,507 / 77,135 / 75,732 / 74,194 |
+| WebSocket | Middleware | Nest/Fastify |       33,579 |   31,621-34,417 |  0.201 |  0.484 |            49.64 |        34,126 / 33,586 / 31,628 / 31,698 / 34,422 / 34,424 / 33,481 |
+| WebSocket | Middleware | Nest/Express |       33,347 |   30,948-34,202 |  0.201 |  0.512 |            49.38 |        32,956 / 33,830 / 33,467 / 34,209 / 33,961 / 30,956 / 31,549 |
+| WebSocket | DI         | Effex/uWS    |       89,282 |   82,376-92,106 |  0.067 |  0.260 |            17.65 |        89,288 / 82,463 / 92,114 / 86,373 / 91,814 / 90,210 / 86,536 |
+| WebSocket | DI         | Nest/Fastify |       53,227 |   45,158-55,218 |  0.125 |  0.323 |            30.28 |        46,657 / 53,234 / 54,620 / 45,164 / 55,225 / 54,239 / 52,970 |
+| WebSocket | DI         | Nest/Express |       52,480 |   45,295-54,348 |  0.127 |  0.334 |            31.90 |        45,301 / 52,490 / 54,230 / 53,750 / 51,747 / 54,355 / 52,289 |
+| gRPC      | Bare       | Effex/uWS    |       24,337 |   23,143-25,003 |  0.275 |  2.080 |            49.00 |        23,147 / 24,088 / 24,328 / 24,342 / 24,856 / 25,024 / 24,424 |
+| gRPC      | Bare       | Nest/Fastify |       24,423 |   23,574-24,671 |  0.280 |  1.753 |            52.93 |        23,577 / 24,088 / 24,425 / 24,464 / 24,672 / 24,608 / 23,984 |
+| gRPC      | Bare       | Nest/Express |       24,238 |   23,340-24,597 |  0.283 |  1.807 |            53.82 |        23,611 / 24,016 / 24,264 / 24,536 / 24,600 / 24,241 / 23,344 |
+| gRPC      | Middleware | Effex/uWS    |       22,310 |   21,176-22,625 |  0.312 |  1.680 |            57.01 |        22,130 / 22,112 / 21,181 / 22,312 / 22,632 / 22,624 / 22,331 |
+| gRPC      | Middleware | Nest/Fastify |       19,197 |   18,678-19,374 |  0.364 |  1.285 |            73.02 |        18,680 / 19,152 / 19,200 / 19,344 / 19,384 / 19,376 / 18,946 |
+| gRPC      | Middleware | Nest/Express |       18,532 |   18,086-19,160 |  0.372 |  1.369 |            74.66 |        18,088 / 18,216 / 18,313 / 19,120 / 18,962 / 19,164 / 18,536 |
+| gRPC      | DI         | Effex/uWS    |       23,235 |   21,583-24,044 |  0.297 |  1.942 |            53.59 |        21,584 / 23,240 / 23,224 / 24,048 / 22,238 / 23,307 / 23,832 |
+| gRPC      | DI         | Nest/Fastify |       20,607 |   19,844-20,970 |  0.333 |  1.385 |            67.81 |        20,648 / 19,848 / 19,888 / 20,784 / 20,016 / 20,830 / 20,974 |
+| gRPC      | DI         | Nest/Express |       20,714 |   20,120-20,942 |  0.333 |  1.397 |            67.05 |        20,745 / 20,123 / 20,322 / 20,701 / 20,838 / 20,944 / 20,768 |
+| Messaging | Bare       | Effex/uWS    |      369,462 | 357,908-380,473 |  0.019 |  0.035 |             5.05 | 380,480 / 357,914 / 367,759 / 369,468 / 366,113 / 379,220 / 372,401 |
+| Messaging | Bare       | Nest/Fastify |      365,374 | 364,515-370,294 |  0.021 |  0.043 |             4.60 | 365,083 / 364,527 / 365,384 / 367,256 / 364,523 / 367,848 / 370,304 |
+| Messaging | Bare       | Nest/Express |      362,503 | 357,135-370,762 |  0.021 |  0.045 |             4.61 | 357,144 / 358,697 / 361,680 / 369,928 / 362,512 / 370,773 / 364,080 |
+| Messaging | Middleware | Effex/uWS    |      141,823 | 140,086-145,027 |  0.053 |  0.086 |            12.07 | 140,089 / 141,077 / 141,826 / 143,182 / 141,027 / 143,106 / 145,030 |
+| Messaging | Middleware | Nest/Fastify |       57,685 |   56,423-58,520 |  0.132 |  0.313 |            28.36 |        57,346 / 56,424 / 57,688 / 58,328 / 57,400 / 58,528 / 57,768 |
+| Messaging | Middleware | Nest/Express |       57,524 |   55,641-58,245 |  0.132 |  0.309 |            28.44 |        57,032 / 55,648 / 57,472 / 57,864 / 57,688 / 58,248 / 57,528 |
+| Messaging | DI         | Effex/uWS    |      210,565 | 206,366-215,810 |  0.035 |  0.060 |             8.22 | 207,095 / 212,980 / 207,468 / 206,369 / 210,568 / 212,713 / 215,814 |
+| Messaging | DI         | Nest/Fastify |      115,613 | 114,328-118,057 |  0.065 |  0.146 |            14.34 | 115,088 / 114,520 / 117,080 / 116,288 / 114,342 / 118,064 / 115,616 |
+| Messaging | DI         | Nest/Express |      115,342 | 114,590-117,385 |  0.066 |  0.144 |            14.31 | 114,888 / 115,200 / 115,464 / 116,480 / 114,592 / 117,392 / 115,344 |
 
 ## Event-count batches (Bare)
 
@@ -97,29 +100,29 @@ costs: HTTP holds bootstrap-prebound lifecycles; ws/messaging/gRPC dispatch
 through per-adapter, namespace-partitioned tries. Same audits and lanes as
 the published matrix; misses are covered by the selector microbenchmark.
 
-| Transport | Count/Mix   | Effex/uWS (ops/s) |   Nest/Fastify (ops/s) |   Nest/Express (ops/s) |
-| --------- | ----------- | ----------------: | ---------------------: | ---------------------: |
-| HTTP      | 1/map       |  58,386 (-20.10%) |  **73,072 (baseline)** |       65,714 (-10.07%) |
-| WebSocket | 1/map       |  72,033 (-15.82%) |  **85,569 (baseline)** |        85,244 (-0.38%) |
-| gRPC      | 1/map       |   21,544 (-8.20%) |  **23,469 (baseline)** |        22,666 (-3.42%) |
-| Messaging | 1/map       | 186,339 (-47.89%) |       346,477 (-3.10%) | **357,554 (baseline)** |
-| HTTP      | 1/pattern   |  59,312 (-16.19%) |  **70,773 (baseline)** |        65,025 (-8.12%) |
-| WebSocket | 1/pattern   |  73,148 (-15.90%) |  **86,980 (baseline)** |        85,625 (-1.56%) |
-| gRPC      | 1/pattern   |  21,090 (-10.89%) |  **23,667 (baseline)** |        22,391 (-5.39%) |
-| Messaging | 1/pattern   | 181,507 (-50.34%) | **365,520 (baseline)** |       354,983 (-2.88%) |
-| HTTP      | 32/map      |  59,207 (-21.21%) |  **75,145 (baseline)** |       59,217 (-21.20%) |
-| WebSocket | 32/map      |  75,451 (-10.15%) |  **83,971 (baseline)** |        83,666 (-0.36%) |
-| gRPC      | 32/map      |   22,122 (-7.72%) |        23,669 (-1.26%) |  **23,972 (baseline)** |
-| Messaging | 32/map      | 199,943 (-45.57%) | **367,344 (baseline)** |       365,191 (-0.59%) |
-| HTTP      | 32/pattern  |  60,093 (-18.51%) |  **73,739 (baseline)** |       61,669 (-16.37%) |
-| WebSocket | 32/pattern  |  75,493 (-10.87%) |  **84,699 (baseline)** |        81,194 (-4.14%) |
-| gRPC      | 32/pattern  |   21,843 (-8.23%) |        22,876 (-3.89%) |  **23,803 (baseline)** |
-| Messaging | 32/pattern  | 177,811 (-49.37%) | **351,229 (baseline)** |       347,500 (-1.06%) |
-| HTTP      | 512/map     |  54,882 (-17.60%) |  **66,607 (baseline)** |       30,769 (-53.80%) |
-| WebSocket | 512/map     |  72,315 (-11.87%) |  **82,055 (baseline)** |       71,550 (-12.80%) |
-| gRPC      | 512/map     |  20,351 (-11.05%) |        22,330 (-2.40%) |  **22,878 (baseline)** |
-| Messaging | 512/map     | 163,432 (-53.27%) |      313,912 (-10.25%) | **349,763 (baseline)** |
-| HTTP      | 512/pattern |  53,370 (-21.06%) |  **67,610 (baseline)** |       29,856 (-55.84%) |
-| WebSocket | 512/pattern |  65,485 (-20.00%) |        76,024 (-7.12%) |  **81,854 (baseline)** |
-| gRPC      | 512/pattern |   21,156 (-7.43%) |        21,949 (-3.96%) |  **22,855 (baseline)** |
-| Messaging | 512/pattern | 171,117 (-51.48%) |       340,569 (-3.43%) | **352,684 (baseline)** |
+| Transport | Count/Mix   |      Effex/uWS (ops/s) |   Nest/Fastify (ops/s) |   Nest/Express (ops/s) |
+| --------- | ----------- | ---------------------: | ---------------------: | ---------------------: |
+| HTTP      | 1/map       |        71,710 (-4.51%) |  **75,096 (baseline)** |       66,730 (-11.14%) |
+| WebSocket | 1/map       | **112,359 (baseline)** |       88,389 (-21.33%) |       87,684 (-21.96%) |
+| gRPC      | 1/map       |  **24,329 (baseline)** |        23,902 (-1.75%) |        23,760 (-2.34%) |
+| Messaging | 1/map       | **371,749 (baseline)** |       364,210 (-2.03%) |       366,189 (-1.50%) |
+| HTTP      | 1/pattern   |        72,618 (-2.67%) |  **74,610 (baseline)** |       66,358 (-11.06%) |
+| WebSocket | 1/pattern   | **108,355 (baseline)** |       88,968 (-17.89%) |       86,893 (-19.81%) |
+| gRPC      | 1/pattern   |  **24,524 (baseline)** |        24,093 (-1.76%) |        23,842 (-2.78%) |
+| Messaging | 1/pattern   |       347,161 (-5.70%) | **368,133 (baseline)** |       366,470 (-0.45%) |
+| HTTP      | 32/map      |        72,687 (-3.24%) |  **75,124 (baseline)** |       63,849 (-15.01%) |
+| WebSocket | 32/map      | **113,114 (baseline)** |       87,865 (-22.32%) |       88,823 (-21.48%) |
+| gRPC      | 32/map      |  **24,987 (baseline)** |        23,943 (-4.18%) |        24,051 (-3.75%) |
+| Messaging | 32/map      | **372,042 (baseline)** |       365,658 (-1.72%) |       366,619 (-1.46%) |
+| HTTP      | 32/pattern  |        73,563 (-0.89%) |  **74,221 (baseline)** |       63,382 (-14.60%) |
+| WebSocket | 32/pattern  | **109,232 (baseline)** |       88,690 (-18.81%) |       86,913 (-20.43%) |
+| gRPC      | 32/pattern  |  **24,997 (baseline)** |        23,855 (-4.57%) |        23,713 (-5.14%) |
+| Messaging | 32/pattern  |       342,760 (-6.31%) | **365,849 (baseline)** |       365,786 (-0.02%) |
+| HTTP      | 512/map     |        68,453 (-1.69%) |  **69,628 (baseline)** |       30,431 (-56.29%) |
+| WebSocket | 512/map     | **111,238 (baseline)** |       84,900 (-23.68%) |       85,997 (-22.69%) |
+| gRPC      | 512/map     |  **24,933 (baseline)** |        23,886 (-4.20%) |        24,188 (-2.99%) |
+| Messaging | 512/map     |       364,058 (-0.72%) |       364,519 (-0.59%) | **366,683 (baseline)** |
+| HTTP      | 512/pattern |  **70,477 (baseline)** |        69,460 (-1.44%) |       30,925 (-56.12%) |
+| WebSocket | 512/pattern | **108,003 (baseline)** |       69,332 (-35.80%) |       87,408 (-19.07%) |
+| gRPC      | 512/pattern |  **24,549 (baseline)** |        24,217 (-1.35%) |        23,854 (-2.83%) |
+| Messaging | 512/pattern |       336,462 (-7.49%) |       357,062 (-1.82%) | **363,695 (baseline)** |

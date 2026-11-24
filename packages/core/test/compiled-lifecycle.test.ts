@@ -213,7 +213,7 @@ describe("fused lifecycle execution", () => {
     expect(calls).toEqual([["Lifecycle started"], "cleanup", ["Lifecycle interrupted"]]);
   });
 
-  it("keeps the handle span and releases its scope on the unobserved handler-only path", async () => {
+  it("releases its scope and keeps the original failure on the unobserved handler-only path", async () => {
     const failure = new Error("handler failed");
     const releases: string[] = [];
     const execute = createModuleRuntime().lifecycle.compile<LifecycleContext>({
@@ -226,8 +226,6 @@ describe("fused lifecycle execution", () => {
           hooks: [
             () =>
               Effect.gen(function* () {
-                const span = yield* Effect.currentSpan;
-                expect(span.name).toBe("effex.lifecycle.stage");
                 yield* Effect.addFinalizer(() =>
                   Effect.gen(function* () {
                     releases.push((yield* CurrentLifecycle).stage);
@@ -264,13 +262,6 @@ describe("fused lifecycle execution", () => {
                 lifecycle: "compiled",
                 stage: `stage-${index}`,
               });
-              expect((yield* Effect.currentSpan.pipe(Effect.orDie)).name).toBe(
-                "effex.lifecycle.stage",
-              );
-              const frame = yield* References.CurrentStackFrame;
-              expect(frame?.name).toBe("effex.lifecycle.stage");
-              expect(frame?.parent?.name).toBe("effex.lifecycle");
-              expect(frame?.parent?.parent?.name).toBe("caller");
               return index;
             }),
         ],
@@ -307,6 +298,55 @@ describe("fused lifecycle execution", () => {
     expect(transitions).toBeLessThanOrEqual(4 + count * 2);
   });
 
+  it.each([1, 3])(
+    "keeps observed stage spans and stack frames chained with %s stages",
+    async (count) => {
+      const spans: Tracer.NativeSpan[] = [];
+      const tracer = Tracer.make({
+        span(options) {
+          const span = new Tracer.NativeSpan(options);
+          spans.push(span);
+          return span;
+        },
+      });
+      const execute = createModuleRuntime().lifecycle.compile<LifecycleContext>({
+        name: "observed",
+        stages: Array.from({ length: count }, (_, index) => ({
+          name: `stage-${index}`,
+          captureResult: true,
+          hooks: [
+            () =>
+              Effect.gen(function* () {
+                const frame = yield* References.CurrentStackFrame;
+                expect(frame?.name).toBe("effex.lifecycle.stage");
+                expect(frame?.parent?.name).toBe("effex.lifecycle");
+                expect(frame?.parent?.parent?.name).toBe("caller");
+                return index;
+              }),
+          ],
+        })),
+      });
+      await Effect.runPromise(
+        Effect.gen(function* () {
+          expect((yield* Effect.currentSpan).name).toBe("caller");
+          const result = yield* execute((store) => ({ store, result: undefined }));
+          expect(result).toBe(count - 1);
+          expect((yield* Effect.currentSpan).name).toBe("caller");
+        }).pipe(Effect.withSpan("caller"), Effect.withTracer(tracer)),
+      );
+      expect(spans.map((span) => span.name)).toEqual([
+        "caller",
+        "effex.lifecycle",
+        ...Array.from({ length: count }, () => "effex.lifecycle.stage"),
+      ]);
+      for (const span of spans) {
+        if (span.name !== "caller") {
+          expect(span.status).toMatchObject({ _tag: "Ended", exit: Exit.void });
+        }
+      }
+    },
+  );
+
   it("isolates nested and overlapping frames and retains acquisition context for cleanup", async () => {
     interface Invocation extends LifecycleContext {
       readonly label: string;
@@ -317,6 +357,9 @@ describe("fused lifecycle execution", () => {
     const active = new Set<string>();
     const released: string[] = [];
     let entered = 0;
+    const tracer = Tracer.make({
+      span: (options) => new Tracer.NativeSpan(options),
+    });
     let execute: LifecycleExecution<Invocation>;
     execute = createModuleRuntime().lifecycle.compile<Invocation>({
       name: "fused",
@@ -372,6 +415,7 @@ describe("fused lifecycle execution", () => {
       execute((store) => ({ label, store, result: undefined })).pipe(
         Effect.provideService(Caller, label),
         Effect.annotateLogs({ request: label }),
+        Effect.withTracer(tracer),
       );
     expect(
       await Effect.runPromise(

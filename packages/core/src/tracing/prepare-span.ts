@@ -1,4 +1,5 @@
 import { Clock, Context, Effect, Exit, References, Tracer } from "effect";
+import { observesEmptyStages } from "../runtime/observes-empty-stages.js";
 
 const noStack = () => undefined;
 
@@ -14,6 +15,25 @@ export function prepareSpan<State, P = never>(
   ): Effect.Effect<A, E, Exclude<R, P>> =>
     Effect.withFiber((fiber) => {
       const local = state(fiber.context);
+      const overlay = (inherited: Context.Context<Exclude<R, P>>) => {
+        let current = extend(inherited, local);
+        if (services) {
+          for (const [key, value] of services.mapUnsafe) {
+            current = Context.addUnsafe(current, key, value);
+          }
+        }
+        return current;
+      };
+      // Neither debug logs nor an installed tracer observes the span: keep
+      // providing the wrapper's services, but skip the span, the cache-keyed
+      // context additions (which rebuild the fiber cache) and the
+      // uninterruptible mask, following the observes-empty-stages precedent.
+      if (!observesEmptyStages(fiber.cache)) {
+        return Effect.updateContext(
+          effect,
+          overlay as (context: Context.Context<Exclude<R, P>>) => Context.Context<R>,
+        ) as Effect.Effect<A, E, Exclude<R, P>>;
+      }
       return Effect.uninterruptibleMask((restore) =>
         Effect.flatMap(makeSpan, (span) => {
           const clock = fiber.getRef(Clock.Clock);
@@ -25,19 +45,12 @@ export function prepareSpan<State, P = never>(
           };
           const traced = Effect.updateContext(
             effect,
-            (inherited: Context.Context<Exclude<R, P>>) => {
-              let current = extend(inherited, local);
-              if (services) {
-                for (const [key, value] of services.mapUnsafe) {
-                  current = Context.addUnsafe(current, key, value);
-                }
-              }
-              return Context.add(
-                Context.add(current, Tracer.ParentSpan, span),
+            (inherited: Context.Context<Exclude<R, P>>) =>
+              Context.add(
+                Context.add(overlay(inherited), Tracer.ParentSpan, span),
                 References.CurrentStackFrame,
                 frame,
-              ) as Context.Context<R>;
-            },
+              ) as Context.Context<R>,
           );
           return Effect.matchCauseEffect(restore(traced), {
             onSuccess: (value) => {

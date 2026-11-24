@@ -36,18 +36,40 @@ async function network(
       return;
     }
     if (cell.transport === "gRPC") {
-      return await sampling.measure(Array.from({ length: sampling.lanes }, () => lanes[0]!.call));
+      return await measureNetwork(
+        child,
+        next,
+        Array.from({ length: sampling.lanes }, () => lanes[0]!.call),
+      );
     }
     while (lanes.length < sampling.lanes) {
       lanes.push(await connect(cell, port));
     }
-    return await sampling.measure(lanes.map(({ call }) => call));
+    return await measureNetwork(
+      child,
+      next,
+      lanes.map(({ call }) => call),
+    );
   } finally {
     for (const lane of lanes) {
       lane.close();
     }
     child.send("stop");
   }
+}
+
+/** Delimit the timed window for the worker so it can report CPU per operation (item 2a). */
+async function measureNetwork(
+  child: ChildProcess,
+  next: () => Promise<WorkerMessage>,
+  calls: readonly (() => Promise<void>)[],
+) {
+  child.send("measure-start");
+  const sample = await sampling.measure(calls);
+  child.send("measure-end");
+  const cpu = await next();
+  assert("cpuMicros" in cpu, "Worker returned no CPU sample");
+  return { ...sample, cpuPerOpMicros: cpu.cpuMicros / sample.operations } satisfies Sample;
 }
 
 async function runCell(cell: Cell, verify: boolean): Promise<Sample | undefined> {

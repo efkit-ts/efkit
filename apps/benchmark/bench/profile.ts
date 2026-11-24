@@ -36,7 +36,13 @@ export async function profile(cell: Cell, label: string, profileDir: string) {
   };
   try {
     const ready = await next();
-    assert("port" in ready, "Expected a network cell for profiling");
+    if (!("port" in ready)) {
+      // Mock cell (messaging): the worker loops in-process delivery under the
+      // attached profiler and reports its operation count.
+      assert("operations" in ready, "Expected an in-process load result for a mock cell");
+      const seconds = loadMs / 1000;
+      return { operations: ready.operations, seconds };
+    }
     const connections = [await connect(cell, ready.port)];
     try {
       await connections[0]!.call();
