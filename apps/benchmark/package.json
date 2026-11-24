@@ -7,7 +7,6 @@
     "bench:selector": "pnpm build && node dist/bench/selector.js",
     "bench:stage": "pnpm build && node dist/bench/stage.js",
     "bench:temps": "pnpm build && node dist/bench/temps.js",
-    "bench:uws": "pnpm build && node dist/bench/uws-experiment.js",
     "build": "rm -rf dist && tsrs -p tsconfig.json",
     "start": "node dist/suite/run.js",
     "test": "pnpm build && node dist/suite/run.js --verify"

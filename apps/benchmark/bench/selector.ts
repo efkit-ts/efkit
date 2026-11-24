@@ -1,7 +1,7 @@
 import { parseEventPattern, patternGroup } from "@effex/events";
 
 /**
- * Selector microbenchmark (transport plan item 1). Times the selector's two
+ * Selector microbenchmark. Times the selector's two
  * tiers in isolation — the exact `Map.get` and the segment-trie pattern walk —
  * with warmed medians and operation counts. Run with `pnpm bench:selector`.
  */

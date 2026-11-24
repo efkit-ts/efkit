@@ -6,7 +6,7 @@ import { EventBus, EventModule, On } from "@effex/events";
 import { Effect } from "effect";
 
 /**
- * Dispatch-temperature benchmark (transport plan item 3): startup, cold-start
+ * Dispatch-temperature benchmark: startup, cold-start
  * and warm-start over the same event-count fixtures as item 2, measured at the
  * bus level so wire overhead cannot mask the dispatch machinery. Lifecycles
  * compile lazily and memoize on first dispatch; tries build at bootstrap.

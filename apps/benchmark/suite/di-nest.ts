@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import type { Application, Cell, DiWork } from "./workload.js";
 
 /**
- * DI-only Nest fixture (plan item 1.0): a real Nest application context (no
+ * DI-only Nest fixture: a real Nest application context (no
  * HTTP, no controllers, no interceptors) whose operation creates a context id,
  * resolves the N singletons through `ModuleRef.get` and the M REQUEST-scoped
  * providers through `ModuleRef.resolve(token, contextId)`, then disposes the

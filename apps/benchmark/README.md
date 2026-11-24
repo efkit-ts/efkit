@@ -16,10 +16,9 @@ run takes a few minutes and writes [REPORT.md](./REPORT.md) only after all cells
 pass. Both commands build the workspace packages so the Effex cases use current
 code. Run timings on an otherwise idle machine.
 
-For the remaining measurement work (selector budgets, event-count batches
-for the map and pattern tiers, startup/cold-start/warm-start batches, and
-the faster-Nest milestone on open profiles), see the
-[transport optimization plan](./TRANSPORT-OPTIMIZATION-PLAN.md). Select-once
+Measurement history lives in [REPORT.md](./REPORT.md): the uWS routing
+experiment, the DI-only resolution batches and the per-cell server-CPU
+columns, with decisions recorded in the repository history. Select-once
 dispatch, dynamic event patterns, the common payload contract, native uWS
 routing and the flat WS/messaging topology are all shipped and measured here.
 

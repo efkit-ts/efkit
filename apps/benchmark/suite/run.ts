@@ -136,7 +136,7 @@ for (let round = 0; round < (verify ? 1 : sampling.rounds); round++) {
       );
     }
   }
-  // Event-count batches (plan item 2): Effex only, Bare profile, labeled cells.
+  // Event-count batches: all stacks, Bare profile, labeled cells.
   for (let index = 0; index < eventBatches.cells.length; index += 1) {
     const cell = eventBatches.cells[(index + round * 3) % eventBatches.cells.length]!;
     const sample = await runCell(cell, verify);
@@ -147,7 +147,7 @@ for (let round = 0; round < (verify ? 1 : sampling.rounds); round++) {
       `${round + 1} ${cell.transport} / ${cell.profile} / ${cell.stack} / events=${cell.events?.count}/${cell.events?.mix}: ${sample ? `${Math.round(sample.opsPerSecond)} ops/s` : "verified"}\n`,
     );
   }
-  // DI-only batches (plan item 1.0): labeled cells, no transport.
+  // DI-only batches: labeled cells, no transport.
   for (let index = 0; index < diBatches.cells.length; index += 1) {
     const cell = diBatches.cells[(index + round * 2) % diBatches.cells.length]!;
     const sample = await runCell(cell, verify);

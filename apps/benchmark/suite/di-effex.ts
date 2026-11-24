@@ -10,7 +10,7 @@ import type { Application, Cell, DiWork } from "./workload.js";
 import { workload } from "./workload.js";
 
 /**
- * DI-only Effex fixture (plan item 1.0): resolution is driven by a minimal
+ * DI-only Effex fixture: resolution is driven by a minimal
  * compiled lifecycle — a message dispatch through the real EventBus surface —
  * because the container has no bare scoped-resolve API outside a lifecycle.
  * The handler resolves the registered singletons through its constructor-

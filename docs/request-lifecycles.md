@@ -9,8 +9,7 @@ The application model treats every execution as an event, regardless of transpor
 Receive, validation, handling and output are stages of that execution. WebSocket
 frames and broker records each run **one** admitted event (flat topology); only
 the CLI still nests a command event inside its invocation. The descriptions
-below document the current runtime. Remaining measurement work is tracked in
-the [optimization plan](../apps/benchmark/TRANSPORT-OPTIMIZATION-PLAN.md).
+below document the current runtime.
 
 | Layer           | Before                         | Handle                       | After                |
 | --------------- | ------------------------------ | ---------------------------- | -------------------- |

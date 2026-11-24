@@ -2,7 +2,7 @@ import { prepareTrace } from "@effex/core/runtime";
 import { Context, Effect, References, Tracer } from "effect";
 
 /**
- * Lifecycle wrapper microbenchmark (transport plan item 2c). Times one
+ * Lifecycle wrapper microbenchmark. Times one
  * operation-shaped effect through the lifecycle wrapper (`prepareTrace`,
  * the same `prepareSpan` mechanism `prepareStage` compiles to) against the
  * same effect without it, with warmed medians and operation counts. Run with

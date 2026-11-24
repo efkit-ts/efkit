@@ -176,7 +176,7 @@ function messaging(
 }
 
 /**
- * Event-count fixtures (plan item 2): N declared events in one mix behind the
+ * Event-count fixtures: N declared events in one mix behind the
  * same audited handler shape as the published workload. HTTP mixes literal
  * and parameterized router paths (router-side matching); ws/messaging mix
  * literal events and trie patterns; gRPC generates an N-method proto.

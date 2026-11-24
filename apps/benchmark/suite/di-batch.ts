@@ -1,7 +1,7 @@
 import type { Cell, DiBatch } from "./types.js";
 
 /**
- * DI-only batch targets (plan item 1.0): one operation creates a scope,
+ * DI-only batch targets: one operation creates a scope,
  * resolves N registered singletons plus M scoped providers through the real
  * container surface, and disposes the scope. No handlers' hooks and no
  * transport run in these cells; the published matrix stays unchanged.

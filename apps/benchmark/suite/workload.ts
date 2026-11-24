@@ -28,7 +28,7 @@ const decoder = new TextDecoder("utf-8", { fatal: true });
 
 /**
  * Topology per stack: Effex runs one admitted operation per record/frame
- * (flat, transport plan item 3); Nest's CLS genuinely nests a message scope
+ * (flat); Nest's CLS genuinely nests a message scope
  * inside its connection scope, which its own audit keeps asserting.
  */
 function nestedTopology(cell: Pick<Cell, "stack" | "transport">): boolean {
@@ -136,7 +136,7 @@ function prepare(cell: Cell) {
 export type Work = ReturnType<typeof prepare>;
 
 /**
- * DI-only work (plan item 1.0): one operation creates a scope, resolves the
+ * DI-only work: one operation creates a scope, resolves the
  * registered tokens through the stack's real container surface, and disposes
  * the scope. Singleton identity, scoped-instance isolation and disposal are
  * audited exactly like the published cells; no hooks and no reply exist.
