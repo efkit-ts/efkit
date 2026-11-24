@@ -165,6 +165,30 @@ request-scoped providers, so the M scoped tokens resolve on the Nest side only
 per token (`canAccessProvider` 5.0%, `resolveProvider` 5.4% self, ~16% Effect
 runtime from the per-resolve Effect chain). That per-token cost is 1a's target.
 
+**1a — DONE, SKIP (merged to main as `95b1356`, 2026-11-24).**
+Implemented the per-owner accessible-token index at commit, memoized
+per-owner context views (committed bindings only), and memoized per-container
+resolve effects (success `Effect.succeed` per token, view tokens excluded).
+All caches clear on every dynamic registration and on close, so permissions
+never serve stale results (regression test in
+[use-layer.test.ts](../../packages/core/test/use-layer.test.ts)).
+Measurement, same day, `BENCH_ROUNDS=7`, audits on:
+
+| Cell (di=N/M) |                  Base |                    1a |          Δ | ns/resolve |
+| ------------- | --------------------: | --------------------: | ---------: | ---------: |
+| Effex 128/0   | 44,270 ops/s, 35.9 µs | 66,469 ops/s, 23.9 µs | **+50.1%** |  176 → 118 |
+| Effex 128/32  | 43,993 ops/s, 36.3 µs | 67,320 ops/s, 23.7 µs | **+53.0%** |  178 → 116 |
+| Effex 0/32    | 489,991 ops/s, 3.4 µs | 492,274 ops/s, 3.4 µs |      +0.5% |          — |
+
+Nest control cells moved −1.0%…+2.5% (noise). Published matrix: no Effex
+cell beyond the ±10% noise band (worst −6.5% on WebSocket/Middleware; Nest
+control cells wobbled −2.6%…+1.6% in the same runs); `pnpm check`,
+`pnpm benchmark:verify` and the 716 workspace tests green, plus the new
+invalidation regression. Run artifacts:
+`results/experiments/REPORT-2026-11-24-di-1a.md` and
+`results/baseline/di-only-2026-11-24-1a.jsonl` (gitignored, local only).
+1b now builds on this merged state.
+
 Then evaluate the two architecture paths below. They answer the same question
 — where does the resolving-scope cost go — in opposite ways. Prefer 1a first
 (smaller diff, no architecture change); run 1b only if 1a misses its target or
