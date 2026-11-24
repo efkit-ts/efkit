@@ -8,6 +8,7 @@ import type { Sample } from "./sampling.js";
 import type { WorkerMessage } from "./worker.js";
 import type { Cell } from "./workload.js";
 import { connect } from "./client.js";
+import { diBatches } from "./di-batch.js";
 import { eventBatches } from "./event-batch.js";
 import { sampling } from "./sampling.js";
 import { report } from "./summary.js";
@@ -144,6 +145,17 @@ for (let round = 0; round < (verify ? 1 : sampling.rounds); round++) {
     }
     process.stdout.write(
       `${round + 1} ${cell.transport} / ${cell.profile} / ${cell.stack} / events=${cell.events?.count}/${cell.events?.mix}: ${sample ? `${Math.round(sample.opsPerSecond)} ops/s` : "verified"}\n`,
+    );
+  }
+  // DI-only batches (plan item 1.0): labeled cells, no transport.
+  for (let index = 0; index < diBatches.cells.length; index += 1) {
+    const cell = diBatches.cells[(index + round * 2) % diBatches.cells.length]!;
+    const sample = await runCell(cell, verify);
+    if (sample) {
+      results.push({ cell, sample });
+    }
+    process.stdout.write(
+      `${round + 1} ${cell.stack} / di=${cell.di?.singletons}/${cell.di?.scoped}: ${sample ? `${Math.round(sample.opsPerSecond)} ops/s` : "verified"}\n`,
     );
   }
 }

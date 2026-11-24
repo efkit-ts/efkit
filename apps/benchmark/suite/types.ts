@@ -3,12 +3,16 @@ export type Stack = "Effex/uWS" | "Nest/Fastify" | "Nest/Express";
 export type Profile = "Bare" | "Middleware" | "DI";
 export type EventMix = "map" | "pattern";
 export type EventBatch = { readonly count: number; readonly mix: EventMix };
+/** DI-only batch (plan item 1.0): N singleton + M scoped tokens resolved per operation. */
+export type DiBatch = { readonly singletons: number; readonly scoped: number };
 export type Cell = {
   stack: Stack;
   transport: Transport;
   profile: Profile;
   /** Event-count batch (plan item 2): N declared events in one mix. */
   readonly events?: EventBatch;
+  /** DI-only resolution batch (plan item 1.0): no handlers' hooks, no transport. */
+  readonly di?: DiBatch;
 };
 export type Stage = "guard" | "validate" | "result";
 export type Input = { value: string };

@@ -205,7 +205,7 @@ async function runVariant(
 ): Promise<Result> {
   const batch = { count, mix: "map" as const };
   const cell: Cell = { transport, profile: "Bare", stack: "Effex/uWS", events: batch };
-  const work: Work = workload.prepare(cell);
+  const work = workload.prepare(cell) as Work;
   const wired = await startEffex(cell, work);
   const events = Array.from({ length: count }, (_, index) =>
     eventBatches.names(batch, "WebSocket").key(index),

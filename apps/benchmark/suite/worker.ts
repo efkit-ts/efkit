@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer } from "node:net";
 import type { Sample } from "./sampling.js";
-import type { Cell } from "./workload.js";
+import type { Application, Cell, DiWork, Work } from "./workload.js";
 import { busyCpuMicros } from "./cpu.js";
 import { eventBatches } from "./event-batch.js";
 import { sampling } from "./sampling.js";
@@ -32,11 +32,14 @@ async function runWorker() {
   const send = (message: WorkerMessage) => process.send!(message);
   const work = workload.prepare(cell);
   const port = cell.transport === "gRPC" ? await unusedPort() : undefined;
-  const start =
-    cell.stack === "Effex/uWS"
+  const start: (cell: Cell, work: never, port?: number) => Promise<Application> = cell.di
+    ? cell.stack === "Effex/uWS"
+      ? (await import("./di-effex.js")).startEffexDI
+      : (await import("./di-nest.js")).startNestDI
+    : cell.stack === "Effex/uWS"
       ? (await import("./effex.js")).startEffex
       : (await import("./nest.js")).startNest;
-  const app = await start(cell, work, port);
+  const app = await start(cell, work as Work | DiWork as never, port);
   try {
     if (app.deliver) {
       const deliver = app.deliver;

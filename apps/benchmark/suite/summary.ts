@@ -58,18 +58,17 @@ function compareRates(rates: readonly number[]) {
 }
 
 export function report(results: readonly Result[]) {
-  const published = results.filter(({ cell }) => cell.events === undefined);
+  const labelled = results.filter(({ cell }) => cell.events === undefined && cell.di === undefined);
   const batches = results.filter(({ cell }) => cell.events !== undefined);
+  const diResults = results.filter(({ cell }) => cell.di !== undefined);
   const groups = workload.transports.flatMap((transport) =>
     workload.profiles.map((profile) => ({
       transport,
       profile,
-      summaries: workload.stacks.map((stack) =>
-        summarize(published, { transport, profile, stack }),
-      ),
+      summaries: workload.stacks.map((stack) => summarize(labelled, { transport, profile, stack })),
     })),
   );
-  assert.equal(published.length, groups.length * workload.stacks.length * sampling.rounds);
+  assert.equal(labelled.length, groups.length * workload.stacks.length * sampling.rounds);
   const batchRate = (transport: Transport, count: number, mix: EventMix, stack: Stack) => {
     const samples = batches
       .filter(
@@ -101,6 +100,36 @@ export function report(results: readonly Result[]) {
       return batchRow(transport as Transport, Number(count), mix as EventMix);
     })
     .filter((row): row is string => row !== undefined);
+  const sameDi = (left: Cell, right: Cell) =>
+    left.di?.singletons === right.di?.singletons &&
+    left.di?.scoped === right.di?.scoped &&
+    left.stack === right.stack;
+  const diRow = ({ cell }: Result) => {
+    const samples = diResults
+      .filter((result) => sameDi(result.cell, cell))
+      .map(({ sample }) => sample);
+    const rate = median(samples.map(({ opsPerSecond }) => opsPerSecond));
+    // Effex resolves its N singletons; Nest also resolves the M REQUEST-scoped
+    // providers, so ns/resolve divides by each stack's actual resolve count.
+    const resolves =
+      cell.stack === "Effex/uWS" ? cell.di!.singletons : cell.di!.singletons + cell.di!.scoped;
+    return [
+      `di=${cell.di!.singletons}/${cell.di!.scoped}`,
+      cell.stack,
+      whole.format(rate),
+      `${whole.format(Math.min(...samples.map(({ opsPerSecond }) => opsPerSecond)))}-${whole.format(Math.max(...samples.map(({ opsPerSecond }) => opsPerSecond)))}`,
+      median(samples.map(({ medianMs }) => medianMs)).toFixed(3),
+      median(samples.map(({ p99Ms }) => p99Ms)).toFixed(3),
+      median(samples.map(({ cpuPerOpMicros }) => cpuPerOpMicros)).toFixed(2),
+      resolves > 0 ? (1e9 / rate / resolves).toFixed(0) : "scope only",
+      samples.map(({ operations }) => whole.format(operations)).join(" / "),
+    ].join(" | ");
+  };
+  const diRows = diResults
+    .filter(
+      (result, index) => diResults.findIndex((other) => sameDi(other.cell, result.cell)) === index,
+    )
+    .map(diRow);
   return `# Effex vs. NestJS: transport dispatch benchmark
 
 Run on ${new Date().toISOString().slice(0, 10)} with Node ${process.version} on
@@ -165,5 +194,25 @@ the published matrix; misses are covered by the selector microbenchmark.
 | Transport | Count/Mix | Effex/uWS (ops/s) | Nest/Fastify (ops/s) | Nest/Express (ops/s) |
 | --- | --- | ---: | ---: | ---: |
 ${batchRows.map((row) => `| ${row} |`).join("\n")}
+
+## DI-only resolution batches
+
+Plan item 1.0: isolated container speed with no handlers' hooks and no
+transport. One operation creates a scope, resolves its tokens through the
+stack's real container surface, and disposes the scope; registration is
+startup-time and excluded. Effex drives a minimal compiled message lifecycle
+(the container has no bare scoped-resolve API) and resolves the N singletons
+through the handler's constructor-injected owner-scoped \`DIContainer\` view.
+Nest resolves the N singletons through \`ModuleRef.get\` and the M providers
+through \`ModuleRef.resolve(token, ContextIdFactory.create())\` in a real
+application context. Effex registers no request-scoped providers — that
+asymmetry is a recorded plan finding, so \`ns/resolve\` divides by N+M for Nest
+and by N for Effex (\`scope only\` when an Effex cell resolves nothing). Same
+audits (token identity, scoped isolation across overlapping operations,
+disposal before completion) and lanes as the matrix.
+
+| Mix | Stack | Median ops/s | Range ops/s | p50 ms | p99 ms | Server CPU µs/op | ns/resolve | Completed operations per round |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+${diRows.map((row) => `| ${row} |`).join("\n")}
 `;
 }

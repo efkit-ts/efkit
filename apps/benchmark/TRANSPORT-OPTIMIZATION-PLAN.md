@@ -123,7 +123,7 @@ resolution with **no handlers and no transport**, compared against NestJS's
 real DI. The published DI profile cannot show this: it wraps 128 lookups inside
 a full request pipeline.
 
-**1.0. DI-only benchmark cells (build first, directly on main).**
+**1.0. DI-only benchmark cells — DONE (2026-11-24)**
 
 - New labelled cell family in `apps/benchmark` (like `events=N/mix` cells;
   keep the published matrix unchanged until the family is stable). One
@@ -145,6 +145,25 @@ a full request pipeline.
   record self-time shares.
 - Done when: baseline numbers and profile shares are recorded in `results/`
   and this plan, for both stacks, `BENCH_ROUNDS=7`.
+
+**Outcome** ([results/DI-ONLY-BASELINE.md](./results/DI-ONLY-BASELINE.md),
+per-round data and `.cpuprofile`s in `results/baseline/`): the labelled
+`di=N/M` family ships (`suite/di-batch.ts`, `BENCH_DI_MIXES`, default
+`128/0,0/32,128/32`), audits on, `BENCH_ROUNDS=7`. 7-round baseline:
+
+| Mix    | Effex/uWS             | Nest/Fastify          | Effex ns/resolve | Nest ns/resolve |
+| ------ | --------------------- | --------------------- | ---------------: | --------------: |
+| 128/0  | 44,270 ops/s, 35.9 µs | 210,874 ops/s, 7.4 µs |              176 |              37 |
+| 0/32   | 489,991 ops/s, 3.4 µs | 27,740 ops/s, 72.6 µs |                — |           1,127 |
+| 128/32 | 43,993 ops/s, 36.3 µs | 24,095 ops/s, 80.9 µs |              178 |             259 |
+
+Findings recorded: a bare scoped resolve is **not** expressible in Effex
+without a lifecycle — the cells drive a minimal compiled `MessageLifecycle`
+dispatch through the real `DIContainer` view; Effex registers no
+request-scoped providers, so the M scoped tokens resolve on the Nest side only
+(the report keeps the asymmetry visible); the Effex hot path pays scope math
+per token (`canAccessProvider` 5.0%, `resolveProvider` 5.4% self, ~16% Effect
+runtime from the per-resolve Effect chain). That per-token cost is 1a's target.
 
 Then evaluate the two architecture paths below. They answer the same question
 — where does the resolving-scope cost go — in opposite ways. Prefer 1a first

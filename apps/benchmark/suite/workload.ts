@@ -13,6 +13,7 @@ const frame = JSON.stringify({ event, data: input });
 export type {
   Application,
   Cell,
+  DiBatch,
   EventBatch,
   EventMix,
   Input,
@@ -134,9 +135,72 @@ function prepare(cell: Cell) {
 
 export type Work = ReturnType<typeof prepare>;
 
+/**
+ * DI-only work (plan item 1.0): one operation creates a scope, resolves the
+ * registered tokens through the stack's real container surface, and disposes
+ * the scope. Singleton identity, scoped-instance isolation and disposal are
+ * audited exactly like the published cells; no hooks and no reply exist.
+ */
+function prepareDI(cell: Cell) {
+  const di = cell.di!;
+  const providers = Array.from({ length: di.singletons }, (_, id) => ({
+    token: Symbol(`benchmark:di:${id}`),
+    value: Object.freeze({ id }),
+  }));
+  const scopedTokens = Array.from({ length: di.scoped }, (_, id) =>
+    Symbol(`benchmark:di:scoped:${id}`),
+  );
+  const byOperation = new Map<string, Map<symbol, unknown>>();
+  const owners = new Map<unknown, string>();
+  const runs: number[] = [];
+  let verifying = true;
+  const contextAudit = operationAudit(false);
+  return {
+    providers,
+    scopedTokens,
+    contextAudit,
+    /** Audit assertions (and audit-only resolutions) run before measurement. */
+    get verifying() {
+      return verifying;
+    },
+    /** Singleton identity per resolution; assertions run before measurement only. */
+    check(service: unknown, value: unknown) {
+      if (verifying) {
+        assert.equal(service, value, "Container resolved the wrong singleton");
+      }
+    },
+    /** Scoped instances: never shared across the audited overlapping operations. */
+    scoped(id: string, token: symbol, instance: unknown) {
+      if (!contextAudit.active) {
+        return;
+      }
+      const mine = byOperation.get(id) ?? new Map<symbol, unknown>();
+      const previous = mine.get(token);
+      assert(
+        previous === undefined || previous === instance,
+        "Scoped instance changed within its operation",
+      );
+      mine.set(token, instance);
+      byOperation.set(id, mine);
+      const owner = owners.get(instance);
+      assert(owner === undefined || owner === id, "Scoped instance leaked across operations");
+      owners.set(instance, id);
+    },
+    count() {
+      runs.push(1);
+    },
+    finishAudit() {
+      assert.deepEqual(runs, [1], "Exactly one audited resolution pass must run");
+      verifying = false;
+    },
+  };
+}
+
+export type DiWork = ReturnType<typeof prepareDI>;
+
 export const workload = {
   ...dimensions,
-  prepare,
+  prepare: (cell: Cell): Work | DiWork => (cell.di ? prepareDI(cell) : prepare(cell)),
   event,
   host: "127.0.0.1",
   path,
