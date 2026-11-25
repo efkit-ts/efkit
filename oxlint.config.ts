@@ -6,7 +6,7 @@ import { defineConfig } from "oxlint";
 
 export default defineConfig({
   extends: [base],
-  ignorePatterns: ["**/dist/**", ".vscode/**"],
+  ignorePatterns: ["**/dist/**", ".vscode/**", ".agents/**"],
   env: { node: true },
   overrides: [
     { files: ["packages/*/src/**/*.ts"], rules: packages.rules },
