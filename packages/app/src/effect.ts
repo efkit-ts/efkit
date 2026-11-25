@@ -3,7 +3,12 @@ export { createProgram } from "./bootstrap/create-program.js";
 export { createModuleApplication } from "./bootstrap/create-module-application.js";
 export { ApplicationConfig } from "./services/application-config.js";
 export type { ApplicationSettings } from "./types/application-config.js";
-export { ConfigService, ModuleContext, LoggingService } from "@effex/core";
-export { SettingsService, ModuleInfo } from "@effex/core";
+export {
+  ConfigService,
+  ModuleContext,
+  LoggingService,
+  SettingsService,
+  ModuleInfo,
+} from "@effex/core";
 export { applicationLayer } from "./bootstrap/application-layer.js";
 export { Application } from "./services/application.js";

@@ -1,5 +1,4 @@
-import type { ModuleClass, ModuleGraph } from "@effex/core/contracts";
-import type { MetadataReader } from "@effex/core/contracts";
+import type { MetadataReader, ModuleClass, ModuleGraph } from "@effex/core/contracts";
 import type { ErrorMatch } from "../decorators/on-error.js";
 import type { ErrorRouteDefinition, EventModuleOptions, HandlerClass } from "../types/events.js";
 import { eventMetadata } from "../metadata/metadata-keys.js";
@@ -21,6 +20,29 @@ function definition(
     fallback: declared?.fallback ?? true,
     order: reader.get(eventMetadata.order, handler) ?? {},
   };
+}
+
+function registerRoutes(
+  graph: ModuleGraph,
+  entries: readonly HandlerClass[],
+  owner: ModuleClass,
+  routes: Map<HandlerClass, ErrorRouteDefinition>,
+  owners: Map<HandlerClass, ModuleClass>,
+  normal: Map<HandlerClass, ModuleClass>,
+  defaultErrorHandler: HandlerClass | undefined,
+): void {
+  for (const handler of entries) {
+    if (typeof handler !== "function" || graph.modules.includes(handler) || normal.has(handler)) {
+      throw new TypeError(
+        "An error handler must be a handler class separate from ordinary events and modules",
+      );
+    }
+    if (owners.has(handler) && owners.get(handler) !== owner) {
+      throw new Error(`${handler.name} is registered as an error handler by multiple modules`);
+    }
+    owners.set(handler, owner);
+    routes.set(handler, definition(handler, defaultErrorHandler === handler, graph.metadata));
+  }
 }
 
 export function errorRoutes(
@@ -54,21 +76,7 @@ export function errorRoutes(
       continue;
     }
     const routes = result.get(owner) ?? new Map<HandlerClass, ErrorRouteDefinition>();
-    for (const handler of entries) {
-      if (typeof handler !== "function" || graph.modules.includes(handler) || normal.has(handler)) {
-        throw new TypeError(
-          "An error handler must be a handler class separate from ordinary events and modules",
-        );
-      }
-      if (owners.has(handler) && owners.get(handler) !== owner) {
-        throw new Error(`${handler.name} is registered as an error handler by multiple modules`);
-      }
-      owners.set(handler, owner);
-      routes.set(
-        handler,
-        definition(handler, option.defaultErrorHandler === handler, graph.metadata),
-      );
-    }
+    registerRoutes(graph, entries, owner, routes, owners, normal, option.defaultErrorHandler);
     if ([...routes.values()].filter((route) => route.fallback).length > 1) {
       throw new Error(`Multiple default error handlers for ${owner.name}`);
     }

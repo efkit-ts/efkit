@@ -1,4 +1,4 @@
-import type { Scope } from "effect";
+import type { Cause, Scope } from "effect";
 import type { HttpMiddleware } from "effect/http";
 import type { HttpRequest, HttpResponse, us_socket_context_t } from "uWebSockets.js";
 import { Context, Effect, ErrorReporter, Exit, Fiber } from "effect";
@@ -9,6 +9,12 @@ import type { ResponseErrorHandler } from "./recover-response.js";
 import { Exchange } from "./exchange.js";
 import { recoverResponse } from "./recover-response.js";
 import { writeResponse } from "./write-response.js";
+
+function reportRemaining(remaining: Cause.Cause<unknown>): Effect.Effect<void> {
+  return remaining.reasons.length === 0
+    ? Effect.void
+    : Effect.catchCause(ErrorReporter.report(remaining), () => Effect.void);
+}
 
 export function makeHandler(
   httpEffect: Effect.Effect<
@@ -106,11 +112,7 @@ export function makeHandler(
                   Effect.all(
                     [
                       Effect.asVoid(write(exchange.request, response)),
-                      Effect.asVoid(
-                        remaining.reasons.length === 0
-                          ? Effect.void
-                          : Effect.catchCause(ErrorReporter.report(remaining), () => Effect.void),
-                      ),
+                      Effect.asVoid(reportRemaining(remaining)),
                     ],
                     { discard: true },
                   ),

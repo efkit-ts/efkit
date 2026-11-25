@@ -23,7 +23,7 @@ const decoder = new TextDecoder();
 const formDecoder = new TextDecoder("utf-8", { ignoreBOM: true });
 
 function source(snapshot: Snapshot, body: RequestBody): HttpClientRequest.HttpClientRequest {
-  return (snapshot.source ??= HttpClientRequest.makeWith(
+  snapshot.source ??= HttpClientRequest.makeWith(
     snapshot.method,
     snapshot.url,
     UrlParams.empty,
@@ -35,7 +35,8 @@ function source(snapshot: Snapshot, body: RequestBody): HttpClientRequest.HttpCl
         onError: (cause) => cause,
       }),
     ),
-  ));
+  );
+  return snapshot.source;
 }
 
 export class ServerRequest extends Inspectable.Class implements Request {
@@ -109,7 +110,8 @@ export class ServerRequest extends Inspectable.Class implements Request {
   }
 
   get cookies() {
-    return (this.#cookies ??= Cookies.parseHeader(this.headers.cookie ?? ""));
+    this.#cookies ??= Cookies.parseHeader(this.headers.cookie ?? "");
+    return this.#cookies;
   }
 
   get upgrade() {
@@ -155,13 +157,14 @@ export class ServerRequest extends Inspectable.Class implements Request {
 
   // Effect owns streaming and multipart decoding (including per-view persisted-file caching).
   get #streaming() {
-    return (this.#streamView ??= HttpServerRequest.fromClientRequest(this.source).modify({
+    this.#streamView ??= HttpServerRequest.fromClientRequest(this.source).modify({
       url: this.url,
       headers: this.headers,
       remoteAddress: this.remoteAddress,
       peerAddress: this.peerAddress,
       protocol: this.protocol,
-    }));
+    });
+    return this.#streamView;
   }
 
   get stream() {

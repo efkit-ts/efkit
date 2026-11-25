@@ -18,6 +18,7 @@ export class LifecycleStore {
   }
 
   set<T>(token: Token<T>, value: NoInfer<T>): void {
-    (this.#values ??= new Map()).set(token, value);
+    this.#values ??= new Map();
+    this.#values.set(token, value);
   }
 }

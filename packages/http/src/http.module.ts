@@ -42,6 +42,83 @@ import { registerHandlers } from "./routing/register-handlers.js";
 import { registeredRoutes } from "./routing/registered-routes.js";
 import { RequestErrors } from "./routing/request-errors.js";
 
+type OwnedEndpoint = HttpEndpoint & { readonly owner: ModuleClass };
+
+function routeKeyOf(method: string, path: string): string {
+  return `${method} ${path === "*" ? "/*" : path}`;
+}
+
+function assertNoHandlerPayloadMiddleware(graph: ModuleGraph): void {
+  for (const module of graph.modules) {
+    if (
+      EventModule.getMiddleware(module, graph.metadata).some(
+        (entry) => entry.middleware === HttpPayloadMiddleware,
+      )
+    ) {
+      throw new Error("HTTP payload middleware must be attached to a handler");
+    }
+  }
+}
+
+function collectPayloads(
+  graph: ModuleGraph,
+  routed: ReadonlySet<Class>,
+): Map<Class, HttpPayloadOptions> {
+  const payloads = new Map<Class, HttpPayloadOptions>();
+  for (const handler of EventModule.getHandlers(graph)) {
+    const payload = HttpModule.getPayload(handler, graph.metadata);
+    if (!payload) {
+      continue;
+    }
+    if (!routed.has(handler)) {
+      throw new Error(`${handler.name} declares an HTTP payload without an HTTP route`);
+    }
+    payloads.set(handler, payload);
+  }
+  return payloads;
+}
+
+function isValidEndpoint(endpoint: OwnedEndpoint): boolean {
+  return (
+    Boolean(endpoint) &&
+    HttpMethod.isHttpMethod(endpoint.method) &&
+    typeof endpoint.path === "string" &&
+    (endpoint.path === "*" || endpoint.path.startsWith("/")) &&
+    (endpoint.errorBoundary === undefined || endpoint.errorBoundary === "endpoint") &&
+    typeof endpoint.dispatch === "function"
+  );
+}
+
+function validateEndpoints(endpoints: readonly OwnedEndpoint[], paths: Set<string>): void {
+  for (const endpoint of endpoints) {
+    if (!isValidEndpoint(endpoint)) {
+      throw new TypeError("Invalid HTTP endpoint");
+    }
+    const key = routeKeyOf(endpoint.method, endpoint.path);
+    if (paths.has(key)) {
+      throw new Error(`Multiple HTTP handlers for ${key}`);
+    }
+    paths.add(key);
+  }
+}
+
+function dispatchEndpoint(
+  endpoint: OwnedEndpoint,
+  request: HttpServerRequest.HttpServerRequest,
+  bus: EventBus,
+) {
+  return Effect.suspend(() => endpoint.dispatch(request, bus, endpoint.owner));
+}
+
+function runNativeRoute(
+  route: HttpNativeRoute,
+  request: Parameters<(typeof route)["run"]>[0],
+  params: Parameters<(typeof route)["run"]>[1],
+  searchParams: Parameters<(typeof route)["run"]>[2],
+) {
+  return Effect.suspend(() => route.run(request, params, searchParams));
+}
+
 const HttpPlan = createToken<{
   readonly routes: readonly RegisteredHttpRoute[];
   readonly endpoints: readonly (HttpEndpoint & { readonly owner: ModuleClass })[];
@@ -84,26 +161,9 @@ export class HttpModule implements ModuleLifecycle {
       throw new Error("Register HttpModule with manual routes at most once");
     }
     const routes = registeredRoutes(graph, HttpModule);
-    for (const module of graph.modules) {
-      if (
-        EventModule.getMiddleware(module, graph.metadata).some(
-          (entry) => entry.middleware === HttpPayloadMiddleware,
-        )
-      ) {
-        throw new Error("HTTP payload middleware must be attached to a handler");
-      }
-    }
+    assertNoHandlerPayloadMiddleware(graph);
     const routed = new Set(routes.map((route) => route.handler));
-    const payloads = new Map<Class, HttpPayloadOptions>();
-    for (const handler of EventModule.getHandlers(graph)) {
-      const payload = HttpModule.getPayload(handler, graph.metadata);
-      if (payload) {
-        if (!routed.has(handler)) {
-          throw new Error(`${handler.name} declares an HTTP payload without an HTTP route`);
-        }
-        payloads.set(handler, payload);
-      }
-    }
+    const payloads = collectPayloads(graph, routed);
     const registrar = registrars[0];
     // Plumbing handlers are class-keyed: the handler class itself is the
     // request envelope's event key (no public declaration, no symbol seam).
@@ -130,25 +190,8 @@ export class HttpModule implements ModuleLifecycle {
       }
       return option.endpoints.map((endpoint) => ({ ...endpoint, owner: ownerOf(option) }));
     });
-    const routeKey = (method: string, path: string) => `${method} ${path === "*" ? "/*" : path}`;
-    const paths = new Set(routes.map((route) => routeKey(route.method, route.path)));
-    for (const endpoint of endpoints) {
-      if (
-        !endpoint ||
-        !HttpMethod.isHttpMethod(endpoint.method) ||
-        typeof endpoint.path !== "string" ||
-        (endpoint.path !== "*" && !endpoint.path.startsWith("/")) ||
-        (endpoint.errorBoundary !== undefined && endpoint.errorBoundary !== "endpoint") ||
-        typeof endpoint.dispatch !== "function"
-      ) {
-        throw new TypeError("Invalid HTTP endpoint");
-      }
-      const key = routeKey(endpoint.method, endpoint.path);
-      if (paths.has(key)) {
-        throw new Error(`Multiple HTTP handlers for ${key}`);
-      }
-      paths.add(key);
-    }
+    const paths = new Set(routes.map((route) => routeKeyOf(route.method, route.path)));
+    validateEndpoints(endpoints, paths);
     return {
       ownedProviders: parserPlan.ownedProviders,
       grants: parserPlan.grants,
@@ -228,10 +271,7 @@ export class HttpModule implements ModuleLifecycle {
             endpoints.map((endpoint) =>
               HttpRouter.route(endpoint.method, endpoint.path, (request) => {
                 errors?.match(request, endpoint.errorBoundary ?? endpoint.owner);
-                return requestPolicy.run(
-                  Effect.suspend(() => endpoint.dispatch(request, bus, endpoint.owner)),
-                  request,
-                );
+                return requestPolicy.run(dispatchEndpoint(endpoint, request, bus), request);
               }),
             ),
           );
@@ -267,12 +307,12 @@ export class HttpModule implements ModuleLifecycle {
           // Endpoints (WebSocket upgrades and friends) keep their request
           // envelope: they are host-lifetime handlers the Request event owns.
           const wrap = (routeApp: typeof app) => {
-            const limited =
-              limiter === undefined
-                ? features.cors
-                  ? HttpMiddleware.cors(features.cors)(routeApp)
-                  : routeApp
-                : rateLimit(routeApp, limiter, features.rateLimit!, features.cors);
+            let limited = routeApp;
+            if (limiter !== undefined) {
+              limited = rateLimit(routeApp, limiter, features.rateLimit!, features.cors);
+            } else if (features.cors) {
+              limited = HttpMiddleware.cors(features.cors)(routeApp);
+            }
             const ready = Effect.andThen(readiness.ready, limited);
             return errors ? errors.handle(ready) : ready;
           };
@@ -283,7 +323,7 @@ export class HttpModule implements ModuleLifecycle {
                 request: Parameters<(typeof route)["run"]>[0],
                 params: Parameters<(typeof route)["run"]>[1],
                 searchParams: Parameters<(typeof route)["run"]>[2],
-              ) => wrap(Effect.suspend(() => route.run(request, params, searchParams))),
+              ) => wrap(runNativeRoute(route, request, params, searchParams)),
             })),
             ...endpoints.map((endpoint) => ({
               method: endpoint.method,
@@ -291,12 +331,7 @@ export class HttpModule implements ModuleLifecycle {
               paramNames: [],
               run: (request: HttpServerRequest.HttpServerRequest) => {
                 errors?.match(request, endpoint.errorBoundary ?? endpoint.owner);
-                return wrap(
-                  requestPolicy.run(
-                    Effect.suspend(() => endpoint.dispatch(request, bus, endpoint.owner)),
-                    request,
-                  ),
-                );
+                return wrap(requestPolicy.run(dispatchEndpoint(endpoint, request, bus), request));
               },
             })),
           ];

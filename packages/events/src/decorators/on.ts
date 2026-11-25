@@ -15,9 +15,7 @@ const namespacePattern = /^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z_][A-Za-z0-9_-]*)*$/;
  * gRPC `${package}:${service}.${rpc}`, errors `error:{code}` with name
  * fallback). Patterns live only in the event part, never the namespace.
  */
-export type EventDeclaration = string;
-
-export function On(event: EventDeclaration, options: EventOrder = {}) {
+export function On(event: string, options: EventOrder = {}) {
   const order = registrationOrder(options);
   if (typeof event !== "string" || event === "") {
     throw new TypeError("@On expects a non-empty event name string");

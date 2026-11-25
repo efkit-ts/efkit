@@ -11,12 +11,11 @@ export function UseLogger(
     | LoggerOptions<unknown, unknown>["logger"]
     | Layer.Layer<never, unknown, unknown>,
 ) {
-  return UseModule(
-    LoggerModule,
-    isLayer(options)
-      ? { layer: options }
-      : Logger.isLogger(options) || Effect.isEffect(options)
-        ? { logger: options }
-        : options,
-  );
+  if (isLayer(options)) {
+    return UseModule(LoggerModule, { layer: options });
+  }
+  if (Logger.isLogger(options) || Effect.isEffect(options)) {
+    return UseModule(LoggerModule, { logger: options });
+  }
+  return UseModule(LoggerModule, options);
 }

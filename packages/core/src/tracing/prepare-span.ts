@@ -1,7 +1,43 @@
+import type { Fiber } from "effect";
 import { Clock, Context, Effect, Exit, References, Tracer } from "effect";
 import { observesEmptyStages } from "../runtime/observes-empty-stages.js";
 
 const noStack = () => undefined;
+
+function spanTraced<A, E, R, P>(
+  effect: Effect.Effect<A, E, R>,
+  span: Tracer.Span,
+  fiber: Fiber.Fiber<unknown, unknown>,
+  overlay: (context: Context.Context<Exclude<R, P>>) => Context.Context<R>,
+  restore: <A2, E2, R2>(effect: Effect.Effect<A2, E2, R2>) => Effect.Effect<A2, E2, R2>,
+): Effect.Effect<A, E, Exclude<R, P>> {
+  const clock = fiber.getRef(Clock.Clock);
+  const timing = fiber.getRef(References.TracerTimingEnabled);
+  const frame: References.StackFrame = {
+    name: span.name,
+    stack: noStack,
+    parent: fiber.cache.stackFrame,
+  };
+  const traced = Effect.updateContext(
+    effect,
+    (inherited: Context.Context<Exclude<R, P>>) =>
+      Context.add(
+        Context.add(overlay(inherited), Tracer.ParentSpan, span),
+        References.CurrentStackFrame,
+        frame,
+      ) as Context.Context<R>,
+  );
+  return Effect.matchCauseEffect(restore(traced), {
+    onSuccess: (value) => {
+      span.end(timing ? clock.currentTimeNanosUnsafe() : 0n, Exit.void);
+      return Effect.succeed(value);
+    },
+    onFailure: (cause) => {
+      span.end(timing ? clock.currentTimeNanosUnsafe() : 0n, Exit.fail("Effex operation failed"));
+      return Effect.failCause(cause);
+    },
+  });
+}
 
 export function prepareSpan<State, P = never>(
   name: string,
@@ -35,37 +71,15 @@ export function prepareSpan<State, P = never>(
         ) as Effect.Effect<A, E, Exclude<R, P>>;
       }
       return Effect.uninterruptibleMask((restore) =>
-        Effect.flatMap(makeSpan, (span) => {
-          const clock = fiber.getRef(Clock.Clock);
-          const timing = fiber.getRef(References.TracerTimingEnabled);
-          const frame: References.StackFrame = {
-            name: span.name,
-            stack: noStack,
-            parent: fiber.cache.stackFrame,
-          };
-          const traced = Effect.updateContext(
+        Effect.flatMap(makeSpan, (span) =>
+          spanTraced(
             effect,
-            (inherited: Context.Context<Exclude<R, P>>) =>
-              Context.add(
-                Context.add(overlay(inherited), Tracer.ParentSpan, span),
-                References.CurrentStackFrame,
-                frame,
-              ) as Context.Context<R>,
-          );
-          return Effect.matchCauseEffect(restore(traced), {
-            onSuccess: (value) => {
-              span.end(timing ? clock.currentTimeNanosUnsafe() : 0n, Exit.void);
-              return Effect.succeed(value);
-            },
-            onFailure: (cause) => {
-              span.end(
-                timing ? clock.currentTimeNanosUnsafe() : 0n,
-                Exit.fail("Effex operation failed"),
-              );
-              return Effect.failCause(cause);
-            },
-          });
-        }),
+            span,
+            fiber,
+            overlay as (context: Context.Context<Exclude<R, P>>) => Context.Context<R>,
+            restore,
+          ),
+        ),
       );
     });
 }

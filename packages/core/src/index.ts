@@ -8,16 +8,16 @@ export type { InvocationResult } from "./types/invocation.js";
 export { DIContainer } from "./contracts/abstracts/di-container.js";
 export { MetadataRegistry } from "./services/metadata-registry.js";
 export { documentation } from "./metadata/documentation.js";
-export { createModuleRuntime } from "./runtime/create-module-runtime.js";
-export { createModuleRuntime as createModuleCoordinator } from "./runtime/create-module-runtime.js";
+export {
+  createModuleRuntime,
+  createModuleRuntime as createModuleCoordinator,
+} from "./runtime/create-module-runtime.js";
 export { moduleLayer } from "./runtime/module-layer.js";
 export { runLifecycle } from "./runtime/run-lifecycle.js";
 export { CurrentLifecycle } from "./services/current-lifecycle.js";
 export { ApplicationConfig } from "./services/application-config.js";
-export { ConfigService } from "./services/config-service.js";
-export { ConfigService as SettingsService } from "./services/config-service.js";
-export { ModuleContext } from "./services/module-context.js";
-export { ModuleContext as ModuleInfo } from "./services/module-context.js";
+export { ConfigService, ConfigService as SettingsService } from "./services/config-service.js";
+export { ModuleContext, ModuleContext as ModuleInfo } from "./services/module-context.js";
 export { LoggingService } from "./services/logging-service.js";
 export type { ApplicationSettings } from "./types/configuration.js";
 export type { LifecycleInfo } from "./services/current-lifecycle.js";
@@ -64,6 +64,8 @@ export type {
   Token,
   ValueProvider,
 } from "./types/core.js";
-export type { LifecycleStore } from "./services/lifecycle-store.js";
-export type { LifecycleStore as LifecycleState } from "./services/lifecycle-store.js";
+export type {
+  LifecycleStore,
+  LifecycleStore as LifecycleState,
+} from "./services/lifecycle-store.js";
 export { Module } from "./decorators/module.js";

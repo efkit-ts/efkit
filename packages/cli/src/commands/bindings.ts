@@ -6,6 +6,28 @@ import type { CommandBinding } from "../types/binding.js";
 import type { UseCliOptions } from "../types/command.js";
 import { declarations } from "../metadata/declarations.js";
 
+function commandBinding(
+  graph: ModuleGraph,
+  handler: HandlerClass,
+  owner: ModuleClass,
+  owners: ReadonlyMap<HandlerClass, ModuleClass>,
+): CommandBinding {
+  const declared = EventModule.getEvent(handler, graph.metadata);
+  const identity = declared === undefined ? undefined : eventName(declared);
+  const name = identity?.startsWith("cmd:") ? identity.slice(4) : undefined;
+  if (declared === undefined || name === undefined || owners.get(handler) !== owner) {
+    throw new Error(`${handler.name} must be a registered CLI handler with @Command`);
+  }
+  const flags = graph.metadata.get(declarations.payload, handler) ?? {};
+  const doc = graph.metadata.get(documentation.operation, handler)?.summary;
+  return {
+    model: { command: name, ...(doc !== undefined && { doc }) },
+    event: declared as symbol,
+    owner,
+    flags,
+  };
+}
+
 export function commandBindings(
   graph: ModuleGraph,
   cliModule: ModuleClass,
@@ -21,24 +43,12 @@ export function commandBindings(
       throw new TypeError("CLI handlers must be an array");
     }
     for (const handler of options.handlers as readonly HandlerClass[]) {
-      const declared = EventModule.getEvent(handler, graph.metadata);
-      const identity = declared === undefined ? undefined : eventName(declared);
-      const name =
-        identity !== undefined && identity.startsWith("cmd:") ? identity.slice(4) : undefined;
-      if (declared === undefined || name === undefined || owners.get(handler) !== use.owner) {
-        throw new Error(`${handler.name} must be a registered CLI handler with @Command`);
-      }
+      const binding = commandBinding(graph, handler, use.owner, owners);
+      const name = binding.model.command;
       if (bindings.has(name)) {
         throw new Error(`Multiple CLI handlers for ${name}`);
       }
-      const flags = graph.metadata.get(declarations.payload, handler) ?? {};
-      const doc = graph.metadata.get(documentation.operation, handler)?.summary;
-      bindings.set(name, {
-        model: { command: name, ...(doc !== undefined && { doc }) },
-        event: declared as symbol,
-        owner: use.owner,
-        flags,
-      });
+      bindings.set(name, binding);
     }
   }
   return [...bindings.values()];

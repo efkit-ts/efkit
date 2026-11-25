@@ -39,6 +39,16 @@ function addDeclaration(declarations: Declarations, declaration: Declaration) {
   }
 }
 
+function replaceEntries(
+  entries: readonly Declaration[] | undefined,
+  index: number,
+  replace: (index: number, declaration: Declaration) => void,
+): void {
+  for (const declaration of entries ?? []) {
+    replace(index, declaration);
+  }
+}
+
 function forMatches(
   declarations: Declarations | undefined,
   slots: Slots,
@@ -51,32 +61,42 @@ function forMatches(
     for (const [id, entries] of declarations) {
       const index = slots.get(id);
       if (index !== undefined) {
-        for (const declaration of entries) {
-          replace(index, declaration);
-        }
+        replaceEntries(entries, index, replace);
       }
     }
   } else {
     for (const [id, index] of slots) {
-      for (const declaration of declarations.get(id) ?? []) {
-        replace(index, declaration);
-      }
+      replaceEntries(declarations.get(id), index, replace);
     }
   }
 }
 
-export function middlewareReplacements(
+function assertUniqueScopes(handler: HandlerClass, owner: ModuleClass, groups: Groups): void {
+  const globals = new Set(groups[0].map(({ middleware }) => middleware));
+  const locals = new Set(groups[1].map(({ middleware }) => middleware));
+  if (globals.size !== groups[0].length || locals.size !== groups[1].length) {
+    throw new Error(
+      `Middleware is registered more than once in the same scope for ${handler.name}`,
+    );
+  }
+  for (const item of locals) {
+    if (globals.has(item)) {
+      throw new Error(`${item.name} is registered globally and on ${owner.name}`);
+    }
+  }
+  for (const { middleware } of groups[2]) {
+    if (globals.has(middleware) || locals.has(middleware)) {
+      throw new Error(`${middleware.name} is registered in multiple scopes for ${handler.name}`);
+    }
+  }
+}
+
+function addModuleDeclarations(
   graph: ModuleGraph,
-  handlers: ReadonlyMap<HandlerClass, ModuleClass>,
-) {
-  const global: Declarations = new Map();
-  const local = new Map<ModuleClass, Declarations>();
-  const attached = new Map<HandlerClass, Declarations>();
-  const all: Declaration[] = [];
-  const used = new Set<Declaration>();
-  const originals = new WeakMap<MiddlewareRegistration, MiddlewareRegistration>();
-  let globalSlots: Slots | undefined;
-  const moduleSlots = new Map<ModuleClass, Slots>();
+  global: Declarations,
+  local: Map<ModuleClass, Declarations>,
+  all: Declaration[],
+): void {
   for (const owner of graph.modules) {
     for (const registration of graph.metadata.get(eventMetadata.attached, owner) ?? []) {
       if (!registration.replace) {
@@ -93,6 +113,14 @@ export function middlewareReplacements(
       }
     }
   }
+}
+
+function addHandlerDeclarations(
+  handlers: ReadonlyMap<HandlerClass, ModuleClass>,
+  graph: ModuleGraph,
+  attached: Map<HandlerClass, Declarations>,
+  all: Declaration[],
+): void {
   for (const [handler, owner] of handlers) {
     for (const registration of graph.metadata.get(eventMetadata.attached, handler) ?? []) {
       if (!registration.replace) {
@@ -108,6 +136,22 @@ export function middlewareReplacements(
       attached.set(handler, entries);
     }
   }
+}
+
+export function middlewareReplacements(
+  graph: ModuleGraph,
+  handlers: ReadonlyMap<HandlerClass, ModuleClass>,
+) {
+  const global: Declarations = new Map();
+  const local = new Map<ModuleClass, Declarations>();
+  const attached = new Map<HandlerClass, Declarations>();
+  const all: Declaration[] = [];
+  const used = new Set<Declaration>();
+  const originals = new WeakMap<MiddlewareRegistration, MiddlewareRegistration>();
+  let globalSlots: Slots | undefined;
+  const moduleSlots = new Map<ModuleClass, Slots>();
+  addModuleDeclarations(graph, global, local, all);
+  addHandlerDeclarations(handlers, graph, attached, all);
   return {
     hasReplacements: all.length > 0,
     resolve(
@@ -134,7 +178,12 @@ export function middlewareReplacements(
               `Conflicting middleware replacements for "${original.id}" on ${handler.name}`,
             );
           }
-          const { replace: _replace, scope: _scope, ...replacement } = declaration.registration;
+          const source = declaration.registration;
+          const replacement: Omit<MiddlewareRegistration, "replace" | "scope"> = {
+            middleware: source.middleware,
+            ...("id" in source ? { id: source.id } : {}),
+            ...("parameters" in source ? { parameters: source.parameters } : {}),
+          };
           const resolved = { ...replacement, scope: original.scope };
           entries[index] = resolved;
           owners.set(resolved, declaration.owner);
@@ -149,25 +198,7 @@ export function middlewareReplacements(
       if (!modified) {
         return groups;
       }
-      const globals = new Set(groups[0].map(({ middleware }) => middleware));
-      const locals = new Set(groups[1].map(({ middleware }) => middleware));
-      if (globals.size !== groups[0].length || locals.size !== groups[1].length) {
-        throw new Error(
-          `Middleware is registered more than once in the same scope for ${handler.name}`,
-        );
-      }
-      for (const item of locals) {
-        if (globals.has(item)) {
-          throw new Error(`${item.name} is registered globally and on ${owner.name}`);
-        }
-      }
-      for (const { middleware } of groups[2]) {
-        if (globals.has(middleware) || locals.has(middleware)) {
-          throw new Error(
-            `${middleware.name} is registered in multiple scopes for ${handler.name}`,
-          );
-        }
-      }
+      assertUniqueScopes(handler, owner, groups);
       return groups;
     },
     original(registration: MiddlewareRegistration): MiddlewareRegistration | undefined {

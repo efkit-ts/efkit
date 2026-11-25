@@ -7,6 +7,16 @@ const completed = Effect.logDebug("Lifecycle completed");
 const interrupted = Effect.logDebug("Lifecycle interrupted");
 const failed = Effect.logDebug("Lifecycle failed");
 
+function exitDebugLog<A, E>(exit: Exit.Exit<A, E>): Effect.Effect<void> {
+  if (Exit.isSuccess(exit)) {
+    return completed;
+  }
+  if (Cause.hasInterruptsOnly(exit.cause)) {
+    return interrupted;
+  }
+  return failed;
+}
+
 export function prepareStage(
   name: string,
   stage: string,
@@ -32,16 +42,7 @@ export function prepareStage(
       Effect.withFiber((fiber) =>
         LogLevel.isGreaterThan(fiber.cache.minimumLogLevel, "Debug")
           ? effect
-          : Effect.andThen(
-              started,
-              Effect.onExit(effect, (exit) =>
-                Exit.isSuccess(exit)
-                  ? completed
-                  : Cause.hasInterruptsOnly(exit.cause)
-                    ? interrupted
-                    : failed,
-              ),
-            ),
+          : Effect.andThen(started, Effect.onExit(effect, exitDebugLog)),
       ),
     ).pipe(Effect.catchCause((cause) => Effect.failCause(Cause.annotate(cause, info))));
 }

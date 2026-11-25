@@ -10,6 +10,11 @@ export function writeResponse(
     new HttpServerError.HttpServerError({
       reason: new HttpServerError.ResponseError({ request: exchange.request, response, cause }),
     });
+  const endWithLength = (status: number, total: number | undefined) => {
+    const length =
+      status === 204 || status === 304 || exchange.request.method === "HEAD" ? total : (total ?? 0);
+    return Effect.try({ try: () => exchange.end(length, true), catch: error });
+  };
   return Effect.gen(function* () {
     if (exchange.upgraded && response.status >= 400) {
       exchange.failWebSocket();
@@ -24,11 +29,7 @@ export function writeResponse(
         catch: error,
       });
       if (withoutBody || response.body._tag === "Empty") {
-        const length =
-          response.status === 204 || response.status === 304 || exchange.request.method === "HEAD"
-            ? total
-            : (total ?? 0);
-        yield* Effect.try({ try: () => exchange.end(length, true), catch: error });
+        yield* endWithLength(response.status, total);
       } else {
         yield* Effect.mapError(exchange.write(response.body.body, total), error).pipe(
           Effect.interruptible,
@@ -51,11 +52,7 @@ export function writeResponse(
     });
     const total = yield* Effect.try({ try: () => exchange.writeHead(web), catch: error });
     if (web.body === null) {
-      const length =
-        web.status === 204 || web.status === 304 || exchange.request.method === "HEAD"
-          ? total
-          : (total ?? 0);
-      yield* Effect.try({ try: () => exchange.end(length, true), catch: error });
+      yield* endWithLength(web.status, total);
       return;
     }
     const body = web.body;

@@ -1,6 +1,8 @@
 export { HttpModule } from "./http.module.js";
-export { HttpRequestLifecycle } from "./events/request-lifecycle.js";
-export { HttpRequestLifecycle as RequestLifecycle } from "./events/request-lifecycle.js";
+export {
+  HttpRequestLifecycle,
+  HttpRequestLifecycle as RequestLifecycle,
+} from "./events/request-lifecycle.js";
 export { UseHttp } from "./decorators/use-http.js";
 export { OnHttpError } from "./decorators/on-http-error.js";
 export { Get } from "./decorators/get.js";

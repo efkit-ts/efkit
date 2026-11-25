@@ -26,6 +26,27 @@ function isMiddlewareOptions(value: unknown): boolean {
   );
 }
 
+function validateScope(scope: unknown): "local" | "global" | undefined {
+  if (scope !== undefined && scope !== "local" && scope !== "global") {
+    throw new TypeError("Invalid middleware scope");
+  }
+  return scope;
+}
+
+function validateId(id: unknown): string | undefined {
+  if (id !== undefined && (typeof id !== "string" || id.trim().length === 0)) {
+    throw new TypeError("Middleware id must be a non-empty string");
+  }
+  return id;
+}
+
+function validateReplace(replace: unknown): boolean | undefined {
+  if (replace !== undefined && typeof replace !== "boolean") {
+    throw new TypeError("Invalid middleware replacement option");
+  }
+  return replace;
+}
+
 function scopeOptions(value: unknown): MiddlewareOptions {
   if (!isMiddlewareOptions(value)) {
     throw new TypeError("Invalid middleware options");
@@ -33,22 +54,13 @@ function scopeOptions(value: unknown): MiddlewareOptions {
   if (typeof value !== "object" || value === null) {
     throw new TypeError("Invalid middleware options");
   }
-  const scope = "scope" in value ? value.scope : undefined;
-  if (scope !== undefined && scope !== "local" && scope !== "global") {
-    throw new TypeError("Invalid middleware scope");
-  }
-  const id = "id" in value ? value.id : undefined;
-  const replace = "replace" in value ? value.replace : undefined;
-  if (id !== undefined && (typeof id !== "string" || id.trim().length === 0)) {
-    throw new TypeError("Middleware id must be a non-empty string");
-  }
-  if (replace !== undefined && typeof replace !== "boolean") {
-    throw new TypeError("Invalid middleware replacement option");
-  }
-  if (replace === true && id === undefined) {
-    throw new TypeError("Middleware replacement requires an id");
-  }
-  if (replace === true && typeof id === "string") {
+  const scope = validateScope("scope" in value ? value.scope : undefined);
+  const id = validateId("id" in value ? value.id : undefined);
+  const replace = validateReplace("replace" in value ? value.replace : undefined);
+  if (replace === true) {
+    if (id === undefined) {
+      throw new TypeError("Middleware replacement requires an id");
+    }
     return { ...(scope === undefined ? {} : { scope }), id, replace: true };
   }
   return { ...(scope === undefined ? {} : { scope }), ...(id === undefined ? {} : { id }) };

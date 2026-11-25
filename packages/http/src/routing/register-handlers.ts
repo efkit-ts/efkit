@@ -75,7 +75,7 @@ function prepareRoute(
     const native: HttpNativeRoute = {
       method: route.method,
       path: route.path,
-      paramNames: [...route.path.matchAll(/:([A-Za-z0-9_]+)/g)].map((found) => found[1]!),
+      paramNames: [...route.path.matchAll(/:(\w+)/g)].map((found) => found[1]!),
       run: (request, params, searchParams) => {
         errors?.match(request, route.owner);
         return Effect.provide(

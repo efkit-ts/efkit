@@ -1,8 +1,7 @@
 import type { CommandFields } from "@effex/cli";
 import type { Class } from "@effex/core/contracts";
 import { CliMiddlewareId, CliPayloadMiddleware, commandFlags, declarations } from "@effex/cli";
-import { metadata } from "@effex/core/extension";
-import { applyDecorators } from "@effex/core/extension";
+import { applyDecorators, metadata } from "@effex/core/extension";
 import { UseMiddleware } from "@effex/events";
 import { BasePayload } from "../../payload/base-payload.js";
 

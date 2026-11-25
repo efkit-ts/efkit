@@ -8,7 +8,10 @@ interface ProtoPackage {
 }
 
 function compare(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
+  if (a === b) {
+    return 0;
+  }
+  return a < b ? -1 : 1;
 }
 
 function comment(doc: string | undefined, indent = ""): string {
@@ -27,8 +30,10 @@ function messageSource(message: GrpcMessage): string {
     .map(
       ([name, field]) =>
         `  ${field.repeated ? "repeated " : ""}${field.type} ${name} = ${field.number};`,
-    );
-  return `${comment(message.doc)}message ${message.name} {\n${fields.map((field) => `${field}\n`).join("")}}`;
+    )
+    .map((field) => `${field}\n`)
+    .join("");
+  return `${comment(message.doc)}message ${message.name} {\n${fields}}`;
 }
 
 function addMessage(pkg: ProtoPackage, message: GrpcMessage, name: string) {
@@ -42,7 +47,7 @@ function addMessage(pkg: ProtoPackage, message: GrpcMessage, name: string) {
 
 function serviceSource(name: string, rpcs: GrpcBinding[], prefix: string) {
   const methods = rpcs
-    .sort((a, b) => compare(a.method.rpc, b.method.rpc))
+    .toSorted((a, b) => compare(a.method.rpc, b.method.rpc))
     .map(
       (binding) =>
         `${comment(binding.method.doc, "  ")}  rpc ${binding.method.rpc}(.${prefix}${binding.request.name}) returns (.${prefix}${binding.response.name});`,
@@ -74,7 +79,8 @@ export function emitProto(services: ReadonlyMap<string, GrpcBinding[]>): readonl
         const services = [...pkg.services.keys()]
           .sort(compare)
           .map((key) => serviceSource(key, [...pkg.services.get(key)!], prefix));
-        const header = `syntax = "proto3";${name ? `\npackage ${name};` : ""}`;
+        const packageLine = name ? `\npackage ${name};` : "";
+        const header = `syntax = "proto3";${packageLine}`;
         return Object.freeze({
           name: name ? `${name}.proto` : "_services.proto",
           content: [header, ...messages, ...services].join("\n\n") + "\n",

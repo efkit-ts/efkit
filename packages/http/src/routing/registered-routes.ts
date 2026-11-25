@@ -1,4 +1,5 @@
 import type { ModuleClass, ModuleGraph } from "@effex/core/contracts";
+import type { HandlerClass } from "@effex/events";
 import type { HttpRouter } from "effect/http";
 import { EventModule, eventName } from "@effex/events";
 import { HttpMethod } from "effect/http";
@@ -77,6 +78,37 @@ function serverPaths(
   return paths;
 }
 
+function httpRoute(
+  graph: ModuleGraph,
+  handler: HandlerClass,
+  owner: ModuleClass,
+  prefixes: ReadonlyMap<ModuleClass, string>,
+): RegisteredHttpRoute | undefined {
+  const declared = EventModule.getEvent(handler, graph.metadata);
+  // Routes are events in an HTTP method namespace: `get:/users/:id`.
+  const identity = declared === undefined ? undefined : eventName(declared);
+  const separator = identity === undefined ? -1 : identity.indexOf(":");
+  if (separator === -1) {
+    return undefined;
+  }
+  const method = identity!.slice(0, separator);
+  if (!HttpMethod.isHttpMethod(method)) {
+    return undefined;
+  }
+  const declaredPath = identity!.slice(separator + 1);
+  if (declaredPath === "" || (declaredPath !== "*" && !declaredPath.startsWith("/"))) {
+    throw new TypeError(`HTTP route paths must start with / or be *: ${identity!}`);
+  }
+  const route = { method: method as HttpMethod.HttpMethod, path: declaredPath };
+  const event = declared as symbol;
+  const prefix = prefixes.get(owner);
+  const routePath = route.path === "*" ? "/*" : route.path;
+  const path: HttpRouter.PathInput = prefix
+    ? `/${prefix.slice(1)}${routePath}`
+    : (routePath as HttpRouter.PathInput);
+  return { ...route, event, path, handler, owner };
+}
+
 export function registeredRoutes(
   graph: ModuleGraph,
   httpModule: ModuleClass,
@@ -85,34 +117,16 @@ export function registeredRoutes(
   const prefixes = serverPaths(graph, httpModule);
   const paths = new Set<string>();
   for (const [handler, owner] of EventModule.getHandlerOwners(graph)) {
-    const declared = EventModule.getEvent(handler, graph.metadata);
-    // Routes are events in an HTTP method namespace: `get:/users/:id`.
-    const identity = declared === undefined ? undefined : eventName(declared);
-    const separator = identity === undefined ? -1 : identity.indexOf(":");
-    if (separator === -1) {
+    const route = httpRoute(graph, handler, owner, prefixes);
+    if (route === undefined) {
       continue;
     }
-    const method = identity!.slice(0, separator);
-    if (!HttpMethod.isHttpMethod(method)) {
-      continue;
-    }
-    const declaredPath = identity!.slice(separator + 1);
-    if (declaredPath === "" || (declaredPath !== "*" && !declaredPath.startsWith("/"))) {
-      throw new TypeError(`HTTP route paths must start with / or be *: ${identity!}`);
-    }
-    const route = { method: method as HttpMethod.HttpMethod, path: declaredPath };
-    const event = declared as symbol;
-    const prefix = prefixes.get(owner);
-    const routePath = route.path === "*" ? "/*" : route.path;
-    const path: HttpRouter.PathInput = prefix
-      ? `/${prefix.slice(1)}${routePath}`
-      : (routePath as HttpRouter.PathInput);
-    const key = `${route.method} ${path === "*" ? "/*" : path}`;
+    const key = `${route.method} ${route.path === "*" ? "/*" : route.path}`;
     if (paths.has(key)) {
       throw new Error(`Multiple HTTP handlers for ${key}`);
     }
     paths.add(key);
-    routes.push({ ...route, event, path, handler, owner });
+    routes.push(route);
   }
   return routes;
 }

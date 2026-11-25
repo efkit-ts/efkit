@@ -336,10 +336,10 @@ export class EventBus {
         let execute: ((context: never) => Effect.Effect<unknown, unknown, unknown>) | undefined;
         const action = this.#bind(event, {
           name,
-          execute: ((context: never) =>
-            (execute ??= this.#compileRoute(name, route))(context)) as LifecycleExecution<
-            EventContext<unknown>
-          >,
+          execute: ((context: never) => {
+            execute ??= this.#compileRoute(name, route);
+            return execute(context);
+          }) as LifecycleExecution<EventContext<unknown>>,
         });
         if (route.owner) {
           this.#owners.set(action, route.owner);

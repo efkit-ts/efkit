@@ -1,4 +1,4 @@
-const identifier = /^[a-zA-Z][a-zA-Z0-9_]*$/;
+const identifier = /^[a-zA-Z]\w*$/;
 
 export function isProtoIdentifier(value: unknown): value is string {
   return (

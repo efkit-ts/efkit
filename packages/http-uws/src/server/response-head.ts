@@ -2,6 +2,22 @@ import type { HttpServerResponse } from "effect/http";
 import { Cookies } from "effect/http";
 import { validateHeaderName, validateHeaderValue } from "node:http";
 
+function isHeaderWhitespace(char: string): boolean {
+  return char === " " || char === "\t" || char === "\n" || char === "\r";
+}
+
+function trimHeaderWhitespace(value: string): string {
+  let start = 0;
+  let end = value.length;
+  while (start < end && isHeaderWhitespace(value[start]!)) {
+    start += 1;
+  }
+  while (end > start && isHeaderWhitespace(value[end - 1]!)) {
+    end -= 1;
+  }
+  return value.slice(start, end);
+}
+
 export function responseHead(response: HttpServerResponse.HttpServerResponse) {
   const { status } = response;
   if (!Number.isInteger(status) || status < 200 || status > 599) {
@@ -13,7 +29,7 @@ export function responseHead(response: HttpServerResponse.HttpServerResponse) {
   const cookies: string[] = [];
   const add = (name: string, value: string) => {
     validateHeaderName(name);
-    const text = value.replace(/^[\t\n\r ]+|[\t\n\r ]+$/g, "");
+    const text = trimHeaderWhitespace(value);
     validateHeaderValue(name, text);
     const key = name.toLowerCase();
     if (key === "set-cookie") {

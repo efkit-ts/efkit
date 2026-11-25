@@ -73,13 +73,15 @@ function compileStages<C extends LifecycleContext>({
   // Keep the debug/tracing plan lazy without recompiling populated stages.
   let observed: Step<C> | undefined;
   return (context) =>
-    Effect.withFiber((fiber) =>
-      observesEmptyStages(fiber.cache)
-        ? (observed ??= sequence(
-            plan.map(({ stage, run }) => run ?? compileStage<C>(name, stage, [], false)),
-          ))(context)
-        : populated(context),
-    );
+    Effect.withFiber((fiber) => {
+      if (!observesEmptyStages(fiber.cache)) {
+        return populated(context);
+      }
+      observed ??= sequence(
+        plan.map(({ stage, run }) => run ?? compileStage<C>(name, stage, [], false)),
+      );
+      return observed(context);
+    });
 }
 
 export function compileLifecycle<C extends LifecycleContext>(

@@ -64,7 +64,7 @@ export class RequestBody {
   }
 
   get stream(): ReadableStream<Uint8Array> {
-    return (this.#stream ??= new ReadableStream<Uint8Array>(
+    this.#stream ??= new ReadableStream<Uint8Array>(
       {
         start: (input) => {
           if (this.#buffering) {
@@ -92,7 +92,8 @@ export class RequestBody {
         },
       },
       new ByteLengthQueuingStrategy({ highWaterMark: 64 * 1024 }),
-    ));
+    );
+    return this.#stream;
   }
 
   close(error?: Error): void {
