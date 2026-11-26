@@ -37,6 +37,11 @@ Repository architecture, dependency restrictions and contribution rules live in
 [AGENTS.md](./AGENTS.md), with scoped [package guidelines](./packages/AGENTS.md)
 and [application example guidelines](./apps/AGENTS.md).
 
+For source orientation, start with the [architecture](./docs/ARCHITECTURE.md),
+the [package reference](./docs/PACKAGES.md) and the
+[agent guide](./docs/AGENT-GUIDE.md). Planned feature work is in the
+[roadmap](./docs/ROADMAP.md).
+
 For the function calls and middleware stages behind each transport, see the
 [HTTP, WebSocket, and messaging lifecycle diagrams](./docs/request-lifecycles.md).
 
@@ -45,7 +50,7 @@ See [the plugin policy](./packages/oxlint-plugin/README.md) and
 
 ## Development
 
-Workspace builds require Node.js 24.11+ (24.x) or 26+ and pnpm 10.30.3.
+Workspace builds require Node.js 24.11+ (24.x) or 26+ and pnpm 12.23.0.
 
 ```sh
 pnpm install

@@ -1,0 +1,365 @@
+# Packages
+
+Reference for the workspace packages and example applications. Each entry lists the responsibility, the public entrypoints, the key source files, the main exports, and the test location.
+
+## @effex/utils
+
+Purpose: framework-free typed tokens, decorator composition and target resolution, and shared types. It has no Effex, Effect, or Node runtime dependency.
+
+Entrypoints: `.`.
+
+Key files:
+
+- `packages/utils/src/index.ts` exports the public surface.
+- `packages/utils/src/lib/create-token.ts` creates typed Symbol tokens.
+- `packages/utils/src/lib/apply-decorators.ts` applies decorators left to right.
+- `packages/utils/src/lib/resolve-decorator-target.ts` resolves class and method targets.
+
+Main exports: `applyDecorators`, `createToken`, `resolveDecoratorTarget`, and the decorator and token types.
+
+Tests: no dedicated test directory.
+
+## @effex/core
+
+Purpose: module composition, DI, metadata, resource scopes, and isolated lifecycles. Core is the mechanism layer that capability packages build on.
+
+Entrypoints: `.`, `./contracts`, `./extension`, `./runtime`.
+
+Key files:
+
+- `packages/core/src/decorators/module.ts` declares `@Module`.
+- `packages/core/src/decorators/use-module.ts` and `packages/core/src/decorators/use-layer.ts` declare composition and providers.
+- `packages/core/src/metadata/metadata.ts` and `packages/core/src/services/metadata-registry.ts` own declaration storage and snapshots.
+- `packages/core/src/services/effect-di-container.ts` is the Effect-backed binding store.
+- `packages/core/src/services/effect-lifecycle-runner.ts` and `packages/core/src/services/lifecycle-store.ts` own isolated execution.
+- `packages/core/src/runtime/create-module-runtime.ts`, `packages/core/src/runtime/compile-lifecycle.ts`, and `packages/core/src/runtime/run-lifecycle.ts` own composition and execution.
+- `packages/core/src/runtime/invoke.ts` normalizes hook and handler results.
+- `packages/core/src/provider.module.ts` collects provider declarations.
+
+Main exports: `Module`, `UseModule`, `UseLayer`, `ProviderModule`, `ModuleContext` (`ModuleInfo`), `ConfigService` (`SettingsService`), `DIContainer`, `MetadataRegistry`, `SetMetadata`, `GetMetadata`, `invoke`, `createModuleRuntime` (`createModuleCoordinator`), `runLifecycle`, `moduleLayer`, `CurrentLifecycle`, `LoggingService`, `ApplicationConfig`, and the core types.
+
+Tests: `packages/core/test`.
+
+## @effex/app
+
+Purpose: scoped Effect application creation, startup and shutdown policy, and platform layer composition.
+
+Entrypoints: `.`, `./effect`, `./host`.
+
+Key files:
+
+- `packages/app/src/bootstrap/create-application.ts` builds the complete application program.
+- `packages/app/src/bootstrap/create-module-application.ts` is the advanced scoped acquisition API.
+- `packages/app/src/bootstrap/application-layer.ts` returns the application Layer.
+- `packages/app/src/bootstrap/create-program.ts` composes direct Effect programs.
+- `packages/app/src/bootstrap/create-application-host.ts` and `packages/app/src/bootstrap/bootstrap.ts` host the Promise boundary.
+- `packages/app/src/services/application.ts`, `packages/app/src/services/application-runtime.ts`, and `packages/app/src/services/application-host.ts` own application state and hosting.
+
+Main exports from `.`: `createApplication`, `createProgram`, `createModuleApplication`, `ApplicationConfig`, `Application`, and `applicationLayer`. The `./effect` entrypoint adds the `application` alias. The `./host` entrypoint adds `createApplicationHost` and `bootstrap`.
+
+Tests: `packages/app/test`.
+
+## @effex/events
+
+Purpose: event handlers, method-stage middleware, and event lifecycle definitions. It is the dispatch engine that transports share.
+
+Entrypoints: `.`, `./chain`.
+
+Key files:
+
+- `packages/events/src/services/event-bus.ts` owns dispatch.
+- `packages/events/src/event.module.ts` registers handlers and lifecycles.
+- `packages/events/src/events/configure-events.ts` builds the bus plan.
+- `packages/events/src/events/prepare-event-bus.ts` is the parameterized seam for isolated tests.
+- `packages/events/src/events/message-lifecycle.ts` is the generic message lifecycle.
+- `packages/events/src/decorators/on.ts`, `packages/events/src/decorators/on-stage.ts`, `packages/events/src/decorators/use-middleware.ts`, and `packages/events/src/decorators/on-error.ts` declare dispatch and middleware.
+
+Main exports: `EventBus` (`EventDispatcher`), `EventModule`, `MessageLifecycle`, `On`, `OnError`, `OnStage`, `Middleware`, `UseMiddleware`, `eventMetadata`, `eventName`, `eventRoutingKey`, `patternGroup`, `parseEventPattern`, the `EventStore` and `DispatchState` type aliases, and the event types. `./chain` exports `createChainHandler`.
+
+Tests: `packages/events/test`.
+
+## @effex/compiler
+
+Purpose: tsrs constructor analysis, generated factories, and TypeScript emission through a tsdown or Rolldown plugin.
+
+Entrypoint: `.`.
+
+Key files:
+
+- `packages/compiler/src/compiler/effex-compiler.ts` wraps the plugin.
+- `packages/compiler/src/compiler/tsrs-analyzer.ts` analyzes constructors.
+- `packages/compiler/src/compiler/injection-plugin.ts` and `packages/compiler/src/compiler/injection-edits.ts` generate wiring.
+- `packages/compiler/src/compiler/tsrs-transform.ts` supports tests without inference.
+
+Main exports: `effexCompiler`, `tsrsTransform`, and the `CompilerOptions` type.
+
+Tests: `packages/compiler/test`.
+
+## @effex/oxlint-plugin
+
+Purpose: export structure and clean-architecture boundary enforcement.
+
+Entrypoint: `.`.
+
+Key files:
+
+- `packages/oxlint-plugin/src/plugins/plugin.ts` registers the rules.
+- `packages/oxlint-plugin/src/rules/architecture.ts`, `packages/oxlint-plugin/src/rules/clean-architecture.ts`, `packages/oxlint-plugin/src/rules/folder-convention.ts`, and `packages/oxlint-plugin/src/rules/one-export-per-file.ts` implement the rules.
+- `packages/oxlint-plugin/src/architecture/define-architecture.ts`, `packages/oxlint-plugin/src/architecture/check-dependency.ts`, and `packages/oxlint-plugin/src/architecture/resolve-import.ts` implement the policy engine.
+- `packages/oxlint-plugin/src/contracts/consts/policy-schema.ts` declares the policy schema.
+
+Main exports: the default plugin, `defineArchitecture`, and the policy types.
+
+Tests: `packages/oxlint-plugin/test`.
+
+## @effex/config
+
+Purpose: development-only TypeScript and Oxlint profiles for packages, applications, and tooling.
+
+Entrypoints: `./architecture`, `./ts-config.json`, `./ts-config.module.json`, `./ts-config.app.json`, `./ts-config.tooling.json`, `./oxlint`, `./oxlint/base`, `./oxlint/module`, `./oxlint/package`, `./oxlint/app`, `./oxlint/tooling`.
+
+Key files:
+
+- `packages/config/package.json` declares the exports.
+- `packages/config/ts-config.json`, `packages/config/ts-config.module.json`, `packages/config/ts-config.app.json`, and `packages/config/ts-config.tooling.json` are the TypeScript profiles.
+- `packages/config/oxlint.js`, `packages/config/oxlint.module.js`, `packages/config/oxlint.app.js`, and `packages/config/oxlint.tooling.js` are the Oxlint presets.
+- `packages/config/architecture.js` and the `architecture-*.js` files hold Effex architecture presets.
+
+Main exports: configuration assets only, no runtime API.
+
+Tests: `packages/config/test`.
+
+## @effex/http
+
+Purpose: transport-independent HTTP module and class route decorators over event dispatch.
+
+Entrypoint: `.`.
+
+Key files:
+
+- `packages/http/src/http.module.ts` registers HTTP handlers.
+- `packages/http/src/events/request-lifecycle.ts` declares `HttpRequestLifecycle`.
+- `packages/http/src/events/request.module.ts` and `packages/http/src/events/dispatch-request.ts` prepare and run route dispatches.
+- `packages/http/src/decorators/use-http.ts`, `packages/http/src/decorators/get.ts`, and the other method decorators declare routes.
+- `packages/http/src/routing/native-http-routes.ts`, `packages/http/src/routing/native-routes.ts`, and `packages/http/src/routing/register-handlers.ts` prepare native route registration.
+- `packages/http/src/middleware/payload.ts` and `packages/http/src/middleware/response.ts` implement boundary middleware.
+
+Main exports: `HttpModule`, `HttpRequestLifecycle` (`RequestLifecycle`), `UseHttp`, `OnHttpError`, the HTTP method decorators (`Get`, `Post`, `Put`, `Patch`, `Delete`, `Head`, `Options`, `Trace`), `Query`, `HttpPayloadMiddleware`, `HttpResponseMiddleware`, `HttpMiddlewareId`, `NativeHttpRoutes`, `nativeRoutes`, body parsers, upload contracts, and the HTTP types.
+
+Tests: `packages/http/test`.
+
+## @effex/http-uws
+
+Purpose: experimental scoped uWebSockets.js transport for Effect HTTP.
+
+Entrypoint: `.`.
+
+Key files:
+
+- `packages/http-uws/src/server/layer.ts` builds the transport Layer.
+- `packages/http-uws/src/server/make-handler.ts` and `packages/http-uws/src/server/native-runner.ts` bind native routes.
+- `packages/http-uws/src/server/server-request.ts`, `packages/http-uws/src/server/request-body.ts`, `packages/http-uws/src/server/response-head.ts`, and `packages/http-uws/src/server/write-response.ts` own the request and response boundary.
+- `packages/http-uws/src/server/websocket.ts` owns WebSocket upgrades.
+
+Main exports: `layer` and the `ServerOptions` type.
+
+Tests: `packages/http-uws/test`.
+
+## @effex/ws
+
+Purpose: native WebSocket connection handlers over Effect HTTP and sockets.
+
+Entrypoint: `.`.
+
+Key files:
+
+- `packages/ws/src/decorators/use-ws.ts` declares WebSocket handlers.
+- `packages/ws/src/events/dispatch-connection.ts` and `packages/ws/src/events/prepare-frame-dispatch.ts` own frame admission.
+- `packages/ws/src/codecs/json.ts` and `packages/ws/src/codecs/plaintext.ts` decode and encode frames.
+- `packages/ws/src/middleware/envelope.ts` and `packages/ws/src/middleware/ids.ts` own the envelope attachment.
+
+Main exports: `UseWS`, `WsMiddlewareId`, `PlaintextCodec`, `JsonCodec`, an `On` re-export, and the WebSocket types.
+
+Tests: `packages/ws/test`.
+
+## @effex/grpc
+
+Purpose: code-first unary gRPC handlers and protobuf export.
+
+Entrypoint: `.`.
+
+Key files:
+
+- `packages/grpc/src/grpc.module.ts` registers gRPC handlers.
+- `packages/grpc/src/decorators/unary.ts` and `packages/grpc/src/decorators/use-grpc.ts` declare methods.
+- `packages/grpc/src/events/method-lifecycle.ts` declares `GrpcLifecycle`.
+- `packages/grpc/src/services/grpc-server.ts`, `packages/grpc/src/services/serve.ts`, and `packages/grpc/src/services/unary-call.ts` own the server.
+- `packages/grpc/src/protobuf/compile-plan.ts`, `packages/grpc/src/protobuf/emit-proto.ts`, and `packages/grpc/src/protobuf/define-message.ts` export protobuf.
+
+Main exports: `GrpcModule`, `GrpcServer`, `Unary`, `GrpcMiddlewareId`, `GrpcPayloadMiddleware`, `grpcDeclarations`, `UseGrpc`, `GrpcLifecycle` (`GrpcMethodLifecycle`, `GrpcRequestLifecycle`), `defineMessage`, and the gRPC types.
+
+Tests: `packages/grpc/test`.
+
+## @effex/cli
+
+Purpose: decorated commands with schema-backed flags and scoped event dispatch.
+
+Entrypoint: `.`.
+
+Key files:
+
+- `packages/cli/src/cli.module.ts` registers commands.
+- `packages/cli/src/decorators/command.ts`, `packages/cli/src/decorators/use-cli.ts`, and `packages/cli/src/decorators/doc.ts` declare commands.
+- `packages/cli/src/events/invocation-lifecycle.ts` and `packages/cli/src/events/command-lifecycle.ts` declare the two lifecycles.
+- `packages/cli/src/commands/bindings.ts`, `packages/cli/src/commands/flags.ts`, and `packages/cli/src/commands/run.ts` parse and run commands.
+- `packages/cli/src/middleware/payload.ts` and `packages/cli/src/middleware/ids.ts` own the payload attachment.
+
+Main exports: `CliModule`, `Command`, `Doc`, `CliMiddlewareId`, `CliPayloadMiddleware`, `commandFlags`, `declarations`, `UseCli`, `CommandLifecycle`, `CliInvocationLifecycle`, `CliInvocation`, and the CLI types.
+
+Tests: `packages/cli/test`.
+
+## @effex/schema
+
+Purpose: native Effect models, JSON Schema extraction, OpenAPI metadata, and per-transport payload and response decorators.
+
+Entrypoints: `.`, `./http`, `./ws`, `./messaging`, `./cli`, `./grpc`.
+
+Key files:
+
+- `packages/schema/src/decorators/operation.ts` declares OpenAPI operations.
+- `packages/schema/src/payload/base-payload.ts`, `packages/schema/src/payload/base-response.ts`, and `packages/schema/src/payload/parse-payload.ts` implement payload declaration and parsing.
+- `packages/schema/src/schemas/to-json-schema.ts` extracts JSON Schema.
+- `packages/schema/src/events/http/payload.ts` and `packages/schema/src/events/http/response.ts` implement HTTP payload and response decorators.
+- `packages/schema/src/events/grpc/payload.ts`, `packages/schema/src/events/grpc/response.ts`, and `packages/schema/src/events/grpc/schema-to-protobuf.ts` implement gRPC metadata.
+- `packages/schema/src/events/cli/payload.ts`, `packages/schema/src/events/ws/payload.ts`, and `packages/schema/src/events/messaging/payload.ts` implement the remaining transport payloads.
+
+Main exports: `Model` (`Class`), `decode`, `Operation`, `BasePayload`, `BaseResponse`, `parsePayload`, `schemaMetadata`, `toJsonSchema`, and the per-transport `Payload` and `Response` decorators and middleware.
+
+Tests: `packages/schema/test`.
+
+## @effex/retry
+
+Purpose: named retry policies for Promise and Effect methods and standalone functions.
+
+Entrypoint: `.`.
+
+Key files:
+
+- `packages/retry/src/policies/decision.ts` and `packages/retry/src/policies/token.ts` define the policy model.
+- `packages/retry/src/decorators/retry.ts` and `packages/retry/src/decorators/use-retry.ts` attach policies.
+- `packages/retry/src/runtime/retry.ts` runs the retry.
+- `packages/retry/src/lib/validate-options.ts` validates options.
+
+Main exports: `RetryPolicy`, `UseRetry`, `Retry`, `retry`, and the retry types.
+
+Tests: `packages/retry/test`.
+
+## @effex/messaging
+
+Purpose: transport-neutral messaging clients and EventModule dispatch.
+
+Entrypoint: `.`.
+
+Key files:
+
+- `packages/messaging/src/messaging.module.ts` registers consumers.
+- `packages/messaging/src/decorators/use-messaging.ts` declares handlers.
+- `packages/messaging/src/events/dispatch-message.ts` admits one operation per record.
+- `packages/messaging/src/middleware/envelope.ts` and `packages/messaging/src/middleware/ids.ts` own the envelope attachment.
+- `packages/messaging/src/codecs/json.ts` is the JSON codec.
+- `packages/messaging/src/services/messaging-client.ts` declares the client contract.
+
+Main exports: `MessagingModule`, `UseMessaging`, `MessagingMiddlewareId`, `JsonMessageCodec`, an `On` re-export, and the messaging types.
+
+Tests: `packages/messaging/test`.
+
+## @effex/messaging-kafka
+
+Purpose: KafkaJS producer and consumer adapter for messaging.
+
+Entrypoint: `.`.
+
+Key files:
+
+- `packages/messaging-kafka/src/services/kafka-messaging-adapter.ts` implements the adapter.
+- `packages/messaging-kafka/src/types/kafka.ts` declares the Kafka types.
+
+Main exports: `KafkaMessagingAdapter` and the Kafka types.
+
+Tests: `packages/messaging-kafka/test`.
+
+## @effex/logger
+
+Purpose: backend-independent Effect logger Layers and module/decorator composition.
+
+Entrypoint: `.`.
+
+Key files:
+
+- `packages/logger/src/logger.module.ts` registers logging.
+- `packages/logger/src/decorators/use-logger.ts` attaches logging.
+- `packages/logger/src/lib/is-layer.ts` distinguishes Layer bindings.
+
+Main exports: `LoggerModule`, `UseLogger`, and the logger types.
+
+Tests: `packages/logger/test`.
+
+## @effex/logger-pino
+
+Purpose: Pino adapter for Effect logging.
+
+Entrypoint: `.`.
+
+Key files:
+
+- `packages/logger-pino/src/services/pino-logger.ts` builds the Pino logger.
+
+Main exports: `makePinoLogger`.
+
+Tests: `packages/logger-pino/test`.
+
+## apps/benchmark
+
+Purpose: private development benchmarks for framework and transport critical paths.
+
+Key files:
+
+- `apps/benchmark/suite/run.ts`, `apps/benchmark/suite/workload.ts`, and the other `suite` files run the comparisons.
+- `apps/benchmark/bench/selector.ts`, `apps/benchmark/bench/stage.ts`, and `apps/benchmark/bench/profile.ts` hold isolated microbenches.
+- `apps/benchmark/REPORT.md` records measured results.
+- `apps/benchmark/README.md` documents the workloads.
+
+Tests: no test files. The `package.json` `test` script runs the suite in verify mode, and the root `benchmark:verify` command runs it.
+
+## apps/example-cli
+
+Purpose: the canonical small application. It composes a real service Layer with validated configuration and a decorated greeting command.
+
+Key files:
+
+- `apps/example-cli/src/main.ts` and `apps/example-cli/src/app.ts` are the entrypoint and composition root.
+- `apps/example-cli/src/config/application.ts` supplies app settings.
+- `apps/example-cli/src/infrastructure/cli/cli.module.ts` and `apps/example-cli/src/infrastructure/logging/logging.module.ts` wire capabilities.
+- `apps/example-cli/src/modules/greeting/greeting.module.ts` composes the feature.
+- `apps/example-cli/src/modules/greeting/presentation/commands/greet.commands.ts` declares the command.
+
+## apps/example-grpc
+
+Purpose: a small gRPC example.
+
+Key files:
+
+- `apps/example-grpc/src/main.ts`, `apps/example-grpc/src/app.ts`, and `apps/example-grpc/src/cli.ts` are the entrypoints.
+- `apps/example-grpc/src/modules/greeter/greeter.module.ts` composes the feature.
+- `apps/example-grpc/src/modules/greeter/presentation/handlers/say-hello.handlers.ts` declares the handler.
+
+## apps/example-uws
+
+Purpose: an HTTP application with constructor DI and signal-aware shutdown over uWebSockets.js.
+
+Key files:
+
+- `apps/example-uws/src/main.ts` and `apps/example-uws/src/app.ts` are the entrypoint and composition root.
+- `apps/example-uws/src/config/http.ts` supplies HTTP settings.
+- `apps/example-uws/src/modules/greeting/greeting.module.ts` composes the feature.
+- `apps/example-uws/src/modules/greeting/presentation/handlers/get-greeting.handlers.ts` and `apps/example-uws/src/modules/greeting/presentation/handlers/post-greeting.handlers.ts` declare the routes.

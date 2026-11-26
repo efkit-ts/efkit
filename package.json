@@ -7,6 +7,7 @@
     "benchmark:verify": "pnpm build && pnpm --filter @effex/benchmark test",
     "build": "tsdown --config-loader unrun && pnpm -r build:types",
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm format:check",
+    "docs:check": "node scripts/check-docs.mjs",
     "example:cli": "pnpm build && pnpm --filter @effex/example-cli build && pnpm --filter @effex/example-cli start",
     "example:grpc": "pnpm build && pnpm --filter @effex/example-grpc build && pnpm --filter @effex/example-grpc start",
     "example:uws": "pnpm build && pnpm --filter @effex/example-uws build && pnpm --filter @effex/example-uws start",

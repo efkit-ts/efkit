@@ -39,7 +39,7 @@ READMEs document installation, public APIs and runtime behavior.
 
 ## Development and validation
 
-- Use Node.js 24.11+ (24.x) or 26+ and pnpm 10.30.3. Reuse tsdown,
+- Use Node.js 24.11+ (24.x) or 26+ and pnpm 12.23.0. Reuse tsdown,
   tsrs, Rolldown, Oxlint, Oxfmt and Vitest.
 - Use `@effect/tsgo` for workspace type-checking and the TypeScript language
   server, and `oxlint-tsgolint` for type-aware linting. Keep tsrs for constructor
@@ -83,6 +83,9 @@ READMEs document installation, public APIs and runtime behavior.
   restate constants or language behavior.
 
 ## Scoped guidance
+
+Source orientation for agents: [ARCHITECTURE](./docs/ARCHITECTURE.md),
+[PACKAGES](./docs/PACKAGES.md) and [AGENT-GUIDE](./docs/AGENT-GUIDE.md).
 
 - [Core](./packages/core/AGENTS.md)
 - [Application host](./packages/app/AGENTS.md)

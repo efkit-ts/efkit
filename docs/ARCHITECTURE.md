@@ -1,0 +1,133 @@
+# Architecture
+
+Effex is a toolkit for building Effect applications. Developers write modules, decorators, and ordinary TypeScript services. Effex turns those declarations into Effect Layers, scoped acquisition, and a runnable Effect program. Core never starts a server and never owns process exit.
+
+This page explains the design. Read it before the package reference. The README has the API-level behavior. The AGENTS.md files have the rules.
+
+## Effect owns the runtime
+
+Decorators record declarations at import time. They are application setup, not the execution engine. At runtime the application is an Effect program. Effect owns dependency acquisition, scopes, fibers, interruption, and cleanup.
+
+Cached synchronous reads and Promise adapters are boundary adapters, not a second execution engine. The runner stays at the host boundary.
+
+## Package layers
+
+The workspace has four dependency bands.
+
+| Band         | Packages                                                                                                                                                                                  | Role                                                                |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Foundations  | @effex/utils, @effex/core                                                                                                                                                                 | tokens, decorators, modules, DI, metadata, lifecycle                |
+| Host         | @effex/app                                                                                                                                                                                | application creation, startup, shutdown, platform layer composition |
+| Capabilities | @effex/events, @effex/http, @effex/http-uws, @effex/ws, @effex/grpc, @effex/cli, @effex/schema, @effex/retry, @effex/messaging, @effex/messaging-kafka, @effex/logger, @effex/logger-pino | dispatch and transport features                                     |
+| Tooling      | @effex/compiler, @effex/oxlint-plugin, @effex/config                                                                                                                                      | build, lint, shared profiles                                        |
+
+The dependency rules are:
+
+- core depends on utils.
+- Capability packages depend on core and on other capabilities. They never depend on app.
+- app composes public core mechanisms with selected capabilities.
+- config is development-only. It stays outside the runtime dependency graph.
+
+The README lists one responsibility per package.
+
+## The declaration to execution pipeline
+
+Six steps turn a decorated module into dispatched work.
+
+1. Decorators attach metadata. `@Module`, `@UseModule`, `@UseLayer`, `@On`, `@Middleware`, and capability decorators call metadata helpers from `@effex/core`. They store declarations on class and method definitions. Importing a class does not register it globally.
+2. The compiler emits constructor facts. `@effex/compiler` runs through tsrs. It analyzes constructors before transforms erase types. It writes immutable class-local facts with lazy token references and construction factories. The facts import no runtime helper.
+3. Bootstrap composes and validates. `createApplication` builds the module graph, snapshots metadata, and validates modules, providers, and cycles before acquisition.
+4. The application acquires resources. `UseLayer` normalizes provider declarations and native Effect Layers into one binding store. Providers are eager singletons.
+5. Lifecycle hooks run in order. Startup is configure, moduleInit, moduleStart, moduleReady. Shutdown is moduleStop, moduleDrain, moduleDispose, closed.
+6. Capabilities dispatch work. After readiness, capability executions dispatch their registered handlers through the EventBus. Handler work determines application lifetime.
+
+## Declarations and metadata
+
+Metadata keys are Symbols. `set` rejects duplicate definitions. `add` records repeatable declarations in order. `snapshot` returns a read-only view captured at application creation. Later decorator calls do not change an earlier snapshot.
+
+Metadata lives on class and method definitions, never on resolved service instances. Core's `MetadataRegistry` reads class-local declarations through a revision snapshot. The composition graph uses its own snapshot, so later registry changes do not reconfigure modules, providers, middleware, or events.
+
+The key files are:
+
+- `packages/core/src/metadata/metadata.ts` holds the declaration store.
+- `packages/core/src/services/metadata-registry.ts` exposes per-application reads and revisions.
+- `packages/core/src/decorators/set-metadata.ts` and `packages/core/src/decorators/get-metadata.ts` are the decorator helpers.
+- `packages/utils/src/lib/apply-decorators.ts` applies decorators left to right.
+- `packages/utils/src/lib/create-token.ts` creates typed Symbol tokens.
+
+## Compile-time wiring
+
+`@effex/compiler` is a tsdown and Rolldown plugin. `packages/compiler/src/compiler/effex-compiler.ts` wraps the analysis. `packages/compiler/src/compiler/tsrs-analyzer.ts` reads project class declarations. `packages/compiler/src/compiler/injection-plugin.ts` and `packages/compiler/src/compiler/injection-edits.ts` generate wiring.
+
+Constructor tokens must be classes or abstract classes imported as values. Interfaces, type-only imports, unions, generics, rest parameters, and inherited constructors need explicit factories or constructors. Unsupported inference is reported during provider planning, only when the class is registered for construction.
+
+Published packages ship generated wiring. Consumers do not analyze `node_modules`.
+
+## Application lifetime
+
+`packages/app/src/bootstrap/create-application.ts` returns the complete Effect program. `packages/app/src/bootstrap/create-module-application.ts` is the advanced scoped acquisition API. `packages/app/src/bootstrap/application-layer.ts` returns a Layer. `packages/app/src/bootstrap/create-program.ts` composes direct Effect code. Promise adapters live in `packages/app/src/host.ts`.
+
+Startup runs configure, moduleInit, moduleStart, moduleReady. Shutdown runs moduleStop, moduleDrain, moduleDispose, closed. Dependencies initialize first. Stop and drain run in reverse module order. Cleanup attempts all hooks and finalizers and preserves startup and cleanup failures. Effect owns resource lifetime and interruption.
+
+The lifecycle runner is in `packages/core/src/runtime/compile-lifecycle.ts` and `packages/core/src/runtime/run-lifecycle.ts`. It compiles a reusable execution from stage names. Every execution gets a fresh Effect scope and a typed store. Bound functions receive the invocation context directly.
+
+## Dependency injection
+
+`UseLayer` accepts class, value, factory, Effect, and native Layer bindings. `packages/core/src/decorators/use-layer.ts` normalizes them. `packages/core/src/services/effect-di-container.ts` is the Effect-backed binding store.
+
+Providers are eager application singletons. Tokens are classes, abstract classes, typed Symbols, or Effect Context.Service keys. Missing providers, duplicate bindings, module cycles, and provider cycles are rejected before acquisition. `packages/core/src/providers/plan-providers.ts` plans the bindings. `packages/core/src/providers/validate-layer-binding.ts` validates them.
+
+`DIContainer` is a fixed app service. Modules can register and resolve dynamically from init or later hooks. Dynamic providers follow the same validation, singleton, and disposal rules. `packages/core/src/contracts/abstracts/di-container.ts` declares the contract.
+
+## Lifecycle isolation
+
+Every execution gets a fresh scope and store. `LifecycleRunner` is the contract. `packages/core/src/services/lifecycle-runner.ts` declares it. `packages/core/src/services/lifecycle-store.ts` is the typed store. `packages/core/src/services/effect-lifecycle-runner.ts` is the Effect implementation.
+
+`invoke` in `packages/core/src/runtime/invoke.ts` normalizes framework-invoked results. Hooks and handlers may return values, Promises, Effects, sync generators, or async generators. The framework adapts the result within the current Effect fiber and scope.
+
+Effect Context is fiber-local. Promise continuations receive the context or store explicitly. There is no AsyncLocalStorage bridge and no global current store.
+
+## Events and middleware
+
+`packages/events/src/services/event-bus.ts` owns dispatch. Each event has exactly one handler. `@On` declares the matcher. `EventModule` registers handlers. Dispatch fails when no handler or multiple handlers match.
+
+An event lifecycle has `before` and `after` stages. The runner executes before, handle, after. A failure stops the sequence. Middleware attaches with `@UseMiddleware` and selects stages with `@OnStage`. Scope order for before is global, module, handler. For after it is handler, module, global.
+
+Capabilities build on this one execution engine. HTTP, gRPC, CLI, WebSocket, and messaging all declare lifecycle constants and register handlers through `EventModule`. Wire decoding and reply encoding are transport boundaries, not lifecycle stages.
+
+`packages/events/src/event.module.ts` registers handlers. `packages/events/src/events/configure-events.ts` builds the bus plan. `packages/events/src/events/prepare-event-bus.ts` is the parameterized seam for isolated tests. `packages/events/src/events/message-lifecycle.ts` is the generic message lifecycle.
+
+The per-transport stage tables are in [request-lifecycles](./request-lifecycles.md).
+
+## Capability pattern
+
+Each capability package owns its metadata category and its interpretation. It declares decorators that write metadata and a module that reads it during configure. It registers handlers through `EventModule` and contributes executions that dispatch after readiness.
+
+A capability never owns process exit and never starts a default server. The application host chooses the transport and composes the capability module.
+
+## Vocabulary
+
+New examples prefer the alias names. The source exports the legacy name as the binding and the new name as an alias. Both names resolve to the same binding.
+
+| Source binding      | Alias                   |
+| ------------------- | ----------------------- |
+| ConfigService       | SettingsService         |
+| ModuleContext       | ModuleInfo              |
+| ApplicationContext  | ApplicationHookContext  |
+| LifecycleStore      | LifecycleState          |
+| EventBus            | EventDispatcher         |
+| LifecycleStore      | EventStore              |
+| LifecycleState      | DispatchState           |
+| createModuleRuntime | createModuleCoordinator |
+
+## Invariants
+
+- One value export per implementation file.
+- Cross-package imports use declared public exports only.
+- Boundaries apply to type-only imports, re-exports, aliases, and dynamic imports.
+- Core never owns process exit, a server, or an exit policy.
+- Effect owns scopes, interruption, and cleanup.
+- Application settings are immutable snapshots supplied only by bootstrap.
+- Metadata snapshots do not change after application creation.
+- Each event has one handler.
+- The same handler cannot belong to different modules.

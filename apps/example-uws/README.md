@@ -2,7 +2,7 @@
 
 A DI-managed greeting application served through `@effex/http`, Effect HTTP and
 `@effex/http-uws`, with native models from `@effex/schema`.
-Workspace builds require Node.js 24.11+ (24.x) or 26+ and pnpm 10.30.3.
+Workspace builds require Node.js 24.11+ (24.x) or 26+ and pnpm 12.23.0.
 
 From the repository root:
 
