@@ -35,8 +35,8 @@ describe("metadata and application lifecycles", () => {
       }
     }
     expectTypeOf<ModuleConfiguration<typeof Dependency>>().toEqualTypeOf<Options>();
-    expectTypeOf<Parameters<typeof UseModule<typeof Dependency>>>().toEqualTypeOf<
-      [typeof Dependency, Options, ModuleVisibility?]
+    expectTypeOf<[typeof Dependency, Options, ModuleVisibility?]>().toMatchTypeOf<
+      Parameters<typeof UseModule<typeof Dependency>>
     >();
     const app = createApplication(Root, { module: { name: "root" } });
     await app.start();

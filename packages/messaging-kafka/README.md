@@ -1,5 +1,16 @@
 # @effex/messaging-kafka
 
+`kafkaConsumer({ connection, groupId, topics, consumer?, codec?, envelope?,
+fromBeginning? })` is the consumer-only server definition for `UseMessaging`.
+`connection` is an actual KafkaJS factory or a visible class, typed symbol or
+Effect key for it. Only a consumer child is connected; it is stopped and
+disconnected on release. The caller's Kafka factory is never disposed.
+
+Use `@effex/client-kafka` separately for publication. It can share the exact
+factory token or supplied instance without sharing producer/consumer lifetimes.
+The legacy `KafkaMessagingAdapter.make` remains compatible.
+See [the runnable shared-token/direct-instance example](../../apps/example-kafka/README.md).
+
 KafkaJS adapter for [`@effex/messaging`](../messaging/README.md). It connects a
 producer and consumer through an Effect-scoped provider:
 

@@ -2,6 +2,12 @@ import { defineConfig } from "tsdown";
 import { tsrsTransform } from "./packages/compiler/src/compiler/tsrs-transform.js";
 
 const builds: { entry: Record<string, string>; outDir: string }[] = [
+  ...["client", "client-kafka", "rpc", "messaging-socketio", "rpc-trpc", "rpc-soap"].map(
+    (name) => ({
+      entry: { index: `packages/${name}/src/index.ts` },
+      outDir: `packages/${name}/dist`,
+    }),
+  ),
   {
     entry: { index: "packages/utils/src/index.ts" },
     outDir: "packages/utils/dist",
@@ -36,6 +42,10 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
     outDir: "packages/retry/dist",
   },
   {
+    entry: { index: "packages/health/src/index.ts" },
+    outDir: "packages/health/dist",
+  },
+  {
     entry: { index: "packages/events/src/index.ts", chain: "packages/events/src/chain.ts" },
     outDir: "packages/events/dist",
   },
@@ -55,16 +65,16 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
     outDir: "packages/http/dist",
   },
   {
-    entry: { index: "packages/grpc/src/index.ts" },
-    outDir: "packages/grpc/dist",
+    entry: { index: "packages/rpc-grpc/src/index.ts" },
+    outDir: "packages/rpc-grpc/dist",
   },
   {
     entry: { index: "packages/cli/src/index.ts" },
     outDir: "packages/cli/dist",
   },
   {
-    entry: { index: "packages/ws/src/index.ts" },
-    outDir: "packages/ws/dist",
+    entry: { index: "packages/messaging-ws/src/index.ts" },
+    outDir: "packages/messaging-ws/dist",
   },
   {
     entry: { index: "packages/messaging/src/index.ts" },

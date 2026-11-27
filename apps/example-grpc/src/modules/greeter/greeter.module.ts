@@ -1,7 +1,8 @@
 import { Module } from "@effex/core";
-import { UseGrpc } from "@effex/grpc";
+import { UseRpc } from "@effex/rpc";
+import { grpcServer } from "@effex/rpc-grpc";
 import { SayHelloHandler } from "./presentation/handlers/say-hello.handlers.js";
 
 @Module()
-@UseGrpc({ handlers: [SayHelloHandler] })
+@UseRpc({ namespace: "greeter", server: grpcServer(), handlers: [SayHelloHandler] })
 export class GreeterModule {}

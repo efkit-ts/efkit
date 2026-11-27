@@ -32,7 +32,9 @@ const errors = [];
 
 function repoPath(baseDir, target) {
   const withoutAnchor = target.split("#")[0];
-  if (withoutAnchor === "") return null;
+  if (withoutAnchor === "") {
+    return null;
+  }
   return relative(root, resolve(root, baseDir, withoutAnchor));
 }
 
@@ -43,10 +45,18 @@ function checkFile(ref, path) {
 }
 
 function isCodePath(token) {
-  if (token.includes("<") || token.includes(">")) return false;
-  if (token.startsWith("node_modules/")) return false;
-  if (rootFiles.has(token)) return true;
-  if (!/^(packages|apps|docs|scripts|\.agents|\.vscode)\//.test(token)) return false;
+  if (token.includes("<") || token.includes(">")) {
+    return false;
+  }
+  if (token.startsWith("node_modules/")) {
+    return false;
+  }
+  if (rootFiles.has(token)) {
+    return true;
+  }
+  if (!/^(packages|apps|docs|scripts|\.agents|\.vscode)\//.test(token)) {
+    return false;
+  }
   return true;
 }
 
@@ -56,15 +66,21 @@ for (const file of files) {
 
   for (const match of content.matchAll(linkPattern)) {
     const target = match[1];
-    if (/^(https?:|mailto:)/.test(target)) continue;
+    if (/^(https?:|mailto:)/.test(target)) {
+      continue;
+    }
     const path = repoPath(baseDir, target);
-    if (path === null) continue;
+    if (path === null) {
+      continue;
+    }
     checkFile(`${file} link ${target}`, path);
   }
 
   for (const match of content.matchAll(codePattern)) {
     const token = match[1];
-    if (!isCodePath(token)) continue;
+    if (!isCodePath(token)) {
+      continue;
+    }
     checkFile(`${file} path \`${token}\``, token);
   }
 }

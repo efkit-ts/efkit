@@ -7,6 +7,7 @@ import type {
   ModuleLifecycle,
   Token,
 } from "@effex/core/contracts";
+import type { HandlerClass } from "@effex/events";
 import { Module } from "@effex/core";
 import { ApplicationReadiness, BackgroundWork, createToken } from "@effex/core/extension";
 import { EventBus, EventModule, eventMetadata } from "@effex/events";
@@ -17,21 +18,26 @@ import type {
   MessagingErrorReporter,
   MessagingModuleOptions,
 } from "./types/messaging.js";
+import type { MessagingConsumer, MessagingServerOptions } from "./types/server.js";
 import { dispatchMessage } from "./events/dispatch-message.js";
 import { messagingClient } from "./services/messaging-client.js";
 
 interface Binding {
-  readonly adapter: MessagingAdapter;
-  readonly options: MessagingModuleOptions;
+  readonly adapter: MessagingConsumer;
+  readonly options: Pick<MessagingModuleOptions, "codec" | "envelope"> & {
+    readonly handlers: readonly HandlerClass[];
+  };
   readonly owner: ModuleClass;
 }
 
 const MessagingPlan = createToken<readonly Token<Binding>[]>("messaging/plan");
 
-@Module<ConfigurableModule<MessagingModuleOptions>>({ deps: [EventModule] })
+@Module<ConfigurableModule<MessagingModuleOptions | MessagingServerOptions>>({
+  deps: [EventModule],
+})
 export class MessagingModule implements ModuleLifecycle {
   static configure(
-    _options: readonly MessagingModuleOptions[],
+    _options: readonly (MessagingModuleOptions | MessagingServerOptions)[],
     graph: ModuleGraph,
   ): ModuleContribution {
     const uses = graph.uses.filter((use) => use.module === MessagingModule);
@@ -40,7 +46,33 @@ export class MessagingModule implements ModuleLifecycle {
     const ownedProviders: NonNullable<ModuleContribution["ownedProviders"]>[number][] = [];
     const adapters = new Set<Token>();
     for (const use of uses) {
-      const options = use.options as MessagingModuleOptions | undefined;
+      const options = use.options as MessagingModuleOptions | MessagingServerOptions | undefined;
+      if (options && "server" in options) {
+        if ("mount" in options.server) {
+          continue;
+        }
+        const token = createToken<Binding>("messaging/binding");
+        const server = options.server;
+        tokens.push(token);
+        ownedProviders.push({
+          owner: use.owner,
+          provider: {
+            token,
+            inject: server.inject ?? [],
+            useEffect: (...dependencies: never[]) =>
+              Effect.map(server.acquire(...dependencies), (adapter) => ({
+                adapter,
+                owner: use.owner,
+                options: {
+                  handlers: options.handlers,
+                  codec: server.codec,
+                  ...(server.envelope !== undefined && { envelope: server.envelope }),
+                },
+              })),
+          },
+        });
+        continue;
+      }
       if (!options || !options.adapter || !options.client || !Array.isArray(options.handlers)) {
         throw new TypeError("Messaging requires an adapter, client token and handlers");
       }
@@ -90,9 +122,9 @@ export class MessagingModule implements ModuleLifecycle {
           owner: use.owner,
           provider: {
             token: options.client,
-            inject: [token],
-            useFactory: (binding: Binding): MessagingClient =>
-              messagingClient(binding.adapter, binding.options.codec),
+            inject: [options.adapter],
+            useFactory: (adapter: MessagingAdapter): MessagingClient =>
+              messagingClient(adapter, options.codec),
           },
         },
       );

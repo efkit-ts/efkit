@@ -43,6 +43,9 @@ curl -I 'http://127.0.0.1:3000/greeting/'
 
 curl -i 'http://127.0.0.1:3000/missing'
 # 404
+
+curl -N 'http://127.0.0.1:3000/greeting/events'
+# One greeting event per second. Press Ctrl+C to disconnect.
 ```
 
 Effect HTTP converts native schema errors and malformed JSON into empty `400`
@@ -57,6 +60,18 @@ HOST=127.0.0.1 PORT=8080 pnpm example:uws
 ```
 
 `PORT=0` selects an available port; the startup log reports its address.
+WebSockets share the same listener. `/ws` uses `UseMessaging({ server: ws(...) })`;
+`/ws-short` proves the `UseWS` shorthand with the same echo handler. For either path:
+
+```js
+const socket = new WebSocket("ws://127.0.0.1:3000/ws");
+socket.onopen = () => socket.send(JSON.stringify({ eventName: "echo", text: "Ada" }));
+socket.onmessage = ({ data }) => {
+  console.log(data);
+  socket.close();
+};
+```
+
 Press Ctrl+C or send SIGTERM to interrupt the application and release the
 listener and request scopes. The pinned Effect Node runner exits with code 130
 after either SIGINT or SIGTERM; startup and cleanup failures are reported as
@@ -80,8 +95,8 @@ failures. The example does not override the runner's exit policy.
   Only nonempty string names reach the handler. Both handlers read typed decoded
   values through `HttpPayloadContext`, not raw request values.
 - [GreetingModule](./src/modules/greeting/greeting.module.ts) uses `@UseHttp`
-  to register both handlers with the HTTP request lifecycle, share `EventModule`
-  with HTTP, and mount routes under `/greeting` using `server: { url: "/greeting" }`.
+  to register the handlers with the HTTP request lifecycle and share `EventModule`
+  with HTTP. Its lazy `UseModule` options mount the routes under `/greeting`.
   `@Payload` is the shorthand for ordinary parameterized `HttpPayloadMiddleware`,
   with no separate execution path.
 - `@Operation` supplies operation IDs and summaries; `@Response` references

@@ -1,6 +1,6 @@
 import type { ModuleClass } from "@effex/core/contracts";
 import { UseModule } from "@effex/core";
-import { applyDecorators, metadata } from "@effex/core/extension";
+import { applyDecorators, SetMetadata } from "@effex/core/extension";
 import { EventModule, UseMiddleware } from "@effex/events";
 import type { UseHttpOptions } from "../types/http.js";
 import { HttpRequestHandler } from "../events/request-handler.js";
@@ -31,14 +31,22 @@ export function UseHttp(options: UseHttpOptions): (target: ModuleClass) => void 
     responseValidation === false
       ? handlers
       : handlers.map((handler) => {
-          UseMiddleware(HttpResponseMiddleware, undefined, { id: HttpMiddlewareId.response })(
-            handler,
+          const attached = EventModule.getMiddleware(handler).some(
+            (entry) =>
+              entry.middleware === HttpResponseMiddleware &&
+              entry.id === HttpMiddlewareId.response &&
+              entry.replace === undefined,
           );
+          if (!attached) {
+            UseMiddleware(HttpResponseMiddleware, undefined, { id: HttpMiddlewareId.response })(
+              handler,
+            );
+          }
           return handler;
         });
 
   return applyDecorators(
-    (target) => metadata.set(httpRequestHandler, target, Request),
+    SetMetadata(httpRequestHandler, Request),
     UseModule(HttpRequestModule),
     UseModule(HttpModule, httpOptions),
     UseModule(

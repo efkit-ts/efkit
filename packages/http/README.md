@@ -137,6 +137,76 @@ This option configures routing, not listener addresses, TLS, or external OpenAPI
 server metadata. Middleware and schema declarations can differ by handler or
 owner module.
 
+## CSRF protection
+
+CSRF protection is opt-in. Attach `HttpCsrfMiddleware` globally on the
+application root to protect decorated HTTP routes. Pass the signing secret
+from application configuration, not from source code.
+
+```ts
+@UseMiddleware(
+  HttpCsrfMiddleware,
+  { secret: csrfSecret },
+  {
+    id: HttpMiddlewareId.csrf,
+    scope: "global",
+  },
+)
+@Module()
+class AppModule {}
+```
+
+`GET` and `HEAD` bypass the guard. If the request has no valid CSRF cookie,
+the middleware issues one on the response with `Path=/`, `SameSite=Lax`,
+and `Secure` by default. The cookie is readable by JavaScript. Use
+`secure: false` only for local HTTP development. The middleware keeps a
+valid cookie without setting an expiry. Clearing the cookie or changing the
+signing key causes the next `GET` or `HEAD` to issue a new one. Issuance
+responses use `Cache-Control: no-store`.
+
+The cookie defaults to `effex_csrf` and the request header defaults to
+`x-csrf-token`. Set `cookieName` or `headerName` to override them.
+With a `secret`, the cookie contains `token.signature`, where `signature` is
+an HMAC-SHA-256 of `token`. Send only the `token` portion in the request
+header. Without a secret the cookie contains only the token. This unsigned
+mode relies on the cookie's origin protections. Prefer a host-prefixed cookie
+name such as `__Host-effex_csrf` over HTTPS. The signature authenticates the
+token but does not tie it to a login session.
+
+Other methods must send both values. The `guard` stage returns `403` before
+the handler runs if the cookie is missing or invalid, or if the header does not
+match. Replace the middleware by attaching another with
+`{ id: HttpMiddlewareId.csrf, replace: true }` at the desired scope. Replacement
+removes both issuance and verification for that scope without changing routes.
+
+## Server-sent events
+
+Use `@Sse(path, { interval })` on a handler class and register it with
+`UseHttp`. The handler returns an `AsyncIterable`, such as an async generator.
+
+```ts
+@Sse("/events", { interval: 1000 })
+class Updates {
+  async *handle() {
+    yield { id: "1", event: "update", data: { ready: true } };
+  }
+}
+```
+
+The route runs the regular HTTP lifecycle. Its `result` stage converts the
+iterable into a `text/event-stream` response. A string is sent as text, and
+other data is JSON-encoded. An object with a `data` field can also supply an
+`event` name and `id`. Each line of text becomes a separate `data:` line.
+The optional `interval` is a positive duration in milliseconds. It delays
+each ready event by that duration and does not repeat values or emit empty
+events when the source is idle.
+
+When the client disconnects, the transport interrupts writes and closes the
+iterator. If an async generator is waiting on a Promise, its `finally` block
+can only run once the pending `next()` settles. Sources that need prompt
+cleanup during a pending read should provide an iterator whose `return()`
+cancels that read.
+
 ## CORS, static files and rate limiting
 
 These features are opt-in HTTP-wide settings. Each can be configured at most

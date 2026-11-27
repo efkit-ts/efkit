@@ -12,6 +12,7 @@ import { coreMetadata } from "../metadata/metadata-keys.js";
 import { canAccessProvider } from "../providers/can-access-provider.js";
 import { isConfigurable } from "./is-configurable.js";
 import { createModuleGraph } from "./module-graph.js";
+import { resolveModuleOptions } from "./resolve-module-options.js";
 
 export interface OwnedProvider {
   readonly provider: Provider;
@@ -132,7 +133,12 @@ export function compose(
   metadata: MetadataReader,
   rootConfiguration: readonly unknown[] = [],
 ) {
-  const { graph, grants, configuration } = createModuleGraph(root, metadata);
+  const { graph: unresolved, grants, importsByTarget } = createModuleGraph(root, metadata);
+  const { graph, configuration } = resolveModuleOptions(
+    unresolved,
+    importsByTarget,
+    rootConfiguration,
+  );
   const providers: OwnedProvider[] = [];
   const services = new Map<ModuleClass, Set<ModuleClass>>();
   const globals = new Set<ModuleClass>();
@@ -146,10 +152,6 @@ export function compose(
   }
   for (const module of graph.modules) {
     const options = configuration.get(module) ?? [];
-    if (module === root) {
-      options.push(...rootConfiguration);
-    }
-    configuration.set(module, options);
     const contribution = configureModule(module, options, graph);
     applyContribution(module, contribution, graph, providers, services, grants);
     if (contribution && "applicationConfig" in contribution) {
@@ -161,14 +163,12 @@ export function compose(
     addApplicationLayers(module, contribution?.applicationLayers ?? [], graph, applicationLayers);
   }
   bindServices(services, providers, graph);
-  const moduleOptions = new Map<ModuleClass, readonly unknown[]>();
-  for (const module of graph.modules) {
-    moduleOptions.set(module, freezeOptions(configuration.get(module) ?? []));
-  }
   return {
     graph,
     providers,
-    configuration: moduleOptions,
+    configuration: new Map(
+      [...configuration].map(([module, options]) => [module, freezeOptions(options)]),
+    ),
     globals,
     applicationLayers,
     executions,

@@ -526,9 +526,10 @@ export class EventBus {
     options?: EventDispatchOptions,
   ): Effect.Effect<unknown, unknown> {
     return Effect.flatMap(
+      // Matchers may throw arbitrary values; preserve them for error handlers.
+      // @effect-diagnostics-next-line unknownInEffectCatch:off
       Effect.try({
         try: () => this.#select(key, handlers),
-        // @effect-diagnostics-next-line unknownInEffectCatch:off
         catch: (error) => error,
       }),
       (prepared) => {
@@ -564,9 +565,10 @@ export class EventBus {
     inherit?: typeof copyContext,
   ) {
     return Effect.flatMap(
+      // Matchers may throw arbitrary values; preserve them for error handlers.
+      // @effect-diagnostics-next-line unknownInEffectCatch:off
       Effect.try({
         try: select,
-        // @effect-diagnostics-next-line unknownInEffectCatch:off
         catch: (error) => error,
       }),
       (prepared) => prepared.action(context, options, inherit, prepared.params),

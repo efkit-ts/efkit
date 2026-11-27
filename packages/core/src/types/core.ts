@@ -139,17 +139,25 @@ export interface ModuleGraph {
   readonly grants: ReadonlyMap<ModuleClass, ReadonlySet<Token>>;
 }
 
-export type ModuleOptions<M> = M extends {
-  configure(options: readonly (infer O)[], graph: ModuleGraph): ModuleContribution;
+export interface LazyModuleOptionsFactory<
+  Options,
+  Deps extends readonly ModuleClass[] = readonly ModuleClass[],
+> {
+  readonly useFactory: (
+    ...dependencies: {
+      readonly [K in keyof Deps]: readonly ModuleConfiguration<Deps[K]>[];
+    }
+  ) => Options;
+  readonly inject?: Deps;
 }
-  ? undefined extends O
-    ? [options?: O]
-    : [options: O]
-  : M extends { readonly moduleOptions: ModuleOptionsDeclaration<infer O> }
-    ? undefined extends O
-      ? [options?: O]
-      : [options: O]
-    : [];
+
+export type ModuleOptions<M, Deps extends readonly ModuleClass[] = []> = M extends
+  | ConfigurableModule
+  | { readonly moduleOptions: ModuleOptionsDeclaration<unknown> }
+  ? undefined extends ModuleConfiguration<M>
+    ? [options?: ModuleConfiguration<M> | LazyModuleOptionsFactory<ModuleConfiguration<M>, Deps>]
+    : [options: ModuleConfiguration<M> | LazyModuleOptionsFactory<ModuleConfiguration<M>, Deps>]
+  : [];
 
 export type ModuleConfiguration<M> = M extends {
   configure(options: readonly (infer O)[], graph: ModuleGraph): ModuleContribution;

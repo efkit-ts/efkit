@@ -1,0 +1,29 @@
+{
+  "name": "@effex/messaging-socketio",
+  "version": "0.0.0",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build:types": "tsrs -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@effex/core": "workspace:*",
+    "@effex/messaging": "workspace:*",
+    "effect": "4.1.4",
+    "socket.io": "4.8.1"
+  },
+  "devDependencies": {
+    "@effex/app": "workspace:*",
+    "@effex/events": "workspace:*",
+    "@types/node": "24.10.1",
+    "socket.io-client": "4.8.1"
+  }
+}

@@ -1,6 +1,7 @@
 {
   "extends": "@effex/config/ts-config.module.json",
   "compilerOptions": {
+    "types": ["node"],
     "noEmit": false,
     "declaration": true,
     "emitDeclarationOnly": true,

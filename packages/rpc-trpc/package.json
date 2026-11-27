@@ -1,0 +1,30 @@
+{
+  "name": "@effex/rpc-trpc",
+  "version": "0.0.0",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build:types": "tsrs -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@effex/core": "workspace:*",
+    "@effex/events": "workspace:*",
+    "@effex/rpc": "workspace:*",
+    "@effex/schema": "workspace:*",
+    "@trpc/server": "11.7.2",
+    "effect": "4.1.4"
+  },
+  "devDependencies": {
+    "@effex/app": "workspace:*",
+    "@trpc/client": "11.7.2",
+    "@types/node": "24.10.1"
+  }
+}

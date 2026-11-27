@@ -136,7 +136,7 @@ outperforms Node HTTP.
 Native pub-sub, graceful drain deadlines and backend
 comparison benchmarks are separate work. HTTP decorators and module composition
 are available separately in [`@effex/http`](../http/README.md).
-WebSocket routes are available in [`@effex/ws`](../ws/README.md). The adapter
+WebSocket routes are available in [`@effex/messaging-ws`](../messaging-ws/README.md). The adapter
 does not select subprotocols or support custom upgrade response headers. It
 uses uWS's default 16 KiB message limit and 120-second idle timeout; unread
 messages are limited to 64 KiB per connection. Exceeding that buffer closes the

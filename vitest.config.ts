@@ -6,6 +6,12 @@ export default defineConfig({
   plugins: [tsrsTransform()],
   resolve: {
     alias: [
+      ...["client-kafka", "client", "rpc-trpc", "rpc-soap", "rpc", "messaging-socketio"].map(
+        (name) => ({
+          find: `@effex/${name}`,
+          replacement: fileURLToPath(new URL(`./packages/${name}/src/index.ts`, import.meta.url)),
+        }),
+      ),
       {
         find: "@effex/utils",
         replacement: fileURLToPath(new URL("./packages/utils/src/index.ts", import.meta.url)),
@@ -39,6 +45,10 @@ export default defineConfig({
         replacement: fileURLToPath(new URL("./packages/retry/src/index.ts", import.meta.url)),
       },
       {
+        find: "@effex/health",
+        replacement: fileURLToPath(new URL("./packages/health/src/index.ts", import.meta.url)),
+      },
+      {
         find: "@effex/events/chain",
         replacement: fileURLToPath(new URL("./packages/events/src/chain.ts", import.meta.url)),
       },
@@ -61,16 +71,18 @@ export default defineConfig({
         replacement: fileURLToPath(new URL("./packages/http/src/index.ts", import.meta.url)),
       },
       {
-        find: "@effex/grpc",
-        replacement: fileURLToPath(new URL("./packages/grpc/src/index.ts", import.meta.url)),
+        find: "@effex/rpc-grpc",
+        replacement: fileURLToPath(new URL("./packages/rpc-grpc/src/index.ts", import.meta.url)),
       },
       {
         find: "@effex/cli",
         replacement: fileURLToPath(new URL("./packages/cli/src/index.ts", import.meta.url)),
       },
       {
-        find: "@effex/ws",
-        replacement: fileURLToPath(new URL("./packages/ws/src/index.ts", import.meta.url)),
+        find: "@effex/messaging-ws",
+        replacement: fileURLToPath(
+          new URL("./packages/messaging-ws/src/index.ts", import.meta.url),
+        ),
       },
       {
         find: "@effex/messaging-kafka",

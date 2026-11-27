@@ -1,0 +1,221 @@
+import type { ModuleClass } from "@effex/core/contracts";
+import { it as effectTest } from "@effect/vitest";
+import { createApplication } from "@effex/app";
+import { Module } from "@effex/core";
+import { Middleware, OnStage, UseMiddleware } from "@effex/events";
+import { Deferred, Effect, Fiber, Scope, Stream } from "effect";
+import {
+  HttpServer,
+  HttpServerRequest,
+  HttpServerRespondable,
+  HttpServerResponse,
+} from "effect/http";
+import * as NetAddress from "effect/net/NetAddress";
+import { TestClock } from "effect/testing";
+import { describe, expect, it } from "vitest";
+import {
+  Get,
+  Post,
+  Sse,
+  UseHttp,
+  HttpCsrfMiddleware,
+  HttpMiddlewareId,
+  HttpRequestLifecycle,
+} from "../src/index.js";
+
+type HttpApp = Effect.Effect<
+  HttpServerResponse.HttpServerResponse,
+  unknown,
+  HttpServerRequest.HttpServerRequest | Scope.Scope
+>;
+
+function withHttp(root: ModuleClass, test: (app: HttpApp) => Effect.Effect<void, unknown>) {
+  return Effect.scoped(
+    Effect.gen(function* () {
+      const served = yield* Deferred.make<HttpApp, unknown>();
+      const server = HttpServer.make({
+        address: NetAddress.inetAddressFromIpStringUnsafe("127.0.0.1", 3000),
+        serve: (app) => Deferred.succeed(served, app).pipe(Effect.asVoid),
+      });
+      const application = createApplication(root).pipe(
+        Effect.provideService(HttpServer.HttpServer, server),
+        Effect.onExit((exit) =>
+          exit._tag === "Failure" ? Deferred.failCause(served, exit.cause) : Effect.void,
+        ),
+      );
+      yield* application.pipe(Effect.forkScoped);
+      yield* test(yield* Deferred.await(served));
+    }),
+  );
+}
+
+function send(app: HttpApp, path: string, init: RequestInit = {}) {
+  return Effect.scoped(
+    app.pipe(
+      Effect.catch((e) =>
+        HttpServerRespondable.isRespondable(e)
+          ? HttpServerRespondable.toResponse(e)
+          : Effect.fail(e),
+      ),
+      Effect.provideService(
+        HttpServerRequest.HttpServerRequest,
+        HttpServerRequest.fromWeb(new Request(`http://localhost${path}`, init)),
+      ),
+    ),
+  );
+}
+
+describe("HTTP CSRF", () => {
+  it("issues a signed cookie and rejects a missing or invalid token before POST handling", async () => {
+    let submitted = 0;
+    @Get("/form")
+    class Form {
+      handle() {
+        return HttpServerResponse.text("ok");
+      }
+    }
+    @Post("/submit")
+    class Submit {
+      handle() {
+        submitted++;
+        return HttpServerResponse.text("submitted");
+      }
+    }
+    @Module()
+    @UseMiddleware(
+      HttpCsrfMiddleware,
+      { cookieName: "__Host-form", headerName: "X-Form-Token", secret: "test-signing-key" },
+      { id: HttpMiddlewareId.csrf, scope: "global" },
+    )
+    @UseHttp({ handlers: [Form, Submit] })
+    class Root {}
+
+    await Effect.runPromise(
+      withHttp(Root, (app) =>
+        Effect.gen(function* () {
+          const get = HttpServerResponse.toWeb(yield* send(app, "/form"));
+          expect(get.status).toBe(200);
+          expect(yield* Effect.promise(() => get.text())).toBe("ok");
+          const issued = get.headers.get("set-cookie")!;
+          expect(issued).toMatch(/^__Host-form=[0-9a-f]{64}\.[0-9a-f]{64};/);
+          expect(issued).toContain("Secure");
+          expect(get.headers.get("cache-control")).toBe("no-store");
+          const [cookie] = issued.split(";");
+          const token = cookie!.slice("__Host-form=".length).split(".")[0]!;
+
+          for (const headers of [
+            new Headers(),
+            new Headers({ cookie: cookie! }),
+            new Headers({ cookie: cookie!, "x-form-token": "0".repeat(64) }),
+            new Headers({ cookie: `${cookie}.extra`, "x-form-token": token }),
+            new Headers({
+              cookie: `__Host-form=${token}.${"0".repeat(64)}`,
+              "x-form-token": token,
+            }),
+          ]) {
+            const response = yield* send(app, "/submit", { method: "POST", headers });
+            expect(response.status).toBe(403);
+          }
+          expect(submitted).toBe(0);
+          const accepted = yield* send(app, "/submit", {
+            method: "POST",
+            headers: { cookie: cookie!, "x-form-token": token },
+          });
+          expect(accepted.status).toBe(200);
+          expect(submitted).toBe(1);
+          expect(HttpServerResponse.toWeb(accepted).headers.has("set-cookie")).toBe(false);
+
+          const reused = yield* send(app, "/form", {
+            method: "HEAD",
+            headers: { cookie: cookie! },
+          });
+          expect(reused.status).toBe(200);
+          expect(HttpServerResponse.toWeb(reused).headers.has("set-cookie")).toBe(false);
+          const rotated = yield* send(app, "/form", { headers: { cookie: `${cookie}.invalid` } });
+          expect(HttpServerResponse.toWeb(rotated).headers.get("set-cookie")).toMatch(
+            /^__Host-form=[0-9a-f]{64}\.[0-9a-f]{64};/,
+          );
+        }),
+      ),
+    );
+  });
+
+  it("lets an app replace the guard without changing the route", async () => {
+    @Middleware()
+    class Replacement {
+      @OnStage(HttpRequestLifecycle, "guard")
+      verify() {}
+    }
+    @UseMiddleware(Replacement, undefined, { id: HttpMiddlewareId.csrf, replace: true })
+    @Post("/submit")
+    class Submit {
+      handle() {
+        return HttpServerResponse.text("submitted");
+      }
+    }
+    @Module()
+    @UseMiddleware(HttpCsrfMiddleware, undefined, { id: HttpMiddlewareId.csrf, scope: "global" })
+    @UseHttp({ handlers: [Submit] })
+    class Root {}
+
+    await Effect.runPromise(
+      withHttp(Root, (app) =>
+        Effect.gen(function* () {
+          const response = HttpServerResponse.toWeb(
+            yield* send(app, "/submit", { method: "POST" }),
+          );
+          expect(response.status).toBe(200);
+          expect(yield* Effect.promise(() => response.text())).toBe("submitted");
+        }),
+      ),
+    );
+  });
+});
+
+describe("HTTP SSE", () => {
+  effectTest.effect(
+    "encodes async generator events and emits them at the configured interval",
+    () => {
+      @Sse("/events", { interval: 1000 })
+      class Events {
+        async *handle() {
+          yield { data: "first\r\nsecond", event: "update", id: "42" };
+          yield { data: { ready: true } };
+        }
+      }
+      @Module()
+      @UseHttp({ handlers: [Events] })
+      class Root {}
+
+      return withHttp(Root, (app) =>
+        Effect.gen(function* () {
+          const res = yield* send(app, "/events");
+          expect(res.status).toBe(200);
+          expect(res.headers["content-type"]).toBe("text/event-stream");
+          if (res.body._tag !== "Stream") {
+            throw new Error("Expected an SSE stream");
+          }
+          const chunks: string[] = [];
+          const decoded = new TextDecoder();
+          const reading = yield* res.body.stream.pipe(
+            Stream.runForEach((bytes) =>
+              Effect.sync(() => {
+                chunks.push(decoded.decode(bytes));
+              }),
+            ),
+            Effect.forkChild,
+          );
+          yield* TestClock.adjust("999 millis");
+          expect(chunks).toEqual([]);
+          yield* TestClock.adjust("1 millis");
+          expect(chunks).toEqual(["id: 42\nevent: update\ndata: first\ndata: second\n\n"]);
+          yield* TestClock.adjust("999 millis");
+          expect(chunks).toHaveLength(1);
+          yield* TestClock.adjust("1 millis");
+          yield* Fiber.join(reading);
+          expect(chunks.slice(1)).toEqual(['event: message\ndata: {"ready":true}\n\n']);
+        }),
+      );
+    },
+  );
+});

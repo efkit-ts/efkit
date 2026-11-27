@@ -85,7 +85,7 @@ describe("generic Effect logger modules", () => {
   it("applies the app's logger level to the installed sink", async () => {
     const messages: unknown[] = [];
     @Module()
-    @UseLogger(Logger.make(({ message }) => messages.push(message)))
+    @UseLogger({ useFactory: () => Logger.make(({ message }) => messages.push(message)) })
     class Root {
       init() {
         return Effect.gen(function* () {

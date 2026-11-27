@@ -1,0 +1,77 @@
+import { createModuleApplication } from "@effex/app";
+import { Module, UseModule } from "@effex/core";
+import { layer } from "@effex/http-uws";
+import { OnMessage, UseMessaging } from "@effex/messaging";
+import { Context, Effect, Layer } from "effect";
+import { HttpServer } from "effect/http";
+import { expect, it } from "vitest";
+import type { WsEventContext } from "../src/index.js";
+import { JsonCodec, UseWS, ws } from "../src/index.js";
+
+it("keeps the messaging namespace shared while selecting WebSocket handlers by their registration", async () => {
+  const seen: string[] = [];
+  @OnMessage("ping")
+  class First {
+    handle(context: WsEventContext) {
+      seen.push(context.metadata.eventName);
+      expect(context.metadata.source).toBe("ws");
+      return "first";
+    }
+  }
+  @OnMessage("ping")
+  class Second {
+    handle(context: WsEventContext) {
+      seen.push(context.metadata.eventName);
+      return "second";
+    }
+  }
+  @Module()
+  @UseMessaging({ server: ws({ server: { url: "/first" }, codec: JsonCodec }), handlers: [First] })
+  class FirstModule {}
+  @Module()
+  @UseWS({ server: { url: "/second" }, codec: JsonCodec, handlers: [Second] })
+  class SecondModule {}
+  @Module()
+  @UseModule(FirstModule)
+  @UseModule(SecondModule)
+  class Root {}
+
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const services = yield* Layer.build(layer({ port: 0 }));
+        const server = Context.get(services, HttpServer.HttpServer);
+        yield* createModuleApplication(Root).pipe(
+          Effect.provideService(HttpServer.HttpServer, server),
+        );
+        const address = HttpServer.formatAddress(server.address).replace("http:", "ws:");
+        yield* Effect.promise(async () => {
+          for (const [path, expected] of [
+            ["/first", "first"],
+            ["/second", "second"],
+          ]) {
+            const socket = new WebSocket(`${address}${path}`);
+            let timeout: ReturnType<typeof setTimeout> | undefined;
+            try {
+              const response = await new Promise<string>((resolve, reject) => {
+                timeout = setTimeout(() => reject(new Error("WebSocket response timed out")), 3000);
+                socket.addEventListener("open", () => socket.send('{"eventName":"ping"}'), {
+                  once: true,
+                });
+                socket.addEventListener("message", ({ data }) => resolve(String(data)), {
+                  once: true,
+                });
+                socket.addEventListener("error", reject, { once: true });
+              });
+              expect(JSON.parse(response)).toBe(expected);
+            } finally {
+              clearTimeout(timeout);
+              socket.close();
+            }
+          }
+        });
+      }),
+    ),
+  );
+  expect(seen).toEqual(["messaging:ping", "messaging:ping"]);
+});

@@ -144,9 +144,21 @@ Key files:
 - `packages/http/src/routing/native-http-routes.ts`, `packages/http/src/routing/native-routes.ts`, and `packages/http/src/routing/register-handlers.ts` prepare native route registration.
 - `packages/http/src/middleware/payload.ts` and `packages/http/src/middleware/response.ts` implement boundary middleware.
 
-Main exports: `HttpModule`, `HttpRequestLifecycle` (`RequestLifecycle`), `UseHttp`, `OnHttpError`, the HTTP method decorators (`Get`, `Post`, `Put`, `Patch`, `Delete`, `Head`, `Options`, `Trace`), `Query`, `HttpPayloadMiddleware`, `HttpResponseMiddleware`, `HttpMiddlewareId`, `NativeHttpRoutes`, `nativeRoutes`, body parsers, upload contracts, and the HTTP types.
+Main exports: `HttpModule`, `HttpRequestLifecycle` (`RequestLifecycle`), `UseHttp`, `OnHttpError`, the HTTP method decorators (`Get`, `Post`, `Put`, `Patch`, `Delete`, `Head`, `Options`, `Trace`), `Query`, `Sse`, `HttpCsrfMiddleware`, `HttpPayloadMiddleware`, `HttpResponseMiddleware`, `HttpMiddlewareId`, `NativeHttpRoutes`, `nativeRoutes`, body parsers, upload contracts, and the HTTP types.
 
 Tests: `packages/http/test`.
+
+## @effex/health
+
+Purpose: named service health reports, HTTP liveness, and readiness with an application-local registry.
+
+Entrypoint: `.`. See the [health README](../packages/health/README.md).
+
+Main exports: `UseHealth`, `UseHealthService`, `HealthService`, `HealthController`,
+`HealthModule`, `HealthRegistry`, `HealthOptions`, `HealthProbes`, and the health
+report, probe, and options types.
+
+Tests: `packages/health/test`.
 
 ## @effex/http-uws
 
@@ -165,7 +177,7 @@ Main exports: `layer` and the `ServerOptions` type.
 
 Tests: `packages/http-uws/test`.
 
-## @effex/ws
+## @effex/messaging-ws
 
 Purpose: native WebSocket connection handlers over Effect HTTP and sockets.
 
@@ -173,16 +185,20 @@ Entrypoint: `.`.
 
 Key files:
 
-- `packages/ws/src/decorators/use-ws.ts` declares WebSocket handlers.
-- `packages/ws/src/events/dispatch-connection.ts` and `packages/ws/src/events/prepare-frame-dispatch.ts` own frame admission.
-- `packages/ws/src/codecs/json.ts` and `packages/ws/src/codecs/plaintext.ts` decode and encode frames.
-- `packages/ws/src/middleware/envelope.ts` and `packages/ws/src/middleware/ids.ts` own the envelope attachment.
+- `packages/messaging-ws/src/decorators/use-ws.ts` declares WebSocket handlers.
+- `packages/messaging-ws/src/events/dispatch-connection.ts` and `packages/messaging-ws/src/events/prepare-frame-dispatch.ts` own frame admission.
+- `packages/messaging-ws/src/codecs/json.ts` and `packages/messaging-ws/src/codecs/plaintext.ts` decode and encode frames.
+- `packages/messaging-ws/src/middleware/envelope.ts` and `packages/messaging-ws/src/middleware/ids.ts` own the envelope attachment.
 
 Main exports: `UseWS`, `WsMiddlewareId`, `PlaintextCodec`, `JsonCodec`, an `On` re-export, and the WebSocket types.
 
-Tests: `packages/ws/test`.
+Tests: `packages/messaging-ws/test`.
 
-## @effex/grpc
+## @effex/rpc-grpc
+
+The inbound protocol package is named `@effex/rpc-grpc`, not an outbound client.
+`UseGrpc` delegates to `UseRpc` and `grpcServer`; its protobuf API names and
+`@effex/schema/grpc` remain unchanged.
 
 Purpose: code-first unary gRPC handlers and protobuf export.
 
@@ -190,15 +206,15 @@ Entrypoint: `.`.
 
 Key files:
 
-- `packages/grpc/src/grpc.module.ts` registers gRPC handlers.
-- `packages/grpc/src/decorators/unary.ts` and `packages/grpc/src/decorators/use-grpc.ts` declare methods.
-- `packages/grpc/src/events/method-lifecycle.ts` declares `GrpcLifecycle`.
-- `packages/grpc/src/services/grpc-server.ts`, `packages/grpc/src/services/serve.ts`, and `packages/grpc/src/services/unary-call.ts` own the server.
-- `packages/grpc/src/protobuf/compile-plan.ts`, `packages/grpc/src/protobuf/emit-proto.ts`, and `packages/grpc/src/protobuf/define-message.ts` export protobuf.
+- `packages/rpc-grpc/src/grpc.module.ts` registers gRPC handlers.
+- `packages/rpc-grpc/src/decorators/unary.ts` and `packages/rpc-grpc/src/decorators/use-grpc.ts` declare methods.
+- `packages/rpc-grpc/src/events/method-lifecycle.ts` declares `GrpcLifecycle`.
+- `packages/rpc-grpc/src/services/grpc-server.ts`, `packages/rpc-grpc/src/services/serve.ts`, and `packages/rpc-grpc/src/services/unary-call.ts` own the server.
+- `packages/rpc-grpc/src/protobuf/compile-plan.ts`, `packages/rpc-grpc/src/protobuf/emit-proto.ts`, and `packages/rpc-grpc/src/protobuf/define-message.ts` export protobuf.
 
 Main exports: `GrpcModule`, `GrpcServer`, `Unary`, `GrpcMiddlewareId`, `GrpcPayloadMiddleware`, `grpcDeclarations`, `UseGrpc`, `GrpcLifecycle` (`GrpcMethodLifecycle`, `GrpcRequestLifecycle`), `defineMessage`, and the gRPC types.
 
-Tests: `packages/grpc/test`.
+Tests: `packages/rpc-grpc/test`.
 
 ## @effex/cli
 

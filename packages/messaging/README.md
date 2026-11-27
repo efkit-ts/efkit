@@ -1,5 +1,24 @@
 # @effex/messaging
 
+Consumer-only registration uses `UseMessaging({ server: kafkaConsumer({ connection,
+groupId, topics }), handlers })`. Socket adapters use the same path, including
+`ws(...)` and `socketio(...)`. A consumer definition never requires a publisher
+or client token. Outbound facades belong to `@effex/client` and its adapters.
+
+Declare incoming messages with `@OnMessage("created")` from `@effex/messaging`.
+It delegates to `On("messaging:created")`, including pattern and ordering options.
+Wire envelopes use `eventName: "created"`; an already canonical
+`eventName: "messaging:created"` is also accepted. Routing does not rewrite the
+decoded message. WebSocket, Kafka, Socket.IO, and custom consumers share the
+same event identity. Each registration selects only its configured `handlers`,
+so separate modules can handle the same name without cross-dispatch.
+
+The legacy `adapter + client + codec` form remains supported through the same
+scoped plan and dispatch. `getAsyncAPI` from `@effex/schema/messaging` reads
+consumer channel and payload declarations without connecting or mounting a UI.
+Legacy groups declared solely with `On` retain their original routed names.
+Exact legacy names also work alongside `OnMessage` during migration.
+
 Transport-neutral messaging backed by the existing EventModule dispatch lifecycle.
 Each registration supplies an adapter token, a client token, a codec and its
 own handlers. Repeated registrations support independently injected clients.
@@ -14,8 +33,7 @@ import type {
   MessagingEventContext,
 } from "@effex/messaging";
 import { Module, UseLayer, createToken } from "@effex/core";
-import { On } from "@effex/events";
-import { UseMessaging } from "@effex/messaging";
+import { OnMessage, UseMessaging } from "@effex/messaging";
 
 type Order = { eventName: "order"; id: string };
 const OrdersAdapter = createToken<MessagingAdapter>("orders-adapter");
@@ -39,7 +57,7 @@ const codec: MessagingCodec<Order> = {
   },
 };
 
-@On({ eventName: "order" })
+@OnMessage("order")
 class OrderHandler {
   handle(context: MessagingEventContext<Order>) {
     // Process context.message and context.record.
@@ -68,13 +86,12 @@ inside those instances remains live; replacing their methods after startup does
 not rewire an existing client or consumer. Decoded values, publication results
 and per-message contexts are never cached.
 
-At consumer startup, `prepareMessageDispatch` snapshots that consumer's
-candidate handlers and binds the shared event pipeline. Literal text groups
-use a lookup table. Predicates and named-object matchers still evaluate on
-each decoded message in priority/registration order.
+At consumer startup, dispatch snapshots that consumer's candidate handlers
+and binds the shared event pipeline. Exact names use indexed matching.
+Patterns use the existing event matcher in priority/registration order.
 
 `UseMessaging` registers the handlers with EventModule and imports
-MessagingModule. Each handler must declare an `@On` message matcher; only
+MessagingModule. Each handler must declare an `@OnMessage` message matcher; only
 handlers attached to that registration are considered. For manual
 `UseModule(MessagingModule, options)` use, register those handlers with a
 visible EventModule owned by the same module. Adapter and client tokens must
@@ -82,14 +99,13 @@ be visible to their registering module. Each adapter token may be registered
 once; use separate tokens and adapters for independent instances.
 
 Consumers start during module startup and wait for application readiness before
-dispatching. A delivery runs a module-owned `Messaging` event on the same
-EventBus. Its compiled `parse` hook calls the bound `codec.decode`; its `handle`
-dispatches a nested message event. The decoded message is matched, then runs
+dispatching. A delivery runs one module-owned message event on the same EventBus.
+It decodes and selects a handler before running
 `validate → handle → result` in a fresh scope and store.
 An optional `envelope` is an Effect schema: middleware validates and transforms
 `input` and `message` in `validate`, after matching. `result` hooks transform
-logical output; no stage can acknowledge the record. The outer event must finish,
-including all inner and outer scope finalizers, before dispatch succeeds and an
+logical output; no stage can acknowledge the record. The event must finish,
+including all processing-scope finalizers, before dispatch succeeds and an
 adapter may acknowledge it. Inbound deliveries have no reply channel and do not
 call `codec.encode`; publication encoding stays in the client.
 
@@ -107,11 +123,10 @@ retry safe work within a handler. Its policy governs only that work, not decodin
 validation, result hooks, processing-scope cleanup, or acknowledgement.
 
 `MessagingDeliveryContext<R, I = R>` exposes the transport's raw `record` and
-normal event fields; the outer `input` is the record.
+normal event fields.
 `MessagingEventContext<T, R>` extends it with decoded `input` and `message`.
-Its `parent` is the actual delivery context, with automatic inheritance of outer
-fields, but its own input, result, metadata and fresh store. Correlation and
-causation link the nested metadata. `CurrentLifecycleContext` from
+There is no artificial parent delivery event. Each delivery has its own input,
+result, metadata and fresh store. `CurrentLifecycleContext` from
 `@effex/core/runtime` refers to the active context inside hooks and handlers.
 Individual adapters can provide a more specific record type.
 

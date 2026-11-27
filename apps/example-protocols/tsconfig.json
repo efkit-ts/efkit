@@ -1,0 +1,1 @@
+{ "extends": "@effex/config/ts-config.app.json", "include": ["src/**/*.ts", "*.config.ts"] }

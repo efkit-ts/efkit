@@ -2,6 +2,7 @@ import type { Multipart } from "effect/http";
 import { Effect, Sink, Stream } from "effect";
 import { fileTypeFromBuffer } from "file-type";
 import type { UploadLimits } from "../types/upload.js";
+import { UploadRejected } from "../errors/upload-rejected.js";
 
 export function prepareFile(file: Multipart.File, limits: UploadLimits) {
   let size = 0;
@@ -9,7 +10,7 @@ export function prepareFile(file: Multipart.File, limits: UploadLimits) {
     Stream.mapEffect((chunk) => {
       size += chunk.byteLength;
       return limits.maxFileSize !== undefined && size > limits.maxFileSize
-        ? Effect.fail(new Error("Upload exceeds maximum file size"))
+        ? Effect.fail(new UploadRejected("Upload exceeds maximum file size"))
         : Effect.succeed(chunk);
     }),
   );
@@ -41,12 +42,14 @@ export function prepareFile(file: Multipart.File, limits: UploadLimits) {
         break;
       }
     }
+    // Keep the detector's original rejection available to the caller.
+    // @effect-diagnostics-next-line unknownInEffectCatch:off
     const detected = yield* Effect.tryPromise({
       try: () => fileTypeFromBuffer(bytes),
       catch: (error) => error,
     });
     if (!detected || !allowed.includes(detected.mime)) {
-      return yield* Effect.fail(new Error("Upload file type is not allowed"));
+      return yield* Effect.fail(new UploadRejected("Upload file type is not allowed"));
     }
     return {
       content: Stream.concat(Stream.fromIterable(sample.chunks), rest),

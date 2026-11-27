@@ -1,0 +1,27 @@
+{
+  "name": "@effex/example-protocols",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsdown",
+    "schema": "node dist/cli.js",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@effect/platform-node": "4.1.4",
+    "@effex/app": "workspace:*",
+    "@effex/core": "workspace:*",
+    "@effex/events": "workspace:*",
+    "@effex/messaging": "workspace:*",
+    "@effex/messaging-socketio": "workspace:*",
+    "@effex/rpc": "workspace:*",
+    "@effex/rpc-soap": "workspace:*",
+    "@effex/rpc-trpc": "workspace:*",
+    "effect": "4.1.4",
+    "socket.io": "4.8.1"
+  },
+  "devDependencies": {
+    "@effex/compiler": "workspace:*",
+    "@effex/config": "workspace:*"
+  }
+}

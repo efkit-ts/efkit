@@ -1,0 +1,27 @@
+{
+  "name": "@effex/example-kafka",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsdown",
+    "schema": "node dist/cli.js",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@effect/platform-node": "4.1.4",
+    "@effex/app": "workspace:*",
+    "@effex/client": "workspace:*",
+    "@effex/client-kafka": "workspace:*",
+    "@effex/core": "workspace:*",
+    "@effex/events": "workspace:*",
+    "@effex/messaging": "workspace:*",
+    "@effex/messaging-kafka": "workspace:*",
+    "@effex/schema": "workspace:*",
+    "effect": "4.1.4",
+    "kafkajs": "2.2.4"
+  },
+  "devDependencies": {
+    "@effex/compiler": "workspace:*",
+    "@effex/config": "workspace:*"
+  }
+}

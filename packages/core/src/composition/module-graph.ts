@@ -191,12 +191,5 @@ export function createModuleGraph(root: ModuleClass, metadata: MetadataReader) {
     visible,
     grants,
   });
-  const configuration = new Map<ModuleClass, unknown[]>();
-  for (const [module, registrations] of index.parents) {
-    configuration.set(
-      module,
-      registrations.map((use) => use.options),
-    );
-  }
-  return { graph, grants, configuration };
+  return { graph, grants, importsByTarget: index.parents };
 }

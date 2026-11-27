@@ -36,6 +36,11 @@ READMEs document installation, public APIs and runtime behavior.
   private source/dist imports or self-import a package through its public name.
 - Respect checks on type-only imports, re-exports, aliases, `require` and dynamic
   imports. Do not bypass boundaries with computed specifiers.
+- Reuse `SetMetadata` and `applyDecorators` from `@effex/core/extension` when
+  building capability decorators. Both are also public core exports.
+  `SetMetadata` writes a single declaration; `applyDecorators` composes decorators
+  and preserves target replacements. Use `metadata.add` for repeatable array
+  declarations instead of repeated `SetMetadata` writes.
 
 ## Development and validation
 

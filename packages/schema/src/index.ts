@@ -5,4 +5,5 @@ export { BaseResponse } from "./payload/base-response.js";
 export { parsePayload } from "./payload/parse-payload.js";
 export { schemaMetadata } from "./metadata/metadata-keys.js";
 export { toJsonSchema } from "./schemas/to-json-schema.js";
+export { toJsonSchemas } from "./schemas/to-json-schemas.js";
 export type { JsonSchemaOptions, OperationOptions, ResponseDefinition } from "./types/schema.js";

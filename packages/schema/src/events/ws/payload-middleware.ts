@@ -1,4 +1,4 @@
-import type { WsEventContext } from "@effex/ws";
+import type { WsEventContext } from "@effex/messaging-ws";
 import { MessageLifecycle, Middleware, OnStage } from "@effex/events";
 import { Effect, Schema } from "effect";
 

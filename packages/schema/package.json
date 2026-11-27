@@ -42,16 +42,16 @@
   },
   "peerDependencies": {
     "@effex/cli": "workspace:*",
-    "@effex/grpc": "workspace:*",
     "@effex/http": "workspace:*",
     "@effex/messaging": "workspace:*",
-    "@effex/ws": "workspace:*"
+    "@effex/messaging-ws": "workspace:*",
+    "@effex/rpc-grpc": "workspace:*"
   },
   "peerDependenciesMeta": {
     "@effex/cli": {
       "optional": true
     },
-    "@effex/grpc": {
+    "@effex/rpc-grpc": {
       "optional": true
     },
     "@effex/http": {
@@ -60,7 +60,7 @@
     "@effex/messaging": {
       "optional": true
     },
-    "@effex/ws": {
+    "@effex/messaging-ws": {
       "optional": true
     }
   }

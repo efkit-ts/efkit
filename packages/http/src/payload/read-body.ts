@@ -9,6 +9,10 @@ export interface BodyParsers {
   readonly explicit?: BodyParser;
 }
 
+class InvalidBodyContentType extends TypeError {
+  readonly _tag = "InvalidBodyContentType";
+}
+
 export function prepareBodyReader(expected: HttpBodySchema["contentType"], parsers?: BodyParsers) {
   const explicit = parsers?.explicit;
   if (explicit && expected === undefined) {
@@ -22,7 +26,7 @@ export function prepareBodyReader(expected: HttpBodySchema["contentType"], parse
   return (request: HttpServerRequest.HttpServerRequest) => {
     const actual = request.headers["content-type"]?.split(";")[0]?.trim().toLowerCase();
     if (expected !== undefined && actual !== expected) {
-      return Effect.fail(new TypeError(`Expected HTTP body content type ${expected}`));
+      return Effect.fail(new InvalidBodyContentType(`Expected HTTP body content type ${expected}`));
     }
     const parser =
       fixed ??
@@ -30,7 +34,7 @@ export function prepareBodyReader(expected: HttpBodySchema["contentType"], parse
       builtInParser(actual);
     if (!parser) {
       return Effect.fail(
-        new TypeError(`Unsupported HTTP body content type: ${actual ?? "missing"}`),
+        new InvalidBodyContentType(`Unsupported HTTP body content type: ${actual ?? "missing"}`),
       );
     }
     return parser.parse(request);

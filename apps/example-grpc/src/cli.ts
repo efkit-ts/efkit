@@ -2,7 +2,7 @@ import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import { createApplication } from "@effex/app";
 import { CliInvocation, Command, Doc, UseCli } from "@effex/cli";
 import { Module } from "@effex/core";
-import { GrpcModule } from "@effex/grpc";
+import { GrpcModule } from "@effex/rpc-grpc";
 import { Effect } from "effect";
 import { writeFile } from "node:fs/promises";
 import { AppModule } from "./app.js";

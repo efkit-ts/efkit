@@ -19,7 +19,7 @@ This guide orients an agent that must read or change the source. It assumes you 
 - `pnpm lint` builds the workspace plugin and runs type-aware Oxlint with fixes applied.
 - `pnpm test` runs Vitest once.
 - `pnpm build` builds the packages.
-- `pnpm format:check` checks formatting.
+- `pnpm format:check` checks formatting and skips `.agents/`.
 - `pnpm example:cli Ada` runs the CLI example.
 - `pnpm example:grpc` and `pnpm example:uws` run the other examples.
 - `pnpm benchmark` runs the benchmark suite and formats its report.
@@ -49,6 +49,8 @@ Node 24.11+ (24.x) or 26+ is required. The `package.json` `packageManager` field
 - The oxlint plugin enforces one value export per file and architecture boundaries. Import through declared public entrypoints.
 - Decorators are standard decorators lowered by tsrs. There is no legacy decorator path and no `reflect-metadata`.
 - Effect is pinned to 4.1.4 across the workspace.
+- The typecheck allowlist in `tsconfig.json` names the unstable Effect exports
+  the workspace intentionally uses. Review those APIs when updating Effect.
 - Core never starts a server and never owns process exit.
 - Metadata is declaration data, not resolved service instances.
 - Application settings are immutable snapshots. There are no schemas or validators.

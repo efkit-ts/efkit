@@ -1,0 +1,28 @@
+{
+  "name": "@effex/rpc-soap",
+  "version": "0.0.0",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build:types": "tsrs -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@effex/core": "workspace:*",
+    "@effex/events": "workspace:*",
+    "@effex/rpc": "workspace:*",
+    "effect": "4.1.4",
+    "soap": "1.6.0"
+  },
+  "devDependencies": {
+    "@effex/app": "workspace:*",
+    "@types/node": "24.10.1"
+  }
+}

@@ -11,6 +11,7 @@ import { Deferred, Effect, Exit } from "effect";
 import { Kafka } from "kafkajs";
 import { Buffer } from "node:buffer";
 import type { KafkaMessagingOptions, KafkaMessagingRecord } from "../types/kafka.js";
+import type { KafkaConsumerOptions } from "./kafka-consumer.js";
 
 function bytes(value: MessageBytes): string | Buffer | null {
   return value instanceof Uint8Array ? Buffer.from(value) : value;
@@ -34,9 +35,9 @@ export class KafkaMessagingAdapter implements MessagingAdapter {
   #started = false;
 
   private constructor(
-    private readonly producer: Producer,
+    private readonly producer: Producer | undefined,
     private readonly consumer: Consumer,
-    private readonly options: KafkaMessagingOptions,
+    private readonly options: Pick<KafkaMessagingOptions, "topics" | "fromBeginning">,
   ) {}
 
   static make(options: KafkaMessagingOptions) {
@@ -73,12 +74,42 @@ export class KafkaMessagingAdapter implements MessagingAdapter {
     });
   }
 
+  static makeConsumer(kafka: Kafka, options: KafkaConsumerOptions) {
+    return Effect.gen(function* () {
+      if (!(kafka instanceof Kafka)) {
+        return yield* Effect.fail(
+          // @effect-diagnostics-next-line globalErrorInEffectFailure:off
+          new TypeError("Kafka connection must be a Kafka driver instance"),
+        );
+      }
+      const consumer = kafka.consumer({
+        ...options.consumer,
+        groupId: options.groupId,
+        retry: { ...options.consumer?.retry, restartOnFailure: () => Promise.resolve(false) },
+      });
+      yield* Effect.acquireRelease(Effect.succeed(consumer), (child) =>
+        Effect.orDie(
+          // @effect-diagnostics-next-line unknownInEffectCatch:off
+          Effect.tryPromise({ try: () => child.disconnect(), catch: (error) => error }),
+        ),
+      );
+      // @effect-diagnostics-next-line unknownInEffectCatch:off
+      yield* Effect.tryPromise({ try: () => consumer.connect(), catch: (error) => error });
+      const adapter = new KafkaMessagingAdapter(undefined, consumer, options);
+      return { consume: adapter.consume.bind(adapter) };
+    });
+  }
+
   publish(message: Omit<MessagingPublication, "payload"> & { readonly value: MessageBytes }) {
+    const producer = this.producer;
+    if (!producer) {
+      return Effect.die(new TypeError("Consumer does not provide publication"));
+    }
     return Effect.asVoid(
       // @effect-diagnostics-next-line unknownInEffectCatch:off
       Effect.tryPromise({
         try: () =>
-          this.producer.send({
+          producer.send({
             topic: message.destination,
             messages: [
               {

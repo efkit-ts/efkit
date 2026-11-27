@@ -11,27 +11,34 @@ owns process exit or starts a default server.
 
 ## Packages and boundaries
 
-| Package                                      | Responsibility                                                                          |
-| -------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `@effex/utils`                               | Framework-free typed tokens, decorator composition/reflection and shared types          |
-| `@effex/core`                                | Module composition, fixed DI infrastructure, resource/lifecycle mechanisms and metadata |
-| `@effex/app`                                 | Scoped Effect application creation, startup/shutdown and platform layer composition     |
-| `@effex/events`                              | Event handlers, method-stage middleware and event lifecycle definitions                 |
-| [`@effex/retry`](./packages/retry/README.md) | Named retry policies for Promise and Effect methods and standalone functions            |
-| `@effex/schema`                              | Native Effect models, JSON Schema extraction and OpenAPI operation/response metadata    |
-| `@effex/http`                                | Transport-independent HTTP module and class route decorators using event dispatch       |
-| [`@effex/grpc`](./packages/grpc/README.md)   | Code-first unary gRPC handlers and protobuf export                                      |
-| [`@effex/cli`](./packages/cli/README.md)     | Decorated commands with schema-backed flags and scoped event dispatch                   |
-| `@effex/ws`                                  | Native WebSocket connection handlers over Effect HTTP and sockets                       |
-| `@effex/messaging`                           | Transport-neutral messaging clients and EventModule dispatch                            |
-| `@effex/messaging-kafka`                     | KafkaJS producer and consumer adapter for messaging                                     |
-| `@effex/logger`                              | Backend-independent Effect logger Layers and module/decorator composition               |
-| `@effex/logger-pino`                         | Pino adapter for Effect logging                                                         |
-| `@effex/http-uws`                            | Experimental scoped uWebSockets.js transport for Effect HTTP                            |
-| `@effex/compiler`                            | tsrs constructor analysis, generated factories and TypeScript emission                  |
-| `@effex/oxlint-plugin`                       | Export structure and clean-architecture boundary enforcement                            |
-| `@effex/config`                              | Dev-only shared TypeScript and Oxlint app/module/tooling profiles                       |
-| `@effex/benchmark`                           | Private development benchmarks for framework and transport critical paths               |
+| Package                                                                | Responsibility                                                                          |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `@effex/utils`                                                         | Framework-free typed tokens, decorator composition/reflection and shared types          |
+| `@effex/core`                                                          | Module composition, fixed DI infrastructure, resource/lifecycle mechanisms and metadata |
+| `@effex/app`                                                           | Scoped Effect application creation, startup/shutdown and platform layer composition     |
+| `@effex/events`                                                        | Event handlers, method-stage middleware and event lifecycle definitions                 |
+| [`@effex/retry`](./packages/retry/README.md)                           | Named retry policies for Promise and Effect methods and standalone functions            |
+| `@effex/schema`                                                        | Native Effect models, JSON Schema extraction and OpenAPI operation/response metadata    |
+| `@effex/http`                                                          | Transport-independent HTTP module and class route decorators using event dispatch       |
+| `@effex/health`                                                        | Named service health, liveness, and readiness with one registry per application         |
+| [`@effex/rpc-grpc`](./packages/rpc-grpc/README.md)                     | Code-first unary gRPC handlers and protobuf export                                      |
+| [`@effex/cli`](./packages/cli/README.md)                               | Decorated commands with schema-backed flags and scoped event dispatch                   |
+| `@effex/messaging-ws`                                                  | Native WebSocket connection handlers over Effect HTTP and sockets                       |
+| [`@effex/client`](./packages/client/README.md)                         | Explicit injectable outbound facades                                                    |
+| [`@effex/client-kafka`](./packages/client-kafka/README.md)             | Producer-only Kafka clients                                                             |
+| [`@effex/rpc`](./packages/rpc/README.md)                               | Role-specific RPC registration and schema inspection                                    |
+| [`@effex/rpc-trpc`](./packages/rpc-trpc/README.md)                     | Official tRPC query/mutation server                                                     |
+| [`@effex/rpc-soap`](./packages/rpc-soap/README.md)                     | WSDL-driven SOAP server                                                                 |
+| [`@effex/messaging-socketio`](./packages/messaging-socketio/README.md) | Socket.IO consumers                                                                     |
+| `@effex/messaging`                                                     | Transport-neutral messaging clients and EventModule dispatch                            |
+| `@effex/messaging-kafka`                                               | KafkaJS producer and consumer adapter for messaging                                     |
+| `@effex/logger`                                                        | Backend-independent Effect logger Layers and module/decorator composition               |
+| `@effex/logger-pino`                                                   | Pino adapter for Effect logging                                                         |
+| `@effex/http-uws`                                                      | Experimental scoped uWebSockets.js transport for Effect HTTP                            |
+| `@effex/compiler`                                                      | tsrs constructor analysis, generated factories and TypeScript emission                  |
+| `@effex/oxlint-plugin`                                                 | Export structure and clean-architecture boundary enforcement                            |
+| `@effex/config`                                                        | Dev-only shared TypeScript and Oxlint app/module/tooling profiles                       |
+| `@effex/benchmark`                                                     | Private development benchmarks for framework and transport critical paths               |
 
 Repository architecture, dependency restrictions and contribution rules live in
 [AGENTS.md](./AGENTS.md), with scoped [package guidelines](./packages/AGENTS.md)
@@ -320,17 +327,18 @@ hooks for the target lifecycle and provide any behavior the application needs.
 
 Built-in attachment IDs are exported as constants:
 
-| Package            | Constant                         | ID                         | Attached when                                   |
-| ------------------ | -------------------------------- | -------------------------- | ----------------------------------------------- |
-| `@effex/http`      | `HttpMiddlewareId.payload`       | `effex.http.payload`       | HTTP `@Payload`                                 |
-| `@effex/http`      | `HttpMiddlewareId.response`      | `effex.http.response`      | `UseHttp`, unless `responseValidation` is false |
-| `@effex/cli`       | `CliMiddlewareId.payload`        | `effex.cli.payload`        | CLI `@Payload`                                  |
-| `@effex/grpc`      | `GrpcMiddlewareId.payload`       | `effex.grpc.payload`       | gRPC `@Payload`                                 |
-| `@effex/ws`        | `WsMiddlewareId.envelope`        | `effex.ws.envelope`        | `UseWS` with an envelope                        |
-| `@effex/messaging` | `MessagingMiddlewareId.envelope` | `effex.messaging.envelope` | `UseMessaging` with an envelope                 |
+| Package               | Constant                         | ID                         | Attached when                                   |
+| --------------------- | -------------------------------- | -------------------------- | ----------------------------------------------- |
+| `@effex/http`         | `HttpMiddlewareId.payload`       | `effex.http.payload`       | HTTP `@Payload`                                 |
+| `@effex/http`         | `HttpMiddlewareId.response`      | `effex.http.response`      | `UseHttp`, unless `responseValidation` is false |
+| `@effex/cli`          | `CliMiddlewareId.payload`        | `effex.cli.payload`        | CLI `@Payload`                                  |
+| `@effex/rpc-grpc`     | `GrpcMiddlewareId.payload`       | `effex.grpc.payload`       | gRPC `@Payload`                                 |
+| `@effex/messaging-ws` | `WsMiddlewareId.envelope`        | `effex.ws.envelope`        | `UseWS` with an envelope                        |
+| `@effex/messaging`    | `MessagingMiddlewareId.envelope` | `effex.messaging.envelope` | `UseMessaging` with an envelope                 |
 
-These IDs identify decorator-created attachments, not manual registrations of
-the same classes. The longhand HTTP fallback without `UseHttp` creates its
+These IDs identify decorator-created attachments. For opt-in CSRF, pass
+`HttpMiddlewareId.csrf` when [attaching the guard](./packages/http/README.md#csrf-protection).
+The longhand HTTP fallback without `UseHttp` creates its
 response check directly and is not an attachment. Replacing the response hook
 does not disable HTTP boundary or transport response validation.
 
@@ -575,6 +583,30 @@ For Effect acquisition, use `useEffect` instead of `useFactory`:
 value, so existing bindings do not change meaning. Promise acquisition cannot
 be forcibly cancelled; scope cleanup waits for acquisition to settle.
 
+### Lazy module options
+
+Pass `{ useFactory, inject }` in the options slot when settings depend on other
+modules' settings. The argument after the options still controls visibility.
+
+```ts
+@UseModule(CacheModule, {
+  inject: [DatabaseModule],
+  useFactory: ([database]) => ({ namespace: database?.name ?? "default" }),
+})
+@UseModule(DatabaseModule, { name: "orders" })
+@Module()
+class AppModule {}
+```
+
+Each factory parameter receives the resolved options for one visible module in
+import order, omitting undefined entries. Factories run before any `configure`
+call. They can inject other modules' options, not acquired services. Missing
+modules, option cycles, exceptions, and Promise or Effect returns fail bootstrap.
+
+A plain object with only a callable `useFactory` is reserved for lazy options
+when `inject` is omitted or lists module classes. If your static options have
+that exact shape, return them from an outer factory.
+
 ### Dynamic dependency injection
 
 `DIContainer` is a fixed app service available by default. `ProviderModule`
@@ -746,7 +778,7 @@ In addition to event classes and symbols, `@On("text")` matches a string,
 `@On((value) => ...)` accepts a synchronous boolean predicate over `unknown`.
 Use `@On({ filter: predicate })` for regular functions. `EventBus.dispatch`
 and `dispatchEffect` fail if no handler or multiple handlers match. They do not
-decode input; capabilities such as [`@effex/ws`](./packages/ws/README.md)
+decode input; capabilities such as [`@effex/messaging-ws`](./packages/messaging-ws/README.md)
 decode messages before matching.
 
 ```ts

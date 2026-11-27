@@ -14,12 +14,12 @@ Cached synchronous reads and Promise adapters are boundary adapters, not a secon
 
 The workspace has four dependency bands.
 
-| Band         | Packages                                                                                                                                                                                  | Role                                                                |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Foundations  | @effex/utils, @effex/core                                                                                                                                                                 | tokens, decorators, modules, DI, metadata, lifecycle                |
-| Host         | @effex/app                                                                                                                                                                                | application creation, startup, shutdown, platform layer composition |
-| Capabilities | @effex/events, @effex/http, @effex/http-uws, @effex/ws, @effex/grpc, @effex/cli, @effex/schema, @effex/retry, @effex/messaging, @effex/messaging-kafka, @effex/logger, @effex/logger-pino | dispatch and transport features                                     |
-| Tooling      | @effex/compiler, @effex/oxlint-plugin, @effex/config                                                                                                                                      | build, lint, shared profiles                                        |
+| Band         | Packages                                                                                                                                                                                                               | Role                                                                |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Foundations  | @effex/utils, @effex/core                                                                                                                                                                                              | tokens, decorators, modules, DI, metadata, lifecycle                |
+| Host         | @effex/app                                                                                                                                                                                                             | application creation, startup, shutdown, platform layer composition |
+| Capabilities | @effex/events, @effex/http, @effex/http-uws, @effex/health, @effex/messaging-ws, @effex/rpc-grpc, @effex/cli, @effex/schema, @effex/retry, @effex/messaging, @effex/messaging-kafka, @effex/logger, @effex/logger-pino | dispatch and transport features                                     |
+| Tooling      | @effex/compiler, @effex/oxlint-plugin, @effex/config                                                                                                                                                                   | build, lint, shared profiles                                        |
 
 The dependency rules are:
 

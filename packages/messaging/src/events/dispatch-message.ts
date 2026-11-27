@@ -1,5 +1,5 @@
 import type { ModuleClass } from "@effex/core/contracts";
-import type { EventBus } from "@effex/events";
+import type { EventBus, HandlerClass } from "@effex/events";
 import { eventRoutingKey } from "@effex/events";
 import { Effect, Exit, Schema } from "effect";
 import type {
@@ -8,6 +8,7 @@ import type {
   MessagingRecord,
 } from "../types/messaging.js";
 import { MessagingEnvelope } from "../middleware/envelope.js";
+import { prepareMessageRouting } from "./prepare-message-routing.js";
 
 /** Per-record processing state; `step` names the transport boundary in flight. */
 interface ProcessingState {
@@ -26,20 +27,25 @@ interface ProcessingState {
 export function dispatchMessage(
   bus: EventBus,
   module: ModuleClass,
-  options: MessagingModuleOptions,
+  options:
+    | (Pick<MessagingModuleOptions, "codec" | "envelope"> & {
+        readonly handlers: readonly HandlerClass[];
+      })
+    | MessagingModuleOptions,
 ): (record: MessagingRecord) => Effect.Effect<void, unknown> {
   const decode = options.codec.decode.bind(options.codec);
   const decodeEnvelope = options.envelope && Schema.decodeUnknownEffect(options.envelope);
   const select = options.handlers;
+  const route = prepareMessageRouting(select);
   return (record) =>
     Effect.suspend(() => {
       const processing: ProcessingState = { step: "message.decode" };
       return Effect.gen(function* () {
         // Codec decoding is a transport boundary before matching; a failure
-        // never reaches any handler.
+        // reaches the error handler as the original thrown value.
+        // @effect-diagnostics-next-line unknownInEffectCatch:off
         const message = yield* Effect.try({
           try: () => decode(record.value),
-          // @effect-diagnostics-next-line unknownInEffectCatch:off
           catch: (error) => error,
         });
         processing.step = "message.dispatch";
@@ -63,7 +69,7 @@ export function dispatchMessage(
         yield* bus.dispatchMessageContextEffect<
           MessagingEventContext & { processing: ProcessingState }
         >(
-          key,
+          route(key),
           select,
           (store) => {
             if (decodeEnvelope !== undefined) {

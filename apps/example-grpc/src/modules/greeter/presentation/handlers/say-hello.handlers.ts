@@ -1,5 +1,5 @@
-import type { GrpcEventContext, GrpcEventHandler } from "@effex/grpc";
-import { Unary, defineMessage } from "@effex/grpc";
+import type { GrpcEventContext, GrpcEventHandler } from "@effex/rpc-grpc";
+import { Unary, defineMessage } from "@effex/rpc-grpc";
 import { Payload, Response } from "@effex/schema/grpc";
 
 const HelloRequest = defineMessage({

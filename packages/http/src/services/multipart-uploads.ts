@@ -6,6 +6,7 @@ import type {
   UploadLimits,
   UploadedFile,
 } from "../types/upload.js";
+import { UploadRejected } from "../errors/upload-rejected.js";
 import { prepareFile } from "../upload/prepare-file.js";
 
 function assertLimits(limits: UploadLimits): void {
@@ -35,6 +36,8 @@ export class MultipartUploads {
     return Effect.scoped(
       Effect.gen(function* () {
         const limits = options.limits ?? {};
+        // Keep validation failures as the original input errors.
+        // @effect-diagnostics-next-line unknownInEffectCatch:off
         yield* Effect.try({
           try: () => assertLimits(limits),
           catch: (error) => error,
@@ -57,7 +60,7 @@ export class MultipartUploads {
                 return;
               }
               if (limits.maxFiles !== undefined && files.length >= limits.maxFiles) {
-                return yield* Effect.fail(new Error("Upload exceeds maximum file count"));
+                return yield* Effect.fail(new UploadRejected("Upload exceeds maximum file count"));
               }
               const { content, detectedMimeType } = yield* prepareFile(part, limits);
               const key = yield* options.storage

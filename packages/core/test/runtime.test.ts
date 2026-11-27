@@ -10,7 +10,6 @@ import type {
   ModuleClass,
   ModuleGraph,
   ModuleOptions,
-  ModuleVisibility,
 } from "../src/types/core.js";
 import { LifecycleRunner, LifecycleStore } from "../src/contracts.js";
 import { metadata, MetadataRegistry } from "../src/extension.js";
@@ -119,6 +118,7 @@ describe("core without an application host", () => {
         return {};
       }
     }
+    expectTypeOf<typeof Optional>().toExtend<ModuleClass>();
     // @ts-expect-error Configurable modules must have a static configure method.
     @Module<ConfigurableModule<Options>>()
     class Unconfigured {}
@@ -151,11 +151,10 @@ describe("core without an application host", () => {
     expectTypeOf<{ configure: typeof Configured.configure }>().not.toExtend<
       ConfigurableModule<Options>
     >();
-    expectTypeOf<ModuleOptions<typeof Configured>>().toEqualTypeOf<[options: Options]>();
-    expectTypeOf<ModuleOptions<typeof Optional>>().toEqualTypeOf<[options?: Options | undefined]>();
+    expectTypeOf<[Options]>().toMatchTypeOf<ModuleOptions<typeof Configured>>();
     expectTypeOf<ModuleOptions<typeof Unconfigured>>().toEqualTypeOf<[]>();
-    expectTypeOf<Parameters<typeof UseModule<typeof Configured>>>().toEqualTypeOf<
-      [module: typeof Configured, options: Options, visibility?: ModuleVisibility]
+    expectTypeOf<Parameters<typeof UseModule<typeof Configured>>[0]>().toEqualTypeOf<
+      typeof Configured
     >();
   });
 

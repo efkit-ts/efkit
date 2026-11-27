@@ -17,5 +17,5 @@ export function UseLogger(
   if (Logger.isLogger(options) || Effect.isEffect(options)) {
     return UseModule(LoggerModule, { logger: options });
   }
-  return UseModule(LoggerModule, options);
+  return UseModule(LoggerModule, { useFactory: () => options });
 }
