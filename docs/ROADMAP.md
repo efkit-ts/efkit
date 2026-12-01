@@ -138,7 +138,7 @@ Why now: the runtime concepts have settled, so generated code is a compatibility
 
 Execution plan: [CLI scaffolding application plan](./plans/cli-scaffolding.md). It is self-contained, so a new context can run it phase by phase.
 
-Depends on: none. It needs three small `@effex/cli` additions first (optional flags, boolean flags, positional arguments; plan Phase 1). Task 12, 13, 15 and 16 add their `module:add` choices when they land. Task 18 adds the `src/cli.ts` wiring to `create` once it exists.
+Depends on: none. It needs small `@effex/cli` additions first (colon in command names, optional flags, boolean flags; plan Phases 0 and 1) and a new `@effex/logger-consola` package, which the application uses as its default logger (plan Phase 2). Task 12, 13, 15 and 16 add their `module:add` choices when they land. Task 18 adds the `src/cli.ts` wiring to `create` once it exists.
 
 One change: the `apps/effex` application. Command handling is `@effex/cli` (`UseCli`, `@On({ command })`) after the gaps above are closed; prompts use Effect's `Prompt`; templates are written with `node-plop` (see the plan). Scaffolding is opinionated to the stack this repo uses: tsdown, Oxlint, Oxfmt, Vitest and the `@effex/config` profiles. The unscoped npm name `effex` belongs to another project (version 4.0.2), so the application publishes as one package, `@effex/create`, with two bins: `create` (`pnpm create @effex <name>`) and `effex` (`pnpm exec effex ...`). The names are the plan's recommendation and need your confirmation before publishing.
 
@@ -152,6 +152,7 @@ What templates must follow (the settled design):
 Scaffolding:
 
 - [ ] `pnpm create @effex <name>` bootstraps a minimal app with package manager and runtime prompts, using the repo stack (tsdown, Oxlint, Oxfmt, Vitest) and Effex config defaults.
+- [ ] `@effex/logger-consola` (a Consola adapter for `@effex/logger`, mirroring `@effex/logger-pino`) is the default logger of the application and of generated CLI-style apps (`create --cli`).
 - [ ] Generated projects extend the `@effex/config` tsconfig and oxlint profiles (`oxlint.app.js`, `oxlint.module.js` or `oxlint.tooling.js`, which wire `architecture.js` and `architecture-boundaries.js`) instead of hand-rolled lint rules.
 - [ ] `pnpm exec effex module:add --name <name>` creates `src/modules/<name>/<name>.module.ts` in the Effex project structure.
 - [ ] `module:add` asks for the capability: `http | events | messaging | rpc | client | cli | health | plain`, plus `graphql | task` when Tasks 12 to 16 land.

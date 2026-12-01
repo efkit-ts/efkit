@@ -1,136 +1,134 @@
 # CLI scaffolding application plan
 
-Executable plan for [Task 17 in the roadmap](../ROADMAP.md#task-17-cli-scaffolding). It is written to run in
-a fresh context: every fact it relies on is stated here with its source, and every phase ends in a check you
-can run. Read `AGENTS.md`, `packages/AGENTS.md` and `apps/AGENTS.md` at the repository root first. Work one
-phase at a time, commit after each, and do not start a phase before the previous one passes its
-verification.
+Executable plan for [Task 17 in the roadmap](../ROADMAP.md#task-17-cli-scaffolding). It is written for an
+implementer with no prior context: decisions are made, facts are stated with their source, and every phase
+lists the files to touch, the commands to run and what must pass. Do not redesign; follow the steps. If a
+step contradicts the repository, stop and report the difference instead of improvising.
 
-## Goal
+Read first: `AGENTS.md`, `packages/AGENTS.md`, `apps/AGENTS.md`. Work one phase at a time, run the phase's
+checks, commit, then start the next. Schema generation is a separate plan
+([schema generation plan](./schema-generation.md)); the two are independent.
 
-Build `apps/effex`: a prebuilt **application**, not a package, that scaffolds Effex apps and modules and turns
-external schemas into client types. Commands: `create`, `module:add`, `feature:add`, `type:generate`.
+## Goal and design (decided)
 
-It is the first production application built on the framework, so it is built **with** the framework: Effex
-modules, DI, `@effex/cli` commands (`UseCli`), `errorHandlers`, `@effex/logger`, and the application layout
-and lint rules every app follows (`apps/AGENTS.md`). Rule for the whole plan: when the app needs something
-the framework lacks, fix the framework package and use it from the app; do not work around the gap inside
-the app. Every gap found is a finding to record under "Spike results" and in the relevant package's README.
+`apps/effex` is a prebuilt **application**, not a package: it scaffolds Effex apps and modules and turns
+external schemas into client types. It is the first production application built on the framework, so it is
+built **with** the framework: modules, DI, `@effex/cli` commands, `errorHandlers`, `@effex/logger` with the new
+`@effex/logger-consola`, and the application layout and lint rules of `apps/AGENTS.md`. When the app needs
+something the framework lacks, fix the framework package (Phases 0 to 2) and use it; never work around it in
+the app.
 
-It is not the schema generator. Generating a schema from a module's metadata needs the user's running
-application, so it is a command the user adds to their own CLI app: see the
-[schema generation plan](./schema-generation.md) (a package, `@effex/schema-cli`). The two meet once:
-`create` can scaffold the user's `src/cli.ts` after that package exists.
+Commands (flags only; positional arguments are not part of v1):
 
-The pipeline across both plans:
+| Command         | Flags (`*` = required)                                                                         | Does                                                        |
+| --------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `create`        | `*--name`, `--cli`, `--runtime`, `--package-manager`, `--effex-source`, `--install`, `--force` | writes a minimal app                                        |
+| `module:add`    | `*--name`, `--capability`, `--adapter`, `--effex-source`, `--install`, `--force`               | writes `src/modules/<name>/` and wires it into `src/app.ts` |
+| `feature:add`   | `*--feature`, `*--module`, `--adapter`, `--effex-source`, `--install`                          | adds a capability to an existing module                     |
+| `type:generate` | `*--type`, `*--schema`, `--out`, `--force`                                                     | writes client types from a schema file                      |
 
-1. Modules declare metadata with `@effex/schema` and their capability decorators.
-2. A pre-built command in the user's CLI app turns metadata into a schema (schema generation plan).
-3. This application turns a schema, usually from an external service, into code (`type:generate`): the
-   `Paths` interface for `fetchApi`, definitions for `grpcClient`, payload types and a `Channels` map for the
-   async clients. It needs only the schema file, never the user's modules.
+`pnpm create @effex demo` runs the `create` bin, which turns `demo` into `create --name demo`. Prompts: a
+required-looking choice that is missing (`--capability`, `--adapter`, `--runtime`, `--package-manager`) is
+asked with Effect's `Prompt` when stdin is a TTY and fails with "missing --<flag> (non-interactive)" when it
+is not. `--yes` is not needed.
 
-Non-goals: no UI, renderer or docs server; no new execution model; GraphQL, Database, Lock, Tasks and
-Temporal choices appear only after their own tasks land.
+Decisions (do not revisit):
 
-## Decisions to confirm before publishing
+1. **Location and shape:** `apps/effex`, layout in "Application layout". Published as one package named
+   `@effex/create` with two bins, `create` (`dist/create.js`) and `effex` (`dist/index.js`). The unscoped npm
+   name `effex` belongs to another project (version 4.0.2) and `create-effex` was unpublished on 2026-11-25.
+   Confirm names with the user before publishing; nothing before Phase 9 depends on them.
+2. **Command framework:** `@effex/cli`. It needs three framework changes first: colon in command names,
+   optional flags, boolean flags (Phases 0 and 1).
+3. **Rendering:** `node-plop`'s Handlebars host. Verified: `const plop = await nodePlop();
+   plop.renderString("Hello {{pascalCase name}} {{kebabCase name}}", { name: "user list" })` returns
+   `Hello UserList user-list` (node-plop 0.32.3, about 24 MB installed). Only `renderString` and its built-in
+   case helpers are used; reading and writing files is the app's own `FileWriter`, because the file rules below
+   differ from Plop's actions. Hygen (last release 2022) and Turborepo Gen (needs a Turborepo) were rejected.
+4. **Patching:** anchored string edits, no parser. A patch inserts text at a documented anchor and refuses with
+   a clear message when the anchor is missing.
+5. **Bundling:** every `@effex/*` dependency and `effect` is bundled into `dist` (tsdown `deps.alwaysBundle`), so
+   the app ships before the framework packages are published. Verified in Phase 9.
+6. **Stack in generated apps:** tsdown, Oxlint, Oxfmt, Vitest, `@effex/config` profiles, `@effex/compiler`.
+   The roadmap's early "Vite+" is not installed in this repository, so it is not used.
+7. **Logger:** the application and every CLI-style generated app use `@effex/logger-consola` by default
+   (Phase 2).
+8. **Where `@effex/*` comes from in generated apps:** without `--effex-source`, `"latest"` (unpublished today);
+   with `--effex-source <path>`, `link:<absolute path>/packages/<name>`. The linked repository must be built
+   (`pnpm build` there) because package exports point at `dist`.
 
-These are recommendations, so implementation proceeds on them; only publishing waits.
-
-| Decision           | Recommendation                                                                                                                                                                 | Why                                                                                                                                                                                   |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Location           | `apps/effex`, `"private": false`, with `bin`                                                                                                                                   | An application, like the examples, but published.                                                                                                                                     |
-| Published name     | One package, `@effex/create`, with two bins: `create` (what `pnpm create @effex <name>` runs) and `effex` (what `pnpm exec effex <command>` runs after it is a dev dependency) | The unscoped npm name `effex` belongs to another project (4.0.2), and `create-effex` was unpublished on 2026-11-25. One package, no wrapper. Run `npm view <name>` before publishing. |
-| Command framework  | `@effex/cli` (dogfood), after Phase 1 closes its gaps                                                                                                                          | The app is the framework's first production use.                                                                                                                                      |
-| Template engine    | `node-plop` (the library under Plop), embedded                                                                                                                                 | See "Template engine".                                                                                                                                                                |
-| Bundling           | Bundle every `@effex/*` dependency and `effect` into `dist` with tsdown                                                                                                        | Effex packages are unpublished (`0.0.0`, `workspace:*`), so the app must ship standalone, and `pnpm dlx` starts faster with one file. Spike 4 measures it.                            |
-| Stack in templates | tsdown, Oxlint, Oxfmt, Vitest, `@effex/config` profiles, `@effex/compiler` (tsrs)                                                                                              | This is what the repository uses. "Vite+" from the roadmap's first draft is not installed here, so templates do not use it unless you confirm it.                                     |
-
-## Template engine
-
-Compared on the needs that matter here: embeddable as a library, file insertion into existing files,
-TypeScript custom actions, maintenance, and fit outside a Turborepo.
-
-|                                     | Hygen                                                            | Plop (`node-plop`)                                             | Turborepo Gen (`@turbo/gen`)                        |
-| ----------------------------------- | ---------------------------------------------------------------- | -------------------------------------------------------------- | --------------------------------------------------- |
-| Last release                        | 6.2.11, September 2022                                           | plop 4.0.5 (January 2026), node-plop 0.32.3 (September 2025)   | 2.11.13, November 2026                              |
-| Weekly downloads (2026-11-24 to 30) | about 476k                                                       | about 1.77M                                                    | about 2.35M                                         |
-| Templates                           | EJS files with front matter (`to`, `inject`, `after`, `skip_if`) | Handlebars files; `add`, `addMany`, `modify`, `append` actions | Plop configs, run by the `turbo` binary             |
-| Embeddable as a library             | Mainly a CLI binary                                              | Yes, `node-plop` has a programmatic API                        | No: needs the Turborepo CLI and a `turbo.json` repo |
-| Custom logic                        | Limited to template scripts                                      | Actions are plain functions (TypeScript works)                 | Same as Plop, plus TS configs with no setup         |
-| Fit for `create` outside a repo     | Weak (stale dependencies: `ora` 5, `chalk` 4)                    | Good                                                           | None: generators live inside a Turborepo workspace  |
-
-Recommendation: **Plop, through `node-plop`**. Hygen has not been released since 2022. Turborepo Gen is Plop
-plus workspace discovery and only runs inside a Turborepo, which Effex apps are not. Used as: `.hbs` templates
-in `apps/effex/templates/<capability>/<adapter>/`, selected by the capability matrix; `addMany` writes a
-template folder; custom TypeScript actions do patching and manifest edits. It sits behind one abstract
-contract in infrastructure (see layout), so replacing it touches one folder. Plop does not replace the matrix
-or the app's structure. If a spike finds `node-plop` too heavy (it pulls Handlebars and inquirer 9), the
-fallback is writing template strings directly behind the same contract.
-
-## Facts the plan depends on
-
-Verified against the repository when this file was written.
+## Facts (verified)
 
 **Repository rules**
 
-- Node 24.11+ (24.x) or 26+, pnpm 12.23.0, TypeScript 7 beta. `pnpm check` = typecheck + lint + tests + build
-  - format. Also run `pnpm docs:check` and `git diff --check`.
-- One value export per implementation file (`effex/one-export-per-file`); type exports are free.
-- An application follows `apps/AGENTS.md`; its lint profile is `app.rules` from `@effex/config/oxlint/app`,
-  applied to `apps/*/src/**/*.ts` in `oxlint.config.ts`. The layout the rules enforce is in "Application
-  layout" below. Reference apps: `apps/example-cli` (a CLI app), `apps/example-kafka`, `apps/example-protocols`.
-- A new app is a workspace package under `apps/*` (`pnpm-workspace.yaml`) with `package.json`,
-  `tsconfig.json` (extends `@effex/config/ts-config.app.json`, adds the `@effect/language-service` plugin)
-  and `tsdown.config.ts` (`effexCompiler()` from `@effex/compiler`, `format: "esm"`); copy
-  `apps/example-cli`. Root `tsconfig.json` already includes `apps/**/*.ts`. Root `vitest.config.ts` runs only
-  `packages/**/*.test.ts` today, so add `apps/effex/test/**/*.test.ts` to its `include`.
-- Generated code folders are excluded from Oxlint and Oxfmt (precedent: `packages/client-grpc/test/generated`,
-  listed in `oxlint.config.ts`).
-- `scripts/check-docs.mjs` checks links and backticked `packages/`, `apps/`, `docs/`, `scripts/` paths in
-  `docs/ARCHITECTURE.md`, `PACKAGES.md`, `AGENT-GUIDE.md`, `ROADMAP.md`, `README.md` and `AGENTS.md`.
-- Effex packages are not published (version `0.0.0`, `workspace:*`). A generated app outside this
-  repository needs a source for `@effex/*`; see "Where `@effex/*` comes from".
+- Node 24.11+ (24.x) or 26+, pnpm 12.23.0, TypeScript 7 beta. `pnpm check` = typecheck + lint + tests + build +
+  format; also run `pnpm docs:check` and `git diff --check`. Root `pnpm build` builds only the packages listed
+  in `tsdown.config.ts`; an app is built with `pnpm --filter <name> build`.
+- One value export per implementation file (lint rule `effex/one-export-per-file`); type exports are free.
+- To add a package, copy `packages/client-fetch`: `package.json` (with `"build:types": "tsrs -p
+  tsconfig.build.json"`), `tsconfig.build.json`, `README.md`, `src/`, `test/`; register it in the root
+  `tsdown.config.ts` and `vitest.config.ts` (add the name to the name list at the top of each) and in
+  `tsconfig.json` `paths`; then `pnpm install --prefer-offline`.
+- An app lives in `apps/<name>`, is a pnpm workspace package, and copies `apps/example-cli`: `package.json`,
+  `tsconfig.json` (extends `@effex/config/ts-config.app.json`, adds the `@effect/language-service` plugin) and
+  `tsdown.config.ts` (`effexCompiler()` from `@effex/compiler`, `format: "esm"`). Its `src` is linted with
+  `app.rules` (`oxlint.config.ts` override for `apps/*/src/**/*.ts`) and typechecked by the root `pnpm typecheck`
+  (`include` covers `apps/**/*.ts`).
+- The root `vitest.config.ts` runs only `packages/**/*.test.ts`. Phase 3 adds `apps/effex/test/**/*.test.ts` to
+  its `include`. Decorators in tests are lowered by the tsrs plugin.
+- Generated code folders are excluded from Oxlint/Oxfmt (precedent: `packages/client-grpc/test/generated` in
+  `oxlint.config.ts`).
+- `scripts/check-docs.mjs` checks every link and backticked `packages/`, `apps/`, `docs/`, `scripts/` path in
+  `docs/ARCHITECTURE.md`, `PACKAGES.md`, `AGENT-GUIDE.md`, `ROADMAP.md`, `README.md`, `AGENTS.md`.
 
-**The CLI capability** (`@effex/cli`; `packages/cli/README.md`, `packages/cli/src/commands/flags.ts`)
+**The CLI capability** (`@effex/cli`; the README's decorator names are stale, trust this list)
 
-- A command is a handler: `@On({ command, doc })` with `@Payload(fields)`; `UseCli({ handlers, errorHandlers })`
-  registers it. The host provides `CliInvocation` (`name`, `version`, `args`) and `NodeServices.layer`.
-- Every payload field becomes `Flag.String(name)` and is required. Missing today: optional flags, boolean
-  flags (`--force`, `--install`), positional arguments. Effect's CLI has all three (`Flag`, `Argument` in
-  `effect/cli`) and interactive `Prompt`s, so the framework gap is in `flags.ts`, not in Effect.
-- A command handler is an ordinary service; it can run an Effect `Prompt` because `NodeServices.layer`
-  provides `Terminal`.
+- `@Command({ command })` and `@Doc(text)` from `@effex/cli`; flags with `@Payload({ key: schema })` from
+  `@effex/schema/cli`; register with `UseCli({ handlers, errorHandlers })` from `@effex/cli`. A handler is
+  `class { handle(context: CommandContext<CommandPayload<typeof fields>>) {} }` and may return a value, a
+  Promise or an Effect. Reference: `apps/example-grpc/src/cli.ts`.
+- Host: `createApplication(Root, { config: { logger: { level } } })` piped through
+  `Effect.provideService(CliInvocation, { name, version, args: process.argv.slice(2) })` and
+  `Effect.provide(NodeServices.layer)` (`@effect/platform-node`), run with `NodeRuntime.runMain`, which sets
+  a non-zero exit code on failure.
+- Today (`packages/cli/src/commands/flags.ts`): every payload field becomes `Flag.String(name)`, is required,
+  and is decoded with `Schema.toCodecStringTree`; command names must match `/^[a-zA-Z][a-zA-Z0-9_-]*$/`
+  (`packages/cli/src/commands/name.ts`, used by `decorators/command.ts`); flag syntax is `--key=value`.
+  Effect's CLI has `Flag.optional` (yields `Option`), `Flag.Boolean`, `Prompt`, and accepts `module:add` as a
+  subcommand name (verified).
+- In-process test harness: `run(root, args)` in `packages/cli/test/commands.test.ts`.
 
-**What exists to build on for generation**
+**Generation inputs**
 
-| Need                  | Where                                                                                                                       | Behavior                                                                                                            |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| OpenAPI to `Paths`    | `generateApiPaths(document: unknown): string` from `@effex/client-fetch`                                                    | Returns the TypeScript source of the `Paths` interface.                                                             |
-| `.proto` to types     | `proto-loader-gen-types` from `@grpc/proto-loader` 0.8.1                                                                    | `proto-loader-gen-types --grpcLib=@grpc/grpc-js --outDir=<dir> <file.proto>`; see `packages/client-grpc/README.md`. |
-| AsyncAPI to types     | `@asyncapi/parser` and `@asyncapi/modelina`                                                                                 | Prototyped: payload interfaces from channel messages; see Phase 7.                                                  |
-| Reference outputs     | `packages/client-fetch/test/generated`, `packages/client-grpc/test/greeter.proto` and `packages/client-grpc/test/generated` | Use as expected-output fixtures.                                                                                    |
-| Runnable fixture apps | `apps/example-cli`, `apps/example-protocols`, `apps/example-kafka`, `apps/example-grpc`, `apps/example-uws`                 | Targets for live checks.                                                                                            |
+| Need               | Where                                                                                                                    | Behavior                                                                                                            |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| OpenAPI to `Paths` | `generateApiPaths(document: unknown): string`, `@effex/client-fetch`                                                     | Returns the TypeScript source of `export interface Paths ...`.                                                      |
+| `.proto` to types  | `proto-loader-gen-types` (`@grpc/proto-loader` 0.8.1)                                                                    | `proto-loader-gen-types --grpcLib=@grpc/grpc-js --outDir=<dir> <file.proto>`; see `packages/client-grpc/README.md`. |
+| AsyncAPI to types  | `@asyncapi/parser`, `@asyncapi/modelina` (prototyped)                                                                    | See Phase 8.                                                                                                        |
+| Reference outputs  | `packages/client-fetch/test/generated`, `packages/client-grpc/test/greeter.proto`, `packages/client-grpc/test/generated` | Expected-output fixtures.                                                                                           |
 
-**Client and adapter API the templates must use**
+**Template sources** (a template is the cited file with names substituted; keep its imports and call shapes)
 
-- `UseClient({ token, adapter })` takes an adapter token or an adapter definition (`kafkaClient({ connection })`,
-  or `kafka()` from `@effex/messaging-kafka` shared with `UseMessaging`).
-- `UseClient({ token, client })` takes a client definition: `fetchClient({ baseUrl })`, `fetchApi<Paths>(...)`,
-  `grpcClient({ client, address, credentials })`.
-- `UseMessaging({ adapter, handlers })`, `UseRpc({ adapter, handlers })` and the shorthands `UseGrpc`,
-  `UseTrpc`; adapter definitions: `ws()`, `socketio()`, `kafka()`, `grpcServer()`, `trpcServer()`.
-- Module shorthands `UseEvents`, `UseHttp`, `UseHealth`, `UseHealthService`, `UseCli`, `UseLogger`. Their
-  `handlers`, `middleware` and `errorHandlers` are static; other options may be `{ inject, useFactory }`.
-- Error handlers register only in `errorHandlers`; the first listed match wins and an unmarked handler is the
-  catch-all. Use `EventPriority.FIRST` and `EventPriority.LAST` from `@effex/events` for extreme middleware
-  order.
+| Capability / adapter              | Copy from                                                                                                       |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| http                              | `apps/example-uws/src/modules/greeting/greeting.module.ts` and `presentation/handlers/get-greeting.handlers.ts` |
+| events                            | `apps/example-uws/src/modules/greeting/presentation/handlers/greeting-events.handlers.ts`                       |
+| messaging / socketio, rpc / trpc  | `apps/example-protocols/src/modules/greeter/greeter.module.ts` and its `presentation/handlers/`                 |
+| messaging / kafka, client / kafka | `apps/example-kafka/src/modules/orders/orders.module.ts` and its handlers                                       |
+| rpc / grpc                        | `apps/example-grpc/src/modules/greeter/greeter.module.ts` and `presentation/handlers/say-hello.handlers.ts`     |
+| client / fetch                    | `packages/client-fetch/README.md` (`UseClient({ token, client: fetchApi<Paths>({ baseUrl }) })`)                |
+| client / grpc                     | `packages/client-grpc/README.md` (full `grpcClient({ client, address, credentials, timeout })`)                 |
+| cli                               | `apps/example-grpc/src/cli.ts`                                                                                  |
+| health                            | `UseHealth` in `packages/health/README.md`                                                                      |
 
-**App layout the generated apps follow** (`apps/AGENTS.md`; working example `apps/example-cli`)
+Out of v1 (not scaffolded): `messaging/ws` (needs an HTTP module in the same module), GraphQL, Database, Lock,
+Tasks, Temporal.
+
+**App layout rules** (`apps/AGENTS.md`)
 
 ```text
 src/app.ts                       composition root (@Module + @UseModule)
-src/main.ts                      primary entrypoint
+src/main.ts                      primary entrypoint (host: args, logging, exit codes)
 src/modules/<name>/<name>.module.ts
 src/modules/<name>/{domain,application,infrastructure,presentation}/<code-kind>/...
 src/contracts/{dtos,abstracts,consts}/
@@ -138,198 +136,380 @@ src/config/
 src/infrastructure/<name>/
 ```
 
-Feature modules cannot import one another. Domain has no external dependencies; application cannot import
-Effex or Effect; infrastructure and presentation depend inward. Contracts are non-executable. Process
-arguments, logging, exit codes and transport belong in the host (`main.ts`).
+Feature modules cannot import each other. Domain has no external dependencies; application cannot import Effex
+or Effect; contracts are non-executable (types and constants only). Handler files are
+`presentation/handlers/<name>.handlers.ts`.
 
 ## Application layout (`apps/effex`)
 
-The same rules apply to this app. Feature modules are the commands; shared infrastructure holds what they
-share.
-
 ```text
 apps/effex/
-  package.json  tsconfig.json  tsdown.config.ts  README.md
-  templates/<capability>/<adapter>/*.hbs        template files (data, not source)
-  test/                                         unit and compile tests, fixtures
+  package.json  tsconfig.json  tsdown.config.ts  README.md  .effex-templates (empty marker file)
+  templates/<capability>/<adapter|default>/
+      imports.hbs  decorators.hbs  packages.json  files/**/*.hbs
+  test/                         unit tests, fixtures, compile tests
   src/
-    main.ts            host: CliInvocation, NodeServices, exit codes, logging
-    app.ts             composition root
-    config/            tool settings (default output folders, version pins)
+    main.ts                     effex bin host
+    create.ts                   create bin host (turns `demo` into `create --name demo`)
+    app.ts                      composition root
+    config/                     paths.ts (templates dir), versions.ts is NOT here (see contracts/consts)
     contracts/
-      consts/          the capability matrix (data), schema and package-manager enums
-      dtos/            ModuleInput, GeneratedFile, FeatureRequest ...
-      abstracts/       FileWriter, Patcher, TemplateRenderer, PackageManager, SchemaReader, Prompter
+      consts/                   capabilities.ts (the matrix), versions.ts (pins)
+      dtos/                     ModuleInput, GeneratedFile, Patch
+      abstracts/                FileWriter, TemplateRenderer, Prompter, SchemaReader (abstract classes)
     infrastructure/
-      filesystem/      FileWriter implementation: create-or-refuse, idempotent patch, diff output
-      templates/       node-plop implementation of TemplateRenderer
-      patching/        oxc-parser (or anchored-edit) implementation of Patcher
-      manifest/        package.json and dependency edits, `--effex-source` resolution
-      schemas/         SchemaReader implementations (OpenAPI JSON, .proto, AsyncAPI)
-      prompts/         Prompter over Effect `Prompt`
+      filesystem/               FileWriter implementation (create, patch, diff)
+      templates/                TemplateRenderer over node-plop
+      prompts/                  Prompter over Effect Prompt
+      logging/                  LoggingModule over @effex/logger-consola
+      manifest/                 package.json dependency edits and --effex-source resolution
     modules/
-      create/          `create`: writes a new app
-      module-add/      `module:add`
-      feature-add/     `feature:add`
-      type-generate/   `type:generate`
-        each: domain/ (names, matrix rules, errors), application/ (use-case services, plain TypeScript,
-        no Effex or Effect imports), presentation/ (the `@UseCli` command handlers and payloads,
-        mapping use-case results to output and errors to exit codes)
+      create/ module-add/ feature-add/ type-generate/
+        each: <name>.module.ts, domain/, application/ (plain TypeScript, no Effex or Effect imports),
+        presentation/handlers/ (the @Command handlers that call the use cases)
 ```
 
-Data shape first, used by every command: the **capability matrix** is a typed constant in
-`contracts/consts/`, so `module:add` and `feature:add` cannot disagree.
+Template folder contract (the matrix names the folder):
+
+- `imports.hbs`: import lines, one per line.
+- `decorators.hbs`: decorator lines that go under `@Module()`.
+- `files/**/*.hbs`: extra files relative to `src/modules/<name>/`; the path itself is rendered (for example
+  `presentation/handlers/list-{{kebabCase name}}.handlers.ts.hbs`), the `.hbs` suffix is dropped.
+- `packages.json`: `{ "dependencies": ["@effex/http", ...], "devDependencies": [...] }` names only; versions come
+  from `contracts/consts/versions.ts` and "Where `@effex/*` comes from".
+
+Data available to templates: `name` (as typed), `pascalCase name`, `kebabCase name`, `camelCase name`,
+`adapter`. The module file is always
+`import { Module } from "@effex/core";\n<imports>\n\n@Module()\n<decorators>\nexport class <Pascal>Module {}\n`.
+
+The matrix (`contracts/consts/capabilities.ts`) is a typed constant; `module:add`, `feature:add` and the
+compile tests all read it:
 
 ```ts
-type Capability = "http" | "events" | "messaging" | "rpc" | "client" | "cli" | "health" | "plain";
+export type Capability =
+  | "http"
+  | "events"
+  | "messaging"
+  | "rpc"
+  | "client"
+  | "cli"
+  | "health"
+  | "plain";
 
-interface AdapterSpec {
-  readonly name: string; // "grpc", "trpc", "kafka", "custom", ...
-  readonly packages: readonly string[]; // dependencies the template needs
-}
-
-interface CapabilitySpec {
+export interface CapabilitySpec {
   readonly capability: Capability;
-  readonly adapters: readonly AdapterSpec[]; // empty when the capability has none
-  readonly templates: string; // folder under templates/
+  readonly adapters: readonly string[]; // empty = no adapter choice (folder "default")
+  readonly addable: boolean; // feature:add allowed (false for "plain")
+  readonly detect: RegExp; // matches the decorator in an existing module, e.g. /@Use(Http)\(/
 }
 ```
 
-The patch step for `feature:add` is a `Patcher` implementation selected by capability, not a function in the
-matrix, so the matrix stays data and `contracts/` stays non-executable.
+| Capability  | Adapters                           | addable | detect                      |
+| ----------- | ---------------------------------- | ------- | --------------------------- |
+| `plain`     | none                               | no      | n/a                         |
+| `http`      | none                               | yes     | `/@UseHttp\(/`              |
+| `events`    | none                               | yes     | `/@UseEvents\(/`            |
+| `health`    | none                               | yes     | `/@UseHealth\(/`            |
+| `cli`       | none                               | yes     | `/@UseCli\(/`               |
+| `messaging` | `socketio`, `kafka`, `custom`      | yes     | `/@UseMessaging\(/`         |
+| `rpc`       | `grpc`, `trpc`, `custom`           | yes     | `/@Use(Rpc\|Grpc\|Trpc)\(/` |
+| `client`    | `fetch`, `grpc`, `kafka`, `custom` | yes     | `/@UseClient\(/`            |
+
+`custom` adapters generate a class implementing `MessagingAdapter`, `RpcAdapter` or `ClientAdapter` in the
+module's `infrastructure/` whose methods throw `NotImplemented`; `NotImplemented` is an ordinary error class
+generated into the module's `domain/errors/not-implemented.errors.ts` (no Effex import). Kafka messaging and
+Kafka client generate one shared adapter wiring as in `apps/example-kafka` (one adapter, `UseMessaging` and
+`UseClient` select it by token).
+
+## File rules
+
+- **Create** a new file: refuse when it exists unless `--force`; print `created <path>`.
+- **Patch** an existing file (`src/app.ts`, a module file, `package.json`): allowed without `--force` because it
+  is an intentional edit; must be idempotent (a second run prints `unchanged <path>`), print a unified diff,
+  and refuse with `cannot patch <path>: anchor "<text>" not found` when the anchor is missing.
+- `src/app.ts` anchors: the import goes after the last line starting with `import `; the `@UseModule(<Pascal>Module)`
+  line goes after the last existing `@UseModule(` line, or directly under `@Module()` when there is none.
+- Module file anchors (for `feature:add`): imports after the last `import ` line; decorators directly above the
+  line matching `/^(export )?class \w+Module\b/`.
 
 ## Where `@effex/*` comes from
 
-`create`, `module:add` and `feature:add` write dependency entries. A published release uses the matching
-version. Until then, and for every verification in this plan, the app accepts `--effex-source <path>` (default
-unset, meaning registry versions). With it, each `@effex/*` dependency is written as
-`link:<path>/packages/<name>`. Third-party versions are read from this repository's `package.json` files at
-build time (Effect 4.1.4, tsdown 0.23.7, oxlint 1.93.0, oxfmt 0.78.0, vitest 5.1.0, typescript 7.1.0-beta,
-tsrs 0.25.0-ts7.1.0-beta), so templates cannot drift. Commands that add dependencies print the install
-command and run the detected package manager only with `--install`.
+`--effex-source <path>` writes each `@effex/<name>` dependency as `link:<absolute path>/packages/<name>`;
+without it, `"latest"`. Third-party pins live in `contracts/consts/versions.ts` and equal this repository's:
+`effect` 4.1.4, `@effect/platform-node` 4.1.4, `tsdown` 0.23.7, `oxlint` 1.93.0, `oxfmt` 0.78.0, `vitest`
+5.1.0, `typescript` 7.1.0-beta, `tsrs` 0.25.0-ts7.1.0-beta, `consola` 3.4.2, plus per-adapter pins copied from
+the template-source examples' `package.json` files. A unit test reads the repository's `package.json` files and
+fails when a pin differs. Commands that add dependencies print `run: <pm> install` and run the package manager
+only with `--install`.
 
-## Writing files
+## Phase 0: allow `:` in command names (change in `packages/cli`)
 
-Two operations, two rules:
+Skip if `packages/cli/src/commands/command-label.ts` exists (the schema generation plan does the same step).
 
-- **Create** a new file: refuse when it exists unless `--force`. Print every path written.
-- **Patch** an existing file (`app.ts`, a module, `package.json`): allowed without `--force` because it is an
-  intentional edit, but it must be idempotent (running twice changes nothing), print a unified diff, and
-  refuse with the reason when its anchor is not found.
+1. Create `packages/cli/src/commands/command-label.ts`:
 
-## Phase 0: spikes (decide, do not build)
+   ```ts
+   const label = /^[a-zA-Z][a-zA-Z0-9_-]*(:[a-zA-Z][a-zA-Z0-9_-]*)*$/;
 
-Each spike writes a short result at the end of this file under "Spike results". Throw the code away.
-Fixtures: the existing example apps; nothing needs to be generated first.
+   /** A command name: words joined by single colons, e.g. `module:add`. */
+   export function isCommandLabel(value: unknown): boolean {
+     return (
+       typeof value === "string" && label.test(value) && !Object.hasOwn(Object.prototype, value)
+     );
+   }
+   ```
 
-1. **Framework gaps.** Build a two-command probe in `apps/example-cli`'s shape with `@effex/cli`: one with a
-   required flag, one that needs an optional flag, a boolean flag and a positional argument. Record exactly
-   what fails today and sketch the smallest `@Payload` API that fits Effect's `Flag.optional`, `Flag.Boolean`
-   and `Argument`. Also confirm a command name containing `:` parses.
-2. **Template engine.** Run one `addMany` of a small `.hbs` folder, one `modify` and one custom TypeScript
-   action through `node-plop`'s programmatic API. Record install size and whether the output survives
-   `oxfmt`. If it does not fit, pick the direct-strings fallback.
-3. **Patching.** Insert a decorator and its imports into an existing `*.module.ts`. Compare an anchored
-   string edit with `oxc-parser`; prefer the parser if it handles decorators on classes.
-4. **Bundling and publishing shape.** Build `apps/example-cli` with every `@effex/*` package and `effect`
-   bundled (tsdown `deps.alwaysBundle`), including tsrs lowering of decorators, then run the single file with
-   `node`. Record size, startup time, and whether a `bin` entry with a shebang works. Decide the `files` and
-   `bin` of the published package.
-5. **Lint fit.** Scaffold the empty `apps/effex` skeleton (Phase 2 layout, one stub command) and run
-   `pnpm lint`; confirm the planned folders pass `app.rules` and see what the one-export and layer rules
-   require of `templates/` and `test/`.
+2. In `packages/cli/src/decorators/command.ts` use `isCommandLabel(model.command)` instead of
+   `isCommandName(model.command)`; keep `isCommandName` for payload keys.
+3. Tests in `packages/cli/test/commands.test.ts`: `@Command({ command: "module:add" })` dispatches for
+   `run(Root, ["module:add", "--count=2"])`; `"a::b"` and `"a:"` throw `TypeError`.
+4. Fix the stale names in `packages/cli/README.md` (`@On({ command })` becomes `@Command({ command })`;
+   `Payload` comes from `@effex/schema/cli`).
 
-Exit: the five results are written down and each later phase names the approach it uses.
+Done when: `pnpm exec vitest run packages/cli` and `pnpm typecheck` pass.
 
-## Phase 1: close the `@effex/cli` gaps (change in `packages/cli`)
+## Phase 1: optional and boolean flags (change in `packages/cli`)
 
-The framework change the app needs, delivered on its own: optional flags (a field whose schema accepts
-`undefined` becomes `Flag.optional`), boolean flags, and positional arguments, following spike 1's API.
-Required flags keep today's behavior. Update `packages/cli/README.md` and `docs/request-lifecycles.md` if the
-payload section changes. Dispatch and validation behavior stay as described there ("Unknown flags and
-missing required flags fail before dispatch").
-
-Verify: new tests in `packages/cli/test/commands.test.ts`: optional present and absent, boolean flag on and
-off, positional argument, unknown flag, missing required. `pnpm check`.
-
-## Phase 2: application skeleton and the matrix
-
-Deliverables: `apps/effex` per "Application layout" with `main.ts` (host: `CliInvocation`,
-`NodeServices.layer`, exit code from the result), `app.ts`, empty feature modules each with a stub command that
-exits non-zero with "not implemented", the typed matrix in `contracts/consts/`, and the abstract contracts.
-Add `apps/effex/test/**/*.test.ts` to the root `vitest.config.ts` `include`. Logging goes through
-`@effex/logger`; every failure maps to a message with a non-zero exit code in the host.
-
-Verify: `pnpm typecheck`, `pnpm lint`, `pnpm build`, then `node apps/effex/dist/index.js --help` lists
-`create`, `module:add`, `feature:add`, `type:generate`. Unit: the matrix has an entry for every `Capability`.
-
-## Phase 3: `create`
-
-Behavior: `effex create <name>` (and `pnpm create @effex <name>`) prompts for package manager and runtime
-(Node, Bun), then writes a minimal app that mirrors `apps/example-cli`: `package.json`, `tsconfig.json`
-extending `@effex/config/ts-config.app.json`, `tsdown.config.ts` with `effexCompiler()`, `oxlint.config.ts`
-extending `@effex/config/oxlint/app` (which wires `architecture.js` and `architecture-boundaries.js`),
-`src/app.ts`, `src/main.ts` and one `plain` module. When the schema generation package exists it also writes
-`src/cli.ts` (see that plan). Dependencies follow "Where `@effex/*` comes from".
-
-Verify (live, Node): `effex create demo --effex-source <repo> --install`, then `pnpm typecheck`, `pnpm lint`,
-`pnpm build` and `node dist/index.js` exit zero in the new directory. Bun: assert the generated files only (Bun
-is not in this repository's toolchain). Unit: the generated third-party pins equal this repository's.
-
-## Phase 4: `module:add`
-
-Behavior: `effex module:add --name <name> [--capability <c>] [--adapter <a>]` (a positional `<name>` once
-Phase 1 provides it); missing choices are prompted. Writes `src/modules/<name>/<name>.module.ts` plus the
-layer folders the capability needs, patches `src/app.ts` with `@UseModule(<Name>Module)`, and adds the
-adapter's `packages` to `package.json`. `<name>` accepts `user`, `user.module` or `UserModule`, normalized to a
-kebab file name and a Pascal class name.
-
-Templates (selected by the matrix; none read `process.env` at import time). Config-driven values (ports, URLs,
-credentials) are injected with `{ inject, useFactory }` or `UseLayer` providers.
-
-- `plain`: an empty `@Module()`.
-- `http`: `@UseHttp({ handlers: [...] })` with one `@Get` handler.
-- `events`: `@UseEvents({ handlers: [...] })` with one `@On` handler.
-- `messaging`: adapter `ws | socketio | kafka | custom`; `@UseMessaging({ adapter, handlers })` with one
-  `@OnMessage` handler. `custom` generates a class implementing `MessagingAdapter` whose `consume` throws
-  `NotImplemented`.
-- `rpc`: adapter `grpc | trpc | custom`; `UseRpc` or its shorthand. `custom` implements `RpcAdapter`,
-  `serve` throws `NotImplemented`.
-- `client`: adapter `fetch | grpc | kafka | custom`. `fetch` and `grpc` use `UseClient({ token, client })`:
-  `fetchApi<Paths>` with a `Paths` placeholder, or `grpcClient({ client })` with a note to run
-  `type:generate --type protobuf`. `kafka` uses `UseClient({ token, adapter })`. `custom` implements
-  `ClientAdapter`.
-- `cli`: `@UseCli({ handlers: [...] })` with one command handler.
-- `health`: `@UseHealth({ probes })`.
-- A transport with both directions (Kafka) generates one shared adapter module that both `UseMessaging` and
-  `UseClient` select by token, because one adapter class serves both over one connection.
-
-`NotImplemented` is generated into the module's `domain/errors/` as `not-implemented.errors.ts`: an ordinary
-error class with no Effex import, so it satisfies the layer rules. Custom adapters live in the module's
-`infrastructure/`.
-
-Verify (live): in an app made by Phase 3, run `module:add` for every capability and adapter in the matrix,
-then `pnpm typecheck`, `pnpm lint` and `pnpm build`. Unit: name normalization; creating an existing module
-fails without `--force`; patching `app.ts` and `package.json` is idempotent.
-
-## Phase 5: `feature:add`
-
-Behavior: `effex feature:add --feature <feature> --module <name|name.module|NameModule>` adds a capability to
-an existing module using spike 3's patching approach. A pair is supported when the matrix says so (for
-example `http` on a module without `UseHttp`; `client` needs a token name). An unsupported pair, a missing
-module or a duplicate feature exits non-zero with an actionable message that names what is supported. It also
-adds the packages the feature needs.
-
-Verify (live): `feature:add --feature http --module user` on an app from Phase 4 patches `user.module.ts` and
-the app typechecks. Unit: unsupported pair, duplicate feature, unknown module, each with its exact message.
-
-## Phase 6: generic `MessagingClient` (separate change in `@effex/client`)
-
-A prerequisite for the AsyncAPI half of `type:generate`. Change `MessagingClient<T>` (one payload type for
-every destination) to a channel map:
+Public API (new files, one export each, exported from `packages/cli/src/index.ts`):
 
 ```ts
-interface MessagingClient<Channels extends object = Record<string, unknown>> {
+// src/types/fields.ts additions
+export interface OptionalField<
+  S extends Schema.ConstraintDecoder<unknown> = Schema.ConstraintDecoder<unknown>,
+> {
+  readonly kind: "optional";
+  readonly schema: S;
+}
+export interface SwitchField {
+  readonly kind: "switch";
+}
+export interface CommandFields {
+  readonly [key: string]:
+    | Schema.ConstraintDecoder<unknown>
+    | OptionalField
+    | SwitchField
+    | CommandFields;
+}
+// src/commands/optional.ts:  export function Optional<S extends Schema.ConstraintDecoder<unknown>>(schema: S): OptionalField<S>
+// src/commands/switch.ts:    export const Switch: SwitchField = { kind: "switch" }
+```
+
+`CommandPayload` maps: schema -> its `Type`; `OptionalField<S>` -> `S["Type"] | undefined`; `SwitchField` ->
+`boolean`. Usage: `@Payload({ name: Schema.String, adapter: Optional(Schema.String), force: Switch })`.
+
+Behavior in `packages/cli/src/commands/flags.ts` (`group()`): for a marker, build the flag as
+`Flag.optional(Flag.String(name))` (optional) or `Flag.Boolean(name)` (switch); schemas: optional ->
+`Schema.optionalKey(Schema.toCodecStringTree(field.schema))`, switch -> `Schema.Boolean`. `Flag.optional` yields
+an `Option`, so add a normalization step before decoding: walk the plan, replace each optional value by
+`Option.getOrUndefined(value)` and delete the key when it is `undefined`; return `decode = (raw) =>
+decodeStruct(normalize(raw))`. A `Switch` absent on the command line decodes to `false`. Required fields keep
+today's behavior and error messages. Update `packages/schema/src/events/cli/payload.ts` types only if its
+signature needs the widened `CommandFields` (it imports the type from `@effex/cli`).
+
+Tests in `packages/cli/test/commands.test.ts`: optional present and absent (payload has the key or not);
+switch given (`--force`) and absent (`false`); an optional with an invalid value fails validation with the
+same error shape as a required one; unknown flag and missing required still fail before dispatch.
+Update `packages/cli/README.md` (a short section "Optional and boolean flags") and
+`docs/request-lifecycles.md` if its CLI section describes flags.
+
+Done when: `pnpm exec vitest run packages/cli`, `pnpm typecheck`, `pnpm lint` pass.
+
+## Phase 2: `@effex/logger-consola` (new package)
+
+Mirror `packages/logger-pino`. Files:
+
+```text
+packages/logger-consola/package.json         name @effex/logger-consola, version 0.0.0, deps effect 4.1.4 and consola 3.4.2, devDependency @effex/logger workspace:*
+packages/logger-consola/tsconfig.build.json  same as logger-pino
+packages/logger-consola/README.md
+packages/logger-consola/src/index.ts         export { makeConsolaLogger } from "./services/consola-logger.js";
+packages/logger-consola/src/services/consola-logger.ts
+packages/logger-consola/test/consola.test.ts
+```
+
+Register `logger-consola` in root `tsdown.config.ts` (copy the `logger-pino` entry), `vitest.config.ts` (copy the
+`logger-pino` alias; keep `@effex/logger-consola` before `@effex/logger`) and `tsconfig.json` `paths`; run
+`pnpm install --prefer-offline`.
+
+Adapter (`consola-logger.ts`):
+
+```ts
+import type { ConsolaInstance } from "consola";
+import { Logger } from "effect";
+
+export function makeConsolaLogger(consola: ConsolaInstance): Logger.Logger<unknown, void> {
+  return Logger.make((options) => {
+    const { message, cause, annotations, spans } = Logger.formatStructured.log(options);
+    const details = {
+      ...(Object.keys(annotations).length > 0 ? { annotations } : {}),
+      ...(Object.keys(spans).length > 0 ? { spans } : {}), // check the type of `spans`; omit when empty
+      ...(cause === undefined ? {} : { cause }),
+    };
+    const args = Object.keys(details).length > 0 ? [details] : [];
+    switch (options.logLevel) {
+      case "Fatal":
+        consola.fatal(message, ...args);
+        break;
+      case "Error":
+        consola.error(message, ...args);
+        break;
+      case "Warn":
+        consola.warn(message, ...args);
+        break;
+      case "Info":
+        consola.info(message, ...args);
+        break;
+      case "Debug":
+        consola.debug(message, ...args);
+        break;
+      case "Trace":
+      case "All":
+        consola.trace(message, ...args);
+        break;
+      case "None":
+        throw new TypeError("Cannot write an Effect log at level None");
+    }
+  });
+}
+```
+
+(Check the field types of `Logger.formatStructured.log` as `makePinoLogger` does; keep the output quiet when there
+are no annotations.) The README states: Effect's minimum level filters first; create consola with `level: 5` so
+it does not discard what Effect accepts; the adapter never changes or closes the instance (copy the wording of
+`packages/logger-pino/README.md`).
+
+Tests (copy `packages/logger-pino/test/pino.test.ts`): a `consola.create({ level: 5, reporters: [{ log: (entry)
+=> entries.push(entry) }] })` capture; assert `entry.type` is `fatal|error|warn|info|debug|trace` for the six
+Effect levels with `References.MinimumLogLevel` set to `"Trace"`; Effect's minimum level drops lower levels; a
+consola instance created with `level: 1` drops info; annotations arrive as the second argument; use through
+`LoggerModule` from `@effex/logger` as the pino test does. Consola level numbers: fatal and error 0, warn 1, log 2,
+info 3, debug 4, trace 5.
+
+Docs: `docs/PACKAGES.md` (a section after `@effex/logger-pino` in the same shape), `README.md` package table row.
+
+Done when: `pnpm exec vitest run packages/logger-consola`, `pnpm check`, `pnpm docs:check` pass.
+
+## Phase 3: application skeleton
+
+Create `apps/effex` per "Application layout" with stubs, plus:
+
+- `package.json`: `"name": "@effex/create"`, `"version": "0.0.0"`, `"type": "module"`, `"bin": { "create":
+  "dist/create.js", "effex": "dist/index.js" }`, `"files": ["dist", "templates", ".effex-templates"]`, scripts
+  `"build": "tsdown"`, `"start": "node dist/index.js"`; dependencies the `@effex/*` packages used
+  (`app`, `core`, `events`, `cli`, `schema`, `logger`, `logger-consola`, `client-fetch`), `@effect/platform-node`
+  4.1.4, `effect` 4.1.4, `consola` 3.4.2, `node-plop` 0.32.3, `@asyncapi/parser` and `@asyncapi/modelina` (latest
+  at the time; record the versions), devDependencies `@effex/compiler`, `@effex/config`, and everything the
+  templates import for compile tests (copy from `apps/example-kafka`, `apps/example-protocols`,
+  `apps/example-grpc`, `apps/example-uws` `package.json` files).
+- `tsdown.config.ts`: copy `apps/example-cli`; `entry: { index: "src/main.ts", create: "src/create.ts" }`;
+  `deps.alwaysBundle: [/^@effex\//, "effect", /^@effect\//]`; `banner: "#!/usr/bin/env node"` if tsdown supports it
+  (otherwise add the shebang in the entry files; Phase 9 verifies the bin runs).
+- `src/main.ts` (host) follows `apps/example-grpc/src/cli.ts` with `name: "effex"`, `version` from
+  `package.json`, `config.logger.level: "Info"`; `src/create.ts` is the same but rewrites `args`: when the first
+  argument exists and does not start with `-`, `args = ["create", "--name", first, ...rest]`, else `["create",
+  ...args]`.
+- `src/infrastructure/logging/logging.module.ts`:
+  `@Module({ visibility: "global" }) @UseLogger(makeConsolaLogger(consola.create({ level: 5 }))) export class
+  LoggingModule {}`; `src/app.ts` imports it and the four feature modules.
+- Four feature modules, each a stub `@Command` handler that throws `Error("not implemented")`, wired with
+  `@UseCli({ handlers: [...] })` inside the module; a root `@UseCli({ handlers: [] })` is not needed.
+- `contracts/consts/capabilities.ts` with the matrix above; `contracts/abstracts/*` with the four abstract
+  classes (`FileWriter`, `TemplateRenderer`, `Prompter`, `SchemaReader`) and their DTOs; `config/paths.ts`
+  finds `templates/` by walking up from `import.meta.url` until a directory contains `.effex-templates`.
+- Add `"apps/effex/test/**/*.test.ts"` to `test.include` in `vitest.config.ts`.
+- `pnpm install --prefer-offline`.
+
+Done when: `pnpm typecheck`, `pnpm lint` pass; `pnpm --filter @effex/create build` succeeds; `node
+apps/effex/dist/index.js --help` lists `create`, `module:add`, `feature:add`, `type:generate`; `node
+apps/effex/dist/index.js create --name x` exits non-zero printing "not implemented"; a unit test asserts the
+matrix has one entry per `Capability` and every non-empty `adapters` folder exists once templates exist (skip that
+half until Phase 5).
+
+## Phase 4: `create`
+
+Behavior: writes into `<cwd>/<name>` (refuse when it exists and is non-empty unless `--force`). Files (rendered
+from `templates/app/default/`, which uses the same folder contract but with paths relative to the project root):
+`package.json`, `tsconfig.json` (extends `@effex/config/ts-config.app.json`, adds the `@effect/language-service`
+plugin), `tsdown.config.ts` (`effexCompiler()`, `format: "esm"`), `oxlint.config.ts` (extends
+`@effex/config/oxlint/app`; ignore patterns `**/dist/**`, `src/generated/**`), `.gitignore`, `src/app.ts`,
+`src/main.ts`, `src/config/application.ts`, `src/modules/<name>/<name>.module.ts` is NOT created (the app starts
+empty: `AppModule` has no imports). Model them on `apps/example-cli` (`package.json`, `tsconfig.json`,
+`tsdown.config.ts`, `src/app.ts`, `src/main.ts`).
+
+`--cli` switches `main.ts` to the CLI host of `apps/example-grpc/src/cli.ts`, adds
+`src/infrastructure/logging/logging.module.ts` (consola, as Phase 3) and its dependencies. Without `--cli`, no
+logger package is added. `--runtime node|bun` changes only the `start` script and `@types` dependency
+(`@types/node` or `bun-types`); `--package-manager pnpm|npm|yarn|bun` only the printed install command.
+
+Dependencies are written with the rules in "Where `@effex/*` comes from".
+
+Verify (live, Node; run `pnpm build` at the repo root first): in a temp directory,
+`node <repo>/apps/effex/dist/index.js create --name demo --runtime node --package-manager pnpm --effex-source
+<repo> --install`, then in `demo`: `pnpm typecheck` (script `effect-tsgo tsc --noEmit`, add it as a script
+and `@effect/tsgo` to the devDependencies), `pnpm lint`, `pnpm build`, `node dist/index.js` all exit 0. Repeat with
+`--cli`. Unit tests: with in-memory `FileWriter` and `Prompter` fakes, the written file list for each flag
+combination; `--force` and the refuse-when-exists path; the version-pin test.
+
+## Phase 5: `module:add`
+
+Behavior per "Template folder contract" and "File rules": render `imports`/`decorators`, assemble the module
+file, write `files/**` under `src/modules/<kebabCase name>/`, patch `src/app.ts`, add `packages.json`
+dependencies to `package.json` (patch rules). `--name` accepts `user`, `user.module` or `UserModule`
+(strip a `.module` or `Module` suffix, then kebab/Pascal). Missing `--capability`/`--adapter` are prompted
+(Prompter) or fail non-interactively. A capability with adapters and no `--adapter` is an error listing them.
+
+Create the template folders for every matrix entry, copying the sources in "Template sources". Required shapes:
+
+- `http/default`: `@UseHttp({ handlers: [List<Pascal>Handler] })`, handler `presentation/handlers/list-<kebab>.handlers.ts`:
+  `@Get("/<kebab>") export class List<Pascal>Handler { handle() { return HttpServerResponse.text("<kebab>"); } }`
+  (imports `Get` from `@effex/http`, `HttpServerResponse` from `effect/http`).
+- `events/default`: `@UseEvents({ handlers: [<Pascal>Handler] })`, handler with `@On("<kebab>.created")` from
+  `@effex/events`.
+- `health/default`: `@UseHealth({ probes: [] })`; `cli/default`: `@UseCli({ handlers: [<Pascal>Command] })` with a
+  `@Command({ command: "<kebab>" })` handler printing one line (copy `apps/example-grpc/src/cli.ts`'s handler).
+- `messaging/socketio|kafka`, `rpc/grpc|trpc`, `client/fetch|grpc|kafka`: copy from the cited example files.
+  `client/grpc` must use the full constructor from `packages/client-grpc/README.md` (`client`, `address`,
+  `credentials`, optional `timeout`), with a comment line telling the user to run
+  `effex type:generate --type protobuf --schema <file>.proto`.
+- `*/custom`: the adapter class implementing the interface from `@effex/messaging` (`MessagingAdapter`),
+  `@effex/rpc` (`RpcAdapter`) or `@effex/client` (`ClientAdapter`), every method throwing `new NotImplemented()`,
+  plus `domain/errors/not-implemented.errors.ts`.
+- `plain`: no imports, no decorators, no files.
+
+Compile test (`apps/effex/test/compile.test.ts`): for every matrix entry (capability x adapter), generate into
+`apps/effex/.generated/<capability>-<adapter>/` (git-ignored; delete after) as a full project via the Phase 4
+`create` plus `module:add` with `--effex-source <repo root>`, then run `pnpm exec effect-tsgo tsc --noEmit -p
+<that tsconfig>` and `pnpm exec oxlint -c <that oxlint config> <that src>`. Both must exit 0. The generated
+`tsconfig.json` extends the repository's `@effex/config` profile; imports of third-party libraries resolve through
+`apps/effex/node_modules` (devDependencies from Phase 3). Mark this test `slow` and run it with `pnpm exec
+vitest run apps/effex/test/compile.test.ts`; it is part of Definition of done.
+
+Unit tests: name normalization (`user`, `user.module`, `UserModule`, `user-list`, `user_list`); refusing an
+existing module; patching `src/app.ts` and `package.json` is idempotent; missing anchor error text.
+
+## Phase 6: `feature:add`
+
+Behavior: `effex feature:add --feature <capability> --module <name> [--adapter <a>]`. Read
+`src/modules/<kebab>/<kebab>.module.ts`; fail with `module "<x>" not found: expected <path>` if missing;
+fail with `<Module> already uses <capability>` when the matrix `detect` regex matches; fail with
+`feature "<x>" is not addable; choose one of: <list>` for `plain` or an unknown value. Otherwise render the
+same template folder as `module:add`, write its `files/**` (create rules), patch the module file (imports and
+decorators per "File rules"), and patch `package.json`.
+
+Verify: unit: each error text above; the patch is idempotent; the patched module equals the one `module:add`
+would have produced for the same capability (compare to a `module:add` of the capability on a fresh name,
+ignoring the name). Live: in the Phase 4 `demo` app, `module:add --name user --capability plain`, then
+`feature:add --feature http --module user`, then `pnpm typecheck`, `pnpm lint`, `pnpm build` exit 0. The
+compile test of Phase 5 also runs `feature:add` for every addable entry on a `plain` module.
+
+## Phase 7: generic `MessagingClient` (change in `packages/client`)
+
+Prerequisite for the AsyncAPI half of `type:generate`. Today (`packages/client/src/types/messaging.ts`)
+`MessagingClient<T>` has one payload type for every destination. Change it to a channel map and update
+every caller in the same change (no backward compatibility):
+
+```ts
+export interface MessagingClient<Channels extends object = Record<string, unknown>> {
   publish<D extends keyof Channels & string>(message: {
     readonly destination: D;
     readonly payload: Channels[D];
@@ -339,81 +519,90 @@ interface MessagingClient<Channels extends object = Record<string, unknown>> {
 }
 ```
 
-The constraint is `object`, not `Record<string, unknown>`, so a generated `interface Channels` (which has no
-index signature) satisfies it. `MessagingPublication`, `messagingClient` and `interceptMessagingClient` take
-the same generic; the codec stays `MessagingCodec<unknown>`. The default keeps today's behavior (any
-destination, any payload), so omitting `Channels` still works. Migrate callers (`packages/client-kafka`,
-`packages/messaging-kafka`, `apps/example-kafka`, and the `client`, `messaging` and `client-kafka` READMEs) in
-the same change; there is no backward-compatibility requirement.
+`MessagingPublication`, `messagingClient` and `interceptMessagingClient` (same package) take the same generic;
+`MessagingCodec` stays untyped. `Channels extends object` (not `Record<string, unknown>`) lets a generated
+`interface Channels` satisfy it. Callers to update (find with `rg -n "MessagingClient|MessagingPublication|
+messagingClient|interceptMessagingClient" packages apps docs`): `packages/client-kafka`,
+`packages/messaging-kafka`, `apps/example-kafka`, the READMEs of `client`, `messaging`, `client-kafka`. Wherever
+`MessagingClient<Order>` meant "payload type Order", write `MessagingClient<{ [destination: string]: Order }>`
+(or a named channel map).
 
-Verify: `pnpm check`. A type test: with an `interface Channels { "orders.created": OrderCreated }`, `publish`
-rejects a wrong payload and an unknown destination, and accepts anything without `Channels`.
+Tests: type tests with `expectTypeOf` or `// @ts-expect-error` in `packages/client/test`: with `interface
+Channels { "orders.created": OrderCreated }`, `publish({ destination: "orders.created", payload })` compiles, a
+wrong payload and an unknown destination do not; with no type argument anything compiles.
 
-## Phase 7: `type:generate`
+Done when: `pnpm check` passes.
 
-Behavior: `effex type:generate --type <openapi | protobuf | asyncapi> --schema <path> [--out <path>]`. Each
-type is a `SchemaReader` plus a writer behind the abstract contracts.
+## Phase 8: `type:generate`
 
-- `openapi`: read the JSON document, call `generateApiPaths`, write `src/generated/paths.ts` (default). The
-  app depends on `@effex/client-fetch`.
-- `protobuf`: run `proto-loader-gen-types --grpcLib=@grpc/grpc-js --outDir <out> <schema>` through the target
-  project's installed `@grpc/proto-loader`. Default `src/generated/grpc`.
-- `asyncapi`: needs Phase 6. Parse with `@asyncapi/parser`. Effex's own AsyncAPI emits `receive` operations,
-  and Modelina generates only messages reachable from an operation it understands, so do not depend on
-  operations: read every message from the parsed channels, hand each message's payload schema to
-  `@asyncapi/modelina` (`TypeScriptGenerator`, `modelType: "interface"`, string-union enums, no `Map` for
-  additional properties) with the message id as its name, and write
-  `export interface Channels { "<channel address>": <Payload>; ... }`. Default `src/generated/channels.ts`.
-  Modelina and the parser are dependencies of this application only.
-- An unknown `--type`, an unreadable file or a document that does not parse fails with a message that names
-  the file and the supported types.
-- A generated app's Oxlint and Oxfmt configuration excludes `src/generated`.
+Flags: `--type openapi|protobuf|asyncapi`, `--schema <path>`, optional `--out`, `--force`. Each type is a
+`SchemaReader` plus a writer; defaults: `openapi` -> `src/generated/paths.ts`, `protobuf` ->
+`src/generated/grpc/`, `asyncapi` -> `src/generated/channels.ts`. Existing outputs follow the create rules.
+Errors: `Unknown type "<x>"; supported: openapi, protobuf, asyncapi`; `cannot read <path>`; `<path> is not valid
+<type>: <reason>`.
 
-Verify: `openapi` output matches the fixture in `packages/client-fetch/test/generated` and typechecks against
-`fetchApi<Paths>`. `protobuf` output on `packages/client-grpc/test/greeter.proto` typechecks against
-`grpcClient`. `asyncapi`: a round trip: take an AsyncAPI document generated for `apps/example-kafka` (from
-`getAsyncAPI` today, or the schema generation package's output once that plan lands), run
-`type:generate --type asyncapi`, and typecheck `MessagingClient<Channels>` publishing the example's payload;
-a wrong payload fails to typecheck. Unit: each error case.
+- **openapi:** read JSON, call `generateApiPaths`, write the string. Fixture: a small OpenAPI JSON in
+  `test/fixtures/openapi.json`; the expected output is what `generateApiPaths` returns for it, checked in as
+  `test/fixtures/paths.ts`, and `test/compile` typechecks it with `fetchApi<Paths>` (copy the use from
+  `packages/client-fetch/test`).
+- **protobuf:** spawn `<project>/node_modules/.bin/proto-loader-gen-types --grpcLib=@grpc/grpc-js --outDir
+  <out> <schema>` in the target directory; if the binary is missing fail with `install @grpc/proto-loader in the
+  project`. Test with `packages/client-grpc/test/greeter.proto` and compare the file list to
+  `packages/client-grpc/test/generated`; typecheck against `grpcClient`.
+- **asyncapi:** `@asyncapi/parser` `new Parser().parse(text)` then `@asyncapi/modelina` `TypeScriptGenerator({
+  modelType: "interface", enumType: "union" })`. Rules (decided):
+  1. Collect messages from `document.channels().all()` (every channel, every message), not from operations
+     (Effex emits `receive` operations and Modelina skips messages without a `send` operation).
+  2. Message identifier: `message.id()`; payload interface name: PascalCase of it; on a name collision append
+     the channel id; two identical collisions fail with an error naming both.
+  3. Hand Modelina each message's payload schema as JSON (`message.payload().json()`); component `$ref`s are
+     already dereferenced by the parser.
+  4. `Channels` keys are the channel `address()` (fall back to `id()`); a channel with several messages maps
+     to the union of their payload names; two channels with one address merge their unions.
+  5. Output: the interfaces Modelina returns (with `export`), then `export interface Channels { "<address>":
+     <Payload | Payload>; ... }`, sorted by address, one blank line between blocks.
+     Verify (round trip): build an AsyncAPI 3 fixture by hand in `test/fixtures/asyncapi.json` with two channels
+     (`orders.created`, `orders.cancelled`; each with `receive`), run the command, compare to the checked-in
+     `test/fixtures/channels.ts`, and compile `MessagingClient<Channels>` publishing to both channels (wrong payload
+     and unknown destination fail via `// @ts-expect-error`). If Modelina's output differs from what the rules
+     imply (enum style, `additionalProperties`), set the generator option instead of post-processing text.
+- Generated apps (Phase 4 template) already ignore `src/generated` in Oxlint and Oxfmt.
 
-## Phase 8: publish shape
+Done when: `pnpm exec vitest run apps/effex`, `pnpm check` pass.
 
-Apply spike 4: `package.json` name, `bin` (`create`, `effex`), `files`, a built single-file `dist`, a
-`README.md` that documents every command with a runnable example, and `docs/PACKAGES.md` (or an
-applications section) documenting the app. Verify by packing the app (`pnpm pack`), installing the tarball in a
-temp directory and running `create` and `module:add` from the installed bin.
+## Phase 9: publish shape
 
-## Cross-cutting requirements
+1. `pnpm --filter @effex/create build`; confirm `dist/index.js`, `dist/create.js` exist, start with a shebang
+   and contain no `import ... from "@effex/` or `"effect"` specifiers (bundled): `rg -n "from \"@effex/" apps/effex/dist`
+   prints nothing; run both with `--help`.
+2. `cd apps/effex && pnpm pack --pack-destination /tmp/effex-pack`; install the tarball in an empty temp
+   directory (`npm init -y && npm i /tmp/effex-pack/*.tgz`); run `npx create demo --effex-source <repo>` and
+   `npx effex module:add --name user --capability plain` inside `demo`; both exit 0 and write files (so
+   `templates/` is in the tarball).
+3. `apps/effex/README.md`: every command with a runnable example and every flag; `docs/PACKAGES.md` gets an
+   "Applications" note for `apps/effex`; `docs/ROADMAP.md` ticks the Task 17 boxes that now pass.
 
-- Every template has a compile test: generate it, typecheck and lint it in a workspace-resolved temp
-  directory with `--effex-source`, delete it. An API change then fails CI, not a user's project.
-- Templates are chosen by the matrix, never copied per capability.
-- Errors are actionable: they name the input, what is supported and the next command to try.
-- Use cases (`application/`) are plain TypeScript services with abstract contracts for everything external;
-  tests run them against in-memory fakes of `FileWriter`, `Prompter` and the others.
-- Functions over 30 lines are review signals, and cognitive complexity stays within the configured Sonar
-  limit.
+Done when: the tarball smoke test passes, then `pnpm check`, `pnpm docs:check`, `git diff --check`,
+`pnpm benchmark:verify`.
 
 ## Definition of done
 
-1. `pnpm check`, `pnpm docs:check` and `git diff --check` pass.
-2. The roadmap's Task 17 checklist boxes are ticked only for behavior verified above.
-3. `apps/effex` has a README with a runnable example per command; `docs/ROADMAP.md` names the decisions that
-   were taken.
-4. Every framework gap the app hit is fixed in its package and recorded under "Spike results".
-5. The "Decisions to confirm" table is resolved or carried over explicitly.
+1. All phase "Done when" checks pass, plus `pnpm check`, `pnpm docs:check`, `git diff --check`.
+2. `pnpm exec vitest run apps/effex` passes including the compile test.
+3. The roadmap's Task 17 boxes are ticked only for behavior verified above.
+4. Every framework gap found while building the app is fixed in its package and listed in
+   `apps/effex/README.md` under "Framework changes this app required".
 
-## Risks
+## Risks and fallbacks
 
-- The app is the first production consumer, so it will find framework gaps. Phase 1 covers the known ones
-  (optional, boolean and positional arguments); budget for more, and fix them in the packages.
-- Templates freeze unstable APIs. Counter: matrix-driven generation plus compile tests.
-- Bundling decorators lowered by tsrs into one file is unproven (spike 4).
-- Modelina, the AsyncAPI parser and `node-plop` are large. They stay in this application, a prebuilt tool,
-  and never enter a user's runtime dependency graph.
-- Effex packages are unpublished, so everything outside this repository depends on `--effex-source` until a
+- **Optional/boolean flag decoding (Phase 1)** depends on Effect CLI and Schema internals; if
+  `Schema.optionalKey` or `Flag.optional` behave differently from the sketch, keep the public API
+  (`Optional`, `Switch`, the payload types and the tests) and adapt the implementation.
+- **node-plop:** only `renderString` is used. If installing it fails, replace the renderer with
+  `handlebars` directly behind `TemplateRenderer`; templates and tests do not change (register the same
+  `pascalCase`, `kebabCase`, `camelCase` helpers).
+- **Compile test duration:** it generates and typechecks every matrix entry; run it per phase with a filter
+  (`-t "<capability>"`) while developing, and the whole suite once before the commit.
+- **Templates freeze unstable APIs;** the compile test is the guard, so a framework change fails CI here first.
+- **Effex packages are unpublished,** so everything outside this repository depends on `--effex-source` until a
   release exists.
-
-## Spike results
-
-(empty until Phase 0 runs)

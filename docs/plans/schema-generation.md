@@ -1,279 +1,402 @@
 # Schema generation plan
 
-Executable plan for the schema-generation half of [Task 17 in the roadmap](../ROADMAP.md#task-17-cli-scaffolding).
-It is written to run in a fresh context: every fact it relies on is stated here with its source, and every
-phase ends in a check you can run. Read `AGENTS.md`, `packages/AGENTS.md` and `apps/AGENTS.md` at the
-repository root first. Work one phase at a time, commit after each, and do not start a phase before the
-previous one passes its verification.
+Executable plan for [Task 18 in the roadmap](../ROADMAP.md#task-18-schema-generation). It is written for an
+implementer with no prior context: every decision is already made, every fact is stated with its source, and
+every phase lists the files to touch, the exact commands to run and what must pass. Do not redesign; follow
+the steps. If a step contradicts the repository, stop and report the difference instead of improvising.
 
-The scaffolding half (the prebuilt `effex` application, `apps/effex`: `create`, `module:add`, `feature:add`,
-`type:generate`) is a separate plan: [CLI scaffolding application plan](./cli-scaffolding.md). The two do not depend on each other except for
-one scaffolding step, noted in Phase 5.
+Read these first: `AGENTS.md`, `packages/AGENTS.md`, `apps/AGENTS.md`. Work one phase at a time, run the
+phase's checks, commit, then start the next. The scaffolding application is a separate plan
+([CLI scaffolding plan](./cli-scaffolding.md)); this plan does not depend on it.
 
-## Goal
+## Goal and design (decided)
 
-A module a user imports into **their own application** that turns the metadata their modules declare into
-schemas: OpenAPI 3.1 (HTTP, tRPC), AsyncAPI (messaging), proto (gRPC), and GraphQL SDL once it
-exists. Modules and adapters expose no schema generation method; this module reads their metadata.
+A package, `@effex/schema-cli`, that gives a user a **pre-built command** for their own CLI app. The command
+turns the metadata their modules declare into schemas: OpenAPI 3.1 (HTTP routes and tRPC procedures),
+AsyncAPI (messaging) and proto (gRPC). Modules and adapters expose no schema generation method; the existing
+ones move into this package and are deleted from theirs.
 
-This is not part of the `effex` application, and it cannot run on its own. Decorators, DI and composed modules exist
-only inside the user's application, so we **pre-build a command** and the user adds it to their own CLI app.
-The user's CLI app is built the way `apps/example-cli` is: its own composition root and entrypoint, which
-`apps/AGENTS.md` allows ("a separate `src/cli.ts` may consume the same composition root for commands that do
-not start the server"). Adding the command is one line, and the user's own build and run scripts do the rest:
+Decisions (do not revisit):
 
-```ts
-@Module()
-@UseModule(AppModule) // the modules whose metadata is read
-@UseCli({ handlers: [] }) // as the user's CLI app already does
-@UseSchemaCli() // the pre-built schema:generate command
-class CliApp {}
-```
+1. **Headless inspection, no app boot.** The generator reads the module tree with `inspectModuleGraph(root,
+   metadata.fork(), [])` from `@effex/core/runtime`, exactly as `getAsyncAPI` does today. It never boots the
+   user's modules, so no hook runs and no provider is acquired.
+2. **The pattern already exists:** `apps/example-grpc/src/cli.ts`. A separate `CliApp` module declares
+   `@UseCli({ handlers: [...] })`; its command handler reads the _other_ root (`AppModule`) headlessly. The
+   pre-built command is that handler, bound to the user's root.
+3. **User wiring** is two lines in their CLI app:
 
-```sh
-node dist/cli.js schema:generate --type openapi --module user
-```
+   ```ts
+   @Module()
+   @UseSchemaCli({ root: AppModule }) // from "@effex/schema-cli"; adds the schema:generate command
+   class CliApp {}
+   ```
 
-Non-goals: no UI, renderer or docs server; no listener is opened; no change to the runtime behavior of
-`@effex/cli`, and the commands read declarations only.
+   and `node dist/cli.js schema:generate --type openapi --module user` runs it.
 
-## Decisions to confirm
+4. **Injected options.** Headless inspection throws for a registration built with `{ inject, useFactory }`
+   ("inspection requires a zero-dependency factory capturing explicit values"; verified). Phase 1 adds a
+   tolerant mode that skips such registrations and marks them, so handlers and schemas (static metadata) are
+   still read. The command prints a warning listing the skipped registrations.
+5. **Dependencies:** `@effex/schema-cli` has regular dependencies on `@effex/cli`, `@effex/core`,
+   `@effex/events`, `@effex/schema`, `@effex/http`, `@effex/messaging`, `@effex/rpc`, `@effex/rpc-grpc`,
+   `@effex/rpc-trpc`, `effect`. It is a development tool, so weight does not matter, and no optional-peer
+   loading logic is needed.
+6. **Node access:** the package writes files, so it uses the Node tooling profile
+   (`@effex/config/ts-config.tooling.json`, as `packages/compiler` does), not the portable module profile.
 
-| Decision      | Recommendation                                                                                                                                                    | Why                                                                                                                                                                                      |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Package name  | `@effex/schema-cli`                                                                                                                                               | Follows the `<capability>-<variant>` naming of `rpc-grpc` and `messaging-kafka`. It owns the generators and a `UseSchemaCli()` shorthand. `@effex/schema` stays the metadata decorators. |
-| Dependencies  | `@effex/cli`, `@effex/schema` and `@effex/core` required; `@effex/http`, `@effex/messaging`, `@effex/rpc`, `@effex/rpc-grpc`, `@effex/rpc-trpc` as optional peers | Mirrors how `@effex/schema` declares its optional peers today. A generator only loads the metadata keys of capabilities the app uses.                                                    |
-| Command shape | `schema:generate --type <type> --module <name>`                                                                                                                   | `@effex/cli` supports required single-text flags only (see Facts), so there is no positional argument and no `--out`; output goes to a fixed folder (Phase 1).                           |
+Non-goals: no UI, no listener, no change to what handlers do at runtime. SOAP/WSDL no longer exist.
+GraphQL is added by Task 12.
 
-## Facts the plan depends on
-
-Verified against the repository when this file was written.
+## Facts (verified)
 
 **Repository rules**
 
-- Node 24.11+ (24.x) or 26+, pnpm 12.23.0, TypeScript 7 beta. `pnpm check` = typecheck + lint + tests + build
-  - format. Also run `pnpm docs:check` and `git diff --check`.
-- One value export per implementation file (`effex/one-export-per-file`); type exports are free. Barrels at
-  `src/index.ts` are pure explicit re-exports. Library `src/` is organized by code kind (`services/`,
-  `decorators/`, `types/`, `lib/`), file names do not repeat the folder role. Packages extend
-  `@effex/config/ts-config.module.json`.
-- Adding a package means registering it in `tsdown.config.ts` (the `builds` list), `vitest.config.ts` (alias
-  list) and `tsconfig.json` (`paths`), plus `package.json` with `"build:types": "tsrs -p tsconfig.build.json"`,
-  `tsconfig.build.json` and `README.md`. Copy `packages/client-fetch` as the smallest example.
-- Capabilities own metadata categories and interpretation, not registries; core depends on utils and
-  capability modules depend on core and other capabilities, never on app.
-- `scripts/check-docs.mjs` checks links and backticked `packages/`, `apps/`, `docs/`, `scripts/` paths in
-  `docs/ARCHITECTURE.md`, `PACKAGES.md`, `AGENT-GUIDE.md`, `ROADMAP.md`, `README.md` and `AGENTS.md`.
+- Node 24.11+ (24.x) or 26+, pnpm 12.23.0, TypeScript 7 beta. `pnpm check` = typecheck + lint + tests +
+  build + format. Also run `pnpm docs:check` and `git diff --check`.
+- One value export per implementation file (lint rule `effex/one-export-per-file`); type exports are free.
+  `src/index.ts` is a pure explicit re-export barrel. Source is organized by code kind (`services/`,
+  `decorators/`, `commands/`, `types/`, `lib/`); file names do not repeat the folder role.
+- To add a package, copy `packages/client-fetch`: `package.json` (with `"build:types": "tsrs -p
+  tsconfig.build.json"`), `tsconfig.build.json`, `README.md`, `src/`, `test/`; register it in three root
+  files: `tsdown.config.ts` (add `"schema-cli"` to the name list at the top, which creates
+  `packages/<name>/src/index.ts` -> `packages/<name>/dist`), `vitest.config.ts` (add `"schema-cli"` to the alias
+  list at the top) and `tsconfig.json` (`paths`, `"@effex/schema-cli": ["./packages/schema-cli/src/index.ts"]`);
+  then run `pnpm install --prefer-offline`.
+- Root `vitest.config.ts` runs `packages/**/*.test.ts`; decorators in tests are lowered by the tsrs plugin, so
+  decorated classes can be declared inside `it(...)` callbacks (see `packages/cli/test/commands.test.ts`).
+- Docs are checked by `scripts/check-docs.mjs` (`docs/ARCHITECTURE.md`, `PACKAGES.md`, `AGENT-GUIDE.md`,
+  `ROADMAP.md`, `README.md`, `AGENTS.md`): every link and backticked path starting with `packages/`, `apps/`,
+  `docs/` or `scripts/` there must exist.
 
-**The CLI capability** (`@effex/cli`, `packages/cli/README.md`)
+**CLI capability** (`@effex/cli`; the README's decorator names are stale, trust this list)
 
-- A command is a handler: `@On({ command: "schema:generate", doc })` with `@Payload(fields)`; `UseCli({ handlers })`
-  registers it. Keys of `@Payload` become flags (`@Payload({ type, module })` declares `--type` and
-  `--module`).
-- The first version supports required flags with single text values only: no positional arguments, no
-  optional flags, no prompts. Unknown flags and missing required flags fail before dispatch.
-- The host supplies the invocation: provide `CliInvocation` (`name`, `version`, `args: process.argv.slice(2)`)
-  and `NodeServices.layer`; `apps/example-cli` and the README show the wiring.
-- Whether a command name containing `:` parses is unverified. Check in Phase 0.
+- Command: `@Command({ command: "name" })` and `@Doc("text")` from `@effex/cli`; flags:
+  `@Payload({ key: Schema.String })` from `@effex/schema/cli`. Each key becomes a required `--key` flag; a
+  handler is `class { handle(context: CommandContext<CommandPayload<typeof fields>>) {} }`, which may return a
+  value, a Promise or an Effect. Register with `UseCli({ handlers })` from `@effex/cli`.
+- Host (see `apps/example-grpc/src/cli.ts`):
+  `createApplication(CliApp, { config: { logger: { level: "Error" } } })` piped through
+  `Effect.provideService(CliInvocation, { name, version, args: process.argv.slice(2) })` and
+  `Effect.provide(NodeServices.layer)` (from `@effect/platform-node`), run with `NodeRuntime.runMain`.
+- Command names must match `/^[a-zA-Z][a-zA-Z0-9_-]*$/` (`packages/cli/src/commands/name.ts`,
+  used by `packages/cli/src/decorators/command.ts`); a colon is rejected today. Effect's own CLI accepts it
+  (verified with `Command.make("module:add", ...)`). Phase 0 fixes the decorator.
+- In-process test harness: `packages/cli/test/commands.test.ts` has `run(root, args)`: `createApplication(root,
+  { config: { logger: { level: "None" } } })` with `CliInvocation` and `NodeServices.layer` provided. Flag
+  syntax is `--key=value`.
 
-**Running an app without serving** (`packages/app/README.md`, "Caller-owned configuration")
-
-- `createApplication(Root, { cli: true })` (`ApplicationOptions.cli`, `packages/app/src/types/application.ts`)
-  boots the real application with DI and lazy options resolved. Servers, consumers and jobs started through
-  `BackgroundWork` do not start, so the process ends when its commands finish. Providers are still acquired.
-- `ApplicationHookContext` (`packages/core/src/types/core.ts`) exposes `metadata` (the application's copy of
-  the decorator declarations) and `root`. `ModuleInfo` (`ModuleContext`) is each module's own view.
-- Headless inspection (`inspectModuleGraph` from `@effex/core/runtime`) runs no DI and throws "inspection
-  requires a zero-dependency factory capturing explicit values" for any registration built with
-  `{ inject, useFactory }` (verified). The running app has no such limit, which is why the generator runs
-  inside it.
-
-**Generators that exist today and move here** (no backward-compatibility requirement: delete the old entry
-after the move)
-
-| Schema           | Where it is now                                                                                                                                                          | Reads                                                                                                                                                                                                                                         |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `asyncapi`       | `getAsyncAPI` in `packages/schema/src/events/messaging/async-api.ts`, exported by `@effex/schema/messaging`                                                              | `messagingDeclarations` (`@effex/messaging`), `schemaMetadata.payload`, `EventModule.getEvent`                                                                                                                                                |
-| `proto`          | `RpcAdapterDefinition.describe` of `grpcServer` (`packages/rpc-grpc/src/services/grpc-server.ts`), `getProtoFiles` (`packages/rpc-grpc/src/services/get-proto-files.ts`) | `rpcDeclarations` (`@effex/rpc`); `compilePlan` (`packages/rpc-grpc/src/protobuf/compile-plan.ts`) is also used at runtime to serve and is not exported                                                                                       |
-| `openapi` (tRPC) | `trpcOpenApi` inside `describe` of `trpcServer` (`packages/rpc-trpc/src/services/trpc-openapi.ts`)                                                                       | `trpcMethods` (used at runtime)                                                                                                                                                                                                               |
-| all RPC          | `RpcModule.getSchemas(root, ...configuration)` in `packages/rpc/src/rpc.module.ts`                                                                                       | collects `rpcDeclarations` from every module in the graph, grouping registrations by adapter token and keeping the adapter definition                                                                                                         |
-| `openapi` (HTTP) | none                                                                                                                                                                     | HTTP route metadata (`@Get`, `@Post`, ... in `packages/http/src/decorators/`), `schemaMetadata.payload` and `schemaMetadata.responses` from `@effex/schema`, and the operation documentation in `packages/core/src/metadata/documentation.ts` |
-| `graphql`        | none                                                                                                                                                                     | resolver metadata; added by Task 12                                                                                                                                                                                                           |
-
-Reference for conversion code: `toJsonSchemas` and `toJsonSchema` in `packages/schema/src/schemas/`,
-`JsonSchema.toMultiDocumentOpenApi3_1` from `effect`.
-
-**Runnable fixtures:** `apps/example-protocols` (tRPC, Socket.IO), `apps/example-kafka` (Kafka consume
-and publish), `apps/example-grpc`, `apps/example-uws` (HTTP), `apps/example-cli`. Their `schema` scripts
-(`dist/cli.js`) print declarations headlessly today and are replaced in Phase 5.
-
-## Package layout
-
-```text
-packages/schema-cli   @effex/schema-cli   UseSchemaCli, SchemaCliModule, generators
-```
-
-Inside `src/`: `decorators/use-schema-cli.ts` (the shorthand), `commands/` (the `schema:generate` handler),
-`generators/` (one file per schema type, each exporting one function), `services/` (collecting declarations
-from the running app, writing files), `types/`.
-
-Data shape first. Every generator has the same signature, so the command and the tests treat them alike:
+**Inspection** (`packages/core/src/runtime/inspect-module-graph.ts`)
 
 ```ts
-type SchemaType = "openapi" | "proto" | "asyncapi" | "graphql";
+export function inspectModuleGraph(
+  root: ModuleClass,
+  metadata: MetadataReader,
+  rootConfiguration: readonly unknown[] = [],
+): ModuleGraph {
+  const { graph } = createModuleGraph(root, metadata);
+  return resolveModuleOptions(graph, rootConfiguration).graph;
+}
+```
 
-interface GeneratedFile {
-  readonly path: string; // relative to the output folder
+`ModuleGraph` is `{ root, modules, uses, metadata, visible }`; `ModuleUse` is `{ owner, module, options?,
+visibility? }` (`packages/core/src/types/core.ts`). `resolveModuleOptions` is in
+`packages/core/src/composition/resolve-module-options.ts`; its `resolveUse` runs a configured descriptor's
+factory with `read(owner, token)` for each `inject` token, and the default `read` throws.
+`inspectModuleGraph` is exported from `@effex/core/runtime`.
+
+**Reading declarations** (the moved generators use these, copy their usage from the cited code)
+
+- Messaging: `graph.metadata.get(messagingDeclarations, owner)` (`@effex/messaging`; entries `{ handlers,
+  channels? }`), `EventModule.getEvent(handler, graph.metadata)`, `eventName(event)` (`@effex/events`),
+  `graph.metadata.get(schemaMetadata.payload, handler)` (`@effex/schema`). Current code:
+  `packages/schema/src/events/messaging/async-api.ts` (`getAsyncAPI`, 55 lines).
+- RPC: `graph.metadata.get(rpcDeclarations, owner)` (`@effex/rpc`; entries `{ adapter: Token, handlers,
+  definition? }`). Current code: `RpcModule.getSchemas` in `packages/rpc/src/rpc.module.ts`, which groups
+  registrations by adapter token, keeps the adapter definition, and calls `definition.describe(registrations,
+  metadata)`.
+- HTTP: `EventModule.getHandlerOwners(graph)` returns `Map<handler, owner>`;
+  `eventName(EventModule.getEvent(handler, graph.metadata))` is `"<METHOD>:<path>"` for routes (`@Get("/x")` is
+  `On("GET:/x")`, `packages/http/src/decorators/get.ts`). `@Payload({ path, query, header, body })` from
+  `@effex/schema/http` stores `schemaMetadata.payload` as that options object (`body` is a schema or
+  `{ model, contentType?, parser? }`); `@Response(status, Model)` appends `{ status, model }` to
+  `schemaMetadata.responses`; operation docs are `documentation.operation` (`{ summary?, ... }`, from
+  `@effex/core`).
+- JSON Schema: `toJsonSchemas([schema, ...])` from `@effex/schema` returns a multi-document; then
+  `JsonSchema.toMultiDocumentOpenApi3_1(document)` (from `effect`) gives `{ schemas, definitions }` where
+  `schemas[i]` matches input `i`. Use it as `getAsyncAPI` and `trpcOpenApi` do
+  (`packages/rpc-trpc/src/services/trpc-openapi.ts`).
+
+**Existing generator code that moves** (and the callers that must move with it)
+
+| Schema         | Code today                                                                                                                                                                                                     | Callers to migrate in the same phase                                                                                                                 |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| asyncapi       | `getAsyncAPI`, `packages/schema/src/events/messaging/async-api.ts`, exported by `packages/schema/src/events/messaging/index.ts`                                                                                | `apps/example-kafka/src/cli.ts`; `packages/schema/test/async-api.test.ts`; `packages/schema/README.md`                                               |
+| proto          | `describe` in `packages/rpc-grpc/src/services/grpc-server.ts` (uses `compilePlan` from `packages/rpc-grpc/src/protobuf/compile-plan.ts`); `getProtoFiles`, `packages/rpc-grpc/src/services/get-proto-files.ts` | `apps/example-grpc/src/cli.ts`, `apps/example-grpc/package.json` (`proto` script); `packages/rpc-grpc/test/*.test.ts`; `packages/rpc-grpc/README.md` |
+| openapi (tRPC) | `describe` in `packages/rpc-trpc/src/services/trpc-server.ts` using `trpcOpenApi` and `trpcMethods`                                                                                                            | `apps/example-protocols/src/cli.ts`; `packages/rpc-trpc/test/live.test.ts`; `packages/rpc-trpc/README.md`                                            |
+| all RPC        | `RpcModule.getSchemas` and `describe` on `RpcAdapterDefinition` (`packages/rpc/src/types/rpc.ts`)                                                                                                              | `packages/rpc/README.md`                                                                                                                             |
+
+## Output rules (decided)
+
+- The command takes `--type <openapi | proto | asyncapi>` and `--module <name | all>`. `all` reads the whole
+  graph (this equals what the old functions returned). `<name>` matches a module class name: compare
+  `name.toLowerCase().replace(/[^a-z0-9]/g, "").replace(/module$/, "")` of the input and of each class name;
+  zero matches fails with the list of module names.
+- `UseSchemaCli({ root, out = "schemas" })`: files go to `<out>/<module>/<file>` (`<module>` is the input
+  as typed, `all` for the whole graph), relative to the working directory. File names: `asyncapi.json`,
+  `http.openapi.json`, `trpc.openapi.json`, and each proto file under its own `name`.
+- JSON is `JSON.stringify(value, null, 2) + "\n"`. An existing file is rewritten only if its content differs;
+  print `wrote <path>` or `unchanged <path>` for each.
+- A requested type the module cannot produce fails with: `<Module> declares nothing that can produce <type>;
+  it can generate: <types>` where `<types>` are the types that produced at least one file (or `none`).
+- An unknown `--type` fails with `Unknown schema type "<x>"; supported: openapi, proto, asyncapi`.
+- Skipped (injected) registrations print `warning: <Owner> -> <Module> has injected options and was skipped`.
+
+Generator contract (every generator is one file with one value export):
+
+```ts
+// packages/schema-cli/src/types/generator.ts
+import type { ModuleClass, ModuleGraph } from "@effex/core/contracts";
+
+export type SchemaType = "openapi" | "proto" | "asyncapi";
+
+export interface GeneratedFile {
+  readonly path: string; // file name only, e.g. "http.openapi.json"
   readonly content: string;
 }
 
-interface SchemaGenerator {
+export interface SchemaGenerator {
   readonly type: SchemaType;
-  /** Files for one module's declarations, or an empty array when the module declares nothing of this type. */
-  generate(declarations: ModuleDeclarations): readonly GeneratedFile[];
+  /** `owner` is undefined for the whole graph. Returns no files when nothing applies. */
+  generate(graph: ModuleGraph, owner: ModuleClass | undefined): readonly GeneratedFile[];
 }
 ```
 
-`ModuleDeclarations` is what Phase 0 spike 2 finds a running module can read: the module's own handlers and
-registrations, plus the adapter definitions its registrations select (including a shared adapter provided in
-an imported module).
+## Phase 0: allow `:` in command names (change in `packages/cli`)
 
-## Phase 0: spikes (decide, do not build)
+Skip if `packages/cli/src/commands/command-label.ts` already exists.
 
-Each spike writes a short result at the end of this file under "Spike results". Throw the code away.
+1. Create `packages/cli/src/commands/command-label.ts`:
 
-1. **Wire a command into a CLI app.** `apps/example-cli` builds its commands with its own `CliModule` and
-   `Command` abstraction, not `@effex/cli`, so first confirm a `@effex/cli` handler runs in that kind of app.
-   In a copy of `apps/example-protocols`, add `src/cli.ts` whose root is
-   `@Module() @UseModule(AppModule) @UseModule(SchemaProbeModule) class CliApp {}` and which runs
-   `createApplication(CliApp, { cli: true })` with `CliInvocation` and `NodeServices.layer`. `SchemaProbeModule`
-   is `@UseCli({ handlers: [Probe] })`. Build it with tsdown and `effexCompiler()` (the app's own
-   `tsdown.config.ts`) and run `node dist/cli.js schema:generate --type x --module y`. Confirm the
-   colon in the command name parses and the process exits when the command finishes. `main.ts` must not
-   carry the probe.
-2. **Reach every module's declarations from a command.** A command handler is a service; find how it (or a
-   module hook that hands it data) reads `ApplicationHookContext.metadata` and `root`, the modules of the
-   graph, and each module's resolved registrations. Candidates: inject the context through a token set in
-   `onStartupInit`; `ModuleInfo`; the composed graph the runtime holds. Prove it by printing, for
-   `apps/example-protocols`, each module with its rpc declarations and adapter definitions, and for
-   `apps/example-kafka`, the messaging declarations. Include a shared adapter selected by token only,
-   whose definition is provided in an imported module (the Kafka example is one).
-3. **What CLI mode acquires.** Run the probe on an app with a `UseLayer` provider that logs when acquired.
-   Record which providers are acquired and confirm adapters (`ws()`, `kafka()`, `grpcServer()`) connect lazily
-   and open no listener in `cli` mode.
-4. **Fallback decision.** If spike 2 fails, the fallback is to extend headless `inspectModuleGraph` so it
-   skips registrations that need injection and reports their options as unknown (handlers and schemas are
-   still read, but a field set only through a factory is missing). Decide only if needed.
+   ```ts
+   const label = /^[a-zA-Z][a-zA-Z0-9_-]*(:[a-zA-Z][a-zA-Z0-9_-]*)*$/;
 
-Exit: the results are written down and each later phase names the approach it uses.
+   /** A command name: words joined by single colons, e.g. `schema:generate`. */
+   export function isCommandLabel(value: unknown): boolean {
+     return (
+       typeof value === "string" && label.test(value) && !Object.hasOwn(Object.prototype, value)
+     );
+   }
+   ```
 
-## Phase 1: package, module and the command (no generators yet)
+2. In `packages/cli/src/decorators/command.ts` import `isCommandLabel` and use it in place of
+   `isCommandName(model.command)`. Leave `isCommandName` for payload keys in `commands/flags.ts`.
+3. Add tests to `packages/cli/test/commands.test.ts`: `@Command({ command: "module:add" })` dispatches for
+   `run(Root, ["module:add", "--count=2"])` and `@Command({ command: "a::b" })` throws `TypeError`
+   ("Invalid CLI command declaration"); `@Command({ command: "a:" })` throws.
+4. Fix the stale decorator names in `packages/cli/README.md` (`@On({ command })` -> `@Command({ command })`;
+   `Payload` is imported from `@effex/schema/cli`).
 
-Deliverables: `packages/schema-cli` registered in the three root files; `UseSchemaCli()` (shorthand for
-`UseCli({ handlers: [SchemaGenerateCommand] })`), the `schema:generate` handler with `--type` and `--module`,
-and the declaration-collecting service from spike 2. `--module` accepts `user`, `user.module` or
-`UserModule` and matches module class names. The command finds the module, runs each generator for the type,
-writes the files and prints every path.
+Done when: `pnpm exec vitest run packages/cli` and `pnpm typecheck` pass.
 
-Behavior rules:
+## Phase 1: tolerant inspection (change in `packages/core`)
 
-- **Output.** Files go to `schemas/<module>/<file>` relative to the working directory (`<name>.openapi.json`,
-  `<name>.proto` per proto file, `<name>.asyncapi.json`). JSON uses two-space indent and a
-  trailing newline. A file that exists is overwritten only when the content differs; the command prints
-  `unchanged` otherwise. A choice of output path needs an optional flag, which `@effex/cli` does not have
-  yet; add it there as a separate task if wanted.
-- **Support check.** The command computes which types the module can generate from the declarations it
-  found. If the requested type is not among them it fails with the requested type, the module, and the
-  types it can generate. Example: `openapi` on a module with only `UseMessaging` fails with
-  "OrdersModule declares no HTTP routes or tRPC procedures; it can generate: asyncapi".
-- An unknown `--type` or `--module` fails with the supported values.
-- It opens no listener and starts nothing.
+1. In `packages/core/src/types/core.ts` add to `ModuleUse`:
+   `readonly deferred?: true; // options need DI and were not evaluated`.
+2. In `packages/core/src/composition/resolve-module-options.ts` add a trailing parameter
+   `deferInjected = false` to `resolveModuleOptions`, pass it to `resolveUse(use, read, deferInjected)`, and at
+   the top of `resolveUse`, after the `isConfiguredModule` check:
 
-Verify: unit: name normalization and the three error messages, against fake declarations. Live: in a copy of
-`apps/example-protocols`, `UseSchemaCli()` plus `node dist/cli.js schema:generate --type x --module y` prints
-the "unknown type" error naming the supported types.
+   ```ts
+   if (deferInjected && options.inject.length > 0) {
+     return Object.freeze({ ...use, options: undefined, deferred: true as const });
+   }
+   ```
 
-## Phase 2: move `asyncapi`
+   `registrations` entries are built from `resolved.options`; leave them as is (they receive `undefined`).
 
-Move `getAsyncAPI` into `generators/` of `@effex/schema-cli` (same document, new home), delete it and
-`@effex/schema/messaging`'s export of it, and update `packages/schema/README.md` and its test
-(`packages/schema/test/async-api.test.ts`), moving the test into the new package.
+3. In `packages/core/src/runtime/inspect-module-graph.ts` add a fourth parameter
+   `options: { readonly deferInjected?: boolean } = {}` and call
+   `resolveModuleOptions(graph, rootConfiguration, undefined, false, options.deferInjected ?? false)`.
+   Keep the default behavior (throw) unchanged.
+4. Tests in `packages/core/test/use-module-lazy-options.test.ts` (copy the "rejects service-backed imports in
+   headless composition" test as the model): with `deferInjected: true`, a module with
+   `Target.configure(factory, [Token])` inspects without throwing, the factory is never called, the matching
+   `graph.uses` entry has `deferred: true` and `options: undefined`; a zero-dependency configured module in the
+   same graph still resolves normally; without the option it still throws.
 
-Verify: before deleting the old function, assert once that the new generator's output is byte-identical to
-`getAsyncAPI` on the same fixtures (the existing test's module and `apps/example-kafka`), then delete the old
-one. Live: `node dist/cli.js schema:generate --type asyncapi --module orders` in a copy of `apps/example-kafka`
-matches the checked-in fixture. A module with consumers declares `receive` operations; keep that.
+Done when: `pnpm exec vitest run packages/core` and `pnpm typecheck` pass.
 
-## Phase 3: move RPC generators (`proto`, `openapi` for tRPC)
+## Phase 2: package, command and one fake generator
 
-Move the document-building code of `describe`, `getProtoFiles`, `trpcOpenApi` and `RpcModule.getSchemas`
-into generators. What the runtime also needs (`compilePlan`, `trpcMethods`) stays in its package and is
-exported from the package's public entry so the generators can import it; export only those. Delete
-`describe` from `RpcAdapterDefinition` (`packages/rpc/src/types/rpc.ts`), the `describe` implementations in
-`grpcServer` and `trpcServer`, `getProtoFiles`, and `RpcModule.getSchemas`. Update READMEs
-(`packages/rpc`, `rpc-grpc`, `rpc-trpc`), `docs/PACKAGES.md` and the tests that call them.
+Create `packages/schema-cli` (registered as in Facts):
 
-Collect RPC registrations the way `getSchemas` does: group by adapter token, keep the adapter definition,
-and let a feature module that selects a shared adapter by token only resolve its definition from the module
-that provided it.
+```text
+package.json                 name @effex/schema-cli, version 0.0.0, type module, exports ".", dependencies per decision 5
+tsconfig.build.json          extends @effex/config/ts-config.tooling.json (see packages/compiler for the tooling profile), same build overrides as client-fetch
+README.md                    usage (the two wiring lines above), the three types, the output rules, the injected-options warning
+src/index.ts                 export { UseSchemaCli } ...; export type { SchemaGenerator, GeneratedFile, SchemaType } ...
+src/types/generator.ts       contract above
+src/types/use-schema-cli.ts  UseSchemaCliOptions { readonly root: ModuleClass; readonly out?: string }
+src/decorators/use-schema-cli.ts   UseSchemaCli(options) => UseCli({ handlers: [schemaGenerateCommand(options)] })
+src/commands/schema-generate.ts    schemaGenerateCommand(options): HandlerClass  (class declared inside the function)
+src/services/generators.ts         export const generators: readonly SchemaGenerator[] = [] (filled by later phases)
+src/lib/match-module.ts            matchModule(modules, input) per the Output rules
+src/lib/write-files.ts             writeFiles(dir, files) => string[] of printed lines ("wrote ..." / "unchanged ...")
+test/schema-generate.test.ts
+```
 
-Verify: byte-identical output to the old functions on the same fixtures before deleting them (assert once).
-Live, in copies of `apps/example-protocols` and `apps/example-grpc`: `--type proto` and `--type openapi` (tRPC)
-match checked-in fixtures; the process exits and no port is left open. A shared-token adapter
-selected by two modules resolves for both.
+Command skeleton (`src/commands/schema-generate.ts`):
 
-## Phase 4: HTTP `openapi` (new)
+```ts
+@Command({ command: "schema:generate" })
+@Doc("Generate a schema from the declarations of a module.")
+@Payload({ type: Schema.String, module: Schema.String })
+class SchemaGenerateHandler {
+  async handle(context: CommandContext<{ readonly type: string; readonly module: string }>) {
+    const { type, module } = context.payload;
+    // 1. validate type; 2. graph = inspectModuleGraph(options.root, metadata.fork(), [], { deferInjected: true })
+    // 3. owner = module === "all" ? undefined : matchModule(graph.modules, module)
+    // 4. files = generators.filter(g => g.type === type).flatMap(g => g.generate(graph, owner))
+    // 5. empty -> throw the "declares nothing" error; else writeFiles(...) and console.log each line
+    // 6. warn for graph.uses.filter(u => u.deferred)
+  }
+}
+```
 
-Emit an OpenAPI 3.1 document from HTTP route metadata: method and path from `@Get`/`@Post`/..., request
-shape from `@Payload` (path, query, headers, body), responses by status from `@Response`, operation docs from
-`@Operation`/`documentation.operation`. Reuse `JsonSchema.toMultiDocumentOpenApi3_1` and `toJsonSchemas`
-as the tRPC generator does. Where declared metadata is missing, omit the field; do not invent one.
+`metadata` is imported from `@effex/core/extension` (`metadata.fork()` as `getAsyncAPI` does). The handler
+class must be created inside `schemaGenerateCommand(options)` so each `UseSchemaCli` has its own class; return
+it as `HandlerClass` (type from `@effex/events`).
 
-Verify: unit: a module with routes and schemas yields the expected document, checked in as a fixture; the
-output validates as OpenAPI 3.1 (use an installed validator in the test) and `generateApiPaths` from
-`@effex/client-fetch` accepts it and returns a `Paths` interface. Live: `apps/example-uws` produces its
-document. When the module also uses tRPC, `--type openapi` returns both documents as separate files.
+Tests (`test/schema-generate.test.ts`, in-process like `packages/cli/test/commands.test.ts`): a `CliApp` with
+`@UseSchemaCli({ root: Fixture, out: <os.tmpdir()/mkdtemp> })` and a fake generator injected through a test
+seam: export `generators` as a mutable array and push a fake `SchemaGenerator` in the test (remove it after).
+Cases: writes the fake file and prints `wrote`; second run prints `unchanged`; unknown type error text; unknown
+module error lists names; `--module all`; a deferred registration prints the warning; type with no files fails
+with the "declares nothing" text.
 
-## Phase 5: examples, docs and the scaffolding hook
+Done when: `pnpm exec vitest run packages/schema-cli`, `pnpm typecheck`, `pnpm lint` pass.
 
-Replace each example's `schema` script (`apps/example-kafka`, `apps/example-protocols`, `apps/example-grpc`)
-with a `src/cli.ts` whose root imports the app's module and `UseSchemaCli()`, keep `main.ts` unchanged, and
-update the examples' READMEs. The package README documents the three steps for a user: install
-`@effex/schema-cli`, add `UseSchemaCli()` to the CLI app, run `node dist/cli.js schema:generate`. The
-`@effex/cli` README gains the same link.
-Document the package in `docs/PACKAGES.md` and `docs/ROADMAP.md`. The scaffolding plan's `create` may write
-this `src/cli.ts` later; until then the README instructions are the supported path.
+## Phase 3: move asyncapi
 
-Verify: `pnpm check`, `pnpm docs:check`, `pnpm benchmark:verify`, `git diff --check`. Each example's `pnpm
---filter <example> schema -- --type <t> --module <m>` produces its checked-in fixture.
+1. `src/generators/async-api.ts` exports `asyncApiGenerator: SchemaGenerator` (`type: "asyncapi"`). Copy the body
+   of `getAsyncAPI` (cited above) changing only: it takes `(graph, owner)` instead of building the graph; when
+   `owner` is given, only that owner's declarations are included; the result is one file
+   `{ path: "asyncapi.json", content }`, or `[]` when there are no declarations. Add it to `generators`.
+2. Before deleting `getAsyncAPI`, add a test in `packages/schema-cli/test/async-api.test.ts`: for the fixture
+   used by `packages/schema/test/async-api.test.ts`, `JSON.parse(file.content)` deep-equals
+   `getAsyncAPI(Root)`. Then move the old assertions of that test file into the new test, delete
+   `getAsyncAPI`, its export from `packages/schema/src/events/messaging/index.ts` (keep the other exports
+   there) and the old test file's `getAsyncAPI` cases; update `packages/schema/README.md`.
+3. Migrate `apps/example-kafka`: replace `src/cli.ts` with the `apps/example-grpc/src/cli.ts` shape using
+   `@UseSchemaCli({ root: AppModule })`; in its `package.json` replace the `schema` script with
+   `"schema": "node dist/cli.js schema:generate --type asyncapi --module all"` and add the
+   `@effex/schema-cli` and `@effex/cli` dependencies (`workspace:*`); update `apps/example-kafka/README.md`.
+   `CliApp` does not import the app, so no Kafka connection is made.
 
-## Cross-cutting requirements
+Done when: `pnpm check` passes, and `pnpm --filter @effex/example-kafka build && pnpm --filter
+@effex/example-kafka schema` (run from the repo root) writes `schemas/all/asyncapi.json` in
+`apps/example-kafka` and exits 0 with no broker running. Delete the generated `schemas` folder afterwards and
+add `schemas/` to `.gitignore` of that app if it has one.
 
-- Generators only read metadata and the schemas it points to. They never start a server, open a connection or
-  call an external service.
-- Each generator is one file with one value export, with fixtures for its output checked in beside its tests.
-- Errors are actionable: they name the input, what is supported and the next command to try.
-- Functions over 30 lines are review signals, and cognitive complexity stays within the configured Sonar
-  limit.
+## Phase 4: move proto and tRPC openapi
 
-## Definition of done
+1. **Keep what the documents need as data.** In `packages/rpc/src/types/rpc.ts` replace `describe?` on
+   `RpcAdapterDefinition` with `readonly protocol: string;` and `readonly settings?: Readonly<Record<string,
+   unknown>>;`. `grpcServer` returns `protocol: "grpc"`; `trpcServer` returns `protocol: "trpc"` and
+   `settings: { basePath }` only when `basePath` is defined. Remove the `describe` implementations and the
+   unused imports (`compilePlan`, `trpcMethods`, `trpcOpenApi` imports in the server files).
+2. **Export what generators need.** `packages/rpc-grpc/src/index.ts`: export `compilePlan` (and the type of
+   its result if named) from `./protobuf/compile-plan.js`. `packages/rpc-trpc/src/index.ts`: export
+   `trpcMethods` from `./services/trpc-methods.js`. Move `trpcOpenApi` (`packages/rpc-trpc/src/services/
+   trpc-openapi.ts`) into `packages/schema-cli/src/lib/trpc-open-api.ts` and delete it from rpc-trpc.
+3. **Collect RPC registrations** in `packages/schema-cli/src/lib/rpc-registrations.ts` (one export,
+   `rpcRegistrations(graph)`): copy the grouping loop of `RpcModule.getSchemas` returning
+   `Map<Token, { definition: RpcAdapterDefinition | undefined; registrations: RpcRegistration[] }>`; when
+   `owner` is given, filter each group's registrations to that owner AFTER grouping (so a shared adapter
+   provided in another module still resolves its definition).
+4. **Generators:** `src/generators/grpc-proto.ts` (`type: "proto"`): for each group whose
+   `definition.protocol === "grpc"` and non-empty registrations, `compilePlan(registrations,
+   graph.metadata).protoFiles.map((f) => ({ path: f.name, content: f.content }))`.
+   `src/generators/trpc-open-api.ts` (`type: "openapi"`): for each group with `protocol === "trpc"`, build the
+   document with the moved `trpcOpenApi(trpcMethods(registrations, graph.metadata),
+   definition.settings?.basePath)` and write `trpc.openapi.json` (the document without the `{ protocol }`
+   wrapper: see what `trpcOpenApi` returns and serialize the OpenAPI part). Add both to `generators`.
+5. **Byte-equality test first.** In `packages/schema-cli/test/rpc.test.ts`, for the fixtures in
+   `packages/rpc-grpc/test/definition.test.ts` and `packages/rpc-trpc/test/live.test.ts` (copy their module
+   definitions), assert the new files equal what `RpcModule.getSchemas(Root)` returns (`protoFiles` names and
+   contents; the tRPC OpenAPI document). Add a tRPC case with `basePath: "/api"` and a shared-token adapter
+   selected by two modules (copy the sharing case in `packages/rpc-trpc/test/live.test.ts`, the test that creates `const shared = trpcServer(...)`). Only after these pass: delete
+   `RpcModule.getSchemas`, `getProtoFiles` (file and export), the old tests' calls (move their assertions to the
+   new tests), and update `packages/rpc/README.md`, `packages/rpc-grpc/README.md`, `packages/rpc-trpc/README.md`
+   and `docs/PACKAGES.md`.
+6. **Migrate apps.** `apps/example-grpc/src/cli.ts` -> the `UseSchemaCli` shape, `proto` script ->
+   `"schema": "node dist/cli.js schema:generate --type proto --module all"`. `apps/example-protocols/src/cli.ts` already exists (it prints `RpcModule.getSchemas`); rewrite it in the
+   same shape and set its `schema` script to `node dist/cli.js schema:generate --type openapi --module all`
+   (its `tsdown.config.ts` already builds `src/cli.ts` as the `cli` entry). Update both READMEs.
 
-1. `pnpm check`, `pnpm docs:check` and `git diff --check` pass.
-2. `getAsyncAPI`, `RpcModule.getSchemas`, `RpcAdapterDefinition.describe` and `getProtoFiles` no longer exist,
-   and nothing in the repository imports them.
-3. The roadmap's schema generation checklist boxes are ticked only for behavior verified above.
-4. `docs/PACKAGES.md` documents `@effex/schema-cli`; it has a README with a runnable example.
+Done when: `pnpm check` passes; `pnpm --filter @effex/example-grpc build && pnpm --filter @effex/example-grpc
+schema` writes `schemas/all/greeter.proto` (or the name the old `proto` script wrote) and exits 0;
+`pnpm --filter @effex/example-protocols schema` writes `schemas/all/trpc.openapi.json`.
 
-## Risks
+## Phase 5: HTTP openapi (new)
 
-- Reaching every module's declarations from inside a running app (spike 2) is the unknown. The fallback is
-  extending headless inspection.
-- CLI mode still acquires providers, so a `UseLayer` that opens a connection opens it when the command runs.
-  Document it in the README and keep schema commands out of production entrypoints.
-- Deleting `describe` and the old getters touches published-looking APIs (`@effex/schema/messaging`,
-  `@effex/rpc`). There is no compatibility requirement, but every caller and README must move in the same
-  change.
+`src/generators/http-open-api.ts` exports `httpOpenApiGenerator` (`type: "openapi"`, file `http.openapi.json`).
+Algorithm (implement exactly; omit any field whose metadata is absent, never invent one):
 
-## Spike results
+1. Routes: for each `[handler, handlerOwner]` of `EventModule.getHandlerOwners(graph)` (skip when `owner` is
+   given and differs), `event = EventModule.getEvent(handler, graph.metadata)`; `name = eventName(event)`; keep
+   it when `typeof name === "string"` and `/^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|TRACE):/` matches.
+   `method` = text before the first colon, lowercased; `path` = the rest.
+2. OpenAPI path: replace each `:param` with `{param}` (`path.replace(/:(\w+)/g, "{$1}")`). Paths containing `*`
+   are emitted verbatim. A duplicate (method, path) throws `Duplicate route <METHOD> <path>`.
+3. Collect schemas to convert, in order, into one list so shared definitions compile once: for each route,
+   the `path`, `query`, `header` schemas, the body model, then each response model (`schemaMetadata.payload`
+   -> options object; `schemaMetadata.responses` -> list). Convert with `toJsonSchemas` and
+   `JsonSchema.toMultiDocumentOpenApi3_1`; keep an index per use. If the list is empty, `definitions` is `{}`.
+4. Parameters: for `path`/`query`/`header`, take the converted schema; if it is a `{ $ref }`, resolve it in
+   `definitions`; for each property emit `{ name, in: "path" | "query" | "header", required, schema }` where
+   `required` is `true` for path parameters, else whether the name is in the schema's `required` array.
+5. Request body: `body` is a schema or `{ model, contentType? }`; emit
+   `requestBody: { required: true, content: { [contentType ?? "application/json"]: { schema } } }`.
+6. Responses: for each declared `{ status, model }`: `responses[status] = { description: "Response", content:
+   { "application/json": { schema } } }`. With no declared responses: `responses: { default: { description:
+   "Response" } }`.
+7. Operation: `operationId = handler.name`; copy `summary` and `description` from `documentation.operation`
+   when present.
+8. Document: `{ openapi: "3.1.0", info: { title: graph.root.name, version: "1.0.0" }, paths, components: {
+   schemas: definitions } }`; `paths[openApiPath][method] = operation`. Return `[]` when there are no routes.
 
-(empty until Phase 0 runs)
+Tests (`test/http-open-api.test.ts`), with a fixture module defined in the test: `@Get("/users/:id")` with
+`@Payload({ path: Schema.Struct({ id: Schema.String }), query: Schema.Struct({ page: Schema.optional(Schema.String) }) })`
+and `@Response(200, UserModel)`; `@Post("/users")` with a body and `@Response(201, UserModel)`. Compare against
+a checked-in `test/fixtures/http.openapi.json` (generate once, review by eye against steps 1-8, commit). Also:
+`generateApiPaths(document)` from `@effex/client-fetch` returns a string containing `export interface Paths`
+(add `@effex/client-fetch` as a devDependency); duplicate route throws; a module using
+`@UseHttp({ handlers, inject, useFactory })` still yields its routes (the deferred-registration case).
+`@effex/http` handlers are registered with `UseHttp`; copy the module setup from
+`packages/http/test/http.test.ts`.
+
+Done when: `pnpm check` passes.
+
+## Phase 6: documentation and roadmap
+
+- `packages/schema-cli/README.md` complete (wiring, command, outputs, warning about injected options).
+- `docs/PACKAGES.md`: add a `## @effex/schema-cli` section in the style of its neighbors; `README.md` package
+  table row.
+- `docs/ROADMAP.md`: tick the Task 18 boxes that now pass; keep unchecked what does not.
+- `AGENTS.md`: replace the line about `@effex/schema/messaging` generation if any remains, and add:
+  "Schema generation lives in `@effex/schema-cli`, not in the modules that declare the metadata."
+- `rg -n "getAsyncAPI|getProtoFiles|getSchemas|describe\\(" packages apps docs` shows no stale references.
+
+Done when: `pnpm check`, `pnpm docs:check`, `git diff --check`, `pnpm benchmark:verify` pass.
+
+## Risks and fallbacks
+
+- **Deferred registrations hide handlers:** a handler registered only through an injected registration
+  (`UseEvents({ inject })`) is invisible. The warning names the registration; the fix for the user is to list
+  handlers statically. Do not try to resolve injection.
+- **`@effex/cli` flags are required-only,** so `--module` is required (`all` for everything). Optional flags
+  are a separate change in the scaffolding plan.
+- **Deleting public functions:** there is no compatibility requirement, but every caller and README must change
+  in the same phase (listed above). `rg` for the names after each deletion.
