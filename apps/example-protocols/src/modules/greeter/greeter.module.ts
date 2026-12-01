@@ -12,7 +12,7 @@ import { TrpcHelloHandler } from "./presentation/handlers/trpc-hello.handlers.js
 const trpcConnection = createToken<HttpServer>("trpc-http");
 const soapConnection = createToken<HttpServer>("soap-http");
 const socketConnection = createToken<SocketIoServer>("socketio");
-const trpcPort = Number(process.env["TRPC_PORT"] ?? 3001);
+const trpcPort = createToken<number>("trpc-port");
 const soapPort = Number(process.env["SOAP_PORT"] ?? 3002);
 const socketPort = Number(process.env["SOCKETIO_PORT"] ?? 3003);
 const wsdl = `<?xml version="1.0"?>
@@ -33,9 +33,14 @@ const wsdl = `<?xml version="1.0"?>
 
 @Module()
 @UseLayer(trpcConnection, new HttpServer())
+@UseLayer({ token: trpcPort, useFactory: () => Number(process.env["TRPC_PORT"] ?? 3001) })
 @UseLayer(soapConnection, new HttpServer())
 @UseLayer(socketConnection, new SocketIoServer())
-@UseTrpc({ connection: trpcConnection, port: trpcPort, handlers: [TrpcHelloHandler] })
+@UseTrpc({
+  handlers: [TrpcHelloHandler],
+  inject: [trpcConnection, trpcPort],
+  useFactory: (connection, port) => ({ connection, port }),
+})
 @UseSoap({
   connection: soapConnection,
   path: "/soap",
