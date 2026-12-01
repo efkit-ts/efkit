@@ -11,6 +11,7 @@ export default defineConfig({
     ".vscode/**",
     ".agents/**",
     "packages/client-grpc/test/generated/**",
+    "packages/client-fetch/test/generated/**",
   ],
   env: { node: true },
   overrides: [

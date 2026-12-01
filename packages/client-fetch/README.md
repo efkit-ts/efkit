@@ -18,6 +18,44 @@ Effect's own `HttpClient` (`effect/http`), so requests, responses, `retryTransie
 and the rest work as documented there. `baseUrl` is prepended to request URLs, `headers` are sent
 with every request and a request's own headers override them, and `fetch` replaces the global one.
 
+## Typed by an OpenAPI spec
+
+`fetchApi<paths>(options)` is the strictly typed form of the same client. Generate `paths` from the
+spec with [`openapi-typescript`](https://openapi-ts.dev) (a build-time tool, not a dependency; run it
+with `pnpm dlx openapi-typescript@7 spec.yaml -o src/generated/paths.ts`), the same way the gRPC client
+takes its types from generated code:
+
+```ts
+import type { paths } from "./generated/paths.js";
+
+const Orders = createToken<FetchApi<paths>>("orders-api");
+
+@UseClient({ token: Orders, client: fetchApi<paths>({ baseUrl: "https://api.example.com" }) })
+class OrdersFeature {}
+
+// in a service that injects Orders
+orders.get("/orders/{id}", { path: { id: "42" } }); // Effect<Order, ...>
+orders.get("/orders", { query: { status: "open", tag: ["a", "b"] } });
+orders.post("/orders", { body: { item: "tea", quantity: 2 } }); // 201 body
+orders.delete("/orders/{id}", { path: { id: "42" } }); // Effect<undefined, ...>
+```
+
+Everything comes from the spec. `get`, `post`, `put`, `patch`, `delete` and `head` accept only the paths
+that declare that method. The options object has `path`, `query`, `headers` and a JSON `body`, each
+required exactly when the spec requires it and typed by the spec (an enum query value, a path
+parameter's type). The result is the JSON body of the declared 2xx responses (`undefined` for `204`).
+A declared non-2xx response fails with an `ApiError` carrying its `status` and its typed `body`, so
+`Effect.catchTag("ApiError", ...)` narrows on `status` (`404` gives `{ title: string }`); transport
+failures stay `HttpClientError`. An undeclared path or method, a missing or mistyped parameter, or a
+wrong body does not compile.
+
+The path template is expanded with each value URL-encoded, and query values follow OpenAPI's default
+`form` style (an array repeats the name; objects are rejected). Bodies are `application/json`. The
+types are trusted, as with any generated client: nothing validates the response at runtime, so add a
+`result` middleware with an Effect `Schema` where the server is not trusted. `fetchApi` takes the same
+options as `fetchClient`, runs the same lifecycle and auth middleware, and `api.http` is the underlying
+`HttpClient` for a request the spec does not describe.
+
 ## Lifecycle: middleware
 
 With `UseClient({ middleware })` every request runs the client lifecycle from
