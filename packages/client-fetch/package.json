@@ -17,10 +17,10 @@
   "dependencies": {
     "@effex/client": "workspace:*",
     "@effex/core": "workspace:*",
+    "@effex/events": "workspace:*",
     "effect": "4.1.4"
   },
   "devDependencies": {
-    "@effex/app": "workspace:*",
-    "@effex/events": "workspace:*"
+    "@effex/app": "workspace:*"
   }
 }

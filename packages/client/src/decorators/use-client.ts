@@ -76,6 +76,11 @@ export function UseClient<T>(
           token,
           inject: handler ? [selected, EventBus] : [selected],
           useFactory: (resolved: ClientAdapter<T>, bus?: EventBus) => {
+            if (resolved?.client === undefined) {
+              throw new TypeError(
+                "UseClient adapter has no client; an adapter that only consumes cannot be used as one",
+              );
+            }
             if (!handler) {
               return resolved.client;
             }

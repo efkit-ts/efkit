@@ -4,10 +4,8 @@ Future feature work for Effex, ordered by dependency and risk. Each task is one 
 
 ## Ordering rules
 
-1. Define outbound client contracts separately from inbound consumer and RPC server contracts.
-2. Prove each role against its protocol. Shared connection providers do not imply shared adapter interfaces or package dependencies.
-3. Build on the existing `HttpRequestLifecycle` for additive HTTP features. They need no new execution model.
-4. Database and Lock can start independently. Queues follow Database, and Temporal follows Queues.
+1. Build on the existing `HttpRequestLifecycle` for additive HTTP features. They need no new execution model.
+2. Database and Lock can start independently. Queues follow Database, and Temporal follows Queues.
 
 ## Decisions taken now
 
@@ -30,29 +28,21 @@ These settle the forks left open in the concept list.
 
 ## Dependency graph
 
-The table lists direct requirements. In the diagram, solid arrows are requirements
-and dashed arrows show preferred landing order.
+The table lists direct requirements. In the diagram, arrows are requirements.
 
-| Task                              | Depends on | Blocks |
-| --------------------------------- | ---------- | ------ |
-| 1 Role-specific adapter contracts | none       | 2, 4   |
-| 2 Client concept and Fetch        | 1          | 3, 4   |
-| 3 Client middleware stages        | 2          | none   |
-| 4 gRPC and Kafka clients          | 1, 2       | none   |
-| 5 OpenAPI generation              | none       | none   |
-| 12 GraphQL                        | none       | none   |
-| 13 Database                       | none       | 15     |
-| 14 Lock                           | none       | none   |
-| 15 Tasks and queues               | 13         | 16     |
-| 16 Temporal                       | 15         | none   |
-| 17 CLI scaffolding                | none       | none   |
+| Task                     | Depends on | Blocks |
+| ------------------------ | ---------- | ------ |
+| 4 gRPC and Kafka clients | none       | none   |
+| 5 OpenAPI generation     | none       | none   |
+| 12 GraphQL               | none       | none   |
+| 13 Database              | none       | 15     |
+| 14 Lock                  | none       | none   |
+| 15 Tasks and queues      | 13         | 16     |
+| 16 Temporal              | 15         | none   |
+| 17 CLI scaffolding       | none       | none   |
 
 ```mermaid
 flowchart LR
-  T1["1 Role-specific adapter contracts"]
-  T2["2 Client concept and Fetch"]
-  T3["3 Client middleware stages"]
-  T4["4 gRPC and Kafka clients"]
   T5["5 OpenAPI generation"]
   T12["12 GraphQL"]
   T13["13 Database"]
@@ -61,68 +51,11 @@ flowchart LR
   T16["16 Temporal"]
   T17["17 CLI scaffolding"]
 
-  T1 --> T2
-  T2 --> T3
-  T1 --> T4
-  T2 --> T4
   T13 --> T15
   T15 --> T16
-  T1 -.-> T17
-  T2 -.-> T17
 ```
 
-## Phase 1: Adapter contracts and clients
-
-Done so far: `UseClient` with explicit tokens and the adapter form, the client lifecycle and middleware, `@effex/client-fetch`, and `@effex/client-kafka` sharing one connection with `@effex/messaging-kafka`. What remains:
-
-### Task 1: Role-specific adapter contracts
-
-Goal: separate outbound client, inbound messaging consumer, and RPC server contracts. Each adapter exposes only its role's operations.
-
-Depends on: none.
-
-- [ ] Reject malformed adapter definitions and unsupported roles with named errors.
-
-Risk: a generic operation can hide protocol requirements. Counter: keep protocol methods typed and verify acquisition and disposal independently for each role.
-
-### Task 2: Client concept and Fetch
-
-Goal: `@UseClient` with an explicit injection token and outbound client adapter, plus Fetch and client middleware.
-
-Depends on: Task 1.
-
-Verification:
-
-- [ ] Live: a handler calls a local HTTP endpoint through `@UseClient` and returns the parsed body.
-
-### Task 3: Client middleware stages
-
-Goal: `BearerAuthMiddleware` and peers attach to client stages.
-
-Depends on: Task 2.
-
-- [ ] Ship a bearer auth middleware on the `auth` stage.
-
-Verification:
-
-- [ ] Live: a request without a token fails on the auth stage, and a request with one succeeds.
-
-### Task 4: gRPC and Kafka clients
-
-Goal: `@UseGrpcClient` and `@UseKafkaClient` as thin clients on the contract.
-
-Depends on: Task 1, Task 2.
-
-- [ ] `@effex/client-grpc` provides the outbound gRPC adapter without depending on `@effex/rpc-grpc`.
-- [ ] Optional `UseGrpcClient` and `UseKafkaClient` shorthands use the same explicit-token registration path.
-- [ ] No duplicate client implementation. Both call the Task 2 client path.
-
-Verification:
-
-- [ ] Live: a grpc call and a kafka publish each complete through `@UseClient`.
-- [ ] Unit: both expose the same stage names as Fetch.
-
-## Phase 3: HTTP surface and GraphQL
+## Phase 1: HTTP surface and GraphQL
 
 These attach to existing registrations and `EventModule`. None needs a new execution model.
 
@@ -149,7 +82,7 @@ Result: a query resolves through the Effex lifecycle and the provider can be swa
 
 Verification: live query both providers. Unit: resolvers are validated at bootstrap. Unit: schema generation returns SDL without mounting a playground.
 
-## Phase 4: Data and reliability
+## Phase 2: Data and reliability
 
 ### Task 13: Database
 
@@ -200,7 +133,7 @@ Result: a multi-step workflow resumes after a worker restart.
 
 Verification: live restart mid-workflow. Unit: side effects do not repeat on resume.
 
-## Phase 5: Developer tooling
+## Phase 3: Developer tooling
 
 ### Task 17: CLI scaffolding
 
@@ -208,7 +141,7 @@ Goal: scaffold Effex apps and modules with a dedicated tooling CLI, and generate
 
 Why now: after the runtime concepts settle, generated code becomes a compatibility surface. The CLI should follow the module boundaries, not invent new ones.
 
-Depends on: none. Prefer landing after Tasks 1 and 2 stabilize so generated APIs match the converged runtime.
+Depends on: none. The client and adapter contracts have settled, so generated APIs can follow them.
 
 One change: add a tooling package for scaffolding and schema generation. Keep runtime `@effex/cli` focused on command execution; scaffolding may reuse it, but it ships as developer tooling. Scaffolding is opinionated to the Vite+ and Oxc stack used by this repo: Vite+, Oxlint, Oxfmt, tsdown/ts config conventions, and `@effex/config` architecture profiles.
 
@@ -240,7 +173,6 @@ Risk: scaffolding can freeze unstable APIs into templates. Counter: keep templat
 ## What stays unproven
 
 - Whether the RPC server adapter contract preserves protocol-specific behavior for tRPC and SOAP.
-- Whether each client shorthand accepts every option of the explicit-token long form.
 - Provider-swap ergonomics for GraphQL. It needs a prototype before its task starts.
 - Whether the queue and Temporal contracts share shape. Task 15 and Task 16 may merge or split.
 - Whether a shorthand such as `UseWS` or `UseGrpc` can carry every option the long form accepts. If not, the shorthand keeps a documented subset and the long form owns the rest.

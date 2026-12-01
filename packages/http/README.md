@@ -136,6 +136,128 @@ This option configures routing, not listener addresses, TLS, or external OpenAPI
 server metadata. Middleware and schema declarations can differ by handler or
 owner module.
 
+## Authentication and authorization
+
+Effex ships no auth scheme. It gives each decision a stage, and the split keeps routes simple:
+
+| Question                             | Where                                                 | Stage     | On failure |
+| ------------------------------------ | ----------------------------------------------------- | --------- | ---------- |
+| Who is calling? (authentication)     | global middleware on the root                         | `request` | `401`      |
+| May they do this? (authorization)    | middleware attached to the route with `UseMiddleware` | `guard`   | `403`      |
+| What may the handler read or return? | the handler, from the identity on `context.store`     | `handle`  | any        |
+
+Authenticate in the `request` stage: read the credential, verify it (a JWT, an API key, a session),
+and put the identity on `context.store` under a token. It runs for every request, so it should only
+reject a credential that is present and wrong. A request with no credential passes through anonymous,
+which keeps public routes public. Authorize in `guard`, per route: it runs only after the route
+matches, before the body is decoded, and decides from the identity on the store.
+
+```ts
+const Current = createToken<Principal>("principal");
+
+// A failure that answers itself. Throwing it from a stage ends the request with this response.
+const reject = (status: number) =>
+  class extends Error implements HttpServerRespondable.Respondable {
+    readonly [HttpServerRespondable.symbol] = () =>
+      Effect.succeed(HttpServerResponse.empty({ status }));
+  };
+const Unauthorized = reject(401);
+const Forbidden = reject(403);
+
+@Middleware()
+class Authenticate {
+  @OnStage(HttpRequestLifecycle, "request")
+  identify(context: HttpEventContext) {
+    const header = context.request.headers["authorization"];
+    if (header === undefined) {
+      return; // anonymous
+    }
+    const principal = verify(header.replace(/^Bearer /, "")); // your JWT or key check
+    if (principal === undefined) {
+      throw new Unauthorized();
+    }
+    context.store.set(Current, principal);
+  }
+}
+
+@Middleware()
+class RequireRole {
+  @OnStage(HttpRequestLifecycle, "guard")
+  check(context: HttpEventContext, options: { readonly role: string }) {
+    if (!context.store.has(Current)) {
+      throw new Unauthorized(); // authentication is required
+    }
+    if (!context.store.get(Current).roles.includes(options.role)) {
+      throw new Forbidden(); // authenticated, not allowed
+    }
+  }
+}
+
+@Get("/admin")
+@UseMiddleware(RequireRole, { role: "admin" })
+class Admin {
+  handle(context: HttpEventContext) {
+    return HttpServerResponse.text(`hello ${context.store.get(Current).name}`);
+  }
+}
+
+@Module()
+@UseEvents({ middleware: [{ middleware: Authenticate, scope: "global" }] })
+@UseHttp({ handlers: [Open, Admin] })
+class AppModule {}
+```
+
+Anonymous gets `200` on public routes and `401` on `/admin`; a bad credential gets `401` everywhere;
+an authenticated caller without the role gets `403`. `UseHttp({ middleware })` attaches middleware
+to a module's routes the same way, and a feature module can put its own `guard` on its handlers
+without touching the root. Order several guards with `@OnStage`'s `priority`. Keep authorization
+out of the `request` stage: only root and global hooks run there, and they run before the route is
+known to the feature that owns it.
+
+### Credential schemes
+
+Read the credential with Effect's `HttpApiBuilder.securityDecode`, which parses it from the request
+for you, then verify it. It returns a `Redacted` value (so it stays out of logs) and an empty one
+when the credential is absent, so a missing and a wrong credential take the same path.
+
+| Scheme  | Read with                                                                                    | Challenge on `401`                                     |
+| ------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Bearer  | `securityDecode(HttpApiSecurity.bearer)`                                                     | `WWW-Authenticate: Bearer`                             |
+| Basic   | `securityDecode(HttpApiSecurity.basic)` gives `{ username, password }`                       | `WWW-Authenticate: Basic realm="...", charset="UTF-8"` |
+| API key | `securityDecode(HttpApiSecurity.apiKey({ key, in }))`, `in` is `header`, `query` or `cookie` | none required                                          |
+
+Run it in a `guard` hook and fail with a self-answering error, as above. The hook may return an
+Effect; give `securityDecode` the request from the context:
+
+```ts
+@Middleware()
+class BasicAuth {
+  @OnStage(HttpRequestLifecycle, "guard")
+  check(context: HttpEventContext) {
+    return Effect.gen(function* () {
+      const { username, password } = yield* HttpApiBuilder.securityDecode(
+        HttpApiSecurity.basic,
+      ).pipe(Effect.provideService(HttpServerRequest.HttpServerRequest, context.request));
+      if (!sameSecret(username, Redacted.value(password))) {
+        return yield* Effect.fail(new BasicRequired()); // 401 with the Basic challenge
+      }
+      context.store.set(Current, username);
+    });
+  }
+}
+```
+
+`sameSecret` should compare in constant time (hash both sides, then `timingSafeEqual`), and
+passwords should be checked against a salted hash, never a plain value. Basic and API keys send the
+secret on every request, so serve them over HTTPS only. For a bearer JWT or an OpenID Connect
+access token, verify the signature, issuer, audience and expiry in your own `request` hook with a
+JWT library; Effex does not bundle one.
+
+This is the server half. The calling half is `@effex/client-fetch`, whose auth middleware attach to
+the client lifecycle the same way (`@OnStage(ClientLifecycle, "auth")`): static bearer, basic,
+and API-key credentials, an OAuth 2 token endpoint, and OpenID Connect discovery. See its
+[README](../client-fetch/README.md).
+
 ## CSRF protection
 
 CSRF protection is opt-in. Attach `HttpCsrfMiddleware` globally on the

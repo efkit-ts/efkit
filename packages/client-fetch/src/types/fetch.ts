@@ -1,4 +1,6 @@
+import type { ClientCallContext } from "@effex/client";
 import type { Duration } from "effect";
+import type { HttpClientRequest, HttpClientResponse } from "effect/http";
 
 export interface FetchClientOptions {
   /** Prepended to every request URL. */
@@ -9,4 +11,12 @@ export interface FetchClientOptions {
   readonly timeout?: Duration.Input;
   /** The fetch implementation. Defaults to the global `fetch`. */
   readonly fetch?: typeof fetch;
+}
+
+/** The context of one fetch call. `result` is the response once the `result` stage runs. */
+export interface FetchCallContext extends ClientCallContext<
+  HttpClientRequest.HttpClientRequest,
+  HttpClientResponse.HttpClientResponse
+> {
+  result: HttpClientResponse.HttpClientResponse;
 }

@@ -82,6 +82,17 @@ describe("explicit clients", () => {
     expect(() => UseClient({ token: First, adapter: undefined as never })).toThrow(TypeError);
   });
 
+  it("rejects an adapter that has no client when the facade is built", async () => {
+    const consumeOnly = createToken<ClientAdapter<Client>>("consume-only");
+    @Module()
+    @UseLayer(consumeOnly, {} as ClientAdapter<Client>)
+    @UseClient({ token: First, adapter: consumeOnly })
+    class Root {}
+    await expect(Effect.runPromise(Effect.scoped(createModuleApplication(Root)))).rejects.toThrow(
+      "no client",
+    );
+  });
+
   it("rejects omitted, malformed and duplicate tokens before acquisition", async () => {
     let acquired = 0;
     const client = {

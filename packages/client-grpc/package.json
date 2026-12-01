@@ -1,0 +1,28 @@
+{
+  "name": "@effex/client-grpc",
+  "version": "0.0.0",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build:types": "tsrs -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@effex/client": "workspace:*",
+    "@effex/core": "workspace:*",
+    "@grpc/grpc-js": "1.14.7",
+    "effect": "4.1.4"
+  },
+  "devDependencies": {
+    "@effex/app": "workspace:*",
+    "@effex/events": "workspace:*",
+    "@types/node": "24.10.1"
+  }
+}

@@ -32,6 +32,7 @@ import {
   Option,
   Path,
   PlatformError,
+  Redacted,
   References,
   Schema,
   Stream,
@@ -43,10 +44,13 @@ import {
   HttpRouter,
   HttpServer,
   HttpServerRequest,
+  HttpServerRespondable,
   HttpServerResponse,
 } from "effect/http";
+import { HttpApiBuilder, HttpApiSecurity } from "effect/http-api";
 import * as NetAddress from "effect/net/NetAddress";
 import { RateLimiter } from "effect/persistence";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -346,6 +350,171 @@ describe("HTTP event handlers", () => {
       );
     },
   );
+
+  it("authenticates in the request stage and authorizes per route in guard", async () => {
+    interface Principal {
+      readonly name: string;
+      readonly roles: readonly string[];
+    }
+    const Current = createToken<Principal>("test/principal");
+    const users: Record<string, Principal> = {
+      "user-token": { name: "Ada", roles: ["user"] },
+      "admin-token": { name: "Root", roles: ["user", "admin"] },
+    };
+    const reject = (status: number) =>
+      class extends Error implements HttpServerRespondable.Respondable {
+        readonly [HttpServerRespondable.symbol] = () =>
+          Effect.succeed(HttpServerResponse.empty({ status }));
+      };
+    const Unauthorized = reject(401);
+    const Forbidden = reject(403);
+    @Middleware()
+    class Authenticate {
+      @OnStage(HttpRequestLifecycle, "request")
+      identify(context: HttpEventContext) {
+        const header = context.request.headers["authorization"];
+        if (header === undefined) {
+          return;
+        }
+        const principal = users[header.replace(/^Bearer /, "")];
+        if (principal === undefined) {
+          throw new Unauthorized();
+        }
+        context.store.set(Current, principal);
+      }
+    }
+    @Middleware()
+    class RequireRole {
+      @OnStage(HttpRequestLifecycle, "guard")
+      check(context: HttpEventContext, options: { readonly role: string }) {
+        if (!context.store.has(Current)) {
+          throw new Unauthorized();
+        }
+        if (!context.store.get(Current).roles.includes(options.role)) {
+          throw new Forbidden();
+        }
+      }
+    }
+    @Get("/public")
+    class Open {
+      handle() {
+        return HttpServerResponse.text("open");
+      }
+    }
+    @Get("/admin")
+    @UseMiddleware(RequireRole, { role: "admin" })
+    class Admin {
+      handle(context: HttpEventContext) {
+        return HttpServerResponse.text(`hello ${context.store.get(Current).name}`);
+      }
+    }
+    @Module()
+    @UseModule(
+      EventModule.configure(() => ({
+        middleware: [{ middleware: Authenticate, scope: "global" }],
+      })),
+    )
+    @UseHttp({ handlers: [Open, Admin] })
+    class Root {}
+    await withHttp(Root, (app) =>
+      Effect.gen(function* () {
+        const status = (path: string, authorization?: string) =>
+          Effect.map(
+            sendHandled(app, path, "GET", authorization ? { authorization } : {}),
+            (response) => response.status,
+          );
+        expect(yield* status("/public")).toBe(200);
+        expect(yield* status("/admin")).toBe(401);
+        expect(yield* status("/admin", "Bearer unknown")).toBe(401);
+        expect(yield* status("/public", "Bearer unknown")).toBe(401);
+        expect(yield* status("/admin", "Bearer user-token")).toBe(403);
+        expect(yield* status("/admin", "Bearer admin-token")).toBe(200);
+      }),
+    );
+  });
+
+  it("verifies basic and API-key credentials with Effect's security decoding", async () => {
+    const Current = createToken<string>("test/credential-owner");
+    const unauthorized = (challenge?: string) =>
+      class extends Error implements HttpServerRespondable.Respondable {
+        readonly [HttpServerRespondable.symbol] = () =>
+          Effect.succeed(
+            HttpServerResponse.empty({
+              status: 401,
+              ...(challenge === undefined ? {} : { headers: { "www-authenticate": challenge } }),
+            }),
+          );
+      };
+    const realm = "api@example.org";
+    const BasicRequired = unauthorized(`Basic realm="${realm}", charset="UTF-8"`);
+    const KeyRequired = unauthorized();
+    const sha = (value: string) => createHash("sha256").update(value).digest("hex");
+    const sameSecret = (left: string, right: string) => {
+      const a = Buffer.from(sha(left));
+      const b = Buffer.from(sha(right));
+      return timingSafeEqual(a, b);
+    };
+    @Middleware()
+    class Basic {
+      @OnStage(HttpRequestLifecycle, "guard")
+      check(context: HttpEventContext) {
+        return Effect.gen(function* () {
+          const { username, password } = yield* HttpApiBuilder.securityDecode(
+            HttpApiSecurity.basic,
+          ).pipe(Effect.provideService(HttpServerRequest.HttpServerRequest, context.request));
+          if (username !== "Ada" || !sameSecret(Redacted.value(password), "secret")) {
+            return yield* Effect.fail(new BasicRequired());
+          }
+          context.store.set(Current, username);
+        });
+      }
+    }
+    @Middleware()
+    class ApiKey {
+      @OnStage(HttpRequestLifecycle, "guard")
+      check(context: HttpEventContext) {
+        return Effect.gen(function* () {
+          const key = yield* HttpApiBuilder.securityDecode(
+            HttpApiSecurity.apiKey({ key: "x-api-key" }),
+          ).pipe(Effect.provideService(HttpServerRequest.HttpServerRequest, context.request));
+          if (!sameSecret(Redacted.value(key), "k-1")) {
+            return yield* Effect.fail(new KeyRequired());
+          }
+          context.store.set(Current, "key-holder");
+        });
+      }
+    }
+    const route = (path: `/${string}`, middleware: new () => object) => {
+      @Get(path)
+      @UseMiddleware(middleware as never)
+      class Handler {
+        handle(context: HttpEventContext) {
+          return HttpServerResponse.text(`hello ${context.store.get(Current)}`);
+        }
+      }
+      return Handler;
+    };
+    @Module()
+    @UseHttp({
+      handlers: [route("/basic", Basic), route("/key", ApiKey)],
+    })
+    class Root {}
+    await withHttp(Root, (app) =>
+      Effect.gen(function* () {
+        const call = (path: string, headers: Record<string, string> = {}) =>
+          sendHandled(app, path, "GET", headers);
+        const basic = (credentials: string) => ({ authorization: `Basic ${btoa(credentials)}` });
+        const denied = yield* call("/basic");
+        expect(denied.status).toBe(401);
+        expect(denied.headers["www-authenticate"]).toContain("Basic");
+        expect((yield* call("/basic", basic("Ada:wrong"))).status).toBe(401);
+        expect((yield* call("/basic", basic("Ada:secret"))).status).toBe(200);
+        expect((yield* call("/key")).status).toBe(401);
+        expect((yield* call("/key", { "x-api-key": "nope" })).status).toBe(401);
+        expect((yield* call("/key", { "x-api-key": "k-1" })).status).toBe(200);
+      }),
+    );
+  });
 
   it("hooks middleware passed to UseHttp onto its routes", async () => {
     const seen: string[] = [];

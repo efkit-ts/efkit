@@ -8,6 +8,7 @@ export default defineConfig({
     alias: [
       ...[
         "client-fetch",
+        "client-grpc",
         "client-kafka",
         "client",
         "rpc-trpc",

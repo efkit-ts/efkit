@@ -65,6 +65,7 @@
       "@effex/rpc-soap": ["./packages/rpc-soap/src/index.ts"],
       "@effex/client": ["./packages/client/src/index.ts"],
       "@effex/client-fetch": ["./packages/client-fetch/src/index.ts"],
+      "@effex/client-grpc": ["./packages/client-grpc/src/index.ts"],
       "@effex/client-kafka": ["./packages/client-kafka/src/index.ts"],
       "@effex/rpc": ["./packages/rpc/src/index.ts"],
       "@effex/utils": ["./packages/utils/src/index.ts"],

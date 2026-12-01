@@ -26,6 +26,7 @@ owns process exit or starts a default server.
 | `@effex/messaging-ws`                                                  | Native WebSocket connection handlers over Effect HTTP and sockets                       |
 | [`@effex/client`](./packages/client/README.md)                         | Explicit injectable outbound facades                                                    |
 | [`@effex/client-fetch`](./packages/client-fetch/README.md)             | Outbound HTTP client: Effect `HttpClient` over fetch, with abort control                |
+| [`@effex/client-grpc`](./packages/client-grpc/README.md)               | Outbound unary gRPC client over grpc-js, with abort control                             |
 | [`@effex/client-kafka`](./packages/client-kafka/README.md)             | Kafka publishing, with no consumer                                                      |
 | [`@effex/rpc`](./packages/rpc/README.md)                               | Role-specific RPC registration and schema inspection                                    |
 | [`@effex/rpc-trpc`](./packages/rpc-trpc/README.md)                     | Official tRPC query/mutation server                                                     |

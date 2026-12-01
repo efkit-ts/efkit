@@ -570,6 +570,28 @@ importers:
       '@effex/core':
         specifier: workspace:*
         version: link:../core
+      '@effex/events':
+        specifier: workspace:*
+        version: link:../events
+      effect:
+        specifier: 4.1.4
+        version: 4.1.4
+    devDependencies:
+      '@effex/app':
+        specifier: workspace:*
+        version: link:../app
+
+  packages/client-grpc:
+    dependencies:
+      '@effex/client':
+        specifier: workspace:*
+        version: link:../client
+      '@effex/core':
+        specifier: workspace:*
+        version: link:../core
+      '@grpc/grpc-js':
+        specifier: 1.14.7
+        version: 1.14.7
       effect:
         specifier: 4.1.4
         version: 4.1.4
@@ -580,6 +602,9 @@ importers:
       '@effex/events':
         specifier: workspace:*
         version: link:../events
+      '@types/node':
+        specifier: 24.10.1
+        version: 24.10.1
 
   packages/client-kafka:
     dependencies:

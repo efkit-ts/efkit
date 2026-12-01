@@ -5,6 +5,7 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
   ...[
     "client",
     "client-fetch",
+    "client-grpc",
     "client-kafka",
     "rpc",
     "messaging-socketio",
