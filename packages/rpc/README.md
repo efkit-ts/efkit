@@ -50,3 +50,8 @@ Effect schema, dispatch, encode, report failures to the owner), `HostCalls` (run
 outside the lifecycle fiber and abort them on close) and `listenHttp` (listen on a loopback port and
 close with the scope). Return an `RpcAdapterDefinition` (`{ token, provider, describe? }`) from a
 factory, like `grpcServer`.
+
+A server's runtime options (address, credentials, connection, port) may be `{ inject, useFactory }`
+instead of an object, e.g. `grpcServer({ inject: [Config], useFactory: (config) => ({ address: config.address, credentials }) })`.
+A lazy `connection` is the server instance itself: inject the server and return it. `serverProvider`
+builds such a provider for a new protocol package.

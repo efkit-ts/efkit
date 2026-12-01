@@ -6,7 +6,8 @@ The official tRPC server serves query/mutation and batch protocols through
 `TrpcProcedure({ name, type: "query" | "mutation", input, output })`; input and
 output are Effect schemas. The handler receives decoded `context.payload`.
 
-`trpcServer({ connection, port?, basePath? }, token?)` returns an adapter definition (a `TrpcAdapter`
+`trpcServer({ connection, port?, basePath? }, token?)` (`connection` and `port` may instead be
+`{ inject, useFactory }`; `basePath` stays static) returns an adapter definition (a `TrpcAdapter`
 plus its OpenAPI description). It accepts a Node HTTP Server instance
 or an owner-visible DI token. With `port`, Effex owns listening and closes the
 server. Without `port`, an externally listening server stays open; Effex removes

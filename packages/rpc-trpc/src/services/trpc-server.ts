@@ -1,43 +1,40 @@
 import type { Token } from "@effex/core/contracts";
+import type { LazyOptions } from "@effex/core/extension";
 import type { RpcAdapterDefinition } from "@effex/rpc";
 import { createToken } from "@effex/core/extension";
-import { Context, Effect } from "effect";
+import { serverProvider } from "@effex/rpc";
 import { Server } from "node:http";
 import { TrpcAdapter } from "./trpc-adapter.js";
 import { trpcMethods } from "./trpc-methods.js";
 import { trpcOpenApi } from "./trpc-openapi.js";
 
-export interface TrpcServerOptions {
+/** What the adapter needs at runtime, and so may come from injected dependencies. */
+export interface TrpcConnectionOptions {
   readonly connection: Server | Token<Server>;
   readonly port?: number;
-  readonly basePath?: string;
 }
 
+/** `basePath` describes the served document, so it is given directly. */
+export type TrpcServerOptions<Deps extends readonly Token[] = readonly Token[]> = {
+  readonly basePath?: string;
+} & LazyOptions<TrpcConnectionOptions, Deps>;
+
 /** A tRPC adapter. `token` names it for injection; one is generated when omitted. */
-export function trpcServer(
-  options: TrpcServerOptions,
+export function trpcServer<const Deps extends readonly Token[] = []>(
+  options: TrpcServerOptions<Deps>,
   token: Token<TrpcAdapter> = createToken<TrpcAdapter>("rpc/trpc"),
 ): RpcAdapterDefinition<TrpcAdapter> {
-  const { connection, ...adapter } = options;
-  const injected =
-    typeof connection === "symbol" || typeof connection === "function" || Context.isKey(connection);
-  if (!injected && !(connection instanceof Server)) {
-    throw new TypeError("trpcServer requires an HTTP Server instance or injection token");
-  }
+  const { basePath } = options;
   return {
     token,
-    provider: {
-      token,
-      inject: injected ? [connection] : [],
-      useEffect: (resolved: Server) => {
-        const server = injected ? resolved : connection;
-        return server instanceof Server
-          ? Effect.succeed(new TrpcAdapter(server, adapter))
-          : // @effect-diagnostics-next-line globalErrorInEffectFailure:off
-            Effect.fail(new TypeError("tRPC connection must resolve to an HTTP Server"));
-      },
-    },
+    provider: serverProvider(token, options, {
+      name: "trpcServer",
+      required: true,
+      accepts: (value): value is Server => value instanceof Server,
+      make: (adapter, server) =>
+        new TrpcAdapter(server!, { ...adapter, ...(basePath !== undefined && { basePath }) }),
+    }),
     describe: (registrations, metadata) =>
-      trpcOpenApi(trpcMethods(registrations, metadata), adapter.basePath),
+      trpcOpenApi(trpcMethods(registrations, metadata), basePath),
   };
 }

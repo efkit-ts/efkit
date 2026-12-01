@@ -55,6 +55,7 @@ provided under `token` (or a generated one), plus the function that describes it
 without opening a listener. `UseRpc` registers the definition's provider on the declaring module.
 There is no host layer: the adapter owns the listener, which opens when the application starts
 and closes with it (and is skipped with `createApplication(Root, { cli: true })`).
+`grpcServer` and `UseGrpc` also accept `{ inject, useFactory }` returning these options.
 `grpcServer({ connection })` can receive a native `grpc.Server` or a visible DI token for it.
 Supplying a server transfers its listener lifetime to the adapter; Effex shuts it down once,
 including rollback. Do not also dispose it in a provider. A `grpc.Client` is a distinct outbound

@@ -4,6 +4,7 @@ export { RpcLifecycle } from "./events/lifecycle.js";
 export { rpcDeclarations } from "./metadata/declarations.js";
 export { HostCalls } from "./services/host-calls.js";
 export { listenHttp } from "./services/listen-http.js";
+export { serverProvider } from "./services/server-provider.js";
 export { schemaCall } from "./services/schema-call.js";
 export type { RpcDeclaration } from "./metadata/declarations.js";
 export type { RpcShorthandOptions } from "./types/rpc-shorthand.js";

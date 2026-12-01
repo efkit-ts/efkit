@@ -174,4 +174,43 @@ describe("live tRPC", () => {
       ),
     );
   });
+
+  it("UseTrpc builds its server options from injected dependencies", async () => {
+    const server = new Server();
+    const Port = createToken<number>("trpc-port");
+    const Http = createToken<Server>("trpc-injected-http");
+    const input = Schema.Struct({ name: Schema.String });
+    @TrpcProcedure({ name: "echo", type: "query", input, output: input })
+    class Echo {
+      handle(context: EventContext<unknown, { name: string }>) {
+        return context.payload;
+      }
+    }
+    @Module()
+    @UseLayer({ token: Port, useFactory: () => 0 })
+    @UseLayer({ token: Http, useValue: server })
+    @UseTrpc({
+      handlers: [Echo],
+      inject: [Http, Port],
+      useFactory: (connection, port) => ({ connection, port }),
+    })
+    class Root {}
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          yield* createModuleApplication(Root);
+          const address = server.address();
+          if (!address || typeof address === "string") {
+            throw new Error("Expected TCP address");
+          }
+          const client = createTRPCUntypedClient({
+            links: [httpBatchLink({ url: `http://127.0.0.1:${address.port}` })],
+          });
+          expect(yield* Effect.promise(() => client.query("echo", { name: "Ada" }))).toEqual({
+            name: "Ada",
+          });
+        }),
+      ),
+    );
+  });
 });

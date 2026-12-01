@@ -1,8 +1,9 @@
 import type { Token } from "@effex/core/contracts";
+import type { LazyOptions } from "@effex/core/extension";
 import type { RpcAdapterDefinition } from "@effex/rpc";
 import { createToken } from "@effex/core/extension";
+import { serverProvider } from "@effex/rpc";
 import { Server } from "@grpc/grpc-js";
-import { Context, Effect } from "effect";
 import type { GrpcProtoFile } from "../types/grpc.js";
 import type { GrpcAdapterOptions } from "./grpc-adapter.js";
 import { compilePlan } from "../protobuf/compile-plan.js";
@@ -13,30 +14,22 @@ export interface GrpcServerOptions extends GrpcAdapterOptions {
   readonly connection?: Server | Token<Server>;
 }
 
-/** A gRPC adapter. `token` names it for injection; one is generated when omitted. */
-export function grpcServer(
-  options: GrpcServerOptions,
+/**
+ * A gRPC adapter from its options, or from `{ inject, useFactory }` returning them. `token` names
+ * it for injection; one is generated when omitted.
+ */
+export function grpcServer<const Deps extends readonly Token[] = []>(
+  options: LazyOptions<GrpcServerOptions, Deps>,
   token: Token<GrpcAdapter> = createToken<GrpcAdapter>("rpc/grpc"),
 ): RpcAdapterDefinition<GrpcAdapter> {
-  const { connection, ...adapter } = options;
-  const injected =
-    typeof connection === "symbol" || typeof connection === "function" || Context.isKey(connection);
-  if (connection !== undefined && !injected && !(connection instanceof Server)) {
-    throw new TypeError("grpcServer connection must be a gRPC Server instance or injection token");
-  }
   return {
     token,
-    provider: {
-      token,
-      inject: injected ? [connection] : [],
-      useEffect: (resolved?: Server) => {
-        const server = injected ? resolved : connection;
-        return server === undefined || server instanceof Server
-          ? Effect.succeed(new GrpcAdapter(adapter, server))
-          : // @effect-diagnostics-next-line globalErrorInEffectFailure:off
-            Effect.fail(new TypeError("grpcServer connection must resolve to a gRPC Server"));
-      },
-    },
+    provider: serverProvider(token, options, {
+      name: "grpcServer",
+      required: false,
+      accepts: (value): value is Server => value instanceof Server,
+      make: (adapter, server) => new GrpcAdapter(adapter, server),
+    }),
     describe: (registrations, metadata) => ({
       protocol: "grpc",
       protoFiles: compilePlan(registrations, metadata)
