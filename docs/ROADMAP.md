@@ -39,6 +39,7 @@ and dashed arrows show preferred landing order.
 | 2 Client concept and Fetch        | 1          | 3, 4   |
 | 3 Client middleware stages        | 2          | none   |
 | 4 gRPC and Kafka clients          | 1, 2       | none   |
+| 5 OpenAPI generation              | none       | none   |
 | 12 GraphQL                        | none       | none   |
 | 13 Database                       | none       | 15     |
 | 14 Lock                           | none       | none   |
@@ -52,6 +53,7 @@ flowchart LR
   T2["2 Client concept and Fetch"]
   T3["3 Client middleware stages"]
   T4["4 gRPC and Kafka clients"]
+  T5["5 OpenAPI generation"]
   T12["12 GraphQL"]
   T13["13 Database"]
   T14["14 Lock"]
@@ -89,8 +91,6 @@ Goal: `@UseClient` with an explicit injection token and outbound client adapter,
 
 Depends on: Task 1.
 
-- [ ] Expose a schema generation method for HTTP/OpenAPI metadata from declared route and schema metadata. Generation reads declared metadata; it does not serve a UI.
-
 Verification:
 
 - [ ] Live: a handler calls a local HTTP endpoint through `@UseClient` and returns the parsed body.
@@ -122,9 +122,19 @@ Verification:
 - [ ] Live: a grpc call and a kafka publish each complete through `@UseClient`.
 - [ ] Unit: both expose the same stage names as Fetch.
 
-## Phase 3: GraphQL
+## Phase 3: HTTP surface and GraphQL
 
-GraphQL attaches to the existing RPC registration and `EventModule`. It needs no new execution model.
+These attach to existing registrations and `EventModule`. None needs a new execution model.
+
+### Task 5: OpenAPI generation
+
+Depends on: none. One change: a schema generation method for HTTP, next to the existing AsyncAPI one in `@effex/schema`. It is server-side: a client consumes a contract and does not describe one.
+
+- [ ] Generate an OpenAPI 3.1 document from declared route and schema metadata. Generation reads declared metadata; it does not serve a UI.
+
+Result: a module that uses HTTP returns its OpenAPI document without mounting a UI.
+
+Verification: unit: a module with routes and schemas yields the expected document.
 
 ### Task 12: GraphQL
 
