@@ -11,6 +11,9 @@ checks, commit, then start the next. Schema generation is a separate plan
 
 ## Goal and design (decided)
 
+**Approval for breaking changes in framework packages:** the user decided that backward compatibility is not
+needed; this overrides the "preserve exports" line of `AGENTS.md` for the changes listed in Phases 0, 1 and 7.
+
 `apps/effex` is a prebuilt **application**, not a package: it scaffolds Effex apps and modules and turns
 external schemas into client types. It is the first production application built on the framework, so it is
 built **with** the framework: modules, DI, `@effex/cli` commands, `errorHandlers`, `@effex/logger` with the new
@@ -35,7 +38,7 @@ is not. `--yes` is not needed.
 Decisions (do not revisit):
 
 1. **Location and shape:** `apps/effex`, layout in "Application layout". Published as one package named
-   `@effex/create` with two bins, `create` (`dist/create.js`) and `effex` (`dist/index.js`). The unscoped npm
+   `@effex/create` with two bins, `create` (`dist/create.js`, built from `src/cli.ts`) and `effex` (`dist/index.js`, built from `src/main.ts`). The unscoped npm
    name `effex` belongs to another project (version 4.0.2) and `create-effex` was unpublished on 2026-11-25.
    Confirm names with the user before publishing; nothing before Phase 9 depends on them.
 2. **Command framework:** `@effex/cli`. It needs three framework changes first: colon in command names,
@@ -47,8 +50,10 @@ Decisions (do not revisit):
    differ from Plop's actions. Hygen (last release 2022) and Turborepo Gen (needs a Turborepo) were rejected.
 4. **Patching:** anchored string edits, no parser. A patch inserts text at a documented anchor and refuses with
    a clear message when the anchor is missing.
-5. **Bundling:** every `@effex/*` dependency and `effect` is bundled into `dist` (tsdown `deps.alwaysBundle`), so
-   the app ships before the framework packages are published. Verified in Phase 9.
+5. **Bundling:** only the `@effex/*` packages are bundled into `dist` (tsdown `deps.alwaysBundle:
+   [/^@effex\//]`); they are listed in `devDependencies` of `apps/effex` so the published manifest does not ask
+   npm for unpublished packages. `effect`, `@effect/platform-node`, `consola`, `node-plop`, `@asyncapi/parser`
+   and `@asyncapi/modelina` stay external runtime `dependencies`. Verified in Phase 9.
 6. **Stack in generated apps:** tsdown, Oxlint, Oxfmt, Vitest, `@effex/config` profiles, `@effex/compiler`.
    The roadmap's early "Vite+" is not installed in this repository, so it is not used.
 7. **Logger:** the application and every CLI-style generated app use `@effex/logger-consola` by default
@@ -146,11 +151,11 @@ or Effect; contracts are non-executable (types and constants only). Handler file
 apps/effex/
   package.json  tsconfig.json  tsdown.config.ts  README.md  .effex-templates (empty marker file)
   templates/<capability>/<adapter|default>/
-      imports.hbs  decorators.hbs  packages.json  files/**/*.hbs
+      imports.hbs  declarations.hbs  decorators.hbs  packages.json  files/**/*.hbs
   test/                         unit tests, fixtures, compile tests
   src/
     main.ts                     effex bin host
-    create.ts                   create bin host (turns `demo` into `create --name demo`)
+        cli.ts                      create bin host (turns `demo` into `create --name demo`); `src/cli.ts` is an allowed app-root file, other new names are rejected by the layout lint
     app.ts                      composition root
     config/                     paths.ts (templates dir), versions.ts is NOT here (see contracts/consts)
     contracts/
@@ -172,6 +177,8 @@ apps/effex/
 Template folder contract (the matrix names the folder):
 
 - `imports.hbs`: import lines, one per line.
+- `declarations.hbs` (optional): module-level code between the imports and `@Module()`: tokens, constants, adapter
+  definitions (the Kafka and tRPC examples need them).
 - `decorators.hbs`: decorator lines that go under `@Module()`.
 - `files/**/*.hbs`: extra files relative to `src/modules/<name>/`; the path itself is rendered (for example
   `presentation/handlers/list-{{kebabCase name}}.handlers.ts.hbs`), the `.hbs` suffix is dropped.
@@ -180,7 +187,7 @@ Template folder contract (the matrix names the folder):
 
 Data available to templates: `name` (as typed), `pascalCase name`, `kebabCase name`, `camelCase name`,
 `adapter`. The module file is always
-`import { Module } from "@effex/core";\n<imports>\n\n@Module()\n<decorators>\nexport class <Pascal>Module {}\n`.
+`import { Module } from "@effex/core";\n<imports>\n\n<declarations>\n@Module()\n<decorators>\nexport class <Pascal>Module {}\n`.
 
 The matrix (`contracts/consts/capabilities.ts`) is a typed constant; `module:add`, `feature:add` and the
 compile tests all read it:
@@ -270,10 +277,11 @@ Done when: `pnpm exec vitest run packages/cli` and `pnpm typecheck` pass.
 
 ## Phase 1: optional and boolean flags (change in `packages/cli`)
 
-Public API (new files, one export each, exported from `packages/cli/src/index.ts`):
+Types go in the existing `packages/cli/src/types/command.ts` (where `CommandFields` and `CommandPayload`
+live); values in two new files, exported from `packages/cli/src/index.ts`:
 
 ```ts
-// src/types/fields.ts additions
+// packages/cli/src/types/command.ts (additions and the widened CommandFields)
 export interface OptionalField<
   S extends Schema.ConstraintDecoder<unknown> = Schema.ConstraintDecoder<unknown>,
 > {
@@ -290,8 +298,8 @@ export interface CommandFields {
     | SwitchField
     | CommandFields;
 }
-// src/commands/optional.ts:  export function Optional<S extends Schema.ConstraintDecoder<unknown>>(schema: S): OptionalField<S>
-// src/commands/switch.ts:    export const Switch: SwitchField = { kind: "switch" }
+// packages/cli/src/commands/optional.ts:  export function Optional<S extends Schema.ConstraintDecoder<unknown>>(schema: S): OptionalField<S>
+// packages/cli/src/commands/switch.ts:    export const Switch: SwitchField = { kind: "switch" }
 ```
 
 `CommandPayload` maps: schema -> its `Type`; `OptionalField<S>` -> `S["Type"] | undefined`; `SwitchField` ->
@@ -395,17 +403,19 @@ Create `apps/effex` per "Application layout" with stubs, plus:
 
 - `package.json`: `"name": "@effex/create"`, `"version": "0.0.0"`, `"type": "module"`, `"bin": { "create":
   "dist/create.js", "effex": "dist/index.js" }`, `"files": ["dist", "templates", ".effex-templates"]`, scripts
-  `"build": "tsdown"`, `"start": "node dist/index.js"`; dependencies the `@effex/*` packages used
-  (`app`, `core`, `events`, `cli`, `schema`, `logger`, `logger-consola`, `client-fetch`), `@effect/platform-node`
-  4.1.4, `effect` 4.1.4, `consola` 3.4.2, `node-plop` 0.32.3, `@asyncapi/parser` and `@asyncapi/modelina` (latest
-  at the time; record the versions), devDependencies `@effex/compiler`, `@effex/config`, and everything the
-  templates import for compile tests (copy from `apps/example-kafka`, `apps/example-protocols`,
-  `apps/example-grpc`, `apps/example-uws` `package.json` files).
-- `tsdown.config.ts`: copy `apps/example-cli`; `entry: { index: "src/main.ts", create: "src/create.ts" }`;
+  `"build": "tsdown"`, `"start": "node dist/index.js"`; `dependencies`: `@effect/platform-node` 4.1.4,
+  `effect` 4.1.4, `consola` 3.4.2, `node-plop` 0.32.3, `@asyncapi/parser` and `@asyncapi/modelina` (latest at the
+  time; record the versions). `devDependencies`: the `@effex/*` packages the app imports (`app`, `core`, `events`,
+  `cli`, `schema`, `logger`, `logger-consola`, `client-fetch`) plus `@effex/compiler` and `@effex/config`, and
+  everything the templates import for compile tests: `@effex/http`, `@effex/health`, `@effex/messaging`,
+  `@effex/messaging-kafka`, `@effex/messaging-socketio`, `@effex/rpc`, `@effex/rpc-grpc`, `@effex/rpc-trpc`,
+  `@effex/client`, `@effex/client-grpc`, `@effex/client-kafka`, `kafkajs`, `socket.io`, `@grpc/grpc-js`,
+  `@grpc/proto-loader`, `@effect/tsgo` (copy versions from the example apps' `package.json` files).
+- `tsdown.config.ts`: copy `apps/example-cli`; `entry: { index: "src/main.ts", create: "src/cli.ts" }`;
   `deps.alwaysBundle: [/^@effex\//, "effect", /^@effect\//]`; `banner: "#!/usr/bin/env node"` if tsdown supports it
   (otherwise add the shebang in the entry files; Phase 9 verifies the bin runs).
 - `src/main.ts` (host) follows `apps/example-grpc/src/cli.ts` with `name: "effex"`, `version` from
-  `package.json`, `config.logger.level: "Info"`; `src/create.ts` is the same but rewrites `args`: when the first
+  `package.json`, `config.logger.level: "Info"`; `src/cli.ts` is the same but rewrites `args`: when the first
   argument exists and does not start with `-`, `args = ["create", "--name", first, ...rest]`, else `["create",
   ...args]`.
 - `src/infrastructure/logging/logging.module.ts`:
@@ -443,7 +453,7 @@ logger package is added. `--runtime node|bun` changes only the `start` script an
 
 Dependencies are written with the rules in "Where `@effex/*` comes from".
 
-Verify (live, Node; run `pnpm build` at the repo root first): in a temp directory,
+Verify (live, Node; run `pnpm build` at the repo root and `pnpm --filter @effex/create build` first, and again after any change to the app): in a temp directory,
 `node <repo>/apps/effex/dist/index.js create --name demo --runtime node --package-manager pnpm --effex-source
 <repo> --install`, then in `demo`: `pnpm typecheck` (script `effect-tsgo tsc --noEmit`, add it as a script
 and `@effect/tsgo` to the devDependencies), `pnpm lint`, `pnpm build`, `node dist/index.js` all exit 0. Repeat with
@@ -469,14 +479,13 @@ Create the template folders for every matrix entry, copying the sources in "Temp
   `@Command({ command: "<kebab>" })` handler printing one line (copy `apps/example-grpc/src/cli.ts`'s handler).
 - `messaging/socketio|kafka`, `rpc/grpc|trpc`, `client/fetch|grpc|kafka`: copy from the cited example files.
   `client/grpc` must use the full constructor from `packages/client-grpc/README.md` (`client`, `address`,
-  `credentials`, optional `timeout`), with a comment line telling the user to run
-  `effex type:generate --type protobuf --schema <file>.proto`.
+  `credentials`, optional `timeout`), written against the names of the greeter fixture (`ProtoGrpcType`, `greeter.v1.Greeter`, `GreeterClient`; import path `../../generated/...`) with a comment telling the user to run `effex type:generate --type protobuf --schema <file>.proto` and edit the names.
 - `*/custom`: the adapter class implementing the interface from `@effex/messaging` (`MessagingAdapter`),
   `@effex/rpc` (`RpcAdapter`) or `@effex/client` (`ClientAdapter`), every method throwing `new NotImplemented()`,
   plus `domain/errors/not-implemented.errors.ts`.
 - `plain`: no imports, no decorators, no files.
 
-Compile test (`apps/effex/test/compile.test.ts`): for every matrix entry (capability x adapter), generate into
+Compile test (`apps/effex/test/compile.test.ts`): for every matrix entry (capability x adapter) except `client/grpc` (it needs generated types and is added to the test in Phase 8), generate into
 `apps/effex/.generated/<capability>-<adapter>/` (git-ignored; delete after) as a full project via the Phase 4
 `create` plus `module:add` with `--effex-source <repo root>`, then run `pnpm exec effect-tsgo tsc --noEmit -p
 <that tsconfig>` and `pnpm exec oxlint -c <that oxlint config> <that src>`. Both must exit 0. The generated
@@ -509,17 +518,22 @@ Prerequisite for the AsyncAPI half of `type:generate`. Today (`packages/client/s
 every caller in the same change (no backward compatibility):
 
 ```ts
-export interface MessagingClient<Channels extends object = Record<string, unknown>> {
-  publish<D extends keyof Channels & string>(message: {
+export type MessagingPublication<Channels extends object = Record<string, unknown>> = {
+  [D in keyof Channels & string]: {
     readonly destination: D;
     readonly payload: Channels[D];
     readonly key?: MessageBytes;
     readonly headers?: MessageHeaders;
-  }): Effect.Effect<void, unknown>;
+  };
+}[keyof Channels & string];
+
+export interface MessagingClient<Channels extends object = Record<string, unknown>> {
+  publish(message: MessagingPublication<Channels>): Effect.Effect<void, unknown>;
 }
 ```
 
-`MessagingPublication`, `messagingClient` and `interceptMessagingClient` (same package) take the same generic;
+The mapped union pairs each destination with its own payload (a generic `D` would accept a union destination
+with another channel's payload). `messagingClient` and `interceptMessagingClient` (same package) take the same generic; `MessagingPublication` becomes the union above (today it is `{ destination, payload: T, key?, headers? }`);
 `MessagingCodec` stays untyped. `Channels extends object` (not `Record<string, unknown>`) lets a generated
 `interface Channels` satisfy it. Callers to update (find with `rg -n "MessagingClient|MessagingPublication|
 messagingClient|interceptMessagingClient" packages apps docs`): `packages/client-kafka`,
@@ -528,8 +542,7 @@ messagingClient|interceptMessagingClient" packages apps docs`): `packages/client
 (or a named channel map).
 
 Tests: type tests with `expectTypeOf` or `// @ts-expect-error` in `packages/client/test`: with `interface
-Channels { "orders.created": OrderCreated }`, `publish({ destination: "orders.created", payload })` compiles, a
-wrong payload and an unknown destination do not; with no type argument anything compiles.
+Channels { "orders.created": OrderCreated }`, `publish({ destination: "orders.created", payload })` compiles, a wrong payload, an unknown destination, and a destination from one channel with another channel's payload do not; with no type argument anything compiles.
 
 Done when: `pnpm check` passes.
 
@@ -568,14 +581,14 @@ Errors: `Unknown type "<x>"; supported: openapi, protobuf, asyncapi`; `cannot re
      imply (enum style, `additionalProperties`), set the generator option instead of post-processing text.
 - Generated apps (Phase 4 template) already ignore `src/generated` in Oxlint and Oxfmt.
 
+In this phase also add the `client/grpc` case to the compile test: copy `packages/client-grpc/test/greeter.proto` into the generated project, run `type:generate --type protobuf`, then typecheck and lint.
+
 Done when: `pnpm exec vitest run apps/effex`, `pnpm check` pass.
 
 ## Phase 9: publish shape
 
-1. `pnpm --filter @effex/create build`; confirm `dist/index.js`, `dist/create.js` exist, start with a shebang
-   and contain no `import ... from "@effex/` or `"effect"` specifiers (bundled): `rg -n "from \"@effex/" apps/effex/dist`
-   prints nothing; run both with `--help`.
-2. `cd apps/effex && pnpm pack --pack-destination /tmp/effex-pack`; install the tarball in an empty temp
+1. `pnpm --filter @effex/create build`; confirm `dist/index.js` and `dist/create.js` exist, start with a shebang and import no `@effex/*` specifier (`rg -n "from \"@effex/" apps/effex/dist` prints nothing); run both with `--help`.
+2. `cd apps/effex && pnpm pack --pack-destination /tmp/effex-pack`; the packed `package.json` must list no `@effex/` entry under `dependencies` (`tar -xOf /tmp/effex-pack/*.tgz package/package.json`); install the tarball in an empty temp
    directory (`npm init -y && npm i /tmp/effex-pack/*.tgz`); run `npx create demo --effex-source <repo>` and
    `npx effex module:add --name user --capability plain` inside `demo`; both exit 0 and write files (so
    `templates/` is in the tarball).

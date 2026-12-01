@@ -11,6 +11,12 @@ phase's checks, commit, then start the next. The scaffolding application is a se
 
 ## Goal and design (decided)
 
+**Approval for the breaking changes below:** the user explicitly decided that backward compatibility is not
+needed and that all schema generation moves into the CLI side; this overrides the "preserve public
+entrypoints" line of `AGENTS.md` for exactly the functions named in this plan (`getAsyncAPI`,
+`RpcModule.getSchemas`, `RpcAdapterDefinition.describe`, `getProtoFiles`, `trpcOpenApi`). Phase 6 records it in
+`AGENTS.md`.
+
 A package, `@effex/schema-cli`, that gives a user a **pre-built command** for their own CLI app. The command
 turns the metadata their modules declare into schemas: OpenAPI 3.1 (HTTP routes and tRPC procedures),
 AsyncAPI (messaging) and proto (gRPC). Modules and adapters expose no schema generation method; the existing
@@ -147,6 +153,9 @@ factory with `read(owner, token)` for each `inject` token, and the default `read
   `http.openapi.json`, `trpc.openapi.json`, and each proto file under its own `name`.
 - JSON is `JSON.stringify(value, null, 2) + "\n"`. An existing file is rewritten only if its content differs;
   print `wrote <path>` or `unchanged <path>` for each.
+- Two generated files with the same `path` fail with `Duplicate generated file <path>`. Several adapters of one
+  protocol get distinct names: the first tRPC document is `trpc.openapi.json`, the next `trpc.2.openapi.json`, and
+  so on in registration order. Proto files keep their own `name`; a clash is the duplicate error above.
 - A requested type the module cannot produce fails with: `<Module> declares nothing that can produce <type>;
   it can generate: <types>` where `<types>` are the types that produced at least one file (or `none`).
 - An unknown `--type` fails with `Unknown schema type "<x>"; supported: openapi, proto, asyncapi`.
@@ -240,9 +249,9 @@ src/types/generator.ts       contract above
 src/types/use-schema-cli.ts  UseSchemaCliOptions { readonly root: ModuleClass; readonly out?: string }
 src/decorators/use-schema-cli.ts   UseSchemaCli(options) => UseCli({ handlers: [schemaGenerateCommand(options)] })
 src/commands/schema-generate.ts    schemaGenerateCommand(options): HandlerClass  (class declared inside the function)
-src/services/generators.ts         export const generators: readonly SchemaGenerator[] = [] (filled by later phases)
-src/lib/match-module.ts            matchModule(modules, input) per the Output rules
-src/lib/write-files.ts             writeFiles(dir, files) => string[] of printed lines ("wrote ..." / "unchanged ...")
+src/services/generators.ts         export const generators: SchemaGenerator[] = [] (mutable on purpose: later phases add entries, tests push fakes)
+src/lib/match-module.ts            matchModule(modules, input) per the Output rules (no Effex imports in lib/)
+src/lib/write-files.ts             writeFiles(dir, files) => string[] of printed lines ("wrote ..." / "unchanged ..."); also fails when two files share a path
 test/schema-generate.test.ts
 ```
 
@@ -291,7 +300,7 @@ Done when: `pnpm exec vitest run packages/schema-cli`, `pnpm typecheck`, `pnpm l
 3. Migrate `apps/example-kafka`: replace `src/cli.ts` with the `apps/example-grpc/src/cli.ts` shape using
    `@UseSchemaCli({ root: AppModule })`; in its `package.json` replace the `schema` script with
    `"schema": "node dist/cli.js schema:generate --type asyncapi --module all"` and add the
-   `@effex/schema-cli` and `@effex/cli` dependencies (`workspace:*`); update `apps/example-kafka/README.md`.
+   `@effex/schema-cli` and `@effex/cli` dependencies (`workspace:*`, then `pnpm install --prefer-offline`); update `apps/example-kafka/README.md`.
    `CliApp` does not import the app, so no Kafka connection is made.
 
 Done when: `pnpm check` passes, and `pnpm --filter @effex/example-kafka build && pnpm --filter
@@ -301,55 +310,68 @@ add `schemas/` to `.gitignore` of that app if it has one.
 
 ## Phase 4: move proto and tRPC openapi
 
-1. **Keep what the documents need as data.** In `packages/rpc/src/types/rpc.ts` replace `describe?` on
-   `RpcAdapterDefinition` with `readonly protocol: string;` and `readonly settings?: Readonly<Record<string,
-   unknown>>;`. `grpcServer` returns `protocol: "grpc"`; `trpcServer` returns `protocol: "trpc"` and
-   `settings: { basePath }` only when `basePath` is defined. Remove the `describe` implementations and the
-   unused imports (`compilePlan`, `trpcMethods`, `trpcOpenApi` imports in the server files).
-2. **Export what generators need.** `packages/rpc-grpc/src/index.ts`: export `compilePlan` (and the type of
-   its result if named) from `./protobuf/compile-plan.js`. `packages/rpc-trpc/src/index.ts`: export
-   `trpcMethods` from `./services/trpc-methods.js`. Move `trpcOpenApi` (`packages/rpc-trpc/src/services/
-   trpc-openapi.ts`) into `packages/schema-cli/src/lib/trpc-open-api.ts` and delete it from rpc-trpc.
-3. **Collect RPC registrations** in `packages/schema-cli/src/lib/rpc-registrations.ts` (one export,
-   `rpcRegistrations(graph)`): copy the grouping loop of `RpcModule.getSchemas` returning
-   `Map<Token, { definition: RpcAdapterDefinition | undefined; registrations: RpcRegistration[] }>`; when
-   `owner` is given, filter each group's registrations to that owner AFTER grouping (so a shared adapter
-   provided in another module still resolves its definition).
-4. **Generators:** `src/generators/grpc-proto.ts` (`type: "proto"`): for each group whose
-   `definition.protocol === "grpc"` and non-empty registrations, `compilePlan(registrations,
-   graph.metadata).protoFiles.map((f) => ({ path: f.name, content: f.content }))`.
-   `src/generators/trpc-open-api.ts` (`type: "openapi"`): for each group with `protocol === "trpc"`, build the
-   document with the moved `trpcOpenApi(trpcMethods(registrations, graph.metadata),
-   definition.settings?.basePath)` and write `trpc.openapi.json` (the document without the `{ protocol }`
-   wrapper: see what `trpcOpenApi` returns and serialize the OpenAPI part). Add both to `generators`.
-5. **Byte-equality test first.** In `packages/schema-cli/test/rpc.test.ts`, for the fixtures in
+Order matters: build the new generators and prove them equal to the old functions first, then delete.
+
+1. **Add data to the definition, keep `describe` for now.** In `packages/rpc/src/types/rpc.ts` add to
+   `RpcAdapterDefinition`: `readonly protocol: string;` and `readonly settings?: Readonly<Record<string,
+   unknown>>;` (keep `describe?` until step 5). `grpcServer` returns `protocol: "grpc"`; `trpcServer` returns
+   `protocol: "trpc"` and `settings: { basePath }` only when `basePath` is defined. Fix any other
+   `RpcAdapterDefinition` literal (search `rg -n "RpcAdapterDefinition" packages apps`).
+2. **Export what generators need.** `packages/rpc-grpc/src/index.ts`: export `compilePlan` from
+   `./protobuf/compile-plan.js`. `packages/rpc-trpc/src/index.ts`: export `trpcMethods` from
+   `./services/trpc-methods.js`. Copy (do not move yet) `trpcOpenApi` from
+   `packages/rpc-trpc/src/services/trpc-open-api.ts` into `packages/schema-cli/src/services/trpc-open-api.ts`.
+3. **Collect RPC registrations** in `packages/schema-cli/src/services/rpc-registrations.ts` (one export,
+   `rpcRegistrations(graph, owner)`; it lives in `services/` because it imports Effex): copy the grouping loop of
+   `RpcModule.getSchemas` returning `Map<Token, { definition: RpcAdapterDefinition | undefined; registrations:
+   RpcRegistration[] }>`; when `owner` is given, filter each group's registrations to that owner AFTER grouping,
+   so a shared adapter provided in another module still resolves its definition.
+4. **Generators:** `src/generators/grpc-proto.ts` (`type: "proto"`): for each group with `definition.protocol ===
+   "grpc"` and non-empty registrations, `compilePlan(registrations, graph.metadata).protoFiles.map((f) => ({
+   path: f.name, content: f.content }))`. `src/generators/trpc-open-api.ts` (`type: "openapi"`): for each group
+   with `protocol === "trpc"`, `const basePath = definition.settings?.["basePath"]`, pass `typeof basePath ===
+   "string" ? basePath : undefined` to the copied `trpcOpenApi(trpcMethods(registrations, graph.metadata),
+   ...)`, and write the OpenAPI document (look at what `trpcOpenApi` returns: serialize the document part, not the
+   `{ protocol }` wrapper) as `trpc.openapi.json`, then `trpc.2.openapi.json`, ... Add both to `generators`.
+5. **Equality first.** In `packages/schema-cli/test/rpc.test.ts`, for the fixtures in
    `packages/rpc-grpc/test/definition.test.ts` and `packages/rpc-trpc/test/live.test.ts` (copy their module
    definitions), assert the new files equal what `RpcModule.getSchemas(Root)` returns (`protoFiles` names and
-   contents; the tRPC OpenAPI document). Add a tRPC case with `basePath: "/api"` and a shared-token adapter
-   selected by two modules (copy the sharing case in `packages/rpc-trpc/test/live.test.ts`, the test that creates `const shared = trpcServer(...)`). Only after these pass: delete
-   `RpcModule.getSchemas`, `getProtoFiles` (file and export), the old tests' calls (move their assertions to the
-   new tests), and update `packages/rpc/README.md`, `packages/rpc-grpc/README.md`, `packages/rpc-trpc/README.md`
-   and `docs/PACKAGES.md`.
-6. **Migrate apps.** `apps/example-grpc/src/cli.ts` -> the `UseSchemaCli` shape, `proto` script ->
-   `"schema": "node dist/cli.js schema:generate --type proto --module all"`. `apps/example-protocols/src/cli.ts` already exists (it prints `RpcModule.getSchemas`); rewrite it in the
-   same shape and set its `schema` script to `node dist/cli.js schema:generate --type openapi --module all`
-   (its `tsdown.config.ts` already builds `src/cli.ts` as the `cli` entry). Update both READMEs.
+   contents; the tRPC OpenAPI document). Add: a tRPC case with `basePath: "/api"`; a shared-token adapter selected
+   by two modules (copy the sharing case in `packages/rpc-trpc/test/live.test.ts`, the test that creates `const
+   shared = trpcServer(...)`); two tRPC adapters in one graph yield `trpc.openapi.json` and `trpc.2.openapi.json`.
+   Run `pnpm exec vitest run packages/schema-cli` until green.
+6. **Delete and migrate** (only now): remove `describe` from `RpcAdapterDefinition` and from `grpcServer` and
+   `trpcServer`; delete `RpcModule.getSchemas` (and its use of `describe` at
+   `packages/rpc/src/rpc.module.ts`), `getProtoFiles` (file and export), `trpcOpenApi` in rpc-trpc, and the old
+   tests' calls to them (move their assertions into the new tests); update `packages/rpc/README.md`,
+   `packages/rpc-grpc/README.md`, `packages/rpc-trpc/README.md` and `docs/PACKAGES.md`.
+7. **Migrate apps.** `apps/example-grpc/src/cli.ts` becomes the `UseSchemaCli({ root: AppModule })` shape; its
+   `proto` script becomes `"schema": "node dist/cli.js schema:generate --type proto --module all"`.
+   `apps/example-protocols/src/cli.ts` (it prints `RpcModule.getSchemas` today) gets the same shape and its
+   `schema` script becomes `node dist/cli.js schema:generate --type openapi --module all` (its `tsdown.config.ts`
+   already builds `src/cli.ts` as the `cli` entry). Add `@effex/schema-cli` and `@effex/cli` (`workspace:*`) to
+   both `package.json` files, run `pnpm install --prefer-offline`, update both READMEs.
 
-Done when: `pnpm check` passes; `pnpm --filter @effex/example-grpc build && pnpm --filter @effex/example-grpc
-schema` writes `schemas/all/greeter.proto` (or the name the old `proto` script wrote) and exits 0;
-`pnpm --filter @effex/example-protocols schema` writes `schemas/all/trpc.openapi.json`.
+Done when: `pnpm check` passes, then (apps are not built by `pnpm check`) run each of
+`pnpm --filter @effex/example-grpc build && pnpm --filter @effex/example-grpc schema` (writes the proto file under
+`schemas/all/`) and `pnpm --filter @effex/example-protocols build && pnpm --filter @effex/example-protocols
+schema` (writes `schemas/all/trpc.openapi.json`); both exit 0. Delete the generated `schemas/` folders.
 
 ## Phase 5: HTTP openapi (new)
 
 `src/generators/http-open-api.ts` exports `httpOpenApiGenerator` (`type: "openapi"`, file `http.openapi.json`).
 Algorithm (implement exactly; omit any field whose metadata is absent, never invent one):
 
-1. Routes: for each `[handler, handlerOwner]` of `EventModule.getHandlerOwners(graph)` (skip when `owner` is
-   given and differs), `event = EventModule.getEvent(handler, graph.metadata)`; `name = eventName(event)`; keep
-   it when `typeof name === "string"` and `/^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|TRACE):/` matches.
-   `method` = text before the first colon, lowercased; `path` = the rest.
+1. Routes: export `registeredRoutes` from `packages/http/src/index.ts` (it is `registeredRoutes(uses, metadata)` in
+   `packages/http/src/routing/registered-routes.ts`; it applies each module's `server.url` prefix and rejects
+   duplicates). Call it with `graph.uses.filter((use) => use.module === HttpModule && !use.deferred)` and
+   `graph.metadata`, skipping routes whose owner differs from `owner` when `owner` is given. Each route has
+   `{ method, path, handler, owner }` (`method` is already a lowercase HTTP method, `path` includes the prefix).
+   A deferred `HttpModule` registration (injected options) contributes no routes; the command's warning already
+   names it. `schemaMetadata.payload`/`responses` and `documentation.operation` are read from `graph.metadata`
+   with the route's `handler`.
 2. OpenAPI path: replace each `:param` with `{param}` (`path.replace(/:(\w+)/g, "{$1}")`). Paths containing `*`
-   are emitted verbatim. A duplicate (method, path) throws `Duplicate route <METHOD> <path>`.
+   are emitted verbatim. `registeredRoutes` already throws on a duplicate route; let it propagate.
 3. Collect schemas to convert, in order, into one list so shared definitions compile once: for each route,
    the `path`, `query`, `header` schemas, the body model, then each response model (`schemaMetadata.payload`
    -> options object; `schemaMetadata.responses` -> list). Convert with `toJsonSchemas` and
@@ -372,8 +394,9 @@ Tests (`test/http-open-api.test.ts`), with a fixture module defined in the test:
 and `@Response(200, UserModel)`; `@Post("/users")` with a body and `@Response(201, UserModel)`. Compare against
 a checked-in `test/fixtures/http.openapi.json` (generate once, review by eye against steps 1-8, commit). Also:
 `generateApiPaths(document)` from `@effex/client-fetch` returns a string containing `export interface Paths`
-(add `@effex/client-fetch` as a devDependency); duplicate route throws; a module using
-`@UseHttp({ handlers, inject, useFactory })` still yields its routes (the deferred-registration case).
+(add `@effex/client-fetch` as a devDependency); a module with
+`@UseHttp({ handlers, server: { url: "/api" } })` yields paths prefixed with `/api`; a module using
+`@UseHttp({ handlers, inject, useFactory })` yields no routes and the command warns (deferred case).
 `@effex/http` handlers are registered with `UseHttp`; copy the module setup from
 `packages/http/test/http.test.ts`.
 
