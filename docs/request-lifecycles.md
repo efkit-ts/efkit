@@ -118,7 +118,7 @@ deliberately returned 404 is a controlled response, not an error event.
 ## gRPC: one lifecycle per call
 
 [`UseGrpc`](../packages/rpc-grpc/README.md) registers unary handlers through `EventModule`.
-`grpc-js` selects the method before Effex runs `GrpcLifecycle`.
+`grpc-js` selects the method before Effex runs `RpcLifecycle`.
 `guard` hooks can use `context.request.metadata` before `@Payload` decodes the
 protobuf message in `validate`. `result` hooks can transform the handler's reply
 before the call scope closes.

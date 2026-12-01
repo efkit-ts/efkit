@@ -1,9 +1,8 @@
 import { Module, UseLayer, createToken } from "@effex/core";
 import { UseMessaging } from "@effex/messaging";
 import { socketio } from "@effex/messaging-socketio";
-import { UseRpc } from "@effex/rpc";
-import { soapServer } from "@effex/rpc-soap";
-import { trpcServer } from "@effex/rpc-trpc";
+import { UseSoap } from "@effex/rpc-soap";
+import { UseTrpc } from "@effex/rpc-trpc";
 import { Server as HttpServer } from "node:http";
 import { Server as SocketIoServer } from "socket.io";
 import { SoapHelloHandler } from "./presentation/handlers/soap-hello.handlers.js";
@@ -36,14 +35,12 @@ const wsdl = `<?xml version="1.0"?>
 @UseLayer(trpcConnection, new HttpServer())
 @UseLayer(soapConnection, new HttpServer())
 @UseLayer(socketConnection, new SocketIoServer())
-@UseRpc({
-  namespace: "greeter.trpc",
-  server: trpcServer({ connection: trpcConnection, port: trpcPort }),
-  handlers: [TrpcHelloHandler],
-})
-@UseRpc({
-  namespace: "greeter.soap",
-  server: soapServer({ connection: soapConnection, path: "/soap", wsdl, port: soapPort }),
+@UseTrpc({ connection: trpcConnection, port: trpcPort, handlers: [TrpcHelloHandler] })
+@UseSoap({
+  connection: soapConnection,
+  path: "/soap",
+  wsdl,
+  port: soapPort,
   handlers: [SoapHelloHandler],
 })
 @UseMessaging({

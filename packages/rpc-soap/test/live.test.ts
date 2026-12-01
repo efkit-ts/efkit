@@ -46,8 +46,7 @@ describe("live SOAP", () => {
     }
     @Module()
     @UseRpc({
-      namespace: "greeter",
-      server: soapServer({ connection: server, path: "/soap", wsdl, port: 0 }),
+      adapter: soapServer({ connection: server, path: "/soap", wsdl, port: 0 }),
       handlers: [Hello],
     })
     class Root {}

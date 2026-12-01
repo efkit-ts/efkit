@@ -1,10 +1,4 @@
-import type {
-  EventContext,
-  EventHandler,
-  ErrorHandlerOptions,
-  EventLifecycle,
-  HandlerClass,
-} from "@effex/events";
+import type { EventContext, EventHandler } from "@effex/events";
 import type { Metadata } from "@grpc/grpc-js";
 import type { GrpcMessage, GrpcMessageData } from "./message.js";
 
@@ -37,11 +31,6 @@ export interface GrpcEventHandler<
   Request extends GrpcMessage,
   Response extends GrpcMessage,
 > extends EventHandler<GrpcEventContext<Request>, GrpcMessageData<Response>> {}
-
-export interface UseGrpcOptions extends ErrorHandlerOptions {
-  readonly handlers: readonly HandlerClass[];
-  readonly lifecycle?: EventLifecycle;
-}
 
 export interface GrpcProtoFile {
   readonly name: string;

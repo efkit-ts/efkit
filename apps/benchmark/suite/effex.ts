@@ -11,7 +11,8 @@ import { Post, HttpRequestLifecycle as RouteLifecycle, UseHttp } from "@effex/ht
 import { layer as uws } from "@effex/http-uws";
 import { UseMessaging } from "@effex/messaging";
 import { JsonCodec, On, UseWS } from "@effex/messaging-ws";
-import { GrpcLifecycle, GrpcServer, Unary as OnRpc, UseGrpc, defineMessage } from "@effex/rpc-grpc";
+import { RpcLifecycle, UseRpc } from "@effex/rpc";
+import { Unary as OnRpc, defineMessage, grpcServer } from "@effex/rpc-grpc";
 import { Response, Payload as RpcPayload } from "@effex/schema/grpc";
 import { Payload } from "@effex/schema/http";
 import { ServerCredentials } from "@grpc/grpc-js";
@@ -46,7 +47,7 @@ function middleware(cell: Cell, work: Work) {
       cell.transport === "HTTP"
         ? RouteLifecycle
         : cell.transport === "gRPC"
-          ? GrpcLifecycle
+          ? RpcLifecycle
           : MessageLifecycle;
 
     @Middleware()
@@ -130,7 +131,7 @@ function ws(work: Work, direct: HandlerClass[]) {
   return UseWS({ server: { url: workload.path }, codec: wsCodec, handlers: [FrameHandler] });
 }
 
-function grpc(work: Work) {
+function grpc(work: Work, server: ReturnType<typeof grpcServer>) {
   @OnRpc({ service: "benchmark.Dispatch", rpc: "Invoke" })
   @RpcPayload(input)
   @Response(output)
@@ -140,7 +141,7 @@ function grpc(work: Work) {
       return work.contextAudit.active ? verifyOperation(work, context, response) : response;
     }
   }
-  return UseGrpc({ handlers: [Invoke] });
+  return UseRpc({ adapter: server, handlers: [Invoke] });
 }
 
 function messaging(
@@ -238,6 +239,10 @@ export async function startEffex(
 ): Promise<Application & { readonly invoke: (data: string | Uint8Array) => Promise<unknown> }> {
   let dispatch: ((record: MessagingRecord) => Effect.Effect<void, unknown>) | undefined;
   const directHandlers: HandlerClass[] = [];
+  const server = grpcServer({
+    address: `${workload.host}:${rpcPort}`,
+    credentials: ServerCredentials.createInsecure(),
+  });
   const adapter: MessagingAdapter = {
     consume: (receive) =>
       Effect.sync(() => {
@@ -258,7 +263,7 @@ export async function startEffex(
         UseWS({ server: { url: workload.path }, codec: wsCodec, handlers })(Root);
         break;
       case "gRPC":
-        UseGrpc({ handlers })(Root);
+        UseRpc({ adapter: server, handlers })(Root);
         break;
       case "Messaging":
         for (const apply of messaging(work, adapter, handlers, directHandlers)) {
@@ -275,7 +280,7 @@ export async function startEffex(
         ws(work, directHandlers)(Root);
         break;
       case "gRPC":
-        grpc(work)(Root);
+        grpc(work, server)(Root);
         break;
       case "Messaging":
         for (const apply of messaging(work, adapter, undefined, directHandlers)) {
@@ -290,14 +295,7 @@ export async function startEffex(
   }
 
   const network = cell.transport === "HTTP" || cell.transport === "WebSocket";
-  const platform = network
-    ? uws({ host: workload.host, port: 0 })
-    : cell.transport === "gRPC"
-      ? GrpcServer.layer({
-          address: `${workload.host}:${rpcPort}`,
-          credentials: ServerCredentials.createInsecure(),
-        })
-      : Layer.empty;
+  const platform = network ? uws({ host: workload.host, port: 0 }) : Layer.empty;
   const scope = Scope.makeUnsafe();
   const close = () => Effect.runPromise(Scope.close(scope, Exit.void));
   const start = Effect.gen(function* () {

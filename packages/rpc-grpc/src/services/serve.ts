@@ -1,13 +1,11 @@
 import type { EventBus } from "@effex/events";
 import type { handleUnaryCall, MethodDefinition, ServerCredentials } from "@grpc/grpc-js";
 import type { Buffer } from "node:buffer";
-import { ApplicationReadiness } from "@effex/core/extension";
 import { Server } from "@grpc/grpc-js";
 import { Effect } from "effect";
 import type { GrpcPlan } from "../types/plan.js";
 import { dispatchRpc } from "../events/dispatch.js";
 import { encodeResponse } from "../protobuf/encode-response.js";
-import { GrpcServer } from "./grpc-server.js";
 import { unaryCall } from "./unary-call.js";
 
 function bind(server: Server, address: string, credentials: ServerCredentials) {
@@ -28,12 +26,12 @@ const bytes = (value: Buffer): Buffer => value;
 
 export const serve = Effect.fnUntraced(function* (
   bus: EventBus,
+  ready: Effect.Effect<void, unknown>,
   plan: GrpcPlan,
+  { address, credentials }: { readonly address: string; readonly credentials: ServerCredentials },
   supplied?: Server,
 ) {
   const environment = yield* Effect.context();
-  const { address, credentials } = yield* GrpcServer;
-  const readiness = yield* ApplicationReadiness;
   const server = yield* Effect.acquireRelease(
     Effect.sync(() => supplied ?? new Server()),
     (native) => Effect.orDie(shutdown(native)),
@@ -53,18 +51,14 @@ export const serve = Effect.fnUntraced(function* (
         responseDeserialize: bytes,
         responseSerialize: bytes,
       };
-      handlers[method] = unaryCall(
-        environment,
-        readiness.ready,
-        rpc.method,
-        (request, requestBytes) =>
-          Effect.flatMap(dispatch(request, requestBytes), (result) =>
-            encodeResponse(rpc.output, result).pipe(
-              Effect.catchCause((cause) =>
-                bus.reportError(cause, { source: "grpc", module: rpc.owner, step: "grpc.encode" }),
-              ),
+      handlers[method] = unaryCall(environment, ready, rpc.method, (request, requestBytes) =>
+        Effect.flatMap(dispatch(request, requestBytes), (result) =>
+          encodeResponse(rpc.output, result).pipe(
+            Effect.catchCause((cause) =>
+              bus.reportError(cause, { source: "grpc", module: rpc.owner, step: "grpc.encode" }),
             ),
           ),
+        ),
       );
     }
     server.addService(definition, handlers);

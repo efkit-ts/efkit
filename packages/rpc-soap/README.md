@@ -2,7 +2,9 @@
 
 See [the runnable protocol example](../../apps/example-protocols/README.md).
 
-`soapServer({ connection, path, wsdl, port? })` serves the declared WSDL with the
+`soapServer({ connection, path, wsdl, port? }, token?)` returns an adapter definition (a `SoapAdapter`
+plus its WSDL). Use it as `UseRpc({ adapter: soapServer(...), handlers })`, or the shorthand
+`UseSoap({ connection, path, wsdl, port?, handlers })`. It serves the declared WSDL with the
 node-soap protocol implementation, including document/literal envelopes,
 SOAPAction routing and SOAP faults. `connection` is a Node HTTP Server instance
 or an owner-visible DI token.

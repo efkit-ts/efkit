@@ -1,32 +1,53 @@
-import type { ModuleClass, ModuleGraph, Token } from "@effex/core/contracts";
-import type { ErrorHandlerOptions, EventBus, HandlerClass } from "@effex/events";
-import type { EventLifecycle } from "@effex/events";
-import type { Effect } from "effect";
+import type { MetadataReader, ModuleClass } from "@effex/core/contracts";
+import type { Adapter, AdapterDefinition } from "@effex/core/extension";
+import type { ErrorHandlerOptions, EventBus, HandlerClass, MiddlewareEntry } from "@effex/events";
+import type { Effect, Scope } from "effect";
 
-export interface RpcServerPlan {
-  readonly schema: Readonly<Record<string, unknown>>;
-  readonly inject?: readonly Token[];
-  readonly start: (
-    bus: EventBus,
-    ...dependencies: never[]
-  ) => Effect.Effect<Effect.Effect<void, unknown>, unknown, unknown>;
-}
-
-export interface RpcServerDefinition {
-  readonly decorate?: (
-    registration: Pick<RpcRegistration, "handlers" | "lifecycle">,
-  ) => (target: ModuleClass) => void;
-  readonly compile: (graph: ModuleGraph, registration: RpcRegistration) => RpcServerPlan;
-}
-
-export interface UseRpcOptions extends ErrorHandlerOptions {
-  readonly namespace: string;
-  readonly server: RpcServerDefinition;
-  readonly handlers: readonly HandlerClass[];
-  readonly lifecycle?: EventLifecycle;
-}
-
-export interface RpcRegistration extends UseRpcOptions {
+/** The handlers one module registered, with the module that owns them. */
+export interface RpcRegistration {
   readonly owner: ModuleClass;
-  readonly lifecycle: EventLifecycle;
+  readonly handlers: readonly HandlerClass[];
 }
+
+/** What an adapter needs to serve. Handlers are dispatched through `bus`; `ready` gates the first call. */
+export interface RpcServeContext {
+  readonly bus: EventBus;
+  /** Reads the handlers' declarations (`@Unary`, `@TrpcProcedure`, ...). */
+  readonly metadata: MetadataReader;
+  /** Every module that selected this adapter, so one adapter can serve them on one listener. */
+  readonly registrations: readonly RpcRegistration[];
+  readonly ready: Effect.Effect<void, unknown>;
+}
+
+/** A protocol's server: it opens a listener, routes calls to handlers, and closes with its scope. */
+export interface RpcAdapter {
+  /** Returns the effect that runs until the listener fails. */
+  serve(
+    context: RpcServeContext,
+  ): Effect.Effect<Effect.Effect<void, unknown>, unknown, Scope.Scope>;
+}
+
+/** A document derived from declarations alone: `{ protocol, ... }`, such as protobuf files or WSDL. */
+export type RpcSchema = Readonly<Record<string, unknown>> & { readonly protocol: string };
+
+/** An adapter and how it is provided: what `grpcServer()`, `trpcServer()` and `soapServer()` return. */
+export interface RpcAdapterDefinition<
+  A extends RpcAdapter = RpcAdapter,
+> extends AdapterDefinition<A> {
+  /** Describes what the registrations declare without opening a listener. */
+  readonly describe?: (
+    registrations: readonly RpcRegistration[],
+    metadata: MetadataReader,
+  ) => RpcSchema;
+}
+
+export interface RpcModuleOptions extends Adapter<RpcAdapter>, ErrorHandlerOptions {
+  readonly handlers: readonly HandlerClass[];
+}
+
+/** `UseRpc` options: an adapter token the module provides, or the definition a protocol returns. */
+export type UseRpcOptions = Omit<RpcModuleOptions, "adapter"> & {
+  readonly adapter: RpcModuleOptions["adapter"] | RpcAdapterDefinition;
+  /** Hooks to `RpcLifecycle` stages for these handlers. */
+  readonly middleware?: readonly MiddlewareEntry[];
+};

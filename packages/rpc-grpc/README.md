@@ -13,6 +13,7 @@ import type { GrpcEventContext, GrpcEventHandler, GrpcMethod } from "@effex/rpc-
 import { Module } from "@effex/core";
 import { Unary, UseGrpc, defineMessage } from "@effex/rpc-grpc";
 import { Payload, Response } from "@effex/schema/grpc";
+import { ServerCredentials } from "@grpc/grpc-js";
 
 const SayHello = {
   service: "greeter.v1.Greeter",
@@ -40,49 +41,45 @@ class SayHelloHandler implements GrpcEventHandler<typeof HelloRequest, typeof He
 }
 
 @Module()
-@UseGrpc({ handlers: [SayHelloHandler] })
+@UseGrpc({
+  address: "127.0.0.1:50051",
+  credentials: ServerCredentials.createInsecure(),
+  handlers: [SayHelloHandler],
+})
 export class AppModule {}
 ```
 
-The long form is `UseRpc({ namespace: "greeter", server: grpcServer(), handlers })`
-from `@effex/rpc` and this package. Each namespace accepts exactly one server
-registration. `UseGrpc` collects its module-owned handler groups into one
-`grpc` namespace registration through `GrpcModule`, preserving the shared
-listener when several feature modules use the shorthand.
-`UseGrpc({ handlers, lifecycle })` overrides the lifecycle for that feature's
-handlers without changing sibling modules or opening another listener.
-The default is `RpcLifecycle` from `@effex/rpc`; `GrpcLifecycle`,
-`GrpcMethodLifecycle` and `GrpcRequestLifecycle` remain aliases of that same
-object. Custom lifecycles must retain `validate` before the handler so the
-adapter can decode its payload after guards. Its decoder is automatically
-rebound; custom middleware should use `OnStage` with the selected lifecycle.
-`grpcServer({ address, credentials, connection })` can receive a
-native `grpc.Server` or a visible DI token for it. Supplying a server transfers
-its listener lifetime to this registration; Effex shuts it down once, including
-rollback. Do not also dispose it in a provider. A `grpc.Client` is a distinct
-outbound channel and is not accepted here. Omitting options retains the host
-`GrpcServer.layer` configuration used by `UseGrpc`.
+`UseGrpc` is the shorthand for `UseRpc({ adapter: grpcServer({ address, credentials }), handlers })`
+from `@effex/rpc`. `grpcServer(options, token?)` returns an adapter definition: a `GrpcAdapter`
+provided under `token` (or a generated one), plus the function that describes its `.proto` files
+without opening a listener. `UseRpc` registers the definition's provider on the declaring module.
+There is no host layer: the adapter owns the listener, which opens when the application starts
+and closes with it (and is skipped with `createApplication(Root, { cli: true })`).
+`grpcServer({ connection })` can receive a native `grpc.Server` or a visible DI token for it.
+Supplying a server transfers its listener lifetime to the adapter; Effex shuts it down once,
+including rollback. Do not also dispose it in a provider. A `grpc.Client` is a distinct outbound
+channel and is not accepted here (see [`@effex/client-grpc`](../client-grpc/README.md)).
 
-Provide the address and credentials explicitly at the entrypoint:
+**One listener, several modules.** Modules that select the same adapter token are served by one
+adapter on one listener, and each handler keeps its owner. Provide the adapter in a module they all
+import, then select its token:
 
 ```ts
-import { createApplication } from "@effex/app";
-import { GrpcServer } from "@effex/rpc-grpc";
-import { ServerCredentials } from "@grpc/grpc-js";
-import { Effect } from "effect";
-import { AppModule } from "./app.module.js";
+const server = grpcServer({ address, credentials });
 
-await Effect.runPromise(
-  createApplication(AppModule).pipe(
-    Effect.provide(
-      GrpcServer.layer({
-        address: "127.0.0.1:50051",
-        credentials: ServerCredentials.createInsecure(),
-      }),
-    ),
-  ),
-);
+@Module()
+@UseRpc({ adapter: server, handlers: [] }) // provides the adapter, no handlers of its own
+class Listener {}
+
+@Module()
+@UseModule(Listener)
+@UseRpc({ adapter: server.token, handlers: [OrdersHandler] })
+class Orders {}
 ```
+
+The lifecycle is `RpcLifecycle` from `@effex/rpc` and is not configurable. Hook its stages with
+middleware, as everywhere else: `UseGrpc({ ..., middleware: [Audit] })`, or the `EventModule`
+`middleware` option for a module or the whole app, with `@OnStage(RpcLifecycle, "guard")`.
 
 `service` can include a protobuf package; `rpc` is the case-sensitive wire
 name. `unary` defaults to `true`; streaming is not supported. The decorators
@@ -90,7 +87,7 @@ check an explicitly typed handler's request context and response type in
 TypeScript, so VS Code displays mismatches without generating client code.
 Incomplete declarations and duplicate RPC paths fail during module composition.
 
-`GrpcLifecycle` runs `guard`, `validate`, the handler, then `result`.
+`RpcLifecycle` runs `guard`, `validate`, the handler, then `result`.
 Effex decodes the wire request in `validate` and populates
 `context.payload` with `{ metadata, data }`. `metadata` is gRPC call
 metadata, not a protobuf field or Effex's `context.metadata`. Handling may be
@@ -100,11 +97,11 @@ guide](../../docs/request-lifecycles.md) for middleware scoping.
 ## Export the contract
 
 ```ts
-import { GrpcModule } from "@effex/rpc-grpc";
+import { getProtoFiles } from "@effex/rpc-grpc";
 import { writeFile } from "node:fs/promises";
 import { AppModule } from "./app.module.js";
 
-for (const { name, content } of GrpcModule.getProtoFiles(AppModule)) {
+for (const { name, content } of getProtoFiles(AppModule)) {
   await writeFile(name, content);
 }
 ```

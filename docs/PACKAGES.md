@@ -196,9 +196,9 @@ Tests: `packages/messaging-ws/test`.
 
 ## @effex/rpc-grpc
 
-The inbound protocol package is named `@effex/rpc-grpc`, not an outbound client.
-`UseGrpc` delegates to `UseRpc` and `grpcServer`; its protobuf API names and
-`@effex/schema/grpc` remain unchanged.
+The inbound protocol package is named `@effex/rpc-grpc`, not an outbound client (`@effex/client-grpc`).
+`grpcServer()` returns an `RpcAdapterDefinition` for `UseRpc`; `UseGrpc` is the shorthand. Its protobuf
+API names and `@effex/schema/grpc` are unchanged.
 
 Purpose: code-first unary gRPC handlers and protobuf export.
 
@@ -206,13 +206,12 @@ Entrypoint: `.`.
 
 Key files:
 
-- `packages/rpc-grpc/src/grpc.module.ts` registers gRPC handlers.
-- `packages/rpc-grpc/src/decorators/unary.ts` and `packages/rpc-grpc/src/decorators/use-grpc.ts` declare methods.
-- `packages/rpc-grpc/src/events/method-lifecycle.ts` declares `GrpcLifecycle`.
-- `packages/rpc-grpc/src/services/grpc-server.ts`, `packages/rpc-grpc/src/services/serve.ts`, and `packages/rpc-grpc/src/services/unary-call.ts` own the server.
+- `packages/rpc-grpc/src/decorators/unary.ts` and `packages/rpc-grpc/src/decorators/use-grpc.ts` declare methods and the shorthand.
+- `packages/rpc-grpc/src/services/grpc-server.ts` builds the adapter definition and `packages/rpc-grpc/src/services/grpc-adapter.ts` is the adapter.
+- `packages/rpc-grpc/src/services/serve.ts` and `packages/rpc-grpc/src/services/unary-call.ts` own the listener.
 - `packages/rpc-grpc/src/protobuf/compile-plan.ts`, `packages/rpc-grpc/src/protobuf/emit-proto.ts`, and `packages/rpc-grpc/src/protobuf/define-message.ts` export protobuf.
 
-Main exports: `GrpcModule`, `GrpcServer`, `Unary`, `GrpcMiddlewareId`, `GrpcPayloadMiddleware`, `grpcDeclarations`, `UseGrpc`, `GrpcLifecycle` (`GrpcMethodLifecycle`, `GrpcRequestLifecycle`), `defineMessage`, and the gRPC types.
+Main exports: `GrpcAdapter`, `grpcServer`, `UseGrpc`, `getProtoFiles`, `Unary`, `GrpcMiddlewareId`, `GrpcPayloadMiddleware`, `grpcDeclarations`, `defineMessage`, and the gRPC types.
 
 Tests: `packages/rpc-grpc/test`.
 

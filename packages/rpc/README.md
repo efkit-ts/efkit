@@ -1,46 +1,52 @@
 # @effex/rpc
 
-`UseRpc({ namespace, server, handlers, lifecycle?, errorHandlers?, defaultErrorHandler? })`
-registers an RPC-specific server definition. Namespace duplicates fail composition
-before any resource opens. RPC owns registration and scoped startup; protocol
-packages own their declarations, schemas and serving.
-
-`RpcLifecycle` belongs to this package and defaults to
-`guard → validate → handle → result`. Protocol definitions do not choose the
-lifecycle. Each registration can supply its own stage order:
+`UseRpc({ adapter, handlers, middleware?, errorHandlers?, defaultErrorHandler? })` serves handlers
+over a protocol, the way `UseMessaging` consumes a transport. The protocol is an `RpcAdapter`: an
+object with `serve(context)` that opens a listener, routes calls to the handlers through the event
+bus, and closes with its scope.
 
 ```ts
-import { Module } from "@effex/core";
-import { RpcLifecycle, UseRpc } from "@effex/rpc";
-
-const lifecycle = {
-  before: ["guard", "auth", "validate"],
-  after: RpcLifecycle.after,
-} as const;
-
 @Module()
-@UseRpc({ namespace: "greeter", server, handlers: [Hello], lifecycle })
+@UseRpc({ adapter: grpcServer({ address, credentials }), handlers: [SayHelloHandler] })
 class GreeterModule {}
 ```
 
-Declare custom middleware with `OnStage(lifecycle, "auth")` and attach it to a
-handler with `UseMiddleware`, or declare it for the module in the `middleware`
-option of `EventModule`. Lifecycle matching keeps object identity; another module's
-override does not change this registration. gRPC keeps its built-in payload
-decoder bound to the selected lifecycle and requires `validate` before the
-handler. SOAP and tRPC retain their protocol-boundary schema validation.
+`adapter` is a token the module provides, or the definition a protocol returns, whose provider
+`UseRpc` registers on the module. The protocols are
+[`@effex/rpc-grpc`](../rpc-grpc/README.md) (`grpcServer`),
+[`@effex/rpc-trpc`](../rpc-trpc/README.md) (`trpcServer`) and
+[`@effex/rpc-soap`](../rpc-soap/README.md) (`soapServer`). Each also has a shorthand that takes the
+server options and the handlers together: `UseGrpc`, `UseTrpc`, `UseSoap`.
 
-Adapters include [`@effex/rpc-grpc`](../rpc-grpc/README.md),
-[`@effex/rpc-trpc`](../rpc-trpc/README.md) and
-[`@effex/rpc-soap`](../rpc-soap/README.md).
+`RpcLifecycle` is fixed: `guard → validate → handle → result`. Hook its stages with middleware,
+the same concept as in HTTP, messaging and clients: a `@Middleware()` class with
+`@OnStage(RpcLifecycle, "guard")` methods, passed as `middleware` or declared for a module or the
+whole app in `EventModule` options. Handlers use the existing EventBus lifecycle and support plain
+values, Promises and Effects; owner-scoped DI, error handling and drain are shared with the other
+capabilities. Each handler must be a registered handler of the module that lists it.
 
-`RpcModule.getSchemas(AppModule)` returns declaration-derived documents without
-starting listeners or mounting documentation UI. gRPC returns `protoFiles`, tRPC
-returns an OpenAPI description, and SOAP returns the declared WSDL.
-Inspection resolves dependency-free configuration factories synchronously; it
-does not acquire providers. A factory needing DI must instead capture explicit
-values in a zero-dependency factory when used for inspection.
+**One listener, several modules.** Modules that select the same adapter token are served by one
+adapter on one listener, and each handler keeps its owner. Provide the adapter in a module they all
+import (`UseRpc({ adapter: definition, handlers: [] })` does that), then select `definition.token`.
 
-Handlers use the existing EventBus lifecycle and support ordinary values,
-Promises and Effects. Owner-scoped DI, middleware, error handling and drain are
-shared with other event capabilities. No universal transport interface lives in core.
+`RpcModule.getSchemas(AppModule)` returns the documents the declarations describe, without
+starting a listener or mounting a UI: gRPC returns `protoFiles`, tRPC an OpenAPI description, and
+SOAP the declared WSDL. Inspection resolves dependency-free configuration factories synchronously;
+it does not acquire providers.
+
+## Writing an adapter
+
+```ts
+class MyAdapter implements RpcAdapter {
+  serve({ bus, metadata, registrations, ready }: RpcServeContext) {
+    // registrations: [{ owner, handlers }]; read declarations from `metadata`, dispatch on `bus`.
+    // Return an Effect, scoped to the listener, whose value runs until the listener fails.
+  }
+}
+```
+
+`@effex/rpc` also exports what the schema-based protocols share: `schemaCall` (decode with an
+Effect schema, dispatch, encode, report failures to the owner), `HostCalls` (run host callbacks
+outside the lifecycle fiber and abort them on close) and `listenHttp` (listen on a loopback port and
+close with the scope). Return an `RpcAdapterDefinition` (`{ token, provider, describe? }`) from a
+factory, like `grpcServer`.

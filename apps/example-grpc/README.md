@@ -35,7 +35,7 @@ The example listens only on loopback and uses plaintext credentials for local
 development. Stop it with Ctrl+C.
 Set `GRPC_PORT` to change the default port 50051.
 
-The feature uses `UseRpc({ namespace: "greeter", server: grpcServer(), handlers })`
-from `@effex/rpc` and `@effex/rpc-grpc`. `UseGrpc({ handlers })` remains the equivalent
-shorthand; its live tests use the same protobuf planner and listener. The host
-supplies `GrpcServer.layer`. This is a server resource, not a `grpc.Client` channel.
+The feature uses `UseGrpc({ address, credentials, handlers })`, the shorthand for
+`UseRpc({ adapter: grpcServer({ address, credentials }), handlers })`. The adapter owns the listener, so there is no host
+layer to provide; modules that select the same adapter share one listener. This is a server
+resource, not a `grpc.Client` channel.

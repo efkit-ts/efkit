@@ -260,6 +260,9 @@ importers:
       '@effex/messaging-ws':
         specifier: workspace:*
         version: link:../../packages/messaging-ws
+      '@effex/rpc':
+        specifier: workspace:*
+        version: link:../../packages/rpc
       '@effex/rpc-grpc':
         specifier: workspace:*
         version: link:../../packages/rpc-grpc
@@ -910,6 +913,9 @@ importers:
       '@effex/app':
         specifier: workspace:*
         version: link:../app
+      '@types/node':
+        specifier: 24.10.1
+        version: 24.10.1
 
   packages/rpc-grpc:
     dependencies:

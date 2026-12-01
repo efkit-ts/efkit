@@ -2,12 +2,12 @@ import type { EventContext } from "@effex/events";
 import { createModuleApplication } from "@effex/app";
 import { Module, UseLayer, UseModule, createToken } from "@effex/core";
 import { EventModule, Middleware, OnStage } from "@effex/events";
-import { RpcModule, UseRpc } from "@effex/rpc";
+import { RpcLifecycle, RpcModule, UseRpc } from "@effex/rpc";
 import { createTRPCUntypedClient, httpBatchLink } from "@trpc/client";
 import { Effect, Schema } from "effect";
 import { Server } from "node:http";
 import { describe, expect, it, vi } from "vitest";
-import { TrpcProcedure, trpcServer } from "../src/index.js";
+import { TrpcProcedure, UseTrpc, trpcServer } from "../src/index.js";
 
 describe("live tRPC", () => {
   it("serves official batched queries and mutations, validates schemas and detaches external listeners", async () => {
@@ -15,17 +15,16 @@ describe("live tRPC", () => {
     const connection = createToken<Server>("trpc-http");
     const input = Schema.Struct({ name: Schema.String });
     const output = Schema.Struct({ greeting: Schema.String });
-    const lifecycle = { before: ["inspect"], after: ["audit"] } as const;
     const stages: string[] = [];
     @Middleware()
     class Stages {
-      @OnStage(lifecycle, "inspect")
+      @OnStage(RpcLifecycle, "guard")
       inspect(context: EventContext<unknown, { name: string }>) {
         expect(typeof context.payload?.name).toBe("string");
         stages.push("inspect");
       }
 
-      @OnStage(lifecycle, "audit")
+      @OnStage(RpcLifecycle, "result")
       audit() {
         stages.push("audit");
       }
@@ -44,12 +43,7 @@ describe("live tRPC", () => {
     }
     @Module()
     @UseLayer(connection, server)
-    @UseRpc({
-      namespace: "greeter",
-      server: trpcServer({ connection, port: 0 }),
-      handlers: [Hello, Save],
-      lifecycle,
-    })
+    @UseRpc({ adapter: trpcServer({ connection, port: 0 }), handlers: [Hello, Save] })
     @UseModule(EventModule.configure(() => ({ middleware: [Stages] })))
     class Root {}
     const listen = vi.spyOn(server, "listen");
@@ -92,40 +86,92 @@ describe("live tRPC", () => {
     expect(stages.filter((stage) => stage === "audit")).toHaveLength(3);
   });
 
-  it("rejects duplicate RPC namespaces and missing connections before listening", async () => {
+  it("shares one adapter between modules, and rejects missing connections before listening", async () => {
     const server = new Server();
     const connection = createToken<Server>("missing-http");
     const listen = vi.spyOn(server, "listen");
+    const input = Schema.Struct({ name: Schema.String });
+    @TrpcProcedure({ name: "one", type: "query", input, output: input })
+    class One {
+      handle(context: EventContext<unknown, { name: string }>) {
+        return context.payload;
+      }
+    }
+    @TrpcProcedure({ name: "two", type: "query", input, output: input })
+    class Two {
+      handle(context: EventContext<unknown, { name: string }>) {
+        return context.payload;
+      }
+    }
+    const shared = trpcServer({ connection: server, port: 0 });
     @Module()
-    @UseRpc({
-      namespace: "duplicate",
-      server: trpcServer({ connection: server, port: 0 }),
-      handlers: [],
-    })
-    @UseRpc({
-      namespace: "duplicate",
-      server: trpcServer({ connection: server, port: 0 }),
-      handlers: [],
-    })
-    class Duplicate {}
-    expect(() => RpcModule.getSchemas(Duplicate)).toThrow("registered more than once");
+    @UseRpc({ adapter: shared, handlers: [] })
+    class Listener {}
     @Module()
-    @UseRpc({ namespace: "missing", server: trpcServer({ connection, port: 0 }), handlers: [] })
+    @UseModule(Listener)
+    @UseRpc({ adapter: shared.token, handlers: [One] })
+    class First {}
+    @Module()
+    @UseModule(Listener)
+    @UseRpc({ adapter: shared.token, handlers: [Two] })
+    class Second {}
+    @Module()
+    @UseModule(First)
+    @UseModule(Second)
+    class Root {}
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          yield* createModuleApplication(Root);
+          expect(listen).toHaveBeenCalledOnce();
+        }),
+      ),
+    );
+    @Module()
+    @UseRpc({ adapter: trpcServer({ connection, port: 0 }), handlers: [] })
     class Missing {}
     await expect(
       Effect.runPromise(Effect.scoped(createModuleApplication(Missing))),
     ).rejects.toThrow("Missing provider");
-    expect(listen).not.toHaveBeenCalled();
+    expect(listen).toHaveBeenCalledOnce();
     // @ts-expect-error HTTP connections cannot be arbitrary objects.
     expect(() => trpcServer({ connection: {} })).toThrow(TypeError);
-    expect(() =>
-      UseRpc({
-        namespace: "invalid",
-        server: trpcServer({ connection: server }),
-        handlers: [],
-        // @ts-expect-error RPC lifecycle arrays are mandatory.
-        lifecycle: { before: [] },
-      }),
-    ).toThrow("RPC lifecycle must declare");
+    // @ts-expect-error An adapter is required.
+    expect(() => UseRpc({ handlers: [] })).toThrow("requires an adapter");
+  });
+
+  it("UseTrpc is UseRpc with the server options inline", async () => {
+    const server = new Server();
+    const input = Schema.Struct({ name: Schema.String });
+    @TrpcProcedure({ name: "echo", type: "query", input, output: input })
+    class Echo {
+      handle(context: EventContext<unknown, { name: string }>) {
+        return context.payload;
+      }
+    }
+    @Module()
+    @UseTrpc({ connection: server, port: 0, handlers: [Echo] })
+    class Root {}
+    expect(RpcModule.getSchemas(Root)[0]).toMatchObject({
+      protocol: "trpc",
+      paths: { "/echo": {} },
+    });
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          yield* createModuleApplication(Root);
+          const address = server.address();
+          if (!address || typeof address === "string") {
+            throw new Error("Expected TCP address");
+          }
+          const client = createTRPCUntypedClient({
+            links: [httpBatchLink({ url: `http://127.0.0.1:${address.port}` })],
+          });
+          expect(yield* Effect.promise(() => client.query("echo", { name: "Ada" }))).toEqual({
+            name: "Ada",
+          });
+        }),
+      ),
+    );
   });
 });

@@ -1,34 +1,16 @@
 import { createModuleApplication } from "@effex/app";
-import { Module, UseLayer, UseModule, createToken } from "@effex/core";
-import { EventModule, Middleware, OnStage } from "@effex/events";
-import { UseRpc, RpcModule } from "@effex/rpc";
+import { Module, UseLayer, createToken } from "@effex/core";
+import { Middleware, OnStage } from "@effex/events";
+import { RpcLifecycle, RpcModule, UseRpc } from "@effex/rpc";
 import { Payload, Response } from "@effex/schema/grpc";
 import { Client, Server, ServerCredentials, credentials } from "@grpc/grpc-js";
 import { Effect } from "effect";
 import { parse } from "protobufjs";
 import { describe, expect, it, vi } from "vitest";
 import type { GrpcEventContext } from "../src/index.js";
-import { GrpcModule, Unary, UseGrpc, defineMessage, grpcServer } from "../src/index.js";
+import { Unary, defineMessage, getProtoFiles, grpcServer } from "../src/index.js";
 
 describe("role-specific gRPC definition", () => {
-  it("rejects lifecycles that remove required payload validation", () => {
-    class Handler {
-      handle() {}
-    }
-    const lifecycle = { before: ["guard"], after: [] };
-    expect(() => UseGrpc({ handlers: [Handler], lifecycle })).toThrow(
-      "gRPC lifecycle must include validate before the handler",
-    );
-    expect(() =>
-      UseRpc({
-        namespace: "invalid",
-        server: grpcServer(),
-        handlers: [Handler],
-        lifecycle,
-      }),
-    ).toThrow("gRPC lifecycle must include validate before the handler");
-  });
-
   it.each([false, true])(
     "serves through an explicitly supplied server (token: %s), without acquiring during schema generation",
     async (token) => {
@@ -53,11 +35,10 @@ describe("role-specific gRPC definition", () => {
         name: "Output",
         fields: { greeting: { type: "string", number: 1 } },
       });
-      const lifecycle = { before: ["guard", "validate"], after: ["audit"] } as const;
       const audited: unknown[] = [];
       @Middleware()
       class Audit {
-        @OnStage(lifecycle, "audit")
+        @OnStage(RpcLifecycle, "result")
         audit(context: GrpcEventContext<typeof Input>) {
           audited.push(context.result);
         }
@@ -73,18 +54,16 @@ describe("role-specific gRPC definition", () => {
       @Module()
       @UseLayer(connection, native)
       @UseRpc({
-        namespace: "hello",
-        server: grpcServer({
+        adapter: grpcServer({
           connection: token ? connection : native,
           address: "127.0.0.1:0",
           credentials: ServerCredentials.createInsecure(),
         }),
         handlers: [Hello],
-        lifecycle,
+        middleware: [Audit],
       })
-      @UseModule(EventModule.configure(() => ({ middleware: [Audit] })))
       class Root {}
-      const proto = GrpcModule.getProtoFiles(Root);
+      const proto = getProtoFiles(Root);
       expect(RpcModule.getSchemas(Root)[0]).toMatchObject({ protocol: "grpc", protoFiles: proto });
       expect(bindSpy).not.toHaveBeenCalled();
       const schema = parse(proto[0]!.content).root.resolveAll();

@@ -3,24 +3,23 @@ import type { ClientUnaryCall, CallOptions, ServiceError } from "@grpc/grpc-js";
 import { createModuleApplication } from "@effex/app";
 import { Module, UseLayer, UseModule, createToken } from "@effex/core";
 import { EventModule, Middleware, OnStage } from "@effex/events";
-import { RpcModule } from "@effex/rpc";
+import { RpcLifecycle, RpcModule, UseRpc } from "@effex/rpc";
 import {
-  GrpcLifecycle,
-  GrpcModule,
   GrpcMiddlewareId,
-  GrpcServer,
   Unary,
   UseGrpc,
   defineMessage,
+  getProtoFiles,
+  grpcServer,
 } from "@effex/rpc-grpc";
 import { Payload, Response } from "@effex/schema/grpc";
 import { Client, Metadata, ServerCredentials, credentials, status } from "@grpc/grpc-js";
 import { Deferred, Effect } from "effect";
-import { mkdtemp, rmdir } from "node:fs/promises";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parse } from "protobufjs";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 
 const Request = defineMessage({
   name: "SayRequest",
@@ -58,32 +57,27 @@ function invoke(
   return { result, cancel: () => call.cancel() };
 }
 
+const directory = mkdtempSync(join(tmpdir(), "effex-grpc-"));
+const address = `unix:${join(directory, "server.sock")}`;
+afterAll(() => rmSync(directory, { recursive: true, force: true }));
+const server = grpcServer({ address, credentials: ServerCredentials.createInsecure() });
+
 async function serveWithClient(
-  root: Parameters<typeof GrpcModule.getProtoFiles>[0],
+  root: Parameters<typeof getProtoFiles>[0],
   run: (client: Client) => Promise<void>,
 ) {
-  const directory = await mkdtemp(join(tmpdir(), "effex-grpc-"));
-  const address = `unix:${join(directory, "server.sock")}`;
-  try {
-    await Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          yield* createModuleApplication(root);
-          const client = yield* Effect.acquireRelease(
-            Effect.sync(() => new Client(address, credentials.createInsecure())),
-            (native) => Effect.sync(() => native.close()),
-          );
-          yield* Effect.promise(() => run(client));
-        }),
-      ).pipe(
-        Effect.provide(
-          GrpcServer.layer({ address, credentials: ServerCredentials.createInsecure() }),
-        ),
-      ),
-    );
-  } finally {
-    await rmdir(directory);
-  }
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* createModuleApplication(root);
+        const client = yield* Effect.acquireRelease(
+          Effect.sync(() => new Client(address, credentials.createInsecure())),
+          (native) => Effect.sync(() => native.close()),
+        );
+        yield* Effect.promise(() => run(client));
+      }),
+    ),
+  );
 }
 
 describe("@effex/rpc-grpc", () => {
@@ -108,33 +102,32 @@ describe("@effex/rpc-grpc", () => {
         return value;
       },
     })
-    @UseGrpc({ handlers: [Handler] })
+    @UseRpc({ adapter: server, handlers: [Handler] })
     class Root {}
-    const files = GrpcModule.getProtoFiles(Root);
+    const files = getProtoFiles(Root);
     expect(files).toHaveLength(1);
     expect(RpcModule.getSchemas(Root)[0]).toMatchObject({ protocol: "grpc", protoFiles: files });
     expect(acquisitions).toBe(0);
   });
 
-  it("does not acquire a listener or require host settings for an empty shorthand group", async () => {
+  it("does not open a listener for a group without handlers", async () => {
     @Module()
-    @UseGrpc({ handlers: [] })
+    @UseRpc({ adapter: server, handlers: [] })
     class Empty {}
     await Effect.runPromise(Effect.scoped(createModuleApplication(Empty)));
   });
 
-  it("keeps multiple UseGrpc modules on one listener while preserving handler owners", async () => {
-    const lifecycle = { before: ["guard", "auth", "validate"], after: ["result"] } as const;
+  it("keeps modules that select one adapter on one listener while preserving handler owners", async () => {
     const stages: string[] = [];
     @Middleware()
     class CustomStages {
-      @OnStage(lifecycle, "auth")
+      @OnStage(RpcLifecycle, "guard")
       auth(context: GrpcRequestContext) {
         expect(context.payload).toBeUndefined();
         stages.push("auth");
       }
 
-      @OnStage(lifecycle, "result")
+      @OnStage(RpcLifecycle, "result")
       result(context: GrpcRequestContext) {
         expect(context.result).toEqual({ greeting: "first" });
         stages.push("result");
@@ -161,17 +154,21 @@ describe("@effex/rpc-grpc", () => {
       }
     }
     @Module()
-    @UseGrpc({ handlers: [First], lifecycle })
-    @UseModule(EventModule.configure(() => ({ middleware: [CustomStages] })))
+    @UseRpc({ adapter: server, handlers: [] })
+    class Listener {}
+    @Module()
+    @UseModule(Listener)
+    @UseRpc({ adapter: server.token, handlers: [First], middleware: [CustomStages] })
     class FirstModule {}
     @Module()
-    @UseGrpc({ handlers: [Second] })
+    @UseModule(Listener)
+    @UseRpc({ adapter: server.token, handlers: [Second] })
     class SecondModule {}
     @Module()
     @UseModule(FirstModule)
     @UseModule(SecondModule)
     class Root {}
-    const schema = parse(GrpcModule.getProtoFiles(Root)[0]!.content).root.resolveAll();
+    const schema = parse(getProtoFiles(Root)[0]!.content).root.resolveAll();
     const method = schema.lookupService(Say.service).methods.Say!;
     const request = Buffer.from(method.resolvedRequestType!.encode({ userName: "Ada" }).finish());
     await serveWithClient(Root, async (client) => {
@@ -196,13 +193,13 @@ describe("@effex/rpc-grpc", () => {
     const stages: string[] = [];
     @Middleware()
     class RootStages {
-      @OnStage(GrpcLifecycle, "guard")
+      @OnStage(RpcLifecycle, "guard")
       guard(context: GrpcRequestContext) {
         expect(context.request.metadata.get("prefix")).toEqual(["Hi"]);
         stages.push("global guard");
       }
 
-      @OnStage(GrpcLifecycle, "result")
+      @OnStage(RpcLifecycle, "result")
       result(context: GrpcRequestContext) {
         stages.push("global result");
         if (context.request.metadata.get("invalid-response").length) {
@@ -213,13 +210,13 @@ describe("@effex/rpc-grpc", () => {
 
     @Middleware()
     class FeatureStages {
-      @OnStage(GrpcLifecycle, "guard")
+      @OnStage(RpcLifecycle, "guard")
       guard(context: GrpcRequestContext) {
         expect(context.payload).toBeUndefined();
         stages.push("guard");
       }
 
-      @OnStage(GrpcLifecycle, "result")
+      @OnStage(RpcLifecycle, "result")
       result(context: GrpcEventContext<typeof Request>) {
         stages.push("result");
         context.result = { greeting: `${(context.result as { greeting: string }).greeting}!` };
@@ -249,7 +246,7 @@ describe("@effex/rpc-grpc", () => {
     );
 
     @Module()
-    @UseGrpc({ handlers: [Greeter] })
+    @UseRpc({ adapter: server, handlers: [Greeter] })
     @UseModule(EventModule.configure(() => ({ middleware: [FeatureStages] })))
     class Feature {}
 
@@ -260,7 +257,7 @@ describe("@effex/rpc-grpc", () => {
     )
     class Root {}
 
-    const files = GrpcModule.getProtoFiles(Root);
+    const files = getProtoFiles(Root);
     expect(files.map(({ name }) => name)).toEqual(["demo.v1.proto"]);
     expect(files[0]!.content).toContain("// Say hello.");
     const schema = parse(files[0]!.content).root;
@@ -298,6 +295,25 @@ describe("@effex/rpc-grpc", () => {
     });
   });
 
+  it("UseGrpc is UseRpc with the server options inline", async () => {
+    @Unary(Say)
+    @Payload(Request)
+    @Response(Reply)
+    class Greeter {
+      handle() {
+        return { greeting: "short" };
+      }
+    }
+    @Module()
+    @UseGrpc({ address, credentials: ServerCredentials.createInsecure(), handlers: [Greeter] })
+    class Root {}
+    expect(getProtoFiles(Root)).toHaveLength(1);
+    await serveWithClient(Root, async (client) => {
+      const reply = await invoke(client, Buffer.alloc(0)).result;
+      expect(reply.toString()).toContain("short");
+    });
+  });
+
   it("interrupts a cancelled RPC and releases its method scope", async () => {
     const entered = Deferred.makeUnsafe<void>();
     const released = Deferred.makeUnsafe<void>();
@@ -312,7 +328,7 @@ describe("@effex/rpc-grpc", () => {
       }
     }
     @Module()
-    @UseGrpc({ handlers: [Greeter] })
+    @UseRpc({ adapter: server, handlers: [Greeter] })
     class Root {}
     await serveWithClient(Root, async (client) => {
       const { result, cancel } = invoke(client, Buffer.alloc(0));
@@ -331,9 +347,9 @@ describe("@effex/rpc-grpc", () => {
       handle() {}
     }
     @Module()
-    @UseGrpc({ handlers: [MissingResponse] })
+    @UseRpc({ adapter: server, handlers: [MissingResponse] })
     class Incomplete {}
-    expect(() => GrpcModule.getProtoFiles(Incomplete)).toThrow("@Unary, @Payload and @Response");
+    expect(() => getProtoFiles(Incomplete)).toThrow("@Unary, @Payload and @Response");
 
     @Unary(Say)
     @Payload(Request)
@@ -352,9 +368,9 @@ describe("@effex/rpc-grpc", () => {
       }
     }
     @Module()
-    @UseGrpc({ handlers: [First, Second] })
+    @UseRpc({ adapter: server, handlers: [First, Second] })
     class Duplicate {}
-    expect(() => GrpcModule.getProtoFiles(Duplicate)).toThrow(`Multiple gRPC handlers for ${path}`);
+    expect(() => getProtoFiles(Duplicate)).toThrow(`Multiple gRPC handlers for ${path}`);
   });
 
   it("rejects streaming declarations and duplicate field numbers", () => {
