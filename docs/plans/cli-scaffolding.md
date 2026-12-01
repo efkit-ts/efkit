@@ -5,6 +5,9 @@ implementer with no prior context: decisions are made, facts are stated with the
 lists the files to touch, the commands to run and what must pass. Do not redesign; follow the steps. If a
 step contradicts the repository, stop and report the difference instead of improvising.
 
+Nothing is published: every check is a local test (`--effex-source` pointing at this repository, and a locally
+packed tarball in Phase 9).
+
 Read first: `AGENTS.md`, `packages/AGENTS.md`, `apps/AGENTS.md`. Work one phase at a time, run the phase's
 checks, commit, then start the next. Schema generation is a separate plan
 ([schema generation plan](./schema-generation.md)); the two are independent.
@@ -40,7 +43,7 @@ Decisions (do not revisit):
 1. **Location and shape:** `apps/effex`, layout in "Application layout". Published as one package named
    `@effex/create` with two bins, `create` (`dist/create.js`, built from `src/cli.ts`) and `effex` (`dist/index.js`, built from `src/main.ts`). The unscoped npm
    name `effex` belongs to another project (version 4.0.2) and `create-effex` was unpublished on 2026-11-25.
-   Confirm names with the user before publishing; nothing before Phase 9 depends on them.
+   The names are provisional.
 2. **Command framework:** `@effex/cli`. It needs three framework changes first: colon in command names,
    optional flags, boolean flags (Phases 0 and 1).
 3. **Rendering:** `node-plop`'s Handlebars host. Verified: `const plop = await nodePlop();
@@ -58,7 +61,7 @@ Decisions (do not revisit):
    The roadmap's early "Vite+" is not installed in this repository, so it is not used.
 7. **Logger:** the application and every CLI-style generated app use `@effex/logger-consola` by default
    (Phase 2).
-8. **Where `@effex/*` comes from in generated apps:** without `--effex-source`, `"latest"` (unpublished today);
+8. **Where `@effex/*` comes from in generated apps:** without `--effex-source`, `"latest"` (never exercised while nothing is published; unit-tested as text only);
    with `--effex-source <path>`, `link:<absolute path>/packages/<name>`. The linked repository must be built
    (`pnpm build` there) because package exports point at `dist`.
 
@@ -585,7 +588,7 @@ In this phase also add the `client/grpc` case to the compile test: copy `package
 
 Done when: `pnpm exec vitest run apps/effex`, `pnpm check` pass.
 
-## Phase 9: publish shape
+## Phase 9: local package shape (no publishing)
 
 1. `pnpm --filter @effex/create build`; confirm `dist/index.js` and `dist/create.js` exist, start with a shebang and import no `@effex/*` specifier (`rg -n "from \"@effex/" apps/effex/dist` prints nothing); run both with `--help`.
 2. `cd apps/effex && pnpm pack --pack-destination /tmp/effex-pack`; the packed `package.json` must list no `@effex/` entry under `dependencies` (`tar -xOf /tmp/effex-pack/*.tgz package/package.json`); install the tarball in an empty temp
