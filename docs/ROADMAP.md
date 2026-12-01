@@ -24,20 +24,21 @@ These settle the forks left open in the concept list.
 - Every capability has a lifecycle and takes the same options: `handlers` for the inbound side and `middleware` for any side. A client has middleware only (`ClientLifecycle`: `auth`, `envelope`, `handle`, `result`). Middleware is one concept everywhere: a class whose `@OnStage` methods hook lifecycle stages.
 - Every `UseClient` registration requires an injection token. Distinct tokens allow several clients in one module; duplicate tokens fail bootstrap.
 - Messaging uses `@OnMessage("name")`, a wrapper of `On("messaging:name")`. All inbound transports share that namespace. Each registration selects only its configured handlers; transport prefixes never select modules.
-- Documentation is not a product surface, and schema generation is the CLI's job (Task 17), not the modules'. A module declares metadata (`@effex/schema` decorators such as `Payload` and `Response`, plus the capability's own declarations); the CLI reads that metadata and emits the schema (OpenAPI, AsyncAPI, proto, WSDL, GraphQL SDL); the CLI then turns a schema, usually one from an external service, into client types. No UI, no renderer swap, no docs module.
+- Documentation is not a product surface, and schema generation is not the modules' job. A module declares metadata (`@effex/schema` decorators such as `Payload` and `Response`, plus the capability's own declarations); a pre-built command in the user's CLI app reads that metadata and emits the schema (Task 18: OpenAPI, AsyncAPI, proto, WSDL, GraphQL SDL); the `effex` application then turns a schema, usually one from an external service, into client types (Task 17). No UI, no renderer swap, no docs module.
 
 ## Dependency graph
 
 The table lists direct requirements. In the diagram, arrows are requirements.
 
-| Task                | Depends on | Blocks |
-| ------------------- | ---------- | ------ |
-| 12 GraphQL          | none       | none   |
-| 13 Database         | none       | 15     |
-| 14 Lock             | none       | none   |
-| 15 Tasks and queues | 13         | 16     |
-| 16 Temporal         | 15         | none   |
-| 17 CLI scaffolding  | none       | none   |
+| Task                 | Depends on | Blocks |
+| -------------------- | ---------- | ------ |
+| 12 GraphQL           | none       | none   |
+| 13 Database          | none       | 15     |
+| 14 Lock              | none       | none   |
+| 15 Tasks and queues  | 13         | 16     |
+| 16 Temporal          | 15         | none   |
+| 17 CLI scaffolding   | none       | none   |
+| 18 Schema generation | none       | none   |
 
 ```mermaid
 flowchart LR
@@ -47,6 +48,7 @@ flowchart LR
   T15["15 Tasks and queues"]
   T16["16 Temporal"]
   T17["17 CLI scaffolding"]
+  T18["18 Schema generation"]
 
   T13 --> T15
   T15 --> T16
@@ -124,21 +126,21 @@ Verification: live restart mid-workflow. Unit: side effects do not repeat on res
 
 ### Task 17: CLI scaffolding
 
-Goal: scaffold Effex apps and modules with a dedicated tooling CLI, and own all schema generation. The pipeline has three steps, each with one owner:
+Goal: a prebuilt **application**, `apps/effex`, that scaffolds Effex apps and modules and turns external schemas into client types. It is the first production application built on the framework, so it is built with Effex itself (modules, DI, `@effex/cli`, `errorHandlers`, the app layout rules), and any gap it finds is fixed in the framework package, not worked around. Schema generation from a module's metadata is a different piece, Task 18: it needs the user's running application, so it is a command the user adds to their own CLI app, not part of this application. The pipeline has three steps, each with one owner:
 
 1. A module declares metadata with `@effex/schema` (`Payload`, `Response`, `Operation`) and its capability decorators. Modules and adapters expose no schema generation method.
-2. The CLI reads that metadata and emits a schema: `schema:generate` (OpenAPI for HTTP and tRPC, AsyncAPI for messaging, proto for gRPC, WSDL for SOAP, SDL for GraphQL).
-3. The CLI turns a schema, usually one from an external service, into code: `type:generate` (the `Paths` interface for `fetchApi`, gRPC definitions for `grpcClient`, payload types and a `Channels` map for the async clients).
+2. A pre-built command in the user's CLI app reads that metadata and emits a schema (Task 18): OpenAPI for HTTP and tRPC, AsyncAPI for messaging, proto for gRPC, WSDL for SOAP, SDL for GraphQL.
+3. The `effex` application turns a schema, usually one from an external service, into code: `type:generate` (the `Paths` interface for `fetchApi`, gRPC definitions for `grpcClient`, payload types and a `Channels` map for the async clients).
 
 An Effex service and an Effex client share one contract: the service's generated OpenAPI document feeds `generateApiPaths` in `@effex/client-fetch`.
 
 Why now: the runtime concepts have settled, so generated code is a compatibility surface. The tooling follows the module boundaries; it invents none.
 
-Execution plan: [CLI scaffolding plan](./plans/cli-scaffolding.md). It is self-contained, so a new context can run it phase by phase.
+Execution plan: [CLI scaffolding application plan](./plans/cli-scaffolding.md). It is self-contained, so a new context can run it phase by phase.
 
-Depends on: none. This task now owns every schema generator, including HTTP OpenAPI (formerly Task 5). Task 12, 13, 15 and 16 add their `module:add` and `schema:generate` choices when they land.
+Depends on: none. It needs three small `@effex/cli` additions first (optional flags, boolean flags, positional arguments; plan Phase 1). Task 12, 13, 15 and 16 add their `module:add` choices when they land. Task 18 adds the `src/cli.ts` wiring to `create` once it exists.
 
-One change: a tooling package for scaffolding and generation. Runtime `@effex/cli` stays focused on command execution (`UseCli`, `@On({ command })`). The tooling ships as developer tooling and is built on `effect/cli` directly, because `@effex/cli` has no positional arguments, optional flags or prompts yet; templates are written with `node-plop` (see the plan). Scaffolding is opinionated to the stack this repo uses: tsdown, Oxlint, Oxfmt, Vitest and the `@effex/config` profiles. The unscoped npm name `effex` belongs to another project (version 4.0.2), so the commands below run through the scoped package: `pnpm create @effex <name>` (package `@effex/create`) and `pnpm exec effex ...` (bin `effex` of the dev dependency `@effex/tooling`). The names are the plan's recommendation and need your confirmation before publishing.
+One change: the `apps/effex` application. Command handling is `@effex/cli` (`UseCli`, `@On({ command })`) after the gaps above are closed; prompts use Effect's `Prompt`; templates are written with `node-plop` (see the plan). Scaffolding is opinionated to the stack this repo uses: tsdown, Oxlint, Oxfmt, Vitest and the `@effex/config` profiles. The unscoped npm name `effex` belongs to another project (version 4.0.2), so the application publishes as one package, `@effex/create`, with two bins: `create` (`pnpm create @effex <name>`) and `effex` (`pnpm exec effex ...`). The names are the plan's recommendation and need your confirmation before publishing.
 
 What templates must follow (the settled design):
 
@@ -151,41 +153,57 @@ Scaffolding:
 
 - [ ] `pnpm create @effex <name>` bootstraps a minimal app with package manager and runtime prompts, using the repo stack (tsdown, Oxlint, Oxfmt, Vitest) and Effex config defaults.
 - [ ] Generated projects extend the `@effex/config` tsconfig and oxlint profiles (`oxlint.app.js`, `oxlint.module.js` or `oxlint.tooling.js`, which wire `architecture.js` and `architecture-boundaries.js`) instead of hand-rolled lint rules.
-- [ ] `pnpm exec effex module:add <name>` creates `src/modules/<name>/<name>.module.ts` in the Effex project structure.
+- [ ] `pnpm exec effex module:add --name <name>` creates `src/modules/<name>/<name>.module.ts` in the Effex project structure.
 - [ ] `module:add` asks for the capability: `http | events | messaging | rpc | client | cli | health | plain`, plus `graphql | task` when Tasks 12 to 16 land.
 - [ ] `messaging`, `rpc` and `client` ask for an adapter. A custom choice generates a class implementing `MessagingAdapter`, `RpcAdapter` or `ClientAdapter` whose methods throw `NotImplemented`.
 - [ ] A transport with both directions (Kafka) asks once and generates one shared adapter module that both `UseMessaging` and `UseClient` select by token.
 - [ ] `client` asks for the contract style: `fetch` scaffolds `fetchApi<Paths>` with a generated `Paths`; `grpc` scaffolds `grpcClient({ client })` from `proto-loader-gen-types` output.
-- [ ] `pnpm exec effex feature:add <feature> --module <name|name.module|NameModule>` adds a capability to an existing module. Example: `feature:add http --module user`.
+- [ ] `pnpm exec effex feature:add --feature <feature> --module <name|name.module|NameModule>` adds a capability to an existing module. Example: `feature:add --feature http --module user`.
 - [ ] `feature:add` uses an explicit support matrix. Unsupported feature/module pairs fail with an actionable error.
 
-Generation:
+Type generation:
 
-- [ ] `pnpm exec effex schema:generate <schema-type> --module <module>` writes the module's schema.
-- [ ] `schema-type` is `openapi | proto | wsdl | asyncapi | graphql`. Each is a CLI generator that reads module metadata: gRPC proto, tRPC and HTTP OpenAPI 3.1, SOAP WSDL, AsyncAPI, and the GraphQL SDL once Task 12 lands. The existing generators (`getAsyncAPI`, `RpcModule.getSchemas`, `RpcAdapterDefinition.describe`, `getProtoFiles`) move into the CLI and are deleted from their packages; the metadata they read stays where it is.
-- [ ] `schema:generate` fails when the module does not use a capability that supports the requested type. The error names the missing capability and the types that module supports.
-- [ ] `pnpm exec effex type:generate --type <openapi | protobuf> --schema <path>` writes the types a typed client needs from a schema file, so a service and its client share one contract. `openapi` writes the `Paths` interface that `fetchApi<Paths>` is typed by, through `generateApiPaths` from `@effex/client-fetch`. `protobuf` takes a `.proto` file and writes the TypeScript definitions that `grpcClient({ client })` infers from, through `proto-loader-gen-types`. `asyncapi` (see the prerequisite below) takes an AsyncAPI document and writes the payload types plus a `Channels` map, through `@asyncapi/modelina`. An unknown `--type`, or a schema that does not parse, fails with an actionable error.
-- [ ] Generation reads declared metadata. No UI, no renderer, no docs server, and no listener is opened.
+- [ ] `pnpm exec effex type:generate --type <openapi | protobuf | asyncapi> --schema <path>` writes the types a typed client needs from a schema file, so a service and its client share one contract. `openapi` writes the `Paths` interface that `fetchApi<Paths>` is typed by, through `generateApiPaths` from `@effex/client-fetch`. `protobuf` takes a `.proto` file and writes the TypeScript definitions that `grpcClient({ client })` infers from, through `proto-loader-gen-types`. `asyncapi` (see the prerequisite below) takes an AsyncAPI document and writes the payload types plus a `Channels` map, through `@asyncapi/modelina`. An unknown `--type`, or a schema that does not parse, fails with an actionable error.
 
 Prerequisite for `type:generate --type asyncapi`: make `MessagingClient` generic over a channel map. Today `MessagingClient<T>` has one payload type for every destination. The change in `@effex/client`:
 
-- `MessagingClient<Channels extends Record<string, unknown> = Record<string, unknown>>` with `publish<D extends keyof Channels & string>(message: { destination: D; payload: Channels[D]; key?; headers? })`. With the default, any destination takes any payload, which is today's behavior, so omitting `Channels` still works, as omitting `Paths` does for `fetchApi`.
+- `MessagingClient<Channels extends object = Record<string, unknown>>` with `publish<D extends keyof Channels & string>(message: { destination: D; payload: Channels[D]; key?; headers? })`. With the default, any destination takes any payload, which is today's behavior, so omitting `Channels` still works, as omitting `Paths` does for `fetchApi`.
 - `MessagingPublication`, `messagingClient` and `interceptMessagingClient` follow the same generic; the codec stays untyped because it serializes any payload.
 - Generated: Modelina writes one interface per message payload and Effex writes `export interface Channels { "orders.created": OrderCreated; ... }` from the parsed channels, so `createToken<MessagingClient<Channels>>("orders")` is fully typed.
 - Prototype notes (Modelina with `@asyncapi/parser` on an AsyncAPI 3 document): each payload becomes an interface named from its `title`; only messages reachable from a `send` operation are generated; enums become TS `enum`s and open objects gain `additionalProperties?: Map<string, any>` unless Modelina is configured for string unions and the schema is closed. Untitled payloads become `AnonymousSchema_N`, so the generator should name payloads from the message id.
 
-Result you see: a developer can bootstrap an app, add a module, attach a capability with an adapter, and generate a schema or a typed client contract from the module that owns it.
+Result you see: a developer can bootstrap an app, add a module, attach a capability with an adapter, and generate a typed client contract from a schema file.
 
 Verification:
 
-- [ ] Live: a generated app typechecks and starts; `module:add` produces a compile-ready module; `feature:add http --module user` patches the user module.
+- [ ] Live: a generated app typechecks and starts; the packed application installs and runs `create` from its bin; `module:add` produces a compile-ready module; `feature:add http --module user` patches the user module.
 - [ ] Unit: a custom adapter scaffold compiles and fails only through explicit `NotImplemented` methods.
-- [ ] Unit: unsupported `feature:add` and `schema:generate` combinations return actionable errors.
-- [ ] Unit: `schema:generate openapi --module user` fails when `user` has no OpenAPI-capable capability.
-- [ ] Unit: `schema:generate proto` on a gRPC module matches the checked-in proto fixture and opens no listener.
+- [ ] Unit: unsupported `feature:add` combinations return actionable errors.
 - [ ] Unit: `type:generate --type openapi` output matches a checked-in OpenAPI fixture, and `--type protobuf` output typechecks against `grpcClient`.
 
-Risk: scaffolding can freeze unstable APIs into templates. Counter: keep templates thin, generate them from one capability matrix, and cover every template with a compile test so an API change fails CI rather than a user's project.
+Risk: scaffolding can freeze unstable APIs into templates. Counter: keep templates thin, generate them from one capability matrix, and cover every template with a compile test so an API change fails CI rather than a user's project. As the first production application it will also find framework gaps; fix them in the packages.
+
+### Task 18: Schema generation
+
+Execution plan: [schema generation plan](./plans/schema-generation.md).
+
+Depends on: none. Replaces the former Task 5 (HTTP OpenAPI). One change: a pre-built command that the user adds to their own CLI app, built the way `apps/example-cli` builds its commands, so it runs inside the application where decorators, DI and composed modules exist. Modules and adapters expose no schema generation method; they declare metadata with `@effex/schema` and the capability decorators, and the command reads it. This is a package (`@effex/schema-cli`), because users import it; the scaffolding tool is an application.
+
+- [ ] `@effex/schema-cli` ships `UseSchemaCli()`, a `@effex/cli` command module. The user adds it to their CLI app and runs `node dist/cli.js schema:generate --type <openapi | proto | wsdl | asyncapi | graphql> --module <name>`.
+- [ ] Generators: gRPC proto, tRPC and HTTP OpenAPI 3.1, SOAP WSDL and AsyncAPI, plus the GraphQL SDL once Task 12 lands. The HTTP generator is new. The existing ones (`getAsyncAPI`, `RpcModule.getSchemas`, `RpcAdapterDefinition.describe`, `getProtoFiles`) move into the package and are deleted from theirs; the metadata they read stays where it is.
+- [ ] The command fails when the module declares nothing the requested type can be built from. The error names the type, the module and the types it can generate.
+- [ ] Generation reads declared metadata. No UI, no renderer, no docs server, and no listener is opened.
+
+Result you see: a user adds one line to their CLI app and gets the OpenAPI, AsyncAPI, proto or WSDL document for any module, which `effex type:generate` or an external consumer can then turn into client types.
+
+Verification:
+
+- [ ] Unit: `schema:generate --type openapi --module orders` fails when `orders` declares no HTTP routes or tRPC procedures, and lists what it can generate.
+- [ ] Unit: the moved generators produce byte-identical output to the old ones on the same fixtures before the old ones are deleted.
+- [ ] Live: each example's CLI app (`example-protocols`, `example-kafka`, `example-grpc`, `example-uws`) produces its checked-in document and exits with no port left open.
+- [ ] Unit: a document from the HTTP generator validates as OpenAPI 3.1 and `generateApiPaths` accepts it.
+
+Risk: a running app in CLI mode still acquires providers, so a provider that opens a connection opens it. Document it, and keep schema commands out of production entrypoints. The open question is how a command reads every module's declarations from inside the running app; the plan's first spike answers it.
 
 ## What stays unproven
 
