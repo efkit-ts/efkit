@@ -6,11 +6,12 @@ import { makeApi } from "../api/make-api.js";
 import { fetchClient } from "./fetch-client.js";
 
 /**
- * A client typed by an OpenAPI spec: `UseClient({ token, client: fetchApi<paths>(options) })`, where
- * `paths` is the interface `openapi-typescript` generates from the spec. It takes the same options as
- * `fetchClient`, and `UseClient({ middleware })` applies the same lifecycle to every call.
+ * A client over `fetchClient` with `get`, `post`, `put`, `patch` and `delete`:
+ * `UseClient({ token, client: fetchApi<Paths>(options) })`. `Paths` types every call; leave it out and
+ * calls accept any path and return `unknown`. It takes the same options as `fetchClient`, and
+ * `UseClient({ middleware })` applies the same lifecycle to every call.
  */
-export function fetchApi<Paths>(
+export function fetchApi<Paths = unknown>(
   options: FetchClientOptions = {},
 ): ClientDefinition<FetchApi<Paths>> {
   const raw = fetchClient(options);

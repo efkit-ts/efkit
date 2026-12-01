@@ -74,6 +74,10 @@ response at runtime, so add a `result` middleware with an Effect `Schema` where 
 trusted. `fetchApi` takes the same options as `fetchClient`, runs the same lifecycle and auth
 middleware, and `api.http` is the underlying `HttpClient` for a request `Paths` does not describe.
 
+`Paths` is optional. `fetchApi()` and `FetchApi` with no type argument give the same client untyped:
+any path, params as a loose object, any JSON body, and an `unknown` result (errors are still
+`ApiError`). Add the interface later and the same calls become checked.
+
 ### Generate `Paths` from an OpenAPI document
 
 `generateApiPaths(document)` writes `Paths` and one type per `components.schemas` entry from an

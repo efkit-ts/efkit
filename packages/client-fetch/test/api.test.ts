@@ -216,4 +216,40 @@ describe("typed OpenAPI client", () => {
       ),
     );
   });
+
+  it("still works when Paths is omitted: any path, any params and body, unknown result", async () => {
+    const Loose = createToken<FetchApi>("loose-api");
+    // Type-checked, never called.
+    const calls = (api: FetchApi) => {
+      expectTypeOf(api.get("/anything")).toEqualTypeOf<
+        Effect.Effect<unknown, HttpClientError.HttpClientError | ApiError>
+      >();
+      return [
+        api.get("/orders/{id}", { id: "1", expand: true }, { headers: { "x-a": "b" } }),
+        api.post("/orders", undefined, { whatever: 1 }),
+        api.delete("/orders/{id}", { id: "1" }),
+      ];
+    };
+    expect(calls).toBeTypeOf("function");
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const server = yield* ordersServer();
+          @Module()
+          @UseClient({ token: Loose, client: fetchApi({ baseUrl: server.url }) })
+          class App {}
+          const api = (yield* createModuleApplication(App)).get(Loose);
+          expect(yield* api.get("/orders/{id}", { id: "a b", expand: "yes" })).toMatchObject({
+            id: "a b",
+          });
+          expect(yield* api.post("/orders", undefined, { item: "tea", quantity: 2 })).toMatchObject(
+            { id: "7" },
+          );
+          expect(server.seen[0]?.url).toBe("/orders/a%20b?expand=yes");
+          const failure = yield* Effect.flip(api.get("/orders/{id}", { id: "missing" }));
+          expect(failure).toBeInstanceOf(ApiError);
+        }),
+      ),
+    );
+  });
 });

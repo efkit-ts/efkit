@@ -162,19 +162,44 @@ export type ApiFailure<Operation> =
       }[Exclude<keyof Responses, SuccessKey<Responses>> & string]
     : never;
 
-/**
- * A client typed by a `Paths` interface (see `ApiOperation`): one function per method, whose path,
- * parameters, body, result and declared errors all come from it.
- */
-export type FetchApi<Paths> = {
-  /** The underlying `HttpClient`, with the client lifecycle applied, for requests `Paths` does not describe. */
-  readonly http: HttpClient.HttpClient;
-} & {
+type ApiResult<Success, Failure> = Effect.Effect<
+  Success,
+  HttpClientError.HttpClientError | Failure
+>;
+
+/** What a call without a `Paths` interface accepts: any path, any parameters, any JSON body. */
+type LooseApi = {
+  readonly [Method in ApiMethod]: Method extends "post" | "put" | "patch"
+    ? (
+        path: string,
+        params?: Readonly<Record<string, unknown>>,
+        body?: unknown,
+        options?: ApiCallOptions,
+      ) => ApiResult<unknown, ApiError>
+    : (
+        path: string,
+        params?: Readonly<Record<string, unknown>>,
+        options?: ApiCallOptions,
+      ) => ApiResult<unknown, ApiError>;
+};
+
+type TypedApi<Paths> = {
   readonly [Method in ApiMethod]: <Path extends PathsWithMethod<Paths, Method>>(
     path: Path,
     ...args: Arguments<OperationOf<Paths, Path, Method>, Method>
-  ) => Effect.Effect<
+  ) => ApiResult<
     ApiSuccess<OperationOf<Paths, Path, Method>>,
-    HttpClientError.HttpClientError | ApiFailure<OperationOf<Paths, Path, Method>>
+    ApiFailure<OperationOf<Paths, Path, Method>>
   >;
 };
+
+/**
+ * A client typed by a `Paths` interface (see `ApiOperation`): one function per method, whose path,
+ * parameters, body, result and declared errors all come from it. Without `Paths` (`FetchApi` or
+ * `fetchApi()` with no type argument) it accepts any path and returns `unknown`, so the same client
+ * works untyped and can be typed later by adding the interface.
+ */
+export type FetchApi<Paths = unknown> = {
+  /** The underlying `HttpClient`, with the client lifecycle applied, for requests `Paths` does not describe. */
+  readonly http: HttpClient.HttpClient;
+} & (unknown extends Paths ? LooseApi : TypedApi<Paths>);
