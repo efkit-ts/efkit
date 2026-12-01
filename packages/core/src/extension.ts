@@ -1,14 +1,17 @@
 export { defineInjection } from "./decorators/define-injection.js";
 export { methodDependency } from "./decorators/method-dependency.js";
 export { isConfigurable } from "./composition/is-configurable.js";
+export { isModule } from "./composition/is-module.js";
 export { metadata } from "./metadata/metadata.js";
 export { MetadataRegistry } from "./services/metadata-registry.js";
 export { BackgroundWork } from "./services/background-work.js";
 export { ApplicationReadiness } from "./services/application-readiness.js";
 export { SetMetadata } from "./decorators/set-metadata.js";
 export { GetMetadata } from "./decorators/get-metadata.js";
+export { resolveAdapter } from "./providers/resolve-adapter.js";
 export { applyDecorators, createToken } from "@effex/utils";
 export type { TypedToken } from "@effex/utils";
+export type { Adapter, AdapterOf, ClientAdapter } from "./types/adapter.js";
 export type {
   MetadataDecorator,
   ComposableDecorator,
@@ -20,8 +23,8 @@ export type {
   Class,
   ConfigurableModule,
   ModuleClass,
-  ModuleContribution,
   ModuleGraph,
+  ModuleContext,
   ModuleLifecycle,
   ModuleUse,
   Provider,

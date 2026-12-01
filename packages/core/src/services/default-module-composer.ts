@@ -5,13 +5,16 @@ import type {
   ModuleDefinition,
   ModuleGraph,
   Provider,
-  ProviderPlan,
   Token,
 } from "../types/core.js";
+import type { StartupDefinition } from "../types/staged-runtime.js";
 import type { MetadataReader } from "./metadata-registry.js";
 import { compose } from "../composition/compose.js";
+import { createModuleGraph } from "../composition/module-graph.js";
+import { snapshotModuleOptions } from "../composition/snapshot-module-options.js";
 import { DIContainer } from "../contracts/abstracts/di-container.js";
-import { canAccessLayerService } from "../providers/can-access-layer-service.js";
+import { coreMetadata } from "../metadata/metadata-keys.js";
+import { BootstrapProviderPlanner } from "../providers/bootstrap-provider-planner.js";
 import { canAccessProvider } from "../providers/can-access-provider.js";
 import { isReadonlyToken } from "../providers/is-readonly-token.js";
 import { planProviders } from "../providers/plan-providers.js";
@@ -21,45 +24,19 @@ import { ConfigService } from "./config-service.js";
 import { EffectDIContainer } from "./effect-di-container.js";
 import { LifecycleRunner } from "./lifecycle-runner.js";
 import { LoggingService } from "./logging-service.js";
-import { MetadataRegistry } from "./metadata-registry.js";
 import { ModuleContext } from "./module-context.js";
-
-function validateApplicationDependencies(
-  declarations: readonly { readonly owner: ModuleClass; readonly inject?: readonly Token[] }[],
-  plans: readonly ProviderPlan[],
-  graph: ModuleGraph,
-) {
-  const indexed = new Map(plans.map((plan) => [plan.provider.token, plan]));
-  for (const declaration of declarations) {
-    for (const token of declaration.inject ?? []) {
-      const dependency = indexed.get(token);
-      if (!dependency) {
-        if (canAccessLayerService(token, new Set([declaration.owner]), plans, graph)) {
-          continue;
-        }
-        throw new Error(`Missing provider: ${tokenName(token)}`);
-      }
-      if (!canAccessProvider(declaration.owner, token, dependency.owners, graph)) {
-        throw new Error(`${declaration.owner.name} cannot access provider: ${tokenName(token)}`);
-      }
-    }
-  }
-}
 
 export class DefaultModuleComposer implements ModuleComposer {
   constructor(private readonly lifecycle: LifecycleRunner) {}
 
-  compose(
-    root: ModuleClass,
-    metadata: MetadataReader,
-    rootConfiguration: readonly unknown[] = [],
-    defaultProviders: readonly Provider[] = [],
-  ): ModuleDefinition {
-    const { graph, providers, ...configuration } = compose(root, metadata, rootConfiguration);
+  #defaults(
+    graph: ModuleGraph,
+    defaultProviders: readonly Provider[],
+    getGraph: () => ModuleGraph = () => graph,
+  ): Map<Token, Provider> {
     const defaults: Provider[] = [
       { token: LifecycleRunner, useValue: this.lifecycle },
       { token: DIContainer, useFactory: () => new EffectDIContainer() },
-      { token: MetadataRegistry, useValue: new MetadataRegistry() },
       { token: ApplicationConfig, useEffect: () => ApplicationConfig },
       { token: ConfigService, useEffect: () => ConfigService.key },
       {
@@ -67,7 +44,7 @@ export class DefaultModuleComposer implements ModuleComposer {
         inject: [ConfigService],
         useFactory: (config: ConfigService) => config,
       },
-      { token: ModuleContext, useFactory: () => new ModuleContext(graph, graph.root) },
+      { token: ModuleContext, useFactory: () => new ModuleContext(getGraph(), graph.root) },
       {
         token: ModuleContext.key,
         inject: [ModuleContext],
@@ -85,6 +62,77 @@ export class DefaultModuleComposer implements ModuleComposer {
     for (const provider of defaultProviders) {
       indexedDefaults.set(provider.token, provider);
     }
+    return indexedDefaults;
+  }
+
+  prepare(
+    root: ModuleClass,
+    metadata: MetadataReader,
+    rootConfiguration: readonly unknown[] = [],
+    defaultProviders: readonly Provider[] = [],
+    rootIsSnapshot = false,
+  ): StartupDefinition {
+    const { graph, earlyProviders } = createModuleGraph(root, metadata);
+    let currentGraph = graph;
+    const defaults = this.#defaults(graph, defaultProviders, () => currentGraph);
+    const readonlyTokens = new Set(defaults.keys());
+    const explicit = new Map(earlyProviders.map((entry) => [entry.provider.token, entry]));
+    for (const { provider } of earlyProviders) {
+      if (isReadonlyToken(provider.token, readonlyTokens)) {
+        throw new TypeError(`Application service is read-only: ${tokenName(provider.token)}`);
+      }
+    }
+    const providers = [
+      ...Array.from(defaults.values(), (provider) => ({ provider })),
+      ...earlyProviders,
+    ];
+    const implicitProviders = new Set<(typeof providers)[number]>();
+    for (const module of graph.modules) {
+      const binding = explicit.get(module);
+      if (binding) {
+        if (!canAccessProvider(module, binding.owners, graph)) {
+          throw new Error(`${module.name} cannot access provider: ${module.name}`);
+        }
+      } else {
+        const implicit = {
+          provider: { token: module, useClass: module },
+          owners: new Set([module]),
+        };
+        providers.push(implicit);
+        implicitProviders.add(implicit);
+      }
+    }
+    const globals = new Set(
+      graph.modules.filter(
+        (module) => metadata.get(coreMetadata.module, module)?.visibility === "global",
+      ),
+    );
+    const planner = new BootstrapProviderPlanner(providers, graph);
+    return {
+      graph,
+      providers,
+      implicitProviders,
+      rootConfiguration: Object.freeze(
+        rootIsSnapshot ? [...rootConfiguration] : rootConfiguration.map(snapshotModuleOptions),
+      ),
+      readonlyTokens,
+      globals,
+      hasProviderDeclarations: earlyProviders.length > 0,
+      planner,
+      setResolvedGraph(value) {
+        currentGraph = value;
+      },
+    };
+  }
+
+  compose(
+    root: ModuleClass,
+    metadata: MetadataReader,
+    rootConfiguration: readonly unknown[] = [],
+    defaultProviders: readonly Provider[] = [],
+  ): ModuleDefinition {
+    const { graph, providers, ...configuration } = compose(root, metadata, rootConfiguration);
+    const indexedDefaults = this.#defaults(graph, defaultProviders);
     const readonlyTokens = new Set(indexedDefaults.keys());
     for (const { provider } of providers) {
       if (isReadonlyToken(provider.token, readonlyTokens)) {
@@ -93,11 +141,6 @@ export class DefaultModuleComposer implements ModuleComposer {
     }
     const plans = planProviders(
       [...Array.from(indexedDefaults.values(), (provider) => ({ provider })), ...providers],
-      graph,
-    );
-    validateApplicationDependencies(
-      [...configuration.applicationLayers, ...configuration.executions],
-      plans,
       graph,
     );
     return { graph, providers: plans, readonlyTokens, ...configuration };

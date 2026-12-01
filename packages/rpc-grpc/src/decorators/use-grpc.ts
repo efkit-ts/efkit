@@ -11,9 +11,13 @@ export function UseGrpc(options: UseGrpcOptions) {
     throw new TypeError("gRPC handlers must be an array");
   }
   const lifecycle = RpcModule.resolveLifecycle(options.lifecycle);
+  const events = { ...options, lifecycle };
   return applyDecorators(
-    UseModule(GrpcModule, options),
+    UseModule(GrpcModule.configure(() => options)),
     bindGrpcLifecycle(lifecycle, options.handlers),
-    UseModule(EventModule, { ...options, lifecycle }, { shared: true }),
+    UseModule(
+      EventModule.configure(() => events),
+      { shared: true },
+    ),
   );
 }

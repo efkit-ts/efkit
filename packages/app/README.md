@@ -21,18 +21,18 @@ import { Module, UseModule } from "@effex/core";
 
 @Module()
 @UseModule(GreetingModule)
-@UseModule(CliModule, { commands: [GreetCommand] })
+@UseModule(CliModule.configure(() => ({ commands: [GreetCommand] })))
 class AppModule {}
 ```
 
 Every root/imported module requires @Module. Modules declare providers, imports
 and handlers. Optional `ModuleLifecycle` hooks manage resources, not application
-business work. Static `configure` remains supported for planning contributions;
-it must not acquire resources.
+business work. Static `configure` returns an import descriptor; it does not
+plan contributions or acquire resources.
 
-A capability dispatches its handlers. For example, the CLI capability declares
-`executions: [{ inject: [GreetCommand], execute: command => command.execute() }]`
-in its static module contribution. The handler is an ordinary DI-managed class:
+A capability dispatches its handlers. For example, the CLI capability defines
+`onApplicationExecute`, which runs its commands after readiness. The handler is
+an ordinary DI-managed class:
 
 ```ts
 class GreetCommand {
@@ -47,15 +47,16 @@ class GreetCommand {
 }
 ```
 
-Execution callbacks may return a value, Promise, Effect, sync generator or async
-generator, including generators/Effects returned through a Promise.
-They run sequentially after all modules are ready. Capabilities can start
-scoped background work without blocking later executions. The application
-supervises that work, remains alive until it completes, and interrupts it
-before module shutdown. Startup completes before the next execution begins;
-background failures interrupt pending work and are reported to the host.
+`onApplicationExecute` may return a value, Promise, Effect, sync generator or
+async generator, including generators/Effects returned through a Promise.
+Each module's hook runs once, sequentially, after all modules are ready, in
+module order. Capabilities can start scoped background work without blocking
+later hooks. The application supervises that work, remains alive until it
+completes, and interrupts it before module shutdown. Startup completes before
+the next hook begins; background failures interrupt pending work and are
+reported to the host.
 Capability authors can use `BackgroundWork` from `@effex/core/extension` inside
-a lifecycle hook or execution. Its `start` method takes a scoped acquisition Effect that returns
+a lifecycle hook. Its `start` method takes a scoped acquisition Effect that returns
 the lifetime Effect. Acquisition must complete before `start` returns; the
 lifetime Effect runs under supervision until it finishes or the app stops.
 There is no implicit server, keepAlive switch, or invocation of a module's run
@@ -100,8 +101,10 @@ Prefer Effect-scoped resources for cleanup guarantees.
 The second argument is an options object with only:
 
 - `config`: caller-supplied app values.
-- `module`: options for the root's typed module-options declaration or static
-  configure contract, if it has one.
+- `module`: options for the root's static configure contract, if it has one.
+- `cli`: run as a command-line process. Modules still configure themselves, but serving work
+  (servers, consumers and jobs that run until cancelled, started through `BackgroundWork`) does not
+  start, so the process ends when its commands finish.
 
 ```ts
 const config = {
@@ -135,7 +138,7 @@ or schema-validated. There is no schema/validator service or schema-extension
 mechanism. Modules requiring settings document the keys for the caller.
 Plain objects/arrays are snapshotted and deeply frozen; opaque class instances
 and resource-like values retain identity and should not be used as mutable
-settings. Separate executions never share mutable plain configuration data.
+settings. Separate hook runs never share mutable plain configuration data.
 
 SettingsService is injectable by class for ordinary code, and by SettingsService.key
 for optional native Effects. Its ordinary getters/methods are:
@@ -146,71 +149,54 @@ for optional native Effects. Its ordinary getters/methods are:
 `ConfigService` remains a compatibility export of the same class and service key.
 Native programs can consume `ApplicationConfig` directly without this façade.
 `ModuleInfo` likewise retains `ModuleContext` as a compatibility name, and
-`ApplicationHookContext` retains the `ApplicationContext` type.
+`ApplicationHookContext` extends `ApplicationContext` with init-only declarations.
 
 Global modules (`@Module({ visibility: "global" })`) receive the same app snapshot in
 their module-config view, not a merge of import options. The global declaration
 also grants application-wide provider visibility. Shared services with multiple
 owning modules fail explicitly if they request an ambiguous local config view.
 
-Modules that only need options do not need a static `configure` method:
+Modules define their own static `configure` method and return an import descriptor:
 
 ```ts
-import type { ApplicationHookContext, ModuleLifecycle } from "@effex/core";
-import { Module, moduleOptions, SettingsService, UseModule } from "@effex/core";
+import type { ApplicationHookContext, ModuleConfig, ModuleLifecycle } from "@effex/core";
+import { createToken, Module, UseModule } from "@effex/core";
 
 interface Options {
   readonly name: string;
 }
+const Names = createToken<readonly string[]>("names");
 
 @Module()
-class Feature implements ModuleLifecycle {
-  static readonly moduleOptions = moduleOptions<Options>();
+class Feature implements ModuleLifecycle<Options> {
+  static configure(factory: () => Options) {
+    return { module: Feature, factory };
+  }
 
-  onStartupInit(context: ApplicationHookContext) {
-    const options = context.get(SettingsService).module;
-    // Initialize using this module's registrations.
+  onStartupInit(config: ModuleConfig<Options>, context: ApplicationHookContext) {
+    const names = config.registrations.flatMap(({ options }) => (options ? [options.name] : []));
+    context.useLayer(Names, names);
   }
 }
 
 @Module()
-@UseModule(Feature, { name: "example" })
+@UseModule(Feature.configure(() => ({ name: "example" })))
 class AppModule {}
 ```
 
-`moduleOptions` declares the option type; `UseModule` records the values. The
-module reads its registrations during its lifecycle hook. Existing static
-`configure` methods still plan contributions before resources are acquired.
+`Names` is a typed token declared by the application. An import factory is
+evaluated once per registration in the importer's DI scope. A lifecycle hook
+runs once per module instance per stage with all registrations, including
+optionless imports. Root options appear only in the root's config. A singleton
+is acquired once even when multiple registrations request the same behavior.
+Use `@UseLayer` for dependencies needed by factories or init constructors;
+providers queued in init are available only after commit. Config factories must
+not depend on module instances. Services shared across importers need a common
+visible owner; use importer-owned providers for private resources.
 
-For modules that contribute definitions through `configure`, use the static-side
-`ConfigurableModule` contract with `@Module`:
-
-```ts
-import type { ConfigurableModule } from "@effex/core";
-import type { ModuleGraph } from "@effex/core/contracts";
-import { Module, UseModule } from "@effex/core";
-
-interface Options {
-  readonly name: string;
-}
-
-@Module<ConfigurableModule<Options>>()
-class Feature {
-  static configure(options: readonly Options[], graph: ModuleGraph) {
-    return {};
-  }
-}
-
-@Module()
-@UseModule(Feature, { name: "example" })
-class AppModule {}
-```
-
-`ConfigurableModule` describes the constructor and its static method; it is not
-an instance-side `implements` contract. Include `undefined` in its option type
-when a registration may omit options. For a `ModuleClass` known only at runtime,
-`isConfigurable(module)` checks for a callable static `configure` method and
-narrows the type. It cannot validate the method's option or return types.
+Headless schema and proto inspection resolves zero-dependency factories without
+running hooks or acquiring resources. DI-backed factories are rejected; capture
+explicit values in a zero-dependency factory for inspection.
 
 The application logs successful initialization at info level and startup
 failures at error level, including the failing stage and, for lifecycle hooks,
@@ -227,7 +213,7 @@ named resources, or reject combinations explicitly.
 ModuleInfo is injectable during module initialization:
 
 ```ts
-onStartupInit(context: ApplicationHookContext) {
+onStartupInit(_config: ModuleConfig, context: ApplicationHookContext) {
   const module = context.get(ModuleInfo);
   const allImports = module.getRegistrations();
   for (const [importer, imports] of module.getRegistrationScopes()) {
@@ -272,11 +258,10 @@ hooks are `onShutdownStop`, `onShutdownDrain`, and
 `onShutdownDispose`. Stop and drain run in reverse dependency order;
 disposal follows resource ownership and releases dependents first. Dispose takes
 no hook context. Hooks may return values, Promises, Effects or generators.
-Legacy `init`, `start`, `ready`, `stop`, `drain`, and `dispose` remain supported;
-the named hook takes precedence when both are present. `CurrentLifecycle`
-exposes the stage names above.
+`CurrentLifecycle` exposes the stage names above.
 
-Graph and dependency checks happen before acquisition. Shutdown attempts all
+Bootstrap dependencies are validated and acquired first; init queues declarations,
+then the combined plan is validated before ordinary acquisition. Shutdown attempts all
 hooks/finalizers, including on partial startup failure; original failures are
 preserved and multiple cleanup failures are aggregated.
 

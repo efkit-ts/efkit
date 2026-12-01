@@ -7,9 +7,15 @@ export class ApplicationBackgroundWork {
     [];
   #failureSource: object | undefined;
 
+  /** `skip` reports that this process only runs commands, so serving work does not start. */
+  constructor(private readonly skip: () => boolean = () => false) {}
+
   start<E, R>(
     acquire: Effect.Effect<Effect.Effect<void, E, R>, E, R | Scope.Scope>,
   ): Effect.Effect<void, E, R> {
+    if (this.skip()) {
+      return Effect.void;
+    }
     return Effect.uninterruptibleMask((restore) =>
       Effect.gen({ self: this }, function* () {
         const ready = Deferred.makeUnsafe<void, E>();

@@ -1,6 +1,7 @@
 import type { EventLifecycle, HandlerClass } from "@effex/events";
+import { UseModule } from "@effex/core";
 import { applyDecorators } from "@effex/core/extension";
-import { UseMiddleware } from "@effex/events";
+import { EventModule } from "@effex/events";
 import { RpcLifecycle } from "@effex/rpc";
 import { GrpcMiddlewareId } from "./ids.js";
 import { GrpcPayloadMiddleware } from "./payload.js";
@@ -12,8 +13,15 @@ export function bindGrpcLifecycle(lifecycle: EventLifecycle, handlers: readonly 
   if (!lifecycle.before.includes("validate")) {
     throw new TypeError("gRPC lifecycle must include validate before the handler");
   }
-  return UseMiddleware(GrpcPayloadMiddleware.forLifecycle(lifecycle), undefined, {
-    id: GrpcMiddlewareId.payload,
-    replace: true,
-  });
+  return UseModule(
+    EventModule.configure(() => ({
+      middleware: [
+        {
+          middleware: GrpcPayloadMiddleware.forLifecycle(lifecycle),
+          id: GrpcMiddlewareId.payload,
+          replace: true,
+        },
+      ],
+    })),
+  );
 }

@@ -53,10 +53,12 @@ describe("middleware attachment parameters", () => {
       }
     }
     @Module()
-    @UseModule(EventModule, {
-      handlers: [FirstHandler, SecondHandler],
-      lifecycle: Lifecycle,
-    })
+    @UseModule(
+      EventModule.configure(() => ({
+        handlers: [FirstHandler, SecondHandler],
+        lifecycle: Lifecycle,
+      })),
+    )
     class Root {}
     const app = await bootstrap(Root);
     try {
@@ -110,14 +112,20 @@ describe("middleware attachment parameters", () => {
       }
     }
     @Module()
-    @UseMiddleware(Local, { label: "module" })
-    @UseModule(EventModule, {
-      handlers: [Handler],
-      lifecycle: Lifecycle,
-    })
+    @UseModule(
+      EventModule.configure(() => ({
+        handlers: [Handler],
+        lifecycle: Lifecycle,
+        middleware: [{ middleware: Local, parameters: { label: "module" } }],
+      })),
+    )
     class Feature {}
     @Module()
-    @UseMiddleware(Global, { label: "global" }, { scope: "global" })
+    @UseModule(
+      EventModule.configure(() => ({
+        middleware: [{ middleware: Global, parameters: { label: "global" }, scope: "global" }],
+      })),
+    )
     @UseModule(Feature)
     class Root {}
     const app = await bootstrap(Root);
@@ -129,9 +137,6 @@ describe("middleware attachment parameters", () => {
         "handle",
         "module:after",
         "global:after",
-      ]);
-      expect(EventModule.getMiddleware(Feature)).toMatchObject([
-        { middleware: Local, parameters: { label: "module" }, scope: "local" },
       ]);
     } finally {
       await app.shutdown();
@@ -153,10 +158,12 @@ describe("middleware attachment parameters", () => {
       handle() {}
     }
     @Module()
-    @UseModule(EventModule, {
-      handlers: [Handler],
-      lifecycle: Lifecycle,
-    })
+    @UseModule(
+      EventModule.configure(() => ({
+        handlers: [Handler],
+        lifecycle: Lifecycle,
+      })),
+    )
     class Root {}
     const app = await bootstrap(Root);
     try {

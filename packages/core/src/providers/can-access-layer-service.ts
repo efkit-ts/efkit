@@ -16,7 +16,7 @@ export function canAccessLayerService(
     return layers.length > 0;
   }
   for (const owner of owners) {
-    if (!layers.some((plan) => canAccessProvider(owner, token, plan.owners, graph))) {
+    if (!layers.some((plan) => canAccessProvider(owner, plan.owners, graph))) {
       return false;
     }
   }

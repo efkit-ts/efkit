@@ -153,12 +153,54 @@ Every module requires `@Module()`. Use `@UseModule` for imports, providers for
 services, and handlers/commands for business work. Module lifecycle hooks manage
 definitions, resource acquisition, readiness and cleanup—not application tasks.
 
-Capabilities contribute `executions` that dispatch their registered handlers
-after readiness. Executions run sequentially; capabilities can start supervised,
-scoped background work without blocking later executions. Their work determines
-lifetime; the app owns cleanup after completion, failure or interruption. The CLI has a small CLI capability and an
-ordinary constructor-injected greeting command. No mandatory run hook, keepAlive
-flag or manual outer scope is required.
+A module may define `onApplicationExecute(config, context)`. The app calls it
+once per module after every module is ready, in module order, under the
+`application` lifecycle's `execute` stage. Capabilities can start supervised,
+scoped background work without blocking later hooks. Their work determines
+lifetime; the app owns cleanup after completion, failure or interruption. The
+CLI has a small CLI capability and an ordinary constructor-injected greeting
+command. No mandatory hook, keepAlive flag or manual outer scope is required.
+
+### Module boundaries
+
+Imports flow downward. A module sees itself, its direct imports, global modules
+and valid shared imports. It never sees its importers, including its direct
+parent:
+
+```ts
+@Module()
+@UseLayer(OrderRepo) // private to Orders
+@UseModule(Child)
+class Orders {}
+
+@Module()
+class Child {
+  onStartupStart(_config: unknown, context: ApplicationContext) {
+    context.get(OrderRepo); // throws: Child cannot access provider
+  }
+}
+```
+
+Mark a parent `@UseModule(Orders, { global: true })` at the root to share it
+deliberately. A capability that needs a class from the importing module receives
+it through that module's registration. `EventModule.configure(() => ({ handlers:
+[CreateOrder] }))` makes `CreateOrder` build in `Orders`' scope, so it can inject
+`OrderRepo`, while `EventModule` receives that instance and nothing else from
+`Orders`. In a capability's init hook:
+
+```ts
+for (const registration of config.registrations) {
+  for (const handler of registration.options?.handlers ?? []) {
+    context.useLayer(handler, registration); // owned by registration.owner
+  }
+}
+```
+
+`registration` must be one of the calling module's own `config.registrations`.
+Module-level middleware is declared in the same options, for example
+`EventModule.configure(() => ({ handlers, middleware: [Auth, { middleware:
+Tracing, scope: "global" }] }))`, or with the `UseEvents({ handlers, lifecycle,
+middleware })` shorthand. `@UseMiddleware` applies to handler classes only.
 
 ### Class methods and Effect interop
 
@@ -205,8 +247,8 @@ generator is ordinary non-cancellable Promise work: closing the iterator may wai
 for it to settle. Use yielded Effects and `Effect.acquireRelease` for cancellable
 operations and scoped resource cleanup.
 
-Only invocation results are adapted. Static `configure` stays synchronous and
-definition-only. A `useFactory` returning an Effect or generator still binds that
+Only invocation results are adapted. Module configuration factories stay
+synchronous and definition-only. A `useFactory` returning an Effect or generator still binds that
 object as a value; native acquisition remains explicit through `useEffect`.
 
 Bootstrap alone supplies app settings. Plain objects/arrays are snapshotted
@@ -214,8 +256,10 @@ and frozen. There are no config schemas, validators, mutation APIs, automatic
 value insertion or promotion of module options. Modules document required keys.
 SettingsService exposes ordinary read-only `app` and `module` views.
 
-Repeated module registrations remain allowed. A module is composed once with
-all registration options separate. ModuleInfo exposes registrations across
+Repeated module registrations remain allowed. Each import factory runs once
+in its importer's DI scope; each module instance receives its ordered
+registrations once per lifecycle stage. A singleton provider is acquired once.
+ModuleInfo exposes registrations across
 the application and grouped by importer so each module can optionally reject
 duplicates in its own scope or across all scopes.
 
@@ -230,7 +274,7 @@ module and shorthand decorator reuse this operation.
 
 Startup is configure/moduleInit/moduleStart/moduleReady; shutdown is
 moduleStop/moduleDrain/moduleDispose/closed. Modules can implement the matching
-`ModuleLifecycle` hooks; legacy short hook names remain supported.
+`ModuleLifecycle` hooks receive `(config, context)`; disposal takes no arguments.
 Dependencies initialize first; stop/drain reverse module order. Cleanup attempts
 all hooks/finalizers and preserves startup/cleanup failures. Resource lifetime
 and interruption are owned by Effect.
@@ -303,17 +347,16 @@ class Handler {
 }
 
 @Module()
-@UseMiddleware(CustomAudit, undefined, {
-  id: "myapp.audit",
-  replace: true,
-  scope: "global",
+@UseEvents({
+  middleware: [{ middleware: CustomAudit, id: "myapp.audit", replace: true, scope: "global" }],
 })
 class AppModule {}
 ```
 
-The third argument holds attachment options; pass `undefined` for middleware
-without parameters. Use the second argument for the replacement's own typed
-parameters. The original parameters are not inherited. Existing two-argument
+A handler attachment takes the third `UseMiddleware` argument for its options;
+pass `undefined` for middleware without parameters. Module-level entries use the
+object form `{ middleware, parameters, id, replace, scope }` in the `middleware`
+option. The original parameters are not inherited. Existing two-argument
 parameter objects, including objects with an `id` property, remain parameters.
 
 A global replacement applies to every matching attachment in the application.
@@ -391,6 +434,45 @@ forwards class/method replacements to subsequent decorators and preserves thrown
 errors. Put a setter after a replacement decorator when the replacement itself
 should receive that metadata.
 
+### Adapters
+
+A module that drives an external client (a broker, a server) takes its adapter as an option. Its
+options extend `Adapter<C, A>`, which holds one field, `adapter`: the token of an adapter `A`
+that wraps a client `C` (`ClientAdapter<C>` exposes it as `client`). The user module provides the
+adapter and passes the token:
+
+```ts
+import type { Adapter, ClientAdapter } from "@effex/core/extension";
+
+interface SomeModuleOptions extends Adapter<Client, ClientDriver> {
+  readonly label: string;
+}
+
+@UseLayer({ token: DriverToken, inject: [], useFactory: () => new ClientDriver(client) })
+@UseModule(SomeModule.configure(() => ({ adapter: DriverToken, label: "main" })))
+class MyModule {}
+```
+
+A module cannot read the providers of the modules that use it, so inside `onStartupInit` it
+resolves each use's adapter with `resolveAdapter`. The adapter is built in the using module's scope
+and handed to the module under the returned token:
+
+```ts
+import { resolveAdapter } from "@effex/core/extension";
+
+onStartupInit(module: ModuleContext<SomeModuleOptions>) {
+  this.tokens = module.uses.map((use) => resolveAdapter(module, use));
+}
+onStartupStart(module: ModuleContext<SomeModuleOptions>) {
+  for (const token of this.tokens) {
+    const { client } = module.get(token);
+  }
+}
+```
+
+`resolveAdapter` throws if a use selects no adapter. An adapter token the importer does not provide
+fails like any missing provider.
+
 The implementation of generic decorator composition and target resolution lives
 in `@effex/utils`; core re-exports module-facing conveniences. Set/GetMetadata
 stay in core because they operate on its declaration storage. Symbol-backed injection and
@@ -460,11 +542,12 @@ use a descriptor with `useClass`.
 `@UseLayer(token, value)` binds the value as-is, including functions and
 `undefined`; it does not call or dispose it. Use a provider descriptor for
 class, factory, Effect or disposable bindings. Multiple decorators preserve
-source order. Grouped `@UseModule(ProviderModule, { provide: [...] })`
+source order. Grouped `@UseModule(ProviderModule.configure(() => ({ provide: [...] })))`
 registrations remain supported and are validated together with shorthand
 providers.
-Providers are eager application singletons. Missing providers, duplicate bindings,
-module cycles and provider cycles are rejected before resource acquisition.
+Providers are eager application singletons. Bootstrap first acquires only inputs
+needed for configuration factories and named init constructors. The combined
+plan is validated before ordinary acquisition; failures release bootstrap resources.
 Provider tokens are unique within an application, including across module scopes.
 
 ### Native Effect Layers
@@ -482,7 +565,7 @@ const DatabaseLive = Layer.succeed(Database)({ url: "memory:" });
 @Module()
 @UseLayer(DatabaseLive)
 class PersistenceModule {
-  ready() {
+  onStartupReady() {
     return Effect.flatMap(Database, (database) => Effect.logInfo(database.url));
   }
 }
@@ -546,8 +629,8 @@ class AppModule {}
 
 `shared` makes the imported module visible to the importer's descendants.
 `global` instead makes it visible application-wide and may only be set by the
-root. For a configurable module, visibility is a separate third argument:
-`@UseModule(DatabaseModule, settings, { global: true })`. When a module is
+root. For a configured module, visibility is the second argument:
+`@UseModule(DatabaseModule.configure(() => settings), { global: true })`. When a module is
 imported along multiple paths, an inherited shared module must be visible along
 every path. Direct imports and global modules remain visible independently.
 
@@ -555,10 +638,9 @@ Requirements must refer to accessible registered module classes; they do not
 register or import modules. Use `deps: () => [ModuleB]` when references need
 to be lazy. Bootstrap validates requirements, module/provider cycles and
 provider visibility before acquisition, and initializes requirements first.
-Each module class is composed once per application, even when several modules
-import it or it is also global. Its `configure` method receives all import
-options and must explicitly reject conflicting options when they cannot be
-combined; imports do not create isolated instances.
+Each module class is instantiated once per application, even when several modules
+import it or it is also global. Its hooks receive every registration and can
+reject conflicting options; imports do not create isolated instances.
 The host's `app.get` remains a privileged application-wide lookup; injected
 providers, lifecycle-hook lookups and `DIContainer` resolution are scoped to
 their owning modules.
@@ -583,34 +665,40 @@ For Effect acquisition, use `useEffect` instead of `useFactory`:
 value, so existing bindings do not change meaning. Promise acquisition cannot
 be forcibly cancelled; scope cleanup waits for acquisition to settle.
 
-### Lazy module options
+### Module configuration
 
-Pass `{ useFactory, inject }` in the options slot when settings depend on other
-modules' settings. The argument after the options still controls visibility.
+A module owns its static `configure` method and returns an import descriptor.
+The descriptor's factory receives explicitly injected services from the
+importer's scope, not other modules' option arrays.
 
 ```ts
-@UseModule(CacheModule, {
-  inject: [DatabaseModule],
-  useFactory: ([database]) => ({ namespace: database?.name ?? "default" }),
-})
-@UseModule(DatabaseModule, { name: "orders" })
+const Namespace = createToken<string>("namespace");
+
+@Module()
+class CacheModule {
+  static configure(factory: (namespace: string) => { namespace: string }) {
+    return { module: CacheModule, factory, inject: [Namespace] };
+  }
+}
+
+@UseLayer(Namespace, "orders")
+@UseModule(CacheModule.configure((namespace) => ({ namespace })))
 @Module()
 class AppModule {}
 ```
 
-Each factory parameter receives the resolved options for one visible module in
-import order, omitting undefined entries. Factories run before any `configure`
-call. They can inject other modules' options, not acquired services. Missing
-modules, option cycles, exceptions, and Promise or Effect returns fail bootstrap.
-
-A plain object with only a callable `useFactory` is reserved for lazy options
-when `inject` is omitted or lists module classes. If your static options have
-that exact shape, return them from an outer factory.
+Factories resolve before init hooks, once per import. They must return synchronously;
+Promise, thenable and Effect results are rejected. Declare their dependencies
+early with `@UseLayer`; a provider first declared in init cannot satisfy a
+configuration factory or an init module's constructor. Configuration cannot
+depend on module instances. Pure, dependency-free factories also work during
+headless schema inspection; DI-backed factories require explicit captured values.
 
 ### Dynamic dependency injection
 
 `DIContainer` is a fixed app service available by default. `ProviderModule`
-collects provider declarations; `@UseLayer` composes that module automatically. The container can be injected into modules and services:
+collects grouped declarations; `@UseLayer` records providers directly.
+The container can be injected into modules and services:
 
 ```ts
 import { DIContainer, MetadataRegistry, ProviderModule, UseModule } from "@effex/core";
@@ -624,7 +712,7 @@ class AppModule {
     readonly registry: MetadataRegistry,
   ) {}
 
-  init() {
+  onStartupStart() {
     return Effect.gen({ self: this }, function* () {
       yield* this.container.register({ token: Settings, useValue: settings });
       const value = yield* this.container.resolve(Settings);
@@ -646,9 +734,9 @@ is cleaned up and may be retried. Await a registration before registering a
 provider that depends on it. Shutdown waits for in-flight acquisitions and
 releases dynamically acquired resources.
 
-The container is injectable during static provider construction, but is ready
-to resolve or register only after static providers have been acquired. Use it
-from module `init` or a later hook, not from a static provider's acquisition.
+The container is injectable during provider construction, but is ready to
+resolve or register only after the combined plan has committed. Use it from
+module start or a later hook, not during acquisition or init.
 Dynamic registration adds services only; it does not rerun bootstrap or
 automatically wire modules and events.
 
@@ -768,10 +856,12 @@ class Authorization {
 }
 ```
 
-Handlers use `@On(Event)` and `handle(context)`. `@UseMiddleware` defaults to
-the decorated target: a handler or the module that directly registers its
-handlers. Module middleware does not extend to imported modules. Global
-middleware must be explicitly declared on a module:
+Handlers use `@On(Event)` and `handle(context)`. `@UseMiddleware` applies to
+handler classes only. A module declares its own middleware in the `middleware`
+option of `EventModule.configure` (or `UseEvents`). Module middleware applies to
+the handlers that module registered, not to imported modules. Global middleware
+is declared the same way with `scope: "global"`. A module class that carries
+`@UseMiddleware` fails at bootstrap:
 
 In addition to event classes and symbols, `@On("text")` matches a string,
 `@On({ eventName: "name" })` matches an object property, and
@@ -782,16 +872,16 @@ decode input; capabilities such as [`@effex/messaging-ws`](./packages/messaging-
 decode messages before matching.
 
 ```ts
-@UseMiddleware(AuditMiddleware, { visibility: "global" })
 @Module()
+@UseEvents({ middleware: [{ middleware: AuditMiddleware, scope: "global" }] })
 class ObservabilityModule {}
 
-@UseMiddleware(Authorization)
-@UseModule(EventModule, {
+@Module()
+@UseEvents({
   lifecycle: UserLifecycle,
   handlers: [GetUserHandler],
+  middleware: [Authorization],
 })
-@Module()
 class UsersModule {}
 
 @On(GetUser)
@@ -854,7 +944,9 @@ class ReportOrderFailure {
   }
 }
 
-@UseModule(EventModule, { handlers: [PlaceOrder], errorHandlers: [ReportOrderFailure] })
+@UseModule(
+  EventModule.configure(() => ({ handlers: [PlaceOrder], errorHandlers: [ReportOrderFailure] })),
+)
 @Module()
 class Orders {}
 ```
@@ -963,16 +1055,18 @@ Register handlers explicitly in `EventModule` options:
 }
 ```
 
-Middleware requires `@Middleware()` and is attached with `@UseMiddleware`.
+Middleware requires `@Middleware()`. Attach it to a handler with `@UseMiddleware`,
+or declare it for a module in the `middleware` option of `EventModule`.
 Only marked classes contribute `@OnStage` methods, including inherited bases.
 Use method-level `@OnStage` to select phases. Only public instance methods are
 accepted. One middleware class can participate
 in multiple stages. Stage names follow configured order. Within each before
 stage, middleware runs global, module, then handler; within each after stage the
 scope order is handler, module, then global. Within a scope, decorators follow
-source order and methods follow declaration order. Global declarations from
-different modules follow dependency-first module order. Existing grouped
-`@UseMiddleware(First, Second)` declarations remain supported.
+source order and methods follow declaration order. Entries in a `middleware`
+option keep array order, and global declarations from different modules follow
+registration order. Existing grouped `@UseMiddleware(First, Second)`
+declarations remain supported on handlers.
 
 Middleware and routes are validated and constructed during bootstrap, not per
 event. Global and module stage selections are reused across handlers. Bound hook

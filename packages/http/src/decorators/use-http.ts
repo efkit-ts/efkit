@@ -1,13 +1,12 @@
 import type { ModuleClass } from "@effex/core/contracts";
 import { UseModule } from "@effex/core";
-import { applyDecorators, SetMetadata } from "@effex/core/extension";
+import { applyDecorators } from "@effex/core/extension";
 import { EventModule, UseMiddleware } from "@effex/events";
 import type { UseHttpOptions } from "../types/http.js";
 import { HttpRequestHandler } from "../events/request-handler.js";
 import { HttpRequestLifecycle } from "../events/request-lifecycle.js";
 import { HttpRequestModule } from "../events/request.module.js";
 import { HttpModule } from "../http.module.js";
-import { httpRequestHandler } from "../metadata/request-handler.js";
 import { HttpMiddlewareId } from "../middleware/ids.js";
 import { HttpResponseMiddleware } from "../middleware/response.js";
 
@@ -44,24 +43,23 @@ export function UseHttp(options: UseHttpOptions): (target: ModuleClass) => void 
           }
           return handler;
         });
+  const requestEvents = { handlers: [Request], lifecycle: HttpRequestLifecycle };
+  const routeEvents = {
+    handlers: routeHandlers,
+    lifecycle: HttpRequestLifecycle,
+    ...(errorHandlers && { errorHandlers }),
+    ...(defaultErrorHandler && { defaultErrorHandler }),
+  };
 
   return applyDecorators(
-    SetMetadata(httpRequestHandler, Request),
     UseModule(HttpRequestModule),
-    UseModule(HttpModule, httpOptions),
+    UseModule(HttpModule.configure(() => ({ ...httpOptions, handlers, requestHandler: Request }))),
     UseModule(
-      EventModule,
-      { handlers: [Request], lifecycle: HttpRequestLifecycle },
+      EventModule.configure(() => requestEvents),
       { shared: true },
     ),
     UseModule(
-      EventModule,
-      {
-        handlers: routeHandlers,
-        lifecycle: HttpRequestLifecycle,
-        ...(errorHandlers && { errorHandlers }),
-        ...(defaultErrorHandler && { defaultErrorHandler }),
-      },
+      EventModule.configure(() => routeEvents),
       { shared: true },
     ),
   );

@@ -1,44 +1,44 @@
 import type {
   ApplicationHookContext,
-  ConfigurableModule,
-  ModuleContribution,
+  ConfiguredModule,
+  ModuleContext,
+  ModuleFactoryArguments,
+  ModuleFactoryInject,
   ModuleClass,
   ModuleGraph,
   ModuleLifecycle,
   MetadataReader,
   Class,
+  Token,
 } from "@effex/core/contracts";
 import { Module } from "@effex/core";
 import { metadata } from "@effex/core/extension";
-import { Effect } from "effect";
-import type { EventModuleOptions, HandlerClass } from "./types/events.js";
+import type { EventModuleOptions, EventUse, HandlerClass } from "./types/events.js";
 import { configureEvents } from "./events/configure-events.js";
 import { registeredHandlers } from "./events/registered-handlers.js";
 import { eventMetadata } from "./metadata/metadata-keys.js";
 import { EventBus as EventDispatcher } from "./services/event-bus.js";
 
-@Module<ConfigurableModule<EventModuleOptions | undefined>>()
-export class EventModule implements ModuleLifecycle {
+@Module()
+export class EventModule implements ModuleLifecycle<EventModuleOptions> {
   static getMiddleware(target: Class, reader: MetadataReader = metadata) {
     return reader.get(eventMetadata.attached, target) ?? [];
   }
 
-  static configure(
-    options: readonly (EventModuleOptions | undefined)[],
-    graph: ModuleGraph,
-  ): ModuleContribution {
-    return configureEvents(
-      options.map((option) => option ?? {}),
-      graph,
-      EventModule,
-    );
+  static configure<const Deps extends readonly Token[] = []>(
+    factory: (...dependencies: ModuleFactoryArguments<Deps>) => EventModuleOptions,
+    ...[inject]: ModuleFactoryInject<Deps>
+  ): ConfiguredModule<typeof EventModule, EventModuleOptions> {
+    return {
+      module: EventModule,
+      factory: factory as (...values: never[]) => EventModuleOptions,
+      ...(inject ? { inject } : {}),
+    };
   }
 
   static getHandlerOwners(graph: ModuleGraph): ReadonlyMap<HandlerClass, ModuleClass> {
-    const options = graph.uses
-      .filter((use) => use.module === EventModule)
-      .map((use) => use.options);
-    return registeredHandlers(options, graph, EventModule);
+    const uses = graph.uses.filter((use) => use.module === EventModule) as readonly EventUse[];
+    return registeredHandlers(uses, (target) => graph.modules.includes(target));
   }
 
   static getHandlers(graph: ModuleGraph): readonly HandlerClass[] {
@@ -53,17 +53,28 @@ export class EventModule implements ModuleLifecycle {
     return reader.get(eventMetadata.event, target);
   }
 
-  onStartupInit(context: ApplicationHookContext) {
-    return Effect.logDebug("Event handlers initialized").pipe(
-      Effect.annotateLogs({ handlers: context.get(EventDispatcher).handlerCount }),
-    );
+  onStartupInit(module: ModuleContext<EventModuleOptions>, app: ApplicationHookContext) {
+    const plan = configureEvents(module.uses, app.metadata, module.module, app.root);
+    for (const [service, owners] of plan.services) {
+      for (const owner of owners) {
+        module.useLayer(
+          service,
+          module.uses.find((use) => use.owner === owner)!,
+        );
+      }
+    }
+    module.useLayer(plan.provider);
   }
 
-  stop(context: ApplicationHookContext): void {
-    context.get(EventDispatcher).stop();
+  onStartupStart(module: ModuleContext<EventModuleOptions>) {
+    module.logger.debug(`Event handlers initialized: ${module.get(EventDispatcher).handlerCount}`);
   }
 
-  drain(context: ApplicationHookContext): Promise<void> {
-    return context.get(EventDispatcher).drain();
+  onShutdownStop(module: ModuleContext<EventModuleOptions>): void {
+    module.get(EventDispatcher).stop();
+  }
+
+  onShutdownDrain(module: ModuleContext<EventModuleOptions>): Promise<void> {
+    return module.get(EventDispatcher).drain();
   }
 }

@@ -1,5 +1,7 @@
+import type { ApplicationHookContext } from "@effex/core";
 import { Module } from "@effex/core";
 import { DIContainer, ProviderModule, UseModule, UseLayer, createToken } from "@effex/core";
+import { defineInjection } from "@effex/core/extension";
 import { Cause, Context, Deferred, Effect, Exit, Layer, Path } from "effect";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import type { ApplicationServices } from "../src/index.js";
@@ -15,10 +17,10 @@ describe("class-root Effect compatibility", () => {
     const Later = createToken<string>("later");
     @Module()
     class Root {
-      init() {
+      onStartupInit() {
         calls.push("init");
       }
-      dispose() {
+      onShutdownDispose() {
         calls.push("dispose");
       }
     }
@@ -48,13 +50,13 @@ describe("class-root Effect compatibility", () => {
     const calls: string[] = [];
     @Module()
     class Root {
-      init() {
+      onStartupInit() {
         return Effect.sync(() => calls.push("init"));
       }
-      stop() {
+      onShutdownStop() {
         return Effect.sync(() => calls.push("stop"));
       }
-      dispose() {
+      onShutdownDispose() {
         return Effect.sync(() => calls.push("dispose"));
       }
     }
@@ -87,22 +89,22 @@ describe("class-root Effect compatibility", () => {
       dispose: () => record("provider:dispose"),
     })
     class Root {
-      init() {
+      onStartupInit() {
         return record("init");
       }
-      start() {
+      onStartupStart() {
         return Promise.resolve(record("start"));
       }
-      ready() {
+      onStartupReady() {
         return record("ready");
       }
-      stop() {
+      onShutdownStop() {
         return record("stop");
       }
-      drain() {
+      onShutdownDrain() {
         return record("drain");
       }
-      dispose() {
+      onShutdownDispose() {
         return record("dispose");
       }
     }
@@ -111,15 +113,15 @@ describe("class-root Effect compatibility", () => {
     const program = Effect.gen(function* () {
       const app = yield* Application;
       expect(app.get(Value)).toBe("tmp/effex");
-      expect(calls).toEqual(["acquire", "init:tmp/effex", "start:tmp/effex", "ready:tmp/effex"]);
+      expect(calls).toEqual(["init:tmp/effex", "acquire", "start:tmp/effex", "ready:tmp/effex"]);
     });
     await Effect.runPromise(program.pipe(Effect.provide(Layer.provide(layer, Path.layer))));
     expect(calls.slice(4)).toEqual([
       "stop:tmp/effex",
       "drain:tmp/effex",
-      "dispose:tmp/effex",
       "provider:dispose:tmp/effex",
       "release:tmp/effex",
+      "dispose:tmp/effex",
     ]);
   });
 
@@ -144,6 +146,127 @@ describe("class-root Effect compatibility", () => {
     );
   });
 
+  it("hides managed ancestor keys from child Effects while retaining ambient services", async () => {
+    const Secret = Context.Service<never, string>("test/private-ancestor");
+    const Own = Context.Service<never, string>("test/child-service");
+    const Ambient = Context.Service<never, string>("test/ambient-service");
+    const Static = createToken<string | undefined>("static-ancestor-read");
+    const Dynamic = createToken<{
+      secret: string | undefined;
+      own: string | undefined;
+      ambient: string | undefined;
+    }>("dynamic-ancestor-read");
+    const observed: unknown[] = [];
+    let parentAcquired = false;
+    const read = Effect.contextWith((context: Context.Context<never>) =>
+      Effect.succeed({
+        secret: Context.getOrUndefined(context, Secret),
+        own: Context.getOrUndefined(context, Own),
+        ambient: Context.getOrUndefined(context, Ambient),
+      }),
+    );
+    @Module()
+    @UseLayer(Own, "own")
+    class Child {
+      onStartupInit(_config: unknown, context: ApplicationHookContext) {
+        context.useLayer({
+          token: Static,
+          useEffect: () => Effect.map(read, ({ secret }) => secret),
+        });
+      }
+      onStartupStart(_config: unknown, context: ApplicationHookContext) {
+        return Effect.gen(function* () {
+          expect(parentAcquired).toBe(true);
+          observed.push(yield* read);
+          yield* context.get(DIContainer).register({
+            token: Dynamic,
+            useEffect: () => read,
+          });
+        }).pipe(Effect.provideService(Ambient, "request"));
+      }
+    }
+    @Module()
+    @UseModule(Child)
+    @UseLayer({
+      token: Secret,
+      useFactory: () => {
+        parentAcquired = true;
+        return "parent";
+      },
+    })
+    @defineInjection(() => [Secret])
+    class Parent {
+      constructor(_secret: string) {}
+      onStartupInit() {}
+    }
+    @Module()
+    @UseModule(Parent, { shared: true })
+    class Root {}
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const app = yield* createApplication(Root);
+          expect(app.get(Static)).toBeUndefined();
+          expect(app.get(Dynamic)).toEqual({ secret: undefined, own: "own", ambient: "request" });
+          expect(observed).toEqual([{ secret: undefined, own: "own", ambient: "request" }]);
+        }),
+      ).pipe(Effect.provideService(Secret, "outside"), Effect.provideService(Ambient, "ambient")),
+    );
+  });
+
+  it("hides native Layer exports from a shared ancestor's child", async () => {
+    const Secret = Context.Service<never, string>("test/private-native-ancestor");
+    const Own = Context.Service<never, string>("test/native-child");
+    const Result = createToken<readonly (string | undefined)[]>("native-visibility");
+    @Module()
+    @UseLayer(Own, "own")
+    @UseLayer({
+      token: Result,
+      useEffect: () =>
+        Effect.contextWith((context: Context.Context<never>) =>
+          Effect.succeed([
+            Context.getOrUndefined(context, Secret),
+            Context.getOrUndefined(context, Own),
+          ]),
+        ),
+    })
+    class Child {}
+    @Module()
+    @UseLayer(Layer.succeed(Secret)("parent"))
+    @UseModule(Child)
+    class Parent {}
+    @Module()
+    @UseModule(Parent, { shared: true })
+    class Root {}
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const app = yield* createApplication(Root);
+          expect(app.get(Result)).toEqual([undefined, "own"]);
+          expect(app.get(Secret)).toBe("parent");
+        }),
+      ).pipe(Effect.provideService(Secret, "outside")),
+    );
+  });
+
+  it("refreshes the owner Effect view after a dynamic registration", async () => {
+    const Dynamic = Context.Service<never, string>("test/dynamic-owner-view");
+    let observed: string | undefined;
+    @Module()
+    class Root {
+      onStartupStart(_config: unknown, context: ApplicationHookContext) {
+        return context.get(DIContainer).register({ token: Dynamic, useValue: "registered" });
+      }
+      onStartupReady() {
+        return Effect.map(Dynamic, (value) => {
+          observed = value;
+        });
+      }
+    }
+    await Effect.runPromise(Effect.scoped(createApplication(Root)));
+    expect(observed).toBe("registered");
+  });
+
   it.each(["provider", "init"] as const)(
     "interrupts pending %s startup and releases acquired resources",
     async (phase) => {
@@ -159,19 +282,23 @@ describe("class-root Effect compatibility", () => {
             Effect.sync(() => calls.push("release")),
           ),
       })
+      @defineInjection(() => [Resource])
       class Root {
-        static configure() {
-          return phase === "provider"
-            ? { provide: [{ token: Symbol("pending"), useEffect: () => wait, inject: [Resource] }] }
-            : {};
-        }
-        init() {
+        constructor(_resource: string) {}
+        onStartupInit(_config: unknown, context: ApplicationHookContext) {
+          if (phase === "provider") {
+            context.useLayer({
+              token: Symbol("pending"),
+              useEffect: () => wait,
+              inject: [Resource],
+            });
+          }
           return phase === "init" ? wait : Effect.void;
         }
-        stop() {
+        onShutdownStop() {
           calls.push("stop");
         }
-        dispose() {
+        onShutdownDispose() {
           calls.push("dispose");
         }
       }
@@ -186,7 +313,7 @@ describe("class-root Effect compatibility", () => {
       if (Exit.isFailure(exit)) {
         expect(Cause.hasInterruptsOnly(exit.cause)).toBe(true);
       }
-      expect(calls).toEqual(phase === "init" ? ["dispose", "release"] : ["release"]);
+      expect(calls).toEqual(["dispose", "release"]);
     },
   );
 
@@ -198,18 +325,18 @@ describe("class-root Effect compatibility", () => {
     const calls: string[] = [];
     @Module()
     class Root {
-      ready() {
+      onStartupReady() {
         return Effect.fail(startup);
       }
-      stop() {
+      onShutdownStop() {
         calls.push("stop");
         return Effect.fail(stop);
       }
-      drain() {
+      onShutdownDrain() {
         calls.push("drain");
         return Effect.fail(drain);
       }
-      dispose() {
+      onShutdownDispose() {
         calls.push("dispose");
         return Effect.fail(dispose);
       }
@@ -234,7 +361,7 @@ describe("class-root Effect compatibility", () => {
     let application: ApplicationServices | undefined;
     @Module()
     class Root {
-      init() {
+      onStartupInit() {
         return Effect.map(Started, (value) => expect(value).toBe("platform"));
       }
     }

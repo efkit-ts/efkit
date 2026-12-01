@@ -12,16 +12,20 @@ import { declarations } from "../metadata/declarations.js";
 
 export function UseCli(options: UseCliOptions): (target: ModuleClass) => void {
   class Invocation extends CliInvocationHandler {}
+  const invocationEvents = { handlers: [Invocation], lifecycle: CliInvocationLifecycle };
+  const commandEvents = { ...options, lifecycle: CommandLifecycle };
 
   return applyDecorators(
     (target) => metadata.set(declarations.invocation, target, Invocation),
     UseModule(CliInvocationModule),
-    UseModule(CliModule, options),
+    UseModule(CliModule.configure(() => options)),
     UseModule(
-      EventModule,
-      { handlers: [Invocation], lifecycle: CliInvocationLifecycle },
+      EventModule.configure(() => invocationEvents),
       { shared: true },
     ),
-    UseModule(EventModule, { ...options, lifecycle: CommandLifecycle }, { shared: true }),
+    UseModule(
+      EventModule.configure(() => commandEvents),
+      { shared: true },
+    ),
   );
 }

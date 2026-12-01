@@ -74,11 +74,13 @@ it.each([false, true])(
       }
     }
     @Module()
-    @UseModule(EventModule, {
-      handlers: [Handler],
-      lifecycle: MessageLifecycle,
-      defaultErrorHandler: Report,
-    })
+    @UseModule(
+      EventModule.configure(() => ({
+        handlers: [Handler],
+        lifecycle: MessageLifecycle,
+        defaultErrorHandler: Report,
+      })),
+    )
     class Owner {}
     await Effect.runPromise(
       Effect.scoped(

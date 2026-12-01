@@ -66,10 +66,12 @@ export async function startEffexDI(cell: Cell, work: DiWork): Promise<Applicatio
   )(Resolve);
   @Module()
   class Root {}
-  UseModule(EventModule, {
-    handlers: [Resolve] satisfies readonly HandlerClass[],
-    lifecycle: MessageLifecycle,
-  })(Root);
+  UseModule(
+    EventModule.configure(() => ({
+      handlers: [Resolve] satisfies readonly HandlerClass[],
+      lifecycle: MessageLifecycle,
+    })),
+  )(Root);
   for (const { token, value } of providers) {
     UseLayer(token, value)(Root);
   }

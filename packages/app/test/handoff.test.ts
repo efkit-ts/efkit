@@ -1,0 +1,216 @@
+import type { ApplicationContext, ApplicationHookContext, ModuleConfig } from "@effex/core";
+import type { ServiceClass } from "@effex/core/contracts";
+import { DIContainer, Module, UseLayer, UseModule, createToken } from "@effex/core";
+import { defineInjection } from "@effex/core/extension";
+import { Effect } from "effect";
+import { describe, expect, it } from "vitest";
+import { bootstrap } from "../src/host.js";
+
+interface HandoffOptions {
+  readonly classes: readonly ServiceClass[];
+}
+
+interface Probe {
+  readonly copy?: boolean;
+  readonly start?: (context: ApplicationContext) => unknown;
+  readonly captured?: { lease?: ApplicationHookContext; config?: ModuleConfig<HandoffOptions> };
+}
+
+const Instances = createToken<readonly unknown[]>("handoff-instances");
+
+function attempt(action: () => unknown): unknown {
+  try {
+    action();
+  } catch (error) {
+    return error;
+  }
+}
+
+/** A capability that hands every class named in its registrations to one binding. */
+function capability(probe: Probe = {}) {
+  @Module()
+  class Receiver {
+    static configure(factory: () => HandoffOptions) {
+      return { module: Receiver, factory };
+    }
+    onStartupInit(config: ModuleConfig<HandoffOptions>, context: ApplicationHookContext) {
+      if (probe.captured) {
+        probe.captured.lease = context;
+        probe.captured.config = config;
+      }
+      const classes: ServiceClass[] = [];
+      for (const registration of config.registrations) {
+        for (const service of registration.options?.classes ?? []) {
+          context.useLayer(service, probe.copy ? { ...registration } : registration);
+          classes.push(service);
+        }
+      }
+      context.useLayer({
+        token: Instances,
+        inject: classes,
+        useFactory: (...instances: unknown[]) => instances,
+      });
+    }
+    onStartupStart(_config: unknown, context: ApplicationContext) {
+      return probe.start?.(context);
+    }
+  }
+  return Receiver;
+}
+
+describe("registration handoff", () => {
+  it("builds a handed class with its owner's private service and gives the receiver nothing else", async () => {
+    const Secret = createToken<string>("handoff-secret");
+    @defineInjection(() => [Secret])
+    class Handler {
+      constructor(readonly secret: string) {}
+    }
+    let secretError: unknown;
+    let handed: unknown;
+    const Receiver = capability({
+      start: (context) => {
+        handed = context.get(Handler);
+        secretError = attempt(() => context.get(Secret));
+      },
+    });
+    @Module()
+    @UseLayer(Secret, "private")
+    @UseModule(Receiver.configure(() => ({ classes: [Handler] })))
+    class Orders {}
+    const app = await bootstrap(Orders);
+    expect(handed).toBeInstanceOf(Handler);
+    expect((handed as Handler).secret).toBe("private");
+    expect(app.get(Instances)).toEqual([handed]);
+    expect(String(secretError)).toContain("Receiver cannot access provider");
+    await app.shutdown();
+  });
+
+  it("does not let another importer's handler use the first importer's private service", async () => {
+    const Secret = createToken<string>("orders-secret");
+    class OrderHandler {}
+    @defineInjection(() => [Secret])
+    class CustomerHandler {
+      constructor(readonly secret: string) {}
+    }
+    const Receiver = capability();
+    @Module()
+    @UseLayer(Secret, "private")
+    @UseModule(Receiver.configure(() => ({ classes: [OrderHandler] })))
+    class Orders {}
+    @Module()
+    @UseModule(Receiver.configure(() => ({ classes: [CustomerHandler] })))
+    class Customers {}
+    @Module()
+    @UseModule(Orders)
+    @UseModule(Customers)
+    class Root {}
+    await expect(bootstrap(Root)).rejects.toThrow("Customers cannot access provider");
+  });
+
+  it("rejects a copied registration and a call after the init lease is released", async () => {
+    class Handler {}
+    const copied = capability({ copy: true });
+    @Module()
+    @UseModule(copied.configure(() => ({ classes: [Handler] })))
+    class Copied {}
+    await expect(bootstrap(Copied)).rejects.toThrow("cannot use another module's registration");
+
+    const captured: NonNullable<Probe["captured"]> = {};
+    const Receiver = capability({ captured });
+    @Module()
+    @UseModule(Receiver.configure(() => ({ classes: [Handler] })))
+    class Released {}
+    const app = await bootstrap(Released);
+    const registration = captured.config!.registrations[0]!;
+    expect(() => captured.lease!.useLayer(Handler, registration)).toThrow(/active init hook/);
+    await app.shutdown();
+  });
+
+  it("shares one instance between owners and requires its dependencies to be visible to each", async () => {
+    const Common = createToken<string>("handoff-common");
+    const Private = createToken<string>("handoff-private");
+    @defineInjection(() => [Common])
+    class Shared {
+      constructor(readonly common: string) {}
+    }
+    @defineInjection(() => [Private])
+    class OnlyOrders {
+      constructor(readonly value: string) {}
+    }
+    const Receiver = capability();
+    @Module()
+    @UseLayer(Common, "common")
+    class Database {}
+    @Module()
+    @UseLayer(Private, "orders")
+    @UseModule(Receiver.configure(() => ({ classes: [Shared] })))
+    class Orders {}
+    @Module()
+    @UseModule(Receiver.configure(() => ({ classes: [Shared] })))
+    class Customers {}
+    @Module()
+    @UseModule(Database, { global: true })
+    @UseModule(Orders)
+    @UseModule(Customers)
+    class Root {}
+    const app = await bootstrap(Root);
+    const [first, second] = app.get(Instances);
+    expect(first).toBe(second);
+    expect((first as Shared).common).toBe("common");
+    await app.shutdown();
+
+    const Strict = capability();
+    @Module()
+    @UseLayer(Private, "orders")
+    @UseModule(Strict.configure(() => ({ classes: [OnlyOrders] })))
+    class StrictOrders {}
+    @Module()
+    @UseModule(Strict.configure(() => ({ classes: [OnlyOrders] })))
+    class StrictCustomers {}
+    @Module()
+    @UseModule(StrictOrders)
+    @UseModule(StrictCustomers)
+    class StrictRoot {}
+    await expect(bootstrap(StrictRoot)).rejects.toThrow("StrictCustomers cannot access provider");
+  });
+
+  it("reuses an owner's explicit binding and keeps the receiver's access after a dynamic registration", async () => {
+    const Dynamic = createToken<string>("handoff-dynamic");
+    class Handler {}
+    let afterRegistration: unknown;
+    const Receiver = capability({
+      start: (context) =>
+        Effect.gen(function* () {
+          yield* context.get(DIContainer).register({ token: Dynamic, useValue: "later" });
+          afterRegistration = context.get(Handler);
+        }),
+    });
+    @Module()
+    @UseLayer(Handler)
+    @UseModule(Receiver.configure(() => ({ classes: [Handler] })))
+    class Orders {}
+    const app = await bootstrap(Orders);
+    expect(app.get(Handler)).toBe(afterRegistration);
+    expect(app.get(Instances)).toEqual([app.get(Handler)]);
+    await app.shutdown();
+  });
+
+  it("does not extend the handed binding to modules the receiver imports", async () => {
+    class Handler {}
+    let error: unknown;
+    @Module()
+    class Sub {
+      onStartupStart(_config: unknown, context: ApplicationContext) {
+        error = attempt(() => context.get(Handler));
+      }
+    }
+    const Receiver = capability();
+    UseModule(Sub)(Receiver);
+    @Module()
+    @UseModule(Receiver.configure(() => ({ classes: [Handler] })))
+    class Orders {}
+    const app = await bootstrap(Orders);
+    expect(String(error)).toContain("Sub cannot access provider");
+    await app.shutdown();
+  });
+});

@@ -11,7 +11,7 @@ import { createApplication } from "@effex/app";
 import { CliInvocation, CliMiddlewareId, Command, CommandLifecycle, UseCli } from "@effex/cli";
 import { CliInvocationLifecycle } from "@effex/cli";
 import { Module, UseModule } from "@effex/core";
-import { Middleware, OnError, OnStage, UseMiddleware } from "@effex/events";
+import { EventModule, Middleware, OnError, OnStage, UseMiddleware } from "@effex/events";
 import { Payload } from "@effex/schema/cli";
 import { Effect, Schema } from "effect";
 import { describe, expect, it } from "vitest";
@@ -120,13 +120,13 @@ describe("@effex/cli", () => {
 
     @Module()
     @UseCli({ handlers: [CommandHandler, OtherHandler] })
-    @UseMiddleware(Stages)
+    @UseModule(EventModule.configure(() => ({ middleware: [Stages] })))
     class Commands {}
 
     @Module()
     @UseModule(Commands)
     @UseCli({ handlers: [] })
-    @UseMiddleware(InvocationStages)
+    @UseModule(EventModule.configure(() => ({ middleware: [InvocationStages] })))
     class Root {}
 
     const args = ["cmd", "--user.name=Ada Lovelace", "--count=2"];
@@ -220,7 +220,7 @@ describe("@effex/cli", () => {
     @Module()
     @UseModule(Feature)
     @UseCli({ handlers: [], errorHandlers: [RootErrors] })
-    @UseMiddleware(Output)
+    @UseModule(EventModule.configure(() => ({ middleware: [Output] })))
     class Root {}
 
     await run(Root, ["--help"]);

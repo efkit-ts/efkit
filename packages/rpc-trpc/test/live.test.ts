@@ -1,7 +1,7 @@
 import type { EventContext } from "@effex/events";
 import { createModuleApplication } from "@effex/app";
-import { Module, UseLayer, createToken } from "@effex/core";
-import { Middleware, OnStage, UseMiddleware } from "@effex/events";
+import { Module, UseLayer, UseModule, createToken } from "@effex/core";
+import { EventModule, Middleware, OnStage } from "@effex/events";
 import { RpcModule, UseRpc } from "@effex/rpc";
 import { createTRPCUntypedClient, httpBatchLink } from "@trpc/client";
 import { Effect, Schema } from "effect";
@@ -50,7 +50,7 @@ describe("live tRPC", () => {
       handlers: [Hello, Save],
       lifecycle,
     })
-    @UseMiddleware(Stages)
+    @UseModule(EventModule.configure(() => ({ middleware: [Stages] })))
     class Root {}
     const listen = vi.spyOn(server, "listen");
     const schemas = RpcModule.getSchemas(Root);

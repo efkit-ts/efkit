@@ -100,7 +100,9 @@ describe("message handler groups", () => {
       }
     }
     @Module()
-    @UseModule(EventModule, { handlers: [Selected, Lower], lifecycle: MessageLifecycle })
+    @UseModule(
+      EventModule.configure(() => ({ handlers: [Selected, Lower], lifecycle: MessageLifecycle })),
+    )
     class Root {}
     await Effect.runPromise(
       Effect.scoped(

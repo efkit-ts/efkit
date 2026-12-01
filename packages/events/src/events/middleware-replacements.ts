@@ -1,5 +1,6 @@
-import type { ModuleClass, ModuleGraph } from "@effex/core/contracts";
+import type { MetadataReader, ModuleClass } from "@effex/core/contracts";
 import type { HandlerClass, MiddlewareRegistration } from "../types/events.js";
+import type { DeclaredMiddleware } from "./declared-middleware.js";
 import { eventMetadata } from "../metadata/metadata-keys.js";
 
 type Declaration = { readonly registration: MiddlewareRegistration; readonly owner: ModuleClass };
@@ -92,37 +93,35 @@ function assertUniqueScopes(handler: HandlerClass, owner: ModuleClass, groups: G
 }
 
 function addModuleDeclarations(
-  graph: ModuleGraph,
+  declared: readonly DeclaredMiddleware[],
   global: Declarations,
   local: Map<ModuleClass, Declarations>,
   all: Declaration[],
 ): void {
-  for (const owner of graph.modules) {
-    for (const registration of graph.metadata.get(eventMetadata.attached, owner) ?? []) {
-      if (!registration.replace) {
-        continue;
-      }
-      const declaration = { registration, owner };
-      all.push(declaration);
-      if (registration.scope === "global") {
-        addDeclaration(global, declaration);
-      } else {
-        const entries = local.get(owner) ?? new Map();
-        addDeclaration(entries, declaration);
-        local.set(owner, entries);
-      }
+  for (const { registration, owner } of declared) {
+    if (!registration.replace) {
+      continue;
+    }
+    const declaration = { registration, owner };
+    all.push(declaration);
+    if (registration.scope === "global") {
+      addDeclaration(global, declaration);
+    } else {
+      const entries = local.get(owner) ?? new Map();
+      addDeclaration(entries, declaration);
+      local.set(owner, entries);
     }
   }
 }
 
 function addHandlerDeclarations(
   handlers: ReadonlyMap<HandlerClass, ModuleClass>,
-  graph: ModuleGraph,
+  reader: MetadataReader,
   attached: Map<HandlerClass, Declarations>,
   all: Declaration[],
 ): void {
   for (const [handler, owner] of handlers) {
-    for (const registration of graph.metadata.get(eventMetadata.attached, handler) ?? []) {
+    for (const registration of reader.get(eventMetadata.attached, handler) ?? []) {
       if (!registration.replace) {
         continue;
       }
@@ -139,7 +138,8 @@ function addHandlerDeclarations(
 }
 
 export function middlewareReplacements(
-  graph: ModuleGraph,
+  declared: readonly DeclaredMiddleware[],
+  reader: MetadataReader,
   handlers: ReadonlyMap<HandlerClass, ModuleClass>,
 ) {
   const global: Declarations = new Map();
@@ -150,8 +150,8 @@ export function middlewareReplacements(
   const originals = new WeakMap<MiddlewareRegistration, MiddlewareRegistration>();
   let globalSlots: Slots | undefined;
   const moduleSlots = new Map<ModuleClass, Slots>();
-  addModuleDeclarations(graph, global, local, all);
-  addHandlerDeclarations(handlers, graph, attached, all);
+  addModuleDeclarations(declared, global, local, all);
+  addHandlerDeclarations(handlers, reader, attached, all);
   return {
     hasReplacements: all.length > 0,
     resolve(

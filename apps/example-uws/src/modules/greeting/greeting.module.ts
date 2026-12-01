@@ -7,7 +7,7 @@ import { PostGreetingHandler } from "./presentation/handlers/post-greeting.handl
 
 @Module()
 @UseLayer(GreetingService)
-@UseModule(HttpModule, { useFactory: () => ({ server: { url: "/greeting" } }) })
+@UseModule(HttpModule.configure(() => ({ server: { url: "/greeting" } })))
 @UseHttp({
   handlers: [GetGreetingHandler, PostGreetingHandler, GreetingEventsHandler],
 })

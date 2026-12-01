@@ -1,14 +1,15 @@
 import type {
   ApplicationHookContext,
-  ConfigurableModule,
+  ConfiguredModule,
+  ModuleConfig,
+  ModuleFactoryArguments,
+  ModuleFactoryInject,
   ModuleClass,
-  ModuleContribution,
-  ModuleGraph,
   ModuleLifecycle,
   Token,
 } from "@effex/core/contracts";
 import type { HandlerClass } from "@effex/events";
-import { Module } from "@effex/core";
+import { Module, ModuleInfo } from "@effex/core";
 import { ApplicationReadiness, BackgroundWork, createToken } from "@effex/core/extension";
 import { EventBus, EventModule, eventMetadata } from "@effex/events";
 import { Effect } from "effect";
@@ -32,21 +33,39 @@ interface Binding {
 
 const MessagingPlan = createToken<readonly Token<Binding>[]>("messaging/plan");
 
-@Module<ConfigurableModule<MessagingModuleOptions | MessagingServerOptions>>({
+@Module({
   deps: [EventModule],
 })
-export class MessagingModule implements ModuleLifecycle {
-  static configure(
-    _options: readonly (MessagingModuleOptions | MessagingServerOptions)[],
-    graph: ModuleGraph,
-  ): ModuleContribution {
-    const uses = graph.uses.filter((use) => use.module === MessagingModule);
-    const owners = EventModule.getHandlerOwners(graph);
+export class MessagingModule implements ModuleLifecycle<
+  MessagingModuleOptions | MessagingServerOptions
+> {
+  static configure<const Deps extends readonly Token[] = []>(
+    factory: (
+      ...dependencies: ModuleFactoryArguments<Deps>
+    ) => MessagingModuleOptions | MessagingServerOptions,
+    ...[inject]: ModuleFactoryInject<Deps>
+  ): ConfiguredModule<typeof MessagingModule, MessagingModuleOptions | MessagingServerOptions> {
+    return {
+      module: MessagingModule,
+      factory: factory as (...values: never[]) => MessagingModuleOptions | MessagingServerOptions,
+      ...(inject ? { inject } : {}),
+    };
+  }
+
+  onStartupInit(
+    config: ModuleConfig<MessagingModuleOptions | MessagingServerOptions>,
+    context: ApplicationHookContext,
+  ) {
+    const owners = EventModule.getHandlerOwners(context.get(ModuleInfo).graph);
+    const reader = context.metadata;
     const tokens: Token<Binding>[] = [];
-    const ownedProviders: NonNullable<ModuleContribution["ownedProviders"]>[number][] = [];
     const adapters = new Set<Token>();
-    for (const use of uses) {
-      const options = use.options as MessagingModuleOptions | MessagingServerOptions | undefined;
+    for (const registration of config.registrations) {
+      if (registration.source !== "import") {
+        continue;
+      }
+      const use = registration;
+      const options = registration.options;
       if (options && "server" in options) {
         if ("mount" in options.server) {
           continue;
@@ -54,9 +73,8 @@ export class MessagingModule implements ModuleLifecycle {
         const token = createToken<Binding>("messaging/binding");
         const server = options.server;
         tokens.push(token);
-        ownedProviders.push({
-          owner: use.owner,
-          provider: {
+        context.useLayer(
+          {
             token,
             inject: server.inject ?? [],
             useEffect: (...dependencies: never[]) =>
@@ -70,7 +88,8 @@ export class MessagingModule implements ModuleLifecycle {
                 },
               })),
           },
-        });
+          registration,
+        );
         continue;
       }
       if (!options || !options.adapter || !options.client || !Array.isArray(options.handlers)) {
@@ -89,10 +108,10 @@ export class MessagingModule implements ModuleLifecycle {
       adapters.add(options.adapter);
       for (const handler of options.handlers) {
         // OnError-marked handlers are error routes, not message events.
-        if (graph.metadata.has(eventMetadata.errorMatch, handler)) {
+        if (reader.has(eventMetadata.errorMatch, handler)) {
           continue;
         }
-        if (owners.get(handler) !== use.owner || !EventModule.getEvent(handler, graph.metadata)) {
+        if (owners.get(handler) !== use.owner || !EventModule.getEvent(handler, reader)) {
           throw new Error(
             `${handler.name} must be a registered message handler owned by ${use.owner.name}`,
           );
@@ -100,43 +119,40 @@ export class MessagingModule implements ModuleLifecycle {
       }
       const token = createToken<Binding>("messaging/binding");
       tokens.push(token);
-      ownedProviders.push(
+      context.useLayer(
         {
-          owner: use.owner,
-          provider: {
-            token,
-            inject: [options.adapter],
-            useFactory: (adapter: MessagingAdapter): Binding => {
-              if (
-                !adapter ||
-                typeof adapter.publish !== "function" ||
-                typeof adapter.consume !== "function"
-              ) {
-                throw new TypeError("Messaging adapter must provide publish and consume");
-              }
-              return { adapter, options, owner: use.owner };
-            },
+          token,
+          inject: [options.adapter],
+          useFactory: (adapter: MessagingAdapter): Binding => {
+            if (
+              !adapter ||
+              typeof adapter.publish !== "function" ||
+              typeof adapter.consume !== "function"
+            ) {
+              throw new TypeError("Messaging adapter must provide publish and consume");
+            }
+            return { adapter, options, owner: use.owner };
           },
         },
+        registration,
+      );
+      context.useLayer(
         {
-          owner: use.owner,
-          provider: {
-            token: options.client,
-            inject: [options.adapter],
-            useFactory: (adapter: MessagingAdapter): MessagingClient =>
-              messagingClient(adapter, options.codec),
-          },
+          token: options.client,
+          inject: [options.adapter],
+          useFactory: (adapter: MessagingAdapter): MessagingClient =>
+            messagingClient(adapter, options.codec),
         },
+        registration,
       );
     }
-    return {
-      provide: [{ token: MessagingPlan, useValue: tokens }],
-      ownedProviders,
-      grants: tokens.map((token) => ({ owner: MessagingModule, token })),
-    };
+    context.useLayer(MessagingPlan, tokens);
   }
 
-  onStartupStart(context: ApplicationHookContext) {
+  onStartupStart(
+    _config: ModuleConfig<MessagingModuleOptions | MessagingServerOptions>,
+    context: ApplicationHookContext,
+  ) {
     const bus = context.get(EventBus);
     const bindings = context.get(MessagingPlan).map((token) => context.get(token));
     return Effect.gen(function* () {

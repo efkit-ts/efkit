@@ -1,11 +1,12 @@
 import type {
   ApplicationContext,
+  ApplicationHookContext,
   InjectionToken,
+  ModuleConfig,
   ModuleLifecycle,
-  ModuleVisibility,
 } from "@effex/core";
-import type { ModuleConfiguration, ModuleContribution } from "@effex/core/contracts";
-import { CurrentLifecycle, Module, moduleOptions, SettingsService } from "@effex/core";
+import type { ModuleConfiguration } from "@effex/core/contracts";
+import { CurrentLifecycle, Module, SettingsService } from "@effex/core";
 import { ProviderModule, UseModule } from "@effex/core";
 import { Effect } from "effect";
 import { describe, expect, expectTypeOf, it } from "vitest";
@@ -14,30 +15,31 @@ import { createModuleApplication as application } from "../src/effect.js";
 import { bootstrap, createApplicationHost as createApplication } from "../src/host.js";
 
 describe("metadata and application lifecycles", () => {
-  it("stores typed module options without a static configure hook", async () => {
+  it("stores typed module options through module-owned configuration", async () => {
     interface Options {
       readonly name: string;
     }
     const seen: unknown[] = [];
     @Module()
     class Dependency implements ModuleLifecycle {
-      static readonly moduleOptions = moduleOptions<Options>();
-      onStartupInit(context: ApplicationContext) {
+      static configure(factory: () => Options) {
+        return { module: Dependency, factory };
+      }
+      onStartupInit(_config: unknown, context: ApplicationContext) {
         seen.push(context.get(SettingsService).module);
       }
     }
     @Module()
-    @UseModule(Dependency, { name: "child" }, { shared: true })
+    @UseModule(Dependency.configure(() => ({ name: "child" })), { shared: true })
     class Root implements ModuleLifecycle {
-      static readonly moduleOptions = moduleOptions<Options>();
-      onStartupInit(context: ApplicationContext) {
+      static configure(factory: () => Options) {
+        return { module: Root, factory };
+      }
+      onStartupInit(_config: unknown, context: ApplicationContext) {
         seen.push(context.get(SettingsService).module);
       }
     }
     expectTypeOf<ModuleConfiguration<typeof Dependency>>().toEqualTypeOf<Options>();
-    expectTypeOf<[typeof Dependency, Options, ModuleVisibility?]>().toMatchTypeOf<
-      Parameters<typeof UseModule<typeof Dependency>>
-    >();
     const app = createApplication(Root, { module: { name: "root" } });
     await app.start();
     expect(seen).toEqual([[{ name: "child" }], [{ name: "root" }]]);
@@ -51,12 +53,11 @@ describe("metadata and application lifecycles", () => {
     }
     @Module()
     class Dependency implements ModuleLifecycle {
-      static configure(_options: readonly Options[]): ModuleContribution {
-        calls.push("configure");
-        return {};
+      static configure(factory: () => Options) {
+        return { module: Dependency, factory };
       }
 
-      *onStartupInit(context: ApplicationContext) {
+      *onStartupInit(_config: unknown, context: ApplicationContext) {
         const lifecycle = yield* CurrentLifecycle;
         const config = context.get(SettingsService).module;
         expect(config).toEqual([{ name: "dependency" }]);
@@ -83,7 +84,12 @@ describe("metadata and application lifecycles", () => {
       }
     }
     @Module()
-    @UseModule(Dependency, { name: "dependency" })
+    @UseModule(
+      Dependency.configure(() => {
+        calls.push("configure");
+        return { name: "dependency" };
+      }),
+    )
     class Root implements ModuleLifecycle {
       onStartupInit() {
         calls.push("root:init");
@@ -115,24 +121,15 @@ describe("metadata and application lifecycles", () => {
     ]);
   });
 
-  it("prefers named lifecycle hooks over legacy aliases", async () => {
+  it("runs each named lifecycle hook once", async () => {
     const calls: string[] = [];
     @Module()
     class Root implements ModuleLifecycle {
-      init() {
-        calls.push("legacy:init");
-      }
       onStartupInit() {
         calls.push("named:init");
       }
-      stop() {
-        calls.push("legacy:stop");
-      }
       onShutdownStop() {
         calls.push("named:stop");
-      }
-      dispose() {
-        calls.push("legacy:dispose");
       }
       onShutdownDispose() {
         calls.push("named:dispose");
@@ -146,7 +143,7 @@ describe("metadata and application lifecycles", () => {
   it("reports non-callable module disposal hooks as type errors", async () => {
     @Module()
     class Root {
-      readonly dispose = "invalid";
+      readonly onShutdownDispose = "invalid";
     }
     const app = await bootstrap(Root);
     await expect(app.shutdown()).rejects.toBeInstanceOf(TypeError);
@@ -159,48 +156,48 @@ describe("metadata and application lifecycles", () => {
     let startupStore: ApplicationContext["store"] | undefined;
     @Module()
     class Dependency {
-      init(context: ApplicationContext) {
+      onStartupInit(_config: unknown, context: ApplicationContext) {
         calls.push(`dependency:init:${String(context.config.name)}`);
         context.store.set(Local, "startup");
         startupStore = context.store;
       }
-      start(context: ApplicationContext) {
+      onStartupStart(_config: unknown, context: ApplicationContext) {
         calls.push(`dependency:start:${context.store.get(Local)}`);
       }
-      stop(context: ApplicationContext) {
+      onShutdownStop(_config: unknown, context: ApplicationContext) {
         expect(context.store.has(Local)).toBe(false);
         context.store.set(Local, "shutdown");
         stores.add(context.store);
         calls.push("dependency:stop");
       }
-      drain(context: ApplicationContext) {
+      onShutdownDrain(_config: unknown, context: ApplicationContext) {
         expect(context.store.get(Local)).toBe("shutdown");
         calls.push("dependency:drain");
       }
-      dispose() {
+      onShutdownDispose() {
         calls.push("dependency:dispose");
       }
     }
     @Module()
     @UseModule(Dependency)
     class Root {
-      init(context: ApplicationContext) {
+      onStartupInit(_config: unknown, context: ApplicationContext) {
         expect(context.get(Dependency)).toBeInstanceOf(Dependency);
         expect(context.store).toBe(startupStore);
         calls.push("root:init");
       }
-      start() {
+      onStartupStart() {
         calls.push("root:start");
       }
-      ready() {
+      onStartupReady() {
         calls.push("root:ready");
       }
-      stop(context: ApplicationContext) {
+      onShutdownStop(_config: unknown, context: ApplicationContext) {
         stores.add(context.store);
         expect(context.store).not.toBe(startupStore);
         calls.push("root:stop");
       }
-      dispose() {
+      onShutdownDispose() {
         calls.push("root:dispose");
       }
     }
@@ -239,7 +236,9 @@ describe("metadata and application lifecycles", () => {
     @Module()
     class Root {}
     const original = createApplication(Root);
-    UseModule(ProviderModule, { provide: [{ token: Name, useValue: "later" }] })(Root);
+    UseModule(ProviderModule.configure(() => ({ provide: [{ token: Name, useValue: "later" }] })))(
+      Root,
+    );
     const later = createApplication(Root);
     await Promise.all([original.start(), later.start()]);
     expect(() => original.get(Name)).toThrow("Missing provider");
@@ -255,26 +254,32 @@ describe("metadata and application lifecycles", () => {
     const ChildName: InjectionToken<string> = Symbol("child name");
     @Module()
     class Child {
-      static configure(options: readonly Settings[]): ModuleContribution {
-        const settings = options[0];
+      static configure(factory: () => Settings) {
+        return { module: Child, factory };
+      }
+      onStartupInit(config: ModuleConfig<Settings>, context: ApplicationHookContext) {
+        const settings = config.registrations[0]?.options;
         if (!settings) {
           throw new Error("Missing child configuration");
         }
-        return { provide: [{ token: ChildName, useValue: settings.value }] };
+        context.useLayer(ChildName, settings.value);
       }
     }
     @Module()
-    @UseModule(Child, { value: "child" })
+    @UseModule(Child.configure(() => ({ value: "child" })))
     class Root {
-      static configure(options: readonly Settings[]): ModuleContribution {
-        const settings = options[0];
+      static configure(factory: () => Settings) {
+        return { module: Root, factory };
+      }
+      onStartupInit(config: ModuleConfig<Settings>, context: ApplicationHookContext) {
+        const settings = config.registrations[0]?.options;
         if (!settings) {
           throw new Error("Missing root configuration");
         }
-        return { provide: [{ token: Name, useValue: settings.value }] };
+        context.useLayer(Name, settings.value);
       }
 
-      init(context: ApplicationContext) {
+      onStartupStart(_config: unknown, context: ApplicationContext) {
         expect(context.config).toEqual({ environment: "test" });
         expect(context.get(ChildName)).toBe("child");
       }
@@ -337,21 +342,21 @@ describe("metadata and application lifecycles", () => {
     const failure = new Error("module init failed");
     @Module()
     class Dependency {
-      init() {
+      onStartupInit() {
         calls.push("dependency:init");
       }
-      dispose() {
+      onShutdownDispose() {
         calls.push("dependency:dispose");
       }
     }
     @Module()
     @UseModule(Dependency)
     class Root {
-      init() {
+      onStartupInit() {
         calls.push("root:init");
         throw failure;
       }
-      dispose() {
+      onShutdownDispose() {
         calls.push("root:dispose");
       }
     }
@@ -367,14 +372,14 @@ describe("metadata and application lifecycles", () => {
     const failure = new Error("stop failed");
     @Module()
     class Root {
-      stop() {
+      onShutdownStop() {
         calls.push("stop");
         throw failure;
       }
-      drain() {
+      onShutdownDrain() {
         calls.push("drain");
       }
-      dispose() {
+      onShutdownDispose() {
         calls.push("dispose");
       }
     }
@@ -388,12 +393,14 @@ describe("metadata and application lifecycles", () => {
     let disposed = false;
     @Module()
     class Root {
-      dispose() {
+      onShutdownDispose() {
         disposed = true;
       }
     }
     const instance = new Root();
-    UseModule(ProviderModule, { provide: [{ token: Root, useValue: instance }] })(Root);
+    UseModule(ProviderModule.configure(() => ({ provide: [{ token: Root, useValue: instance }] })))(
+      Root,
+    );
     const app = createApplication(Root);
     await app.start();
     expect(app.get(Root)).toBe(instance);
@@ -406,19 +413,19 @@ describe("metadata and application lifecycles", () => {
     const failure = new Error("not ready");
     @Module()
     class Root {
-      start() {
+      onStartupStart() {
         calls.push("start");
       }
-      ready() {
+      onStartupReady() {
         throw failure;
       }
-      stop() {
+      onShutdownStop() {
         calls.push("stop");
       }
-      drain() {
+      onShutdownDrain() {
         calls.push("drain");
       }
-      dispose() {
+      onShutdownDispose() {
         calls.push("dispose");
       }
     }
@@ -436,35 +443,35 @@ describe("metadata and application lifecycles", () => {
       });
     @Module()
     class Dependency {
-      init() {
+      onStartupInit() {
         return run("dependency:init");
       }
-      stop() {
+      onShutdownStop() {
         return run("dependency:stop");
       }
-      dispose() {
+      onShutdownDispose() {
         return run("dependency:dispose");
       }
     }
     @Module()
     @UseModule(Dependency)
     class Root {
-      init() {
+      onStartupInit() {
         return Promise.resolve(run("root:init"));
       }
-      start() {
+      onStartupStart() {
         return run("root:start");
       }
-      ready() {
+      onStartupReady() {
         return run("root:ready");
       }
-      stop() {
+      onShutdownStop() {
         return run("root:stop");
       }
-      drain() {
+      onShutdownDrain() {
         return run("root:drain");
       }
-      dispose() {
+      onShutdownDispose() {
         return Promise.resolve(run("root:dispose"));
       }
     }
@@ -488,18 +495,18 @@ describe("metadata and application lifecycles", () => {
     const calls: string[] = [];
     @Module()
     class Root {
-      ready() {
+      onStartupReady() {
         return Effect.fail(startup);
       }
-      stop() {
+      onShutdownStop() {
         calls.push("stop");
         return Effect.fail(stop);
       }
-      drain() {
+      onShutdownDrain() {
         calls.push("drain");
         return Effect.fail(drain);
       }
-      dispose() {
+      onShutdownDispose() {
         calls.push("dispose");
         return Effect.fail(dispose);
       }
@@ -520,17 +527,17 @@ describe("metadata and application lifecycles", () => {
     const failure = new Error("init failed");
     @Module()
     class Dependency {
-      init() {
+      onStartupInit() {
         return Effect.sync(() => {
           calls.push("dependency:init");
         });
       }
-      stop() {
+      onShutdownStop() {
         return Effect.sync(() => {
           calls.push("dependency:stop");
         });
       }
-      dispose() {
+      onShutdownDispose() {
         return Effect.sync(() => {
           calls.push("dependency:dispose");
         });
@@ -539,15 +546,15 @@ describe("metadata and application lifecycles", () => {
     @Module()
     @UseModule(Dependency)
     class Root {
-      init() {
+      onStartupInit() {
         return Effect.fail(failure);
       }
-      stop() {
+      onShutdownStop() {
         return Effect.sync(() => {
           calls.push("root:stop");
         });
       }
-      dispose() {
+      onShutdownDispose() {
         return Effect.sync(() => {
           calls.push("root:dispose");
         });
@@ -555,11 +562,6 @@ describe("metadata and application lifecycles", () => {
     }
     const app = createApplication(Root);
     await expect(app.start()).rejects.toBe(failure);
-    expect(calls).toEqual([
-      "dependency:init",
-      "dependency:stop",
-      "root:dispose",
-      "dependency:dispose",
-    ]);
+    expect(calls).toEqual(["dependency:init", "root:dispose", "dependency:dispose"]);
   });
 });

@@ -3,7 +3,7 @@ import type { EventErrorContext } from "@effex/events";
 import type { HttpEventContext } from "@effex/http";
 import { createModuleApplication } from "@effex/app";
 import { Module, UseModule } from "@effex/core";
-import { Middleware, OnStage, UseMiddleware } from "@effex/events";
+import { EventModule, Middleware, OnStage } from "@effex/events";
 import { Get, HttpRequestLifecycle, OnHttpError, Post, UseHttp } from "@effex/http";
 import { Payload } from "@effex/schema/http";
 import { Context, Effect, Layer, Schema, Stream } from "effect";
@@ -124,7 +124,9 @@ describe("HTTP request errors", () => {
     @Module()
     @UseModule(Feature)
     // Combined lifecycle: request-wide policies are global scope.
-    @UseMiddleware(RootPolicy, { scope: "global" })
+    @UseModule(
+      EventModule.configure(() => ({ middleware: [{ middleware: RootPolicy, scope: "global" }] })),
+    )
     @UseHttp({ handlers: [RootMissing] })
     class Root {}
     await withServer(Root, async (url) => {

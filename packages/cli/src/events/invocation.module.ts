@@ -4,8 +4,10 @@ import { CliInvocationHandler } from "./invocation-handler.js";
 import { CliInvocationLifecycle } from "./invocation-lifecycle.js";
 
 @Module()
-@UseModule(EventModule, {
-  handlers: [CliInvocationHandler],
-  lifecycle: CliInvocationLifecycle,
-})
+@UseModule(
+  EventModule.configure(() => ({
+    handlers: [CliInvocationHandler],
+    lifecycle: CliInvocationLifecycle,
+  })),
+)
 export class CliInvocationModule {}

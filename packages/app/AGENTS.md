@@ -10,9 +10,10 @@ Inherit [package guidelines](../AGENTS.md) and
 - No outer Effect.gen/scoped or manual app.get/provide is required for bootstrap.
   Modules declare imports/providers/handlers; never make a module an application
   by invoking business logic from hooks or adding a mandatory run method.
-- Capability-contributed executions dispatch ordinary handlers after readiness.
-  Their completion/interruption determines application lifetime. No default
-  server, process-exit policy or keepAlive switch.
+- A module may define `onApplicationExecute`. The app runs it once per module,
+  in module order, after readiness, under the `application` lifecycle's
+  `execute` stage. Its completion/interruption determines application lifetime.
+  No default server, process-exit policy or keepAlive switch.
 - createModuleApplication is explicit advanced scoped acquisition. Promise host
   adapters remain in @effex/app/host. createProgram composes direct Effect code.
 - Core owns module definitions, DI, metadata and generic resource/lifecycle
@@ -31,15 +32,16 @@ Inherit [package guidelines](../AGENTS.md) and
 ## Lifecycle preservation
 
 - Snapshot definitions without acquiring resources; every execution isolates
-  runtime state. Root module options go only to its static configure method.
-- Startup phases are configure/init/start/ready. Validate graph/provider
-  declarations before acquisition, not caller configuration schemas.
+  runtime state. Root module options appear only in the root hook config.
+- Startup phases are configure/init/start/ready. Acquire only preflighted
+  bootstrap dependencies before init, and validate the combined provider plan
+  before ordinary acquisition, not caller configuration schemas.
 - Shutdown phases are stop/drain/dispose/closed. Reverse stop/drain order and
   release dependents before dependencies. Attempt every hook/finalizer, preserve
   one failure and aggregate multiple failures. Roll back partial startup.
 - Preserve cancellation, separate startup/shutdown stores, metadata snapshots
   and module visibility. Application resources outlive temporary hook scopes.
-- Hooks, executions and disposal support direct, Promise, Effect and sync/async
+- Hooks and disposal support direct, Promise, Effect and sync/async
   generator results. Keep normalization in core's `invoke`; `useFactory` values
   retain their existing semantics.
   Native execution remains in the caller fiber; no runners inside lifecycle work.

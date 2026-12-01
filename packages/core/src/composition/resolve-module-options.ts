@@ -1,82 +1,96 @@
-import type { ModuleClass, ModuleGraph, ModuleUse } from "../types/core.js";
-import { assertLazyModuleOptions } from "./assert-lazy-module-options.js";
+import type { ModuleClass, ModuleConfig, ModuleGraph, ModuleUse, Token } from "../types/core.js";
+import { tokenName } from "../providers/token-name.js";
 import { assertLazyModuleResult } from "./assert-lazy-module-result.js";
-import { isLazyModuleOptions } from "./is-lazy-module-options.js";
+import { isConfiguredModule } from "./is-configured-module.js";
+import { snapshotModuleOptions } from "./snapshot-module-options.js";
+
+class InspectionDependencyError extends Error {}
 
 function resolveUse(
   use: ModuleUse,
-  graph: ModuleGraph,
-  resolve: (module: ModuleClass) => readonly unknown[],
+  read: (owner: ModuleClass, token: Token) => unknown,
 ): ModuleUse {
   const { options, owner, module } = use;
-  if (!isLazyModuleOptions(options)) {
-    return use;
+  if (!isConfiguredModule(options)) {
+    return Object.freeze({ ...use });
   }
-  assertLazyModuleOptions(options, owner, module);
-  const dependencies = (options.inject ?? []).map((dependency) => {
-    if (!graph.visible.get(owner)?.has(dependency)) {
+  const values = options.inject.map((token) => {
+    try {
+      return read(owner, token);
+    } catch (cause) {
+      const hint =
+        cause instanceof InspectionDependencyError
+          ? "; inspection requires a zero-dependency factory capturing explicit values"
+          : "";
       throw new Error(
-        `${owner.name} cannot inject options from inaccessible module: ${dependency.name}`,
+        `${owner.name} failed resolving ${tokenName(token)} for ${module.name} configuration${hint}`,
+        { cause },
       );
     }
-    return Object.freeze(resolve(dependency).filter((value) => value !== undefined));
   });
   let result: unknown;
   try {
-    result = options.useFactory(...dependencies);
+    result = Reflect.apply(options.factory, undefined, values);
   } catch (cause) {
-    throw new Error(`${owner.name} failed resolving lazy options for ${module.name}`, { cause });
+    throw new Error(`${owner.name} failed resolving configuration factory for ${module.name}`, {
+      cause,
+    });
   }
   assertLazyModuleResult(result, owner, module);
-  return Object.freeze({ ...use, options: result });
+  return Object.freeze({ ...use, options: snapshotModuleOptions(result) });
 }
 
 export function resolveModuleOptions(
   graph: ModuleGraph,
-  importsByTarget: ReadonlyMap<ModuleClass, readonly ModuleUse[]>,
   rootConfiguration: readonly unknown[],
+  read: (owner: ModuleClass, token: Token) => unknown = (owner, token) => {
+    throw new InspectionDependencyError(`${owner.name} requires DI to resolve ${tokenName(token)}`);
+  },
+  rootIsSnapshot = false,
 ) {
-  const configuration = new Map<ModuleClass, readonly unknown[]>();
-  const uses = new Map<ModuleUse, ModuleUse>();
-  const resolving = new Set<ModuleClass>();
-
-  function resolve(module: ModuleClass): readonly unknown[] {
-    const cached = configuration.get(module);
-    if (cached !== undefined) {
-      return cached;
-    }
-    if (resolving.has(module)) {
-      const path = [...resolving];
-      const cycle = [...path.slice(path.indexOf(module)), module];
-      throw new Error(`Lazy module option cycle: ${cycle.map((item) => item.name).join(" -> ")}`);
-    }
-    resolving.add(module);
-    const options = (importsByTarget.get(module) ?? []).map((use) => {
-      const resolved = resolveUse(use, graph, resolve);
-      if (resolved !== use) {
-        uses.set(use, resolved);
-      }
-      return resolved.options;
-    });
-    if (module === graph.root) {
-      options.push(...rootConfiguration);
-    }
-    configuration.set(module, options);
-    resolving.delete(module);
-    return options;
+  const registrations = new Map<ModuleClass, ModuleConfig["registrations"][number][]>(
+    graph.modules.map((module) => [module, []]),
+  );
+  const uses = graph.uses.map((use) => {
+    const resolved = resolveUse(use, read);
+    registrations.get(use.module)!.push(
+      Object.freeze({
+        source: "import" as const,
+        owner: use.owner,
+        module: use.module,
+        options: resolved.options,
+        ...(use.visibility ? { visibility: use.visibility } : {}),
+      }),
+    );
+    return resolved;
+  });
+  for (const options of rootConfiguration) {
+    registrations.get(graph.root)!.push(
+      Object.freeze({
+        source: "root" as const,
+        owner: graph.root,
+        module: graph.root,
+        options: rootIsSnapshot ? options : snapshotModuleOptions(options),
+      }),
+    );
   }
-
-  for (const module of graph.modules) {
-    resolve(module);
-  }
+  const configs = new Map(
+    [...registrations].map(([module, entries]) => [
+      module,
+      Object.freeze({ registrations: Object.freeze(entries) }),
+    ]),
+  );
+  const configuration = new Map(
+    [...configs].map(([module, config]) => [
+      module,
+      Object.freeze(
+        config.registrations.flatMap(({ options }) => (options === undefined ? [] : [options])),
+      ),
+    ]),
+  );
   return {
-    graph:
-      uses.size === 0
-        ? graph
-        : Object.freeze({
-            ...graph,
-            uses: Object.freeze(graph.uses.map((use) => uses.get(use) ?? use)),
-          }),
+    graph: Object.freeze({ ...graph, uses: Object.freeze(uses) }),
     configuration,
+    configs,
   };
 }

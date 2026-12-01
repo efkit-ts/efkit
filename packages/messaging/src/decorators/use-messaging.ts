@@ -1,6 +1,6 @@
 import { UseModule } from "@effex/core";
 import { applyDecorators, metadata } from "@effex/core/extension";
-import { EventModule, MessageLifecycle, UseMiddleware } from "@effex/events";
+import { EventModule, MessageLifecycle } from "@effex/events";
 import { Schema } from "effect";
 import type { MessagingModuleOptions } from "../types/messaging.js";
 import type { MessagingServerOptions } from "../types/server.js";
@@ -8,6 +8,11 @@ import { MessagingModule } from "../messaging.module.js";
 import { messagingDeclarations } from "../metadata/declarations.js";
 import { MessagingEnvelope } from "../middleware/envelope.js";
 import { MessagingMiddlewareId } from "../middleware/ids.js";
+
+const envelopeMiddleware = {
+  middleware: MessagingEnvelope,
+  id: MessagingMiddlewareId.envelope,
+};
 
 export function UseMessaging(options: MessagingServerOptions): ReturnType<typeof applyDecorators>;
 export function UseMessaging<T>(
@@ -35,64 +40,45 @@ export function UseMessaging<T>(options: MessagingModuleOptions<T> | MessagingSe
     ) {
       throw new TypeError("Messaging envelope must be an Effect schema");
     }
+    const events = {
+      handlers,
+      lifecycle: MessageLifecycle,
+      ...(errorHandlers !== undefined && { errorHandlers }),
+      ...(defaultErrorHandler !== undefined && { defaultErrorHandler }),
+      ...(!("mount" in server) && server.envelope && { middleware: [envelopeMiddleware] }),
+    };
     return applyDecorators(
       (target) => {
         metadata.add(messagingDeclarations, target, options);
       },
-      "mount" in server ? server.mount(options) : UseModule(MessagingModule, options),
+      "mount" in server
+        ? server.mount(options)
+        : UseModule(MessagingModule.configure(() => options)),
       UseModule(
-        EventModule,
-        {
-          handlers,
-          lifecycle: MessageLifecycle,
-          ...(errorHandlers !== undefined && { errorHandlers }),
-          ...(defaultErrorHandler !== undefined && { defaultErrorHandler }),
-        },
+        EventModule.configure(() => events),
         { shared: true },
       ),
-      (target) => {
-        if (
-          !("mount" in server) &&
-          server.envelope &&
-          !EventModule.getMiddleware(target).some(
-            ({ middleware }) => middleware === MessagingEnvelope,
-          )
-        ) {
-          UseMiddleware(MessagingEnvelope, undefined, { id: MessagingMiddlewareId.envelope })(
-            target,
-          );
-        }
-      },
     );
   }
   if (options.envelope !== undefined && !Schema.isSchema(options.envelope)) {
     throw new TypeError("Messaging envelope must be an Effect schema");
   }
   const { handlers, errorHandlers, defaultErrorHandler } = options;
+  const events = {
+    handlers,
+    lifecycle: MessageLifecycle,
+    ...(errorHandlers !== undefined && { errorHandlers }),
+    ...(defaultErrorHandler !== undefined && { defaultErrorHandler }),
+    ...(options.envelope && { middleware: [envelopeMiddleware] }),
+  };
   return applyDecorators(
     (target) => {
       metadata.add(messagingDeclarations, target, options as MessagingModuleOptions);
     },
-    UseModule(MessagingModule, options),
+    UseModule(MessagingModule.configure(() => options)),
     UseModule(
-      EventModule,
-      {
-        handlers,
-        lifecycle: MessageLifecycle,
-        ...(errorHandlers !== undefined && { errorHandlers }),
-        ...(defaultErrorHandler !== undefined && { defaultErrorHandler }),
-      },
+      EventModule.configure(() => events),
       { shared: true },
     ),
-    (target) => {
-      if (
-        options.envelope &&
-        !EventModule.getMiddleware(target).some(
-          ({ middleware }) => middleware === MessagingEnvelope,
-        )
-      ) {
-        UseMiddleware(MessagingEnvelope, undefined, { id: MessagingMiddlewareId.envelope })(target);
-      }
-    },
   );
 }

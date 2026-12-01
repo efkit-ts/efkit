@@ -93,7 +93,7 @@ Patterns use the existing event matcher in priority/registration order.
 `UseMessaging` registers the handlers with EventModule and imports
 MessagingModule. Each handler must declare an `@OnMessage` message matcher; only
 handlers attached to that registration are considered. For manual
-`UseModule(MessagingModule, options)` use, register those handlers with a
+`UseModule(MessagingModule.configure(() => options))` use, register those handlers with a
 visible EventModule owned by the same module. Adapter and client tokens must
 be visible to their registering module. Each adapter token may be registered
 once; use separate tokens and adapters for independent instances.

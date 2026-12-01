@@ -1,6 +1,6 @@
 import { createModuleApplication } from "@effex/app";
-import { Module, UseLayer, createToken } from "@effex/core";
-import { Middleware, OnStage, UseMiddleware } from "@effex/events";
+import { Module, UseLayer, UseModule, createToken } from "@effex/core";
+import { EventModule, Middleware, OnStage } from "@effex/events";
 import { UseRpc, RpcModule } from "@effex/rpc";
 import { Payload, Response } from "@effex/schema/grpc";
 import { Client, Server, ServerCredentials, credentials } from "@grpc/grpc-js";
@@ -82,7 +82,7 @@ describe("role-specific gRPC definition", () => {
         handlers: [Hello],
         lifecycle,
       })
-      @UseMiddleware(Audit)
+      @UseModule(EventModule.configure(() => ({ middleware: [Audit] })))
       class Root {}
       const proto = GrpcModule.getProtoFiles(Root);
       expect(RpcModule.getSchemas(Root)[0]).toMatchObject({ protocol: "grpc", protoFiles: proto });

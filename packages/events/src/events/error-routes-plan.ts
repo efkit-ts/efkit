@@ -1,6 +1,6 @@
-import type { MetadataReader, ModuleClass, ModuleGraph } from "@effex/core/contracts";
+import type { MetadataReader, ModuleClass } from "@effex/core/contracts";
 import type { ErrorMatch } from "../decorators/on-error.js";
-import type { ErrorRouteDefinition, EventModuleOptions, HandlerClass } from "../types/events.js";
+import type { ErrorRouteDefinition, EventUse, HandlerClass } from "../types/events.js";
 import { eventMetadata } from "../metadata/metadata-keys.js";
 
 function definition(
@@ -23,7 +23,8 @@ function definition(
 }
 
 function registerRoutes(
-  graph: ModuleGraph,
+  reader: MetadataReader,
+  isModule: (target: HandlerClass) => boolean,
   entries: readonly HandlerClass[],
   owner: ModuleClass,
   routes: Map<HandlerClass, ErrorRouteDefinition>,
@@ -32,7 +33,7 @@ function registerRoutes(
   defaultErrorHandler: HandlerClass | undefined,
 ): void {
   for (const handler of entries) {
-    if (typeof handler !== "function" || graph.modules.includes(handler) || normal.has(handler)) {
+    if (typeof handler !== "function" || isModule(handler) || normal.has(handler)) {
       throw new TypeError(
         "An error handler must be a handler class separate from ordinary events and modules",
       );
@@ -41,28 +42,27 @@ function registerRoutes(
       throw new Error(`${handler.name} is registered as an error handler by multiple modules`);
     }
     owners.set(handler, owner);
-    routes.set(handler, definition(handler, defaultErrorHandler === handler, graph.metadata));
+    routes.set(handler, definition(handler, defaultErrorHandler === handler, reader));
   }
 }
 
 export function errorRoutes(
-  options: readonly EventModuleOptions[],
-  graph: ModuleGraph,
-  eventModule: ModuleClass,
+  uses: readonly EventUse[],
+  reader: MetadataReader,
+  isModule: (target: HandlerClass) => boolean,
   normal: Map<HandlerClass, ModuleClass>,
 ) {
-  const uses = graph.uses.filter((use) => use.module === eventModule);
   const result = new Map<ModuleClass, Map<HandlerClass, ErrorRouteDefinition>>();
   const owners = new Map<HandlerClass, ModuleClass>();
   for (const handler of normal.keys()) {
-    if (graph.metadata.has(eventMetadata.errorMatch, handler)) {
+    if (reader.has(eventMetadata.errorMatch, handler)) {
       normal.delete(handler);
     }
   }
-  for (const [index, option] of options.entries()) {
-    const owner = uses[index]?.owner ?? eventModule;
+  for (const { owner, options } of uses) {
+    const option = options ?? {};
     const marked = (option.handlers ?? []).filter((handler) =>
-      graph.metadata.has(eventMetadata.errorMatch, handler),
+      reader.has(eventMetadata.errorMatch, handler),
     );
     if (option.errorHandlers !== undefined && !Array.isArray(option.errorHandlers)) {
       throw new TypeError("errorHandlers must be an array of event handler classes");
@@ -76,7 +76,16 @@ export function errorRoutes(
       continue;
     }
     const routes = result.get(owner) ?? new Map<HandlerClass, ErrorRouteDefinition>();
-    registerRoutes(graph, entries, owner, routes, owners, normal, option.defaultErrorHandler);
+    registerRoutes(
+      reader,
+      isModule,
+      entries,
+      owner,
+      routes,
+      owners,
+      normal,
+      option.defaultErrorHandler,
+    );
     if ([...routes.values()].filter((route) => route.fallback).length > 1) {
       throw new Error(`Multiple default error handlers for ${owner.name}`);
     }

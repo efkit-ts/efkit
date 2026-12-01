@@ -1,6 +1,6 @@
 import type { ModuleClass, ModuleOptions } from "@effex/core/contracts";
 import { metadata } from "@effex/core/extension";
-import { createModuleRuntime } from "@effex/core/runtime";
+import { inspectModuleGraph } from "@effex/core/runtime";
 import { EventModule, eventName } from "@effex/events";
 import { messagingDeclarations } from "@effex/messaging";
 import { JsonSchema, Schema } from "effect";
@@ -13,7 +13,7 @@ function pointer(value: string) {
 
 /** Read declarations only. No connections, listeners or documentation UI are acquired. */
 export function getAsyncAPI<M extends ModuleClass>(root: M, ...configuration: ModuleOptions<M>) {
-  const { graph } = createModuleRuntime().composer.compose(root, metadata.fork(), configuration);
+  const graph = inspectModuleGraph(root, metadata.fork(), configuration);
   const declarations = graph.modules.flatMap((owner) =>
     (graph.metadata.get(messagingDeclarations, owner) ?? []).flatMap((options) =>
       options.handlers.flatMap((handler) => {

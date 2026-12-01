@@ -1,13 +1,6 @@
 import { Context, Effect } from "effect";
 import { describe, expect, it } from "vitest";
-import {
-  DIContainer,
-  Module,
-  ModuleContext,
-  UseLayer,
-  UseModule,
-  createToken,
-} from "../src/index.js";
+import { DIContainer, Module, ModuleInfo, UseLayer, UseModule, createToken } from "../src/index.js";
 import { openRuntime } from "./support/open-runtime.js";
 
 const shared = createToken<{ readonly kind: "shared" }>("di-session/shared");
@@ -134,7 +127,7 @@ describe("DI runtime session (open-runtime seam)", () => {
     );
   });
 
-  it("ModuleContext views are per-owner", async () => {
+  it("ModuleInfo views are per-owner", async () => {
     @Module()
     class Feature {}
     UseLayer(featureOnly, 1)(Feature);
@@ -143,8 +136,8 @@ describe("DI runtime session (open-runtime seam)", () => {
     UseModule(Feature)(Root);
     const services = await openRuntime(Root);
     try {
-      expect(services.getFor(Feature, ModuleContext).module).toBe(Feature);
-      expect(services.get(ModuleContext).module).toBe(Root);
+      expect(services.getFor(Feature, ModuleInfo).module).toBe(Feature);
+      expect(services.get(ModuleInfo).module).toBe(Root);
     } finally {
       await services.close();
     }

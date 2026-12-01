@@ -42,7 +42,7 @@ On("chain")(Chain);
 @UseLayer(Seed)
 @UseLayer(AddOffset)
 @UseLayer(Finish)
-@UseModule(EventModule, { handlers: [Chain] }, { shared: true })
+@UseModule(EventModule.configure(() => ({ handlers: [Chain] })), { shared: true })
 class Root {}
 
 it("injects steps and forwards values in order through one registered event", async () => {
@@ -122,7 +122,7 @@ it("propagates the original failure, skips later steps, and closes the shared sc
   @UseLayer(Acquire)
   @UseLayer(Fail)
   @UseLayer(Unreachable)
-  @UseModule(EventModule, { handlers: [Handler] }, { shared: true })
+  @UseModule(EventModule.configure(() => ({ handlers: [Handler] })), { shared: true })
   class FailureRoot {}
 
   await expect(
@@ -161,7 +161,7 @@ it("keeps all steps in the event fiber so interruption skips the rest and releas
   @Module()
   @UseLayer(Block)
   @UseLayer(Unreachable)
-  @UseModule(EventModule, { handlers: [Handler] }, { shared: true })
+  @UseModule(EventModule.configure(() => ({ handlers: [Handler] })), { shared: true })
   class CancellationRoot {}
 
   await Effect.runPromise(

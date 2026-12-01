@@ -2,6 +2,7 @@ import type { Awaitable, Class, ServiceClass, TypedToken } from "@effex/utils";
 import type { Context, Effect, Layer, Scope } from "effect";
 import type { LifecycleRunner } from "../services/lifecycle-runner.js";
 import type { LifecycleStore } from "../services/lifecycle-store.js";
+import type { LoggingService } from "../services/logging-service.js";
 import type { MetadataReader } from "../services/metadata-registry.js";
 import type { InvocationResult } from "./invocation.js";
 
@@ -9,6 +10,20 @@ export type { Awaitable, Class, ServiceClass } from "@effex/utils";
 
 export type InjectionToken<T> = TypedToken<T>;
 export type Token<T = unknown> = Class<T> | InjectionToken<T> | Context.Key<unknown, T>;
+export type Injected<T> =
+  T extends Context.Key<unknown, infer S>
+    ? S
+    : T extends Class<infer S>
+      ? S
+      : T extends InjectionToken<infer S>
+        ? S
+        : never;
+export type ModuleFactoryArguments<Deps extends readonly Token[]> = {
+  [K in keyof Deps]: Injected<Deps[K]>;
+};
+export type ModuleFactoryInject<Deps extends readonly Token[]> = Deps extends readonly []
+  ? [inject?: Deps]
+  : [inject: Deps];
 
 interface ProviderLifecycle<T> {
   readonly useLayer?: never;
@@ -73,41 +88,22 @@ export type Provider<T = unknown> =
   | EffectProvider<T>
   | LayerProvider;
 
-export interface ModuleContribution {
-  readonly executions?: readonly ModuleExecution[];
-  readonly applicationLayers?: readonly ModuleApplicationLayer[];
-  readonly provide?: readonly Provider[];
-  readonly services?: readonly ServiceClass[];
-  readonly ownedProviders?: readonly { readonly owner: ModuleClass; readonly provider: Provider }[];
-  readonly ownedServices?: readonly {
-    readonly owner: ModuleClass;
-    readonly service: ServiceClass;
-  }[];
-  readonly grants?: readonly { readonly owner: ModuleClass; readonly token: Token }[];
-}
-
-export interface ModuleExecution {
-  readonly inject?: readonly Token[];
-  readonly execute: (...dependencies: never[]) => Awaitable<unknown>;
-}
-
-export interface ModuleApplicationLayer {
-  readonly owner?: ModuleClass;
+/** A logger Layer built in its owner's scope and installed before ordinary providers acquire. */
+export interface LoggerInstall {
   readonly inject?: readonly Token[];
   readonly useFactory: (...dependencies: never[]) => Layer.Layer<never, unknown, unknown>;
 }
 
 export interface ConfigurableModule<Options = unknown> extends ServiceClass {
-  configure(options: readonly Options[], graph: ModuleGraph): ModuleContribution;
+  configure(...values: never[]): ConfiguredModule<ModuleClass, Options>;
 }
 
-export type ModuleClass = ServiceClass & {
-  configure?(options: readonly unknown[], graph: ModuleGraph): ModuleContribution;
-  readonly moduleOptions?: ModuleOptionsDeclaration<unknown>;
-};
+export type ModuleClass = ServiceClass;
 
-export interface ModuleOptionsDeclaration<Options> {
-  readonly _options?: Options;
+export interface ConfiguredModule<M extends ModuleClass = ModuleClass, Options = unknown> {
+  readonly module: M;
+  readonly factory: (...values: never[]) => Options;
+  readonly inject?: readonly Token[];
 }
 
 export interface ModuleOptionsDefinition {
@@ -120,14 +116,23 @@ export interface ModuleVisibility {
   readonly global?: boolean;
 }
 
+export interface ModuleConfig<Options = unknown> {
+  readonly registrations: readonly (ModuleUse<Options> & {
+    /** `root` for options the bootstrap caller passed to the root module. */
+    readonly source: "import" | "root";
+  })[];
+}
+
 export interface ModuleRegistration {
   readonly module: ModuleClass;
   readonly options?: unknown;
   readonly visibility?: ModuleVisibility;
 }
 
-export interface ModuleUse extends ModuleRegistration {
+/** One `@UseModule(...)` of a module: who used it, and with which options. */
+export interface ModuleUse<Options = unknown> extends ModuleRegistration {
   readonly owner: ModuleClass;
+  readonly options?: Options;
 }
 
 export interface ModuleGraph {
@@ -136,36 +141,19 @@ export interface ModuleGraph {
   readonly uses: readonly ModuleUse[];
   readonly metadata: MetadataReader;
   readonly visible: ReadonlyMap<ModuleClass, ReadonlySet<ModuleClass>>;
-  readonly grants: ReadonlyMap<ModuleClass, ReadonlySet<Token>>;
 }
 
-export interface LazyModuleOptionsFactory<
-  Options,
-  Deps extends readonly ModuleClass[] = readonly ModuleClass[],
-> {
-  readonly useFactory: (
-    ...dependencies: {
-      readonly [K in keyof Deps]: readonly ModuleConfiguration<Deps[K]>[];
-    }
-  ) => Options;
-  readonly inject?: Deps;
-}
-
-export type ModuleOptions<M, Deps extends readonly ModuleClass[] = []> = M extends
-  | ConfigurableModule
-  | { readonly moduleOptions: ModuleOptionsDeclaration<unknown> }
+export type ModuleOptions<M> = M extends { configure(...values: never[]): ConfiguredModule }
   ? undefined extends ModuleConfiguration<M>
-    ? [options?: ModuleConfiguration<M> | LazyModuleOptionsFactory<ModuleConfiguration<M>, Deps>]
-    : [options: ModuleConfiguration<M> | LazyModuleOptionsFactory<ModuleConfiguration<M>, Deps>]
+    ? [options?: ModuleConfiguration<M>]
+    : [options: ModuleConfiguration<M>]
   : [];
 
 export type ModuleConfiguration<M> = M extends {
-  configure(options: readonly (infer O)[], graph: ModuleGraph): ModuleContribution;
+  configure(...values: never[]): ConfiguredModule<ModuleClass, infer O>;
 }
   ? O
-  : M extends { readonly moduleOptions: ModuleOptionsDeclaration<infer O> }
-    ? O
-    : never;
+  : never;
 
 export interface LifecycleContext {
   readonly store: LifecycleStore;
@@ -195,14 +183,83 @@ export interface ApplicationContext extends LifecycleContext {
   get<T>(token: Token<T>): T;
 }
 
-export type ApplicationHookContext = ApplicationContext;
+interface ModuleLayers<Options> {
+  /** Binds `service` or `provider` in the scope of `use.owner` and hands it to this module. */
+  useLayer<T>(service: ServiceClass<T>, use: ModuleUse<Options>): void;
+  useLayer<T>(provider: Provider<T>, use: ModuleUse<Options>): void;
+  useLayer<O, E, R>(layer: Layer.Layer<O, E, R>): void;
+  useLayer<I, T>(token: Context.Key<I, T>, value: NoInfer<T>): void;
+  useLayer<S extends Context.Key<unknown, unknown>>(
+    provider: { readonly token: S } & NoInfer<Provider<S["Service"]>>,
+  ): void;
+  useLayer<T>(token: Token<T>, value: NoInfer<T>): void;
+  useLayer<T>(service: ServiceClass<T>): void;
+  useLayer<T>(provider: Provider<T>): void;
+}
 
-export interface ModuleLifecycle {
-  onStartupInit?(context: ApplicationHookContext): InvocationResult<void>;
-  onStartupStart?(context: ApplicationHookContext): InvocationResult<void>;
-  onStartupReady?(context: ApplicationHookContext): InvocationResult<void>;
-  onShutdownStop?(context: ApplicationHookContext): InvocationResult<void>;
-  onShutdownDrain?(context: ApplicationHookContext): InvocationResult<void>;
+/**
+ * What a module knows about itself in a lifecycle hook. `useLayer` is valid only during init.
+ * `registrations` is a transitional alias of `uses` for hooks still written as `(config, context)`.
+ */
+export interface ModuleContext<Options = unknown>
+  extends ModuleConfig<Options>, ModuleLayers<Options> {
+  readonly module: ModuleClass;
+  /** One entry per `@UseModule(...)` of this module, plus root options from bootstrap. */
+  readonly uses: ModuleConfig<Options>["registrations"];
+  /** Logs annotated with this module. */
+  readonly logger: LoggingService;
+  /** Resolves as this module. */
+  get<I, S>(token: Context.Key<I, S>): S;
+  get<T>(token: Token<T>): T;
+}
+
+/**
+ * The application's side of a lifecycle hook. `get` and `useLayer` are transitional for hooks
+ * still written as `(config, context)`; migrated modules use the module context for both.
+ */
+export interface ApplicationHookContext extends ApplicationContext {
+  /** The application's copy of decorator declarations, taken when the application was created. */
+  readonly metadata: MetadataReader;
+  /** The application's root module. */
+  readonly root: ModuleClass;
+  useLayer<T>(service: ServiceClass<T>, use: ModuleUse): void;
+  useLayer<T>(provider: Provider<T>, use: ModuleUse): void;
+  useLayer<O, E, R>(layer: Layer.Layer<O, E, R>): void;
+  useLayer<I, T>(token: Context.Key<I, T>, value: NoInfer<T>): void;
+  useLayer<S extends Context.Key<unknown, unknown>>(
+    provider: { readonly token: S } & NoInfer<Provider<S["Service"]>>,
+  ): void;
+  useLayer<T>(token: Token<T>, value: NoInfer<T>): void;
+  useLayer<T>(service: ServiceClass<T>): void;
+  useLayer<T>(provider: Provider<T>): void;
+}
+
+export interface ModuleLifecycle<Options = unknown> {
+  onStartupInit?(
+    module: ModuleContext<Options>,
+    app: ApplicationHookContext,
+  ): InvocationResult<void>;
+  onStartupStart?(
+    module: ModuleContext<Options>,
+    app: ApplicationHookContext,
+  ): InvocationResult<void>;
+  onStartupReady?(
+    module: ModuleContext<Options>,
+    app: ApplicationHookContext,
+  ): InvocationResult<void>;
+  /** Runs once, after every module is ready, under the `application` lifecycle's `execute` stage. */
+  onApplicationExecute?(
+    module: ModuleContext<Options>,
+    app: ApplicationHookContext,
+  ): InvocationResult<void>;
+  onShutdownStop?(
+    module: ModuleContext<Options>,
+    app: ApplicationHookContext,
+  ): InvocationResult<void>;
+  onShutdownDrain?(
+    module: ModuleContext<Options>,
+    app: ApplicationHookContext,
+  ): InvocationResult<void>;
   onShutdownDispose?(): InvocationResult<void>;
 }
 
@@ -214,6 +271,7 @@ export interface InjectionDefinition {
 export interface ProviderPlan {
   readonly provider: Provider;
   readonly owners?: ReadonlySet<ModuleClass>;
+  readonly receivers?: ReadonlySet<ModuleClass>;
   readonly dependencies: readonly Token[];
   readonly construct?: (dependencies: readonly unknown[]) => unknown;
   readonly module: boolean;
@@ -226,10 +284,7 @@ export interface ModuleDefinition {
   readonly configuration?: ReadonlyMap<ModuleClass, readonly unknown[]>;
   readonly globals?: ReadonlySet<ModuleClass>;
   readonly readonlyTokens?: ReadonlySet<Token>;
-  readonly executions?: readonly (ModuleExecution & { readonly owner: ModuleClass })[];
-  readonly applicationLayers?: readonly (ModuleApplicationLayer & {
-    readonly owner: ModuleClass;
-  })[];
+  readonly loggerInstalls?: readonly (LoggerInstall & { readonly owner: ModuleClass })[];
 }
 
 export interface RuntimeServices {
@@ -240,6 +295,7 @@ export interface RuntimeServices {
   close(): Promise<void>;
   closeEffect?(): Effect.Effect<void, unknown>;
   contextFor?(owner: ModuleClass): Context.Context<never>;
+  projectContext?(owner: ModuleClass, context: Context.Context<never>): Context.Context<never>;
 }
 
 export interface RuntimeResources {

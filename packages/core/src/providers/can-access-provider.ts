@@ -1,12 +1,12 @@
-import type { ModuleClass, ModuleGraph, Token } from "../types/core.js";
+import type { ModuleClass, ModuleGraph } from "../types/core.js";
 
 export function canAccessProvider(
   owner: ModuleClass,
-  token: Token,
   owners: ReadonlySet<ModuleClass> | undefined,
   graph: ModuleGraph,
+  receivers?: ReadonlySet<ModuleClass>,
 ): boolean {
-  if (!owners || graph.grants.get(owner)?.has(token)) {
+  if (!owners || receivers?.has(owner)) {
     return true;
   }
   const visible = graph.visible.get(owner);

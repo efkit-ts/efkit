@@ -48,7 +48,7 @@ const audit = createToken<KafkaPublisher>("audit-client");
   handlers: [OrderCreatedHandler],
 })
 export class OrdersModule {
-  onStartupReady(context: ApplicationHookContext) {
+  onStartupReady(_config: unknown, context: ApplicationHookContext) {
     return context.get(PublisherService).publish("Ada");
   }
 }

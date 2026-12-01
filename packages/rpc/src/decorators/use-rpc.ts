@@ -15,19 +15,20 @@ export function UseRpc(options: UseRpcOptions) {
     throw new TypeError("UseRpc requires a namespace, server definition and handlers");
   }
   const lifecycle = RpcModule.resolveLifecycle(options.lifecycle);
+  const rpcOptions = { ...options, lifecycle };
+  const eventOptions = {
+    handlers: options.handlers,
+    lifecycle,
+    ...(options.errorHandlers !== undefined && { errorHandlers: options.errorHandlers }),
+    ...(options.defaultErrorHandler !== undefined && {
+      defaultErrorHandler: options.defaultErrorHandler,
+    }),
+  };
   return applyDecorators(
-    UseModule(RpcModule, { ...options, lifecycle }),
+    UseModule(RpcModule.configure(() => rpcOptions)),
     ...(options.server.decorate ? [options.server.decorate({ ...options, lifecycle })] : []),
     UseModule(
-      EventModule,
-      {
-        handlers: options.handlers,
-        lifecycle,
-        ...(options.errorHandlers !== undefined && { errorHandlers: options.errorHandlers }),
-        ...(options.defaultErrorHandler !== undefined && {
-          defaultErrorHandler: options.defaultErrorHandler,
-        }),
-      },
+      EventModule.configure(() => eventOptions),
       { shared: true },
     ),
   );

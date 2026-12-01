@@ -4,6 +4,7 @@ import type {
   ServiceClass,
   InvocationResult,
   ModuleClass,
+  ModuleUse,
 } from "@effex/core/contracts";
 import type { Cause } from "effect";
 import type { EventPattern } from "../events/event-pattern.js";
@@ -111,10 +112,19 @@ export interface EventLifecycles {
   readonly declarations: ReadonlySet<EventLifecycle>;
 }
 
+export type MiddlewareEntry =
+  | MiddlewareClass
+  | ({ readonly middleware: MiddlewareClass; readonly parameters?: unknown } & MiddlewareOptions);
+
 export interface EventModuleOptions extends ErrorHandlerOptions {
   readonly lifecycle?: EventLifecycle;
   readonly handlers?: readonly HandlerClass[];
+  /** Middleware declared by the importing module. Global entries apply to every handler. */
+  readonly middleware?: readonly MiddlewareEntry[];
 }
+
+/** One `@UseModule(EventModule...)`: the module that used EventModule and its options. */
+export type EventUse = ModuleUse<EventModuleOptions>;
 
 export interface Route<C extends EventContext<unknown> = EventContext<unknown>> {
   readonly handler: { handle(context: C): InvocationResult<unknown> };

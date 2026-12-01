@@ -18,12 +18,7 @@ export function layerContext(
     if (!binding.provider.useLayer || !Context.isContext(binding.value)) {
       continue;
     }
-    if (
-      owners &&
-      [...owners].some(
-        (owner) => !canAccessProvider(owner, binding.provider.token, binding.owners, graph),
-      )
-    ) {
+    if (owners && [...owners].some((owner) => !canAccessProvider(owner, binding.owners, graph))) {
       continue;
     }
     context = Context.merge(context, binding.value);

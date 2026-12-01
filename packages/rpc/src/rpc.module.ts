@@ -1,27 +1,54 @@
 import type {
   ApplicationHookContext,
-  ConfigurableModule,
+  ConfiguredModule,
+  ModuleConfig,
+  ModuleFactoryArguments,
+  ModuleFactoryInject,
   ModuleClass,
-  ModuleContribution,
   ModuleGraph,
   ModuleLifecycle,
   ModuleOptions,
   Token,
 } from "@effex/core/contracts";
 import type { EventLifecycle } from "@effex/events";
-import { Module } from "@effex/core";
+import { Module, ModuleInfo } from "@effex/core";
 import { ApplicationReadiness, BackgroundWork, createToken, metadata } from "@effex/core/extension";
-import { createModuleRuntime } from "@effex/core/runtime";
+import { inspectModuleGraph } from "@effex/core/runtime";
 import { EventBus, EventModule } from "@effex/events";
 import { Effect } from "effect";
 import type { RpcServerPlan, UseRpcOptions } from "./types/rpc.js";
 import { RpcLifecycle } from "./events/lifecycle.js";
 
-const plansToken = createToken<readonly RpcServerPlan[]>("rpc/plans");
 const bindingsToken = createToken<readonly Token<RpcServerPlan>[]>("rpc/bindings");
 
-@Module<ConfigurableModule<UseRpcOptions>>({ deps: [EventModule] })
-export class RpcModule implements ModuleLifecycle {
+function compilePlans(graph: ModuleGraph) {
+  const namespaces = new Set<string>();
+  const plans: {
+    readonly owner: ModuleClass;
+    readonly namespace: string;
+    readonly plan: RpcServerPlan;
+  }[] = [];
+  for (const use of graph.uses) {
+    if (use.module !== RpcModule) {
+      continue;
+    }
+    const options = use.options as UseRpcOptions;
+    if (namespaces.has(options.namespace)) {
+      throw new Error(`RPC namespace ${options.namespace} is registered more than once`);
+    }
+    namespaces.add(options.namespace);
+    const plan = options.server.compile(graph, {
+      ...options,
+      lifecycle: RpcModule.resolveLifecycle(options.lifecycle),
+      owner: use.owner,
+    });
+    plans.push({ owner: use.owner, namespace: options.namespace, plan });
+  }
+  return plans;
+}
+
+@Module({ deps: [EventModule] })
+export class RpcModule implements ModuleLifecycle<UseRpcOptions> {
   static resolveLifecycle(lifecycle: EventLifecycle = RpcLifecycle): EventLifecycle {
     if (
       !lifecycle ||
@@ -38,31 +65,28 @@ export class RpcModule implements ModuleLifecycle {
     return lifecycle;
   }
 
-  static configure(_options: readonly UseRpcOptions[], graph: ModuleGraph): ModuleContribution {
-    const namespaces = new Set<string>();
-    const plans: RpcServerPlan[] = [];
+  static configure<const Deps extends readonly Token[] = []>(
+    factory: (...dependencies: ModuleFactoryArguments<Deps>) => UseRpcOptions,
+    ...[inject]: ModuleFactoryInject<Deps>
+  ): ConfiguredModule<typeof RpcModule, UseRpcOptions> {
+    return {
+      module: RpcModule,
+      factory: factory as (...values: never[]) => UseRpcOptions,
+      ...(inject ? { inject } : {}),
+    };
+  }
+
+  onStartupInit(config: ModuleConfig<UseRpcOptions>, context: ApplicationHookContext) {
     const bindings: Token<RpcServerPlan>[] = [];
-    const ownedProviders: NonNullable<ModuleContribution["ownedProviders"]>[number][] = [];
-    for (const use of graph.uses) {
-      if (use.module !== RpcModule) {
-        continue;
+    for (const { owner, namespace, plan } of compilePlans(context.get(ModuleInfo).graph)) {
+      const registration = config.registrations.find((entry) => entry.owner === owner);
+      if (!registration) {
+        throw new Error(`Missing RpcModule registration for ${owner.name}`);
       }
-      const options = use.options as UseRpcOptions;
-      if (namespaces.has(options.namespace)) {
-        throw new Error(`RPC namespace ${options.namespace} is registered more than once`);
-      }
-      namespaces.add(options.namespace);
-      const plan = options.server.compile(graph, {
-        ...options,
-        lifecycle: RpcModule.resolveLifecycle(options.lifecycle),
-        owner: use.owner,
-      });
-      const token = createToken<RpcServerPlan>(`rpc/${options.namespace}`);
-      plans.push(plan);
+      const token = createToken<RpcServerPlan>(`rpc/${namespace}`);
       bindings.push(token);
-      ownedProviders.push({
-        owner: use.owner,
-        provider: {
+      context.useLayer(
+        {
           token,
           inject: plan.inject ?? [],
           useFactory: (...dependencies: never[]): RpcServerPlan => ({
@@ -70,29 +94,18 @@ export class RpcModule implements ModuleLifecycle {
             start: (bus) => plan.start(bus, ...dependencies),
           }),
         },
-      });
+        registration,
+      );
     }
-    return {
-      provide: [
-        { token: plansToken, useValue: plans },
-        { token: bindingsToken, useValue: bindings },
-      ],
-      ownedProviders,
-      grants: bindings.map((token) => ({ owner: RpcModule, token })),
-    };
+    context.useLayer(bindingsToken, bindings);
   }
 
   static getSchemas<M extends ModuleClass>(root: M, ...configuration: ModuleOptions<M>) {
-    const definition = createModuleRuntime().composer.compose(root, metadata.fork(), configuration);
-    const provider = definition.providers.find(
-      ({ provider }) => provider.token === plansToken,
-    )?.provider;
-    return provider?.useValue === undefined
-      ? []
-      : (provider.useValue as readonly RpcServerPlan[]).map((plan) => plan.schema);
+    const graph = inspectModuleGraph(root, metadata.fork(), configuration);
+    return compilePlans(graph).map(({ plan }) => plan.schema);
   }
 
-  onStartupStart(context: ApplicationHookContext) {
+  onStartupStart(_config: ModuleConfig<UseRpcOptions>, context: ApplicationHookContext) {
     const bus = context.get(EventBus);
     const plans = context.get(bindingsToken).map((token) => context.get(token));
     return Effect.gen(function* () {

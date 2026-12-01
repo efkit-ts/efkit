@@ -109,7 +109,9 @@ for (const { name, content } of GrpcModule.getProtoFiles(AppModule)) {
 }
 ```
 
-This composes the module graph without opening a listener. It emits one proto3
+This inspects the module graph without acquiring providers or opening a listener.
+Configuration factories must be dependency-free for inspection; capture
+explicit values in a zero-dependency factory when needed. It emits one proto3
 file per protobuf package from the same registered methods the server uses.
 The files are for clients and tooling and are not needed at server startup.
 

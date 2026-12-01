@@ -1,6 +1,6 @@
 import type { ModuleClass } from "../../src/contracts.js";
 import { metadata } from "../../src/extension.js";
-import { MetadataRegistry, createModuleRuntime } from "../../src/index.js";
+import { createModuleRuntime } from "../../src/index.js";
 import { snapshotConfig } from "../../src/runtime.js";
 
 /**
@@ -10,14 +10,8 @@ import { snapshotConfig } from "../../src/runtime.js";
  * resource opening, just called directly.
  */
 export async function openRuntime(root: ModuleClass, config?: Readonly<Record<string, unknown>>) {
-  const registry = metadata.fork();
   const runtime = createModuleRuntime();
-  const definition = runtime.composer.compose(
-    root,
-    registry.snapshot(),
-    [],
-    [{ token: MetadataRegistry, useValue: registry }],
-  );
+  const definition = runtime.composer.compose(root, metadata.snapshot());
   return await runtime.resources.open({
     ...definition,
     ...(config ? { applicationConfig: snapshotConfig(config) } : {}),

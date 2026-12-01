@@ -1,6 +1,5 @@
 export { ProviderModule } from "./provider.module.js";
 export { UseModule } from "./decorators/use-module.js";
-export { moduleOptions } from "./decorators/module-options.js";
 export { isConfigurable } from "./composition/is-configurable.js";
 export { UseLayer } from "./decorators/use-layer.js";
 export { invoke } from "./runtime/invoke.js";
@@ -17,7 +16,7 @@ export { runLifecycle } from "./runtime/run-lifecycle.js";
 export { CurrentLifecycle } from "./services/current-lifecycle.js";
 export { ApplicationConfig } from "./services/application-config.js";
 export { ConfigService, ConfigService as SettingsService } from "./services/config-service.js";
-export { ModuleContext, ModuleContext as ModuleInfo } from "./services/module-context.js";
+export { ModuleContext as ModuleInfo } from "./services/module-context.js";
 export { LoggingService } from "./services/logging-service.js";
 export type { ApplicationSettings } from "./types/configuration.js";
 export type { LifecycleInfo } from "./services/current-lifecycle.js";
@@ -40,21 +39,23 @@ export type {
   Class,
   ClassProvider,
   ConfigurableModule,
+  ConfiguredModule,
   EffectProvider,
   FactoryProvider,
   InjectionToken,
+  Injected,
   LayerProvider,
-  LazyModuleOptionsFactory,
   LifecycleContext,
   ModuleComposer,
+  ModuleConfig,
   ModuleConfiguration,
-  ModuleContribution,
   ModuleCoordinator,
   ModuleDefinition,
-  ModuleExecution,
+  ModuleFactoryArguments,
+  ModuleFactoryInject,
+  ModuleContext,
   ModuleLifecycle,
   ModuleOptions,
-  ModuleOptionsDeclaration,
   ModuleOptionsDefinition,
   ModuleRegistration,
   ModuleRuntime,

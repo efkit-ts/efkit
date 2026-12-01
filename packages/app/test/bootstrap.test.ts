@@ -1,4 +1,4 @@
-import type { ApplicationHookContext } from "@effex/core";
+import type { ApplicationHookContext, ModuleConfig } from "@effex/core";
 import {
   ConfigService,
   DIContainer,
@@ -14,6 +14,7 @@ import { describe, expect, it } from "vitest";
 import { CliModule } from "../../../apps/example-cli/src/infrastructure/cli/cli.module.js";
 import { Greet } from "../../../apps/example-cli/src/modules/greeting/domain/events/greet.events.js";
 import { GreetingMiddleware } from "../../../apps/example-cli/src/modules/greeting/presentation/middleware/greeting.middleware.js";
+import { bootstrap } from "../src/host.js";
 import { createApplication } from "../src/index.js";
 
 describe("complete decorated application programs", () => {
@@ -52,8 +53,8 @@ describe("complete decorated application programs", () => {
     @Module({ visibility: "global" })
     @UseLayer(First, new First())
     @UseLayer(Second, new Second())
-    @UseModule(CliModule, { commands: [First] })
-    @UseModule(CliModule, { commands: [Second] })
+    @UseModule(CliModule.configure(() => ({ commands: [First] })))
+    @UseModule(CliModule.configure(() => ({ commands: [Second] })))
     class Root {}
     await Effect.runPromise(
       createApplication(Root, { config: { logger: { level: "Debug" } } }).pipe(
@@ -123,14 +124,21 @@ describe("complete decorated application programs", () => {
     ]);
     const failure = new Error("invalid registration");
     @Module()
-    class Broken {
-      static configure(): never {
-        throw failure;
+    class Configured {
+      static configure(factory: () => object) {
+        return { module: Configured, factory };
       }
     }
+    @Module()
+    @UseModule(
+      Configured.configure(() => {
+        throw failure;
+      }),
+    )
+    class Broken {}
     await expect(
       Effect.runPromise(createApplication(Broken).pipe(Effect.provide(logger))),
-    ).rejects.toBe(failure);
+    ).rejects.toMatchObject({ cause: failure });
     expect(records).toContainEqual(
       expect.objectContaining({
         level: "ERROR",
@@ -196,29 +204,102 @@ describe("complete decorated application programs", () => {
     expect(records.some(({ message }) => message === "Application initialized")).toBe(false);
   });
 
+  it("runs each module's execute hook once, after readiness and in module order, and never from a startup-only host", async () => {
+    const calls: string[] = [];
+    @Module()
+    class Feature {
+      static configure(factory: () => { readonly name: string }) {
+        return { module: Feature, factory };
+      }
+      onStartupReady() {
+        calls.push("ready:feature");
+      }
+      onApplicationExecute(config: ModuleConfig<{ readonly name: string }>) {
+        calls.push(`execute:feature:${config.registrations.length}`);
+      }
+    }
+    @Module()
+    @UseModule(Feature.configure(() => ({ name: "a" })))
+    class First {}
+    @Module()
+    @UseModule(Feature.configure(() => ({ name: "b" })))
+    class Second {
+      onApplicationExecute() {
+        calls.push("execute:second");
+      }
+      onShutdownStop() {
+        calls.push("stop");
+      }
+    }
+    @Module()
+    @UseModule(First)
+    @UseModule(Second)
+    class Root {
+      onStartupReady() {
+        calls.push("ready:root");
+      }
+      onApplicationExecute() {
+        calls.push("execute:root");
+      }
+    }
+    await Effect.runPromise(createApplication(Root));
+    expect(calls).toEqual([
+      "ready:feature",
+      "ready:root",
+      "execute:feature:2",
+      "execute:second",
+      "execute:root",
+      "stop",
+    ]);
+
+    calls.length = 0;
+    const host = await bootstrap(Root);
+    await host.shutdown();
+    expect(calls).toEqual(["ready:feature", "ready:root", "stop"]);
+  });
+
+  it("stops later execute hooks when one fails and reports the original error", async () => {
+    const failure = new Error("execute failed");
+    const calls: string[] = [];
+    @Module()
+    class First {
+      onApplicationExecute() {
+        calls.push("first");
+        throw failure;
+      }
+    }
+    @Module()
+    class Second {
+      onApplicationExecute() {
+        calls.push("second");
+      }
+      onShutdownStop() {
+        calls.push("stop");
+      }
+    }
+    @Module()
+    @UseModule(First)
+    @UseModule(Second)
+    class Root {}
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toBe(failure);
+    expect(calls).toEqual(["first", "stop"]);
+  });
+
   it("keeps fully synchronous generator applications runnable synchronously", () => {
     const calls: string[] = [];
     @Module()
     class Root {
-      static configure() {
-        return {
-          executions: [
-            {
-              *execute() {
-                yield* Effect.sync(() => {
-                  calls.push("execute");
-                });
-              },
-            },
-          ],
-        };
+      *onApplicationExecute(_config: unknown, _context: ApplicationHookContext) {
+        yield* Effect.sync(() => {
+          calls.push("execute");
+        });
       }
-      *ready() {
+      *onStartupReady() {
         yield* Effect.sync(() => {
           calls.push("ready");
         });
       }
-      *dispose() {
+      *onShutdownDispose() {
         yield* Effect.sync(() => {
           calls.push("dispose");
         });
@@ -248,25 +329,24 @@ describe("complete decorated application programs", () => {
       useFactory: (container: DIContainer) => new Handler(container),
     })
     class Root {
-      static configure() {
-        return {
-          executions: [{ inject: [Handler], execute: (handler: Handler) => handler.handle() }],
-        };
+      onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
+        const handler = context.get(Handler);
+        return handler.handle();
       }
-      *init(context: ApplicationHookContext) {
+      *onStartupStart(_config: unknown, context: ApplicationHookContext) {
         yield* context.get(DIContainer).register({ token: Late, useValue: "registered" });
         calls.push("init");
       }
-      async *ready() {
+      async *onStartupReady() {
         const value = yield* Late;
         calls.push(`ready:${value}`);
       }
-      *stop() {
+      *onShutdownStop() {
         yield* Effect.sync(() => {
           calls.push("stop");
         });
       }
-      async *dispose() {
+      async *onShutdownDispose() {
         yield* Effect.sync(() => {
           calls.push("dispose");
         });
@@ -294,27 +374,26 @@ describe("complete decorated application programs", () => {
     @Module()
     @UseLayer(Handler)
     class Capability {
-      static configure() {
-        return {
-          executions: [{ inject: [Handler], execute: (handler: Handler) => handler.handle() }],
-        };
-      }
-      init() {
+      onStartupInit() {
         calls.push("init");
       }
-      start() {
+      onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
+        const handler = context.get(Handler);
+        return handler.handle();
+      }
+      onStartupStart() {
         calls.push("start");
       }
-      ready() {
+      onStartupReady() {
         calls.push("ready");
       }
-      stop() {
+      onShutdownStop() {
         calls.push("stop");
       }
-      drain() {
+      onShutdownDrain() {
         calls.push("drain");
       }
-      dispose() {
+      onShutdownDispose() {
         calls.push("dispose");
       }
     }
@@ -337,18 +416,10 @@ describe("complete decorated application programs", () => {
       executions = 0;
     @Module()
     class AppModule {
-      static configure() {
-        return {
-          executions: [
-            {
-              inject: [ConfigService],
-              execute: (config: ConfigService) => {
-                expect(config.app).toEqual({ run: loads });
-                executions++;
-              },
-            },
-          ],
-        };
+      onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
+        const config = context.get(ConfigService);
+        expect(config.app).toEqual({ run: loads });
+        executions++;
       }
     }
     const program = createApplication(
@@ -367,18 +438,57 @@ describe("complete decorated application programs", () => {
     const calls: string[] = [];
     @Module()
     class AppModule {
-      static configure() {
-        return { executions: [{ execute: () => Promise.reject(failure) }] };
+      onApplicationExecute(_config: unknown, _context: ApplicationHookContext) {
+        return Promise.reject(failure);
       }
-      stop() {
+      onShutdownStop() {
         calls.push("stop");
       }
-      dispose() {
+      onShutdownDispose() {
         calls.push("dispose");
       }
     }
     await expect(Effect.runPromise(createApplication(AppModule))).rejects.toBe(failure);
     expect(calls).toEqual(["stop", "dispose"]);
+  });
+
+  it("configures modules but starts no serving work when the application is a cli", async () => {
+    const calls: string[] = [];
+    const served = Deferred.makeUnsafe<void>();
+    @Module()
+    class Server {
+      onStartupInit() {
+        calls.push("init");
+      }
+      onStartupStart() {
+        return Effect.gen(function* () {
+          const background = yield* BackgroundWork;
+          yield* background.start(
+            Effect.gen(function* () {
+              calls.push("serving");
+              yield* Deferred.succeed(served, undefined);
+              return Effect.never;
+            }),
+          );
+        });
+      }
+    }
+    @Module()
+    @UseModule(Server)
+    class Root {
+      onApplicationExecute() {
+        calls.push("command");
+      }
+    }
+    await Effect.runPromise(createApplication(Root, { cli: true }));
+    expect(calls).toEqual(["init", "command"]);
+    const controller = new AbortController();
+    const running = Effect.runPromise(createApplication(Root), { signal: controller.signal });
+    const outcome = running.catch((error: unknown) => error);
+    await Effect.runPromise(Deferred.await(served));
+    expect(calls).toContain("serving");
+    controller.abort();
+    await outcome;
   });
 
   it("starts supervised resources without blocking later executions and closes them on shutdown", async () => {
@@ -401,20 +511,16 @@ describe("complete decorated application programs", () => {
       });
     @Module()
     class Root {
-      static configure() {
-        return {
-          executions: [
-            { execute: () => server("http", first) },
-            { execute: () => calls.push("command:1") },
-            { execute: () => server("messaging", second) },
-            { execute: () => calls.push("command:2") },
-          ],
-        };
+      *onApplicationExecute(_config: unknown, _context: ApplicationHookContext) {
+        yield* server("http", first);
+        calls.push("command:1");
+        yield* server("messaging", second);
+        calls.push("command:2");
       }
-      stop() {
+      onShutdownStop() {
         calls.push("stop");
       }
-      dispose() {
+      onShutdownDispose() {
         calls.push("dispose");
       }
     }
@@ -435,29 +541,31 @@ describe("complete decorated application programs", () => {
     const calls: string[] = [];
     const failure = new Error("server startup failed");
     @Module()
-    class Root {
-      static configure() {
-        return {
-          executions: [
-            {
-              execute: () =>
-                Effect.gen(function* () {
-                  const background = yield* BackgroundWork;
-                  yield* background.start(
-                    Effect.gen(function* () {
-                      yield* Effect.acquireRelease(Effect.void, () =>
-                        Effect.sync(() => calls.push("released")),
-                      );
-                      return yield* Effect.fail(failure);
-                    }),
-                  );
-                }),
-            },
-            { execute: () => calls.push("unexpected") },
-          ],
-        };
+    class First {
+      onApplicationExecute(_config: unknown, _context: ApplicationHookContext) {
+        return Effect.gen(function* () {
+          const background = yield* BackgroundWork;
+          yield* background.start(
+            Effect.gen(function* () {
+              yield* Effect.acquireRelease(Effect.void, () =>
+                Effect.sync(() => calls.push("released")),
+              );
+              return yield* Effect.fail(failure);
+            }),
+          );
+        });
       }
     }
+    @Module()
+    class Second {
+      onApplicationExecute(_config: unknown, _context: ApplicationHookContext) {
+        calls.push("unexpected");
+      }
+    }
+    @Module()
+    @UseModule(First)
+    @UseModule(Second)
+    class Root {}
     await expect(Effect.runPromise(createApplication(Root))).rejects.toBe(failure);
     expect(calls).toEqual(["released"]);
   });
@@ -467,34 +575,34 @@ describe("complete decorated application programs", () => {
     const failure = new Error("consumer failed");
     let closed = false;
     @Module()
-    class Root {
-      static configure() {
-        return {
-          executions: [
-            {
-              execute: () =>
-                Effect.gen(function* () {
-                  const background = yield* BackgroundWork;
-                  yield* background.start(
-                    Effect.succeed(
-                      Effect.andThen(Deferred.await(ready), Effect.fail(failure)).pipe(
-                        Effect.ensuring(
-                          Effect.sync(() => {
-                            closed = true;
-                          }),
-                        ),
-                      ),
-                    ),
-                  );
-                }),
-            },
-            {
-              execute: () => Effect.andThen(Deferred.succeed(ready, undefined), Effect.never),
-            },
-          ],
-        };
+    class First {
+      onApplicationExecute(_config: unknown, _context: ApplicationHookContext) {
+        return Effect.gen(function* () {
+          const background = yield* BackgroundWork;
+          yield* background.start(
+            Effect.succeed(
+              Effect.andThen(Deferred.await(ready), Effect.fail(failure)).pipe(
+                Effect.ensuring(
+                  Effect.sync(() => {
+                    closed = true;
+                  }),
+                ),
+              ),
+            ),
+          );
+        });
       }
     }
+    @Module()
+    class Second {
+      onApplicationExecute(_config: unknown, _context: ApplicationHookContext) {
+        return Effect.andThen(Deferred.succeed(ready, undefined), Effect.never);
+      }
+    }
+    @Module()
+    @UseModule(First)
+    @UseModule(Second)
+    class Root {}
     await expect(Effect.runPromise(createApplication(Root))).rejects.toBe(failure);
     expect(closed).toBe(true);
   });
@@ -531,28 +639,21 @@ describe("complete decorated application programs", () => {
     let closed = false;
     @Module()
     class Root {
-      static configure() {
-        return {
-          executions: [
-            {
-              execute: () =>
-                Effect.gen(function* () {
-                  const background = yield* BackgroundWork;
-                  yield* background.start(
-                    Effect.acquireRelease(Effect.void, () =>
-                      Effect.sync(() => {
-                        closed = true;
-                      }),
-                    ).pipe(Effect.as(Effect.never)),
-                  );
-                  yield* background.start(
-                    Effect.succeed(Effect.andThen(Deferred.await(fail), Effect.fail(failure))),
-                  );
-                  yield* Deferred.succeed(ready, undefined);
-                }),
-            },
-          ],
-        };
+      onApplicationExecute(_config: unknown, _context: ApplicationHookContext) {
+        return Effect.gen(function* () {
+          const background = yield* BackgroundWork;
+          yield* background.start(
+            Effect.acquireRelease(Effect.void, () =>
+              Effect.sync(() => {
+                closed = true;
+              }),
+            ).pipe(Effect.as(Effect.never)),
+          );
+          yield* background.start(
+            Effect.succeed(Effect.andThen(Deferred.await(fail), Effect.fail(failure))),
+          );
+          yield* Deferred.succeed(ready, undefined);
+        });
       }
     }
     const running = Effect.runPromise(createApplication(Root));
@@ -568,23 +669,16 @@ describe("complete decorated application programs", () => {
     const failure = new Error("background cleanup failed");
     @Module()
     class Root {
-      static configure() {
-        return {
-          executions: [
-            {
-              execute: () =>
-                Effect.gen(function* () {
-                  const background = yield* BackgroundWork;
-                  yield* background.start(
-                    Effect.acquireRelease(Effect.void, () => Effect.die(failure)).pipe(
-                      Effect.as(Effect.never),
-                    ),
-                  );
-                  yield* Deferred.succeed(ready, undefined);
-                }),
-            },
-          ],
-        };
+      onApplicationExecute(_config: unknown, _context: ApplicationHookContext) {
+        return Effect.gen(function* () {
+          const background = yield* BackgroundWork;
+          yield* background.start(
+            Effect.acquireRelease(Effect.void, () => Effect.die(failure)).pipe(
+              Effect.as(Effect.never),
+            ),
+          );
+          yield* Deferred.succeed(ready, undefined);
+        });
       }
     }
     const controller = new AbortController();
@@ -608,19 +702,11 @@ describe("complete decorated application programs", () => {
     let disposed = false;
     @Module()
     class AppModule {
-      static configure() {
-        return {
-          executions: [
-            {
-              execute: () => {
-                started();
-                return new Promise<void>(() => {});
-              },
-            },
-          ],
-        };
+      onApplicationExecute(_config: unknown, _context: ApplicationHookContext) {
+        started();
+        return new Promise<void>(() => {});
       }
-      dispose() {
+      onShutdownDispose() {
         disposed = true;
       }
     }

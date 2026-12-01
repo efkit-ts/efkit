@@ -4,8 +4,10 @@ import { HttpRequestHandler } from "./request-handler.js";
 import { HttpRequestLifecycle } from "./request-lifecycle.js";
 
 @Module()
-@UseModule(EventModule, {
-  handlers: [HttpRequestHandler],
-  lifecycle: HttpRequestLifecycle,
-})
+@UseModule(
+  EventModule.configure(() => ({
+    handlers: [HttpRequestHandler],
+    lifecycle: HttpRequestLifecycle,
+  })),
+)
 export class HttpRequestModule {}

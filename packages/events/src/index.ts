@@ -9,6 +9,7 @@ export { patternGroup } from "./events/pattern-group.js";
 export { parseEventPattern } from "./events/parse-event-pattern.js";
 export { OnError } from "./decorators/on-error.js";
 export { OnStage } from "./decorators/on-stage.js";
+export { UseEvents } from "./decorators/use-events.js";
 export { UseMiddleware } from "./decorators/use-middleware.js";
 export type {
   LifecycleStore as EventStore,
@@ -34,5 +35,7 @@ export type {
   MiddlewareParameters,
   MiddlewareRegistration,
   EventModuleOptions,
+  EventUse,
+  MiddlewareEntry,
 } from "./types/events.js";
 export { Middleware } from "./decorators/middleware.js";

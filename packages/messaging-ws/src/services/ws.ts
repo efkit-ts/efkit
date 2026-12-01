@@ -1,7 +1,7 @@
 import type { MountedMessagingServerDefinition } from "@effex/messaging";
 import { UseModule } from "@effex/core";
 import { applyDecorators } from "@effex/core/extension";
-import { EventModule, UseMiddleware } from "@effex/events";
+import { EventModule } from "@effex/events";
 import { HttpModule } from "@effex/http";
 import { Schema } from "effect";
 import type { UseWSOptions } from "../types/ws.js";
@@ -37,25 +37,27 @@ export function ws(
           throw new TypeError(`${handler.name} must declare a WebSocket message matcher`);
         }
       }
+      const httpOptions = {
+        endpoints: [
+          {
+            method: "GET" as const,
+            path: options.server.url,
+            errorBoundary: "endpoint" as const,
+            dispatch: dispatchConnection(Object.freeze([...handlers]), codec, options.envelope),
+          },
+        ],
+      };
       return applyDecorators(
-        UseModule(HttpModule, {
-          endpoints: [
-            {
-              method: "GET",
-              path: options.server.url,
-              errorBoundary: "endpoint",
-              dispatch: dispatchConnection(Object.freeze([...handlers]), codec, options.envelope),
-            },
-          ],
-        }),
-        (target) => {
-          if (
-            options.envelope &&
-            !EventModule.getMiddleware(target).some(({ middleware }) => middleware === WsEnvelope)
-          ) {
-            UseMiddleware(WsEnvelope, undefined, { id: WsMiddlewareId.envelope })(target);
-          }
-        },
+        UseModule(HttpModule.configure(() => httpOptions)),
+        ...(options.envelope
+          ? [
+              UseModule(
+                EventModule.configure(() => ({
+                  middleware: [{ middleware: WsEnvelope, id: WsMiddlewareId.envelope }],
+                })),
+              ),
+            ]
+          : []),
       );
     },
   };

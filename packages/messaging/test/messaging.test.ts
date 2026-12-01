@@ -78,11 +78,18 @@ describe("messaging modules", () => {
     }
     @Module()
     @UseLayer(Adapter, adapter)
-    @UseMiddleware(CustomEnvelope, undefined, {
-      id: MessagingMiddlewareId.envelope,
-      replace: true,
-      scope: "global",
-    })
+    @UseModule(
+      EventModule.configure(() => ({
+        middleware: [
+          {
+            middleware: CustomEnvelope,
+            id: MessagingMiddlewareId.envelope,
+            replace: true,
+            scope: "global",
+          },
+        ],
+      })),
+    )
     @UseMessaging({
       adapter: Adapter,
       client: Client,
@@ -139,9 +146,6 @@ describe("messaging modules", () => {
       }),
     })
     class Root {}
-    expect(EventModule.getMiddleware(Root)).toContainEqual(
-      expect.objectContaining({ id: MessagingMiddlewareId.envelope }),
-    );
     await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {

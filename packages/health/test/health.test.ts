@@ -171,13 +171,13 @@ describe("health routes", () => {
     @Module()
     @UseHealthService({ service: SettingsHealthService })
     class SettingsModule {
-      static configure(_options: readonly { label: string }[]) {
-        return {};
+      static configure(factory: () => { label: string }) {
+        return { module: SettingsModule, factory };
       }
     }
     @Module()
     @UseHealth()
-    @UseModule(SettingsModule, { label: "owned" })
+    @UseModule(SettingsModule.configure(() => ({ label: "owned" })))
     class Root {}
     await withServer(Root, async (url) => {
       const response = await fetch(`${url}/health`);

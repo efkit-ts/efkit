@@ -12,10 +12,10 @@ export function UseLogger(
     | Layer.Layer<never, unknown, unknown>,
 ) {
   if (isLayer(options)) {
-    return UseModule(LoggerModule, { layer: options });
+    return UseModule(LoggerModule.configure(() => ({ layer: options })));
   }
   if (Logger.isLogger(options) || Effect.isEffect(options)) {
-    return UseModule(LoggerModule, { logger: options });
+    return UseModule(LoggerModule.configure(() => ({ logger: options })));
   }
-  return UseModule(LoggerModule, { useFactory: () => options });
+  return UseModule(LoggerModule.configure(() => options));
 }

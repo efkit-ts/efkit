@@ -1,78 +1,56 @@
-import type {
-  LazyModuleOptionsFactory,
-  ModuleClass,
-  ModuleConfiguration,
-  ModuleOptions,
-  ModuleVisibility,
-} from "../types/core.js";
-import { isConfigurable } from "../composition/is-configurable.js";
-import { isLazyModuleOptions } from "../composition/is-lazy-module-options.js";
-import { LAZY_MODULE_OPTIONS, type LazyModuleOptions } from "../composition/lazy-module-options.js";
+import { Context } from "effect";
+import type { ConfiguredModule, ModuleClass, ModuleVisibility } from "../types/core.js";
+import { CONFIGURED_MODULE } from "../composition/configured-module-brand.js";
 import { coreMetadata } from "../metadata/metadata-keys.js";
 import { metadata } from "../metadata/metadata.js";
 
-function isLazyModuleOptionsShape(value: unknown): value is {
-  readonly useFactory: LazyModuleOptions["useFactory"];
-  readonly inject?: readonly ModuleClass[];
-} {
-  if (
-    typeof value !== "object" ||
-    value === null ||
-    Object.getPrototypeOf(value) !== Object.prototype
-  ) {
-    return false;
-  }
-  return (
-    Reflect.ownKeys(value).every((key) => key === "useFactory" || key === "inject") &&
-    Object.hasOwn(value, "useFactory") &&
-    "useFactory" in value &&
-    typeof value.useFactory === "function" &&
-    (!("inject" in value) ||
-      value.inject === undefined ||
-      (Array.isArray(value.inject) &&
-        value.inject.every(
-          (dependency) =>
-            typeof dependency === "function" && metadata.has(coreMetadata.module, dependency),
-        )))
-  );
-}
-
-export function UseModule<M extends ModuleClass, const Deps extends readonly ModuleClass[]>(
-  module: M,
-  options: { readonly inject: Deps } & LazyModuleOptionsFactory<ModuleConfiguration<M>, Deps>,
+export function UseModule<M extends ModuleClass>(
+  module: ConfiguredModule<M>,
   visibility?: ModuleVisibility,
 ): (target: ModuleClass) => void;
 export function UseModule<M extends ModuleClass>(
   module: M,
-  ...entries: [...ModuleOptions<M, []>, visibility?: ModuleVisibility]
+  visibility?: ModuleVisibility,
 ): (target: ModuleClass) => void;
-export function UseModule(
-  module: ModuleClass,
-  optionsOrVisibility?: unknown,
-  visibilityArgument?: ModuleVisibility,
-) {
-  const hasConfiguration = isConfigurable(module) || module.moduleOptions !== undefined;
-  const rawOptions = hasConfiguration ? optionsOrVisibility : undefined;
-  const visibility = hasConfiguration
-    ? visibilityArgument
-    : (optionsOrVisibility as ModuleVisibility | undefined);
-  const options =
-    !isLazyModuleOptions(rawOptions) && isLazyModuleOptionsShape(rawOptions)
-      ? Object.freeze({
-          [LAZY_MODULE_OPTIONS]: true as const,
-          useFactory: rawOptions.useFactory,
-          inject: Object.freeze([...(rawOptions.inject ?? [])]),
-        } satisfies LazyModuleOptions)
-      : rawOptions;
+export function UseModule(input: ModuleClass | ConfiguredModule, visibility?: ModuleVisibility) {
+  const configured = typeof input !== "function";
   if (
-    visibility &&
-    (Object.keys(visibility).some((key) => key !== "global" && key !== "shared") ||
+    configured &&
+    (input === null ||
+      typeof input !== "object" ||
+      typeof input.module !== "function" ||
+      typeof input.factory !== "function" ||
+      (input.inject !== undefined &&
+        (!Array.isArray(input.inject) ||
+          input.inject.some(
+            (token) =>
+              typeof token !== "function" && typeof token !== "symbol" && !Context.isKey(token),
+          ))))
+  ) {
+    throw new TypeError("Configured module requires a class, factory and valid inject tokens");
+  }
+  const module = configured ? input.module : input;
+  const options = configured
+    ? Object.freeze({
+        [CONFIGURED_MODULE]: true as const,
+        module,
+        factory: input.factory,
+        inject: Object.freeze([...(input.inject ?? [])]),
+      })
+    : undefined;
+  if (
+    visibility !== undefined &&
+    (visibility === null ||
+      typeof visibility !== "object" ||
+      Array.isArray(visibility) ||
+      Reflect.ownKeys(visibility).some((key) => key !== "global" && key !== "shared") ||
       (visibility.global !== undefined && typeof visibility.global !== "boolean") ||
       (visibility.shared !== undefined && typeof visibility.shared !== "boolean") ||
       (visibility.global && visibility.shared))
   ) {
     throw new TypeError("Invalid module visibility");
   }
+  const savedVisibility = visibility === undefined ? undefined : Object.freeze({ ...visibility });
   return (target: ModuleClass): void => {
     if (!metadata.has(coreMetadata.module, module)) {
       throw new TypeError(`${module.name} must be marked with @Module() before @UseModule`);
@@ -81,9 +59,12 @@ export function UseModule(
       coreMetadata.imports,
       target,
       {
-        module,
-        options,
-        ...(visibility ? { visibility } : {}),
+        kind: "import",
+        registration: {
+          module,
+          options,
+          ...(savedVisibility ? { visibility: savedVisibility } : {}),
+        },
       },
       true,
     );

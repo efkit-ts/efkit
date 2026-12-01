@@ -1,8 +1,9 @@
 import type { GrpcEventContext, GrpcEventHandler, GrpcRequestContext } from "@effex/rpc-grpc";
 import type { ClientUnaryCall, CallOptions, ServiceError } from "@grpc/grpc-js";
 import { createModuleApplication } from "@effex/app";
-import { Module, UseModule } from "@effex/core";
-import { EventModule, Middleware, OnStage, UseMiddleware } from "@effex/events";
+import { Module, UseLayer, UseModule, createToken } from "@effex/core";
+import { EventModule, Middleware, OnStage } from "@effex/events";
+import { RpcModule } from "@effex/rpc";
 import {
   GrpcLifecycle,
   GrpcModule,
@@ -86,6 +87,35 @@ async function serveWithClient(
 }
 
 describe("@effex/rpc-grpc", () => {
+  it("inspects protobuf and RPC schemas without planning unrelated late providers", () => {
+    const Missing = createToken<string>("unavailable-late-input");
+    const Unrelated = createToken<string>("unrelated-late-provider");
+    let acquisitions = 0;
+    @Unary(Say)
+    @Payload(Request)
+    @Response(Reply)
+    class Handler {
+      handle() {
+        return { greeting: "unused" };
+      }
+    }
+    @Module()
+    @UseLayer({
+      token: Unrelated,
+      inject: [Missing],
+      useFactory: (value: string) => {
+        acquisitions++;
+        return value;
+      },
+    })
+    @UseGrpc({ handlers: [Handler] })
+    class Root {}
+    const files = GrpcModule.getProtoFiles(Root);
+    expect(files).toHaveLength(1);
+    expect(RpcModule.getSchemas(Root)[0]).toMatchObject({ protocol: "grpc", protoFiles: files });
+    expect(acquisitions).toBe(0);
+  });
+
   it("does not acquire a listener or require host settings for an empty shorthand group", async () => {
     @Module()
     @UseGrpc({ handlers: [] })
@@ -132,7 +162,7 @@ describe("@effex/rpc-grpc", () => {
     }
     @Module()
     @UseGrpc({ handlers: [First], lifecycle })
-    @UseMiddleware(CustomStages)
+    @UseModule(EventModule.configure(() => ({ middleware: [CustomStages] })))
     class FirstModule {}
     @Module()
     @UseGrpc({ handlers: [Second] })
@@ -220,12 +250,14 @@ describe("@effex/rpc-grpc", () => {
 
     @Module()
     @UseGrpc({ handlers: [Greeter] })
-    @UseMiddleware(FeatureStages)
+    @UseModule(EventModule.configure(() => ({ middleware: [FeatureStages] })))
     class Feature {}
 
     @Module()
     @UseModule(Feature)
-    @UseMiddleware(RootStages, { scope: "global" })
+    @UseModule(
+      EventModule.configure(() => ({ middleware: [{ middleware: RootStages, scope: "global" }] })),
+    )
     class Root {}
 
     const files = GrpcModule.getProtoFiles(Root);

@@ -1,0 +1,92 @@
+import type { ModuleContext } from "@effex/core";
+import type { Token } from "@effex/core/contracts";
+import type { Adapter, ClientAdapter } from "@effex/core/extension";
+import { Module, UseLayer, UseModule, createToken } from "@effex/core";
+import { resolveAdapter } from "@effex/core/extension";
+import { describe, expect, it } from "vitest";
+import { bootstrap } from "../src/host.js";
+
+interface Client {
+  readonly name: string;
+}
+
+class ClientDriver implements ClientAdapter<Client> {
+  constructor(readonly client: Client) {}
+}
+
+interface SomeOptions extends Adapter<Client, ClientDriver> {
+  readonly label: string;
+}
+
+const Selected = createToken<ClientDriver>("selected-adapter");
+const seen: string[] = [];
+let direct: unknown;
+
+@Module()
+class SomeModule {
+  static configure(factory: () => SomeOptions) {
+    return { module: SomeModule, factory };
+  }
+  #adapters: { label: string; token: Token<ClientDriver> }[] = [];
+  onStartupInit(module: ModuleContext<SomeOptions>) {
+    this.#adapters = module.uses.map((use) => ({
+      label: use.options!.label,
+      token: resolveAdapter(module, use),
+    }));
+  }
+  onStartupStart(module: ModuleContext<SomeOptions>) {
+    for (const { label, token } of this.#adapters) {
+      seen.push(`${label}:${module.get(token).client.name}`);
+    }
+    try {
+      module.get(Selected);
+    } catch (error) {
+      direct = error;
+    }
+  }
+}
+
+describe("adapters", () => {
+  it("hands the adapter an importer provides to the module that its options select", async () => {
+    seen.length = 0;
+    @Module()
+    @UseLayer({ token: Selected, inject: [], useFactory: () => new ClientDriver({ name: "mine" }) })
+    @UseModule(SomeModule.configure(() => ({ adapter: Selected, label: "first" })))
+    class Mine {}
+    const app = await bootstrap(Mine);
+    await app.shutdown();
+    expect(seen).toEqual(["first:mine"]);
+    expect(String(direct)).toContain("cannot access provider");
+  });
+
+  it("gives each use its own adapter", async () => {
+    seen.length = 0;
+    const Other = createToken<ClientDriver>("other-adapter");
+    @Module()
+    @UseLayer({ token: Selected, inject: [], useFactory: () => new ClientDriver({ name: "a" }) })
+    @UseModule(SomeModule.configure(() => ({ adapter: Selected, label: "A" })))
+    class A {}
+    @Module()
+    @UseLayer({ token: Other, inject: [], useFactory: () => new ClientDriver({ name: "b" }) })
+    @UseModule(SomeModule.configure(() => ({ adapter: Other, label: "B" })))
+    class B {}
+    @Module()
+    @UseModule(A, { shared: true })
+    @UseModule(B, { shared: true })
+    class Root {}
+    const app = await bootstrap(Root);
+    await app.shutdown();
+    expect(seen.toSorted()).toEqual(["A:a", "B:b"]);
+  });
+
+  it("fails when the importer provides no adapter, or the options select none", async () => {
+    @Module()
+    @UseModule(SomeModule.configure(() => ({ adapter: Selected, label: "missing" })))
+    class Missing {}
+    await expect(bootstrap(Missing)).rejects.toThrow();
+    @Module()
+    @UseModule(SomeModule.configure(() => ({ label: "none" }) as unknown as SomeOptions))
+    class None {}
+    await expect(bootstrap(None)).rejects.toThrow("must select an adapter for SomeModule");
+  });
+});

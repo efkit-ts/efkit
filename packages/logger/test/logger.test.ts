@@ -56,17 +56,17 @@ describe("generic Effect logger modules", () => {
         ),
     })
     class Root {
-      init(context: ApplicationContext) {
+      onStartupStart(_config: unknown, context: ApplicationContext) {
         expect(context.get(Resource)).toBe("resource");
         return Effect.logInfo("init");
       }
-      stop() {
+      onShutdownStop() {
         return Effect.logInfo("stop");
       }
-      drain() {
+      onShutdownDrain() {
         return Effect.logInfo("drain");
       }
-      dispose() {
+      onShutdownDispose() {
         return Effect.logInfo("dispose");
       }
     }
@@ -87,7 +87,7 @@ describe("generic Effect logger modules", () => {
     @Module()
     @UseLogger({ useFactory: () => Logger.make(({ message }) => messages.push(message)) })
     class Root {
-      init() {
+      onStartupStart() {
         return Effect.gen(function* () {
           yield* Effect.logDebug("debug");
           yield* Effect.logInfo("info");
@@ -130,10 +130,10 @@ describe("generic Effect logger modules", () => {
         }),
     })
     class Root {
-      static configure(_options: readonly { label: string }[]) {
-        return {};
+      static configure(factory: () => { label: string }) {
+        return { module: Root, factory };
       }
-      init() {
+      onStartupStart() {
         return Effect.logInfo("ready");
       }
     }

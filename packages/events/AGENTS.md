@@ -8,10 +8,17 @@ Inherit [package guidelines](../AGENTS.md) and
 - Register handlers explicitly through EventModule options. Each event has one
   handler; a handler cannot belong to different modules or also be a module.
 - Validate routes, ownership, lifecycle declarations and methods during bootstrap.
+- `@UseMiddleware` applies to handler classes only. A module declares middleware
+  in the `middleware` option of its EventModule registration. Reject a module
+  class that carries `@UseMiddleware`.
 - Module middleware applies only to handlers owned by that module, not imported
   modules. Handler middleware applies only to its handler.
-- Global middleware must be declared on a module. Reject global/local conflicts
-  and multiple scopes for a handler; preserve supported repeat registrations.
+- Global middleware must be declared in a registration's options. Reject
+  global/local conflicts and multiple scopes for a handler; preserve supported
+  repeat registrations.
+- Each class a registration names is built in that registration owner's scope
+  with `context.useLayer(Class, registration)`. EventModule receives instances
+  only and never resolves an importer's services itself.
 - Attachment scope controls applicability, not a new instance per dispatch.
 - Require @Middleware on attached middleware. Read @OnStage only from marked
   classes, including bases; unmarked base methods still shadow inherited names.

@@ -9,7 +9,7 @@ describe("bootstrap-only app settings", () => {
     let settings: unknown;
     @Module()
     class Root {
-      init(context: ApplicationContext) {
+      onStartupStart(_config: unknown, context: ApplicationContext) {
         settings = context.get(ConfigService).app;
       }
     }
@@ -21,22 +21,42 @@ describe("bootstrap-only app settings", () => {
     const seen: unknown[] = [];
     @Module()
     class Child {
-      static configure(_options: readonly { label: string }[]) {
-        return {};
+      static configure(factory: () => { label: string }) {
+        return { module: Child, factory };
       }
-      init(context: ApplicationContext) {
+      onStartupStart(_config: unknown, context: ApplicationContext) {
         const config = context.get(ConfigService);
         seen.push(config.app, config.module);
       }
     }
     @Module()
-    @UseModule(Child, { label: "module" })
+    @UseModule(Child.configure(() => ({ label: "module" })))
     class Root {}
     const input = { feature: { enabled: true } };
     const program = createApplication(Root, { config: input });
     input.feature.enabled = false;
     await Effect.runPromise(program);
     expect(seen).toEqual([{ feature: { enabled: true } }, [{ label: "module" }]]);
+  });
+
+  it("snapshots root module options before execution without cloning nested values", async () => {
+    const nested = { live: true };
+    const options = { label: "before", nested };
+    let seen: unknown;
+    @Module()
+    class Root {
+      static configure(factory: () => typeof options) {
+        return { module: Root, factory };
+      }
+      onStartupInit(config: import("@effex/core").ModuleConfig<typeof options>) {
+        seen = config.registrations[0]?.options;
+      }
+    }
+    const program = createApplication(Root, { module: options });
+    options.label = "after";
+    await Effect.runPromise(program);
+    expect(seen).toEqual({ label: "before", nested });
+    expect((seen as typeof options).nested).toBe(nested);
   });
 
   it("rejects removed config-schema/validator options instead of silently accepting them", () => {

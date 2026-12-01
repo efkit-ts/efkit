@@ -5,10 +5,11 @@ import { ApplicationConfig } from "./application-config.js";
 
 export class ConfigService {
   static readonly key = Context.Service<ConfigService, ConfigService>("effex/ConfigService");
+  static readonly pending = Symbol("effex:pending-module-config");
 
   constructor(
     readonly snapshot: ApplicationSettings,
-    private readonly options: readonly unknown[] | undefined,
+    private readonly options: readonly unknown[] | undefined | typeof ConfigService.pending,
   ) {
     Object.freeze(this);
   }
@@ -23,13 +24,19 @@ export class ConfigService {
       ConfigService.make(values).pipe(Effect.map((service) => service.context())),
     );
   }
-  forModule(options: readonly unknown[] | undefined, global = false): ConfigService {
+  forModule(
+    options: readonly unknown[] | undefined | typeof ConfigService.pending,
+    global = false,
+  ): ConfigService {
     return new ConfigService(this.snapshot, global ? Object.freeze([this.snapshot]) : options);
   }
   get app(): ApplicationSettings {
     return this.snapshot;
   }
   get module(): readonly unknown[] {
+    if (this.options === ConfigService.pending) {
+      throw new Error("Module configuration is not resolved during bootstrap");
+    }
     if (!this.options) {
       throw new Error("Current module configuration is ambiguous for a shared provider");
     }

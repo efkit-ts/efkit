@@ -1,8 +1,9 @@
 import type { InjectionToken } from "@effex/core";
 import { createApplication } from "@effex/app";
 import { bootstrap } from "@effex/app/host";
-import { Module } from "@effex/core";
+import { Module, UseLayer, createToken } from "@effex/core";
 import { ProviderModule, UseModule } from "@effex/core";
+import { defineInjection } from "@effex/core/extension";
 import { Cause, Clock, Context, Effect, Exit, Logger, Tracer } from "effect";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import type {
@@ -17,6 +18,85 @@ import { Middleware } from "../src/index.js";
 import { EventBus, EventModule, On, OnError, OnStage, UseMiddleware } from "../src/index.js";
 
 describe("event execution", () => {
+  it("builds each registered handler in its owner's scope and never in another importer's", async () => {
+    const OrderRepo = createToken<string>("event-order-repo");
+    @On("order.create")
+    @defineInjection(() => [OrderRepo])
+    class CreateOrder {
+      constructor(private readonly repo: string) {}
+      handle() {
+        return this.repo;
+      }
+    }
+    @Module()
+    @UseLayer(OrderRepo, "orders")
+    @UseModule(EventModule.configure(() => ({ handlers: [CreateOrder] })))
+    class Orders {}
+    @Module()
+    @UseModule(Orders)
+    class Root {}
+    const app = await bootstrap(Root);
+    try {
+      await expect(app.get(EventBus).dispatch("order.create")).resolves.toBe("orders");
+    } finally {
+      await app.shutdown();
+    }
+
+    @On("customer.create")
+    @defineInjection(() => [OrderRepo])
+    class CreateCustomer {
+      constructor(readonly repo: string) {}
+      handle() {}
+    }
+    @Module()
+    @UseModule(EventModule.configure(() => ({ handlers: [CreateCustomer] })))
+    class Customers {}
+    @Module()
+    @UseModule(Orders)
+    @UseModule(Customers)
+    class Shared {}
+    await expect(bootstrap(Shared)).rejects.toThrow("Customers cannot access provider");
+  });
+
+  it("injects typed class, symbol and Effect-key values into event configuration", async () => {
+    class Prefix {
+      readonly value = "event";
+    }
+    const Name = createToken<string>("event-config-name");
+    const Count = Context.Service<never, number>("event-config-count");
+    let evaluations = 0;
+    @On("configured")
+    class Handler {
+      handle() {
+        return "handled";
+      }
+    }
+    @Module()
+    @UseLayer(Prefix)
+    @UseLayer(Name, "name")
+    @UseLayer(Count, 3)
+    @UseModule(
+      EventModule.configure(
+        (prefix, name, count) => {
+          expectTypeOf(prefix).toEqualTypeOf<Prefix>();
+          expectTypeOf(name).toEqualTypeOf<string>();
+          expectTypeOf(count).toEqualTypeOf<number>();
+          expect([prefix.value, name, count]).toEqual(["event", "name", 3]);
+          evaluations++;
+          return { handlers: [Handler] };
+        },
+        [Prefix, Name, Count],
+      ),
+    )
+    class Root {}
+    // @ts-expect-error A factory requiring a dependency must declare its token.
+    EventModule.configure((_name: string) => ({ handlers: [] }));
+    const app = await bootstrap(Root);
+    expect(await app.get(EventBus).dispatch("configured")).toBe("handled");
+    expect(evaluations).toBe(1);
+    await app.shutdown();
+  });
+
   it("reports escaped failures to the selected event's handler without changing its outcome", async () => {
     class OrderFailure extends Error {}
     const failure = new OrderFailure("failed work");
@@ -54,7 +134,7 @@ describe("event execution", () => {
       }
     }
     @Module()
-    @UseModule(EventModule, { handlers: [Order, Other], errorHandlers: [Report] })
+    @UseModule(EventModule.configure(() => ({ handlers: [Order, Other], errorHandlers: [Report] })))
     class Orders {}
     const app = await bootstrap(Orders);
     try {
@@ -115,15 +195,17 @@ describe("event execution", () => {
       }
     }
     @Module()
-    @UseModule(EventModule, {
-      // First registered match wins: SpecificOnly precedes the catch-all.
-      handlers: [Order, SpecificOnly, ErrorOnly],
-      defaultErrorHandler: Default,
-    })
+    @UseModule(
+      EventModule.configure(() => ({
+        // First registered match wins: SpecificOnly precedes the catch-all.
+        handlers: [Order, SpecificOnly, ErrorOnly],
+        defaultErrorHandler: Default,
+      })),
+    )
     class Owner {}
     @Module()
     @UseModule(Owner)
-    @UseModule(EventModule, { handlers: [Sibling] })
+    @UseModule(EventModule.configure(() => ({ handlers: [Sibling] })))
     class Other {}
     const app = await bootstrap(Other);
     try {
@@ -168,7 +250,7 @@ describe("event execution", () => {
       },
     });
     @Module()
-    @UseModule(EventModule, { handlers })
+    @UseModule(EventModule.configure(() => ({ handlers })))
     class Root {}
     const app = await bootstrap(Root);
     try {
@@ -200,7 +282,7 @@ describe("event execution", () => {
       }
     }
     @Module()
-    @UseModule(EventModule, { handlers: [Handler] })
+    @UseModule(EventModule.configure(() => ({ handlers: [Handler] })))
     class Root {}
     const app = await bootstrap(Root);
     try {
@@ -231,8 +313,8 @@ describe("event execution", () => {
       handle() {}
     }
     @Module()
-    @UseModule(EventModule, { handlers: [First, Second] })
-    @UseModule(EventModule, { handlers: [First] })
+    @UseModule(EventModule.configure(() => ({ handlers: [First, Second] })))
+    @UseModule(EventModule.configure(() => ({ handlers: [First] })))
     class Root {}
     await Effect.runPromise(
       createApplication(Root, { config: { logger: { level: "Debug" } } }).pipe(
@@ -242,8 +324,8 @@ describe("event execution", () => {
     expect(records).toContainEqual(
       expect.objectContaining({
         level: "DEBUG",
-        message: "Event handlers initialized",
-        annotations: expect.objectContaining({ handlers: 2 }),
+        message: "Event handlers initialized: 2",
+        annotations: expect.objectContaining({ module: "EventModule" }),
       }),
     );
   });
@@ -274,7 +356,11 @@ describe("event execution", () => {
       }
     }
     @Module()
-    @UseModule(EventModule, { handlers: [QueryHandler, TextHandler, NamedHandler, NumberHandler] })
+    @UseModule(
+      EventModule.configure(() => ({
+        handlers: [QueryHandler, TextHandler, NamedHandler, NumberHandler],
+      })),
+    )
     class Root {}
     const app = await bootstrap(Root);
     try {
@@ -310,7 +396,7 @@ describe("event execution", () => {
       }
     }
     @Module()
-    @UseModule(EventModule, { handlers: [Regional, AnyRegion, EuEvent] })
+    @UseModule(EventModule.configure(() => ({ handlers: [Regional, AnyRegion, EuEvent] })))
     class Root {}
     const app = await bootstrap(Root);
     try {
@@ -337,7 +423,7 @@ describe("event execution", () => {
       }
     }
     @Module()
-    @UseModule(EventModule, { handlers: [Join] })
+    @UseModule(EventModule.configure(() => ({ handlers: [Join] })))
     class Root {}
     const app = await bootstrap(Root);
     try {
@@ -374,7 +460,7 @@ describe("event execution", () => {
       }
     }
     @Module()
-    @UseModule(EventModule, { handlers: [], errorHandlers: [BySubclass, ByBase] })
+    @UseModule(EventModule.configure(() => ({ handlers: [], errorHandlers: [BySubclass, ByBase] })))
     class Root {}
     const app = await bootstrap(Root);
     try {
@@ -401,7 +487,7 @@ describe("event execution", () => {
       handle() {}
     }
     @Module()
-    @UseModule(EventModule, { handlers: [First, Second] })
+    @UseModule(EventModule.configure(() => ({ handlers: [First, Second] })))
     class Root {}
     const app = await bootstrap(Root);
     try {
@@ -428,7 +514,7 @@ describe("event execution", () => {
     }
     const both = Object.freeze([First, Second]);
     @Module()
-    @UseModule(EventModule, { handlers: both })
+    @UseModule(EventModule.configure(() => ({ handlers: both })))
     class Root {}
     const app = await bootstrap(Root);
     try {
@@ -512,11 +598,13 @@ describe("event execution", () => {
       }
     }
     @Module()
-    @UseMiddleware(Observe)
-    @UseModule(EventModule, {
-      handlers: [Handler],
-      lifecycle: Lifecycle,
-    })
+    @UseModule(
+      EventModule.configure(() => ({
+        handlers: [Handler],
+        lifecycle: Lifecycle,
+        middleware: [Observe],
+      })),
+    )
     class Root {}
     const app = await bootstrap(Root);
     try {
@@ -600,7 +688,7 @@ describe("event execution", () => {
       }
     }
     @Module()
-    @UseModule(EventModule, { handlers: [Handler] })
+    @UseModule(EventModule.configure(() => ({ handlers: [Handler] })))
     class Root {}
     const app = await bootstrap(Root);
     const crypto = globalThis.crypto;
@@ -651,10 +739,12 @@ describe("event execution", () => {
       }
     }
     @Module()
-    @UseModule(EventModule, {
-      handlers: [Handler],
-      lifecycle: Lifecycle,
-    })
+    @UseModule(
+      EventModule.configure(() => ({
+        handlers: [Handler],
+        lifecycle: Lifecycle,
+      })),
+    )
     class Root {}
     const app = await bootstrap(Root);
     try {
@@ -698,6 +788,72 @@ describe("event execution", () => {
     }
   });
 
+  it("rejects middleware attached to a module class with a pointer to EventModule options", () => {
+    const Lifecycle = { before: ["guard"], after: [] } as const satisfies EventLifecycle;
+    @Middleware()
+    class Audit {
+      @OnStage(Lifecycle, "guard") check() {}
+    }
+    @Module()
+    class Root {}
+    // @ts-expect-error Module classes are not middleware attachment targets.
+    expect(() => UseMiddleware(Audit)(Root)).toThrow(TypeError);
+    // @ts-expect-error Module classes are not middleware attachment targets.
+    expect(() => UseMiddleware(Audit)(Root)).toThrow("EventModule options.middleware");
+  });
+
+  it("scopes middleware declared in EventModule options by global and local entries", async () => {
+    const Lifecycle = { before: ["guard"], after: [] } as const satisfies EventLifecycle;
+    const calls: string[] = [];
+    @Middleware()
+    class GlobalAudit {
+      @OnStage(Lifecycle, "guard") check(context: EventContext) {
+        calls.push(`global:${JSON.stringify(context.input)}`);
+      }
+    }
+    @Middleware()
+    class LocalAudit {
+      @OnStage(Lifecycle, "guard") check(context: EventContext) {
+        calls.push(`local:${JSON.stringify(context.input)}`);
+      }
+    }
+    @On("AQuery")
+    class AHandler {
+      handle() {}
+    }
+    @On("BQuery")
+    class BHandler {
+      handle() {}
+    }
+    @Module()
+    @UseModule(
+      EventModule.configure(() => ({
+        handlers: [AHandler],
+        lifecycle: Lifecycle,
+        middleware: [{ middleware: GlobalAudit, scope: "global" }, LocalAudit],
+      })),
+    )
+    class ModuleA {}
+    @Module()
+    @UseModule(EventModule.configure(() => ({ handlers: [BHandler], lifecycle: Lifecycle })))
+    class ModuleB {}
+    @Module()
+    @UseModule(ModuleA)
+    @UseModule(ModuleB)
+    class Root {}
+    const app = await bootstrap(Root);
+    try {
+      const bus = app.get(EventBus);
+      await bus.dispatch("AQuery");
+      expect(calls).toEqual(['global:"AQuery"', 'local:"AQuery"']);
+      calls.length = 0;
+      await bus.dispatch("BQuery");
+      expect(calls).toEqual(['global:"BQuery"']);
+    } finally {
+      await app.shutdown();
+    }
+  });
+
   it("rejects attached middleware that is not explicitly marked", async () => {
     const Lifecycle = { before: ["guard"], after: [] } as const satisfies EventLifecycle;
     class Unmarked {
@@ -708,8 +864,13 @@ describe("event execution", () => {
       handle() {}
     }
     @Module()
-    @UseMiddleware(Unmarked)
-    @UseModule(EventModule, { handlers: [Handler], lifecycle: Lifecycle })
+    @UseModule(
+      EventModule.configure(() => ({
+        handlers: [Handler],
+        lifecycle: Lifecycle,
+        middleware: [Unmarked],
+      })),
+    )
     class Root {}
     await expect(bootstrap(Root)).rejects.toThrow("@Middleware()");
   });
@@ -742,8 +903,13 @@ describe("event execution", () => {
       }
     }
     @Module()
-    @UseMiddleware(Audit)
-    @UseModule(EventModule, { handlers: [Handler], lifecycle: Lifecycle })
+    @UseModule(
+      EventModule.configure(() => ({
+        handlers: [Handler],
+        lifecycle: Lifecycle,
+        middleware: [Audit],
+      })),
+    )
     class Root {}
     const app = await bootstrap(Root);
     await app.get(EventBus).dispatch("Query");
@@ -764,12 +930,16 @@ describe("event execution", () => {
       handle() {}
     }
     @Module()
-    @UseMiddleware(Audit)
-    @UseModule(ProviderModule, { provide: [{ token: Audit, useValue: instance }] })
-    @UseModule(EventModule, {
-      lifecycle: Lifecycle,
-      handlers: [Handler],
-    })
+    @UseModule(
+      ProviderModule.configure(() => ({ provide: [{ token: Audit, useValue: instance }] })),
+    )
+    @UseModule(
+      EventModule.configure(() => ({
+        lifecycle: Lifecycle,
+        handlers: [Handler],
+        middleware: [Audit],
+      })),
+    )
     class Root {}
     await expect(bootstrap(Root)).rejects.toBeInstanceOf(TypeError);
   });
@@ -810,14 +980,18 @@ describe("event execution", () => {
       handle() {}
     }
     @Module()
-    @UseMiddleware(Local)
-    @UseModule(EventModule, {
-      lifecycle: Lifecycle,
-      handlers: [FirstHandler, SecondHandler],
-    })
+    @UseModule(
+      EventModule.configure(() => ({
+        lifecycle: Lifecycle,
+        handlers: [FirstHandler, SecondHandler],
+        middleware: [Local],
+      })),
+    )
     class Feature {}
     @Module()
-    @UseMiddleware(Global, { scope: "global" })
+    @UseModule(
+      EventModule.configure(() => ({ middleware: [{ middleware: Global, scope: "global" }] })),
+    )
     @UseModule(Feature)
     class Root {}
     const app = await bootstrap(Root);
@@ -852,7 +1026,7 @@ describe("event execution", () => {
       }
     }
     @Module()
-    @UseModule(EventModule, { handlers: [Handler] })
+    @UseModule(EventModule.configure(() => ({ handlers: [Handler] })))
     class Root {}
     const app = await bootstrap(Root);
     const bus = app.get(EventBus);
@@ -944,23 +1118,28 @@ describe("event execution", () => {
       }
     }
     @Module()
-    @UseModule(EventModule, { handlers: [ChildHandler] })
+    @UseModule(EventModule.configure(() => ({ handlers: [ChildHandler] })))
     class Child {}
     @Module()
-    @UseMiddleware(ModuleFirst)
-    @UseMiddleware(ModuleSecond)
     @UseModule(Child)
-    @UseModule(EventModule, { handlers: [ParentHandler, AnotherParentHandler] })
+    @UseModule(
+      EventModule.configure(() => ({
+        handlers: [ParentHandler, AnotherParentHandler],
+        middleware: [ModuleFirst, ModuleSecond],
+      })),
+    )
     class Parent {}
     @Module()
-    @UseModule(EventModule, { handlers: [OtherHandler] })
+    @UseModule(EventModule.configure(() => ({ handlers: [OtherHandler] })))
     class Other {}
     @Module()
-    @UseMiddleware(Global, { scope: "global" })
+    @UseModule(
+      EventModule.configure(() => ({ middleware: [{ middleware: Global, scope: "global" }] })),
+    )
     class Observability {}
     @Module()
     @UseModule(Observability)
-    @UseModule(EventModule, { lifecycle: Lifecycle })
+    @UseModule(EventModule.configure(() => ({ lifecycle: Lifecycle })))
     @UseModule(Parent)
     @UseModule(Other)
     class Root {}
@@ -1015,11 +1194,11 @@ describe("event execution", () => {
     }
     @Module()
     @Middleware()
-    @UseModule(EventModule, { handlers: [Handler] })
+    @UseModule(EventModule.configure(() => ({ handlers: [Handler] })))
     class First {}
     @Module()
     @Middleware()
-    @UseModule(EventModule, { handlers: [Handler] })
+    @UseModule(EventModule.configure(() => ({ handlers: [Handler] })))
     class Second {}
     @Module()
     @UseModule(First)
@@ -1028,15 +1207,19 @@ describe("event execution", () => {
     await expect(bootstrap(Ambiguous)).rejects.toThrow("registered by multiple modules");
 
     @Module()
-    @UseMiddleware(Audit)
-    @UseModule(EventModule, {
-      lifecycle: Lifecycle,
-      handlers: [Handler],
-    })
+    @UseModule(
+      EventModule.configure(() => ({
+        lifecycle: Lifecycle,
+        handlers: [Handler],
+        middleware: [Audit],
+      })),
+    )
     class WithLocal {}
     @Module()
     @Middleware()
-    @UseMiddleware(Audit, { scope: "global" })
+    @UseModule(
+      EventModule.configure(() => ({ middleware: [{ middleware: Audit, scope: "global" }] })),
+    )
     class Global {}
     @Module()
     @UseModule(Global)
@@ -1050,18 +1233,19 @@ describe("event execution", () => {
       handle() {}
     }
     @Module()
-    @UseModule(EventModule, {
-      lifecycle: Lifecycle,
-      handlers: [InvalidHandler],
-    })
+    @UseModule(
+      EventModule.configure(() => ({
+        lifecycle: Lifecycle,
+        handlers: [InvalidHandler],
+      })),
+    )
     class InvalidGlobal {}
     await expect(bootstrap(InvalidGlobal)).rejects.toThrow(
       "Global middleware must be declared on a module",
     );
 
     @Module()
-    @UseMiddleware(Audit)
-    @UseModule(EventModule, {})
+    @UseModule(EventModule.configure(() => ({ middleware: [Audit] })))
     class InvalidPhase {}
     await expect(bootstrap(InvalidPhase)).rejects.toThrow("Unknown middleware stage");
   });
@@ -1074,8 +1258,8 @@ describe("event execution", () => {
       }
     }
     @Module()
-    @UseModule(EventModule, { handlers: [Handler] })
-    @UseModule(EventModule, { handlers: [Handler] })
+    @UseModule(EventModule.configure(() => ({ handlers: [Handler] })))
+    @UseModule(EventModule.configure(() => ({ handlers: [Handler] })))
     class Root {}
     const app = await bootstrap(Root);
     const direct = await bootstrap(EventModule, { module: { handlers: [Handler] } });
@@ -1126,36 +1310,36 @@ describe("event execution", () => {
       }
     }
     @Module()
-    @UseModule(ProviderModule, {
-      provide: [
-        {
-          token: Resource,
-          useFactory: () => {
-            setup.push("provider");
-            return 1;
+    @UseModule(
+      ProviderModule.configure(() => ({
+        provide: [
+          {
+            token: Resource,
+            useFactory: () => {
+              setup.push("provider");
+              return 1;
+            },
           },
-        },
-      ],
-    })
-    @UseModule(EventModule, {
-      lifecycle: Lifecycle,
-      handlers: [Handler],
-    })
+        ],
+      })),
+    )
+    @UseModule(
+      EventModule.configure(() => ({
+        lifecycle: Lifecycle,
+        handlers: [Handler],
+      })),
+    )
     class Root {
-      static configure() {
-        setup.push("configure");
-        return {};
-      }
       constructor() {
         setup.push("module");
       }
-      init() {
+      onStartupInit() {
         setup.push("init");
       }
-      start() {
+      onStartupStart() {
         setup.push("start");
       }
-      async ready() {
+      async onStartupReady() {
         setup.push("ready");
         readyEntered();
         await ready;
@@ -1170,7 +1354,6 @@ describe("event execution", () => {
     expect(bootstrapped).toBe(false);
     expect(setup).toEqual(
       expect.arrayContaining([
-        "configure",
         "provider",
         "middleware",
         "handler",
@@ -1180,7 +1363,7 @@ describe("event execution", () => {
         "ready",
       ]),
     );
-    expect(setup).toHaveLength(8);
+    expect(setup).toHaveLength(7);
     finishReady();
     const app = await starting;
     try {
@@ -1253,10 +1436,12 @@ describe("event execution", () => {
       }
     }
     @Module()
-    @UseModule(EventModule, {
-      lifecycle: Lifecycle,
-      handlers: [Handler],
-    })
+    @UseModule(
+      EventModule.configure(() => ({
+        lifecycle: Lifecycle,
+        handlers: [Handler],
+      })),
+    )
     class Root {}
     const app = await bootstrap(Root);
     try {
@@ -1309,10 +1494,12 @@ describe("event execution", () => {
       }
     }
     @Module()
-    @UseModule(EventModule, {
-      lifecycle: Lifecycle,
-      handlers: [Handler],
-    })
+    @UseModule(
+      EventModule.configure(() => ({
+        lifecycle: Lifecycle,
+        handlers: [Handler],
+      })),
+    )
     class Root {}
     const app = await bootstrap(Root);
     try {
@@ -1380,10 +1567,12 @@ describe("event execution", () => {
         }
       }
       @Module()
-      @UseModule(EventModule, {
-        lifecycle: Lifecycle,
-        handlers: [Handler],
-      })
+      @UseModule(
+        EventModule.configure(() => ({
+          lifecycle: Lifecycle,
+          handlers: [Handler],
+        })),
+      )
       class Root {}
       const app = await bootstrap(Root);
       try {
@@ -1427,10 +1616,12 @@ describe("event execution", () => {
       }
     }
     @Module()
-    @UseModule(EventModule, {
-      lifecycle: Lifecycle,
-      handlers: [Handler],
-    })
+    @UseModule(
+      EventModule.configure(() => ({
+        lifecycle: Lifecycle,
+        handlers: [Handler],
+      })),
+    )
     class Root {}
     const app = await bootstrap(Root);
     try {
@@ -1517,10 +1708,12 @@ describe("event execution", () => {
       }
     }
     @Module()
-    @UseModule(EventModule, {
-      lifecycle: Lifecycle,
-      handlers: [Handler],
-    })
+    @UseModule(
+      EventModule.configure(() => ({
+        lifecycle: Lifecycle,
+        handlers: [Handler],
+      })),
+    )
     class Root {}
     const app = await bootstrap(Root);
     expect(await app.get(EventBus).dispatch("Query")).toBe("transformed");
@@ -1559,10 +1752,12 @@ describe("event execution", () => {
       }
     }
     @Module()
-    @UseModule(EventModule, {
-      lifecycle: Lifecycle,
-      handlers: [Handler],
-    })
+    @UseModule(
+      EventModule.configure(() => ({
+        lifecycle: Lifecycle,
+        handlers: [Handler],
+      })),
+    )
     class Root {}
     const app = await bootstrap(Root);
     const bus = app.get(EventBus);
@@ -1601,13 +1796,13 @@ describe("event execution", () => {
     ];
     for (const [options, message] of cases) {
       @Module()
-      @UseModule(EventModule, options)
+      @UseModule(EventModule.configure(() => options))
       class Root {}
       await expect(bootstrap(Root)).rejects.toThrow(message);
     }
     @Module()
-    @UseModule(EventModule, { lifecycle: { before: ["one"], after: [] } })
-    @UseModule(EventModule, { lifecycle: { before: ["two"], after: [] } })
+    @UseModule(EventModule.configure(() => ({ lifecycle: { before: ["one"], after: [] } })))
+    @UseModule(EventModule.configure(() => ({ lifecycle: { before: ["two"], after: [] } })))
     class Conflicting {}
     await expect(bootstrap(Conflicting)).rejects.toThrow("Conflicting");
   });
@@ -1618,14 +1813,18 @@ describe("event execution", () => {
       handle() {}
     }
     @Module()
-    @UseModule(EventModule, {
-      handlers: [Handler],
-      lifecycle: { before: ["scoped"], after: [] },
-    })
-    @UseModule(EventModule, {
-      handlers: [Handler],
-      lifecycle: { before: ["global"], after: [] },
-    })
+    @UseModule(
+      EventModule.configure(() => ({
+        handlers: [Handler],
+        lifecycle: { before: ["scoped"], after: [] },
+      })),
+    )
+    @UseModule(
+      EventModule.configure(() => ({
+        handlers: [Handler],
+        lifecycle: { before: ["global"], after: [] },
+      })),
+    )
     class Root {}
     await expect(bootstrap(Root)).rejects.toThrow("Conflicting event lifecycles for Handler");
   });
@@ -1644,18 +1843,20 @@ describe("event execution", () => {
       }
     }
     @Module()
-    @UseModule(ProviderModule, {
-      provide: [
-        {
-          token: Handler,
-          useFactory: () => new Handler(),
-          dispose: () => {
-            calls.push("released");
+    @UseModule(
+      ProviderModule.configure(() => ({
+        provide: [
+          {
+            token: Handler,
+            useFactory: () => new Handler(),
+            dispose: () => {
+              calls.push("released");
+            },
           },
-        },
-      ],
-    })
-    @UseModule(EventModule, { handlers: [Handler] })
+        ],
+      })),
+    )
+    @UseModule(EventModule.configure(() => ({ handlers: [Handler] })))
     class Root {}
     const app = await bootstrap(Root);
     const bus = app.get(EventBus);
@@ -1705,18 +1906,20 @@ describe("event execution", () => {
       }
     }
     @Module()
-    @UseModule(ProviderModule, {
-      provide: [
-        {
-          token: Handler,
-          useFactory: () => new Handler(),
-          dispose: () => {
-            calls.push("released");
+    @UseModule(
+      ProviderModule.configure(() => ({
+        provide: [
+          {
+            token: Handler,
+            useFactory: () => new Handler(),
+            dispose: () => {
+              calls.push("released");
+            },
           },
-        },
-      ],
-    })
-    @UseModule(EventModule, { handlers: [Handler] })
+        ],
+      })),
+    )
+    @UseModule(EventModule.configure(() => ({ handlers: [Handler] })))
     class Root {}
     const app = await bootstrap(Root);
     const bus = app.get(EventBus);
@@ -1767,7 +1970,7 @@ describe("event execution", () => {
       }
     }
     @Module()
-    @UseModule(EventModule, { handlers: [Handler] })
+    @UseModule(EventModule.configure(() => ({ handlers: [Handler] })))
     class Root {}
     const app = await bootstrap(Root);
     await expect(
@@ -1810,7 +2013,7 @@ describe("event execution", () => {
       }
     }
     @Module()
-    @UseModule(EventModule, { handlers: [Handler] })
+    @UseModule(EventModule.configure(() => ({ handlers: [Handler] })))
     class Root {}
     const app = await bootstrap(Root);
     const controller = new AbortController();
@@ -1850,7 +2053,7 @@ describe("event execution", () => {
       }
     }
     @Module()
-    @UseModule(EventModule, { handlers: [Handler] })
+    @UseModule(EventModule.configure(() => ({ handlers: [Handler] })))
     class Root {}
     const app = await bootstrap(Root);
     const bus = app.get(EventBus);
@@ -1879,10 +2082,10 @@ describe("event execution", () => {
       }
     }
     @Module()
-    @UseModule(EventModule, { handlers: [Handler] })
+    @UseModule(EventModule.configure(() => ({ handlers: [Handler] })))
     class Root {}
     @Module()
-    @UseModule(EventModule, {})
+    @UseModule(EventModule.configure(() => ({})))
     class Empty {}
     const app = await bootstrap(Root);
     const empty = await bootstrap(Empty);
@@ -1934,10 +2137,12 @@ describe("event execution", () => {
       }
     }
     @Module()
-    @UseModule(EventModule, {
-      lifecycle: Lifecycle,
-      handlers: [Handler],
-    })
+    @UseModule(
+      EventModule.configure(() => ({
+        lifecycle: Lifecycle,
+        handlers: [Handler],
+      })),
+    )
     class Root {}
     const app = await bootstrap(Root);
     try {
@@ -1972,7 +2177,7 @@ describe("event execution", () => {
       }
     }
     @Module()
-    @UseModule(EventModule, { handlers: [Handler] })
+    @UseModule(EventModule.configure(() => ({ handlers: [Handler] })))
     class Root {}
     const app = await bootstrap(Root);
     try {
@@ -2009,7 +2214,7 @@ describe("event execution", () => {
       }
     }
     @Module()
-    @UseModule(EventModule, { handlers: [Handler] })
+    @UseModule(EventModule.configure(() => ({ handlers: [Handler] })))
     class Root {}
     const app = await bootstrap(Root);
     try {

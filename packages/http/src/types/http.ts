@@ -1,4 +1,4 @@
-import type { ModuleClass, ServiceClass, Token } from "@effex/core/contracts";
+import type { ModuleClass, ModuleUse, ServiceClass, Token } from "@effex/core/contracts";
 import type { ErrorHandlerOptions, EventBus, EventHandler, HandlerClass } from "@effex/events";
 import type { Effect } from "effect";
 import type { HttpMethod, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
@@ -67,9 +67,17 @@ export interface HttpModuleOptions {
   readonly routes?: ServiceClass<{
     register(router: HttpRouter.HttpRouter): Effect.Effect<void>;
   }>;
+  /** Handlers this module serves as HTTP routes. Register them with EventModule as well. */
+  readonly handlers?: readonly HandlerClass[];
+  /** The request envelope handler `UseHttp` creates for this module. */
+  readonly requestHandler?: HandlerClass;
 }
 
-export interface UseHttpOptions extends HttpModuleOptions, ErrorHandlerOptions {
+/** One `@UseModule(HttpModule...)`: the module that used HttpModule and its options. */
+export type HttpUse = ModuleUse<HttpModuleOptions>;
+
+export interface UseHttpOptions
+  extends Omit<HttpModuleOptions, "handlers" | "requestHandler">, ErrorHandlerOptions {
   readonly handlers: readonly HandlerClass[];
   /** Skip the response-stage middleware check. The HTTP boundary still checks the response. */
   readonly responseValidation?: boolean;

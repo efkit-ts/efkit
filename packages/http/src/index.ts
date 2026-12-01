@@ -43,6 +43,7 @@ export type {
   HttpEventHandler,
   HttpEndpoint,
   HttpModuleOptions,
+  HttpUse,
   HttpRateLimitOptions,
   HttpRoute,
   HttpStaticOptions,

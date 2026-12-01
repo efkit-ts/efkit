@@ -8,14 +8,13 @@ import type {
   LifecycleContext,
   LifecycleDefinition,
   ModuleClass,
-  ModuleGraph,
   ModuleOptions,
 } from "../src/types/core.js";
 import { LifecycleRunner, LifecycleStore } from "../src/contracts.js";
 import { metadata, MetadataRegistry } from "../src/extension.js";
 import { Module } from "../src/index.js";
 import {
-  ProviderModule,
+  UseLayer,
   UseModule,
   createModuleRuntime,
   createToken,
@@ -76,7 +75,7 @@ describe("core without an application host", () => {
   it("detects and narrows modules with a callable static configure method", () => {
     class Configured {
       static configure() {
-        return {};
+        return { module: Configured, factory: () => ({}) };
       }
     }
     class Inherited extends Configured {}
@@ -93,14 +92,12 @@ describe("core without an application host", () => {
     }
   });
 
-  it("rejects a non-callable static configure during composition", () => {
+  it("does not treat a non-callable static configure as configurable", () => {
     @Module()
     class Invalid {}
     Object.defineProperty(Invalid, "configure", { value: "invalid" });
 
-    expect(() => createModuleRuntime().composer.compose(Invalid, metadata.snapshot())).toThrow(
-      "Invalid.configure must be a function",
-    );
+    expect(isConfigurable(Invalid)).toBe(false);
   });
 
   it("checks static configuration while preserving module option inference", () => {
@@ -109,31 +106,31 @@ describe("core without an application host", () => {
     }
     @Module<ConfigurableModule<Options>>()
     class Configured {
-      static configure(_options: readonly Options[], _graph: ModuleGraph) {
-        return {};
+      static configure(factory: () => Options) {
+        return { module: Configured, factory };
       }
     }
     class Optional {
-      static configure(_options: readonly (Options | undefined)[], _graph: ModuleGraph) {
-        return {};
+      static configure(factory: () => Options | undefined) {
+        return { module: Optional, factory };
       }
     }
     expectTypeOf<typeof Optional>().toExtend<ModuleClass>();
     // @ts-expect-error Configurable modules must have a static configure method.
     @Module<ConfigurableModule<Options>>()
     class Unconfigured {}
-    // @ts-expect-error configure must return a module contribution.
+    // @ts-expect-error configure must return a module descriptor.
     @Module<ConfigurableModule<Options>>()
     class WrongReturn {
-      static configure(_options: readonly Options[], _graph: ModuleGraph) {
+      static configure(_factory: () => Options) {
         return 42;
       }
     }
     // @ts-expect-error configure must accept the declared module options.
     @Module<ConfigurableModule<Options>>()
     class WrongOptions {
-      static configure(_options: readonly { readonly count: number }[], _graph: ModuleGraph) {
-        return {};
+      static configure(factory: () => { readonly count: number }) {
+        return { module: WrongOptions, factory };
       }
     }
 
@@ -194,18 +191,14 @@ describe("core without an application host", () => {
     const Value = createToken<string>("caller-value");
     const released: string[] = [];
     @Module()
-    @UseModule(ProviderModule, {
-      provide: [
-        {
-          token: Value,
-          useEffect: () =>
-            Effect.acquireRelease(Effect.service(Current), () =>
-              Effect.map(Effect.service(Current), (value) => {
-                released.push(value);
-              }),
-            ),
-        },
-      ],
+    @UseLayer({
+      token: Value,
+      useEffect: () =>
+        Effect.acquireRelease(Effect.service(Current), () =>
+          Effect.map(Effect.service(Current), (value) => {
+            released.push(value);
+          }),
+        ),
     })
     class Root {}
     const runtime = createModuleRuntime();
@@ -288,19 +281,15 @@ describe("core without an application host", () => {
     const Name = createToken<string>("name");
     const calls: string[] = [];
     @Module()
-    @UseModule(ProviderModule, {
-      provide: [
-        {
-          token: Name,
-          useFactory: () => {
-            calls.push("acquire");
-            return "module";
-          },
-          dispose: () => {
-            calls.push("dispose");
-          },
-        },
-      ],
+    @UseLayer({
+      token: Name,
+      useFactory: () => {
+        calls.push("acquire");
+        return "module";
+      },
+      dispose: () => {
+        calls.push("dispose");
+      },
     })
     class Root {}
     const runtime = createModuleRuntime();

@@ -1,10 +1,10 @@
-import type { ApplicationContext, ModuleClass, ModuleGraph } from "@effex/core/contracts";
+import type { ApplicationContext, ModuleClass } from "@effex/core/contracts";
 import type { EventContext, EventErrorContext, EventHandler, EventLifecycle } from "@effex/events";
 import type { Scope } from "effect";
 import { NodeServices } from "@effect/platform-node";
 import { createApplication, createModuleApplication } from "@effex/app";
 import { bootstrap } from "@effex/app/host";
-import { applyDecorators, createToken, Module, UseLayer, UseModule } from "@effex/core";
+import { applyDecorators, createToken, Module, ModuleInfo, UseLayer, UseModule } from "@effex/core";
 import { LifecycleStore } from "@effex/core/contracts";
 import { defineInjection } from "@effex/core/extension";
 import {
@@ -190,20 +190,25 @@ describe("HTTP event handlers", () => {
       }
     }
     @Module()
-    @UseMiddleware(
-      CustomPayload,
-      { value: "custom" },
-      {
-        id: HttpMiddlewareId.payload,
-        replace: true,
-        scope: "global",
-      },
+    @UseModule(
+      EventModule.configure(() => ({
+        middleware: [
+          {
+            middleware: CustomPayload,
+            parameters: { value: "custom" },
+            id: HttpMiddlewareId.payload,
+            replace: true,
+            scope: "global",
+          },
+          {
+            middleware: CustomResponse,
+            id: HttpMiddlewareId.response,
+            replace: true,
+            scope: "global",
+          },
+        ],
+      })),
     )
-    @UseMiddleware(CustomResponse, undefined, {
-      id: HttpMiddlewareId.response,
-      replace: true,
-      scope: "global",
-    })
     @UseHttp({ handlers: [Handler] })
     class Root {}
     await withHttp(Root, (app) =>
@@ -310,7 +315,7 @@ describe("HTTP event handlers", () => {
         }
       }
       @Module()
-      @UseMiddleware(Auth)
+      @UseModule(EventModule.configure(() => ({ middleware: [Auth] })))
       @UseHttp({ handlers: [Handler], ...(responseValidation === false && { responseValidation }) })
       class Root {}
       await withHttp(Root, (app) =>
@@ -439,17 +444,23 @@ describe("HTTP event handlers", () => {
       }
     }
     @Module()
-    @UseMiddleware(FeatureAudit)
+    @UseModule(EventModule.configure(() => ({ middleware: [FeatureAudit] })))
     @UseHttp({ handlers: [Handler] })
     class Feature {}
     @Module()
-    @UseMiddleware(SiblingAudit)
+    @UseModule(EventModule.configure(() => ({ middleware: [SiblingAudit] })))
     @UseHttp({ handlers: [Sibling] })
     class SiblingFeature {}
     @Module()
-    @UseMiddleware(GlobalAudit, { scope: "global" })
-    // Combined lifecycle: request-wide policies are global scope.
-    @UseMiddleware(RequestAudit, { scope: "global" })
+    @UseModule(
+      EventModule.configure(() => ({
+        middleware: [
+          { middleware: GlobalAudit, scope: "global" },
+          // Combined lifecycle: request-wide policies are global scope.
+          { middleware: RequestAudit, scope: "global" },
+        ],
+      })),
+    )
     @UseHttp({ handlers: [] })
     @UseModule(Feature)
     @UseModule(SiblingFeature)
@@ -521,11 +532,13 @@ describe("HTTP event handlers", () => {
       }
     }
     @Module()
-    @UseMiddleware(Local)
+    @UseModule(EventModule.configure(() => ({ middleware: [Local] })))
     @UseHttp({ handlers: [Handler] })
     class Feature {}
     @Module()
-    @UseMiddleware(Global, { scope: "global" })
+    @UseModule(
+      EventModule.configure(() => ({ middleware: [{ middleware: Global, scope: "global" }] })),
+    )
     @UseModule(Feature)
     class Root {}
     await withHttp(Root, (app) =>
@@ -622,27 +635,20 @@ describe("HTTP event handlers", () => {
     @Module()
     @UseHttp({ handlers: [] })
     class HttpFeature {
-      ready() {
+      onStartupReady() {
         calls.push("dependency ready");
       }
     }
     @Module({ deps: [HttpFeature] })
     @UseModule(HttpFeature)
     class Root {
-      static configure() {
-        return {
-          executions: [
-            {
-              execute: () =>
-                Effect.sync(() => {
-                  calls.push("later execution");
-                  Deferred.doneUnsafe(ran, Effect.void);
-                }),
-            },
-          ],
-        };
+      onApplicationExecute(_config: unknown, _context: ApplicationContext) {
+        return Effect.sync(() => {
+          calls.push("later execution");
+          Deferred.doneUnsafe(ran, Effect.void);
+        });
       }
-      ready() {
+      onStartupReady() {
         calls.push("ready");
       }
     }
@@ -881,7 +887,7 @@ describe("HTTP event handlers", () => {
       }
     }
     @Module()
-    @UseMiddleware(DatabaseWork)
+    @UseModule(EventModule.configure(() => ({ middleware: [DatabaseWork] })))
     @UseHttp({
       handlers: [Hello],
       cors: { allowedOrigins: ["https://example.com"] },
@@ -1101,25 +1107,36 @@ describe("HTTP event handlers", () => {
       }
     }
     @Module()
-    @UseModule(EventModule, {
-      handlers: [PingHandler],
-      lifecycle: OrdinaryLifecycle,
-    })
+    @UseModule(
+      EventModule.configure(() => ({
+        handlers: [PingHandler],
+        lifecycle: OrdinaryLifecycle,
+      })),
+    )
     @UseHttp({ server: { url: "/api" }, handlers: [Short] })
     class ShortFeature {}
     @Module()
-    @UseModule(EventModule, { handlers: [Long], lifecycle: HttpRequestLifecycle }, { shared: true })
-    @UseModule(HttpModule, { server: { url: "/api" } })
+    @UseModule(
+      EventModule.configure(() => ({ handlers: [Long], lifecycle: HttpRequestLifecycle })),
+      { shared: true },
+    )
+    @UseModule(HttpModule.configure(() => ({ handlers: [Long], server: { url: "/api" } })))
     class LongFeature {}
     @Module()
-    @UseMiddleware(GlobalAudit, { scope: "global" })
-    // Combined lifecycle: response-stage policies are global scope.
-    @UseMiddleware(HttpResponseAudit, { scope: "global" })
+    @UseModule(
+      EventModule.configure(() => ({
+        middleware: [
+          { middleware: GlobalAudit, scope: "global" },
+          // Combined lifecycle: response-stage policies are global scope.
+          { middleware: HttpResponseAudit, scope: "global" },
+        ],
+      })),
+    )
     @UseModule(ShortFeature)
     @UseModule(LongFeature)
     @UseHttp({ handlers: [] })
     class Root {
-      ready(context: ApplicationContext) {
+      onStartupReady(_config: unknown, context: ApplicationContext) {
         bus = context.get(EventBus);
       }
     }
@@ -1186,7 +1203,7 @@ describe("HTTP event handlers", () => {
     }
     @Module()
     @UseHttp({ handlers: [Handler] })
-    @UseModule(EventModule, { lifecycle: ProcessLifecycle })
+    @UseModule(EventModule.configure(() => ({ lifecycle: ProcessLifecycle })))
     class Root {}
     await expect(bootstrap(Root)).rejects.toThrow("Unknown middleware stage: process");
   });
@@ -1205,9 +1222,10 @@ describe("HTTP event handlers", () => {
       }
     }
     @Module()
-    @UseMiddleware(WrongStage)
     @UseHttp({ handlers: [Handler] })
-    @UseModule(EventModule, { lifecycle: ProcessLifecycle })
+    @UseModule(
+      EventModule.configure(() => ({ lifecycle: ProcessLifecycle, middleware: [WrongStage] })),
+    )
     class Root {}
     await expect(bootstrap(Root)).rejects.toThrow("Unknown middleware stage: process");
   });
@@ -1238,8 +1256,8 @@ describe("HTTP event handlers", () => {
       }
     }
     @Module()
-    @UseModule(EventModule, { handlers: [Handler] }, { shared: true })
-    @UseModule(HttpModule)
+    @UseModule(EventModule.configure(() => ({ handlers: [Handler] })), { shared: true })
+    @UseModule(HttpModule.configure(() => ({ handlers: [Handler] })))
     class Root {}
     await withHttp(Root, (app) =>
       Effect.gen(function* () {
@@ -1284,16 +1302,16 @@ describe("HTTP event handlers", () => {
     }
     @Module()
     @UseModule(
-      EventModule,
-      {
+      EventModule.configure(() => ({
         handlers: [Handler],
         lifecycle: HttpRequestLifecycle,
-      },
+      })),
       { shared: true },
     )
-    @UseModule(HttpModule)
+    @UseModule(HttpModule.configure(() => ({ handlers: [Handler] })))
     class Root {
-      static configure(_options: readonly unknown[], graph: ModuleGraph) {
+      onStartupInit(_config: unknown, context: ApplicationContext) {
+        const graph = context.get(ModuleInfo).graph;
         const [route] = HttpModule.getRoutes(graph);
         expect(route).toMatchObject({ method: "PUT", path: "/users/:id", handler: Handler });
         const declared = HttpModule.getPayload(Handler, graph.metadata);
@@ -1307,7 +1325,6 @@ describe("HTTP event handlers", () => {
           model: Identity,
         });
         expect(toJsonSchema(Identity).definitions).toHaveProperty("IdentityEncoded");
-        return {};
       }
     }
     await withHttp(Root, (app) =>
@@ -1354,16 +1371,15 @@ describe("HTTP event handlers", () => {
       }
     }
     @Module()
-    @UseMiddleware(Observe)
     @UseModule(
-      EventModule,
-      {
+      EventModule.configure(() => ({
         handlers: [Handler],
         lifecycle: HttpRequestLifecycle,
-      },
+        middleware: [Observe],
+      })),
       { shared: true },
     )
-    @UseModule(HttpModule)
+    @UseModule(HttpModule.configure(() => ({ handlers: [Handler] })))
     class Root {}
     expect(HttpModule.getPayload(Handler)).toBe(input);
     await withHttp(Root, (app) =>
@@ -1417,11 +1433,10 @@ describe("HTTP event handlers", () => {
     }
     @Module()
     @UseModule(
-      EventModule,
-      { handlers: [Handler], lifecycle: HttpRequestLifecycle },
+      EventModule.configure(() => ({ handlers: [Handler], lifecycle: HttpRequestLifecycle })),
       { shared: true },
     )
-    @UseModule(HttpModule)
+    @UseModule(HttpModule.configure(() => ({ handlers: [Handler] })))
     class Root {}
     await withHttp(Root, (app) =>
       Effect.gen(function* () {
@@ -1463,16 +1478,15 @@ describe("HTTP event handlers", () => {
       }
     }
     @Module()
-    @UseMiddleware(Observe)
     @UseModule(
-      EventModule,
-      {
+      EventModule.configure(() => ({
         handlers: [Handler],
         lifecycle: HttpRequestLifecycle,
-      },
+        middleware: [Observe],
+      })),
       { shared: true },
     )
-    @UseModule(HttpModule)
+    @UseModule(HttpModule.configure(() => ({ handlers: [Handler] })))
     class Root {}
     await withHttp(Root, (app) =>
       Effect.gen(function* () {
@@ -1737,11 +1751,10 @@ describe("HTTP event handlers", () => {
     }
     @Module()
     @UseModule(
-      EventModule,
-      { handlers: [Upload, Json], lifecycle: HttpRequestLifecycle },
+      EventModule.configure(() => ({ handlers: [Upload, Json], lifecycle: HttpRequestLifecycle })),
       { shared: true },
     )
-    @UseModule(HttpModule)
+    @UseModule(HttpModule.configure(() => ({ handlers: [Upload, Json] })))
     class Root {}
     const body = [
       "--boundary",
@@ -1873,8 +1886,8 @@ describe("HTTP event handlers", () => {
       }
     }
     @Module()
-    @UseModule(EventModule, { handlers: [Handler] }, { shared: true })
-    @UseModule(HttpModule)
+    @UseModule(EventModule.configure(() => ({ handlers: [Handler] })), { shared: true })
+    @UseModule(HttpModule.configure(() => ({ handlers: [Handler] })))
     class MissingStage {}
     await expect(bootstrap(MissingStage)).rejects.toThrow("Unknown middleware stage: validate");
     Payload(input)(Handler);
@@ -1888,14 +1901,13 @@ describe("HTTP event handlers", () => {
     }
     @Module()
     @UseModule(
-      EventModule,
-      {
+      EventModule.configure(() => ({
         handlers: [Unsupported],
         lifecycle: HttpRequestLifecycle,
-      },
+      })),
       { shared: true },
     )
-    @UseModule(HttpModule)
+    @UseModule(HttpModule.configure(() => ({ handlers: [Unsupported] })))
     class InvalidBody {}
     await expect(bootstrap(InvalidBody)).rejects.toThrow("HTTP body contentType");
   });
@@ -1921,14 +1933,13 @@ describe("HTTP event handlers", () => {
       }
       @Module()
       @UseModule(
-        EventModule,
-        {
+        EventModule.configure(() => ({
           handlers: [Handler],
           lifecycle: HttpRequestLifecycle,
-        },
+        })),
         { shared: true },
       )
-      @UseModule(HttpModule)
+      @UseModule(HttpModule.configure(() => ({ handlers: [Handler] })))
       class Root {}
       await withHttp(Root, (app) =>
         Effect.gen(function* () {
@@ -1947,7 +1958,7 @@ describe("HTTP event handlers", () => {
     class Missing {}
     await expect(bootstrap(Missing)).rejects.toThrow("requires inaccessible module: EventModule");
     @Module()
-    @UseModule(EventModule, {})
+    @UseModule(EventModule.configure(() => ({})))
     @UseModule(HttpModule)
     class Sibling {}
     await expect(bootstrap(Sibling)).rejects.toThrow("requires inaccessible module: EventModule");
@@ -1961,8 +1972,8 @@ describe("HTTP event handlers", () => {
       }
     }
     @Module()
-    @UseModule(EventModule, { handlers: [Text] }, { shared: true })
-    @UseModule(HttpModule)
+    @UseModule(EventModule.configure(() => ({ handlers: [Text] })), { shared: true })
+    @UseModule(HttpModule.configure(() => ({ handlers: [Text] })))
     class Root {}
     await withHttp(Root, (app) =>
       Effect.gen(function* () {
@@ -2031,14 +2042,17 @@ describe("HTTP event handlers", () => {
     }
     @Module()
     @UseLayer(Users)
-    @UseModule(EventModule, {
-      handlers: [GetUserHandler],
-      lifecycle: Lifecycle,
-    })
+    @UseModule(
+      EventModule.configure(() => ({
+        handlers: [GetUserHandler],
+        lifecycle: Lifecycle,
+      })),
+    )
+    @UseModule(HttpModule.configure(() => ({ handlers: [GetUserHandler] })))
     class Feature {}
     @Module()
     @UseModule(Feature)
-    @UseModule(EventModule, {}, { shared: true })
+    @UseModule(EventModule.configure(() => ({})), { shared: true })
     @UseModule(HttpModule)
     class Root {}
     await withHttp(Root, (app) =>
@@ -2083,8 +2097,8 @@ describe("HTTP event handlers", () => {
       }
     }
     @Module()
-    @UseModule(EventModule, { handlers: [Handler] }, { shared: true })
-    @UseModule(HttpModule)
+    @UseModule(EventModule.configure(() => ({ handlers: [Handler] })), { shared: true })
+    @UseModule(HttpModule.configure(() => ({ handlers: [Handler] })))
     class Root {}
     await withHttp(Root, (app) =>
       Effect.gen(function* () {
@@ -2129,22 +2143,26 @@ describe("HTTP event handlers", () => {
       }
     }
     @Module()
-    @UseMiddleware(Local)
-    @UseModule(EventModule, {
-      handlers: [First],
-      lifecycle: Lifecycle,
-    })
+    @UseModule(
+      EventModule.configure(() => ({
+        handlers: [First],
+        lifecycle: Lifecycle,
+        middleware: [Local],
+      })),
+    )
+    @UseModule(HttpModule.configure(() => ({ handlers: [First] })))
     class FirstFeature {}
     @Module()
-    @UseModule(EventModule, { handlers: [Second] })
+    @UseModule(EventModule.configure(() => ({ handlers: [Second] })))
+    @UseModule(HttpModule.configure(() => ({ handlers: [Second] })))
     class SecondFeature {}
     @Module()
     @UseModule(FirstFeature)
     @UseModule(SecondFeature)
-    @UseModule(EventModule, { handlers: [PingHandler] }, { shared: true })
-    @UseModule(HttpModule)
+    @UseModule(EventModule.configure(() => ({ handlers: [PingHandler] })), { shared: true })
+    @UseModule(HttpModule.configure(() => ({ handlers: [PingHandler] })))
     class Root {
-      ready(context: ApplicationContext) {
+      onStartupReady(_config: unknown, context: ApplicationContext) {
         dispatcher = context.get(EventBus);
       }
     }
@@ -2186,8 +2204,14 @@ describe("HTTP event handlers", () => {
     class ManualModule {}
     @Module()
     @UseModule(ManualModule)
-    @UseModule(EventModule, { handlers: [User, UserHead] }, { shared: true })
-    @UseModule(HttpModule, { routes: ManualRoutes, server: { url: "/api" } })
+    @UseModule(EventModule.configure(() => ({ handlers: [User, UserHead] })), { shared: true })
+    @UseModule(
+      HttpModule.configure(() => ({
+        handlers: [User, UserHead],
+        routes: ManualRoutes,
+        server: { url: "/api" },
+      })),
+    )
     class Root {}
     await withHttp(Root, (app) =>
       Effect.gen(function* () {
@@ -2216,8 +2240,8 @@ describe("HTTP event handlers", () => {
       }
     }
     @Module()
-    @UseModule(EventModule, { handlers: [Failure, Invalid] }, { shared: true })
-    @UseModule(HttpModule)
+    @UseModule(EventModule.configure(() => ({ handlers: [Failure, Invalid] })), { shared: true })
+    @UseModule(HttpModule.configure(() => ({ handlers: [Failure, Invalid] })))
     class Root {}
     await withHttp(Root, (app) =>
       Effect.gen(function* () {
@@ -2268,14 +2292,16 @@ describe("HTTP event handlers", () => {
       }
     }
     @Module()
-    @UseMiddleware(RequestResource, { scope: "global" })
     // HTTP routes declare the combined lifecycle to carry its stages.
     @UseModule(
-      EventModule,
-      { handlers: [Pending], lifecycle: HttpRequestLifecycle },
+      EventModule.configure(() => ({
+        handlers: [Pending],
+        lifecycle: HttpRequestLifecycle,
+        middleware: [{ middleware: RequestResource, scope: "global" }],
+      })),
       { shared: true },
     )
-    @UseHttp({ handlers: [] })
+    @UseHttp({ handlers: [Pending] })
     class Root {}
     await withHttp(Root, (app) =>
       Effect.gen(function* () {
@@ -2320,20 +2346,22 @@ describe("HTTP event handlers", () => {
       }
     }
     @Module()
-    @UseModule(EventModule, { handlers: [First, Item] }, { shared: true })
-    @UseModule(HttpModule, { server: { url: "/first/" } })
+    @UseModule(EventModule.configure(() => ({ handlers: [First, Item] })), { shared: true })
+    @UseModule(
+      HttpModule.configure(() => ({ handlers: [First, Item], server: { url: "/first/" } })),
+    )
     class FirstFeature {}
     @Module()
-    @UseModule(EventModule, { handlers: [Second] }, { shared: true })
-    @UseModule(HttpModule, { server: { url: "/second" } })
+    @UseModule(EventModule.configure(() => ({ handlers: [Second] })), { shared: true })
+    @UseModule(HttpModule.configure(() => ({ handlers: [Second], server: { url: "/second" } })))
     class SecondFeature {}
     @Module()
-    @UseModule(EventModule, { handlers: [Wildcard] }, { shared: true })
-    @UseModule(HttpModule, { server: { url: "/catch" } })
+    @UseModule(EventModule.configure(() => ({ handlers: [Wildcard] })), { shared: true })
+    @UseModule(HttpModule.configure(() => ({ handlers: [Wildcard], server: { url: "/catch" } })))
     class WildcardFeature {}
     @Module()
-    @UseModule(EventModule, { handlers: [Unprefixed] }, { shared: true })
-    @UseModule(HttpModule, { server: { url: "/" } })
+    @UseModule(EventModule.configure(() => ({ handlers: [Unprefixed] })), { shared: true })
+    @UseModule(HttpModule.configure(() => ({ handlers: [Unprefixed], server: { url: "/" } })))
     class OtherFeature {}
     @Module()
     @UseModule(FirstFeature)
@@ -2341,7 +2369,8 @@ describe("HTTP event handlers", () => {
     @UseModule(WildcardFeature)
     @UseModule(OtherFeature)
     class Root {
-      static configure(_options: readonly unknown[], graph: ModuleGraph) {
+      onStartupInit(_config: unknown, context: ApplicationContext) {
+        const graph = context.get(ModuleInfo).graph;
         expect(HttpModule.getRoutes(graph).map(({ path }) => path)).toEqual(
           expect.arrayContaining([
             "/first/",
@@ -2351,7 +2380,6 @@ describe("HTTP event handlers", () => {
             "/unprefixed",
           ]),
         );
-        return {};
       }
     }
     await withHttp(Root, (app) =>
@@ -2387,13 +2415,13 @@ describe("HTTP event handlers", () => {
       }
     }
     @Module()
-    @UseModule(EventModule, { handlers: [First] }, { shared: true })
-    @UseModule(HttpModule, { server: { url: "/v1" } })
+    @UseModule(EventModule.configure(() => ({ handlers: [First] })), { shared: true })
+    @UseModule(HttpModule.configure(() => ({ handlers: [First], server: { url: "/v1" } })))
     class Feature {}
     @Module()
     @UseModule(Feature)
-    @UseModule(EventModule, { handlers: [Second] }, { shared: true })
-    @UseModule(HttpModule)
+    @UseModule(EventModule.configure(() => ({ handlers: [Second] })), { shared: true })
+    @UseModule(HttpModule.configure(() => ({ handlers: [Second] })))
     class Root {}
     await expect(bootstrap(Root)).rejects.toThrow("Multiple HTTP handlers for GET /v1/users");
   });
@@ -2406,8 +2434,8 @@ describe("HTTP event handlers", () => {
       }
     }
     @Module()
-    @UseModule(EventModule, { handlers: [Handler] }, { shared: true })
-    @UseModule(HttpModule, { server: { url: "/caf%C3%A9" } })
+    @UseModule(EventModule.configure(() => ({ handlers: [Handler] })), { shared: true })
+    @UseModule(HttpModule.configure(() => ({ handlers: [Handler], server: { url: "/caf%C3%A9" } })))
     class Root {}
     await withHttp(Root, (app) =>
       Effect.gen(function* () {
@@ -2430,17 +2458,17 @@ describe("HTTP event handlers", () => {
     "/api/%FF",
   ])("rejects unsupported module server URL %s", async (url) => {
     @Module()
-    @UseModule(EventModule, {}, { shared: true })
-    @UseModule(HttpModule, { server: { url } })
+    @UseModule(EventModule.configure(() => ({})), { shared: true })
+    @UseModule(HttpModule.configure(() => ({ server: { url } })))
     class Root {}
     await expect(bootstrap(Root)).rejects.toThrow("HttpModule server URL");
   });
 
   it("rejects conflicting server URLs on the same module", async () => {
     @Module()
-    @UseModule(EventModule, {}, { shared: true })
-    @UseModule(HttpModule, { server: { url: "/one" } })
-    @UseModule(HttpModule, { server: { url: "/two" } })
+    @UseModule(EventModule.configure(() => ({})), { shared: true })
+    @UseModule(HttpModule.configure(() => ({ server: { url: "/one" } })))
+    @UseModule(HttpModule.configure(() => ({ server: { url: "/two" } })))
     class Root {}
     await expect(bootstrap(Root)).rejects.toThrow("Conflicting HTTP server URLs for Root");
   });
@@ -2459,8 +2487,8 @@ describe("HTTP event handlers", () => {
         ...(hasServer ? { server: { url: "/new" } } : {}),
       };
       @Module()
-      @UseModule(EventModule, {}, { shared: true })
-      @UseModule(HttpModule, options)
+      @UseModule(EventModule.configure(() => ({})), { shared: true })
+      @UseModule(HttpModule.configure(() => options))
       class Root {}
       await expect(bootstrap(Root)).rejects.toThrow("servers was replaced by server");
     },
@@ -2480,14 +2508,14 @@ describe("HTTP event handlers", () => {
       }
     }
     @Module()
-    @UseModule(EventModule, { handlers: [First, Second] }, { shared: true })
-    @UseModule(HttpModule)
+    @UseModule(EventModule.configure(() => ({ handlers: [First, Second] })), { shared: true })
+    @UseModule(HttpModule.configure(() => ({ handlers: [First, Second] })))
     class Duplicate {}
     await expect(bootstrap(Duplicate)).rejects.toThrow("Multiple HTTP handlers for GET /duplicate");
 
     @Module()
-    @UseModule(EventModule, { handlers: [First, First] }, { shared: true })
-    @UseModule(HttpModule)
+    @UseModule(EventModule.configure(() => ({ handlers: [First, First] })), { shared: true })
+    @UseModule(HttpModule.configure(() => ({ handlers: [First, First] })))
     class Repeated {}
     await withHttp(Repeated, (app) =>
       Effect.gen(function* () {
@@ -2505,7 +2533,7 @@ describe("HTTP event handlers", () => {
     Get("/registered")(Handler);
     expect(() => Post("/other")(Handler)).toThrow("already has an @On declaration");
     @Module()
-    @UseModule(EventModule, {}, { shared: true })
+    @UseModule(EventModule.configure(() => ({})), { shared: true })
     @UseModule(HttpModule)
     class Root {}
     await withHttp(Root, (app) =>

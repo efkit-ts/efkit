@@ -1,12 +1,6 @@
-import type {
-  MiddlewareClass,
-  MiddlewareOptions,
-  MiddlewareRegistration,
-} from "../types/events.js";
-
-function isMiddleware(value: unknown): value is MiddlewareClass {
-  return typeof value === "function";
-}
+import type { MiddlewareRegistration } from "../types/events.js";
+import { isMiddleware } from "./is-middleware.js";
+import { scopeOptions } from "./middleware-scope-options.js";
 
 function isScopeOptions(value: unknown): boolean {
   return (
@@ -15,55 +9,6 @@ function isScopeOptions(value: unknown): boolean {
     !Array.isArray(value) &&
     Object.keys(value).every((key) => key === "scope")
   );
-}
-
-function isMiddlewareOptions(value: unknown): boolean {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    !Array.isArray(value) &&
-    Object.keys(value).every((key) => key === "scope" || key === "id" || key === "replace")
-  );
-}
-
-function validateScope(scope: unknown): "local" | "global" | undefined {
-  if (scope !== undefined && scope !== "local" && scope !== "global") {
-    throw new TypeError("Invalid middleware scope");
-  }
-  return scope;
-}
-
-function validateId(id: unknown): string | undefined {
-  if (id !== undefined && (typeof id !== "string" || id.trim().length === 0)) {
-    throw new TypeError("Middleware id must be a non-empty string");
-  }
-  return id;
-}
-
-function validateReplace(replace: unknown): boolean | undefined {
-  if (replace !== undefined && typeof replace !== "boolean") {
-    throw new TypeError("Invalid middleware replacement option");
-  }
-  return replace;
-}
-
-function scopeOptions(value: unknown): MiddlewareOptions {
-  if (!isMiddlewareOptions(value)) {
-    throw new TypeError("Invalid middleware options");
-  }
-  if (typeof value !== "object" || value === null) {
-    throw new TypeError("Invalid middleware options");
-  }
-  const scope = validateScope("scope" in value ? value.scope : undefined);
-  const id = validateId("id" in value ? value.id : undefined);
-  const replace = validateReplace("replace" in value ? value.replace : undefined);
-  if (replace === true) {
-    if (id === undefined) {
-      throw new TypeError("Middleware replacement requires an id");
-    }
-    return { ...(scope === undefined ? {} : { scope }), id, replace: true };
-  }
-  return { ...(scope === undefined ? {} : { scope }), ...(id === undefined ? {} : { id }) };
 }
 
 export function middlewareRegistrations(

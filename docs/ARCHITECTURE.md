@@ -36,10 +36,10 @@ Six steps turn a decorated module into dispatched work.
 
 1. Decorators attach metadata. `@Module`, `@UseModule`, `@UseLayer`, `@On`, `@Middleware`, and capability decorators call metadata helpers from `@effex/core`. They store declarations on class and method definitions. Importing a class does not register it globally.
 2. The compiler emits constructor facts. `@effex/compiler` runs through tsrs. It analyzes constructors before transforms erase types. It writes immutable class-local facts with lazy token references and construction factories. The facts import no runtime helper.
-3. Bootstrap composes and validates. `createApplication` builds the module graph, snapshots metadata, and validates modules, providers, and cycles before acquisition.
-4. The application acquires resources. `UseLayer` normalizes provider declarations and native Effect Layers into one binding store. Providers are eager singletons.
-5. Lifecycle hooks run in order. Startup is configure, moduleInit, moduleStart, moduleReady. Shutdown is moduleStop, moduleDrain, moduleDispose, closed.
-6. Capabilities dispatch work. After readiness, capability executions dispatch their registered handlers through the EventBus. Handler work determines application lifetime.
+3. Bootstrap prepares defaults and validates the graph. It acquires only configuration and named-init constructor dependencies, then resolves each import factory in its owner's scope.
+4. Init hooks receive all module registrations and queue declarations. Core validates the combined provider plan, then acquires remaining resources in the same scope and memo map.
+5. Lifecycle hooks run once per module in order. Startup is configure, moduleInit, moduleStart, moduleReady. Shutdown is moduleStop, moduleDrain, moduleDispose, closed.
+6. Capabilities dispatch work. After readiness, each module that defines `onApplicationExecute` runs it once, in module order. The CLI capability dispatches its commands through the EventBus there. Hook work determines application lifetime.
 
 ## Declarations and metadata
 
@@ -75,9 +75,9 @@ The lifecycle runner is in `packages/core/src/runtime/compile-lifecycle.ts` and 
 
 `UseLayer` accepts class, value, factory, Effect, and native Layer bindings. `packages/core/src/decorators/use-layer.ts` normalizes them. `packages/core/src/services/effect-di-container.ts` is the Effect-backed binding store.
 
-Providers are eager application singletons. Tokens are classes, abstract classes, typed Symbols, or Effect Context.Service keys. Missing providers, duplicate bindings, module cycles, and provider cycles are rejected before acquisition. `packages/core/src/providers/plan-providers.ts` plans the bindings. `packages/core/src/providers/validate-layer-binding.ts` validates them.
+Providers are eager application singletons. Tokens are classes, abstract classes, typed Symbols, or Effect Context.Service keys. Bootstrap dependencies are checked before their acquisition; the combined plan is checked before ordinary acquisition. `packages/core/src/providers/plan-providers.ts` plans the bindings. `packages/core/src/providers/validate-layer-binding.ts` validates them.
 
-`DIContainer` is a fixed app service. Modules can register and resolve dynamically from init or later hooks. Dynamic providers follow the same validation, singleton, and disposal rules. `packages/core/src/contracts/abstracts/di-container.ts` declares the contract.
+`DIContainer` is a fixed app service. Init uses `context.useLayer` to queue providers; dynamic registration and resolution are available after commit. Dynamic providers follow the same validation, singleton, and disposal rules. `packages/core/src/contracts/abstracts/di-container.ts` declares the contract.
 
 ## Lifecycle isolation
 
@@ -101,7 +101,7 @@ The per-transport stage tables are in [request-lifecycles](./request-lifecycles.
 
 ## Capability pattern
 
-Each capability package owns its metadata category and its interpretation. It declares decorators that write metadata and a module that reads it during configure. It registers handlers through `EventModule` and contributes executions that dispatch after readiness.
+Each capability package owns its metadata category and its interpretation. It declares decorators that write metadata and a module that reads it during init. It registers handlers through `EventModule` and, when it needs to run work after readiness, defines `onApplicationExecute`. An init hook reads its own `config.registrations` and builds each class a registration names in that registration owner's scope with `context.useLayer(Class, registration)`. A capability never resolves an importer's services itself.
 
 A capability never owns process exit and never starts a default server. The application host chooses the transport and composes the capability module.
 

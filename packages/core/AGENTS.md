@@ -38,13 +38,17 @@ Inherit [package guidelines](../AGENTS.md) and
 - Preserve repeated registrations, compose a class once, and pass all options.
   ModuleContext exposes imports per owner/application for optional duplicate checks.
 - Modules declare imports/providers/handlers. Optional hooks manage resources,
-  not business work. Capabilities may contribute application executions that
-  dispatch their handlers after startup and define their work's lifetime.
-- Static `configure` contributes definitions and must not acquire resources.
-- Compose each module once and supply all its import options together. Reject
-  incompatible configurations explicitly.
+  not business work. A capability may define `onApplicationExecute` to dispatch
+  its handlers after readiness and define its work's lifetime.
+- Static `configure` returns an import descriptor; its factory runs once per
+  registration in the importer's scope and must return synchronously.
+- Invoke each module hook once with its ordered registrations. Queue provider
+  declarations during init and reject incompatible configurations explicitly.
 - Direct imports expose a module and its providers only to the importer, not
-  transitively or to siblings.
+  transitively, to siblings, or back to an importer, including its direct parent.
+  A class named in a module's registration options is built in that module's
+  scope and handed to the capability with `context.useLayer(Class, registration)`;
+  the registration must be one of the caller's own `config.registrations`.
 - Shared imports propagate to descendants only when visible along every parent
   path. Direct and global visibility remain independent; globals require root imports.
 - Requirements must name accessible registered modules; they do not import them.
@@ -54,7 +58,8 @@ Inherit [package guidelines](../AGENTS.md) and
 
 - Use one Effect-backed binding store with eager application singletons.
   Do not introduce per-module token overrides or a parallel resolver backend.
-- Validate missing/duplicate tokens, cycles and ownership before acquisition.
+- Validate bootstrap dependencies before acquiring them and validate the
+  combined plan before ordinary acquisition.
   Tokens are classes/abstract classes/typed symbols/Effect keys; malformed token/class types
   use `TypeError`.
 - Host reads are application-wide; injected dependencies, hook lookups and
@@ -66,8 +71,8 @@ Inherit [package guidelines](../AGENTS.md) and
   ModuleContext, DIContainer, lifecycle and metadata. Reject static and dynamic
   replacement, including Effect key aliases. LoggingService alone exposes a
   provider-swap operation; decorators must reuse it, not replace the DI binding.
-- Containers cannot execute resolution/registration during static acquisition;
-  use module init or later hooks. Registration does not reconfigure modules/events.
+- Containers cannot execute resolution/registration before DI commit; use
+  module start or later hooks. Registration does not reconfigure modules/events.
 - `useEffect` executes in the application resource scope; `useFactory` may return
   an Effect as a value. Preserve functions and undefined value bindings.
 - Explicit disposal wins; externally owned values are not disposed. Preserve

@@ -1,10 +1,12 @@
 import type { MetadataReader } from "../services/metadata-registry.js";
-import type { ModuleClass, ModuleGraph, ModuleUse, Token } from "../types/core.js";
+import type { ModuleClass, ModuleGraph, ModuleUse } from "../types/core.js";
+import type { OwnedProvider } from "./compose.js";
 import { coreMetadata } from "../metadata/metadata-keys.js";
 
 function collectImports(root: ModuleClass, metadata: MetadataReader) {
   const modules: ModuleClass[] = [];
   const uses: ModuleUse[] = [];
+  const earlyProviders: OwnedProvider[] = [];
   const visiting: ModuleClass[] = [];
   const positions = new Map<ModuleClass, number>();
   const visited = new Set<ModuleClass>();
@@ -23,7 +25,12 @@ function collectImports(root: ModuleClass, metadata: MetadataReader) {
     }
     positions.set(module, visiting.length);
     visiting.push(module);
-    for (const use of metadata.get(coreMetadata.imports, module) ?? []) {
+    for (const declaration of metadata.get(coreMetadata.imports, module) ?? []) {
+      if (declaration.kind === "provider") {
+        earlyProviders.push({ provider: declaration.provider, owners: new Set([module]) });
+        continue;
+      }
+      const use = declaration.registration;
       if (use.visibility?.global && module !== root) {
         throw new Error("Global modules must be imported by the application root");
       }
@@ -36,7 +43,7 @@ function collectImports(root: ModuleClass, metadata: MetadataReader) {
     modules.push(module);
   }
   visit(root);
-  return { modules, uses };
+  return { modules, uses, earlyProviders };
 }
 
 function indexImports(uses: readonly ModuleUse[]) {
@@ -64,6 +71,36 @@ function indexImports(uses: readonly ModuleUse[]) {
 }
 
 function moduleVisibility(modules: readonly ModuleClass[], index: ReturnType<typeof indexImports>) {
+  const sharedTargets = new Set([...index.shared.values()].flat());
+  const sharedAncestors = new Map<ModuleClass, ReadonlySet<ModuleClass>>();
+  if (sharedTargets.size > 0) {
+    for (let position = modules.length - 1; position >= 0; position--) {
+      const module = modules[position]!;
+      let inherited: ReadonlySet<ModuleClass> | undefined;
+      let additions: Set<ModuleClass> | undefined;
+      for (const { owner } of index.parents.get(module) ?? []) {
+        const parentAncestors = sharedAncestors.get(owner);
+        if (!inherited && !additions && parentAncestors) {
+          inherited = parentAncestors;
+        } else {
+          for (const ancestor of parentAncestors ?? []) {
+            if (!(additions ?? inherited)?.has(ancestor)) {
+              additions ??= new Set(inherited);
+              additions.add(ancestor);
+            }
+          }
+        }
+        if (sharedTargets.has(owner) && !(additions ?? inherited)?.has(owner)) {
+          additions ??= new Set(inherited);
+          additions.add(owner);
+        }
+      }
+      const ancestors = additions ?? inherited;
+      if (ancestors) {
+        sharedAncestors.set(module, ancestors);
+      }
+    }
+  }
   const inherited = new Map<ModuleClass, Set<ModuleClass>>();
   function inheritedFor(module: ModuleClass): Set<ModuleClass> {
     const previous = inherited.get(module);
@@ -103,7 +140,9 @@ function moduleVisibility(modules: readonly ModuleClass[], index: ReturnType<typ
       accessible.add(global);
     }
     for (const shared of inheritedFor(module)) {
-      accessible.add(shared);
+      if (!sharedAncestors.get(module)?.has(shared)) {
+        accessible.add(shared);
+      }
     }
     for (const use of index.imports.get(module) ?? []) {
       accessible.add(use.module);
@@ -165,7 +204,7 @@ function orderModules(
 }
 
 export function createModuleGraph(root: ModuleClass, metadata: MetadataReader) {
-  const { modules, uses } = collectImports(root, metadata);
+  const { modules, uses, earlyProviders } = collectImports(root, metadata);
   const index = indexImports(uses);
   for (const module of modules) {
     if (metadata.get(coreMetadata.module, module)?.visibility === "global") {
@@ -182,14 +221,12 @@ export function createModuleGraph(root: ModuleClass, metadata: MetadataReader) {
       }
     }
   }
-  const grants = new Map<ModuleClass, Set<Token>>();
   const graph: ModuleGraph = Object.freeze({
     root,
     modules: Object.freeze(ordered),
     uses: Object.freeze(uses),
     metadata,
     visible,
-    grants,
   });
-  return { graph, grants, importsByTarget: index.parents };
+  return { graph, earlyProviders };
 }

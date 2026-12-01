@@ -1,7 +1,7 @@
 import type { HttpEventContext } from "@effex/http";
 import { createModuleApplication } from "@effex/app";
-import { Module } from "@effex/core";
-import { UseMiddleware } from "@effex/events";
+import { Module, UseModule } from "@effex/core";
+import { EventModule } from "@effex/events";
 import { Get, HttpCsrfMiddleware, HttpMiddlewareId, Post, Sse, UseHttp } from "@effex/http";
 import { Payload } from "@effex/schema/http";
 import { Context, Effect, Layer, Schema } from "effect";
@@ -41,10 +41,17 @@ describe("native uWS route registration", () => {
     }
     @Module()
     @UseHttp({ handlers: [Form, Submit] })
-    @UseMiddleware(
-      HttpCsrfMiddleware,
-      { secure: false },
-      { id: HttpMiddlewareId.csrf, scope: "global" },
+    @UseModule(
+      EventModule.configure(() => ({
+        middleware: [
+          {
+            middleware: HttpCsrfMiddleware,
+            parameters: { secure: false },
+            id: HttpMiddlewareId.csrf,
+            scope: "global",
+          },
+        ],
+      })),
     )
     class Root {}
 

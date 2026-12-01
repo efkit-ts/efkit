@@ -1,24 +1,26 @@
 import type {
-  ApplicationHookContext,
+  ApplicationContext,
+  MetadataReader,
   ModuleDefinition,
-  ModuleRuntime,
   RuntimeServices,
   ModuleClass,
   Token,
 } from "@effex/core/contracts";
-import { ApplicationConfig, CurrentLifecycle, MetadataRegistry } from "@effex/core";
+import type { PreparedRuntime, StagedModuleRuntime } from "@effex/core/runtime";
+import { CurrentLifecycle, ProviderModule } from "@effex/core";
 import { ApplicationReadiness, BackgroundWork } from "@effex/core/extension";
 import { invoke } from "@effex/core/runtime";
 import { Cause, Context, Deferred, Effect, Exit, Scope } from "effect";
 import type { Application, ApplicationOptions, ApplicationState } from "../types/application.js";
 import { ApplicationBackgroundWork } from "./background-work.js";
 
-type Hook = "init" | "start" | "ready" | "stop" | "drain";
+type Hook = "init" | "start" | "ready" | "execute" | "stop" | "drain";
 
 const lifecycleHooks: Readonly<Record<Hook, string>> = {
   init: "onStartupInit",
   start: "onStartupStart",
   ready: "onStartupReady",
+  execute: "onApplicationExecute",
   stop: "onShutdownStop",
   drain: "onShutdownDrain",
 };
@@ -27,22 +29,21 @@ export class ApplicationRuntime implements Application {
   #state: ApplicationState = "created";
   #services: RuntimeServices | undefined;
   #definition: ModuleDefinition | undefined;
+  #prepared: PreparedRuntime | undefined;
   #startupFailureModule: { readonly module: string; readonly hook: string } | undefined;
   readonly #initialized = new Set<ModuleClass>();
   #config: Readonly<Record<string, unknown>>;
-  readonly #metadata: ReturnType<MetadataRegistry["snapshot"]>;
   readonly #scope = Scope.makeUnsafe("sequential");
-  readonly #background = new ApplicationBackgroundWork();
+  readonly #background = new ApplicationBackgroundWork(() => this.options.cli === true);
   readonly #ready = Deferred.makeUnsafe<void, unknown>();
 
   constructor(
     private readonly root: ModuleClass,
     private readonly options: ApplicationOptions<unknown>,
-    private readonly registry: MetadataRegistry,
-    private readonly runtime: ModuleRuntime,
+    private readonly declarations: MetadataReader,
+    private readonly runtime: StagedModuleRuntime,
   ) {
     this.#config = options.config ?? {};
-    this.#metadata = registry.snapshot();
   }
 
   get state(): ApplicationState {
@@ -78,35 +79,20 @@ export class ApplicationRuntime implements Application {
         return yield* Effect.fail(new Error("Application is not running"));
       }
       const run = Effect.gen({ self: this }, function* () {
-        for (const execution of this.#definition?.executions ?? []) {
-          const services = this.#services;
-          if (!services) {
-            // @effect-diagnostics-next-line globalErrorInEffectFailure:off
-            return yield* Effect.fail(new Error("Application is not running"));
+        for (const module of this.#definition?.graph.modules ?? []) {
+          if (!this.#hasHook(module, "execute")) {
+            continue;
           }
-          const effect = this.runtime.lifecycle.runEffect({
+          yield* this.runtime.lifecycle.runEffect({
             name: "application",
             context: (store) => this.#context(store),
             stages: [
               {
                 name: "execute",
-                hooks: [
-                  () =>
-                    Reflect.apply(
-                      execution.execute,
-                      undefined,
-                      (execution.inject ?? []).map((token) =>
-                        services.getFor(execution.owner, token),
-                      ),
-                    ),
-                ],
+                hooks: [(context) => this.#runModuleHook(module, "execute", context)],
               },
             ],
           });
-          const context = services.contextFor?.(execution.owner);
-          yield* (context ? effect.pipe(Effect.provideContext(context)) : effect).pipe(
-            Effect.provideService(BackgroundWork, this.#background),
-          );
         }
       });
       yield* this.#background.supervise(run);
@@ -134,7 +120,8 @@ export class ApplicationRuntime implements Application {
           if (!Cause.hasInterruptsOnly(exit.cause)) {
             const annotations = Cause.annotations(exit.cause);
             const stage = Context.getOrUndefined(annotations, CurrentLifecycle);
-            const environment = this.#services?.contextFor?.(this.root);
+            const environment =
+              this.#services?.contextFor?.(this.root) ?? this.#prepared?.contextFor(this.root);
             const log = Effect.logError("Application startup failed").pipe(
               Effect.annotateLogs({
                 application: this.root.name,
@@ -169,11 +156,11 @@ export class ApplicationRuntime implements Application {
 
   #hooks(
     hook: Hook,
-    context: ApplicationHookContext,
+    context: ApplicationContext,
     failures?: unknown[],
   ): Effect.Effect<void, unknown> {
     return Effect.gen({ self: this }, function* () {
-      const modules = this.#definition?.graph.modules ?? [];
+      const modules = (hook === "init" ? this.#prepared : this.#definition)?.graph.modules ?? [];
       const shuttingDown = hook === "stop" || hook === "drain";
       const ordered = shuttingDown ? [...modules].reverse() : modules;
       for (const module of ordered) {
@@ -185,71 +172,80 @@ export class ApplicationRuntime implements Application {
     });
   }
 
+  #hasHook(module: ModuleClass, hook: Hook): boolean {
+    const instance = this.#services?.getFor(module, module);
+    return Boolean(instance) && typeof instance === "object" && lifecycleHooks[hook] in instance!;
+  }
+
   #runModuleHook(
     module: ModuleClass,
     hook: Hook,
-    context: ApplicationHookContext,
+    context: ApplicationContext,
     failures?: unknown[],
   ): Effect.Effect<void, unknown> {
     return Effect.gen({ self: this }, function* () {
-      const instance = this.#services?.get(module);
-      const namedHook = lifecycleHooks[hook];
-      if (
-        !instance ||
-        typeof instance !== "object" ||
-        (!(namedHook in instance) && !(hook in instance))
-      ) {
-        this.#markInitialized(hook, module);
+      const initializing = hook === "init";
+      const prepared = this.#prepared;
+      const services = this.#services;
+      if (initializing && prepared?.initHooks.has(module) !== true) {
         return;
       }
-      const methodName = namedHook in instance ? namedHook : hook;
-      const method: unknown = Reflect.get(instance, methodName);
-      const scopedContext = this.#scopedContext(context, module);
-      const invoke = this.#invokeHook(methodName, module, method, instance, scopedContext);
-      const environment = this.#services?.contextFor?.(module);
+      const instance = (initializing ? prepared : services)?.getFor(module, module);
+      const namedHook = lifecycleHooks[hook];
+      if (
+        !initializing &&
+        !(typeof instance === "object" && instance !== null && namedHook in instance)
+      ) {
+        return;
+      }
+      if (!prepared) {
+        // @effect-diagnostics-next-line globalErrorInEffectFailure:off
+        return yield* Effect.fail(new Error("Application is not prepared"));
+      }
+      if (!instance || typeof instance !== "object") {
+        // @effect-diagnostics-next-line globalErrorInEffectFailure:off
+        return yield* Effect.fail(new TypeError(`${module.name} must construct a module instance`));
+      }
+      if (!prepared.configs.has(module)) {
+        // @effect-diagnostics-next-line globalErrorInEffectFailure:off
+        return yield* Effect.fail(new Error(`Missing module configuration: ${module.name}`));
+      }
+      const method: unknown = initializing
+        ? prepared.initHooks.get(module)
+        : Reflect.get(instance, namedHook);
+      const lease = prepared.hookContext(module, context, initializing);
+      const invoke = this.#invokeHook(namedHook, module, method, instance, [
+        lease.module,
+        lease.context,
+      ]);
+      const environment = services?.contextFor?.(module);
+      const projectContext = initializing
+        ? (context: Context.Context<never>) => prepared.projectContext(module, context)
+        : services?.projectContext?.bind(services, module);
       const exit = yield* Effect.exit(
-        (environment ? invoke.pipe(Effect.provideContext(environment)) : invoke).pipe(
+        (projectContext
+          ? invoke.pipe(Effect.updateContext(projectContext))
+          : environment
+            ? invoke.pipe(Effect.provideContext(environment))
+            : invoke
+        ).pipe(
+          Effect.ensuring(Effect.sync(() => lease.release())),
           Effect.provideService(BackgroundWork, this.#background),
           Effect.provideService(ApplicationReadiness, { ready: Deferred.await(this.#ready) }),
         ),
       );
       if (Exit.isSuccess(exit)) {
-        this.#markInitialized(hook, module);
         return;
       }
       if (failures) {
         failures.push(Cause.squash(exit.cause));
         return;
       }
-      if (!Cause.hasInterruptsOnly(exit.cause)) {
-        this.#startupFailureModule = { module: module.name, hook: methodName };
+      if (hook !== "execute" && !Cause.hasInterruptsOnly(exit.cause)) {
+        this.#startupFailureModule = { module: module.name, hook: namedHook };
       }
       return yield* Effect.failCause(exit.cause);
     });
-  }
-
-  #markInitialized(hook: Hook, module: ModuleClass): void {
-    if (hook === "init") {
-      this.#initialized.add(module);
-    }
-  }
-
-  #scopedContext(context: ApplicationHookContext, module: ModuleClass): ApplicationHookContext {
-    return {
-      ...context,
-      get result() {
-        return context.result;
-      },
-      set result(value) {
-        context.result = value;
-      },
-      get: <T>(token: Token<T>): T => {
-        if (!this.#services) {
-          throw new Error("Application services are not initialized");
-        }
-        return this.#services.getFor(module, token);
-      },
-    };
   }
 
   #invokeHook(
@@ -257,19 +253,19 @@ export class ApplicationRuntime implements Application {
     module: ModuleClass,
     method: unknown,
     instance: object,
-    context: ApplicationHookContext,
+    args: readonly unknown[],
   ): Effect.Effect<void, unknown> {
     return Effect.asVoid(
       invoke((): unknown => {
         if (typeof method !== "function") {
           throw new TypeError(`${module.name}.${hook} must be a method`);
         }
-        return Reflect.apply(method, instance, [context]);
+        return Reflect.apply(method, instance, args);
       }),
     );
   }
 
-  #context(store: ApplicationHookContext["store"]): ApplicationHookContext {
+  #context(store: ApplicationContext["store"]): ApplicationContext {
     const config = () => this.#config;
     return {
       store,
@@ -295,18 +291,24 @@ export class ApplicationRuntime implements Application {
           {
             name: "configure",
             hooks: [
-              () => {
-                this.#definition = this.runtime.composer.compose(
-                  this.root,
-                  this.#metadata,
-                  Object.hasOwn(this.options, "module") ? [this.options.module] : [],
-                  [{ token: MetadataRegistry, useValue: this.registry }],
-                );
-                this.#definition = {
-                  ...this.#definition,
-                  ...(this.options.config ? { applicationConfig: this.options.config } : {}),
-                };
-              },
+              () =>
+                Effect.gen({ self: this }, function* () {
+                  const startup = this.runtime.composer.prepare(
+                    this.root,
+                    this.declarations,
+                    Object.hasOwn(this.options, "module") ? [this.options.module] : [],
+                    [],
+                    true,
+                  );
+                  this.#prepared = yield* this.runtime.resources.prepareEffect(
+                    {
+                      ...startup,
+                      ...(this.options.config ? { applicationConfig: this.options.config } : {}),
+                    },
+                    this.#scope,
+                  );
+                  this.#config = this.#prepared.applicationConfig;
+                }),
             ],
           },
           {
@@ -314,20 +316,26 @@ export class ApplicationRuntime implements Application {
             hooks: [
               (context) =>
                 Effect.gen({ self: this }, function* () {
-                  const definition = this.#definition;
-                  if (!definition) {
+                  const prepared = this.#prepared;
+                  if (!prepared) {
                     // @effect-diagnostics-next-line globalErrorInEffectFailure:off
-                    return yield* Effect.fail(new Error("Application is not configured"));
+                    return yield* Effect.fail(new Error("Application is not prepared"));
                   }
-                  this.#services = yield* this.runtime.resources.openEffect
-                    ? this.runtime.resources.openEffect(definition, this.#scope)
-                    : // @effect-diagnostics-next-line unknownInEffectCatch:off
-                      Effect.tryPromise({
-                        try: () => this.runtime.resources.open(definition),
-                        catch: (error) => error,
-                      });
-                  this.#config = this.#services.get(ApplicationConfig);
                   yield* this.#hooks("init", context);
+                  const committed = yield* prepared.commitEffect();
+                  this.#definition = committed.definition;
+                  this.#services = committed.services;
+                  for (const module of committed.definition.graph.modules) {
+                    this.#initialized.add(module);
+                  }
+                  if (
+                    prepared.hasProviderDeclarations ||
+                    prepared.graph.modules.includes(ProviderModule)
+                  ) {
+                    yield* Effect.logDebug("Provider bindings initialized").pipe(
+                      Effect.provideContext(prepared.contextFor(this.root)),
+                    );
+                  }
                 }),
             ],
           },
@@ -398,7 +406,9 @@ export class ApplicationRuntime implements Application {
                     const services = this.#services;
                     let close: Effect.Effect<void, unknown>;
                     if (!services) {
-                      close = Scope.close(this.#scope, Exit.void);
+                      close = this.#prepared
+                        ? this.#prepared.closeEffect()
+                        : Scope.close(this.#scope, Exit.void);
                     } else if (services.closeEffect) {
                       close = services.closeEffect();
                     } else {

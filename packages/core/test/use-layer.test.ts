@@ -2,6 +2,8 @@ import { createModuleApplication } from "@effex/app";
 import { Cause, Context, Effect, Layer, Scope } from "effect";
 import { describe, expect, it } from "vitest";
 import type { ApplicationHookContext } from "../src/contracts.js";
+import { createModuleGraph } from "../src/composition/module-graph.js";
+import { metadata } from "../src/extension.js";
 import {
   DIContainer,
   Module,
@@ -17,6 +19,22 @@ class Database extends Context.Service<Database, { readonly value: string }>()(
 ) {}
 
 describe("UseLayer", () => {
+  it("collects interleaved providers under their owner without synthetic imports in the staged graph", () => {
+    const First = createToken<string>("first-declaration");
+    const Second = createToken<string>("second-declaration");
+    @Module()
+    class Child {}
+    @Module()
+    @UseLayer(First, "first")
+    @UseModule(Child)
+    @UseLayer(Second, "second")
+    class Root {}
+    const { graph, earlyProviders } = createModuleGraph(Root, metadata.snapshot());
+    expect(graph.uses.map(({ module }) => module)).toEqual([Child]);
+    expect(earlyProviders.map(({ provider }) => provider.token)).toEqual([First, Second]);
+    expect(earlyProviders.map(({ owners }) => [...(owners ?? [])])).toEqual([[Root], [Root]]);
+  });
+
   it("composes native Layers with class, value, factory and descriptor providers", async () => {
     const calls: string[] = [];
     const Name = createToken<string>("layer-name");
@@ -46,7 +64,7 @@ describe("UseLayer", () => {
     @UseLayer(database)
     @UseLayer({ token: Descriptor, useValue: "supported" })
     class Root {
-      ready() {
+      onStartupReady() {
         return Effect.map(Database, (db) => {
           calls.push(`ready:${db.value}`);
         });
@@ -83,6 +101,22 @@ describe("UseLayer", () => {
     }).toThrow("Effect service keys require an explicit provider binding");
   });
 
+  it("preserves an explicitly undefined value binding", async () => {
+    const Optional = createToken<string | undefined>("undefined-value");
+    @Module()
+    @UseLayer(Optional, undefined)
+    class Root {}
+
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const app = yield* createModuleApplication(Root);
+          expect(app.get(Optional)).toBeUndefined();
+        }),
+      ),
+    );
+  });
+
   it("shares a native Layer across module owners and releases it once", async () => {
     let acquisitions = 0;
     let releases = 0;
@@ -102,7 +136,7 @@ describe("UseLayer", () => {
     @Module()
     @UseLayer(shared)
     class First {
-      init() {
+      onStartupStart() {
         return Effect.map(Database, (db) => {
           seen.push(db.value);
         });
@@ -111,7 +145,7 @@ describe("UseLayer", () => {
     @Module()
     @UseLayer(shared)
     class Second {
-      init() {
+      onStartupStart() {
         return Effect.map(Database, (db) => {
           seen.push(db.value);
         });
@@ -133,7 +167,7 @@ describe("UseLayer", () => {
     class Private {}
     @Module()
     class Sibling {
-      init() {
+      onStartupInit() {
         return Database;
       }
     }
@@ -153,7 +187,7 @@ describe("UseLayer", () => {
     class Global {}
     @Module()
     class Feature {
-      ready() {
+      onStartupReady() {
         return Effect.map(Database, (db) => {
           seen.push(db.value);
         });
@@ -276,7 +310,7 @@ describe("UseLayer", () => {
     const failure = new Error("dynamic Layer failed");
     @Module()
     class Root {
-      init(context: ApplicationHookContext) {
+      onStartupStart(_config: unknown, context: ApplicationHookContext) {
         const container = context.get(DIContainer);
         return Effect.gen(function* () {
           yield* container.register({
@@ -312,7 +346,7 @@ describe("DI runtime caches", () => {
     const Other = createToken<string>("cache-invalidation-other");
     @Module()
     class Later {
-      init(context: ApplicationHookContext) {
+      onStartupStart(_config: unknown, context: ApplicationHookContext) {
         const container = context.get(DIContainer);
         return Effect.gen(function* () {
           yield* container.register({ token: Token, useValue: "first" });

@@ -1,9 +1,12 @@
-import type { ModuleClass, ModuleGraph } from "@effex/core/contracts";
+import type { MetadataReader, ModuleClass } from "@effex/core/contracts";
 import type { HandlerClass } from "@effex/events";
 import type { HttpRouter } from "effect/http";
 import { EventModule, eventName } from "@effex/events";
 import { HttpMethod } from "effect/http";
-import type { RegisteredHttpRoute } from "../types/http.js";
+import type { HttpUse, RegisteredHttpRoute } from "../types/http.js";
+
+const invalidUrl = (cause?: unknown) =>
+  new TypeError("HttpModule server URL must be an absolute-path reference", { cause });
 
 function serverPath(url: unknown): string {
   if (typeof url !== "string") {
@@ -13,12 +16,7 @@ function serverPath(url: unknown): string {
   try {
     path = decodeURI(url);
   } catch (error) {
-    if (!(error instanceof URIError)) {
-      throw error;
-    }
-    throw new TypeError("HttpModule server URL must be an absolute-path reference", {
-      cause: error,
-    });
+    throw invalidUrl(error);
   }
   if (
     !path.startsWith("/") ||
@@ -26,7 +24,7 @@ function serverPath(url: unknown): string {
     /[;?#{}*:\\%\s]/.test(path) ||
     path.split("/").some((part) => part === "." || part === "..")
   ) {
-    throw new TypeError("HttpModule server URL must be an absolute-path reference");
+    throw invalidUrl();
   }
   return path === "/" ? "" : path.replace(/\/$/, "");
 }
@@ -41,10 +39,10 @@ function configuredServerPath(options: unknown): string | undefined {
   if ("servers" in options) {
     throw new TypeError("HttpModule option servers was replaced by server");
   }
-  if (!("server" in options) || options.server === undefined) {
+  const server: unknown = "server" in options ? options.server : undefined;
+  if (server === undefined) {
     return undefined;
   }
-  const server: unknown = options.server;
   if (
     typeof server !== "object" ||
     server === null ||
@@ -56,35 +54,46 @@ function configuredServerPath(options: unknown): string | undefined {
   return serverPath(server.url);
 }
 
-function serverPaths(
-  graph: ModuleGraph,
-  httpModule: ModuleClass,
-): ReadonlyMap<ModuleClass, string> {
+function serverPaths(uses: readonly HttpUse[]): ReadonlyMap<ModuleClass, string> {
   const paths = new Map<ModuleClass, string>();
-  for (const use of graph.uses) {
-    if (use.module !== httpModule) {
-      continue;
-    }
-    const path = configuredServerPath(use.options);
+  for (const { owner, options } of uses) {
+    const path = configuredServerPath(options);
     if (path === undefined) {
       continue;
     }
-    const previous = paths.get(use.owner);
-    if (previous !== undefined && previous !== path) {
-      throw new Error(`Conflicting HTTP server URLs for ${use.owner.name}`);
+    if (paths.get(owner) !== undefined && paths.get(owner) !== path) {
+      throw new Error(`Conflicting HTTP server URLs for ${owner.name}`);
     }
-    paths.set(use.owner, path);
+    paths.set(owner, path);
   }
   return paths;
 }
 
+function handlerOwners(uses: readonly HttpUse[]): ReadonlyMap<HandlerClass, ModuleClass> {
+  const owners = new Map<HandlerClass, ModuleClass>();
+  for (const { owner, options } of uses) {
+    const handlers = options?.handlers ?? [];
+    if (!Array.isArray(handlers)) {
+      throw new TypeError("HTTP handlers must be an array");
+    }
+    for (const handler of handlers) {
+      const previous = owners.get(handler);
+      if (previous && previous !== owner) {
+        throw new Error(`${handler.name} is registered by multiple modules`);
+      }
+      owners.set(handler, owner);
+    }
+  }
+  return owners;
+}
+
 function httpRoute(
-  graph: ModuleGraph,
+  metadata: MetadataReader,
   handler: HandlerClass,
   owner: ModuleClass,
   prefixes: ReadonlyMap<ModuleClass, string>,
 ): RegisteredHttpRoute | undefined {
-  const declared = EventModule.getEvent(handler, graph.metadata);
+  const declared = EventModule.getEvent(handler, metadata);
   // Routes are events in an HTTP method namespace: `get:/users/:id`.
   const identity = declared === undefined ? undefined : eventName(declared);
   const separator = identity === undefined ? -1 : identity.indexOf(":");
@@ -110,14 +119,14 @@ function httpRoute(
 }
 
 export function registeredRoutes(
-  graph: ModuleGraph,
-  httpModule: ModuleClass,
+  uses: readonly HttpUse[],
+  metadata: MetadataReader,
 ): readonly RegisteredHttpRoute[] {
   const routes: RegisteredHttpRoute[] = [];
-  const prefixes = serverPaths(graph, httpModule);
+  const prefixes = serverPaths(uses);
   const paths = new Set<string>();
-  for (const [handler, owner] of EventModule.getHandlerOwners(graph)) {
-    const route = httpRoute(graph, handler, owner, prefixes);
+  for (const [handler, owner] of handlerOwners(uses)) {
+    const route = httpRoute(metadata, handler, owner, prefixes);
     if (route === undefined) {
       continue;
     }

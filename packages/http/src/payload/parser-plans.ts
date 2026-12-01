@@ -1,8 +1,8 @@
-import type { ModuleClass, ModuleContribution, ModuleGraph, Token } from "@effex/core/contracts";
+import type { ModuleClass, Provider, Token } from "@effex/core/contracts";
 import { createToken } from "@effex/core/contracts";
 import { Context } from "effect";
 import type { BodyParser } from "../contracts/abstracts/body-parser.js";
-import type { RegisteredHttpRoute } from "../types/http.js";
+import type { HttpUse, RegisteredHttpRoute } from "../types/http.js";
 import type { HttpPayloadOptions } from "../types/payload.js";
 import type { BodyParsers } from "./read-body.js";
 import { builtInParser } from "./body-parsers.js";
@@ -24,12 +24,9 @@ function addParsers(entries: Map<string, Token<BodyParser>>, config: object) {
   }
 }
 
-function moduleParsers(graph: ModuleGraph, httpModule: ModuleClass) {
+function moduleParsers(uses: readonly HttpUse[]) {
   const modules = new Map<ModuleClass, Map<string, Token<BodyParser>>>();
-  for (const use of graph.uses) {
-    if (use.module !== httpModule || use.options === undefined) {
-      continue;
-    }
+  for (const use of uses) {
     if (!use.options || typeof use.options !== "object" || !("bodyParser" in use.options)) {
       continue;
     }
@@ -48,14 +45,12 @@ function moduleParsers(graph: ModuleGraph, httpModule: ModuleClass) {
 }
 
 export function parserPlans(
-  graph: ModuleGraph,
-  httpModule: ModuleClass,
+  uses: readonly HttpUse[],
   routes: readonly RegisteredHttpRoute[],
   getPayload: (handler: RegisteredHttpRoute["handler"]) => HttpPayloadOptions | undefined,
 ) {
-  const modules = moduleParsers(graph, httpModule);
-  const ownedProviders: NonNullable<ModuleContribution["ownedProviders"]>[number][] = [];
-  const grants: NonNullable<ModuleContribution["grants"]>[number][] = [];
+  const modules = moduleParsers(uses);
+  const providers: { readonly owner: ModuleClass; readonly provider: Provider }[] = [];
   const bindings: {
     readonly handler: RegisteredHttpRoute["handler"];
     readonly token: Token<BodyParsers>;
@@ -85,7 +80,7 @@ export function parserPlans(
       continue;
     }
     const plan = createToken<BodyParsers>(`http:parsers:${route.handler.name}`);
-    ownedProviders.push({
+    providers.push({
       owner,
       provider: {
         token: plan,
@@ -104,8 +99,7 @@ export function parserPlans(
         },
       },
     });
-    grants.push({ owner: httpModule, token: plan });
     bindings.push({ handler: route.handler, token: plan });
   }
-  return { ownedProviders, grants, bindings };
+  return { providers, bindings };
 }

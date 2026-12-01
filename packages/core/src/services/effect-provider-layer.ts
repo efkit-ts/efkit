@@ -4,27 +4,10 @@ import { call } from "../runtime/call.js";
 import { invoke } from "../runtime/invoke.js";
 import { CurrentLifecycle } from "./current-lifecycle.js";
 
-type ScopedDependency = (token: Token, value: unknown, owners: ReadonlySet<ModuleClass>) => unknown;
+type ReadDependency = (token: Token, owners: ReadonlySet<ModuleClass> | undefined) => unknown;
 
-function dependenciesFor(
-  plan: ProviderPlan,
-  keys: ReadonlyMap<Token, Context.Key<never, unknown>>,
-  scopedDependency: ScopedDependency,
-) {
-  return Effect.gen(function* () {
-    const dependencies: unknown[] = [];
-    for (const token of plan.dependencies) {
-      const key = keys.get(token) ?? (Context.isKey(token) ? token : undefined);
-      if (!key) {
-        return yield* Effect.die(new Error("Missing dependency key"));
-      }
-      const value = yield* Effect.contextWith((context: Context.Context<never>) =>
-        Effect.sync(() => Context.getUnsafe(context, key)),
-      );
-      dependencies.push(plan.owners ? scopedDependency(token, value, plan.owners) : value);
-    }
-    return dependencies;
-  });
+function dependenciesFor(plan: ProviderPlan, readDependency: ReadDependency) {
+  return Effect.sync(() => plan.dependencies.map((token) => readDependency(token, plan.owners)));
 }
 
 function acquireProvider(plan: ProviderPlan, dependencies: unknown[], memo: Layer.MemoMap) {
@@ -73,7 +56,7 @@ function disposeProvider(plan: ProviderPlan, value: unknown) {
       return provider.dispose(value);
     }
     if (!("useValue" in provider) && plan.module && value && typeof value === "object") {
-      const name = "onShutdownDispose" in value ? "onShutdownDispose" : "dispose";
+      const name = "onShutdownDispose";
       if (!(name in value)) {
         return;
       }
@@ -96,11 +79,10 @@ function disposeProvider(plan: ProviderPlan, value: unknown) {
 export function providerLayer(
   plan: ProviderPlan,
   key: Context.Key<never, unknown>,
-  keys: ReadonlyMap<Token, Context.Key<never, unknown>>,
-  scopedDependency: ScopedDependency,
+  readDependency: ReadDependency,
   memo: Layer.MemoMap,
 ): Layer.Layer<never, unknown> {
-  const acquire = Effect.flatMap(dependenciesFor(plan, keys, scopedDependency), (dependencies) =>
+  const acquire = Effect.flatMap(dependenciesFor(plan, readDependency), (dependencies) =>
     acquireProvider(plan, dependencies, memo),
   );
   return Layer.effect(

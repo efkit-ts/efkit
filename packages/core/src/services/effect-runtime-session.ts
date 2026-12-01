@@ -29,10 +29,13 @@ interface RuntimeBinding extends OwnedProvider {
 
 interface RuntimeState {
   context: Context.Context<never>;
-  readonly graph: ModuleGraph;
+  graph: ModuleGraph;
   readonly scope: Scope.Closeable;
   readonly memo: Layer.MemoMap;
   readonly keys: Map<Token, Context.Key<never, unknown>>;
+  readonly managedKeys: Set<string>;
+  /** Bindings whose token is an Effect service key; the only ones an owner's Effect context needs. */
+  readonly keyed: Map<Context.Key<unknown, unknown>, RuntimeBinding>;
   readonly providers: OwnedProvider[];
   readonly bindings: Map<Token, RuntimeBinding>;
   /** Symbol and class tokens that resolve to `binding.value` without owners; aliases and Layer keys use `bindings`. */
@@ -41,12 +44,13 @@ interface RuntimeState {
   readonly pending: Map<Token, Deferred.Deferred<void>>;
   readonly config: ConfigService;
   readonly logging: LoggingService;
-  readonly modules: ModuleContext;
+  modules: ModuleContext;
   readonly readonlyTokens: ReadonlySet<Token> | undefined;
-  readonly overrides: Context.Context<never>;
-  readonly configOptions: ReadonlyMap<ModuleClass, readonly unknown[]> | undefined;
+  configOptions: ReadonlyMap<ModuleClass, readonly unknown[]> | undefined;
   readonly globals: ReadonlySet<ModuleClass> | undefined;
   closed: boolean;
+  phase: "bootstrap" | "declaring" | "committing" | "open" | "closed";
+  configPending: boolean;
   nextKey: number;
   /** Caches derived from committed bindings; invalidated on every mutation. */
   readonly views: RuntimeViews;
@@ -210,7 +214,7 @@ function accessibleTokens(state: RuntimeState, owner: ModuleClass): Set<Token> {
   }
   const accessible = new Set<Token>();
   for (const [token, binding] of state.bindings) {
-    if (canAccessProvider(owner, token, binding.owners, state.graph)) {
+    if (canAccessProvider(owner, binding.owners, state.graph, binding.receivers)) {
       accessible.add(token);
     }
   }
@@ -228,13 +232,19 @@ function assertProviderAccess(state: RuntimeState, token: Token, owners?: Provid
   // The access index stores binding keys (serviceToken-canonical); built-in
   // aliases like ConfigService.key must hit the same entry as the class token.
   const canonical = serviceToken(token);
+  const binding = state.bindings.get(canonical);
+  const allowed = (owner: ModuleClass): boolean =>
+    state.phase === "open"
+      ? accessibleTokens(state, owner).has(canonical)
+      : binding !== undefined &&
+        canAccessProvider(owner, binding.owners, state.graph, binding.receivers);
   if (typeof owners === "function") {
-    if (!accessibleTokens(state, owners).has(canonical)) {
+    if (!allowed(owners)) {
       forbid(owners);
     }
   } else {
     for (const owner of owners) {
-      if (!accessibleTokens(state, owner).has(canonical)) {
+      if (!allowed(owner)) {
         forbid(owner);
       }
     }
@@ -261,6 +271,21 @@ function resolveProvider<T>(
   }
   const binding = state.bindings.get(serviceToken(token));
   if (!binding) {
+    if (state.phase !== "open") {
+      const canonical = serviceToken(token);
+      if (canonical === ConfigService) {
+        return configurationFor(state, owners) as T;
+      }
+      if (canonical === ModuleContext) {
+        return state.modules.forModule(moduleOwner(owners, state.graph.root)) as T;
+      }
+      if (canonical === LoggingService) {
+        return state.logging as T;
+      }
+      if (Context.isKey(token) && token.key === ApplicationConfig.key) {
+        return state.config.snapshot as T;
+      }
+    }
     const visible = layerContext(
       nativeBindings(state.bindings, state.layerTokens),
       state.graph,
@@ -282,7 +307,11 @@ function resolveProvider<T>(
 function configurationFor(state: RuntimeState, owners?: ProviderOwners): ConfigService {
   const owner = moduleOwner(owners, state.graph.root);
   return state.config.forModule(
-    owner ? (state.configOptions?.get(owner) ?? []) : undefined,
+    owner
+      ? state.configPending
+        ? ConfigService.pending
+        : (state.configOptions?.get(owner) ?? [])
+      : undefined,
     owner ? state.globals?.has(owner) : false,
   );
 }
@@ -306,6 +335,73 @@ function scopedDependency(
   return value;
 }
 
+function contextForOwners(state: RuntimeState, owners?: ReadonlySet<ModuleClass>) {
+  const owner = moduleOwner(owners, state.graph.root);
+  const cacheOwner = owners?.size === 1 ? owner : undefined;
+  const cached =
+    cacheOwner && state.phase === "open" ? state.views.contexts.get(cacheOwner) : undefined;
+  if (cached) {
+    return cached;
+  }
+  let context = Context.merge(
+    layerContext(nativeBindings(state.bindings, state.layerTokens), state.graph, owners),
+    Context.merge(
+      Context.add(
+        configurationFor(state, owners).context(),
+        ApplicationConfig,
+        state.config.snapshot,
+      ),
+      Context.merge(state.modules.forModule(owner).context(), state.logging.context()),
+    ),
+  );
+  for (const [token, binding] of state.keyed) {
+    if (
+      !isReadonlyToken(token, state.readonlyTokens) &&
+      (!owners ||
+        [...owners].every((item) =>
+          canAccessProvider(item, binding.owners, state.graph, binding.receivers),
+        ))
+    ) {
+      context = Context.add(context, token, binding.value);
+    }
+  }
+  if (cacheOwner && state.phase === "open") {
+    state.views.contexts.set(cacheOwner, context);
+  }
+  return context;
+}
+
+function indexManagedKeys(state: RuntimeState): void {
+  state.managedKeys.clear();
+  for (const [token, key] of state.keys) {
+    state.managedKeys.add(key.key);
+    if (Context.isKey(token)) {
+      state.managedKeys.add(token.key);
+    }
+  }
+  for (const binding of nativeBindings(state.bindings, state.layerTokens)) {
+    if (Context.isContext(binding.value)) {
+      for (const key of binding.value.mapUnsafe.keys()) {
+        state.managedKeys.add(key);
+      }
+    }
+  }
+}
+
+function projectContext(
+  state: RuntimeState,
+  owners: ReadonlySet<ModuleClass> | undefined,
+  incoming: Context.Context<never>,
+) {
+  const values = new Map<string, unknown>();
+  for (const [key, value] of incoming.mapUnsafe) {
+    if (!state.managedKeys.has(key)) {
+      values.set(key, value);
+    }
+  }
+  return Context.merge(Context.makeUnsafe<never>(values), contextForOwners(state, owners));
+}
+
 function prepareRegistration(
   state: RuntimeState,
   provider: Provider,
@@ -323,7 +419,7 @@ function prepareRegistration(
   const previous = state.bindings.get(provider.token);
   if (previous && provider.replace) {
     for (const owner of owners) {
-      if (!canAccessProvider(owner, provider.token, previous.owners, state.graph)) {
+      if (!canAccessProvider(owner, previous.owners, state.graph, previous.receivers)) {
         throw new Error(`${owner.name} cannot replace provider: ${tokenName(provider.token)}`);
       }
     }
@@ -361,22 +457,14 @@ function acquireRegistration(
         providerLayer(
           plan,
           key,
-          state.keys,
-          (token, value, owners) => scopedDependency(state, scopes, token, value, owners),
+          (token, owners) => resolveProvider(state, scopes, token, owners),
           state.memo,
         ),
         state.memo,
         child,
       ).pipe(
-        Effect.provideContext(
-          Context.merge(
-            state.context,
-            layerContext(
-              nativeBindings(state.bindings, state.layerTokens),
-              state.graph,
-              plan.owners,
-            ),
-          ),
+        Effect.updateContext((context: Context.Context<never>) =>
+          projectContext(state, plan.owners, Context.merge(state.context, context)),
         ),
         Effect.tap((context) =>
           // @effect-diagnostics-next-line unknownInEffectCatch:off
@@ -406,6 +494,7 @@ function acquireRegistration(
       const binding = {
         provider: plan.provider,
         ...(plan.owners ? { owners: plan.owners } : {}),
+        ...(plan.receivers ? { receivers: plan.receivers } : {}),
         value,
       };
       const previous = state.providers.findIndex(
@@ -417,12 +506,16 @@ function acquireRegistration(
         state.providers.splice(previous, 1, binding);
       }
       state.bindings.set(plan.provider.token, binding);
+      if (Context.isKey(plan.provider.token)) {
+        state.keyed.set(plan.provider.token, binding);
+      }
       trackCommitted(state.committed, plan.provider.token, binding.value);
       if (plan.provider.useLayer) {
         state.layerTokens.add(plan.provider.token);
       } else {
         state.layerTokens.delete(plan.provider.token);
       }
+      indexManagedKeys(state);
       // Committed bindings changed: every derived cache may now be stale.
       state.views.invalidate();
     }),
@@ -463,6 +556,7 @@ function runtimeServices(
     Effect.suspend(() => {
       if (!closeEffect) {
         state.closed = true;
+        state.phase = "closed";
         state.views.invalidate();
         const active = [...state.pending.values()];
         const done = Deferred.makeUnsafe<void, unknown>();
@@ -494,40 +588,18 @@ function runtimeServices(
     },
     closeEffect: close,
     contextFor(owner) {
-      const cached = state.views.contexts.get(owner);
+      const cached = state.phase === "open" ? state.views.contexts.get(owner) : undefined;
       if (cached) {
         return cached;
       }
-      let context = Context.add(
-        Context.merge(
-          Context.merge(
-            state.overrides,
-            layerContext(
-              nativeBindings(state.bindings, state.layerTokens),
-              state.graph,
-              new Set([owner]),
-            ),
-          ),
-          configurationFor(state, owner).context(),
-        ),
-        ApplicationConfig,
-        state.config.snapshot,
-      );
-      context = Context.merge(
-        context,
-        Context.merge(state.modules.forModule(owner).context(), state.logging.context()),
-      );
-      for (const [token, binding] of state.bindings) {
-        if (
-          Context.isKey(token) &&
-          !isReadonlyToken(token, state.readonlyTokens) &&
-          accessibleTokens(state, owner).has(token)
-        ) {
-          context = Context.add(context, token, binding.value);
-        }
+      const context = contextForOwners(state, new Set([owner]));
+      if (state.phase === "open") {
+        state.views.contexts.set(owner, context);
       }
-      state.views.contexts.set(owner, context);
       return context;
+    },
+    projectContext(owner, context) {
+      return projectContext(state, new Set([owner]), context);
     },
   };
 }
@@ -575,6 +647,7 @@ export function createRuntimeSession(
   initialConfig: ConfigService,
   logging: LoggingService,
   memo: Layer.MemoMap,
+  bootstrap = false,
 ) {
   const config = initialConfig;
   const modules = new ModuleContext(definition.graph, definition.graph.root);
@@ -583,92 +656,121 @@ export function createRuntimeSession(
   const bindings = new Map<Token, RuntimeBinding>();
   const committed = new Map<Token, unknown>();
   const layerTokens = new Set<Token>();
+  const state: RuntimeState = {
+    context: Context.empty(),
+    views: runtimeViews(),
+    graph: definition.graph,
+    scope,
+    memo,
+    keys,
+    managedKeys: new Set(),
+    keyed: new Map(),
+    providers,
+    bindings,
+    committed,
+    layerTokens,
+    pending: new Map(),
+    config,
+    logging,
+    modules,
+    readonlyTokens: definition.readonlyTokens,
+    configOptions: definition.configuration,
+    globals: definition.globals,
+    closed: false,
+    phase: bootstrap ? "bootstrap" : "committing",
+    configPending: bootstrap,
+    nextKey: keys.size,
+  };
+  const services = runtimeServices(state, scopes);
   return {
+    indexKey(token: Token, key: Context.Key<never, unknown>) {
+      state.managedKeys.add(key.key);
+      if (Context.isKey(token)) {
+        state.managedKeys.add(token.key);
+      }
+    },
     commit(plan: ProviderPlan, value: unknown) {
       const binding: RuntimeBinding = {
         provider: plan.provider,
         ...(plan.owners ? { owners: plan.owners } : {}),
+        ...(plan.receivers ? { receivers: plan.receivers } : {}),
         value,
       };
-      validateLayerBinding(
-        binding,
-        nativeBindings(bindings, layerTokens),
-        definition.readonlyTokens,
-      );
+      validateLayerBinding(binding, nativeBindings(bindings, layerTokens), state.readonlyTokens);
       providers.push(binding);
       bindings.set(plan.provider.token, binding);
+      if (Context.isKey(plan.provider.token)) {
+        state.keyed.set(plan.provider.token, binding);
+      }
       trackCommitted(committed, plan.provider.token, value);
       if (plan.provider.useLayer) {
         layerTokens.add(plan.provider.token);
+        if (Context.isContext(value)) {
+          for (const key of value.mapUnsafe.keys()) {
+            state.managedKeys.add(key);
+          }
+        }
       }
     },
     layerValue(token: Token, owners?: ReadonlySet<ModuleClass>): unknown {
-      const context = layerContext(nativeBindings(bindings, layerTokens), definition.graph, owners);
+      const context = layerContext(nativeBindings(bindings, layerTokens), state.graph, owners);
       if (!Context.isKey(token) || !context.mapUnsafe.has(token.key)) {
         throw new Error(`Missing Layer service: ${tokenName(token)}`);
       }
       return Context.getUnsafe(context, token);
+    },
+    readDependency(this: void, token: Token, owners?: ReadonlySet<ModuleClass>): unknown {
+      return resolveProvider(state, scopes, token, owners);
     },
     scopedDependency(this: void, token: Token, value: unknown, owners: ReadonlySet<ModuleClass>) {
       if (token === DIContainer && value instanceof EffectDIContainer) {
         return scopes.get(value, owners);
       }
       if (token === ConfigService || token === ConfigService.key) {
-        const owner = moduleOwner(owners);
-        return config.forModule(
-          owner ? (definition.configuration?.get(owner) ?? []) : undefined,
-          owner ? definition.globals?.has(owner) : false,
-        );
+        return configurationFor(state, owners);
       }
       if (token === ModuleContext || token === ModuleContext.key) {
-        return modules.forModule(moduleOwner(owners));
+        return state.modules.forModule(moduleOwner(owners));
       }
       return value;
     },
     contextFor(owners?: ReadonlySet<ModuleClass>) {
-      const owner = moduleOwner(owners, definition.graph.root);
-      return Context.merge(
-        layerContext(nativeBindings(bindings, layerTokens), definition.graph, owners),
-        Context.merge(
-          Context.add(
-            config
-              .forModule(
-                owner ? (definition.configuration?.get(owner) ?? []) : undefined,
-                owner ? definition.globals?.has(owner) : false,
-              )
-              .context(),
-            ApplicationConfig,
-            config.snapshot,
-          ),
-          Context.merge(modules.forModule(owner).context(), logging.context()),
-        ),
-      );
+      return contextForOwners(state, owners);
     },
-    attach(context: Context.Context<never>, overrides: Context.Context<never>) {
-      const state: RuntimeState = {
-        context,
-        views: runtimeViews(),
-        graph: definition.graph,
-        scope,
-        memo,
-        keys,
-        providers,
-        bindings,
-        committed,
-        layerTokens,
-        pending: new Map(),
-        config,
-        logging,
-        modules,
-        readonlyTokens: definition.readonlyTokens,
-        overrides,
-        configOptions: definition.configuration,
-        globals: definition.globals,
-        closed: false,
-        nextKey: keys.size,
-      };
+    projectContext(owners: ReadonlySet<ModuleClass> | undefined, context: Context.Context<never>) {
+      return projectContext(state, owners, context);
+    },
+    getFor<T>(owner: ModuleClass, token: Token<T>): T {
+      return services.getFor(owner, token);
+    },
+    services,
+    setConfiguration(
+      graph: ModuleGraph,
+      configuration: ReadonlyMap<ModuleClass, readonly unknown[]>,
+    ) {
+      state.graph = graph;
+      state.modules = new ModuleContext(graph, graph.root);
+      state.configOptions = configuration;
+      state.configPending = false;
+      state.phase = "declaring";
+      state.views.invalidate();
+    },
+    committing(graph: ModuleGraph) {
+      if (state.phase !== "declaring") {
+        throw new Error("Module runtime declarations are not open");
+      }
+      state.phase = "committing";
+      state.graph = graph;
+      state.modules = new ModuleContext(graph, graph.root);
+      state.views.invalidate();
+    },
+    attach(context: Context.Context<never>) {
+      state.context = context;
+      state.phase = "open";
+      state.nextKey = keys.size;
+      state.views.invalidate();
       attachContainers(state, scopes);
-      return runtimeServices(state, scopes);
+      return services;
     },
   };
 }

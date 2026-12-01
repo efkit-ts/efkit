@@ -5,7 +5,7 @@ export class ModuleContext {
   static readonly key = Context.Service<ModuleContext, ModuleContext>("effex/ModuleContext");
 
   constructor(
-    private readonly graph: ModuleGraph,
+    readonly graph: ModuleGraph,
     readonly module: ModuleClass | undefined,
   ) {
     Object.freeze(this);

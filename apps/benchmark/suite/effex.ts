@@ -6,7 +6,7 @@ import type { GrpcEventContext } from "@effex/rpc-grpc";
 import { createModuleApplication } from "@effex/app";
 import { Module, UseLayer } from "@effex/core";
 import { CurrentLifecycleContext } from "@effex/core/runtime";
-import { EventBus, MessageLifecycle, Middleware, OnStage, UseMiddleware } from "@effex/events";
+import { EventBus, MessageLifecycle, Middleware, OnStage, UseEvents } from "@effex/events";
 import { Post, HttpRequestLifecycle as RouteLifecycle, UseHttp } from "@effex/http";
 import { layer as uws } from "@effex/http-uws";
 import { UseMessaging } from "@effex/messaging";
@@ -287,7 +287,7 @@ export async function startEffex(
         break;
     }
   }
-  UseMiddleware(...middleware(cell, work))(Root);
+  UseEvents({ middleware: middleware(cell, work) })(Root);
   for (const { token, value } of work.providers) {
     UseLayer(token, value)(Root);
   }

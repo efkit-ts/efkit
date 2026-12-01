@@ -3,6 +3,7 @@ import type { EventBus } from "@effex/events";
 import type { HttpServerResponse } from "effect/http";
 import { Context, Effect } from "effect";
 import { HttpRouter, HttpServerRequest } from "effect/http";
+import type { HttpMount } from "../features/create-mount.js";
 import type { preparePayload } from "../payload/payload-plan.js";
 import type { HttpEventContext } from "../types/context.js";
 import type { RegisteredHttpRoute } from "../types/http.js";
@@ -22,24 +23,15 @@ type Request = HttpServerRequest.HttpServerRequest;
  */
 export function registerHandlers(
   router: HttpRouter.HttpRouter,
-  bus: EventBus,
+  { bus, errors }: HttpMount,
   routes: readonly RegisteredHttpRoute[],
-  errors: RequestErrors | undefined,
   payloads: ReadonlyMap<Class, ReturnType<typeof preparePayload>>,
-): Effect.Effect<readonly HttpNativeRoute[]> {
-  return Effect.flatMap(
-    Effect.forEach(routes, (route) => prepareRoute(bus, route, errors, payloads)),
-    (prepared) =>
-      Effect.map(
-        router.addAll(prepared.map((entry) => entry.routerRoute)) as Effect.Effect<void>,
-        () => prepared.flatMap((entry) => (entry.native === undefined ? [] : [entry.native])),
-      ),
-  );
-}
-
-interface PreparedRoute {
-  readonly routerRoute: ReturnType<typeof HttpRouter.route>;
-  readonly native: HttpNativeRoute | undefined;
+) {
+  return Effect.gen(function* () {
+    const prepared = routes.map((route) => prepareRoute(bus, route, errors, payloads));
+    yield* router.addAll(prepared.map((entry) => entry.routerRoute)) as Effect.Effect<void>;
+    return prepared.flatMap(({ native }) => (native ? [native] : []));
+  });
 }
 
 function prepareRoute(
@@ -47,51 +39,46 @@ function prepareRoute(
   route: RegisteredHttpRoute,
   errors: RequestErrors | undefined,
   payloads: ReadonlyMap<Class, ReturnType<typeof preparePayload>>,
-): Effect.Effect<PreparedRoute> {
-  return Effect.sync(() => {
-    const dispatch = bus.prepareContextDispatch<HttpEventContext>(
-      route.event,
-      { source: "http", module: route.owner },
-      "owned",
-    );
-    const payload = payloads.get(route.handler);
-    const createContext = (request: Request) => (store: LifecycleStore) =>
-      ({
-        input: request,
-        request,
-        store,
-        result: undefined,
-        ...(payload === undefined ? {} : { [httpPayloadPlan]: payload }),
-      }) as HttpEventContext;
-    const run = (request: Request): Effect.Effect<HttpServerResponse.HttpServerResponse, unknown> =>
-      Effect.flatMap(dispatch(createContext(request)), requireResponse);
-    const routerRoute = HttpRouter.route(route.method, route.path, (request) => {
-      errors?.match(request, route.owner);
-      return run(request);
-    });
-    if (!nativeRoutes.methods.has(route.method) || !nativeRoutePath(route.path)) {
-      return { routerRoute, native: undefined };
-    }
-    const native: HttpNativeRoute = {
-      method: route.method,
-      path: route.path,
-      paramNames: [...route.path.matchAll(/:(\w+)/g)].map((found) => found[1]!),
-      run: (request, params, searchParams) => {
-        errors?.match(request, route.owner);
-        return Effect.provide(
-          run(request),
-          Context.merge(
-            Context.make(HttpRouter.RouteContext, { params, route: routerRoute }),
-            Context.make(HttpServerRequest.ParsedSearchParams, searchParams),
-          ),
-        );
-      },
-    };
-    return { routerRoute, native };
+) {
+  const dispatch = bus.prepareContextDispatch<HttpEventContext>(
+    route.event,
+    { source: "http", module: route.owner },
+    "owned",
+  );
+  const payload = payloads.get(route.handler);
+  const createContext = (request: Request) => (store: LifecycleStore) =>
+    ({
+      input: request,
+      request,
+      store,
+      result: undefined,
+      ...(payload === undefined ? {} : { [httpPayloadPlan]: payload }),
+    }) as HttpEventContext;
+  const run = (request: Request): Effect.Effect<HttpServerResponse.HttpServerResponse, unknown> =>
+    Effect.flatMap(dispatch(createContext(request)), requireResponse);
+  const routerRoute = HttpRouter.route(route.method, route.path, (request) => {
+    errors?.match(request, route.owner);
+    return run(request);
   });
-}
-
-/** Native adapters take concrete paths with `:param` segments; wildcards stay on the router. */
-function nativeRoutePath(path: string): boolean {
-  return path.startsWith("/") && !path.includes("*");
+  // Native adapters take concrete paths with `:param` segments; wildcards stay on the router.
+  const concrete = route.path.startsWith("/") && !route.path.includes("*");
+  const native: HttpNativeRoute | undefined =
+    nativeRoutes.methods.has(route.method) && concrete
+      ? {
+          method: route.method,
+          path: route.path,
+          paramNames: [...route.path.matchAll(/:(\w+)/g)].map((found) => found[1]!),
+          run: (request, params, searchParams) => {
+            errors?.match(request, route.owner);
+            return Effect.provide(
+              run(request),
+              Context.merge(
+                Context.make(HttpRouter.RouteContext, { params, route: routerRoute }),
+                Context.make(HttpServerRequest.ParsedSearchParams, searchParams),
+              ),
+            );
+          },
+        }
+      : undefined;
+  return { routerRoute, native };
 }

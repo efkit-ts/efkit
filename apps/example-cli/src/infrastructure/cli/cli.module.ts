@@ -1,10 +1,10 @@
 import type {
   ApplicationHookContext,
-  ModuleContribution,
+  ModuleConfig,
   ModuleLifecycle,
   ServiceClass,
 } from "@effex/core/contracts";
-import { createToken, Module } from "@effex/core";
+import { createToken, invoke, Module } from "@effex/core";
 import { Effect } from "effect";
 import type { Command } from "../../contracts/abstracts/command.abstract.js";
 
@@ -12,24 +12,36 @@ interface CliOptions {
   readonly commands: readonly ServiceClass<Command>[];
 }
 
-const CommandCount = createToken<number>("cli/command-count");
+const Commands = createToken<readonly Command[]>("cli/commands");
 
 @Module()
-export class CliModule implements ModuleLifecycle {
-  static configure(options: readonly CliOptions[]): ModuleContribution {
-    const commands = options.flatMap((option) => option.commands);
-    return {
-      provide: [{ token: CommandCount, useValue: commands.length }],
-      executions: commands.map((command) => ({
-        inject: [command],
-        execute: (handler: Command) => handler.execute(),
-      })),
-    };
+export class CliModule implements ModuleLifecycle<CliOptions> {
+  static configure(factory: () => CliOptions) {
+    return { module: CliModule, factory };
   }
 
-  onStartupInit(context: ApplicationHookContext) {
+  onStartupInit(config: ModuleConfig<CliOptions>, context: ApplicationHookContext) {
+    const commands = config.registrations.flatMap(({ options }) => options?.commands ?? []);
+    context.useLayer({
+      token: Commands,
+      inject: commands,
+      useFactory: (...handlers: Command[]) => handlers,
+    });
+  }
+
+  onStartupStart(_config: ModuleConfig<CliOptions>, context: ApplicationHookContext) {
     return Effect.logDebug("CLI commands registered").pipe(
-      Effect.annotateLogs({ commands: context.get(CommandCount) }),
+      Effect.annotateLogs({ commands: context.get(Commands).length }),
+    );
+  }
+
+  onApplicationExecute(_config: ModuleConfig<CliOptions>, context: ApplicationHookContext) {
+    return Effect.forEach(
+      context.get(Commands),
+      (handler) => invoke((): unknown => handler.execute()),
+      {
+        discard: true,
+      },
     );
   }
 }

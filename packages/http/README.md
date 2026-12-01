@@ -44,14 +44,13 @@ import { EventModule } from "@effex/events";
 import { HttpModule, HttpRouteLifecycle } from "@effex/http";
 
 @UseModule(
-  EventModule,
-  {
+  EventModule.configure(() => ({
     handlers: [GetUserHandler],
     lifecycle: HttpRouteLifecycle,
-  },
+  })),
   { shared: true },
 )
-@UseModule(HttpModule, { server: { url: "/api" } })
+@UseModule(HttpModule.configure(() => ({ server: { url: "/api" } })))
 class UsersModule {}
 ```
 
@@ -144,15 +143,17 @@ application root to protect decorated HTTP routes. Pass the signing secret
 from application configuration, not from source code.
 
 ```ts
-@UseMiddleware(
-  HttpCsrfMiddleware,
-  { secret: csrfSecret },
-  {
-    id: HttpMiddlewareId.csrf,
-    scope: "global",
-  },
-)
 @Module()
+@UseEvents({
+  middleware: [
+    {
+      middleware: HttpCsrfMiddleware,
+      parameters: { secret: csrfSecret },
+      id: HttpMiddlewareId.csrf,
+      scope: "global",
+    },
+  ],
+})
 class AppModule {}
 ```
 
@@ -608,7 +609,7 @@ is not an opportunity to write another response.
 Existing router registration remains supported:
 
 ```ts
-@UseModule(HttpModule, { routes: MyRoutes })
+@UseModule(HttpModule.configure(() => ({ routes: MyRoutes })))
 ```
 
 `MyRoutes` must be a registered service visible to `HttpModule` (for example,

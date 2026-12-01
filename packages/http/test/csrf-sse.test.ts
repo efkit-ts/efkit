@@ -1,8 +1,8 @@
 import type { ModuleClass } from "@effex/core/contracts";
 import { it as effectTest } from "@effect/vitest";
 import { createApplication } from "@effex/app";
-import { Module } from "@effex/core";
-import { Middleware, OnStage, UseMiddleware } from "@effex/events";
+import { Module, UseModule } from "@effex/core";
+import { EventModule, Middleware, OnStage, UseMiddleware } from "@effex/events";
 import { Deferred, Effect, Fiber, Scope, Stream } from "effect";
 import {
   HttpServer,
@@ -82,10 +82,21 @@ describe("HTTP CSRF", () => {
       }
     }
     @Module()
-    @UseMiddleware(
-      HttpCsrfMiddleware,
-      { cookieName: "__Host-form", headerName: "X-Form-Token", secret: "test-signing-key" },
-      { id: HttpMiddlewareId.csrf, scope: "global" },
+    @UseModule(
+      EventModule.configure(() => ({
+        middleware: [
+          {
+            middleware: HttpCsrfMiddleware,
+            parameters: {
+              cookieName: "__Host-form",
+              headerName: "X-Form-Token",
+              secret: "test-signing-key",
+            },
+            id: HttpMiddlewareId.csrf,
+            scope: "global",
+          },
+        ],
+      })),
     )
     @UseHttp({ handlers: [Form, Submit] })
     class Root {}
@@ -154,7 +165,13 @@ describe("HTTP CSRF", () => {
       }
     }
     @Module()
-    @UseMiddleware(HttpCsrfMiddleware, undefined, { id: HttpMiddlewareId.csrf, scope: "global" })
+    @UseModule(
+      EventModule.configure(() => ({
+        middleware: [
+          { middleware: HttpCsrfMiddleware, id: HttpMiddlewareId.csrf, scope: "global" },
+        ],
+      })),
+    )
     @UseHttp({ handlers: [Submit] })
     class Root {}
 

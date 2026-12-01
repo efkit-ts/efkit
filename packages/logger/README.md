@@ -18,9 +18,9 @@ const customLogger = Logger.make(({ logLevel, message }) => {
 class AppModule {}
 ```
 
-UseLogger is only `UseModule(LoggerModule, options)` composition. It accepts a
+UseLogger composes `UseModule(LoggerModule.configure(() => options))`. It accepts a
 direct Effect Logger, an Effect producing a logger, or a logger Layer. The
-explicit module form is `@UseModule(LoggerModule, { logger: customLogger })`.
+explicit module form is `@UseModule(LoggerModule.configure(() => ({ logger: customLogger })))`.
 For native Effect hosts, `LoggerModule.layer({ logger })` or `{ layer }` provides
 the same mechanism.
 

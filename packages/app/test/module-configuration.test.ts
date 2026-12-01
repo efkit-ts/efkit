@@ -1,21 +1,256 @@
-import type { ApplicationContext } from "@effex/core";
+import type {
+  ApplicationContext,
+  ApplicationHookContext,
+  ModuleConfig,
+  ModuleContext,
+} from "@effex/core";
 import {
   ApplicationConfig,
   ConfigService,
   DIContainer,
   LoggingService,
-  MetadataRegistry,
   Module,
-  ModuleContext,
+  ModuleInfo,
   UseModule,
   UseLayer,
+  createToken,
 } from "@effex/core";
 import { LifecycleRunner } from "@effex/core/contracts";
+import { defineInjection, metadata } from "@effex/core/extension";
 import { Effect, Logger, References } from "effect";
 import { describe, expect, it } from "vitest";
+import { bootstrap } from "../src/host.js";
 import { createApplication } from "../src/index.js";
 
 describe("module registration and fixed app services", () => {
+  it("uses the caller logger for configuration and init before a custom logger is installed", async () => {
+    const messages: unknown[] = [];
+    @Module()
+    class Target {
+      static configure() {
+        return {
+          module: Target,
+          inject: [LoggingService],
+          factory: (logging: LoggingService) => {
+            logging.info("config");
+            return {};
+          },
+        };
+      }
+      onStartupInit(_config: unknown, context: ApplicationHookContext) {
+        context.get(LoggingService).info("init");
+      }
+    }
+    @Module()
+    @UseModule(Target.configure())
+    class Root {}
+    await Effect.runPromise(
+      createApplication(Root).pipe(
+        Effect.provide(Logger.layer([Logger.make(({ message }) => messages.push(message))])),
+      ),
+    );
+    expect(messages).toEqual([["config"], ["init"], ["Application initialized"]]);
+  });
+
+  it("releases bootstrap resources after a failed commit without starting modules", async () => {
+    const Early = createToken<string>("app-early");
+    const Late = createToken<string>("app-late");
+    const Missing = createToken<string>("app-missing");
+    const calls: string[] = [];
+    @Module()
+    class Target {
+      static configure() {
+        return {
+          module: Target,
+          inject: [Early],
+          factory: (value: string) => ({ value }),
+        };
+      }
+    }
+    @Module()
+    @UseLayer({
+      token: Early,
+      useEffect: () =>
+        Effect.acquireRelease(
+          Effect.sync(() => {
+            calls.push("acquire");
+            return "ready";
+          }),
+          () =>
+            Effect.sync(() => {
+              calls.push("release");
+            }),
+        ),
+    })
+    @UseModule(Target.configure())
+    class Root {
+      onStartupInit(_config: unknown, context: ApplicationHookContext) {
+        calls.push("init");
+        context.useLayer({ token: Late, inject: [Missing], useFactory: (value: string) => value });
+      }
+      onStartupStart() {
+        calls.push("start");
+      }
+    }
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow("Missing provider");
+    expect(calls).toEqual(["acquire", "init", "release"]);
+  });
+
+  it("evaluates a reused descriptor once per registration in each application", async () => {
+    let evaluations = 0;
+    let starts = 0;
+    @Module()
+    class Target {
+      static configure(factory: () => { value: number }) {
+        return { module: Target, factory };
+      }
+      onStartupStart(config: ModuleConfig<{ value: number }>) {
+        starts++;
+        expect(config.registrations.map(({ options }) => options?.value)).toHaveLength(3);
+      }
+    }
+    const descriptor = Target.configure(() => ({ value: ++evaluations }));
+    @Module()
+    @UseModule(descriptor)
+    @UseModule(descriptor)
+    class First {}
+    @Module()
+    @UseModule(descriptor)
+    class Second {}
+    @Module()
+    @UseModule(First)
+    @UseModule(Second)
+    class Root {}
+    await Effect.runPromise(createApplication(Root));
+    await Effect.runPromise(createApplication(Root));
+    expect(evaluations).toBe(6);
+    expect(starts).toBe(2);
+  });
+
+  it("rejects cyclic bootstrap provider dependencies before the configuration factory", async () => {
+    const A = createToken<string>("config-cycle-a");
+    const B = createToken<string>("config-cycle-b");
+    let calls = 0;
+    @Module()
+    class Target {
+      static configure() {
+        return {
+          module: Target,
+          inject: [A],
+          factory: (_value: string) => {
+            calls++;
+            return {};
+          },
+        };
+      }
+    }
+    @Module()
+    @UseLayer({ token: A, inject: [B], useFactory: (value: string) => value })
+    @UseLayer({ token: B, inject: [A], useFactory: (value: string) => value })
+    @UseModule(Target.configure())
+    class Root {}
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
+      /Provider cycle:.*config-cycle-a.*config-cycle-b.*config-cycle-a/,
+    );
+    expect(calls).toBe(0);
+  });
+
+  it("rejects declarations after init, including through a captured context", async () => {
+    const Value = createToken<string>("late-declaration");
+    let captured: ApplicationHookContext | undefined;
+    @Module()
+    class Root {
+      onStartupInit(_config: unknown, context: ApplicationHookContext) {
+        captured = context;
+      }
+      onStartupStart(_config: unknown, context: ApplicationHookContext) {
+        expect(() => context.useLayer(Value, "late")).toThrow(/active init hook/);
+        expect(() => captured?.useLayer(Value, "late")).toThrow(/active init hook/);
+      }
+    }
+    await Effect.runPromise(createApplication(Root));
+  });
+
+  it("resolves each import but runs module hooks and singleton acquisition once", async () => {
+    const Cache = createToken<{ warm: boolean }>("reports-cache");
+    @defineInjection(() => [Cache])
+    class Handler {
+      constructor(readonly cache: { warm: boolean }) {}
+    }
+    const calls: string[] = [];
+    let constructed = 0;
+    let warmups = 0;
+    let registrations: readonly unknown[] = [];
+    @Module()
+    class Reports {
+      constructor() {
+        constructed++;
+      }
+      static configure(factory: () => { warmCache: boolean }) {
+        return { module: Reports, factory };
+      }
+      onStartupInit(config: ModuleConfig<{ warmCache: boolean }>, context: ApplicationHookContext) {
+        calls.push("init");
+        registrations = config.registrations.map(({ owner }) => owner);
+        const warm = config.registrations.some(({ options }) => options?.warmCache);
+        if (warm) {
+          warmups++;
+        }
+        context.useLayer({
+          token: Cache,
+          useFactory: () => {
+            calls.push("acquire");
+            return { warm };
+          },
+          dispose: () => {
+            calls.push("dispose");
+          },
+        });
+        context.useLayer(Handler);
+      }
+      onStartupStart() {
+        calls.push("start");
+      }
+      onStartupReady() {
+        calls.push("ready");
+      }
+      onShutdownStop() {
+        calls.push("stop");
+      }
+    }
+    const descriptor = Reports.configure(() => {
+      calls.push("config");
+      return { warmCache: true };
+    });
+    @Module()
+    @UseModule(Reports)
+    @UseModule(descriptor)
+    class First {}
+    @Module()
+    @UseModule(descriptor)
+    class Second {}
+    @Module()
+    class Bare {
+      onStartupStart() {
+        calls.push("bare");
+      }
+    }
+    @Module()
+    @UseModule(First)
+    @UseModule(Second)
+    @UseModule(Bare)
+    class Root {}
+    const app = await bootstrap(Root);
+    expect(constructed).toBe(1);
+    expect(warmups).toBe(1);
+    expect(registrations).toEqual([First, First, Second]);
+    expect(app.get(Handler).cache.warm).toBe(true);
+    expect(calls.filter((call) => call === "config")).toHaveLength(2);
+    expect(calls).toEqual(["config", "config", "init", "acquire", "start", "bare", "ready"]);
+    await app.shutdown();
+    expect(calls.slice(-2)).toEqual(["stop", "dispose"]);
+  });
+
   it("requires explicit module identity for roots and imports", async () => {
     class Unmarked {}
     @Module()
@@ -28,12 +263,12 @@ describe("module registration and fixed app services", () => {
     let initialized = 0;
     @Module()
     class Reusable {
-      static configure(_options: readonly { label: string }[]) {
-        return {};
+      static configure(factory: () => { label: string }) {
+        return { module: Reusable, factory };
       }
-      init(context: ApplicationContext) {
+      onStartupStart(_config: unknown, context: ApplicationContext) {
         initialized++;
-        const module = context.get(ModuleContext);
+        const module = context.get(ModuleInfo);
         expect(module.module).toBe(Reusable);
         expect(module.getRegistrations()).toHaveLength(3);
         expect(
@@ -44,11 +279,11 @@ describe("module registration and fixed app services", () => {
       }
     }
     @Module()
-    @UseModule(Reusable, { label: "one" })
-    @UseModule(Reusable, { label: "two" })
+    @UseModule(Reusable.configure(() => ({ label: "one" })))
+    @UseModule(Reusable.configure(() => ({ label: "two" })))
     class First {}
     @Module()
-    @UseModule(Reusable, { label: "three" })
+    @UseModule(Reusable.configure(() => ({ label: "three" })))
     class Second {}
     @Module()
     @UseModule(First)
@@ -61,8 +296,8 @@ describe("module registration and fixed app services", () => {
   it("lets a module explicitly reject duplicate registrations in an importing scope", async () => {
     @Module()
     class Single {
-      init(context: ApplicationContext) {
-        for (const uses of context.get(ModuleContext).getRegistrationScopes().values()) {
+      onStartupStart(_config: unknown, context: ApplicationContext) {
+        for (const uses of context.get(ModuleInfo).getRegistrationScopes().values()) {
           if (uses.length > 1) {
             throw new Error("Single is registered more than once in an importing scope");
           }
@@ -79,8 +314,8 @@ describe("module registration and fixed app services", () => {
   it("lets a module independently reject repeated registration across different importers", async () => {
     @Module()
     class ApplicationSingleton {
-      init(context: ApplicationContext) {
-        const module = context.get(ModuleContext);
+      onStartupStart(_config: unknown, context: ApplicationContext) {
+        const module = context.get(ModuleInfo);
         for (const uses of module.getRegistrationScopes().values()) {
           expect(uses).toHaveLength(1);
         }
@@ -108,15 +343,15 @@ describe("module registration and fixed app services", () => {
     const seen: unknown[] = [];
     @Module({ visibility: "global" })
     class Global {
-      static configure(_options: readonly { own: string }[]) {
-        return {};
+      static configure(factory: () => { own: string }) {
+        return { module: Global, factory };
       }
-      init(context: ApplicationContext) {
+      onStartupStart(_config: unknown, context: ApplicationContext) {
         seen.push(context.get(ConfigService).module, context.get(ApplicationConfig));
       }
     }
     @Module()
-    @UseModule(Global, { own: "not-an-app-setting" })
+    @UseModule(Global.configure(() => ({ own: "not-an-app-setting" })))
     class Root {}
     await Effect.runPromise(createApplication(Root, { config: { caller: true } }));
     expect(seen).toEqual([[{ caller: true }], { caller: true }]);
@@ -129,8 +364,7 @@ describe("module registration and fixed app services", () => {
     LoggingService,
     LoggingService.key,
     LifecycleRunner,
-    MetadataRegistry,
-    ModuleContext,
+    ModuleInfo,
     References.CurrentLoggers,
   ])("rejects static and dynamic replacement of fixed app service %s", async (token) => {
     @Module()
@@ -139,7 +373,7 @@ describe("module registration and fixed app services", () => {
     await expect(Effect.runPromise(createApplication(StaticRoot))).rejects.toThrow("read-only");
     @Module()
     class DynamicRoot {
-      init(context: ApplicationContext) {
+      onStartupStart(_config: unknown, context: ApplicationContext) {
         return context.get(DIContainer).register({ token, useValue: undefined, replace: true });
       }
     }
@@ -151,7 +385,7 @@ describe("module registration and fixed app services", () => {
       second: unknown[] = [];
     @Module()
     class Root {
-      init(context: ApplicationContext) {
+      onStartupStart(_config: unknown, context: ApplicationContext) {
         const logging = context.get(LoggingService);
         logging.swapProvider(Logger.make(({ message }) => first.push(message)));
         logging.info("first");
@@ -164,5 +398,78 @@ describe("module registration and fixed app services", () => {
     await Effect.runPromise(createApplication(Root, { config: { name: "caller" } }));
     expect(first).toEqual([["first"]]);
     expect(second).toEqual([["second"], ["Application initialized"]]);
+  });
+
+  it("gives init hooks the declarations as they were when the application was created", async () => {
+    const Before = createToken<string>("before");
+    const After = createToken<string>("after");
+    const target = {};
+    const seen: (string | undefined)[] = [];
+    @Module()
+    class Probe {
+      onStartupInit(_module: unknown, app: ApplicationHookContext) {
+        seen.push(app.metadata.get(Before, target), app.metadata.get(After, target));
+      }
+    }
+    @Module()
+    @UseModule(Probe)
+    class Root {}
+    metadata.set(Before, target, "before");
+    const application = createApplication(Root);
+    metadata.set(After, target, "after");
+    await Effect.runPromise(application);
+    expect(seen).toEqual(["before", undefined]);
+  });
+
+  it("gives hooks a module context with its own uses, scoped lookup and annotated logger", async () => {
+    const records: { message: unknown; annotations: Record<string, unknown> }[] = [];
+    const Own = createToken<string>("own");
+    const Importer = createToken<string>("importer");
+    const seen: { owner: string; value: number | undefined }[] = [];
+    @Module()
+    @UseLayer({ token: Own, useValue: "probe" })
+    class Probe {
+      onStartupStart(module: ModuleContext<{ value: number }>, app: ApplicationHookContext) {
+        app.get(LoggingService).swapProvider(
+          Logger.make(({ message, fiber }) =>
+            records.push({
+              message,
+              annotations: Object.fromEntries(
+                Object.entries(fiber.getRef(References.CurrentLogAnnotations)),
+              ),
+            }),
+          ),
+        );
+        seen.push(
+          ...module.uses.map(({ owner, options }) => ({
+            owner: owner.name,
+            value: options?.value,
+          })),
+        );
+        expect(module.get(Own)).toBe("probe");
+        expect(() => module.get(Importer)).toThrow("Probe cannot access provider");
+        module.logger.child({ step: "start" }).info("probe started");
+      }
+    }
+    @Module()
+    @UseLayer({ token: Importer, useValue: "first" })
+    @UseModule({ module: Probe, factory: () => ({ value: 1 }) })
+    class First {}
+    @Module()
+    @UseModule({ module: Probe, factory: () => ({ value: 2 }) })
+    class Second {}
+    @Module()
+    @UseModule(First)
+    @UseModule(Second)
+    class Root {}
+    await Effect.runPromise(createApplication(Root));
+    expect(seen).toEqual([
+      { owner: "First", value: 1 },
+      { owner: "Second", value: 2 },
+    ]);
+    expect(records).toContainEqual({
+      message: ["probe started"],
+      annotations: expect.objectContaining({ module: "Probe", step: "start" }),
+    });
   });
 });

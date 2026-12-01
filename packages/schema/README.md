@@ -109,3 +109,7 @@ const routes = HttpModule.getRoutes(graph);
 
 HTTP request bindings are owned by [`@effex/http`](../http/README.md), not by the
 schema package. The models and their annotations remain transport-independent.
+
+`getAsyncAPI` inspects messaging declarations without acquiring providers.
+Configuration factories used during inspection must be dependency-free; capture
+explicit values in a zero-dependency factory if needed.

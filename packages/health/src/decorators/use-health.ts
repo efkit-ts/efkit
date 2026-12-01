@@ -46,7 +46,7 @@ export function UseHealth(options: HealthModuleOptions = {}) {
   Get(readyPath as HttpRouter.PathInput)(Ready);
 
   @Module()
-  @UseModule(HealthModule, { path, livePath, readyPath, probes: initialProbes })
+  @UseModule(HealthModule.configure(() => ({ path, livePath, readyPath, probes: initialProbes })))
   @UseLayer({
     token: Ready,
     inject: [HealthProbes],

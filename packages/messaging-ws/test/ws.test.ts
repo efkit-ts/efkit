@@ -185,9 +185,64 @@ function closed(socket: WebSocket): Promise<CloseEvent> {
 }
 
 describe("@effex/messaging-ws", () => {
-  it("identifies the automatically attached envelope middleware", () => {
-    expect(EventModule.getMiddleware(App)).toContainEqual(
-      expect.objectContaining({ id: WsMiddlewareId.envelope }),
+  it("lets module middleware replace the automatically attached envelope middleware", async () => {
+    @Middleware()
+    class ReplacementEnvelope {
+      @OnStage(MessageLifecycle, "validate")
+      validate(context: WsEventContext) {
+        Object.assign(context, { input: "replaced", message: "replaced" });
+      }
+    }
+    @Module()
+    @UseWS({
+      server: { url: "/replaced" },
+      handlers: [RawText],
+      codec: JsonCodec,
+      envelope: Schema.Struct({ eventName: Schema.String }),
+    })
+    @UseHttp({ handlers: [Health] })
+    @UseModule(
+      EventModule.configure(() => ({
+        middleware: [
+          {
+            middleware: ReplacementEnvelope,
+            id: WsMiddlewareId.envelope,
+            replace: true,
+            scope: "global",
+          },
+        ],
+      })),
+    )
+    class Replaced {}
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const services = yield* Layer.build(UwsHttpServer.layer({ port: 0 }));
+          const server = Context.get(services, HttpServer.HttpServer);
+          const url = HttpServer.formatAddress(server.address);
+          yield* createApplication(Replaced).pipe(
+            Effect.provideService(HttpServer.HttpServer, server),
+            Effect.forkScoped,
+          );
+          yield* Effect.tryPromise(async () => {
+            let ready = false;
+            for (let attempt = 0; attempt < 100 && !ready; attempt++) {
+              ready = (await fetch(`${url}/health`)).status === 200;
+              if (!ready) {
+                await new Promise((resolve) => setTimeout(resolve, 10));
+              }
+            }
+            expect(ready).toBe(true);
+            const socket = await connect(`${url.replace("http:", "ws:")}/replaced`);
+            const response = receive(socket);
+            socket.send('{"eventName":"raw"}');
+            expect(JSON.parse((await response).data as string)).toBe("replaced");
+            const done = closed(socket);
+            socket.close(1000);
+            await done;
+          });
+        }),
+      ).pipe(Effect.provideService(References.MinimumLogLevel, "None")),
     );
   });
 
@@ -246,7 +301,9 @@ describe("@effex/messaging-ws", () => {
     }
     @Module()
     @UseModule(App)
-    @UseModule(EventModule, { defaultErrorHandler: RootFailure }, { shared: true })
+    @UseModule(EventModule.configure(() => ({ defaultErrorHandler: RootFailure })), {
+      shared: true,
+    })
     class Root {}
     pingContexts.length = 0;
     notices = 0;
