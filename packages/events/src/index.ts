@@ -8,6 +8,7 @@ export { eventRoutingKey } from "./events/event-routing-key.js";
 export { patternGroup } from "./events/pattern-group.js";
 export { parseEventPattern } from "./events/parse-event-pattern.js";
 export { OnError } from "./decorators/on-error.js";
+export { EventPriority } from "./events/event-priority.js";
 export { OnStage } from "./decorators/on-stage.js";
 export { UseEvents } from "./decorators/use-events.js";
 export { UseMiddleware } from "./decorators/use-middleware.js";

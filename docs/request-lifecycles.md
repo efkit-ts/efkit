@@ -276,8 +276,8 @@ class Authorization {
 ```
 
 Default priority is `0`. Larger priorities execute first; `prepend: true`
-inserts at the beginning among equal-priority registrations. Very low finite
-priorities can place final checks last. Stage order still comes exclusively
+inserts at the beginning among equal-priority registrations. `EventPriority.FIRST` and
+`EventPriority.LAST` (from `@effex/events`) are the extremes for first and final checks. Stage order still comes exclusively
 from `before`/`after`. Middleware class/method declaration and
 attachment-scope order remain the default when no ordering options are
 supplied. Use `scope: "global"` on `UseMiddleware` for request-wide policy

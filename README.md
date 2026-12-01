@@ -935,8 +935,9 @@ changing stage order. This is the only supported form: string-only registration
 is removed. Use literal arrays (`as const satisfies EventLifecycle`) so stage names
 are checked strictly. Bootstrap matches the lifecycle object by identity, not its
 shape or a stage-name string; reuse the same constant in `EventModule` registration.
-With default options the existing scope/declaration order is preserved. Use a
-very low finite priority for a final check. Commit, native writes and the final
+With default options the existing scope/declaration order is preserved. Use
+`EventPriority.LAST` (the lowest finite priority) for a final check and
+`EventPriority.FIRST` to run before everything else. Commit, native writes and the final
 wire-type guard remain protected boundaries, not bypassable by reordering hooks.
 
 A module registers error events separately from normal events. An error handler is an

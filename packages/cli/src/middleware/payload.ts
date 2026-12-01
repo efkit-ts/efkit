@@ -1,5 +1,5 @@
 import type { Schema } from "effect";
-import { Middleware, OnStage } from "@effex/events";
+import { EventPriority, Middleware, OnStage } from "@effex/events";
 import { Effect } from "effect";
 import { CliError } from "effect/cli";
 import type { CommandDispatchContext } from "../types/dispatch.js";
@@ -7,7 +7,7 @@ import { CommandLifecycle } from "../events/command-lifecycle.js";
 
 @Middleware()
 export class CliPayloadMiddleware {
-  @OnStage(CommandLifecycle, "validate", { priority: Number.MAX_VALUE, prepend: true })
+  @OnStage(CommandLifecycle, "validate", { priority: EventPriority.FIRST, prepend: true })
   validate(
     context: CommandDispatchContext,
     options: { readonly decode: (input: unknown) => Effect.Effect<unknown, Schema.SchemaError> },

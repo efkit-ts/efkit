@@ -1,6 +1,6 @@
 import type { Schema } from "effect";
 import { createToken } from "@effex/core/contracts";
-import { MessageLifecycle, Middleware, OnStage } from "@effex/events";
+import { EventPriority, MessageLifecycle, Middleware, OnStage } from "@effex/events";
 import { Effect } from "effect";
 import type { WsEventContext } from "../types/ws.js";
 
@@ -11,7 +11,7 @@ export class WsEnvelope {
       "ws:decode-envelope",
     );
 
-  @OnStage(MessageLifecycle, "validate", { priority: Number.MAX_VALUE })
+  @OnStage(MessageLifecycle, "validate", { priority: EventPriority.FIRST })
   validate(context: WsEventContext) {
     if (!context.store.has(WsEnvelope.decoder)) {
       return;

@@ -2,7 +2,15 @@ import { bootstrap } from "@effex/app/host";
 import { Module, UseModule } from "@effex/core";
 import { expect, it } from "vitest";
 import type { EventContext, EventLifecycle } from "../src/index.js";
-import { EventBus, EventModule, Middleware, On, OnStage, UseMiddleware } from "../src/index.js";
+import {
+  EventBus,
+  EventModule,
+  EventPriority,
+  Middleware,
+  On,
+  OnStage,
+  UseMiddleware,
+} from "../src/index.js";
 
 it("evaluates higher-priority events first, prepends within a priority, and preserves ambiguity checks", async () => {
   const seen: string[] = [];
@@ -84,7 +92,7 @@ it("orders hooks within a stage across scopes without changing the stage order o
     begin() {
       seen.push("validate:begin");
     }
-    @OnStage(Lifecycle, "response", { priority: -Number.MAX_VALUE })
+    @OnStage(Lifecycle, "response", { priority: EventPriority.LAST })
     last(context: EventContext) {
       expect(context.result).toBe("ok!");
       seen.push("response:last");
