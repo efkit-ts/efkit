@@ -186,7 +186,12 @@ Risk: scaffolding can freeze unstable APIs into templates. Counter: keep templat
 
 ## What stays unproven
 
-- AsyncAPI to code. `@asyncapi/modelina` generates TypeScript models (message payload types) from an AsyncAPI document, so `type:generate --type asyncapi` could type a publisher's payloads. No generator produces a typed Kafka or WebSocket client that fits `UseClient`, so a messaging client stays a hand-written `messagingClient` over generated payload types. Prototype Modelina before adding the type.
+- AsyncAPI to code for the async clients (`client-kafka` and other `messagingClient` facades). Prototyped with `@asyncapi/modelina` and `@asyncapi/parser` on an AsyncAPI 3 document (outside the repo, not committed):
+  - It works. Each channel's message payload becomes a TypeScript interface, named from the payload `title`. Only messages reachable from an operation are generated, so the document needs a `send` operation per channel.
+  - Defaults to fix: JSON Schema `enum` becomes a TS `enum` (Modelina has an option for string unions), an open object gains `additionalProperties?: Map<string, any>` unless the schema sets `additionalProperties: false`, and unnamed payloads become `AnonymousSchema_N`.
+  - It costs the full AsyncAPI parser. `@effex/client-fetch` already turns JSON Schema into types in-repo (`schema-to-type.ts`, `generateApiPaths`). Reading the parsed channels, then reusing that converter, gives the same payload types without Modelina. Adopt Modelina only for formats the converter cannot read (Avro, XSD).
+  - Either way the payload types are not the typed client. The missing piece is a channel map: `Channels = { "orders.created": OrderCreated; ... }` and a `MessagingClient` whose `publish` is typed by it (`destination: D`, `payload: Channels[D]`), the messaging counterpart of `fetchApi<Paths>`. Today `MessagingClient<T>` has one payload type for every destination.
+  - Plan: add the `Channels`-typed facade to `@effex/messaging` first, then `type:generate --type asyncapi` writes `Channels` from an AsyncAPI document, with an untyped fallback when `Channels` is omitted, as `fetchApi` does.
 - Provider-swap ergonomics for GraphQL. It needs a prototype before its task starts.
 - Whether the queue and Temporal contracts share shape. Task 15 and Task 16 may merge or split.
 - Which driver instances can safely be shared between roles. Sharing a KafkaJS factory does not imply sharing a producer, consumer, or physical socket.
