@@ -8,10 +8,10 @@ import { Effect } from "effect";
 import { createServer } from "node:http";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import type { FetchApi } from "../src/index.js";
-import type { paths } from "./generated/orders.js";
+import type { Paths } from "./generated/orders.js";
 import { ApiError, StaticAuthMiddleware, fetchApi } from "../src/index.js";
 
-type Orders = FetchApi<paths>;
+type Orders = FetchApi<Paths>;
 
 interface Seen {
   readonly method: string;
@@ -88,7 +88,7 @@ function clientOf(baseUrl: string, middleware?: readonly MiddlewareEntry[]) {
   @Module()
   @UseClient({
     token: Api,
-    client: fetchApi<paths>({ baseUrl }),
+    client: fetchApi<Paths>({ baseUrl }),
     ...(middleware ? { middleware } : {}),
   })
   class Root {}
@@ -101,7 +101,7 @@ describe("typed OpenAPI client", () => {
     expectTypeOf<Orders["get"]>().toBeFunction();
     // Type-checked, never called.
     const calls = (api: Orders) => {
-      const order = api.get("/orders/{id}", { path: { id: "1" } });
+      const order = api.get("/orders/{id}", { id: "1" });
       expectTypeOf(order).toEqualTypeOf<
         Effect.Effect<
           Order,
@@ -109,31 +109,35 @@ describe("typed OpenAPI client", () => {
           | (ApiError & { readonly status: 404; readonly body: { title: string } })
         >
       >();
-      expectTypeOf(api.delete("/orders/{id}", { path: { id: "1" } })).toEqualTypeOf<
+      expectTypeOf(api.delete("/orders/{id}", { id: "1" })).toEqualTypeOf<
         Effect.Effect<undefined, HttpClientError.HttpClientError>
       >();
       return [
         api.get("/orders"),
-        api.get("/orders", {
-          query: { status: "open", tag: ["a", "b"] },
-          headers: { "x-request-id": "r" },
-        }),
-        api.post("/orders", { body: { item: "tea", quantity: 1 } }),
-        api.patch("/orders/{id}", { path: { id: "1" } }),
+        api.get(
+          "/orders",
+          { status: "open", tag: ["a", "b"] },
+          { headers: { "x-request-id": "r" } },
+        ),
+        api.post("/orders", undefined, { item: "tea", quantity: 1 }),
+        api.patch("/orders/{id}", { id: "1" }),
+        api.patch("/orders/{id}", { id: "1" }, { quantity: 2 }),
         // @ts-expect-error The path parameter is required.
         api.get("/orders/{id}"),
         // @ts-expect-error The path parameter has the spec's type.
-        api.get("/orders/{id}", { path: { id: 1 } }),
+        api.get("/orders/{id}", { id: 1 }),
         // @ts-expect-error A required body.
-        api.post("/orders"),
+        api.post("/orders", undefined),
         // @ts-expect-error The body must match the spec.
-        api.post("/orders", { body: { item: "tea" } }),
+        api.post("/orders", undefined, { item: "tea" }),
         // @ts-expect-error A query value outside the enum.
-        api.get("/orders", { query: { status: "lost" } }),
+        api.get("/orders", { status: "lost" }),
         // @ts-expect-error A path the spec does not declare.
         api.get("/nope"),
         // @ts-expect-error A method the path does not declare.
-        api.post("/orders/{id}", { path: { id: "1" } }),
+        api.post("/orders/{id}", { id: "1" }),
+        // @ts-expect-error A query parameter the spec does not declare.
+        api.get("/orders", { statu: "open" }),
       ];
     };
     expect(calls).toBeTypeOf("function");
@@ -145,20 +149,19 @@ describe("typed OpenAPI client", () => {
         Effect.gen(function* () {
           const server = yield* ordersServer();
           const api = yield* clientOf(server.url);
-          const order = yield* api.get("/orders/{id}", { path: { id: "a b/c" } });
+          const order = yield* api.get("/orders/{id}", { id: "a b/c" });
           expect(order).toEqual({ id: "a b/c", item: "tea", quantity: 1 });
-          yield* api.get("/orders", {
-            query: { status: "open", limit: 5, tag: ["x", "y"] },
-            headers: { "x-request-id": "r-1" },
-          });
-          const created = yield* api.post("/orders", { body: { item: "tea", quantity: 3 } });
+          yield* api.get(
+            "/orders",
+            { status: "open", limit: 5, tag: ["x", "y"] },
+            { headers: { "x-request-id": "r-1" } },
+          );
+          const created = yield* api.post("/orders", undefined, { item: "tea", quantity: 3 });
           expect(created).toEqual({ id: "7", item: "tea", quantity: 3 });
-          expect(
-            yield* api.patch("/orders/{id}", { path: { id: "1" }, body: { quantity: 9 } }),
-          ).toMatchObject({
+          expect(yield* api.patch("/orders/{id}", { id: "1" }, { quantity: 9 })).toMatchObject({
             quantity: 9,
           });
-          expect(yield* api.delete("/orders/{id}", { path: { id: "1" } })).toBeUndefined();
+          expect(yield* api.delete("/orders/{id}", { id: "1" })).toBeUndefined();
           const [, list, create] = server.seen;
           expect(server.seen[0]?.url).toBe("/orders/a%20b%2Fc");
           expect(list?.url).toBe("/orders?status=open&limit=5&tag=x&tag=y");
@@ -176,14 +179,14 @@ describe("typed OpenAPI client", () => {
         Effect.gen(function* () {
           const server = yield* ordersServer();
           const api = yield* clientOf(server.url);
-          const missing = yield* Effect.flip(api.get("/orders/{id}", { path: { id: "missing" } }));
+          const missing = yield* Effect.flip(api.get("/orders/{id}", { id: "missing" }));
           expect(missing).toBeInstanceOf(ApiError);
           if (missing instanceof ApiError) {
             expect(missing.status).toBe(404);
             expect(missing.body).toEqual({ title: "no such order" });
           }
           const invalid = yield* Effect.flip(
-            api.post("/orders", { body: { item: "tea", quantity: 0 } }),
+            api.post("/orders", undefined, { item: "tea", quantity: 0 }),
           );
           expect(invalid).toMatchObject({
             _tag: "ApiError",
@@ -206,7 +209,7 @@ describe("typed OpenAPI client", () => {
           yield* api.get("/orders");
           expect(server.seen[0]?.headers.authorization).toBe("Bearer t-1");
           const exit = yield* Effect.exit(
-            (api.get as (path: string) => Effect.Effect<unknown>)("/orders/{id}"),
+            (api.get as unknown as (path: string) => Effect.Effect<unknown>)("/orders/{id}"),
           );
           expect(exit._tag).toBe("Failure");
         }),

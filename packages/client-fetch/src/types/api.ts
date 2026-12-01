@@ -2,11 +2,41 @@ import type { Effect } from "effect";
 import type { HttpClient, HttpClientError } from "effect/http";
 import type { ApiError } from "../api/api-error.js";
 
-export type ApiMethod = "get" | "post" | "put" | "patch" | "delete" | "head";
+/** The HTTP methods the typed client supports. */
+export type ApiMethod = "get" | "post" | "put" | "patch" | "delete";
 
-/** The paths of an `openapi-typescript` `paths` interface that declare `Method`. */
+/**
+ * What a `Paths` interface declares for one operation, and the shape the client reads:
+ *
+ * ```ts
+ * interface Paths {
+ *   "/orders/{id}": {
+ *     get: {
+ *       request: { path: { id: string }; query?: { expand?: boolean } };
+ *       responses: { "200": Order; "404": Problem };
+ *     };
+ *     patch: { request: { path: { id: string }; body?: OrderPatch }; responses: { "200": Order } };
+ *   };
+ * }
+ * ```
+ *
+ * `request` holds `path`, `query`, `headers` and `body`, each present only when the operation has
+ * it; a key is optional when the call may leave it out. `responses` maps a status to its JSON body.
+ * `generateApiPaths` writes this from an OpenAPI document.
+ */
+export interface ApiOperation {
+  readonly request?: {
+    readonly path?: object;
+    readonly query?: object;
+    readonly headers?: object;
+    readonly body?: unknown;
+  };
+  readonly responses: object;
+}
+
+/** The paths of `Paths` that declare `Method`. */
 export type PathsWithMethod<Paths, Method extends ApiMethod> = {
-  [Path in keyof Paths]: Paths[Path] extends { [Name in Method]: object } ? Path : never;
+  [Path in keyof Paths]: Paths[Path] extends { [Name in Method]: ApiOperation } ? Path : never;
 }[keyof Paths] &
   string;
 
@@ -16,81 +46,133 @@ type OperationOf<Paths, Path extends keyof Paths, Method extends ApiMethod> = Pa
   ? Operation
   : never;
 
-type Section<Operation, Part extends "path" | "query" | "header"> = Operation extends {
-  parameters: infer Parameters;
+type IsNever<Value> = [Value] extends [never] ? true : false;
+
+type RequestOf<Operation> = Operation extends { request?: infer Request } ? Request : never;
+
+type Part<
+  Operation,
+  Key extends "path" | "query" | "headers" | "body",
+> = Key extends keyof RequestOf<Operation> ? NonNullable<RequestOf<Operation>[Key]> : never;
+
+/** The path and query parameters, flattened into one object. */
+type Params<Operation> =
+  IsNever<Part<Operation, "path">> extends true
+    ? Part<Operation, "query">
+    : IsNever<Part<Operation, "query">> extends true
+      ? Part<Operation, "path">
+      : Part<Operation, "path"> & Part<Operation, "query">;
+
+type AllOptional<Value> = Record<never, never> extends Value ? true : false;
+
+type NeedsParams<Operation> =
+  IsNever<Params<Operation>> extends true
+    ? false
+    : AllOptional<Params<Operation>> extends true
+      ? false
+      : true;
+
+type Headers<Operation> = Part<Operation, "headers">;
+
+type NeedsOptions<Operation> =
+  IsNever<Headers<Operation>> extends true
+    ? false
+    : AllOptional<Headers<Operation>> extends true
+      ? false
+      : true;
+
+type BodyRequired<Operation> = RequestOf<Operation> extends { body: unknown } ? true : false;
+
+type BodyOf<Operation> =
+  IsNever<Part<Operation, "body">> extends true ? undefined : Part<Operation, "body">;
+
+type ParamsArgument<Operation> =
+  IsNever<Params<Operation>> extends true
+    ? undefined
+    : Params<Operation> | (NeedsParams<Operation> extends true ? never : undefined);
+
+/** Per-call options: the headers the operation declares, or any headers when it declares none. */
+export interface ApiCallOptions<Headers = Readonly<Record<string, string>>> {
+  readonly headers?: Headers;
 }
-  ? Part extends keyof Parameters
-    ? NonNullable<Parameters[Part]>
-    : never
-  : never;
 
-type Slot<Name extends string, Value> = [Value] extends [never]
-  ? unknown
-  : Record<never, never> extends Value
-    ? { readonly [Key in Name]?: Value }
-    : { readonly [Key in Name]: Value };
+type OptionsOf<Operation> =
+  IsNever<Headers<Operation>> extends true ? ApiCallOptions : ApiCallOptions<Headers<Operation>>;
 
-type JsonBody<Operation> = Operation extends { requestBody?: infer Body }
-  ? [NonNullable<Body>] extends [never]
-    ? never
-    : NonNullable<Body> extends { content: { "application/json": infer Json } }
-      ? Json
-      : never
-  : never;
+type OptionsTail<Operation> =
+  NeedsOptions<Operation> extends true
+    ? [options: OptionsOf<Operation> & { readonly headers: Headers<Operation> }]
+    : [options?: OptionsOf<Operation>];
 
-type BodySlot<Operation> = [JsonBody<Operation>] extends [never]
-  ? unknown
-  : Operation extends { requestBody: unknown }
-    ? { readonly body: JsonBody<Operation> }
-    : { readonly body?: JsonBody<Operation> };
-
-/** What a call must or may pass, as the spec declares it: `path`, `query`, `headers` and a JSON `body`. */
-export type ApiRequestOptions<Operation> = Slot<"path", Section<Operation, "path">> &
-  Slot<"query", Section<Operation, "query">> &
-  Slot<"headers", Section<Operation, "header">> &
-  BodySlot<Operation>;
-
-type Arguments<Operation> =
-  Record<never, never> extends ApiRequestOptions<Operation>
-    ? [options?: ApiRequestOptions<Operation>]
-    : [options: ApiRequestOptions<Operation>];
-
-type Responses<Operation> = Operation extends { responses: infer Responses } ? Responses : never;
-
-type Content<Response> = Response extends { content: { "application/json": infer Json } }
-  ? Json
-  : undefined;
-
-type IsSuccess<Status> = `${Status & (string | number)}` extends `2${string}` ? true : false;
-
-/** The JSON body of the declared 2xx responses. */
-export type ApiSuccess<Operation> = {
-  [Status in keyof Responses<Operation>]: IsSuccess<Status> extends true
-    ? Content<Responses<Operation>[Status]>
-    : never;
-}[keyof Responses<Operation>];
-
-/** The declared non-2xx responses, each as an `ApiError` carrying its status and typed body. */
-export type ApiFailure<Operation> = {
-  [Status in keyof Responses<Operation>]: IsSuccess<Status> extends true
-    ? never
-    : ApiError & {
-        readonly status: Status extends number ? Status : number;
-        readonly body: Content<Responses<Operation>[Status]>;
-      };
-}[keyof Responses<Operation>];
+type ParamsAndOptions<Operation> =
+  NeedsParams<Operation> extends true
+    ? [params: ParamsArgument<Operation>, ...OptionsTail<Operation>]
+    : NeedsOptions<Operation> extends true
+      ? [params: ParamsArgument<Operation>, ...OptionsTail<Operation>]
+      : [params?: ParamsArgument<Operation>, options?: OptionsOf<Operation>];
 
 /**
- * A client typed by an `openapi-typescript` `paths` interface: one function per method, whose path,
- * parameters, body, result and declared errors all come from the spec.
+ * The arguments after the path: `params` (path and query together), then, for `post`, `put` and
+ * `patch`, the `body`, then per-call `options`. Each is required exactly when the operation says so.
+ */
+type Arguments<Operation, Method extends ApiMethod> = Method extends "post" | "put" | "patch"
+  ? BodyRequired<Operation> extends true
+    ? [params: ParamsArgument<Operation>, body: BodyOf<Operation>, ...OptionsTail<Operation>]
+    : NeedsOptions<Operation> extends true
+      ? [
+          params: ParamsArgument<Operation>,
+          body: BodyOf<Operation> | undefined,
+          ...OptionsTail<Operation>,
+        ]
+      : NeedsParams<Operation> extends true
+        ? [
+            params: ParamsArgument<Operation>,
+            body?: BodyOf<Operation>,
+            options?: OptionsOf<Operation>,
+          ]
+        : [
+            params?: ParamsArgument<Operation>,
+            body?: BodyOf<Operation>,
+            options?: OptionsOf<Operation>,
+          ]
+  : ParamsAndOptions<Operation>;
+
+type ResponsesOf<Operation> = Operation extends { responses: infer Responses } ? Responses : never;
+
+type SuccessKey<Responses> = Extract<keyof Responses, `2${string}`>;
+
+/** The body of the declared 2xx responses, or of `default` when there is none. */
+export type ApiSuccess<Operation> =
+  ResponsesOf<Operation> extends infer Responses
+    ? IsNever<SuccessKey<Responses>> extends true
+      ? "default" extends keyof Responses
+        ? Responses["default"]
+        : unknown
+      : Responses[SuccessKey<Responses>]
+    : never;
+
+/** The declared non-2xx responses, each as an `ApiError` carrying its status and typed body. */
+export type ApiFailure<Operation> =
+  ResponsesOf<Operation> extends infer Responses
+    ? {
+        [Status in Exclude<keyof Responses, SuccessKey<Responses>> & string]: ApiError & {
+          readonly status: Status extends `${infer Code extends number}` ? Code : number;
+          readonly body: Responses[Status & keyof Responses];
+        };
+      }[Exclude<keyof Responses, SuccessKey<Responses>> & string]
+    : never;
+
+/**
+ * A client typed by a `Paths` interface (see `ApiOperation`): one function per method, whose path,
+ * parameters, body, result and declared errors all come from it.
  */
 export type FetchApi<Paths> = {
-  /** The underlying `HttpClient`, with the client lifecycle applied, for requests the spec does not describe. */
+  /** The underlying `HttpClient`, with the client lifecycle applied, for requests `Paths` does not describe. */
   readonly http: HttpClient.HttpClient;
 } & {
   readonly [Method in ApiMethod]: <Path extends PathsWithMethod<Paths, Method>>(
     path: Path,
-    ...options: Arguments<OperationOf<Paths, Path, Method>>
+    ...args: Arguments<OperationOf<Paths, Path, Method>, Method>
   ) => Effect.Effect<
     ApiSuccess<OperationOf<Paths, Path, Method>>,
     HttpClientError.HttpClientError | ApiFailure<OperationOf<Paths, Path, Method>>

@@ -1,4 +1,5 @@
 export { ApiError } from "./api/api-error.js";
+export { generateApiPaths } from "./codegen/generate-api-paths.js";
 export { fetchApi } from "./services/fetch-api.js";
 export { fetchClient } from "./services/fetch-client.js";
 export type { FetchCallContext, FetchClientOptions } from "./types/fetch.js";
@@ -14,7 +15,8 @@ export type {
 export type {
   ApiFailure,
   ApiMethod,
-  ApiRequestOptions,
+  ApiOperation,
+  ApiCallOptions,
   ApiSuccess,
   FetchApi,
   PathsWithMethod,

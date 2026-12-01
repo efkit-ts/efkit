@@ -18,43 +18,82 @@ Effect's own `HttpClient` (`effect/http`), so requests, responses, `retryTransie
 and the rest work as documented there. `baseUrl` is prepended to request URLs, `headers` are sent
 with every request and a request's own headers override them, and `fetch` replaces the global one.
 
-## Typed by an OpenAPI spec
+## Typed by a `Paths` interface
 
-`fetchApi<paths>(options)` is the strictly typed form of the same client. Generate `paths` from the
-spec with [`openapi-typescript`](https://openapi-ts.dev) (a build-time tool, not a dependency; run it
-with `pnpm dlx openapi-typescript@7 spec.yaml -o src/generated/paths.ts`), the same way the gRPC client
-takes its types from generated code:
+`fetchApi<Paths>(options)` is the strictly typed form of the same client. `Paths` is a plain interface
+that describes every endpoint, and the client reads everything from it:
 
 ```ts
-import type { paths } from "./generated/paths.js";
-
-const Orders = createToken<FetchApi<paths>>("orders-api");
-
-@UseClient({ token: Orders, client: fetchApi<paths>({ baseUrl: "https://api.example.com" }) })
-class OrdersFeature {}
-
-// in a service that injects Orders
-orders.get("/orders/{id}", { path: { id: "42" } }); // Effect<Order, ...>
-orders.get("/orders", { query: { status: "open", tag: ["a", "b"] } });
-orders.post("/orders", { body: { item: "tea", quantity: 2 } }); // 201 body
-orders.delete("/orders/{id}", { path: { id: "42" } }); // Effect<undefined, ...>
+interface Paths {
+  "/orders": {
+    get: {
+      request: { query?: { status?: "open" | "shipped"; tag?: string[] } };
+      responses: { "200": Order[] };
+    };
+    post: { request: { body: NewOrder }; responses: { "201": Order; "422": Problem } };
+  };
+  "/orders/{id}": {
+    get: { request: { path: { id: string } }; responses: { "200": Order; "404": Problem } };
+    patch: { request: { path: { id: string }; body?: OrderPatch }; responses: { "200": Order } };
+    delete: { request: { path: { id: string } }; responses: { "204": undefined } };
+  };
+}
 ```
 
-Everything comes from the spec. `get`, `post`, `put`, `patch`, `delete` and `head` accept only the paths
-that declare that method. The options object has `path`, `query`, `headers` and a JSON `body`, each
-required exactly when the spec requires it and typed by the spec (an enum query value, a path
-parameter's type). The result is the JSON body of the declared 2xx responses (`undefined` for `204`).
-A declared non-2xx response fails with an `ApiError` carrying its `status` and its typed `body`, so
-`Effect.catchTag("ApiError", ...)` narrows on `status` (`404` gives `{ title: string }`); transport
-failures stay `HttpClientError`. An undeclared path or method, a missing or mistyped parameter, or a
-wrong body does not compile.
+Each method holds `request` (`path`, `query`, `headers`, `body`, each present only when the operation has
+it, and optional when the call may leave it out) and `responses` (a status mapped to its JSON body).
+The calls then complete as you type:
 
-The path template is expanded with each value URL-encoded, and query values follow OpenAPI's default
-`form` style (an array repeats the name; objects are rejected). Bodies are `application/json`. The
-types are trusted, as with any generated client: nothing validates the response at runtime, so add a
-`result` middleware with an Effect `Schema` where the server is not trusted. `fetchApi` takes the same
-options as `fetchClient`, runs the same lifecycle and auth middleware, and `api.http` is the underlying
-`HttpClient` for a request the spec does not describe.
+```ts
+const Orders = createToken<FetchApi<Paths>>("orders-api");
+
+@UseClient({ token: Orders, client: fetchApi<Paths>({ baseUrl: "https://api.example.com" }) })
+class OrdersFeature {}
+
+orders.                                    // get, post, put, patch, delete
+orders.get(                                // "/orders" | "/orders/{id}": only paths that declare get
+orders.get("/orders/{id}", { id: "42" })   // params: path and query together, typed
+await orders.post("/orders", undefined, { item: "tea", quantity: 2 })   // params, then body
+orders.get("/orders", { status: "open", tag: ["a", "b"] }, { headers: { "x-request-id": id } })
+```
+
+The arguments are `(path, params, body?, options?)` for `post`, `put` and `patch`, and
+`(path, params, options?)` for `get` and `delete`. `params` is the path and query parameters in one
+object (`{ id }`, `{ status }`, `{ id, expand }`); `options` is `{ headers }`. Each is required exactly
+when the operation requires it (a required path parameter, a required body), so a call with nothing
+required needs only the path. The result is the body of the declared 2xx responses (`undefined` for a
+`204`). A declared non-2xx response fails with an `ApiError` carrying its `status` and its typed
+`body`, so `Effect.catchTag("ApiError", ...)` narrows on `status` (`404` gives `Problem`); transport
+failures stay `HttpClientError`. An undeclared path or method, a missing or mistyped parameter or a
+wrong body does not compile. `get`, `post`, `put`, `patch` and `delete` are the supported methods.
+
+The path template is expanded with each value URL-encoded, and the params the template does not use
+become the query: OpenAPI's default `form` style, where an array repeats the name. Bodies are
+`application/json`. The types are trusted, as with any generated client: nothing validates the
+response at runtime, so add a `result` middleware with an Effect `Schema` where the server is not
+trusted. `fetchApi` takes the same options as `fetchClient`, runs the same lifecycle and auth
+middleware, and `api.http` is the underlying `HttpClient` for a request `Paths` does not describe.
+
+### Generate `Paths` from an OpenAPI document
+
+`generateApiPaths(document)` writes `Paths` and one type per `components.schemas` entry from an
+OpenAPI 3.0 or 3.1 document, already parsed from JSON:
+
+```ts
+import { generateApiPaths } from "@effex/client-fetch";
+import { readFileSync, writeFileSync } from "node:fs";
+
+const document = JSON.parse(readFileSync("swagger.json", "utf8"));
+writeFileSync("src/generated/paths.ts", generateApiPaths(document));
+```
+
+It resolves `$ref` for schemas, parameters, request bodies and responses, merges path-level and
+operation-level parameters (the operation wins), and turns `required` into optional keys, `enum` and
+`const` into literals, `oneOf` and `anyOf` into unions, `allOf` into intersections, `nullable` and
+type arrays into `| null`, and `additionalProperties` into an index signature. It describes only
+`application/json` bodies and the five methods; `cookie` parameters, other media types and
+`head`, `options` and `trace` are skipped. The output is a plain TypeScript file with no runtime, so
+format it with your formatter. A YAML document needs converting to JSON first.
 
 ## Lifecycle: middleware
 

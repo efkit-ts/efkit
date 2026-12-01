@@ -65,7 +65,7 @@ Depends on: none. One change: a schema generation method for HTTP, next to the e
 
 - [ ] Generate an OpenAPI 3.1 document from declared route and schema metadata. Generation reads declared metadata; it does not serve a UI.
 
-Result: a module that uses HTTP returns its OpenAPI document without mounting a UI. `fetchApi` in `@effex/client-fetch` can then be typed from it (through `openapi-typescript`), so an Effex service and its Effex client share one contract.
+Result: a module that uses HTTP returns its OpenAPI document without mounting a UI. `generateApiPaths` in `@effex/client-fetch` turns that document into the `Paths` interface that `fetchApi` is typed by, so an Effex service and its Effex client share one contract.
 
 Verification: unit: a module with routes and schemas yields the expected document.
 
