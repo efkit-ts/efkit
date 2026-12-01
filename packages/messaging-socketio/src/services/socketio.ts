@@ -1,7 +1,7 @@
 import type { Token } from "@effex/core/contracts";
 import type { MessagingAdapterDefinition } from "@effex/messaging";
+import { JsonMessageCodec } from "@effex/client";
 import { createToken } from "@effex/core/extension";
-import { JsonMessageCodec } from "@effex/messaging";
 import { Context, Effect } from "effect";
 import { Server } from "socket.io";
 import { SocketIoAdapter } from "./socket-io-adapter.js";

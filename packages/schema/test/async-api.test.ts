@@ -1,6 +1,7 @@
 import type { MessagingAdapter } from "@effex/messaging";
+import { JsonMessageCodec } from "@effex/client";
 import { Module, UseLayer, UseModule, createToken } from "@effex/core";
-import { JsonMessageCodec, OnMessage, UseMessaging } from "@effex/messaging";
+import { OnMessage, UseMessaging } from "@effex/messaging";
 import { Effect, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import { getAsyncAPI, Payload } from "../src/events/messaging/index.js";

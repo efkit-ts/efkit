@@ -1,4 +1,4 @@
-import type { MessagingClient } from "@effex/messaging";
+import type { MessagingClient } from "@effex/client";
 import { Effect } from "effect";
 
 export class PublisherService {

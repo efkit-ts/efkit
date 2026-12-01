@@ -15,6 +15,7 @@
     "build:types": "tsrs -p tsconfig.build.json"
   },
   "dependencies": {
+    "@effex/client": "workspace:*",
     "@effex/core": "workspace:*",
     "@effex/messaging": "workspace:*",
     "effect": "4.1.4",

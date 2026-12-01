@@ -1,5 +1,6 @@
+import type { MessagingClient } from "@effex/client";
 import type { EventErrorContext } from "@effex/events";
-import type { MessagingAdapter, MessagingClient, MessagingEventContext } from "@effex/messaging";
+import type { MessagingAdapter, MessagingEventContext } from "@effex/messaging";
 import type { ConsumerRunConfig, EachMessageHandler, EachMessagePayload } from "kafkajs";
 import { createApplication, createModuleApplication } from "@effex/app";
 import { UseClient } from "@effex/client";

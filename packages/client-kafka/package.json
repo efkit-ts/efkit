@@ -17,7 +17,6 @@
   "dependencies": {
     "@effex/client": "workspace:*",
     "@effex/core": "workspace:*",
-    "@effex/messaging": "workspace:*",
     "effect": "4.1.4",
     "kafkajs": "2.2.4"
   },

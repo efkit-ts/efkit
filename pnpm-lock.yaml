@@ -620,9 +620,6 @@ importers:
       '@effex/core':
         specifier: workspace:*
         version: link:../core
-      '@effex/messaging':
-        specifier: workspace:*
-        version: link:../messaging
       effect:
         specifier: 4.1.4
         version: 4.1.4
@@ -765,6 +762,9 @@ importers:
 
   packages/messaging:
     dependencies:
+      '@effex/client':
+        specifier: workspace:*
+        version: link:../client
       '@effex/core':
         specifier: workspace:*
         version: link:../core
@@ -818,6 +818,9 @@ importers:
 
   packages/messaging-socketio:
     dependencies:
+      '@effex/client':
+        specifier: workspace:*
+        version: link:../client
       '@effex/core':
         specifier: workspace:*
         version: link:../core

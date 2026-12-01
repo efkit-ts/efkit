@@ -271,7 +271,7 @@ Tests: `packages/retry/test`.
 
 ## @effex/messaging
 
-Purpose: transport-neutral messaging clients and EventModule dispatch.
+Purpose: transport-neutral message consumption and EventModule dispatch. Publishing lives in `@effex/client`.
 
 Entrypoint: `.`.
 
@@ -281,10 +281,8 @@ Key files:
 - `packages/messaging/src/decorators/use-messaging.ts` declares handlers.
 - `packages/messaging/src/events/dispatch-message.ts` admits one operation per record.
 - `packages/messaging/src/middleware/envelope.ts` and `packages/messaging/src/middleware/ids.ts` own the envelope attachment.
-- `packages/messaging/src/codecs/json.ts` is the JSON codec.
-- `packages/messaging/src/services/messaging-client.ts` declares the client contract.
 
-Main exports: `MessagingModule`, `UseMessaging`, `MessagingAdapterDefinition`, `MessagingMiddlewareId`, `JsonMessageCodec`, an `On` re-export, and the messaging types.
+Main exports: `MessagingModule`, `UseMessaging`, `MessagingAdapterDefinition`, `MessagingMiddlewareId`, an `On` re-export, and the messaging types.
 
 Tests: `packages/messaging/test`.
 

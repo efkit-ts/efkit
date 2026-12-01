@@ -1,5 +1,5 @@
+import type { MessagingClient } from "@effex/client";
 import type { ApplicationHookContext } from "@effex/core";
-import type { MessagingClient } from "@effex/messaging";
 import { UseClient } from "@effex/client";
 import { Module, UseLayer, createToken } from "@effex/core";
 import { UseMessaging } from "@effex/messaging";

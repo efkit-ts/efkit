@@ -1,3 +1,4 @@
+import type { MessagingCodec } from "@effex/client";
 import { UseLayer, UseModule } from "@effex/core";
 import { applyDecorators, metadata } from "@effex/core/extension";
 import { EventModule, MessageLifecycle } from "@effex/events";
@@ -6,7 +7,7 @@ import type {
   MessagingAdapterDefinition,
   UseMessagingOptions,
 } from "../types/adapter-definition.js";
-import type { MessagingCodec, MessagingModuleOptions } from "../types/messaging.js";
+import type { MessagingModuleOptions } from "../types/messaging.js";
 import { MessagingModule } from "../messaging.module.js";
 import { messagingDeclarations } from "../metadata/declarations.js";
 import { MessagingEnvelope } from "../middleware/envelope.js";

@@ -65,7 +65,9 @@ bloat; do not copy their structure or add concepts to match it.
   A transport's shorthand returns an `AdapterDefinition` (token plus provider).
   One adapter class implements the capability interfaces it supports
   (`MessagingAdapter`, `ClientAdapter`) over one shared connection; pass the
-  definition to one decorator and its token to the other.
+  definition to one decorator and its token to the other. Outbound abstractions
+  (`MessagingClient`, `MessagingCodec`, `JsonMessageCodec`, `messagingClient`) live in
+  `@effex/client`; `@effex/messaging` is consume-only and a publish-only app never installs it.
 - Every capability has a lifecycle and takes the same options shape: `handlers`
   for the inbound side (`UseHttp`, `UseMessaging`) and `middleware` for any side
   (`UseClient` has middleware only). Middleware is one concept everywhere: a

@@ -1,3 +1,4 @@
+import type { MessageHeaders, MessagingCodec } from "@effex/client";
 import type { ModuleClass } from "@effex/core/contracts";
 import type { Adapter } from "@effex/core/extension";
 import type {
@@ -9,27 +10,10 @@ import type {
 } from "@effex/events";
 import type { Cause, Effect, Schema, Scope } from "effect";
 
-export type MessageBytes = string | Uint8Array | null;
-export type MessageHeaders = Readonly<
-  Record<string, string | Uint8Array | readonly (string | Uint8Array)[] | undefined>
->;
-
-export interface MessagingCodec<T = unknown> {
-  encode(value: T): MessageBytes;
-  decode(value: Uint8Array | null): T;
-}
-
 export interface MessagingRecord {
   readonly destination: string;
   readonly value: Uint8Array | null;
   readonly key?: Uint8Array | null;
-  readonly headers?: MessageHeaders;
-}
-
-export interface MessagingPublication<T = unknown> {
-  readonly destination: string;
-  readonly payload: T;
-  readonly key?: MessageBytes;
   readonly headers?: MessageHeaders;
 }
 
@@ -41,11 +25,6 @@ export interface MessagingConsumeContext {
   /** Settles when the application is ready to handle messages. */
   readonly ready: Effect.Effect<void, unknown>;
 }
-
-/** The raw outbound step of a transport: a record already encoded by a codec. */
-export type MessagingPublish = (
-  message: Omit<MessagingPublication, "payload"> & { readonly value: MessageBytes },
-) => Effect.Effect<void, unknown>;
 
 /**
  * The inbound side of a transport. `consume` starts it: it listens, delivers records to
@@ -67,10 +46,6 @@ export type MessagingErrorReporter = (
   cause: Cause.Cause<unknown>,
   step: string,
 ) => Effect.Effect<never, unknown>;
-
-export interface MessagingClient<T = unknown> {
-  publish(message: MessagingPublication<T>): Effect.Effect<void, unknown>;
-}
 
 export interface MessagingDeliveryContext<
   R extends MessagingRecord = MessagingRecord,

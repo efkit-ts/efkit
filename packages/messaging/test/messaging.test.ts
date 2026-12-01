@@ -1,5 +1,7 @@
+import type { MessagingCodec } from "@effex/client";
 import type { EventErrorContext } from "@effex/events";
 import { createModuleApplication } from "@effex/app";
+import { JsonMessageCodec, messagingClient } from "@effex/client";
 import { Module, UseLayer, UseModule, createToken } from "@effex/core";
 import {
   EventModule,
@@ -16,18 +18,8 @@ import { Cause, Deferred, Effect, Exit, Fiber, Logger, Option, References, Schem
 import { HttpServer, HttpServerResponse } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
 import { describe, expect, it, vi } from "vitest";
-import type {
-  MessagingAdapter,
-  MessagingCodec,
-  MessagingEventContext,
-  MessagingRecord,
-} from "../src/index.js";
-import {
-  JsonMessageCodec,
-  MessagingMiddlewareId,
-  UseMessaging,
-  messagingClient,
-} from "../src/index.js";
+import type { MessagingAdapter, MessagingEventContext, MessagingRecord } from "../src/index.js";
+import { MessagingMiddlewareId, UseMessaging } from "../src/index.js";
 
 class FakeAdapter implements MessagingAdapter {
   readonly publications: unknown[] = [];

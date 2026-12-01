@@ -1,13 +1,14 @@
-import type { ClientAdapter, ClientIntercept } from "@effex/client";
 import type {
+  ClientAdapter,
+  ClientIntercept,
   MessageBytes,
   MessageHeaders,
   MessagingClient,
   MessagingCodec,
   MessagingPublish,
-} from "@effex/messaging";
+} from "@effex/client";
 import type { IHeaders, Kafka, Producer } from "kafkajs";
-import { JsonMessageCodec, interceptMessagingClient, messagingClient } from "@effex/messaging";
+import { JsonMessageCodec, interceptMessagingClient, messagingClient } from "@effex/client";
 import { Effect } from "effect";
 import { Buffer } from "node:buffer";
 import type { KafkaClientAdapterOptions } from "../types/kafka.js";

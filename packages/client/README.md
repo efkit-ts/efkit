@@ -22,6 +22,15 @@ capability, so one class can implement it next to `MessagingAdapter` and share a
 connection. `adapter` takes the adapter's token, or its definition to provide it here
 too (pass the definition to only one decorator).
 
+## Publishing messages
+
+`@effex/client` owns the outbound messaging abstractions, so publishing never needs the consumer
+package: `MessagingClient<T>` (`publish({ destination, payload, key?, headers? })`),
+`MessagingCodec`, `JsonMessageCodec`, `messagingClient(publish, codec)` (builds the client from a
+transport's raw publish step) and `interceptMessagingClient`. A transport that also consumes
+(`@effex/messaging-kafka`) depends on this package and `@effex/messaging`; a publish-only app
+installs `@effex/client` and an adapter such as `@effex/client-kafka`.
+
 ## Lifecycle and middleware
 
 Like HTTP and messaging, a client has a lifecycle. `middleware` hooks stages of

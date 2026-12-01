@@ -1,4 +1,5 @@
 import { createModuleApplication } from "@effex/app";
+import { JsonMessageCodec } from "@effex/client";
 import { Module, UseModule, createToken } from "@effex/core";
 import { EventBus, EventModule, MessageLifecycle, On } from "@effex/events";
 import { Effect } from "effect";
@@ -9,7 +10,7 @@ import type {
   MessagingEventContext,
   MessagingRecord,
 } from "../src/index.js";
-import { JsonMessageCodec, OnMessage, UseMessaging } from "../src/index.js";
+import { OnMessage, UseMessaging } from "../src/index.js";
 
 describe("message handler groups", () => {
   it("routes identical messaging names only through the configured group without rewriting payloads", async () => {

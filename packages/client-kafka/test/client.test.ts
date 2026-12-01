@@ -1,5 +1,4 @@
-import type { ClientCallContext } from "@effex/client";
-import type { MessagingClient, MessagingPublication } from "@effex/messaging";
+import type { ClientCallContext, MessagingClient, MessagingPublication } from "@effex/client";
 import { createModuleApplication } from "@effex/app";
 import { ClientLifecycle, UseClient } from "@effex/client";
 import { Module, UseLayer, UseModule, createToken } from "@effex/core";

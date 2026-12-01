@@ -1,9 +1,9 @@
-import type { MessagingClient } from "@effex/messaging";
+import type { MessagingClient } from "@effex/client";
 import { createApplication, createModuleApplication } from "@effex/app";
-import { UseClient } from "@effex/client";
+import { JsonMessageCodec, UseClient } from "@effex/client";
 import { Module, UseLayer, createToken } from "@effex/core";
 import { On } from "@effex/events";
-import { JsonMessageCodec, UseMessaging } from "@effex/messaging";
+import { UseMessaging } from "@effex/messaging";
 import { Cause, Deferred, Effect, Exit, Schedule } from "effect";
 import { Kafka, logLevel } from "kafkajs";
 import { randomUUID } from "node:crypto";

@@ -1,8 +1,9 @@
+import type { MessagingCodec } from "@effex/client";
 import type { ModuleClass } from "@effex/core/contracts";
 import type { AdapterDefinition } from "@effex/core/extension";
 import type { MiddlewareEntry } from "@effex/events";
 import type { Schema } from "effect";
-import type { MessagingAdapter, MessagingCodec, MessagingModuleOptions } from "./messaging.js";
+import type { MessagingAdapter, MessagingModuleOptions } from "./messaging.js";
 
 /**
  * A messaging adapter together with how it is provided: what `ws()`, `socketio()` and

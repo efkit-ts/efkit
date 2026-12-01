@@ -12,8 +12,9 @@ adapter under a generated token; pass your own token as the second argument
 
 Publishing is a separate capability: a transport that can publish also implements
 `ClientAdapter` (from `@effex/client`) on the same class, so both sides share one connection.
-`UseClient({ token, adapter })` exposes it. `messagingClient(publish, codec)` builds the
-standard `MessagingClient` from a transport's raw publish step and the adapter's codec.
+`UseClient({ token, adapter })` exposes it. The publishing abstractions (`MessagingClient`,
+`MessagingCodec`, `JsonMessageCodec`, `messagingClient`) live in `@effex/client`, so a
+publish-only app installs `@effex/client` and a client adapter, not this package.
 A transport that only consumes (WebSocket, Socket.IO) simply does not implement it.
 
 Declare incoming messages with `@OnMessage("created")` from `@effex/messaging`.
@@ -36,12 +37,8 @@ Install a transport adapter such as [`@effex/messaging-kafka`](../messaging-kafk
 separately.
 
 ```ts
-import type {
-  MessagingAdapter,
-  MessagingClient,
-  MessagingCodec,
-  MessagingEventContext,
-} from "@effex/messaging";
+import type { MessagingClient, MessagingCodec } from "@effex/client";
+import type { MessagingAdapter, MessagingEventContext } from "@effex/messaging";
 import { Module, UseLayer, createToken } from "@effex/core";
 import { OnMessage, UseMessaging } from "@effex/messaging";
 
@@ -90,7 +87,7 @@ adapter carries its own, and a transport that dispatches for itself, such as `Ws
 needs none. Services inject `OrdersClient` and publish with
 `yield* ordersMessaging.publish({ destination: "orders", payload: order })`.
 The client returns an Effect; the adapter owns transport-specific publication.
-`JsonMessageCodec` is also available for untyped JSON. Custom codecs encode
+`JsonMessageCodec` (from `@effex/client`) is also available for untyped JSON. Custom codecs encode
 to text, bytes or null and decode bytes or null, so binary formats do not pass
 through a string conversion.
 

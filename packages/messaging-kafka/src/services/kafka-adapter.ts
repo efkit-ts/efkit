@@ -1,11 +1,5 @@
-import type { ClientAdapter } from "@effex/client";
-import type {
-  MessagingAdapter,
-  MessagingClient,
-  MessagingCodec,
-  MessagingErrorReporter,
-  MessagingRecord,
-} from "@effex/messaging";
+import type { ClientAdapter, MessagingClient, MessagingCodec } from "@effex/client";
+import type { MessagingAdapter, MessagingErrorReporter, MessagingRecord } from "@effex/messaging";
 import type { Kafka } from "kafkajs";
 import { KafkaClientAdapter } from "@effex/client-kafka";
 import { Deferred, Effect, Exit } from "effect";
