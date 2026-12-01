@@ -164,7 +164,7 @@ Scaffolding:
 
 Type generation:
 
-- [ ] `pnpm exec effex type:generate --type <openapi | protobuf | asyncapi> --schema <path>` writes the types a typed client needs from a schema file, so a service and its client share one contract. `openapi` writes the `Paths` interface that `fetchApi<Paths>` is typed by, through `generateApiPaths` from `@effex/client-fetch`. `protobuf` takes a `.proto` file and writes the TypeScript definitions that `grpcClient({ client })` infers from, through `proto-loader-gen-types`. `asyncapi` (see the prerequisite below) takes an AsyncAPI document and writes the payload types plus a `Channels` map, through `@asyncapi/modelina`. An unknown `--type`, or a schema that does not parse, fails with an actionable error.
+- [ ] `pnpm exec effex type:generate --type <openapi | protobuf | asyncapi> --schema <path | url>` writes the types a typed client needs from a schema file or an http(s) download, so a service and its client share one contract. `openapi` (JSON or YAML) writes the `Paths` interface that `fetchApi<Paths>` is typed by, through `generateApiPaths` from `@effex/client-fetch`. `protobuf` takes a `.proto` file and writes the TypeScript definitions that `grpcClient({ client })` infers from, through `proto-loader-gen-types`. `asyncapi` (see the prerequisite below) takes an AsyncAPI document (JSON or YAML) and writes the payload types plus a `Channels` map, through `@asyncapi/modelina`. An unknown `--type`, or a schema that does not parse, fails with an actionable error.
 
 Prerequisite for `type:generate --type asyncapi`: make `MessagingClient` generic over a channel map. Today `MessagingClient<T>` has one payload type for every destination. The change in `@effex/client`:
 
@@ -180,7 +180,7 @@ Verification:
 - [ ] Live: a generated app typechecks and starts; the packed application installs and runs `create` from its bin; `module:add` produces a compile-ready module; `feature:add http --module user` patches the user module.
 - [ ] Unit: a custom adapter scaffold compiles and fails only through explicit `NotImplemented` methods.
 - [ ] Unit: unsupported `feature:add` combinations return actionable errors.
-- [ ] Unit: `type:generate --type openapi` output matches a checked-in OpenAPI fixture, and `--type protobuf` output typechecks against `grpcClient`.
+- [ ] Unit: `type:generate` downloads a schema from a local test server (and reports 404, timeouts and oversized bodies), and `--type openapi` output matches a checked-in OpenAPI fixture, and `--type protobuf` output typechecks against `grpcClient`.
 
 Risk: scaffolding can freeze unstable APIs into templates. Counter: keep templates thin, generate them from one capability matrix, and cover every template with a compile test so an API change fails CI rather than a user's project. As the first production application it will also find framework gaps; fix them in the packages.
 
@@ -190,7 +190,7 @@ Execution plan: [schema generation plan](./plans/schema-generation.md).
 
 Depends on: none. Replaces the former Task 5 (HTTP OpenAPI). One change: a pre-built command that the user adds to their own CLI app, built the way `apps/example-cli` builds its commands, so it runs inside the application where decorators, DI and composed modules exist. Modules and adapters expose no schema generation method; they declare metadata with `@effex/schema` and the capability decorators, and the command reads it. This is a package (`@effex/schema-cli`), because users import it; the scaffolding tool is an application.
 
-- [ ] `@effex/schema-cli` ships `UseSchemaCli()`, a `@effex/cli` command module. The user adds it to their CLI app and runs `node dist/cli.js schema:generate --type <openapi | proto | asyncapi | graphql> --module <name>`.
+- [ ] `@effex/schema-cli` ships `UseSchemaCli()`, a `@effex/cli` command module. The user adds it to their CLI app and runs `node dist/cli.js schema:generate --type <openapi | proto | asyncapi | graphql> [--module <name>] [--format json|yaml]`.
 - [ ] Generators: gRPC proto, tRPC and HTTP OpenAPI 3.1, and AsyncAPI, plus the GraphQL SDL once Task 12 lands. The HTTP generator is new. The existing ones (`getAsyncAPI`, `RpcModule.getSchemas`, `RpcAdapterDefinition.describe`, `getProtoFiles`) move into the package and are deleted from theirs; the metadata they read stays where it is.
 - [ ] The command fails when the module declares nothing the requested type can be built from. The error names the type, the module and the types it can generate.
 - [ ] Generation reads declared metadata. No UI, no renderer, no docs server, and no listener is opened.

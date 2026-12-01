@@ -6,8 +6,7 @@ every phase lists the files to touch, the exact commands to run and what must pa
 the steps. If a step contradicts the repository, stop and report the difference instead of improvising.
 
 Read these first: `AGENTS.md`, `packages/AGENTS.md`, `apps/AGENTS.md`. Work one phase at a time, run the
-phase's checks, commit, then start the next. The scaffolding application is a separate plan
-([CLI scaffolding plan](./cli-scaffolding.md)); this plan does not depend on it.
+phase's checks, commit, then start the next. The scaffolding application is a separate plan ([CLI scaffolding plan](./cli-scaffolding.md)). This plan needs only that plan's Phases 0 and 1 (changes in `packages/cli`: `:` in command names, optional and boolean flags), done first; nothing else is shared.
 
 ## Goal and design (decided)
 
@@ -38,15 +37,14 @@ Decisions (do not revisit):
    class CliApp {}
    ```
 
-   and `node dist/cli.js schema:generate --type openapi --module user` runs it.
+   and `node dist/cli.js schema:generate --type openapi --module user --format yaml` runs it.
 
 4. **Injected options.** Headless inspection throws for a registration built with `{ inject, useFactory }`
    ("inspection requires a zero-dependency factory capturing explicit values"; verified). Phase 1 adds a
    tolerant mode that skips such registrations and marks them, so handlers and schemas (static metadata) are
    still read. The command prints a warning listing the skipped registrations.
 5. **Dependencies:** `@effex/schema-cli` has regular dependencies on `@effex/cli`, `@effex/core`,
-   `@effex/events`, `@effex/schema`, `@effex/http`, `@effex/messaging`, `@effex/rpc`, `@effex/rpc-grpc`,
-   `@effex/rpc-trpc`, `effect`. It is a development tool, so weight does not matter, and no optional-peer
+   `@effex/events`, `@effex/schema`, `@effex/http`, `@effex/messaging`, `@effex/rpc`, `@effex/rpc-grpc`, `@effex/rpc-trpc`, `effect`, `yaml` 2.9.1 (OpenAPI and AsyncAPI documents can be written as YAML). It is a development tool, so weight does not matter, and no optional-peer
    loading logic is needed.
 6. **Node access:** the package writes files, so it uses the Node tooling profile
    (`@effex/config/ts-config.tooling.json`, as `packages/compiler` does), not the portable module profile.
@@ -144,21 +142,25 @@ factory with `read(owner, token)` for each `inject` token, and the default `read
 
 ## Output rules (decided)
 
-- The command takes `--type <openapi | proto | asyncapi>` and `--module <name | all>`. `all` reads the whole
-  graph (this equals what the old functions returned). `<name>` matches a module class name: compare
-  `name.toLowerCase().replace(/[^a-z0-9]/g, "").replace(/module$/, "")` of the input and of each class name;
-  zero matches fails with the list of module names.
-- `UseSchemaCli({ root, out = "schemas" })`: files go to `<out>/<module>/<file>` (`<module>` is the input
-  as typed, `all` for the whole graph), relative to the working directory. File names: `asyncapi.json`,
-  `http.openapi.json`, `trpc.openapi.json`, and each proto file under its own `name`.
-- JSON is `JSON.stringify(value, null, 2) + "\n"`. An existing file is rewritten only if its content differs;
-  print `wrote <path>` or `unchanged <path>` for each.
-- Two generated files with the same `path` fail with `Duplicate generated file <path>`. Several adapters of one
-  protocol get distinct names: the first tRPC document is `trpc.openapi.json`, the next `trpc.2.openapi.json`, and
-  so on in registration order. Proto files keep their own `name`; a clash is the duplicate error above.
-- A requested type the module cannot produce fails with: `<Module> declares nothing that can produce <type>;
-  it can generate: <types>` where `<types>` are the types that produced at least one file (or `none`).
-- An unknown `--type` fails with `Unknown schema type "<x>"; supported: openapi, proto, asyncapi`.
+- The command takes `--type <openapi | proto | asyncapi>` (required), `--module <name | all>` (optional, default
+  `all`) and `--format <json | yaml>` (optional, default `json`; used for OpenAPI and AsyncAPI, ignored for
+  proto). `all` reads the whole graph (this equals what the old functions returned). `<name>` matches a module
+  class name: compare `name.toLowerCase().replace(/[^a-z0-9]/g, "").replace(/module$/, "")` of the input and of
+  each class name; zero matches fails with the list of module names. These optional flags use `Optional(...)` from
+  the cli plan's Phase 1.
+- `UseSchemaCli({ root, out = "schemas" })`: files go to `<out>/<module>/<file>` (`<module>` is the input as typed,
+  `all` for the whole graph), relative to the working directory. Document file names are `<path>.json` or
+  `<path>.yaml` by `--format`: `asyncapi`, `http.openapi`, `trpc.openapi`; each proto file keeps its own `name`.
+- JSON is `JSON.stringify(document, null, 2) + "\n"`. YAML is `stringify(document, { lineWidth: 0 })` from the
+  `yaml` package (no line folding), which already ends with a newline. An existing file is rewritten only if its
+  content differs; print `wrote <path>` or `unchanged <path>` for each.
+- Two generated files with the same final path fail with `Duplicate generated file <path>`. Several adapters of one
+  protocol get distinct names: the first tRPC document is `trpc.openapi`, the next `trpc.2.openapi`, and so on in
+  registration order. Proto files keep their own `name`; a clash is the duplicate error above.
+- A requested type the module cannot produce fails with: `<Module> declares nothing that can produce <type>; it can
+  generate: <types>` where `<types>` are the types that produced at least one file (or `none`).
+- An unknown `--type` fails with `Unknown schema type "<x>"; supported: openapi, proto, asyncapi`; an unknown
+  `--format` fails with `Unknown format "<x>"; supported: json, yaml`.
 - Skipped (injected) registrations print `warning: <Owner> -> <Module> has injected options and was skipped`.
 
 Generator contract (every generator is one file with one value export):
@@ -169,10 +171,10 @@ import type { ModuleClass, ModuleGraph } from "@effex/core/contracts";
 
 export type SchemaType = "openapi" | "proto" | "asyncapi";
 
-export interface GeneratedFile {
-  readonly path: string; // file name only, e.g. "http.openapi.json"
-  readonly content: string;
-}
+/** `text` is written as is (proto); `document` is serialized as JSON or YAML by `--format`. */
+export type GeneratedFile =
+  | { readonly kind: "text"; readonly path: string; readonly content: string } // path with extension
+  | { readonly kind: "document"; readonly path: string; readonly document: unknown }; // path without extension
 
 export interface SchemaGenerator {
   readonly type: SchemaType;
@@ -181,30 +183,11 @@ export interface SchemaGenerator {
 }
 ```
 
-## Phase 0: allow `:` in command names (change in `packages/cli`)
+## Phase 0: prerequisite changes in `packages/cli`
 
-Skip if `packages/cli/src/commands/command-label.ts` already exists.
-
-1. Create `packages/cli/src/commands/command-label.ts`:
-
-   ```ts
-   const label = /^[a-zA-Z][a-zA-Z0-9_-]*(:[a-zA-Z][a-zA-Z0-9_-]*)*$/;
-
-   /** A command name: words joined by single colons, e.g. `schema:generate`. */
-   export function isCommandLabel(value: unknown): boolean {
-     return (
-       typeof value === "string" && label.test(value) && !Object.hasOwn(Object.prototype, value)
-     );
-   }
-   ```
-
-2. In `packages/cli/src/decorators/command.ts` import `isCommandLabel` and use it in place of
-   `isCommandName(model.command)`. Leave `isCommandName` for payload keys in `commands/flags.ts`.
-3. Add tests to `packages/cli/test/commands.test.ts`: `@Command({ command: "module:add" })` dispatches for
-   `run(Root, ["module:add", "--count=2"])` and `@Command({ command: "a::b" })` throws `TypeError`
-   ("Invalid CLI command declaration"); `@Command({ command: "a:" })` throws.
-4. Fix the stale decorator names in `packages/cli/README.md` (`@On({ command })` -> `@Command({ command })`;
-   `Payload` is imported from `@effex/schema/cli`).
+Do Phases 0 and 1 of [cli-scaffolding.md](./cli-scaffolding.md) first (skip what already exists:
+`packages/cli/src/commands/command-label.ts` for Phase 0, `packages/cli/src/commands/optional.ts` for Phase 1).
+They give this plan: `:` in command names (`schema:generate`), `Optional(schema)` and `Switch` payload fields.
 
 Done when: `pnpm exec vitest run packages/cli` and `pnpm typecheck` pass.
 
@@ -251,7 +234,7 @@ src/decorators/use-schema-cli.ts   UseSchemaCli(options) => UseCli({ handlers: [
 src/commands/schema-generate.ts    schemaGenerateCommand(options): HandlerClass  (class declared inside the function)
 src/services/generators.ts         export const generators: SchemaGenerator[] = [] (mutable on purpose: later phases add entries, tests push fakes)
 src/lib/match-module.ts            matchModule(modules, input) per the Output rules (no Effex imports in lib/)
-src/lib/write-files.ts             writeFiles(dir, files) => string[] of printed lines ("wrote ..." / "unchanged ..."); also fails when two files share a path
+src/lib/write-files.ts             writeFiles(dir, files, format) => string[] of printed lines ("wrote ..." / "unchanged ..."); serializes `document` files by format; fails when two files share a final path
 test/schema-generate.test.ts
 ```
 
@@ -260,14 +243,20 @@ Command skeleton (`src/commands/schema-generate.ts`):
 ```ts
 @Command({ command: "schema:generate" })
 @Doc("Generate a schema from the declarations of a module.")
-@Payload({ type: Schema.String, module: Schema.String })
+@Payload({ type: Schema.String, module: Optional(Schema.String), format: Optional(Schema.String) })
 class SchemaGenerateHandler {
-  async handle(context: CommandContext<{ readonly type: string; readonly module: string }>) {
-    const { type, module } = context.payload;
-    // 1. validate type; 2. graph = inspectModuleGraph(options.root, metadata.fork(), [], { deferInjected: true })
+  async handle(
+    context: CommandContext<{
+      readonly type: string;
+      readonly module?: string;
+      readonly format?: string;
+    }>,
+  ) {
+    const { type, module = "all", format = "json" } = context.payload;
+    // 1. validate type and format; 2. graph = inspectModuleGraph(options.root, metadata.fork(), [], { deferInjected: true })
     // 3. owner = module === "all" ? undefined : matchModule(graph.modules, module)
     // 4. files = generators.filter(g => g.type === type).flatMap(g => g.generate(graph, owner))
-    // 5. empty -> throw the "declares nothing" error; else writeFiles(...) and console.log each line
+    // 5. empty -> throw the "declares nothing" error; else writeFiles(dir, files, format) and console.log each line
     // 6. warn for graph.uses.filter(u => u.deferred)
   }
 }
@@ -282,7 +271,7 @@ Tests (`test/schema-generate.test.ts`, in-process like `packages/cli/test/comman
 seam: export `generators` as a mutable array and push a fake `SchemaGenerator` in the test (remove it after).
 Cases: writes the fake file and prints `wrote`; second run prints `unchanged`; unknown type error text; unknown
 module error lists names; `--module all`; a deferred registration prints the warning; type with no files fails
-with the "declares nothing" text.
+with the "declares nothing" text; `--format yaml` writes a `.yaml` file whose `YAML.parse` equals the document; unknown format error text; the default format is json; a `text` file ignores `--format`. Add a fake `document` generator for these cases.
 
 Done when: `pnpm exec vitest run packages/schema-cli`, `pnpm typecheck`, `pnpm lint` pass.
 
@@ -291,10 +280,9 @@ Done when: `pnpm exec vitest run packages/schema-cli`, `pnpm typecheck`, `pnpm l
 1. `src/generators/async-api.ts` exports `asyncApiGenerator: SchemaGenerator` (`type: "asyncapi"`). Copy the body
    of `getAsyncAPI` (cited above) changing only: it takes `(graph, owner)` instead of building the graph; when
    `owner` is given, only that owner's declarations are included; the result is one file
-   `{ path: "asyncapi.json", content }`, or `[]` when there are no declarations. Add it to `generators`.
+   `{ kind: "document", path: "asyncapi", document }`, or `[]` when there are no declarations. Add it to `generators`.
 2. Before deleting `getAsyncAPI`, add a test in `packages/schema-cli/test/async-api.test.ts`: for the fixture
-   used by `packages/schema/test/async-api.test.ts`, `JSON.parse(file.content)` deep-equals
-   `getAsyncAPI(Root)`. Then move the old assertions of that test file into the new test, delete
+   used by `packages/schema/test/async-api.test.ts`, `file.document` deep-equals `getAsyncAPI(Root)`; add one case that runs the command with `--format yaml` and checks `YAML.parse(<written file>)` equals the same document. Then move the old assertions of that test file into the new test, delete
    `getAsyncAPI`, its export from `packages/schema/src/events/messaging/index.ts` (keep the other exports
    there) and the old test file's `getAsyncAPI` cases; update `packages/schema/README.md`.
 3. Migrate `apps/example-kafka`: replace `src/cli.ts` with the `apps/example-grpc/src/cli.ts` shape using
@@ -328,17 +316,17 @@ Order matters: build the new generators and prove them equal to the old function
    so a shared adapter provided in another module still resolves its definition.
 4. **Generators:** `src/generators/grpc-proto.ts` (`type: "proto"`): for each group with `definition.protocol ===
    "grpc"` and non-empty registrations, `compilePlan(registrations, graph.metadata).protoFiles.map((f) => ({
-   path: f.name, content: f.content }))`. `src/generators/trpc-open-api.ts` (`type: "openapi"`): for each group
+   kind: "text", path: f.name, content: f.content }))`. `src/generators/trpc-open-api.ts` (`type: "openapi"`): for each group
    with `protocol === "trpc"`, `const basePath = definition.settings?.["basePath"]`, pass `typeof basePath ===
    "string" ? basePath : undefined` to the copied `trpcOpenApi(trpcMethods(registrations, graph.metadata),
    ...)`, and write the OpenAPI document (look at what `trpcOpenApi` returns: serialize the document part, not the
-   `{ protocol }` wrapper) as `trpc.openapi.json`, then `trpc.2.openapi.json`, ... Add both to `generators`.
+   `{ protocol }` wrapper) as a `document` file `trpc.openapi`, then `trpc.2.openapi`, ... Add both to `generators`.
 5. **Equality first.** In `packages/schema-cli/test/rpc.test.ts`, for the fixtures in
    `packages/rpc-grpc/test/definition.test.ts` and `packages/rpc-trpc/test/live.test.ts` (copy their module
    definitions), assert the new files equal what `RpcModule.getSchemas(Root)` returns (`protoFiles` names and
    contents; the tRPC OpenAPI document). Add: a tRPC case with `basePath: "/api"`; a shared-token adapter selected
    by two modules (copy the sharing case in `packages/rpc-trpc/test/live.test.ts`, the test that creates `const
-   shared = trpcServer(...)`); two tRPC adapters in one graph yield `trpc.openapi.json` and `trpc.2.openapi.json`.
+   shared = trpcServer(...)`); two tRPC adapters in one graph yield `trpc.openapi` and `trpc.2.openapi` document files.
    Run `pnpm exec vitest run packages/schema-cli` until green.
 6. **Delete and migrate** (only now): remove `describe` from `RpcAdapterDefinition` and from `grpcServer` and
    `trpcServer`; delete `RpcModule.getSchemas` (and its use of `describe` at
@@ -359,7 +347,7 @@ schema` (writes `schemas/all/trpc.openapi.json`); both exit 0. Delete the genera
 
 ## Phase 5: HTTP openapi (new)
 
-`src/generators/http-open-api.ts` exports `httpOpenApiGenerator` (`type: "openapi"`, file `http.openapi.json`).
+`src/generators/http-open-api.ts` exports `httpOpenApiGenerator` (`type: "openapi"`, a `document` file `http.openapi`).
 Algorithm (implement exactly; omit any field whose metadata is absent, never invent one):
 
 1. Routes: export `registeredRoutes` from `packages/http/src/index.ts` (it is `registeredRoutes(uses, metadata)` in
@@ -391,9 +379,7 @@ Algorithm (implement exactly; omit any field whose metadata is absent, never inv
 
 Tests (`test/http-open-api.test.ts`), with a fixture module defined in the test: `@Get("/users/:id")` with
 `@Payload({ path: Schema.Struct({ id: Schema.String }), query: Schema.Struct({ page: Schema.optional(Schema.String) }) })`
-and `@Response(200, UserModel)`; `@Post("/users")` with a body and `@Response(201, UserModel)`. Compare against
-a checked-in `test/fixtures/http.openapi.json` (generate once, review by eye against steps 1-8, commit). Also:
-`generateApiPaths(document)` from `@effex/client-fetch` returns a string containing `export interface Paths`
+and `@Response(200, UserModel)`; `@Post("/users")` with a body and `@Response(201, UserModel)`. Compare `file.document` against a checked-in `test/fixtures/http.openapi.json` (generate once, review by eye against steps 1-8, commit). Also: with `--format yaml` the written `http.openapi.yaml` parses (`YAML.parse`) to the same document; `generateApiPaths(document)` from `@effex/client-fetch` returns a string containing `export interface Paths`
 (add `@effex/client-fetch` as a devDependency); a module with
 `@UseHttp({ handlers, server: { url: "/api" } })` yields paths prefixed with `/api`; a module using
 `@UseHttp({ handlers, inject, useFactory })` yields no routes and the command warns (deferred case).

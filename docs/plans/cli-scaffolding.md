@@ -26,12 +26,12 @@ the app.
 
 Commands (flags only; positional arguments are not part of v1):
 
-| Command         | Flags (`*` = required)                                                                         | Does                                                        |
-| --------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `create`        | `*--name`, `--cli`, `--runtime`, `--package-manager`, `--effex-source`, `--install`, `--force` | writes a minimal app                                        |
-| `module:add`    | `*--name`, `--capability`, `--adapter`, `--effex-source`, `--install`, `--force`               | writes `src/modules/<name>/` and wires it into `src/app.ts` |
-| `feature:add`   | `*--feature`, `*--module`, `--adapter`, `--effex-source`, `--install`                          | adds a capability to an existing module                     |
-| `type:generate` | `*--type`, `*--schema`, `--out`, `--force`                                                     | writes client types from a schema file                      |
+| Command         | Flags (`*` = required)                                                                         | Does                                                                                                             |
+| --------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `create`        | `*--name`, `--cli`, `--runtime`, `--package-manager`, `--effex-source`, `--install`, `--force` | writes a minimal app                                                                                             |
+| `module:add`    | `*--name`, `--capability`, `--adapter`, `--effex-source`, `--install`, `--force`               | writes `src/modules/<name>/` and wires it into `src/app.ts`                                                      |
+| `feature:add`   | `*--feature`, `*--module`, `--adapter`, `--effex-source`, `--install`                          | adds a capability to an existing module                                                                          |
+| `type:generate` | `*--type`, `*--schema`, `--header`, `--out`, `--force`                                         | writes client types from a schema given as a file path or an http(s) URL (JSON or YAML for OpenAPI and AsyncAPI) |
 
 `pnpm create @effex demo` runs the `create` bin, which turns `demo` into `create --name demo`. Prompts: a
 required-looking choice that is missing (`--capability`, `--adapter`, `--runtime`, `--package-manager`) is
@@ -164,13 +164,14 @@ apps/effex/
     contracts/
       consts/                   capabilities.ts (the matrix), versions.ts (pins)
       dtos/                     ModuleInput, GeneratedFile, Patch
-      abstracts/                FileWriter, TemplateRenderer, Prompter, SchemaReader (abstract classes)
+      abstracts/                FileWriter, TemplateRenderer, Prompter, SchemaSource (abstract classes)
     infrastructure/
       filesystem/               FileWriter implementation (create, patch, diff)
       templates/                TemplateRenderer over node-plop
       prompts/                  Prompter over Effect Prompt
       logging/                  LoggingModule over @effex/logger-consola
-      manifest/                 package.json dependency edits and --effex-source resolution
+            manifest/                 package.json dependency edits and --effex-source resolution
+      schemas/                  SchemaSource implementations: file-source.ts, http-source.ts
     modules/
       create/ module-add/ feature-add/ type-generate/
         each: <name>.module.ts, domain/, application/ (plain TypeScript, no Effex or Effect imports),
@@ -247,7 +248,7 @@ Kafka client generate one shared adapter wiring as in `apps/example-kafka` (one 
 `--effex-source <path>` writes each `@effex/<name>` dependency as `link:<absolute path>/packages/<name>`;
 without it, `"latest"`. Third-party pins live in `contracts/consts/versions.ts` and equal this repository's:
 `effect` 4.1.4, `@effect/platform-node` 4.1.4, `tsdown` 0.23.7, `oxlint` 1.93.0, `oxfmt` 0.78.0, `vitest`
-5.1.0, `typescript` 7.1.0-beta, `tsrs` 0.25.0-ts7.1.0-beta, `consola` 3.4.2, plus per-adapter pins copied from
+5.1.0, `typescript` 7.1.0-beta, `tsrs` 0.25.0-ts7.1.0-beta, `consola` 3.4.2, `yaml` 2.9.1, plus per-adapter pins copied from
 the template-source examples' `package.json` files. A unit test reads the repository's `package.json` files and
 fails when a pin differs. Commands that add dependencies print `run: <pm> install` and run the package manager
 only with `--install`.
@@ -407,7 +408,7 @@ Create `apps/effex` per "Application layout" with stubs, plus:
 - `package.json`: `"name": "@effex/create"`, `"version": "0.0.0"`, `"type": "module"`, `"bin": { "create":
   "dist/create.js", "effex": "dist/index.js" }`, `"files": ["dist", "templates", ".effex-templates"]`, scripts
   `"build": "tsdown"`, `"start": "node dist/index.js"`; `dependencies`: `@effect/platform-node` 4.1.4,
-  `effect` 4.1.4, `consola` 3.4.2, `node-plop` 0.32.3, `@asyncapi/parser` and `@asyncapi/modelina` (latest at the
+  `effect` 4.1.4, `consola` 3.4.2, `yaml` 2.9.1, `node-plop` 0.32.3, `@asyncapi/parser` and `@asyncapi/modelina` (latest at the
   time; record the versions). `devDependencies`: the `@effex/*` packages the app imports (`app`, `core`, `events`,
   `cli`, `schema`, `logger`, `logger-consola`, `client-fetch`) plus `@effex/compiler` and `@effex/config`, and
   everything the templates import for compile tests: `@effex/http`, `@effex/health`, `@effex/messaging`,
@@ -427,7 +428,7 @@ Create `apps/effex` per "Application layout" with stubs, plus:
 - Four feature modules, each a stub `@Command` handler that throws `Error("not implemented")`, wired with
   `@UseCli({ handlers: [...] })` inside the module; a root `@UseCli({ handlers: [] })` is not needed.
 - `contracts/consts/capabilities.ts` with the matrix above; `contracts/abstracts/*` with the four abstract
-  classes (`FileWriter`, `TemplateRenderer`, `Prompter`, `SchemaReader`) and their DTOs; `config/paths.ts`
+  classes (`FileWriter`, `TemplateRenderer`, `Prompter`, `SchemaSource`) and their DTOs; `config/paths.ts`
   finds `templates/` by walking up from `import.meta.url` until a directory contains `.effex-templates`.
 - Add `"apps/effex/test/**/*.test.ts"` to `test.include` in `vitest.config.ts`.
 - `pnpm install --prefer-offline`.
@@ -551,21 +552,40 @@ Done when: `pnpm check` passes.
 
 ## Phase 8: `type:generate`
 
-Flags: `--type openapi|protobuf|asyncapi`, `--schema <path>`, optional `--out`, `--force`. Each type is a
-`SchemaReader` plus a writer; defaults: `openapi` -> `src/generated/paths.ts`, `protobuf` ->
+Flags: `--type openapi|protobuf|asyncapi`, `--schema <path | url>`, optional `--header`, `--out`, `--force`.
+Each type is a use case (plain TypeScript in `modules/type-generate/application/`) over the abstract
+`SchemaSource`, plus a writer; defaults: `openapi` -> `src/generated/paths.ts`, `protobuf` ->
 `src/generated/grpc/`, `asyncapi` -> `src/generated/channels.ts`. Existing outputs follow the create rules.
-Errors: `Unknown type "<x>"; supported: openapi, protobuf, asyncapi`; `cannot read <path>`; `<path> is not valid
-<type>: <reason>`.
+Errors: `Unknown type "<x>"; supported: openapi, protobuf, asyncapi`; `cannot read <path>`; `cannot download
+<url>: <reason>`; `<location> is not valid <type>: <reason>`.
 
-- **openapi:** read JSON, call `generateApiPaths`, write the string. Fixture: a small OpenAPI JSON in
-  `test/fixtures/openapi.json`; the expected output is what `generateApiPaths` returns for it, checked in as
-  `test/fixtures/paths.ts`, and `test/compile` typechecks it with `fetchApi<Paths>` (copy the use from
+**Schema sources (file or download).** `SchemaSource.read(location, { header? }): Promise<string>` returns the
+text. A `location` starting with `http://` or `https://` is downloaded by `infrastructure/schemas/http-source.ts`;
+anything else is a file path read by `file-source.ts` (no other URL scheme is accepted: a `file:` URL fails with
+`unsupported schema location "<x>"`). Download rules (decided):
+
+- Node's global `fetch`, redirects followed, `AbortSignal.timeout(30000)` (the timeout comes from
+  `config/`, so tests can shorten it), response body limited to 10 MiB (fail with `cannot download <url>: larger
+  than 10 MiB`), non-2xx fails with `cannot download <url>: HTTP <status>`, network errors keep their message.
+  `Content-Type` is ignored: the text is parsed as YAML/JSON by the use case.
+- `--header "Name: value"` adds one request header (for example `Authorization: Bearer ...`); a value without a
+  colon fails with `--header must look like "Name: value"`. The value is never printed or logged. One header only
+  while `@effex/cli` flags cannot repeat.
+- `protobuf` needs files on disk: a downloaded `.proto` is written to a temp directory
+  (`fs.mkdtemp` under `os.tmpdir()`), the generator runs on it, and the directory is removed in a `finally`.
+  A downloaded proto that `import`s other files fails inside the generator; report its output verbatim.
+- Tests use a local `node:http` server on port 0 (no real network): 200 with JSON, 200 with YAML, 404,
+  a redirect, an oversized body, no response (with a short timeout), and a request that must carry the header
+  (the server echoes failure with 401 when it is missing). Unit tests for the use cases use an in-memory
+  `SchemaSource` fake.
+
+- **openapi:** read the text through `SchemaSource` (a path or URL, `.json`, `.yaml` or `.yml`; always parse with `parse` from the `yaml` package, since YAML 1.2 includes JSON), call `generateApiPaths`, write the string. Fixtures: a small OpenAPI document as `test/fixtures/openapi.json` and the same content as `test/fixtures/openapi.yaml`; the expected output is what `generateApiPaths` returns for it, checked in as
+  `test/fixtures/paths.ts`, from both inputs (the two outputs must be identical), and `test/compile` typechecks it with `fetchApi<Paths>` (copy the use from
   `packages/client-fetch/test`).
-- **protobuf:** spawn `<project>/node_modules/.bin/proto-loader-gen-types --grpcLib=@grpc/grpc-js --outDir
-  <out> <schema>` in the target directory; if the binary is missing fail with `install @grpc/proto-loader in the
+- **protobuf:** spawn `<project>/node_modules/.bin/proto-loader-gen-types --grpcLib=@grpc/grpc-js --outDir <out> <file>` in the target directory (`<file>` is the path, or the downloaded temp file); if the binary is missing fail with `install @grpc/proto-loader in the
   project`. Test with `packages/client-grpc/test/greeter.proto` and compare the file list to
   `packages/client-grpc/test/generated`; typecheck against `grpcClient`.
-- **asyncapi:** `@asyncapi/parser` `new Parser().parse(text)` then `@asyncapi/modelina` `TypeScriptGenerator({
+- **asyncapi:** `@asyncapi/parser` `new Parser().parse(text)` (it accepts YAML and JSON text, so pass the text from `SchemaSource` unchanged) then `@asyncapi/modelina` `TypeScriptGenerator({
   modelType: "interface", enumType: "union" })`. Rules (decided):
   1. Collect messages from `document.channels().all()` (every channel, every message), not from operations
      (Effex emits `receive` operations and Modelina skips messages without a `send` operation).
@@ -577,7 +597,7 @@ Errors: `Unknown type "<x>"; supported: openapi, protobuf, asyncapi`; `cannot re
      to the union of their payload names; two channels with one address merge their unions.
   5. Output: the interfaces Modelina returns (with `export`), then `export interface Channels { "<address>":
      <Payload | Payload>; ... }`, sorted by address, one blank line between blocks.
-     Verify (round trip): build an AsyncAPI 3 fixture by hand in `test/fixtures/asyncapi.json` with two channels
+     Verify (round trip): build an AsyncAPI 3 fixture by hand in `test/fixtures/asyncapi.json`, and the same document as `test/fixtures/asyncapi.yaml` (both inputs must give identical output), with two channels
      (`orders.created`, `orders.cancelled`; each with `receive`), run the command, compare to the checked-in
      `test/fixtures/channels.ts`, and compile `MessagingClient<Channels>` publishing to both channels (wrong payload
      and unknown destination fail via `// @ts-expect-error`). If Modelina's output differs from what the rules
