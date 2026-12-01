@@ -30,16 +30,15 @@ These settle the forks left open in the concept list.
 
 The table lists direct requirements. In the diagram, arrows are requirements.
 
-| Task                     | Depends on | Blocks |
-| ------------------------ | ---------- | ------ |
-| 4 gRPC and Kafka clients | none       | none   |
-| 5 OpenAPI generation     | none       | none   |
-| 12 GraphQL               | none       | none   |
-| 13 Database              | none       | 15     |
-| 14 Lock                  | none       | none   |
-| 15 Tasks and queues      | 13         | 16     |
-| 16 Temporal              | 15         | none   |
-| 17 CLI scaffolding       | none       | none   |
+| Task                 | Depends on | Blocks |
+| -------------------- | ---------- | ------ |
+| 5 OpenAPI generation | none       | none   |
+| 12 GraphQL           | none       | none   |
+| 13 Database          | none       | 15     |
+| 14 Lock              | none       | none   |
+| 15 Tasks and queues  | 13         | 16     |
+| 16 Temporal          | 15         | none   |
+| 17 CLI scaffolding   | none       | none   |
 
 ```mermaid
 flowchart LR
@@ -137,43 +136,56 @@ Verification: live restart mid-workflow. Unit: side effects do not repeat on res
 
 ### Task 17: CLI scaffolding
 
-Goal: scaffold Effex apps and modules with a dedicated tooling CLI, and generate schemas from modules that already declare the supporting capability.
+Goal: scaffold Effex apps and modules with a dedicated tooling CLI, and generate schemas and typed client contracts from modules that already declare the supporting capability.
 
-Why now: after the runtime concepts settle, generated code becomes a compatibility surface. The CLI should follow the module boundaries, not invent new ones.
+Why now: the runtime concepts have settled, so generated code is a compatibility surface. The tooling follows the module boundaries; it invents none.
 
-Depends on: none. The client and adapter contracts have settled, so generated APIs can follow them.
+Depends on: none. Task 5 adds the HTTP/OpenAPI generator; until it lands, `openapi` resolves only for tRPC. Task 12, 13, 15 and 16 add their `module:add` choices when they land.
 
-One change: add a tooling package for scaffolding and schema generation. Keep runtime `@effex/cli` focused on command execution; scaffolding may reuse it, but it ships as developer tooling. Scaffolding is opinionated to the Vite+ and Oxc stack used by this repo: Vite+, Oxlint, Oxfmt, tsdown/ts config conventions, and `@effex/config` architecture profiles.
+One change: a tooling package for scaffolding and generation. Runtime `@effex/cli` stays focused on command execution (`UseCli`, `@Command`); the tooling may build on it but ships as developer tooling. Scaffolding is opinionated to the stack this repo uses: Vite+, Oxlint, Oxfmt, tsdown, and the `@effex/config` profiles.
+
+What templates must follow (the settled design):
+
+- One capability per decorator, with the same options: `handlers` for the inbound side, `middleware` for any side, `errorHandlers` for failures (first listed match wins, an unmarked handler last). No default handler and no lifecycle override.
+- Transports are adapters. `UseMessaging({ adapter, handlers })`, `UseRpc({ adapter, handlers })` and `UseClient({ token, adapter })` take an adapter token or the definition a transport returns (`ws()`, `socketio()`, `kafkaConsumer()`, `grpcServer()`, `trpcServer()`, `soapServer()`, `fetchClient()`, `grpcClient()`, `kafkaClient()`). One adapter class that serves both messaging and a client is provided once and selected by token from both.
+- Shorthands (`UseEvents`, `UseHttp`, `UseHealth`, `UseCli`, `UseGrpc`, `UseTrpc`, `UseSoap`) take options or `{ inject, useFactory }`. Config-driven values (ports, URLs, credentials) are scaffolded as injected, not read from `process.env` at import time.
+- Extreme middleware order uses `EventPriority.FIRST` and `EventPriority.LAST`.
+
+Scaffolding:
 
 - [ ] `pnpx create effex` bootstraps a minimal app with package manager and runtime prompts, using the Vite+ and Oxc stack and Effex config defaults.
-- [ ] Generated projects extend `@effex/config` tsconfig and oxlint profiles, and wire the architecture configs in `packages/config` (including `packages/config/architecture.js` and `packages/config/architecture-boundaries.js`) through the selected `oxlint` profile (`packages/config/oxlint.app.js`, `packages/config/oxlint.module.js`, or `packages/config/oxlint.tooling.js`) instead of hand-rolled lint rules.
+- [ ] Generated projects extend the `@effex/config` tsconfig and oxlint profiles (`oxlint.app.js`, `oxlint.module.js` or `oxlint.tooling.js`, which wire `architecture.js` and `architecture-boundaries.js`) instead of hand-rolled lint rules.
 - [ ] `pnpx effex module:add <name>` creates `src/modules/<name>/<name>.module.ts` in the Effex project structure.
-- [ ] `module:add` asks for capability: `http | client | rpc | graphql | messaging | task | plain`.
-- [ ] `client`, `rpc`, and `messaging` ask for a role-specific adapter. A custom choice generates an explicit interface and TODO implementation.
-- [ ] `graphql` asks for provider: `apollo | yoga`.
-- [ ] `task` asks for queue/workflow service: `bullmq | agenda | temporal | custom`.
-- [ ] `pnpx effex feature:add <feature> --module <name|name.module|NameModule>` adds an Effex feature to an existing module. Example: `feature:add http --module user` adds the HTTP feature to the user module.
+- [ ] `module:add` asks for the capability: `http | events | messaging | rpc | client | cli | health | plain`, plus `graphql | task` when Tasks 12 to 16 land.
+- [ ] `messaging`, `rpc` and `client` ask for an adapter. A custom choice generates a class implementing `MessagingAdapter`, `RpcAdapter` or `ClientAdapter` whose methods throw `NotImplemented`.
+- [ ] A transport with both directions (Kafka) asks once and generates one shared adapter module that both `UseMessaging` and `UseClient` select by token.
+- [ ] `client` asks for the contract style: `fetch` scaffolds `fetchApi<Paths>` with a generated `Paths`; `grpc` scaffolds `grpcClient({ client })` from `proto-loader-gen-types` output.
+- [ ] `pnpx effex feature:add <feature> --module <name|name.module|NameModule>` adds a capability to an existing module. Example: `feature:add http --module user`.
 - [ ] `feature:add` uses an explicit support matrix. Unsupported feature/module pairs fail with an actionable error.
-- [ ] `pnpx effex schema:generate <schema-type> --module <module>` generates schema output for that module.
-- [ ] `schema-type` supports `openapi | proto | asyncapi | graphql`.
-- [ ] `schema:generate` fails when the target module does not use a capability that supports the requested schema type. The error names the missing capability and the supported schema types for that module.
-- [ ] Schema generation calls module-owned generation methods. No UI, no renderer, no docs server.
 
-Result you see: a developer can bootstrap an app, add a module, attach a feature, and generate a schema from the module that owns that capability.
+Generation:
+
+- [ ] `pnpx effex schema:generate <schema-type> --module <module>` writes the module's schema.
+- [ ] `schema-type` is `openapi | proto | wsdl | asyncapi | graphql`. Each maps to a module-owned method: `RpcModule.getSchemas` (gRPC proto, tRPC OpenAPI, SOAP WSDL), the AsyncAPI generator in `@effex/schema`, the HTTP OpenAPI generator from Task 5, and the GraphQL SDL from Task 12.
+- [ ] `schema:generate` fails when the module does not use a capability that supports the requested type. The error names the missing capability and the types that module supports.
+- [ ] `pnpx effex client:paths <openapi.json>` writes a `Paths` interface through `generateApiPaths` from `@effex/client-fetch`, so a service and its client share one contract.
+- [ ] Generation reads declared metadata. No UI, no renderer, no docs server, and no listener is opened.
+
+Result you see: a developer can bootstrap an app, add a module, attach a capability with an adapter, and generate a schema or a typed client contract from the module that owns it.
 
 Verification:
 
-- [ ] Live: a generated app typechecks; `module:add` produces a compile-ready module; `feature:add http --module user` patches the user module.
-- [ ] Unit: custom transport scaffolds compile and fail only through explicit TODO/NotImplemented methods.
-- [ ] Unit: unsupported `feature:add` and unsupported `schema:generate` combinations return actionable errors.
-- [ ] Unit: `schema:generate openapi --module user` fails when `user` has no HTTP/OpenAPI-capable feature.
+- [ ] Live: a generated app typechecks and starts; `module:add` produces a compile-ready module; `feature:add http --module user` patches the user module.
+- [ ] Unit: a custom adapter scaffold compiles and fails only through explicit `NotImplemented` methods.
+- [ ] Unit: unsupported `feature:add` and `schema:generate` combinations return actionable errors.
+- [ ] Unit: `schema:generate openapi --module user` fails when `user` has no OpenAPI-capable capability.
+- [ ] Unit: `schema:generate proto` on a gRPC module matches `RpcModule.getSchemas` and opens no listener.
+- [ ] Unit: `client:paths` output matches a checked-in OpenAPI fixture.
 
-Risk: scaffolding can freeze unstable APIs into templates. Counter: keep templates thin, generate from capability matrices, and land this after the core transport/client/messaging/RPC shapes settle.
+Risk: scaffolding can freeze unstable APIs into templates. Counter: keep templates thin, generate them from one capability matrix, and cover every template with a compile test so an API change fails CI rather than a user's project.
 
 ## What stays unproven
 
-- Whether the RPC server adapter contract preserves protocol-specific behavior for tRPC and SOAP.
 - Provider-swap ergonomics for GraphQL. It needs a prototype before its task starts.
 - Whether the queue and Temporal contracts share shape. Task 15 and Task 16 may merge or split.
-- Whether a shorthand such as `UseWS` or `UseGrpc` can carry every option the long form accepts. If not, the shorthand keeps a documented subset and the long form owns the rest.
 - Which driver instances can safely be shared between roles. Sharing a KafkaJS factory does not imply sharing a producer, consumer, or physical socket.
