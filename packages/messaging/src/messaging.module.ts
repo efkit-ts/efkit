@@ -10,7 +10,7 @@ import type {
 } from "@effex/core/contracts";
 import { Module } from "@effex/core";
 import { ApplicationReadiness, BackgroundWork, resolveAdapter } from "@effex/core/extension";
-import { EventBus, EventModule, eventMetadata } from "@effex/events";
+import { EventBus, EventModule } from "@effex/events";
 import { Effect } from "effect";
 import type {
   MessagingAdapter,
@@ -69,10 +69,6 @@ export class MessagingModule implements ModuleLifecycle<MessagingModuleOptions> 
     const bindings = this.#bindings.map(({ use, adapter }) => {
       const { owner, options } = use;
       for (const handler of options!.handlers) {
-        // OnError-marked handlers are error routes, not message events.
-        if (app.metadata.has(eventMetadata.errorMatch, handler)) {
-          continue;
-        }
         if (bus.ownerOf(handler) !== owner || !EventModule.getEvent(handler, app.metadata)) {
           throw new Error(
             `${handler.name} must be a registered message handler owned by ${owner.name}`,

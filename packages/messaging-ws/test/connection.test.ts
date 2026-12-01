@@ -77,7 +77,7 @@ it.each([false, true])(
       EventModule.configure(() => ({
         handlers: [Handler],
         lifecycle: MessageLifecycle,
-        defaultErrorHandler: Report,
+        errorHandlers: [Report],
       })),
     )
     class Owner {}

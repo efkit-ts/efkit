@@ -242,10 +242,12 @@ acknowledgement is sent, transport teardown cannot roll it back.
 class: `@OnError(OrderFailed)` matches a reported failure that is an
 `instanceof OrderFailed`, or a tagged failure whose `_tag` equals the class
 name (Effect's identity for `Data.TaggedError` and plain tagged failures).
-Within an owning module the **first registered** matching handler runs; the
-module's `defaultErrorHandler` is the only fallback and runs when nothing
-matched — non-`Error` values without a `_tag` match no class handler. There
-are no error namespaces, priority tiers or derived-name routing.
+Error handlers register only in a module's `errorHandlers`. Within the owning
+module the **first listed** matching handler runs, so list specific handlers
+first. A handler without `@OnError` matches every failure: put it last as the
+catch-all, including for non-`Error` values. A class that declares `@OnError`
+is rejected in `handlers`. There are no error namespaces, priority tiers or
+derived-name routing.
 
 HTTP adds [`OnHttpError(status?)`](../packages/http/src/decorators/on-http-error.ts):
 it matches protocol failures carrying that status (server, upstream client,

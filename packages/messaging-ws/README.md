@@ -157,11 +157,11 @@ cleanup.
 
 ### Connection and frame errors
 
-`@UseWS` accepts `errorHandlers` and `defaultErrorHandler` from `@effex/events`.
+`@UseWS` accepts `errorHandlers` from `@effex/events`.
 They belong to the registering module, not the HTTP server or an individual path.
-List an `@On(predicate)` class in `errorHandlers` for a specific failure, or put
-an `@OnError()` class in `handlers` as shorthand to match `Error` instances.
-Use `defaultErrorHandler` for otherwise unmatched failures, including non-Errors.
+The first listed handler that matches runs: use `@On(predicate)` or `@OnError(Class)`
+for specific failures, and list an unmarked handler last to catch everything else,
+including non-Errors.
 An error handler receives an `EventErrorContext`: `input` is the failure,
 `cause` is the Effect cause, `metadata.module` is the owner, and `step` names
 where it failed:

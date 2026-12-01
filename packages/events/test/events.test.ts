@@ -15,9 +15,52 @@ import type {
   EventModuleOptions,
 } from "../src/index.js";
 import { Middleware } from "../src/index.js";
-import { EventBus, EventModule, On, OnError, OnStage, UseMiddleware } from "../src/index.js";
+import {
+  EventBus,
+  EventModule,
+  On,
+  OnError,
+  OnStage,
+  UseEvents,
+  UseMiddleware,
+} from "../src/index.js";
 
 describe("event execution", () => {
+  it("UseEvents takes plain options or injected options and registers both lazily", async () => {
+    const Names = createToken<readonly string[]>("event-names");
+    @On("plain")
+    class Plain {
+      handle() {
+        return "plain";
+      }
+    }
+    @On("injected")
+    class Injected {
+      handle() {
+        return "injected";
+      }
+    }
+    @Module()
+    @UseEvents({ handlers: [Plain] })
+    class PlainFeature {}
+    @Module()
+    @UseLayer({ token: Names, useFactory: () => ["injected"] })
+    @UseEvents({
+      inject: [Names],
+      useFactory: (names) => ({ handlers: names.includes("injected") ? [Injected] : [] }),
+    })
+    class InjectedFeature {}
+    @Module()
+    @UseModule(PlainFeature)
+    @UseModule(InjectedFeature)
+    class Root {}
+    const app = await bootstrap(Root);
+    const bus = app.get(EventBus);
+    expect(bus.ownerOf(Plain)).toBe(PlainFeature);
+    expect(bus.ownerOf(Injected)).toBe(InjectedFeature);
+    await app.shutdown();
+  });
+
   it("reports the module that registered a handler, and none for an unregistered one", async () => {
     @On("owned")
     class Owned {
@@ -218,15 +261,15 @@ describe("event execution", () => {
     @Module()
     @UseModule(
       EventModule.configure(() => ({
-        // First registered match wins: SpecificOnly precedes the catch-all.
-        handlers: [Order, SpecificOnly, ErrorOnly],
-        defaultErrorHandler: Default,
+        // First match wins, left to right: SpecificOnly precedes the catch-alls.
+        handlers: [Order],
+        errorHandlers: [SpecificOnly, ErrorOnly, Default],
       })),
     )
     class Owner {}
     @Module()
     @UseModule(Owner)
-    @UseModule(EventModule.configure(() => ({ handlers: [Sibling] })))
+    @UseModule(EventModule.configure(() => ({ errorHandlers: [Sibling] })))
     class Other {}
     const app = await bootstrap(Other);
     try {

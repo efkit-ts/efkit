@@ -593,7 +593,7 @@ describe("messaging modules", () => {
     @UseMessaging({
       adapter: Adapter,
       handlers: [Handler],
-      defaultErrorHandler: Report,
+      errorHandlers: [Report],
       codec: { encode: (value) => JsonMessageCodec.encode(value), decode },
     })
     class Owner {}
@@ -670,7 +670,8 @@ describe("messaging modules", () => {
       adapter: Adapter,
       // First registered match wins: the specific decode class precedes the
       // broad Error handler.
-      handlers: [Handler, ReportDecode, ReportDispatch],
+      handlers: [Handler],
+      errorHandlers: [ReportDecode, ReportDispatch],
       codec: {
         encode: (value) => String(value),
         decode: (value) => {

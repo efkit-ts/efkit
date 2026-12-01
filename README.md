@@ -960,19 +960,16 @@ class Orders {}
 ```
 
 A returned error response is a controlled outcome: it does not dispatch an error event.
-For an escaped failure, the boundary selects at most one handler from the owning module,
-in this order:
+For an escaped failure, the boundary runs the first handler in the owning module's
+`errorHandlers` whose matcher accepts it. Order is priority, left to right:
 
-1. A specific matcher, such as `@On(predicate)` in `errorHandlers` or `@OnHttpError(404)`.
-2. A category matcher, such as `@OnHttpError()` for Effect HTTP errors.
-3. `@OnError()` for JavaScript `Error` instances. A string or an object with just a
-   `message` property does **not** match.
-4. The module's optional `defaultErrorHandler`. An undecorated default can handle any
-   failure, including thrown strings.
+- `@On(predicate)`, `@OnHttpError(404)`, `@OnHttpError()` (any Effect HTTP error) and
+  `@OnError(Class)` (an `instanceof` or `_tag` match) are matchers. A string or an object with
+  just a `message` property does **not** match `@OnError`.
+- A handler without a matcher matches everything, including thrown strings. List it last.
 
-The shorthands can also appear in `handlers`; their classes are never candidates for a
-normal dispatch. Two matches at the same priority are an error, not registration-order
-precedence. Reporting does not recurse if the error handler fails. Generic dispatch,
+Error handlers register only in `errorHandlers`; a class that declares `@OnError` is
+rejected in `handlers`. Reporting does not recurse if the error handler fails. Generic dispatch,
 WebSocket and messaging propagate the original failure; a failed report retains both
 causes. HTTP can instead use a returned `HttpServerResponse` before writing starts.
 **An uncaught unexpected HTTP error returns 500** without exposing the exception to the

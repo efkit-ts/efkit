@@ -71,6 +71,13 @@ bloat; do not copy their structure or add concepts to match it.
   (`UseClient` has middleware only). Middleware is one concept everywhere: a
   `@Middleware()` class whose `@OnStage(Lifecycle, stage)` methods hook the
   lifecycle's stages. Do not add a second interceptor or hook mechanism.
+- Module shorthands (`UseEvents`, `UseHttp`, `UseHealth`, `UseHealthService`, `UseCli`) take
+  options or `{ inject, useFactory }` (`LazyOptions`) and reach `UseModule` as a lazy
+  `ConfiguredModule` through `lazyModule`. Options the decorator reads at decoration time
+  (`handlers`, `middleware`, `errorHandlers`, routes, an adapter definition) stay static; supply
+  DI-driven transport configuration through an adapter token.
+- Error handlers register only in `errorHandlers`, first match wins in array order, and an
+  unmarked handler is the catch-all. Do not add a default handler or an ordering option.
 - Reuse existing names. Do not add public functions, names or module-level
   metadata keys to simplify an implementation.
 - Delete before adding. Report line counts without blank lines or comments and

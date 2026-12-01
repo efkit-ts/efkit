@@ -6,11 +6,10 @@ export function UseWS(options: UseWSOptions) {
   if (!options || !Array.isArray(options.handlers)) {
     throw new TypeError("WebSocket handlers must be an array");
   }
-  const { handlers, errorHandlers, defaultErrorHandler } = options;
+  const { handlers, errorHandlers } = options;
   return UseMessaging({
     handlers,
     ...(errorHandlers !== undefined && { errorHandlers }),
-    ...(defaultErrorHandler !== undefined && { defaultErrorHandler }),
     adapter: ws(options),
   });
 }

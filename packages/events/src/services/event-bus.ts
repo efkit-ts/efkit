@@ -85,8 +85,6 @@ interface ErrorPlans {
     readonly {
       readonly handler: EventHandler<unknown>;
       readonly matches: EventPredicate;
-      readonly fallback: boolean;
-      readonly order?: EventOrder;
     }[]
   >;
 }
@@ -382,9 +380,8 @@ export class EventBus {
     );
     this.#all = prepareGroup(allMatchers);
     for (const [owner, routes] of errors?.routes ?? []) {
-      // First registered match wins; a trailing fallback only runs when
-      // nothing matched. No namespace, no priority tiers.
-      const ordered = routes.map(({ handler, matches, fallback, order }) => {
+      // The first handler, in `errorHandlers` order, whose matcher accepts the failure runs.
+      const ordered = routes.map(({ handler, matches }) => {
         const action = this.#bind(handler.constructor, {
           name: handler.constructor.name,
           execute: runner.compile({
@@ -403,21 +400,12 @@ export class EventBus {
           declared: handler.constructor,
           child: () => undefined,
         };
-        return { matches, fallback, order, prepared, action };
+        return { matches, prepared, action };
       });
-      this.#errorGroups.set(owner, (input) => {
-        let lastResort: Prepared | undefined;
-        for (const entry of ordered) {
-          if (!entry.matches(input)) {
-            continue;
-          }
-          if (!entry.fallback) {
-            return entry.prepared;
-          }
-          lastResort ??= entry.prepared;
-        }
-        return lastResort;
-      });
+      this.#errorGroups.set(
+        owner,
+        (input) => ordered.find((entry) => entry.matches(input))?.prepared,
+      );
     }
     for (const group of groups) {
       if (Object.isFrozen(group)) {

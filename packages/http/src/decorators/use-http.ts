@@ -1,8 +1,9 @@
-import type { ModuleClass } from "@effex/core/contracts";
+import type { ModuleClass, Token } from "@effex/core/contracts";
+import type { LazyOptions } from "@effex/core/extension";
 import { UseModule } from "@effex/core";
-import { applyDecorators } from "@effex/core/extension";
+import { applyDecorators, lazyModule } from "@effex/core/extension";
 import { EventModule, UseMiddleware } from "@effex/events";
-import type { UseHttpOptions } from "../types/http.js";
+import type { HttpServerOptions, UseHttpOptions } from "../types/http.js";
 import { HttpRequestHandler } from "../events/request-handler.js";
 import { HttpRequestLifecycle } from "../events/request-lifecycle.js";
 import { HttpRequestModule } from "../events/request.module.js";
@@ -10,18 +11,13 @@ import { HttpModule } from "../http.module.js";
 import { HttpMiddlewareId } from "../middleware/ids.js";
 import { HttpResponseMiddleware } from "../middleware/response.js";
 
-export function UseHttp(options: UseHttpOptions): (target: ModuleClass) => void {
+export function UseHttp<const Deps extends readonly Token[] = []>(
+  options: UseHttpOptions<Deps>,
+): (target: ModuleClass) => void {
   if (!Array.isArray(options.handlers)) {
     throw new TypeError("HTTP handlers must be an array");
   }
-  const {
-    handlers,
-    errorHandlers,
-    defaultErrorHandler,
-    middleware,
-    responseValidation,
-    ...httpOptions
-  } = options;
+  const { handlers, errorHandlers, middleware, responseValidation, ...httpOptions } = options;
 
   class Request extends HttpRequestHandler {}
 
@@ -55,12 +51,17 @@ export function UseHttp(options: UseHttpOptions): (target: ModuleClass) => void 
     lifecycle: HttpRequestLifecycle,
     ...(middleware && { middleware }),
     ...(errorHandlers && { errorHandlers }),
-    ...(defaultErrorHandler && { defaultErrorHandler }),
   };
 
   return applyDecorators(
     UseModule(HttpRequestModule),
-    UseModule(HttpModule.configure(() => ({ ...httpOptions, handlers, requestHandler: Request }))),
+    UseModule(
+      lazyModule(HttpModule, httpOptions as LazyOptions<HttpServerOptions>, (resolved) => ({
+        ...resolved,
+        handlers,
+        requestHandler: Request,
+      })),
+    ),
     UseModule(
       EventModule.configure(() => requestEvents),
       { shared: true },

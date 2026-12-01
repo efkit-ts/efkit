@@ -22,13 +22,12 @@ export function UseRpc(options: UseRpcOptions) {
   if (!options || !options.adapter || !Array.isArray(options.handlers)) {
     throw new TypeError("UseRpc requires an adapter and handlers");
   }
-  const { adapter, handlers, errorHandlers, defaultErrorHandler, middleware } = options;
+  const { adapter, handlers, errorHandlers, middleware } = options;
   const definition = isDefinition(adapter) ? adapter : undefined;
   const events = {
     handlers,
     lifecycle: RpcLifecycle,
     ...(errorHandlers !== undefined && { errorHandlers }),
-    ...(defaultErrorHandler !== undefined && { defaultErrorHandler }),
     ...(middleware !== undefined && { middleware }),
   };
   return applyDecorators(

@@ -31,7 +31,7 @@ export function UseMessaging<T>(options: UseMessagingOptions<T>) {
   if (!options || !Array.isArray(options.handlers)) {
     throw new TypeError("Messaging handlers must be an array");
   }
-  const { adapter, handlers, errorHandlers, defaultErrorHandler, middleware, ...rest } = options;
+  const { adapter, handlers, errorHandlers, middleware, ...rest } = options;
   const definition = isDefinition(adapter) ? adapter : undefined;
   const codec = (options.codec ?? definition?.codec) as MessagingCodec<T> | undefined;
   const envelope = options.envelope ?? definition?.envelope;
@@ -42,7 +42,6 @@ export function UseMessaging<T>(options: UseMessagingOptions<T>) {
     ...rest,
     handlers,
     ...(errorHandlers !== undefined && { errorHandlers }),
-    ...(defaultErrorHandler !== undefined && { defaultErrorHandler }),
     adapter: isDefinition(adapter) ? adapter.token : adapter,
     ...(codec && { codec }),
     ...(envelope && { envelope }),
@@ -51,7 +50,6 @@ export function UseMessaging<T>(options: UseMessagingOptions<T>) {
     handlers,
     lifecycle: MessageLifecycle,
     ...(errorHandlers !== undefined && { errorHandlers }),
-    ...(defaultErrorHandler !== undefined && { defaultErrorHandler }),
     ...(((middleware?.length ?? 0) > 0 || (envelope && !definition?.mount)) && {
       middleware: [
         ...(middleware ?? []),

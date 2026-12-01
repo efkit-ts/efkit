@@ -102,9 +102,8 @@ describe("HTTP request errors", () => {
     }
     @Module()
     @UseHttp({
-      handlers: [Route, FeatureMissing],
-      errorHandlers: [HttpFailure],
-      defaultErrorHandler: GenericError,
+      handlers: [Route],
+      errorHandlers: [FeatureMissing, HttpFailure, GenericError],
     })
     class Feature {}
     @Middleware()
@@ -127,7 +126,7 @@ describe("HTTP request errors", () => {
     @UseModule(
       EventModule.configure(() => ({ middleware: [{ middleware: RootPolicy, scope: "global" }] })),
     )
-    @UseHttp({ handlers: [RootMissing] })
+    @UseHttp({ handlers: [], errorHandlers: [RootMissing] })
     class Root {}
     await withServer(Root, async (url) => {
       // Unregistered paths never dispatch: the catch-all answers a bare 404.
@@ -261,7 +260,7 @@ describe("HTTP request errors", () => {
     @Module()
     @UseHttp({
       handlers: [InvalidHead, BrokenStream, InvalidResult, EventCleanup],
-      defaultErrorHandler: Recover,
+      errorHandlers: [Recover],
     })
     class Feature {}
     @Module()

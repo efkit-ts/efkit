@@ -98,11 +98,9 @@ export function buildEventBus(plan: EventBusPlan, instances: readonly unknown[])
       routes: new Map(
         [...errors].map(([owner, plan]) => [
           owner,
-          [...plan.values()].map(({ handler, matches, fallback, order }) => ({
+          [...plan.values()].map(({ handler, matches }) => ({
             handler: handlerFor(handler),
             matches,
-            fallback,
-            order,
           })),
         ]),
       ),

@@ -1,4 +1,5 @@
 import type { ModuleClass, ModuleUse, ServiceClass, Token } from "@effex/core/contracts";
+import type { LazyOptions } from "@effex/core/extension";
 import type {
   ErrorHandlerOptions,
   EventBus,
@@ -82,11 +83,18 @@ export interface HttpModuleOptions {
 /** One `@UseModule(HttpModule...)`: the module that used HttpModule and its options. */
 export type HttpUse = ModuleUse<HttpModuleOptions>;
 
-export interface UseHttpOptions
-  extends Omit<HttpModuleOptions, "handlers" | "requestHandler">, ErrorHandlerOptions {
+/** What `UseHttp` reads when it is decorated: the routes and their policy. */
+export interface UseHttpRoutes extends ErrorHandlerOptions {
   readonly handlers: readonly HandlerClass[];
   /** Hooks to `HttpRequestLifecycle` stages for these routes. */
   readonly middleware?: readonly MiddlewareEntry[];
   /** Skip the response-stage middleware check. The HTTP boundary still checks the response. */
   readonly responseValidation?: boolean;
 }
+
+/** The server options `UseHttp` hands to `HttpModule`. */
+export type HttpServerOptions = Omit<HttpModuleOptions, "handlers" | "requestHandler">;
+
+/** The routes, plus the server options as an object or as `{ inject, useFactory }`. */
+export type UseHttpOptions<Deps extends readonly Token[] = readonly Token[]> = UseHttpRoutes &
+  LazyOptions<HttpServerOptions, Deps>;

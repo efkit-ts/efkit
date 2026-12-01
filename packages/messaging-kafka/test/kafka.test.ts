@@ -138,7 +138,7 @@ describe("Kafka messaging adapter", () => {
       @UseMessaging({
         adapter: Adapter,
         handlers: [Process],
-        defaultErrorHandler: Report,
+        errorHandlers: [Report],
         codec: {
           encode: () => {
             throw new Error("Inbound deliveries must not encode a publication");
@@ -315,7 +315,7 @@ describe("Kafka messaging adapter", () => {
       @UseMessaging({
         adapter: Adapter,
         handlers: [Process],
-        defaultErrorHandler: Report,
+        errorHandlers: [Report],
         codec: {
           encode: () => null,
           decode: (bytes) =>

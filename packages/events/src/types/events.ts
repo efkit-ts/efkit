@@ -67,8 +67,8 @@ export interface ErrorDispatchOptions extends EventDispatchOptions {
 }
 
 export interface ErrorHandlerOptions {
+  /** The error handlers, in priority order: the first whose `@OnError` matches handles the failure. */
   readonly errorHandlers?: readonly HandlerClass[];
-  readonly defaultErrorHandler?: HandlerClass;
 }
 
 export type EventMiddleware = object;
@@ -154,7 +154,4 @@ export interface RouteDefinition {
 export interface ErrorRouteDefinition {
   readonly handler: HandlerClass;
   readonly matches: EventPredicate;
-  /** Last-resort handler: runs only when no earlier match did. */
-  readonly fallback: boolean;
-  readonly order: EventOrder;
 }

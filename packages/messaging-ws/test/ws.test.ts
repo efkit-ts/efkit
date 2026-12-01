@@ -301,7 +301,7 @@ describe("@effex/messaging-ws", () => {
     }
     @Module()
     @UseModule(App)
-    @UseModule(EventModule.configure(() => ({ defaultErrorHandler: RootFailure })), {
+    @UseModule(EventModule.configure(() => ({ errorHandlers: [RootFailure] })), {
       shared: true,
     })
     class Root {}

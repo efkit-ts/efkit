@@ -1383,6 +1383,30 @@ describe("HTTP event handlers", () => {
     );
   });
 
+  it("UseHttp builds its server options from injected dependencies", async () => {
+    const Prefix = createToken<string>("http-prefix");
+    @Get("/ping")
+    class Ping {
+      handle() {
+        return HttpServerResponse.text("pong");
+      }
+    }
+    @Module()
+    @UseLayer({ token: Prefix, useFactory: () => "/injected" })
+    @UseHttp({
+      handlers: [Ping],
+      inject: [Prefix],
+      useFactory: (url) => ({ server: { url } }),
+    })
+    class Root {}
+    await withHttp(Root, (app) =>
+      Effect.gen(function* () {
+        const response = yield* send(app, "/injected/ping");
+        expect(yield* Effect.promise(() => HttpServerResponse.toWeb(response).text())).toBe("pong");
+      }),
+    );
+  });
+
   it("rejects HTTP middleware stages that exist only in another lifecycle", async () => {
     const ProcessLifecycle = { before: ["process"], after: [] } as const satisfies EventLifecycle;
     @Middleware()

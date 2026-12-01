@@ -36,7 +36,11 @@ Provide a concrete HTTP Layer at the entrypoint, for example
 [runnable uWS example](../../apps/example-uws/README.md).
 
 `UseHttp` composes the existing module registrations and an internal, module-owned
-request handler. Route-only longhand registrations remain supported:
+request handler. `handlers`, `middleware`, `errorHandlers` and `responseValidation` are static;
+the server options (`server`, `cors`, `static`, ...) are an object, or
+`{ inject, useFactory }` to build them from injected dependencies at bootstrap. The same
+`options | { inject, useFactory }` form applies to `UseEvents`, `UseHealth` (probes),
+`UseHealthService` and `UseCli`. Route-only longhand registrations remain supported:
 
 ```ts
 import { UseModule } from "@effex/core";
@@ -711,11 +715,9 @@ response-write error) or the upstream response attached to an Effect client
 error. `@OnHttpError()` also matches client errors without a response and
 Effect's `ServeError`. A plain `{ status: 404 }` matches neither form.
 
-A matching numeric handler has priority over the HTTP category handler,
-followed by `@OnError()` from `@effex/events` for `Error` values, then the
-module's `defaultErrorHandler` for any other unmatched failure. Shorthands can
-also be registered in `handlers`. An ordinary `@On(...)` error matcher belongs
-in `errorHandlers`. The error handler receives an `EventErrorContext` with
+Handlers register only in `errorHandlers`, and the first listed match runs: put
+`@OnHttpError(404)` before `@OnHttpError()`, then `@OnError()` for `Error`
+values, and an unmarked handler last as the catch-all. The error handler receives an `EventErrorContext` with
 `input`, the original `cause`, `step`, and `metadata` (including `source: "http"`).
 
 Return an `HttpServerResponse` to replace the response before the write starts.

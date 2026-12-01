@@ -1,6 +1,6 @@
 # @effex/rpc
 
-`UseRpc({ adapter, handlers, middleware?, errorHandlers?, defaultErrorHandler? })` serves handlers
+`UseRpc({ adapter, handlers, middleware?, errorHandlers? })` serves handlers
 over a protocol, the way `UseMessaging` consumes a transport. The protocol is an `RpcAdapter`: an
 object with `serve(context)` that opens a listener, routes calls to the handlers through the event
 bus, and closes with its scope.

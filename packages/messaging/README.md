@@ -149,12 +149,10 @@ Individual adapters can provide a more specific record type.
 
 ### Consumer error handlers
 
-Pass `errorHandlers` and/or `defaultErrorHandler` to `@UseMessaging` to observe
-failed deliveries in the module that owns the consumer. An `@On(predicate)`
-class in `errorHandlers` matches the failure value; `@OnError()` from
-`@effex/events` in `handlers` is shorthand for an Error-only error handler, not
-a record matcher. The default handles otherwise unmatched failures, including
-non-Errors. The handler's `EventErrorContext` contains the failure (`input`),
+Pass `errorHandlers` to `@UseMessaging` to observe failed deliveries in the module
+that owns the consumer. The first listed match runs: `@On(predicate)` matches the
+failure value, `@OnError()` from `@effex/events` matches `Error` instances, and an
+unmarked handler listed last catches everything else, including non-Errors. The handler's `EventErrorContext` contains the failure (`input`),
 Effect `cause`, `step`, and `metadata` (`source: "messaging"`, `module`: owner).
 
 `message.ready` identifies readiness failure; `message.decode` is reported once,

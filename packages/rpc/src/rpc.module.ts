@@ -17,7 +17,7 @@ import {
   resolveAdapter,
 } from "@effex/core/extension";
 import { inspectModuleGraph } from "@effex/core/runtime";
-import { EventBus, EventModule, eventMetadata } from "@effex/events";
+import { EventBus, EventModule } from "@effex/events";
 import { Effect } from "effect";
 import type {
   RpcAdapter,
@@ -95,10 +95,6 @@ export class RpcModule implements ModuleLifecycle<RpcModuleOptions> {
     for (const { registrations } of this.#groups) {
       for (const { owner, handlers } of registrations) {
         for (const handler of handlers) {
-          // OnError-marked handlers are error routes, not RPC methods.
-          if (app.metadata.has(eventMetadata.errorMatch, handler)) {
-            continue;
-          }
           if (bus.ownerOf(handler) !== owner || !EventModule.getEvent(handler, app.metadata)) {
             throw new Error(
               `${handler.name} must be a registered RPC handler owned by ${owner.name}`,
