@@ -25,7 +25,7 @@ function isDefinition(adapter: unknown): adapter is MessagingAdapterDefinition {
 
 /**
  * Declares messaging on a module. `adapter` is a token the module provides, or the definition a
- * transport returns (`ws()`, `socketio()`, `kafkaConsumer()`), whose provider is registered here.
+ * transport returns (`ws()`, `socketio()`, `kafka()`), whose provider is registered here.
  */
 export function UseMessaging<T>(options: UseMessagingOptions<T>) {
   if (!options || !Array.isArray(options.handlers)) {

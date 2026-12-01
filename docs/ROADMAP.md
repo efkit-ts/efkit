@@ -147,7 +147,7 @@ One change: a tooling package for scaffolding and generation. Runtime `@effex/cl
 What templates must follow (the settled design):
 
 - One capability per decorator, with the same options: `handlers` for the inbound side, `middleware` for any side, `errorHandlers` for failures (first listed match wins, an unmarked handler last). No default handler and no lifecycle override.
-- Transports are adapters. `UseMessaging({ adapter, handlers })`, `UseRpc({ adapter, handlers })` and `UseClient({ token, adapter })` take an adapter token or the definition a transport returns (`ws()`, `socketio()`, `kafkaConsumer()`, `grpcServer()`, `trpcServer()`, `soapServer()`, `fetchClient()`, `grpcClient()`, `kafkaClient()`). One adapter class that serves both messaging and a client is provided once and selected by token from both.
+- Transports are adapters. `UseMessaging({ adapter, handlers })`, `UseRpc({ adapter, handlers })` and `UseClient({ token, adapter })` take an adapter token or the definition a transport returns (`ws()`, `socketio()`, `kafka()`, `grpcServer()`, `trpcServer()`, `soapServer()`, `fetchClient()`, `grpcClient()`, `kafkaClient()`). One adapter class that serves both messaging and a client is provided once and selected by token from both.
 - Shorthands (`UseEvents`, `UseHttp`, `UseHealth`, `UseCli`, `UseGrpc`, `UseTrpc`, `UseSoap`) take options or `{ inject, useFactory }`. Config-driven values (ports, URLs, credentials) are scaffolded as injected, not read from `process.env` at import time.
 - Extreme middleware order uses `EventPriority.FIRST` and `EventPriority.LAST`.
 

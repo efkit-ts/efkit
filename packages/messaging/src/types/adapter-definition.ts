@@ -6,7 +6,7 @@ import type { MessagingAdapter, MessagingCodec, MessagingModuleOptions } from ".
 
 /**
  * A messaging adapter together with how it is provided: what `ws()`, `socketio()` and
- * `kafkaConsumer()` return. `UseMessaging` registers the provider on the declaring module and
+ * `kafka()` return. `UseMessaging` registers the provider on the declaring module and
  * selects its token as the `adapter` option.
  */
 export interface MessagingAdapterDefinition<
