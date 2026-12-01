@@ -1,15 +1,16 @@
+import type { KafkaClientAdapterOptions } from "@effex/client-kafka";
 import type { MessagingEventContext, MessagingRecord } from "@effex/messaging";
 import type { Effect } from "effect";
-import type { ConsumerConfig, KafkaConfig, ProducerConfig } from "kafkajs";
+import type { ConsumerConfig } from "kafkajs";
 
-export interface KafkaMessagingOptions {
-  readonly kafka: KafkaConfig;
-  readonly producer?: ProducerConfig;
-  readonly consumer: Omit<ConsumerConfig, "retry"> & {
+/** What the adapter needs beyond its connection. Set `groupId` and `topics` to consume; leave them unset to only publish. */
+export interface KafkaAdapterOptions extends KafkaClientAdapterOptions {
+  readonly groupId?: string;
+  readonly topics?: readonly (string | RegExp)[];
+  readonly fromBeginning?: boolean;
+  readonly consumer?: Omit<ConsumerConfig, "groupId" | "retry"> & {
     readonly retry?: Omit<NonNullable<ConsumerConfig["retry"]>, "restartOnFailure">;
   };
-  readonly topics: readonly (string | RegExp)[];
-  readonly fromBeginning?: boolean;
 }
 
 export interface KafkaMessagingRecord extends MessagingRecord {

@@ -1,5 +1,6 @@
-import type { MessagingAdapter, MessagingClient } from "@effex/messaging";
+import type { MessagingClient } from "@effex/messaging";
 import { createApplication, createModuleApplication } from "@effex/app";
+import { UseClient } from "@effex/client";
 import { Module, UseLayer, createToken } from "@effex/core";
 import { On } from "@effex/events";
 import { JsonMessageCodec, UseMessaging } from "@effex/messaging";
@@ -8,7 +9,7 @@ import { Kafka, logLevel } from "kafkajs";
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import type { KafkaMessagingEventContext } from "../src/index.js";
-import { KafkaMessagingAdapter } from "../src/index.js";
+import { KafkaAdapter } from "../src/index.js";
 
 const broker = process.env.EFFEX_TEST_KAFKA_BROKER;
 
@@ -25,7 +26,7 @@ describe.skipIf(!broker)("Kafka broker integration", () => {
     try {
       await admin.createTopics({ topics: [{ topic, numPartitions: 1, replicationFactor: 1 }] });
       const received = Deferred.makeUnsafe<KafkaMessagingEventContext>();
-      const Adapter = createToken<MessagingAdapter>("kafka-adapter");
+      const Adapter = createToken<KafkaAdapter>("kafka-adapter");
       const Client = createToken<MessagingClient>("orders-client");
       @On("order")
       class Handler {
@@ -37,19 +38,14 @@ describe.skipIf(!broker)("Kafka broker integration", () => {
       @UseLayer({
         token: Adapter,
         useEffect: () =>
-          KafkaMessagingAdapter.make({
-            kafka: { brokers: [broker], logLevel: logLevel.NOTHING },
-            consumer: { groupId },
-            topics: [topic],
-            fromBeginning: true,
-          }),
+          KafkaAdapter.make(kafka, { groupId, topics: [topic], fromBeginning: true }),
       })
       @UseMessaging({
         adapter: Adapter,
-        client: Client,
         handlers: [Handler],
         codec: JsonMessageCodec,
       })
+      @UseClient({ token: Client, adapter: Adapter })
       class Root {}
       await Effect.runPromise(
         Effect.scoped(
@@ -97,8 +93,7 @@ describe.skipIf(!broker)("Kafka broker integration", () => {
       const ready = Deferred.makeUnsafe<void>();
       const failure = new Error("handler failed");
       let attempts = 0;
-      const Adapter = createToken<MessagingAdapter>("kafka-adapter");
-      const Client = createToken<MessagingClient>("client");
+      const Adapter = createToken<KafkaAdapter>("kafka-adapter");
       @On("order")
       class Handler {
         handle() {
@@ -110,16 +105,10 @@ describe.skipIf(!broker)("Kafka broker integration", () => {
       @UseLayer({
         token: Adapter,
         useEffect: () =>
-          KafkaMessagingAdapter.make({
-            kafka: { brokers: [broker], logLevel: logLevel.NOTHING },
-            consumer: { groupId },
-            topics: [topic],
-            fromBeginning: true,
-          }),
+          KafkaAdapter.make(kafka, { groupId, topics: [topic], fromBeginning: true }),
       })
       @UseMessaging({
         adapter: Adapter,
-        client: Client,
         handlers: [Handler],
         codec: JsonMessageCodec,
       })
@@ -164,8 +153,7 @@ describe.skipIf(!broker)("Kafka broker integration", () => {
       const ready = Deferred.makeUnsafe<void>();
       const entered = Deferred.makeUnsafe<void>();
       let interrupted = false;
-      const Adapter = createToken<MessagingAdapter>("kafka-adapter");
-      const Client = createToken<MessagingClient>("client");
+      const Adapter = createToken<KafkaAdapter>("kafka-adapter");
       @On("order")
       class Handler {
         handle() {
@@ -182,16 +170,10 @@ describe.skipIf(!broker)("Kafka broker integration", () => {
       @UseLayer({
         token: Adapter,
         useEffect: () =>
-          KafkaMessagingAdapter.make({
-            kafka: { brokers: [broker], logLevel: logLevel.NOTHING },
-            consumer: { groupId },
-            topics: [topic],
-            fromBeginning: true,
-          }),
+          KafkaAdapter.make(kafka, { groupId, topics: [topic], fromBeginning: true }),
       })
       @UseMessaging({
         adapter: Adapter,
-        client: Client,
         handlers: [Handler],
         codec: JsonMessageCodec,
       })

@@ -1,10 +1,11 @@
 import { createModuleApplication } from "@effex/app";
-import { Module, UseModule } from "@effex/core";
+import { Module, UseModule, createToken } from "@effex/core";
 import { EventBus, EventModule, MessageLifecycle, On } from "@effex/events";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import type {
-  ConsumerServerDefinition,
+  MessagingAdapter,
+  MessagingAdapterDefinition,
   MessagingEventContext,
   MessagingRecord,
 } from "../src/index.js";
@@ -14,17 +15,24 @@ describe("message handler groups", () => {
   it("routes identical messaging names only through the configured group without rewriting payloads", async () => {
     const deliveries = new Map<string, (record: MessagingRecord) => Effect.Effect<void, unknown>>();
     const seen: [string, string, unknown][] = [];
-    const server = (name: string): ConsumerServerDefinition => ({
-      codec: JsonMessageCodec,
-      acquire: () =>
-        Effect.succeed({
-          consume: (dispatch) =>
-            Effect.sync(() => {
-              deliveries.set(name, dispatch);
-              return Effect.never;
-            }),
-        }),
-    });
+    const server = (name: string): MessagingAdapterDefinition => {
+      const token = createToken<MessagingAdapter>(`adapter:${name}`);
+      return {
+        token,
+        provider: {
+          token,
+          inject: [],
+          useFactory: (): MessagingAdapter => ({
+            codec: JsonMessageCodec,
+            consume: (dispatch) =>
+              Effect.sync(() => {
+                deliveries.set(name, dispatch);
+                return Effect.never;
+              }),
+          }),
+        },
+      };
+    };
     @OnMessage("created")
     class First {
       handle(context: MessagingEventContext) {
@@ -44,10 +52,10 @@ describe("message handler groups", () => {
       }
     }
     @Module()
-    @UseMessaging({ server: server("first"), handlers: [First, Legacy] })
+    @UseMessaging({ adapter: server("first"), handlers: [First, Legacy] })
     class FirstModule {}
     @Module()
-    @UseMessaging({ server: server("second"), handlers: [Second] })
+    @UseMessaging({ adapter: server("second"), handlers: [Second] })
     class SecondModule {}
     @Module()
     @UseModule(FirstModule)

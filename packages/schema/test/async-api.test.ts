@@ -1,3 +1,4 @@
+import type { MessagingAdapter } from "@effex/messaging";
 import { Module, UseLayer, UseModule, createToken } from "@effex/core";
 import { JsonMessageCodec, OnMessage, UseMessaging } from "@effex/messaging";
 import { Effect, Schema } from "effect";
@@ -9,6 +10,7 @@ describe("consumer AsyncAPI", () => {
     let acquisitions = 0;
     const Missing = createToken<string>("late-inspection-dependency");
     const Unrelated = createToken<string>("unrelated-inspection-provider");
+    const Orders = createToken<MessagingAdapter>("orders-adapter");
     @OnMessage("created")
     @Payload(Schema.Struct({ name: Schema.String }))
     class Handler {
@@ -24,14 +26,22 @@ describe("consumer AsyncAPI", () => {
       },
     })
     @UseMessaging({
-      server: {
+      adapter: {
+        token: Orders,
         channels: ["orders"],
         codec: JsonMessageCodec,
-        acquire: () =>
-          Effect.sync(() => {
+        provider: {
+          token: Orders,
+          inject: [],
+          useFactory: () => {
             acquisitions++;
-            return { consume: () => Effect.succeed(Effect.never) };
-          }),
+            return {
+              client: undefined,
+              publish: () => Effect.void,
+              consume: () => Effect.succeed(Effect.never),
+            };
+          },
+        },
       },
       handlers: [Handler],
     })

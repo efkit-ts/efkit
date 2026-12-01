@@ -2,6 +2,7 @@ import { createModuleApplication } from "@effex/app";
 import { Module, UseLayer, createToken } from "@effex/core";
 import { Context, Effect } from "effect";
 import { describe, expect, it } from "vitest";
+import type { ClientAdapter } from "../src/index.js";
 import { UseClient } from "../src/index.js";
 
 interface Client {
@@ -47,6 +48,38 @@ describe("explicit clients", () => {
       ),
     );
     expect(disposed.sort()).toEqual(["one", "two"]);
+  });
+
+  it("exposes an adapter's client through a token it provides or a definition it brings", async () => {
+    let built = 0;
+    const adapter = createToken<ClientAdapter<Client>>("adapter");
+    const definition = {
+      token: adapter,
+      provider: {
+        token: adapter,
+        inject: [],
+        useFactory: (): ClientAdapter<Client> => {
+          built++;
+          return { client: { name: "shared" } };
+        },
+      },
+    };
+    const Other = createToken<Client>("other-client");
+    @Module()
+    @UseClient({ token: First, adapter: definition })
+    @UseClient({ token: Other, adapter: adapter })
+    class Root {}
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const app = yield* createModuleApplication(Root);
+          expect(app.get(First)).toBe(app.get(Other));
+          expect(app.get(First).name).toBe("shared");
+        }),
+      ),
+    );
+    expect(built).toBe(1);
+    expect(() => UseClient({ token: First, adapter: undefined as never })).toThrow(TypeError);
   });
 
   it("rejects omitted, malformed and duplicate tokens before acquisition", async () => {

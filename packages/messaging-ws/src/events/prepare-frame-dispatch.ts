@@ -15,7 +15,7 @@ export interface FrameProcessing {
 
 /** Connection-scoped data the flat frame dispatch reads; no event context is created yet. */
 export interface FrameSource {
-  readonly request: HttpServerRequest.HttpServerRequest;
+  readonly request?: HttpServerRequest.HttpServerRequest;
   readonly socket: Socket.Socket;
 }
 
@@ -84,7 +84,7 @@ export function prepareFrameDispatch(
               input: message,
               message,
               payload: message,
-              request: frame.request,
+              ...(frame.request && { request: frame.request }),
               socket: frame.socket,
               rawMessage,
               processing,

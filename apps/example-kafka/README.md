@@ -38,5 +38,5 @@ your broker with `EFFEX_TEST_KAFKA_BROKER`:
 
 ```sh
 EFFEX_TEST_KAFKA_BROKER=127.0.0.1:9092 pnpm exec vitest run \
-  packages/client-kafka/test/roles.test.ts packages/messaging-kafka/test/broker.test.ts
+  packages/messaging-kafka/test/broker.test.ts
 ```

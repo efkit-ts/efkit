@@ -1,5 +1,11 @@
 import type { ModuleClass, ModuleUse, ServiceClass, Token } from "@effex/core/contracts";
-import type { ErrorHandlerOptions, EventBus, EventHandler, HandlerClass } from "@effex/events";
+import type {
+  ErrorHandlerOptions,
+  EventBus,
+  EventHandler,
+  HandlerClass,
+  MiddlewareEntry,
+} from "@effex/events";
 import type { Effect } from "effect";
 import type { HttpMethod, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { BodyParser } from "../contracts/abstracts/body-parser.js";
@@ -79,6 +85,8 @@ export type HttpUse = ModuleUse<HttpModuleOptions>;
 export interface UseHttpOptions
   extends Omit<HttpModuleOptions, "handlers" | "requestHandler">, ErrorHandlerOptions {
   readonly handlers: readonly HandlerClass[];
+  /** Hooks to `HttpRequestLifecycle` stages for these routes. */
+  readonly middleware?: readonly MiddlewareEntry[];
   /** Skip the response-stage middleware check. The HTTP boundary still checks the response. */
   readonly responseValidation?: boolean;
 }

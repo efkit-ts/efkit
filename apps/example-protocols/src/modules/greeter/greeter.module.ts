@@ -47,7 +47,7 @@ const wsdl = `<?xml version="1.0"?>
   handlers: [SoapHelloHandler],
 })
 @UseMessaging({
-  server: socketio({ connection: socketConnection, port: socketPort, events: ["hello"] }),
+  adapter: socketio({ connection: socketConnection, port: socketPort, events: ["hello"] }),
   handlers: [SocketHelloHandler],
 })
 export class GreeterModule {}

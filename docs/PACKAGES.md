@@ -190,7 +190,7 @@ Key files:
 - `packages/messaging-ws/src/codecs/json.ts` and `packages/messaging-ws/src/codecs/plaintext.ts` decode and encode frames.
 - `packages/messaging-ws/src/middleware/envelope.ts` and `packages/messaging-ws/src/middleware/ids.ts` own the envelope attachment.
 
-Main exports: `UseWS`, `WsMiddlewareId`, `PlaintextCodec`, `JsonCodec`, an `On` re-export, and the WebSocket types.
+Main exports: `UseWS`, `ws`, `WsAdapter`, `WsMiddlewareId`, `PlaintextCodec`, `JsonCodec`, an `On` re-export, and the WebSocket types.
 
 Tests: `packages/messaging-ws/test`.
 
@@ -285,7 +285,7 @@ Key files:
 - `packages/messaging/src/codecs/json.ts` is the JSON codec.
 - `packages/messaging/src/services/messaging-client.ts` declares the client contract.
 
-Main exports: `MessagingModule`, `UseMessaging`, `MessagingMiddlewareId`, `JsonMessageCodec`, an `On` re-export, and the messaging types.
+Main exports: `MessagingModule`, `UseMessaging`, `MessagingAdapterDefinition`, `MessagingMiddlewareId`, `JsonMessageCodec`, an `On` re-export, and the messaging types.
 
 Tests: `packages/messaging/test`.
 
@@ -297,10 +297,10 @@ Entrypoint: `.`.
 
 Key files:
 
-- `packages/messaging-kafka/src/services/kafka-messaging-adapter.ts` implements the adapter.
+- `packages/messaging-kafka/src/services/kafka-adapter.ts` implements the adapter.
 - `packages/messaging-kafka/src/types/kafka.ts` declares the Kafka types.
 
-Main exports: `KafkaMessagingAdapter` and the Kafka types.
+Main exports: `KafkaAdapter`, `kafka` and the Kafka types. `KafkaAdapter` is both a `MessagingAdapter` and a `ClientAdapter`; its publishing side is `KafkaClientAdapter` from `@effex/client-kafka`.
 
 Tests: `packages/messaging-kafka/test`.
 

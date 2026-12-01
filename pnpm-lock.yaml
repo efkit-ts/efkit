@@ -406,9 +406,6 @@ importers:
       '@effex/client':
         specifier: workspace:*
         version: link:../../packages/client
-      '@effex/client-kafka':
-        specifier: workspace:*
-        version: link:../../packages/client-kafka
       '@effex/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -554,6 +551,9 @@ importers:
       '@effex/core':
         specifier: workspace:*
         version: link:../core
+      '@effex/events':
+        specifier: workspace:*
+        version: link:../events
       effect:
         specifier: 4.1.4
         version: 4.1.4
@@ -562,7 +562,7 @@ importers:
         specifier: workspace:*
         version: link:../app
 
-  packages/client-kafka:
+  packages/client-fetch:
     dependencies:
       '@effex/client':
         specifier: workspace:*
@@ -573,6 +573,28 @@ importers:
       effect:
         specifier: 4.1.4
         version: 4.1.4
+    devDependencies:
+      '@effex/app':
+        specifier: workspace:*
+        version: link:../app
+      '@effex/events':
+        specifier: workspace:*
+        version: link:../events
+
+  packages/client-kafka:
+    dependencies:
+      '@effex/client':
+        specifier: workspace:*
+        version: link:../client
+      '@effex/core':
+        specifier: workspace:*
+        version: link:../core
+      '@effex/messaging':
+        specifier: workspace:*
+        version: link:../messaging
+      effect:
+        specifier: 4.1.4
+        version: 4.1.4
       kafkajs:
         specifier: 2.2.4
         version: 2.2.4
@@ -580,12 +602,9 @@ importers:
       '@effex/app':
         specifier: workspace:*
         version: link:../app
-      '@effex/messaging':
+      '@effex/events':
         specifier: workspace:*
-        version: link:../messaging
-      '@effex/messaging-kafka':
-        specifier: workspace:*
-        version: link:../messaging-kafka
+        version: link:../events
 
   packages/compiler:
     dependencies:
@@ -737,6 +756,12 @@ importers:
 
   packages/messaging-kafka:
     dependencies:
+      '@effex/client':
+        specifier: workspace:*
+        version: link:../client
+      '@effex/client-kafka':
+        specifier: workspace:*
+        version: link:../client-kafka
       '@effex/core':
         specifier: workspace:*
         version: link:../core
@@ -806,6 +831,9 @@ importers:
         specifier: 4.1.4
         version: 4.1.4
     devDependencies:
+      '@effect/platform-node':
+        specifier: 4.1.4
+        version: 4.1.4(effect@4.1.4)(redis@6.3.1)
       '@effex/app':
         specifier: workspace:*
         version: link:../app

@@ -2,8 +2,8 @@
 
 See [the runnable protocol example](../../apps/example-protocols/README.md).
 
-`UseMessaging({ server: socketio({ connection, events, namespace?, port? }), handlers })`
-registers a consumer on the official Socket.IO server. `connection` is a Socket.IO
+`UseMessaging({ adapter: socketio({ connection, events, namespace?, port? }, token?), handlers })`
+registers a `SocketIoAdapter` consumer on the official Socket.IO server. `connection` is a Socket.IO
 `Server` instance or a visible class, typed symbol or Effect key.
 
 Messages become `{ eventName, data }`. `@OnMessage(eventName)` handlers receive the

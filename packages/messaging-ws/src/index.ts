@@ -14,3 +14,4 @@ export type {
   UseWSOptions,
 } from "./types/ws.js";
 export { ws } from "./services/ws.js";
+export { WsAdapter } from "./services/ws-adapter.js";

@@ -347,6 +347,33 @@ describe("HTTP event handlers", () => {
     },
   );
 
+  it("hooks middleware passed to UseHttp onto its routes", async () => {
+    const seen: string[] = [];
+    @Middleware()
+    class Stamp {
+      @OnStage(HttpRequestLifecycle, "guard")
+      guard() {
+        seen.push("guard");
+      }
+    }
+    @Get("/stamped")
+    class Handler {
+      handle() {
+        seen.push("handle");
+        return HttpServerResponse.text("ok");
+      }
+    }
+    @Module()
+    @UseHttp({ handlers: [Handler], middleware: [Stamp] })
+    class Root {}
+    await withHttp(Root, (app) =>
+      Effect.gen(function* () {
+        expect((yield* send(app, "/stamped")).status).toBe(200);
+        expect(seen).toEqual(["guard", "handle"]);
+      }),
+    );
+  });
+
   it("uses one routed context, keeps sibling guards local and authorizes misses", async () => {
     const calls: string[] = [];
     const forbidden = new Error("Forbidden");

@@ -1,9 +1,11 @@
-import type { ServiceClass, Token } from "@effex/core/contracts";
+import type { ModuleClass } from "@effex/core/contracts";
+import type { Adapter } from "@effex/core/extension";
 import type {
   ErrorHandlerOptions,
+  EventBus,
   EventContext,
-  EventErrorContext,
   EventHandler,
+  HandlerClass,
 } from "@effex/events";
 import type { Cause, Effect, Schema, Scope } from "effect";
 
@@ -31,13 +33,32 @@ export interface MessagingPublication<T = unknown> {
   readonly headers?: MessageHeaders;
 }
 
+/** What a transport that dispatches for itself needs in order to start serving. */
+export interface MessagingConsumeContext {
+  readonly bus: EventBus;
+  readonly owner: ModuleClass;
+  readonly handlers: readonly HandlerClass[];
+  /** Settles when the application is ready to handle messages. */
+  readonly ready: Effect.Effect<void, unknown>;
+}
+
+/** The raw outbound step of a transport: a record already encoded by a codec. */
+export type MessagingPublish = (
+  message: Omit<MessagingPublication, "payload"> & { readonly value: MessageBytes },
+) => Effect.Effect<void, unknown>;
+
+/**
+ * The inbound side of a transport. `consume` starts it: it listens, delivers records to
+ * `dispatch`, and runs until its scope closes. A transport that also publishes implements
+ * `ClientAdapter` on the same class (see `@effex/client`) and shares this connection.
+ */
 export interface MessagingAdapter {
-  publish(
-    message: Omit<MessagingPublication, "payload"> & { readonly value: MessageBytes },
-  ): Effect.Effect<void, unknown>;
+  /** The codec this transport speaks natively. Used when the options name none. */
+  readonly codec?: MessagingCodec;
   consume(
     dispatch: (record: MessagingRecord) => Effect.Effect<void, unknown>,
     reportError?: MessagingErrorReporter,
+    context?: MessagingConsumeContext,
   ): Effect.Effect<Effect.Effect<void, unknown>, unknown, Scope.Scope>;
 }
 
@@ -71,12 +92,10 @@ export interface MessagingEventHandler<T = unknown, R = unknown> extends EventHa
   R
 > {}
 
-export interface MessagingModuleOptions<T = unknown> extends ErrorHandlerOptions {
-  readonly adapter: Token<MessagingAdapter>;
-  readonly client: Token<MessagingClient<T>>;
-  readonly handlers: readonly ServiceClass<
-    MessagingEventHandler | EventHandler<EventErrorContext>
-  >[];
-  readonly codec: MessagingCodec<T>;
+export interface MessagingModuleOptions<T = unknown>
+  extends Adapter<MessagingAdapter>, ErrorHandlerOptions {
+  /** The transport decides the context its handlers receive. */
+  readonly handlers: readonly HandlerClass[];
+  readonly codec?: MessagingCodec<T>;
   readonly envelope?: Schema.Constraint;
 }

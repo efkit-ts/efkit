@@ -18,6 +18,27 @@ import { Middleware } from "../src/index.js";
 import { EventBus, EventModule, On, OnError, OnStage, UseMiddleware } from "../src/index.js";
 
 describe("event execution", () => {
+  it("reports the module that registered a handler, and none for an unregistered one", async () => {
+    @On("owned")
+    class Owned {
+      handle() {}
+    }
+    class Unregistered {
+      handle() {}
+    }
+    @Module()
+    @UseModule(EventModule.configure(() => ({ handlers: [Owned] })))
+    class Feature {}
+    @Module()
+    @UseModule(Feature)
+    class Root {}
+    const app = await bootstrap(Root);
+    const bus = app.get(EventBus);
+    expect(bus.ownerOf(Owned)).toBe(Feature);
+    expect(bus.ownerOf(Unregistered)).toBeUndefined();
+    await app.shutdown();
+  });
+
   it("builds each registered handler in its owner's scope and never in another importer's", async () => {
     const OrderRepo = createToken<string>("event-order-repo");
     @On("order.create")

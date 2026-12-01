@@ -7,6 +7,7 @@ import { Server as HttpServer } from "node:http";
 import { Server } from "socket.io";
 import { io } from "socket.io-client";
 import { describe, expect, it } from "vitest";
+import type { SocketIoAdapter } from "../src/index.js";
 import { socketio } from "../src/index.js";
 
 describe("live Socket.IO consumer", () => {
@@ -25,7 +26,7 @@ describe("live Socket.IO consumer", () => {
     }
     @Module()
     @UseLayer(connection, server)
-    @UseMessaging({ server: socketio({ connection, events: ["greet"] }), handlers: [Greet] })
+    @UseMessaging({ adapter: socketio({ connection, events: ["greet"] }), handlers: [Greet] })
     class Root {}
     await new Promise<void>((resolve) => {
       http.listen(0, "127.0.0.1", resolve);
@@ -68,5 +69,16 @@ describe("live Socket.IO consumer", () => {
     } finally {
       await server.close();
     }
+  });
+});
+
+describe("socketio adapter definition", () => {
+  it("names the adapter with a generated token unless one is given", () => {
+    const connection = createToken<Server>("socket-server");
+    const named = createToken<SocketIoAdapter>("named-socketio");
+    const first = socketio({ connection, events: ["a"] });
+    expect(first.token).not.toBe(socketio({ connection, events: ["a"] }).token);
+    expect(socketio({ connection, events: ["a"] }, named).token).toBe(named);
+    expect(first.channels).toEqual(["a"]);
   });
 });

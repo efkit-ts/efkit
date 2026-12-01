@@ -1,6 +1,28 @@
 # @effex/messaging-ws
 
-The long form is `UseMessaging({ server: ws({ server: { url }, codec, envelope }), handlers })`.
+The long form is `UseMessaging({ adapter: ws({ server: { url }, codec, envelope }, token?), handlers })`.
+`ws` provides a `WsAdapter` under `token`, or a generated one. `WsAdapter` is the consuming
+side only, so it implements `MessagingAdapter` and not `ClientAdapter`; publishing is not part of it yet. It serves
+connections in one of two ways, and both run the same handlers:
+
+- **On the HTTP server (default).** The shorthand mounts an upgrade endpoint on the declaring
+  module's HTTP module. Whichever HTTP server the application runs serves it: Node, Bun or
+  uWebSockets all upgrade through Effect's `HttpServerRequest.upgrade`. Handlers receive the
+  upgrade `request`. Use the shorthand rather than `MessagingModule.configure` alone.
+- **On its own socket server.** Pass `connection`, a `Layer` providing Effect's `SocketServer`
+  (for example `NodeSocketServer.layerWebSocket({ port })`). The adapter starts it in `consume`,
+  so it works in the concept form too (`@UseLayer(ws({ ... }, Token).provider)` with
+  `@UseMessaging({ adapter: Token, handlers })`) and needs no HTTP module. Handlers have no
+  `request` in this mode: `context.request` is `undefined`.
+
+A dedicated module keeps either mode tidy:
+
+```ts
+@Module()
+@UseWS({ server: { url: "/echo" }, codec: JsonCodec, handlers: [EchoHandler] })
+class WsModule {}
+```
+
 `UseWS` is its shorthand, not a second registration engine. Both share the HTTP
 listener, EventBus admission/drain and existing connection/frame scoped cleanup.
 See [the two-path example](../../apps/example-uws/README.md).

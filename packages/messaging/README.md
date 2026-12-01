@@ -1,9 +1,20 @@
 # @effex/messaging
 
-Consumer-only registration uses `UseMessaging({ server: kafkaConsumer({ connection,
-groupId, topics }), handlers })`. Socket adapters use the same path, including
-`ws(...)` and `socketio(...)`. A consumer definition never requires a publisher
-or client token. Outbound facades belong to `@effex/client` and its adapters.
+Messaging talks to a transport through an adapter. A `MessagingAdapter` consumes: `consume`
+starts the transport (and any server it owns). The module selects it with the `adapter` option,
+a token the declaring module provides.
+
+Transports ship a shorthand that provides the adapter and selects it in one step:
+`UseMessaging({ adapter: kafka({ connection, groupId, topics }), handlers })`.
+`ws(...)` and `socketio(...)` work the same way. The shorthand registers the
+adapter under a generated token; pass your own token as the second argument
+(`kafka(options, OrdersKafka)`) to inject the adapter elsewhere.
+
+Publishing is a separate capability: a transport that can publish also implements
+`ClientAdapter` (from `@effex/client`) on the same class, so both sides share one connection.
+`UseClient({ token, adapter })` exposes it. `messagingClient(publish, codec)` builds the
+standard `MessagingClient` from a transport's raw publish step and the adapter's codec.
+A transport that only consumes (WebSocket, Socket.IO) simply does not implement it.
 
 Declare incoming messages with `@OnMessage("created")` from `@effex/messaging`.
 It delegates to `On("messaging:created")`, including pattern and ordering options.
@@ -13,8 +24,7 @@ decoded message. WebSocket, Kafka, Socket.IO, and custom consumers share the
 same event identity. Each registration selects only its configured `handlers`,
 so separate modules can handle the same name without cross-dispatch.
 
-The legacy `adapter + client + codec` form remains supported through the same
-scoped plan and dispatch. `getAsyncAPI` from `@effex/schema/messaging` reads
+`getAsyncAPI` from `@effex/schema/messaging` reads
 consumer channel and payload declarations without connecting or mounting a UI.
 Legacy groups declared solely with `On` retain their original routed names.
 Exact legacy names also work alongside `OnMessage` during migration.
@@ -69,32 +79,39 @@ class OrderHandler {
   token: OrdersAdapter,
   useEffect: () => acquireOrdersAdapter(),
 })
-@UseMessaging({ adapter: OrdersAdapter, client: OrdersClient, codec, handlers: [OrderHandler] })
+@UseMessaging({ adapter: OrdersAdapter, codec, handlers: [OrderHandler] })
+@UseClient({ token: OrdersClient, adapter: OrdersAdapter })
 class OrdersFeature {}
 ```
 
 `acquireOrdersAdapter` is an application-supplied scoped Effect producing a
-`MessagingAdapter`. Services inject `OrdersClient` and publish with
+`MessagingAdapter`, and a `ClientAdapter` when it can publish. `codec` is optional when the
+adapter carries its own, and a transport that dispatches for itself, such as `WsAdapter`,
+needs none. Services inject `OrdersClient` and publish with
 `yield* ordersMessaging.publish({ destination: "orders", payload: order })`.
 The client returns an Effect; the adapter owns transport-specific publication.
 `JsonMessageCodec` is also available for untyped JSON. Custom codecs encode
 to text, bytes or null and decode bytes or null, so binary formats do not pass
 through a string conversion.
 
-Codec and adapter publication methods are bound during startup. Mutable state
-inside those instances remains live; replacing their methods after startup does
-not rewire an existing client or consumer. Decoded values, publication results
+`messagingClient` binds the codec's `encode` when it is created. Mutable state
+inside the codec remains live; replacing its methods afterwards does not rewire an
+existing client. Decoded values, publication results
 and per-message contexts are never cached.
 
 At consumer startup, dispatch snapshots that consumer's candidate handlers
 and binds the shared event pipeline. Exact names use indexed matching.
 Patterns use the existing event matcher in priority/registration order.
 
+`UseMessaging({ adapter, handlers, middleware })` takes `middleware` like `UseHttp` does: classes
+that hook `MessageLifecycle` stages (`@OnStage(MessageLifecycle, "validate")`) for its handlers. The
+outbound side has the same idea on `UseClient` with `ClientLifecycle`.
+
 `UseMessaging` registers the handlers with EventModule and imports
 MessagingModule. Each handler must declare an `@OnMessage` message matcher; only
 handlers attached to that registration are considered. For manual
 `UseModule(MessagingModule.configure(() => options))` use, register those handlers with a
-visible EventModule owned by the same module. Adapter and client tokens must
+visible EventModule owned by the same module. The adapter token must
 be visible to their registering module. Each adapter token may be registered
 once; use separate tokens and adapters for independent instances.
 

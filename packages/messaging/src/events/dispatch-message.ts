@@ -2,11 +2,7 @@ import type { ModuleClass } from "@effex/core/contracts";
 import type { EventBus, HandlerClass } from "@effex/events";
 import { eventRoutingKey } from "@effex/events";
 import { Effect, Exit, Schema } from "effect";
-import type {
-  MessagingEventContext,
-  MessagingModuleOptions,
-  MessagingRecord,
-} from "../types/messaging.js";
+import type { MessagingCodec, MessagingEventContext, MessagingRecord } from "../types/messaging.js";
 import { MessagingEnvelope } from "../middleware/envelope.js";
 import { prepareMessageRouting } from "./prepare-message-routing.js";
 
@@ -27,11 +23,11 @@ interface ProcessingState {
 export function dispatchMessage(
   bus: EventBus,
   module: ModuleClass,
-  options:
-    | (Pick<MessagingModuleOptions, "codec" | "envelope"> & {
-        readonly handlers: readonly HandlerClass[];
-      })
-    | MessagingModuleOptions,
+  options: {
+    readonly codec: MessagingCodec;
+    readonly envelope?: Schema.Constraint;
+    readonly handlers: readonly HandlerClass[];
+  },
 ): (record: MessagingRecord) => Effect.Effect<void, unknown> {
   const decode = options.codec.decode.bind(options.codec);
   const decodeEnvelope = options.envelope && Schema.decodeUnknownEffect(options.envelope);

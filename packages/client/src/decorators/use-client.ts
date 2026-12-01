@@ -1,13 +1,51 @@
-import { UseLayer } from "@effex/core";
-import { Context } from "effect";
-import type { UseClientOptions } from "../types/client.js";
+import type { ModuleClass, Token } from "@effex/core/contracts";
+import type { AdapterDefinition } from "@effex/core/extension";
+import type { MiddlewareEntry } from "@effex/events";
+import { UseLayer, UseModule } from "@effex/core";
+import { applyDecorators } from "@effex/core/extension";
+import { EventBus, EventModule, UseMiddleware } from "@effex/events";
+import { Context, Effect } from "effect";
+import type { ClientIntercept } from "../types/call.js";
+import type { ClientAdapter, UseClientAdapterOptions, UseClientOptions } from "../types/client.js";
+import { ClientCallHandler } from "../events/client-call-handler.js";
+import { ClientLifecycle } from "../events/client-lifecycle.js";
+import { clientCall } from "../services/client-call.js";
 
-export function UseClient<I, T>(options: {
-  readonly token: Context.Key<I, T>;
-  readonly client: UseClientOptions<T>["client"];
-}): ReturnType<typeof UseLayer>;
-export function UseClient<T>(options: UseClientOptions<T>): ReturnType<typeof UseLayer>;
-export function UseClient<T>(options: UseClientOptions<T>) {
+function isDefinition<A>(
+  adapter: Token<A> | AdapterDefinition<A>,
+): adapter is AdapterDefinition<A> {
+  return typeof adapter === "object" && adapter !== null && "provider" in adapter;
+}
+
+/** A call handler of its own, so two registrations never share middleware. */
+function callHandler(middleware: readonly MiddlewareEntry[]) {
+  class Call extends ClientCallHandler {}
+  for (const entry of middleware) {
+    if (typeof entry === "function") {
+      UseMiddleware(entry as never)(Call);
+    } else {
+      const { middleware: item, parameters, ...options } = entry;
+      UseMiddleware(item as never, parameters as never, options)(Call);
+    }
+  }
+  return Call;
+}
+
+function useCall(handler: typeof ClientCallHandler) {
+  return UseModule(
+    EventModule.configure(() => ({ handlers: [handler], lifecycle: ClientLifecycle })),
+    { shared: true },
+  );
+}
+
+export function UseClient<I, T>(
+  options: Omit<UseClientOptions<T>, "token"> & { readonly token: Context.Key<I, T> },
+): (target: ModuleClass) => void;
+export function UseClient<T>(options: UseClientOptions<T>): (target: ModuleClass) => void;
+export function UseClient<T>(options: UseClientAdapterOptions<T>): (target: ModuleClass) => void;
+export function UseClient<T>(
+  options: UseClientOptions<T> | UseClientAdapterOptions<T>,
+): (target: ModuleClass) => void {
   if (
     !options ||
     (typeof options.token !== "symbol" &&
@@ -16,12 +54,62 @@ export function UseClient<T>(options: UseClientOptions<T>) {
   ) {
     throw new TypeError("UseClient requires an explicit class, symbol or Effect service token");
   }
-  if (!options.client || typeof options.client.acquire !== "function") {
-    throw new TypeError("UseClient requires a client definition");
+  if ("adapter" in options ? !options.adapter : typeof options.client?.acquire !== "function") {
+    throw new TypeError(
+      "adapter" in options
+        ? "UseClient requires an adapter"
+        : "UseClient requires a client definition",
+    );
   }
-  return UseLayer({
-    token: options.token,
-    inject: options.client.inject ?? [],
-    useEffect: options.client.acquire,
-  });
+  const { token, middleware } = options;
+  const handler = middleware === undefined ? undefined : callHandler(middleware);
+  return (target: ModuleClass): void => {
+    const call = (bus: EventBus) => clientCall(bus, handler!, target);
+    if ("adapter" in options) {
+      const { adapter } = options;
+      const definition = isDefinition(adapter) ? adapter : undefined;
+      const selected = isDefinition(adapter) ? adapter.token : adapter;
+      applyDecorators(
+        ...(definition ? [UseLayer(definition.provider)] : []),
+        ...(handler ? [useCall(handler)] : []),
+        UseLayer({
+          token,
+          inject: handler ? [selected, EventBus] : [selected],
+          useFactory: (resolved: ClientAdapter<T>, bus?: EventBus) => {
+            if (!handler) {
+              return resolved.client;
+            }
+            if (!resolved.intercept) {
+              throw new TypeError("UseClient middleware requires an adapter that can intercept");
+            }
+            return resolved.intercept(call(bus!));
+          },
+        }),
+      )(target);
+      return;
+    }
+    const { client } = options;
+    if (handler && !client.intercept) {
+      throw new TypeError("UseClient middleware requires a client that can intercept");
+    }
+    const inject = client.inject ?? [];
+    applyDecorators(
+      ...(handler ? [useCall(handler)] : []),
+      UseLayer(
+        handler
+          ? {
+              token,
+              inject: [EventBus, ...inject],
+              useEffect: (bus: EventBus, ...dependencies: never[]) =>
+                Effect.map(client.acquire(...dependencies), (acquired) =>
+                  (client.intercept as (client: T, call: ClientIntercept) => T)(
+                    acquired,
+                    call(bus),
+                  ),
+                ),
+            }
+          : { token, inject, useEffect: client.acquire },
+      ),
+    )(target);
+  };
 }

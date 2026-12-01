@@ -37,7 +37,6 @@ const denormalize = (message: unknown): unknown =>
     ? { event: (message as Routed).eventName, data: (message as Routed).data }
     : message;
 const adapterToken = Symbol("mock-adapter");
-const clientToken = Symbol("mock-client");
 const input = defineMessage({ name: "Input", fields: { value: { number: 1, type: "string" } } });
 const output = defineMessage({ name: "Output", fields: { value: { number: 1, type: "string" } } });
 
@@ -162,7 +161,6 @@ function messaging(
     UseLayer(adapterToken, adapter),
     UseMessaging({
       adapter: adapterToken,
-      client: clientToken,
       handlers: handlers ?? [Delivery],
       codec: {
         encode: (message: unknown) => JSON.stringify(denormalize(message)),
@@ -241,7 +239,6 @@ export async function startEffex(
   let dispatch: ((record: MessagingRecord) => Effect.Effect<void, unknown>) | undefined;
   const directHandlers: HandlerClass[] = [];
   const adapter: MessagingAdapter = {
-    publish: () => Effect.die("Benchmark measures inbound delivery only"),
     consume: (receive) =>
       Effect.sync(() => {
         dispatch = receive;

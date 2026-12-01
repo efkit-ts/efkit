@@ -60,7 +60,7 @@ HOST=127.0.0.1 PORT=8080 pnpm example:uws
 ```
 
 `PORT=0` selects an available port; the startup log reports its address.
-WebSockets share the same listener. `/ws` uses `UseMessaging({ server: ws(...) })`;
+WebSockets share the same listener. `/ws` uses `UseMessaging({ adapter: ws(...) })`;
 `/ws-short` proves the `UseWS` shorthand with the same echo handler. For either path:
 
 ```js

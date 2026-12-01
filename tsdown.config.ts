@@ -2,12 +2,18 @@ import { defineConfig } from "tsdown";
 import { tsrsTransform } from "./packages/compiler/src/compiler/tsrs-transform.js";
 
 const builds: { entry: Record<string, string>; outDir: string }[] = [
-  ...["client", "client-kafka", "rpc", "messaging-socketio", "rpc-trpc", "rpc-soap"].map(
-    (name) => ({
-      entry: { index: `packages/${name}/src/index.ts` },
-      outDir: `packages/${name}/dist`,
-    }),
-  ),
+  ...[
+    "client",
+    "client-fetch",
+    "client-kafka",
+    "rpc",
+    "messaging-socketio",
+    "rpc-trpc",
+    "rpc-soap",
+  ].map((name) => ({
+    entry: { index: `packages/${name}/src/index.ts` },
+    outDir: `packages/${name}/dist`,
+  })),
   {
     entry: { index: "packages/utils/src/index.ts" },
     outDir: "packages/utils/dist",

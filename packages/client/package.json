@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@effex/core": "workspace:*",
+    "@effex/events": "workspace:*",
     "effect": "4.1.4"
   },
   "devDependencies": {

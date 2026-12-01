@@ -13,7 +13,7 @@ import {
 } from "@effex/events";
 import { Effect, Exit } from "effect";
 import { expect, it, vi } from "vitest";
-import type { MessagingAdapter, MessagingClient, MessagingEventContext } from "../src/index.js";
+import type { MessagingEventContext } from "../src/index.js";
 import { dispatchMessage } from "../src/events/dispatch-message.js";
 import { JsonMessageCodec } from "../src/index.js";
 
@@ -25,8 +25,6 @@ it.each([false, true])(
     const reports: EventErrorContext[] = [];
     const failure = new Error("inner cleanup failed");
     const attemptValue = createToken<number>("attempt-value");
-    const Adapter = createToken<MessagingAdapter>("adapter");
-    const Client = createToken<MessagingClient>("client");
     let attempts = 0;
     @Middleware()
     class Stages {
@@ -92,8 +90,6 @@ it.each([false, true])(
           });
           const dispatch = dispatchMessage(app.get(EventBus), Owner, {
             handlers: [Handler],
-            adapter: Adapter,
-            client: Client,
             codec: { encode: (value) => JsonMessageCodec.encode(value), decode },
           });
           const record = {

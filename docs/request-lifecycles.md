@@ -231,7 +231,7 @@ implicit reply or output encoding; explicit publication is separate and no
 dead-letter publication is added.
 
 Acknowledgement is **not** a reorderable lifecycle hook. The
-[Kafka adapter](../packages/messaging-kafka/src/services/kafka-messaging-adapter.ts)
+[Kafka adapter](../packages/messaging-kafka/src/services/kafka-adapter.ts)
 commits only after all processing and processing finalizers succeed. Error
 handlers cannot turn a failed delivery into an acknowledgement. Once an
 acknowledgement is sent, transport teardown cannot roll it back.

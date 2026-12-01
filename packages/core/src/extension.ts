@@ -11,7 +11,7 @@ export { GetMetadata } from "./decorators/get-metadata.js";
 export { resolveAdapter } from "./providers/resolve-adapter.js";
 export { applyDecorators, createToken } from "@effex/utils";
 export type { TypedToken } from "@effex/utils";
-export type { Adapter, AdapterOf, ClientAdapter } from "./types/adapter.js";
+export type { Adapter, AdapterDefinition, AdapterOf } from "./types/adapter.js";
 export type {
   MetadataDecorator,
   ComposableDecorator,

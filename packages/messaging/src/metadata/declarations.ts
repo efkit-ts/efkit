@@ -1,6 +1,11 @@
+import type { HandlerClass } from "@effex/events";
 import { createToken } from "@effex/core/extension";
-import type { MessagingModuleOptions } from "../types/messaging.js";
-import type { MessagingServerOptions } from "../types/server.js";
+
+/** What `UseMessaging` declares on a module: its handlers and the addresses it listens on. */
+export interface MessagingDeclaration {
+  readonly handlers: readonly HandlerClass[];
+  readonly channels?: readonly string[];
+}
 
 export const messagingDeclarations =
-  createToken<readonly (MessagingModuleOptions | MessagingServerOptions)[]>("messaging/servers");
+  createToken<readonly MessagingDeclaration[]>("messaging/servers");

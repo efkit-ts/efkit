@@ -1,8 +1,8 @@
-export { KafkaMessagingAdapter } from "./services/kafka-messaging-adapter.js";
+export { KafkaAdapter } from "./services/kafka-adapter.js";
 export type {
+  KafkaAdapterOptions,
   KafkaMessagingEventContext,
-  KafkaMessagingOptions,
   KafkaMessagingRecord,
 } from "./types/kafka.js";
-export { kafkaConsumer } from "./services/kafka-consumer.js";
-export type { KafkaConsumerOptions } from "./services/kafka-consumer.js";
+export { kafka } from "./services/kafka.js";
+export type { KafkaOptions } from "./services/kafka.js";

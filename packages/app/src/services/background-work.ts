@@ -1,5 +1,16 @@
 import { Cause, Deferred, Effect, Equal, Exit, Fiber, Scope } from "effect";
 
+/** The same underlying failure, ignoring the annotations a stage adds as the cause travels. */
+function sameFailure(first: Cause.Reason<unknown>, second: Cause.Reason<unknown> | undefined) {
+  if (second === undefined || first._tag !== second._tag) {
+    return false;
+  }
+  if (Cause.isFailReason(first) && Cause.isFailReason(second)) {
+    return Equal.equals(first.error, second.error);
+  }
+  return Equal.equals(first, second);
+}
+
 export class ApplicationBackgroundWork {
   readonly #scope = Scope.makeUnsafe("sequential");
   readonly #failure = Deferred.makeUnsafe<never, unknown>();
@@ -81,7 +92,7 @@ export class ApplicationBackgroundWork {
             previous &&
             active[index]?.identity === this.#failureSource &&
             reasons.length === previous.length &&
-            reasons.every((reason, index) => Equal.equals(reason, previous[index]))
+            reasons.every((reason, index) => sameFailure(reason, previous[index]))
           )
         ) {
           failure = Cause.combine(failure, exit.cause);

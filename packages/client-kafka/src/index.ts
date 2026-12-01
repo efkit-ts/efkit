@@ -1,8 +1,4 @@
-export { kafkaPublisher } from "./services/kafka-publisher.js";
-export type {
-  KafkaPublisher,
-  KafkaPublisherOptions,
-  KafkaPublication,
-  KafkaPublisherCodec,
-  KafkaPayloadPublisherOptions,
-} from "./types/kafka.js";
+export { KafkaClientAdapter } from "./services/kafka-client-adapter.js";
+export { kafkaClient } from "./services/kafka-client.js";
+export type { KafkaClientOptions } from "./services/kafka-client.js";
+export type { KafkaClientAdapterOptions } from "./types/kafka.js";

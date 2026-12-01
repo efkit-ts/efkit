@@ -1,46 +1,46 @@
 # @effex/messaging-kafka
 
-`kafkaConsumer({ connection, groupId, topics, consumer?, codec?, envelope?,
-fromBeginning? })` is the consumer-only server definition for `UseMessaging`.
-`connection` is an actual KafkaJS factory or a visible class, typed symbol or
-Effect key for it. Only a consumer child is connected; it is stopped and
-disconnected on release. The caller's Kafka factory is never disposed.
-
-Use `@effex/client-kafka` separately for publication. It can share the exact
-factory token or supplied instance without sharing producer/consumer lifetimes.
-The legacy `KafkaMessagingAdapter.make` remains compatible.
-See [the runnable shared-token/direct-instance example](../../apps/example-kafka/README.md).
-
-KafkaJS adapter for [`@effex/messaging`](../messaging/README.md). It connects a
-producer and consumer through an Effect-scoped provider:
+KafkaJS adapter for [`@effex/messaging`](../messaging/README.md) and
+[`@effex/client`](../client/README.md). One `KafkaAdapter` consumes (`MessagingAdapter`)
+and publishes (`ClientAdapter`) over one connection. Its publishing side is
+[`@effex/client-kafka`](../client-kafka/README.md)'s `KafkaClientAdapter`; install that alone to publish
+without consuming:
 
 ```ts
-import type { MessagingAdapter } from "@effex/messaging";
-import type { KafkaMessagingOptions } from "@effex/messaging-kafka";
-import { UseLayer, createToken } from "@effex/core";
-import { KafkaMessagingAdapter } from "@effex/messaging-kafka";
+import { UseClient } from "@effex/client";
+import { UseMessaging } from "@effex/messaging";
+import { kafka } from "@effex/messaging-kafka";
 
-const OrdersAdapter = createToken<MessagingAdapter>("orders-adapter");
-const KafkaOptions = createToken<KafkaMessagingOptions>("kafka-options");
+const orders = kafka({ connection, groupId: "orders-worker", topics: ["orders"] });
 
-@UseLayer(KafkaOptions, {
-  kafka: { brokers: ["localhost:9092"], clientId: "orders" },
-  consumer: { groupId: "orders-worker" },
-  topics: ["orders"],
-})
-@UseLayer({
-  token: OrdersAdapter,
-  inject: [KafkaOptions],
-  useEffect: (options: KafkaMessagingOptions) => KafkaMessagingAdapter.make(options),
-})
-@UseMessaging({ adapter: OrdersAdapter, client: OrdersClient, codec, handlers: [OrderHandler] })
+@UseMessaging({ adapter: orders, handlers: [OrderHandler] })
+@UseClient({ token: OrdersClient, adapter: orders.token })
 class OrdersFeature {}
 ```
 
-This continues the complete module, client, codec and handler example in the
-messaging README. Configuration uses KafkaJS `KafkaConfig`, `ProducerConfig`
-and `ConsumerConfig`, with a nonempty topic list and optional `fromBeginning`.
-The adapter disables KafkaJS consumer restart after failure; it cannot be
+`kafka({ connection, groupId?, topics?, fromBeginning?, consumer?, producer?, codec?, envelope? }, token?)`
+returns an adapter definition: its provider builds a `KafkaAdapter` under `token`, or a generated
+one. Pass the definition to one decorator and its `token` to the other, so it registers once.
+`connection` is an actual KafkaJS factory or a visible class, typed symbol or Effect key for it,
+and is never disposed by the adapter. `codec` (JSON by default) serves both directions.
+
+Each side connects on first use and lives as long as the adapter:
+
+- **Consume.** Needs `groupId` and `topics`. The consumer connects when consuming starts, and is
+  stopped and disconnected on release.
+- **Publish.** `client.publish({ destination, payload, key?, headers? })` connects the producer on
+  the first call and disconnects it on release. A failed connect is disconnected, reports the
+  original error and is retried by the next publish.
+
+So an app that only publishes leaves `groupId` and `topics` unset and never opens a consumer, and
+an application started with `cli: true` connects neither side. The cost of lazy connection is that a
+publish-only app finds a broker problem on its first publish, not at startup.
+
+For tests or custom wiring, `KafkaAdapter.make(kafka, options)` builds the adapter directly.
+See [the runnable shared-token/direct-instance example](../../apps/example-kafka/README.md).
+
+Configuration uses KafkaJS `ProducerConfig` and `ConsumerConfig`, with a nonempty
+topic list and optional `fromBeginning`. The adapter disables KafkaJS consumer restart after failure; it cannot be
 overridden through its options.
 
 The generic publication's `destination` is the Kafka topic. Keys and headers

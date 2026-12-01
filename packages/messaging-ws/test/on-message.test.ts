@@ -1,12 +1,12 @@
 import { createModuleApplication } from "@effex/app";
-import { Module, UseModule } from "@effex/core";
+import { Module, UseModule, createToken } from "@effex/core";
 import { layer } from "@effex/http-uws";
 import { OnMessage, UseMessaging } from "@effex/messaging";
 import { Context, Effect, Layer } from "effect";
 import { HttpServer } from "effect/http";
 import { expect, it } from "vitest";
 import type { WsEventContext } from "../src/index.js";
-import { JsonCodec, UseWS, ws } from "../src/index.js";
+import { JsonCodec, UseWS, WsAdapter, ws } from "../src/index.js";
 
 it("keeps the messaging namespace shared while selecting WebSocket handlers by their registration", async () => {
   const seen: string[] = [];
@@ -26,7 +26,7 @@ it("keeps the messaging namespace shared while selecting WebSocket handlers by t
     }
   }
   @Module()
-  @UseMessaging({ server: ws({ server: { url: "/first" }, codec: JsonCodec }), handlers: [First] })
+  @UseMessaging({ adapter: ws({ server: { url: "/first" }, codec: JsonCodec }), handlers: [First] })
   class FirstModule {}
   @Module()
   @UseWS({ server: { url: "/second" }, codec: JsonCodec, handlers: [Second] })
@@ -74,4 +74,14 @@ it("keeps the messaging namespace shared while selecting WebSocket handlers by t
     ),
   );
   expect(seen).toEqual(["messaging:ping", "messaging:ping"]);
+});
+
+it("names each WebSocket adapter with a generated token unless one is given", () => {
+  const first = ws({ server: { url: "/a" } });
+  const second = ws({ server: { url: "/b" } });
+  const named = createToken<WsAdapter>("named-ws");
+  expect(first.token).not.toBe(second.token);
+  expect(ws({ server: { url: "/c" } }, named).token).toBe(named);
+  expect(ws({ server: { url: "/c" } }, named).provider.token).toBe(named);
+  expect(first.channels).toEqual(["/a"]);
 });

@@ -25,7 +25,8 @@ owns process exit or starts a default server.
 | [`@effex/cli`](./packages/cli/README.md)                               | Decorated commands with schema-backed flags and scoped event dispatch                   |
 | `@effex/messaging-ws`                                                  | Native WebSocket connection handlers over Effect HTTP and sockets                       |
 | [`@effex/client`](./packages/client/README.md)                         | Explicit injectable outbound facades                                                    |
-| [`@effex/client-kafka`](./packages/client-kafka/README.md)             | Producer-only Kafka clients                                                             |
+| [`@effex/client-fetch`](./packages/client-fetch/README.md)             | Outbound HTTP client: Effect `HttpClient` over fetch, with abort control                |
+| [`@effex/client-kafka`](./packages/client-kafka/README.md)             | Kafka publishing, with no consumer                                                      |
 | [`@effex/rpc`](./packages/rpc/README.md)                               | Role-specific RPC registration and schema inspection                                    |
 | [`@effex/rpc-trpc`](./packages/rpc-trpc/README.md)                     | Official tRPC query/mutation server                                                     |
 | [`@effex/rpc-soap`](./packages/rpc-soap/README.md)                     | WSDL-driven SOAP server                                                                 |
@@ -437,14 +438,13 @@ should receive that metadata.
 ### Adapters
 
 A module that drives an external client (a broker, a server) takes its adapter as an option. Its
-options extend `Adapter<C, A>`, which holds one field, `adapter`: the token of an adapter `A`
-that wraps a client `C` (`ClientAdapter<C>` exposes it as `client`). The user module provides the
-adapter and passes the token:
+options extend `Adapter<A>`, which holds one field, `adapter`: the token of an adapter `A`. The
+user module provides the adapter and passes the token:
 
 ```ts
-import type { Adapter, ClientAdapter } from "@effex/core/extension";
+import type { Adapter } from "@effex/core/extension";
 
-interface SomeModuleOptions extends Adapter<Client, ClientDriver> {
+interface SomeModuleOptions extends Adapter<ClientDriver> {
   readonly label: string;
 }
 
@@ -452,6 +452,13 @@ interface SomeModuleOptions extends Adapter<Client, ClientDriver> {
 @UseModule(SomeModule.configure(() => ({ adapter: DriverToken, label: "main" })))
 class MyModule {}
 ```
+
+An adapter offers capabilities as interfaces on one class: `MessagingAdapter` (consume,
+from `@effex/messaging`) and `ClientAdapter` (publish, from `@effex/client`). One class, one
+connection, and each decorator takes the capability it needs: `UseMessaging({ adapter })` and
+`UseClient({ token, adapter })`. A transport's shorthand returns an `AdapterDefinition`
+(token plus provider). Pass the definition to one decorator and its `token` to the other, so
+the provider registers once.
 
 A module cannot read the providers of the modules that use it, so inside `onStartupInit` it
 resolves each use's adapter with `resolveAdapter`. The adapter is built in the using module's scope
@@ -465,7 +472,7 @@ onStartupInit(module: ModuleContext<SomeModuleOptions>) {
 }
 onStartupStart(module: ModuleContext<SomeModuleOptions>) {
   for (const token of this.tokens) {
-    const { client } = module.get(token);
+    const adapter = module.get(token);
   }
 }
 ```

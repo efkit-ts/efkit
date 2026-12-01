@@ -14,8 +14,14 @@ export function UseHttp(options: UseHttpOptions): (target: ModuleClass) => void 
   if (!Array.isArray(options.handlers)) {
     throw new TypeError("HTTP handlers must be an array");
   }
-  const { handlers, errorHandlers, defaultErrorHandler, responseValidation, ...httpOptions } =
-    options;
+  const {
+    handlers,
+    errorHandlers,
+    defaultErrorHandler,
+    middleware,
+    responseValidation,
+    ...httpOptions
+  } = options;
 
   class Request extends HttpRequestHandler {}
 
@@ -47,6 +53,7 @@ export function UseHttp(options: UseHttpOptions): (target: ModuleClass) => void 
   const routeEvents = {
     handlers: routeHandlers,
     lifecycle: HttpRequestLifecycle,
+    ...(middleware && { middleware }),
     ...(errorHandlers && { errorHandlers }),
     ...(defaultErrorHandler && { defaultErrorHandler }),
   };

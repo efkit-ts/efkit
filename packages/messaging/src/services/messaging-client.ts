@@ -1,17 +1,23 @@
 import { Effect } from "effect";
 import type {
-  MessagingAdapter,
   MessagingClient,
   MessagingCodec,
   MessagingPublication,
+  MessagingPublish,
 } from "../types/messaging.js";
 
+/**
+ * The standard outbound facade for a messaging transport: validates the destination, encodes the
+ * payload with the codec, and hands the record to the transport's raw `publish`.
+ */
 export function messagingClient<T>(
-  adapter: MessagingAdapter,
+  publish: MessagingPublish,
   codec: MessagingCodec<T>,
 ): MessagingClient<T> {
+  if (typeof codec?.encode !== "function") {
+    throw new TypeError("Messaging codec must provide encode and decode");
+  }
   const encode = codec.encode.bind(codec);
-  const publish = adapter.publish.bind(adapter);
   return {
     publish: (message: MessagingPublication<T>) =>
       Effect.flatMap(

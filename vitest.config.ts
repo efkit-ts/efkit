@@ -6,12 +6,18 @@ export default defineConfig({
   plugins: [tsrsTransform()],
   resolve: {
     alias: [
-      ...["client-kafka", "client", "rpc-trpc", "rpc-soap", "rpc", "messaging-socketio"].map(
-        (name) => ({
-          find: `@effex/${name}`,
-          replacement: fileURLToPath(new URL(`./packages/${name}/src/index.ts`, import.meta.url)),
-        }),
-      ),
+      ...[
+        "client-fetch",
+        "client-kafka",
+        "client",
+        "rpc-trpc",
+        "rpc-soap",
+        "rpc",
+        "messaging-socketio",
+      ].map((name) => ({
+        find: `@effex/${name}`,
+        replacement: fileURLToPath(new URL(`./packages/${name}/src/index.ts`, import.meta.url)),
+      })),
       {
         find: "@effex/utils",
         replacement: fileURLToPath(new URL("./packages/utils/src/index.ts", import.meta.url)),

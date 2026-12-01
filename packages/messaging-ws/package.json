@@ -22,6 +22,7 @@
     "effect": "4.1.4"
   },
   "devDependencies": {
+    "@effect/platform-node": "4.1.4",
     "@effex/app": "workspace:*",
     "@effex/http-uws": "workspace:*"
   }

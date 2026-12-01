@@ -14,6 +14,10 @@ READMEs document installation, public APIs and runtime behavior.
   Cached synchronous reads and Promise-facing APIs are boundary adapters, not
   separate engines. Preserve existing public adapters unless an API migration
   is explicitly requested.
+- Prefer Effect's built-in modules and APIs (`effect/http`, `effect/socket`,
+  `Duration`, `Scope`, ...) over hand-written equivalents. Effect is an allowed
+  dependency of every package; wrap or configure what it provides rather than
+  reimplementing it.
 - Compose or return Effects inside hooks, providers and middleware; keep
   `Effect.runPromise` and `Effect.runSync` at host/API boundaries.
 - Core depends on utils. Capability modules depend on core and other capabilities,
@@ -41,6 +45,38 @@ READMEs document installation, public APIs and runtime behavior.
   `SetMetadata` writes a single declaration; `applyDecorators` composes decorators
   and preserves target replacements. Use `metadata.add` for repeatable array
   declarations instead of repeated `SetMetadata` writes.
+
+## Module authoring
+
+Goal: effective modules, not clever ones. Learn from simpler frameworks; remove
+bloat; do not copy their structure or add concepts to match it.
+
+- A hook is `(module, app)`. A module reads only its own `module.uses`,
+  `module.get`, `module.useLayer`, `module.logger` and the app's `metadata`,
+  `config` and `root`. It never reads the module graph or filters other modules.
+- Init declares what the module adds (`useLayer`, handing off with a `use`) and
+  computes a plan. Start runs what must keep running. Pass the plan from init to
+  start in a private field on the module instance, not a DI token made only for
+  that handoff.
+- Isolate each feature in a small helper. Private helpers may sit beside their
+  only caller; share a helper only when a second caller exists.
+- Modules that drive an external client take an `adapter` token option
+  (`Adapter` in `@effex/core/extension`) and resolve it with `resolveAdapter`.
+  A transport's shorthand returns an `AdapterDefinition` (token plus provider).
+  One adapter class implements the capability interfaces it supports
+  (`MessagingAdapter`, `ClientAdapter`) over one shared connection; pass the
+  definition to one decorator and its token to the other.
+- Every capability has a lifecycle and takes the same options shape: `handlers`
+  for the inbound side (`UseHttp`, `UseMessaging`) and `middleware` for any side
+  (`UseClient` has middleware only). Middleware is one concept everywhere: a
+  `@Middleware()` class whose `@OnStage(Lifecycle, stage)` methods hook the
+  lifecycle's stages. Do not add a second interceptor or hook mechanism.
+- Reuse existing names. Do not add public functions, names or module-level
+  metadata keys to simplify an implementation.
+- Delete before adding. Report line counts without blank lines or comments and
+  count only what the reference supports. Say so when size did not shrink.
+- Leave the compiled event dispatch path untouched unless the task is about it,
+  and rerun the gate benchmark when startup or dispatch code changes.
 
 ## Development and validation
 

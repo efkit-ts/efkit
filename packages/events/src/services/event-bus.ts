@@ -426,6 +426,12 @@ export class EventBus {
     }
   }
 
+  /** The module that registered `handler`, or undefined when it is not registered. */
+  ownerOf(handler: HandlerClass): ModuleClass | undefined {
+    const candidate = this.matchers.get(handler);
+    return candidate && this.#owners.get(candidate.action);
+  }
+
   get handlerCount(): number {
     return this.routes.size;
   }

@@ -1,19 +1,16 @@
-import type { KafkaPublication, KafkaPublisher } from "@effex/client-kafka";
+import type { MessagingClient } from "@effex/messaging";
 import { Effect } from "effect";
 
 export class PublisherService {
-  constructor(
-    private readonly orders: KafkaPublisher<KafkaPublication<{ eventName: string; name: string }>>,
-    private readonly audit: KafkaPublisher,
-  ) {}
+  constructor(private readonly messages: MessagingClient) {}
 
   publish(name: string) {
     return Effect.andThen(
-      this.orders.publish({
-        topic: "effex-orders",
+      this.messages.publish({
+        destination: "effex-orders",
         payload: { eventName: "created", name },
       }),
-      this.audit.publish({ topic: "effex-audit", messages: [{ value: `Published ${name}` }] }),
+      this.messages.publish({ destination: "effex-audit", payload: `Published ${name}` }),
     );
   }
 }

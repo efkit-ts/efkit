@@ -28,7 +28,7 @@ export function getAsyncAPI<M extends ModuleClass>(root: M, ...configuration: Mo
             owner,
             handler,
             name,
-            addresses: ("server" in options ? options.server.channels : undefined) ?? [name],
+            addresses: options.channels ?? [name],
             model: Schema.isSchema(model) ? model : Schema.Unknown,
           },
         ];

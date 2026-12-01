@@ -1,6 +1,6 @@
 import type { ModuleContext } from "@effex/core";
 import type { Token } from "@effex/core/contracts";
-import type { Adapter, ClientAdapter } from "@effex/core/extension";
+import type { Adapter } from "@effex/core/extension";
 import { Module, UseLayer, UseModule, createToken } from "@effex/core";
 import { resolveAdapter } from "@effex/core/extension";
 import { describe, expect, it } from "vitest";
@@ -10,11 +10,11 @@ interface Client {
   readonly name: string;
 }
 
-class ClientDriver implements ClientAdapter<Client> {
+class ClientDriver {
   constructor(readonly client: Client) {}
 }
 
-interface SomeOptions extends Adapter<Client, ClientDriver> {
+interface SomeOptions extends Adapter<ClientDriver> {
   readonly label: string;
 }
 

@@ -18,12 +18,16 @@ import * as NetAddress from "effect/net/NetAddress";
 import { describe, expect, it, vi } from "vitest";
 import type {
   MessagingAdapter,
-  MessagingClient,
   MessagingCodec,
   MessagingEventContext,
   MessagingRecord,
 } from "../src/index.js";
-import { JsonMessageCodec, MessagingMiddlewareId, UseMessaging } from "../src/index.js";
+import {
+  JsonMessageCodec,
+  MessagingMiddlewareId,
+  UseMessaging,
+  messagingClient,
+} from "../src/index.js";
 
 class FakeAdapter implements MessagingAdapter {
   readonly publications: unknown[] = [];
@@ -61,7 +65,6 @@ describe("messaging modules", () => {
   it("replaces the built-in envelope validator", async () => {
     const adapter = new FakeAdapter();
     const Adapter = createToken<MessagingAdapter>("replacement-adapter");
-    const Client = createToken<MessagingClient>("replacement-client");
     const seen: unknown[] = [];
     @Middleware()
     class CustomEnvelope {
@@ -92,7 +95,6 @@ describe("messaging modules", () => {
     )
     @UseMessaging({
       adapter: Adapter,
-      client: Client,
       handlers: [Handler],
       codec: JsonMessageCodec,
       envelope: Schema.FiniteFromString,
@@ -109,10 +111,46 @@ describe("messaging modules", () => {
     expect(seen).toEqual([99]);
   });
 
+  it("runs module middleware on the message lifecycle next to the handlers it serves", async () => {
+    const adapter = new FakeAdapter();
+    const Adapter = createToken<MessagingAdapter>("middleware-adapter");
+    const seen: string[] = [];
+    @Middleware()
+    class Stamp {
+      @OnStage(MessageLifecycle, "validate")
+      validate() {
+        seen.push("middleware");
+      }
+    }
+    @On("stamped")
+    class Handler {
+      handle() {
+        seen.push("handler");
+      }
+    }
+    @Module()
+    @UseLayer(Adapter, adapter)
+    @UseMessaging({
+      adapter: Adapter,
+      handlers: [Handler],
+      codec: JsonMessageCodec,
+      middleware: [Stamp],
+    })
+    class Root {}
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          yield* createModuleApplication(Root);
+          yield* adapter.dispatch!(record('{"eventName":"stamped"}'));
+        }),
+      ),
+    );
+    expect(seen).toEqual(["middleware", "handler"]);
+  });
+
   it("validates after matching and leaves validation failures to the consumer, not the result stage", async () => {
     const adapter = new FakeAdapter();
     const Adapter = createToken<MessagingAdapter>("schema-adapter");
-    const Client = createToken<MessagingClient>("schema-client");
     const seen: unknown[] = [];
     const logs: ReturnType<typeof Logger.formatStructured.log>[] = [];
     const logger = Logger.layer([
@@ -137,7 +175,6 @@ describe("messaging modules", () => {
     @UseLayer(Adapter, adapter)
     @UseMessaging({
       adapter: Adapter,
-      client: Client,
       handlers: [Converted],
       codec: JsonMessageCodec,
       envelope: Schema.Struct({
@@ -172,12 +209,9 @@ describe("messaging modules", () => {
     ).toHaveLength(1);
     expect(JSON.stringify(logs)).not.toContain("not-a-number");
   });
-  it("binds codec and publication methods at startup while retaining live instance state", async () => {
+  it("encodes with the bound codec and forwards the raw record to the transport", async () => {
     const adapter = new FakeAdapter();
-    const Adapter = createToken<MessagingAdapter>("bound-adapter");
-    const Client = createToken<MessagingClient>("bound-client");
     const seen: string[] = [];
-    let handled = 0;
     class Codec implements MessagingCodec {
       label = "initial";
 
@@ -187,50 +221,26 @@ describe("messaging modules", () => {
       }
 
       decode(value: MessagingRecord["value"]) {
-        seen.push(this.label);
         return JsonMessageCodec.decode(value);
       }
     }
     const codec = new Codec();
-    @On("ready")
-    class Handler {
-      handle() {
-        handled++;
-      }
-    }
-    @Module()
-    @UseLayer(Adapter, adapter)
-    @UseMessaging({ adapter: Adapter, client: Client, handlers: [Handler], codec })
-    class Root {}
+    const client = messagingClient((message) => adapter.publish(message), codec);
+    codec.label = "live";
+    codec.encode = () => {
+      throw new Error("Codec method was resolved again");
+    };
     await Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          const app = yield* createModuleApplication(Root);
-          codec.label = "live";
-          codec.encode = codec.decode = () => {
-            throw new Error("Codec method was resolved again");
-          };
-          adapter.publish = () => {
-            throw new Error("Adapter method was resolved again");
-          };
-          const publication = app
-            .get(Client)
-            .publish({ destination: "orders", payload: { eventName: "ready" } });
-          expect(seen).toEqual([]);
-          yield* publication;
-          if (!adapter.dispatch) {
-            throw new Error("Missing consumer");
-          }
-          yield* adapter.dispatch(record('{"eventName":"ready"}'));
-          expect(seen).toEqual(["live", "live"]);
-          expect(adapter.publications).toEqual([
-            { destination: "orders", value: '{"eventName":"ready"}' },
-          ]);
-          expect(handled).toBe(1);
-        }),
-      ),
+      client.publish({ destination: "orders", payload: { eventName: "ready" }, key: "k" }),
     );
-    expect(adapter.closed).toBe(true);
+    expect(seen).toEqual(["live"]);
+    expect(adapter.publications).toEqual([
+      { destination: "orders", value: '{"eventName":"ready"}', key: "k" },
+    ]);
+    const invalid = await Effect.runPromise(
+      Effect.flip(client.publish({ destination: " ", payload: {} })),
+    );
+    expect(invalid).toBeInstanceOf(TypeError);
   });
 
   it("reports consumers only after acquisition succeeds", async () => {
@@ -240,7 +250,6 @@ describe("messaging modules", () => {
     ]);
     const adapter = new FakeAdapter();
     const Adapter = createToken<MessagingAdapter>("adapter");
-    const Client = createToken<MessagingClient>("client");
     @On("message")
     class Handler {
       handle() {}
@@ -249,7 +258,6 @@ describe("messaging modules", () => {
     @UseLayer(Adapter, adapter)
     @UseMessaging({
       adapter: Adapter,
-      client: Client,
       handlers: [Handler],
       codec: JsonMessageCodec,
     })
@@ -267,14 +275,12 @@ describe("messaging modules", () => {
     records.length = 0;
     const failure = new Error("consumer failed");
     const broken: MessagingAdapter = {
-      publish: () => Effect.void,
       consume: () => Effect.fail(failure),
     };
     @Module()
     @UseLayer(Adapter, broken)
     @UseMessaging({
       adapter: Adapter,
-      client: Client,
       handlers: [Handler],
       codec: JsonMessageCodec,
     })
@@ -293,7 +299,7 @@ describe("messaging modules", () => {
     );
   });
 
-  it("isolates injected clients and dispatches each adapter to its own handlers", async () => {
+  it("dispatches each adapter to its own handlers", async () => {
     interface Order {
       readonly eventName: "order";
       readonly id: number;
@@ -302,8 +308,6 @@ describe("messaging modules", () => {
     const audit = new FakeAdapter();
     const OrdersAdapter = createToken<MessagingAdapter>("orders-adapter");
     const AuditAdapter = createToken<MessagingAdapter>("audit-adapter");
-    const OrdersClient = createToken<MessagingClient<Order>>("orders-client");
-    const AuditClient = createToken<MessagingClient>("audit-client");
     const received: string[] = [];
     const orderCodec: MessagingCodec<Order> = {
       encode: (value) => JSON.stringify(value),
@@ -339,13 +343,11 @@ describe("messaging modules", () => {
     @UseLayer(AuditAdapter, audit)
     @UseMessaging({
       adapter: OrdersAdapter,
-      client: OrdersClient,
       handlers: [OrderHandler],
       codec: orderCodec,
     })
     @UseMessaging({
       adapter: AuditAdapter,
-      client: AuditClient,
       handlers: [AuditHandler],
       codec: JsonMessageCodec,
     })
@@ -353,16 +355,7 @@ describe("messaging modules", () => {
     await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {
-          const app = yield* createModuleApplication(Root);
-          yield* app.get(OrdersClient).publish({
-            destination: "orders",
-            payload: { eventName: "order", id: 1 },
-          });
-          yield* app.get(AuditClient).publish({ destination: "audit", payload: { id: 2 } });
-          expect(orders.publications).toEqual([
-            { destination: "orders", value: '{"eventName":"order","id":1}' },
-          ]);
-          expect(audit.publications).toEqual([{ destination: "audit", value: '{"id":2}' }]);
+          yield* createModuleApplication(Root);
           if (!orders.dispatch || !audit.dispatch) {
             throw new Error("Missing consumer");
           }
@@ -379,7 +372,6 @@ describe("messaging modules", () => {
 
   it("does not grant access to an adapter owned by an unrelated module", async () => {
     const Adapter = createToken<MessagingAdapter>("private-adapter");
-    const Client = createToken<MessagingClient>("client");
     @On("message")
     class Handler {
       handle() {}
@@ -390,7 +382,6 @@ describe("messaging modules", () => {
     @Module()
     @UseMessaging({
       adapter: Adapter,
-      client: Client,
       handlers: [Handler],
       codec: JsonMessageCodec,
     })
@@ -409,8 +400,6 @@ describe("messaging modules", () => {
     const second = new FakeAdapter();
     const FirstAdapter = createToken<MessagingAdapter>("first-adapter");
     const SecondAdapter = createToken<MessagingAdapter>("second-adapter");
-    const FirstClient = createToken<MessagingClient>("first-client");
-    const SecondClient = createToken<MessagingClient>("second-client");
     @On("first")
     class FirstHandler {
       handle() {}
@@ -423,7 +412,6 @@ describe("messaging modules", () => {
     @UseLayer(FirstAdapter, first)
     @UseMessaging({
       adapter: FirstAdapter,
-      client: FirstClient,
       handlers: [FirstHandler],
       codec: JsonMessageCodec,
     })
@@ -432,7 +420,6 @@ describe("messaging modules", () => {
     @UseLayer(SecondAdapter, second)
     @UseMessaging({
       adapter: SecondAdapter,
-      client: SecondClient,
       handlers: [SecondHandler],
       codec: JsonMessageCodec,
     })
@@ -444,11 +431,9 @@ describe("messaging modules", () => {
     await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {
-          const app = yield* createModuleApplication(Root);
-          yield* app.get(FirstClient).publish({ destination: "first", payload: "first" });
-          yield* app.get(SecondClient).publish({ destination: "second", payload: "second" });
-          expect(first.publications).toEqual([{ destination: "first", value: '"first"' }]);
-          expect(second.publications).toEqual([{ destination: "second", value: '"second"' }]);
+          yield* createModuleApplication(Root);
+          yield* Deferred.await(first.started);
+          yield* Deferred.await(second.started);
         }),
       ),
     );
@@ -457,7 +442,6 @@ describe("messaging modules", () => {
   it("starts and stops HTTP and messaging together before readiness", async () => {
     const adapter = new FakeAdapter();
     const Adapter = createToken<MessagingAdapter>("adapter");
-    const Client = createToken<MessagingClient>("client");
     const calls: string[] = [];
     @On("message")
     class MessageHandler {
@@ -473,7 +457,6 @@ describe("messaging modules", () => {
     @UseLayer(Adapter, adapter)
     @UseMessaging({
       adapter: Adapter,
-      client: Client,
       handlers: [MessageHandler],
       codec: JsonMessageCodec,
     })
@@ -509,7 +492,6 @@ describe("messaging modules", () => {
   it("holds incoming messages until every module is ready", async () => {
     const adapter = new FakeAdapter();
     const Adapter = createToken<MessagingAdapter>("adapter");
-    const Client = createToken<MessagingClient>("client");
     const release = Deferred.makeUnsafe<void>();
     let handled = false;
     @On("ready")
@@ -522,7 +504,6 @@ describe("messaging modules", () => {
     @UseLayer(Adapter, adapter)
     @UseMessaging({
       adapter: Adapter,
-      client: Client,
       handlers: [Handler],
       codec: {
         encode: (value) => JSON.stringify(value),
@@ -566,7 +547,6 @@ describe("messaging modules", () => {
   it("retries selected handler work only when a named policy is explicitly registered", async () => {
     const adapter = new FakeAdapter();
     const Adapter = createToken<MessagingAdapter>("explicit-retry/adapter");
-    const Client = createToken<MessagingClient>("explicit-retry/client");
     const Policy = Symbol("transient-work");
     const failure = new Error("transient");
     let attempts = 0;
@@ -612,7 +592,6 @@ describe("messaging modules", () => {
     })
     @UseMessaging({
       adapter: Adapter,
-      client: Client,
       handlers: [Handler],
       defaultErrorHandler: Report,
       codec: { encode: (value) => JsonMessageCodec.encode(value), decode },
@@ -652,7 +631,6 @@ describe("messaging modules", () => {
   it("reports escaped decode and dispatch errors once, never on success or pure interrupt", async () => {
     const adapter = new FakeAdapter();
     const Adapter = createToken<MessagingAdapter>("adapter");
-    const Client = createToken<MessagingClient>("client");
     let attempts = 0;
     let decodes = 0;
     const reports: EventErrorContext[] = [];
@@ -690,7 +668,6 @@ describe("messaging modules", () => {
     @UseLayer(Adapter, adapter)
     @UseMessaging({
       adapter: Adapter,
-      client: Client,
       // First registered match wins: the specific decode class precedes the
       // broad Error handler.
       handlers: [Handler, ReportDecode, ReportDispatch],

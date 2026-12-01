@@ -1,7 +1,8 @@
 import type { EventErrorContext } from "@effex/events";
 import type { MessagingAdapter, MessagingClient, MessagingEventContext } from "@effex/messaging";
 import type { ConsumerRunConfig, EachMessageHandler, EachMessagePayload } from "kafkajs";
-import { createApplication } from "@effex/app";
+import { createApplication, createModuleApplication } from "@effex/app";
+import { UseClient } from "@effex/client";
 import { Module, UseLayer, UseModule, createToken } from "@effex/core";
 import { LifecycleRunner } from "@effex/core/contracts";
 import { CurrentLifecycleContext } from "@effex/core/runtime";
@@ -64,13 +65,11 @@ vi.mock("kafkajs", () => ({
   },
 }));
 
-import { KafkaMessagingAdapter } from "../src/index.js";
+import { Kafka } from "kafkajs";
+import { KafkaAdapter, kafka } from "../src/index.js";
 
-const options = {
-  kafka: { brokers: ["localhost:9092"] },
-  consumer: { groupId: "test" },
-  topics: ["orders"],
-};
+const driver = new Kafka({ brokers: ["localhost:9092"] });
+const options = { groupId: "test", topics: ["orders"] };
 
 const message: EachMessagePayload = {
   topic: "orders",
@@ -101,7 +100,6 @@ describe("Kafka messaging adapter", () => {
       const reports: EventErrorContext[] = [];
       const ready = Deferred.makeUnsafe<void>();
       const Adapter = createToken<MessagingAdapter>("cleanup-adapter");
-      const Client = createToken<MessagingClient>("cleanup-client");
       const release = () =>
         Effect.suspend(() => {
           calls.push("inner.cleanup");
@@ -135,11 +133,10 @@ describe("Kafka messaging adapter", () => {
       @UseLayer({
         token: Adapter,
         inject: [LifecycleRunner],
-        useEffect: () => KafkaMessagingAdapter.make(options),
+        useEffect: () => KafkaAdapter.make(driver, options),
       })
       @UseMessaging({
         adapter: Adapter,
-        client: Client,
         handlers: [Process],
         defaultErrorHandler: Report,
         codec: {
@@ -194,10 +191,10 @@ describe("Kafka messaging adapter", () => {
     await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {
-          const adapter = yield* KafkaMessagingAdapter.make(options);
-          yield* adapter.publish({
+          const adapter = yield* KafkaAdapter.make(driver, options);
+          yield* adapter.client.publish({
             destination: "orders",
-            value: '{"eventName":"published"}',
+            payload: { eventName: "published" },
             key: "key",
           });
           yield* Effect.asVoid(
@@ -241,7 +238,7 @@ describe("Kafka messaging adapter", () => {
     await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {
-          const adapter = yield* KafkaMessagingAdapter.make(options);
+          const adapter = yield* KafkaAdapter.make(driver, options);
           const lifetime = yield* adapter.consume(() => Effect.fail(failure));
           const delivery = yield* Effect.exit(
             // @effect-diagnostics-next-line unknownInEffectCatch:off
@@ -262,10 +259,13 @@ describe("Kafka messaging adapter", () => {
     await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {
-          const adapter = yield* KafkaMessagingAdapter.make(options);
-          yield* adapter.publish({
+          const adapter = yield* KafkaAdapter.make(driver, {
+            ...options,
+            codec: { encode: (payload: Uint8Array) => payload, decode: (bytes) => bytes },
+          });
+          yield* adapter.client.publish({
             destination: "binary",
-            value: new Uint8Array([0, 255]),
+            payload: new Uint8Array([0, 255]),
             key: new Uint8Array([254]),
             headers: { values: ["text", new Uint8Array([253])] },
           });
@@ -295,7 +295,6 @@ describe("Kafka messaging adapter", () => {
       }
       const ready = Deferred.makeUnsafe<void>();
       const Adapter = createToken<MessagingAdapter>("kafka-adapter");
-      const Client = createToken<MessagingClient>("orders-client");
       @On("value")
       class Process {
         handle() {
@@ -312,10 +311,9 @@ describe("Kafka messaging adapter", () => {
         }
       }
       @Module()
-      @UseLayer({ token: Adapter, useEffect: () => KafkaMessagingAdapter.make(options) })
+      @UseLayer({ token: Adapter, useEffect: () => KafkaAdapter.make(driver, options) })
       @UseMessaging({
         adapter: Adapter,
-        client: Client,
         handlers: [Process],
         defaultErrorHandler: Report,
         codec: {
@@ -363,12 +361,84 @@ describe("Kafka messaging adapter", () => {
     await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {
-          const adapter = yield* KafkaMessagingAdapter.make(options);
+          const adapter = yield* KafkaAdapter.make(driver, options);
           const lifetime = yield* adapter.consume(() => Effect.void);
           fake.crash(failure);
           expect(yield* Effect.flip(lifetime)).toBe(failure);
         }),
       ),
     );
+  });
+});
+
+describe("kafka adapter definition", () => {
+  it("names the adapter with a generated token unless one is given", () => {
+    const connection = createToken<never>("kafka-connection");
+    const named = createToken<KafkaAdapter>("named-kafka");
+    const options = { connection, groupId: "g", topics: ["orders", /audit-.*/] };
+    expect(kafka(options).token).not.toBe(kafka(options).token);
+    const definition = kafka(options, named);
+    expect(definition.token).toBe(named);
+    expect(definition.provider.token).toBe(named);
+    expect(definition.channels).toEqual(["orders", "audit-.*"]);
+  });
+});
+
+describe("one adapter, both capabilities", () => {
+  const Client = createToken<MessagingClient>("kafka-client");
+  const publication = { destination: "orders", payload: { eventName: "created" } };
+  it("connects each side on first use over one shared adapter", async () => {
+    const orders = kafka({ connection: driver, ...options });
+    @Module()
+    @UseMessaging({ adapter: orders, handlers: [] })
+    @UseClient({ token: Client, adapter: orders.token })
+    class Root {}
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const app = yield* createModuleApplication(Root);
+          expect(fake.consumer.connect).toHaveBeenCalledOnce();
+          expect(fake.producer.connect).not.toHaveBeenCalled();
+          const client = app.get(Client);
+          yield* client.publish(publication);
+          yield* client.publish(publication);
+          expect(fake.producer.connect).toHaveBeenCalledOnce();
+          expect(fake.producer.send).toHaveBeenCalledTimes(2);
+        }),
+      ),
+    );
+    expect(fake.consumer.disconnect).toHaveBeenCalledOnce();
+    expect(fake.producer.disconnect).toHaveBeenCalledOnce();
+  });
+
+  it("connects neither side in cli mode", async () => {
+    const orders = kafka({ connection: driver, ...options });
+    @Module()
+    @UseMessaging({ adapter: orders, handlers: [] })
+    @UseClient({ token: Client, adapter: orders.token })
+    class Root {}
+    await Effect.runPromise(Effect.scoped(createModuleApplication(Root, { cli: true })));
+    expect(fake.consumer.connect).not.toHaveBeenCalled();
+    expect(fake.producer.connect).not.toHaveBeenCalled();
+  });
+
+  it("refuses to consume without a group and topics", async () => {
+    const failure = await Effect.runPromise(
+      Effect.flip(
+        Effect.scoped(
+          Effect.gen(function* () {
+            const adapter = yield* KafkaAdapter.make(driver);
+            yield* Effect.asVoid(adapter.consume(() => Effect.void));
+          }),
+        ),
+      ),
+    );
+    expect(failure).toBeInstanceOf(TypeError);
+    expect(fake.consumer.connect).not.toHaveBeenCalled();
+  });
+
+  it("rejects a connection that is not a Kafka driver", () => {
+    // @ts-expect-error Not a Kafka instance or token.
+    expect(() => kafka({ connection: {} })).toThrow(TypeError);
   });
 });

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "@effect/vitest";
-import { createModuleRuntime, createToken } from "@effex/core";
+import { createModuleRuntime } from "@effex/core";
 import { EventBus } from "@effex/events";
 import { Cause, Effect, Exit, Schedule } from "effect";
-import type { MessagingAdapter, MessagingClient, MessagingRecord } from "../src/index.js";
+import type { MessagingRecord } from "../src/index.js";
 import { dispatchMessage } from "../src/events/dispatch-message.js";
 
 function fixture(kind: "failure" | "defect" | "interrupt" | "success") {
@@ -35,8 +35,6 @@ function fixture(kind: "failure" | "defect" | "interrupt" | "success") {
   );
   const dispatch = dispatchMessage(bus, Root, {
     handlers: [Handler],
-    adapter: createToken<MessagingAdapter>("retry/adapter"),
-    client: createToken<MessagingClient>("retry/client"),
     codec: {
       encode: () => null,
       decode: () => {
