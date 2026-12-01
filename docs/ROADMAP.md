@@ -168,7 +168,7 @@ Generation:
 - [ ] `pnpx effex schema:generate <schema-type> --module <module>` writes the module's schema.
 - [ ] `schema-type` is `openapi | proto | wsdl | asyncapi | graphql`. Each maps to a module-owned method: `RpcModule.getSchemas` (gRPC proto, tRPC OpenAPI, SOAP WSDL), the AsyncAPI generator in `@effex/schema`, the HTTP OpenAPI generator from Task 5, and the GraphQL SDL from Task 12.
 - [ ] `schema:generate` fails when the module does not use a capability that supports the requested type. The error names the missing capability and the types that module supports.
-- [ ] `pnpx effex client:paths <openapi.json>` writes a `Paths` interface through `generateApiPaths` from `@effex/client-fetch`, so a service and its client share one contract.
+- [ ] `pnpx effex type:generate --type <openapi | protobuf> --schema <path>` writes the types a typed client needs from a schema file, so a service and its client share one contract. `openapi` writes the `Paths` interface that `fetchApi<Paths>` is typed by, through `generateApiPaths` from `@effex/client-fetch`. `protobuf` takes a `.proto` file and writes the TypeScript definitions that `grpcClient({ client })` infers from, through `proto-loader-gen-types`. An unknown `--type`, or a schema that does not parse, fails with an actionable error.
 - [ ] Generation reads declared metadata. No UI, no renderer, no docs server, and no listener is opened.
 
 Result you see: a developer can bootstrap an app, add a module, attach a capability with an adapter, and generate a schema or a typed client contract from the module that owns it.
@@ -180,12 +180,13 @@ Verification:
 - [ ] Unit: unsupported `feature:add` and `schema:generate` combinations return actionable errors.
 - [ ] Unit: `schema:generate openapi --module user` fails when `user` has no OpenAPI-capable capability.
 - [ ] Unit: `schema:generate proto` on a gRPC module matches `RpcModule.getSchemas` and opens no listener.
-- [ ] Unit: `client:paths` output matches a checked-in OpenAPI fixture.
+- [ ] Unit: `type:generate --type openapi` output matches a checked-in OpenAPI fixture, and `--type protobuf` output typechecks against `grpcClient`.
 
 Risk: scaffolding can freeze unstable APIs into templates. Counter: keep templates thin, generate them from one capability matrix, and cover every template with a compile test so an API change fails CI rather than a user's project.
 
 ## What stays unproven
 
+- AsyncAPI to code. `@asyncapi/modelina` generates TypeScript models (message payload types) from an AsyncAPI document, so `type:generate --type asyncapi` could type a publisher's payloads. No generator produces a typed Kafka or WebSocket client that fits `UseClient`, so a messaging client stays a hand-written `messagingClient` over generated payload types. Prototype Modelina before adding the type.
 - Provider-swap ergonomics for GraphQL. It needs a prototype before its task starts.
 - Whether the queue and Temporal contracts share shape. Task 15 and Task 16 may merge or split.
 - Which driver instances can safely be shared between roles. Sharing a KafkaJS factory does not imply sharing a producer, consumer, or physical socket.
