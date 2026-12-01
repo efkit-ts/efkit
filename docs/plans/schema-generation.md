@@ -13,7 +13,7 @@ one scaffolding step, noted in Phase 5.
 ## Goal
 
 A module a user imports into **their own application** that turns the metadata their modules declare into
-schemas: OpenAPI 3.1 (HTTP, tRPC), AsyncAPI (messaging), proto (gRPC), WSDL (SOAP), and GraphQL SDL once it
+schemas: OpenAPI 3.1 (HTTP, tRPC), AsyncAPI (messaging), proto (gRPC), and GraphQL SDL once it
 exists. Modules and adapters expose no schema generation method; this module reads their metadata.
 
 This is not part of the `effex` application, and it cannot run on its own. Decorators, DI and composed modules exist
@@ -39,11 +39,11 @@ Non-goals: no UI, renderer or docs server; no listener is opened; no change to t
 
 ## Decisions to confirm
 
-| Decision      | Recommendation                                                                                                                                                                       | Why                                                                                                                                                                                      |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Package name  | `@effex/schema-cli`                                                                                                                                                                  | Follows the `<capability>-<variant>` naming of `rpc-grpc` and `messaging-kafka`. It owns the generators and a `UseSchemaCli()` shorthand. `@effex/schema` stays the metadata decorators. |
-| Dependencies  | `@effex/cli`, `@effex/schema` and `@effex/core` required; `@effex/http`, `@effex/messaging`, `@effex/rpc`, `@effex/rpc-grpc`, `@effex/rpc-trpc`, `@effex/rpc-soap` as optional peers | Mirrors how `@effex/schema` declares its optional peers today. A generator only loads the metadata keys of capabilities the app uses.                                                    |
-| Command shape | `schema:generate --type <type> --module <name>`                                                                                                                                      | `@effex/cli` supports required single-text flags only (see Facts), so there is no positional argument and no `--out`; output goes to a fixed folder (Phase 1).                           |
+| Decision      | Recommendation                                                                                                                                                    | Why                                                                                                                                                                                      |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Package name  | `@effex/schema-cli`                                                                                                                                               | Follows the `<capability>-<variant>` naming of `rpc-grpc` and `messaging-kafka`. It owns the generators and a `UseSchemaCli()` shorthand. `@effex/schema` stays the metadata decorators. |
+| Dependencies  | `@effex/cli`, `@effex/schema` and `@effex/core` required; `@effex/http`, `@effex/messaging`, `@effex/rpc`, `@effex/rpc-grpc`, `@effex/rpc-trpc` as optional peers | Mirrors how `@effex/schema` declares its optional peers today. A generator only loads the metadata keys of capabilities the app uses.                                                    |
+| Command shape | `schema:generate --type <type> --module <name>`                                                                                                                   | `@effex/cli` supports required single-text flags only (see Facts), so there is no positional argument and no `--out`; output goes to a fixed folder (Phase 1).                           |
 
 ## Facts the plan depends on
 
@@ -96,7 +96,6 @@ after the move)
 | `asyncapi`       | `getAsyncAPI` in `packages/schema/src/events/messaging/async-api.ts`, exported by `@effex/schema/messaging`                                                              | `messagingDeclarations` (`@effex/messaging`), `schemaMetadata.payload`, `EventModule.getEvent`                                                                                                                                                |
 | `proto`          | `RpcAdapterDefinition.describe` of `grpcServer` (`packages/rpc-grpc/src/services/grpc-server.ts`), `getProtoFiles` (`packages/rpc-grpc/src/services/get-proto-files.ts`) | `rpcDeclarations` (`@effex/rpc`); `compilePlan` (`packages/rpc-grpc/src/protobuf/compile-plan.ts`) is also used at runtime to serve and is not exported                                                                                       |
 | `openapi` (tRPC) | `trpcOpenApi` inside `describe` of `trpcServer` (`packages/rpc-trpc/src/services/trpc-openapi.ts`)                                                                       | `trpcMethods` (used at runtime)                                                                                                                                                                                                               |
-| `wsdl`           | `describe` of `soapServer` returns the configured `wsdl` string                                                                                                          | the adapter's `wsdl` option                                                                                                                                                                                                                   |
 | all RPC          | `RpcModule.getSchemas(root, ...configuration)` in `packages/rpc/src/rpc.module.ts`                                                                                       | collects `rpcDeclarations` from every module in the graph, grouping registrations by adapter token and keeping the adapter definition                                                                                                         |
 | `openapi` (HTTP) | none                                                                                                                                                                     | HTTP route metadata (`@Get`, `@Post`, ... in `packages/http/src/decorators/`), `schemaMetadata.payload` and `schemaMetadata.responses` from `@effex/schema`, and the operation documentation in `packages/core/src/metadata/documentation.ts` |
 | `graphql`        | none                                                                                                                                                                     | resolver metadata; added by Task 12                                                                                                                                                                                                           |
@@ -104,7 +103,7 @@ after the move)
 Reference for conversion code: `toJsonSchemas` and `toJsonSchema` in `packages/schema/src/schemas/`,
 `JsonSchema.toMultiDocumentOpenApi3_1` from `effect`.
 
-**Runnable fixtures:** `apps/example-protocols` (tRPC, SOAP, Socket.IO), `apps/example-kafka` (Kafka consume
+**Runnable fixtures:** `apps/example-protocols` (tRPC, Socket.IO), `apps/example-kafka` (Kafka consume
 and publish), `apps/example-grpc`, `apps/example-uws` (HTTP), `apps/example-cli`. Their `schema` scripts
 (`dist/cli.js`) print declarations headlessly today and are replaced in Phase 5.
 
@@ -121,7 +120,7 @@ from the running app, writing files), `types/`.
 Data shape first. Every generator has the same signature, so the command and the tests treat them alike:
 
 ```ts
-type SchemaType = "openapi" | "proto" | "wsdl" | "asyncapi" | "graphql";
+type SchemaType = "openapi" | "proto" | "asyncapi" | "graphql";
 
 interface GeneratedFile {
   readonly path: string; // relative to the output folder
@@ -179,7 +178,7 @@ writes the files and prints every path.
 Behavior rules:
 
 - **Output.** Files go to `schemas/<module>/<file>` relative to the working directory (`<name>.openapi.json`,
-  `<name>.proto` per proto file, `<name>.wsdl`, `<name>.asyncapi.json`). JSON uses two-space indent and a
+  `<name>.proto` per proto file, `<name>.asyncapi.json`). JSON uses two-space indent and a
   trailing newline. A file that exists is overwritten only when the content differs; the command prints
   `unchanged` otherwise. A choice of output path needs an optional flag, which `@effex/cli` does not have
   yet; add it there as a separate task if wanted.
@@ -205,22 +204,22 @@ Verify: before deleting the old function, assert once that the new generator's o
 one. Live: `node dist/cli.js schema:generate --type asyncapi --module orders` in a copy of `apps/example-kafka`
 matches the checked-in fixture. A module with consumers declares `receive` operations; keep that.
 
-## Phase 3: move RPC generators (`proto`, `openapi` for tRPC, `wsdl`)
+## Phase 3: move RPC generators (`proto`, `openapi` for tRPC)
 
 Move the document-building code of `describe`, `getProtoFiles`, `trpcOpenApi` and `RpcModule.getSchemas`
 into generators. What the runtime also needs (`compilePlan`, `trpcMethods`) stays in its package and is
 exported from the package's public entry so the generators can import it; export only those. Delete
 `describe` from `RpcAdapterDefinition` (`packages/rpc/src/types/rpc.ts`), the `describe` implementations in
-`grpcServer`, `trpcServer` and `soapServer`, `getProtoFiles`, and `RpcModule.getSchemas`. Update READMEs
-(`packages/rpc`, `rpc-grpc`, `rpc-trpc`, `rpc-soap`), `docs/PACKAGES.md` and the tests that call them.
+`grpcServer` and `trpcServer`, `getProtoFiles`, and `RpcModule.getSchemas`. Update READMEs
+(`packages/rpc`, `rpc-grpc`, `rpc-trpc`), `docs/PACKAGES.md` and the tests that call them.
 
 Collect RPC registrations the way `getSchemas` does: group by adapter token, keep the adapter definition,
 and let a feature module that selects a shared adapter by token only resolve its definition from the module
 that provided it.
 
 Verify: byte-identical output to the old functions on the same fixtures before deleting them (assert once).
-Live, in copies of `apps/example-protocols` and `apps/example-grpc`: `--type proto`, `--type openapi` (tRPC)
-and `--type wsdl` match checked-in fixtures; the process exits and no port is left open. A shared-token adapter
+Live, in copies of `apps/example-protocols` and `apps/example-grpc`: `--type proto` and `--type openapi` (tRPC)
+match checked-in fixtures; the process exits and no port is left open. A shared-token adapter
 selected by two modules resolves for both.
 
 ## Phase 4: HTTP `openapi` (new)

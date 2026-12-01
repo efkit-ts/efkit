@@ -15,8 +15,8 @@ These settle the forks left open in the concept list.
 - Tasks and queues start with BullMQ. Temporal is a separate line, not a queue. It models durable workflows, so it does not belong in the queue task.
 - Lock ships an in-process implementation first, then a Redis and Redlock adapter. Most callers need mutual exclusion inside one process, and that needs no network dependency.
 - GraphQL binds TypeGraphQL for resolvers and schema generation, with the provider swapped between Yoga and Apollo.
-- RPC registers server adapters for gRPC, tRPC, and SOAP. Outbound clients use separate contracts and packages.
-- `@effex/rpc` owns `RpcLifecycle`, which is fixed (`guard`, `validate`, `result`). `UseRpc({ adapter, handlers, middleware })` selects an `RpcAdapter` the way `UseMessaging` does; `UseGrpc`, `UseTrpc` and `UseSoap` are the shorthands. Modules that select one adapter token share one listener.
+- RPC registers server adapters for gRPC and tRPC. Outbound clients use separate contracts and packages.
+- `@effex/rpc` owns `RpcLifecycle`, which is fixed (`guard`, `validate`, `result`). `UseRpc({ adapter, handlers, middleware })` selects an `RpcAdapter` the way `UseMessaging` does; `UseGrpc` and `UseTrpc` are the shorthands. Modules that select one adapter token share one listener.
 - `@UseProvider` in the concept notes does not exist. `@effex/core` exports `UseLayer`. Keep `UseLayer` as the only provider binding name unless a later migration proves otherwise.
 - Client and Messaging have separate adapter contracts. `@UseClient` never registers consumers, subscriptions, or handler dispatch. Modern `@UseMessaging` requires no publisher or client token.
 - One adapter class offers both directions as capability interfaces (`MessagingAdapter`, `ClientAdapter`) over one shared connection. `UseMessaging` consumes through it and `UseClient({ token, adapter })` publishes through it; each side connects on first use, so a publish-only app never opens a consumer. The outbound side lives in the client packages: `@effex/client` owns the publishing abstractions (`MessagingClient`, `MessagingCodec`, `JsonMessageCodec`, `messagingClient`) and `@effex/client-kafka` the Kafka adapter, and the messaging package (`@effex/messaging-kafka`) builds its adapter on it, so publish-only apps install `@effex/client` and `@effex/client-kafka` only. A client with no messaging side (gRPC) keeps its own `@effex/client-grpc`.
@@ -24,7 +24,7 @@ These settle the forks left open in the concept list.
 - Every capability has a lifecycle and takes the same options: `handlers` for the inbound side and `middleware` for any side. A client has middleware only (`ClientLifecycle`: `auth`, `envelope`, `handle`, `result`). Middleware is one concept everywhere: a class whose `@OnStage` methods hook lifecycle stages.
 - Every `UseClient` registration requires an injection token. Distinct tokens allow several clients in one module; duplicate tokens fail bootstrap.
 - Messaging uses `@OnMessage("name")`, a wrapper of `On("messaging:name")`. All inbound transports share that namespace. Each registration selects only its configured handlers; transport prefixes never select modules.
-- Documentation is not a product surface, and schema generation is not the modules' job. A module declares metadata (`@effex/schema` decorators such as `Payload` and `Response`, plus the capability's own declarations); a pre-built command in the user's CLI app reads that metadata and emits the schema (Task 18: OpenAPI, AsyncAPI, proto, WSDL, GraphQL SDL); the `effex` application then turns a schema, usually one from an external service, into client types (Task 17). No UI, no renderer swap, no docs module.
+- Documentation is not a product surface, and schema generation is not the modules' job. A module declares metadata (`@effex/schema` decorators such as `Payload` and `Response`, plus the capability's own declarations); a pre-built command in the user's CLI app reads that metadata and emits the schema (Task 18: OpenAPI, AsyncAPI, proto, GraphQL SDL); the `effex` application then turns a schema, usually one from an external service, into client types (Task 17). No UI, no renderer swap, no docs module.
 
 ## Dependency graph
 
@@ -129,7 +129,7 @@ Verification: live restart mid-workflow. Unit: side effects do not repeat on res
 Goal: a prebuilt **application**, `apps/effex`, that scaffolds Effex apps and modules and turns external schemas into client types. It is the first production application built on the framework, so it is built with Effex itself (modules, DI, `@effex/cli`, `errorHandlers`, the app layout rules), and any gap it finds is fixed in the framework package, not worked around. Schema generation from a module's metadata is a different piece, Task 18: it needs the user's running application, so it is a command the user adds to their own CLI app, not part of this application. The pipeline has three steps, each with one owner:
 
 1. A module declares metadata with `@effex/schema` (`Payload`, `Response`, `Operation`) and its capability decorators. Modules and adapters expose no schema generation method.
-2. A pre-built command in the user's CLI app reads that metadata and emits a schema (Task 18): OpenAPI for HTTP and tRPC, AsyncAPI for messaging, proto for gRPC, WSDL for SOAP, SDL for GraphQL.
+2. A pre-built command in the user's CLI app reads that metadata and emits a schema (Task 18): OpenAPI for HTTP and tRPC, AsyncAPI for messaging, proto for gRPC, SDL for GraphQL.
 3. The `effex` application turns a schema, usually one from an external service, into code: `type:generate` (the `Paths` interface for `fetchApi`, gRPC definitions for `grpcClient`, payload types and a `Channels` map for the async clients).
 
 An Effex service and an Effex client share one contract: the service's generated OpenAPI document feeds `generateApiPaths` in `@effex/client-fetch`.
@@ -145,8 +145,8 @@ One change: the `apps/effex` application. Command handling is `@effex/cli` (`Use
 What templates must follow (the settled design):
 
 - One capability per decorator, with the same options: `handlers` for the inbound side, `middleware` for any side, `errorHandlers` for failures (first listed match wins, an unmarked handler last). No default handler and no lifecycle override.
-- Transports are adapters. `UseMessaging({ adapter, handlers })`, `UseRpc({ adapter, handlers })` and `UseClient({ token, adapter })` take an adapter token or the definition a transport returns (`ws()`, `socketio()`, `kafka()`, `grpcServer()`, `trpcServer()`, `soapServer()`, `fetchClient()`, `grpcClient()`, `kafkaClient()`). One adapter class that serves both messaging and a client is provided once and selected by token from both.
-- Shorthands (`UseEvents`, `UseHttp`, `UseHealth`, `UseCli`, `UseGrpc`, `UseTrpc`, `UseSoap`) take options or `{ inject, useFactory }`. Config-driven values (ports, URLs, credentials) are scaffolded as injected, not read from `process.env` at import time.
+- Transports are adapters. `UseMessaging({ adapter, handlers })`, `UseRpc({ adapter, handlers })` and `UseClient({ token, adapter })` take an adapter token or the definition a transport returns (`ws()`, `socketio()`, `kafka()`, `grpcServer()`, `trpcServer()`, `fetchClient()`, `grpcClient()`, `kafkaClient()`). One adapter class that serves both messaging and a client is provided once and selected by token from both.
+- Shorthands (`UseEvents`, `UseHttp`, `UseHealth`, `UseCli`, `UseGrpc`, `UseTrpc`) take options or `{ inject, useFactory }`. Config-driven values (ports, URLs, credentials) are scaffolded as injected, not read from `process.env` at import time.
 - Extreme middleware order uses `EventPriority.FIRST` and `EventPriority.LAST`.
 
 Scaffolding:
@@ -189,12 +189,12 @@ Execution plan: [schema generation plan](./plans/schema-generation.md).
 
 Depends on: none. Replaces the former Task 5 (HTTP OpenAPI). One change: a pre-built command that the user adds to their own CLI app, built the way `apps/example-cli` builds its commands, so it runs inside the application where decorators, DI and composed modules exist. Modules and adapters expose no schema generation method; they declare metadata with `@effex/schema` and the capability decorators, and the command reads it. This is a package (`@effex/schema-cli`), because users import it; the scaffolding tool is an application.
 
-- [ ] `@effex/schema-cli` ships `UseSchemaCli()`, a `@effex/cli` command module. The user adds it to their CLI app and runs `node dist/cli.js schema:generate --type <openapi | proto | wsdl | asyncapi | graphql> --module <name>`.
-- [ ] Generators: gRPC proto, tRPC and HTTP OpenAPI 3.1, SOAP WSDL and AsyncAPI, plus the GraphQL SDL once Task 12 lands. The HTTP generator is new. The existing ones (`getAsyncAPI`, `RpcModule.getSchemas`, `RpcAdapterDefinition.describe`, `getProtoFiles`) move into the package and are deleted from theirs; the metadata they read stays where it is.
+- [ ] `@effex/schema-cli` ships `UseSchemaCli()`, a `@effex/cli` command module. The user adds it to their CLI app and runs `node dist/cli.js schema:generate --type <openapi | proto | asyncapi | graphql> --module <name>`.
+- [ ] Generators: gRPC proto, tRPC and HTTP OpenAPI 3.1, and AsyncAPI, plus the GraphQL SDL once Task 12 lands. The HTTP generator is new. The existing ones (`getAsyncAPI`, `RpcModule.getSchemas`, `RpcAdapterDefinition.describe`, `getProtoFiles`) move into the package and are deleted from theirs; the metadata they read stays where it is.
 - [ ] The command fails when the module declares nothing the requested type can be built from. The error names the type, the module and the types it can generate.
 - [ ] Generation reads declared metadata. No UI, no renderer, no docs server, and no listener is opened.
 
-Result you see: a user adds one line to their CLI app and gets the OpenAPI, AsyncAPI, proto or WSDL document for any module, which `effex type:generate` or an external consumer can then turn into client types.
+Result you see: a user adds one line to their CLI app and gets the OpenAPI, AsyncAPI or proto document for any module, which `effex type:generate` or an external consumer can then turn into client types.
 
 Verification:
 

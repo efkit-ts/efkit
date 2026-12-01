@@ -12,7 +12,6 @@ export default defineConfig({
         "client-kafka",
         "client",
         "rpc-trpc",
-        "rpc-soap",
         "rpc",
         "messaging-socketio",
       ].map((name) => ({

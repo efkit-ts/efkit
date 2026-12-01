@@ -14,7 +14,7 @@ function isDefinition(adapter: unknown): adapter is RpcAdapterDefinition {
 
 /**
  * Serves handlers over a protocol. `adapter` is a token the module provides, or the definition a
- * protocol returns (`grpcServer()`, `trpcServer()`, `soapServer()`), whose provider is registered
+ * protocol returns (`grpcServer()`, `trpcServer()`), whose provider is registered
  * here. Modules that select the same adapter token share one listener: provide the adapter in a
  * module they all import (`UseRpc({ adapter: definition, handlers: [] })` does it) and select its token.
  */

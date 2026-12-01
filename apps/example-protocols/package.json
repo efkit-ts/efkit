@@ -15,7 +15,6 @@
     "@effex/messaging": "workspace:*",
     "@effex/messaging-socketio": "workspace:*",
     "@effex/rpc": "workspace:*",
-    "@effex/rpc-soap": "workspace:*",
     "@effex/rpc-trpc": "workspace:*",
     "effect": "4.1.4",
     "socket.io": "4.8.1"

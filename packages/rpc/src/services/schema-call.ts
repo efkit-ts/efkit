@@ -5,7 +5,7 @@ import { Effect } from "effect";
 import { Schema as S } from "effect";
 
 /**
- * One RPC method whose input and output are Effect schemas (tRPC, SOAP): decodes the raw input,
+ * One RPC method whose input and output are Effect schemas (tRPC): decodes the raw input,
  * dispatches the handler through the RPC lifecycle, encodes the result, and reports any failure to
  * the owner's error handlers.
  */

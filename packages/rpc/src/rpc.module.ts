@@ -48,7 +48,7 @@ export class RpcModule implements ModuleLifecycle<RpcModuleOptions> {
     };
   }
 
-  /** The documents the declarations describe (protobuf, OpenAPI, WSDL), without opening a listener. */
+  /** The documents the declarations describe (protobuf, OpenAPI), without opening a listener. */
   static getSchemas<M extends ModuleClass>(
     root: M,
     ...configuration: ModuleOptions<M>

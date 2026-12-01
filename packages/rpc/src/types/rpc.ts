@@ -27,10 +27,10 @@ export interface RpcAdapter {
   ): Effect.Effect<Effect.Effect<void, unknown>, unknown, Scope.Scope>;
 }
 
-/** A document derived from declarations alone: `{ protocol, ... }`, such as protobuf files or WSDL. */
+/** A document derived from declarations alone: `{ protocol, ... }`, such as protobuf files. */
 export type RpcSchema = Readonly<Record<string, unknown>> & { readonly protocol: string };
 
-/** An adapter and how it is provided: what `grpcServer()`, `trpcServer()` and `soapServer()` return. */
+/** An adapter and how it is provided: what `grpcServer()` and `trpcServer()` return. */
 export interface RpcAdapterDefinition<
   A extends RpcAdapter = RpcAdapter,
 > extends AdapterDefinition<A> {

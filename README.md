@@ -30,7 +30,6 @@ owns process exit or starts a default server.
 | [`@effex/client-kafka`](./packages/client-kafka/README.md)             | Kafka publishing, with no consumer                                                      |
 | [`@effex/rpc`](./packages/rpc/README.md)                               | Role-specific RPC registration and schema inspection                                    |
 | [`@effex/rpc-trpc`](./packages/rpc-trpc/README.md)                     | Official tRPC query/mutation server                                                     |
-| [`@effex/rpc-soap`](./packages/rpc-soap/README.md)                     | WSDL-driven SOAP server                                                                 |
 | [`@effex/messaging-socketio`](./packages/messaging-socketio/README.md) | Socket.IO consumers                                                                     |
 | `@effex/messaging`                                                     | Transport-neutral messaging clients and EventModule dispatch                            |
 | `@effex/messaging-kafka`                                               | KafkaJS producer and consumer adapter for messaging                                     |

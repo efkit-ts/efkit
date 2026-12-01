@@ -14,9 +14,8 @@ class GreeterModule {}
 `adapter` is a token the module provides, or the definition a protocol returns, whose provider
 `UseRpc` registers on the module. The protocols are
 [`@effex/rpc-grpc`](../rpc-grpc/README.md) (`grpcServer`),
-[`@effex/rpc-trpc`](../rpc-trpc/README.md) (`trpcServer`) and
-[`@effex/rpc-soap`](../rpc-soap/README.md) (`soapServer`). Each also has a shorthand that takes the
-server options and the handlers together: `UseGrpc`, `UseTrpc`, `UseSoap`.
+and [`@effex/rpc-trpc`](../rpc-trpc/README.md) (`trpcServer`). Each also has a shorthand that takes the
+server options and the handlers together: `UseGrpc`, `UseTrpc`.
 
 `RpcLifecycle` is fixed: `guard → validate → handle → result`. Hook its stages with middleware,
 the same concept as in HTTP, messaging and clients: a `@Middleware()` class with
@@ -30,8 +29,7 @@ adapter on one listener, and each handler keeps its owner. Provide the adapter i
 import (`UseRpc({ adapter: definition, handlers: [] })` does that), then select `definition.token`.
 
 `RpcModule.getSchemas(AppModule)` returns the documents the declarations describe, without
-starting a listener or mounting a UI: gRPC returns `protoFiles`, tRPC an OpenAPI description, and
-SOAP the declared WSDL. Inspection resolves dependency-free configuration factories synchronously;
+starting a listener or mounting a UI: gRPC returns `protoFiles` and tRPC an OpenAPI description. Inspection resolves dependency-free configuration factories synchronously;
 it does not acquire providers.
 
 ## Writing an adapter

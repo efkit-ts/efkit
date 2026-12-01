@@ -78,9 +78,9 @@ bloat; do not copy their structure or add concepts to match it.
   `ConfiguredModule` through `lazyModule`. Options the decorator reads at decoration time
   (`handlers`, `middleware`, `errorHandlers`, routes, an adapter definition) stay static; supply
   DI-driven transport configuration through an adapter token. RPC servers (`grpcServer`,
-  `trpcServer`, `soapServer`, `UseGrpc`, `UseTrpc`, `UseSoap`) take their runtime options as
+  `trpcServer`, `UseGrpc`, `UseTrpc`) take their runtime options as
   `{ inject, useFactory }` through `serverProvider`; options that shape the described document
-  (`basePath`, `path`, `wsdl`) stay static.
+  (`basePath`) stay static.
 - Error handlers register only in `errorHandlers`, first match wins in array order, and an
   unmarked handler is the catch-all. Do not add a default handler or an ordering option.
 - Reuse existing names. Do not add public functions, names or module-level

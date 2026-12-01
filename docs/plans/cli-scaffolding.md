@@ -119,8 +119,7 @@ Verified against the repository when this file was written.
 - `UseClient({ token, client })` takes a client definition: `fetchClient({ baseUrl })`, `fetchApi<Paths>(...)`,
   `grpcClient({ client, address, credentials })`.
 - `UseMessaging({ adapter, handlers })`, `UseRpc({ adapter, handlers })` and the shorthands `UseGrpc`,
-  `UseTrpc`, `UseSoap`; adapter definitions: `ws()`, `socketio()`, `kafka()`, `grpcServer()`, `trpcServer()`,
-  `soapServer()`.
+  `UseTrpc`; adapter definitions: `ws()`, `socketio()`, `kafka()`, `grpcServer()`, `trpcServer()`.
 - Module shorthands `UseEvents`, `UseHttp`, `UseHealth`, `UseHealthService`, `UseCli`, `UseLogger`. Their
   `handlers`, `middleware` and `errorHandlers` are static; other options may be `{ inject, useFactory }`.
 - Error handlers register only in `errorHandlers`; the first listed match wins and an unmarked handler is the
@@ -185,7 +184,7 @@ Data shape first, used by every command: the **capability matrix** is a typed co
 type Capability = "http" | "events" | "messaging" | "rpc" | "client" | "cli" | "health" | "plain";
 
 interface AdapterSpec {
-  readonly name: string; // "grpc", "trpc", "soap", "kafka", "custom", ...
+  readonly name: string; // "grpc", "trpc", "kafka", "custom", ...
   readonly packages: readonly string[]; // dependencies the template needs
 }
 
@@ -294,7 +293,7 @@ credentials) are injected with `{ inject, useFactory }` or `UseLayer` providers.
 - `messaging`: adapter `ws | socketio | kafka | custom`; `@UseMessaging({ adapter, handlers })` with one
   `@OnMessage` handler. `custom` generates a class implementing `MessagingAdapter` whose `consume` throws
   `NotImplemented`.
-- `rpc`: adapter `grpc | trpc | soap | custom`; `UseRpc` or its shorthand. `custom` implements `RpcAdapter`,
+- `rpc`: adapter `grpc | trpc | custom`; `UseRpc` or its shorthand. `custom` implements `RpcAdapter`,
   `serve` throws `NotImplemented`.
 - `client`: adapter `fetch | grpc | kafka | custom`. `fetch` and `grpc` use `UseClient({ token, client })`:
   `fetchApi<Paths>` with a `Paths` placeholder, or `grpcClient({ client })` with a note to run
