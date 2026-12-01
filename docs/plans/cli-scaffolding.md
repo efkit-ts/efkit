@@ -89,17 +89,17 @@ Verified against the repository when this file was written.
 
 **What exists to build on**
 
-| Need                   | Where                                                                                                                                                         | Behavior                                                                                                                                                                       |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| CLI parsing            | `effect/cli` (`Command`, `Flag`, `Argument`, `Prompt`)                                                                                                        | Positional `Argument`s and interactive `Prompt`s exist.                                                                                                                        |
-| Module metadata        | `inspectModuleGraph(root, metadata, configuration)` from `@effex/core/runtime`                                                                                | Headless: runs no DI. It throws "inspection requires a zero-dependency factory capturing explicit values" for any registration built with `{ inject, useFactory }` (verified). |
-| RPC declarations       | `rpcDeclarations` (`@effex/rpc`), adapter definitions carry `describe`                                                                                        | Today `RpcModule.getSchemas(root)` returns `RpcSchema[]`: gRPC `protoFiles`, tRPC OpenAPI, SOAP `wsdl`. These generators move into the tooling (Phase 7).                      |
-| Messaging declarations | `messagingDeclarations` (`@effex/messaging`), `getAsyncAPI` in `@effex/schema/messaging`                                                                      | Effex emits `receive` operations for consumers. Moves into the tooling (Phase 7).                                                                                              |
-| HTTP declarations      | route metadata and `schemaMetadata` (`@effex/schema/http`), `Operation`                                                                                       | No OpenAPI generator exists. It is new, in the tooling (Phase 7).                                                                                                              |
-| OpenAPI to `Paths`     | `generateApiPaths(document: unknown): string` from `@effex/client-fetch`                                                                                      | Returns the TypeScript source of the `Paths` interface.                                                                                                                        |
-| `.proto` to types      | `proto-loader-gen-types` from `@grpc/proto-loader` 0.8.1                                                                                                      | `proto-loader-gen-types --grpcLib=@grpc/grpc-js --outDir=<dir> <file.proto>`; see `packages/client-grpc/README.md`.                                                            |
-| Runnable fixtures      | `apps/example-cli`, `apps/example-protocols` (tRPC, SOAP, Socket.IO), `apps/example-kafka` (Kafka consume + publish), `apps/example-grpc`, `apps/example-uws` | Their `schema` scripts (`dist/cli.js`) print declarations today.                                                                                                               |
-| Reference outputs      | `packages/client-fetch/test/generated`, `packages/client-grpc/test/greeter.proto` and `packages/client-grpc/test/generated`                                   | Use as expected-output fixtures.                                                                                                                                               |
+| Need                   | Where                                                                                                                                                         | Behavior                                                                                                                                                                                                                                |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CLI parsing            | `effect/cli` (`Command`, `Flag`, `Argument`, `Prompt`)                                                                                                        | Positional `Argument`s and interactive `Prompt`s exist.                                                                                                                                                                                 |
+| Module metadata        | `inspectModuleGraph(root, metadata, configuration)` from `@effex/core/runtime`                                                                                | Headless: runs no DI (used today by `RpcModule.getSchemas` and `getAsyncAPI`). It throws "inspection requires a zero-dependency factory capturing explicit values" for any registration built with `{ inject, useFactory }` (verified). |
+| RPC declarations       | `rpcDeclarations` (`@effex/rpc`), adapter definitions carry `describe`                                                                                        | Today `RpcModule.getSchemas(root)` returns `RpcSchema[]`: gRPC `protoFiles`, tRPC OpenAPI, SOAP `wsdl`. These generators move into the tooling (Phase 7).                                                                               |
+| Messaging declarations | `messagingDeclarations` (`@effex/messaging`), `getAsyncAPI` in `@effex/schema/messaging`                                                                      | Effex emits `receive` operations for consumers. Moves into the tooling (Phase 7).                                                                                                                                                       |
+| HTTP declarations      | route metadata and `schemaMetadata` (`@effex/schema/http`), `Operation`                                                                                       | No OpenAPI generator exists. It is new, in the tooling (Phase 7).                                                                                                                                                                       |
+| OpenAPI to `Paths`     | `generateApiPaths(document: unknown): string` from `@effex/client-fetch`                                                                                      | Returns the TypeScript source of the `Paths` interface.                                                                                                                                                                                 |
+| `.proto` to types      | `proto-loader-gen-types` from `@grpc/proto-loader` 0.8.1                                                                                                      | `proto-loader-gen-types --grpcLib=@grpc/grpc-js --outDir=<dir> <file.proto>`; see `packages/client-grpc/README.md`.                                                                                                                     |
+| Runnable fixtures      | `apps/example-cli`, `apps/example-protocols` (tRPC, SOAP, Socket.IO), `apps/example-kafka` (Kafka consume + publish), `apps/example-grpc`, `apps/example-uws` | Their `schema` scripts (`dist/cli.js`) print declarations today.                                                                                                                                                                        |
+| Reference outputs      | `packages/client-fetch/test/generated`, `packages/client-grpc/test/greeter.proto` and `packages/client-grpc/test/generated`                                   | Use as expected-output fixtures.                                                                                                                                                                                                        |
 
 **Client and adapter API the templates must use**
 
@@ -197,23 +197,29 @@ Fixtures: use the existing apps listed above; nothing needs to be generated firs
 2. **Template engine.** Run one `addMany` of a small `.hbs` folder, one `modify` and one custom TypeScript
    action through `node-plop`'s programmatic API from a throwaway script. Record the install size and whether
    the output survives `oxfmt`. If it does not fit, pick the direct-strings fallback.
-3. **Loading a user's module.** User modules use standard decorators that only tsrs lowers, so a plain
-   `import()` of the source fails. Existing apps work around it by building and running a script
-   (`apps/example-protocols/src/cli.ts`, built to `dist/cli.js`). Spike: bundle the app's composition root
-   with tsdown and `effexCompiler()` (`@effex/compiler`) into a temp directory, import the bundle and call
-   a generator. Run it against `apps/example-protocols` and `apps/example-kafka`. Fallback: shell out to the
-   project's own script. Define that script's protocol if it is needed: it receives the schema type and
-   prints JSON `{ "files": [{ "path": string, "content": string }] }` on stdout; any other output is an
-   error. Inspect the **composition root** (`src/app.ts`) and filter declarations by owning module, because
-   a feature module may select a shared adapter by token only, with the adapter definition provided in a
-   module it imports.
+3. **Run generation inside the app, in CLI mode.** User modules use standard decorators that only tsrs lowers,
+   so a plain `import()` of the source fails, and headless inspection (`inspectModuleGraph`) rejects any
+   registration built with `{ inject, useFactory }` (verified: "inspection requires a zero-dependency
+   factory capturing explicit values"). The app already has a better path: `createApplication(Root, { cli: true })`
+   (`ApplicationOptions.cli`, `packages/app/src/types/application.ts`) boots the real application with DI
+   and lazy options resolved, but starts no servers, consumers or jobs, so the process ends when its commands
+   finish (`packages/app/README.md`, "Caller-owned configuration"; `apps/example-cli` is the pattern).
+   An Effex CLI command (`UseCli`) can therefore generate a schema inside the app. The hook context exposes
+   `metadata` and `root` (`ApplicationHookContext` in `packages/core/src/types/core.ts`).
+   Spike: a throwaway command module, registered only in a separate CLI root
+   (`@Module() @UseModule(AppModule) @UseModule(SchemaModule) class CliRoot {}` in `src/cli.ts`, so
+   `main.ts` never carries it), that prints the declarations it can reach. Confirm (a) it works on
+   `apps/example-protocols` and `apps/example-kafka` built with tsdown and `effexCompiler()`; (b) how a module
+   running in the app reads the declarations of every module, including a shared adapter selected by token
+   whose definition is provided in an imported module (candidates: `ApplicationHookContext.metadata` with
+   `root`, `ModuleInfo`, the composed graph the runtime holds); (c) which providers are acquired in
+   `cli` mode (a `UseLayer` that opens a database connection would be acquired too; adapters connect lazily
+   and listeners do not start). `effex schema:generate` then runs the project's built CLI entry
+   (`node dist/cli.js schema:generate ...`) and relays its output; the command prints
+   JSON `{ "files": [{ "path": string, "content": string }] }` on stdout and nothing else.
 4. **Patching.** Insert a decorator and its imports into an existing `*.module.ts`. Compare an anchored
    string edit with `oxc-parser`; prefer the parser if it handles decorators on classes.
-5. **Inspection of injected options.** Headless inspection rejects `{ inject, useFactory }` registrations.
-   Decide: keep rejecting, or let inspection skip injected registrations and report their options as
-   unknown. Record the decision; Phase 3 templates avoid the problem either way.
-
-Exit: the five results are written down and each later phase names the approach it uses.
+   Exit: the four results are written down and each later phase names the approach it uses.
 
 ## Phase 1: package skeleton and the matrix
 
@@ -246,10 +252,9 @@ Behavior: `effex module:add <name> [--capability <c>] [--adapter <a>]`; missing 
 `user.module` or `UserModule`, normalized to a kebab file name and a Pascal class name.
 
 Templates (generated from the matrix; none read `process.env` at import time). Config-driven values (ports,
-URLs, credentials) are injected, but only where headless inspection still works: adapter definitions
-(`grpcServer({ inject, useFactory })`, `UseTrpc`, `UseSoap`, `trpcServer`) and `UseLayer` providers are never
-evaluated during inspection; `UseHttp`, `UseEvents`, `UseHealth` and `UseCli` options stay static (unless
-Phase 0 spike 5 changed inspection).
+URLs, credentials) are injected with `{ inject, useFactory }` or `UseLayer` providers. Schema generation runs
+inside the app in CLI mode (Phase 0, spike 3), where injected options resolve, so no template has to avoid
+injection for the generator's sake.
 
 - `plain`: an empty `@Module()`.
 - `http`: `@UseHttp({ handlers: [...] })` with one `@Get` handler.
@@ -365,9 +370,13 @@ schemas yields the expected OpenAPI document, and the output validates as OpenAP
 ## Phase 8: `schema:generate`
 
 Behavior: `effex schema:generate <schema-type> --module <name|name.module|NameModule> [--out <path>]`.
-`schema-type` is one of `openapi | proto | wsdl | asyncapi | graphql`. It loads the app with Phase 0's
-approach, collects declarations from the whole composition root (so a shared adapter selected by token still
-resolves its definition), and filters them to the requested module's owner.
+`schema-type` is one of `openapi | proto | wsdl | asyncapi | graphql`. The command builds the project if
+needed and runs its CLI entry in CLI mode (Phase 0, spike 3). Inside the app, the tooling's `SchemaModule`
+(exported by `@effex/tooling`, a dev dependency, imported only by `src/cli.ts`'s `CliRoot`) holds a
+`@UseCli` command that collects declarations from the whole composition root (so a shared adapter selected
+by token still resolves its definition), filters them to the requested module's owner, and prints the files
+as JSON. `create` and `module:add` scaffold `src/cli.ts` and the `CliRoot`; the generators in Phase 7 are
+the code that command calls.
 
 - **Support check first.** Compare the module's capabilities and adapters with the matrix. If none supports
   the type, fail with the missing capability and the types the module does support. Example: `openapi` on a
@@ -404,10 +413,10 @@ file against a fixture.
 
 ## Risks
 
-- Loading user modules (Phase 0, spike 3) is the riskiest piece. If bundling is fragile, ship the
-  script-based fallback first and keep the loader behind one function.
-- Headless inspection rejects `{ inject, useFactory }` on module shorthands, so an app that injects
-  `UseHttp` options cannot produce its OpenAPI document. Spike 5 decides; templates avoid it regardless.
+- Running generation inside the app (Phase 0, spike 3) is the riskiest piece. CLI mode starts no listeners
+  but still acquires providers, so a `UseLayer` that opens a connection would open it. If spike 3 finds the
+  hook context cannot reach every module's declarations, fall back to extending the headless
+  `inspectModuleGraph` so it skips registrations that need injection and reports their options as unknown.
 - Templates freeze unstable APIs. Counter: matrix-driven generation plus compile tests.
 - Modelina, the AsyncAPI parser and `node-plop` are large. They stay in `@effex/tooling` and never enter a
   runtime dependency graph.
