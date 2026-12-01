@@ -1,23 +1,22 @@
 # @effex/client-grpc
 
 An outbound unary gRPC client for [`@effex/client`](../client/README.md), over `@grpc/grpc-js`.
-It does not depend on `@effex/rpc-grpc`: a client app installs this package, `@effex/client` and
-`@grpc/grpc-js` only.
+It does not depend on `@effex/rpc-grpc`: a client app installs this package, `@effex/client`,
+`@grpc/grpc-js` and the generated code only.
 
 ```ts
-const Greeter = grpcService("greeter.v1.Greeter", {
-  SayHello: {
-    encode: (message: HelloRequest) => HelloRequest.encode(message).finish(), // protobufjs, generated code, or your own
-    decode: (bytes) => HelloReply.decode(bytes),
-  },
-});
+import type { ProtoGrpcType } from "./generated/greeter.js";
+// Generate the types once: proto-loader-gen-types --grpcLib=@grpc/grpc-js --outDir=src/generated greeter.proto
+import type { GreeterClient } from "./generated/greeter/v1/Greeter.js";
 
-const GreeterClient = createToken<GrpcClient<typeof Greeter>>("greeter");
+const proto = loadPackageDefinition(loadSync("greeter.proto")) as unknown as ProtoGrpcType;
+
+const GreeterEffects = createToken<GrpcClient<GreeterClient>>("greeter");
 
 @UseClient({
-  token: GreeterClient,
+  token: GreeterEffects,
   client: grpcClient({
-    service: Greeter,
+    client: proto.greeter.v1.Greeter, // the generated class
     address: "greeter:50051",
     credentials: credentials.createSsl(),
     timeout: "5 seconds",
@@ -25,29 +24,37 @@ const GreeterClient = createToken<GrpcClient<typeof Greeter>>("greeter");
 })
 class OrdersFeature {}
 
-// in a service that injects GreeterClient
+// in a service that injects GreeterEffects
 greeter.SayHello({ name: "Ada" }, { metadata: { "x-request-id": id } });
 ```
 
-## Strictly typed
+## Types come from the generated code
 
-`grpcService(name, methods)` declares a service once, and everything is inferred from it. The client
-is `GrpcClient<typeof Greeter>`: one function per declared method, whose parameter is that method's
-request type (from its `encode`) and whose result is `Effect<Reply, ServiceError>` (from its `decode`).
-A misspelled field, a method the service does not declare, or a wrong reply type does not compile. The
-call path `/greeter.v1.Greeter/SayHello` is derived from the service and method names, never written
-by hand. The token should be typed `GrpcClient<typeof Greeter>` so injection stays typed too.
+There is no hand-written service or message description. `grpcClient` takes the generated client
+class, and `GrpcClient<GreeterClient>` is inferred from the generated `GreeterClient` interface:
+one function per **unary** method, whose parameter is the generated request type and whose result is
+`Effect<Reply, ServiceError>` with the generated reply type. Streaming methods are left out, so
+calling one does not compile. A misspelled field, an undeclared method or a wrong reply type does not
+compile either, and when the `.proto` changes and the code is regenerated, the call sites follow.
+Methods keep the names the generator gives them (`proto-loader-gen-types` emits both `SayHello` and
+`sayHello`).
 
-`grpcClient({ service, address, credentials, channelOptions?, timeout? })` returns a client definition.
-Each method takes `(message, { metadata?, timeout? })` and fails with grpc-js's `ServiceError`, whose
-`code` is the gRPC status. `credentials` is required, so plaintext is an explicit
-`credentials.createInsecure()`.
+It is tested against `proto-loader-gen-types` output (`@grpc/proto-loader`), whose loaded class carries
+`service`. Any generator that emits a grpc-js client class with callback-style unary methods should
+infer the same way (`ts-proto` with `outputServices=grpc-js`, `grpc_tools_node_protoc_ts`), but those
+are untested here. When the class does not carry its service definition, pass it as `service`.
+
+`grpcClient({ client, service?, address, credentials, channelOptions?, timeout? })` returns a client
+definition. `service` is only needed when the class does not carry it, and the client throws a
+`TypeError` that says so when neither is available. Each method takes
+`(message, { metadata?, timeout? })` and fails with grpc-js's `ServiceError`, whose `code` is the gRPC
+status. `credentials` is required, so plaintext is an explicit `credentials.createInsecure()`.
 
 ## Lifecycle and abort control
 
 With `UseClient({ middleware })` each call runs the client lifecycle,
 `auth -> envelope -> call -> result`, the same stage names as `@effex/client-fetch`. Middleware rewrites
-`context.request` (`service`, `method`, `message`, `metadata`, `timeout`) before the call and `context.result`
+`context.request` (`method`, `message`, `metadata`, `timeout`) before the call and `context.result`
 (the decoded reply) after it; type the hook's context as `GrpcCallContext`. A bearer token, for example, is `metadata: { authorization }` set in the
 `auth` stage.
 

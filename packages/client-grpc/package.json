@@ -23,6 +23,7 @@
   "devDependencies": {
     "@effex/app": "workspace:*",
     "@effex/events": "workspace:*",
+    "@grpc/proto-loader": "0.8.1",
     "@types/node": "24.10.1"
   }
 }

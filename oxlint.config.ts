@@ -6,7 +6,12 @@ import { defineConfig } from "oxlint";
 
 export default defineConfig({
   extends: [base],
-  ignorePatterns: ["**/dist/**", ".vscode/**", ".agents/**"],
+  ignorePatterns: [
+    "**/dist/**",
+    ".vscode/**",
+    ".agents/**",
+    "packages/client-grpc/test/generated/**",
+  ],
   env: { node: true },
   overrides: [
     { files: ["packages/*/src/**/*.ts"], rules: packages.rules },

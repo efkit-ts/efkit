@@ -1,52 +1,41 @@
 import type { MiddlewareEntry } from "@effex/events";
-import type {
-  ServerUnaryCall,
-  ServiceError,
-  UntypedServiceImplementation,
-  sendUnaryData,
-} from "@grpc/grpc-js";
+import type { ServiceError } from "@grpc/grpc-js";
 import { createModuleApplication } from "@effex/app";
 import { ClientLifecycle, UseClient } from "@effex/client";
 import { Module, createToken } from "@effex/core";
 import { Middleware, OnStage } from "@effex/events";
-import { Server, ServerCredentials, credentials, status } from "@grpc/grpc-js";
+import {
+  Server,
+  ServerCredentials,
+  credentials,
+  loadPackageDefinition,
+  status,
+} from "@grpc/grpc-js";
+import { loadSync } from "@grpc/proto-loader";
 import { Deferred, Effect, Exit, Fiber } from "effect";
+import { fileURLToPath } from "node:url";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import type { GrpcCallContext, GrpcClient } from "../src/index.js";
-import { grpcClient, grpcService } from "../src/index.js";
+import type { ProtoGrpcType } from "./generated/greeter.js";
+import type { GreeterClient, GreeterHandlers } from "./generated/greeter/v1/Greeter.js";
+import type { HelloReply__Output } from "./generated/greeter/v1/HelloReply.js";
+import { grpcClient } from "../src/index.js";
 
-interface HelloRequest {
-  readonly name: string;
-}
-interface HelloReply {
-  readonly greeting: string;
-}
-interface CountReply {
-  readonly total: number;
-}
-
-const encode = (value: unknown) => Buffer.from(JSON.stringify(value));
-const decode = <A>(bytes: Uint8Array) => JSON.parse(Buffer.from(bytes).toString()) as A;
-
-const Greeter = grpcService("greeter.v1.Greeter", {
-  SayHello: { encode: (message: HelloRequest) => encode(message), decode: decode<HelloReply> },
-  Count: {
-    encode: (message: { readonly words: readonly string[] }) => encode(message),
-    decode: decode<CountReply>,
-  },
-});
-type GreeterClient = GrpcClient<typeof Greeter>;
+// `generated/` is the output of `proto-loader-gen-types` for `greeter.proto`; the types below are
+// inferred from it, and the runtime definitions come from loading the same proto.
+const proto = loadPackageDefinition(
+  loadSync(fileURLToPath(new URL("./greeter.proto", import.meta.url))),
+) as unknown as ProtoGrpcType;
+const Greeter = proto.greeter.v1.Greeter;
+type GreeterEffects = GrpcClient<GreeterClient>;
 
 /** A real gRPC server: replies with a greeting and the `authorization` metadata it received. */
 function greeter() {
   const cancelled = Deferred.makeUnsafe<void>();
   const servers: Server[] = [];
-  const implementation: UntypedServiceImplementation = {
-    SayHello: (
-      call: ServerUnaryCall<HelloRequest, HelloReply>,
-      reply: sendUnaryData<HelloReply>,
-    ) => {
-      const { name } = call.request;
+  const handlers: GreeterHandlers = {
+    SayHello: (call, reply) => {
+      const name = call.request.name ?? "";
       if (name === "slow") {
         call.on("cancelled", () => Deferred.doneUnsafe(cancelled, Effect.void));
         return;
@@ -58,30 +47,17 @@ function greeter() {
       const authorization = call.metadata.get("authorization")[0]?.toString();
       reply(null, { greeting: `Hello ${name} (${authorization ?? "anonymous"})` });
     },
-    Count: (
-      call: ServerUnaryCall<{ words: string[] }, CountReply>,
-      reply: sendUnaryData<CountReply>,
-    ) => reply(null, { total: call.request.words.length }),
+    Count: (call, reply) => reply(null, { total: call.request.words?.length ?? 0 }),
+    Watch: (call) => call.end(),
+    Upload: (_call, reply) => reply(null, { greeting: "uploaded" }),
   };
-  const definition = (path: string) => ({
-    path: `/greeter.v1.Greeter/${path}`,
-    requestStream: false as const,
-    responseStream: false as const,
-    requestSerialize: (value: unknown) => encode(value),
-    requestDeserialize: (bytes: Buffer) => decode<never>(bytes),
-    responseSerialize: (value: unknown) => encode(value),
-    responseDeserialize: (bytes: Buffer) => decode<never>(bytes),
-  });
   return Effect.acquireRelease(
     Effect.promise(
       () =>
         new Promise<{ address: string; cancelled: Deferred.Deferred<void> }>((resolve, reject) => {
           const server = new Server();
           servers.push(server);
-          server.addService(
-            { SayHello: definition("SayHello"), Count: definition("Count") },
-            implementation,
-          );
+          server.addService(Greeter.service, handlers);
           server.bindAsync("127.0.0.1:0", ServerCredentials.createInsecure(), (error, port) =>
             error ? reject(error) : resolve({ address: `127.0.0.1:${port}`, cancelled }),
           );
@@ -91,13 +67,13 @@ function greeter() {
   );
 }
 
-const Token = createToken<GreeterClient>("greeter");
+const Token = createToken<GreeterEffects>("greeter");
 
 function clientOf(address: string, middleware?: readonly MiddlewareEntry[]) {
   @Module()
   @UseClient({
     token: Token,
-    client: grpcClient({ service: Greeter, address, credentials: credentials.createInsecure() }),
+    client: grpcClient({ client: Greeter, address, credentials: credentials.createInsecure() }),
     ...(middleware ? { middleware } : {}),
   })
   class Root {}
@@ -105,26 +81,33 @@ function clientOf(address: string, middleware?: readonly MiddlewareEntry[]) {
 }
 
 describe("gRPC client", () => {
-  it("is typed by the service: each method takes its request and returns its reply", () => {
-    expectTypeOf<GreeterClient["SayHello"]>().parameters.toMatchTypeOf<
-      [HelloRequest, ...unknown[]]
+  it("infers its types from the generated client: unary methods only, typed request and reply", () => {
+    expectTypeOf<keyof GreeterEffects>().toEqualTypeOf<
+      "SayHello" | "sayHello" | "Count" | "count"
     >();
-    expectTypeOf<GreeterClient["SayHello"]>().returns.toEqualTypeOf<
-      Effect.Effect<HelloReply, ServiceError>
+    expectTypeOf<GreeterEffects["SayHello"]>().returns.toEqualTypeOf<
+      Effect.Effect<HelloReply__Output, ServiceError>
     >();
-    expectTypeOf<GreeterClient["Count"]>().returns.toEqualTypeOf<
-      Effect.Effect<CountReply, ServiceError>
+    expectTypeOf<GreeterEffects["Count"]>().returns.toEqualTypeOf<
+      Effect.Effect<{ total?: number }, ServiceError>
     >();
-    expectTypeOf<keyof GreeterClient>().toEqualTypeOf<"SayHello" | "Count">();
     // Type-checked, never called.
-    const misuse = (client: GreeterClient) => [
-      // @ts-expect-error The request must match the method's request type.
+    const misuse = (client: GreeterEffects) => [
+      // @ts-expect-error The request must match the generated request type.
       client.SayHello({ nam: "Ada" }),
+      // @ts-expect-error Streaming methods are not part of the client.
+      client.Watch({ name: "Ada" }),
       // @ts-expect-error A method the service does not declare.
       client.Missing({}),
     ];
     expect(misuse).toBeTypeOf("function");
-    expect(() => grpcService("not a name", {})).toThrow(TypeError);
+    expect(() =>
+      grpcClient({
+        client: class extends Greeter {},
+        address: "x",
+        credentials: credentials.createInsecure(),
+      }),
+    ).not.toThrow();
   });
 
   it("completes unary calls through UseClient and surfaces a server error with its status", async () => {
@@ -163,7 +146,9 @@ describe("gRPC client", () => {
       @OnStage(ClientLifecycle, "result")
       result(context: GrpcCallContext) {
         stages.push("result");
-        context.result = { greeting: (context.result as HelloReply).greeting.toUpperCase() };
+        context.result = {
+          greeting: (context.result as HelloReply__Output).greeting?.toUpperCase(),
+        };
       }
     }
     await Effect.runPromise(

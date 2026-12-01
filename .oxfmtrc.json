@@ -1,6 +1,6 @@
 {
   "printWidth": 100,
-  "ignorePatterns": [".vscode/**", ".agents/**"],
+  "ignorePatterns": [".vscode/**", ".agents/**", "packages/client-grpc/test/generated/**"],
   "sortImports": {
     "newlinesBetween": false,
     "groups": [
