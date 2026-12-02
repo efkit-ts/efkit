@@ -1,8 +1,10 @@
-import { LoggerModule } from "@effex/logger";
+import { createModuleApplication } from "@effex/app";
+import { Module, UseLayer, createToken } from "@effex/core";
+import { LoggerModule, UseLogger } from "@effex/logger";
 import { Cause, Effect, Logger, References } from "effect";
 import pino from "pino";
 import { describe, expect, it } from "vitest";
-import { makePinoLogger } from "../src/index.js";
+import { makePinoLogger, pinoAdapter } from "../src/index.js";
 
 function capture(level = "trace") {
   const entries: Record<string, unknown>[] = [];
@@ -74,5 +76,24 @@ describe("Pino logger adapter", () => {
       effectTimestamp: expect.any(String),
       cause: expect.stringContaining("failure"),
     });
+  });
+
+  it("installs a pino adapter definition using an injected logger", async () => {
+    const { entries, logger } = capture();
+    const Pino = createToken<typeof logger>("pino");
+    const adapter = pinoAdapter({
+      inject: [Pino],
+      useFactory: (instance) => ({ logger: instance }),
+    });
+    @Module()
+    @UseLayer(Pino, logger)
+    @UseLogger({ adapter })
+    class Root {
+      onStartupStart() {
+        return Effect.logInfo("ready");
+      }
+    }
+    await Effect.runPromise(Effect.scoped(createModuleApplication(Root)));
+    expect(entries.map(({ msg }) => msg)).toEqual(["ready", "Application initialized"]);
   });
 });

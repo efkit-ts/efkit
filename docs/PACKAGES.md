@@ -356,7 +356,7 @@ Tests: `packages/schema-cli/test`.
 
 ## @effex/logger
 
-Purpose: backend-independent Effect logger Layers and module/decorator composition.
+Purpose: backend-independent Effect logger adapters, Layers and module/decorator composition.
 
 Entrypoint: `.`.
 
@@ -366,7 +366,7 @@ Key files:
 - `packages/logger/src/decorators/use-logger.ts` attaches logging.
 - `packages/logger/src/lib/is-layer.ts` distinguishes Layer bindings.
 
-Main exports: `LoggerModule`, `UseLogger`, and the logger types.
+Main exports: `LoggerModule`, `UseLogger`, `LoggerAdapter`, `LoggerAdapterDefinition`, and the logger types.
 
 Tests: `packages/logger/test`.
 
@@ -379,8 +379,9 @@ Entrypoint: `.`.
 Key files:
 
 - `packages/logger-pino/src/services/pino-logger.ts` builds the Pino logger.
+- `packages/logger-pino/src/services/pino-adapter.ts` provides the adapter definition.
 
-Main exports: `makePinoLogger`.
+Main exports: `pinoAdapter`, `makePinoLogger`.
 
 Tests: `packages/logger-pino/test`.
 
@@ -393,8 +394,9 @@ Entrypoint: `.`.
 Key files:
 
 - `packages/logger-consola/src/services/consola-logger.ts` builds the Consola logger.
+- `packages/logger-consola/src/services/consola-adapter.ts` provides the adapter definition.
 
-Main exports: `makeConsolaLogger`.
+Main exports: `consolaAdapter`, `makeConsolaLogger`.
 
 Tests: `packages/logger-consola/test`.
 

@@ -5,13 +5,19 @@ Adapt an existing Consola instance to Effect and `@effex/logger`:
 ```ts
 import { Module } from "@effex/core";
 import { UseLogger } from "@effex/logger";
-import { makeConsolaLogger } from "@effex/logger-consola";
+import { consolaAdapter } from "@effex/logger-consola";
 import { consola } from "consola";
 
 @Module()
-@UseLogger(makeConsolaLogger(consola.create({ level: 5 })))
+@UseLogger({ adapter: consolaAdapter({ logger: consola.create({ level: 5 }) }) })
 class AppModule {}
 ```
+
+`consolaAdapter({ logger }, token?)` returns an adapter definition. It also accepts
+`{ inject, useFactory }`, where the factory returns `{ logger }`, to construct
+the instance from owner-visible dependencies. Pass the definition to `UseLogger`
+to register it, or use its token after providing it separately.
+`makeConsolaLogger(logger)` remains available for direct Effect Logger and Layer use.
 
 Effect controls the minimum log level; Consola also applies its own filter.
 Set the application's `config.logger.level` for Effect and Consola's level to

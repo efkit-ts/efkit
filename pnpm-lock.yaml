@@ -1010,6 +1010,12 @@ importers:
 
   packages/logger-consola:
     dependencies:
+      '@effex/core':
+        specifier: workspace:*
+        version: link:../core
+      '@effex/logger':
+        specifier: workspace:*
+        version: link:../logger
       consola:
         specifier: 3.4.2
         version: 3.4.2
@@ -1017,12 +1023,18 @@ importers:
         specifier: 4.1.4
         version: 4.1.4
     devDependencies:
-      '@effex/logger':
+      '@effex/app':
         specifier: workspace:*
-        version: link:../logger
+        version: link:../app
 
   packages/logger-pino:
     dependencies:
+      '@effex/core':
+        specifier: workspace:*
+        version: link:../core
+      '@effex/logger':
+        specifier: workspace:*
+        version: link:../logger
       effect:
         specifier: 4.1.4
         version: 4.1.4
@@ -1030,9 +1042,9 @@ importers:
         specifier: 10.3.1
         version: 10.3.1
     devDependencies:
-      '@effex/logger':
+      '@effex/app':
         specifier: workspace:*
-        version: link:../logger
+        version: link:../app
 
   packages/messaging:
     dependencies:

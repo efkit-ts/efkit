@@ -75,6 +75,9 @@ export class LoggerModule implements ModuleLifecycle<LoggerModuleOptions> {
   }
 
   onStartupInit(config: ModuleConfig<LoggerModuleOptions>, context: ApplicationHookContext) {
+    if (config.registrations.length > 1) {
+      throw new TypeError("LoggerModule requires exactly one registration per application");
+    }
     if (
       !config.registrations.length ||
       config.registrations.some(({ options }) => options === undefined)
@@ -83,22 +86,45 @@ export class LoggerModule implements ModuleLifecycle<LoggerModuleOptions> {
     }
     const registrations = config.registrations.map(({ options }) => ({ option: options! }));
     for (const { option } of registrations) {
-      const bindings = ["logger", "layer", "useFactory"].filter((key) => key in option);
+      const bindings = ["logger", "layer", "useFactory", "adapter"].filter((key) => key in option);
       if (bindings.length !== 1) {
-        throw new TypeError("LoggerModule requires exactly one logger, layer or useFactory");
+        throw new TypeError(
+          "LoggerModule requires exactly one logger, layer, useFactory or adapter",
+        );
       }
       if ("applicationConfig" in option) {
         throw new TypeError("LoggerModule cannot change application settings");
+      }
+      if (
+        "adapter" in option &&
+        typeof option.adapter !== "symbol" &&
+        typeof option.adapter !== "function" &&
+        !Context.isKey(option.adapter)
+      ) {
+        throw new TypeError("LoggerModule requires an adapter token");
       }
     }
     const logging = context.get(LoggingService);
     for (const [index, { option }] of registrations.entries()) {
       logging.stageInstall(context, config.registrations[index]!, {
-        inject: [...("useFactory" in option ? (option.inject ?? []) : []), LoggingService],
+        inject: [
+          ...("adapter" in option
+            ? [option.adapter]
+            : "useFactory" in option
+              ? (option.inject ?? [])
+              : []),
+          LoggingService,
+        ],
         useFactory: (...dependencies: never[]) => {
           const injected = dependencies.slice(0, -1);
           let value;
-          if ("useFactory" in option) {
+          if ("adapter" in option) {
+            const adapter: unknown = injected[0];
+            if (!Logger.isLogger(adapter)) {
+              throw new TypeError("LoggerModule requires an Effect Logger adapter");
+            }
+            value = adapter;
+          } else if ("useFactory" in option) {
             value = Reflect.apply(option.useFactory, undefined, injected);
           } else if ("layer" in option) {
             value = option.layer;

@@ -1,8 +1,39 @@
 # @effex/logger
 
 A backend-independent logging module. It keeps Effect's logging API and routes
-messages through the fixed LoggingService. There is no Pino/backend dependency.
-For Pino integration, see [`@effex/logger-pino`](../logger-pino/README.md).
+messages through the fixed LoggingService. There is no backend dependency.
+Use [`@effex/logger-pino`](../logger-pino/README.md) or
+[`@effex/logger-consola`](../logger-consola/README.md) for backend adapters.
+
+`UseLogger({ adapter })` accepts a token for an owner-visible `LoggerAdapter`, or
+an adapter definition whose provider it registers. A `LoggerAdapter` is an Effect
+Logger, so custom adapters can implement Effect's logger contract directly.
+Definitions follow the same `{ token, provider }` pattern as other capabilities:
+
+```ts
+import { Module, UseLayer, createToken } from "@effex/core";
+import { UseLogger, type LoggerAdapter } from "@effex/logger";
+import { Logger } from "effect";
+
+const adapter = createToken<LoggerAdapter>("my-logger");
+
+@Module()
+@UseLayer(adapter, Logger.make(({ message }) => console.log(message)))
+@UseLogger({ adapter })
+class AppModule {}
+```
+
+Adapter providers and their dependencies acquire before unrelated application
+providers. An adapter provider can use a scoped Effect and release resources;
+the previous logger is restored before the adapter is released. Definitions
+can specify `mergeWithExisting` on `UseLogger`, just like direct loggers.
+
+Configure `UseLogger` or `LoggerModule` only once per application, even when
+different modules configure it; multiple registrations fail at startup. The
+installed logger serves the whole application. Separate applications have
+separate logger installations. Adapter tokens retain normal module visibility.
+
+Existing direct Effect logger and Layer forms remain available:
 
 ```ts
 import { Module } from "@effex/core";

@@ -5,7 +5,7 @@ Future feature work for Effex, ordered by dependency and risk. Each task is one 
 ## Ordering rules
 
 1. Build on the existing `HttpRequestLifecycle` for additive HTTP features. They need no new execution model.
-2. Database and Lock can start independently. Queues follow Database, and Temporal follows Queues.
+2. Queues follow Database.
 
 ## Decisions taken now
 
@@ -15,8 +15,7 @@ These settle the forks left open in the concept list.
   third-party integration: its host may initialize `reflect-metadata`, while
   Effex-built libraries never require or initialize it for their own execution.
   MikroORM remains an option when a unit of work is needed.
-- Tasks and queues start with BullMQ. Temporal is a separate line, not a queue. It models durable workflows, so it does not belong in the queue task.
-- Lock ships an in-process implementation first, then a Redis and Redlock adapter. Most callers need mutual exclusion inside one process, and that needs no network dependency.
+- Tasks and queues support in-process, BullMQ and Agenda adapters.
 - RPC registers server adapters for gRPC and tRPC. Outbound clients use separate contracts and packages.
 - `@effex/rpc` owns `RpcLifecycle`, which is fixed (`guard`, `validate`, `result`). `UseRpc({ adapter, handlers, middleware })` selects an `RpcAdapter` the way `UseMessaging` does; `UseGrpc` and `UseTrpc` are the shorthands. Modules that select one adapter token share one listener.
 - `@UseProvider` in the concept notes does not exist. `@effex/core` exports `UseLayer`. Keep `UseLayer` as the only provider binding name unless a later migration proves otherwise.
@@ -35,19 +34,14 @@ The table lists direct requirements. In the diagram, arrows are requirements.
 | Task                | Depends on | Blocks |
 | ------------------- | ---------- | ------ |
 | 13 Database         | none       | 15     |
-| 14 Lock             | none       | none   |
-| 15 Tasks and queues | 13         | 16     |
-| 16 Temporal         | 15         | none   |
+| 15 Tasks and queues | 13         | none   |
 
 ```mermaid
 flowchart LR
   T13["13 Database"]
-  T14["14 Lock"]
   T15["15 Tasks and queues"]
-  T16["16 Temporal"]
 
   T13 --> T15
-  T15 --> T16
 ```
 
 ## Data and reliability
@@ -70,45 +64,21 @@ Result: a route reads and writes through the contract and the connection closes 
 Verification: live requests through both adapters against real databases. Unit:
 acquisition failure releases the scope and TypeORM setup remains host-owned.
 
-### Task 14: Lock
-
-Depends on: none. One change: an in-process lock plus one Redis adapter.
-
-- [ ] A lock contract.
-- [ ] In-process implementation.
-- [ ] Redis and Redlock adapter.
-
-Result: two concurrent handlers for one user run one at a time.
-
-Verification: live concurrent requests. Unit: lock release on failure and interruption.
-
 ### Task 15: Tasks and queues
 
-Depends on: Task 13. One change: a queue contract with BullMQ as the first adapter.
+Depends on: Task 13. One change: a queue contract with in-process, BullMQ and Agenda adapters.
 
-- [ ] A queue contract that does not leak BullMQ types.
+- [ ] A queue contract that does not leak BullMQ or Agenda types.
+- [ ] In-process adapter.
 - [ ] BullMQ adapter with retries and acknowledgement like messaging.
+- [ ] Agenda adapter with a host-supplied backend.
 - [ ] Worker execution dispatches through `EventModule`.
 - [ ] Add the queue choice to `effex module:add`.
 
 Result: enqueueing from a route runs the job in a worker and records acknowledgement.
 
-Verification: live job run. Unit: a failed job does not acknowledge.
-
-### Task 16: Temporal
-
-Depends on: Task 15. One change: a durable workflow contract with a Temporal adapter.
-
-- [ ] Workflow and activity declarations.
-- [ ] Reuse the queue contract where shapes match.
-- [ ] Document where Temporal differs from a queue.
-- [ ] Add the Temporal choice to `effex module:add`.
-
-Result: a multi-step workflow resumes after a worker restart.
-
-Verification: live restart mid-workflow. Unit: side effects do not repeat on resume.
+Verification: live job runs through both adapters. Unit: a failed job does not acknowledge.
 
 ## What stays unproven
 
-- Whether the queue and Temporal contracts share shape. Task 15 and Task 16 may merge or split.
 - Which driver instances can safely be shared between roles. Sharing a KafkaJS factory does not imply sharing a producer, consumer, or physical socket.

@@ -15,10 +15,12 @@
     "build:types": "tsrs -p tsconfig.build.json"
   },
   "dependencies": {
+    "@effex/core": "workspace:*",
+    "@effex/logger": "workspace:*",
     "effect": "4.1.4",
     "pino": "10.3.1"
   },
   "devDependencies": {
-    "@effex/logger": "workspace:*"
+    "@effex/app": "workspace:*"
   }
 }

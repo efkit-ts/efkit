@@ -4,12 +4,15 @@ import {
   ApplicationConfig,
   Module,
   ConfigService,
+  LoggingService,
   UseLayer,
+  UseModule,
   createToken,
   moduleLayer,
 } from "@effex/core";
 import { Effect, Layer, Logger } from "effect";
 import { describe, expect, it } from "vitest";
+import type { LoggerAdapter } from "../src/index.js";
 import { LoggerModule, UseLogger } from "../src/index.js";
 
 describe("generic Effect logger modules", () => {
@@ -207,5 +210,226 @@ describe("generic Effect logger modules", () => {
       Effect.runPromise(Effect.scoped(createModuleApplication(MissingRoot))),
     ).rejects.toThrow("Missing provider");
     expect(acquired).toBe(false);
+  });
+
+  it("installs an owner-provided adapter before other resources and releases it last", async () => {
+    const calls: string[] = [];
+    const prior: unknown[] = [];
+    const Adapter = createToken<LoggerAdapter>("logger-adapter");
+    const Resource = createToken<string>("resource");
+    @Module()
+    @UseLayer({
+      token: Adapter,
+      useEffect: () =>
+        Effect.acquireRelease(
+          Effect.sync(() => {
+            calls.push("open");
+            return Logger.make(({ message }) => calls.push(String(message)));
+          }),
+          () =>
+            Effect.gen(function* () {
+              yield* Effect.logInfo("adapter release");
+              calls.push("close");
+            }),
+        ),
+    })
+    @UseLogger({ adapter: Adapter })
+    @UseLayer({
+      token: Resource,
+      useEffect: () =>
+        Effect.acquireRelease(Effect.as(Effect.logInfo("acquire"), "resource"), () =>
+          Effect.logInfo("release"),
+        ),
+    })
+    class Root {
+      onStartupStart(_config: unknown, context: ApplicationContext) {
+        expect(Logger.isLogger(context.get(Adapter))).toBe(true);
+        return Effect.logInfo("start");
+      }
+    }
+    await Effect.runPromise(
+      Effect.scoped(createModuleApplication(Root)).pipe(
+        Effect.provide(Logger.layer([Logger.make(({ message }) => prior.push(message))])),
+      ),
+    );
+    expect(calls).toEqual([
+      "open",
+      "acquire",
+      "start",
+      "Application initialized",
+      "release",
+      "close",
+    ]);
+    expect(prior).toEqual([["adapter release"]]);
+  });
+
+  it("registers adapter definitions with injected dependencies and supports merging", async () => {
+    const messages: unknown[] = [];
+    const prior: unknown[] = [];
+    const Sink = createToken<unknown[]>("sink");
+    const Adapter = createToken<LoggerAdapter>("logger-adapter");
+    @Module()
+    @UseLayer(Sink, messages)
+    @UseLogger({
+      adapter: {
+        token: Adapter,
+        provider: {
+          token: Adapter,
+          inject: [Sink],
+          useFactory: (sink: unknown[]) => Logger.make(({ message }) => sink.push(message)),
+        },
+      },
+      mergeWithExisting: true,
+    })
+    class Root {
+      onStartupStart() {
+        return Effect.logInfo("start");
+      }
+    }
+    await Effect.runPromise(
+      Effect.scoped(createModuleApplication(Root)).pipe(
+        Effect.provide(Logger.layer([Logger.make(({ message }) => prior.push(message))])),
+      ),
+    );
+    expect(messages).toEqual([["start"], ["Application initialized"]]);
+    expect(prior).toEqual(messages);
+  });
+
+  it("rejects a missing adapter before acquiring unrelated resources", async () => {
+    let acquired = false;
+    const Adapter = createToken<LoggerAdapter>("missing-adapter");
+    const Resource = createToken<string>("resource");
+    @Module()
+    @UseLogger({ adapter: Adapter })
+    @UseLayer({
+      token: Resource,
+      useFactory: () => {
+        acquired = true;
+        return "resource";
+      },
+    })
+    class Root {}
+    await expect(Effect.runPromise(Effect.scoped(createModuleApplication(Root)))).rejects.toThrow(
+      "Missing provider",
+    );
+    expect(acquired).toBe(false);
+  });
+
+  it("rejects an adapter provider that does not supply a logger", async () => {
+    const Bad = createToken<string>("bad-adapter");
+    @Module()
+    @UseLayer(Bad, "not a logger")
+    @Reflect.apply(UseLogger, undefined, [{ adapter: Bad }])
+    class Root {}
+    await expect(Effect.runPromise(Effect.scoped(createModuleApplication(Root)))).rejects.toThrow(
+      "LoggerModule requires an Effect Logger adapter",
+    );
+  });
+
+  it("rejects configurations that select both an adapter and a logger", async () => {
+    const Adapter = createToken<LoggerAdapter>("logger-adapter");
+    const options = { adapter: Adapter, logger: Logger.make(() => {}) };
+    @Module()
+    @UseLogger(options)
+    class Root {}
+    await expect(Effect.runPromise(Effect.scoped(createModuleApplication(Root)))).rejects.toThrow(
+      "requires exactly one logger, layer, useFactory or adapter",
+    );
+  });
+
+  it("rejects multiple logger registrations from different modules before acquiring them", async () => {
+    let acquired = 0;
+    const options = {
+      useFactory: () => {
+        acquired++;
+        return Logger.make(() => {});
+      },
+    };
+    @Module()
+    @UseLogger(options)
+    class First {}
+    @Module()
+    @UseLogger(options)
+    class Second {}
+    @Module()
+    @UseModule(First)
+    @UseModule(Second)
+    class Root {}
+    await expect(Effect.runPromise(Effect.scoped(createModuleApplication(Root)))).rejects.toThrow(
+      "LoggerModule requires exactly one registration per application",
+    );
+    expect(acquired).toBe(0);
+  });
+
+  it("rejects repeated logger registrations in the same module", async () => {
+    const logger = Logger.make(() => {});
+    @Module()
+    @UseLogger(logger)
+    @UseLogger(logger)
+    class Root {}
+    await expect(Effect.runPromise(Effect.scoped(createModuleApplication(Root)))).rejects.toThrow(
+      "LoggerModule requires exactly one registration per application",
+    );
+  });
+
+  it("routes logs from all modules to the one configured logger", async () => {
+    const messages: unknown[] = [];
+    const instances: LoggingService[] = [];
+    @Module()
+    class Feature {
+      onStartupStart(_config: unknown, context: ApplicationContext) {
+        const logger = context.get(LoggingService);
+        instances.push(logger);
+        logger.info("feature");
+      }
+    }
+    @Module()
+    @UseModule(Feature)
+    @UseLogger(Logger.make(({ message }) => messages.push(message)))
+    class Root {
+      onStartupStart(_config: unknown, context: ApplicationContext) {
+        const logger = context.get(LoggingService);
+        instances.push(logger);
+        logger.info("root");
+      }
+    }
+    await Effect.runPromise(Effect.scoped(createModuleApplication(Root)));
+    expect(instances).toHaveLength(2);
+    expect(instances[0]).toBe(instances[1]);
+    expect(messages).toEqual([["feature"], ["root"], ["Application initialized"]]);
+  });
+
+  it("keeps each application's single logger independent", async () => {
+    const messages: string[] = [];
+    let created = 0;
+    @Module()
+    @UseLogger({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => {
+        created++;
+        const name = config.getAppConfig().name;
+        return Logger.make(({ message }) => messages.push(`${name}:${String(message)}`));
+      },
+    })
+    class Root {
+      onStartupStart() {
+        return Effect.logInfo("ready");
+      }
+    }
+    await Effect.runPromise(
+      Effect.all(
+        ["first", "second"].map((name) =>
+          Effect.scoped(createModuleApplication(Root, { config: { name } })),
+        ),
+        { concurrency: "unbounded" },
+      ),
+    );
+    expect(created).toBe(2);
+    expect(messages.sort()).toEqual([
+      "first:Application initialized",
+      "first:ready",
+      "second:Application initialized",
+      "second:ready",
+    ]);
   });
 });

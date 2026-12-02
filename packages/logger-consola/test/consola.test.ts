@@ -1,9 +1,11 @@
 import type { LogObject } from "consola";
-import { LoggerModule } from "@effex/logger";
+import { createModuleApplication } from "@effex/app";
+import { Module } from "@effex/core";
+import { LoggerModule, UseLogger } from "@effex/logger";
 import { consola } from "consola";
 import { Cause, Effect, Logger, References } from "effect";
 import { describe, expect, it } from "vitest";
-import { makeConsolaLogger } from "../src/index.js";
+import { consolaAdapter, makeConsolaLogger } from "../src/index.js";
 
 function capture(level = 5) {
   const entries: LogObject[] = [];
@@ -73,5 +75,21 @@ describe("Consola logger adapter", () => {
         cause: expect.stringContaining("failure"),
       },
     ]);
+  });
+
+  it("installs a consola adapter definition", async () => {
+    const { entries, logger } = capture();
+    @Module()
+    @UseLogger({ adapter: consolaAdapter({ logger }) })
+    class Root {
+      onStartupStart() {
+        return Effect.logInfo("ready");
+      }
+    }
+    await Effect.runPromise(Effect.scoped(createModuleApplication(Root)));
+    expect(entries.map(({ args }) => args[0])).toEqual(["ready", "Application initialized"]);
+    expect(entries[0]?.args[1]).toMatchObject({
+      annotations: { lifecycle: "startup", stage: "moduleStart" },
+    });
   });
 });

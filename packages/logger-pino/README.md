@@ -5,15 +5,21 @@ Adapt an existing Pino logger to Effect and `@effex/logger`:
 ```ts
 import { Module } from "@effex/core";
 import { UseLogger } from "@effex/logger";
-import { makePinoLogger } from "@effex/logger-pino";
+import { pinoAdapter } from "@effex/logger-pino";
 import pino from "pino";
 
 const logger = pino({ level: "trace" });
 
 @Module()
-@UseLogger(makePinoLogger(logger))
+@UseLogger({ adapter: pinoAdapter({ logger }) })
 class AppModule {}
 ```
+
+`pinoAdapter({ logger }, token?)` returns an adapter definition. It also accepts
+`{ inject, useFactory }`, where the factory returns `{ logger }`, to construct
+the instance from owner-visible dependencies. Pass the definition to `UseLogger`
+to register it, or use its token after providing it separately.
+`makePinoLogger(logger)` remains available for direct Effect Logger and Layer use.
 
 Effect controls the minimum log level; Pino also applies its own level filter.
 Set the application's `config.logger.level` to configure the Effect minimum.
