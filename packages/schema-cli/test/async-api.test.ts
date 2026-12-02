@@ -1,0 +1,85 @@
+import type { MessagingAdapter } from "@effex/messaging";
+import { NodeServices } from "@effect/platform-node";
+import { createApplication } from "@effex/app";
+import { CliInvocation } from "@effex/cli";
+import { JsonMessageCodec } from "@effex/client";
+import { Module, createToken } from "@effex/core";
+import { metadata } from "@effex/core/extension";
+import { inspectModuleGraph } from "@effex/core/runtime";
+import { OnMessage, UseMessaging } from "@effex/messaging";
+import { Payload } from "@effex/schema/messaging";
+import { Effect, Schema } from "effect";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, it, vi } from "vitest";
+import { parse } from "yaml";
+import { asyncApiGenerator } from "../src/generators/async-api.js";
+import { UseSchemaCli } from "../src/index.js";
+
+it("filters AsyncAPI output by owner and writes YAML without acquiring an adapter", async () => {
+  let acquisitions = 0;
+  const Orders = createToken<MessagingAdapter>("schema-orders");
+  @OnMessage("created")
+  @Payload(Schema.Struct({ name: Schema.String }))
+  class Handler {
+    handle() {}
+  }
+  @Module()
+  @UseMessaging({
+    adapter: {
+      token: Orders,
+      channels: ["orders"],
+      codec: JsonMessageCodec,
+      provider: {
+        token: Orders,
+        inject: [],
+        useFactory: () => {
+          acquisitions++;
+          return {
+            client: undefined,
+            publish: () => Effect.void,
+            consume: () => Effect.succeed(Effect.never),
+          };
+        },
+      },
+    },
+    handlers: [Handler],
+  })
+  class Root {}
+  const graph = inspectModuleGraph(Root, metadata.fork());
+  expect(asyncApiGenerator.generate(graph, Root)).toMatchObject([
+    {
+      kind: "document",
+      path: "asyncapi",
+      document: { channels: { "Root.orders": { address: "orders" } } },
+    },
+  ]);
+  const file = asyncApiGenerator.generate(graph, Root)[0];
+  if (file?.kind !== "document") {
+    throw new Error("Missing AsyncAPI document");
+  }
+  const out = await mkdtemp(join(tmpdir(), "effex-asyncapi-"));
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  @Module()
+  @UseSchemaCli({ root: Root, out })
+  class CliApp {}
+  const run = (args: string[]) =>
+    Effect.runPromise(
+      createApplication(CliApp, { config: { logger: { level: "None" } } }).pipe(
+        Effect.provideService(CliInvocation, { name: "test", version: "1.0.0", args }),
+        Effect.provide(NodeServices.layer),
+      ),
+    );
+  try {
+    await run(["schema:generate", "--type=asyncapi", "--module=Root", "--format=yaml"]);
+    expect(parse(await readFile(join(out, "Root/asyncapi.yaml"), "utf8"))).toEqual(file.document);
+    await expect(run(["schema:generate", "--type=openapi", "--module=Root"])).rejects.toThrow(
+      "Root declares nothing that can produce openapi; it can generate: asyncapi",
+    );
+    expect(acquisitions).toBe(0);
+  } finally {
+    log.mockRestore();
+    await rm(out, { recursive: true, force: true });
+  }
+});

@@ -1,7 +1,7 @@
 import type { ModuleClass, Token } from "@effex/core/contracts";
 import type { LazyOptions } from "@effex/core/extension";
 import { UseModule } from "@effex/core";
-import { applyDecorators, lazyModule, metadata } from "@effex/core/extension";
+import { applyDecorators, lazyModule, SetMetadata } from "@effex/core/extension";
 import { EventModule } from "@effex/events";
 import type { UseCliOptions } from "../types/command.js";
 import { CliModule } from "../cli.module.js";
@@ -18,7 +18,7 @@ export function UseCli<const Deps extends readonly Token[] = []>(
   const invocationEvents = { handlers: [Invocation], lifecycle: CliInvocationLifecycle };
 
   return applyDecorators(
-    (target) => metadata.set(declarations.invocation, target, Invocation),
+    SetMetadata(declarations.invocation, Invocation),
     UseModule(CliInvocationModule),
     UseModule(lazyModule(CliModule, options)),
     UseModule(

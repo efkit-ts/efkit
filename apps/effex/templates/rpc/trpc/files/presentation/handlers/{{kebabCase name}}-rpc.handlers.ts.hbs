@@ -1,0 +1,8 @@
+import { TrpcProcedure } from "@effex/rpc-trpc";
+import { Schema } from "effect";
+
+const Input = Schema.Struct({ name: Schema.String });
+@TrpcProcedure({ name: "{{camelCase name}}", type: "query", input: Input, output: Input })
+export class {{pascalCase name}}RpcHandler {
+  handle() { return { name: "{{kebabCase name}}" }; }
+}

@@ -25,7 +25,7 @@ decoded message. WebSocket, Kafka, Socket.IO, and custom consumers share the
 same event identity. Each registration selects only its configured `handlers`,
 so separate modules can handle the same name without cross-dispatch.
 
-`getAsyncAPI` from `@effex/schema/messaging` reads
+[`@effex/schema-cli`](../schema-cli/README.md) reads
 consumer channel and payload declarations without connecting or mounting a UI.
 Legacy groups declared solely with `On` retain their original routed names.
 Exact legacy names also work alongside `OnMessage` during migration.
@@ -44,7 +44,8 @@ import { OnMessage, UseMessaging } from "@effex/messaging";
 
 type Order = { eventName: "order"; id: string };
 const OrdersAdapter = createToken<MessagingAdapter>("orders-adapter");
-const OrdersClient = createToken<MessagingClient<Order>>("orders-client");
+const OrdersClient =
+  createToken<MessagingClient<{ [destination: string]: Order }>>("orders-client");
 
 const codec: MessagingCodec<Order> = {
   encode: (message) => JSON.stringify(message),

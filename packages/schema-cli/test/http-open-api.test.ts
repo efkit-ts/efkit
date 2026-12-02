@@ -1,0 +1,99 @@
+import { generateApiPaths } from "@effex/client-fetch";
+import { Module, createToken } from "@effex/core";
+import { metadata } from "@effex/core/extension";
+import { inspectModuleGraph } from "@effex/core/runtime";
+import { Get, Post, UseHttp } from "@effex/http";
+import { Operation } from "@effex/schema";
+import { Payload, Response } from "@effex/schema/http";
+import { createConfig, lintFromString } from "@redocly/openapi-core";
+import { Schema } from "effect";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, it } from "vitest";
+import { parse } from "yaml";
+import { httpOpenApiGenerator } from "../src/generators/http-open-api.js";
+import { writeFiles } from "../src/lib/write-files.js";
+
+it("emits declared routes, parameters, bodies and responses with their server prefix", async () => {
+  const User = Schema.Struct({ name: Schema.String });
+  @Get("/users/:id")
+  @Operation({ summary: "Find a user" })
+  @Payload({
+    path: Schema.Struct({ id: Schema.String }),
+    query: Schema.Struct({ page: Schema.optionalKey(Schema.String) }),
+  })
+  @Response(200, User)
+  class Find {
+    handle() {}
+  }
+  @Post("/users")
+  @Payload({ body: User })
+  @Response(201, User)
+  class Create {
+    handle() {}
+  }
+  @Module()
+  @UseHttp({ handlers: [Find, Create], server: { url: "/api" } })
+  class Root {}
+  const graph = inspectModuleGraph(Root, metadata.fork());
+  const file = httpOpenApiGenerator.generate(graph, undefined)[0];
+  if (file?.kind !== "document") {
+    throw new Error("Missing HTTP document");
+  }
+  const expected = JSON.parse(
+    await readFile(new URL("./fixtures/http.openapi.json", import.meta.url), "utf8"),
+  );
+  expect(file.document).toEqual(expected);
+  const directory = await mkdtemp(join(tmpdir(), "effex-http-schema-"));
+  try {
+    await writeFiles(directory, [file], "yaml");
+    expect(parse(await readFile(join(directory, "http.openapi.yaml"), "utf8"))).toEqual(expected);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+  expect(file.document).toMatchObject({
+    openapi: "3.1.0",
+    info: { title: "Root", version: "1.0.0" },
+    paths: {
+      "/api/users/{id}": {
+        get: {
+          operationId: "Find",
+          summary: "Find a user",
+          parameters: [
+            { name: "id", in: "path", required: true, schema: { type: "string" } },
+            { name: "page", in: "query", required: false, schema: { type: "string" } },
+          ],
+          responses: { "200": { description: "Response" } },
+        },
+      },
+      "/api/users": {
+        post: {
+          operationId: "Create",
+          requestBody: { required: true, content: { "application/json": {} } },
+          responses: { "201": { description: "Response" } },
+        },
+      },
+    },
+  });
+  expect(generateApiPaths(file.document)).toContain("export interface Paths");
+  const problems = await lintFromString({
+    source: JSON.stringify(file.document),
+    config: await createConfig({ extends: ["minimal"] }),
+  });
+  expect(problems.filter((problem) => problem.severity === "error")).toEqual([]);
+});
+
+it("skips HTTP registrations whose server options require DI", () => {
+  const Port = createToken<string>("schema-http-port");
+  @Get("/users")
+  class List {
+    handle() {}
+  }
+  @Module()
+  @UseHttp({ handlers: [List], inject: [Port], useFactory: (url) => ({ server: { url } }) })
+  class Root {}
+  const graph = inspectModuleGraph(Root, metadata.fork(), [], { deferInjected: true });
+  expect(graph.uses.some((use) => use.deferred)).toBe(true);
+  expect(httpOpenApiGenerator.generate(graph, undefined)).toEqual([]);
+});

@@ -1,0 +1,6 @@
+import type { MessagingAdapter } from "@effex/messaging";
+import { NotImplemented } from "../../domain/errors/not-implemented.errors.js";
+
+export class Custom{{pascalCase name}}MessagingAdapter implements MessagingAdapter {
+  consume(): never { throw new NotImplemented(); }
+}

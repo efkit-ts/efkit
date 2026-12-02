@@ -1,0 +1,8 @@
+import { On } from "@effex/events";
+
+@On("{{kebabCase name}}.created")
+export class {{pascalCase name}}Handler {
+  handle() {
+    return "{{kebabCase name}} created";
+  }
+}

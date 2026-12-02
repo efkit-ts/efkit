@@ -6,5 +6,5 @@ import { MessagingPayloadMiddleware } from "./payload-middleware.js";
 
 /** `@Payload(Model)` — the decoded message is parsed into `context.payload`. */
 export function Payload(model: Schema.Constraint) {
-  return applyDecorators(UseMiddleware(MessagingPayloadMiddleware, { model }), BasePayload(model));
+  return applyDecorators(BasePayload(model), UseMiddleware(MessagingPayloadMiddleware, { model }));
 }

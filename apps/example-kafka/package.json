@@ -4,18 +4,20 @@
   "type": "module",
   "scripts": {
     "build": "tsdown",
-    "schema": "node dist/cli.js",
+    "schema": "node dist/cli.js schema:generate --type asyncapi --module all",
     "start": "node dist/index.js"
   },
   "dependencies": {
     "@effect/platform-node": "4.1.4",
     "@effex/app": "workspace:*",
+    "@effex/cli": "workspace:*",
     "@effex/client": "workspace:*",
     "@effex/core": "workspace:*",
     "@effex/events": "workspace:*",
     "@effex/messaging": "workspace:*",
     "@effex/messaging-kafka": "workspace:*",
     "@effex/schema": "workspace:*",
+    "@effex/schema-cli": "workspace:*",
     "effect": "4.1.4",
     "kafkajs": "2.2.4"
   },

@@ -6,5 +6,5 @@ import { WsPayloadMiddleware } from "./payload-middleware.js";
 
 /** `@Payload(Model)` — the decoded frame is parsed into `context.payload`. */
 export function Payload(model: Schema.Constraint) {
-  return applyDecorators(UseMiddleware(WsPayloadMiddleware, { model }), BasePayload(model));
+  return applyDecorators(BasePayload(model), UseMiddleware(WsPayloadMiddleware, { model }));
 }

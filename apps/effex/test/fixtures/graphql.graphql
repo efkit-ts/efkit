@@ -1,0 +1,17 @@
+scalar DateTime
+
+enum Role {
+  ADMIN
+  USER
+}
+
+type User {
+  id: ID!
+  name: String!
+  role: Role!
+  createdAt: DateTime
+}
+
+type Query {
+  user(id: ID!): User
+}

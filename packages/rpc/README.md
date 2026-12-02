@@ -2,8 +2,8 @@
 
 `UseRpc({ adapter, handlers, middleware?, errorHandlers? })` serves handlers
 over a protocol, the way `UseMessaging` consumes a transport. The protocol is an `RpcAdapter`: an
-object with `serve(context)` that opens a listener, routes calls to the handlers through the event
-bus, and closes with its scope.
+object with `serve(context)` that prepares the protocol and its scoped resources. Some adapters
+open their own listener; HTTP adapters register handlers on the shared HTTP server.
 
 ```ts
 @Module()
@@ -14,7 +14,8 @@ class GreeterModule {}
 `adapter` is a token the module provides, or the definition a protocol returns, whose provider
 `UseRpc` registers on the module. The protocols are
 [`@effex/rpc-grpc`](../rpc-grpc/README.md) (`grpcServer`),
-and [`@effex/rpc-trpc`](../rpc-trpc/README.md) (`trpcServer`). Each also has a shorthand that takes the
+[`@effex/rpc-trpc`](../rpc-trpc/README.md) (`trpcServer`), and the
+[`@effex/graphql`](../graphql/README.md) Yoga and Apollo adapters. The gRPC and tRPC packages have shorthands that take the
 server options and the handlers together: `UseGrpc`, `UseTrpc`.
 
 `RpcLifecycle` is fixed: `guard → validate → handle → result`. Hook its stages with middleware,
@@ -28,9 +29,8 @@ capabilities. Each handler must be a registered handler of the module that lists
 adapter on one listener, and each handler keeps its owner. Provide the adapter in a module they all
 import (`UseRpc({ adapter: definition, handlers: [] })` does that), then select `definition.token`.
 
-`RpcModule.getSchemas(AppModule)` returns the documents the declarations describe, without
-starting a listener or mounting a UI: gRPC returns `protoFiles` and tRPC an OpenAPI description. Inspection resolves dependency-free configuration factories synchronously;
-it does not acquire providers.
+[`@effex/schema-cli`](../schema-cli/README.md) generates gRPC proto and tRPC
+OpenAPI documents from declarations without starting a listener or mounting a UI.
 
 ## Writing an adapter
 
@@ -44,12 +44,11 @@ class MyAdapter implements RpcAdapter {
 ```
 
 `@effex/rpc` also exports what the schema-based protocols share: `schemaCall` (decode with an
-Effect schema, dispatch, encode, report failures to the owner), `HostCalls` (run host callbacks
-outside the lifecycle fiber and abort them on close) and `listenHttp` (listen on a loopback port and
-close with the scope). Return an `RpcAdapterDefinition` (`{ token, provider, describe? }`) from a
+Effect schema, dispatch, encode, report failures to the owner) and `HostCalls` (run host callbacks
+outside the lifecycle fiber and abort them on close). Return an `RpcAdapterDefinition` (`{ token, provider, protocol }`) from a
 factory, like `grpcServer`.
 
-A server's runtime options (address, credentials, connection, port) may be `{ inject, useFactory }`
+A protocol's runtime options may support `{ inject, useFactory }`
 instead of an object, e.g. `grpcServer({ inject: [Config], useFactory: (config) => ({ address: config.address, credentials }) })`.
 A lazy `connection` is the server instance itself: inject the server and return it. `serverProvider`
 builds such a provider for a new protocol package.

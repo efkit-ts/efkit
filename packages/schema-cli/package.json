@@ -1,0 +1,46 @@
+{
+  "name": "@effex/schema-cli",
+  "version": "0.0.0",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build:types": "tsrs -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@effex/cli": "workspace:*",
+    "@effex/core": "workspace:*",
+    "@effex/events": "workspace:*",
+    "@effex/graphql": "workspace:*",
+    "@effex/http": "workspace:*",
+    "@effex/messaging": "workspace:*",
+    "@effex/rpc": "workspace:*",
+    "@effex/rpc-grpc": "workspace:*",
+    "@effex/rpc-trpc": "workspace:*",
+    "@effex/schema": "workspace:*",
+    "@graphql-tools/utils": "13.2.3",
+    "effect": "4.1.4",
+    "graphql": "16.15.0",
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "4.1.4",
+    "@effex/app": "workspace:*",
+    "@effex/client": "workspace:*",
+    "@effex/client-fetch": "workspace:*",
+    "@effex/graphql-yoga": "workspace:*",
+    "@grpc/grpc-js": "1.14.7",
+    "@redocly/openapi-core": "2.86.0",
+    "class-validator": "0.15.1",
+    "graphql-scalars": "1.25.0",
+    "protobufjs": "8.8.1",
+    "type-graphql": "2.0.0-rc.3"
+  }
+}

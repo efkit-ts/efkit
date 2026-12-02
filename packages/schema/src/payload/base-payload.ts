@@ -16,10 +16,10 @@ export function BasePayload<P>(declaration: P) {
       ? Object.freeze({ ...declaration })
       : declaration;
   return (target: Class): void => {
-    // Transports own duplicate-declaration errors; the schema record yields.
-    if (!metadata.has(schemaMetadata.payload, target)) {
-      metadata.set(schemaMetadata.payload, target, value);
+    if (metadata.has(schemaMetadata.payload, target)) {
+      throw new Error(`${target.name} already has a payload declaration`);
     }
+    metadata.set(schemaMetadata.payload, target, value);
   };
 }
 

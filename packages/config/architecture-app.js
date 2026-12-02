@@ -15,6 +15,7 @@ export function appArchitecture(overrides = {}) {
         "cli.ts",
         "contracts/**",
         "config/**",
+        "generated/**",
         "lib/**",
         "infrastructure/*/**",
         "modules/*/*.module.ts",

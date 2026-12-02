@@ -171,6 +171,11 @@ tester.run("architecture", architecture, {
       options: [packageArchitecture()],
     },
     {
+      filename: file("src/services/check.service.ts"),
+      code: 'import { it } from "vitest";',
+      options: [{ imports: { declaredDependencies: true, bundledDependencies: ["vitest"] } }],
+    },
+    {
       filename: file("src/types/symbol.types.ts"),
       code: "declare const brand: unique symbol; export type Branded = { [brand]: string };",
       options: [packageArchitecture()],
@@ -312,6 +317,12 @@ tester.run("architecture", architecture, {
       filename: file("src/services/check.service.ts"),
       code: 'import { it } from "vitest";',
       options: [packageArchitecture()],
+      errors: [{ messageId: "undeclared" }],
+    },
+    {
+      filename: file("src/services/check.service.ts"),
+      code: 'import { it } from "vitest";',
+      options: [{ imports: { declaredDependencies: true, bundledDependencies: ["other"] } }],
       errors: [{ messageId: "undeclared" }],
     },
     {

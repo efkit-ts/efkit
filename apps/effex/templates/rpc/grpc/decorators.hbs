@@ -1,0 +1,1 @@
+@UseGrpc({ handlers: [{{pascalCase name}}RpcHandler], inject: [SettingsService], useFactory: (config) => ({ address: String(config.app["grpcAddress"] ?? "127.0.0.1:50051"), credentials: ServerCredentials.createInsecure() }) })

@@ -9,10 +9,14 @@ class InspectionDependencyError extends Error {}
 function resolveUse(
   use: ModuleUse,
   read: (owner: ModuleClass, token: Token) => unknown,
+  deferInjected: boolean,
 ): ModuleUse {
   const { options, owner, module } = use;
   if (!isConfiguredModule(options)) {
     return Object.freeze({ ...use });
+  }
+  if (deferInjected && options.inject.length > 0) {
+    return Object.freeze({ ...use, options: undefined, deferred: true });
   }
   const values = options.inject.map((token) => {
     try {
@@ -47,12 +51,13 @@ export function resolveModuleOptions(
     throw new InspectionDependencyError(`${owner.name} requires DI to resolve ${tokenName(token)}`);
   },
   rootIsSnapshot = false,
+  deferInjected = false,
 ) {
   const registrations = new Map<ModuleClass, ModuleConfig["registrations"][number][]>(
     graph.modules.map((module) => [module, []]),
   );
   const uses = graph.uses.map((use) => {
-    const resolved = resolveUse(use, read);
+    const resolved = resolveUse(use, read, deferInjected);
     registrations.get(use.module)!.push(
       Object.freeze({
         source: "import" as const,

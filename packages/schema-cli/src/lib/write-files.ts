@@ -1,0 +1,50 @@
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
+import { stringify } from "yaml";
+import type { GeneratedFile } from "../types/generator.js";
+
+export async function writeFiles(
+  directory: string,
+  files: readonly GeneratedFile[],
+  format: "json" | "yaml",
+): Promise<readonly string[]> {
+  const root = resolve(directory);
+  const outputs = new Map<string, string>();
+  for (const file of files) {
+    const path = resolve(root, file.kind === "document" ? `${file.path}.${format}` : file.path);
+    const inside = relative(root, path);
+    if (inside === "" || inside === ".." || inside.startsWith(`..${sep}`) || isAbsolute(inside)) {
+      throw new Error(`Invalid generated file path ${file.path}`);
+    }
+    if (outputs.has(path)) {
+      throw new Error(`Duplicate generated file ${path}`);
+    }
+    outputs.set(
+      path,
+      file.kind === "text"
+        ? file.content
+        : format === "json"
+          ? `${JSON.stringify(file.document, null, 2)}\n`
+          : stringify(file.document, { lineWidth: 0 }),
+    );
+  }
+  const lines: string[] = [];
+  for (const [path, content] of outputs) {
+    let existing: string | undefined;
+    try {
+      existing = await readFile(path, "utf8");
+    } catch (error) {
+      if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) {
+        throw error;
+      }
+    }
+    if (existing === content) {
+      lines.push(`unchanged ${path}`);
+    } else {
+      await mkdir(dirname(path), { recursive: true });
+      await writeFile(path, content);
+      lines.push(`wrote ${path}`);
+    }
+  }
+  return lines;
+}

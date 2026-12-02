@@ -2110,7 +2110,8 @@ describe("HTTP event handlers", () => {
     @UseModule(HttpModule.configure(() => ({ handlers: [Handler] })))
     class MissingStage {}
     await expect(bootstrap(MissingStage)).rejects.toThrow("Unknown middleware stage: validate");
-    Payload(input)(Handler);
+    expect(() => Payload(input)(Handler)).toThrow("already has a payload declaration");
+    UseMiddleware(HttpPayloadMiddleware, input)(Handler);
     expect(() => HttpModule.getPayload(Handler)).toThrow("multiple HTTP payload declarations");
     @Post("/unsupported")
     @Payload({ body: { model: Schema.String, contentType: "multipart/form-data" } })

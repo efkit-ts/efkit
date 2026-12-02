@@ -35,6 +35,7 @@ export function fileInfo(filename: string, configuredRoot = "src") {
   }
   let name: string | undefined;
   let dependencies: string[] | undefined;
+  let devDependencies: string[] | undefined;
   if (packageRoot) {
     const manifest: unknown = JSON.parse(readFileSync(`${packageRoot}/package.json`, "utf8"));
     if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) {
@@ -46,6 +47,9 @@ export function fileInfo(filename: string, configuredRoot = "src") {
       const record: unknown = Reflect.get(manifest, key);
       return record && typeof record === "object" ? Object.keys(record) : [];
     });
+    const development: unknown = Reflect.get(manifest, "devDependencies");
+    devDependencies =
+      development && typeof development === "object" ? Object.keys(development) : [];
   }
-  return { root, path, name, dependencies };
+  return { root, path, name, dependencies, devDependencies };
 }

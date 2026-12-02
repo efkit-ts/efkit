@@ -15,12 +15,9 @@ import { BasePayload } from "../../payload/base-payload.js";
 export function Payload<const M extends GrpcMessage>(message: M) {
   const definition = defineMessage(message);
   const decorate = applyDecorators(
-    UseMiddleware(GrpcPayloadMiddleware, undefined, { id: GrpcMiddlewareId.payload }),
     BasePayload(message),
+    UseMiddleware(GrpcPayloadMiddleware, undefined, { id: GrpcMiddlewareId.payload }),
     (target: Class) => {
-      if (metadata.has(grpcDeclarations.payload, target)) {
-        throw new Error(`${target.name} already has a gRPC @Payload declaration`);
-      }
       metadata.set(grpcDeclarations.payload, target, definition);
     },
   );

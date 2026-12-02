@@ -10,16 +10,16 @@ import type {
  * The standard outbound facade for a messaging transport: validates the destination, encodes the
  * payload with the codec, and hands the record to the transport's raw `publish`.
  */
-export function messagingClient<T>(
+export function messagingClient<Channels extends object = Record<string, unknown>>(
   publish: MessagingPublish,
-  codec: MessagingCodec<T>,
-): MessagingClient<T> {
+  codec: MessagingCodec,
+): MessagingClient<Channels> {
   if (typeof codec?.encode !== "function") {
     throw new TypeError("Messaging codec must provide encode and decode");
   }
   const encode = codec.encode.bind(codec);
   return {
-    publish: (message: MessagingPublication<T>) =>
+    publish: (message: MessagingPublication<Channels>) =>
       Effect.flatMap(
         // @effect-diagnostics-next-line unknownInEffectCatch:off
         Effect.try({

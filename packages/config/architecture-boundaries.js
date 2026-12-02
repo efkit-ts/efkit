@@ -8,6 +8,7 @@ export function appBoundaries(overrides = {}) {
       {
         from: "modules/{module}/**",
         allow: ["modules/{module}/**", "infrastructure/**", "contracts/**", "config/**", "lib/**"],
+        allowTypeOnly: ["generated/**"],
       },
       {
         from: "infrastructure/**",

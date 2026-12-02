@@ -25,11 +25,24 @@ too (pass the definition to only one decorator).
 ## Publishing messages
 
 `@effex/client` owns the outbound messaging abstractions, so publishing never needs the consumer
-package: `MessagingClient<T>` (`publish({ destination, payload, key?, headers? })`),
+package: `MessagingClient<Channels>` (`publish({ destination, payload, key?, headers? })`),
 `MessagingCodec`, `JsonMessageCodec`, `messagingClient(publish, codec)` (builds the client from a
 transport's raw publish step) and `interceptMessagingClient`. A transport that also consumes
 (`@effex/messaging-kafka`) depends on this package and `@effex/messaging`; a publish-only app
 installs `@effex/client` and an adapter such as `@effex/client-kafka`.
+
+Supply a channel map to pair each destination with its payload type:
+
+```ts
+interface Channels {
+  "orders.created": { id: string };
+  "orders.cancelled": { reason: string };
+}
+const OrdersClient = createToken<MessagingClient<Channels>>("orders");
+```
+
+Without a type argument, any destination accepts an unknown payload. The
+scaffolder can generate `Channels` from an AsyncAPI document.
 
 ## Lifecycle and middleware
 

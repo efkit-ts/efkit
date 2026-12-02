@@ -101,8 +101,7 @@ failures. The example does not override the runner's exit policy.
   with no separate execution path.
 - `@Operation` supplies operation IDs and summaries; `@Response` references
   [GreetingResponse](./src/modules/greeting/presentation/models/greeting-response.models.ts).
-  These declarations and the request models can be read by a future OpenAPI
-  module. No document generator or response-schema enforcement runs here.
+  The separate schema CLI reads these declarations without starting the server.
 - [HttpModule](../../packages/http/src/http.module.ts) contributes one execution
   after application readiness. It consumes Effect's abstract `HttpServer`, serves
   the router and stays pending until interrupted. It does not choose a transport.
@@ -116,3 +115,12 @@ provides route decorators without changing core or the application host.
 The adapter itself is pure Effect and has no dependency on these Effex
 modules. See the [adapter documentation](../../packages/http-uws/README.md)
 for supported behavior and current limitations.
+
+Generate the HTTP OpenAPI document without opening a listener:
+
+```sh
+pnpm --filter @effex/example-uws build
+pnpm --filter @effex/example-uws schema
+```
+
+The document is written to `schemas/all/http.openapi.json`.

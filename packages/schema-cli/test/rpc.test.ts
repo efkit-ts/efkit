@@ -1,0 +1,110 @@
+import { Module, UseModule } from "@effex/core";
+import { metadata } from "@effex/core/extension";
+import { inspectModuleGraph } from "@effex/core/runtime";
+import { UseRpc } from "@effex/rpc";
+import { Unary, defineMessage, grpcServer } from "@effex/rpc-grpc";
+import { TrpcProcedure, trpcServer } from "@effex/rpc-trpc";
+import { Payload, Response } from "@effex/schema/grpc";
+import { ServerCredentials } from "@grpc/grpc-js";
+import { Schema } from "effect";
+import { expect, it } from "vitest";
+import { grpcProtoGenerator } from "../src/generators/grpc-proto.js";
+import { trpcOpenApiGenerator } from "../src/generators/trpc-open-api.js";
+
+it("preserves gRPC proto output from declared handlers", () => {
+  const Message = defineMessage({
+    name: "Message",
+    fields: { name: { type: "string", number: 1 } },
+  });
+  @Unary({ service: "test.Greeter", rpc: "Hello" })
+  @Payload(Message)
+  @Response(Message)
+  class Hello {
+    handle() {
+      return { name: "Ada" };
+    }
+  }
+  @Module()
+  @UseRpc({
+    adapter: grpcServer({
+      address: "127.0.0.1:0",
+      credentials: ServerCredentials.createInsecure(),
+    }),
+    handlers: [Hello],
+  })
+  class Root {}
+  const graph = inspectModuleGraph(Root, metadata.fork());
+  const files = grpcProtoGenerator.generate(graph, undefined);
+  expect(files).toMatchObject([
+    { kind: "text", path: "test.proto", content: expect.stringContaining("rpc Hello") },
+  ]);
+});
+
+it("preserves tRPC documents and groups a shared adapter before filtering by owner", () => {
+  const input = Schema.Struct({ name: Schema.String });
+  @TrpcProcedure({ name: "one", type: "query", input, output: input })
+  class One {
+    handle() {}
+  }
+  @TrpcProcedure({ name: "two", type: "mutation", input, output: input })
+  class Two {
+    handle() {}
+  }
+  const shared = trpcServer({ basePath: "/api/" });
+  @Module()
+  @UseRpc({ adapter: shared, handlers: [] })
+  class Listener {}
+  @Module()
+  @UseModule(Listener)
+  @UseRpc({ adapter: shared.token, handlers: [One] })
+  class First {}
+  @Module()
+  @UseModule(Listener)
+  @UseRpc({ adapter: shared.token, handlers: [Two] })
+  class Second {}
+  @Module()
+  @UseModule(First)
+  @UseModule(Second)
+  class Root {}
+  const graph = inspectModuleGraph(Root, metadata.fork());
+  expect(trpcOpenApiGenerator.generate(graph, undefined)).toMatchObject([
+    {
+      kind: "document",
+      path: "trpc.openapi",
+      document: { openapi: "3.1.0", paths: { "/api/one": {}, "/api/two": {} } },
+    },
+  ]);
+  expect(trpcOpenApiGenerator.generate(graph, First)).toMatchObject([
+    { document: { paths: { "/api/one": {} } } },
+  ]);
+  const selected = trpcOpenApiGenerator.generate(graph, First)[0];
+  if (selected?.kind !== "document") {
+    throw new Error("Missing tRPC document");
+  }
+  expect(selected.document).not.toHaveProperty("paths./api/two");
+});
+
+it("names separate tRPC adapter documents in registration order", () => {
+  const input = Schema.String;
+  @TrpcProcedure({ name: "one", type: "query", input, output: input })
+  class One {
+    handle() {
+      return "one";
+    }
+  }
+  @TrpcProcedure({ name: "two", type: "query", input, output: input })
+  class Two {
+    handle() {
+      return "two";
+    }
+  }
+  @Module()
+  @UseRpc({ adapter: trpcServer(), handlers: [One] })
+  @UseRpc({ adapter: trpcServer(), handlers: [Two] })
+  class Root {}
+  const graph = inspectModuleGraph(Root, metadata.fork());
+  expect(trpcOpenApiGenerator.generate(graph, undefined).map(({ path }) => path)).toEqual([
+    "trpc.openapi",
+    "trpc.2.openapi",
+  ]);
+});

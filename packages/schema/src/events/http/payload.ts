@@ -7,7 +7,7 @@ import { BasePayload } from "../../payload/base-payload.js";
 /** `@Payload({ body, path, query, header })` — keyed schemas parsed by the HTTP payload middleware. */
 export function Payload<const P extends HttpPayloadOptions>(options: P) {
   return applyDecorators(
-    UseMiddleware(HttpPayloadMiddleware, options, { id: HttpMiddlewareId.payload }),
     BasePayload(options),
+    UseMiddleware(HttpPayloadMiddleware, options, { id: HttpMiddlewareId.payload }),
   );
 }

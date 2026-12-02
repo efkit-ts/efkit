@@ -1,0 +1,14 @@
+{
+  "extends": "@effex/config/ts-config.app.json",
+  "compilerOptions": {
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "includeSuggestionsInTsc": false,
+        "ignoreEffectWarningsInTscExitCode": true,
+        "noExternal": true
+      }
+    ]
+  },
+  "include": ["src/**/*.ts", "tsdown.config.ts"]
+}

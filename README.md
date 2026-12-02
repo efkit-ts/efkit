@@ -30,11 +30,17 @@ owns process exit or starts a default server.
 | [`@effex/client-kafka`](./packages/client-kafka/README.md)             | Kafka publishing, with no consumer                                                      |
 | [`@effex/rpc`](./packages/rpc/README.md)                               | Role-specific RPC registration and schema inspection                                    |
 | [`@effex/rpc-trpc`](./packages/rpc-trpc/README.md)                     | Official tRPC query/mutation server                                                     |
+| [`@effex/graphql`](./packages/graphql/README.md)                       | GraphQL operations over the RPC lifecycle                                               |
+| [`@effex/graphql-yoga`](./packages/graphql-yoga/README.md)             | GraphQL Yoga server adapter                                                             |
+| [`@effex/graphql-apollo`](./packages/graphql-apollo/README.md)         | Apollo Server adapter                                                                   |
 | [`@effex/messaging-socketio`](./packages/messaging-socketio/README.md) | Socket.IO consumers                                                                     |
 | `@effex/messaging`                                                     | Transport-neutral messaging clients and EventModule dispatch                            |
 | `@effex/messaging-kafka`                                               | KafkaJS producer and consumer adapter for messaging                                     |
 | `@effex/logger`                                                        | Backend-independent Effect logger Layers and module/decorator composition               |
 | `@effex/logger-pino`                                                   | Pino adapter for Effect logging                                                         |
+| `@effex/logger-consola`                                                | Consola adapter for Effect logging                                                      |
+| `@effex/schema-cli`                                                    | Headless schema generation command                                                      |
+| `@effex/create`                                                        | Scaffolding and client type generation application                                      |
 | `@effex/http-uws`                                                      | Experimental scoped uWebSockets.js transport for Effect HTTP                            |
 | `@effex/compiler`                                                      | tsrs constructor analysis, generated factories and TypeScript emission                  |
 | `@effex/oxlint-plugin`                                                 | Export structure and clean-architecture boundary enforcement                            |
@@ -81,8 +87,9 @@ constructs a real Effect service Layer with validated configuration. The
 
 Tools: Effect tsgo, tsrs, Rolldown, type-aware Oxlint, Oxfmt and Vitest.
 Effect is pinned to 4.1.4.
-Standard decorators are lowered by tsrs; no legacy decorators or
-`reflect-metadata` are required.
+Effex libraries use standard decorators lowered by tsrs and do not require
+`reflect-metadata`. A host using an important third-party library may need to
+initialize that library's own reflection dependency separately.
 
 TypeScript consumers can extend `@effex/config/ts-config.json`,
 `@effex/config/ts-config.module.json` or `@effex/config/ts-config.app.json`.

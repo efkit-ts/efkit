@@ -211,9 +211,47 @@ Key files:
 - `packages/rpc-grpc/src/services/serve.ts` and `packages/rpc-grpc/src/services/unary-call.ts` own the listener.
 - `packages/rpc-grpc/src/protobuf/compile-plan.ts`, `packages/rpc-grpc/src/protobuf/emit-proto.ts`, and `packages/rpc-grpc/src/protobuf/define-message.ts` export protobuf.
 
-Main exports: `GrpcAdapter`, `grpcServer`, `UseGrpc`, `getProtoFiles`, `Unary`, `GrpcMiddlewareId`, `GrpcPayloadMiddleware`, `grpcDeclarations`, `defineMessage`, and the gRPC types.
+Main exports: `GrpcAdapter`, `grpcServer`, `UseGrpc`, `compilePlan`, `Unary`, `GrpcMiddlewareId`, `GrpcPayloadMiddleware`, `grpcDeclarations`, `defineMessage`, and the gRPC types.
 
 Tests: `packages/rpc-grpc/test`.
+
+## @effex/graphql
+
+Purpose: GraphQL operation declarations and RPC lifecycle dispatch against a prebuilt schema.
+
+Entrypoint: `.`.
+
+Key files:
+
+- `packages/graphql/src/decorators/graphql-operation.ts` declares operations.
+- `packages/graphql/src/decorators/use-graphql.ts` registers handlers through RPC.
+- `packages/graphql/src/services/bind-schema.ts` binds schema fields to event dispatch.
+
+Main exports: `GraphqlOperation`, `UseGraphql`, and GraphQL context types.
+
+## @effex/graphql-yoga
+
+Purpose: scoped GraphQL Yoga RPC adapter.
+
+Entrypoint: `.`.
+
+Key files: `packages/graphql-yoga/src/services/yoga.ts` and `packages/graphql-yoga/src/services/yoga-adapter.ts`.
+
+Main exports: `yoga`, `YogaAdapter`, and `YogaOptions`.
+
+Tests: `packages/graphql-yoga/test`.
+
+## @effex/graphql-apollo
+
+Purpose: scoped Apollo Server RPC adapter.
+
+Entrypoint: `.`.
+
+Key files: `packages/graphql-apollo/src/services/apollo.ts` and `packages/graphql-apollo/src/services/apollo-adapter.ts`.
+
+Main exports: `apollo`, `ApolloAdapter`, and `ApolloOptions`.
+
+Tests: `packages/graphql-yoga/test`.
 
 ## @effex/cli
 
@@ -301,6 +339,21 @@ Main exports: `KafkaAdapter`, `kafka` and the Kafka types. `KafkaAdapter` is bot
 
 Tests: `packages/messaging-kafka/test`.
 
+## @effex/schema-cli
+
+Purpose: headless CLI generation of HTTP and tRPC OpenAPI, gRPC proto and messaging AsyncAPI.
+
+Entrypoint: `.`.
+
+Key files:
+
+- `packages/schema-cli/src/decorators/use-schema-cli.ts` registers the command.
+- `packages/schema-cli/src/generators/` contains declaration-based generators.
+
+Main exports: `UseSchemaCli` and generator types.
+
+Tests: `packages/schema-cli/test`.
+
 ## @effex/logger
 
 Purpose: backend-independent Effect logger Layers and module/decorator composition.
@@ -330,6 +383,25 @@ Key files:
 Main exports: `makePinoLogger`.
 
 Tests: `packages/logger-pino/test`.
+
+## @effex/logger-consola
+
+Purpose: Consola adapter for Effect logging.
+
+Entrypoint: `.`.
+
+Key files:
+
+- `packages/logger-consola/src/services/consola-logger.ts` builds the Consola logger.
+
+Main exports: `makeConsolaLogger`.
+
+Tests: `packages/logger-consola/test`.
+
+## apps/effex
+
+Purpose: the `@effex/create` scaffolding application and client type generator.
+See `apps/effex/README.md` for local binaries, templates and commands.
 
 ## apps/benchmark
 

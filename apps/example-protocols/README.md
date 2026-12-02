@@ -1,7 +1,7 @@
 # tRPC and Socket.IO
 
-The example runs two distinct server resources through role-specific
-registrations. Handlers demonstrate sync and Promise APIs. Protocol packages
+The example provides a Node Effect HTTP server for tRPC and a separate
+Socket.IO server. Handlers demonstrate sync and Promise APIs. Protocol packages
 use real tRPC and Socket.IO implementations.
 
 ```sh
@@ -32,3 +32,5 @@ without listening or mounting documentation UI:
 ```sh
 pnpm --filter @effex/example-protocols schema
 ```
+
+The document is written to `schemas/all/trpc.openapi.json`.

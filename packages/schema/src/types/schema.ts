@@ -10,6 +10,13 @@ export interface ResponseDefinition {
   readonly model: Schema.Constraint;
 }
 
+export interface ModelResponseDefinition {
+  readonly model: unknown;
+  readonly status?: never;
+}
+
+export type DeclaredResponse = ResponseDefinition | ModelResponseDefinition;
+
 export interface JsonSchemaOptions extends Schema.ToJsonSchemaOptions {
   readonly side?: "encoded" | "type";
 }

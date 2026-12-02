@@ -8,13 +8,21 @@ import type { ModuleClass } from "@effex/core/contracts";
 import type { EventErrorContext } from "@effex/events";
 import { NodeServices } from "@effect/platform-node";
 import { createApplication } from "@effex/app";
-import { CliInvocation, CliMiddlewareId, Command, CommandLifecycle, UseCli } from "@effex/cli";
+import {
+  CliInvocation,
+  CliMiddlewareId,
+  Command,
+  CommandLifecycle,
+  Optional,
+  Switch,
+  UseCli,
+} from "@effex/cli";
 import { CliInvocationLifecycle } from "@effex/cli";
 import { Module, UseModule } from "@effex/core";
 import { EventModule, Middleware, OnError, OnStage, UseMiddleware } from "@effex/events";
 import { Payload } from "@effex/schema/cli";
 import { Effect, Schema } from "effect";
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 
 function run(root: ModuleClass, args: readonly string[]) {
   return Effect.runPromise(
@@ -29,6 +37,60 @@ const fields = { user: { name: Schema.NonEmptyString }, count: Schema.Int };
 type Payload = CommandPayload<typeof fields>;
 
 describe("@effex/cli", () => {
+  it("dispatches colon-separated names and rejects invalid labels", async () => {
+    const calls: unknown[] = [];
+    @Command({ command: "module:add" })
+    @Payload({ count: Schema.Int })
+    class Handler {
+      handle(context: CommandContext<{ count: number }>) {
+        calls.push(context.payload.count);
+      }
+    }
+    @Module()
+    @UseCli({ handlers: [Handler] })
+    class Root {}
+    await run(Root, ["module:add", "--count=2"]);
+    expect(calls).toEqual([2]);
+    for (const command of ["a::b", "a:", ":a", "toString"]) {
+      expect(() => Command({ command })).toThrow(TypeError);
+    }
+  });
+
+  it("decodes optional and boolean flags including nested groups", async () => {
+    const calls: unknown[] = [];
+    const flags = { name: Schema.String, options: { count: Optional(Schema.Int), force: Switch } };
+    expectTypeOf<CommandPayload<typeof flags>["options"]["count"]>().toEqualTypeOf<
+      number | undefined
+    >();
+    expectTypeOf<CommandPayload<typeof flags>["options"]["force"]>().toEqualTypeOf<boolean>();
+    @Command({ command: "flags" })
+    @Payload(flags)
+    class Handler {
+      handle(context: CommandContext<CommandPayload<typeof flags>>) {
+        calls.push(context.payload);
+      }
+    }
+    @Module()
+    @UseCli({ handlers: [Handler] })
+    class Root {}
+    await run(Root, ["flags", "--name=one"]);
+    await run(Root, ["flags", "--name=two", "--options.count=2", "--options.force"]);
+    expect(calls).toEqual([
+      { name: "one", options: { force: false } },
+      { name: "two", options: { count: 2, force: true } },
+    ]);
+    await expect(run(Root, ["flags", "--name=three", "--options.count=bad"])).rejects.toMatchObject(
+      { _tag: "ShowHelp" },
+    );
+    await expect(run(Root, ["flags", "--options.force"])).rejects.toMatchObject({
+      _tag: "ShowHelp",
+    });
+    await expect(run(Root, ["flags", "--name=three", "--unknown=x"])).rejects.toMatchObject({
+      _tag: "ShowHelp",
+    });
+    expect(calls).toHaveLength(2);
+  });
+
   it("replaces the payload attachment by its built-in ID", async () => {
     const calls: unknown[] = [];
     @Middleware()

@@ -66,6 +66,9 @@
       "@effex/client-fetch": ["./packages/client-fetch/src/index.ts"],
       "@effex/client-grpc": ["./packages/client-grpc/src/index.ts"],
       "@effex/client-kafka": ["./packages/client-kafka/src/index.ts"],
+      "@effex/graphql": ["./packages/graphql/src/index.ts"],
+      "@effex/graphql-yoga": ["./packages/graphql-yoga/src/index.ts"],
+      "@effex/graphql-apollo": ["./packages/graphql-apollo/src/index.ts"],
       "@effex/rpc": ["./packages/rpc/src/index.ts"],
       "@effex/utils": ["./packages/utils/src/index.ts"],
       "@effex/core": ["./packages/core/src/index.ts"],
@@ -80,6 +83,7 @@
       "@effex/retry": ["./packages/retry/src/index.ts"],
       "@effex/health": ["./packages/health/src/index.ts"],
       "@effex/schema": ["./packages/schema/src/index.ts"],
+      "@effex/schema-cli": ["./packages/schema-cli/src/index.ts"],
       "@effex/schema/http": ["./packages/schema/src/events/http/index.ts"],
       "@effex/schema/ws": ["./packages/schema/src/events/ws/index.ts"],
       "@effex/schema/messaging": ["./packages/schema/src/events/messaging/index.ts"],
@@ -93,6 +97,7 @@
       "@effex/messaging-kafka": ["./packages/messaging-kafka/src/index.ts"],
       "@effex/logger": ["./packages/logger/src/index.ts"],
       "@effex/logger-pino": ["./packages/logger-pino/src/index.ts"],
+      "@effex/logger-consola": ["./packages/logger-consola/src/index.ts"],
       "@effex/http-uws": ["./packages/http-uws/src/index.ts"],
       "@effex/compiler": ["./packages/compiler/src/index.ts"]
     }

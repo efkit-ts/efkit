@@ -1,0 +1,42 @@
+{
+  "asyncapi": "3.0.0",
+  "info": { "title": "Orders", "version": "1.0.0" },
+  "channels": {
+    "created": {
+      "address": "orders.created",
+      "messages": {
+        "OrderCreated": {
+          "payload": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id"],
+            "properties": { "id": { "type": "string" } }
+          }
+        }
+      }
+    },
+    "cancelled": {
+      "address": "orders.cancelled",
+      "messages": {
+        "OrderCancelled": {
+          "payload": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["reason"],
+            "properties": { "reason": { "type": "string" } }
+          }
+        }
+      }
+    }
+  },
+  "operations": {
+    "receiveCreated": {
+      "action": "receive",
+      "channel": { "$ref": "#/channels/created" }
+    },
+    "receiveCancelled": {
+      "action": "receive",
+      "channel": { "$ref": "#/channels/cancelled" }
+    }
+  }
+}

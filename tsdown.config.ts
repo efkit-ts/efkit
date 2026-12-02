@@ -7,6 +7,9 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
     "client-fetch",
     "client-grpc",
     "client-kafka",
+    "graphql",
+    "graphql-yoga",
+    "graphql-apollo",
     "rpc",
     "messaging-socketio",
     "rpc-trpc",
@@ -44,6 +47,10 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
     outDir: "packages/logger-pino/dist",
   },
   {
+    entry: { index: "packages/logger-consola/src/index.ts" },
+    outDir: "packages/logger-consola/dist",
+  },
+  {
     entry: { index: "packages/retry/src/index.ts" },
     outDir: "packages/retry/dist",
   },
@@ -77,6 +84,10 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
   {
     entry: { index: "packages/cli/src/index.ts" },
     outDir: "packages/cli/dist",
+  },
+  {
+    entry: { index: "packages/schema-cli/src/index.ts" },
+    outDir: "packages/schema-cli/dist",
   },
   {
     entry: { index: "packages/messaging-ws/src/index.ts" },

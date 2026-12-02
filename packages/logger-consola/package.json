@@ -1,0 +1,24 @@
+{
+  "name": "@effex/logger-consola",
+  "version": "0.0.0",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build:types": "tsrs -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "consola": "3.4.2",
+    "effect": "4.1.4"
+  },
+  "devDependencies": {
+    "@effex/logger": "workspace:*"
+  }
+}

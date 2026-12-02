@@ -10,14 +10,16 @@ input and output.
 import type { CommandContext, CommandPayload } from "@effex/cli";
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import { createApplication } from "@effex/app";
-import { CliInvocation, On, Payload, UseCli } from "@effex/cli";
+import { CliInvocation, Command, Doc, UseCli } from "@effex/cli";
 import { Module } from "@effex/core";
+import { Payload } from "@effex/schema/cli";
 import { Effect, Schema, Terminal } from "effect";
 
 const name = Schema.NonEmptyString;
 const fields = { user: { name } };
 
-@On({ command: "cmd", doc: "Greet a user." })
+@Command({ command: "cmd" })
+@Doc("Greet a user.")
 @Payload(fields)
 class CmdCommandHandler {
   handle(ctx: CommandContext<CommandPayload<typeof fields>>) {
@@ -50,9 +52,21 @@ node dist/cli.js cmd --user.name="Ada"
 Keys become flag names: `@Payload({ name })` declares `--name`,
 and `@Payload({ user: { name } })` declares `--user.name`. Nested plain objects
 group flags; schema leaves decode and validate their text values. The first
-version supports required flags with single text values. Omit `@Payload` for a
+version supports single text values. Omit `@Payload` for a
 command with no flags. Unknown flags and missing required flags fail before
 dispatch. Invalid values fail in the selected command's `validate` stage.
+
+## Optional and boolean flags
+
+Use `Optional(schema)` for an optional text flag and `Switch` for a boolean
+flag, both imported from `@effex/cli`. An absent optional flag is omitted
+from the payload; an absent switch is `false`.
+
+```ts
+const fields = { name: Schema.String, adapter: Optional(Schema.String), force: Switch };
+```
+
+Command names may include colon-separated segments, such as `module:add`.
 
 The [command lifecycle](../../docs/request-lifecycles.md#cli-one-lifecycle-per-command)
 starts with `@OnStage(CliInvocationLifecycle, "command")`, which runs before

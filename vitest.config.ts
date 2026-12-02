@@ -6,10 +6,19 @@ export default defineConfig({
   plugins: [tsrsTransform()],
   resolve: {
     alias: [
+      {
+        find: /^graphql$/,
+        replacement: fileURLToPath(
+          new URL("./packages/graphql/node_modules/graphql/index.js", import.meta.url),
+        ),
+      },
       ...[
         "client-fetch",
         "client-grpc",
         "client-kafka",
+        "graphql-yoga",
+        "graphql-apollo",
+        "graphql",
         "client",
         "rpc-trpc",
         "rpc",
@@ -43,6 +52,12 @@ export default defineConfig({
         replacement: fileURLToPath(new URL("./packages/logger-pino/src/index.ts", import.meta.url)),
       },
       {
+        find: "@effex/logger-consola",
+        replacement: fileURLToPath(
+          new URL("./packages/logger-consola/src/index.ts", import.meta.url),
+        ),
+      },
+      {
         find: "@effex/logger",
         replacement: fileURLToPath(new URL("./packages/logger/src/index.ts", import.meta.url)),
       },
@@ -71,6 +86,10 @@ export default defineConfig({
       {
         find: "@effex/schema",
         replacement: fileURLToPath(new URL("./packages/schema/src/index.ts", import.meta.url)),
+      },
+      {
+        find: "@effex/schema-cli",
+        replacement: fileURLToPath(new URL("./packages/schema-cli/src/index.ts", import.meta.url)),
       },
       {
         find: "@effex/http",
@@ -106,5 +125,5 @@ export default defineConfig({
       },
     ],
   },
-  test: { include: ["packages/**/*.test.ts"] },
+  test: { include: ["packages/**/*.test.ts", "apps/effex/test/**/*.test.ts"] },
 });

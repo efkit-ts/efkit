@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "tsdown",
-    "proto": "node dist/cli.js proto",
+    "schema": "node dist/cli.js schema:generate --type proto --module all",
     "start": "node dist/index.js"
   },
   "dependencies": {
@@ -15,6 +15,7 @@
     "@effex/rpc": "workspace:*",
     "@effex/rpc-grpc": "workspace:*",
     "@effex/schema": "workspace:*",
+    "@effex/schema-cli": "workspace:*",
     "@grpc/grpc-js": "1.14.7",
     "effect": "4.1.4"
   },

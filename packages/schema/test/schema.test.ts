@@ -87,8 +87,23 @@ describe("schema models and documentation", () => {
       { status: 404, model: Schema.String },
     ]);
     expect(reader.get(schemaMetadata.payload, Handler)).toEqual({ body: User });
+    expect(() => BasePayload({ body: Schema.String })(Handler)).toThrow(
+      "Handler already has a payload declaration",
+    );
     expect(() => BaseResponse(200, User)(Handler)).toThrow("Response already declared");
     expect(() => Operation({ summary: "Duplicate" })(Handler)).toThrow("Metadata already defined");
     expect(() => BaseResponse(99, User)).toThrow("Response status");
+  });
+
+  it("supports one protocol-neutral response alongside HTTP responses", () => {
+    const message = { name: "Reply", fields: { value: { type: "string", number: 1 } } };
+    @BaseResponse(message)
+    @BaseResponse(200, Schema.String)
+    class Handler {}
+    expect(metadata.get(schemaMetadata.responses, Handler)).toEqual([
+      { model: message },
+      { status: 200, model: Schema.String },
+    ]);
+    expect(() => BaseResponse({ name: "Other" })(Handler)).toThrow("Response already declared");
   });
 });

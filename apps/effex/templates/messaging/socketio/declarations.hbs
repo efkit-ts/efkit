@@ -1,0 +1,12 @@
+const {{camelCase name}}Socket = createToken<SocketIoServer>("{{kebabCase name}}-socket");
+const {{camelCase name}}SocketAdapter = createToken<SocketIoAdapter>("{{kebabCase name}}-socket-adapter");
+const {{camelCase name}}SocketDefinition = {
+  token: {{camelCase name}}SocketAdapter,
+  channels: ["{{kebabCase name}}"],
+  provider: {
+    token: {{camelCase name}}SocketAdapter,
+    inject: [{{camelCase name}}Socket, SettingsService],
+    useFactory: (connection: SocketIoServer, config: SettingsService) =>
+      new SocketIoAdapter(connection, { connection, events: ["{{kebabCase name}}"], port: Number(config.app["socketPort"] ?? 3003) }),
+  },
+};

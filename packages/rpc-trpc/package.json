@@ -17,12 +17,14 @@
   "dependencies": {
     "@effex/core": "workspace:*",
     "@effex/events": "workspace:*",
+    "@effex/http": "workspace:*",
     "@effex/rpc": "workspace:*",
     "@effex/schema": "workspace:*",
     "@trpc/server": "11.7.2",
     "effect": "4.1.4"
   },
   "devDependencies": {
+    "@effect/platform-node": "4.1.4",
     "@effex/app": "workspace:*",
     "@trpc/client": "11.7.2",
     "@types/node": "24.10.1"

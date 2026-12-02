@@ -27,6 +27,8 @@ READMEs document installation, public APIs and runtime behavior.
 - `@effex/config` is development-only, outside the runtime dependency graph.
 - Capabilities own metadata categories and interpretation, not independent
   registry or lifecycle-store implementations.
+- Schema generation lives in `@effex/schema-cli`, not in the modules that
+  declare the metadata.
 - Preserve public entrypoints and exported names. Do not rename APIs just to
   satisfy filename conventions.
 
@@ -97,8 +99,14 @@ bloat; do not copy their structure or add concepts to match it.
 - Use `@effect/tsgo` for workspace type-checking and the TypeScript language
   server, and `oxlint-tsgolint` for type-aware linting. Keep tsrs for constructor
   analysis, decorator lowering and declaration emission.
-- Use standard decorators lowered by tsrs, not legacy decorators or
-  `reflect-metadata`.
+- Effex-built libraries use standard decorators lowered by tsrs and never
+  require or use `reflect-metadata` for their own execution, metadata or DI.
+  Do not add a legacy-decorator or reflection-based Effex execution path.
+- Prefer third-party libraries that do not require `reflect-metadata`. If an
+  explicitly selected library requires it, accept that requirement when the
+  library is important; otherwise reject it. Document the reason and isolate its
+  initialization in the host, application, test or tooling boundary. This
+  exception does not make an Effex-built library require `reflect-metadata`.
 - Keep the Effect dependency pin consistent across packages.
 - Keep package builds independent of workspace source aliases.
 - Start with affected tests and type-checking; run `pnpm check` for changes

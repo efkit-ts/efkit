@@ -133,6 +133,8 @@ export interface ModuleRegistration {
 export interface ModuleUse<Options = unknown> extends ModuleRegistration {
   readonly owner: ModuleClass;
   readonly options?: Options;
+  /** The options require DI and were not evaluated during inspection. */
+  readonly deferred?: true;
 }
 
 export interface ModuleGraph {

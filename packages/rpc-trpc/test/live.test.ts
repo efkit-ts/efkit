@@ -1,30 +1,29 @@
 import type { EventContext } from "@effex/events";
 import { createModuleApplication } from "@effex/app";
-import { Module, UseLayer, UseModule, createToken } from "@effex/core";
-import { EventModule, Middleware, OnStage } from "@effex/events";
-import { RpcLifecycle, RpcModule, UseRpc } from "@effex/rpc";
-import { createTRPCUntypedClient, httpBatchLink } from "@trpc/client";
-import { Effect, Schema } from "effect";
+import { Module, UseModule, createToken } from "@effex/core";
+import { EventModule, EventPriority, Middleware, OnStage } from "@effex/events";
+import { RpcLifecycle, UseRpc } from "@effex/rpc";
+import { createTRPCUntypedClient, httpBatchLink, httpBatchStreamLink } from "@trpc/client";
+import { Effect, Layer, Schema } from "effect";
 import { Server } from "node:http";
 import { describe, expect, it, vi } from "vitest";
-import { TrpcProcedure, UseTrpc, trpcServer } from "../src/index.js";
+import { TrpcAdapter, TrpcProcedure, UseTrpc, trpcServer } from "../src/index.js";
 
 describe("live tRPC", () => {
-  it("serves official batched queries and mutations, validates schemas and detaches external listeners", async () => {
+  it("serves official batched queries and mutations, validates schemas and closes the host", async () => {
     const server = new Server();
-    const connection = createToken<Server>("trpc-http");
     const input = Schema.Struct({ name: Schema.String });
     const output = Schema.Struct({ greeting: Schema.String });
     const stages: string[] = [];
     @Middleware()
     class Stages {
-      @OnStage(RpcLifecycle, "guard")
+      @OnStage(RpcLifecycle, "guard", { priority: EventPriority.FIRST })
       inspect(context: EventContext<unknown, { name: string }>) {
         expect(typeof context.payload?.name).toBe("string");
         stages.push("inspect");
       }
 
-      @OnStage(RpcLifecycle, "result")
+      @OnStage(RpcLifecycle, "result", { priority: EventPriority.LAST })
       audit() {
         stages.push("audit");
       }
@@ -42,22 +41,16 @@ describe("live tRPC", () => {
       }
     }
     @Module()
-    @UseLayer(connection, server)
-    @UseRpc({ adapter: trpcServer({ connection, port: 0 }), handlers: [Hello, Save] })
+    @UseRpc({ adapter: trpcServer(), handlers: [Hello, Save] })
     @UseModule(EventModule.configure(() => ({ middleware: [Stages] })))
     class Root {}
     const listen = vi.spyOn(server, "listen");
-    const schemas = RpcModule.getSchemas(Root);
-    expect(schemas[0]).toMatchObject({
-      protocol: "trpc",
-      openapi: "3.1.0",
-      paths: { "/hello": {} },
-    });
     expect(listen).not.toHaveBeenCalled();
     await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {
-          yield* createModuleApplication(Root);
+          const services = yield* Layer.build(NodeHttpServer.layer(() => server, { port: 0 }));
+          yield* createModuleApplication(Root).pipe(Effect.provideContext(services));
           const address = server.address();
           if (!address || typeof address === "string") {
             throw new Error("Expected TCP address");
@@ -86,9 +79,9 @@ describe("live tRPC", () => {
     expect(stages.filter((stage) => stage === "audit")).toHaveLength(3);
   });
 
-  it("shares one adapter between modules, and rejects missing connections before listening", async () => {
+  it("shares one adapter between modules and rejects missing providers", async () => {
     const server = new Server();
-    const connection = createToken<Server>("missing-http");
+    const missing = createToken<TrpcAdapter>("missing-adapter");
     const listen = vi.spyOn(server, "listen");
     const input = Schema.Struct({ name: Schema.String });
     @TrpcProcedure({ name: "one", type: "query", input, output: input })
@@ -103,7 +96,7 @@ describe("live tRPC", () => {
         return context.payload;
       }
     }
-    const shared = trpcServer({ connection: server, port: 0 });
+    const shared = trpcServer();
     @Module()
     @UseRpc({ adapter: shared, handlers: [] })
     class Listener {}
@@ -122,13 +115,29 @@ describe("live tRPC", () => {
     await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {
-          yield* createModuleApplication(Root);
+          const services = yield* Layer.build(NodeHttpServer.layer(() => server, { port: 0 }));
+          yield* createModuleApplication(Root).pipe(Effect.provideContext(services));
           expect(listen).toHaveBeenCalledOnce();
+          const address = server.address();
+          if (!address || typeof address === "string") {
+            throw new Error("Expected TCP address");
+          }
+          const client = createTRPCUntypedClient({
+            links: [httpBatchLink({ url: `http://127.0.0.1:${address.port}` })],
+          });
+          expect(
+            yield* Effect.promise(() =>
+              Promise.all([
+                client.query("one", { name: "Ada" }),
+                client.query("two", { name: "Lin" }),
+              ]),
+            ),
+          ).toEqual([{ name: "Ada" }, { name: "Lin" }]);
         }),
       ),
     );
     @Module()
-    @UseRpc({ adapter: trpcServer({ connection, port: 0 }), handlers: [] })
+    @UseRpc({ adapter: missing, handlers: [] })
     class Missing {}
     await expect(
       Effect.runPromise(Effect.scoped(createModuleApplication(Missing))),
@@ -150,16 +159,13 @@ describe("live tRPC", () => {
       }
     }
     @Module()
-    @UseTrpc({ connection: server, port: 0, handlers: [Echo] })
+    @UseTrpc({ handlers: [Echo] })
     class Root {}
-    expect(RpcModule.getSchemas(Root)[0]).toMatchObject({
-      protocol: "trpc",
-      paths: { "/echo": {} },
-    });
     await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {
-          yield* createModuleApplication(Root);
+          const services = yield* Layer.build(NodeHttpServer.layer(() => server, { port: 0 }));
+          yield* createModuleApplication(Root).pipe(Effect.provideContext(services));
           const address = server.address();
           if (!address || typeof address === "string") {
             throw new Error("Expected TCP address");
@@ -175,10 +181,8 @@ describe("live tRPC", () => {
     );
   });
 
-  it("UseTrpc builds its server options from injected dependencies", async () => {
+  it("serves procedures under the configured base path", async () => {
     const server = new Server();
-    const Port = createToken<number>("trpc-port");
-    const Http = createToken<Server>("trpc-injected-http");
     const input = Schema.Struct({ name: Schema.String });
     @TrpcProcedure({ name: "echo", type: "query", input, output: input })
     class Echo {
@@ -187,24 +191,22 @@ describe("live tRPC", () => {
       }
     }
     @Module()
-    @UseLayer({ token: Port, useFactory: () => 0 })
-    @UseLayer({ token: Http, useValue: server })
     @UseTrpc({
       handlers: [Echo],
-      inject: [Http, Port],
-      useFactory: (connection, port) => ({ connection, port }),
+      basePath: "/api",
     })
     class Root {}
     await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {
-          yield* createModuleApplication(Root);
+          const services = yield* Layer.build(NodeHttpServer.layer(() => server, { port: 0 }));
+          yield* createModuleApplication(Root).pipe(Effect.provideContext(services));
           const address = server.address();
           if (!address || typeof address === "string") {
             throw new Error("Expected TCP address");
           }
           const client = createTRPCUntypedClient({
-            links: [httpBatchLink({ url: `http://127.0.0.1:${address.port}` })],
+            links: [httpBatchLink({ url: `http://127.0.0.1:${address.port}/api` })],
           });
           expect(yield* Effect.promise(() => client.query("echo", { name: "Ada" }))).toEqual({
             name: "Ada",
@@ -213,4 +215,92 @@ describe("live tRPC", () => {
       ),
     );
   });
+
+  it("keeps streamed batches alive until their responses are consumed", async () => {
+    const server = new Server();
+    @TrpcProcedure({ name: "slow", type: "query", input: Schema.String, output: Schema.String })
+    class Slow {
+      handle(context: EventContext<unknown, string>) {
+        return Effect.sleep("30 millis").pipe(Effect.as(context.payload!));
+      }
+    }
+    @Module()
+    @UseTrpc({ handlers: [Slow] })
+    class Root {}
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const services = yield* Layer.build(NodeHttpServer.layer(() => server, { port: 0 }));
+          yield* createModuleApplication(Root).pipe(Effect.provideContext(services));
+          const address = server.address();
+          if (!address || typeof address === "string") {
+            throw new Error("Expected TCP address");
+          }
+          const client = createTRPCUntypedClient({
+            links: [httpBatchStreamLink({ url: `http://127.0.0.1:${address.port}` })],
+          });
+          expect(
+            yield* Effect.promise(() =>
+              Promise.all([client.query("slow", "one"), client.query("slow", "two")]),
+            ),
+          ).toEqual(["one", "two"]);
+        }),
+      ),
+    );
+  });
+
+  it("decodes and encodes schemas inside the existing RPC middleware lifecycle", async () => {
+    const server = new Server();
+    const model = Schema.Struct({ count: Schema.FiniteFromString });
+    const stages: string[] = [];
+    @Middleware()
+    class Inspect {
+      @OnStage(RpcLifecycle, "guard", { priority: EventPriority.FIRST })
+      guard(context: EventContext<unknown, { count: number }>) {
+        expect(context.payload).toEqual({ count: 42 });
+        stages.push("guard");
+      }
+
+      @OnStage(RpcLifecycle, "result", { priority: EventPriority.LAST })
+      result(context: EventContext) {
+        expect(context.result).toEqual({ count: 42 });
+        context.result = { count: 43 };
+        stages.push("result");
+      }
+    }
+    @TrpcProcedure({ name: "convert", type: "query", input: model, output: model })
+    class Convert {
+      handle(context: EventContext<unknown, { count: number }>) {
+        return context.payload;
+      }
+    }
+    @Module()
+    @UseTrpc({ handlers: [Convert], middleware: [Inspect] })
+    class Root {}
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const services = yield* Layer.build(NodeHttpServer.layer(() => server, { port: 0 }));
+          yield* createModuleApplication(Root, { config: { logger: { level: "None" } } }).pipe(
+            Effect.provideContext(services),
+          );
+          const address = server.address();
+          if (!address || typeof address === "string") {
+            throw new Error("Expected TCP address");
+          }
+          const client = createTRPCUntypedClient({
+            links: [httpBatchLink({ url: `http://127.0.0.1:${address.port}` })],
+          });
+          expect(yield* Effect.promise(() => client.query("convert", { count: "42" }))).toEqual({
+            count: "43",
+          });
+          yield* Effect.promise(() =>
+            expect(client.query("convert", { count: "invalid" })).rejects.toThrow(),
+          );
+        }),
+      ),
+    );
+    expect(stages).toEqual(["guard", "result"]);
+  });
 });
+import { NodeHttpServer } from "@effect/platform-node";

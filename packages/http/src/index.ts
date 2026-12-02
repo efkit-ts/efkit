@@ -4,6 +4,7 @@ export {
   HttpRequestLifecycle as RequestLifecycle,
 } from "./events/request-lifecycle.js";
 export { UseHttp } from "./decorators/use-http.js";
+export { FetchHandler } from "./services/fetch-handler.js";
 export { OnHttpError } from "./decorators/on-http-error.js";
 export { Get } from "./decorators/get.js";
 export { Post } from "./decorators/post.js";
@@ -19,6 +20,7 @@ export { Query } from "./decorators/query.js";
 export { HttpPayloadMiddleware } from "./middleware/payload.js";
 export { NativeHttpRoutes } from "./routing/native-http-routes.js";
 export { nativeRoutes } from "./routing/native-routes.js";
+export { registeredRoutes } from "./routing/registered-routes.js";
 export type { HttpNativeRoute } from "./routing/native-routes.js";
 export { HttpResponseMiddleware } from "./middleware/response.js";
 export { HttpMiddlewareId } from "./middleware/ids.js";

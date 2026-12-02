@@ -9,12 +9,9 @@ import { BasePayload } from "../../payload/base-payload.js";
 export function Payload<const Fields extends CommandFields>(fields: Fields) {
   const { flags, decode } = commandFlags(fields);
   return applyDecorators(
-    UseMiddleware(CliPayloadMiddleware, { decode }, { id: CliMiddlewareId.payload }),
     BasePayload(fields),
+    UseMiddleware(CliPayloadMiddleware, { decode }, { id: CliMiddlewareId.payload }),
     (target: Class) => {
-      if (metadata.has(declarations.payload, target)) {
-        throw new Error(`${target.name} already has a CLI @Payload declaration`);
-      }
       metadata.set(declarations.payload, target, flags);
     },
   );

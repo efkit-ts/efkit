@@ -1,32 +1,34 @@
 import type { RpcAdapter, RpcServeContext } from "@effex/rpc";
 import type { AnyTRPCProcedure } from "@trpc/server";
-import type { Server } from "node:http";
-import { HostCalls, listenHttp, schemaCall } from "@effex/rpc";
+import type { HttpServerRequest } from "effect/http";
+import { FetchHandler } from "@effex/http";
+import { HostCalls } from "@effex/rpc";
 import { initTRPC } from "@trpc/server";
-import { createHTTPHandler } from "@trpc/server/adapters/standalone";
+import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { Effect } from "effect";
+import { trpcCall } from "./trpc-call.js";
 import { trpcMethods } from "./trpc-methods.js";
 
 export interface TrpcAdapterOptions {
-  readonly port?: number;
   readonly basePath?: string;
 }
 
-/** Serves tRPC procedures on an HTTP server. With a `port` it listens; without one the server is the host's. */
+/** Serves tRPC procedures through a host-selected Effect HTTP server. */
 export class TrpcAdapter implements RpcAdapter {
-  constructor(
-    private readonly server: Server,
-    private readonly options: TrpcAdapterOptions,
-  ) {}
+  readonly #http = new FetchHandler();
+
+  handle(request: HttpServerRequest.HttpServerRequest) {
+    return this.#http.handle(request);
+  }
 
   serve({ bus, metadata, registrations, ready }: RpcServeContext) {
-    const { server, options } = this;
+    const http = this.#http;
     return Effect.gen(function* () {
       const calls = new HostCalls(yield* Effect.context<never>());
       const trpc = initTRPC.create();
       const procedures: Record<string, AnyTRPCProcedure> = {};
       for (const method of trpcMethods(registrations, metadata)) {
-        const call = schemaCall(bus, ready, { source: "trpc", ...method });
+        const call = trpcCall(bus, ready, method);
         // The tRPC resolver is a host callback.
         const resolve = ({ input, signal }: { input: unknown; signal?: AbortSignal | undefined }) =>
           calls.run(call(input), signal);
@@ -34,13 +36,12 @@ export class TrpcAdapter implements RpcAdapter {
         procedures[method.name] =
           method.type === "query" ? procedure.query(resolve) : procedure.mutation(resolve);
       }
-      const listener = createHTTPHandler({
-        router: trpc.router(procedures),
-        ...(options.basePath !== undefined && { basePath: options.basePath }),
+      const router = trpc.router(procedures);
+      yield* http.prepare((req) => {
+        const path = new URL(req.url).pathname;
+        const endpoint = path.slice(0, path.lastIndexOf("/")) || "/";
+        return fetchRequestHandler({ req, router, endpoint });
       });
-      server.on("request", listener);
-      yield* Effect.addFinalizer(() => Effect.sync(() => void server.off("request", listener)));
-      yield* listenHttp(server, options.port);
       yield* Effect.addFinalizer(calls.abortAll);
       return Effect.never;
     });

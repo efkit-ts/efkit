@@ -1,0 +1,59 @@
+import { compileGraphqlSchema, graphqlFields, validateGraphqlSchema } from "@effex/graphql";
+import { MapperKind, mapSchema, pruneSchema } from "@graphql-tools/utils";
+import { isSchema, print, printSchema, validateSchema } from "graphql";
+import type { SchemaGenerator } from "../types/generator.js";
+import { rpcRegistrations } from "../services/rpc-registrations.js";
+
+export const graphqlSdlGenerator: SchemaGenerator = {
+  type: "graphql",
+  generate(graph, owner) {
+    return rpcRegistrations(graph, owner)
+      .filter(
+        ({ definition, registrations }) =>
+          definition.protocol === "graphql" &&
+          registrations.some(({ handlers }) => handlers.length > 0),
+      )
+      .map(({ definition, registrations }, index) => {
+        const schema = definition.settings?.["schema"];
+        if (schema === undefined) {
+          return {
+            kind: "text" as const,
+            path: index === 0 ? "schema.graphql" : `schema.${index + 1}.graphql`,
+            content: `${print(compileGraphqlSchema(registrations, graph.metadata))}\n`,
+          };
+        }
+        if (!isSchema(schema)) {
+          throw new TypeError("GraphQL adapter must declare its schema");
+        }
+        const fields = graphqlFields(registrations, graph.metadata);
+        const keys = new Set(fields.map((field) => `${field.kind}:${field.name}`));
+        const replaceResolvers = definition.settings?.["replaceResolvers"];
+        if (replaceResolvers !== undefined && typeof replaceResolvers !== "boolean") {
+          throw new TypeError("GraphQL replaceResolvers must be a boolean");
+        }
+        validateGraphqlSchema(schema, fields, {
+          allowUnbound: owner !== undefined,
+          replaceResolvers,
+        });
+        const filtered = pruneSchema(
+          mapSchema(schema, {
+            [MapperKind.QUERY_ROOT_FIELD]: (_field, name) =>
+              keys.has(`query:${name}`) ? undefined : null,
+            [MapperKind.MUTATION_ROOT_FIELD]: (_field, name) =>
+              keys.has(`mutation:${name}`) ? undefined : null,
+          }),
+        );
+        const errors = validateSchema(filtered);
+        if (errors.length) {
+          throw new TypeError(
+            `Cannot generate GraphQL schema for ${owner?.name ?? graph.root.name}: ${errors.map((error) => error.message).join("; ")}`,
+          );
+        }
+        return {
+          kind: "text" as const,
+          path: index === 0 ? "schema.graphql" : `schema.${index + 1}.graphql`,
+          content: `${printSchema(filtered)}\n`,
+        };
+      });
+  },
+};

@@ -1,40 +1,35 @@
 import type { Token } from "@effex/core/contracts";
-import type { LazyOptions } from "@effex/core/extension";
 import type { RpcAdapterDefinition } from "@effex/rpc";
+import type { HttpRouter } from "effect/http";
 import { createToken } from "@effex/core/extension";
-import { serverProvider } from "@effex/rpc";
-import { Server } from "node:http";
+import { UseHttp } from "@effex/http";
 import { TrpcAdapter } from "./trpc-adapter.js";
-import { trpcMethods } from "./trpc-methods.js";
-import { trpcOpenApi } from "./trpc-openapi.js";
-
-/** What the adapter needs at runtime, and so may come from injected dependencies. */
-export interface TrpcConnectionOptions {
-  readonly connection: Server | Token<Server>;
-  readonly port?: number;
-}
+import { trpcHttpHandlers } from "./trpc-http-handlers.js";
 
 /** `basePath` describes the served document, so it is given directly. */
-export type TrpcServerOptions<Deps extends readonly Token[] = readonly Token[]> = {
+export type TrpcServerOptions = {
   readonly basePath?: string;
-} & LazyOptions<TrpcConnectionOptions, Deps>;
+};
 
 /** A tRPC adapter. `token` names it for injection; one is generated when omitted. */
-export function trpcServer<const Deps extends readonly Token[] = []>(
-  options: TrpcServerOptions<Deps>,
+export function trpcServer(
+  options: TrpcServerOptions = {},
   token: Token<TrpcAdapter> = createToken<TrpcAdapter>("rpc/trpc"),
 ): RpcAdapterDefinition<TrpcAdapter> {
   const { basePath } = options;
+  if ("connection" in options || "port" in options || "useFactory" in options) {
+    throw new TypeError("tRPC uses the application's HTTP server, not a separate connection");
+  }
+  if (basePath !== undefined && (!basePath.startsWith("/") || /[?#\s]/.test(basePath))) {
+    throw new TypeError("tRPC basePath must be an absolute path without a query or fragment");
+  }
+  const prefix = basePath?.replace(/\/+$/, "") ?? "";
+  const path = `${prefix}/:procedure` as HttpRouter.PathInput;
   return {
     token,
-    provider: serverProvider(token, options, {
-      name: "trpcServer",
-      required: true,
-      accepts: (value): value is Server => value instanceof Server,
-      make: (adapter, server) =>
-        new TrpcAdapter(server!, { ...adapter, ...(basePath !== undefined && { basePath }) }),
-    }),
-    describe: (registrations, metadata) =>
-      trpcOpenApi(trpcMethods(registrations, metadata), basePath),
+    protocol: "trpc",
+    ...(basePath === undefined ? {} : { settings: { basePath } }),
+    provider: { token, useFactory: () => new TrpcAdapter() },
+    mount: () => UseHttp({ handlers: trpcHttpHandlers(token, path) }),
   };
 }

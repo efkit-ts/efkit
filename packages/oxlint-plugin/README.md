@@ -90,6 +90,11 @@ package restrictions and declaration placement come from configuration.
 Dependency and package-import selectors are matched once per source file. Applicable
 target patterns are compiled once and reused across that file's imports.
 
+When `imports.declaredDependencies` is enabled, `imports.bundledDependencies`
+may list exact names from the package's `devDependencies` that its build embeds
+into the distributed output. Verify the bundle separately; unlisted development
+dependencies and names absent from the manifest remain disallowed.
+
 ### JSON rules
 
 ```json

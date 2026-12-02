@@ -32,6 +32,8 @@ Generate AsyncAPI without connecting to a broker:
 pnpm --filter @effex/example-kafka schema
 ```
 
+The document is written to `schemas/all/asyncapi.json`.
+
 Tests verify driver identity and role isolation using mocked child operations.
 Run the live token/instance, dispatch, commit and cancellation proofs against
 your broker with `EFFEX_TEST_KAFKA_BROKER`:

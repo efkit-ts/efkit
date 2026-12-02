@@ -10,12 +10,14 @@ export interface MessagingCodec<T = unknown> {
   decode(value: Uint8Array | null): T;
 }
 
-export interface MessagingPublication<T = unknown> {
-  readonly destination: string;
-  readonly payload: T;
-  readonly key?: MessageBytes;
-  readonly headers?: MessageHeaders;
-}
+export type MessagingPublication<Channels extends object = Record<string, unknown>> = {
+  [D in keyof Channels & string]: {
+    readonly destination: D;
+    readonly payload: Channels[D];
+    readonly key?: MessageBytes;
+    readonly headers?: MessageHeaders;
+  };
+}[keyof Channels & string];
 
 /** The raw outbound step of a transport: a record already encoded by a codec. */
 export type MessagingPublish = (
@@ -23,6 +25,6 @@ export type MessagingPublish = (
 ) => Effect.Effect<void, unknown>;
 
 /** What an application holds to publish messages: no consumer, group or subscription is involved. */
-export interface MessagingClient<T = unknown> {
-  publish(message: MessagingPublication<T>): Effect.Effect<void, unknown>;
+export interface MessagingClient<Channels extends object = Record<string, unknown>> {
+  publish(message: MessagingPublication<Channels>): Effect.Effect<void, unknown>;
 }

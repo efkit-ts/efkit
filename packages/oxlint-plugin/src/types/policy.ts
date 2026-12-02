@@ -47,6 +47,8 @@ export type ArchitectureOptions = {
         readonly unresolved?: "allow" | "deny";
         readonly outsideRoot?: "allow" | "deny";
         readonly declaredDependencies?: boolean;
+        /** Exact development dependencies embedded into the built output. */
+        readonly bundledDependencies?: string[];
         readonly noSelfImport?: boolean;
       };
 };

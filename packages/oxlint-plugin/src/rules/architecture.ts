@@ -127,7 +127,11 @@ export default defineRule({
       if (
         imports.declaredDependencies &&
         !target.startsWith("node:") &&
-        (!name || !dependencies?.includes(name))
+        (!name ||
+          (!dependencies?.includes(name) &&
+            !(
+              imports.bundledDependencies?.includes(name) && info?.devDependencies?.includes(name)
+            )))
       ) {
         context.report({ node, messageId: "undeclared", data: { target: name ?? specifier } });
       }

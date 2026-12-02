@@ -1,24 +1,13 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import { createApplication } from "@effex/app";
-import { CliInvocation, Command, Doc, UseCli } from "@effex/cli";
+import { CliInvocation } from "@effex/cli";
 import { Module } from "@effex/core";
-import { getProtoFiles } from "@effex/rpc-grpc";
+import { UseSchemaCli } from "@effex/schema-cli";
 import { Effect } from "effect";
-import { writeFile } from "node:fs/promises";
 import { AppModule } from "./app.js";
 
-@Command({ command: "proto" })
-@Doc("Export the server's protobuf contract.")
-class ExportProtoHandler {
-  async handle() {
-    for (const proto of getProtoFiles(AppModule)) {
-      await writeFile(new URL(proto.name, import.meta.url), proto.content);
-    }
-  }
-}
-
 @Module()
-@UseCli({ handlers: [ExportProtoHandler] })
+@UseSchemaCli({ root: AppModule })
 class CliApp {}
 
 NodeRuntime.runMain(

@@ -34,11 +34,10 @@ export type RpcSchema = Readonly<Record<string, unknown>> & { readonly protocol:
 export interface RpcAdapterDefinition<
   A extends RpcAdapter = RpcAdapter,
 > extends AdapterDefinition<A> {
-  /** Describes what the registrations declare without opening a listener. */
-  readonly describe?: (
-    registrations: readonly RpcRegistration[],
-    metadata: MetadataReader,
-  ) => RpcSchema;
+  readonly protocol: string;
+  readonly settings?: Readonly<Record<string, unknown>>;
+  /** Registers a transport served by another capability on the declaring module. */
+  readonly mount?: () => (target: ModuleClass) => void;
 }
 
 export interface RpcModuleOptions extends Adapter<RpcAdapter>, ErrorHandlerOptions {

@@ -1,0 +1,8 @@
+{
+  "extends": "@effex/config/ts-config.app.json",
+  "compilerOptions": {
+    {{#if bun}}"types": ["bun-types"],{{/if}}
+    "plugins": [{ "name": "@effect/language-service", "ignoreEffectWarningsInTscExitCode": true }]
+  },
+  "include": ["src/**/*.ts", "tsdown.config.ts"]
+}

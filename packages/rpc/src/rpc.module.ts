@@ -1,32 +1,17 @@
 import type {
   ApplicationHookContext,
   ConfiguredModule,
-  ModuleClass,
   ModuleContext,
   ModuleFactoryArguments,
   ModuleFactoryInject,
   ModuleLifecycle,
-  ModuleOptions,
   Token,
 } from "@effex/core/contracts";
 import { Module } from "@effex/core";
-import {
-  ApplicationReadiness,
-  BackgroundWork,
-  metadata,
-  resolveAdapter,
-} from "@effex/core/extension";
-import { inspectModuleGraph } from "@effex/core/runtime";
+import { ApplicationReadiness, BackgroundWork, resolveAdapter } from "@effex/core/extension";
 import { EventBus, EventModule } from "@effex/events";
 import { Effect } from "effect";
-import type {
-  RpcAdapter,
-  RpcAdapterDefinition,
-  RpcModuleOptions,
-  RpcRegistration,
-  RpcSchema,
-} from "./types/rpc.js";
-import { rpcDeclarations } from "./metadata/declarations.js";
+import type { RpcAdapter, RpcModuleOptions, RpcRegistration } from "./types/rpc.js";
 
 interface Group {
   readonly adapter: Token<RpcAdapter>;
@@ -46,30 +31,6 @@ export class RpcModule implements ModuleLifecycle<RpcModuleOptions> {
       factory: factory as (...values: never[]) => RpcModuleOptions,
       ...(inject ? { inject } : {}),
     };
-  }
-
-  /** The documents the declarations describe (protobuf, OpenAPI), without opening a listener. */
-  static getSchemas<M extends ModuleClass>(
-    root: M,
-    ...configuration: ModuleOptions<M>
-  ): readonly RpcSchema[] {
-    const graph = inspectModuleGraph(root, metadata.fork(), configuration);
-    const definitions = new Map<Token<RpcAdapter>, RpcAdapterDefinition>();
-    const registrations = new Map<Token<RpcAdapter>, RpcRegistration[]>();
-    for (const owner of graph.modules) {
-      for (const { adapter, definition, handlers } of graph.metadata.get(rpcDeclarations, owner) ??
-        []) {
-        if (definition) {
-          definitions.set(adapter, definition);
-        }
-        registrations.set(adapter, [...(registrations.get(adapter) ?? []), { owner, handlers }]);
-      }
-    }
-    return [...definitions].flatMap(([adapter, definition]) =>
-      definition.describe
-        ? [definition.describe(registrations.get(adapter) ?? [], graph.metadata)]
-        : [],
-    );
   }
 
   /** Registrations that select the same adapter token are served by one adapter, on one listener. */

@@ -331,6 +331,53 @@ describe("lazy module options", () => {
     expect(calls).toBe(0);
   });
 
+  it("can defer injected options during inspection without deferring pure factories", () => {
+    const Input = createToken<string>("inspection-input-deferred");
+    let injectedCalls = 0;
+    let pureCalls = 0;
+    @Module()
+    class Target {
+      static configure(
+        factory: (value: string) => { value: string },
+        inject: readonly [typeof Input],
+      ) {
+        return { module: Target, factory, inject };
+      }
+    }
+    @Module()
+    class Pure {
+      static configure(factory: () => { value: string }) {
+        return { module: Pure, factory };
+      }
+    }
+    @Module()
+    @UseModule(
+      Target.configure(
+        (value) => {
+          injectedCalls++;
+          return { value };
+        },
+        [Input],
+      ),
+    )
+    @UseModule(
+      Pure.configure(() => {
+        pureCalls++;
+        return { value: "pure" };
+      }),
+    )
+    class Root {}
+    expect(() => inspectModuleGraph(Root, metadata.snapshot())).toThrow(/zero-dependency factory/);
+    const graph = inspectModuleGraph(Root, metadata.snapshot(), [], { deferInjected: true });
+    expect(graph.uses.find((use) => use.module === Target)).toMatchObject({
+      deferred: true,
+      options: undefined,
+    });
+    expect(graph.uses.find((use) => use.module === Pure)?.options).toEqual({ value: "pure" });
+    expect(injectedCalls).toBe(0);
+    expect(pureCalls).toBe(1);
+  });
+
   const thenable = new Proxy(
     {},
     {

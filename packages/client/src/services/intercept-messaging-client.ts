@@ -5,13 +5,13 @@ import type { MessagingClient, MessagingPublication } from "../types/messaging.j
  * Routes a messaging client's publications through `call`, the outbound lifecycle `UseClient`
  * provides: middleware sees and may rewrite the publication before it is encoded and sent.
  */
-export function interceptMessagingClient<T>(
-  client: MessagingClient<T>,
+export function interceptMessagingClient<Channels extends object = Record<string, unknown>>(
+  client: MessagingClient<Channels>,
   call: <E>(
-    publication: MessagingPublication<T>,
-    send: (publication: MessagingPublication<T>) => Effect.Effect<void, E>,
+    publication: MessagingPublication<Channels>,
+    send: (publication: MessagingPublication<Channels>) => Effect.Effect<void, E>,
   ) => Effect.Effect<void, E>,
-): MessagingClient<T> {
+): MessagingClient<Channels> {
   return {
     publish: (publication) => call(publication, (message) => client.publish(message)),
   };

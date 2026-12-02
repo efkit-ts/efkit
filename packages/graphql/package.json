@@ -1,0 +1,26 @@
+{
+  "name": "@effex/graphql",
+  "version": "0.0.0",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build:types": "tsrs -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@effex/core": "workspace:*",
+    "@effex/events": "workspace:*",
+    "@effex/rpc": "workspace:*",
+    "@effex/schema": "workspace:*",
+    "@graphql-tools/utils": "13.2.3",
+    "effect": "4.1.4",
+    "graphql": "16.15.0"
+  }
+}

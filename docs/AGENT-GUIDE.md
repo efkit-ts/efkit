@@ -47,7 +47,10 @@ Node 24.11+ (24.x) or 26+ is required. The `package.json` `packageManager` field
 ## Gotchas
 
 - The oxlint plugin enforces one value export per file and architecture boundaries. Import through declared public entrypoints.
-- Decorators are standard decorators lowered by tsrs. There is no legacy decorator path and no `reflect-metadata`.
+- Effex-built libraries use standard decorators lowered by tsrs and never require
+  `reflect-metadata`. An important third-party library may require it at its
+  own host, test or tooling boundary; document that exception. Reject
+  nonessential reflection-dependent libraries.
 - Effect is pinned to 4.1.4 across the workspace.
 - The typecheck allowlist in `tsconfig.json` names the unstable Effect exports
   the workspace intentionally uses. Review those APIs when updating Effect.

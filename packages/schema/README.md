@@ -1,5 +1,9 @@
 # @effex/schema
 
+`BasePayload` records one payload declaration per handler and rejects duplicates.
+`BaseResponse(model)` records a protocol-neutral response; HTTP can instead use
+`BaseResponse(status, model)` for status-specific responses.
+
 Native Effect models, decoding, JSON Schema extraction and handler documentation
 metadata. Requires Effect 4.1.4. This package does not create an application,
 register models as services or generate an OpenAPI document.
@@ -110,6 +114,5 @@ const routes = HttpModule.getRoutes(graph);
 HTTP request bindings are owned by [`@effex/http`](../http/README.md), not by the
 schema package. The models and their annotations remain transport-independent.
 
-`getAsyncAPI` inspects messaging declarations without acquiring providers.
-Configuration factories used during inspection must be dependency-free; capture
-explicit values in a zero-dependency factory if needed.
+[`@effex/schema-cli`](../schema-cli/README.md) generates schemas from declarations
+without acquiring providers or opening listeners.

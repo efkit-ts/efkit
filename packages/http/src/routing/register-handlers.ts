@@ -1,5 +1,6 @@
 import type { Class, LifecycleStore } from "@effex/core/contracts";
 import type { EventBus } from "@effex/events";
+import type { Scope } from "effect";
 import type { HttpServerResponse } from "effect/http";
 import { Context, Effect } from "effect";
 import { HttpRouter, HttpServerRequest } from "effect/http";
@@ -10,6 +11,7 @@ import type { RegisteredHttpRoute } from "../types/http.js";
 import type { HttpNativeRoute } from "./native-routes.js";
 import type { RequestErrors } from "./request-errors.js";
 import { httpPayloadPlan } from "../payload/payload-binding.js";
+import { RequestScope } from "../services/request-scope.js";
 import { nativeRoutes } from "./native-routes.js";
 import { requireResponse } from "./require-response.js";
 
@@ -54,8 +56,15 @@ function prepareRoute(
       result: undefined,
       ...(payload === undefined ? {} : { [httpPayloadPlan]: payload }),
     }) as HttpEventContext;
-  const run = (request: Request): Effect.Effect<HttpServerResponse.HttpServerResponse, unknown> =>
-    Effect.flatMap(dispatch(createContext(request)), requireResponse);
+  const run = (
+    request: Request,
+  ): Effect.Effect<HttpServerResponse.HttpServerResponse, unknown, Scope.Scope> =>
+    Effect.flatMap(Effect.scope, (scope) =>
+      Effect.flatMap(
+        Effect.provideService(dispatch(createContext(request)), RequestScope, scope),
+        requireResponse,
+      ),
+    );
   const routerRoute = HttpRouter.route(route.method, route.path, (request) => {
     errors?.match(request, route.owner);
     return run(request);

@@ -4,6 +4,8 @@ export { Doc } from "./decorators/doc.js";
 export { CliMiddlewareId } from "./middleware/ids.js";
 export { CliPayloadMiddleware } from "./middleware/payload.js";
 export { commandFlags } from "./commands/flags.js";
+export { Optional } from "./commands/optional.js";
+export { Switch } from "./commands/switch.js";
 export { declarations } from "./metadata/declarations.js";
 export { UseCli } from "./decorators/use-cli.js";
 export { CommandLifecycle } from "./events/command-lifecycle.js";
@@ -16,5 +18,7 @@ export type {
   CommandFields,
   CommandModel,
   CommandPayload,
+  OptionalField,
+  SwitchField,
   UseCliOptions,
 } from "./types/command.js";

@@ -49,5 +49,6 @@ export function UseRpc(options: UseRpcOptions) {
       EventModule.configure(() => events),
       { shared: true },
     ),
+    ...(definition?.mount ? [definition.mount()] : []),
   );
 }

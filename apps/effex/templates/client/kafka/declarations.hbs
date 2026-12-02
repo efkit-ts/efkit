@@ -1,0 +1,3 @@
+const {{camelCase name}}Kafka = createToken<Kafka>("{{kebabCase name}}-kafka");
+const {{camelCase name}}Messages = createToken<MessagingClient>("{{kebabCase name}}-messages");
+const {{camelCase name}}Adapter = kafka({ connection: {{camelCase name}}Kafka, groupId: "{{kebabCase name}}", topics: ["{{kebabCase name}}"] });
