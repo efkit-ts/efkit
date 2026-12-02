@@ -18,7 +18,7 @@
     "@effex/core": "workspace:*",
     "@effex/logger": "workspace:*",
     "consola": "3.4.2",
-    "effect": "4.1.4"
+    "effect": "4.2.0"
   },
   "devDependencies": {
     "@effex/app": "workspace:*"

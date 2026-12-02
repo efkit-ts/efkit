@@ -34,7 +34,7 @@
     "@nestjs/websockets": "12.5.1",
     "@types/express": "5.0.6",
     "@types/ws": "8.18.2",
-    "effect": "4.1.4",
+    "effect": "4.2.0",
     "express": "5.3.0",
     "nestjs-cls": "7.0.2",
     "reflect-metadata": "0.2.2",

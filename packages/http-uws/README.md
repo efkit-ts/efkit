@@ -1,6 +1,6 @@
 # @effex/http-uws
 
-Experimental HTTP transport for Effect 4.1.4 on uWebSockets.js. This package
+Experimental HTTP transport for Effect 4.2.0 on uWebSockets.js. This package
 provides Effect's existing `HttpServer` service. It is a pure Effect integration:
 no Effex modules, decorators, process runner or
 dependency on Effex core or app.

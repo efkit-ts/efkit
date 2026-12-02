@@ -26,12 +26,12 @@
     "@effex/rpc-trpc": "workspace:*",
     "@effex/schema": "workspace:*",
     "@graphql-tools/utils": "13.2.3",
-    "effect": "4.1.4",
+    "effect": "4.2.0",
     "graphql": "16.15.0",
     "yaml": "2.9.1"
   },
   "devDependencies": {
-    "@effect/platform-node": "4.1.4",
+    "@effect/platform-node": "4.2.0",
     "@effex/app": "workspace:*",
     "@effex/client": "workspace:*",
     "@effex/client-fetch": "workspace:*",

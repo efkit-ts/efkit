@@ -1,7 +1,7 @@
 # @effex/http
 
 Transport-independent HTTP routes backed by `@effex/events`. Requires Effect
-4.1.4. The host supplies Effect's `HttpServer`; this package neither selects a
+4.2.0. The host supplies Effect's `HttpServer`; this package neither selects a
 transport nor opens a listener by itself.
 
 On startup, the server address is logged at info level without a scheme, since

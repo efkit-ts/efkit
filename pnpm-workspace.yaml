@@ -1,3 +1,8 @@
 packages:
   - packages/*
   - apps/*
+minimumReleaseAgeExclude:
+  - '@effect/platform-node-shared@4.2.0'
+  - '@effect/platform-node@4.2.0'
+  - '@effect/vitest@4.2.0'
+  - effect@4.2.0

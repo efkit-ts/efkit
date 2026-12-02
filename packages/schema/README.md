@@ -5,7 +5,7 @@
 `BaseResponse(status, model)` for status-specific responses.
 
 Native Effect models, decoding, JSON Schema extraction and handler documentation
-metadata. Requires Effect 4.1.4. This package does not create an application,
+metadata. Requires Effect 4.2.0. This package does not create an application,
 register models as services or generate an OpenAPI document.
 
 ## Models

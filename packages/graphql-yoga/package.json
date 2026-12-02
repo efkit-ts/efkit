@@ -20,12 +20,12 @@
     "@effex/graphql": "workspace:*",
     "@effex/http": "workspace:*",
     "@effex/rpc": "workspace:*",
-    "effect": "4.1.4",
+    "effect": "4.2.0",
     "graphql": "16.15.0",
     "graphql-yoga": "6.1.1"
   },
   "devDependencies": {
-    "@effect/platform-node": "4.1.4",
+    "@effect/platform-node": "4.2.0",
     "@effex/app": "workspace:*",
     "@effex/graphql-apollo": "workspace:*",
     "@effex/http-uws": "workspace:*",

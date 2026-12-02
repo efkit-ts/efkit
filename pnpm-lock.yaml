@@ -189,8 +189,8 @@ importers:
         specifier: 0.69.0
         version: 0.69.0
       '@effect/vitest':
-        specifier: 4.1.4
-        version: 4.1.4(effect@4.1.4)(vitest@5.1.0(@types/node@24.10.1)(vite@8.3.8(@types/node@24.10.1)(yaml@2.9.1)))
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(vitest@5.1.0(@types/node@24.10.1)(vite@8.3.8(@types/node@24.10.1)(yaml@2.9.1)))
       '@effex/config':
         specifier: workspace:*
         version: link:packages/config
@@ -204,8 +204,8 @@ importers:
         specifier: ^1.4.5
         version: 1.4.5
       effect:
-        specifier: 4.1.4
-        version: 4.1.4
+        specifier: 4.2.0
+        version: 4.2.0
       oxfmt:
         specifier: 0.78.0
         version: 0.78.0
@@ -303,8 +303,8 @@ importers:
         specifier: 8.18.2
         version: 8.18.2
       effect:
-        specifier: 4.1.4
-        version: 4.1.4
+        specifier: 4.2.0
+        version: 4.2.0
       express:
         specifier: 5.3.0
         version: 5.3.0(supports-color@7.2.0)
@@ -333,8 +333,8 @@ importers:
         specifier: 3.6.6
         version: 3.6.6
       '@effect/platform-node':
-        specifier: 4.1.4
-        version: 4.1.4(effect@4.1.4)(redis@6.3.1)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
       '@graphql-codegen/core':
         specifier: 7.0.0
         version: 7.0.0(graphql@16.15.0)
@@ -348,8 +348,8 @@ importers:
         specifier: 9.0.0
         version: 9.0.0
       effect:
-        specifier: 4.1.4
-        version: 4.1.4
+        specifier: 4.2.0
+        version: 4.2.0
       graphql:
         specifier: 16.15.0
         version: 16.15.0
@@ -472,8 +472,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/utils
       effect:
-        specifier: 4.1.4
-        version: 4.1.4
+        specifier: 4.2.0
+        version: 4.2.0
       pino:
         specifier: 10.3.1
         version: 10.3.1
@@ -491,8 +491,8 @@ importers:
   apps/example-grpc:
     dependencies:
       '@effect/platform-node':
-        specifier: 4.1.4
-        version: 4.1.4(effect@4.1.4)(redis@6.3.1)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
       '@effex/app':
         specifier: workspace:*
         version: link:../../packages/app
@@ -518,8 +518,8 @@ importers:
         specifier: 1.14.7
         version: 1.14.7
       effect:
-        specifier: 4.1.4
-        version: 4.1.4
+        specifier: 4.2.0
+        version: 4.2.0
     devDependencies:
       '@effex/compiler':
         specifier: workspace:*
@@ -531,8 +531,8 @@ importers:
   apps/example-kafka:
     dependencies:
       '@effect/platform-node':
-        specifier: 4.1.4
-        version: 4.1.4(effect@4.1.4)(redis@6.3.1)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
       '@effex/app':
         specifier: workspace:*
         version: link:../../packages/app
@@ -561,8 +561,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/schema-cli
       effect:
-        specifier: 4.1.4
-        version: 4.1.4
+        specifier: 4.2.0
+        version: 4.2.0
       kafkajs:
         specifier: 2.2.4
         version: 2.2.4
@@ -577,8 +577,8 @@ importers:
   apps/example-protocols:
     dependencies:
       '@effect/platform-node':
-        specifier: 4.1.4
-        version: 4.1.4(effect@4.1.4)(redis@6.3.1)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
       '@effex/app':
         specifier: workspace:*
         version: link:../../packages/app
@@ -607,8 +607,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/schema-cli
       effect:
-        specifier: 4.1.4
-        version: 4.1.4
+        specifier: 4.2.0
+        version: 4.2.0
       socket.io:
         specifier: 4.8.1
         version: 4.8.1(supports-color@7.2.0)
@@ -623,8 +623,8 @@ importers:
   apps/example-uws:
     dependencies:
       '@effect/platform-node':
-        specifier: 4.1.4
-        version: 4.1.4(effect@4.1.4)(redis@6.3.1)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
       '@effex/app':
         specifier: workspace:*
         version: link:../../packages/app
@@ -656,8 +656,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/schema-cli
       effect:
-        specifier: 4.1.4
-        version: 4.1.4
+        specifier: 4.2.0
+        version: 4.2.0
     devDependencies:
       '@effex/compiler':
         specifier: workspace:*
@@ -672,8 +672,8 @@ importers:
         specifier: workspace:*
         version: link:../core
       effect:
-        specifier: 4.1.4
-        version: 4.1.4
+        specifier: 4.2.0
+        version: 4.2.0
 
   packages/cli:
     dependencies:
@@ -684,12 +684,12 @@ importers:
         specifier: workspace:*
         version: link:../events
       effect:
-        specifier: 4.1.4
-        version: 4.1.4
+        specifier: 4.2.0
+        version: 4.2.0
     devDependencies:
       '@effect/platform-node':
-        specifier: 4.1.4
-        version: 4.1.4(effect@4.1.4)(redis@6.3.1)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
       '@effex/app':
         specifier: workspace:*
         version: link:../app
@@ -703,8 +703,8 @@ importers:
         specifier: workspace:*
         version: link:../events
       effect:
-        specifier: 4.1.4
-        version: 4.1.4
+        specifier: 4.2.0
+        version: 4.2.0
     devDependencies:
       '@effex/app':
         specifier: workspace:*
@@ -722,8 +722,8 @@ importers:
         specifier: workspace:*
         version: link:../events
       effect:
-        specifier: 4.1.4
-        version: 4.1.4
+        specifier: 4.2.0
+        version: 4.2.0
     devDependencies:
       '@effex/app':
         specifier: workspace:*
@@ -741,8 +741,8 @@ importers:
         specifier: 1.14.7
         version: 1.14.7
       effect:
-        specifier: 4.1.4
-        version: 4.1.4
+        specifier: 4.2.0
+        version: 4.2.0
     devDependencies:
       '@effex/app':
         specifier: workspace:*
@@ -766,8 +766,8 @@ importers:
         specifier: workspace:*
         version: link:../core
       effect:
-        specifier: 4.1.4
-        version: 4.1.4
+        specifier: 4.2.0
+        version: 4.2.0
       kafkajs:
         specifier: 2.2.4
         version: 2.2.4
@@ -809,8 +809,8 @@ importers:
         specifier: workspace:*
         version: link:../utils
       effect:
-        specifier: 4.1.4
-        version: 4.1.4
+        specifier: 4.2.0
+        version: 4.2.0
 
   packages/events:
     dependencies:
@@ -818,8 +818,8 @@ importers:
         specifier: workspace:*
         version: link:../core
       effect:
-        specifier: 4.1.4
-        version: 4.1.4
+        specifier: 4.2.0
+        version: 4.2.0
     devDependencies:
       '@effex/app':
         specifier: workspace:*
@@ -843,8 +843,8 @@ importers:
         specifier: 13.2.3
         version: 13.2.3(graphql@16.15.0)
       effect:
-        specifier: 4.1.4
-        version: 4.1.4
+        specifier: 4.2.0
+        version: 4.2.0
       graphql:
         specifier: 16.15.0
         version: 16.15.0
@@ -870,8 +870,8 @@ importers:
         specifier: workspace:*
         version: link:../rpc
       effect:
-        specifier: 4.1.4
-        version: 4.1.4
+        specifier: 4.2.0
+        version: 4.2.0
       graphql:
         specifier: 16.15.0
         version: 16.15.0
@@ -901,8 +901,8 @@ importers:
         specifier: workspace:*
         version: link:../rpc
       effect:
-        specifier: 4.1.4
-        version: 4.1.4
+        specifier: 4.2.0
+        version: 4.2.0
       graphql:
         specifier: 16.15.0
         version: 16.15.0
@@ -911,8 +911,8 @@ importers:
         version: 6.1.1(graphql@16.15.0)(pino@10.3.1)
     devDependencies:
       '@effect/platform-node':
-        specifier: 4.1.4
-        version: 4.1.4(effect@4.1.4)(redis@6.3.1)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
       '@effex/app':
         specifier: workspace:*
         version: link:../app
@@ -950,8 +950,8 @@ importers:
         specifier: workspace:*
         version: link:../http
       effect:
-        specifier: 4.1.4
-        version: 4.1.4
+        specifier: 4.2.0
+        version: 4.2.0
     devDependencies:
       '@effex/app':
         specifier: workspace:*
@@ -969,15 +969,15 @@ importers:
         specifier: workspace:*
         version: link:../events
       effect:
-        specifier: 4.1.4
-        version: 4.1.4
+        specifier: 4.2.0
+        version: 4.2.0
       file-type:
         specifier: 22.3.0
         version: 22.3.0(supports-color@7.2.0)
     devDependencies:
       '@effect/platform-node':
-        specifier: 4.1.4
-        version: 4.1.4(effect@4.1.4)(redis@6.3.1)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
       '@effex/app':
         specifier: workspace:*
         version: link:../app
@@ -985,8 +985,8 @@ importers:
   packages/http-uws:
     dependencies:
       effect:
-        specifier: 4.1.4
-        version: 4.1.4
+        specifier: 4.2.0
+        version: 4.2.0
       uWebSockets.js:
         specifier: github:uNetworking/uWebSockets.js#v20.70.0
         version: https://codeload.github.com/uNetworking/uWebSockets.js/tar.gz/b1092c70692ddbcc87464a77da44848614f6342a
@@ -1001,8 +1001,8 @@ importers:
         specifier: workspace:*
         version: link:../core
       effect:
-        specifier: 4.1.4
-        version: 4.1.4
+        specifier: 4.2.0
+        version: 4.2.0
     devDependencies:
       '@effex/app':
         specifier: workspace:*
@@ -1020,8 +1020,8 @@ importers:
         specifier: 3.4.2
         version: 3.4.2
       effect:
-        specifier: 4.1.4
-        version: 4.1.4
+        specifier: 4.2.0
+        version: 4.2.0
     devDependencies:
       '@effex/app':
         specifier: workspace:*
@@ -1036,8 +1036,8 @@ importers:
         specifier: workspace:*
         version: link:../logger
       effect:
-        specifier: 4.1.4
-        version: 4.1.4
+        specifier: 4.2.0
+        version: 4.2.0
       pino:
         specifier: 10.3.1
         version: 10.3.1
@@ -1058,8 +1058,8 @@ importers:
         specifier: workspace:*
         version: link:../events
       effect:
-        specifier: 4.1.4
-        version: 4.1.4
+        specifier: 4.2.0
+        version: 4.2.0
     devDependencies:
       '@effex/app':
         specifier: workspace:*
@@ -1086,8 +1086,8 @@ importers:
         specifier: workspace:*
         version: link:../messaging
       effect:
-        specifier: 4.1.4
-        version: 4.1.4
+        specifier: 4.2.0
+        version: 4.2.0
       kafkajs:
         specifier: 2.2.4
         version: 2.2.4
@@ -1114,8 +1114,8 @@ importers:
         specifier: workspace:*
         version: link:../messaging
       effect:
-        specifier: 4.1.4
-        version: 4.1.4
+        specifier: 4.2.0
+        version: 4.2.0
       socket.io:
         specifier: 4.8.1
         version: 4.8.1(supports-color@7.2.0)
@@ -1148,12 +1148,12 @@ importers:
         specifier: workspace:*
         version: link:../messaging
       effect:
-        specifier: 4.1.4
-        version: 4.1.4
+        specifier: 4.2.0
+        version: 4.2.0
     devDependencies:
       '@effect/platform-node':
-        specifier: 4.1.4
-        version: 4.1.4(effect@4.1.4)(redis@6.3.1)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
       '@effex/app':
         specifier: workspace:*
         version: link:../app
@@ -1180,8 +1180,8 @@ importers:
         specifier: workspace:*
         version: link:../core
       effect:
-        specifier: 4.1.4
-        version: 4.1.4
+        specifier: 4.2.0
+        version: 4.2.0
     devDependencies:
       '@effex/app':
         specifier: workspace:*
@@ -1196,8 +1196,8 @@ importers:
         specifier: workspace:*
         version: link:../events
       effect:
-        specifier: 4.1.4
-        version: 4.1.4
+        specifier: 4.2.0
+        version: 4.2.0
     devDependencies:
       '@effex/app':
         specifier: workspace:*
@@ -1221,8 +1221,8 @@ importers:
         specifier: 1.14.7
         version: 1.14.7
       effect:
-        specifier: 4.1.4
-        version: 4.1.4
+        specifier: 4.2.0
+        version: 4.2.0
       protobufjs:
         specifier: 8.8.1
         version: 8.8.1
@@ -1255,12 +1255,12 @@ importers:
         specifier: 11.7.2
         version: 11.7.2(typescript@7.1.0-beta)
       effect:
-        specifier: 4.1.4
-        version: 4.1.4
+        specifier: 4.2.0
+        version: 4.2.0
     devDependencies:
       '@effect/platform-node':
-        specifier: 4.1.4
-        version: 4.1.4(effect@4.1.4)(redis@6.3.1)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
       '@effex/app':
         specifier: workspace:*
         version: link:../app
@@ -1295,8 +1295,8 @@ importers:
         specifier: workspace:*
         version: link:../rpc-grpc
       effect:
-        specifier: 4.1.4
-        version: 4.1.4
+        specifier: 4.2.0
+        version: 4.2.0
       openapi-types:
         specifier: 12.1.3
         version: 12.1.3
@@ -1337,8 +1337,8 @@ importers:
         specifier: 13.2.3
         version: 13.2.3(graphql@16.15.0)
       effect:
-        specifier: 4.1.4
-        version: 4.1.4
+        specifier: 4.2.0
+        version: 4.2.0
       graphql:
         specifier: 16.15.0
         version: 16.15.0
@@ -1347,8 +1347,8 @@ importers:
         version: 2.9.1
     devDependencies:
       '@effect/platform-node':
-        specifier: 4.1.4
-        version: 4.1.4(effect@4.1.4)(redis@6.3.1)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
       '@effex/app':
         specifier: workspace:*
         version: link:../app
@@ -1547,17 +1547,17 @@ packages:
     resolution: {integrity: sha512-IchNf6dN4tHoMFIn/7OE8LWZ19Y6q/67Bmf6vnGREv8RSbBVb9LPJxEcnwrcwX6ixSvaiGoomAUvu4YSxXrVgw==}
     engines: {node: '>=12'}
 
-  '@effect/platform-node-shared@4.1.4':
-    resolution: {integrity: sha512-DWdfphHGOFJNj/mYadgpT3jIm8aRXDcPrQiGXFBH4p2H4XmA7iYMrPsI8NxVgZ7kNX0q1+FGJZJama0tINHRAg==}
+  '@effect/platform-node-shared@4.2.0':
+    resolution: {integrity: sha512-jDUwIMXXv+K0cGVg/3P/rFeDNbmPZw1gMwLBXIl8YWo4tExNtE2BI6fSpiFG2ivF8vQ80ee9IZZ0D2YMoTXIEg==}
     engines: {node: '>=22.19.0'}
     peerDependencies:
-      effect: ^4.1.4
+      effect: ^4.2.0
 
-  '@effect/platform-node@4.1.4':
-    resolution: {integrity: sha512-h7QExTPq/RfYtHP/8tMlgfBvqYsuJKhxfkU6w0+NaF/ihqQ8Y3GH9t28ltupQjoqMM7P6W5gy8rOji7F0qVrmg==}
+  '@effect/platform-node@4.2.0':
+    resolution: {integrity: sha512-WkG7WrPHMqwt4qEZJ7areQD3jrCqErPsfcwpi/qqgC2aw5ylkIf5iabNxKxzVyyqkkrM6Dmp5BKwZZ+9SXQKHw==}
     engines: {node: '>=22.19.0'}
     peerDependencies:
-      effect: ^4.1.4
+      effect: ^4.2.0
       redis: '>=5.1.0 <7.0.0'
 
   '@effect/tsgo-darwin-arm64@0.69.0':
@@ -1599,10 +1599,10 @@ packages:
     resolution: {integrity: sha512-ypgO19woAyrfAG0LzU2QwQnprMpV2G30nEo9ffd4Bc0ow0vXupcx0mcSLG1EfvmRGl0jhiQ3yAbsCuJhqwnRhg==}
     hasBin: true
 
-  '@effect/vitest@4.1.4':
-    resolution: {integrity: sha512-AKpZ6zKihCRhY7hDbiQ2yp/krw+afIkxDRjFMwwzMiyhd0iYk0WaHa9J6GGC7TUF/C7HP2dZyMVq5xC0Qm/2/g==}
+  '@effect/vitest@4.2.0':
+    resolution: {integrity: sha512-Aifs7PrGY+6tSYrUjHsnWsdA/DY3RmPiwom0kIbF4U7pf3KwVPe5OllrBhUTQabdFiS4+trc76rPbPEwQBWIfA==}
     peerDependencies:
-      effect: ^4.1.4
+      effect: ^4.2.0
       vitest: '>=5.0.0 <6.0.0'
 
   '@emnapi/core@2.0.0-beta.2':
@@ -3408,8 +3408,8 @@ packages:
   ee-first@1.1.1:
     resolution: {integrity: sha512-WMwm9LhRUo+WUaRN+vRuETqG89IgZphVSNkdFgeb6sS/E4OrDIN7t48CAewSHXc6C8lefD8KKfr5vY61brQlow==}
 
-  effect@4.1.4:
-    resolution: {integrity: sha512-Tgrv/9FN+TZYyOn8XSli+fVqAfwDrDAkiX5Uu9vztINb675VTQdhD0gWI5Kzvhlh9QqzjZvw72iugqw5pwoghQ==}
+  effect@4.2.0:
+    resolution: {integrity: sha512-F5lnrhVrAME4UWzeguo4Wi7PEKzWB9hLWa23FU1ZN5j3mY0EgJkLw0Oi+7Xu06IS+ek6Lyhop1lT3mN0+f6yvQ==}
 
   emoji-regex@8.0.0:
     resolution: {integrity: sha512-MSjYzcWNOA0ewAHpz0MxpYFvwg6yjy1NG3xteoqz644VCo/RPgnr1/GGt+ic3iJTzQ8Eu3TdM14SawnVUmGE6A==}
@@ -4962,8 +4962,8 @@ packages:
   undici-types@7.16.0:
     resolution: {integrity: sha512-Zz+aZWSj8LE6zoxD+xrjh4VfkIG8Ya6LvYkZqtUQGJPZjYl53ypCaUwWqo7eI0x66KBGeRo+mlBEkMSeSZ38Nw==}
 
-  undici@8.12.4:
-    resolution: {integrity: sha512-8Mx+uNKKER2bA4AdtedkqRbwUCIJFr2nJckXRe5yrDqzePqwLP7VNcctN8/XdmDSbF7mS+jJKIszlL+vbam1VA==}
+  undici@8.14.0:
+    resolution: {integrity: sha512-MqM6wqORYo0jb1WFUwFKZTFWFz6VeBMPj9op5Hq+RvlrQjISQCyLEfx5+/iqOLWC/LL1HliJ5t0NP1BgYpXeVQ==}
     engines: {node: '>=22.19.0'}
 
   unpipe@1.0.0:
@@ -5186,6 +5186,18 @@ packages:
 
   ws@8.23.0:
     resolution: {integrity: sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ==}
+    engines: {node: '>=10.0.0'}
+    peerDependencies:
+      bufferutil: ^4.0.1
+      utf-8-validate: '>=5.0.2'
+    peerDependenciesMeta:
+      bufferutil:
+        optional: true
+      utf-8-validate:
+        optional: true
+
+  ws@8.23.1:
+    resolution: {integrity: sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -5523,21 +5535,21 @@ snapshots:
     dependencies:
       '@jridgewell/trace-mapping': 0.3.9
 
-  '@effect/platform-node-shared@4.1.4(effect@4.1.4)':
+  '@effect/platform-node-shared@4.2.0(effect@4.2.0)':
     dependencies:
       '@types/ws': 8.18.2
-      effect: 4.1.4
-      ws: 8.23.0
+      effect: 4.2.0
+      ws: 8.23.1
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
 
-  '@effect/platform-node@4.1.4(effect@4.1.4)(redis@6.3.1)':
+  '@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1)':
     dependencies:
-      '@effect/platform-node-shared': 4.1.4(effect@4.1.4)
-      effect: 4.1.4
+      '@effect/platform-node-shared': 4.2.0(effect@4.2.0)
+      effect: 4.2.0
       redis: 6.3.1
-      undici: 8.12.4
+      undici: 8.14.0
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
@@ -5573,9 +5585,9 @@ snapshots:
       '@effect/tsgo-win32-arm64': 0.69.0
       '@effect/tsgo-win32-x64': 0.69.0
 
-  '@effect/vitest@4.1.4(effect@4.1.4)(vitest@5.1.0(@types/node@24.10.1)(vite@8.3.8(@types/node@24.10.1)(yaml@2.9.1)))':
+  '@effect/vitest@4.2.0(effect@4.2.0)(vitest@5.1.0(@types/node@24.10.1)(vite@8.3.8(@types/node@24.10.1)(yaml@2.9.1)))':
     dependencies:
-      effect: 4.1.4
+      effect: 4.2.0
       vitest: 5.1.0(@types/node@24.10.1)(vite@8.3.8(@types/node@24.10.1)(yaml@2.9.1))
 
   '@emnapi/core@2.0.0-beta.2':
@@ -7138,7 +7150,7 @@ snapshots:
 
   ee-first@1.1.1: {}
 
-  effect@4.1.4: {}
+  effect@4.2.0: {}
 
   emoji-regex@8.0.0: {}
 
@@ -8964,7 +8976,7 @@ snapshots:
 
   undici-types@7.16.0: {}
 
-  undici@8.12.4: {}
+  undici@8.14.0: {}
 
   unpipe@1.0.0: {}
 
@@ -9118,6 +9130,8 @@ snapshots:
   ws@8.22.1: {}
 
   ws@8.23.0: {}
+
+  ws@8.23.1: {}
 
   xml-naming@0.3.1: {}
 

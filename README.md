@@ -86,7 +86,7 @@ constructs a real Effect service Layer with validated configuration. The
 [entrypoint](./apps/example-cli/src/main.ts) composes and runs the scoped application.
 
 Tools: Effect tsgo, tsrs, Rolldown, type-aware Oxlint, Oxfmt and Vitest.
-Effect is pinned to 4.1.4.
+Effect is pinned to 4.2.0.
 Effex libraries use standard decorators lowered by tsrs and do not require
 `reflect-metadata`. A host using an important third-party library may need to
 initialize that library's own reflection dependency separately.
@@ -131,7 +131,7 @@ the TypeScript server or reload the window if an old server is still running.
 
 The official [Effect skill](./.agents/skills/effect-ts/SKILL.md) is installed
 repository-locally, with its source recorded in [skills-lock.json](./skills-lock.json).
-Root `effect` is installed at the same 4.1.4 pin as the runtime packages so agents
+Root `effect` is installed at the same 4.2.0 pin as the runtime packages so agents
 can read `node_modules/effect/AGENTS.md` and the matching source. Follow the
 [repository guidance](./AGENTS.md#learning-more-about-effect) before writing
 Effect code. To restore the local skill from its lockfile:

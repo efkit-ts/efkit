@@ -12,7 +12,7 @@ miss. `@UseCache` registers policy tokens and selects an adapter through
 ordinary owner-scoped DI. Applications can create custom decorators by
 delegating to `Cacheable`.
 
-Use Effect 4.1.4 `PersistedCache` as the selected cache mechanism, with
+Use Effect 4.2.0 `PersistedCache` as the selected cache mechanism, with
 in-memory and Redis-backed `Persistence` adapters. The core cache package owns
 neither an HTTP server nor process policy. No changes to event dispatch or
 HTTP response caching are in scope.
@@ -89,9 +89,10 @@ const CacheUser = () => Cacheable(UserById);
 
 Decisions:
 
-- `@effex/cache` exports `UseCache`, `Cacheable`, `cache`, `memory`, and
-  type-only contracts including `CachePolicy`. `@effex/cache-redis` exports
-  `redis`. The exact internal file layout follows `packages/AGENTS.md`.
+- `@effex/cache` exports `UseCache`, `Cacheable`, `cache`, `memory`,
+  `CacheError`, and type-only contracts including `CachePolicy` and
+  `CacheAdapter`. `@effex/cache-redis` exports `redis`. The exact internal file
+  layout follows `packages/AGENTS.md`.
 - `UseCache` requires a static `adapter` token or `AdapterDefinition`, and a
   static `policies` array of `{ token, kind, namespace, inject?, useFactory }`.
   The optional top-level `{ inject, useFactory }` computes runtime defaults.
@@ -99,7 +100,9 @@ Decisions:
   planning; a factory cannot invent registrations after planning. Both
   `useFactory` callbacks return configuration, not the policy handle.
   They may return a Promise, not an Effect to be interpreted as configuration.
-  Acquire Effectful resources with a scoped `useEffect` provider.
+  The scoped provider awaits asynchronous configuration before acquisition;
+  thrown errors and rejections become `CacheError` with operation `config`
+  and their original cause. Acquire Effectful resources with `useEffect`.
 - A policy factory returns a positive integer `ttl` in milliseconds, a
   deterministic synchronous `key(...args): readonly string[]` and an Effect
   success schema. Require at least one key component. The schema must
@@ -108,7 +111,11 @@ Decisions:
   Defaults are 1,000 local entries and zero local TTL for both adapters.
   Zero local TTL means no retained L1 result; capacities are positive safe
   integers and nonzero TTLs are integer milliseconds. A policy TTL is at least
-  one millisecond, including for Redis.
+  one millisecond, including for Redis. `memory({ capacity })` bounds the
+  backing entries across all namespaces, not L1: each policy has a separate
+  L1 capacity. Total retained entries are bounded by backing capacity plus
+  the sum of L1 capacities across live handles, not by backing capacity alone.
+  These limits count entries, not bytes.
 - `kind` is `"promise"` or `"effect"` on the static registration and is part
   of the typed token. The resolved handle also carries `kind` at runtime:
   the decorator can read it synchronously from its bound policy before
@@ -117,15 +124,24 @@ Decisions:
   types to the token's arguments, result and kind. Reject sync methods and
   incompatible decorated signatures at type-check. On a miss, validate that
   the runtime result matches `kind` and surface a `TypeError` if not.
-- `CachePolicy<Args, A, Kind>` is the injected, application-scoped policy
+- `CachePolicy<Args, A, Kind, E = never, R = never>` is the injected,
+  application-scoped policy
   handle, not a second registry. It exposes Effect-returning
   `invalidate(...args): Effect<void, CacheError>` for explicit eviction.
+  For Effect methods, `E` and `R` are the original domain error and service
+  types; the method's declared error channel must also include `CacheError`.
+  Promise methods do not need an Effect error or environment parameter.
   Factory-inject a symbol token where constructor analysis cannot infer it.
-  For non-DI or custom decorators, `cache({ adapter, policy, load })` creates
-  an explicitly owned reusable handle with `get(...args)` and
-  `invalidate(...args)` as Effects. It must not create a cache on every call.
-  It accepts the resolved adapter and explicit policy; it does not resolve a
-  token or create a separate runtime.
+  For non-DI or custom decorators, `cache({ adapter, policy, load })` accepts
+  the resolved `CacheAdapter`, a **plain policy configuration** containing
+  `namespace`, `ttl`, `key`, `schema`, and optional local settings, and a
+  fixed Effect-returning `load(...args)`. It returns an Effect requiring
+  `Scope` that acquires a reusable handle. Its `get(...args)` returns
+  `Effect<A, E | CacheError, R>` and its `invalidate(...args)` returns
+  `Effect<void, CacheError>`. The caller provides and owns that Scope; do not
+  recreate the cache on each call or resolve tokens in this function. Calls
+  outside `UseCache` are responsible for avoiding namespace collisions. Promise
+  loaders can be explicitly adapted to Effects by the caller.
 - A `CacheError` is a public tagged error with an operation (`config`, `key`,
   `acquire`, `read`, `encode`, `decode`, `write`, or `invalidate`) and
   original cause, where applicable. Infrastructure failures use this error;
@@ -202,16 +218,19 @@ For both methods and standalone calls:
    retrieves and invokes that service. `Persistable.Class` uses structural
    equality of enumerable request fields, not just `PrimaryKey`: request
    objects contain only immutable namespace/key identity, never arguments or
-   closures. Use `requireServicesAt: "lookup"`. Effect's L1 coalescing forks
-   the first caller's context for the pending lookup; later callers share it.
+   closures. Use `requireServicesAt: "lookup"` to express lookup requirements
+   in the types; it is not runtime context enforcement. Effect's L1
+   coalescing forks the first caller's context for the pending lookup; later
+   callers share it while the entry remains present.
    The loader runs in that child fiber, not literally in the caller's fiber.
    Completed Effect fibers clear their context. Prove no argument retention
    and safe interruption with the tests below; do not cache caller contexts.
-4. Effect methods return a lazy Effect in the caller's Effect environment;
-   preserve the declared typed errors, service requirements and interruption.
-   The loader child inherits the first caller's context, so policy keys must
-   account for contextual differences and must not cache authorization
-   decisions. Promise methods return a Promise and run the cache Effect at
+4. Effect methods return a lazy Effect and preserve the declared typed errors,
+   service requirements and interruption. The loader child inherits the first
+   caller's context; later coalesced callers' services are not used. A loader's
+   result must depend only on its keyed arguments and stable application
+   services, not per-invocation ambient context, scoped resources or mutable
+   permissions. Promise methods return a Promise and run the cache Effect at
    that API boundary with the application environment captured during scoped
    acquisition. Adapt expected rejections using `Effect.tryPromise` with
    identity error mapping, not `Effect.promise` (which treats rejection as a
@@ -222,13 +241,24 @@ For both methods and standalone calls:
    failures for ten seconds. Preserve original loader failures and interruption.
    Surface storage, schema encoding, invalid key and acquisition errors; no
    implicit fail-open or broad catches.
-6. Cached values are data, not resources or authorization decisions. Store
-   the schema-encoded JSON-compatible representation as the `PersistedCache`
-   success value, not the caller's mutable object. Decode a fresh value from a
-   fresh encoded snapshot on **every** return, including the initial miss.
-   Normalize the memory backing's encoded representation through JSON just as
-   Redis does. This has a serialization cost and does not preserve object
-   identity. Encoding or decoding failure is an explicit cache error.
+6. Cached values are data, not resources or authorization decisions. Encode
+   the loader result with the policy's `Schema.toCodecJson` codec, then JSON
+   stringify it **inside the loader before any store write**. Parse and decode
+   that text, compare the decoded value to the original with Effect `Equal`,
+   and reject a non-round-tripping result as `CacheError("encode")`. Reject
+   values JSON cannot represent, including top-level `undefined`. This ensures
+   a `Schema.UndefinedOr` field that disappears in JSON fails on the miss,
+   rather than succeeding once and failing later; applications can provide a
+   codec with an explicit lossless representation. The generated
+   `Persistable` success schema is `Schema.String` and its error schema is
+   `Schema.Unknown`. Failure TTL is zero before persistence encoding, so
+   loader failures are never serialized. L1 retains only immutable JSON text,
+   never an application object. Parse and decode a
+   fresh value from that text on **every** return, including the initial miss.
+   The memory backing stores each encoded `Exit` as JSON text and parses a
+   fresh object on every read, matching Redis. This costs serialization and
+   does not preserve object identity. Encoding or decoding failure is an
+   explicit cache error.
 
 `PersistedCache` catches a `SchemaError` on reads and treats it as a miss.
 That is incompatible with the required explicit failure policy. Before
@@ -269,10 +299,17 @@ invalidating after a successful database write is best effort, not atomic.
   entry limit even if many namespaces are used. Test both L1 and backing
   limits. Expiry must not require a background task. Store `{ value, ttl }`
   as the Effect Cache value; use `Cache.makeWith` and compute TTL from the
-  successful Exit's value. This supports `Cache.set` with a different TTL for
-  each entry. Read using `Cache.getOption`, not the lookup. Implement
+  successful Exit's value, mapping an undefined backing TTL to
+  `Duration.infinity`. This supports `Cache.set` with a different TTL for each
+  entry. Read using `Cache.getOption`, not the lookup. Implement
   multi-get/set, removal, and namespaced clear using the corresponding Effect
   Cache operations. Use Effect's `Persistence.layer` above this backing.
+- Capacity bounds retained entries, not bytes or concurrent work. Effect's
+  L1 capacity eviction can evict an in-flight key; another caller can then
+  start the same loader again. Coalescing is process-local and conditional on
+  that pending entry remaining present. Do not promise exactly-once loads,
+  impose an undocumented concurrency limit, or count ongoing loaders as
+  bounded cached entries.
 - **Redis:** adapt a host-supplied `effect/persistence/Redis.Redis` service or
   owner-visible DI token to `Persistence.layerRedis`; no Redis driver type
   appears in the cache contract. Follow the existing `AdapterDefinition`
@@ -286,13 +323,18 @@ invalidating after a successful database write is best effort, not atomic.
   supplied backing/Redis service, not once per call or policy; policy
   providers inject and use the resulting service. The Redis connection token
   is static and owner-visible. An adapter may be shared deliberately by
-  passing the same provided token.
+  passing the same provided token. Do not expose a cache-wide Redis `clear`;
+  Effect's Redis implementation uses `KEYS` and a non-atomic bulk delete.
 - A cache's local state, transient work, and adapter resources belong to the
   application scope, not globals. Startup failures roll back acquired
-  resources. On shutdown, reject new cache operations and drain active
-  operations before releasing their adapter. A running ordinary Promise is not
-  cancellable, so shutdown can wait for it; document that behavior. Preserve
-  Effect interruption and release owned resources after dependents.
+  resources. Each policy handle has a scope-owned gate: atomically reject new
+  operations once closed, count admitted calls, and signal a `Deferred` when
+  all admitted work has settled. Its finalizer closes the gate and drains it
+  before releasing the adapter. Track a started ordinary Promise until the
+  underlying Promise actually settles even if its Effect waiter is
+  interrupted; the Promise cannot be cancelled, so shutdown can wait for it.
+  Document that behavior. Preserve Effect interruption and release owned
+  resources after dependents.
 
 ## Decorator composition
 
@@ -348,20 +390,26 @@ Add tests that fail without the implementation; cover the following:
   expiry, schema round-trip including a nontrivial value, and mutation
   isolation. Keys with ambiguous delimiters must not collide. Verify
   different schemas/namespaces and tenant keys remain isolated. Test optional
-  and undefined-valued fields through both backends and an incompatible
-  schema rollout with a new namespace.
+  fields, undefined-valued fields, pass-through unknown objects and an
+  incompatible schema rollout with a new namespace. An undefined field must
+  either round-trip with an explicit lossless codec or fail on the initial
+  miss without writing; never succeed on the miss and fail on a later hit.
 - Default failure TTL zero at **both** layers, original Promise rejection and
   Effect error identity, schema encode/decode failures, malformed backing
   value, adapter get/set/delete failures, and explicit error reporting.
 - Concurrent same-key and different-key calls; two callers with equal computed
   keys but different irrelevant argument objects; loader invocation count;
   interruption of one/all Effect waiters; Promise failure and shutdown; no
-  retained transient arguments after completion. Verify retention by exposing
+  retained transient arguments after completion. Set L1 capacity above the
+  number of simultaneous keys for the single-loader assertion; separately
+  exercise eviction of a pending entry and document that a later lookup may
+  invoke the loader again. Verify retention by exposing
   a test-only weak reference to an otherwise unreferenced argument and
   collecting it in a subprocess started with `--expose-gc`; use bounded
   retries and also assert the loader service is absent from completed
-  operations. Effect methods are lazy, preserve caller services, and execute
-  their loader in the first caller's child fiber.
+  operations. Effect methods are lazy and execute their loader in the first
+  caller's child fiber; demonstrate that a second waiter's different
+  caller-specific service is not used.
 - Capacity and lazy expiration of **both** memory backing and L1. TestClock
   advances deterministic TTL tests. Two cache instances sharing a store
   demonstrate the documented L1 stale behavior and default zero-L1 Redis

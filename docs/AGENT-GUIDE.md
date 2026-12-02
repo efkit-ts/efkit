@@ -51,7 +51,7 @@ Node 24.11+ (24.x) or 26+ is required. The `package.json` `packageManager` field
   `reflect-metadata`. An important third-party library may require it at its
   own host, test or tooling boundary; document that exception. Reject
   nonessential reflection-dependent libraries.
-- Effect is pinned to 4.1.4 across the workspace.
+- Effect is pinned to 4.2.0 across the workspace.
 - The typecheck allowlist in `tsconfig.json` names the unstable Effect exports
   the workspace intentionally uses. Review those APIs when updating Effect.
 - Core never starts a server and never owns process exit.

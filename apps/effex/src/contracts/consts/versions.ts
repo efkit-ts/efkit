@@ -1,6 +1,6 @@
 export const versions: Readonly<Record<string, string>> = {
-  effect: "4.1.4",
-  "@effect/platform-node": "4.1.4",
+  effect: "4.2.0",
+  "@effect/platform-node": "4.2.0",
   "@effect/tsgo": "0.69.0",
   "@grpc/grpc-js": "1.14.7",
   "@grpc/proto-loader": "0.8.1",

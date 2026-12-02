@@ -18,7 +18,7 @@
     "@effex/client": "workspace:*",
     "@effex/core": "workspace:*",
     "@effex/events": "workspace:*",
-    "effect": "4.1.4"
+    "effect": "4.2.0"
   },
   "devDependencies": {
     "@effex/app": "workspace:*"

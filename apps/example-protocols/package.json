@@ -8,7 +8,7 @@
     "start": "node dist/index.js"
   },
   "dependencies": {
-    "@effect/platform-node": "4.1.4",
+    "@effect/platform-node": "4.2.0",
     "@effex/app": "workspace:*",
     "@effex/cli": "workspace:*",
     "@effex/core": "workspace:*",
@@ -18,7 +18,7 @@
     "@effex/rpc": "workspace:*",
     "@effex/rpc-trpc": "workspace:*",
     "@effex/schema-cli": "workspace:*",
-    "effect": "4.1.4",
+    "effect": "4.2.0",
     "socket.io": "4.8.1"
   },
   "devDependencies": {

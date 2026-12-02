@@ -18,6 +18,12 @@ READMEs document installation, public APIs and runtime behavior.
   `Duration`, `Scope`, ...) over hand-written equivalents. Effect is an allowed
   dependency of every package; wrap or configure what it provides rather than
   reimplementing it.
+- Before designing a feature or package, or adding a dependency, check the
+  [Effect API table](./docs/plans/effect-adoption.md#effect-api-table) for
+  modules that cover the need. Never use `rejected` or `unhelpful` modules.
+  Re-evaluate `unhelpful` rows whenever a new package is created. Skip the
+  table's "Unlikely to be used" section unless the user asks. Maintain the
+  table with the `effect-api-table` skill.
 - Compose or return Effects inside hooks, providers and middleware; keep
   `Effect.runPromise` and `Effect.runSync` at host/API boundaries.
 - Core depends on utils. Capability modules depend on core and other capabilities,

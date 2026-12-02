@@ -19,7 +19,7 @@
     "@effex/client-kafka": "workspace:*",
     "@effex/core": "workspace:*",
     "@effex/messaging": "workspace:*",
-    "effect": "4.1.4",
+    "effect": "4.2.0",
     "kafkajs": "2.2.4"
   },
   "devDependencies": {
