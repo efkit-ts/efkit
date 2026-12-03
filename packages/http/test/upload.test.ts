@@ -5,6 +5,7 @@ import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import type { UploadLimits } from "../src/index.js";
 import { FileStorage, MultipartUploads } from "../src/index.js";
 
 const directories: string[] = [];
@@ -113,7 +114,11 @@ describe("multipart uploads", () => {
 
   it("rolls back earlier files when a later MIME check or count limit fails", async () => {
     const { directory, storage, uploads } = await setup();
-    for (const limits of [{ allowedMimeTypes: ["image/png"] }, { maxFiles: 1 }]) {
+    const rejections: [UploadLimits, string][] = [
+      [{ allowedMimeTypes: ["image/png"] }, "Upload file type is not allowed"],
+      [{ maxFiles: 1 }, "Upload exceeds maximum file count"],
+    ];
+    for (const [limits, message] of rejections) {
       const form = new FormData();
       form.append("file", new Blob([png]), "first.png");
       form.append("file", new Blob(["not an image"], { type: "image/png" }), "second.png");
@@ -124,6 +129,9 @@ describe("multipart uploads", () => {
           .pipe(Effect.provide(NodeServices.layer), Effect.exit),
       );
       expect(Exit.isFailure(exit)).toBe(true);
+      if (Exit.isFailure(exit)) {
+        expect(Cause.squash(exit.cause)).toMatchObject({ _tag: "UploadRejected", message });
+      }
       expect(await readdir(directory)).toEqual([]);
     }
   });
@@ -143,6 +151,12 @@ describe("multipart uploads", () => {
         .pipe(Effect.provide(NodeServices.layer), Effect.exit),
     );
     expect(Exit.isFailure(exit)).toBe(true);
+    if (Exit.isFailure(exit)) {
+      expect(Cause.squash(exit.cause)).toMatchObject({
+        _tag: "UploadRejected",
+        message: "Upload exceeds maximum file size",
+      });
+    }
     expect(await readdir(directory)).toEqual([]);
   });
 

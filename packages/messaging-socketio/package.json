@@ -23,7 +23,6 @@
   },
   "devDependencies": {
     "@effex/app": "workspace:*",
-    "@effex/events": "workspace:*",
     "@types/node": "24.10.1",
     "socket.io-client": "4.8.1"
   }

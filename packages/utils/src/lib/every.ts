@@ -39,7 +39,9 @@ function parseDayNames(value: string, days: Record<string, number>): string {
   }
 
   const d = days[value.toLowerCase()];
-  if (d !== undefined) return String(d);
+  if (d !== undefined) {
+    return String(d);
+  }
   return value;
 }
 

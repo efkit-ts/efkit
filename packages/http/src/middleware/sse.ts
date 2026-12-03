@@ -1,5 +1,6 @@
 import { Middleware, OnStage } from "@effex/events";
 import { Predicate, Schedule, Stream } from "effect";
+import { Sse } from "effect/encoding";
 import { HttpServerResponse } from "effect/http";
 import type { HttpEventContext } from "../types/context.js";
 import { HttpRequestLifecycle } from "../events/request-lifecycle.js";
@@ -27,11 +28,19 @@ function toSseEvent(value: unknown): string {
   }
   const data = record === undefined ? value : record.data;
   const text = typeof data === "string" ? data : (JSON.stringify(data) ?? "");
-  const payload = text
-    .split(/\r\n|\r|\n/)
-    .map((line) => `data: ${line}`)
-    .join("\n");
-  return `${typeof id === "string" ? `id: ${id}\n` : ""}event: ${typeof event === "string" ? event : "message"}\n${payload}\n\n`;
+  const name = typeof event === "string" ? event : "message";
+  const frame = Sse.encoder.write({
+    _tag: "Event",
+    event: name,
+    id: typeof id === "string" ? id : undefined,
+    data: text,
+  });
+  if (name !== "message") {
+    return frame;
+  }
+  // Effect omits the default event name; keep the legacy line after the id line.
+  const idEnd = typeof id === "string" ? frame.indexOf("\n") + 1 : 0;
+  return `${frame.slice(0, idEnd)}event: message\n${frame.slice(idEnd)}`;
 }
 
 @Middleware()

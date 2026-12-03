@@ -2,10 +2,12 @@ import type { MetadataReader, ModuleClass } from "@effex/core/contracts";
 import type { HandlerClass } from "@effex/events";
 import type { RpcRegistration } from "@effex/rpc";
 import { EventModule, eventName } from "@effex/events";
-import { Root, parse } from "protobufjs";
+import { Result } from "effect";
+import { ProtobufDescriptor, ProtobufMessage } from "effect/protobuf";
 import type { GrpcBinding, GrpcPlan, GrpcRpc } from "../types/plan.js";
 import { grpcDeclarations } from "../metadata/declarations.js";
 import { emitProto } from "./emit-proto.js";
+import { isProtoIdentifier } from "./identifier.js";
 
 function compileHandler(
   metadata: MetadataReader,
@@ -28,6 +30,13 @@ function compileHandler(
   const pkg = identity!.slice(0, separator);
   const svc = event!.slice(0, rpcSeparator);
   const rpc = event!.slice(rpcSeparator + 1);
+  if (
+    !isProtoIdentifier(rpc) ||
+    !(pkg === "" || pkg.split(".").every(isProtoIdentifier)) ||
+    !svc.split(".").every(isProtoIdentifier)
+  ) {
+    throw new Error(`Invalid gRPC method ${pkg}:${svc}.${rpc}`);
+  }
   const doc = metadata.get(grpcDeclarations.doc, handler);
   return {
     method: { service: pkg === "" ? svc : `${pkg}.${svc}`, rpc, ...(doc !== undefined && { doc }) },
@@ -62,27 +71,33 @@ export function compilePlan(
   metadata: MetadataReader,
 ): GrpcPlan {
   const declarations = bindings(registrations, metadata);
-  const protoFiles = emitProto(declarations);
-  const root = new Root();
-  for (const file of protoFiles) {
-    parse(file.content, root, { keepCase: true });
+  const files = emitProto(declarations);
+  const descriptors = ProtobufDescriptor.make(files.map((file) => file.descriptor));
+  if (Result.isFailure(descriptors)) {
+    throw new Error(`Invalid gRPC protobuf descriptors: ${descriptors.failure.message}`);
   }
-  root.resolveAll();
   const services = new Map<string, readonly GrpcRpc[]>();
   for (const [service, rpcs] of declarations) {
-    const rpcService = root.lookupService(service);
+    const methods = new Map(
+      descriptors.success
+        .getService(service)!
+        .methods.map((method) => [method.name, method] as const),
+    );
     services.set(
       service,
       rpcs.map((rpc) => {
-        const method = rpcService.methods[rpc.method.rpc]!;
-        const input = method.resolvedRequestType!;
+        const method = methods.get(rpc.method.rpc)!;
+        const decode = ProtobufMessage.decode(method.input, { readUnknownFields: false });
         return {
           ...rpc,
-          decode: (bytes) => input.toObject(input.decode(bytes), { defaults: true }),
-          output: method.resolvedResponseType!,
+          decode: (bytes) => Result.getOrThrow(decode(bytes)),
+          output: method.output,
         };
       }),
     );
   }
-  return { protoFiles, services };
+  return {
+    protoFiles: files.map(({ name, content }) => Object.freeze({ name, content })),
+    services,
+  };
 }

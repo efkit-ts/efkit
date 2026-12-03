@@ -3,7 +3,6 @@
 Every processing layer uses the same [EventBus](../packages/events/src/services/event-bus.ts)
 and scoped [lifecycle executor](../packages/core/src/runtime/compile-lifecycle.ts).
 A module declares `before` and `after`; `handle` can dispatch a child event.
-There is no second HTTP/message execution engine.
 
 The application model treats every execution as an event, regardless of transport.
 Receive, validation, handling and output are stages of that execution. WebSocket
@@ -97,8 +96,8 @@ flowchart TD
 ```
 
 A feature's local `request`-stage hook runs on its own routes only; a global
-one runs on every route. Request-wide parsing runs in `request`; there is no
-separate HTTP `parse` stage. Resources acquired in the route remain open
+one runs on every route. Request-wide parsing runs in `request`.
+Resources acquired in the route remain open
 through `response`. An upstream proxy is needed to reject traffic before it
 reaches the listener.
 
@@ -246,8 +245,7 @@ Error handlers register only in a module's `errorHandlers`. Within the owning
 module the **first listed** matching handler runs, so list specific handlers
 first. A handler without `@OnError` matches every failure: put it last as the
 catch-all, including for non-`Error` values. A class that declares `@OnError`
-is rejected in `handlers`. There are no error namespaces, priority tiers or
-derived-name routing.
+is rejected in `handlers`.
 
 HTTP adds [`OnHttpError(status?)`](../packages/http/src/decorators/on-http-error.ts):
 it matches protocol failures carrying that status (server, upstream client,

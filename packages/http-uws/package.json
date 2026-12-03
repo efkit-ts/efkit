@@ -17,16 +17,5 @@
   "dependencies": {
     "effect": "4.2.0",
     "uWebSockets.js": "github:uNetworking/uWebSockets.js#v20.70.0"
-  },
-  "devDependencies": {
-    "@effex/http": "workspace:*"
-  },
-  "peerDependencies": {
-    "@effex/http": "workspace:*"
-  },
-  "peerDependenciesMeta": {
-    "@effex/http": {
-      "optional": true
-    }
   }
 }

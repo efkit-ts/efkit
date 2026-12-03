@@ -1,3 +1,7 @@
+import type { FileSystem } from "effect";
+import { NodeServices } from "@effect/platform-node";
+import { Effect } from "effect";
+import { ChildProcessSpawner } from "effect/process";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -10,6 +14,14 @@ import { DefaultTypeGenerator } from "../src/infrastructure/schemas/services/def
 import { NodeSchemaSource } from "../src/infrastructure/schemas/services/node-schema-source.service.js";
 import { PlopRenderer } from "../src/infrastructure/templates/services/plop-renderer.service.js";
 import { CreateService } from "../src/modules/create/application/services/create.service.js";
+
+const run = (
+  effect: Effect.Effect<
+    void,
+    Error,
+    ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem
+  >,
+) => Effect.runPromise(effect.pipe(Effect.provide(NodeServices.layer)));
 
 const root = process.cwd();
 const app = resolve(root, "apps/effex");
@@ -29,7 +41,7 @@ describe("generated capability matrix", () => {
         const files = new NodeFileWriter();
         const renderer = new PlopRenderer();
         const installer = new PackageInstaller();
-        const creator = new CreateService(files, renderer, installer);
+        const creator = new CreateService(files, renderer);
         const scaffolder = new TemplateModuleScaffolder(files, renderer, installer);
         for (const mode of spec.addable ? ["module", "feature"] : ["module"]) {
           process.chdir(temporary);
@@ -45,31 +57,37 @@ describe("generated capability matrix", () => {
           process.chdir(join(temporary, mode));
           if (mode === "feature") {
             const plain = capabilities.find((candidate) => candidate.capability === "plain")!;
-            await scaffolder.addModule({
-              name: "sample",
-              spec: plain,
-              adapter: "default",
-              effexSource: root,
-              install: false,
-              force: false,
-            });
-            await scaffolder.addFeature({
-              name: "sample",
-              spec,
-              adapter,
-              effexSource: root,
-              install: false,
-              force: false,
-            });
+            await run(
+              scaffolder.addModule({
+                name: "sample",
+                spec: plain,
+                adapter: "default",
+                effexSource: root,
+                install: false,
+                force: false,
+              }),
+            );
+            await run(
+              scaffolder.addFeature({
+                name: "sample",
+                spec,
+                adapter,
+                effexSource: root,
+                install: false,
+                force: false,
+              }),
+            );
           } else {
-            await scaffolder.addModule({
-              name: "sample",
-              spec,
-              adapter,
-              effexSource: root,
-              install: false,
-              force: false,
-            });
+            await run(
+              scaffolder.addModule({
+                name: "sample",
+                spec,
+                adapter,
+                effexSource: root,
+                install: false,
+                force: false,
+              }),
+            );
           }
           if (spec.capability === "client" && adapter === "grpc") {
             await mkdir("node_modules/.bin", { recursive: true });
@@ -77,11 +95,13 @@ describe("generated capability matrix", () => {
               join(app, "node_modules/.bin/proto-loader-gen-types"),
               "node_modules/.bin/proto-loader-gen-types",
             );
-            await new DefaultTypeGenerator(new NodeSchemaSource(), files).generate({
-              type: "protobuf",
-              schema: join(root, "packages/client-grpc/test/greeter.proto"),
-              force: false,
-            });
+            await run(
+              new DefaultTypeGenerator(new NodeSchemaSource(), files).generate({
+                type: "protobuf",
+                schema: join(root, "packages/client-grpc/test/greeter.proto"),
+                force: false,
+              }),
+            );
           }
           execFileSync("pnpm", ["exec", "effect-tsgo", "tsc", "--noEmit", "-p", "tsconfig.json"], {
             cwd: process.cwd(),
@@ -120,7 +140,7 @@ describe("generated capability matrix", () => {
       const files = new NodeFileWriter();
       const renderer = new PlopRenderer();
       const installer = new PackageInstaller();
-      await new CreateService(files, renderer, installer).run({
+      await new CreateService(files, renderer).run({
         name: "mixed",
         cli: false,
         runtime: "node",
@@ -133,22 +153,26 @@ describe("generated capability matrix", () => {
       const scaffolder = new TemplateModuleScaffolder(files, renderer, installer);
       const messaging = capabilities.find((spec) => spec.capability === "messaging")!;
       const rpc = capabilities.find((spec) => spec.capability === "rpc")!;
-      await scaffolder.addModule({
-        name: "sample",
-        spec: messaging,
-        adapter: "socketio",
-        effexSource: root,
-        install: false,
-        force: false,
-      });
-      await scaffolder.addFeature({
-        name: "sample",
-        spec: rpc,
-        adapter: "trpc",
-        effexSource: root,
-        install: false,
-        force: false,
-      });
+      await run(
+        scaffolder.addModule({
+          name: "sample",
+          spec: messaging,
+          adapter: "socketio",
+          effexSource: root,
+          install: false,
+          force: false,
+        }),
+      );
+      await run(
+        scaffolder.addFeature({
+          name: "sample",
+          spec: rpc,
+          adapter: "trpc",
+          effexSource: root,
+          install: false,
+          force: false,
+        }),
+      );
       execFileSync("pnpm", ["exec", "effect-tsgo", "tsc", "--noEmit", "-p", "tsconfig.json"], {
         stdio: "inherit",
       });
@@ -172,7 +196,7 @@ describe("generated capability matrix", () => {
         for (const cli of [false, true]) {
           process.chdir(temporary);
           const name = cli ? "bun-cli" : "bun-app";
-          await new CreateService(files, new PlopRenderer(), new PackageInstaller()).run({
+          await new CreateService(files, new PlopRenderer()).run({
             name,
             cli,
             runtime: "bun",

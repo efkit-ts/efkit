@@ -1,19 +1,36 @@
-import type { GrpcEventContext, GrpcEventHandler, GrpcRequestContext } from "@effex/rpc-grpc";
+import type { EventErrorContext } from "@effex/events";
+import type {
+  GrpcEventContext,
+  GrpcEventHandler,
+  GrpcMessageData,
+  GrpcRequestContext,
+} from "@effex/rpc-grpc";
 import type { ClientUnaryCall, CallOptions, ServiceError } from "@grpc/grpc-js";
 import { createModuleApplication } from "@effex/app";
 import { Module, UseLayer, UseModule, createToken } from "@effex/core";
-import { EventModule, Middleware, OnStage } from "@effex/events";
+import { metadata } from "@effex/core/extension";
+import { inspectModuleGraph } from "@effex/core/runtime";
+import { EventModule, Middleware, On, OnError, OnStage } from "@effex/events";
 import { RpcLifecycle, UseRpc } from "@effex/rpc";
-import { GrpcMiddlewareId, Unary, UseGrpc, defineMessage, grpcServer } from "@effex/rpc-grpc";
+import {
+  GrpcMiddlewareId,
+  GrpcPayloadMiddleware,
+  Unary,
+  UseGrpc,
+  compilePlan,
+  defineMessage,
+  grpcServer,
+} from "@effex/rpc-grpc";
 import { Payload, Response } from "@effex/schema/grpc";
 import { Client, Metadata, ServerCredentials, credentials, status } from "@grpc/grpc-js";
 import { Deferred, Effect } from "effect";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parse } from "protobufjs";
 import { afterAll, describe, expect, it } from "vitest";
+import { rpcRegistrations } from "../src/services/rpc-registrations.js";
 import { protoFilesFromGraph } from "./proto-files.js";
+import { protoMethod } from "./proto-method.test-helper.js";
 
 const Request = defineMessage({
   name: "SayRequest",
@@ -28,6 +45,85 @@ const Reply = defineMessage({
 });
 const Say = { service: "demo.v1.Greeter", rpc: "Say", doc: "Say hello." } as const;
 const path = "/demo.v1.Greeter/Say";
+const echoPath = "/demo.v1.Greeter/Echo";
+const Echo = defineMessage({
+  name: "Echo",
+  doc: "An echo.",
+  fields: {
+    user_name: { number: 1, type: "string" },
+    blob: { number: 2, type: "bytes" },
+    scores: { number: 3, type: "uint32", repeated: true },
+    enabled: { number: 4, type: "bool" },
+    count: { number: 5, type: "int32" },
+    ratio: { number: 6, type: "double" },
+  },
+});
+const Summary = defineMessage({
+  name: "Summary",
+  fields: { total: { number: 1, type: "uint32" } },
+});
+const echoData = (user_name = ""): GrpcMessageData<typeof Echo> => ({
+  user_name,
+  blob: new Uint8Array(),
+  scores: [],
+  enabled: false,
+  count: 0,
+  ratio: 0,
+});
+const echoProto = `syntax = "proto3";
+package demo.v1;
+
+// An echo.
+message Echo {
+  string user_name = 1;
+  bytes blob = 2;
+  repeated uint32 scores = 3;
+  bool enabled = 4;
+  int32 count = 5;
+  double ratio = 6;
+}
+
+message Summary {
+  uint32 total = 1;
+}
+
+service Admin {
+  rpc Inspect(.demo.v1.Echo) returns (.demo.v1.Summary);
+}
+
+service Greeter {
+  // Echo the input.
+  rpc Echo(.demo.v1.Echo) returns (.demo.v1.Echo);
+}
+`;
+
+// Wire helpers keep the assertions independent of the test client's codec.
+const varint = (value: number | bigint): number[] => {
+  let rest = BigInt.asUintN(64, BigInt(value));
+  const out: number[] = [];
+  for (; rest > 0x7fn; rest >>= 7n) {
+    out.push(Number(rest & 0x7fn) | 0x80);
+  }
+  return [...out, Number(rest)];
+};
+const lengthDelimited = (field: number, ...payload: number[]): number[] => [
+  (field << 3) | 2,
+  ...varint(payload.length),
+  ...payload,
+];
+// A canonical `Echo` on the wire: every field set, in field-number order, packed repeated.
+const echoWire = (user_name: string): Buffer =>
+  Buffer.from([
+    ...lengthDelimited(1, ...Buffer.from(user_name)),
+    ...lengthDelimited(2, 1, 2, 3),
+    ...lengthDelimited(3, ...varint(1), ...varint(2), ...varint(300)),
+    4 << 3,
+    1,
+    5 << 3,
+    ...varint(-1),
+    (6 << 3) | 1,
+    ...Buffer.from(new Float64Array([1.5]).buffer),
+  ]);
 
 function invoke(
   client: Client,
@@ -71,6 +167,13 @@ async function serveWithClient(
         yield* Effect.promise(() => run(client));
       }),
     ),
+  );
+}
+
+function planOf(root: Parameters<typeof protoFilesFromGraph>[0]) {
+  const graph = inspectModuleGraph(root, metadata.fork());
+  return rpcRegistrations(graph, undefined).flatMap(({ definition, registrations }) =>
+    definition.protocol === "grpc" ? [compilePlan(registrations, graph.metadata)] : [],
   );
 }
 
@@ -161,23 +264,14 @@ describe("@effex/rpc-grpc", () => {
     @UseModule(FirstModule)
     @UseModule(SecondModule)
     class Root {}
-    const schema = parse(protoFilesFromGraph(Root)[0]!.content).root.resolveAll();
-    const method = schema.lookupService(Say.service).methods.Say!;
-    const request = Buffer.from(method.resolvedRequestType!.encode({ userName: "Ada" }).finish());
+    const method = protoMethod(protoFilesFromGraph(Root), Say.service, Say.rpc);
+    const request = method.requestSerialize({ user_name: "Ada" });
     await serveWithClient(Root, async (client) => {
       const first = await invoke(client, request).result;
       const second = await invoke(client, request, new Metadata(), "/demo.v1.Greeter/Second")
         .result;
-      expect(
-        method.resolvedResponseType!.toObject(method.resolvedResponseType!.decode(first)),
-      ).toEqual({
-        greeting: "first",
-      });
-      expect(
-        method.resolvedResponseType!.toObject(method.resolvedResponseType!.decode(second)),
-      ).toEqual({
-        greeting: "second",
-      });
+      expect(method.responseDeserialize(first)).toEqual({ greeting: "first" });
+      expect(method.responseDeserialize(second)).toEqual({ greeting: "second" });
       expect(stages).toEqual(["auth", "result"]);
     });
   });
@@ -238,9 +332,19 @@ describe("@effex/rpc-grpc", () => {
       expect.objectContaining({ id: GrpcMiddlewareId.payload }),
     );
 
+    const reported: [string, unknown][] = [];
+    @OnError(Error)
+    class Reports {
+      handle(context: EventErrorContext) {
+        reported.push([context.step, context.input]);
+      }
+    }
+
     @Module()
     @UseRpc({ adapter: server, handlers: [Greeter] })
-    @UseModule(EventModule.configure(() => ({ middleware: [FeatureStages] })))
+    @UseModule(
+      EventModule.configure(() => ({ middleware: [FeatureStages], errorHandlers: [Reports] })),
+    )
     class Feature {}
 
     @Module()
@@ -253,16 +357,13 @@ describe("@effex/rpc-grpc", () => {
     const files = protoFilesFromGraph(Root);
     expect(files.map(({ name }) => name)).toEqual(["demo.v1.proto"]);
     expect(files[0]!.content).toContain("// Say hello.");
-    const schema = parse(files[0]!.content).root;
-    const method = schema.resolveAll().lookupService(Say.service).methods.Say!;
-    const input = method.resolvedRequestType!;
-    const output = method.resolvedResponseType!;
-    const request = Buffer.from(input.encode({ userName: "Ada" }).finish());
+    const method = protoMethod(files, Say.service, Say.rpc);
+    const request = method.requestSerialize({ user_name: "Ada" });
     const metadata = new Metadata();
     metadata.add("prefix", "Hi");
     await serveWithClient(Root, async (client) => {
       const response = await invoke(client, request, metadata).result;
-      expect(output.toObject(output.decode(response))).toEqual({ greeting: "Hi Ada (0)!" });
+      expect(method.responseDeserialize(response)).toEqual({ greeting: "Hi Ada (0)!" });
       expect(stages).toEqual([
         "global guard",
         "guard",
@@ -278,14 +379,42 @@ describe("@effex/rpc-grpc", () => {
       expect(stages).toEqual([]);
       await expect(
         invoke(client, Buffer.from([0x0a, 0x05]), metadata).result,
-      ).rejects.toMatchObject({ code: status.INVALID_ARGUMENT });
+      ).rejects.toMatchObject({
+        code: status.INVALID_ARGUMENT,
+        details: "Invalid protobuf request",
+      });
       expect(stages).toEqual(["global guard", "guard"]);
       metadata.add("invalid-response", "yes");
       await expect(invoke(client, request, metadata).result).rejects.toMatchObject({
         code: status.INTERNAL,
         details: "gRPC request failed",
       });
+      const [payloadStep, payload] = reported[0]!;
+      const [encodeStep, encoded] = reported[1]!;
+      expect([payloadStep, encodeStep]).toEqual(["grpc.request", "grpc.encode"]);
+      expect(payload).toMatchObject({ _tag: "InvalidGrpcPayload", cause: expect.any(Error) });
+      expect(encoded).toMatchObject({ _tag: "InvalidGrpcResponse", cause: expect.any(TypeError) });
+      expect(encoded).toHaveProperty(
+        "cause.message",
+        "Invalid protobuf response field SayReply.greeting",
+      );
     });
+  });
+
+  it("keeps the decoder's own failure as the cause of a rejected payload", async () => {
+    const failure = new TypeError("undecodable");
+    const context = {
+      bytes: new Uint8Array(),
+      decode: () => {
+        throw failure;
+      },
+      request: { metadata: new Metadata() },
+    } as unknown as Parameters<GrpcPayloadMiddleware["validate"]>[0];
+    const rejected = await Effect.runPromise(
+      Effect.flip(new GrpcPayloadMiddleware().validate(context)),
+    );
+    expect(rejected).toMatchObject({ _tag: "InvalidGrpcPayload" });
+    expect((rejected as { cause: unknown }).cause).toBe(failure);
   });
 
   it("UseGrpc is UseRpc with the server options inline", async () => {
@@ -375,6 +504,237 @@ describe("@effex/rpc-grpc", () => {
         fields: { first: { number: 1, type: "string" }, second: { number: 1, type: "bool" } },
       }),
     ).toThrow("duplicate protobuf field number 1");
+  });
+
+  it("emits checked-in proto3 text for shared declarations and rejects conflicting ones", () => {
+    const Copy = defineMessage({
+      name: "Echo",
+      doc: "An echo.",
+      fields: {
+        user_name: { number: 1, type: "string" },
+        blob: { number: 2, type: "bytes" },
+        scores: { number: 3, type: "uint32", repeated: true },
+        enabled: { number: 4, type: "bool" },
+        count: { number: 5, type: "int32" },
+        ratio: { number: 6, type: "double" },
+      },
+    });
+    @Unary({ service: "demo.v1.Greeter", rpc: "Echo", doc: "Echo the input." })
+    @Payload(Echo)
+    @Response(Echo)
+    class EchoHandler {
+      handle() {
+        return echoData();
+      }
+    }
+    @Unary({ service: "demo.v1.Admin", rpc: "Inspect" })
+    @Payload(Copy)
+    @Response(Summary)
+    class Inspect {
+      handle() {
+        return { total: 0 };
+      }
+    }
+    @Module()
+    @UseRpc({ adapter: server, handlers: [EchoHandler] })
+    class GreeterModule {}
+    @Module()
+    @UseRpc({ adapter: server.token, handlers: [Inspect] })
+    class AdminModule {}
+    @Module()
+    @UseModule(GreeterModule)
+    @UseModule(AdminModule)
+    class Root {}
+    expect(protoFilesFromGraph(Root)).toEqual([{ name: "demo.v1.proto", content: echoProto }]);
+
+    const Conflicting = defineMessage({
+      name: "Echo",
+      fields: { user_name: { number: 1, type: "bytes" } },
+    });
+    @Unary({ service: "demo.v1.Admin", rpc: "Reset" })
+    @Payload(Conflicting)
+    @Response(Summary)
+    class Reset {
+      handle() {
+        return { total: 0 };
+      }
+    }
+    @Module()
+    @UseRpc({ adapter: server.token, handlers: [Reset] })
+    class ResetModule {}
+    @Module()
+    @UseModule(Root)
+    @UseModule(ResetModule)
+    class ConflictingRoot {}
+    expect(() => protoFilesFromGraph(ConflictingRoot)).toThrow(
+      "Conflicting protobuf definitions for demo.v1.Echo",
+    );
+  });
+
+  it("resolves each output to an Effect message descriptor, or names what does not resolve", () => {
+    @Unary({ service: "demo.v1.Greeter", rpc: "Echo" })
+    @Payload(Echo)
+    @Response(Echo)
+    class EchoHandler {
+      handle() {
+        return echoData();
+      }
+    }
+    @Module()
+    @UseRpc({ adapter: server, handlers: [EchoHandler] })
+    class Root {}
+    const [plan] = planOf(Root);
+    const [echo] = plan!.services.get("demo.v1.Greeter")!;
+    expect(echo!.output).toMatchObject({
+      _tag: "MessageDescriptor",
+      typeName: "demo.v1.Echo",
+      file: { name: "demo.v1.proto", edition: "proto3" },
+    });
+    expect(
+      echo!.output.fields.map((field) => [
+        field.name,
+        field.number,
+        field.kind,
+        field.type.kind === "scalar" ? field.type.scalar : field.type.kind,
+      ]),
+    ).toEqual([
+      ["user_name", 1, "singular", "string"],
+      ["blob", 2, "singular", "bytes"],
+      ["scores", 3, "list", "uint32"],
+      ["enabled", 4, "singular", "bool"],
+      ["count", 5, "singular", "int32"],
+      ["ratio", 6, "singular", "double"],
+    ]);
+
+    // A message cannot share its service's fully qualified name.
+    @Unary({ service: "demo.v1.Greeter", rpc: "Clash" })
+    @Payload(defineMessage({ name: "Greeter", fields: { name: { number: 1, type: "string" } } }))
+    @Response(Summary)
+    class Clash {
+      handle() {
+        return { total: 0 };
+      }
+    }
+    @Module()
+    @UseRpc({ adapter: server, handlers: [Clash] })
+    class Clashing {}
+    expect(() => planOf(Clashing)).toThrow(/Invalid gRPC protobuf descriptors:.*demo\.v1\.Greeter/);
+
+    // Bypassing @Unary does not bypass the protobuf naming rules.
+    @On("demo.v1:Greeter-Echo.Echo")
+    @Payload(Echo)
+    @Response(Echo)
+    class Renamed {
+      handle() {
+        return echoData();
+      }
+    }
+    @Module()
+    @UseRpc({ adapter: server, handlers: [Renamed] })
+    class RenamedRoot {}
+    expect(() => planOf(RenamedRoot)).toThrow("Invalid gRPC method demo.v1:Greeter-Echo.Echo");
+  });
+
+  it("decodes defaults, exact names, bytes and repeated scalars, and rejects invalid responses", async () => {
+    const seen: unknown[] = [];
+    const stages: string[] = [];
+    const reported: [string, unknown][] = [];
+    // Each entry replaces a valid reply when `user_name` is its key.
+    const invalid: Record<string, (data: Record<string, unknown>) => unknown> = {
+      omitted: ({ user_name }) => ({ user_name }),
+      "wrong-type": (data) => ({ ...data, user_name: 42 }),
+      "not-array": (data) => ({ ...data, scores: 5 }),
+      sparse: (data) => {
+        // [1, <hole>, 3]
+        const scores = [1];
+        scores[2] = 3;
+        return { ...data, scores };
+      },
+      range: (data) => ({ ...data, count: 2_147_483_648 }),
+      null: (data) => ({ ...data, user_name: null }),
+      "not-object": () => 42,
+    };
+    const names = Object.keys(invalid);
+    @Middleware()
+    class Guard {
+      @OnStage(RpcLifecycle, "guard")
+      guard(context: GrpcRequestContext) {
+        expect(context.payload).toBeUndefined();
+        stages.push("guard");
+      }
+    }
+    @OnError(Error)
+    class Reports {
+      handle(context: EventErrorContext) {
+        reported.push([context.step, context.input]);
+      }
+    }
+    @Unary({ service: "demo.v1.Greeter", rpc: "Echo" })
+    @Payload(Echo)
+    @Response(Echo)
+    class EchoHandler {
+      handle(context: GrpcEventContext<typeof Echo>) {
+        const { data } = context.payload;
+        seen.push(data);
+        const corrupt = invalid[data.user_name];
+        return (corrupt ? corrupt(data as Record<string, unknown>) : data) as GrpcMessageData<
+          typeof Echo
+        >;
+      }
+    }
+    @Module()
+    @UseRpc({ adapter: server, handlers: [EchoHandler] })
+    @UseModule(EventModule.configure(() => ({ middleware: [Guard], errorHandlers: [Reports] })))
+    class Root {}
+    await serveWithClient(Root, async (client) => {
+      const call = (payload: Buffer) => invoke(client, payload, new Metadata(), echoPath).result;
+      expect(await call(echoWire("Ada"))).toEqual(echoWire("Ada"));
+      expect(await call(Buffer.alloc(0))).toEqual(Buffer.alloc(0));
+      expect(seen).toEqual([
+        {
+          user_name: "Ada",
+          blob: Uint8Array.from([1, 2, 3]),
+          scores: [1, 2, 300],
+          enabled: true,
+          count: -1,
+          ratio: 1.5,
+        },
+        { user_name: "", blob: new Uint8Array(), scores: [], enabled: false, count: 0, ratio: 0 },
+      ]);
+      expect(Object.keys(seen[0] as object)).toEqual([
+        "user_name",
+        "blob",
+        "scores",
+        "enabled",
+        "count",
+        "ratio",
+      ]);
+      for (const bytes of [
+        Buffer.from([0x0a, 0x02, 0xff, 0xfe]),
+        Buffer.from([0x0a, 0x05, 0x41]),
+        Buffer.from([0x00]),
+      ]) {
+        await expect(call(bytes)).rejects.toMatchObject({
+          code: status.INVALID_ARGUMENT,
+          details: "Invalid protobuf request",
+        });
+      }
+      expect(stages).toHaveLength(5);
+      expect(seen).toHaveLength(2);
+      for (const name of names) {
+        const failure = (await call(echoWire(name)).catch(
+          (error: ServiceError) => error,
+        )) as ServiceError;
+        expect(failure).toMatchObject({ code: status.INTERNAL, details: "gRPC request failed" });
+        expect(failure.message).not.toMatch(/Expected|Echo\./);
+      }
+      expect(seen).toHaveLength(2 + names.length);
+      expect(stages).toHaveLength(5 + names.length);
+      expect(reported.map(([step, error]) => [step, (error as { _tag: string })._tag])).toEqual([
+        ...Array.from({ length: 3 }, () => ["grpc.request", "InvalidGrpcPayload"]),
+        ...Array.from({ length: names.length }, () => ["grpc.encode", "InvalidGrpcResponse"]),
+      ]);
+    });
   });
 });
 

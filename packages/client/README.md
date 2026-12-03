@@ -63,9 +63,8 @@ class Bearer {
 ```
 
 `context.request` is the facade's own request (a publication, an `HttpClientRequest`); `handle`
-sends it, and `context.result` is the response. `handlers` do not exist on a client: they serve
-inbound calls (`UseHttp`, `UseMessaging`), a client only has middleware. Each registration has
-its own middleware. Without `middleware` calls bypass the lifecycle.
+sends it, and `context.result` is the response. Each registration has its own
+middleware. Without `middleware` calls bypass the lifecycle.
 
 A facade opts in by offering `intercept`: `ClientAdapter.intercept(call)` or
 `ClientDefinition.intercept(client, call)` returns the facade with its calls routed through

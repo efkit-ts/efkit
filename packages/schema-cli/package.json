@@ -27,8 +27,7 @@
     "@effex/schema": "workspace:*",
     "@graphql-tools/utils": "13.2.3",
     "effect": "4.2.0",
-    "graphql": "16.15.0",
-    "yaml": "2.9.1"
+    "graphql": "16.15.0"
   },
   "devDependencies": {
     "@effect/platform-node": "4.2.0",
@@ -37,10 +36,10 @@
     "@effex/client-fetch": "workspace:*",
     "@effex/graphql-yoga": "workspace:*",
     "@grpc/grpc-js": "1.14.7",
+    "@grpc/proto-loader": "0.8.1",
     "@redocly/openapi-core": "2.86.0",
-    "class-validator": "0.15.1",
     "graphql-scalars": "1.25.0",
-    "protobufjs": "8.8.1",
-    "type-graphql": "2.0.0-rc.3"
+    "type-graphql": "2.0.0-rc.3",
+    "yaml": "2.9.1"
   }
 }

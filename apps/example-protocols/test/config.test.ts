@@ -1,0 +1,107 @@
+import type { HttpUse, RegisteredHttpRoute } from "@effex/http";
+import type { SocketIoOptions } from "@effex/messaging-socketio";
+import { createModuleRuntime } from "@effex/core";
+import { metadata } from "@effex/core/extension";
+import { inspectModuleGraph } from "@effex/core/runtime";
+import { HttpModule, registeredRoutes } from "@effex/http";
+import { MessagingModule, messagingDeclarations } from "@effex/messaging";
+import { SocketIoAdapter } from "@effex/messaging-socketio";
+import { rpcDeclarations } from "@effex/rpc";
+import { TrpcProcedure } from "@effex/rpc-trpc";
+import { ConfigProvider, Effect } from "effect";
+import { Server } from "socket.io";
+import { describe, expect, it } from "vitest";
+import { createAppModule } from "../src/app.js";
+import { protocols } from "../src/config/protocols.js";
+import { SocketHelloHandler } from "../src/modules/greeter/presentation/handlers/socket-hello.handlers.js";
+import { TrpcHelloHandler } from "../src/modules/greeter/presentation/handlers/trpc-hello.handlers.js";
+
+const defaults = { socketIoPort: 3003, trpcPort: 3001 };
+
+const read = (env: Record<string, unknown>) =>
+  Effect.runPromise(
+    protocols.parse(ConfigProvider.fromUnknown(env, { preserveEmptyStrings: true })),
+  );
+
+describe("tRPC and Socket.IO settings", () => {
+  it("defaults to the Socket.IO and tRPC ports", async () => {
+    await expect(read({})).resolves.toEqual(defaults);
+  });
+
+  it("reads both ports, including an ephemeral port 0", async () => {
+    await expect(read({ SOCKETIO_PORT: "4003", TRPC_PORT: "4001" })).resolves.toEqual({
+      socketIoPort: 4003,
+      trpcPort: 4001,
+    });
+    await expect(read({ SOCKETIO_PORT: "0", TRPC_PORT: "0" })).resolves.toEqual({
+      socketIoPort: 0,
+      trpcPort: 0,
+    });
+    await expect(read({ SOCKETIO_PORT: "65535", TRPC_PORT: "65535" })).resolves.toEqual({
+      socketIoPort: 65535,
+      trpcPort: 65535,
+    });
+  });
+
+  it.each([
+    ["SOCKETIO_PORT", ""],
+    ["SOCKETIO_PORT", "abc"],
+    ["SOCKETIO_PORT", "-1"],
+    ["TRPC_PORT", "70000"],
+    ["TRPC_PORT", "3001.5"],
+  ])("rejects a malformed %s=%j", async (name, value) => {
+    await expect(read({ [name]: value })).rejects.toThrow(new RegExp(name));
+  });
+
+  it("keeps the Socket.IO adapter definition, its channel and the separate tRPC host", async () => {
+    const root = createAppModule(defaults);
+    const reader = metadata.fork();
+    const graph = inspectModuleGraph(root, reader, [], { deferInjected: true });
+    const greeter = graph.modules.find((module) => module.name === "GreeterModule");
+    const messaging = graph.uses.find(
+      (use) => use.owner === greeter && use.module === MessagingModule,
+    );
+    const token = (messaging?.options as { adapter?: unknown } | undefined)?.adapter;
+    const routes = registeredRoutes(
+      graph.uses.filter((use): use is HttpUse => use.module === HttpModule && !use.deferred),
+      reader,
+    ).map((route: RegisteredHttpRoute) => [route.method, route.path, route.handler.name]);
+
+    expect(graph.uses.filter((use) => use.owner === root).map((use) => use.module)).toEqual([
+      greeter,
+    ]);
+    expect(greeter && reader.get(messagingDeclarations, greeter)).toEqual([
+      { handlers: [SocketHelloHandler], channels: ["hello"] },
+    ]);
+    expect(greeter && reader.get(rpcDeclarations, greeter)).toMatchObject([
+      { handlers: [TrpcHelloHandler], definition: { protocol: "trpc" } },
+    ]);
+    expect(reader.get(TrpcProcedure.declaration, TrpcHelloHandler)).toMatchObject({
+      name: "hello",
+      type: "query",
+    });
+    expect(routes).toEqual(
+      ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "TRACE"].map((method) => [
+        method,
+        "/:procedure",
+        "TrpcHttpHandler",
+      ]),
+    );
+
+    const { providers } = createModuleRuntime().composer.compose(root, reader);
+    const provider = providers.find((plan) => plan.provider.token === token)?.provider;
+    if (provider === undefined || !("useEffect" in provider)) {
+      throw new Error("Missing Socket.IO adapter provider");
+    }
+    // Building the adapter does not listen; its options are private to the adapter.
+    const effect = Reflect.apply(provider.useEffect, undefined, [new Server()]);
+    const adapter = await Effect.runPromise(
+      Effect.scoped(effect as Effect.Effect<SocketIoAdapter>),
+    );
+    expect(adapter).toBeInstanceOf(SocketIoAdapter);
+    expect((adapter as unknown as { options: SocketIoOptions }).options).toMatchObject({
+      port: 3003,
+      events: ["hello"],
+    });
+  });
+});

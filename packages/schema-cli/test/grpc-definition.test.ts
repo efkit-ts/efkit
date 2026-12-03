@@ -9,9 +9,9 @@ import { schemaMetadata } from "@effex/schema";
 import { Payload, Response } from "@effex/schema/grpc";
 import { Client, Server, ServerCredentials, credentials } from "@grpc/grpc-js";
 import { Effect } from "effect";
-import { parse } from "protobufjs";
 import { describe, expect, it, vi } from "vitest";
 import { protoFilesFromGraph } from "./proto-files.js";
+import { protoMethod } from "./proto-method.test-helper.js";
 
 describe("role-specific gRPC definition", () => {
   it.each([false, true])(
@@ -70,8 +70,7 @@ describe("role-specific gRPC definition", () => {
       class Root {}
       const proto = protoFilesFromGraph(Root);
       expect(bindSpy).not.toHaveBeenCalled();
-      const schema = parse(proto[0]!.content).root.resolveAll();
-      const method = schema.lookupService("example.Greeter").methods.Hello!;
+      const method = protoMethod(proto, "example.Greeter", "Hello");
       await Effect.runPromise(
         Effect.scoped(
           Effect.gen(function* () {
@@ -87,7 +86,7 @@ describe("role-specific gRPC definition", () => {
                     "/example.Greeter/Hello",
                     (bytes: Buffer) => bytes,
                     (bytes) => bytes,
-                    Buffer.from(method.resolvedRequestType!.encode({ name: "Ada" }).finish()),
+                    method.requestSerialize({ name: "Ada" }),
                     { deadline: Date.now() + 2000 },
                     (error, response?: Buffer) => {
                       if (error) {
@@ -99,9 +98,7 @@ describe("role-specific gRPC definition", () => {
                   );
                 }),
             );
-            expect(
-              method.resolvedResponseType!.toObject(method.resolvedResponseType!.decode(reply)),
-            ).toEqual({ greeting: "Hello Ada" });
+            expect(method.responseDeserialize(reply)).toEqual({ greeting: "Hello Ada" });
           }),
         ),
       );

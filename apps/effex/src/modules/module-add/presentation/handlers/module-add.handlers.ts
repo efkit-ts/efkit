@@ -30,17 +30,13 @@ export class ModuleAddHandler {
         payload.adapter,
         false,
       );
-      yield* Effect.tryPromise({
-        try: () =>
-          this.scaffolder.addModule({
-            name: payload.name,
-            spec,
-            adapter,
-            effexSource: payload["effex-source"],
-            install: payload.install,
-            force: payload.force,
-          }),
-        catch: (error) => error,
+      return yield* this.scaffolder.addModule({
+        name: payload.name,
+        spec,
+        adapter,
+        effexSource: payload["effex-source"],
+        install: payload.install,
+        force: payload.force,
       });
     });
   }

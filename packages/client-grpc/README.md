@@ -1,7 +1,7 @@
 # @effex/client-grpc
 
 An outbound unary gRPC client for [`@effex/client`](../client/README.md), over `@grpc/grpc-js`.
-It does not depend on `@effex/rpc-grpc`: a client app installs this package, `@effex/client`,
+A client app installs this package, `@effex/client`,
 `@grpc/grpc-js` and the generated code only.
 
 ```ts
@@ -30,7 +30,7 @@ greeter.SayHello({ name: "Ada" }, { metadata: { "x-request-id": id } });
 
 ## Types come from the generated code
 
-There is no hand-written service or message description. `grpcClient` takes the generated client
+`grpcClient` takes the generated client
 class, and `GrpcClient<GreeterClient>` is inferred from the generated `GreeterClient` interface:
 one function per **unary** method, whose parameter is the generated request type and whose result is
 `Effect<Reply, ServiceError>` with the generated reply type. Streaming methods are left out, so

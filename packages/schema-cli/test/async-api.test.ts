@@ -73,7 +73,12 @@ it("filters AsyncAPI output by owner and writes YAML without acquiring an adapte
     );
   try {
     await run(["schema:generate", "--type=asyncapi", "--module=Root", "--format=yaml"]);
-    expect(parse(await readFile(join(out, "Root/asyncapi.yaml"), "utf8"))).toEqual(file.document);
+    const yaml = await readFile(join(out, "Root/asyncapi.yaml"), "utf8");
+    expect(parse(yaml)).toEqual(file.document);
+    await run(["schema:generate", "--type=asyncapi", "--module=Root"]);
+    expect(parse(yaml)).toEqual(
+      JSON.parse(await readFile(join(out, "Root/asyncapi.json"), "utf8")),
+    );
     await expect(run(["schema:generate", "--type=openapi", "--module=Root"])).rejects.toThrow(
       "Root declares nothing that can produce openapi; it can generate: asyncapi",
     );

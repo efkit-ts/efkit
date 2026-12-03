@@ -4,7 +4,7 @@ import { createApplication } from "@effex/app";
 import { CliInvocation } from "@effex/cli";
 import { Module, UseModule, createToken } from "@effex/core";
 import { Effect } from "effect";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -103,4 +103,125 @@ describe("schema command", () => {
       await rm(out, { recursive: true, force: true });
     }
   });
+
+  it("round-trips YAML-ambiguous strings, scalar and collection types and refs, then reports unchanged", async () => {
+    const literals = [
+      "on",
+      "no",
+      "null",
+      "true",
+      "123",
+      "1.5",
+      "~",
+      "*a",
+      "#c",
+      "",
+      "yes",
+      "y",
+      "n",
+      "off",
+      "1_000",
+      "0X1F",
+      "2024-01-01",
+      "---x",
+    ];
+    const document = {
+      $ref: "#/components/schemas/User",
+      literals,
+      keys: Object.fromEntries([...literals, "<<"].map((literal) => [literal, literal])),
+      scalars: {
+        string: "text",
+        integer: 42,
+        negative: -1,
+        float: 1.5,
+        exponent: 1e21,
+        enabled: true,
+        disabled: false,
+        nil: null,
+      },
+      collections: {
+        empty: {},
+        list: [],
+        nested: [[1, "two"], { three: [4] }],
+        multiline: "first line\nsecond line\n",
+        long: "x".repeat(200),
+      },
+    };
+    const out = await mkdtemp(join(tmpdir(), "effex-schema-yaml-"));
+    const file = { kind: "document" as const, path: "round-trip", document };
+    try {
+      expect(await writeFiles(out, [file], "yaml")).toEqual([expect.stringContaining("wrote")]);
+      const yaml = await readFile(join(out, "round-trip.yaml"), "utf8");
+      const lines = yaml.split("\n").map((line) => line.trim());
+      for (const literal of literals) {
+        expect(lines).toContain(`- ${JSON.stringify(literal)}`);
+        expect(lines).toContain(`${JSON.stringify(literal)}: ${JSON.stringify(literal)}`);
+      }
+      expect(lines).toContain('"<<": <<');
+      expect(parse(yaml)).toEqual(document);
+      expect(await writeFiles(out, [file], "yaml")).toEqual([expect.stringContaining("unchanged")]);
+      expect(await readFile(join(out, "round-trip.yaml"), "utf8")).toBe(yaml);
+      await writeFiles(out, [file], "json");
+      expect(JSON.parse(await readFile(join(out, "round-trip.json"), "utf8"))).toEqual(document);
+    } finally {
+      await rm(out, { recursive: true, force: true });
+    }
+  });
+
+  it("rewrites a YAML file written in the previous layout once without changing its document", async () => {
+    const out = await mkdtemp(join(tmpdir(), "effex-schema-yaml-"));
+    const file = {
+      kind: "document" as const,
+      path: "layout",
+      document: { asyncapi: "3.0.0", channel: "on", keys: { yes: "no" } },
+    };
+    try {
+      await writeFile(join(out, "layout.yaml"), "asyncapi: 3.0.0\nchannel: on\nkeys:\n  yes: no\n");
+      expect(await writeFiles(out, [file], "yaml")).toEqual([expect.stringContaining("wrote")]);
+      expect(parse(await readFile(join(out, "layout.yaml"), "utf8"))).toEqual(file.document);
+      expect(await writeFiles(out, [file], "yaml")).toEqual([expect.stringContaining("unchanged")]);
+    } finally {
+      await rm(out, { recursive: true, force: true });
+    }
+  });
+
+  const circular: Record<string, unknown> = {};
+  circular.self = circular;
+  it.each([
+    ["a bigint", { id: 1n }, "Cannot print a bigint at value.id"],
+    ["a function", { id: () => 1 }, "Cannot print a function at value.id"],
+    ["a circular reference", circular, "Circular reference at value.self"],
+  ] as const)(
+    "rejects %s with the output path and cause before writing any file",
+    async (_, document, message) => {
+      const out = await mkdtemp(join(tmpdir(), "effex-schema-yaml-"));
+      // Printable files come first, so writing before planning would leave them behind.
+      const files = [
+        {
+          kind: "text" as const,
+          path: "batch/schema.graphql",
+          content: "type Query { hello: String }",
+        },
+        { kind: "document" as const, path: "batch/good", document: { ok: true } },
+        { kind: "document" as const, path: "batch/bad", document },
+      ];
+      try {
+        const error = await writeFiles(out, files, "yaml").then(
+          () => undefined,
+          (error: Error) => error,
+        );
+        expect(error?.message).toContain(join(out, "batch/bad.yaml"));
+        expect(error?.message).toContain(message);
+        expect(error?.cause).toMatchObject({
+          _tag: "EncodingError",
+          kind: "Encode",
+          module: "Yaml",
+          message,
+        });
+        expect(await readdir(out)).toEqual([]);
+      } finally {
+        await rm(out, { recursive: true, force: true });
+      }
+    },
+  );
 });

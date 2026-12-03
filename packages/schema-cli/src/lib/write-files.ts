@@ -1,6 +1,7 @@
+import { Result } from "effect";
+import { Yaml } from "effect/encoding";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
-import { stringify } from "yaml";
 import type { GeneratedFile } from "../types/generator.js";
 
 export async function writeFiles(
@@ -25,7 +26,11 @@ export async function writeFiles(
         ? file.content
         : format === "json"
           ? `${JSON.stringify(file.document, null, 2)}\n`
-          : stringify(file.document, { lineWidth: 0 }),
+          : Result.getOrThrowWith(
+              Yaml.stringify(file.document, { indent: 2 }),
+              (cause) =>
+                new Error(`Cannot write generated YAML file ${path}: ${cause.message}`, { cause }),
+            ),
     );
   }
   const lines: string[] = [];

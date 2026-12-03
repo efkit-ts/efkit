@@ -1,6 +1,6 @@
 import { createToken } from "@effex/core/extension";
 import { Middleware, OnStage } from "@effex/events";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { HttpServerRespondable, HttpServerResponse } from "effect/http";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { HttpEventContext } from "../types/context.js";
@@ -15,13 +15,12 @@ const IssuedCookie = createToken<{ name: string; value: string; secure: boolean 
   "http/csrf-cookie",
 );
 
-class CsrfForbiddenError extends Error implements HttpServerRespondable.Respondable {
+class CsrfForbiddenError
+  extends Schema.TaggedError<CsrfForbiddenError>()("CsrfForbiddenError", { message: Schema.String })
+  implements HttpServerRespondable.Respondable
+{
   readonly [HttpServerRespondable.symbol] = () =>
     Effect.succeed(HttpServerResponse.empty({ status: 403 }));
-  constructor() {
-    super("Forbidden");
-    this.name = "CsrfForbiddenError";
-  }
 }
 
 function sign(secret: string, token: string): string {
@@ -90,7 +89,7 @@ export class HttpCsrfMiddleware {
       headerToken === undefined ||
       !safeEqual(cookieToken, headerToken)
     ) {
-      return Effect.fail(new CsrfForbiddenError());
+      return Effect.fail(new CsrfForbiddenError({ message: "Forbidden" }));
     }
   }
 

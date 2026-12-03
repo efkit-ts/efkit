@@ -9,7 +9,6 @@ const program = createApplication(AppModule, config);
 await Effect.runPromise(program);
 ```
 
-No outer Effect.gen/scoped, manual service lookup, or module run hook is required.
 `createApplication` is lazy and reusable. Each execution starts an isolated app,
 dispatches capability-contributed work after readiness, and cleans up on success,
 failure or interruption.
@@ -59,12 +58,11 @@ Capability authors can use `BackgroundWork` from `@effex/core/extension` inside
 a lifecycle hook. Its `start` method takes a scoped acquisition Effect that returns
 the lifetime Effect. Acquisition must complete before `start` returns; the
 lifetime Effect runs under supervision until it finishes or the app stops.
-There is no implicit server, keepAlive switch, or invocation of a module's run
-method. A module graph with no execution work starts and then shuts down.
+A module graph with no execution work starts and then shuts down.
 
 ## Generator-style classes
 
-Generator methods are optional class ergonomics, not a different bootstrap API:
+Generator methods are optional:
 
 ```ts
 class GreetCommand {
@@ -112,8 +110,7 @@ const config = {
 };
 ```
 
-`logger.level` sets Effect's minimum log level. The former top-level `logLevel`
-is no longer used; move it into `logger.level`. Other logger settings remain
+`logger.level` sets Effect's minimum log level. Other logger settings remain
 caller-owned and are interpreted by the selected logger configuration.
 
 An Effect producing those options is also accepted and evaluated inside the
@@ -131,11 +128,10 @@ const program = createApplication(AppModule, options);
 ```
 
 `Config` and `Effect` above come from `effect`. Loading failures stay Effect
-failures; the application does not introduce a second configuration loader.
+failures.
 
-App values are never merged with module values, automatically inserted, coerced
-or schema-validated. There is no schema/validator service or schema-extension
-mechanism. Modules requiring settings document the keys for the caller.
+App values remain separate from module values. Modules requiring settings
+document the keys for the caller.
 Plain objects/arrays are snapshotted and deeply frozen; opaque class instances
 and resource-like values retain identity and should not be used as mutable
 settings. Separate hook runs never share mutable plain configuration data.

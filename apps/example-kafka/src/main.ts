@@ -1,5 +1,12 @@
 import { NodeRuntime } from "@effect/platform-node";
 import { createApplication } from "@effex/app";
-import { AppModule } from "./app.js";
+import { ConfigProvider, Effect } from "effect";
+import { createAppModule } from "./app.js";
+import { kafka } from "./config/kafka.js";
 
-NodeRuntime.runMain(createApplication(AppModule));
+// An empty variable is present, so only an absent one takes its default.
+NodeRuntime.runMain(
+  Effect.flatMap(kafka.parse(ConfigProvider.fromEnv({ preserveEmptyStrings: true })), (settings) =>
+    createApplication(createAppModule(settings)),
+  ),
+);

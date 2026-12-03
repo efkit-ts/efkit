@@ -13,7 +13,6 @@
     "@effex/cli": "workspace:*",
     "@effex/client": "workspace:*",
     "@effex/core": "workspace:*",
-    "@effex/events": "workspace:*",
     "@effex/messaging": "workspace:*",
     "@effex/messaging-kafka": "workspace:*",
     "@effex/schema": "workspace:*",
@@ -23,6 +22,7 @@
   },
   "devDependencies": {
     "@effex/compiler": "workspace:*",
-    "@effex/config": "workspace:*"
+    "@effex/config": "workspace:*",
+    "@effex/events": "workspace:*"
   }
 }

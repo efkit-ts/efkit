@@ -52,7 +52,7 @@ export class AppModule {}
 `UseGrpc` is the shorthand for `UseRpc({ adapter: grpcServer({ address, credentials }), handlers })`
 from `@effex/rpc`. `grpcServer(options, token?)` returns an adapter definition: a `GrpcAdapter`
 provided under `token` (or a generated one). `UseRpc` registers the definition's provider on the declaring module.
-There is no host layer: the adapter owns the listener, which opens when the application starts
+The adapter owns the listener, which opens when the application starts
 and closes with it (and is skipped with `createApplication(Root, { cli: true })`).
 `grpcServer` and `UseGrpc` also accept `{ inject, useFactory }` returning these options.
 `grpcServer({ connection })` can receive a native `grpc.Server` or a visible DI token for it.
@@ -88,7 +88,7 @@ TypeScript, so VS Code displays mismatches without generating client code.
 Incomplete declarations and duplicate RPC paths fail during module composition.
 
 `RpcLifecycle` runs `guard`, `validate`, the handler, then `result`.
-Effex decodes the wire request in `validate` and populates
+Effex decodes the wire request in `validate` with `ProtobufMessage.decode` and populates
 `context.payload` with `{ metadata, data }`. `metadata` is gRPC call
 metadata, not a protobuf field or Effex's `context.metadata`. Handling may be
 synchronous, asynchronous, or Effect-based. See the [request lifecycle
@@ -105,13 +105,22 @@ The command inspects the module graph without acquiring providers or opening a l
 It emits one proto3
 file per protobuf package from the same registered methods the server uses.
 The files are for clients and tooling and are not needed at server startup.
+Both come from `compilePlan(registrations, metadata)`, the public plan behind the
+server: it groups the registered methods by package, emits the text, and resolves the
+same declarations into `FileDescriptorProto`s with `ProtobufDescriptor.make` from
+`effect/protobuf`. Each RPC's `output` is a `ProtobufDescriptor.MessageDescriptor`,
+and a declaration that does not resolve fails the
+whole plan with the affected service or message before a listener opens.
 
 Message declarations support singular and repeated `bool`, `bytes`, `double`,
 `fixed32`, `float`, `int32`, `sfixed32`, `sint32`, `string`, and `uint32` fields.
 Use the protobuf field names in handlers. Missing request fields decode to
-protobuf defaults (an empty array for repeated fields). Return all declared
-response fields. Nested messages, enums, maps, presence and 64-bit fields
-are not supported in this version.
+protobuf defaults (an empty array for repeated fields, an empty `Uint8Array` for
+`bytes`); fields the message does not declare are dropped. Return all declared
+response fields, each as its own non-null property: the server encodes replies with
+`ProtobufMessage.encode` and answers `INTERNAL` for a missing or `null` field, a wrong
+type, a non-array repeated field, a sparse array or an out-of-range integer. Nested
+messages, enums, maps, presence and 64-bit fields are not supported in this version.
 
 The generated files describe the current server, not compatibility with older
 clients. Keep published service and RPC names and field numbers stable. Never

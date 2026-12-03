@@ -78,6 +78,32 @@ middleware, and `api.http` is the underlying `HttpClient` for a request `Paths` 
 any path, params as a loose object, any JSON body, and an `unknown` result (errors are still
 `ApiError`). Add the interface later and the same calls become checked.
 
+### `ApiError`
+
+Every non-2xx response fails the call with an `ApiError`, a schema-backed tagged error
+(`Schema.TaggedError`) with one shape whether or not `Paths` is given:
+
+- `new ApiError({ status, body, response })` is the constructor. `status` is a `number`, `body` is the
+  parsed JSON body or `undefined` when there is none, and `response` is the live `HttpClientResponse`
+  the client returned, the same object, identified by `HttpClientResponse.TypeId`; it is not a JSON
+  response DTO. Construction validates these three and throws on anything else.
+- `_tag` is `"ApiError"`, `instanceof ApiError` holds, and an instance is yieldable in `Effect.gen`
+  (`yield* error`).
+- With `Paths`, the failure type narrows `status` and `body` to each declared response, so
+  `Effect.catchTag("ApiError", ...)` branches on `status` and reads the matching body type. Without
+  `Paths`, `status` is `number` and `body` is `unknown`.
+
+```ts
+Effect.gen(function* () {
+  const missing = yield* api.get("/orders/{id}", { id: "42" }).pipe(
+    Effect.catchTag("ApiError", (error) =>
+      // `error.body` is `Problem` once `status` is 404.
+      error.status === 404 ? Effect.succeed(error.body.title) : Effect.fail(error),
+    ),
+  );
+});
+```
+
 ### Generate `Paths` from an OpenAPI document
 
 `generateApiPaths(document)` writes `Paths` and one type per `components.schemas` entry from an

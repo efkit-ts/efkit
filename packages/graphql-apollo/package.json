@@ -25,7 +25,6 @@
     "graphql": "16.15.0"
   },
   "devDependencies": {
-    "@effex/app": "workspace:*",
     "@types/node": "24.10.1"
   }
 }

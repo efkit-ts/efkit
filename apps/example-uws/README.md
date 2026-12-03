@@ -50,8 +50,7 @@ curl -N 'http://127.0.0.1:3000/greeting/events'
 
 Effect HTTP converts native schema errors and malformed JSON into empty `400`
 responses. A mismatched body media type is rejected too, but currently produces
-`500`: payload middleware raises a `TypeError`, and there is no explicit `415`
-mapping yet. This example does not add a custom error-response policy.
+`500`: payload middleware raises a `TypeError`.
 
 Set `HOST` to a numeric IPv4/IPv6 address and `PORT` to change the listener:
 
@@ -59,7 +58,9 @@ Set `HOST` to a numeric IPv4/IPv6 address and `PORT` to change the listener:
 HOST=127.0.0.1 PORT=8080 pnpm example:uws
 ```
 
-`PORT=0` selects an available port; the startup log reports its address.
+`PORT=0` selects an available port; the startup log reports its address. A port outside
+`0..65535` fails before the listener opens. [The entrypoint](./src/main.ts) reads both
+with [Config](./src/config/http.ts) and gives the decoded options to the uWS layer.
 WebSockets share the same listener. `/ws` uses `UseMessaging({ adapter: ws(...) })`;
 `/ws-short` proves the `UseWS` shorthand with the same echo handler. For either path:
 
@@ -75,7 +76,7 @@ socket.onmessage = ({ data }) => {
 Press Ctrl+C or send SIGTERM to interrupt the application and release the
 listener and request scopes. The pinned Effect Node runner exits with code 130
 after either SIGINT or SIGTERM; startup and cleanup failures are reported as
-failures. The example does not override the runner's exit policy.
+failures.
 
 ## Composition
 
@@ -100,8 +101,7 @@ failures. The example does not override the runner's exit policy.
 - [GreetingModule](./src/modules/greeting/greeting.module.ts) uses `@UseHttp`
   to register the handlers with the HTTP request lifecycle and share `EventModule`
   with HTTP. Its lazy `UseModule` options mount the routes under `/greeting`.
-  `@Payload` is the shorthand for ordinary parameterized `HttpPayloadMiddleware`,
-  with no separate execution path.
+  `@Payload` is the shorthand for ordinary parameterized `HttpPayloadMiddleware`.
 - `@Operation` supplies operation IDs and summaries; `@Response` references
   [GreetingResponse](./src/modules/greeting/presentation/models/greeting-response.models.ts).
   The separate schema CLI reads these declarations without starting the server.

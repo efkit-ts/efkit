@@ -1,8 +1,8 @@
 # @effex/messaging-ws
 
 The long form is `UseMessaging({ adapter: ws({ server: { url }, codec, envelope }, token?), handlers })`.
-`ws` provides a `WsAdapter` under `token`, or a generated one. `WsAdapter` is the consuming
-side only, so it implements `MessagingAdapter` and not `ClientAdapter`; publishing is not part of it yet. It serves
+`ws` provides a `WsAdapter` under `token`, or a generated one. `WsAdapter`
+implements `MessagingAdapter`. It serves
 connections in one of two ways, and both run the same handlers:
 
 - **On the HTTP server (default).** The shorthand mounts an upgrade endpoint on the declaring
@@ -11,7 +11,7 @@ connections in one of two ways, and both run the same handlers:
   upgrade `request`. Use the shorthand rather than `MessagingModule.configure` alone.
 - **On its own socket server.** Pass `connection`, a `Layer` providing Effect's `SocketServer`
   (for example `NodeSocketServer.layerWebSocket({ port })`). The adapter starts it in `consume`,
-  so it works in the concept form too (`@UseLayer(ws({ ... }, Token).provider)` with
+  so it also works with explicit registration (`@UseLayer(ws({ ... }, Token).provider)` with
   `@UseMessaging({ adapter: Token, handlers })`) and needs no HTTP module. Handlers have no
   `request` in this mode: `context.request` is `undefined`.
 
@@ -23,7 +23,7 @@ A dedicated module keeps either mode tidy:
 class WsModule {}
 ```
 
-`UseWS` is its shorthand, not a second registration engine. Both share the HTTP
+`UseWS` is its shorthand. Both share the HTTP
 listener, EventBus admission/drain and existing connection/frame scoped cleanup.
 See [the two-path example](../../apps/example-uws/README.md).
 
@@ -100,7 +100,7 @@ The endpoint's configured `handlers` choose the destination module, not a
 transport-specific event namespace. The decoded input remains unchanged.
 Bare strings and bytes are payloads, not routing keys; custom codecs must
 decode an object with a string `eventName` to route them.
-Legacy groups using only `On("name")` keep their original routed names.
+Groups using only `On("name")` keep their routed names.
 
 An optional `envelope` is a native Effect schema. After codec decoding and
 matching, `WsEnvelope` validates and transforms the entire message in the
@@ -147,7 +147,7 @@ reply. Sending, backpressure and frame-type checks stay protected transport work
 `WsConnectionContext` exposes HTTP `request` and Effect `socket`;
 `WsFrameContext<I = WsFrame>` adds event fields and the original `rawMessage`
 (its raw input is the frame). `WsEventContext<T>` extends that frame context,
-with decoded `input` and `message`. There is no artificial parent frame event.
+with decoded `input` and `message`.
 Each message has its own store and metadata. Metadata has source
 `"ws"` and identifies the module decorated with `@UseWS`.
 `CurrentLifecycleContext` from `@effex/core/runtime` refers to the active context
@@ -184,8 +184,7 @@ a WebSocket-owned failure again.
 The HTTP upgrade occurs before event middleware and handlers. Validate origins
 and authenticate upgrades in HTTP middleware or an upstream proxy: CORS response
 headers do not protect WebSocket handshakes. HTTP payload middleware is not
-supported on WebSocket handlers. There is no MessagePack, Socket.IO compatibility
-or subprotocol selection.
+supported on WebSocket handlers.
 
 The uWS adapter uses its default 16 KiB maximum message size and 120-second idle
 timeout. It closes the connection if unread messages exceed its 64 KiB buffer,

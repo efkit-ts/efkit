@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Refreshes the Effect API table in docs/plans/effect-adoption.md.
-// Usage: node .agents/skills/effect-api-table/scripts/refresh.mjs [--check] [--unlikely]
+// Refreshes the tracker in docs/effect-adoption.md.
+// Usage: node .agents/skills/effect-api-table/scripts/refresh.mjs [--review | --check] [--unlikely]
 // The unlikely section is regenerated only with --unlikely; otherwise it is left untouched.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -8,10 +8,13 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
 const root = execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim();
-const documentPath = join(root, "docs/plans/effect-adoption.md");
+const documentPath = join(root, "docs/effect-adoption.md");
 const blocks = {
   main: { start: "<!-- effect-api-table:start -->", end: "<!-- effect-api-table:end -->" },
-  unlikely: { start: "<!-- effect-api-unlikely:start -->", end: "<!-- effect-api-unlikely:end -->" },
+  unlikely: {
+    start: "<!-- effect-api-unlikely:start -->",
+    end: "<!-- effect-api-unlikely:end -->",
+  },
 };
 const unlikelyGroups = new Set([
   "effect/ai",
@@ -29,8 +32,17 @@ const packages = [
   { name: "@effect/openapi-generator", path: "openapi-generator" },
 ];
 const useValues = new Set(["helpful", "unhelpful", "unsure"]);
-const adoptValues = new Set(["in use", "planned", "approved", "rejected", "—"]);
+const adoptValues = new Set(["in use", "planned", "approved", "rejected", "user-side", "—"]);
+const actionTitles = {
+  planned: "Planned",
+  approved: "Approved",
+  helpful: "Helpful, undecided",
+  unsure: "Needs evaluation",
+  rejected: "Rejected: revisit if needs change",
+  settled: "No framework action",
+};
 const check = process.argv.includes("--check");
+const review = process.argv.includes("--review");
 const includeUnlikely = process.argv.includes("--unlikely");
 const scratch = [];
 
@@ -108,7 +120,11 @@ function describe(source, module) {
   const tags = lines.findIndex((line) => line.startsWith("@"));
   const body = (tags === -1 ? lines : lines.slice(0, tags)).join("\n").trim();
   const unstable = /@stability\s+unstable/.test(comment);
-  const paragraph = body.split(/\n\s*\n/)[0]?.replace(/\s+/g, " ").trim() ?? "";
+  const paragraph =
+    body
+      .split(/\n\s*\n/)[0]
+      ?.replace(/\s+/g, " ")
+      .trim() ?? "";
   const text = firstSentence(paragraph) || "No module summary.";
   return `${text}${unstable ? " _(unstable)_" : ""}`;
 }
@@ -136,7 +152,13 @@ function importedNames(clause) {
   }
   return braces
     .split(",")
-    .map((part) => part.trim().replace(/^type\s+/, "").split(/\s+as\s+/)[0])
+    .map(
+      (part) =>
+        part
+          .trim()
+          .replace(/^type\s+/, "")
+          .split(/\s+as\s+/)[0],
+    )
     .filter(Boolean);
 }
 
@@ -212,6 +234,13 @@ function groupOf(path, module) {
   return path === "effect" ? `effect/${segment}` : `@effect/${path}`;
 }
 
+function actionGroup(use, adopt) {
+  if (adopt === "—") {
+    return use === "unhelpful" ? "settled" : use;
+  }
+  return adopt === "in use" || adopt === "user-side" ? "settled" : adopt;
+}
+
 function locate(document, { start, end }) {
   const from = document.indexOf(start);
   const to = document.indexOf(end);
@@ -224,11 +253,30 @@ function locate(document, { start, end }) {
 function renderBlock({ start }, groups, intro) {
   const header =
     "| Feature | Brief description | Supports | Use status | Adopt |\n| --- | --- | --- | --- | --- |";
-  const sections = [...groups].map(([group, rows]) => `### ${group}\n\n${header}\n${rows.join("\n")}`);
+  const sections = [...groups]
+    .filter(([, rows]) => rows.length > 0)
+    .map(([group, rows]) => `### ${group}\n\n${header}\n${rows.join("\n")}`);
   return `${start}\n\n${intro}\n\n${sections.join("\n\n")}\n\n`;
 }
 
+function writeReview(versions, entries, previous, used, removed) {
+  const modules = entries.map(({ feature, url, description, key }) => ({
+    feature,
+    url,
+    description,
+    current: previous.get(url) ?? null,
+    importedBy: [...(used.get(key) ?? [])].sort(),
+  }));
+  const directory = mkdtempSync(join(tmpdir(), "effect-api-review-"));
+  const file = join(directory, "modules.json");
+  writeFileSync(file, `${JSON.stringify({ versions, modules, removed }, null, 2)}\n`);
+  console.log(`Review evidence: ${file} (tracker unchanged)`);
+}
+
 async function main() {
+  if (review && check) {
+    throw new Error("--review and --check cannot be combined");
+  }
   const document = readFileSync(documentPath, "utf8");
   const primary = locate(document, blocks.main);
   const low = locate(document, blocks.unlikely);
@@ -237,75 +285,98 @@ async function main() {
   }
   const previous = new Map([
     ...parseRows(document.slice(primary.from, primary.to)),
-    ...parseRows(document.slice(low.from, low.to)),
+    ...(includeUnlikely ? parseRows(document.slice(low.from, low.to)) : []),
   ]);
-  const previousMain = parseRows(document.slice(primary.from, primary.to));
   const versions = {};
   const entries = [];
+  let mainCount = 0;
+  let lowCount = 0;
   for (const { name, path } of packages) {
     const version = name === "@effect/openapi-generator" ? versions.effect : installedVersion(name);
     versions[path] = version;
     const source = sourceRoot(name, version);
     for (const module of await indexModules(path)) {
-      entries.push({ path, module, description: describe(source, module), version, name });
+      const namespace = groupOf(path, module);
+      const unlikely = unlikelyGroups.has(namespace);
+      if (unlikely) {
+        lowCount++;
+        if (!includeUnlikely) {
+          continue;
+        }
+      } else {
+        mainCount++;
+      }
+      entries.push({
+        module,
+        namespace,
+        unlikely,
+        key: `${path}:${module}`,
+        feature: `${name}/${module}`,
+        url: `${site}/docs/v4/api/${path}/${module}`,
+        description: describe(source, module) ?? `Not in ${name}@${version}.`,
+      });
     }
   }
-  const known = new Set(entries.map(({ path, module }) => `${path}:${module}`));
-  const used = usage(known);
-  const report = { added: [], removed: [], nowUsed: [], noLongerUsed: [], violations: [] };
-  const seen = new Set();
-  const groups = new Map();
+  const used = usage(new Set(entries.map(({ key }) => key)));
+  const urls = new Set(entries.map(({ url }) => url));
+  const removed = [...previous.keys()].filter((url) => !urls.has(url));
+  if (review) {
+    writeReview(versions, entries, previous, used, removed);
+    return;
+  }
+
+  const report = { added: [], removed, nowUsed: [], noLongerUsed: [], violations: [] };
+  const groups = new Map(Object.values(actionTitles).map((title) => [title, []]));
   const lowGroups = new Map();
-  let mainCount = 0;
-  let lowCount = 0;
-  for (const entry of entries) {
-    const group = groupOf(entry.path, entry.module);
-    const unlikely = unlikelyGroups.has(group);
-    if (unlikely) {
-      lowCount++;
-    } else {
-      mainCount++;
-    }
-    if (unlikely && !includeUnlikely) {
-      continue;
-    }
-    const url = `${site}/docs/v4/api/${entry.path}/${entry.module}`;
-    const key = `${entry.path}:${entry.module}`;
-    seen.add(url);
+  for (const { module, namespace, unlikely, key, feature, url, description } of entries) {
     const old = previous.get(url);
-    let supports = old?.supports || "—";
-    let use = old?.use || "unsure";
-    let adopt = old?.adopt || "—";
+    const { supports, use } = old ?? { supports: "—", use: "unsure" };
+    let adopt = old ? old.adopt : "—";
     const files = used.get(key);
     if (!old) {
       report.added.push(key);
     }
     if (!useValues.has(use) || !adoptValues.has(adopt)) {
       report.violations.push(`${key}: invalid values "${use}" / "${adopt}"`);
+      continue;
+    }
+    if (!unlikely && supports !== "—" && !/^(?:Framework|Applications): \S/.test(supports)) {
+      report.violations.push(`${key}: Supports must name a Framework or Applications purpose`);
+      continue;
+    }
+    if (adopt === "user-side" && (use !== "helpful" || !/^Applications: \S/.test(supports))) {
+      report.violations.push(`${key}: user-side requires a helpful Applications purpose`);
+      continue;
+    }
+    if (files && (adopt === "rejected" || use === "unhelpful")) {
+      report.violations.push(`${key}: marked ${adopt}/${use} but used in ${[...files][0]}`);
+      continue;
     }
     if (files && adopt !== "in use") {
-      if (adopt === "rejected" || use === "unhelpful") {
-        report.violations.push(`${key}: marked ${adopt}/${use} but used in ${[...files][0]}`);
-      }
       report.nowUsed.push(key);
       adopt = "in use";
-      if (use === "unsure") {
-        use = "helpful";
-      }
     } else if (!files && adopt === "in use") {
       report.noLongerUsed.push(key);
       adopt = "—";
     }
-    const description = entry.description ?? `Not in ${entry.name}@${entry.version}.`;
-    const row = `| [${entry.module}](${url}) | ${cell(description)} | ${cell(supports)} | ${use} | ${adopt} |`;
+    const label = unlikely ? module : feature;
+    const row = `| [${label}](${url}) | ${cell(description)} | ${cell(supports)} | ${use} | ${adopt} |`;
+    const group = unlikely ? namespace : actionTitles[actionGroup(use, adopt)];
     const target = unlikely ? lowGroups : groups;
-    target.set(group, [...(target.get(group) ?? []), row]);
+    const rows = target.get(group) ?? [];
+    rows.push(row);
+    target.set(group, rows);
   }
-  for (const url of (includeUnlikely ? previous : previousMain).keys()) {
-    if (!seen.has(url)) {
-      report.removed.push(url);
+  for (const [label, values] of Object.entries(report)) {
+    if (values.length) {
+      console.log(`${label} (${values.length}):\n  ${values.join("\n  ")}`);
     }
   }
+  if (report.violations.length) {
+    process.exitCode = 1;
+    return;
+  }
+
   const stamp = Object.entries(versions)
     .map(([path, version]) => `${path === "effect" ? "effect" : `@effect/${path}`} ${version}`)
     .join(", ");
@@ -314,26 +385,14 @@ async function main() {
     groups,
     `Generated from the API indexes and module sources for ${stamp}. ${mainCount} modules.`,
   );
-  const lowBlock = includeUnlikely
-    ? renderBlock(
-        blocks.unlikely,
-        lowGroups,
-        `Generated for ${stamp}. ${lowCount} modules in ${[...unlikelyGroups].join(", ")}.`,
+  const head = `${document.slice(0, primary.from)}${mainBlock}${document.slice(primary.to, low.from)}`;
+  const next = includeUnlikely
+    ? format(
+        `${head}${renderBlock(blocks.unlikely, lowGroups, `Generated for ${stamp}. ${lowCount} modules in ${[...unlikelyGroups].join(", ")}.`)}${document.slice(low.to)}`,
       )
-    : document.slice(low.from, low.to);
-  const next = format(
-    `${document.slice(0, primary.from)}${mainBlock}${document.slice(primary.to, low.from)}${lowBlock}${document.slice(low.to)}`,
-  );
-  for (const [label, values] of Object.entries(report)) {
-    if (values.length) {
-      console.log(`${label} (${values.length}):\n  ${values.join("\n  ")}`);
-    }
-  }
+    : `${format(head)}\n${document.slice(low.from)}`;
   const scope = includeUnlikely ? "including the unlikely section" : "unlikely section untouched";
   console.log(`${mainCount} main + ${lowCount} unlikely modules (${scope}); ${stamp}.`);
-  if (report.violations.length) {
-    process.exitCode = 1;
-  }
   if (check) {
     if (next !== document) {
       console.log("The table is out of date.");

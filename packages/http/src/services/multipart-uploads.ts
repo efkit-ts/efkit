@@ -60,7 +60,9 @@ export class MultipartUploads {
                 return;
               }
               if (limits.maxFiles !== undefined && files.length >= limits.maxFiles) {
-                return yield* Effect.fail(new UploadRejected("Upload exceeds maximum file count"));
+                return yield* Effect.fail(
+                  new UploadRejected({ message: "Upload exceeds maximum file count" }),
+                );
               }
               const { content, detectedMimeType } = yield* prepareFile(part, limits);
               const key = yield* options.storage

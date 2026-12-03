@@ -46,9 +46,17 @@ it("emits declared routes, parameters, bodies and responses with their server pr
   );
   expect(file.document).toEqual(expected);
   const directory = await mkdtemp(join(tmpdir(), "effex-http-schema-"));
+  const config = await createConfig({ extends: ["minimal"] });
   try {
     await writeFiles(directory, [file], "yaml");
-    expect(parse(await readFile(join(directory, "http.openapi.yaml"), "utf8"))).toEqual(expected);
+    const yaml = await readFile(join(directory, "http.openapi.yaml"), "utf8");
+    expect(parse(yaml)).toEqual(expected);
+    await writeFiles(directory, [file], "json");
+    expect(parse(yaml)).toEqual(
+      JSON.parse(await readFile(join(directory, "http.openapi.json"), "utf8")),
+    );
+    const yamlProblems = await lintFromString({ source: yaml, config });
+    expect(yamlProblems.filter((problem) => problem.severity === "error")).toEqual([]);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -77,10 +85,7 @@ it("emits declared routes, parameters, bodies and responses with their server pr
     },
   });
   expect(generateApiPaths(file.document)).toContain("export interface Paths");
-  const problems = await lintFromString({
-    source: JSON.stringify(file.document),
-    config: await createConfig({ extends: ["minimal"] }),
-  });
+  const problems = await lintFromString({ source: JSON.stringify(file.document), config });
   expect(problems.filter((problem) => problem.severity === "error")).toEqual([]);
 });
 

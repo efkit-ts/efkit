@@ -1,45 +1,25 @@
-import type { Field, Type } from "protobufjs";
-import { Effect, Predicate } from "effect";
+import type { ProtobufDescriptor } from "effect/protobuf";
+import { Effect, Predicate, Result } from "effect";
+import { ProtobufMessage } from "effect/protobuf";
 import { Buffer } from "node:buffer";
 import { InvalidGrpcResponse } from "../errors/invalid-response.js";
 
-function inRange(field: Field, value: unknown): boolean {
-  switch (field.type) {
-    case "bytes":
-      return value instanceof Uint8Array;
-    case "int32":
-    case "sint32":
-    case "sfixed32":
-      return typeof value === "number" && value >= -2_147_483_648 && value <= 2_147_483_647;
-    case "uint32":
-    case "fixed32":
-      return typeof value === "number" && value >= 0 && value <= 4_294_967_295;
-    default:
-      return true;
-  }
-}
-
-export function encodeResponse(output: Type, value: unknown) {
-  return Effect.try({
-    try: () => {
-      if (!Predicate.isObject(value)) {
-        throw new TypeError("gRPC response must be a protobuf message object");
-      }
-      const problem = output.verify(value);
-      if (problem) {
-        throw new TypeError(problem);
-      }
-      for (const field of output.fieldsArray) {
-        const entry = value[field.name];
-        const valid = field.repeated
-          ? Array.isArray(entry) && entry.every((item: unknown) => inRange(field, item))
-          : entry != null && inRange(field, entry);
-        if (!Object.hasOwn(value, field.name) || !valid) {
-          throw new TypeError(`Invalid protobuf response field ${output.name}.${field.name}`);
+export function responseEncoder(output: ProtobufDescriptor.MessageDescriptor) {
+  const encode = ProtobufMessage.encode(output);
+  return (value: unknown) =>
+    Effect.try({
+      try: () => {
+        if (!Predicate.isObject(value)) {
+          throw new TypeError("gRPC response must be a protobuf message object");
         }
-      }
-      return Buffer.from(output.encode(value).finish());
-    },
-    catch: (cause) => new InvalidGrpcResponse({ cause }),
-  });
+        // The encoder omits fields that are absent, so every declared field must be present.
+        for (const { name } of output.fields) {
+          if (!Object.hasOwn(value, name) || value[name] === null || value[name] === undefined) {
+            throw new TypeError(`Invalid protobuf response field ${output.name}.${name}`);
+          }
+        }
+        return Buffer.from(Result.getOrThrow(encode(value)));
+      },
+      catch: (cause) => new InvalidGrpcResponse({ cause }),
+    });
 }

@@ -1,12 +1,8 @@
 # @effex/http-uws
 
 Experimental HTTP transport for Effect 4.2.0 on uWebSockets.js. This package
-provides Effect's existing `HttpServer` service. It is a pure Effect integration:
-no Effex modules, decorators, process runner or
-dependency on Effex core or app.
-
-This package was renamed from `@effex/platform-uws`; update dependency
-declarations and imports to `@effex/http-uws`. No compatibility alias is provided.
+provides Effect's existing `HttpServer` service. When used with `@effex/http`,
+it supports native route integration.
 
 For a complete decorated application with constructor DI and signal-aware
 shutdown, see the [runnable example](../../apps/example-uws/README.md).
@@ -33,23 +29,20 @@ Requests before serving receive 503. Each server can serve once.
 
 ## Runtime versus platform services
 
-uWebSockets.js is a native Node.js addon, not a JavaScript runtime like Node or
-Bun. This package can follow Effect's platform conventions while reusing Node's
-implementations rather than implementing a separate operating-system platform.
+uWebSockets.js is a native Node.js addon. The host composes its HTTP service
+with Effect's Node runtime and platform services as needed.
 
 - The application selects `NodeRuntime.runMain` from `@effect/platform-node`.
   Effect owns signal interruption, error reporting, teardown and exit codes.
-  The runner does not provide services or start HTTP.
 - `layer(options)` provides only `HttpServer`, implemented using uWebSockets.js.
 - `NodeServices.layer` from `@effect/platform-node` supplies `FileSystem`, `Path`,
-  `ChildProcessSpawner`, `Stdio` and `Terminal`. It does not supply an HTTP server.
+  `ChildProcessSpawner`, `Stdio` and `Terminal`.
   Programs needing those capabilities can depend on that package and explicitly
-  provide its Layer alongside the uWS Layer. This HTTP example does not need it.
+  provide its Layer alongside the uWS Layer.
 
 The host can explicitly provide both services with
 `Effect.provide([NodeServices.layer, UwsHttpServer.layer(options)])`.
-Only the application needs to depend on `@effect/platform-node`; the transport
-package does not depend on it or alias its runner.
+The application declares the `@effect/platform-node` dependency.
 
 ## Options and deployment
 
@@ -128,17 +121,14 @@ Buffered and empty responses write validated status/headers/cookies and bytes
 directly, retaining native backpressure, HEAD lengths and bodyless status rules.
 Raw responses, FormData and streams continue to use public Effect Web response
 conversion. These paths preserve request-scope cleanup, cancellation and error
-mapping. This is not a zero-copy transport or a claim that the complete stack
-outperforms Node HTTP.
+mapping.
 
-## Not included yet
+## WebSocket integration
 
-Native pub-sub, graceful drain deadlines and backend
-comparison benchmarks are separate work. HTTP decorators and module composition
+HTTP decorators and module composition
 are available separately in [`@effex/http`](../http/README.md).
 WebSocket routes are available in [`@effex/messaging-ws`](../messaging-ws/README.md). The adapter
 does not select subprotocols or support custom upgrade response headers. It
 uses uWS's default 16 KiB message limit and 120-second idle timeout; unread
 messages are limited to 64 KiB per connection. Exceeding that buffer closes the
 connection, and an outgoing message dropped by uWS fails the writer.
-No HTTP service, process policy or default listener is added to Effex core.

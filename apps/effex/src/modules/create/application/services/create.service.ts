@@ -1,7 +1,6 @@
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { CreateInput } from "../../contracts/dtos/create.dto.js";
 import { FileWriter } from "../../../../contracts/abstracts/file-writer.abstract.js";
-import { Installer } from "../../../../contracts/abstracts/installer.abstract.js";
 import { TemplateRenderer } from "../../../../contracts/abstracts/template-renderer.abstract.js";
 import { versions } from "../../../../contracts/consts/versions.js";
 
@@ -9,10 +8,9 @@ export class CreateService {
   constructor(
     private readonly files: FileWriter,
     private readonly templates: TemplateRenderer,
-    private readonly installer: Installer,
   ) {}
 
-  async run(input: CreateInput) {
+  async run(input: CreateInput): Promise<string> {
     if (!/^[a-z0-9][a-z0-9._-]*$/i.test(input.name) || input.name === "." || input.name === "..") {
       throw new Error(`Invalid project name "${input.name}"`);
     }
@@ -94,8 +92,6 @@ export class CreateService {
       await this.files.create(target, file.content, input.force);
     }
     console.log(`run: ${input.packageManager} install`);
-    if (input.install) {
-      await this.installer.install(input.packageManager, directory);
-    }
+    return directory;
   }
 }

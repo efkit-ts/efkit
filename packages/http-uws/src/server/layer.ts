@@ -1,6 +1,5 @@
-import type { HttpNativeRoute } from "@effex/http";
-import { NativeHttpRoutes } from "@effex/http";
-import { Effect, Layer, Option } from "effect";
+import type { HttpServerRequest } from "effect/http";
+import { Context, Effect, Layer, Option } from "effect";
 import { HttpServer, HttpServerError } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
 import * as Uws from "uWebSockets.js";
@@ -20,6 +19,20 @@ interface Installed {
   readonly handle: UwsHandler;
   readonly native: NativeRunner;
 }
+
+interface NativeRoute {
+  readonly method: string;
+  readonly path: string;
+  readonly paramNames: readonly string[];
+  readonly run: (
+    request: HttpServerRequest.HttpServerRequest,
+    params: Readonly<Record<string, string | undefined>>,
+    searchParams: Readonly<Record<string, string | string[]>>,
+  ) => Parameters<NativeRunner>[0];
+}
+
+// Context service keys share their string identity across independent packages.
+const NativeHttpRoutes = Context.Service<readonly NativeRoute[]>("effex/http/NativeHttpRoutes");
 
 function decodeParam(raw: string): string {
   if (!raw.includes("%")) {
@@ -83,7 +96,7 @@ export function layer(
         }),
         () => Effect.sync(stop),
       );
-      function registerNative(route: HttpNativeRoute, built: Installed): void {
+      function registerNative(route: NativeRoute, built: Installed): void {
         const register = (
           app as unknown as Record<string, (pattern: string, callback: unknown) => void>
         )[route.method.toLowerCase()];

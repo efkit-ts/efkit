@@ -16,12 +16,12 @@
   },
   "dependencies": {
     "@effex/client": "workspace:*",
-    "@effex/core": "workspace:*",
     "@grpc/grpc-js": "1.14.7",
     "effect": "4.2.0"
   },
   "devDependencies": {
     "@effex/app": "workspace:*",
+    "@effex/core": "workspace:*",
     "@effex/events": "workspace:*",
     "@grpc/proto-loader": "0.8.1",
     "@types/node": "24.10.1"

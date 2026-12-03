@@ -3,8 +3,7 @@
 ## Status and objective
 
 This is an implementation plan, not an instruction to implement the feature
-while reading it. A new session must be able to implement and verify it without
-the preceding discussion. Do not overwrite the unrelated root `task-plan.md`.
+while reading it. Do not overwrite the unrelated [task plan](./task-plan.md).
 
 Add opt-in, named cache-aside policies for ordinary Effex services. A method
 uses `@Cacheable(POLICY_TOKEN)`; the original method supplies the work on a
@@ -36,9 +35,6 @@ scopes, schemas and interruption. Check the actual installed Effect source:
   `packages/core/src/types/adapter.ts` for adapter tokens and definitions.
 - `packages/messaging-kafka/src/services/kafka.ts` for a token-or-instance
   adapter shorthand and ownership.
-
-The worktree may contain unrelated edits, including logger changes. Preserve
-them; inspect current files before implementation.
 
 ## Public design
 

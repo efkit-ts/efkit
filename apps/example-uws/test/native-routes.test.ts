@@ -3,11 +3,11 @@ import { createModuleApplication } from "@effex/app";
 import { Module, UseModule } from "@effex/core";
 import { EventModule } from "@effex/events";
 import { Get, HttpCsrfMiddleware, HttpMiddlewareId, Post, Sse, UseHttp } from "@effex/http";
+import { layer } from "@effex/http-uws";
 import { Payload } from "@effex/schema/http";
 import { Context, Effect, Layer, Schema } from "effect";
 import { HttpServer, HttpServerResponse } from "effect/http";
 import { describe, expect, it } from "vitest";
-import { layer } from "../src/server/layer.js";
 
 async function withServer(
   root: new () => object,

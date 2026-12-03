@@ -111,16 +111,14 @@ Oxlint exports include `@effex/config/oxlint` and `/oxlint/app`, `/oxlint/module
   type-aware engine through `oxlint-tsgolint`.
 - tsrs still owns constructor analysis, standard decorator lowering and
   declaration emission. Rolldown/Vitest continue using the existing compiler
-  plugins; this setup does not replace the build pipeline.
+  plugins.
 - `@effect/vitest` provides scoped Effect tests and a virtual clock for native
   Effect behavior. Use `it.live` or ordinary Vitest tests when real time, host
   boundaries or Promise behavior are part of the test.
 
 `@effect/tsgo`, TypeScript, Oxlint and `oxlint-tsgolint` are pinned to a supported
 combination. The wrappers run packaged Effect binaries without rewriting
-`node_modules` or the shared pnpm store. There is no patching `prepare` hook.
-For TypeScript 7, `@effect/tsgo` replaces the legacy
-`@effect/language-service` package; its plugin configuration retains the name
+`node_modules` or the shared pnpm store. The plugin configuration key is
 `@effect/language-service`.
 
 VS Code's workspace settings select the native SDK in
@@ -167,7 +165,7 @@ once per module after every module is ready, in module order, under the
 scoped background work without blocking later hooks. Their work determines
 lifetime; the app owns cleanup after completion, failure or interruption. The
 CLI has a small CLI capability and an ordinary constructor-injected greeting
-command. No mandatory hook, keepAlive flag or manual outer scope is required.
+command.
 
 ### Module boundaries
 
@@ -262,8 +260,7 @@ synchronous and definition-only. A `useFactory` returning an Effect or generator
 object as a value; native acquisition remains explicit through `useEffect`.
 
 Bootstrap alone supplies app settings. Plain objects/arrays are snapshotted
-and frozen. There are no config schemas, validators, mutation APIs, automatic
-value insertion or promotion of module options. Modules document required keys.
+and frozen. Module options remain separate. Modules document required keys.
 SettingsService exposes ordinary read-only `app` and `module` views.
 
 Repeated module registrations remain allowed. Each import factory runs once
@@ -401,19 +398,20 @@ Rules:
 
 [`@effex/schema`](./packages/schema/README.md) uses native Effect schema-backed
 models as the single source for types, decoding and JSON Schema extraction.
-Handler operation/response declarations are metadata for a future OpenAPI
-generator. HTTP's [`@Payload`](./packages/http/README.md#payload-schemas) maps
+Handler operation/response declarations feed the OpenAPI generator in
+[`@effex/schema-cli`](./packages/schema-cli/README.md).
+[`@Payload`](./packages/http/README.md#payload-schemas) from `@effex/schema/http` maps
 models to query, path, header and body inputs using ordinary event middleware.
 
 Middleware constructors receive DI services. Each attachment can supply a typed
 options object to its stage methods as the second argument:
 
 ```ts
-import { RouteLifecycle } from "@effex/http";
+import { HttpRequestLifecycle } from "@effex/http";
 
 @Middleware()
 class TenantMiddleware {
-  @OnStage(RouteLifecycle, "guard")
+  @OnStage(HttpRequestLifecycle, "guard")
   check(context: EventContext, options: { readonly tenant: string }) {
     // Use this attachment's options; keep execution data in context.store.
   }
@@ -700,9 +698,7 @@ are optional boundary adapters, not mandatory replacements for Effect APIs.
 
 ### Compatibility and vocabulary
 
-The preferred names describe their actual contracts. Old names remain available
-with the same identities, keys and behavior; no event fan-out or lifecycle-order
-change is implied:
+The preferred and compatibility names are available together:
 
 | Preferred API                                   | Compatibility name                      |
 | ----------------------------------------------- | --------------------------------------- |
@@ -714,12 +710,8 @@ change is implied:
 | `DispatchState`                                 | `EventStore`                            |
 | `createModuleCoordinator` / `ModuleCoordinator` | `createModuleRuntime` / `ModuleRuntime` |
 
-`SettingsService` reads caller-supplied settings; it is not Effect's `Config`
-or `ConfigProvider`. `EventDispatcher` still dispatches to one handler; it is
-not `PubSub`. Lifecycle stages remain ordered application policies, not aliases
-for `Scope`. Logging, metadata and DI façade names remain unchanged where their
-contracts are not Effect primitives. To roll back a call site, the compatibility
-names remain usable together with the preferred names in one application.
+`SettingsService` reads caller-supplied settings. `EventDispatcher` dispatches
+to one handler. Lifecycle stages are ordered application policies.
 
 ### Module visibility and requirements
 
@@ -803,6 +795,77 @@ early with `@UseLayer`; a provider first declared in init cannot satisfy a
 configuration factory or an init module's constructor. Configuration cannot
 depend on module instances. Pure, dependency-free factories also work during
 headless schema inspection; DI-backed factories require explicit captured values.
+
+### Bootstrap configuration
+
+Environment settings are read where the process starts (`src/main.ts`, `src/cli.ts`),
+not inside modules or through DI. `src/config` holds side-effect-free `Config`
+descriptions from `effect`. The host reads one with a `ConfigProvider`, then composes
+the root from the decoded plain values:
+
+```ts
+import { Config, ConfigProvider, Effect, Schema } from "effect";
+
+// src/config/grpc.ts
+export const grpc = Config.all({
+  port: Config.schema(
+    Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 65535 })),
+    "GRPC_PORT",
+  ).pipe(Config.withDefault(50051)),
+});
+
+// src/main.ts
+NodeRuntime.runMain(
+  Effect.flatMap(grpc.parse(ConfigProvider.fromEnv({ preserveEmptyStrings: true })), (settings) =>
+    createApplication(createAppModule(settings)),
+  ),
+);
+```
+
+Apply a default per entry; it is used only when the variable is absent. Validate
+ranges with `Schema` so a malformed value fails before any module, driver or listener
+is created. `0` stays valid where it selects an ephemeral port. A present but empty
+variable keeps its empty value because the provider preserves empty strings; drop the
+option to treat it as absent instead. A module that needs a transport setting takes it
+as the argument of a feature-local factory that declares the same decorators;
+`src/app.ts` composes the root from the decoded values, and a schema `cli` builds its
+root from the same description.
+[The gRPC example](./apps/example-grpc/README.md) does this for `GRPC_PORT`.
+
+An application-supplied secret is `Config.Redacted`. Pass it redacted to the module
+that owns the client, and unwrap it there with `Redacted.value` only where the adapter
+connects. It prints as `<redacted>` in strings, JSON and Effect logs, so it is never
+unwrapped into an app settings snapshot or a log. An in-memory provider supplies
+the value in tests:
+
+```ts
+import { Module, UseLayer } from "@effex/core";
+import { Config, ConfigProvider, Effect, Redacted } from "effect";
+
+// src/config/application.ts
+export const application = Config.all({
+  name: Config.String("APP_NAME").pipe(Config.withDefault("application")),
+  token: Config.Redacted("API_TOKEN"),
+});
+
+// src/modules/mailer/mailer.module.ts
+export function createMailerModule(settings: { readonly token: Redacted.Redacted }) {
+  @Module()
+  @UseLayer({
+    token: MailClient,
+    useEffect: () => MailClient.connect(Redacted.value(settings.token)),
+  })
+  class MailerModule {}
+  return MailerModule;
+}
+
+// The host, or a test: the in-memory provider stands in for the environment.
+const settings = await Effect.runPromise(
+  application.parse(
+    ConfigProvider.fromUnknown({ APP_NAME: "billing", API_TOKEN: "synthetic-secret" }),
+  ),
+);
+```
 
 ### Dynamic dependency injection
 
@@ -900,7 +963,7 @@ not event-local state.
 
 Effect Context is fiber-local, not automatically ambient in arbitrary JavaScript
 Promise continuations. Async application helpers receive the context or store
-explicitly. There is no AsyncLocalStorage bridge or global current-store fallback.
+explicitly.
 
 ## Event chains
 
@@ -916,12 +979,13 @@ with `@UseLayer` and register only the resulting class as the event handler.
 import { applyDecorators, Module, UseLayer } from "@effex/core";
 import { UseMiddleware } from "@effex/events";
 import { createChainHandler } from "@effex/events/chain";
-import { On, Payload, UseHttp } from "@effex/http";
+import { Post, UseHttp } from "@effex/http";
+import { Payload } from "@effex/schema/http";
 
 const Register = createChainHandler(CreateAccount, CreateOrganization, PrepareReply);
 const RegisterHandler =
   applyDecorators(
-    On({ method: "POST", path: "/register" }),
+    Post("/register"),
     Payload({ body: RegisterDto }),
     UseMiddleware(RegistrationAudit),
   )(Register) ?? Register;
@@ -938,7 +1002,7 @@ In this example the first step reads the validated `context.payload.body`.
 The final step (or a route `result` hook) produces the HTTP response. The
 chain itself has no HTTP dependency. All steps run in the same event scope;
 a failure stops the chain without rolling back completed work. Decorators
-such as `On`, `Payload`, and `UseMiddleware` annotate the class in place, so
+such as `Post`, `Payload`, and `UseMiddleware` annotate the class in place, so
 use `?? Register` when calling `applyDecorators` as a function.
 
 ## Event middleware
@@ -1033,8 +1097,7 @@ registrations. One handler wins at the highest matching priority; ties that both
 match remain errors. Class-key direct dispatch remains an exact event binding.
 `@OnStage(Lifecycle, stage, { priority, prepend })` provides the same ordering for
 middleware hooks within that lifecycle and stage, across attachment scopes, without
-changing stage order. This is the only supported form: string-only registration
-is removed. Use literal arrays (`as const satisfies EventLifecycle`) so stage names
+changing stage order. Use literal arrays (`as const satisfies EventLifecycle`) so stage names
 are checked strictly. Bootstrap matches the lifecycle object by identity, not its
 shape or a stage-name string; reuse the same constant in `EventModule` registration.
 With default options the existing scope/declaration order is preserved. Use
@@ -1146,10 +1209,6 @@ Before middleware, the handler and after middleware share it. The optional
 `payload` may be populated by validation middleware; `input` stays unchanged.
 For typed payloads, use `EventContext<Input, Payload>`.
 
-The context API now uses `input` instead of `event` and groups previously
-top-level dispatch fields under `metadata`. Update custom factories and
-handlers accordingly.
-
 Import the observability and users modules from the application composition
 root.
 Handler registrations belong to the module that directly uses `EventModule`;
@@ -1235,8 +1294,7 @@ Conflicting lifecycle declarations, duplicate stage names, missing method
 declarations and unknown stages fail at startup.
 
 EventModule's conventional stop/drain hooks reject new dispatches and wait for
-active ones before dependencies are released. No retry, pub/sub, transport,
-timeout or separate HTTP request/response execution model is imposed.
+active ones before dependencies are released.
 
 ### Lifecycle debug logs
 

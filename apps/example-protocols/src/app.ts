@@ -1,6 +1,10 @@
 import { Module, UseModule } from "@effex/core";
-import { GreeterModule } from "./modules/greeter/greeter.module.js";
+import type { ProtocolsSettings } from "./config/protocols.js";
+import { createGreeterModule } from "./modules/greeter/greeter.module.js";
 
-@Module()
-@UseModule(GreeterModule)
-export class AppModule {}
+export function createAppModule(settings: ProtocolsSettings) {
+  @Module()
+  @UseModule(createGreeterModule({ port: settings.socketIoPort }))
+  class AppModule {}
+  return AppModule;
+}

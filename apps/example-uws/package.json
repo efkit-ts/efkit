@@ -12,7 +12,6 @@
     "@effex/app": "workspace:*",
     "@effex/cli": "workspace:*",
     "@effex/core": "workspace:*",
-    "@effex/events": "workspace:*",
     "@effex/http": "workspace:*",
     "@effex/http-uws": "workspace:*",
     "@effex/messaging": "workspace:*",
@@ -23,6 +22,7 @@
   },
   "devDependencies": {
     "@effex/compiler": "workspace:*",
-    "@effex/config": "workspace:*"
+    "@effex/config": "workspace:*",
+    "@effex/events": "workspace:*"
   }
 }

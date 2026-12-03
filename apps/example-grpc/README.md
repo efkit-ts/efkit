@@ -3,10 +3,12 @@
 The [handler](./src/modules/greeter/presentation/handlers/say-hello.handlers.ts)
 declares the RPC and its protobuf request and reply with `@Unary`, `@Payload`, and
 `@Response`. It reads the decoded message from `context.payload.data` and
-returns a reply. [main.ts](./src/main.ts) starts [AppModule](./src/app.ts).
+returns a reply. [main.ts](./src/main.ts) reads `GRPC_PORT` with `Config`, composes
+[AppModule](./src/app.ts) from the decoded port and starts it.
 [cli.ts](./src/cli.ts) registers the schema command with
-[`@effex/schema-cli`](../../packages/schema-cli/README.md). It inspects the same
-`AppModule` and writes `.proto` files without starting the server.
+[`@effex/schema-cli`](../../packages/schema-cli/README.md). It builds the same root
+from the same [description](./src/config/grpc.ts) and writes `.proto` files without
+starting the server.
 
 From the repository root, build and start the server:
 
@@ -33,9 +35,9 @@ grpcurl -plaintext \
 
 The example listens only on loopback and uses plaintext credentials for local
 development. Stop it with Ctrl+C.
-Set `GRPC_PORT` to change the default port 50051.
+Set `GRPC_PORT` to change the default port 50051. `0` selects an ephemeral port; any
+other value outside `0..65535` fails before the server is created.
 
 The feature uses `UseGrpc({ address, credentials, handlers })`, the shorthand for
-`UseRpc({ adapter: grpcServer({ address, credentials }), handlers })`. The adapter owns the listener, so there is no host
-layer to provide; modules that select the same adapter share one listener. This is a server
-resource, not a `grpc.Client` channel.
+`UseRpc({ adapter: grpcServer({ address, credentials }), handlers })`. The adapter
+owns the listener; modules that select the same adapter share one listener.

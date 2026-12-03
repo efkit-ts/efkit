@@ -19,11 +19,9 @@
     "@effex/events": "workspace:*",
     "@effex/rpc": "workspace:*",
     "@grpc/grpc-js": "1.14.7",
-    "effect": "4.2.0",
-    "protobufjs": "8.8.1"
+    "effect": "4.2.0"
   },
   "devDependencies": {
-    "@effex/app": "workspace:*",
     "@types/node": "24.10.1"
   }
 }

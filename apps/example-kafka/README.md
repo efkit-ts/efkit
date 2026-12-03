@@ -18,7 +18,11 @@ KAFKA_BROKERS=127.0.0.1:9092 pnpm --filter @effex/example-kafka start
 KAFKA_DIRECT_INSTANCE=1 pnpm --filter @effex/example-kafka start
 ```
 
-`KAFKA_GROUP` changes the consumer group. Startup publishes an order and a separate
+`KAFKA_GROUP` changes the consumer group, which defaults to `effex-example`.
+`KAFKA_BROKERS` is a comma-separated list that defaults to `127.0.0.1:9092`.
+[main.ts](./src/main.ts) reads both with `Config`; an empty broker entry, including an
+empty `KAFKA_BROKERS`, fails before the driver is created instead of selecting the
+default. Startup publishes an order and a separate
 audit record. The order handler logs its schema-validated payload.
 New groups read from the beginning so the startup publication is not missed.
 The order envelope names `created`; `@OnMessage("created")` declares the common

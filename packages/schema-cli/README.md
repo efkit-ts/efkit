@@ -31,6 +31,19 @@ standalone GraphQL schema.
 Files are written under `schemas/<module>/` by default, or under the `out`
 directory passed to `UseSchemaCli`. Unchanged files are not rewritten.
 
+YAML is printed by Effect's `Yaml.stringify` as block-style YAML with two-space
+indentation, keys in insertion order and a trailing line break; long lines are
+never wrapped. Strings that YAML 1.1 readers take as other types (`on`, `no`,
+`yes`, dates, `1_000`), strings that start with `---` or `...` and the merge
+key `<<` are double-quoted. Quoted strings use only double quotes, strings containing tabs or
+non-printable characters are quoted or escaped, a sequence nested in a
+sequence puts each `-` on its own line, negative zero prints as `-0.0`, and a
+multi-line string whose lines start or end with spaces prints as a
+double-quoted string instead of an indented literal block. A value that cannot
+be printed, such as a bigint, a function or a
+circular reference, fails with the output path and the cause before any file
+in the batch is written.
+
 The command inspects declarations without booting the target app. Registrations
 whose options require injected dependencies are skipped and reported. Such
 registrations cannot contribute their dynamically configured handlers or

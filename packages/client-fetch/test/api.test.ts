@@ -1,13 +1,14 @@
 import type { MiddlewareEntry } from "@effex/events";
-import type { HttpClientError } from "effect/http";
+import type { HttpClientError, HttpClientResponse } from "effect/http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { createModuleApplication } from "@effex/app";
-import { UseClient } from "@effex/client";
+import { ClientLifecycle, UseClient } from "@effex/client";
 import { Module, createToken } from "@effex/core";
+import { Middleware, OnStage } from "@effex/events";
 import { Effect } from "effect";
 import { createServer } from "node:http";
 import { describe, expect, expectTypeOf, it } from "vitest";
-import type { FetchApi } from "../src/index.js";
+import type { FetchApi, FetchCallContext } from "../src/index.js";
 import type { Paths } from "./generated/orders.js";
 import { ApiError, StaticAuthMiddleware, fetchApi } from "../src/index.js";
 
@@ -99,6 +100,10 @@ describe("typed OpenAPI client", () => {
   it("is typed by the generated paths: parameters, bodies, results and declared errors", () => {
     type Order = { id: string; item: string; quantity: number };
     expectTypeOf<Orders["get"]>().toBeFunction();
+    expectTypeOf<ApiError["_tag"]>().toEqualTypeOf<"ApiError">();
+    expectTypeOf<ApiError["status"]>().toEqualTypeOf<number>();
+    expectTypeOf<ApiError["body"]>().toEqualTypeOf<unknown>();
+    expectTypeOf<ApiError["response"]>().toEqualTypeOf<HttpClientResponse.HttpClientResponse>();
     // Type-checked, never called.
     const calls = (api: Orders) => {
       const order = api.get("/orders/{id}", { id: "1" });
@@ -107,6 +112,13 @@ describe("typed OpenAPI client", () => {
           Order,
           | HttpClientError.HttpClientError
           | (ApiError & { readonly status: 404; readonly body: { title: string } })
+        >
+      >();
+      expectTypeOf(api.post("/orders", undefined, { item: "tea", quantity: 0 })).toEqualTypeOf<
+        Effect.Effect<
+          Order,
+          | HttpClientError.HttpClientError
+          | (ApiError & { readonly status: 422; readonly body: { title: string } })
         >
       >();
       expectTypeOf(api.delete("/orders/{id}", { id: "1" })).toEqualTypeOf<
@@ -174,16 +186,34 @@ describe("typed OpenAPI client", () => {
   });
 
   it("fails a declared error response with an ApiError carrying its status and typed body", async () => {
+    const seen: HttpClientResponse.HttpClientResponse[] = [];
+    @Middleware()
+    class SeenResponses {
+      @OnStage(ClientLifecycle, "result")
+      result(context: FetchCallContext) {
+        seen.push(context.result);
+      }
+    }
     await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {
           const server = yield* ordersServer();
-          const api = yield* clientOf(server.url);
+          const api = yield* clientOf(server.url, [SeenResponses]);
           const missing = yield* Effect.flip(api.get("/orders/{id}", { id: "missing" }));
           expect(missing).toBeInstanceOf(ApiError);
           if (missing instanceof ApiError) {
+            expectTypeOf(missing).toEqualTypeOf<
+              ApiError & { readonly status: 404; readonly body: { title: string } }
+            >();
             expect(missing.status).toBe(404);
             expect(missing.body).toEqual({ title: "no such order" });
+            expect(missing.response).toBe(seen[0]);
+            const error = new ApiError({
+              status: missing.status,
+              body: missing.body,
+              response: missing.response,
+            });
+            expect(yield* Effect.flip(error)).toBe(error);
           }
           const invalid = yield* Effect.flip(
             api.post("/orders", undefined, { item: "tea", quantity: 0 }),
@@ -193,6 +223,9 @@ describe("typed OpenAPI client", () => {
             status: 422,
             body: { title: "quantity must be positive" },
           });
+          if (invalid instanceof ApiError) {
+            expect(invalid.response).toBe(seen[1]);
+          }
         }),
       ),
     );

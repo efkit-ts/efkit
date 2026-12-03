@@ -1,3 +1,6 @@
+import { NodeServices } from "@effect/platform-node";
+import { Effect } from "effect";
+import { ChildProcessSpawner } from "effect/process";
 import { execFileSync } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -12,6 +15,9 @@ import { PlopRenderer } from "../src/infrastructure/templates/services/plop-rend
 import { moduleName } from "../src/lib/module-name.lib.js";
 import { patchModule } from "../src/lib/patch-module.lib.js";
 import { CreateService } from "../src/modules/create/application/services/create.service.js";
+
+const scaffold = (effect: Effect.Effect<void, Error, ChildProcessSpawner.ChildProcessSpawner>) =>
+  Effect.runPromise(effect.pipe(Effect.provide(NodeServices.layer)));
 
 describe("scaffolding", () => {
   it.each(["user", "user.module", "UserModule", "user_list", "user-list"])(
@@ -91,7 +97,7 @@ describe("scaffolding", () => {
       const files = new NodeFileWriter();
       const templates = new PlopRenderer();
       const installer = new PackageInstaller();
-      const create = new CreateService(files, templates, installer);
+      const create = new CreateService(files, templates);
       await create.run({
         name: "demo",
         cli: false,
@@ -125,42 +131,27 @@ describe("scaffolding", () => {
       const plain = capabilities.find((spec) => spec.capability === "plain")!;
       const http = capabilities.find((spec) => spec.capability === "http")!;
       const events = capabilities.find((spec) => spec.capability === "events")!;
-      await scaffolder.addModule({
-        name: "UserModule",
-        spec: plain,
-        adapter: "default",
-        install: false,
-        force: false,
-      });
-      await expect(
+      await scaffold(
         scaffolder.addModule({
-          name: "user.module",
+          name: "UserModule",
           spec: plain,
           adapter: "default",
           install: false,
           force: false,
         }),
-      ).rejects.toThrow("already exists");
-      await scaffolder.addFeature({
-        name: "user",
-        spec: http,
-        adapter: "default",
-        install: false,
-        force: false,
-      });
-      await scaffolder.addModule({
-        name: "peer",
-        spec: http,
-        adapter: "default",
-        install: false,
-        force: false,
-      });
-      const patched = await readFile("src/modules/user/user.module.ts", "utf8");
-      const direct = await readFile("src/modules/peer/peer.module.ts", "utf8");
-      expect(patched.replaceAll("User", "ModuleName").replaceAll("user", "module-name")).toBe(
-        direct.replaceAll("Peer", "ModuleName").replaceAll("peer", "module-name"),
       );
       await expect(
+        scaffold(
+          scaffolder.addModule({
+            name: "user.module",
+            spec: plain,
+            adapter: "default",
+            install: false,
+            force: false,
+          }),
+        ),
+      ).rejects.toThrow("already exists");
+      await scaffold(
         scaffolder.addFeature({
           name: "user",
           spec: http,
@@ -168,34 +159,65 @@ describe("scaffolding", () => {
           install: false,
           force: false,
         }),
-      ).rejects.toThrow("already uses http");
-      await scaffolder.addFeature({
-        name: "user",
-        spec: events,
-        adapter: "default",
-        install: false,
-        force: false,
-      });
-      await expect(
-        scaffolder.addFeature({
-          name: "missing",
+      );
+      await scaffold(
+        scaffolder.addModule({
+          name: "peer",
           spec: http,
           adapter: "default",
           install: false,
           force: false,
         }),
+      );
+      const patched = await readFile("src/modules/user/user.module.ts", "utf8");
+      const direct = await readFile("src/modules/peer/peer.module.ts", "utf8");
+      expect(patched.replaceAll("User", "ModuleName").replaceAll("user", "module-name")).toBe(
+        direct.replaceAll("Peer", "ModuleName").replaceAll("peer", "module-name"),
+      );
+      await expect(
+        scaffold(
+          scaffolder.addFeature({
+            name: "user",
+            spec: http,
+            adapter: "default",
+            install: false,
+            force: false,
+          }),
+        ),
+      ).rejects.toThrow("already uses http");
+      await scaffold(
+        scaffolder.addFeature({
+          name: "user",
+          spec: events,
+          adapter: "default",
+          install: false,
+          force: false,
+        }),
+      );
+      await expect(
+        scaffold(
+          scaffolder.addFeature({
+            name: "missing",
+            spec: http,
+            adapter: "default",
+            install: false,
+            force: false,
+          }),
+        ),
       ).rejects.toThrow("not found");
       expect(await readFile("src/modules/user/user.module.ts", "utf8")).toContain("@UseHttp");
       expect(await readFile("src/modules/user/user.module.ts", "utf8")).toContain("@UseEvents");
       await writeFile("src/app.ts", "export class AppModule {}\n");
       await expect(
-        scaffolder.addModule({
-          name: "broken",
-          spec: plain,
-          adapter: "default",
-          install: false,
-          force: false,
-        }),
+        scaffold(
+          scaffolder.addModule({
+            name: "broken",
+            spec: plain,
+            adapter: "default",
+            install: false,
+            force: false,
+          }),
+        ),
       ).rejects.toThrow("cannot patch");
       expect(await files.exists("src/modules/broken/broken.module.ts")).toBe(false);
     } finally {

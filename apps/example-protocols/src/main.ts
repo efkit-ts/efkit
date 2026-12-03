@@ -1,13 +1,17 @@
 import { NodeHttpServer, NodeRuntime } from "@effect/platform-node";
 import { createApplication } from "@effex/app";
-import { Effect } from "effect";
+import { ConfigProvider, Effect } from "effect";
 import { createServer } from "node:http";
-import { AppModule } from "./app.js";
+import { createAppModule } from "./app.js";
+import { protocols } from "./config/protocols.js";
 
+// An empty variable is present, so only an absent one takes its default.
 NodeRuntime.runMain(
-  createApplication(AppModule).pipe(
-    Effect.provide(
-      NodeHttpServer.layer(createServer, { port: Number(process.env["TRPC_PORT"] ?? 3001) }),
-    ),
+  Effect.flatMap(
+    protocols.parse(ConfigProvider.fromEnv({ preserveEmptyStrings: true })),
+    (settings) =>
+      createApplication(createAppModule(settings)).pipe(
+        Effect.provide(NodeHttpServer.layer(createServer, { port: settings.trpcPort })),
+      ),
   ),
 );

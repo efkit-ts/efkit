@@ -5,7 +5,7 @@ import { Server } from "@grpc/grpc-js";
 import { Effect } from "effect";
 import type { GrpcPlan } from "../types/plan.js";
 import { dispatchRpc } from "../events/dispatch.js";
-import { encodeResponse } from "../protobuf/encode-response.js";
+import { responseEncoder } from "../protobuf/encode-response.js";
 import { unaryCall } from "./unary-call.js";
 
 function bind(server: Server, address: string, credentials: ServerCredentials) {
@@ -42,6 +42,7 @@ export const serve = Effect.fnUntraced(function* (
     for (const rpc of rpcs) {
       const method = rpc.method.rpc;
       const dispatch = dispatchRpc(bus, rpc);
+      const encode = responseEncoder(rpc.output);
       definition[method] = {
         path: `/${service}/${method}`,
         requestStream: false,
@@ -53,7 +54,7 @@ export const serve = Effect.fnUntraced(function* (
       };
       handlers[method] = unaryCall(environment, ready, rpc.method, (request, requestBytes) =>
         Effect.flatMap(dispatch(request, requestBytes), (result) =>
-          encodeResponse(rpc.output, result).pipe(
+          encode(result).pipe(
             Effect.catchCause((cause) =>
               bus.reportError(cause, { source: "grpc", module: rpc.owner, step: "grpc.encode" }),
             ),

@@ -112,10 +112,3 @@ Additional probes also affect the aggregate status but do not add service names
 to the report. `HealthRegistry.check()` returns the same aggregate report.
 `HealthModule` provides the `HealthOptions` token for the resolved options.
 Use `UseHealth` to register the routes as well.
-
-## Migration from module checks
-
-Move each module's `health()` method to a named `HealthService` and register it
-with `UseHealthService`. The former core `ModuleHealth` contract and automatic
-module-method discovery are removed. Lifecycle hooks remain on modules, where
-they can initialize the same injected dependencies checked by health services.

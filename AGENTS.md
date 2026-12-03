@@ -3,6 +3,16 @@
 Applies repository-wide. Directory-local AGENTS.md files add scoped guidance.
 READMEs document installation, public APIs and runtime behavior.
 
+## Documentation
+
+- Describe the current API and behavior using names verified against source.
+  Remove stale names and rename history instead of documenting their absence.
+- Do not add discussion residue, rejected alternatives, or lists of features
+  we do not implement. Do not name an absent API or unused idea just to say
+  we do not use it; retain only explicit prohibitions.
+- Keep proposed APIs in clearly labeled plans, not current API documentation.
+  Preserve explicit prohibitions; do not invent new ones from unused ideas.
+
 ## Architecture and ownership
 
 - Effex is a TypeScript application toolkit, not an HTTP platform. Do not add a
@@ -19,7 +29,7 @@ READMEs document installation, public APIs and runtime behavior.
   dependency of every package; wrap or configure what it provides rather than
   reimplementing it.
 - Before designing a feature or package, or adding a dependency, check the
-  [Effect API table](./docs/plans/effect-adoption.md#effect-api-table) for
+  [Effect API adoption tracker](./docs/effect-adoption.md#effect-api-table) for
   modules that cover the need. Never use `rejected` or `unhelpful` modules.
   Re-evaluate `unhelpful` rows whenever a new package is created. Skip the
   table's "Unlikely to be used" section unless the user asks. Maintain the

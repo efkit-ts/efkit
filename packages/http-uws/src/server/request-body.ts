@@ -1,5 +1,5 @@
 import type { HttpServerRequest } from "effect/http";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { HttpIncomingMessage, HttpServerError } from "effect/http";
 
 interface NativeInput {
@@ -14,7 +14,9 @@ class BodyReadFailure {
 }
 
 type Resume = (effect: Effect.Effect<Uint8Array, BodyReadFailure>) => void;
-class BodyTooLarge extends Error {}
+class BodyTooLarge extends Schema.TaggedError<BodyTooLarge>()("BodyTooLarge", {
+  message: Schema.String,
+}) {}
 
 export class RequestBody {
   #chunks: Uint8Array[] = [];
@@ -121,7 +123,7 @@ export class RequestBody {
         this.#chunks.push(chunk);
       }
       if (this.#buffering && this.#limit !== undefined && this.#size > this.#limit) {
-        this.#fail(new BodyTooLarge("Request body exceeds MaxBodySize"));
+        this.#fail(new BodyTooLarge({ message: "Request body exceeds MaxBodySize" }));
         return;
       }
     }
@@ -152,7 +154,7 @@ export class RequestBody {
       this.#buffering = true;
       this.#limit = limit;
       if (limit !== undefined && this.#size > limit) {
-        const error = new BodyTooLarge("Request body exceeds MaxBodySize");
+        const error = new BodyTooLarge({ message: "Request body exceeds MaxBodySize" });
         return resume(Effect.fail(this.#fail(error)));
       }
       if (this.#done) {

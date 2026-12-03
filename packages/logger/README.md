@@ -1,7 +1,7 @@
 # @effex/logger
 
 A backend-independent logging module. It keeps Effect's logging API and routes
-messages through the fixed LoggingService. There is no backend dependency.
+messages through the fixed LoggingService.
 Use [`@effex/logger-pino`](../logger-pino/README.md) or
 [`@effex/logger-consola`](../logger-consola/README.md) for backend adapters.
 

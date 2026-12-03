@@ -19,7 +19,6 @@
     "@effex/events": "workspace:*",
     "@effex/http": "workspace:*",
     "@effex/rpc": "workspace:*",
-    "@effex/schema": "workspace:*",
     "@trpc/server": "11.7.2",
     "effect": "4.2.0"
   },

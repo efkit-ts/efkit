@@ -45,12 +45,12 @@ the server options (`server`, `cors`, `static`, ...) are an object, or
 ```ts
 import { UseModule } from "@effex/core";
 import { EventModule } from "@effex/events";
-import { HttpModule, HttpRouteLifecycle } from "@effex/http";
+import { HttpModule, HttpRequestLifecycle } from "@effex/http";
 
 @UseModule(
   EventModule.configure(() => ({
     handlers: [GetUserHandler],
-    lifecycle: HttpRouteLifecycle,
+    lifecycle: HttpRequestLifecycle,
   })),
   { shared: true },
 )
@@ -61,32 +61,24 @@ class UsersModule {}
 `HttpModule` still requires an explicitly registered, visible `EventModule` when
 used without the shorthand. Handlers stay owned by their registering module.
 HTTP matches the route first, then runs one scoped event:
-`request → guard → validate → handle → result → response`. At startup, the
-request and response hooks from `HttpRequestLifecycle` are combined with the
-matched handler's `HttpRouteLifecycle` hooks. There is no separate `parse`
-stage; put request-wide parsing in `request` and keep route payload decoding
-in `validate`.
+`request → guard → validate → handle → result → response`, declared by
+`HttpRequestLifecycle`. Put request-wide parsing in `request` and route payload
+decoding in `validate`.
 
 Hooks must name their lifecycle: `@OnStage(HttpRequestLifecycle, "request")`
-or `@OnStage(HttpRouteLifecycle, "guard", { priority: 10, prepend: true })`.
+or `@OnStage(HttpRequestLifecycle, "guard", { priority: 10, prepend: true })`.
 The stage argument is restricted to that lifecycle's literal before/after tuples;
 string-only declarations are not supported. Matching uses lifecycle **object
 identity**, not equal stage names or equal-shaped objects. Register the exact
 same lifecycle constant used by its decorators. A shared method that handles two
 lifecycles needs two `@OnStage` declarations, one for each object.
 
-Only root-module and global middleware participates in Request stages
-(`request`, `response`). The `request` stage runs after route lookup, before the
-handler and before reporting a miss. Put request-wide authentication, such as
-JWT verification, there. Use `@UseHttp({ handlers: [] })` on the root when only
-imported features declare routes but root-local request/response hooks are needed.
-Global request/response middleware also runs when the root only imports features.
-Feature-local middleware is never promoted to request-wide policy: move former
-feature-local `request` hooks to `guard`, which runs only after its owner matches.
-Attach handler-local policy to `guard`, not `request`. Route guards run before
-schema validation; use `validate` hooks ordered after payload decoding when
-decoded input is required. Move handler- or feature-local response transformations to
-`result`; request-wide status/header work belongs to root/global `response`.
+Feature-local middleware runs on its owner's routes; global middleware runs on
+every route. The `request` stage runs after route lookup. Put request-wide
+authentication, such as JWT verification, in global `request` middleware.
+Route guards run before schema validation; use `validate` hooks ordered after payload decoding when
+decoded input is required. Put handler- or feature-local response transformations in
+`result`; request-wide status/header work belongs to global `response`.
 
 `UseHttp` attaches `HttpResponseMiddleware` to the request policy. Its
 low-priority response hook checks the type after user response transformations;
@@ -103,9 +95,8 @@ only in stages present in each event.
 
 ## Routes and requests
 
-`@On({ method: "GET", path: "/user/:id" })` is equivalent to `@Get("/user/:id")`.
-Both decorators come from `@effex/http`; the existing `@effex/events` `On(Event)`
-API remains unchanged. Shorthands are `Get`, `Post`, `Put`, `Patch`, `Delete`,
+`@Get("/user/:id")` from `@effex/http` declares the `GET:/user/:id` event through
+`On` from `@effex/events`. Route decorators are `Get`, `Post`, `Put`, `Patch`, `Delete`,
 `Head`, `Options`, `Trace`, and `Query`, covering the pinned Effect HTTP method
 set. CONNECT is not supported.
 
@@ -142,7 +133,8 @@ owner module.
 
 ## Authentication and authorization
 
-Effex ships no auth scheme. It gives each decision a stage, and the split keeps routes simple:
+Effex turns on no auth scheme by default. It gives each decision a stage, and the split keeps
+routes simple:
 
 | Question                             | Where                                                 | Stage     | On failure |
 | ------------------------------------ | ----------------------------------------------------- | --------- | ---------- |
@@ -254,13 +246,83 @@ class BasicAuth {
 `sameSecret` should compare in constant time (hash both sides, then `timingSafeEqual`), and
 passwords should be checked against a salted hash, never a plain value. Basic and API keys send the
 secret on every request, so serve them over HTTPS only. For a bearer JWT or an OpenID Connect
-access token, verify the signature, issuer, audience and expiry in your own `request` hook with a
-JWT library; Effex does not bundle one.
+access token, use `HttpJwtBearerMiddleware` below instead of verifying the token by hand.
 
 This is the server half. The calling half is `@effex/client-fetch`, whose auth middleware attach to
 the client lifecycle the same way (`@OnStage(ClientLifecycle, "auth")`): static bearer, basic,
 and API-key credentials, an OAuth 2 token endpoint, and OpenID Connect discovery. See its
 [README](../client-fetch/README.md).
+
+### Bearer JWT verification
+
+`HttpJwtBearerMiddleware` is opt-in. Attach it to each handler that requires a verified caller;
+routes without it are unchanged. It authenticates in that route's `guard` stage, because a missing
+credential must fail only on protected routes, and it runs before the body is decoded.
+
+```ts
+import type { HttpJwtBearerOptions } from "@effex/http";
+import { createToken } from "@effex/core";
+import { UseMiddleware } from "@effex/events";
+import { Get, HttpJwtBearerMiddleware } from "@effex/http";
+
+const Principal = createToken<{ readonly sub: string }>("principal");
+
+const sessions: HttpJwtBearerOptions = {
+  keys: [sessionKey], // an RSA public JWK read from application configuration
+  issuer: "https://auth.example.com",
+  audience: "https://api.example.com",
+  principal: Principal,
+};
+
+@Get("/orders")
+@UseMiddleware(HttpJwtBearerMiddleware, sessions)
+class ListOrders {
+  handle(context: HttpEventContext) {
+    return HttpServerResponse.text(`orders of ${context.store.get(Principal).sub}`);
+  }
+}
+```
+
+**Local keys.** `keys` is a nonempty array of local RSA public JWKs for `RS256`, each with a
+unique, nonempty `kid`. Load them from configuration you trust, for example with
+`Schema.decodeUnknownSync(Jwk.PublicJwk)`. Private and symmetric members are rejected, and so is
+metadata that does not allow RS256 verification: an `alg` other than `RS256`, a `use` other than
+`sig`, or `key_ops` without `verify`. Keys never come from a remote JWKS or discovery, and a
+token's header never chooses where to look: its `kid` only selects among the configured keys.
+
+**Verification.** The middleware reads one credential from `Authorization: Bearer <token>`; the
+scheme is case-insensitive. Effect verifies the signature with `Jwt.verifyWithKeySet` against the
+configured `issuer` and `audience`, with `algorithms: ["RS256"]` and
+`requiredClaims: ["iss", "aud", "sub", "exp"]`. Effect also checks expiry, `nbf` and the clock.
+
+**Verified store token.** After verification only `{ sub }`, the nonempty subject, is installed in
+`context.store` under the caller-created `principal` token. No other claim is exposed; authorize
+from that subject in a later `guard` hook or in the handler.
+
+**Failure behavior.**
+
+| Credential                                | Result                                           |
+| ----------------------------------------- | ------------------------------------------------ |
+| Valid                                     | the handler runs with `principal` on the store   |
+| Missing, malformed or joined              | `401`, `WWW-Authenticate: Bearer`, empty body    |
+| Fails signature, key, algorithm or claims | `401`, `WWW-Authenticate: Bearer`, empty body    |
+| Invalid policy                            | `500` with an empty body; the handler never runs |
+
+A `401` carries no token, claims or verification detail, and neither the failure nor any log
+contains the credential. Joined values, such as two header values combined into `Bearer a, b`,
+fail closed; a duplicate the host already discarded before building the request cannot be
+detected. Interruptions and defects surface as server failures, never as `401`.
+
+**Preparation.** The first request to reach a handler with a given options object validates the
+policy and resolves every configured `kid` for RS256, which also checks the keys are usable by
+WebCrypto. The middleware instance then keeps the prepared local key set for that options object
+only, so treat options as immutable: a new object is a new policy, and two policies never share
+keys, issuer or audience. Tokens and verification results are never cached. An invalid policy
+fails every request to its handlers with `InvalidJwtBearerPolicyError`, a generic failure that
+reports no key material or diagnostics to error handlers.
+
+For tests, `Jwk.generateKeyPair` returns JWK data and `Jwk.importPrivate` prepares the
+private JWK for `Jwt.sign`; use ephemeral keys only.
 
 ## CSRF protection
 
@@ -327,6 +389,12 @@ other data is JSON-encoded. An object with a `data` field can also supply an
 The optional `interval` is a positive duration in milliseconds. It delays
 each ready event by that duration and does not repeat values or emit empty
 events when the source is idle.
+
+An `event` name must not contain a line break, and an `id` must not contain a
+line break or NUL. Such an event is rejected with a `TypeError` before any
+part of it is written, so a value cannot inject extra fields or events. Events
+are framed by Effect's SSE encoder; an unnamed event keeps an explicit
+`event: message` line, after the `id:` line when one is present.
 
 When the client disconnects, the transport interrupts writes and closes the
 iterator. If an async generator is waiting on a Promise, its `finally` block
@@ -420,7 +488,7 @@ They expose:
 - `metadata`: event dispatch details including `invocationId`, `timestamp`,
   `eventName`, `source`, `correlationId`, `causationId` and `module`. `source`
   is `"http"`; `module` is the registering owner for a decorated route. IDs
-  are not inferred from HTTP headers. There is no separate Request parent.
+  are not inferred from HTTP headers.
 
 The same context object reaches request middleware, the route handler and
 response middleware. Bodies remain lazy: use `context.request.json`,
@@ -457,8 +525,9 @@ Request schemas are opt-in, using native models from
 
 ```ts
 import type { HttpEventHandler, HttpPayloadContext, HttpPayloadOptions } from "@effex/http";
-import { Payload, Put, UseHttp } from "@effex/http";
-import { Model, Operation, Response } from "@effex/schema";
+import { Put, UseHttp } from "@effex/http";
+import { Model, Operation } from "@effex/schema";
+import { Payload } from "@effex/schema/http";
 import { Schema } from "effect";
 
 class UserPath extends Model<UserPath>("UserPath")({
@@ -478,7 +547,6 @@ const input = {
 @Put("/users/:id")
 @Payload(input)
 @Operation({ operationId: "updateUser", summary: "Update a user" })
-@Response(204, { description: "User updated" })
 class UpdateUserHandler implements HttpEventHandler<HttpPayloadContext<typeof input>> {
   handle(context: HttpPayloadContext<typeof input>) {
     const id = context.payload.path.id; // number
@@ -492,10 +560,10 @@ class UpdateUserHandler implements HttpEventHandler<HttpPayloadContext<typeof in
 class UsersModule {}
 ```
 
-`Payload(input)` is exactly
-`UseMiddleware(HttpPayloadMiddleware, input)`. Both forms retain identical
-parameters in event middleware metadata. Payload decoding binds specifically to
-`HttpRouteLifecycle`; longhand registrations must use that exact lifecycle
+`Payload(input)` from `@effex/schema/http` combines a `BasePayload` declaration
+with `UseMiddleware(HttpPayloadMiddleware, input, { id: HttpMiddlewareId.payload })`.
+Payload decoding binds specifically to
+`HttpRequestLifecycle`; longhand registrations must use that exact lifecycle
 constant, not a copied object. `UseHttp` places `"guard"` before
 `"validate"`; guards can reject a request before decoding its body. Put middleware
 that consumes decoded inputs in a later validation hook or after validation in
@@ -527,7 +595,8 @@ handler-level parser overrides media-type selection:
 import type { HttpPayloadContext } from "@effex/http";
 import type { HttpServerRequest } from "effect/http";
 import { createToken, Module, UseLayer } from "@effex/core";
-import { BodyParser, Payload, Post, UseHttp } from "@effex/http";
+import { BodyParser, Post, UseHttp } from "@effex/http";
+import { Payload } from "@effex/schema/http";
 import { Effect, Schema } from "effect";
 import { HttpServerResponse } from "effect/http";
 
@@ -658,8 +727,8 @@ need field validation to roll back uploads must arrange their own transaction.
 classes. `HttpModule.getPayload(handler, graph.metadata)` reads the original
 model bindings through the graph's metadata snapshot, including longhand
 registrations. Along with operation/response metadata from `@effex/schema`,
-these declarations support a future OpenAPI generator without hand-authored
-request or response JSON Schemas. No OpenAPI document generation runs now.
+these declarations feed the OpenAPI generator in
+[`@effex/schema-cli`](../schema-cli/README.md).
 
 ## Responses and lifetime
 

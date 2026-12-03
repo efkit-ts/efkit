@@ -2,7 +2,9 @@ import type { CommandContext, CommandPayload } from "@effex/cli";
 import { Command, Doc, Optional, Switch } from "@effex/cli";
 import { Payload } from "@effex/schema/cli";
 import { Effect, Schema } from "effect";
+import { Installer } from "../../../../contracts/abstracts/installer.abstract.js";
 import { Prompter } from "../../../../contracts/abstracts/prompter.abstract.js";
+import { fromPromise } from "../../../../lib/promise.lib.js";
 import { CreateService } from "../../application/services/create.service.js";
 
 const fields = {
@@ -22,6 +24,7 @@ export class CreateHandler {
   constructor(
     private readonly create: CreateService,
     private readonly prompter: Prompter,
+    private readonly installer: Installer,
   ) {}
 
   handle(context: CommandContext<CommandPayload<typeof fields>>) {
@@ -33,19 +36,20 @@ export class CreateHandler {
         "package-manager",
         ["pnpm", "npm", "yarn", "bun"],
       );
-      yield* Effect.tryPromise({
-        try: () =>
-          this.create.run({
-            name: payload.name,
-            cli: payload.cli,
-            runtime,
-            packageManager,
-            effexSource: payload["effex-source"],
-            install: payload.install,
-            force: payload.force,
-          }),
-        catch: (error) => error,
-      });
+      const directory = yield* fromPromise(() =>
+        this.create.run({
+          name: payload.name,
+          cli: payload.cli,
+          runtime,
+          packageManager,
+          effexSource: payload["effex-source"],
+          install: payload.install,
+          force: payload.force,
+        }),
+      );
+      if (payload.install) {
+        yield* this.installer.install(packageManager, directory);
+      }
     });
   }
 }

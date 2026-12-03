@@ -1,5 +1,5 @@
 import type { ModuleClass } from "@effex/core/contracts";
-import type { Type } from "protobufjs";
+import type { ProtobufDescriptor } from "effect/protobuf";
 import type { GrpcMethod, GrpcProtoFile } from "./grpc.js";
 import type { GrpcMessage } from "./message.js";
 
@@ -13,7 +13,7 @@ export interface GrpcBinding {
 
 export interface GrpcRpc extends GrpcBinding {
   readonly decode: (bytes: Uint8Array) => Readonly<Record<string, unknown>>;
-  readonly output: Type;
+  readonly output: ProtobufDescriptor.MessageDescriptor;
 }
 
 export interface GrpcPlan {

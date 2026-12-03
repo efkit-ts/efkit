@@ -3,20 +3,27 @@ import { createApplication } from "@effex/app";
 import { CliInvocation } from "@effex/cli";
 import { Module } from "@effex/core";
 import { UseSchemaCli } from "@effex/schema-cli";
-import { Effect } from "effect";
-import { AppModule } from "./app.js";
+import { ConfigProvider, Effect } from "effect";
+import { createAppModule } from "./app.js";
+import { grpc } from "./config/grpc.js";
 
-@Module()
-@UseSchemaCli({ root: AppModule })
-class CliApp {}
+// An empty variable is present, so only an absent one takes its default.
+const program = Effect.flatMap(
+  grpc.parse(ConfigProvider.fromEnv({ preserveEmptyStrings: true })),
+  (settings) => {
+    @Module()
+    @UseSchemaCli({ root: createAppModule(settings) })
+    class CliApp {}
 
-NodeRuntime.runMain(
-  createApplication(CliApp, { config: { logger: { level: "Error" } } }).pipe(
-    Effect.provideService(CliInvocation, {
-      name: "greeter",
-      version: "0.0.0",
-      args: process.argv.slice(2),
-    }),
-    Effect.provide(NodeServices.layer),
-  ),
+    return createApplication(CliApp, { config: { logger: { level: "Error" } } }).pipe(
+      Effect.provideService(CliInvocation, {
+        name: "greeter",
+        version: "0.0.0",
+        args: process.argv.slice(2),
+      }),
+      Effect.provide(NodeServices.layer),
+    );
+  },
 );
+
+NodeRuntime.runMain(program);

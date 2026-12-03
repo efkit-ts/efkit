@@ -1,5 +1,6 @@
-import { Data } from "effect";
+import { Schema } from "effect";
 
-export class InvalidGrpcPayload extends Data.TaggedError("InvalidGrpcPayload")<{
-  readonly cause: unknown;
-}> {}
+export class InvalidGrpcPayload extends Schema.TaggedError<InvalidGrpcPayload>()(
+  "InvalidGrpcPayload",
+  { cause: Schema.Defect() },
+) {}

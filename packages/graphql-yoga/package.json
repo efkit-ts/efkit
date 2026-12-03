@@ -32,7 +32,6 @@
     "@effex/rpc-trpc": "workspace:*",
     "@trpc/client": "11.7.2",
     "@types/node": "24.10.1",
-    "class-validator": "0.15.1",
     "graphql-scalars": "1.25.0",
     "type-graphql": "2.0.0-rc.3"
   }

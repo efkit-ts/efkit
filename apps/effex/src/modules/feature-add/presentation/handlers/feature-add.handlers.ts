@@ -25,17 +25,13 @@ export class FeatureAddHandler {
     return Effect.gen({ self: this }, function* () {
       const payload = context.payload;
       const { spec, adapter } = yield* this.selector.select(payload.feature, payload.adapter, true);
-      yield* Effect.tryPromise({
-        try: () =>
-          this.scaffolder.addFeature({
-            name: payload.module,
-            spec,
-            adapter,
-            effexSource: payload["effex-source"],
-            install: payload.install,
-            force: false,
-          }),
-        catch: (error) => error,
+      return yield* this.scaffolder.addFeature({
+        name: payload.module,
+        spec,
+        adapter,
+        effexSource: payload["effex-source"],
+        install: payload.install,
+        force: false,
       });
     });
   }

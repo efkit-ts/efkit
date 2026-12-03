@@ -1,14 +1,11 @@
-import type { ApplicationOptions } from "@effex/app";
+import { Config } from "effect";
 
-export const config: ApplicationOptions = {
-  config: {
-    name: process.env.APP_NAME ?? "application",
-    logger: {
-      level: "Info",
-      includeTimestamp: process.env.LOG_TIMESTAMP === "true",
-    },
-    greetingPrefix: process.env.GREETING_PREFIX ?? "Hello",
-    greetingSuffix: process.env.GREETING_SUFFIX ?? "!",
-    recipient: process.argv[2] ?? "Effex",
-  },
-};
+export const config = Config.all({
+  name: Config.String("APP_NAME").pipe(Config.withDefault("application")),
+  includeTimestamp: Config.String("LOG_TIMESTAMP").pipe(
+    Config.withDefault(""),
+    Config.map((value) => value === "true"),
+  ),
+  greetingPrefix: Config.String("GREETING_PREFIX").pipe(Config.withDefault("Hello")),
+  greetingSuffix: Config.String("GREETING_SUFFIX").pipe(Config.withDefault("!")),
+});

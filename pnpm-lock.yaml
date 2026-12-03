@@ -317,9 +317,6 @@ importers:
       rxjs:
         specifier: 7.8.2
         version: 7.8.2
-      uWebSockets.js:
-        specifier: github:uNetworking/uWebSockets.js#v20.70.0
-        version: https://codeload.github.com/uNetworking/uWebSockets.js/tar.gz/b1092c70692ddbcc87464a77da44848614f6342a
       ws:
         specifier: 8.23.0
         version: 8.23.0
@@ -356,9 +353,6 @@ importers:
       node-plop:
         specifier: 0.32.3
         version: 0.32.3
-      yaml:
-        specifier: 2.9.1
-        version: 2.9.1
     devDependencies:
       '@effect/tsgo':
         specifier: 0.69.0
@@ -378,9 +372,6 @@ importers:
       '@effex/client-grpc':
         specifier: workspace:*
         version: link:../../packages/client-grpc
-      '@effex/client-kafka':
-        specifier: workspace:*
-        version: link:../../packages/client-kafka
       '@effex/compiler':
         specifier: workspace:*
         version: link:../../packages/compiler
@@ -545,9 +536,6 @@ importers:
       '@effex/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@effex/events':
-        specifier: workspace:*
-        version: link:../../packages/events
       '@effex/messaging':
         specifier: workspace:*
         version: link:../../packages/messaging
@@ -573,6 +561,9 @@ importers:
       '@effex/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@effex/events':
+        specifier: workspace:*
+        version: link:../../packages/events
 
   apps/example-protocols:
     dependencies:
@@ -634,9 +625,6 @@ importers:
       '@effex/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@effex/events':
-        specifier: workspace:*
-        version: link:../../packages/events
       '@effex/http':
         specifier: workspace:*
         version: link:../../packages/http
@@ -665,6 +653,9 @@ importers:
       '@effex/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@effex/events':
+        specifier: workspace:*
+        version: link:../../packages/events
 
   packages/app:
     dependencies:
@@ -715,9 +706,6 @@ importers:
       '@effex/client':
         specifier: workspace:*
         version: link:../client
-      '@effex/core':
-        specifier: workspace:*
-        version: link:../core
       '@effex/events':
         specifier: workspace:*
         version: link:../events
@@ -728,15 +716,15 @@ importers:
       '@effex/app':
         specifier: workspace:*
         version: link:../app
+      '@effex/core':
+        specifier: workspace:*
+        version: link:../core
 
   packages/client-grpc:
     dependencies:
       '@effex/client':
         specifier: workspace:*
         version: link:../client
-      '@effex/core':
-        specifier: workspace:*
-        version: link:../core
       '@grpc/grpc-js':
         specifier: 1.14.7
         version: 1.14.7
@@ -747,6 +735,9 @@ importers:
       '@effex/app':
         specifier: workspace:*
         version: link:../app
+      '@effex/core':
+        specifier: workspace:*
+        version: link:../core
       '@effex/events':
         specifier: workspace:*
         version: link:../events
@@ -876,9 +867,6 @@ importers:
         specifier: 16.15.0
         version: 16.15.0
     devDependencies:
-      '@effex/app':
-        specifier: workspace:*
-        version: link:../app
       '@types/node':
         specifier: 24.10.1
         version: 24.10.1
@@ -931,9 +919,6 @@ importers:
       '@types/node':
         specifier: 24.10.1
         version: 24.10.1
-      class-validator:
-        specifier: 0.15.1
-        version: 0.15.1
       graphql-scalars:
         specifier: 1.25.0
         version: 1.25.0(graphql@16.15.0)
@@ -990,10 +975,6 @@ importers:
       uWebSockets.js:
         specifier: github:uNetworking/uWebSockets.js#v20.70.0
         version: https://codeload.github.com/uNetworking/uWebSockets.js/tar.gz/b1092c70692ddbcc87464a77da44848614f6342a
-    devDependencies:
-      '@effex/http':
-        specifier: workspace:*
-        version: link:../http
 
   packages/logger:
     dependencies:
@@ -1123,9 +1104,6 @@ importers:
       '@effex/app':
         specifier: workspace:*
         version: link:../app
-      '@effex/events':
-        specifier: workspace:*
-        version: link:../events
       '@types/node':
         specifier: 24.10.1
         version: 24.10.1
@@ -1199,9 +1177,6 @@ importers:
         specifier: 4.2.0
         version: 4.2.0
     devDependencies:
-      '@effex/app':
-        specifier: workspace:*
-        version: link:../app
       '@types/node':
         specifier: 24.10.1
         version: 24.10.1
@@ -1223,13 +1198,7 @@ importers:
       effect:
         specifier: 4.2.0
         version: 4.2.0
-      protobufjs:
-        specifier: 8.8.1
-        version: 8.8.1
     devDependencies:
-      '@effex/app':
-        specifier: workspace:*
-        version: link:../app
       '@types/node':
         specifier: 24.10.1
         version: 24.10.1
@@ -1248,9 +1217,6 @@ importers:
       '@effex/rpc':
         specifier: workspace:*
         version: link:../rpc
-      '@effex/schema':
-        specifier: workspace:*
-        version: link:../schema
       '@trpc/server':
         specifier: 11.7.2
         version: 11.7.2(typescript@7.1.0-beta)
@@ -1342,9 +1308,6 @@ importers:
       graphql:
         specifier: 16.15.0
         version: 16.15.0
-      yaml:
-        specifier: 2.9.1
-        version: 2.9.1
     devDependencies:
       '@effect/platform-node':
         specifier: 4.2.0
@@ -1364,21 +1327,21 @@ importers:
       '@grpc/grpc-js':
         specifier: 1.14.7
         version: 1.14.7
+      '@grpc/proto-loader':
+        specifier: 0.8.1
+        version: 0.8.1
       '@redocly/openapi-core':
         specifier: 2.86.0
         version: 2.86.0
-      class-validator:
-        specifier: 0.15.1
-        version: 0.15.1
       graphql-scalars:
         specifier: 1.25.0
         version: 1.25.0(graphql@16.15.0)
-      protobufjs:
-        specifier: 8.8.1
-        version: 8.8.1
       type-graphql:
         specifier: 2.0.0-rc.3
         version: 2.0.0-rc.3(class-validator@0.15.1)(graphql-scalars@1.25.0(graphql@16.15.0))(graphql@16.15.0)
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
 
   packages/utils: {}
 
@@ -6623,7 +6586,8 @@ snapshots:
 
   '@types/urijs@1.19.26': {}
 
-  '@types/validator@13.15.11': {}
+  '@types/validator@13.15.11':
+    optional: true
 
   '@types/ws@8.18.2':
     dependencies:
@@ -7003,6 +6967,7 @@ snapshots:
       '@types/validator': 13.15.11
       libphonenumber-js: 1.13.17
       validator: 13.15.35
+    optional: true
 
   cli-cursor@3.1.0:
     dependencies:
@@ -7876,7 +7841,8 @@ snapshots:
 
   leven@3.1.0: {}
 
-  libphonenumber-js@1.13.17: {}
+  libphonenumber-js@1.13.17:
+    optional: true
 
   light-my-request@6.8.0:
     dependencies:
@@ -9006,7 +8972,8 @@ snapshots:
 
   v8-compile-cache-lib@3.0.1: {}
 
-  validator@13.15.35: {}
+  validator@13.15.35:
+    optional: true
 
   vary@1.1.2: {}
 

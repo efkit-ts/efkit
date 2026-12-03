@@ -26,6 +26,8 @@ export { HttpResponseMiddleware } from "./middleware/response.js";
 export { HttpMiddlewareId } from "./middleware/ids.js";
 export { HttpCsrfMiddleware } from "./middleware/csrf.js";
 export type { HttpCsrfOptions } from "./middleware/csrf.js";
+export { HttpJwtBearerMiddleware } from "./middleware/jwt-bearer.js";
+export type { HttpJwtBearerOptions } from "./types/jwt-bearer.js";
 export { HttpSseMiddleware } from "./middleware/sse.js";
 export { MultipartUploads } from "./services/multipart-uploads.js";
 export { FileStorage } from "./services/file-storage.js";

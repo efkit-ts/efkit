@@ -1,6 +1,10 @@
 import { Module, UseModule } from "@effex/core";
-import { OrdersModule } from "./modules/orders/orders.module.js";
+import type { OrdersSettings } from "./modules/orders/orders.module.js";
+import { createOrdersModule } from "./modules/orders/orders.module.js";
 
-@Module()
-@UseModule(OrdersModule)
-export class AppModule {}
+export function createAppModule(settings: OrdersSettings) {
+  @Module()
+  @UseModule(createOrdersModule(settings))
+  class AppModule {}
+  return AppModule;
+}

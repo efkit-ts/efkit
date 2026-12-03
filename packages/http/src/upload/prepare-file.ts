@@ -10,7 +10,7 @@ export function prepareFile(file: Multipart.File, limits: UploadLimits) {
     Stream.mapEffect((chunk) => {
       size += chunk.byteLength;
       return limits.maxFileSize !== undefined && size > limits.maxFileSize
-        ? Effect.fail(new UploadRejected("Upload exceeds maximum file size"))
+        ? Effect.fail(new UploadRejected({ message: "Upload exceeds maximum file size" }))
         : Effect.succeed(chunk);
     }),
   );
@@ -49,7 +49,7 @@ export function prepareFile(file: Multipart.File, limits: UploadLimits) {
       catch: (error) => error,
     });
     if (!detected || !allowed.includes(detected.mime)) {
-      return yield* Effect.fail(new UploadRejected("Upload file type is not allowed"));
+      return yield* Effect.fail(new UploadRejected({ message: "Upload file type is not allowed" }));
     }
     return {
       content: Stream.concat(Stream.fromIterable(sample.chunks), rest),

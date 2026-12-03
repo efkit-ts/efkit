@@ -4,12 +4,10 @@ Future feature work for Effex, ordered by dependency and risk. Each task is one 
 
 ## Ordering rules
 
-1. Build on the existing `HttpRequestLifecycle` for additive HTTP features. They need no new execution model.
+1. Build on the existing `HttpRequestLifecycle` for additive HTTP features.
 2. Queues follow Database.
 
 ## Decisions taken now
-
-These settle the forks left open in the concept list.
 
 - Database requires TypeORM and Drizzle adapters. TypeORM is an important
   third-party integration: its host may initialize `reflect-metadata`, while
@@ -18,8 +16,8 @@ These settle the forks left open in the concept list.
 - Tasks and queues support in-process, BullMQ and Agenda adapters.
 - RPC registers server adapters for gRPC and tRPC. Outbound clients use separate contracts and packages.
 - `@effex/rpc` owns `RpcLifecycle`, which is fixed (`guard`, `validate`, `result`). `UseRpc({ adapter, handlers, middleware })` selects an `RpcAdapter` the way `UseMessaging` does; `UseGrpc` and `UseTrpc` are the shorthands. Modules that select one adapter token share one listener.
-- `@UseProvider` in the concept notes does not exist. `@effex/core` exports `UseLayer`. Keep `UseLayer` as the only provider binding name unless a later migration proves otherwise.
-- Client and Messaging have separate adapter contracts. `@UseClient` never registers consumers, subscriptions, or handler dispatch. Modern `@UseMessaging` requires no publisher or client token.
+- Use `UseLayer` from `@effex/core` for provider bindings.
+- Client and Messaging have separate adapter contracts: `UseClient` handles outbound calls and `UseMessaging` registers consumers.
 - One adapter class offers both directions as capability interfaces (`MessagingAdapter`, `ClientAdapter`) over one shared connection. `UseMessaging` consumes through it and `UseClient({ token, adapter })` publishes through it; each side connects on first use, so a publish-only app never opens a consumer. The outbound side lives in the client packages: `@effex/client` owns the publishing abstractions (`MessagingClient`, `MessagingCodec`, `JsonMessageCodec`, `messagingClient`) and `@effex/client-kafka` the Kafka adapter, and the messaging package (`@effex/messaging-kafka`) builds its adapter on it, so publish-only apps install `@effex/client` and `@effex/client-kafka` only. A client with no messaging side (gRPC) keeps its own `@effex/client-grpc`.
 - `connection` accepts a driver instance or a `Token` that resolves through owner-scoped DI. Adapters share the resolved instance only when the app explicitly supplies it. One Kafka adapter connects its producer and consumer lazily, each on first use, over the connection it was given.
 - Every capability has a lifecycle and takes the same options: `handlers` for the inbound side and `middleware` for any side. A client has middleware only (`ClientLifecycle`: `auth`, `envelope`, `handle`, `result`). Middleware is one concept everywhere: a class whose `@OnStage` methods hook lifecycle stages.
@@ -67,6 +65,7 @@ acquisition failure releases the scope and TypeORM setup remains host-owned.
 ### Task 15: Tasks and queues
 
 Depends on: Task 13. One change: a queue contract with in-process, BullMQ and Agenda adapters.
+See the [implementation plan](./plans/task-plan.md), including the native Cron builder.
 
 - [ ] A queue contract that does not leak BullMQ or Agenda types.
 - [ ] In-process adapter.

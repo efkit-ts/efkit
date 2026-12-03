@@ -6,14 +6,20 @@ import { Server as SocketIoServer } from "socket.io";
 import { SocketHelloHandler } from "./presentation/handlers/socket-hello.handlers.js";
 import { TrpcHelloHandler } from "./presentation/handlers/trpc-hello.handlers.js";
 
-const socketConnection = createToken<SocketIoServer>("socketio");
-const socketPort = Number(process.env["SOCKETIO_PORT"] ?? 3003);
+export interface GreeterSettings {
+  readonly port: number;
+}
 
-@Module()
-@UseLayer(socketConnection, new SocketIoServer())
-@UseTrpc({ handlers: [TrpcHelloHandler] })
-@UseMessaging({
-  adapter: socketio({ connection: socketConnection, port: socketPort, events: ["hello"] }),
-  handlers: [SocketHelloHandler],
-})
-export class GreeterModule {}
+export function createGreeterModule(settings: GreeterSettings) {
+  const socketConnection = createToken<SocketIoServer>("socketio");
+
+  @Module()
+  @UseLayer(socketConnection, new SocketIoServer())
+  @UseTrpc({ handlers: [TrpcHelloHandler] })
+  @UseMessaging({
+    adapter: socketio({ connection: socketConnection, port: settings.port, events: ["hello"] }),
+    handlers: [SocketHelloHandler],
+  })
+  class GreeterModule {}
+  return GreeterModule;
+}

@@ -25,9 +25,11 @@ The Socket.IO handler uses `@OnMessage("hello")`, which declares
 `messaging:hello`. Its registration's `handlers` isolate it from other modules
 using the same message name.
 
-`TRPC_PORT` and `SOCKETIO_PORT` override the defaults. Ctrl+C
-interrupts the application and releases all listeners. Generate declarations
-without listening or mounting documentation UI:
+`TRPC_PORT` and `SOCKETIO_PORT` override the defaults; both accept `0..65535`, and a
+malformed value fails before a listener opens. [main.ts](./src/main.ts) reads both with
+`Config`, composes [AppModule](./src/app.ts) from the Socket.IO port and gives the
+tRPC port to the HTTP layer it provides. Ctrl+C interrupts the application and releases
+all listeners. Generate declarations without listening or mounting documentation UI:
 
 ```sh
 pnpm --filter @effex/example-protocols schema

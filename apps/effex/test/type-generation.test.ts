@@ -8,17 +8,20 @@ import { yoga } from "@effex/graphql-yoga";
 import { UseSchemaCli } from "@effex/schema-cli";
 import { Effect, Schema } from "effect";
 import { once } from "node:events";
-import { mkdir, mkdtemp, readFile, readdir, rm, symlink } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parse } from "yaml";
+import type { TypeGenerationInput } from "../src/contracts/dtos/type-generation.dto.js";
 import { NodeFileWriter } from "../src/infrastructure/filesystem/services/node-file-writer.service.js";
 import { asyncApiTypes } from "../src/infrastructure/schemas/services/asyncapi-types.service.js";
 import { DefaultTypeGenerator } from "../src/infrastructure/schemas/services/default-type-generator.service.js";
 import { graphqlTypes } from "../src/infrastructure/schemas/services/graphql-types.service.js";
 import { NodeSchemaSource } from "../src/infrastructure/schemas/services/node-schema-source.service.js";
+
+const generate = (generator: DefaultTypeGenerator, input: TypeGenerationInput) =>
+  Effect.runPromise(generator.generate(input).pipe(Effect.provide(NodeServices.layer)));
 
 describe("client type generation", () => {
   it("generates GraphQL schema types using the validated SDL document", async () => {
@@ -30,7 +33,7 @@ describe("client type generation", () => {
     try {
       const output = join(directory, "graphql.ts");
       const generator = new DefaultTypeGenerator(new NodeSchemaSource(), new NodeFileWriter());
-      await generator.generate({
+      await generate(generator, {
         type: "graphql",
         schema: join(root, "graphql.graphql"),
         out: output,
@@ -39,7 +42,7 @@ describe("client type generation", () => {
 
       expect(await readFile(output, "utf8")).toBe(expected);
       await expect(
-        generator.generate({
+        generate(generator, {
           type: "graphql",
           schema: join(root, "graphql.graphql"),
           out: output,
@@ -94,12 +97,12 @@ describe("client type generation", () => {
     try {
       const output = join(directory, "graphql.ts");
       const generator = new DefaultTypeGenerator(new NodeSchemaSource(), new NodeFileWriter());
-      await generator.generate({ type: "graphql", schema: source, out: output, force: false });
+      await generate(generator, { type: "graphql", schema: source, out: output, force: false });
       const local = await readFile(output, "utf8");
       expect(local).toContain("export type User =");
       expect(local).toContain("export type UserInput =");
       expect(local).toContain("GetUser:");
-      await generator.generate({
+      await generate(generator, {
         type: "graphql",
         schema: `http://127.0.0.1:${address.port}/schema`,
         header: "X-Test: allowed",
@@ -108,7 +111,7 @@ describe("client type generation", () => {
       });
       expect(await readFile(output, "utf8")).toBe(local);
       await expect(
-        generator.generate({
+        generate(generator, {
           type: "graphql",
           schema: `http://127.0.0.1:${address.port}/schema`,
           out: output,
@@ -127,33 +130,97 @@ describe("client type generation", () => {
   it("generates identical OpenAPI paths from JSON and YAML", async () => {
     const root = join(process.cwd(), "apps/effex/test/fixtures");
     const json = await readFile(join(root, "openapi.json"), "utf8");
-    const yaml = await readFile(join(root, "openapi.yaml"), "utf8");
     const expected = await readFile(join(root, "generated/paths.ts"), "utf8");
-    expect(generateApiPaths(parse(json))).toBe(expected);
-    expect(generateApiPaths(parse(yaml))).toBe(expected);
+    expect(generateApiPaths(JSON.parse(json))).toBe(expected);
     const directory = await mkdtemp(join(tmpdir(), "effex-types-"));
     try {
-      const output = join(directory, "paths.ts");
       const generator = new DefaultTypeGenerator(new NodeSchemaSource(), new NodeFileWriter());
-      await generator.generate({
-        type: "openapi",
-        schema: join(root, "openapi.json"),
-        out: output,
-        force: false,
-      });
-      expect(await readFile(output, "utf8")).toBe(generateApiPaths(parse(json)));
+      const fromJson = join(directory, "from-json.ts");
+      const fromYaml = join(directory, "from-yaml.ts");
+      const inputs: TypeGenerationInput[] = [
+        { type: "openapi", schema: join(root, "openapi.json"), out: fromJson, force: false },
+        { type: "openapi", schema: join(root, "openapi.yaml"), out: fromYaml, force: false },
+      ];
+      for (const input of inputs) {
+        await generate(generator, input);
+      }
+      const typescript = await readFile(fromYaml, "utf8");
+      expect(await readFile(fromJson, "utf8")).toBe(expected);
+      expect(typescript).toBe(expected);
+      expect(typescript).toContain("export type Order =");
+      expect(typescript).toContain('"200": Order');
+      for (const input of inputs) {
+        await expect(generate(generator, input)).rejects.toThrow("EEXIST");
+      }
+      expect(await readFile(fromJson, "utf8")).toBe(expected);
+      expect(await readFile(fromYaml, "utf8")).toBe(expected);
       await expect(
-        generator.generate({
-          type: "openapi",
-          schema: join(root, "openapi.json"),
-          out: output,
-          force: false,
-        }),
-      ).rejects.toThrow();
-      await expect(
-        generator.generate({ type: "unknown", schema: "none", force: false }),
+        generate(generator, { type: "unknown", schema: "none", force: false }),
       ).rejects.toThrow("Unknown type");
     } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("reports malformed OpenAPI YAML without echoing it and leaves the output untouched", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "effex-types-"));
+    const key = "SECRET-HEADER-VALUE";
+    const text = "# Authorization: Bearer SECRET-DOCUMENT-VALUE\nopenapi: 3.1.0\npaths: [unclosed";
+    await writeFile(join(directory, "openapi.yaml"), text);
+    const server = createServer((request, response) => {
+      response.writeHead(request.headers["x-api-key"] === key ? 200 : 401).end(text);
+    });
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const address = server.address();
+    if (!address || typeof address === "string") {
+      throw new Error("Expected TCP address");
+    }
+    const output = join(directory, "paths.ts");
+    const local: TypeGenerationInput = {
+      type: "openapi",
+      schema: join(directory, "openapi.yaml"),
+      out: output,
+      force: false,
+    };
+    const remote: TypeGenerationInput = {
+      type: "openapi",
+      schema: `http://127.0.0.1:${address.port}/openapi.yaml`,
+      header: `X-Api-Key: ${key}`,
+      out: output,
+      force: true,
+    };
+    try {
+      const generator = new DefaultTypeGenerator(new NodeSchemaSource(), new NodeFileWriter());
+      const keep = "export const keep = true;\n";
+      await writeFile(output, keep);
+      for (const input of [local, remote]) {
+        const error = (await generate(generator, input).catch((error: Error) => error)) as Error;
+        const prefix = `${input.schema} is not valid openapi: `;
+        expect(error.message.startsWith(prefix)).toBe(true);
+        const reason = error.message.slice(prefix.length);
+        expect(reason.length).toBeGreaterThan(0);
+        for (const secret of [key, "SECRET-DOCUMENT-VALUE", "paths: [unclosed"]) {
+          expect(error.message).not.toContain(secret);
+          expect(String(error.cause)).not.toContain(secret);
+        }
+        expect(error.cause).toMatchObject({
+          _tag: "EncodingError",
+          kind: "Decode",
+          module: "Yaml",
+          message: reason,
+        });
+        expect(String(error.cause)).toBe(`EncodingError: ${reason}`);
+        expect(await readFile(output, "utf8")).toBe(keep);
+      }
+      await rm(output);
+      await expect(generate(generator, local)).rejects.toThrow("is not valid openapi");
+      await expect(readFile(output)).rejects.toThrow("ENOENT");
+    } finally {
+      server.closeAllConnections();
+      await new Promise<void>((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+      );
       await rm(directory, { recursive: true, force: true });
     }
   });
@@ -210,7 +277,7 @@ describe("client type generation", () => {
       );
       process.chdir(directory);
       const generator = new DefaultTypeGenerator(new NodeSchemaSource(), new NodeFileWriter());
-      await generator.generate({
+      await generate(generator, {
         type: "protobuf",
         schema: join(root, "packages/client-grpc/test/greeter.proto"),
         force: false,

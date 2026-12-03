@@ -1,18 +1,113 @@
+import type { PlatformError } from "effect";
 import { generateApiPaths } from "@effex/client-fetch";
-import { execFile } from "node:child_process";
-import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { Effect, FileSystem, Result, Stream } from "effect";
+import { Yaml } from "effect/encoding";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { basename, join, relative, resolve } from "node:path";
-import { promisify } from "node:util";
-import { parse } from "yaml";
 import type { TypeGenerationInput } from "../../../contracts/dtos/type-generation.dto.js";
 import { FileWriter } from "../../../contracts/abstracts/file-writer.abstract.js";
 import { SchemaSource } from "../../../contracts/abstracts/schema-source.abstract.js";
 import { TypeGenerator } from "../../../contracts/abstracts/type-generator.abstract.js";
+import { fromPromise } from "../../../lib/promise.lib.js";
+import { ProtobufGenerationFailed } from "../errors/protobuf-generation-failed.errors.js";
 import { asyncApiTypes } from "./asyncapi-types.service.js";
 import { graphqlTypes } from "./graphql-types.service.js";
 
-const exec = promisify(execFile);
+const captureLimit = 1024 * 1024;
+
+const capture = (
+  source: Stream.Stream<Uint8Array, PlatformError.PlatformError>,
+  stream: "stdout" | "stderr",
+  schema: string,
+): Effect.Effect<string, ProtobufGenerationFailed | PlatformError.PlatformError> =>
+  Effect.suspend(() => {
+    let size = 0;
+    return source.pipe(
+      Stream.mapEffect((chunk) =>
+        Effect.suspend(() => {
+          size += chunk.byteLength;
+          return size > captureLimit
+            ? Effect.fail(
+                new ProtobufGenerationFailed({
+                  schema,
+                  reason: { _tag: "OutputLimit", stream },
+                }),
+              )
+            : Effect.succeed(chunk);
+        }),
+      ),
+      Stream.decodeText(),
+      Stream.mkString,
+    );
+  });
+
+const run = (command: ChildProcess.Command, schema: string) =>
+  Effect.gen(function* () {
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const handle = yield* spawner.spawn(command);
+    const { status, stderr } = yield* Effect.all(
+      {
+        status: handle.exitStatus,
+        stdout: capture(handle.stdout, "stdout", schema),
+        stderr: capture(handle.stderr, "stderr", schema),
+      },
+      { concurrency: "unbounded" },
+    );
+    if (status._tag === "Exited" && status.code === 0) {
+      return;
+    }
+    return yield* Effect.fail(
+      new ProtobufGenerationFailed({
+        schema,
+        reason:
+          status._tag === "Exited"
+            ? { _tag: "Exited", code: status.code, stderr }
+            : { _tag: "Signaled", signal: status.signal, stderr },
+      }),
+    );
+  });
+
+const walk = (
+  fs: FileSystem.FileSystem,
+  directory: string,
+): Effect.Effect<string[], PlatformError.PlatformError> =>
+  Effect.flatMap(fs.readDirectoryEntries(directory), (entries) =>
+    Effect.forEach(entries, (entry) => {
+      const path = join(directory, entry.name);
+      if (entry.type === "Directory") {
+        return walk(fs, path);
+      }
+      return Effect.succeed(entry.type === "File" ? [path] : []);
+    }).pipe(Effect.map((lists) => lists.flat())),
+  );
+
+const publish = (
+  fs: FileSystem.FileSystem,
+  writer: FileWriter,
+  input: TypeGenerationInput,
+  output: string,
+) =>
+  Effect.gen(function* () {
+    const target = resolve(input.out ?? "src/generated/grpc");
+    const files = (yield* walk(fs, output)).map((path) => ({
+      destination: join(target, relative(output, path)),
+      path,
+    }));
+    for (const { destination } of files) {
+      if (!input.force && (yield* fromPromise(() => writer.exists(destination)))) {
+        return yield* Effect.fail(new Error(`File already exists: ${destination}`));
+      }
+    }
+    for (const { destination, path } of files) {
+      const content = yield* fs.readFileString(path);
+      yield* fromPromise(() => writer.create(destination, content, input.force));
+    }
+    if (!files.length) {
+      return yield* Effect.fail(
+        new Error(`No protobuf types generated from ${basename(input.schema)}`),
+      );
+    }
+  });
 
 export class DefaultTypeGenerator extends TypeGenerator {
   constructor(
@@ -22,7 +117,17 @@ export class DefaultTypeGenerator extends TypeGenerator {
     super();
   }
 
-  async generate(input: TypeGenerationInput) {
+  generate(input: TypeGenerationInput) {
+    if (input.type === "protobuf") {
+      return Effect.flatMap(
+        fromPromise(() => this.source.read(input.schema, input.header)),
+        (text) => this.protobuf(input, text),
+      );
+    }
+    return fromPromise(() => this.write(input));
+  }
+
+  private async write(input: TypeGenerationInput) {
     if (
       input.type !== "openapi" &&
       input.type !== "protobuf" &&
@@ -34,15 +139,11 @@ export class DefaultTypeGenerator extends TypeGenerator {
       );
     }
     const text = await this.source.read(input.schema, input.header);
-    if (input.type === "protobuf") {
-      await this.protobuf(input, text);
-      return;
-    }
     let output: string;
     try {
       output =
         input.type === "openapi"
-          ? generateApiPaths(parse(text))
+          ? generateApiPaths(Result.getOrThrow(Yaml.parse(text)))
           : input.type === "graphql"
             ? await graphqlTypes(text)
             : await asyncApiTypes(text);
@@ -62,61 +163,31 @@ export class DefaultTypeGenerator extends TypeGenerator {
     await this.writer.create(resolve(out), output, input.force);
   }
 
-  private async protobuf(input: TypeGenerationInput, text: string) {
-    const binary = resolve("node_modules/.bin/proto-loader-gen-types");
-    if (!(await this.writer.exists(binary))) {
-      throw new Error("install @grpc/proto-loader in the project");
-    }
-    const temp = await mkdtemp(join(tmpdir(), "effex-proto-"));
-    try {
-      const remote = /^https?:\/\//i.test(input.schema);
-      const proto = remote ? join(temp, "download.proto") : resolve(input.schema);
-      if (remote) {
-        await writeFile(proto, text);
-      }
-      const output = join(temp, "output");
-      try {
-        await exec(binary, ["--grpcLib=@grpc/grpc-js", "--outDir", output, proto], {
-          cwd: process.cwd(),
-        });
-      } catch (cause) {
-        const detail =
-          cause instanceof Error && "stderr" in cause && typeof cause.stderr === "string"
-            ? cause.stderr
-            : String(cause);
-        throw new Error(`${input.schema} is not valid protobuf: ${detail}`, { cause });
-      }
-      const generated: string[] = [];
-      const visit = async (directory: string): Promise<void> => {
-        for (const entry of await readdir(directory, { withFileTypes: true })) {
-          const path = join(directory, entry.name);
-          if (entry.isDirectory()) {
-            await visit(path);
-          } else if (entry.isFile()) {
-            generated.push(path);
-          }
+  private protobuf(input: TypeGenerationInput, text: string) {
+    return Effect.scoped(
+      Effect.gen({ self: this }, function* () {
+        const binary = resolve("node_modules/.bin/proto-loader-gen-types");
+        if (!(yield* fromPromise(() => this.writer.exists(binary)))) {
+          return yield* Effect.fail(new Error("install @grpc/proto-loader in the project"));
         }
-      };
-      await visit(output);
-      const target = resolve(input.out ?? "src/generated/grpc");
-      for (const path of generated) {
-        const destination = join(target, relative(output, path));
-        if (!input.force && (await this.writer.exists(destination))) {
-          throw new Error(`File already exists: ${destination}`);
+        const fs = yield* FileSystem.FileSystem;
+        const temp = yield* fs.makeTempDirectoryScoped({ prefix: "effex-proto-" });
+        const remote = /^https?:\/\//i.test(input.schema);
+        const proto = remote ? join(temp, "download.proto") : resolve(input.schema);
+        if (remote) {
+          yield* fs.writeFileString(proto, text);
         }
-      }
-      for (const path of generated) {
-        await this.writer.create(
-          join(target, relative(output, path)),
-          await readFile(path, "utf8"),
-          input.force,
+        const output = join(temp, "output");
+        yield* Effect.scoped(
+          run(
+            ChildProcess.make(binary, ["--grpcLib=@grpc/grpc-js", "--outDir", output, proto], {
+              detached: false,
+            }),
+            input.schema,
+          ),
         );
-      }
-      if (!generated.length) {
-        throw new Error(`No protobuf types generated from ${basename(input.schema)}`);
-      }
-    } finally {
-      await rm(temp, { recursive: true, force: true });
-    }
+        yield* publish(fs, this.writer, input, output);
+      }),
+    );
   }
 }

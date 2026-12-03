@@ -15,7 +15,6 @@ Publishing is a separate capability: a transport that can publish also implement
 `UseClient({ token, adapter })` exposes it. The publishing abstractions (`MessagingClient`,
 `MessagingCodec`, `JsonMessageCodec`, `messagingClient`) live in `@effex/client`, so a
 publish-only app installs `@effex/client` and a client adapter, not this package.
-A transport that only consumes (WebSocket, Socket.IO) simply does not implement it.
 
 Declare incoming messages with `@OnMessage("created")` from `@effex/messaging`.
 It delegates to `On("messaging:created")`, including pattern and ordering options.
@@ -26,13 +25,12 @@ same event identity. Each registration selects only its configured `handlers`,
 so separate modules can handle the same name without cross-dispatch.
 
 [`@effex/schema-cli`](../schema-cli/README.md) reads
-consumer channel and payload declarations without connecting or mounting a UI.
-Legacy groups declared solely with `On` retain their original routed names.
-Exact legacy names also work alongside `OnMessage` during migration.
+consumer channel and payload declarations without connecting.
+Groups declared solely with `On` retain their routed names.
+Exact `On` names also work alongside `OnMessage`.
 
 Transport-neutral messaging backed by the existing EventModule dispatch lifecycle.
-Each registration supplies an adapter token, a client token, a codec and its
-own handlers. Repeated registrations support independently injected clients.
+Each registration supplies an adapter token and its own handlers.
 Install a transport adapter such as [`@effex/messaging-kafka`](../messaging-kafka/README.md)
 separately.
 
@@ -132,15 +130,14 @@ are not supported.
 
 Messaging performs one dispatch per delivered record. Escaped failures terminate
 processing and reach the owning module's error handler; returning from that handler
-does not acknowledge the record. There is no implicit retry, backoff, schedule-metadata
-override, or dead-letter policy. Use [`@effex/retry`](../retry/README.md) to explicitly
+does not acknowledge the record. Use [`@effex/retry`](../retry/README.md) to explicitly
 retry safe work within a handler. Its policy governs only that work, not decoding,
 validation, result hooks, processing-scope cleanup, or acknowledgement.
 
 `MessagingDeliveryContext<R, I = R>` exposes the transport's raw `record` and
 normal event fields.
 `MessagingEventContext<T, R>` extends it with decoded `input` and `message`.
-There is no artificial parent delivery event. Each delivery has its own input,
+Each delivery has its own input,
 result, metadata and fresh store. `CurrentLifecycleContext` from
 `@effex/core/runtime` refers to the active context inside hooks and handlers.
 Individual adapters can provide a more specific record type.

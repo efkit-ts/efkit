@@ -1,7 +1,21 @@
 import { createApplication } from "@effex/app";
-import { Effect } from "effect";
+import { ConfigProvider, Effect } from "effect";
 import { AppModule } from "./app.js";
 import { config } from "./config/application.js";
 
-const program = createApplication(AppModule, config);
-await Effect.runPromise(program);
+// An empty variable is present, so only an absent one takes its default.
+const settings = await Effect.runPromise(
+  config.parse(ConfigProvider.fromEnv({ preserveEmptyStrings: true })),
+);
+
+await Effect.runPromise(
+  createApplication(AppModule, {
+    config: {
+      name: settings.name,
+      logger: { level: "Info", includeTimestamp: settings.includeTimestamp },
+      greetingPrefix: settings.greetingPrefix,
+      greetingSuffix: settings.greetingSuffix,
+      recipient: process.argv[2] ?? "Effex",
+    },
+  }),
+);

@@ -3,11 +3,9 @@
 ## Goal and scope
 
 **Deferred:** Do not start implementation, install dependencies, or run the
-implementation sequence until Database (Task 13 in `docs/ROADMAP.md`) is
+implementation sequence until [Database (Task 13)](../ROADMAP.md#task-13-database) is
 implemented and its stated TypeORM, Drizzle, scope, and failure verification
 has passed. If it is incomplete or unverified, stop and report the blocker.
-This is a product ordering decision, not a claim that the adapters technically
-require an Effex database package.
 
 Implement a task capability that registers ordinary Effex handler classes and
 executes them asynchronously through one selected adapter. Explicit tasks and
@@ -25,7 +23,7 @@ This is an implementation plan, not an instruction to start implementing it
 now. Examples below describe the intended new API; these task APIs do not
 currently exist.
 
-### Decisions from the discussion
+### Design decisions
 
 - Name the concepts `Task`, `@OnTask(name)`, `@OnSchedule(...)`, and `@UseTasks(...)`.
 - An adapter decides how a trigger is submitted and executed. Do not expose
@@ -80,11 +78,13 @@ event registry is added to core or app.
 
 ## Repository facts to respect
 
-Read `AGENTS.md`, `packages/AGENTS.md`, `packages/events/AGENTS.md`,
-`packages/utils/AGENTS.md`, and `node_modules/effect/AGENTS.md` before
-implementation. Follow the Effect guide links relevant to scopes, fibers,
-clocks, and cron. Use public package exports across boundaries, one value
-export per implementation file, standard decorators, and existing DI.
+Run commands from the repository root. Read [AGENTS.md](../../AGENTS.md),
+[package guidance](../../packages/AGENTS.md), [core](../../packages/core/AGENTS.md),
+[events](../../packages/events/AGENTS.md), [utils](../../packages/utils/AGENTS.md),
+and all of `node_modules/effect/AGENTS.md` before implementation. Use the
+pinned Effect 4.2.0 and follow its guide links for scopes, fibers, clocks, and
+schedules. Use public package exports across boundaries, one value export
+per implementation file, standard decorators, and existing DI.
 
 Existing implementation patterns:
 
@@ -104,6 +104,14 @@ Existing implementation patterns:
   Promise callback at a host boundary and closes owned resources.
 - `packages/core/src/runtime/invoke.ts` normalizes sync, Promise, Effect, and
   generator handlers. Reuse EventModule rather than rebuilding that behavior.
+- Compiled class providers can use `yield* serviceKey(Token)`. The compiler
+  emits immutable dependency facts and passes the receiver; the existing
+  `createProviderPlan` reads facts from the implementation and its bases and
+  binds owner-visible values at construction. This includes dynamic class
+  providers; factory/value instances are not bound. Reuse that provider path
+  for declared and runtime task handlers. Never add per-callback context
+  projection or resolve owner services in the worker's dispatch path. See the
+  [class-service documentation](../../README.md#class-services-with-servicekey).
 - `ModuleContext.useLayer` is init-only. EventModule currently compiles its
   handler ownership and middleware at bootstrap; EventBus's
   `prepareEvent` accepts an already prepared route but does not discover
@@ -116,26 +124,43 @@ Existing implementation patterns:
   writes `context.payload`. The HTTP and gRPC schema subpaths follow the same
   pattern. `packages/events/src/decorators/on.ts` rejects a second `@On`
   declaration on the same handler.
-- `packages/utils/src/lib/every.ts` currently exists as an **untracked user
-  file**. It returns cron strings. Numeric week intervals have been removed:
-  `every(2, "week")` must fail, while `every("week").at("monday")` remains
-  valid. Preserve the file and `packages/utils/test/every.test.ts`; do not
-  overwrite or discard user work. `every` is not currently exported from
-  `packages/utils/src/index.ts`.
-- Preserve the current, already-modified `docs/ROADMAP.md` and the untracked
-  `packages/utils/src/lib/type.ts`; inspect their then-current contents before
-  changes and integrate them, never restore or overwrite user edits.
-- Effect's `Cron.parse` supports five- and six-field expressions. BullMQ and
-  Agenda use cron-parser; Effect uses its own implementation. Verify their
-  shared subset, timezone and DST behavior instead of claiming identical
-  semantics.
+- Selected client, gRPC and HTTP errors now use `Schema.TaggedError`. Follow
+  the existing typed-error conventions for task failures and preserve original
+  causes and explicit failure reporting.
+- The `apps/effex` module/feature scaffolder and installer now return Effects;
+  optional installs run as scoped child processes. Extend those paths without
+  starting a runtime inside handlers, and preserve
+  [cancellation and failure reporting](../../apps/effex/README.md#scoped-command-cancellation).
+- Example hosts read Effect `Config` through `ConfigProvider` at bootstrap and
+  pass decoded options into root/module factories. Keep decoded secrets
+  redacted until their owning adapter needs them; follow the
+  [bootstrap configuration pattern](../../README.md#bootstrap-configuration)
+  when task scaffolds expose settings.
+- [tsconfig.json](../../tsconfig.json) separately lists intentionally used
+  unstable and experimental Effect exports. Add exact `module#export`
+  allowlist entries for newly used unstable or experimental APIs, including
+  test-only usage.
+- [every.ts](../../packages/utils/src/lib/every.ts) and its
+  [tests](../../packages/utils/test/every.test.ts) are tracked, have no
+  production callers, and `every` is not exported by `@effex/utils`.
+  Today it returns strings. **Step 2 changes both `every(interval, unit)`
+  and `every(unit).at(value)` to return a native `Cron.Cron`, not a string.**
+  Numeric week intervals must fail: `every(2, "week")` is invalid, while
+  `every("week").at("monday")` remains
+  valid. Move the builder and tests to `@effex/tasks` when implementing
+  step 2 so `@effex/utils` stays free of Effect.
+- The [adoption tracker](../effect-adoption.md) assigns `Cron` to this plan.
+  Effect 4.2.0 has `Cron.parse`, `Cron.next`, `Cron.format`, and
+  `Schedule.cron(Cron)`. BullMQ and Agenda require text and use their own
+  cron parser. See [the adapter boundary](#cron-inputs-and-the-adapter-boundary).
 
 ## Public usage and types
 
 Implement the following shape, adjusting internal type names only if necessary
 to satisfy the compiler. `TaskContext<S>` extends the existing event context;
 `context.payload` is the schema-decoded value of `S`, while raw input is
-untrusted.
+untrusted. `every` comes from `@effex/tasks` and returns an Effect `Cron`;
+the scheduling APIs also accept an explicit five- or six-field cron string.
 
 ```ts
 const Notification = Schema.Struct({ userId: Schema.String });
@@ -345,15 +370,16 @@ declaration, adapter, and options. Use explicit export barrels.
   whitespace, and non-strings. Manual tasks require `@Payload` and an entry
   in the registry, even for an empty JSON input.
 - `@OnSchedule(cron, options?)` declares a separate handler event and its
-  schedule, and accepts **no input or payload option**. Give each schedule a
+  schedule. The cron argument is `string | Cron.Cron`; there is **no
+  application payload or payload option**. Give each schedule a
   route identity distinct from its cron expression; multiple handlers may use
   the same cron expression. The in-process adapter may default `id` to the
   class name. BullMQ and Agenda require an explicit `id` for every scheduled
   handler, rejecting missing IDs before creating persistent jobs; this avoids
   duplicate schedules after renaming or minification. Use the ID, not the
-  cron string, for its event route and persistent scheduler. Validate
-  IDs, cron strings, optional timezone, and duplicates during bootstrap;
-  default timezone to `UTC`. Support optional `startFrom: Date`: reject an
+  cron expression, for its event route and persistent scheduler. Validate
+  IDs, cron input, optional timezone, and duplicates during bootstrap.
+  Support optional `startFrom: Date`: reject an
   invalid date and snapshot its timestamp when the decorator is evaluated so
   later mutation of the supplied `Date` cannot alter the declaration.
   `startFrom` is an absolute instant; the timezone determines cron matching,
@@ -384,6 +410,42 @@ declaration, adapter, and options. Use explicit export barrels.
   and visible dependencies before accepting work. Preserve EventModule's
   existing rule that a handler belongs to one module. A duplicate adapter
   registration must fail rather than start two consumers.
+
+### Cron inputs and the adapter boundary
+
+- Export `every` and its `TimeUnit` type from `@effex/tasks`. Both
+  `every(interval, unit)` and `every(unit).at(value)` produce `Cron.Cron`,
+  not `Schedule` and not a string. Preserve the current interval/weekday
+  grammar; compile its expressions with `Cron.parseUnsafe`, which throws
+  on invalid cron. Validate positive safe-integer intervals; the `.at`
+  overload accepts only `"hours" | "day" | "week"`. Numeric weeks and
+  subsecond intervals are not expressible. Calendar day steps reset at
+  month boundaries. The builder leaves the timezone unset; the task
+  registration sets it, or a direct `Schedule.cron(every(...))` call uses
+  Effect's host-zone behavior.
+- Both `@OnSchedule` and `scheduleTask` use one normalization path before
+  schedule preparation. Parse strings with `Cron.parse`, recognize native
+  values with `Cron.isCron`, and reject any other input. Preserve typed
+  parse failures. Resolve a named timezone with `DateTime.zoneMakeNamed`;
+  use the native Cron's zone if present, else `options.timezone`, else
+  `UTC`. If both specify a zone, require the same canonical named zone.
+  Reject offset-only zones and invalid zone names. Normalize a native Cron
+  with `Cron.make` from its fields, retaining `and` and `onDstOverlap` so an
+  unzoned value gets the chosen zone without a format/reparse.
+- Store the normalized `Cron` in the plan. The in-process adapter consumes
+  it directly with `Cron.next` and `Schedule.cron`. At the BullMQ/Agenda
+  boundary only, send `Cron.format(cron, { includeSeconds: true })` with the
+  normalized named timezone as a separate backend option. `Cron.format`
+  loses `and`, `onDstOverlap`, and the zone. For the portable persistent
+  subset, reject both day-of-month and weekday being restricted together,
+  and reject any nondefault `onDstOverlap` policy, before backend calls.
+  The local adapter keeps those native semantics. The backends still
+  choose their own behavior across DST gaps and overlaps; use the live
+  tests to document it, not to promise identical schedules.
+- Effects and tests use an explicit clock for the anchor instant. Normalize
+  once per registration and use the same normalized Cron for the eligibility
+  calculation and adapter schedule. Do not recover from invalid schedules
+  by changing the timezone, falling back to an expression, or guessing.
 
 ### Programmatic registration while running
 
@@ -448,8 +510,12 @@ perform task execution themselves:
 - Use the registering module's injected, owner-scoped DI container. Extend the
   existing dynamic provider planner with an internal staged acquisition and
   commit/rollback operation; keep the public `DIContainer.register` behavior
-  unchanged. Do not use init-only `ModuleContext.useLayer` after startup or
-  fall back to root permissions.
+  unchanged. The staged path must pass the registration-time declaration
+  reader (including compiled `serviceKey` facts on the implementation and
+  bases) into the same class-provider planner. Preserve pre-publication
+  visibility and cycle checks and bind once at construction. Do not use
+  init-only `ModuleContext.useLayer` after startup or fall back to root
+  permissions or per-invocation provisioning.
 - Use one explicit two-phase local transaction for `createTask` and
   `scheduleTask`:
   1. Under the registration gate reserve the name and owner, validate
@@ -620,19 +686,19 @@ deduplication. Document FIFO admission, bounded capacity, no retries, and no
 durability. The queue is process-local and accepted work is lost on a process
 crash. No global mutable task registry.
 
-Use Effect's clock/sleep and `Cron` to schedule declared occurrences in UTC or
-the specified IANA timezone. Each occurrence submits a schedule event with no
-application payload through the adapter's acceptance path. `Cron.next` is
-strictly-after: calculate its first cursor as `max(T, startFrom - 1ms)` when
-`startFrom > T`, or `T` otherwise. This includes a future `startFrom` exactly
-on a cron boundary while never firing at or before `T`. Recompute the next
-occurrence from the clock after a delay so missed occurrences are skipped,
-not replayed. Each running process has its own scheduler, so multiple
-instances may fire the same occurrence. Document this rather than promising
-distributed scheduling.
+Use Effect's clock/sleep and the normalized `Cron` to schedule occurrences.
+`Cron.next` is strictly-after: calculate its first cursor as
+`max(T, startFrom - 1ms)` when `startFrom > T`, or `T` otherwise. Wait for the
+first eligible instant before running the first enqueue: `Effect.repeat`
+runs its effect once before applying the schedule. Then repeat that
+no-payload enqueue with `Schedule.cron(cron)`, which computes the next
+instant from the current clock. An already-armed occurrence can wake late;
+do not replay intervening ticks. Each process has its own scheduler, so
+multiple instances may fire the same occurrence. Document this rather than
+promising distributed scheduling.
 
-Unit-test with a controlled clock, not real minutes of sleep. Verify five- and
-six-field expressions from `every`, invalid expressions, timezone selection,
+Unit-test with a controlled clock, not real minutes of sleep. Verify raw five-
+and six-field expressions and native results from `every`, invalid expressions, timezone selection,
 future and past `startFrom`, boundary equality, invalid dates, startup
 failure, first occurrence, stop, and interruption. Do not invent a biweekly
 cron representation.
@@ -679,7 +745,8 @@ the same cron pattern remain distinct.
   without adding retry behavior to core. Delivery is at least once, not exactly
   once. Document idempotent handlers and that successful side effects can be
   repeated after a crash before acknowledgement.
-- Use `queue.upsertJobScheduler` with the stable ID above and a job template
+- Use `queue.upsertJobScheduler` with the stable ID above, the normalized
+  cron text and timezone, and a job template
   carrying only the internal schedule routing marker. Compute the first
   eligible cron instant with the shared `Cron.next` cursor rule. BullMQ
   6.7.10's default repeat strategy chooses a date strictly after the greater
@@ -740,7 +807,8 @@ MongoDB.
   through the same Effex lifecycle and resolves only after its finalizers.
   Propagate handler/cleanup failures to Agenda and existing error reporting.
 - Register a persistent no-payload cron job using the stable schedule job name
-  above and `agenda.every` with timezone and `skipImmediate: true`. Calculate
+  above and `agenda.every` with normalized cron text, timezone and
+  `skipImmediate: true`. Calculate
   the first eligible cron instant using the shared cursor rule and supply that
   _computed cron instant_ as `startDate`, not the original `startFrom`.
   Agenda's date constraint can clamp an earlier run to `startDate`; passing a
@@ -788,37 +856,55 @@ Reference: [Agenda documentation](https://github.com/agenda/agenda) and its
 
 ## Implementation sequence
 
+Before each step, mark it `IN PROGRESS` in the [execution ledger](#execution-ledger)
+and record the baseline. After every step or attempted step, update the row
+with changed paths, exact commands and pass/fail counts, proof, and any
+deviations. Format this plan with `pnpm exec oxfmt docs/plans/task-plan.md`
+before starting another step. A blocked required gate is not a pass: record
+it, keep later dependent steps pending, and ask the owner if a scope decision
+is needed.
+
 0. **Prerequisite, baseline and type spike.** Confirm Database Task 13 is
    implemented and all its verification passed; otherwise stop. Before
-   modifying EventBus, run
-   `BENCH_SEAMS=1 pnpm exec vitest run packages/events/test/event-bus.bench.test.ts`
-   and record the synthetic timings and operation counts. Build a minimal
-   tsrs/effect-tsgo fixture for `TaskContext<typeof Model>`, `@Payload`, the
-   schema registry, correlated trigger arguments and dynamic handles, including
-   negative cases. Do not rely on the earlier scratch prototype as proof of
-   the real public declarations.
+   modifying EventBus, run `pnpm --filter @effex/events bench:bus` three
+   times and record synthetic timings and operation counts, including
+   registered plain dispatch, constructor reads, and `serviceKey` reads.
+   The completed class-service gate recorded synthetic plain-dispatch samples
+   of 2099/2007/2027 ns/op (n=200x30), and constructor versus `serviceKey`
+   medians of 2674/2558, 2539/2526 and 2539/2526 ns/op in alternating
+   1000x10 blocks. These are historical evidence, not the new baseline. Build
+   a minimal tsrs/effect-tsgo fixture for `TaskContext<typeof Model>`,
+   `@Payload`, the schema registry, correlated trigger arguments and dynamic
+   handles, including negative cases. Do not rely on the earlier scratch
+   prototype as proof of the real public declarations.
 1. **Workspace wiring.** Add all three package manifests, source entrypoints,
    `tsconfig.build.json` files using the shared module profile, and package
    dependencies. Add source aliases to `tsconfig.json` and `vitest.config.ts`,
    respecting longer-name alias ordering, and add independent package builds
    to `tsdown.config.ts`. Add BullMQ, Agenda, and the Mongo test backend only
    after their manifests change, using pnpm; keep the existing Effect pin.
-   Build declarations with tsrs, not workspace source aliases.
-2. **Existing helper.** Integrate the user's `every.ts` without discarding its
-   contents. Export `every` and `TimeUnit` from `@effex/utils`, retain the
-   numeric-week rejection and existing weekly weekday support, and format it
-   to repository standards. Restrict the single-argument `.at` overload to
-   `"hours" | "day" | "week"`; `"minutes"` and `"seconds"` currently type
-   check but throw at `.at()`. Add focused runtime and `@ts-expect-error`
-   tests, preserving supported interval behavior and rejection of numeric
-   weeks. Do not claim `every(n, "day")` is an elapsed-duration interval:
-   cron day steps reset at calendar boundaries. Validate unsupported patterns
-   at registration.
+   Build declarations with tsrs, not workspace source aliases. Use the
+   `effect-api-table` skill to re-evaluate main-table `unhelpful` modules for
+   each new package; skip the unlikely section unless the owner asks.
+2. **Existing cron helper.** Move `packages/utils/src/lib/every.ts` and
+   `packages/utils/test/every.test.ts` to `packages/tasks/src/lib/every.ts`
+   and `packages/tasks/test/every.test.ts`. Keep the supported builder
+   behavior and export it from `@effex/tasks` as specified above. Update the
+   string assertions to test native `Cron` fields and next instants; prove
+   `Schedule.cron(every(...))` works under a controlled clock. Test rejected
+   intervals and unsupported `.at()` units at runtime and in types. Run
+   `pnpm exec vitest run packages/tasks/test/every.test.ts` and `pnpm typecheck`;
+   no task runtime or persistent backend is needed for this gate. Update
+   this plan's links from the old helper and test paths to the moved files
+   in the same step.
 3. **Types and decorators.** Implement the schema registry, correlated trigger
    arguments, named task and separate schedule decorators, task-specific
    schema `Payload` integration, and validation. Add type-error tests and
    runtime registration tests before adding adapters. Reject conflicting
    decorators, mismatched schemas, invalid JSON/cron, and invalid start dates.
+   Test the shared cron normalizer and persistent-format restrictions in
+   `packages/tasks/test/schedule.test.ts` without running any backend:
+   `pnpm exec vitest run packages/tasks/test/schedule.test.ts`.
 4. **Task runtime.** Implement `TaskLifecycle`, `TaskModule`, `@UseTasks`,
    `TaskService`, manual activation, and owner-scoped adapter resolution.
    Implement the EventModule-owned dynamic registration revision and staged
@@ -828,6 +914,10 @@ Reference: [Agenda documentation](https://github.com/agenda/agenda) and its
    lifecycle, middleware, DI, scoped finalizer, staged/committed registration,
    rollback, fatal-worker reporting, activation, CLI and actual application
    shutdown-order tests with a fake adapter.
+   Exercise compiled `serviceKey` dependencies of declared and dynamic
+   handlers through the real compiler harness: one owner-visible dependency
+   resolves, and a sibling-private dependency rejects before publication.
+   Vitest decorator lowering alone does not emit these facts.
 5. **In-process adapter.** Implement the FIFO, asynchronous submission,
    supervised worker and clock-driven schedules. Prove that submission
    resolves before a blocked handler finishes, failure is reported, the next
@@ -845,11 +935,12 @@ Reference: [Agenda documentation](https://github.com/agenda/agenda) and its
    user-visible errors, adapter differences, timezone/missed-run behavior,
    JSON restrictions, and scheduler removal. Update `docs/PACKAGES.md`,
    `docs/ARCHITECTURE.md`, and `docs/ROADMAP.md` to reflect implemented
-   boundaries; preserve the Database prerequisite and all existing worktree
-   edits. The existing
-   roadmap requests a CLI queue choice: add a `tasks` capability with
-   in-process, BullMQ, and Agenda adapters to `apps/effex` module/feature
-   scaffolding, its capability definitions, templates, docs, and compile tests.
+   boundaries, and refresh the adoption tracker with the `effect-api-table`
+   skill as production imports change; preserve the Database prerequisite and
+   all existing worktree edits. The roadmap requests a CLI queue choice: add
+   a `tasks` capability with in-process, BullMQ, and Agenda adapters to
+   `apps/effex` module/feature scaffolding, its capability definitions,
+   templates, docs, and compile tests.
 
 ## Verification gates
 
@@ -857,7 +948,7 @@ Run the smallest focused commands during each phase, then the full boundary
 gate. Suggested focused commands after files exist:
 
 ```sh
-pnpm exec vitest run packages/utils/test/every.test.ts packages/tasks/test
+pnpm exec vitest run packages/tasks/test
 pnpm exec vitest run packages/tasks-bullmq/test
 pnpm exec vitest run packages/tasks-agenda/test
 pnpm typecheck
@@ -875,7 +966,8 @@ Add focused tests for:
   wider and narrower incompatible schemas.
 - Runtime registration after startup for both predeclared and arbitrary
   names, programmatic schedules, a handler class declared after bootstrap,
-  owner-visible DI, handler/module/global middleware order, schema decoding,
+  owner-visible constructor and compiled `serviceKey` DI,
+  handler/module/global middleware order, schema decoding,
   conflicting registrations, concurrent duplicate calls, rollback after
   acquisition failure, rollback after schedule persistence failure, idempotent
   retry after failure, uncertain remote outcomes, shutdown during a transaction,
@@ -894,8 +986,10 @@ Add focused tests for:
   bootstrap, error-handler/no-handler reporting, observable failed state,
   CLI skip, handler failure isolation and subsequent work.
 - Controlled-clock schedule firing, no immediate or post-stop firing, absent
-  schedule payload, invalid cron/timezone, five/six fields, missed-run
-  behavior, explicit persistent IDs, both cron fields, DST transitions, and
+  schedule payload, invalid cron/timezone, conflicting zones, native and
+  five-/six-field input, missed-run behavior, explicit persistent IDs,
+  nonportable day/weekday combinations and overlap policies rejected before
+  persistent calls, local DST transitions, and
   `startFrom` in the future, past, at a cron boundary, and as an invalid or
   subsequently mutated date. Verify `T` separately for manual activation and
   scheduling on already active workers.
@@ -948,3 +1042,17 @@ plus `pnpm docs:check`. Preserve and report any pre-existing failures. The
 feature is complete only when all three adapters, runtime handler registration,
 manual and scheduled triggers, typing, error handling, cleanup, public docs, and
 scaffolding meet these gates.
+
+## Execution ledger
+
+| Step | Scope                                          | Status   | Paths, commands/results, proof and deviations       |
+| ---- | ---------------------------------------------- | -------- | --------------------------------------------------- |
+| 0    | Database prerequisite, baseline and type spike | DEFERRED | Task 13 is not verified; no task implementation run |
+| 1    | Workspace wiring                               | TODO     | Not started                                         |
+| 2    | Native Cron builder                            | TODO     | Not started                                         |
+| 3    | Types, decorators and normalization            | TODO     | Not started                                         |
+| 4    | Runtime, registration and lifecycle            | TODO     | Not started                                         |
+| 5    | In-process adapter                             | TODO     | Not started                                         |
+| 6    | BullMQ adapter                                 | TODO     | Not started                                         |
+| 7    | Agenda adapter                                 | TODO     | Not started                                         |
+| 8    | Docs and scaffolding                           | TODO     | Not started                                         |

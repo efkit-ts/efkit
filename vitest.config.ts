@@ -125,5 +125,11 @@ export default defineConfig({
       },
     ],
   },
-  test: { include: ["packages/**/*.test.ts", "apps/effex/test/**/*.test.ts"] },
+  test: {
+    include: [
+      "packages/**/*.test.ts",
+      "apps/effex/test/**/*.test.ts",
+      "apps/example-*/test/**/*.test.ts",
+    ],
+  },
 });

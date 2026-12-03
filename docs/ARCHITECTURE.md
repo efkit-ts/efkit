@@ -8,7 +8,7 @@ This page explains the design. Read it before the package reference. The README 
 
 Decorators record declarations at import time. They are application setup, not the execution engine. At runtime the application is an Effect program. Effect owns dependency acquisition, scopes, fibers, interruption, and cleanup.
 
-Cached synchronous reads and Promise adapters are boundary adapters, not a second execution engine. The runner stays at the host boundary.
+Cached synchronous reads and Promise adapters are boundary adapters. The runner stays at the host boundary.
 
 ## Package layers
 
@@ -89,7 +89,7 @@ Every execution gets a fresh scope and store. `LifecycleRunner` is the contract.
 
 `invoke` in `packages/core/src/runtime/invoke.ts` normalizes framework-invoked results. Hooks and handlers may return values, Promises, Effects, sync generators, or async generators. The framework adapts the result within the current Effect fiber and scope.
 
-Effect Context is fiber-local. Promise continuations receive the context or store explicitly. There is no AsyncLocalStorage bridge and no global current store.
+Effect Context is fiber-local. Promise continuations receive the context or store explicitly.
 
 ## Events and middleware
 
@@ -111,7 +111,7 @@ A capability never owns process exit and never starts a default server. The appl
 
 ## Vocabulary
 
-New examples prefer the alias names. The source exports the legacy name as the binding and the new name as an alias. Both names resolve to the same binding.
+New examples prefer the alias names. Both names resolve to the same binding.
 
 | Source binding      | Alias                   |
 | ------------------- | ----------------------- |

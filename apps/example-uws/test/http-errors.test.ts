@@ -5,6 +5,7 @@ import { createModuleApplication } from "@effex/app";
 import { Module, UseModule } from "@effex/core";
 import { EventModule, Middleware, OnStage } from "@effex/events";
 import { Get, HttpRequestLifecycle, OnHttpError, Post, UseHttp } from "@effex/http";
+import * as UwsHttpServer from "@effex/http-uws";
 import { Payload } from "@effex/schema/http";
 import { Context, Effect, Layer, Schema, Stream } from "effect";
 import {
@@ -16,7 +17,6 @@ import {
   HttpServerResponse,
 } from "effect/http";
 import { describe, expect, it } from "vitest";
-import * as UwsHttpServer from "../src/index.js";
 
 function withServer(root: ModuleClass, test: (url: string) => Promise<void>) {
   return Effect.runPromise(

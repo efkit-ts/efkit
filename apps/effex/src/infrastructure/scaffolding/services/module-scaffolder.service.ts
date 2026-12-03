@@ -1,4 +1,5 @@
 import { generateApiPaths } from "@effex/client-fetch";
+import { Effect } from "effect";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { ScaffoldInput } from "../../../contracts/dtos/scaffold.dto.js";
 import { FileWriter } from "../../../contracts/abstracts/file-writer.abstract.js";
@@ -10,6 +11,7 @@ import { featureSupport } from "../../../contracts/consts/feature-support.js";
 import { versions } from "../../../contracts/consts/versions.js";
 import { moduleName } from "../../../lib/module-name.lib.js";
 import { patchModule } from "../../../lib/patch-module.lib.js";
+import { fromPromise } from "../../../lib/promise.lib.js";
 
 export class TemplateModuleScaffolder extends ModuleScaffolder {
   constructor(
@@ -20,15 +22,23 @@ export class TemplateModuleScaffolder extends ModuleScaffolder {
     super();
   }
 
-  async addModule(input: ScaffoldInput) {
-    await this.write(input, false);
+  addModule(input: ScaffoldInput) {
+    return this.scaffold(input, false);
   }
 
-  async addFeature(input: ScaffoldInput) {
-    await this.write(input, true);
+  addFeature(input: ScaffoldInput) {
+    return this.scaffold(input, true);
   }
 
-  private async write(input: ScaffoldInput, feature: boolean) {
+  private scaffold(input: ScaffoldInput, feature: boolean) {
+    return Effect.flatMap(
+      fromPromise(() => this.write(input, feature)),
+      (manager) =>
+        manager === undefined ? Effect.void : this.installer.install(manager, process.cwd()),
+    );
+  }
+
+  private async write(input: ScaffoldInput, feature: boolean): Promise<string | undefined> {
     const name = moduleName(input.name);
     const directory = resolve("src/modules", name.kebab);
     const modulePath = join(directory, `${name.kebab}.module.ts`);
@@ -172,8 +182,6 @@ export class TemplateModuleScaffolder extends ModuleScaffolder {
           ? manifest["packageManager"].split("@")[0]!
           : "pnpm";
     console.log(`run: ${manager} install`);
-    if (input.install) {
-      await this.installer.install(manager, process.cwd());
-    }
+    return input.install ? manager : undefined;
   }
 }

@@ -20,7 +20,6 @@
     "effect": "4.2.0"
   },
   "devDependencies": {
-    "@effex/app": "workspace:*",
     "@types/node": "24.10.1"
   }
 }

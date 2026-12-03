@@ -55,7 +55,11 @@ describe("native request body ownership", () => {
         deliver(new Uint8Array([3, 4]), true);
       }
       await expect(pending).rejects.toMatchObject({
-        reason: { _tag: "RequestParseError", reason: "BodyTooLarge" },
+        reason: {
+          _tag: "RequestParseError",
+          reason: "BodyTooLarge",
+          cause: { message: "Request body exceeds MaxBodySize" },
+        },
       });
       body.close();
     },

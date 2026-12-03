@@ -178,7 +178,7 @@ Key files:
 
 Main exports: `layer` and the `ServerOptions` type.
 
-Tests: `packages/http-uws/test`.
+Tests: `packages/http-uws/test` (standalone transport) and `apps/example-uws/test` (Effex integration).
 
 ## @effex/messaging-ws
 
@@ -199,9 +199,10 @@ Tests: `packages/messaging-ws/test`.
 
 ## @effex/rpc-grpc
 
-The inbound protocol package is named `@effex/rpc-grpc`, not an outbound client (`@effex/client-grpc`).
-`grpcServer()` returns an `RpcAdapterDefinition` for `UseRpc`; `UseGrpc` is the shorthand. Its protobuf
-API names and `@effex/schema/grpc` are unchanged.
+`grpcServer()` returns an `RpcAdapterDefinition` for `UseRpc`; `UseGrpc` is the shorthand.
+Descriptors and wire codecs come from Effect's `effect/protobuf` (`ProtobufDescriptor`,
+`ProtobufDescriptorProto`, `ProtobufMessage`). `compilePlan` returns each RPC's `output`
+as a `ProtobufDescriptor.MessageDescriptor`.
 
 Purpose: code-first unary gRPC handlers and protobuf export.
 
@@ -211,8 +212,8 @@ Key files:
 
 - `packages/rpc-grpc/src/decorators/unary.ts` and `packages/rpc-grpc/src/decorators/use-grpc.ts` declare methods and the shorthand.
 - `packages/rpc-grpc/src/services/grpc-server.ts` builds the adapter definition and `packages/rpc-grpc/src/services/grpc-adapter.ts` is the adapter.
-- `packages/rpc-grpc/src/services/serve.ts` and `packages/rpc-grpc/src/services/unary-call.ts` own the listener.
-- `packages/rpc-grpc/src/protobuf/compile-plan.ts`, `packages/rpc-grpc/src/protobuf/emit-proto.ts`, and `packages/rpc-grpc/src/protobuf/define-message.ts` export protobuf.
+- `packages/rpc-grpc/src/services/serve.ts` and `packages/rpc-grpc/src/services/unary-call.ts` own the listener, with `packages/rpc-grpc/src/protobuf/encode-response.ts` encoding replies.
+- `packages/rpc-grpc/src/protobuf/compile-plan.ts` resolves the plan, `packages/rpc-grpc/src/protobuf/emit-proto.ts` emits each package's text and `FileDescriptorProto` from the same declarations, and `packages/rpc-grpc/src/protobuf/define-message.ts` validates message declarations.
 
 Main exports: `GrpcAdapter`, `grpcServer`, `UseGrpc`, `compilePlan`, `Unary`, `GrpcMiddlewareId`, `GrpcPayloadMiddleware`, `grpcDeclarations`, `defineMessage`, and the gRPC types.
 

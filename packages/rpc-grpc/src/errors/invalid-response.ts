@@ -1,5 +1,6 @@
-import { Data } from "effect";
+import { Schema } from "effect";
 
-export class InvalidGrpcResponse extends Data.TaggedError("InvalidGrpcResponse")<{
-  readonly cause: unknown;
-}> {}
+export class InvalidGrpcResponse extends Schema.TaggedError<InvalidGrpcResponse>()(
+  "InvalidGrpcResponse",
+  { cause: Schema.Defect() },
+) {}

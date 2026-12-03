@@ -1,10 +1,31 @@
+import { ProtobufDescriptorProto } from "effect/protobuf";
 import type { GrpcProtoFile } from "../types/grpc.js";
-import type { GrpcMessage } from "../types/message.js";
+import type { GrpcMessage, GrpcScalar } from "../types/message.js";
 import type { GrpcBinding } from "../types/plan.js";
 
+const FieldLabel = ProtobufDescriptorProto.FieldDescriptorProto_Label;
+const FieldType = ProtobufDescriptorProto.FieldDescriptorProto_Type;
+
+const scalarTypes: Record<GrpcScalar, ProtobufDescriptorProto.FieldDescriptorProto_Type> = {
+  bool: FieldType.TYPE_BOOL,
+  bytes: FieldType.TYPE_BYTES,
+  double: FieldType.TYPE_DOUBLE,
+  fixed32: FieldType.TYPE_FIXED32,
+  float: FieldType.TYPE_FLOAT,
+  int32: FieldType.TYPE_INT32,
+  sfixed32: FieldType.TYPE_SFIXED32,
+  sint32: FieldType.TYPE_SINT32,
+  string: FieldType.TYPE_STRING,
+  uint32: FieldType.TYPE_UINT32,
+};
+
+export interface GrpcProtoSource extends GrpcProtoFile {
+  readonly descriptor: ProtobufDescriptorProto.FileDescriptorProto;
+}
+
 interface ProtoPackage {
-  readonly messages: Map<string, string>;
-  readonly services: Map<string, GrpcBinding[]>;
+  readonly messages: Map<string, readonly [message: GrpcMessage, source: string]>;
+  readonly services: Map<string, readonly GrpcBinding[]>;
 }
 
 function compare(a: string, b: string): number {
@@ -13,6 +34,9 @@ function compare(a: string, b: string): number {
   }
   return a < b ? -1 : 1;
 }
+
+const byName = <T>([a]: readonly [string, T], [b]: readonly [string, T]): number => compare(a, b);
+const byRpc = (a: GrpcBinding, b: GrpcBinding): number => compare(a.method.rpc, b.method.rpc);
 
 function comment(doc: string | undefined, indent = ""): string {
   return doc === undefined
@@ -24,67 +48,110 @@ function comment(doc: string | undefined, indent = ""): string {
         .join("");
 }
 
+function fields(message: GrpcMessage) {
+  return Object.entries(message.fields).sort(([, a], [, b]) => a.number - b.number);
+}
+
 function messageSource(message: GrpcMessage): string {
-  const fields = Object.entries(message.fields)
-    .sort(([, a], [, b]) => a.number - b.number)
+  const source = fields(message)
     .map(
       ([name, field]) =>
-        `  ${field.repeated ? "repeated " : ""}${field.type} ${name} = ${field.number};`,
+        `  ${field.repeated ? "repeated " : ""}${field.type} ${name} = ${field.number};\n`,
     )
-    .map((field) => `${field}\n`)
     .join("");
-  return `${comment(message.doc)}message ${message.name} {\n${fields}}`;
+  return `${comment(message.doc)}message ${message.name} {\n${source}}`;
 }
 
-function addMessage(pkg: ProtoPackage, message: GrpcMessage, name: string) {
-  const source = messageSource(message);
-  const previous = pkg.messages.get(message.name);
-  if (previous !== undefined && previous !== source) {
-    throw new Error(`Conflicting protobuf definitions for ${name}${message.name}`);
-  }
-  pkg.messages.set(message.name, source);
+function messageDescriptor(message: GrpcMessage): ProtobufDescriptorProto.DescriptorProto {
+  return {
+    name: message.name,
+    field: fields(message).map(([name, field]) => ({
+      name,
+      number: field.number,
+      label: field.repeated ? FieldLabel.LABEL_REPEATED : FieldLabel.LABEL_OPTIONAL,
+      type: scalarTypes[field.type],
+    })),
+  };
 }
 
-function serviceSource(name: string, rpcs: GrpcBinding[], prefix: string) {
+// `.{package}.{Message}`: the reference protoc writes into text and descriptors alike.
+const typeRef = (prefix: string, message: GrpcMessage): string => `.${prefix}${message.name}`;
+
+function serviceSource(name: string, rpcs: readonly GrpcBinding[], prefix: string) {
   const methods = rpcs
-    .toSorted((a, b) => compare(a.method.rpc, b.method.rpc))
     .map(
       (binding) =>
-        `${comment(binding.method.doc, "  ")}  rpc ${binding.method.rpc}(.${prefix}${binding.request.name}) returns (.${prefix}${binding.response.name});`,
-    );
-  return `service ${name} {\n${methods.join("\n")}\n}`;
+        `${comment(binding.method.doc, "  ")}  rpc ${binding.method.rpc}(${typeRef(prefix, binding.request)}) returns (${typeRef(prefix, binding.response)});`,
+    )
+    .join("\n");
+  return `service ${name} {\n${methods}\n}`;
 }
 
-export function emitProto(services: ReadonlyMap<string, GrpcBinding[]>): readonly GrpcProtoFile[] {
+function serviceDescriptor(
+  name: string,
+  rpcs: readonly GrpcBinding[],
+  prefix: string,
+): ProtobufDescriptorProto.ServiceDescriptorProto {
+  return {
+    name,
+    method: rpcs.map((binding) => ({
+      name: binding.method.rpc,
+      input_type: typeRef(prefix, binding.request),
+      output_type: typeRef(prefix, binding.response),
+    })),
+  };
+}
+
+function addMessage(pkg: ProtoPackage, message: GrpcMessage, prefix: string) {
+  const source = messageSource(message);
+  const previous = pkg.messages.get(message.name);
+  if (previous !== undefined && previous[1] !== source) {
+    throw new Error(`Conflicting protobuf definitions for ${prefix}${message.name}`);
+  }
+  pkg.messages.set(message.name, [message, source]);
+}
+
+export function emitProto(
+  services: ReadonlyMap<string, GrpcBinding[]>,
+): readonly GrpcProtoSource[] {
   const packages = new Map<string, ProtoPackage>();
   for (const [service, rpcs] of services) {
     const split = service.lastIndexOf(".");
     const name = split === -1 ? "" : service.slice(0, split);
-    const pkg = packages.get(name) ?? { messages: new Map(), services: new Map() };
-    packages.set(name, pkg);
-    pkg.services.set(service.slice(split + 1), rpcs);
+    const prefix = name ? `${name}.` : "";
+    let pkg = packages.get(name);
+    if (pkg === undefined) {
+      pkg = { messages: new Map(), services: new Map() };
+      packages.set(name, pkg);
+    }
+    pkg.services.set(service.slice(split + 1), rpcs.toSorted(byRpc));
     for (const rpc of rpcs) {
-      addMessage(pkg, rpc.request, name ? `${name}.` : "");
-      addMessage(pkg, rpc.response, name ? `${name}.` : "");
+      addMessage(pkg, rpc.request, prefix);
+      addMessage(pkg, rpc.response, prefix);
     }
   }
   return Object.freeze(
-    [...packages]
-      .sort(([a], [b]) => compare(a, b))
-      .map(([name, pkg]) => {
-        const messages = [...pkg.messages.keys()]
-          .sort(compare)
-          .map((key) => pkg.messages.get(key)!);
-        const prefix = name ? `${name}.` : "";
-        const services = [...pkg.services.keys()]
-          .sort(compare)
-          .map((key) => serviceSource(key, [...pkg.services.get(key)!], prefix));
-        const packageLine = name ? `\npackage ${name};` : "";
-        const header = `syntax = "proto3";${packageLine}`;
-        return Object.freeze({
-          name: name ? `${name}.proto` : "_services.proto",
-          content: [header, ...messages, ...services].join("\n\n") + "\n",
-        });
-      }),
+    [...packages].sort(byName).map(([name, pkg]) => {
+      const prefix = name ? `${name}.` : "";
+      const messages = [...pkg.messages].sort(byName).map(([, entry]) => entry);
+      const services = [...pkg.services].sort(byName);
+      const file = name ? `${name}.proto` : "_services.proto";
+      return Object.freeze({
+        name: file,
+        content:
+          [
+            `syntax = "proto3";${name ? `\npackage ${name};` : ""}`,
+            ...messages.map(([, source]) => source),
+            ...services.map(([service, rpcs]) => serviceSource(service, rpcs, prefix)),
+          ].join("\n\n") + "\n",
+        descriptor: {
+          name: file,
+          syntax: "proto3",
+          ...(name && { package: name }),
+          message_type: messages.map(([message]) => messageDescriptor(message)),
+          service: services.map(([service, rpcs]) => serviceDescriptor(service, rpcs, prefix)),
+        },
+      });
+    }),
   );
 }

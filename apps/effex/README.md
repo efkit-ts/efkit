@@ -91,17 +91,31 @@ invokes the project's `proto-loader-gen-types`, `graphql` uses GraphQL Code
 Generator for schema types, and `asyncapi` emits payload
 types and a `Channels` map. Install `@grpc/proto-loader` in the project for
 protobuf. `--out` overrides the default output and `--force` permits
-overwrites. JSON and YAML are accepted for OpenAPI and AsyncAPI.
-GraphQL accepts SDL, not endpoint introspection or operation documents; unmapped
-custom scalars use `unknown`.
+overwrites. AsyncAPI accepts JSON and YAML. An OpenAPI input is one YAML 1.2
+document: a `.yaml` file, or a `.json` file because JSON is valid YAML.
+Comments, anchors, aliases and merge keys are read; a document stream (several
+`---` documents), custom tags and duplicate keys fail. A document that is not
+valid YAML or not an OpenAPI document fails with
+`<schema> is not valid openapi: <reason>`, which names the source and the
+parser's reason without echoing the document body or the `--header` value, and
+writes nothing. GraphQL accepts SDL, not endpoint introspection or operation
+documents; unmapped custom scalars use `unknown`.
 
 HTTP(S) downloads follow redirects, time out after 30 seconds and are limited
 to 10 MiB. `--header "Name: value"` supplies one request header without logging
 its value. Downloaded proto files cannot resolve remote imports.
 
-## Framework changes this app required
+### Scoped command cancellation
 
-Command names accept colon-separated segments; CLI payloads support `Optional`
-and `Switch`; `@effex/logger-consola` adapts Effect logging; messaging clients
-can be typed by channel map. The architecture rule accepts explicitly listed
-bundled development dependencies without weakening ordinary dependency checks.
+Package installs and `type:generate --type protobuf` run external commands in
+the scope of the CLI invocation. The install command inherits the terminal and
+runs in the project directory. The protobuf tool runs in a temporary scratch
+directory, and each of its output streams is limited to 1 MiB.
+
+When an invocation is interrupted (Ctrl-C), or a later step fails, the command
+is terminated and waited for before its scratch directory is removed, so no
+child outlives the invocation and no temporary directory is left behind.
+A launch or I/O failure keeps its typed `PlatformError` as the cause; a command
+that exits nonzero or is signalled fails with `InstallFailed` or
+`ProtobufGenerationFailed`, which carries the exit code or signal and, for
+protobuf, the tool's stderr. The CLI prints the message and exits nonzero.
