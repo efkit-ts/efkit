@@ -22,8 +22,12 @@
   "scripts": {
     "build:types": "tsrs -p tsconfig.build.json"
   },
-  "dependencies": {
+  "devDependencies": {
     "@effex/core": "workspace:*",
     "effect": "4.2.0"
+  },
+  "peerDependencies": {
+    "@effex/core": "workspace:^",
+    "effect": "^4.2.0"
   }
 }

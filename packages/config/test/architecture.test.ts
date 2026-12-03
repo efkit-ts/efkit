@@ -1,9 +1,4 @@
-import {
-  appArchitecture,
-  appBoundaries,
-  cleanModules,
-  packageArchitecture,
-} from "@effex/config/architecture";
+import plugin, { defineArchitecture } from "@effex/oxlint-plugin";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -11,8 +6,12 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { RuleTester } from "oxlint/plugins-dev";
 import { afterAll, describe, expect, it } from "vitest";
-import { defineArchitecture } from "../src/architecture/define-architecture.js";
-import architecture from "../src/rules/architecture.js";
+import {
+  appArchitecture,
+  appBoundaries,
+  cleanModules,
+  packageArchitecture,
+} from "../architecture.js";
 
 RuleTester.describe = describe;
 RuleTester.it = it;
@@ -81,6 +80,11 @@ const disabled = appArchitecture({
   dependencies: false,
   imports: false,
 });
+
+const architecture = plugin.rules.architecture;
+if (architecture === undefined) {
+  throw new Error("Missing architecture rule");
+}
 
 tester.run("architecture", architecture, {
   valid: [
@@ -435,7 +439,7 @@ describe("declarative configuration", () => {
         jsPlugins: [
           {
             name: "effex",
-            specifier: fileURLToPath(new URL("../dist/index.js", import.meta.url)),
+            specifier: fileURLToPath(import.meta.resolve("@effex/oxlint-plugin")),
           },
         ],
         rules: { "effex/architecture": ["error", custom] },

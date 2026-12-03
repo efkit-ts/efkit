@@ -1,26 +1,30 @@
 import type {
   CliInvocationContext,
   CommandContext,
+  CommandFields,
   CommandModel,
   CommandPayload,
 } from "@effex/cli";
-import type { ModuleClass } from "@effex/core/contracts";
+import type { Class, ModuleClass } from "@effex/core/contracts";
 import type { EventErrorContext } from "@effex/events";
 import { NodeServices } from "@effect/platform-node";
 import { createApplication } from "@effex/app";
 import {
   CliInvocation,
   CliMiddlewareId,
+  CliPayloadMiddleware,
   Command,
   CommandLifecycle,
+  commandFlags,
+  declarations,
   Optional,
   Switch,
   UseCli,
 } from "@effex/cli";
 import { CliInvocationLifecycle } from "@effex/cli";
 import { Module, UseModule } from "@effex/core";
+import { applyDecorators, metadata } from "@effex/core/extension";
 import { EventModule, Middleware, OnError, OnStage, UseMiddleware } from "@effex/events";
-import { Payload } from "@effex/schema/cli";
 import { Effect, Schema } from "effect";
 import { describe, expect, expectTypeOf, it } from "vitest";
 
@@ -32,6 +36,16 @@ function run(root: ModuleClass, args: readonly string[]) {
     ),
   );
 }
+
+const Payload = <const Fields extends CommandFields>(fields: Fields) => {
+  const { flags, decode } = commandFlags(fields);
+  return applyDecorators(
+    UseMiddleware(CliPayloadMiddleware, { decode }, { id: CliMiddlewareId.payload }),
+    (target: Class) => {
+      metadata.set(declarations.payload, target, flags);
+    },
+  );
+};
 
 const fields = { user: { name: Schema.NonEmptyString }, count: Schema.Int };
 type Payload = CommandPayload<typeof fields>;

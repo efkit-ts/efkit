@@ -14,15 +14,19 @@
   "scripts": {
     "build:types": "tsrs -p tsconfig.build.json"
   },
-  "dependencies": {
+  "devDependencies": {
+    "@effex/app": "workspace:*",
     "@effex/client": "workspace:*",
     "@effex/core": "workspace:*",
     "@effex/events": "workspace:*",
+    "@effex/http": "workspace:*",
+    "@effex/retry": "workspace:*",
     "effect": "4.2.0"
   },
-  "devDependencies": {
-    "@effex/app": "workspace:*",
-    "@effex/http": "workspace:*",
-    "@effex/retry": "workspace:*"
+  "peerDependencies": {
+    "@effex/client": "workspace:^",
+    "@effex/core": "workspace:^",
+    "@effex/events": "workspace:^",
+    "effect": "^4.2.0"
   }
 }

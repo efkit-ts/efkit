@@ -5,7 +5,7 @@ liveness, and readiness routes to the application's existing `@effex/http` serve
 It does not create a listener or start providers on demand.
 
 ```sh
-pnpm add @effex/health
+pnpm add @effex/health @effex/core @effex/events @effex/http effect
 ```
 
 ```ts

@@ -15,24 +15,33 @@
     "build:types": "tsrs -p tsconfig.build.json"
   },
   "dependencies": {
-    "@effex/core": "workspace:*",
-    "@effex/events": "workspace:*",
-    "@effex/graphql": "workspace:*",
-    "@effex/http": "workspace:*",
-    "@effex/rpc": "workspace:*",
-    "effect": "4.2.0",
-    "graphql": "16.15.0",
     "graphql-yoga": "6.1.1"
   },
   "devDependencies": {
     "@effect/platform-node": "4.2.0",
     "@effex/app": "workspace:*",
+    "@effex/core": "workspace:*",
+    "@effex/events": "workspace:*",
+    "@effex/graphql": "workspace:*",
     "@effex/graphql-apollo": "workspace:*",
+    "@effex/http": "workspace:*",
     "@effex/http-uws": "workspace:*",
+    "@effex/rpc": "workspace:*",
     "@effex/rpc-trpc": "workspace:*",
     "@trpc/client": "11.7.2",
     "@types/node": "24.10.1",
+    "effect": "4.2.0",
+    "graphql": "16.15.0",
     "graphql-scalars": "1.25.0",
     "type-graphql": "2.0.0-rc.3"
+  },
+  "peerDependencies": {
+    "@effex/core": "workspace:^",
+    "@effex/events": "workspace:^",
+    "@effex/graphql": "workspace:^",
+    "@effex/http": "workspace:^",
+    "@effex/rpc": "workspace:^",
+    "effect": "^4.2.0",
+    "graphql": "^16.15.0"
   }
 }

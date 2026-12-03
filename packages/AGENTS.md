@@ -26,6 +26,19 @@ AGENTS.md adds ownership and implementation constraints.
   Pure explicit barrels are allowed. Compiler fixtures use their configured
   export-rule exemption, not a new package-wide exclusion.
 
+## Manifests
+
+- Declare `effect`, the Effex packages a package plugs into, and third-party
+  libraries whose instances or types users pass in as `peerDependencies`. Use
+  caret or `workspace:^` ranges and repeat each peer as an exact
+  `devDependencies` pin.
+- Mark a peer optional only when no entry imports it unless the user opts into
+  that feature (a subpath or a lazily loaded `import()`).
+- Keep stateless internal layers and engines users never touch in
+  `dependencies`.
+- Tests import only declared packages. Do not add a test-only edge that forms a
+  workspace cycle; move the test to the package that already depends on both.
+
 ## Profiles
 
 - Portable runtime libraries use `@effex/config/ts-config.module.json`, without

@@ -3,7 +3,6 @@ import type { HandlerClass } from "@effex/events";
 import { createApplication } from "@effex/app";
 import { createToken, Module } from "@effex/core";
 import { UseMiddleware } from "@effex/events";
-import { Payload } from "@effex/schema/http";
 import {
   Cause,
   Deferred,
@@ -29,7 +28,14 @@ import * as NetAddress from "effect/net/NetAddress";
 import { TestClock } from "effect/testing";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import type { HttpEventContext, HttpJwtBearerOptions, HttpPayloadContext } from "../src/index.js";
-import { Get, HttpJwtBearerMiddleware, Post, UseHttp } from "../src/index.js";
+import {
+  Get,
+  HttpJwtBearerMiddleware,
+  HttpMiddlewareId,
+  HttpPayloadMiddleware,
+  Post,
+  UseHttp,
+} from "../src/index.js";
 
 type HttpApp = Effect.Effect<
   HttpServerResponse.HttpServerResponse,
@@ -386,7 +392,7 @@ describe("HTTP JWT bearer", () => {
       }
     }
     Post("/items")(Items);
-    Payload(input)(Items);
+    UseMiddleware(HttpPayloadMiddleware, input, { id: HttpMiddlewareId.payload })(Items);
     UseMiddleware(HttpJwtBearerMiddleware, policy(ring.a))(Items);
     const Root = application(Items);
     await withHttp(Root, (app) =>

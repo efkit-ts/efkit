@@ -14,14 +14,18 @@
   "scripts": {
     "build:types": "tsrs -p tsconfig.build.json"
   },
-  "dependencies": {
+  "devDependencies": {
+    "@effex/app": "workspace:*",
     "@effex/client": "workspace:*",
     "@effex/core": "workspace:*",
+    "@effex/events": "workspace:*",
     "effect": "4.2.0",
     "kafkajs": "2.2.4"
   },
-  "devDependencies": {
-    "@effex/app": "workspace:*",
-    "@effex/events": "workspace:*"
+  "peerDependencies": {
+    "@effex/client": "workspace:^",
+    "@effex/core": "workspace:^",
+    "effect": "^4.2.0",
+    "kafkajs": "^2.2.4"
   }
 }

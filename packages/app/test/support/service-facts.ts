@@ -1,4 +1,4 @@
-import type { Class, Token } from "../../src/contracts.js";
+import type { Class, Token } from "@effex/core/contracts";
 
 /**
  * Defines the `serviceKey` fact the way the compiler emits it: an immutable own

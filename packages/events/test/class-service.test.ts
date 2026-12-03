@@ -2,7 +2,7 @@ import { bootstrap } from "@effex/app/host";
 import { Module, ModuleInfo, UseLayer, UseModule, serviceKey } from "@effex/core";
 import { describe, expect, it } from "vitest";
 import type { EventErrorContext, EventLifecycle } from "../src/index.js";
-import { serviceFacts } from "../../core/test/support/service-facts.js";
+import { serviceFacts } from "../../app/test/support/service-facts.js";
 import {
   EventBus,
   EventModule,

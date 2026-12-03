@@ -15,16 +15,25 @@
     "build:types": "tsrs -p tsconfig.build.json"
   },
   "dependencies": {
-    "@apollo/server": "5.5.2",
+    "@apollo/server": "5.5.2"
+  },
+  "devDependencies": {
     "@effex/core": "workspace:*",
     "@effex/events": "workspace:*",
     "@effex/graphql": "workspace:*",
     "@effex/http": "workspace:*",
     "@effex/rpc": "workspace:*",
+    "@types/node": "24.10.1",
     "effect": "4.2.0",
     "graphql": "16.15.0"
   },
-  "devDependencies": {
-    "@types/node": "24.10.1"
+  "peerDependencies": {
+    "@effex/core": "workspace:^",
+    "@effex/events": "workspace:^",
+    "@effex/graphql": "workspace:^",
+    "@effex/http": "workspace:^",
+    "@effex/rpc": "workspace:^",
+    "effect": "^4.2.0",
+    "graphql": "^16.15.0"
   }
 }

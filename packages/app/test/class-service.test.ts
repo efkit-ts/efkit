@@ -1,9 +1,4 @@
-import { createApplication } from "@effex/app";
-import { bootstrap } from "@effex/app/host";
-import { Effect } from "effect";
-import { describe, expect, it } from "vitest";
-import type { ApplicationHookContext } from "../src/contracts.js";
-import { defineInjection, metadata, methodDependency } from "../src/extension.js";
+import type { ApplicationHookContext } from "@effex/core/contracts";
 import {
   DIContainer,
   Module,
@@ -15,7 +10,12 @@ import {
   createToken,
   invoke,
   serviceKey,
-} from "../src/index.js";
+} from "@effex/core";
+import { defineInjection, metadata, methodDependency } from "@effex/core/extension";
+import { Effect } from "effect";
+import { describe, expect, it } from "vitest";
+import { bootstrap } from "../src/host.js";
+import { createApplication } from "../src/index.js";
 import { serviceFacts } from "./support/service-facts.js";
 
 class GatewayService {

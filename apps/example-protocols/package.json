@@ -23,6 +23,7 @@
   },
   "devDependencies": {
     "@effex/compiler": "workspace:*",
-    "@effex/config": "workspace:*"
+    "@effex/config": "workspace:*",
+    "@effex/http": "workspace:*"
   }
 }

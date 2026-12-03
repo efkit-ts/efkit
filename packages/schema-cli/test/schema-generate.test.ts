@@ -48,11 +48,13 @@ describe("schema command", () => {
     @Module()
     @UseSchemaCli({ root: Fixture, out })
     class Cli {}
-    const generator = {
+    const generator = async () => ({
       type: "openapi" as const,
       generate: () => [{ kind: "document" as const, path: "fake", document: { openapi: "3.1.0" } }],
-    };
-    generators.push(generator);
+    });
+    const uninstalled = () =>
+      Promise.reject(Object.assign(new Error("not installed"), { code: "ERR_MODULE_NOT_FOUND" }));
+    generators.push(generator, uninstalled);
     try {
       const args = ["schema:generate", "--type=openapi", "--module=all"];
       await run(Cli, args);
@@ -80,7 +82,7 @@ describe("schema command", () => {
         run(Cli, ["schema:generate", "--type=openapi", "--module=missing"]),
       ).rejects.toThrow("Unknown module");
     } finally {
-      generators.splice(generators.indexOf(generator), 1);
+      generators.splice(generators.indexOf(generator), 2);
       log.mockRestore();
       warn.mockRestore();
       await rm(out, { recursive: true, force: true });

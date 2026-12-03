@@ -11,6 +11,21 @@ import { matchModule } from "../lib/match-module.js";
 import { writeFiles } from "../lib/write-files.js";
 import { generators } from "../services/generators.js";
 
+// An application that does not install a capability declares nothing its generator could read.
+async function installedGenerators() {
+  const loaded = await Promise.all(
+    generators.map((load) =>
+      load().catch((error: unknown) => {
+        if ((error as { code?: unknown } | null)?.code === "ERR_MODULE_NOT_FOUND") {
+          return undefined;
+        }
+        throw error;
+      }),
+    ),
+  );
+  return loaded.filter((generator) => generator !== undefined);
+}
+
 export function schemaGenerateCommand(options: UseSchemaCliOptions) {
   @Command({ command: "schema:generate" })
   @Doc("Generate a schema from the declarations of a module.")
@@ -35,8 +50,9 @@ export function schemaGenerateCommand(options: UseSchemaCliOptions) {
       }
       const graph = inspectModuleGraph(options.root, metadata.fork(), [], { deferInjected: true });
       const owner = module === "all" ? undefined : matchModule(graph.modules, module);
+      const installed = await installedGenerators();
       const generate = (selected: SchemaType) =>
-        generators
+        installed
           .filter((generator) => generator.type === selected)
           .flatMap((generator) => generator.generate(graph, owner));
       for (const use of graph.uses) {

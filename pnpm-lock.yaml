@@ -610,6 +610,9 @@ importers:
       '@effex/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@effex/http':
+        specifier: workspace:*
+        version: link:../../packages/http
 
   apps/example-uws:
     dependencies:
@@ -658,7 +661,7 @@ importers:
         version: link:../../packages/events
 
   packages/app:
-    dependencies:
+    devDependencies:
       '@effex/core':
         specifier: workspace:*
         version: link:../core
@@ -667,16 +670,6 @@ importers:
         version: 4.2.0
 
   packages/cli:
-    dependencies:
-      '@effex/core':
-        specifier: workspace:*
-        version: link:../core
-      '@effex/events':
-        specifier: workspace:*
-        version: link:../events
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
     devDependencies:
       '@effect/platform-node':
         specifier: 4.2.0
@@ -684,9 +677,21 @@ importers:
       '@effex/app':
         specifier: workspace:*
         version: link:../app
+      '@effex/core':
+        specifier: workspace:*
+        version: link:../core
+      '@effex/events':
+        specifier: workspace:*
+        version: link:../events
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
 
   packages/client:
-    dependencies:
+    devDependencies:
+      '@effex/app':
+        specifier: workspace:*
+        version: link:../app
       '@effex/core':
         specifier: workspace:*
         version: link:../core
@@ -696,102 +701,97 @@ importers:
       effect:
         specifier: 4.2.0
         version: 4.2.0
-    devDependencies:
-      '@effex/app':
-        specifier: workspace:*
-        version: link:../app
 
   packages/client-fetch:
-    dependencies:
+    devDependencies:
+      '@effex/app':
+        specifier: workspace:*
+        version: link:../app
       '@effex/client':
         specifier: workspace:*
         version: link:../client
+      '@effex/core':
+        specifier: workspace:*
+        version: link:../core
       '@effex/events':
         specifier: workspace:*
         version: link:../events
       effect:
         specifier: 4.2.0
         version: 4.2.0
+
+  packages/client-grpc:
     devDependencies:
       '@effex/app':
         specifier: workspace:*
         version: link:../app
-      '@effex/core':
-        specifier: workspace:*
-        version: link:../core
-
-  packages/client-grpc:
-    dependencies:
       '@effex/client':
         specifier: workspace:*
         version: link:../client
+      '@effex/core':
+        specifier: workspace:*
+        version: link:../core
+      '@effex/events':
+        specifier: workspace:*
+        version: link:../events
       '@grpc/grpc-js':
         specifier: 1.14.7
         version: 1.14.7
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-    devDependencies:
-      '@effex/app':
-        specifier: workspace:*
-        version: link:../app
-      '@effex/core':
-        specifier: workspace:*
-        version: link:../core
-      '@effex/events':
-        specifier: workspace:*
-        version: link:../events
       '@grpc/proto-loader':
         specifier: 0.8.1
         version: 0.8.1
       '@types/node':
         specifier: 24.10.1
         version: 24.10.1
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
 
   packages/client-kafka:
-    dependencies:
+    devDependencies:
+      '@effex/app':
+        specifier: workspace:*
+        version: link:../app
       '@effex/client':
         specifier: workspace:*
         version: link:../client
       '@effex/core':
         specifier: workspace:*
         version: link:../core
+      '@effex/events':
+        specifier: workspace:*
+        version: link:../events
       effect:
         specifier: 4.2.0
         version: 4.2.0
       kafkajs:
         specifier: 2.2.4
         version: 2.2.4
-    devDependencies:
-      '@effex/app':
-        specifier: workspace:*
-        version: link:../app
-      '@effex/events':
-        specifier: workspace:*
-        version: link:../events
 
   packages/compiler:
     dependencies:
-      '@effex/core':
-        specifier: workspace:*
-        version: link:../core
       magic-string:
         specifier: 1.4.5
         version: 1.4.5
-      rolldown:
-        specifier: ^1.3.2
-        version: 1.3.2
       tsrs:
         specifier: 0.25.0-ts7.1.0-beta
         version: 0.25.0-ts7.1.0-beta
+    devDependencies:
+      '@effex/core':
+        specifier: workspace:*
+        version: link:../core
+      rolldown:
+        specifier: 1.3.2
+        version: 1.3.2
 
   packages/config:
     dependencies:
       '@effex/oxlint-plugin':
         specifier: workspace:*
         version: link:../oxlint-plugin
+    devDependencies:
       oxlint:
-        specifier: ^1.93.0
+        specifier: 1.93.0
         version: 1.93.0(oxlint-tsgolint@7.0.2007)
 
   packages/core:
@@ -799,25 +799,29 @@ importers:
       '@effex/utils':
         specifier: workspace:*
         version: link:../utils
+    devDependencies:
       effect:
         specifier: 4.2.0
         version: 4.2.0
 
   packages/events:
-    dependencies:
+    devDependencies:
+      '@effex/app':
+        specifier: workspace:*
+        version: link:../app
       '@effex/core':
         specifier: workspace:*
         version: link:../core
       effect:
         specifier: 4.2.0
         version: 4.2.0
-    devDependencies:
-      '@effex/app':
-        specifier: workspace:*
-        version: link:../app
 
   packages/graphql:
     dependencies:
+      '@graphql-tools/utils':
+        specifier: 13.2.3
+        version: 13.2.3(graphql@16.15.0)
+    devDependencies:
       '@effex/core':
         specifier: workspace:*
         version: link:../core
@@ -830,9 +834,6 @@ importers:
       '@effex/schema':
         specifier: workspace:*
         version: link:../schema
-      '@graphql-tools/utils':
-        specifier: 13.2.3
-        version: 13.2.3(graphql@16.15.0)
       effect:
         specifier: 4.2.0
         version: 4.2.0
@@ -845,6 +846,7 @@ importers:
       '@apollo/server':
         specifier: 5.5.2
         version: 5.5.2(graphql@16.15.0)(supports-color@7.2.0)
+    devDependencies:
       '@effex/core':
         specifier: workspace:*
         version: link:../core
@@ -860,40 +862,18 @@ importers:
       '@effex/rpc':
         specifier: workspace:*
         version: link:../rpc
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-      graphql:
-        specifier: 16.15.0
-        version: 16.15.0
-    devDependencies:
       '@types/node':
         specifier: 24.10.1
         version: 24.10.1
-
-  packages/graphql-yoga:
-    dependencies:
-      '@effex/core':
-        specifier: workspace:*
-        version: link:../core
-      '@effex/events':
-        specifier: workspace:*
-        version: link:../events
-      '@effex/graphql':
-        specifier: workspace:*
-        version: link:../graphql
-      '@effex/http':
-        specifier: workspace:*
-        version: link:../http
-      '@effex/rpc':
-        specifier: workspace:*
-        version: link:../rpc
       effect:
         specifier: 4.2.0
         version: 4.2.0
       graphql:
         specifier: 16.15.0
         version: 16.15.0
+
+  packages/graphql-yoga:
+    dependencies:
       graphql-yoga:
         specifier: 6.1.1
         version: 6.1.1(graphql@16.15.0)(pino@10.3.1)
@@ -904,12 +884,27 @@ importers:
       '@effex/app':
         specifier: workspace:*
         version: link:../app
+      '@effex/core':
+        specifier: workspace:*
+        version: link:../core
+      '@effex/events':
+        specifier: workspace:*
+        version: link:../events
+      '@effex/graphql':
+        specifier: workspace:*
+        version: link:../graphql
       '@effex/graphql-apollo':
         specifier: workspace:*
         version: link:../graphql-apollo
+      '@effex/http':
+        specifier: workspace:*
+        version: link:../http
       '@effex/http-uws':
         specifier: workspace:*
         version: link:../http-uws
+      '@effex/rpc':
+        specifier: workspace:*
+        version: link:../rpc
       '@effex/rpc-trpc':
         specifier: workspace:*
         version: link:../rpc-trpc
@@ -919,6 +914,12 @@ importers:
       '@types/node':
         specifier: 24.10.1
         version: 24.10.1
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+      graphql:
+        specifier: 16.15.0
+        version: 16.15.0
       graphql-scalars:
         specifier: 1.25.0
         version: 1.25.0(graphql@16.15.0)
@@ -927,35 +928,25 @@ importers:
         version: 2.0.0-rc.3(class-validator@0.15.1)(graphql-scalars@1.25.0(graphql@16.15.0))(graphql@16.15.0)
 
   packages/health:
-    dependencies:
+    devDependencies:
+      '@effex/app':
+        specifier: workspace:*
+        version: link:../app
       '@effex/core':
         specifier: workspace:*
         version: link:../core
       '@effex/http':
         specifier: workspace:*
         version: link:../http
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-    devDependencies:
-      '@effex/app':
-        specifier: workspace:*
-        version: link:../app
       '@effex/http-uws':
         specifier: workspace:*
         version: link:../http-uws
-
-  packages/http:
-    dependencies:
-      '@effex/core':
-        specifier: workspace:*
-        version: link:../core
-      '@effex/events':
-        specifier: workspace:*
-        version: link:../events
       effect:
         specifier: 4.2.0
         version: 4.2.0
+
+  packages/http:
+    dependencies:
       file-type:
         specifier: 22.3.0
         version: 22.3.0(supports-color@7.2.0)
@@ -966,31 +957,43 @@ importers:
       '@effex/app':
         specifier: workspace:*
         version: link:../app
-
-  packages/http-uws:
-    dependencies:
+      '@effex/core':
+        specifier: workspace:*
+        version: link:../core
+      '@effex/events':
+        specifier: workspace:*
+        version: link:../events
       effect:
         specifier: 4.2.0
         version: 4.2.0
+
+  packages/http-uws:
+    dependencies:
       uWebSockets.js:
         specifier: github:uNetworking/uWebSockets.js#v20.70.0
         version: https://codeload.github.com/uNetworking/uWebSockets.js/tar.gz/b1092c70692ddbcc87464a77da44848614f6342a
+    devDependencies:
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
 
   packages/logger:
-    dependencies:
+    devDependencies:
+      '@effex/app':
+        specifier: workspace:*
+        version: link:../app
       '@effex/core':
         specifier: workspace:*
         version: link:../core
       effect:
         specifier: 4.2.0
         version: 4.2.0
+
+  packages/logger-consola:
     devDependencies:
       '@effex/app':
         specifier: workspace:*
         version: link:../app
-
-  packages/logger-consola:
-    dependencies:
       '@effex/core':
         specifier: workspace:*
         version: link:../core
@@ -1003,13 +1006,12 @@ importers:
       effect:
         specifier: 4.2.0
         version: 4.2.0
+
+  packages/logger-pino:
     devDependencies:
       '@effex/app':
         specifier: workspace:*
         version: link:../app
-
-  packages/logger-pino:
-    dependencies:
       '@effex/core':
         specifier: workspace:*
         version: link:../core
@@ -1022,13 +1024,12 @@ importers:
       pino:
         specifier: 10.3.1
         version: 10.3.1
+
+  packages/messaging:
     devDependencies:
       '@effex/app':
         specifier: workspace:*
         version: link:../app
-
-  packages/messaging:
-    dependencies:
       '@effex/client':
         specifier: workspace:*
         version: link:../client
@@ -1038,22 +1039,21 @@ importers:
       '@effex/events':
         specifier: workspace:*
         version: link:../events
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-    devDependencies:
-      '@effex/app':
-        specifier: workspace:*
-        version: link:../app
       '@effex/http':
         specifier: workspace:*
         version: link:../http
       '@effex/retry':
         specifier: workspace:*
         version: link:../retry
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
 
   packages/messaging-kafka:
-    dependencies:
+    devDependencies:
+      '@effex/app':
+        specifier: workspace:*
+        version: link:../app
       '@effex/client':
         specifier: workspace:*
         version: link:../client
@@ -1063,28 +1063,27 @@ importers:
       '@effex/core':
         specifier: workspace:*
         version: link:../core
+      '@effex/events':
+        specifier: workspace:*
+        version: link:../events
       '@effex/messaging':
         specifier: workspace:*
         version: link:../messaging
+      '@types/node':
+        specifier: 24.10.1
+        version: 24.10.1
       effect:
         specifier: 4.2.0
         version: 4.2.0
       kafkajs:
         specifier: 2.2.4
         version: 2.2.4
+
+  packages/messaging-socketio:
     devDependencies:
       '@effex/app':
         specifier: workspace:*
         version: link:../app
-      '@effex/events':
-        specifier: workspace:*
-        version: link:../events
-      '@types/node':
-        specifier: 24.10.1
-        version: 24.10.1
-
-  packages/messaging-socketio:
-    dependencies:
       '@effex/client':
         specifier: workspace:*
         version: link:../client
@@ -1094,25 +1093,27 @@ importers:
       '@effex/messaging':
         specifier: workspace:*
         version: link:../messaging
+      '@types/node':
+        specifier: 24.10.1
+        version: 24.10.1
       effect:
         specifier: 4.2.0
         version: 4.2.0
       socket.io:
         specifier: 4.8.1
         version: 4.8.1(supports-color@7.2.0)
-    devDependencies:
-      '@effex/app':
-        specifier: workspace:*
-        version: link:../app
-      '@types/node':
-        specifier: 24.10.1
-        version: 24.10.1
       socket.io-client:
         specifier: 4.8.1
         version: 4.8.1(supports-color@7.2.0)
 
   packages/messaging-ws:
-    dependencies:
+    devDependencies:
+      '@effect/platform-node':
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
+      '@effex/app':
+        specifier: workspace:*
+        version: link:../app
       '@effex/core':
         specifier: workspace:*
         version: link:../core
@@ -1122,22 +1123,15 @@ importers:
       '@effex/http':
         specifier: workspace:*
         version: link:../http
+      '@effex/http-uws':
+        specifier: workspace:*
+        version: link:../http-uws
       '@effex/messaging':
         specifier: workspace:*
         version: link:../messaging
       effect:
         specifier: 4.2.0
         version: 4.2.0
-    devDependencies:
-      '@effect/platform-node':
-        specifier: 4.2.0
-        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
-      '@effex/app':
-        specifier: workspace:*
-        version: link:../app
-      '@effex/http-uws':
-        specifier: workspace:*
-        version: link:../http-uws
 
   packages/oxlint-plugin:
     dependencies:
@@ -1153,36 +1147,34 @@ importers:
         version: 1.93.0(oxlint-tsgolint@7.0.2007)
 
   packages/retry:
-    dependencies:
+    devDependencies:
+      '@effex/app':
+        specifier: workspace:*
+        version: link:../app
       '@effex/core':
         specifier: workspace:*
         version: link:../core
       effect:
         specifier: 4.2.0
         version: 4.2.0
-    devDependencies:
-      '@effex/app':
-        specifier: workspace:*
-        version: link:../app
 
   packages/rpc:
-    dependencies:
+    devDependencies:
       '@effex/core':
         specifier: workspace:*
         version: link:../core
       '@effex/events':
         specifier: workspace:*
         version: link:../events
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-    devDependencies:
       '@types/node':
         specifier: 24.10.1
         version: 24.10.1
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
 
   packages/rpc-grpc:
-    dependencies:
+    devDependencies:
       '@effex/core':
         specifier: workspace:*
         version: link:../core
@@ -1195,16 +1187,25 @@ importers:
       '@grpc/grpc-js':
         specifier: 1.14.7
         version: 1.14.7
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-    devDependencies:
       '@types/node':
         specifier: 24.10.1
         version: 24.10.1
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
 
   packages/rpc-trpc:
     dependencies:
+      '@trpc/server':
+        specifier: 11.7.2
+        version: 11.7.2(typescript@7.1.0-beta)
+    devDependencies:
+      '@effect/platform-node':
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
+      '@effex/app':
+        specifier: workspace:*
+        version: link:../app
       '@effex/core':
         specifier: workspace:*
         version: link:../core
@@ -1217,28 +1218,22 @@ importers:
       '@effex/rpc':
         specifier: workspace:*
         version: link:../rpc
-      '@trpc/server':
-        specifier: 11.7.2
-        version: 11.7.2(typescript@7.1.0-beta)
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-    devDependencies:
-      '@effect/platform-node':
-        specifier: 4.2.0
-        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
-      '@effex/app':
-        specifier: workspace:*
-        version: link:../app
       '@trpc/client':
         specifier: 11.7.2
         version: 11.7.2(@trpc/server@11.7.2(typescript@7.1.0-beta))(typescript@7.1.0-beta)
       '@types/node':
         specifier: 24.10.1
         version: 24.10.1
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
 
   packages/schema:
     dependencies:
+      openapi-types:
+        specifier: 12.1.3
+        version: 12.1.3
+    devDependencies:
       '@effex/cli':
         specifier: workspace:*
         version: link:../cli
@@ -1263,15 +1258,28 @@ importers:
       effect:
         specifier: 4.2.0
         version: 4.2.0
-      openapi-types:
-        specifier: 12.1.3
-        version: 12.1.3
 
   packages/schema-cli:
     dependencies:
+      '@graphql-tools/utils':
+        specifier: 13.2.3
+        version: 13.2.3(graphql@16.15.0)
+    devDependencies:
+      '@effect/platform-node':
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
+      '@effex/app':
+        specifier: workspace:*
+        version: link:../app
       '@effex/cli':
         specifier: workspace:*
         version: link:../cli
+      '@effex/client':
+        specifier: workspace:*
+        version: link:../client
+      '@effex/client-fetch':
+        specifier: workspace:*
+        version: link:../client-fetch
       '@effex/core':
         specifier: workspace:*
         version: link:../core
@@ -1281,6 +1289,9 @@ importers:
       '@effex/graphql':
         specifier: workspace:*
         version: link:../graphql
+      '@effex/graphql-yoga':
+        specifier: workspace:*
+        version: link:../graphql-yoga
       '@effex/http':
         specifier: workspace:*
         version: link:../http
@@ -1299,31 +1310,6 @@ importers:
       '@effex/schema':
         specifier: workspace:*
         version: link:../schema
-      '@graphql-tools/utils':
-        specifier: 13.2.3
-        version: 13.2.3(graphql@16.15.0)
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-      graphql:
-        specifier: 16.15.0
-        version: 16.15.0
-    devDependencies:
-      '@effect/platform-node':
-        specifier: 4.2.0
-        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
-      '@effex/app':
-        specifier: workspace:*
-        version: link:../app
-      '@effex/client':
-        specifier: workspace:*
-        version: link:../client
-      '@effex/client-fetch':
-        specifier: workspace:*
-        version: link:../client-fetch
-      '@effex/graphql-yoga':
-        specifier: workspace:*
-        version: link:../graphql-yoga
       '@grpc/grpc-js':
         specifier: 1.14.7
         version: 1.14.7
@@ -1333,6 +1319,12 @@ importers:
       '@redocly/openapi-core':
         specifier: 2.86.0
         version: 2.86.0
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+      graphql:
+        specifier: 16.15.0
+        version: 16.15.0
       graphql-scalars:
         specifier: 1.25.0
         version: 1.25.0(graphql@16.15.0)

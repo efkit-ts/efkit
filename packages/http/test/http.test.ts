@@ -17,8 +17,6 @@ import {
   UseMiddleware,
 } from "@effex/events";
 import { createChainHandler } from "@effex/events/chain";
-import { Model, Operation, schemaMetadata, toJsonSchema } from "@effex/schema";
-import { Payload, Response } from "@effex/schema/http";
 import {
   ByteSize,
   Cause,
@@ -59,6 +57,7 @@ import type {
   HttpEventContext,
   HttpEventHandler,
   HttpPayloadContext,
+  HttpPayloadOptions,
   RequestContext,
   RouteContext,
 } from "../src/index.js";
@@ -81,6 +80,9 @@ import {
   Trace,
   UseHttp,
 } from "../src/index.js";
+
+const Payload = <const P extends HttpPayloadOptions>(options: P) =>
+  UseMiddleware(HttpPayloadMiddleware, options, { id: HttpMiddlewareId.payload });
 
 type HttpApp = Effect.Effect<
   HttpServerResponse.HttpServerResponse,
@@ -1493,12 +1495,12 @@ describe("HTTP event handlers", () => {
     );
   });
 
-  it("decodes location-specific models and exposes the same declarations for future OpenAPI generation", async () => {
-    class Identity extends Model<Identity>("Identity")({ id: Schema.FiniteFromString }) {}
-    class Search extends Model<Search>("Search")({
+  it("decodes location-specific models and exposes the declaration through getPayload", async () => {
+    class Identity extends Schema.Class<Identity>("Identity")({ id: Schema.FiniteFromString }) {}
+    class Search extends Schema.Class<Search>("Search")({
       tag: Schema.Array(Schema.String),
     }) {}
-    class Header extends Model<Header>("RequestHeaders")({ "x-tenant": Schema.String }) {}
+    class Header extends Schema.Class<Header>("RequestHeaders")({ "x-tenant": Schema.String }) {}
     const input = {
       path: Identity,
       query: Search,
@@ -1507,8 +1509,6 @@ describe("HTTP event handlers", () => {
     };
     @Put("/users/:id")
     @Payload(input)
-    @Operation({ operationId: "updateUser", summary: "Update a user" })
-    @Response(200, Identity)
     class Handler implements HttpEventHandler<HttpPayloadContext<typeof input>> {
       handle(context: HttpPayloadContext<typeof input>) {
         expectTypeOf(context.payload.path.id).toEqualTypeOf<number>();
@@ -1537,14 +1537,6 @@ describe("HTTP event handlers", () => {
         const declared = HttpModule.getPayload(Handler, graph.metadata);
         expect(declared).toBe(input);
         expect(declared?.body && "model" in declared.body && declared.body.model).toBe(Identity);
-        expect(graph.metadata.get(schemaMetadata.operation, Handler)?.operationId).toBe(
-          "updateUser",
-        );
-        expect(graph.metadata.get(schemaMetadata.responses, Handler)?.[0]).toMatchObject({
-          status: 200,
-          model: Identity,
-        });
-        expect(toJsonSchema(Identity).definitions).toHaveProperty("IdentityEncoded");
       }
     }
     await withHttp(Root, (app) =>
@@ -1564,7 +1556,7 @@ describe("HTTP event handlers", () => {
   });
 
   it("keeps longhand metadata identical, leaves undeclared bodies lazy and skips handlers on validation failures", async () => {
-    class Path extends Model<Path>("Path")({ id: Schema.FiniteFromString }) {}
+    class Path extends Schema.Class<Path>("Path")({ id: Schema.FiniteFromString }) {}
     const input = { path: Path };
     const contexts: HttpEventContext[] = [];
     const originalPayloads: HttpEventContext["payload"][] = [];
@@ -2110,7 +2102,6 @@ describe("HTTP event handlers", () => {
     @UseModule(HttpModule.configure(() => ({ handlers: [Handler] })))
     class MissingStage {}
     await expect(bootstrap(MissingStage)).rejects.toThrow("Unknown middleware stage: validate");
-    expect(() => Payload(input)(Handler)).toThrow("already has a payload declaration");
     UseMiddleware(HttpPayloadMiddleware, input)(Handler);
     expect(() => HttpModule.getPayload(Handler)).toThrow("multiple HTTP payload declarations");
     @Post("/unsupported")

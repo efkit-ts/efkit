@@ -12,8 +12,8 @@ import {
 import { defineInjection } from "@effex/core/extension";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
-import { serviceFacts } from "../../core/test/support/service-facts.js";
 import { bootstrap } from "../src/host.js";
+import { serviceFacts } from "./support/service-facts.js";
 
 interface HandoffOptions {
   readonly classes: readonly ServiceClass[];

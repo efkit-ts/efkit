@@ -29,6 +29,8 @@ export class CreateService {
       "@effex/app": effex("app"),
       "@effex/cli": effex("cli"),
       "@effex/core": effex("core"),
+      "@effex/events": effex("events"),
+      "@effex/schema": effex("schema"),
       "@effex/schema-cli": effex("schema-cli"),
       effect: versions["effect"]!,
       ...(input.cli

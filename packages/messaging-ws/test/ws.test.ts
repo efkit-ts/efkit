@@ -11,9 +11,8 @@ import {
   OnStage,
   UseMiddleware,
 } from "@effex/events";
-import { Get, UseHttp } from "@effex/http";
+import { Get, HttpMiddlewareId, HttpPayloadMiddleware, UseHttp } from "@effex/http";
 import * as UwsHttpServer from "@effex/http-uws";
-import { Payload } from "@effex/schema/http";
 import { Context, Effect, Layer, References, Schema, SchemaGetter } from "effect";
 import { HttpServer, HttpServerResponse } from "effect/http";
 import { describe, expect, it } from "vitest";
@@ -264,7 +263,11 @@ describe("@effex/messaging-ws", () => {
 
   it("rejects HTTP payload middleware on a WebSocket handler at bootstrap", async () => {
     @On("invalid")
-    @Payload({ query: Schema.Struct({ name: Schema.String }) })
+    @UseMiddleware(
+      HttpPayloadMiddleware,
+      { query: Schema.Struct({ name: Schema.String }) },
+      { id: HttpMiddlewareId.payload },
+    )
     class Invalid implements WsEventHandler {
       handle() {}
     }

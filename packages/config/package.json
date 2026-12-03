@@ -45,6 +45,9 @@
   "dependencies": {
     "@effex/oxlint-plugin": "workspace:*"
   },
+  "devDependencies": {
+    "oxlint": "1.93.0"
+  },
   "peerDependencies": {
     "oxlint": "^1.93.0"
   },

@@ -81,10 +81,9 @@ describe("scaffolding", () => {
       expect(versions[name]).toBe(root.devDependencies[name]);
     }
     const grpc = JSON.parse(await readFile("packages/client-grpc/package.json", "utf8")) as {
-      dependencies: Record<string, string>;
       devDependencies: Record<string, string>;
     };
-    expect(versions["@grpc/grpc-js"]).toBe(grpc.dependencies["@grpc/grpc-js"]);
+    expect(versions["@grpc/grpc-js"]).toBe(grpc.devDependencies["@grpc/grpc-js"]);
     expect(versions["@grpc/proto-loader"]).toBe(grpc.devDependencies["@grpc/proto-loader"]);
   });
 

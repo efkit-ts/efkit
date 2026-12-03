@@ -14,16 +14,19 @@
   "scripts": {
     "build:types": "tsrs -p tsconfig.build.json"
   },
-  "dependencies": {
-    "@effex/client": "workspace:*",
-    "@grpc/grpc-js": "1.14.7",
-    "effect": "4.2.0"
-  },
   "devDependencies": {
     "@effex/app": "workspace:*",
+    "@effex/client": "workspace:*",
     "@effex/core": "workspace:*",
     "@effex/events": "workspace:*",
+    "@grpc/grpc-js": "1.14.7",
     "@grpc/proto-loader": "0.8.1",
-    "@types/node": "24.10.1"
+    "@types/node": "24.10.1",
+    "effect": "4.2.0"
+  },
+  "peerDependencies": {
+    "@effex/client": "workspace:^",
+    "@grpc/grpc-js": "^1.14.7",
+    "effect": "^4.2.0"
   }
 }
