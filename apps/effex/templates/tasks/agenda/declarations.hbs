@@ -1,0 +1,3 @@
+const {{camelCase name}}Backend = createToken<AgendaBackend>("{{kebabCase name}}-agenda-backend");
+const {{camelCase name}}Tasks = agendaTasks<typeof {{camelCase name}}TaskSchemas>({ backend: {{camelCase name}}Backend, namespace: "{{kebabCase name}}" });
+const {{camelCase name}}TaskService = createToken<TaskService<typeof {{camelCase name}}TaskSchemas>>("{{kebabCase name}}-tasks");

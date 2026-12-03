@@ -78,7 +78,7 @@ export default defineConfig({
         replacement: fileURLToPath(new URL("./packages/events/src/index.ts", import.meta.url)),
       },
       {
-        find: /^@effex\/schema\/(http|ws|messaging|cli|grpc)$/,
+        find: /^@effex\/schema\/(http|ws|messaging|cli|grpc|tasks)$/,
         replacement: fileURLToPath(
           new URL("./packages/schema/src/events/$1/index.ts", import.meta.url),
         ),
@@ -102,6 +102,22 @@ export default defineConfig({
       {
         find: "@effex/cli",
         replacement: fileURLToPath(new URL("./packages/cli/src/index.ts", import.meta.url)),
+      },
+      {
+        find: "@effex/tasks-bullmq",
+        replacement: fileURLToPath(
+          new URL("./packages/tasks-bullmq/src/index.ts", import.meta.url),
+        ),
+      },
+      {
+        find: "@effex/tasks-agenda",
+        replacement: fileURLToPath(
+          new URL("./packages/tasks-agenda/src/index.ts", import.meta.url),
+        ),
+      },
+      {
+        find: "@effex/tasks",
+        replacement: fileURLToPath(new URL("./packages/tasks/src/index.ts", import.meta.url)),
       },
       {
         find: "@effex/messaging-ws",

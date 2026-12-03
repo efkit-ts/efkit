@@ -3,7 +3,7 @@
 ## Status and objective
 
 This is an implementation plan, not an instruction to implement the feature
-while reading it. Do not overwrite the unrelated [task plan](./task-plan.md).
+while reading it.
 
 Add opt-in, named cache-aside policies for ordinary Effex services. A method
 uses `@Cacheable(POLICY_TOKEN)`; the original method supplies the work on a

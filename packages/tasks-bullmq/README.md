@@ -1,0 +1,77 @@
+# @effex/tasks-bullmq
+
+BullMQ adapter for [`@effex/tasks`](../tasks/README.md). Tasks and schedules
+live in Redis, so they survive restarts and any worker of the deployment may
+run them.
+
+```ts
+import { createToken } from "@effex/core";
+import { UseTasks } from "@effex/tasks";
+import { bullMqTasks } from "@effex/tasks-bullmq";
+
+const tasks = bullMqTasks<typeof taskSchemas>({
+  connection: { host: "127.0.0.1", port: 6379 },
+  namespace: "billing",
+});
+
+@UseTasks({ adapter: tasks, token: Tasks, handlers, schemas: taskSchemas })
+class BillingModule {}
+```
+
+`bullMqTasks({ connection, namespace, jobs? }, token?)` returns an adapter
+definition with a generated token unless you pass one.
+
+- `connection` is an `ioredis` client or cluster, `ioredis` options, or a
+  token resolving to either. A client you pass stays yours: the adapter never
+  closes it, and the worker uses a duplicate of it. From options the adapter
+  opens its own clients and closes them at shutdown. Install `ioredis` next to
+  `bullmq`.
+- `namespace` is the BullMQ queue name, required, letters, digits, `_`, `.`
+  and `-`. Every worker of one deployment uses the same namespace.
+- `jobs` sets `attempts`, `backoff`, `removeOnComplete` and `removeOnFail` for
+  every job. By default a job runs once, completed jobs are removed and failed
+  ones are kept for a day (at most 1000).
+
+The definition's `queue` token is the BullMQ `Queue` the adapter submits to,
+for jobs of your own under your own names. Do not close it.
+
+## Behavior
+
+- Nothing connects until the worker starts or code uses the queue; a process
+  started with `cli: true` starts no worker.
+- Startup registers each `@OnSchedule` as a BullMQ job scheduler and resolves
+  only after Redis accepted them; an unreachable Redis fails startup.
+- The worker fetches jobs only after the application is ready. Shutdown stops
+  fetching, waits for running jobs, and leaves pending jobs and schedulers in
+  Redis.
+- Delivery is at least once: a job whose worker crashed may run again, so
+  handlers should be idempotent. A job name this registration did not write
+  fails instead of being acknowledged.
+- A runtime schedule is a delayed job or a job scheduler keyed by its id;
+  scheduling the id again replaces either kind.
+- While no worker runs, a due occurrence waits and runs once when a worker
+  returns; the instants in between are not replayed. Registering a schedule
+  after its first instant skips that instant.
+- A worker connection error is reported to the registration's error handlers;
+  BullMQ keeps reconnecting.
+
+## Removing a schedule
+
+Ordinary shutdown keeps schedulers. Before removing or renaming an
+`@OnSchedule`, remove its scheduler by its exact id:
+
+```ts
+import { taskBackendKeys } from "@effex/tasks";
+
+await app.get(tasks.queue).removeJobScheduler(taskBackendKeys.schedule("billing", "daily-report"));
+```
+
+## Integration tests
+
+The live tests are skipped unless `EFFEX_TEST_REDIS_URL` is set. They create
+uniquely named queues; use a dedicated test Redis.
+
+```sh
+redis-server --port 6390 --save "" &
+EFFEX_TEST_REDIS_URL=redis://127.0.0.1:6390 pnpm exec vitest run packages/tasks-bullmq/test
+```

@@ -279,7 +279,7 @@ Tests: `packages/cli/test`.
 
 Purpose: native Effect models, JSON Schema extraction, OpenAPI metadata, and per-transport payload and response decorators.
 
-Entrypoints: `.`, `./http`, `./ws`, `./messaging`, `./cli`, `./grpc`.
+Entrypoints: `.`, `./http`, `./ws`, `./messaging`, `./cli`, `./grpc`, `./tasks`.
 
 Key files:
 
@@ -288,7 +288,7 @@ Key files:
 - `packages/schema/src/schemas/to-json-schema.ts` extracts JSON Schema.
 - `packages/schema/src/events/http/payload.ts` and `packages/schema/src/events/http/response.ts` implement HTTP payload and response decorators.
 - `packages/schema/src/events/grpc/payload.ts`, `packages/schema/src/events/grpc/response.ts`, and `packages/schema/src/events/grpc/schema-to-protobuf.ts` implement gRPC metadata.
-- `packages/schema/src/events/cli/payload.ts`, `packages/schema/src/events/ws/payload.ts`, and `packages/schema/src/events/messaging/payload.ts` implement the remaining transport payloads.
+- `packages/schema/src/events/cli/payload.ts`, `packages/schema/src/events/ws/payload.ts`, `packages/schema/src/events/messaging/payload.ts`, and `packages/schema/src/events/tasks/payload.ts` implement the remaining transport payloads.
 
 Main exports: `Model` (`Class`), `decode`, `Operation`, `BasePayload`, `BaseResponse`, `parsePayload`, `schemaMetadata`, `toJsonSchema`, and the per-transport `Payload` and `Response` decorators and middleware.
 
@@ -342,6 +342,55 @@ Key files:
 Main exports: `KafkaAdapter`, `kafka` and the Kafka types. `KafkaAdapter` is both a `MessagingAdapter` and a `ClientAdapter`; its publishing side is `KafkaClientAdapter` from `@effex/client-kafka`.
 
 Tests: `packages/messaging-kafka/test`.
+
+## @effex/tasks
+
+Purpose: typed tasks and cron schedules dispatched through `TaskLifecycle`, with the in-process adapter and the contract persistent adapters implement.
+
+Entrypoint: `.`.
+
+Key files:
+
+- `packages/tasks/src/task.module.ts` registers workers, gates them on readiness and stops them before the event bus.
+- `packages/tasks/src/decorators/on-task.ts`, `packages/tasks/src/decorators/on-schedule.ts`, and `packages/tasks/src/decorators/use-tasks.ts` declare handlers and registrations.
+- `packages/tasks/src/events/plan-tasks.ts` validates a registration; `packages/tasks/src/events/dispatch-task.ts` runs one job.
+- `packages/tasks/src/services/in-process-tasks.ts` implements the in-process adapter; `packages/tasks/src/services/task-registration.ts` implements `TaskService`.
+- `packages/tasks/src/lib/every.ts` builds Effect `Cron` values; `packages/tasks/src/schedules/` normalizes and prepares schedules.
+- `packages/tasks/src/lib/backend-keys.ts`, `packages/tasks/src/services/backend-submission.ts`, and `packages/tasks/src/services/backend-dispatch.ts` are shared by persistent adapters.
+
+Main exports: `TaskModule`, `UseTasks`, `OnTask`, `OnSchedule`, `TaskLifecycle`, `every`, `inProcessTasks`, `InProcessTasks`, the task errors, the adapter helpers, and the task types.
+
+Tests: `packages/tasks/test`.
+
+## @effex/tasks-bullmq
+
+Purpose: BullMQ adapter for tasks, with schedules as BullMQ job schedulers in Redis.
+
+Entrypoint: `.`.
+
+Key files:
+
+- `packages/tasks-bullmq/src/services/bullmq.ts` builds the adapter definition and its `queue` token.
+- `packages/tasks-bullmq/src/services/bullmq-tasks.ts` implements the adapter.
+
+Main exports: `bullMqTasks`, `BullMqTasks`, and the BullMQ adapter types.
+
+Tests: `packages/tasks-bullmq/test`; the live tests need `EFFEX_TEST_REDIS_URL`.
+
+## @effex/tasks-agenda
+
+Purpose: Agenda adapter for tasks over an application-supplied Agenda backend.
+
+Entrypoint: `.`.
+
+Key files:
+
+- `packages/tasks-agenda/src/services/agenda.ts` builds the adapter definition and its `agenda` token.
+- `packages/tasks-agenda/src/services/agenda-tasks.ts` implements the adapter.
+
+Main exports: `agendaTasks`, `AgendaTasks`, and the Agenda adapter types.
+
+Tests: `packages/tasks-agenda/test`; the live tests need `EFFEX_TEST_MONGODB_URI`.
 
 ## @effex/schema-cli
 

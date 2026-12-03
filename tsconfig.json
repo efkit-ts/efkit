@@ -144,6 +144,7 @@
       "@effex/schema/messaging": ["./packages/schema/src/events/messaging/index.ts"],
       "@effex/schema/cli": ["./packages/schema/src/events/cli/index.ts"],
       "@effex/schema/grpc": ["./packages/schema/src/events/grpc/index.ts"],
+      "@effex/schema/tasks": ["./packages/schema/src/events/tasks/index.ts"],
       "@effex/http": ["./packages/http/src/index.ts"],
       "@effex/rpc-grpc": ["./packages/rpc-grpc/src/index.ts"],
       "@effex/cli": ["./packages/cli/src/index.ts"],
@@ -154,7 +155,10 @@
       "@effex/logger-pino": ["./packages/logger-pino/src/index.ts"],
       "@effex/logger-consola": ["./packages/logger-consola/src/index.ts"],
       "@effex/http-uws": ["./packages/http-uws/src/index.ts"],
-      "@effex/compiler": ["./packages/compiler/src/index.ts"]
+      "@effex/compiler": ["./packages/compiler/src/index.ts"],
+      "@effex/tasks": ["./packages/tasks/src/index.ts"],
+      "@effex/tasks-bullmq": ["./packages/tasks-bullmq/src/index.ts"],
+      "@effex/tasks-agenda": ["./packages/tasks-agenda/src/index.ts"]
     }
   },
   "include": ["packages/**/*.ts", "apps/**/*.ts", "*.config.ts"],

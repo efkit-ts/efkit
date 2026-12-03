@@ -1,0 +1,2 @@
+@UseLayer({ token: {{camelCase name}}Backend, inject: [SettingsService], useFactory: (config: SettingsService) => new MongoBackend({ address: String(config.app["mongodbUri"] ?? "mongodb://127.0.0.1:27017/{{kebabCase name}}") }), dispose: (backend: AgendaBackend) => backend.disconnect() })
+@UseTasks({ adapter: {{camelCase name}}Tasks, token: {{camelCase name}}TaskService, handlers: [{{pascalCase name}}TaskHandler], schemas: {{camelCase name}}TaskSchemas })

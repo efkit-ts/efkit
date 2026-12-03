@@ -29,6 +29,10 @@
     "./grpc": {
       "types": "./dist/events/grpc/index.d.ts",
       "import": "./dist/grpc.js"
+    },
+    "./tasks": {
+      "types": "./dist/events/tasks/index.d.ts",
+      "import": "./dist/tasks.js"
     }
   },
   "scripts": {
@@ -45,6 +49,7 @@
     "@effex/messaging": "workspace:*",
     "@effex/messaging-ws": "workspace:*",
     "@effex/rpc-grpc": "workspace:*",
+    "@effex/tasks": "workspace:*",
     "effect": "4.2.0"
   },
   "peerDependencies": {
@@ -55,6 +60,7 @@
     "@effex/messaging": "workspace:^",
     "@effex/messaging-ws": "workspace:^",
     "@effex/rpc-grpc": "workspace:^",
+    "@effex/tasks": "workspace:^",
     "effect": "^4.2.0"
   },
   "peerDependenciesMeta": {
@@ -71,6 +77,9 @@
       "optional": true
     },
     "@effex/messaging-ws": {
+      "optional": true
+    },
+    "@effex/tasks": {
       "optional": true
     }
   }

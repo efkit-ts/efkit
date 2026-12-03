@@ -28,6 +28,7 @@
     "node-plop": "0.32.3"
   },
   "devDependencies": {
+    "@agendajs/mongo-backend": "4.0.5",
     "@effect/tsgo": "0.69.0",
     "@effex/app": "workspace:*",
     "@effex/cli": "workspace:*",
@@ -53,9 +54,16 @@
     "@effex/rpc-trpc": "workspace:*",
     "@effex/schema": "workspace:*",
     "@effex/schema-cli": "workspace:*",
+    "@effex/tasks": "workspace:*",
+    "@effex/tasks-agenda": "workspace:*",
+    "@effex/tasks-bullmq": "workspace:*",
     "@grpc/grpc-js": "1.14.7",
     "@grpc/proto-loader": "0.8.1",
+    "agenda": "6.2.8",
+    "bullmq": "6.7.10",
+    "ioredis": "6.1.0",
     "kafkajs": "2.2.4",
+    "mongodb": "7.9.1",
     "socket.io": "4.8.1"
   }
 }

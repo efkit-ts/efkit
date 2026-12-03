@@ -1,0 +1,14 @@
+import type { TaskContext } from "@effex/tasks";
+import { Payload } from "@effex/schema/tasks";
+import { OnTask } from "@effex/tasks";
+import { {{camelCase name}}TaskSchemas } from "../schemas/{{kebabCase name}}-task.schemas.js";
+
+const Input = {{camelCase name}}TaskSchemas["{{kebabCase name}}"];
+
+@OnTask("{{kebabCase name}}")
+@Payload(Input)
+export class {{pascalCase name}}TaskHandler {
+  handle(context: TaskContext<typeof Input>) {
+    return context.payload.id;
+  }
+}

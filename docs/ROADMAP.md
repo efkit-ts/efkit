@@ -5,7 +5,6 @@ Future feature work for Effex, ordered by dependency and risk. Each task is one 
 ## Ordering rules
 
 1. Build on the existing `HttpRequestLifecycle` for additive HTTP features.
-2. Queues follow Database.
 
 ## Decisions taken now
 
@@ -27,20 +26,11 @@ Future feature work for Effex, ordered by dependency and risk. Each task is one 
 
 ## Dependency graph
 
-The table lists direct requirements. In the diagram, arrows are requirements.
+The table lists direct requirements.
 
-| Task                | Depends on | Blocks |
-| ------------------- | ---------- | ------ |
-| 13 Database         | none       | 15     |
-| 15 Tasks and queues | 13         | none   |
-
-```mermaid
-flowchart LR
-  T13["13 Database"]
-  T15["15 Tasks and queues"]
-
-  T13 --> T15
-```
+| Task        | Depends on | Blocks |
+| ----------- | ---------- | ------ |
+| 13 Database | none       | none   |
 
 ## Data and reliability
 
@@ -61,22 +51,6 @@ Result: a route reads and writes through the contract and the connection closes 
 
 Verification: live requests through both adapters against real databases. Unit:
 acquisition failure releases the scope and TypeORM setup remains host-owned.
-
-### Task 15: Tasks and queues
-
-Depends on: Task 13. One change: a queue contract with in-process, BullMQ and Agenda adapters.
-See the [implementation plan](./plans/task-plan.md), including the native Cron builder.
-
-- [ ] A queue contract that does not leak BullMQ or Agenda types.
-- [ ] In-process adapter.
-- [ ] BullMQ adapter with retries and acknowledgement like messaging.
-- [ ] Agenda adapter with a host-supplied backend.
-- [ ] Worker execution dispatches through `EventModule`.
-- [ ] Add the queue choice to `effex module:add`.
-
-Result: enqueueing from a route runs the job in a worker and records acknowledgement.
-
-Verification: live job runs through both adapters. Unit: a failed job does not acknowledge.
 
 ## What stays unproven
 

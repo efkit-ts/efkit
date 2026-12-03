@@ -1,0 +1,7 @@
+import type { TaskService } from "@effex/tasks";
+import type { BullMqConnection } from "@effex/tasks-bullmq";
+import { SettingsService, UseLayer, createToken } from "@effex/core";
+import { UseTasks } from "@effex/tasks";
+import { bullMqTasks } from "@effex/tasks-bullmq";
+import { {{pascalCase name}}TaskHandler } from "./presentation/handlers/{{kebabCase name}}-task.handlers.js";
+import { {{camelCase name}}TaskSchemas } from "./presentation/schemas/{{kebabCase name}}-task.schemas.js";

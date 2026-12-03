@@ -7,6 +7,7 @@ export type Capability =
   | "cli"
   | "health"
   | "graphql"
+  | "tasks"
   | "plain";
 
 export interface CapabilitySpec {

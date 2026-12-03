@@ -1,0 +1,3 @@
+const {{camelCase name}}Redis = createToken<BullMqConnection>("{{kebabCase name}}-redis");
+const {{camelCase name}}Tasks = bullMqTasks<typeof {{camelCase name}}TaskSchemas>({ connection: {{camelCase name}}Redis, namespace: "{{kebabCase name}}" });
+const {{camelCase name}}TaskService = createToken<TaskService<typeof {{camelCase name}}TaskSchemas>>("{{kebabCase name}}-tasks");

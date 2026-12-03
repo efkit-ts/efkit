@@ -18,6 +18,7 @@ below document the current runtime.
 | CLI Command     | `validate`                     | Application command handler  | `result`             |
 | WebSocket frame | `validate`                     | Application message handler  | `result`             |
 | Broker record   | `validate`                     | Application message handler  | `result`             |
+| Task run        | `validate`                     | Application task handler     | `result`             |
 | Error handler   | —                              | Module-owned error handler   | —                    |
 
 Stage names are module policy, not magic names in core. Wire decoding and reply
@@ -227,6 +228,18 @@ Acknowledgement is **not** a reorderable lifecycle hook. The
 commits only after all processing and processing finalizers succeed. Error
 handlers cannot turn a failed delivery into an acknowledgement. Once an
 acknowledgement is sent, transport teardown cannot roll it back.
+
+## Tasks: one event per run
+
+[TaskModule](../packages/tasks/src/task.module.ts) starts one worker per
+`UseTasks` registration; [dispatchTask](../packages/tasks/src/events/dispatch-task.ts)
+runs each task or schedule run through `TaskLifecycle`
+(`validate → handle → result`) in a fresh scope, selecting only that
+registration's handlers. `@Payload` decodes the JSON input in `validate`; a
+schedule run has no input. A persistent adapter acknowledges its backend job
+only after the handler, the after stages and the scope finalizers succeeded.
+A failure reaches the registration's error handlers (`source: "tasks"`) and
+fails the job; whether the backend retries it is adapter configuration.
 
 ## Error handlers
 

@@ -50,13 +50,19 @@ effex module:add --name orders --capability messaging --adapter kafka
 ```
 
 `--name` is required. `--capability` accepts `plain`, `http`, `events`,
-`messaging`, `rpc`, `client`, `cli`, `health`, or `graphql`. Messaging adapters are
+`messaging`, `rpc`, `client`, `cli`, `health`, `graphql`, or `tasks`. Messaging adapters are
 `socketio`, `kafka`, and `custom`; RPC adapters are `grpc`, `trpc`, and
 `custom`; client adapters are `fetch`, `grpc`, `kafka`, and `custom`.
-GraphQL adapters are `yoga` and `apollo`.
+GraphQL adapters are `yoga` and `apollo`. Task adapters are `in-process`,
+`bullmq`, and `agenda`.
 `--adapter` selects the adapter. `--effex-source`, `--install`, and `--force`
 have the same meanings as for `create`. A Kafka scaffold uses one adapter for
 both consuming and publishing. Custom adapters throw `NotImplemented`.
+
+A tasks scaffold declares one task, its payload schema and a `TaskService`
+token. The BullMQ scaffold reads `redisHost` and `redisPort` from the
+application settings; the Agenda scaffold creates a `MongoBackend` from
+`mongodbUri` and disconnects it when the application stops.
 
 The gRPC client scaffold expects `greeter.proto` and the generated greeter
 types. Run `effex type:generate --type protobuf --schema greeter.proto` and

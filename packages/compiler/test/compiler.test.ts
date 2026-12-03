@@ -27,6 +27,8 @@ const workspaceFiles: Record<string, string> = {
   "@effex/logger": "packages/logger/src/index.ts",
   "@effex/schema": "packages/schema/src/index.ts",
   "@effex/schema/http": "packages/schema/src/events/http/index.ts",
+  "@effex/schema/tasks": "packages/schema/src/events/tasks/index.ts",
+  "@effex/tasks": "packages/tasks/src/index.ts",
 };
 
 /**
@@ -1509,4 +1511,107 @@ describe("class service access", () => {
       );
     },
   );
+});
+
+describe("task handlers compiled with serviceKey", () => {
+  const taskSource = `
+      import { createToken, Module, UseLayer, UseModule, serviceKey } from "@effex/core";
+      import { bootstrap } from "@effex/app/host";
+      import { Payload } from "@effex/schema/tasks";
+      import { inProcessTasks, OnTask, UseTasks } from "@effex/tasks";
+      import { Schema } from "effect";
+
+      const Order = Schema.Struct({ orderId: Schema.Number });
+      const schemas = { order: Order } as const;
+      const calls: string[] = [];
+      `;
+
+  it("binds an owner-visible dependency of a task handler and runs it through trigger", async () => {
+    await build(
+      `${taskSource}
+      class OrdersService {
+        name() { return "orders"; }
+      }
+      @OnTask("order")
+      @Payload(Order)
+      class PlaceOrder {
+        *handle(context) {
+          const orders = yield* serviceKey(OrdersService);
+          calls.push(\`\${orders.name()}:\${context.payload.orderId}\`);
+        }
+      }
+      const tasks = inProcessTasks<typeof schemas>();
+      @Module()
+      @UseLayer(OrdersService)
+      @UseTasks({ adapter: tasks, token: createToken("tasks"), handlers: [PlaceOrder], schemas })
+      class Root {}
+      export async function run() {
+        const app = await bootstrap(Root);
+        try {
+          await app.get(tasks.token).trigger("order", { orderId: 42 });
+          for (let attempt = 0; calls.length === 0 && attempt < 200; attempt++) {
+            await new Promise((resolve) => setTimeout(resolve, 5));
+          }
+          return calls;
+        } finally {
+          await app.shutdown();
+        }
+      }
+      `,
+      async (exports) => {
+        if (typeof exports.run !== "function") {
+          throw new Error("Missing compiled entry");
+        }
+        expect(await exports.run()).toEqual(["orders:42"]);
+      },
+    );
+  });
+
+  it("rejects a task handler that reads a sibling-private dependency before any handler call", async () => {
+    await build(
+      `${taskSource}
+      class SecretService {
+        name() { return "secret"; }
+      }
+      @OnTask("order")
+      @Payload(Order)
+      class PlaceOrder {
+        *handle() {
+          calls.push("handler");
+          const secret = yield* serviceKey(SecretService);
+          return secret.name();
+        }
+      }
+      const tasks = inProcessTasks<typeof schemas>();
+      // The declaring module does not import the module that provides the dependency.
+      @Module()
+      @UseTasks({ adapter: tasks, token: createToken("tasks"), handlers: [PlaceOrder], schemas })
+      class OrdersModule {}
+      @Module()
+      @UseLayer(SecretService)
+      class SecretModule {}
+      @Module()
+      @UseModule(OrdersModule)
+      @UseModule(SecretModule)
+      class Root {}
+      export async function run() {
+        try {
+          const app = await bootstrap(Root);
+          await app.shutdown();
+          return calls;
+        } catch (error) {
+          return [String(error), ...calls];
+        }
+      }
+      `,
+      async (exports) => {
+        if (typeof exports.run !== "function") {
+          throw new Error("Missing compiled entry");
+        }
+        expect(await exports.run()).toEqual([
+          expect.stringContaining("cannot access provider: SecretService"),
+        ]);
+      },
+    );
+  });
 });

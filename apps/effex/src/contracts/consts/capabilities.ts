@@ -26,6 +26,12 @@ export const capabilities: readonly CapabilitySpec[] = [
     detect: /@Use(Rpc|Grpc|Trpc)\(/,
   },
   {
+    capability: "tasks",
+    adapters: ["in-process", "bullmq", "agenda"],
+    addable: true,
+    detect: /@UseTasks\(/,
+  },
+  {
     capability: "client",
     adapters: ["fetch", "grpc", "kafka", "custom"],
     addable: true,

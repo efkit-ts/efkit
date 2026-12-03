@@ -70,6 +70,7 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
       messaging: "packages/schema/src/events/messaging/index.ts",
       cli: "packages/schema/src/events/cli/index.ts",
       grpc: "packages/schema/src/events/grpc/index.ts",
+      tasks: "packages/schema/src/events/tasks/index.ts",
     },
     outDir: "packages/schema/dist",
   },
@@ -104,6 +105,18 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
   {
     entry: { index: "packages/http-uws/src/index.ts" },
     outDir: "packages/http-uws/dist",
+  },
+  {
+    entry: { index: "packages/tasks/src/index.ts" },
+    outDir: "packages/tasks/dist",
+  },
+  {
+    entry: { index: "packages/tasks-bullmq/src/index.ts" },
+    outDir: "packages/tasks-bullmq/dist",
+  },
+  {
+    entry: { index: "packages/tasks-agenda/src/index.ts" },
+    outDir: "packages/tasks-agenda/dist",
   },
   {
     entry: { index: "packages/compiler/src/index.ts" },

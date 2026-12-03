@@ -14,12 +14,12 @@ Cached synchronous reads and Promise adapters are boundary adapters. The runner 
 
 The workspace has four dependency bands.
 
-| Band         | Packages                                                                                                                                                                                                               | Role                                                                |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Foundations  | @effex/utils, @effex/core                                                                                                                                                                                              | tokens, decorators, modules, DI, metadata, lifecycle                |
-| Host         | @effex/app                                                                                                                                                                                                             | application creation, startup, shutdown, platform layer composition |
-| Capabilities | @effex/events, @effex/http, @effex/http-uws, @effex/health, @effex/messaging-ws, @effex/rpc-grpc, @effex/cli, @effex/schema, @effex/retry, @effex/messaging, @effex/messaging-kafka, @effex/logger, @effex/logger-pino | dispatch and transport features                                     |
-| Tooling      | @effex/compiler, @effex/oxlint-plugin, @effex/config                                                                                                                                                                   | build, lint, shared profiles                                        |
+| Band         | Packages                                                                                                                                                                                                                                                                       | Role                                                                |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| Foundations  | @effex/utils, @effex/core                                                                                                                                                                                                                                                      | tokens, decorators, modules, DI, metadata, lifecycle                |
+| Host         | @effex/app                                                                                                                                                                                                                                                                     | application creation, startup, shutdown, platform layer composition |
+| Capabilities | @effex/events, @effex/http, @effex/http-uws, @effex/health, @effex/messaging-ws, @effex/rpc-grpc, @effex/cli, @effex/schema, @effex/retry, @effex/messaging, @effex/messaging-kafka, @effex/tasks, @effex/tasks-bullmq, @effex/tasks-agenda, @effex/logger, @effex/logger-pino | dispatch and transport features                                     |
+| Tooling      | @effex/compiler, @effex/oxlint-plugin, @effex/config                                                                                                                                                                                                                           | build, lint, shared profiles                                        |
 
 The dependency rules are:
 
@@ -97,7 +97,7 @@ Effect Context is fiber-local. Promise continuations receive the context or stor
 
 An event lifecycle has `before` and `after` stages. The runner executes before, handle, after. A failure stops the sequence. Middleware attaches with `@UseMiddleware` and selects stages with `@OnStage`. Scope order for before is global, module, handler. For after it is handler, module, global.
 
-Capabilities build on this one execution engine. HTTP, gRPC, CLI, WebSocket, and messaging all declare lifecycle constants and register handlers through `EventModule`. Wire decoding and reply encoding are transport boundaries, not lifecycle stages.
+Capabilities build on this one execution engine. HTTP, gRPC, CLI, WebSocket, messaging, and tasks all declare lifecycle constants and register handlers through `EventModule`. Wire decoding and reply encoding are transport boundaries, not lifecycle stages.
 
 `packages/events/src/event.module.ts` registers handlers. `packages/events/src/events/configure-events.ts` builds the bus plan. `packages/events/src/events/prepare-event-bus.ts` is the parameterized seam for isolated tests. `packages/events/src/events/message-lifecycle.ts` is the generic message lifecycle.
 
