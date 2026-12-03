@@ -93,7 +93,7 @@ failures.
   `Schema.ArrayEnsure` accepts single/repeated names while preserving the original
   first-value behavior and the `"Effex"` default when no name is supplied.
 - [PostGreetingHandler](./src/modules/greeting/presentation/handlers/post-greeting.handlers.ts)
-  receives the same service through constructor DI. It uses `@Post("/")` and an
+  reads the same service with `yield* serviceKey(GreetingService)`. It uses `@Post("/")` and an
   explicit JSON body binding to
   [GreetingBody](./src/modules/greeting/presentation/models/greeting-body.models.ts).
   Only nonempty string names reach the handler. Both handlers read typed decoded

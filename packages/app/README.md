@@ -1,6 +1,6 @@
 # @effex/app
 
-Modules, decorators, constructor injection and ordinary sync/Promise services
+Modules, decorators, service keys and ordinary sync/Promise services
 are the application-development API. Effex wires these declarations into Effect
 Layers, scopes and lifecycle execution internally.
 
@@ -34,14 +34,13 @@ A capability dispatches its handlers. For example, the CLI capability defines
 an ordinary DI-managed class:
 
 ```ts
-class GreetCommand {
-  constructor(
-    private readonly greetings: GreetingService,
-    private readonly logger: LoggingService,
-  ) {}
+import { serviceKey } from "@effex/core";
 
-  execute() {
-    this.logger.info(this.greetings.execute("Ada"));
+class GreetCommand {
+  *execute() {
+    const greetings = yield* serviceKey(GreetingService);
+    const logger = yield* serviceKey(LoggingService);
+    logger.info(greetings.execute("Ada"));
   }
 }
 ```
@@ -65,11 +64,12 @@ A module graph with no execution work starts and then shuts down.
 Generator methods are optional:
 
 ```ts
-class GreetCommand {
-  constructor(private readonly greetings: GreetingService) {}
+import { serviceKey } from "@effex/core";
 
+class GreetCommand {
   *execute() {
-    const message = this.greetings.execute("Ada");
+    const greetings = yield* serviceKey(GreetingService);
+    const message = greetings.execute("Ada");
     yield* Effect.logInfo(message);
     return;
   }
@@ -79,8 +79,7 @@ const program = createApplication(AppModule, config);
 ```
 
 The same adaptation applies to module hooks, event handlers/middleware and
-disposal methods, including `async *` methods. Constructor injection and `this`
-are preserved. Yielded Effects execute in the caller's fiber/context, without
+disposal methods, including `async *` methods. Yielded Effects execute in the caller's fiber/context, without
 an internal `Effect.runPromise`. Native Effect methods and ordinary sync/async
 methods remain valid alongside generator methods.
 
@@ -185,7 +184,7 @@ evaluated once per registration in the importer's DI scope. A lifecycle hook
 runs once per module instance per stage with all registrations, including
 optionless imports. Root options appear only in the root's config. A singleton
 is acquired once even when multiple registrations request the same behavior.
-Use `@UseLayer` for dependencies needed by factories or init constructors;
+Use `@UseLayer` for dependencies needed by factories or init modules;
 providers queued in init are available only after commit. Config factories must
 not depend on module instances. Services shared across importers need a common
 visible owner; use importer-owned providers for private resources.

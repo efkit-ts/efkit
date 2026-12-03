@@ -66,6 +66,18 @@ export default defineConfig({
         replacement: fileURLToPath(new URL("./packages/retry/src/index.ts", import.meta.url)),
       },
       {
+        find: "@effex/rate-limit",
+        replacement: fileURLToPath(new URL("./packages/rate-limit/src/index.ts", import.meta.url)),
+      },
+      {
+        find: "@effex/cache-redis",
+        replacement: fileURLToPath(new URL("./packages/cache-redis/src/index.ts", import.meta.url)),
+      },
+      {
+        find: "@effex/cache",
+        replacement: fileURLToPath(new URL("./packages/cache/src/index.ts", import.meta.url)),
+      },
+      {
         find: "@effex/health",
         replacement: fileURLToPath(new URL("./packages/health/src/index.ts", import.meta.url)),
       },

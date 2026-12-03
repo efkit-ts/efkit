@@ -55,6 +55,18 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
     outDir: "packages/retry/dist",
   },
   {
+    entry: { index: "packages/rate-limit/src/index.ts" },
+    outDir: "packages/rate-limit/dist",
+  },
+  {
+    entry: { index: "packages/cache/src/index.ts" },
+    outDir: "packages/cache/dist",
+  },
+  {
+    entry: { index: "packages/cache-redis/src/index.ts" },
+    outDir: "packages/cache-redis/dist",
+  },
+  {
     entry: { index: "packages/health/src/index.ts" },
     outDir: "packages/health/dist",
   },

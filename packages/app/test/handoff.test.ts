@@ -9,7 +9,7 @@ import {
   invoke,
   serviceKey,
 } from "@effex/core";
-import { defineInjection } from "@effex/core/extension";
+import { methodDependency } from "@effex/core/extension";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import { bootstrap } from "../src/host.js";
@@ -70,10 +70,15 @@ function capability(probe: Probe = {}) {
 describe("registration handoff", () => {
   it("builds a handed class with its owner's private service and gives the receiver nothing else", async () => {
     const Secret = createToken<string>("handoff-secret");
-    @defineInjection(() => [Secret])
     class Handler {
-      constructor(readonly secret: string) {}
+      read() {
+        return readSecret(this);
+      }
     }
+    const readSecret = methodDependency(
+      Object.getOwnPropertyDescriptor(Handler.prototype, "read")!.value,
+      Secret,
+    );
     let secretError: unknown;
     let handed: unknown;
     const Receiver = capability({
@@ -88,7 +93,7 @@ describe("registration handoff", () => {
     class Orders {}
     const app = await bootstrap(Orders);
     expect(handed).toBeInstanceOf(Handler);
-    expect((handed as Handler).secret).toBe("private");
+    expect((handed as Handler).read()).toBe("private");
     expect(app.get(Instances)).toEqual([handed]);
     expect(String(secretError)).toContain("Receiver cannot access provider");
     await app.shutdown();
@@ -97,10 +102,13 @@ describe("registration handoff", () => {
   it("does not let another importer's handler use the first importer's private service", async () => {
     const Secret = createToken<string>("orders-secret");
     class OrderHandler {}
-    @defineInjection(() => [Secret])
     class CustomerHandler {
-      constructor(readonly secret: string) {}
+      read() {}
     }
+    methodDependency(
+      Object.getOwnPropertyDescriptor(CustomerHandler.prototype, "read")!.value,
+      Secret,
+    );
     const Receiver = capability();
     @Module()
     @UseLayer(Secret, "private")
@@ -138,14 +146,19 @@ describe("registration handoff", () => {
   it("shares one instance between owners and requires its dependencies to be visible to each", async () => {
     const Common = createToken<string>("handoff-common");
     const Private = createToken<string>("handoff-private");
-    @defineInjection(() => [Common])
     class Shared {
-      constructor(readonly common: string) {}
+      read() {
+        return readCommon(this);
+      }
     }
-    @defineInjection(() => [Private])
+    const readCommon = methodDependency(
+      Object.getOwnPropertyDescriptor(Shared.prototype, "read")!.value,
+      Common,
+    );
     class OnlyOrders {
-      constructor(readonly value: string) {}
+      read() {}
     }
+    methodDependency(Object.getOwnPropertyDescriptor(OnlyOrders.prototype, "read")!.value, Private);
     const Receiver = capability();
     @Module()
     @UseLayer(Common, "common")
@@ -165,7 +178,7 @@ describe("registration handoff", () => {
     const app = await bootstrap(Root);
     const [first, second] = app.get(Instances);
     expect(first).toBe(second);
-    expect((first as Shared).common).toBe("common");
+    expect((first as Shared).read()).toBe("common");
     await app.shutdown();
 
     const Strict = capability();

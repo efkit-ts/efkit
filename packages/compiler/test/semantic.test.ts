@@ -1,47 +1,8 @@
 import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { isClassDeclaration, isConstructorDeclaration, isTypeReferenceNode } from "tsrs/ast";
-import { API, SymbolFlags } from "tsrs/sync";
+import { API } from "tsrs/sync";
 import { describe, expect, it } from "vitest";
 import { analyze } from "../src/compiler/tsrs-analyzer.js";
-
-describe("tsrs constructor analysis", () => {
-  it("distinguishes imported class aliases from erased interfaces", () => {
-    using api = new API({ cwd: process.cwd() });
-    const config = fileURLToPath(new URL("../../../tsconfig.json", import.meta.url));
-    const snapshot = api.createSnapshot({ openProjects: [config] });
-    const project = snapshot.getConfiguredProject(config);
-    if (!project) {
-      throw new Error("Missing compiler project");
-    }
-    const source = project.program.getSourceFile(
-      fileURLToPath(new URL("./fixtures/proof.ts", import.meta.url)),
-    );
-    if (!source) {
-      throw new Error("Missing fixture source");
-    }
-    const kinds: boolean[] = [];
-    for (const statement of source.statements) {
-      if (!isClassDeclaration(statement)) {
-        continue;
-      }
-      const constructor = statement.members.find(isConstructorDeclaration);
-      const type = constructor?.parameters[0]?.type;
-      if (!type || !isTypeReferenceNode(type)) {
-        throw new Error("Missing constructor type");
-      }
-      let symbol = project.checker.getSymbolAtLocation(type.typeName);
-      if (!symbol) {
-        throw new Error("Missing constructor symbol");
-      }
-      if (symbol.flags & SymbolFlags.Alias) {
-        symbol = project.checker.getAliasedSymbol(symbol);
-      }
-      kinds.push(Boolean(symbol.flags & SymbolFlags.Class));
-    }
-    expect(kinds).toEqual([true, false]);
-  });
-});
 
 describe("tsrs serviceKey analysis", () => {
   it("returns each class's direct tokens, call-site edits and deferred diagnostics", () => {
@@ -72,7 +33,7 @@ describe("tsrs serviceKey analysis", () => {
     const byName = new Map(entries.map((entry) => [entry.name, entry]));
     /** A class's service access with offsets turned into fixture lines. */
     const access = (name: string) => {
-      const services = byName.get(name)?.services;
+      const services = byName.get(name);
       if (!services) {
         throw new Error(`${name} has no service access`);
       }
@@ -86,24 +47,13 @@ describe("tsrs serviceKey analysis", () => {
     };
 
     expect(entries.map(({ name }) => name)).toEqual([
-      "Plain",
       "PaymentService",
       "OrderService",
-      "Shadowed",
-      "Outer",
       "Inner",
       "AliasedToken",
       "LocalToken",
-      "LocalService",
       "Nested",
     ]);
-    // Constructor analysis is unchanged: no fixture class declares a constructor.
-    for (const entry of entries) {
-      expect({ tokens: entry.tokens, error: entry.error }).toEqual({
-        tokens: [],
-        error: undefined,
-      });
-    }
 
     // Direct, aliased and namespace imports and a local re-export resolve to one export; a
     // repeated token is one fact.
@@ -159,14 +109,12 @@ describe("tsrs serviceKey analysis", () => {
 
     // A class with no Effex usage gets no service access.
     for (const name of ["Plain", "Shadowed", "Outer", "LocalService"]) {
-      expect(byName.get(name)?.services).toBeUndefined();
+      expect(byName.has(name)).toBe(false);
     }
     // Uncovered positions: a static method, a parameter-initialiser callback, a field
     // initialiser, a same-named local function, a class expression and a module-level helper.
     const covered = new Set(
-      entries
-        .flatMap((entry) => entry.services?.calls ?? [])
-        .map(({ position }) => lineAt(position)),
+      entries.flatMap((entry) => entry.calls).map(({ position }) => lineAt(position)),
     );
     const calls = new Set([
       ...lines("serviceKey("),

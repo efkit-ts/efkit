@@ -21,14 +21,10 @@ export interface ServiceAccess {
   readonly error?: string;
 }
 
-export interface Injection {
+export interface ServiceEntry extends ServiceAccess {
   readonly position: number;
   readonly outerPosition?: number;
   readonly name: string;
-  readonly tokens: readonly string[];
-  readonly error?: string;
-  /** Absent when no instance method reads a class through `serviceKey`. */
-  readonly services?: ServiceAccess;
 }
 
 export interface SourceEdit {

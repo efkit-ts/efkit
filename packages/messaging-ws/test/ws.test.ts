@@ -184,7 +184,7 @@ function closed(socket: WebSocket): Promise<CloseEvent> {
 }
 
 describe("@effex/messaging-ws", () => {
-  it("lets module middleware replace the automatically attached envelope middleware", async () => {
+  it("lets handler middleware replace the automatically attached envelope middleware", async () => {
     @Middleware()
     class ReplacementEnvelope {
       @OnStage(MessageLifecycle, "validate")
@@ -192,26 +192,21 @@ describe("@effex/messaging-ws", () => {
         Object.assign(context, { input: "replaced", message: "replaced" });
       }
     }
+    @On("raw")
+    @UseMiddleware(ReplacementEnvelope, undefined, { id: WsMiddlewareId.envelope, replace: true })
+    class ReplacedRaw implements WsEventHandler {
+      handle(context: WsEventContext) {
+        return context.message;
+      }
+    }
     @Module()
     @UseWS({
       server: { url: "/replaced" },
-      handlers: [RawText],
+      handlers: [ReplacedRaw],
       codec: JsonCodec,
       envelope: Schema.Struct({ eventName: Schema.String }),
     })
     @UseHttp({ handlers: [Health] })
-    @UseModule(
-      EventModule.configure(() => ({
-        middleware: [
-          {
-            middleware: ReplacementEnvelope,
-            id: WsMiddlewareId.envelope,
-            replace: true,
-            scope: "global",
-          },
-        ],
-      })),
-    )
     class Replaced {}
     await Effect.runPromise(
       Effect.scoped(

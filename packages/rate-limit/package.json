@@ -1,0 +1,41 @@
+{
+  "name": "@effex/rate-limit",
+  "version": "0.0.0",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build:types": "tsrs -p tsconfig.build.json"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "4.2.0",
+    "@effect/vitest": "4.2.0",
+    "@effex/app": "workspace:*",
+    "@effex/client": "workspace:*",
+    "@effex/core": "workspace:*",
+    "@effex/events": "workspace:*",
+    "@effex/http": "workspace:*",
+    "@effex/messaging": "workspace:*",
+    "@effex/rpc": "workspace:*",
+    "@effex/rpc-grpc": "workspace:*",
+    "@effex/rpc-trpc": "workspace:*",
+    "@effex/schema": "workspace:*",
+    "@effex/tasks": "workspace:*",
+    "@grpc/grpc-js": "1.14.7",
+    "@trpc/client": "11.7.2",
+    "@types/node": "24.10.1",
+    "effect": "4.2.0"
+  },
+  "peerDependencies": {
+    "@effex/core": "workspace:^",
+    "@effex/events": "workspace:^",
+    "effect": "^4.2.0"
+  }
+}

@@ -65,13 +65,18 @@ export function planProviders(
   cached?: ReadonlyMap<OwnedProvider, ProviderPlan>,
 ): ProviderPlan[] {
   const plans = new Map<Token, ProviderPlan>();
+  const selected = new Map<Token, OwnedProvider>();
   const moduleTokens = new Set<Token>(graph.modules);
   for (const candidate of providers) {
-    const { provider, owners } = candidate;
+    const { provider } = candidate;
     validateProvider(provider);
-    if (plans.has(provider.token) && !provider.replace) {
+    if (selected.has(provider.token) && !provider.replace) {
       throw new Error(`Duplicate provider: ${name(provider.token)}`);
     }
+    selected.set(provider.token, candidate);
+  }
+  for (const candidate of selected.values()) {
+    const { provider, owners } = candidate;
     const ordinary =
       cached?.get(candidate) ?? createProviderPlan(provider, owners, graph, moduleTokens);
     const plan = candidate.receivers ? { ...ordinary, receivers: candidate.receivers } : ordinary;

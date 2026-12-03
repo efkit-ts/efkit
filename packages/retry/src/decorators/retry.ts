@@ -20,7 +20,7 @@ export function Retry(name: string | symbol, overrides?: Partial<RetryOptions>) 
       // retry returns the same kind (Promise or Effect) as the decorated method.
       return retry({ ...resolve(this), ...local }, () => method.apply(this, args)) as Result;
     }
-    const resolve = methodDependency(wrapped, token);
+    const resolve = methodDependency(wrapped, token, undefined, method);
     return wrapped;
   };
 }

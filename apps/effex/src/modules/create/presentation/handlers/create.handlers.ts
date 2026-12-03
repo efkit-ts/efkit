@@ -1,5 +1,6 @@
 import type { CommandContext, CommandPayload } from "@effex/cli";
 import { Command, Doc, Optional, Switch } from "@effex/cli";
+import { serviceKey } from "@effex/core";
 import { Payload } from "@effex/schema/cli";
 import { Effect, Schema } from "effect";
 import { Installer } from "../../../../contracts/abstracts/installer.abstract.js";
@@ -21,23 +22,21 @@ const fields = {
 @Doc("Create an Effex application.")
 @Payload(fields)
 export class CreateHandler {
-  constructor(
-    private readonly create: CreateService,
-    private readonly prompter: Prompter,
-    private readonly installer: Installer,
-  ) {}
-
   handle(context: CommandContext<CommandPayload<typeof fields>>) {
-    return Effect.gen({ self: this }, function* () {
+    return Effect.gen(function* () {
+      const create = yield* serviceKey(CreateService);
+      const prompter = yield* serviceKey(Prompter);
+      const installer = yield* serviceKey(Installer);
       const payload = context.payload;
-      const runtime = yield* this.prompter.choose(payload.runtime, "runtime", ["node", "bun"]);
-      const packageManager = yield* this.prompter.choose(
-        payload["package-manager"],
-        "package-manager",
-        ["pnpm", "npm", "yarn", "bun"],
-      );
+      const runtime = yield* prompter.choose(payload.runtime, "runtime", ["node", "bun"]);
+      const packageManager = yield* prompter.choose(payload["package-manager"], "package-manager", [
+        "pnpm",
+        "npm",
+        "yarn",
+        "bun",
+      ]);
       const directory = yield* fromPromise(() =>
-        this.create.run({
+        create.run({
           name: payload.name,
           cli: payload.cli,
           runtime,
@@ -48,7 +47,7 @@ export class CreateHandler {
         }),
       );
       if (payload.install) {
-        yield* this.installer.install(packageManager, directory);
+        yield* installer.install(packageManager, directory);
       }
     });
   }

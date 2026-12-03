@@ -1,4 +1,4 @@
-import type { Injection, SourceEdit } from "../types/compiler.js";
+import type { ServiceEntry, SourceEdit } from "../types/compiler.js";
 
 /** A decorator that defines an immutable fact on the class unless it already has one. */
 function fact(target: string, key: string, definition: string): string {
@@ -13,7 +13,7 @@ function definition(error: string | undefined, tokens: readonly string[]): strin
 }
 
 /** Seeds the fact before user decorators, then covers replacement constructors. */
-function factPositions(entry: Injection, content: string): SourceEdit[] {
+function factPositions(entry: ServiceEntry, content: string): SourceEdit[] {
   return [
     { position: entry.position, content },
     ...(entry.outerPosition === undefined ? [] : [{ position: entry.outerPosition, content }]),
@@ -32,54 +32,33 @@ function hoistedReceiver(code: string, position: number, receiver: string): stri
   return `const ${receiver} = this;${eol}${/^\s*$/.test(line) ? line : ""}`;
 }
 
-export function injectionEdits(code: string, entries: readonly Injection[]): readonly SourceEdit[] {
+export function injectionEdits(
+  code: string,
+  entries: readonly ServiceEntry[],
+): readonly SourceEdit[] {
   if (!entries.length) {
     return [];
   }
   let target = "__effexTarget";
-  let values = "__effexDependencies";
   let receiver = "__effexReceiver";
   while (code.includes(target)) {
     target += "_";
   }
-  while (code.includes(values)) {
-    values += "_";
-  }
   while (code.includes(receiver)) {
     receiver += "_";
   }
-  return entries.flatMap((entry) => {
-    const arguments_ = entry.tokens.map((_, index) => `${values}[${index}]`).join(", ");
-    const construct = `, construct: (${values}) => new ${target}(${arguments_})`;
-    const { services } = entry;
-    const access = services
-      ? [
-          ...factPositions(
-            entry,
-            fact(target, "effex:service-dependencies", definition(services.error, services.tokens)),
-          ),
-          ...services.hoists.map((position) => ({
-            position,
-            content: hoistedReceiver(code, position, receiver),
-          })),
-          ...services.calls.map(({ position, hoisted }) => ({
-            position,
-            content: receiverArgument(code, position, hoisted ? receiver : "this"),
-          })),
-        ]
-      : [];
-    return [
-      ...factPositions(
-        entry,
-        fact(
-          target,
-          "effex:constructor",
-          entry.error
-            ? definition(entry.error, [])
-            : `dependencies: () => [${entry.tokens.join(", ")}]${construct}`,
-        ),
-      ),
-      ...access,
-    ];
-  });
+  return entries.flatMap((entry) => [
+    ...factPositions(
+      entry,
+      fact(target, "effex:service-dependencies", definition(entry.error, entry.tokens)),
+    ),
+    ...entry.hoists.map((position) => ({
+      position,
+      content: hoistedReceiver(code, position, receiver),
+    })),
+    ...entry.calls.map(({ position, hoisted }) => ({
+      position,
+      content: receiverArgument(code, position, hoisted ? receiver : "this"),
+    })),
+  ]);
 }

@@ -4,7 +4,7 @@ Experimental HTTP transport for Effect 4.2.0 on uWebSockets.js. This package
 provides Effect's existing `HttpServer` service as a replacement for
 `NodeHttpServer`; any Effect HTTP application can use either server unchanged.
 
-For a complete decorated application with constructor DI and signal-aware
+For a complete decorated application with service keys and signal-aware
 shutdown, see the [runnable example](../../apps/example-uws/README.md).
 
 ```ts

@@ -3,15 +3,7 @@ import type { EventErrorContext } from "@effex/events";
 import { createModuleApplication } from "@effex/app";
 import { JsonMessageCodec, messagingClient } from "@effex/client";
 import { Module, UseLayer, UseModule, createToken } from "@effex/core";
-import {
-  EventModule,
-  MessageLifecycle,
-  Middleware,
-  On,
-  OnError,
-  OnStage,
-  UseMiddleware,
-} from "@effex/events";
+import { MessageLifecycle, Middleware, On, OnError, OnStage, UseMiddleware } from "@effex/events";
 import { Get, UseHttp } from "@effex/http";
 import { Retry, UseRetry } from "@effex/retry";
 import { Cause, Deferred, Effect, Exit, Fiber, Logger, Option, References, Schema } from "effect";
@@ -66,6 +58,7 @@ describe("messaging modules", () => {
       }
     }
     @On("text")
+    @UseMiddleware(CustomEnvelope, undefined, { id: MessagingMiddlewareId.envelope, replace: true })
     class Handler {
       handle(context: MessagingEventContext) {
         seen.push(context.message);
@@ -73,18 +66,6 @@ describe("messaging modules", () => {
     }
     @Module()
     @UseLayer(Adapter, adapter)
-    @UseModule(
-      EventModule.configure(() => ({
-        middleware: [
-          {
-            middleware: CustomEnvelope,
-            id: MessagingMiddlewareId.envelope,
-            replace: true,
-            scope: "global",
-          },
-        ],
-      })),
-    )
     @UseMessaging({
       adapter: Adapter,
       handlers: [Handler],

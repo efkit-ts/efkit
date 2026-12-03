@@ -693,6 +693,51 @@ importers:
         specifier: 4.2.0
         version: 4.2.0
 
+  packages/cache:
+    devDependencies:
+      '@effect/vitest':
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(vitest@5.1.0(@types/node@24.10.1)(vite@8.3.8(@types/node@24.10.1)(yaml@2.9.1)))
+      '@effex/app':
+        specifier: workspace:*
+        version: link:../app
+      '@effex/core':
+        specifier: workspace:*
+        version: link:../core
+      '@effex/retry':
+        specifier: workspace:*
+        version: link:../retry
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+
+  packages/cache-redis:
+    devDependencies:
+      '@effect/platform-node':
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
+      '@effect/vitest':
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(vitest@5.1.0(@types/node@24.10.1)(vite@8.3.8(@types/node@24.10.1)(yaml@2.9.1)))
+      '@effex/app':
+        specifier: workspace:*
+        version: link:../app
+      '@effex/cache':
+        specifier: workspace:*
+        version: link:../cache
+      '@effex/core':
+        specifier: workspace:*
+        version: link:../core
+      '@types/node':
+        specifier: 24.10.1
+        version: 24.10.1
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+      redis:
+        specifier: 6.3.1
+        version: 6.3.1
+
   packages/cli:
     devDependencies:
       '@effect/platform-node':
@@ -1169,6 +1214,60 @@ importers:
       oxlint:
         specifier: 1.93.0
         version: 1.93.0(oxlint-tsgolint@7.0.2007)
+
+  packages/rate-limit:
+    devDependencies:
+      '@effect/platform-node':
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
+      '@effect/vitest':
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(vitest@5.1.0(@types/node@24.10.1)(vite@8.3.8(@types/node@24.10.1)(yaml@2.9.1)))
+      '@effex/app':
+        specifier: workspace:*
+        version: link:../app
+      '@effex/client':
+        specifier: workspace:*
+        version: link:../client
+      '@effex/core':
+        specifier: workspace:*
+        version: link:../core
+      '@effex/events':
+        specifier: workspace:*
+        version: link:../events
+      '@effex/http':
+        specifier: workspace:*
+        version: link:../http
+      '@effex/messaging':
+        specifier: workspace:*
+        version: link:../messaging
+      '@effex/rpc':
+        specifier: workspace:*
+        version: link:../rpc
+      '@effex/rpc-grpc':
+        specifier: workspace:*
+        version: link:../rpc-grpc
+      '@effex/rpc-trpc':
+        specifier: workspace:*
+        version: link:../rpc-trpc
+      '@effex/schema':
+        specifier: workspace:*
+        version: link:../schema
+      '@effex/tasks':
+        specifier: workspace:*
+        version: link:../tasks
+      '@grpc/grpc-js':
+        specifier: 1.14.7
+        version: 1.14.7
+      '@trpc/client':
+        specifier: 11.7.2
+        version: 11.7.2(@trpc/server@11.7.2(typescript@7.1.0-beta))(typescript@7.1.0-beta)
+      '@types/node':
+        specifier: 24.10.1
+        version: 24.10.1
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
 
   packages/retry:
     devDependencies:

@@ -3,13 +3,13 @@ import MagicString from "magic-string";
 import { realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import { API } from "tsrs/sync";
-import type { CompilerOptions, Injection } from "../types/compiler.js";
+import type { CompilerOptions, ServiceEntry } from "../types/compiler.js";
 import { injectionEdits } from "./injection-edits.js";
 import { analyze } from "./tsrs-analyzer.js";
 
 export function injectionPlugin(options: CompilerOptions = {}): Plugin & { enforce: "pre" } {
   let api: API | undefined;
-  let injections: Map<string, readonly Injection[]> | undefined;
+  let injections: Map<string, readonly ServiceEntry[]> | undefined;
   const injection: Plugin & { enforce: "pre" } = {
     name: "effex:injection",
     enforce: "pre",

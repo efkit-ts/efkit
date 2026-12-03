@@ -12,12 +12,9 @@ import { serviceBindings } from "../runtime/service-bindings.js";
 import { methodBindings } from "./method-bindings.js";
 
 /** `serviceKey` facts of a class and every base class, deduplicated by identity. */
-function serviceDependencies(
-  service: ServiceClass,
-  metadata: MetadataReader,
-  seen: Set<Token>,
-): Token[] {
+function serviceDependencies(service: ServiceClass, metadata: MetadataReader): Token[] {
   const tokens: Token[] = [];
+  const seen = new Set<Token>();
   for (
     let klass: object | null = service;
     klass !== null && klass !== Function.prototype;
@@ -41,40 +38,51 @@ export function createProviderPlan(
   moduleTokens: ReadonlySet<Token>,
 ): ProviderPlan {
   const useClass = provider.useClass;
-  const injection = useClass ? graph.metadata.get(coreMetadata.injection, useClass) : undefined;
-  if (useClass && !injection && useClass.length !== 0) {
-    throw new Error(
-      `${useClass.name} has no generated injection metadata; enable @effex/compiler or use a factory provider`,
+  if (useClass && useClass.length > 0) {
+    throw new TypeError(
+      `${useClass.name} is a class provider and must be constructible without arguments`,
     );
   }
   let dependencies: readonly Token[] = [];
-  if (useClass) {
-    dependencies = injection?.dependencies() ?? [];
-  } else if (provider.useFactory || provider.useEffect) {
+  if (provider.useFactory || provider.useEffect) {
     dependencies = provider.inject ?? [];
   }
-  let construct = injection?.construct;
+  let construct: ProviderPlan["construct"];
   if (useClass) {
     const bindings = methodBindings(useClass, graph.metadata);
-    const seen = new Set(dependencies);
-    for (const { token } of bindings) {
-      seen.add(token);
-    }
-    const services = serviceDependencies(useClass, graph.metadata, seen);
+    const services = serviceDependencies(useClass, graph.metadata);
     if (bindings.length || services.length) {
-      const arity = dependencies.length;
-      dependencies = [...dependencies, ...bindings.map(({ token }) => token), ...services];
+      let methodSlots: number[] = [];
+      let serviceSlots: number[];
+      if (bindings.length) {
+        const ordered: Token[] = [];
+        const slots = new Map<Token, number>();
+        const slot = (token: Token): number => {
+          const existing = slots.get(token);
+          if (existing !== undefined) {
+            return existing;
+          }
+          const index = ordered.length;
+          slots.set(token, index);
+          ordered.push(token);
+          return index;
+        };
+        methodSlots = bindings.map(({ token }) => slot(token));
+        serviceSlots = services.map(slot);
+        dependencies = ordered;
+      } else {
+        dependencies = services;
+        serviceSlots = services.map((_, index) => index);
+      }
       construct = (values) => {
-        const args = values.slice(0, arity);
-        const instance = injection?.construct
-          ? injection.construct(args)
-          : Reflect.construct(useClass, args);
+        const instance = Reflect.construct(useClass, []);
         if (typeof instance !== "object" || instance === null) {
           throw new TypeError(`${useClass.name} did not construct a service instance`);
         }
-        bindings.forEach((binding, i) => binding.bind(instance, values[arity + i]));
-        const bound = arity + bindings.length;
-        services.forEach((token, i) => serviceBindings.bind(instance, token, values[bound + i]));
+        bindings.forEach((binding, i) => binding.bind(instance, values[methodSlots[i]!]));
+        services.forEach((token, i) =>
+          serviceBindings.bind(instance, token, values[serviceSlots[i]!]),
+        );
         return instance;
       };
     }

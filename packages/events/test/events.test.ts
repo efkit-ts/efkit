@@ -3,7 +3,7 @@ import { createApplication } from "@effex/app";
 import { bootstrap } from "@effex/app/host";
 import { Module, UseLayer, createToken } from "@effex/core";
 import { ProviderModule, UseModule } from "@effex/core";
-import { defineInjection } from "@effex/core/extension";
+import { methodDependency } from "@effex/core/extension";
 import { Cause, Clock, Context, Effect, Exit, Logger, Tracer } from "effect";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import type {
@@ -85,13 +85,15 @@ describe("event execution", () => {
   it("builds each registered handler in its owner's scope and never in another importer's", async () => {
     const OrderRepo = createToken<string>("event-order-repo");
     @On("order.create")
-    @defineInjection(() => [OrderRepo])
     class CreateOrder {
-      constructor(private readonly repo: string) {}
       handle() {
-        return this.repo;
+        return readRepo(this);
       }
     }
+    const readRepo = methodDependency(
+      Object.getOwnPropertyDescriptor(CreateOrder.prototype, "handle")!.value,
+      OrderRepo,
+    );
     @Module()
     @UseLayer(OrderRepo, "orders")
     @UseModule(EventModule.configure(() => ({ handlers: [CreateOrder] })))
@@ -107,11 +109,13 @@ describe("event execution", () => {
     }
 
     @On("customer.create")
-    @defineInjection(() => [OrderRepo])
     class CreateCustomer {
-      constructor(readonly repo: string) {}
       handle() {}
     }
+    methodDependency(
+      Object.getOwnPropertyDescriptor(CreateCustomer.prototype, "handle")!.value,
+      OrderRepo,
+    );
     @Module()
     @UseModule(EventModule.configure(() => ({ handlers: [CreateCustomer] })))
     class Customers {}

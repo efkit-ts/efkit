@@ -1,0 +1,100 @@
+import type { EventErrorContext } from "@effex/events";
+import type { MessagingAdapter, MessagingRecord } from "@effex/messaging";
+import { createModuleApplication } from "@effex/app";
+import { JsonMessageCodec } from "@effex/client";
+import { createToken, Module, UseLayer } from "@effex/core";
+import { MessageLifecycle, On, OnError } from "@effex/events";
+import { UseMessaging } from "@effex/messaging";
+import { RateLimit, UseRateLimiter } from "@effex/rate-limit";
+import { Cause, Effect } from "effect";
+import { RateLimiter } from "effect/persistence";
+import { describe, expect, it } from "vitest";
+
+class MemoryAdapter implements MessagingAdapter {
+  dispatch: ((record: MessagingRecord) => Effect.Effect<void, unknown>) | undefined;
+  readonly acknowledgements: MessagingRecord[] = [];
+
+  consume(dispatch: (record: MessagingRecord) => Effect.Effect<void, unknown>) {
+    return Effect.acquireRelease(
+      Effect.sync(() => {
+        this.dispatch = dispatch;
+        return Effect.never;
+      }),
+      () =>
+        Effect.sync(() => {
+          this.dispatch = undefined;
+        }),
+    );
+  }
+
+  deliver(record: MessagingRecord) {
+    if (!this.dispatch) {
+      throw new Error("Consumer not started");
+    }
+    return this.dispatch(record).pipe(
+      Effect.tap(() => Effect.sync(() => this.acknowledgements.push(record))),
+    );
+  }
+}
+
+describe("messaging rate limits", () => {
+  it("reports exhaustion and fails delivery without acknowledging it", async () => {
+    const adapter = new MemoryAdapter();
+    const Adapter = createToken<MessagingAdapter>("memory-messaging");
+    const reports: EventErrorContext[] = [];
+    let runs = 0;
+    @On("order")
+    @RateLimit({
+      lifecycle: MessageLifecycle,
+      namespace: "messages",
+      limit: 1,
+      windowMs: 86_400_000,
+      key: () => "one",
+    })
+    class Handler {
+      handle() {
+        runs++;
+      }
+    }
+    @OnError(RateLimiter.RateLimiterError)
+    class Report {
+      handle(context: EventErrorContext) {
+        reports.push(context);
+      }
+    }
+    @Module()
+    @UseRateLimiter()
+    @UseLayer(Adapter, adapter)
+    @UseMessaging({
+      adapter: Adapter,
+      codec: JsonMessageCodec,
+      handlers: [Handler],
+      errorHandlers: [Report],
+    })
+    class Root {}
+    const first: MessagingRecord = {
+      destination: "orders",
+      value: new TextEncoder().encode('{"eventName":"order"}'),
+    };
+    const second: MessagingRecord = { ...first };
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          yield* createModuleApplication(Root);
+          yield* adapter.deliver(first);
+          const error = yield* Effect.flip(adapter.deliver(second));
+          expect(error).toBeInstanceOf(RateLimiter.RateLimiterError);
+          expect((error as RateLimiter.RateLimiterError).reason).toBeInstanceOf(
+            RateLimiter.RateLimitExceeded,
+          );
+          expect(reports).toHaveLength(1);
+          expect(reports[0]?.step).toBe("message.dispatch");
+          expect(reports[0]?.input).toBe(error);
+          expect(Cause.squash(reports[0]!.cause)).toBe(error);
+          expect(adapter.acknowledgements).toEqual([first]);
+          expect(runs).toBe(1);
+        }),
+      ),
+    );
+  });
+});

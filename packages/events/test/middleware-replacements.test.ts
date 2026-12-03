@@ -7,7 +7,7 @@ import { EventBus, EventModule, Middleware, On, OnStage, UseMiddleware } from ".
 const Lifecycle = { before: ["before"], after: ["after"] } as const satisfies EventLifecycle;
 
 describe("middleware replacement", () => {
-  it("replaces every matching handler attachment globally in its original position", async () => {
+  it("replaces handler attachments in their original positions", async () => {
     const calls: string[] = [];
     @Middleware()
     class Original {
@@ -42,6 +42,7 @@ describe("middleware replacement", () => {
     @On("First")
     @UseMiddleware(Surround)
     @UseMiddleware(Original, undefined, { id: "slot" })
+    @UseMiddleware(Custom, { label: "custom" }, { id: "slot", replace: true })
     class FirstHandler {
       handle() {
         calls.push("handle");
@@ -49,6 +50,7 @@ describe("middleware replacement", () => {
     }
     @On("Second")
     @UseMiddleware(Original, undefined, { id: "slot" })
+    @UseMiddleware(Custom, { label: "custom" }, { id: "slot", replace: true })
     class SecondHandler {
       handle() {
         calls.push("second");
@@ -63,19 +65,6 @@ describe("middleware replacement", () => {
     )
     class Feature {}
     @Module()
-    @UseModule(
-      EventModule.configure(() => ({
-        middleware: [
-          {
-            middleware: Custom,
-            parameters: { label: "custom" },
-            id: "slot",
-            replace: true,
-            scope: "global",
-          },
-        ],
-      })),
-    )
     @UseModule(Feature)
     class Root {}
     const app = await bootstrap(Root);
@@ -142,7 +131,82 @@ describe("middleware replacement", () => {
     }
   });
 
-  it("limits module-local replacement to handlers owned by that module", async () => {
+  it("rejects module replacement of a handler slot", async () => {
+    @Middleware()
+    class Original {
+      @OnStage(Lifecycle, "before")
+      before() {}
+    }
+    @Middleware()
+    class Custom {
+      @OnStage(Lifecycle, "before")
+      before() {}
+    }
+    @On("First")
+    @UseMiddleware(Original, undefined, { id: "slot" })
+    class FirstHandler {
+      handle() {}
+    }
+    @Module()
+    @UseModule(
+      EventModule.configure(() => ({
+        handlers: [FirstHandler],
+        lifecycle: Lifecycle,
+        middleware: [{ middleware: Custom, id: "slot", replace: true }],
+      })),
+    )
+    class FirstModule {}
+    @Module()
+    @UseModule(FirstModule)
+    class Root {}
+    await expect(bootstrap(Root)).rejects.toThrow(
+      'Middleware replacement "slot" from module scope cannot replace handler middleware on FirstHandler',
+    );
+  });
+
+  it.each(["module", "handler"] as const)(
+    "rejects global replacement of a %s slot",
+    async (target) => {
+      @Middleware()
+      class Original {
+        @OnStage(Lifecycle, "before")
+        before() {}
+      }
+      @Middleware()
+      class Custom {
+        @OnStage(Lifecycle, "before")
+        before() {}
+      }
+      @On("event")
+      class Handler {
+        handle() {}
+      }
+      if (target === "handler") {
+        UseMiddleware(Original, undefined, { id: "slot" })(Handler);
+      }
+      @Module()
+      @UseModule(
+        EventModule.configure(() => ({
+          handlers: [Handler],
+          lifecycle: Lifecycle,
+          middleware: [
+            ...(target === "module" ? [{ middleware: Original, id: "slot" }] : []),
+            { middleware: Custom, id: "slot", replace: true, scope: "global" },
+          ],
+        })),
+      )
+      class Root {}
+      await expect(bootstrap(Root)).rejects.toThrow(
+        `Middleware replacement "slot" from global scope cannot replace ${target} middleware on Handler`,
+      );
+    },
+  );
+
+  it.each([
+    ["handler", "local"],
+    ["local", "global"],
+    ["global", "global"],
+  ] as const)("allows %s replacement of a %s slot", async (source, target) => {
     const calls: string[] = [];
     @Middleware()
     class Original {
@@ -158,37 +222,31 @@ describe("middleware replacement", () => {
         calls.push("custom");
       }
     }
-    @On("First")
-    @UseMiddleware(Original, undefined, { id: "slot" })
-    class FirstHandler {
+    @On("event")
+    class Handler {
       handle() {}
     }
-    @On("Second")
-    @UseMiddleware(Original, undefined, { id: "slot" })
-    class SecondHandler {
-      handle() {}
+    if (source === "handler") {
+      UseMiddleware(Custom, undefined, { id: "slot", replace: true })(Handler);
     }
     @Module()
     @UseModule(
       EventModule.configure(() => ({
-        handlers: [FirstHandler],
+        handlers: [Handler],
         lifecycle: Lifecycle,
-        middleware: [{ middleware: Custom, id: "slot", replace: true }],
+        middleware: [
+          { middleware: Original, id: "slot", scope: target },
+          ...(source === "handler"
+            ? []
+            : [{ middleware: Custom, id: "slot", replace: true as const, scope: source }]),
+        ],
       })),
     )
-    class FirstModule {}
-    @Module()
-    @UseModule(EventModule.configure(() => ({ handlers: [SecondHandler], lifecycle: Lifecycle })))
-    class SecondModule {}
-    @Module()
-    @UseModule(FirstModule)
-    @UseModule(SecondModule)
     class Root {}
     const app = await bootstrap(Root);
     try {
-      await app.get(EventBus).dispatch("First");
-      await app.get(EventBus).dispatch("Second");
-      expect(calls).toEqual(["custom", "original"]);
+      await app.get(EventBus).dispatch("event");
+      expect(calls).toEqual(["custom"]);
     } finally {
       await app.shutdown();
     }
@@ -235,7 +293,6 @@ describe("middleware replacement", () => {
     await expect(bootstrap(DuplicateRoot)).rejects.toThrow('Duplicate middleware id "slot"');
 
     @On("conflict")
-    @UseMiddleware(First, undefined, { id: "slot" })
     @UseMiddleware(Second, undefined, { id: "slot", replace: true })
     class Conflict {
       handle() {}
@@ -245,7 +302,10 @@ describe("middleware replacement", () => {
       EventModule.configure(() => ({
         handlers: [Conflict],
         lifecycle: Lifecycle,
-        middleware: [{ middleware: Second, id: "slot", replace: true, scope: "global" }],
+        middleware: [
+          { middleware: First, id: "slot", scope: "global" },
+          { middleware: Second, id: "slot", replace: true, scope: "global" },
+        ],
       })),
     )
     class ConflictRoot {}

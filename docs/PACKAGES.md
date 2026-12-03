@@ -35,7 +35,7 @@ Key files:
 - `packages/core/src/runtime/create-module-runtime.ts`, `packages/core/src/runtime/compile-lifecycle.ts`, and `packages/core/src/runtime/run-lifecycle.ts` own composition and execution.
 - `packages/core/src/runtime/invoke.ts` normalizes hook and handler results.
 - `packages/core/src/runtime/service-key.ts` exports `serviceKey`, and `packages/core/src/runtime/service-bindings.ts` holds the class services bound to Effex-constructed instances.
-- `packages/core/src/providers/create-provider-plan.ts` reads constructor and `serviceKey` facts and binds their values when a class is constructed.
+- `packages/core/src/providers/create-provider-plan.ts` reads method bindings and `serviceKey` facts and binds their values when a class is constructed.
 - `packages/core/src/provider.module.ts` collects provider declarations.
 
 Main exports: `Module`, `UseModule`, `UseLayer`, `ProviderModule`, `ModuleContext` (`ModuleInfo`), `ConfigService` (`SettingsService`), `DIContainer`, `MetadataRegistry`, `SetMetadata`, `GetMetadata`, `invoke`, `serviceKey`, `createModuleRuntime` (`createModuleCoordinator`), `runLifecycle`, `moduleLayer`, `CurrentLifecycle`, `LoggingService`, `ApplicationConfig`, and the core types.
@@ -82,17 +82,17 @@ Tests: `packages/events/test`.
 
 ## @effex/compiler
 
-Purpose: tsrs constructor and `serviceKey` analysis, generated class facts, and TypeScript emission through a tsdown or Rolldown plugin.
+Purpose: tsrs `serviceKey` analysis, generated class facts, and TypeScript emission through a tsdown or Rolldown plugin.
 
 Entrypoint: `.`.
 
 Key files:
 
 - `packages/compiler/src/compiler/effex-compiler.ts` wraps the plugin.
-- `packages/compiler/src/compiler/tsrs-analyzer.ts` analyzes constructors and resolves the canonical `serviceKey` export of `@effex/core`.
+- `packages/compiler/src/compiler/tsrs-analyzer.ts` resolves the canonical `serviceKey` export of `@effex/core` and analyzes class methods.
 - `packages/compiler/src/compiler/service-access.ts` finds the `serviceKey` calls, tokens and receiver edits of each class's instance methods.
 - `packages/compiler/src/compiler/injection-plugin.ts` and `packages/compiler/src/compiler/injection-edits.ts` generate wiring.
-- `packages/compiler/src/compiler/tsrs-transform.ts` supports tests without inference.
+- `packages/compiler/src/compiler/tsrs-transform.ts` supports tests without service-key analysis.
 
 Main exports: `effexCompiler`, `tsrsTransform`, and the `CompilerOptions` type.
 
@@ -217,8 +217,6 @@ Key files:
 
 Main exports: `GrpcAdapter`, `grpcServer`, `UseGrpc`, `compilePlan`, `Unary`, `GrpcMiddlewareId`, `GrpcPayloadMiddleware`, `grpcDeclarations`, `defineMessage`, and the gRPC types.
 
-Tests: `packages/rpc-grpc/test`.
-
 ## @effex/graphql
 
 Purpose: GraphQL operation declarations and RPC lifecycle dispatch against a prebuilt schema.
@@ -310,6 +308,54 @@ Key files:
 Main exports: `RetryPolicy`, `UseRetry`, `Retry`, `retry`, and the retry types.
 
 Tests: `packages/retry/test`.
+
+## @effex/rate-limit
+
+Purpose: handler-level rate limiting with Effect's `RateLimiter`.
+
+Entrypoint: `.`.
+
+Key files:
+
+- `packages/rate-limit/src/policy/rate-limit-policy.ts` creates a named policy.
+- `packages/rate-limit/src/decorators/rate-limit.ts` attaches it to handlers.
+- `packages/rate-limit/src/decorators/use-rate-limit.ts` registers quotas.
+- `packages/rate-limit/src/decorators/use-rate-limiter.ts` provides the limiter.
+
+Main exports: `RateLimit`, `rateLimitPolicy`, `UseRateLimit`, `UseRateLimiter`,
+and the rate-limit types.
+
+Tests: `packages/rate-limit/test`.
+
+## @effex/cache
+
+Purpose: scoped named cache-aside policies and a bounded memory adapter.
+
+Entrypoint: `.`.
+
+Key files:
+
+- `packages/cache/src/decorators/use-cache.ts` registers policy providers.
+- `packages/cache/src/decorators/cacheable.ts` binds policies to methods.
+- `packages/cache/src/runtime/policy-handle.ts` manages scoped cache operations.
+- `packages/cache/src/adapters/memory-backing.ts` provides bounded backing storage.
+
+Main exports: `UseCache`, `Cacheable`, `cache`, `memory`, `CacheError`, and the
+cache types.
+
+Tests: `packages/cache/test`.
+
+## @effex/cache-redis
+
+Purpose: adapt a host-supplied Effect Redis service to cache persistence.
+
+Entrypoint: `.`.
+
+Key file: `packages/cache-redis/src/adapters/redis.ts`.
+
+Main export: `redis`.
+
+Tests: `packages/cache-redis/test`.
 
 ## @effex/messaging
 
@@ -495,7 +541,7 @@ Key files:
 
 ## apps/example-uws
 
-Purpose: an HTTP application with constructor DI and signal-aware shutdown over uWebSockets.js.
+Purpose: an HTTP application with service keys and signal-aware shutdown over uWebSockets.js.
 
 Key files:
 

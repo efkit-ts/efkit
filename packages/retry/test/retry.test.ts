@@ -69,6 +69,31 @@ it("injects named policies per application and merges method overrides without m
   }
 });
 
+it("preserves dependencies across stacked retry decorators", async () => {
+  const failure = new Error("failed");
+  let calls = 0;
+  class Client {
+    @Retry("outer")
+    @Retry("inner")
+    async read() {
+      calls++;
+      throw failure;
+    }
+  }
+  @Module()
+  @UseRetry({ name: "outer", useFactory: () => ({ attempts: 2 }) })
+  @UseRetry({ name: "inner", useFactory: () => ({ attempts: 2 }) })
+  @UseLayer(Client)
+  class Root {}
+  const app = await bootstrap(Root);
+  try {
+    await expect(app.get(Client).read()).rejects.toBe(failure);
+    expect(calls).toBe(4);
+  } finally {
+    await app.shutdown();
+  }
+});
+
 it.effect(
   "retries Effect methods on the caller's clock with the caller's services and preserves the return type",
   () =>

@@ -1,4 +1,3 @@
-export { defineInjection } from "./decorators/define-injection.js";
 export { methodDependency } from "./decorators/method-dependency.js";
 export { isConfigurable } from "./composition/is-configurable.js";
 export { isModule } from "./composition/is-module.js";

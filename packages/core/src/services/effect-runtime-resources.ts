@@ -299,7 +299,7 @@ export class EffectRuntimeResources implements RuntimeResources {
             [...initial.initHooks.keys()].map((module) => ({
               owner: module,
               token: module,
-              requester: `${module.name}.onStartupInit constructor`,
+              requester: `${module.name}.onStartupInit`,
             })),
           ),
         catch: (error) => error,

@@ -5,7 +5,7 @@ import type { ApplicationHookContext as StagedHookContext } from "../src/contrac
 import { createDeclarationQueue } from "../src/composition/declaration-queue.js";
 import { createModuleGraph } from "../src/composition/module-graph.js";
 import { LifecycleStore } from "../src/contracts.js";
-import { defineInjection, metadata } from "../src/extension.js";
+import { metadata, methodDependency } from "../src/extension.js";
 import {
   ConfigService,
   LoggingService,
@@ -263,16 +263,18 @@ describe("bootstrap provider planning", () => {
     expect(calls).toEqual(["acquire", "release"]);
   });
 
-  it("plans only demanded dependencies and reuses constructor facts in final planning", () => {
+  it("plans only demanded dependencies and reuses service facts in final planning", () => {
     let reads = 0;
     const Input = createToken<string>("early-input");
-    class Needed {
-      constructor(readonly input: string) {}
-    }
-    defineInjection(() => {
-      reads++;
-      return [Input];
-    })(Needed);
+    class Needed {}
+    Object.defineProperty(Needed, Symbol.for("effex:service-dependencies"), {
+      value: Object.freeze({
+        dependencies: () => {
+          reads++;
+          return [Input];
+        },
+      }),
+    });
     class Unrelated {
       constructor(_missing: string) {}
     }
@@ -290,9 +292,30 @@ describe("bootstrap provider planning", () => {
     ).toHaveLength(2);
     expect(reads).toBe(1);
     expect(() => planProviders(providers, graph, planner.cache)).toThrow(
-      "Unrelated has no generated injection metadata",
+      "Unrelated is a class provider and must be constructible without arguments",
     );
     expect(reads).toBe(1);
+  });
+
+  it("plans the selected factory instead of a replaced required-argument class", () => {
+    class Required {
+      constructor(readonly value: string) {}
+    }
+    @Module()
+    class Root {}
+    const { graph } = createModuleGraph(Root, metadata.snapshot());
+    const owners = new Set([Root]);
+    const providers: OwnedProvider[] = [
+      { provider: { token: Required, useClass: Required }, owners },
+      {
+        provider: { token: Required, useFactory: () => new Required("explicit"), replace: true },
+        owners,
+      },
+    ];
+    const plans = planProviders(providers, graph);
+    expect(plans).toHaveLength(1);
+    expect(plans[0]?.provider).toBe(providers[1]!.provider);
+    expect(plans[0]?.dependencies).toEqual([]);
   });
 
   it("rejects inaccessible and missing early inputs before evaluating factories", () => {
@@ -388,9 +411,10 @@ describe("bootstrap provider planning", () => {
             }),
         ),
     })
-    @defineInjection(() => [Early])
     class Target {
-      constructor(readonly value: number) {}
+      read() {
+        return readEarly(this);
+      }
       static configure() {
         return {
           module: Target,
@@ -403,6 +427,10 @@ describe("bootstrap provider planning", () => {
         context.useLayer(Late, "ready");
       }
     }
+    const readEarly = methodDependency(
+      Object.getOwnPropertyDescriptor(Target.prototype, "read")!.value,
+      Early,
+    );
     @Module()
     @UseModule(Target.configure())
     class Root {}
@@ -414,7 +442,7 @@ describe("bootstrap provider planning", () => {
     expect(calls).toEqual(["acquire"]);
     expect(prepared.configs.get(Target)?.registrations[0]?.options).toEqual({ value: 7 });
     const instance = prepared.getFor(Target, Target);
-    expect(instance.value).toBe(7);
+    expect(instance.read()).toBe(7);
     const base = {
       config: {},
       store: new LifecycleStore(),
@@ -573,19 +601,19 @@ describe("bootstrap provider planning", () => {
     expect(calls).toEqual([]);
   });
 
-  it("rejects a constructor dependency first declared by its own init before construction", async () => {
+  it("rejects an init dependency first declared by its own init before construction", async () => {
     const Late = createToken<string>("init-only");
     let constructed = false;
     @Module()
-    @defineInjection(() => [Late])
     class Root {
-      constructor(_value: string) {
+      constructor() {
         constructed = true;
       }
       onStartupInit(_config: unknown, context: StagedHookContext) {
         context.useLayer(Late, "too late");
       }
     }
+    methodDependency(Object.getOwnPropertyDescriptor(Root.prototype, "onStartupInit")!.value, Late);
     const composer = new DefaultModuleComposer(createModuleRuntime().lifecycle);
     const resources = new EffectRuntimeResources();
     await expect(
@@ -595,7 +623,7 @@ describe("bootstrap provider planning", () => {
           Scope.makeUnsafe("sequential"),
         ),
       ),
-    ).rejects.toThrow(/Root\.onStartupInit constructor.*init-only.*init hook/);
+    ).rejects.toThrow(/Root\.onStartupInit.*init-only.*init hook/);
     expect(constructed).toBe(false);
   });
 });

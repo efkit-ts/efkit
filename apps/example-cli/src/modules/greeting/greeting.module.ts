@@ -16,6 +16,10 @@ import { GreetCommand } from "./presentation/commands/greet.commands.js";
     return new InMemoryGreetingRepository(greetingPrefix, greetingSuffix);
   },
 })
-@UseLayer(GreetingService)
+@UseLayer({
+  token: GreetingService,
+  inject: [GreetingRepository],
+  useFactory: (repository: GreetingRepository) => new GreetingService(repository),
+})
 @UseLayer(GreetCommand)
 export class GreetingModule {}

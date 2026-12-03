@@ -171,8 +171,14 @@ export function middlewareReplacements(
       let modified = false;
       for (const [group, slots] of [globalSlots, ownerSlots, handlerSlots].entries()) {
         const entries = groups[group]!;
-        const replace = (index: number, declaration: Declaration) => {
+        const replace = (sourceLevel: number, index: number, declaration: Declaration) => {
           const original = entries[index]!;
+          if (sourceLevel < group) {
+            const scopes = ["global", "module", "handler"];
+            throw new Error(
+              `Middleware replacement "${original.id}" from ${scopes[sourceLevel]} scope cannot replace ${scopes[group]} middleware on ${handler.name}`,
+            );
+          }
           if (originals.has(original)) {
             throw new Error(
               `Conflicting middleware replacements for "${original.id}" on ${handler.name}`,
@@ -191,8 +197,10 @@ export function middlewareReplacements(
           used.add(declaration);
           modified = true;
         };
-        for (const source of sources) {
-          forMatches(source, slots, replace);
+        for (const [sourceLevel, source] of sources.entries()) {
+          forMatches(source, slots, (index, declaration) =>
+            replace(sourceLevel, index, declaration),
+          );
         }
       }
       if (!modified) {

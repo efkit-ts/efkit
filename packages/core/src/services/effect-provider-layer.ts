@@ -38,9 +38,7 @@ function acquireProvider(plan: ProviderPlan, dependencies: unknown[], memo: Laye
   return call(() => {
     const useClass = provider.useClass;
     if (useClass) {
-      return plan.construct
-        ? plan.construct(dependencies)
-        : Reflect.construct(useClass, dependencies);
+      return plan.construct ? plan.construct(dependencies) : Reflect.construct(useClass, []);
     }
     if (provider.useFactory) {
       return Reflect.apply(provider.useFactory, undefined, dependencies);

@@ -202,7 +202,7 @@ transport. One operation creates a scope, resolves its tokens through the
 stack's real container surface, and disposes the scope; registration is
 startup-time and excluded. Effex drives a minimal compiled message lifecycle
 (the container has no bare scoped-resolve API) and resolves the N singletons
-through the handler's constructor-injected owner-scoped \`DIContainer\` view.
+through the handler's factory-injected owner-scoped \`DIContainer\` view.
 Nest resolves the N singletons through \`ModuleRef.get\` and the M providers
 through \`ModuleRef.resolve(token, ContextIdFactory.create())\` in a real
 application context. Effex registers no request-scoped providers — that

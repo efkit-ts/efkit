@@ -1,0 +1,32 @@
+{
+  "name": "@effex/cache-redis",
+  "version": "0.0.0",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build:types": "tsrs -p tsconfig.build.json"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "4.2.0",
+    "@effect/vitest": "4.2.0",
+    "@effex/app": "workspace:*",
+    "@effex/cache": "workspace:*",
+    "@effex/core": "workspace:*",
+    "@types/node": "24.10.1",
+    "effect": "4.2.0",
+    "redis": "6.3.1"
+  },
+  "peerDependencies": {
+    "@effex/cache": "workspace:^",
+    "@effex/core": "workspace:^",
+    "effect": "^4.2.0"
+  }
+}

@@ -2,7 +2,7 @@ import type { CommandContext, CommandPayload } from "@effex/cli";
 import { NodeServices } from "@effect/platform-node";
 import { createApplication } from "@effex/app";
 import { CliInvocation, Command, Optional, Switch, UseCli } from "@effex/cli";
-import { Module } from "@effex/core";
+import { Module, serviceKey } from "@effex/core";
 import { Payload } from "@effex/schema/cli";
 import { Effect, Fiber, PlatformError, Schema } from "effect";
 import { once } from "node:events";
@@ -22,7 +22,10 @@ import { createServer as createSocket } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { CapabilitySelector } from "../src/contracts/abstracts/capability-selector.abstract.js";
 import { Installer } from "../src/contracts/abstracts/installer.abstract.js";
+import { ModuleScaffolder } from "../src/contracts/abstracts/module-scaffolder.abstract.js";
+import { Prompter } from "../src/contracts/abstracts/prompter.abstract.js";
 import { commandErrorHandler } from "../src/infrastructure/errors/handlers/command-error.handlers.js";
 import { InstallFailed } from "../src/infrastructure/filesystem/errors/install-failed.errors.js";
 import { NodeFileWriter } from "../src/infrastructure/filesystem/services/node-file-writer.service.js";
@@ -301,11 +304,8 @@ describe("scoped child processes", () => {
       const installer = new FakeInstaller();
       const files = new NodeFileWriter();
       const prompter = new TerminalPrompter();
-      const create = new CreateHandler(
-        new CreateService(files, new PlopRenderer()),
-        prompter,
-        installer,
-      );
+      const create = new CreateHandler();
+      const createService = new CreateService(files, new PlopRenderer());
       const scaffolder = new TemplateModuleScaffolder(files, new PlopRenderer(), installer);
       const selector = new TerminalCapabilitySelector(prompter);
       const invoke = (
@@ -315,7 +315,18 @@ describe("scoped child processes", () => {
           ): Effect.Effect<unknown, unknown, NodeServices.NodeServices>;
         },
         payload: unknown,
-      ) => settle(handler.handle({ payload } as CommandContext));
+      ) =>
+        settle(
+          handler
+            .handle({ payload } as CommandContext)
+            .pipe(
+              Effect.provideService(serviceKey(CreateService), createService),
+              Effect.provideService(serviceKey(Prompter), prompter),
+              Effect.provideService(serviceKey(Installer), installer),
+              Effect.provideService(serviceKey(ModuleScaffolder), scaffolder),
+              Effect.provideService(serviceKey(CapabilitySelector), selector),
+            ),
+        );
       const project = (name: string, install: boolean) =>
         invoke(create, {
           name,
@@ -332,7 +343,7 @@ describe("scoped child processes", () => {
       const installed = join(await realpath(directory), "installed");
       expect(installer.calls).toEqual([["pnpm", installed]]);
       process.chdir(join(directory, "plain"));
-      await invoke(new ModuleAddHandler(scaffolder, selector), {
+      await invoke(new ModuleAddHandler(), {
         name: "user",
         capability: "plain",
         install: true,
@@ -343,7 +354,7 @@ describe("scoped child processes", () => {
         ["pnpm", process.cwd()],
       ]);
       const feature = (feature: string, install: boolean) =>
-        invoke(new FeatureAddHandler(scaffolder, selector), {
+        invoke(new FeatureAddHandler(), {
           feature,
           module: "user",
           install,

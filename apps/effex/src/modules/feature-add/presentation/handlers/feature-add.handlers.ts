@@ -1,5 +1,6 @@
 import type { CommandContext, CommandPayload } from "@effex/cli";
 import { Command, Doc, Optional, Switch } from "@effex/cli";
+import { serviceKey } from "@effex/core";
 import { Payload } from "@effex/schema/cli";
 import { Effect, Schema } from "effect";
 import { CapabilitySelector } from "../../../../contracts/abstracts/capability-selector.abstract.js";
@@ -17,15 +18,13 @@ const fields = {
 @Doc("Add a capability to an existing module.")
 @Payload(fields)
 export class FeatureAddHandler {
-  constructor(
-    private readonly scaffolder: ModuleScaffolder,
-    private readonly selector: CapabilitySelector,
-  ) {}
   handle(context: CommandContext<CommandPayload<typeof fields>>) {
-    return Effect.gen({ self: this }, function* () {
+    return Effect.gen(function* () {
+      const scaffolder = yield* serviceKey(ModuleScaffolder);
+      const selector = yield* serviceKey(CapabilitySelector);
       const payload = context.payload;
-      const { spec, adapter } = yield* this.selector.select(payload.feature, payload.adapter, true);
-      return yield* this.scaffolder.addFeature({
+      const { spec, adapter } = yield* selector.select(payload.feature, payload.adapter, true);
+      return yield* scaffolder.addFeature({
         name: payload.module,
         spec,
         adapter,

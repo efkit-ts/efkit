@@ -37,7 +37,7 @@ and a `health()` method returning `boolean`, `PromiseLike<boolean>`, or an Effec
 of boolean. The name is used exactly as the response property key. Duplicate
 names fail at startup.
 
-`UseHealthService` binds the service through ordinary constructor DI in its owning
+`UseHealthService` binds the service in its owning
 module. Existing explicit `UseLayer` bindings are reused. The decorator imports
 the application-local registry but does not mount routes or require an HTTP server.
 Unregistered services and module `health()` methods are not discovered.

@@ -11,7 +11,7 @@ import {
   invoke,
   serviceKey,
 } from "@effex/core";
-import { defineInjection, metadata, methodDependency } from "@effex/core/extension";
+import { metadata, methodDependency } from "@effex/core/extension";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import { bootstrap } from "../src/host.js";
@@ -139,7 +139,6 @@ class Right {
 serviceFacts(Left, Right);
 serviceFacts(Right, Left);
 
-const ConstructorDependency = createToken<string>("mixed-constructor");
 const MethodDependency = createToken<string>("mixed-method");
 
 class FactDependency {
@@ -159,20 +158,24 @@ function tag() {
   };
 }
 
-@defineInjection(() => [ConstructorDependency])
 class Mixed {
-  constructor(readonly constructorDependency: string) {}
-
   @tag()
   label(): string {
     return "mixed";
   }
 
+  methodFact() {
+    return readFact(this);
+  }
+
   *fact() {
-    const dependency = yield* serviceKey(FactDependency, this);
-    return dependency.label;
+    return yield* serviceKey(FactDependency, this);
   }
 }
+const readFact = methodDependency(
+  Object.getOwnPropertyDescriptor(Mixed.prototype, "methodFact")!.value,
+  FactDependency,
+);
 serviceFacts(Mixed, FactDependency);
 
 function run<T>(thunk: () => Generator<never, T, never>): Promise<T> {
@@ -447,7 +450,7 @@ describe("class services", () => {
     }
     serviceFacts(Root, GatewayService);
     await expect(bootstrap(Root)).rejects.toThrow(
-      "Root.onStartupInit constructor requires pre-init provider GatewayService; a provider declared in an init hook cannot satisfy a pre-init dependency",
+      "Root.onStartupInit requires pre-init provider GatewayService; a provider declared in an init hook cannot satisfy a pre-init dependency",
     );
     expect(calls).toEqual([]);
   });
@@ -545,18 +548,16 @@ describe("class services", () => {
     expect(hooks).toEqual([]);
   });
 
-  it("keeps constructor parameters, method-decorator bindings and facts in order", async () => {
+  it("binds overlapping method and service-key dependencies once in order", async () => {
     const acquired: string[] = [];
-    const provider = (token: typeof ConstructorDependency, label: string) => ({
-      token,
-      useFactory: () => {
-        acquired.push(label);
-        return label;
-      },
-    });
     @Module()
-    @UseLayer(provider(ConstructorDependency, "constructor"))
-    @UseLayer(provider(MethodDependency, "method"))
+    @UseLayer({
+      token: MethodDependency,
+      useFactory: () => {
+        acquired.push("method");
+        return "method";
+      },
+    })
     @UseLayer({
       token: FactDependency,
       useFactory: () => {
@@ -568,14 +569,17 @@ describe("class services", () => {
     class Root {}
     const definition = createModuleRuntime().composer.compose(Root, metadata.snapshot());
     const plan = definition.providers.find(({ provider: { token } }) => token === Mixed);
-    expect(plan?.dependencies).toEqual([ConstructorDependency, MethodDependency, FactDependency]);
+    expect(plan?.dependencies).toEqual([MethodDependency, FactDependency]);
     const app = await bootstrap(Root);
     try {
-      expect(acquired).toEqual(["constructor", "method", "fact"]);
+      expect(acquired).toEqual(["method", "fact"]);
       const mixed = app.get(Mixed);
-      expect(mixed.constructorDependency).toBe("constructor");
       expect(mixed.label()).toBe("method:mixed");
-      expect(await run(() => mixed.fact())).toBe("fact");
+      const fact = app.get(FactDependency);
+      expect(mixed.methodFact()).toBe(fact);
+      expect(await run(() => mixed.fact())).toBe(fact);
+      expect(fact.label).toBe("fact");
+      expect(acquired).toEqual(["method", "fact"]);
     } finally {
       await app.shutdown();
     }

@@ -2,7 +2,7 @@ import type { ModuleClass } from "@effex/core/contracts";
 import type { LifecycleStore } from "@effex/core/contracts";
 import { bootstrap } from "@effex/app/host";
 import { Module, UseLayer, UseModule, createModuleRuntime, serviceKey } from "@effex/core";
-import { defineInjection } from "@effex/core/extension";
+import { methodDependency } from "@effex/core/extension";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import type { EventContext, HandlerClass } from "../src/index.js";
@@ -111,16 +111,6 @@ class PlainHandler {
   }
 }
 
-@On("bench.constructor")
-@defineInjection(() => [Counter])
-class ConstructorHandler {
-  constructor(readonly counter: Counter) {}
-  // oxlint-disable-next-line eslint/require-yield -- The control sample: a generator with no yielded step.
-  *handle() {
-    return this.counter.value;
-  }
-}
-
 @On("bench.service-key")
 class ServiceKeyHandler {
   *handle() {
@@ -137,11 +127,6 @@ Object.defineProperty(ServiceKeyHandler, Symbol.for("effex:service-dependencies"
 @UseLayer(Counter)
 @UseModule(EventModule.configure(() => ({ handlers: [PlainHandler] })))
 class PlainRoot {}
-
-@Module()
-@UseLayer(Counter)
-@UseModule(EventModule.configure(() => ({ handlers: [ConstructorHandler] })))
-class ConstructorRoot {}
 
 @Module()
 @UseLayer(Counter)
@@ -184,31 +169,72 @@ function median(values: number[]): number {
 describe.skipIf(!enabled)("registered dispatch bench", () => {
   it("measures handlers registered through EventModule in a bootstrapped application", async () => {
     await measureRegistered("registered plain dispatch", PlainRoot, "bench.plain", "plain");
-    await measureRegistered("registered constructor read", ConstructorRoot, "bench.constructor", 7);
   });
 });
 
 describe.skipIf(!enabled)("registered serviceKey read bench", () => {
-  it("measures a bound serviceKey read against the constructor read of the same run", async () => {
-    const constructor = await registered(ConstructorRoot, "bench.constructor", 7);
+  it("measures a bound serviceKey read", async () => {
     const serviceKeyRead = await registered(ServiceKeyRoot, "bench.service-key", 7);
-    const constructorBlocks: number[] = [];
     const serviceKeyBlocks: number[] = [];
     try {
-      // Alternate the blocks so process-level warm-up cannot favor whichever handler runs last.
       for (let round = 0; round < 5; round++) {
-        constructorBlocks.push(await constructor.measure("registered constructor read", 10, 1000));
         serviceKeyBlocks.push(await serviceKeyRead.measure("registered serviceKey read", 10, 1000));
       }
     } finally {
       await serviceKeyRead.close();
-      await constructor.close();
     }
-    for (const [name, blocks] of [
-      ["registered constructor read", constructorBlocks],
-      ["registered serviceKey read", serviceKeyBlocks],
-    ] as const) {
-      process.stderr.write(`${name} (median of blocks): ${median([...blocks]).toFixed(0)} ns/op\n`);
+    process.stderr.write(
+      `registered serviceKey read (median of blocks): ${median(serviceKeyBlocks).toFixed(0)} ns/op\n`,
+    );
+  });
+});
+
+class MethodToken {}
+class KeyToken {}
+
+const startupProviders = Array.from({ length: 128 }, () => {
+  class Provider {
+    *read() {
+      return [readMethod(this), yield* serviceKey(KeyToken, this)] as const;
     }
+  }
+  const readMethod = methodDependency(
+    Object.getOwnPropertyDescriptor(Provider.prototype, "read")!.value,
+    MethodToken,
+  );
+  Object.defineProperty(Provider, Symbol.for("effex:service-dependencies"), {
+    value: Object.freeze({ dependencies: () => [KeyToken] }),
+  });
+  return Provider;
+});
+
+@Module()
+@UseLayer(MethodToken)
+@UseLayer(KeyToken)
+class StartupRoot {}
+for (const provider of startupProviders) {
+  UseLayer(provider)(StartupRoot);
+}
+
+describe.skipIf(!enabled)("synthetic startup and shutdown bench", () => {
+  it("measures planning and binding for 128 class providers", async () => {
+    const app = await bootstrap(StartupRoot);
+    try {
+      const instance = app.get(startupProviders[0]!);
+      const [method, key] = await Effect.runPromise(Effect.gen(() => instance.read()));
+      expect(method).toBe(app.get(MethodToken));
+      expect(key).toBe(app.get(KeyToken));
+    } finally {
+      await app.shutdown();
+    }
+    await reportMedianAsyncNs(
+      "synthetic startup + shutdown",
+      async () => {
+        const running = await bootstrap(StartupRoot);
+        await running.shutdown();
+      },
+      10,
+      30,
+    );
   });
 });

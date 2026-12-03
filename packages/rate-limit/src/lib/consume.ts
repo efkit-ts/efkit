@@ -1,0 +1,29 @@
+import { Duration, Effect } from "effect";
+import { RateLimiter } from "effect/persistence";
+import type { RateLimitQuota } from "../types/rate-limit.js";
+import { bucketKey } from "./bucket-key.js";
+
+export const consume = Effect.fnUntraced(function* <C>(
+  namespace: string,
+  quota: RateLimitQuota<C>,
+  context: C,
+): Effect.fn.Return<void, RateLimiter.RateLimiterError | TypeError, RateLimiter.RateLimiter> {
+  const key = yield* Effect.try({
+    try: () => {
+      const value = quota.key(context);
+      if (typeof value !== "string" || value.length === 0) {
+        throw new TypeError("Rate limit key must be a non-empty string");
+      }
+      return value;
+    },
+    catch: (error) =>
+      error instanceof TypeError ? error : new TypeError("Rate limit key failed", { cause: error }),
+  });
+  const limiter = yield* RateLimiter.RateLimiter;
+  yield* limiter.consume({
+    key: bucketKey(namespace, key),
+    limit: quota.limit,
+    window: Duration.millis(quota.windowMs),
+    onExceeded: "fail",
+  });
+});

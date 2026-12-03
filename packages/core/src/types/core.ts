@@ -265,11 +265,6 @@ export interface ModuleLifecycle<Options = unknown> {
   onShutdownDispose?(): InvocationResult<void>;
 }
 
-export interface InjectionDefinition {
-  readonly dependencies: () => readonly Token[];
-  readonly construct?: (dependencies: readonly unknown[]) => unknown;
-}
-
 /** Compiled fact: the class services a class reads through `serviceKey`. */
 export interface ServiceDependencyDefinition {
   readonly dependencies: () => readonly Token[];

@@ -1,7 +1,6 @@
 import type { EventContext, HandlerClass } from "@effex/events";
 import { createModuleApplication } from "@effex/app";
 import { DIContainer, Module, UseLayer, UseModule } from "@effex/core";
-import { defineInjection } from "@effex/core/extension";
 import { CurrentLifecycleContext } from "@effex/core/runtime";
 import { EventBus, EventModule, MessageLifecycle, On } from "@effex/events";
 import { Effect, Exit, Layer, Logger, Scope } from "effect";
@@ -13,8 +12,8 @@ import { workload } from "./workload.js";
  * DI-only Effex fixture: resolution is driven by a minimal
  * compiled lifecycle — a message dispatch through the real EventBus surface —
  * because the container has no bare scoped-resolve API outside a lifecycle.
- * The handler resolves the registered singletons through its constructor-
- * injected owner-scoped `DIContainer` view; Effex registers no request-scoped
+ * The handler resolves the registered singletons through its factory-injected
+ * owner-scoped `DIContainer` view; Effex registers no request-scoped
  * providers, so the M scoped tokens of the cell resolve on the Nest side only
  * (recorded as a plan finding, not worked around here).
  */
@@ -58,14 +57,13 @@ export async function startEffexDI(cell: Cell, work: DiWork): Promise<Applicatio
       });
     }
   }
-  // The tooling profile does not lower constructor metadata, so the handler's
-  // constructor injection is declared explicitly, exactly like chain handlers.
-  defineInjection(
-    () => [DIContainer],
-    ([container]) => new Resolve(container as DIContainer),
-  )(Resolve);
   @Module()
   class Root {}
+  UseLayer({
+    token: Resolve,
+    inject: [DIContainer],
+    useFactory: (container: DIContainer) => new Resolve(container),
+  })(Root);
   UseModule(
     EventModule.configure(() => ({
       handlers: [Resolve] satisfies readonly HandlerClass[],

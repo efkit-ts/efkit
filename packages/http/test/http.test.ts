@@ -6,7 +6,6 @@ import { createApplication, createModuleApplication } from "@effex/app";
 import { bootstrap } from "@effex/app/host";
 import { applyDecorators, createToken, Module, ModuleInfo, UseLayer, UseModule } from "@effex/core";
 import { LifecycleStore } from "@effex/core/contracts";
-import { defineInjection } from "@effex/core/extension";
 import {
   EventBus,
   EventModule,
@@ -171,7 +170,7 @@ function json(response: HttpServerResponse.HttpServerResponse) {
 }
 
 describe("HTTP event handlers", () => {
-  it("replaces built-in payload and response middleware across HTTP handlers", async () => {
+  it("replaces built-in payload and response middleware on an HTTP handler", async () => {
     const calls: string[] = [];
     @Middleware()
     class CustomPayload {
@@ -190,31 +189,18 @@ describe("HTTP event handlers", () => {
     }
     @Get("/replacement")
     @Payload({ query: Schema.Struct({ required: Schema.String }) })
+    @UseMiddleware(
+      CustomPayload,
+      { value: "custom" },
+      { id: HttpMiddlewareId.payload, replace: true },
+    )
+    @UseMiddleware(CustomResponse, undefined, { id: HttpMiddlewareId.response, replace: true })
     class Handler {
       handle(context: HttpEventContext) {
         return HttpServerResponse.jsonUnsafe(context.payload);
       }
     }
     @Module()
-    @UseModule(
-      EventModule.configure(() => ({
-        middleware: [
-          {
-            middleware: CustomPayload,
-            parameters: { value: "custom" },
-            id: HttpMiddlewareId.payload,
-            replace: true,
-            scope: "global",
-          },
-          {
-            middleware: CustomResponse,
-            id: HttpMiddlewareId.response,
-            replace: true,
-            scope: "global",
-          },
-        ],
-      })),
-    )
     @UseHttp({ handlers: [Handler] })
     class Root {}
     await withHttp(Root, (app) =>
@@ -2021,7 +2007,6 @@ describe("HTTP event handlers", () => {
       }
       @Post("/upload")
       @UseMiddleware(Guard)
-      @defineInjection(() => [MultipartUploads, FileStorage])
       class Upload {
         constructor(
           private readonly uploads: MultipartUploads,
@@ -2048,6 +2033,12 @@ describe("HTTP event handlers", () => {
       @Module()
       @UseLayer(MultipartUploads)
       @UseLayer({ token: FileStorage, useFactory: () => new FileStorage(directory) })
+      @UseLayer({
+        token: Upload,
+        inject: [MultipartUploads, FileStorage],
+        useFactory: (uploads: MultipartUploads, storage: FileStorage) =>
+          new Upload(uploads, storage),
+      })
       @UseHttp({ handlers: [Upload] })
       class Root {}
       const body = [
@@ -2197,7 +2188,7 @@ describe("HTTP event handlers", () => {
     );
   });
 
-  it("uses constructor DI, path/query/body data and existing scoped event middleware", async () => {
+  it("uses factory DI, path/query/body data and existing scoped event middleware", async () => {
     const calls: string[] = [];
     const Lifecycle = { before: ["guard"], after: ["response"] } as const satisfies EventLifecycle;
     let before: HttpEventContext | undefined;
@@ -2231,7 +2222,6 @@ describe("HTTP event handlers", () => {
     }
     @Post("/user/:id")
     @UseMiddleware(Audit)
-    @defineInjection(() => [Users])
     class GetUserHandler implements HttpEventHandler {
       constructor(private readonly users: Users) {}
 
@@ -2254,6 +2244,11 @@ describe("HTTP event handlers", () => {
     }
     @Module()
     @UseLayer(Users)
+    @UseLayer({
+      token: GetUserHandler,
+      inject: [Users],
+      useFactory: (users: Users) => new GetUserHandler(users),
+    })
     @UseModule(
       EventModule.configure(() => ({
         handlers: [GetUserHandler],

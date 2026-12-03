@@ -16,7 +16,7 @@ import {
   createToken,
 } from "@effex/core";
 import { LifecycleRunner } from "@effex/core/contracts";
-import { defineInjection, metadata } from "@effex/core/extension";
+import { metadata } from "@effex/core/extension";
 import { Effect, Logger, References } from "effect";
 import { describe, expect, it } from "vitest";
 import { bootstrap } from "../src/host.js";
@@ -173,7 +173,6 @@ describe("module registration and fixed app services", () => {
 
   it("resolves each import but runs module hooks and singleton acquisition once", async () => {
     const Cache = createToken<{ warm: boolean }>("reports-cache");
-    @defineInjection(() => [Cache])
     class Handler {
       constructor(readonly cache: { warm: boolean }) {}
     }
@@ -206,7 +205,11 @@ describe("module registration and fixed app services", () => {
             calls.push("dispose");
           },
         });
-        context.useLayer(Handler);
+        context.useLayer({
+          token: Handler,
+          inject: [Cache],
+          useFactory: (cache: { warm: boolean }) => new Handler(cache),
+        });
       }
       onStartupStart() {
         calls.push("start");

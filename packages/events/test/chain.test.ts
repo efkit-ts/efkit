@@ -1,6 +1,5 @@
 import { createModuleApplication } from "@effex/app";
 import { Module, UseLayer, UseModule } from "@effex/core";
-import { defineInjection } from "@effex/core/extension";
 import { createChainHandler } from "@effex/events/chain";
 import { Deferred, Effect, Fiber } from "effect";
 import { expect, it } from "vitest";
@@ -17,7 +16,6 @@ class Seed {
   readonly offset = 2;
 }
 
-@defineInjection(() => [Seed])
 class AddOffset {
   constructor(private readonly seed: Seed) {}
 
@@ -40,7 +38,7 @@ On("chain")(Chain);
 @Module()
 @UseLayer(Start)
 @UseLayer(Seed)
-@UseLayer(AddOffset)
+@UseLayer({ token: AddOffset, inject: [Seed], useFactory: (seed: Seed) => new AddOffset(seed) })
 @UseLayer(Finish)
 @UseModule(EventModule.configure(() => ({ handlers: [Chain] })), { shared: true })
 class Root {}
@@ -55,6 +53,58 @@ it("injects steps and forwards values in order through one registered event", as
     ),
   );
   expect(result).toBe("7");
+});
+
+it("rejects a malformed factory step before dispatch", async () => {
+  class Invalid {
+    handle() {}
+  }
+  const Handler = createChainHandler(Invalid);
+  On("invalid")(Handler);
+
+  @Module()
+  @UseLayer({ token: Invalid, useFactory: () => ({}) as Invalid })
+  @UseModule(EventModule.configure(() => ({ handlers: [Handler] })), { shared: true })
+  class InvalidRoot {}
+
+  await expect(
+    Effect.runPromise(Effect.scoped(createModuleApplication(InvalidRoot))),
+  ).rejects.toThrow("Invalid must provide a handle method");
+});
+
+it("runs repeated step tokens in their declared order", async () => {
+  const calls: string[] = [];
+  class First {
+    handle() {
+      calls.push("first");
+      return 0;
+    }
+  }
+  class Repeat {
+    handle(value: number) {
+      calls.push("repeat");
+      return value + 1;
+    }
+  }
+  const Handler = createChainHandler(First, Repeat, Repeat);
+  On("repeated")(Handler);
+
+  @Module()
+  @UseLayer(First)
+  @UseLayer(Repeat)
+  @UseModule(EventModule.configure(() => ({ handlers: [Handler] })), { shared: true })
+  class RepeatedRoot {}
+
+  const result = await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const app = yield* createModuleApplication(RepeatedRoot);
+        return yield* app.get(EventBus).dispatchEffect("repeated");
+      }),
+    ),
+  );
+  expect(result).toBe(2);
+  expect(calls).toEqual(["first", "repeat", "repeat"]);
 });
 
 function checkChainTypes(

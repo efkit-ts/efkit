@@ -18,7 +18,7 @@ READMEs document installation, public APIs and runtime behavior.
 - Effex is a TypeScript application toolkit, not an HTTP platform. Do not add a
   default server, process-exit policy or separate HTTP execution model to core.
 - Use Effect as the single execution backend for DI, resources and lifecycles.
-  Modules, decorators, constructor DI and ordinary sync/Promise services are the
+  Modules, decorators, service keys and ordinary sync/Promise services are the
   primary user API. Effex translates them into scoped Effect execution; user
   modules need not write Effect code.
   Cached synchronous reads and Promise-facing APIs are boundary adapters, not
@@ -113,7 +113,7 @@ bloat; do not copy their structure or add concepts to match it.
 - Use Node.js 24.11+ (24.x) or 26+ and pnpm 12.23.0. Reuse tsdown,
   tsrs, Rolldown, Oxlint, Oxfmt and Vitest.
 - Use `@effect/tsgo` for workspace type-checking and the TypeScript language
-  server, and `oxlint-tsgolint` for type-aware linting. Keep tsrs for constructor
+  server, and `oxlint-tsgolint` for type-aware linting. Keep tsrs for service-key
   analysis, decorator lowering and declaration emission.
 - Effex-built libraries use standard decorators lowered by tsrs and never
   require or use `reflect-metadata` for their own execution, metadata or DI.

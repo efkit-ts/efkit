@@ -18,6 +18,9 @@ owns process exit or starts a default server.
 | `@effex/app`                                                           | Scoped Effect application creation, startup/shutdown and platform layer composition     |
 | `@effex/events`                                                        | Event handlers, method-stage middleware and event lifecycle definitions                 |
 | [`@effex/retry`](./packages/retry/README.md)                           | Named retry policies for Promise and Effect methods and standalone functions            |
+| [`@effex/rate-limit`](./packages/rate-limit/README.md)                 | Handler-level rate limits backed by Effect's rate limiter                               |
+| [`@effex/cache`](./packages/cache/README.md)                           | Scoped cache-aside policies for Promise and Effect methods                              |
+| [`@effex/cache-redis`](./packages/cache-redis/README.md)               | Redis-backed persistence adapter for cache policies                                     |
 | `@effex/schema`                                                        | Native Effect models, JSON Schema extraction and OpenAPI operation/response metadata    |
 | `@effex/http`                                                          | Transport-independent HTTP module and class route decorators using event dispatch       |
 | `@effex/health`                                                        | Named service health, liveness, and readiness with one registry per application         |
@@ -42,7 +45,7 @@ owns process exit or starts a default server.
 | `@effex/schema-cli`                                                    | Headless schema generation command                                                      |
 | `@effex/create`                                                        | Scaffolding and client type generation application                                      |
 | `@effex/http-uws`                                                      | Experimental scoped uWebSockets.js transport for Effect HTTP                            |
-| `@effex/compiler`                                                      | tsrs constructor and `serviceKey` analysis, generated facts and TypeScript emission     |
+| `@effex/compiler`                                                      | tsrs `serviceKey` analysis, generated facts and TypeScript emission                     |
 | `@effex/oxlint-plugin`                                                 | Export structure and clean-architecture boundary enforcement                            |
 | `@effex/config`                                                        | Dev-only shared TypeScript and Oxlint app/module/tooling profiles                       |
 | `@effex/benchmark`                                                     | Private development benchmarks for framework and transport critical paths               |
@@ -76,7 +79,7 @@ pnpm example:cli Ada
 See the [benchmark guide](./apps/benchmark/README.md) for the dispatch workloads
 and the [benchmark report](./apps/benchmark/REPORT.md) for measured results.
 
-For an HTTP application with constructor DI and signal-aware shutdown, run
+For an HTTP application with service keys and signal-aware shutdown, run
 `pnpm example:uws` and see the [uWebSockets.js example](./apps/example-uws/README.md).
 
 The CLI logs `Hello, Ada!` through Pino with pretty output, then shuts down. Its
@@ -109,7 +112,7 @@ Oxlint exports include `@effex/config/oxlint` and `/oxlint/app`, `/oxlint/module
   interop boundaries rather than changing failure types or identity.
 - `pnpm lint` retains the Effex architecture plugin and enables Oxlint's
   type-aware engine through `oxlint-tsgolint`.
-- tsrs still owns constructor analysis, standard decorator lowering and
+- tsrs still owns service-key analysis, standard decorator lowering and
   declaration emission. Rolldown/Vitest continue using the existing compiler
   plugins.
 - `@effect/vitest` provides scoped Effect tests and a virtual clock for native
@@ -141,7 +144,7 @@ DISABLE_TELEMETRY=1 DO_NOT_TRACK=1 pnpm dlx skills experimental_install \
 
 ## Decorated Effect applications
 
-Modules, decorators, constructor injection and ordinary TypeScript services are
+Modules, decorators, service keys and ordinary TypeScript services are
 the primary API. Effex translates declarations into Effect-backed DI and scoped
 execution; modules do not have to write Effect code.
 
@@ -164,7 +167,7 @@ once per module after every module is ready, in module order, under the
 `application` lifecycle's `execute` stage. Capabilities can start supervised,
 scoped background work without blocking later hooks. Their work determines
 lifetime; the app owns cleanup after completion, failure or interruption. The
-CLI has a small CLI capability and an ordinary constructor-injected greeting
+CLI has a small CLI capability and a greeting
 command.
 
 ### Module boundaries
@@ -217,10 +220,9 @@ The framework adapts their results within the current Effect fiber and scope:
 
 ```ts
 class SomeService {
-  constructor(private readonly users: UsersService) {}
-
   async *doStuff() {
-    const user = await this.users.getUser();
+    const users = yield* serviceKey(UsersService);
+    const user = await users.getUser();
     yield* Effect.logInfo(user.name);
     return user;
   }
@@ -235,10 +237,9 @@ Generators can delegate to other generator methods with `yield*`.
 No outer generator or per-method `Effect.gen` wrapper is required at framework
 invocation boundaries. Bootstrap remains
 `const program = createApplication(AppModule, config)`. Module-owned service keys
-remain available in module hooks and capability execution contexts. Constructor
-injection and
-[Class services with `serviceKey`](#class-services-with-servicekey) are the class
-dependency mechanisms.
+remain available in module hooks and capability execution contexts. See
+[Class services with `serviceKey`](#class-services-with-servicekey) for class
+dependencies and use explicit factories for constructor arguments.
 
 The optional `invoke(() => service.doStuff())` utility from `@effex/core` or
 `@effex/core/runtime` returns a composable Effect for manual invocation. Native
@@ -302,9 +303,12 @@ without changing core or the application host.
 
 ### Class services with `serviceKey`
 
-A class built by Effex can take its direct dependencies with
-`yield* serviceKey(Token)` instead of constructor parameters. Nothing else is
-declared: no constructor, no extra decorator and no list of indirect dependencies.
+A class built by Effex can read its direct dependencies with
+`yield* serviceKey(Token)`, without an extra decorator or list of indirect dependencies.
+Class providers are constructed with zero arguments; use a factory when a
+constructor needs arguments. The runtime rejects classes with required
+parameters visible in JavaScript's `length`, but default, rest and inherited
+parameters may not be detected; the zero-argument contract still applies.
 
 ```ts
 import { Module, serviceKey, UseLayer, UseModule } from "@effex/core";
@@ -371,7 +375,7 @@ Resolution happens in three steps:
 
 Shared modules are visited once, so every consumer of `PaymentService` receives the
 same singleton. Imports stay one-way and are not transitive: a class reads only
-services its own module can see, exactly like constructor injection.
+services its own module can see.
 
 Rules:
 
@@ -385,14 +389,13 @@ Rules:
   the Effect context.
 - A token must be a module-level class or an import of the same file. Anything else, such
   as a method-local class or a shadowed name, is reported when the class is planned as a
-  provider, like unsupported constructor injection.
+  provider.
 - Instances from `useFactory`, `useValue`, `useEffect` or plain `new` are not bound. Give
   such classes their dependencies through the factory's `inject` or the constructor. An
   unbound call reads the Effect context, so a test can supply a fake with
   `Effect.provideService(serviceKey(Token), fake)`.
-- Dependencies are bound at construction, and a cycle fails bootstrap, as with
-  constructor injection. Constructor parameters, `inject: [...]`, factories and method
-  decorators keep working and can be mixed with `serviceKey` on one class.
+- Dependencies are bound after construction, and a cycle fails bootstrap.
+  Method decorators and `serviceKey` can share a dependency.
 
 ## Schema and middleware parameters
 
@@ -403,7 +406,7 @@ Handler operation/response declarations feed the OpenAPI generator in
 [`@Payload`](./packages/http/README.md#payload-schemas) from `@effex/schema/http` maps
 models to query, path, header and body inputs using ordinary event middleware.
 
-Middleware constructors receive DI services. Each attachment can supply a typed
+Middleware class dependencies follow the same class-provider rules. Each attachment can supply a typed
 options object to its stage methods as the second argument:
 
 ```ts
@@ -443,14 +446,14 @@ capability interpreters and documentation tools.
 Give an attachment a stable ID, then replace that slot using the same ID:
 
 ```ts
-@UseMiddleware(DefaultAudit, undefined, { id: "myapp.audit" })
+@UseMiddleware(CustomAudit, undefined, { id: "myapp.audit", replace: true })
 class Handler {
   // Declare @On and implement handle(context) normally.
 }
 
 @Module()
 @UseEvents({
-  middleware: [{ middleware: CustomAudit, id: "myapp.audit", replace: true, scope: "global" }],
+  middleware: [{ middleware: DefaultAudit, id: "myapp.audit", scope: "global" }],
 })
 class AppModule {}
 ```
@@ -461,7 +464,12 @@ object form `{ middleware, parameters, id, replace, scope }` in the `middleware`
 option. The original parameters are not inherited. Existing two-argument
 parameter objects, including objects with an `id` property, remain parameters.
 
-A global replacement applies to every matching attachment in the application.
+Replacement direction is global, then module, then handler: a replacement can
+target the same scope or a less specific scope, never a more specific one.
+Reverse-direction matches fail during bootstrap. Move a global replacement of a
+module slot to module or handler scope; move a global or module replacement of a
+handler slot onto each target handler. A global replacement applies to matching
+global attachments in the application.
 A module-local replacement applies only to handlers owned by that module; a
 handler-local replacement applies only to that handler. The replacement keeps
 the target's scope and position, but its own `@OnStage` priorities still apply.
@@ -615,10 +623,8 @@ Payloads themselves are not deep-copied. The composition graph uses its own
 snapshot, so later registry changes do not reconfigure modules, providers,
 middleware or events.
 
-The compiler emits immutable constructor facts on classes, not service
-registrations. Custom decorators need no compiler markers, package allowlists or
-known API names. Only runtime module contributions decide which classes become
-services. Explicit `defineInjection` declarations override inferred facts.
+The compiler emits immutable service-dependency facts on classes, not service
+registrations. Runtime module contributions decide which classes become services.
 
 The registry stores declarations and factories, never resolved application service
 instances. Scoped Effect acquisition resolves services once, and the runtime
@@ -646,7 +652,8 @@ Tokens are classes, abstract classes, typed symbols (`InjectionToken<T>`) or
 Effect `Context.Service` keys.
 Invalid provider token or class binding types are reported as `TypeError`.
 `@UseLayer(ReportService)` binds the class to itself. For a different token,
-use a descriptor with `useClass`.
+use a descriptor with `useClass`. Class providers are constructed without
+arguments; use a factory with `inject` for constructors that require arguments.
 `@UseLayer(token, value)` binds the value as-is, including functions and
 `undefined`; it does not call or dispose it. Use a provider descriptor for
 class, factory, Effect or disposable bindings. Multiple decorators preserve
@@ -654,7 +661,7 @@ source order. Grouped `@UseModule(ProviderModule.configure(() => ({ provide: [..
 registrations remain supported and are validated together with shorthand
 providers.
 Providers are eager application singletons. Bootstrap first acquires only inputs
-needed for configuration factories and named init constructors. The combined
+needed for configuration factories and named init dependencies. The combined
 plan is validated before ordinary acquisition; failures release bootstrap resources.
 Provider tokens are unique within an application, including across module scopes.
 
@@ -681,7 +688,7 @@ class PersistenceModule {
 
 Native outputs are available to visible module Effects and explicit provider
 `inject` lists, and to privileged host lookups. Module visibility applies to
-native services as well as constructor bindings. Native Layers acquire before
+native services as well as class bindings. Native Layers acquire before
 ordinary providers, share one application memo map, and own resources through
 Effect scopes. Reusing the same Layer shares its acquisition; competing Layer
 definitions for the same service fail explicitly. Fixed infrastructure cannot
@@ -792,7 +799,7 @@ class AppModule {}
 Factories resolve before init hooks, once per import. They must return synchronously;
 Promise, thenable and Effect results are rejected. Declare their dependencies
 early with `@UseLayer`; a provider first declared in init cannot satisfy a
-configuration factory or an init module's constructor. Configuration cannot
+configuration factory or an init module's dependencies. Configuration cannot
 depend on module instances. Pure, dependency-free factories also work during
 headless schema inspection; DI-backed factories require explicit captured values.
 
@@ -874,21 +881,18 @@ collects grouped declarations; `@UseLayer` records providers directly.
 The container can be injected into modules and services:
 
 ```ts
-import { DIContainer, MetadataRegistry, ProviderModule, UseModule } from "@effex/core";
+import { DIContainer, MetadataRegistry, ProviderModule, UseModule, serviceKey } from "@effex/core";
 import { Effect } from "effect";
 
 @UseModule(ProviderModule)
 @Module()
 class AppModule {
-  constructor(
-    readonly container: DIContainer,
-    readonly registry: MetadataRegistry,
-  ) {}
-
   onStartupStart() {
-    return Effect.gen({ self: this }, function* () {
-      yield* this.container.register({ token: Settings, useValue: settings });
-      const value = yield* this.container.resolve(Settings);
+    return Effect.gen(function* () {
+      const container = yield* serviceKey(DIContainer);
+      const registry = yield* serviceKey(MetadataRegistry);
+      yield* container.register({ token: Settings, useValue: settings });
+      const value = yield* container.resolve(Settings);
       // Use value or the application-local registry.
     });
   }
@@ -1271,7 +1275,7 @@ handle(context: EventContext<GetUser>) {
 ```
 
 Provide any Effect-specific services explicitly, or use those already available
-in the lifecycle context; Effex constructor bindings are not automatically
+in the lifecycle context; Effex class bindings are not automatically
 converted into Effect service tags. Missing services fail normally. The CLI
 handler demonstrates the optional Effect form.
 
@@ -1322,27 +1326,15 @@ The compiler also works with Rolldown directly. The workspace uses tsdown for
 JavaScript builds and retains tsrs for declaration generation.
 
 The compiler analyzes project class declarations independently of decorators,
-module imports and provider configuration. It emits immutable, class-local
-constructor descriptions containing lazy token references and construction
-factories, without importing an Effex runtime helper. tsrs then lowers
-TypeScript/decorators. The plugin must run before transforms erase types.
-
-Constructor tokens must be classes or abstract classes imported as values.
-Interfaces, type-only imports, unions, generics, rest parameters and inherited
-constructors require explicit factories or explicit constructors. Unsupported
-inference is reported during provider planning, before resource acquisition,
-only if that class is registered for construction. Ordinary DTOs and event
-payloads may still have arbitrary constructors. Factory/value bindings bypass
-inferred construction; explicit injection declarations remain supported.
-
-The compiler also recognizes the canonical `serviceKey` export of `@effex/core` by
+module imports and provider configuration. It recognizes the canonical `serviceKey` export of `@effex/core` by
 symbol, through import aliases, local re-exports and namespace imports, and records
-the direct tokens of each class's instance methods as a second class fact while
+the direct tokens of each class's instance methods as an immutable class fact while
 rewriting covered calls to pass their receiver. See
 [Class services with `serviceKey`](#class-services-with-servicekey) for the covered
-positions and token rules.
+positions and token rules. tsrs then lowers TypeScript/decorators; the plugin
+must run before transforms erase types.
 
-`tsrsTransform()` is available for library tests without injection inference.
+`tsrsTransform()` is available for library tests without service-key analysis.
 Published packages ship generated wiring; consumers do not analyze `node_modules`.
 Runtime-selected classes work when their defining source has been compiled.
 New capability modules, decorator wrappers and registration helpers require no

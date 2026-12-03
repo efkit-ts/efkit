@@ -47,6 +47,9 @@ partial overrides and preserves the method's arguments, receiver and return kind
 public instance methods of DI-constructed classes, after construction. It does not decorate
 static methods, private `#` methods, or manually constructed instances.
 
+`@Retry` composes with `@Cacheable` in either order. When retry wraps cache, it
+can retry cache failures; when cache wraps retry, only the loader is retried.
+
 For a free function or an unmanaged instance, pass the policy explicitly:
 
 ```ts

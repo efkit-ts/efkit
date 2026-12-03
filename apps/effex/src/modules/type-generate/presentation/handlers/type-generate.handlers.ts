@@ -1,7 +1,8 @@
 import type { CommandContext, CommandPayload } from "@effex/cli";
 import { Command, Doc, Optional, Switch } from "@effex/cli";
+import { serviceKey } from "@effex/core";
 import { Payload } from "@effex/schema/cli";
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { TypeGenerator } from "../../../../contracts/abstracts/type-generator.abstract.js";
 
 const fields = {
@@ -16,9 +17,10 @@ const fields = {
 @Doc("Generate client types from an external schema.")
 @Payload(fields)
 export class TypeGenerateHandler {
-  constructor(private readonly generator: TypeGenerator) {}
-
   handle(context: CommandContext<CommandPayload<typeof fields>>) {
-    return this.generator.generate(context.payload);
+    return Effect.gen(function* () {
+      const generator = yield* serviceKey(TypeGenerator);
+      return yield* generator.generate(context.payload);
+    });
   }
 }

@@ -365,7 +365,8 @@ token but does not tie it to a login session.
 Other methods must send both values. The `guard` stage returns `403` before
 the handler runs if the cookie is missing or invalid, or if the header does not
 match. Replace the middleware by attaching another with
-`{ id: HttpMiddlewareId.csrf, replace: true }` at the desired scope. Replacement
+`{ id: HttpMiddlewareId.csrf, replace: true }` at the same or a more specific
+scope than the CSRF attachment. Replacement
 removes both issuance and verification for that scope without changing routes.
 
 ## Server-sent events
@@ -498,7 +499,7 @@ and leaves the body unread. Effex does not copy matched path or query values int
 the event store. For raw route data in an Effect handler, `HttpRouter.params` and
 `HttpServerRequest.ParsedSearchParams` expose matched path and query parameters.
 
-Constructor DI, owning-module visibility, global/module/handler middleware,
+Service bindings, owning-module visibility, global/module/handler middleware,
 stage ordering, stop/drain and cancellation all reuse the event dispatch lifecycle.
 Ordinary events and HTTP events share the same dispatcher. Handler and
 middleware Effects execute in the current request fiber, not a second runtime.
@@ -516,7 +517,7 @@ payload-based signature. `HttpEventHandler` extends `EventHandler` with
 `HttpEventContext` by default; its context and result types can be specified
 as `HttpEventHandler<CustomHttpContext, Result>`.
 
-Use `@effex/compiler` for constructor wiring independently of decorators.
+Use `@effex/compiler` to bind class service-key dependencies independently of decorators.
 
 ## Payload schemas
 
@@ -661,23 +662,20 @@ guards:
 
 ```ts
 import type { HttpEventContext, HttpEventHandler } from "@effex/http";
-import { Module, UseLayer } from "@effex/core";
+import { Module, UseLayer, serviceKey } from "@effex/core";
 import { FileStorage, MultipartUploads, Post, UseHttp } from "@effex/http";
 import { Effect } from "effect";
 import { HttpServerResponse } from "effect/http";
 
 @Post("/upload")
 class UploadHandler implements HttpEventHandler {
-  constructor(
-    private readonly uploads: MultipartUploads,
-    private readonly storage: FileStorage,
-  ) {}
-
-  handle(context: HttpEventContext) {
-    return this.uploads
+  *handle(context: HttpEventContext) {
+    const uploads = yield* serviceKey(MultipartUploads);
+    const storage = yield* serviceKey(FileStorage);
+    return yield* uploads
       .process({
         parts: context.request.multipartStream,
-        storage: this.storage,
+        storage,
         limits: {
           maxFiles: 5,
           maxFileSize: 10 * 1024 * 1024,

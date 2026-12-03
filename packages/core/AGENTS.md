@@ -59,10 +59,12 @@ Inherit [package guidelines](../AGENTS.md) and
 - Use one Effect-backed binding store with eager application singletons.
   Do not introduce per-module token overrides or a parallel resolver backend.
 - A class's compiled `serviceKey` facts are provider dependencies: `createProviderPlan`
-  reads them from the class and its bases, appends them after constructor and
-  method-decorator tokens, and binds each value to the new instance at construction.
+  reads them from the class and its bases, appends them after method-decorator
+  tokens, and binds each value to the new instance at construction.
   Instances from factories, values or plain `new` are not bound; their calls read the
   Effect context.
+- Class bindings construct with zero arguments. Use an explicit factory with
+  `inject` when construction requires arguments.
 - Validate bootstrap dependencies before acquiring them and validate the
   combined plan before ordinary acquisition.
   Tokens are classes/abstract classes/typed symbols/Effect keys; malformed token/class types

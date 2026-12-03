@@ -1,6 +1,6 @@
 import type { ServiceClass } from "@effex/core/contracts";
 import type { InvocationValue } from "@effex/core/runtime";
-import { defineInjection } from "@effex/core/extension";
+import { methodDependency } from "@effex/core/extension";
 import { invoke } from "@effex/core/runtime";
 import { Effect } from "effect";
 import type { EventContext } from "../types/events.js";
@@ -67,12 +67,13 @@ export function createChainHandler<const Steps extends readonly [Step, ...Step[]
   type Output = StepOutput<LastStep<Steps>>;
 
   class ChainHandler {
-    constructor(private readonly steps: readonly { handle(input: unknown): unknown }[]) {}
+    private steps?: readonly { handle(input: unknown): unknown }[];
 
     handle(context: Context): Effect.Effect<Output, unknown, unknown> {
       return Effect.gen({ self: this }, function* () {
         let value: unknown = context;
-        for (const step of this.steps) {
+        const steps = (this.steps ??= readers.map((read) => read(this)));
+        for (const step of steps) {
           value = yield* invoke(() => step.handle(value));
         }
         return value as Output;
@@ -80,22 +81,21 @@ export function createChainHandler<const Steps extends readonly [Step, ...Step[]
     }
   }
 
-  defineInjection(
-    () => tokens,
-    (instances) => {
-      const bound = instances.map((step, index) => {
+  const readers = tokens.map((token) =>
+    methodDependency(
+      Object.getOwnPropertyDescriptor(ChainHandler.prototype, "handle")!.value,
+      token,
+      (step) => {
         if (
           typeof step !== "object" ||
           step === null ||
           !("handle" in step) ||
           typeof step.handle !== "function"
         ) {
-          throw new TypeError(`${tokens[index]!.name} must provide a handle method`);
+          throw new TypeError(`${token.name} must provide a handle method`);
         }
-        return step as { handle(input: unknown): unknown };
-      });
-      return new ChainHandler(bound);
-    },
-  )(ChainHandler);
+      },
+    ),
+  );
   return ChainHandler;
 }

@@ -6,7 +6,7 @@ import type {
 } from "@effex/core";
 import type { Provider } from "@effex/core/contracts";
 import { DIContainer, Module, ProviderModule, UseModule, UseLayer, createToken } from "@effex/core";
-import { defineInjection } from "@effex/core/extension";
+import { methodDependency } from "@effex/core/extension";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import { createModuleApplication as application } from "../src/effect.js";
@@ -243,13 +243,18 @@ describe("application composition", () => {
       }
     }
     @Module({ deps: [Database] })
-    @defineInjection(() => [Data])
     class Feature {
-      constructor(readonly data: string) {}
+      get data() {
+        return readData(this);
+      }
       onStartupInit() {
         calls.push("feature");
       }
     }
+    const readData = methodDependency(
+      Object.getOwnPropertyDescriptor(Feature.prototype, "onStartupInit")!.value,
+      Data,
+    );
     @Module()
     @UseModule(Feature)
     @UseModule(Database, { shared: true })
@@ -330,11 +335,11 @@ describe("application composition", () => {
     @UseModule(Database)
     class Feature {}
     @Module()
-    @defineInjection(() => [Database])
     @UseModule(Feature)
     class Root {
-      constructor(readonly database: Database) {}
+      read() {}
     }
+    methodDependency(Object.getOwnPropertyDescriptor(Root.prototype, "read")!.value, Database);
     await expect(bootstrap(Root)).rejects.toThrow("Root cannot access provider: Database");
   });
 
@@ -423,16 +428,18 @@ describe("application composition", () => {
     await app.shutdown();
   });
 
-  it.each(["constructor", "factory"] as const)(
+  it.each(["method", "factory"] as const)(
     "rejects a child %s dependency on an already acquired shared ancestor",
     async (kind) => {
       const Secret = createToken<string>("acquired-parent-secret");
       const Consumer = createToken<string>("child-consumer");
       let acquired = false;
       @Module()
-      class Child {}
-      if (kind === "constructor") {
-        defineInjection(() => [Secret])(Child);
+      class Child {
+        read() {}
+      }
+      if (kind === "method") {
+        methodDependency(Object.getOwnPropertyDescriptor(Child.prototype, "read")!.value, Secret);
       } else {
         UseLayer({ token: Consumer, inject: [Secret], useFactory: (secret: string) => secret })(
           Child,
@@ -446,12 +453,14 @@ describe("application composition", () => {
           return "secret";
         },
       })
-      @defineInjection(() => [Secret])
       @UseModule(Child)
       class Parent {
-        constructor(_secret: string) {}
         onStartupInit() {}
       }
+      methodDependency(
+        Object.getOwnPropertyDescriptor(Parent.prototype, "onStartupInit")!.value,
+        Secret,
+      );
       @Module()
       @UseModule(Parent, { shared: true })
       class Root {}
@@ -527,24 +536,34 @@ describe("application composition", () => {
     const Secret = createToken<string>("private-secret");
     const Dynamic = createToken<string>("private-dynamic");
     @Module()
-    @defineInjection(() => [DIContainer])
     class First {
-      constructor(readonly container: DIContainer) {}
+      read() {
+        return readFirst(this);
+      }
     }
+    const readFirst = methodDependency(
+      Object.getOwnPropertyDescriptor(First.prototype, "read")!.value,
+      DIContainer,
+    );
     @Module()
     @UseLayer(Secret, "secret")
-    @defineInjection(() => [DIContainer])
     class Second {
-      constructor(readonly container: DIContainer) {}
+      read() {
+        return readSecond(this);
+      }
     }
+    const readSecond = methodDependency(
+      Object.getOwnPropertyDescriptor(Second.prototype, "read")!.value,
+      DIContainer,
+    );
     @Module()
     @UseModule(First)
     @UseModule(Second)
     @UseModule(ProviderModule, { global: true })
     class Root {}
     const app = await bootstrap(Root);
-    const first = app.get(First).container;
-    const second = app.get(Second).container;
+    const first = app.get(First).read();
+    const second = app.get(Second).read();
     await expect(Effect.runPromise(first.resolve(Secret))).rejects.toThrow(
       "cannot access provider",
     );
@@ -570,14 +589,12 @@ describe("application composition", () => {
     const Derived = createToken<string>("derived");
     const calls: string[] = [];
     @Module()
-    @defineInjection(() => [DIContainer])
     @UseModule(ProviderModule)
     class Root {
-      constructor(readonly container: DIContainer) {}
       onStartupStart() {
         return Effect.gen({ self: this }, function* () {
-          yield* this.container.register({ token: Value, useValue: "value" });
-          yield* this.container.register({
+          yield* readContainer(this).register({ token: Value, useValue: "value" });
+          yield* readContainer(this).register({
             token: Derived,
             inject: [Value],
             useEffect: (value: string) =>
@@ -590,9 +607,13 @@ describe("application composition", () => {
         });
       }
     }
+    const readContainer = methodDependency(
+      Object.getOwnPropertyDescriptor(Root.prototype, "onStartupStart")!.value,
+      DIContainer,
+    );
     const app = await bootstrap(Root);
     const container = app.get(DIContainer);
-    expect(container).toBe(app.get(Root).container);
+    expect(container).toBe(readContainer(app.get(Root)));
     expect(await Effect.runPromise(container.resolve(Derived))).toBe("value:derived");
     expect(app.get(Derived)).toBe("value:derived");
     await app.shutdown();
@@ -663,20 +684,22 @@ describe("application composition", () => {
     @UseModule(ProviderModule)
     class Providers {}
     @Module()
-    @defineInjection(() => [DIContainer])
     class Consumer {
-      constructor(readonly container: DIContainer) {}
       onStartupStart() {
-        return this.container.register({ token: Value, useValue: "registered" });
+        return readContainer(this).register({ token: Value, useValue: "registered" });
       }
     }
+    const readContainer = methodDependency(
+      Object.getOwnPropertyDescriptor(Consumer.prototype, "onStartupStart")!.value,
+      DIContainer,
+    );
     @Module()
     @UseModule(Providers)
     @UseModule(Consumer)
     @UseModule(ProviderModule, { shared: true })
     class Root {}
     const app = await bootstrap(Root);
-    expect(app.get(Consumer).container).not.toBe(app.get(DIContainer));
+    expect(readContainer(app.get(Consumer))).not.toBe(app.get(DIContainer));
     expect(app.get(Value)).toBe("registered");
     await app.shutdown();
   });
@@ -851,10 +874,15 @@ describe("application composition", () => {
         return "value";
       }
     }
-    @defineInjection(() => [Repository])
     class Service {
-      constructor(readonly repository: Repository) {}
+      read() {
+        return readRepository(this);
+      }
     }
+    const readRepository = methodDependency(
+      Object.getOwnPropertyDescriptor(Service.prototype, "read")!.value,
+      Repository,
+    );
     const calls: string[] = [];
     @Module()
     @UseLayer({
@@ -868,8 +896,8 @@ describe("application composition", () => {
     class Root {}
     const app = await bootstrap(Root);
     expect(app.get(Repository)).toBeInstanceOf(SqlRepository);
-    expect(app.get(Service).repository).toBe(app.get(Repository));
-    expect(app.get(Service).repository.read()).toBe("value");
+    expect(app.get(Service).read()).toBe(app.get(Repository));
+    expect(app.get(Service).read().read()).toBe("value");
     await app.shutdown();
     expect(calls).toEqual(["disposed"]);
   });
@@ -933,7 +961,6 @@ describe("application composition", () => {
     class Database {
       constructor(readonly config: string) {}
     }
-    @defineInjection(() => [Database])
     class Repository {
       constructor(readonly database: Database) {}
     }
@@ -955,7 +982,8 @@ describe("application composition", () => {
           },
           {
             token: Repository,
-            useClass: Repository,
+            inject: [Database],
+            useFactory: (database: Database) => new Repository(database),
             dispose: () => {
               calls.push("repository released");
             },
@@ -1095,7 +1123,7 @@ describe("application composition", () => {
     );
   });
 
-  it("accepts plain modules and rejects cycles and missing generated metadata", async () => {
+  it("accepts plain modules and rejects cycles and required-argument class providers", async () => {
     @Module()
     class Plain {}
     const app = await bootstrap(Plain);
@@ -1115,8 +1143,10 @@ describe("application composition", () => {
     @UseModule(
       ProviderModule.configure(() => ({ provide: [{ token: Service, useClass: Service }] })),
     )
-    class MissingMetadata {}
-    await expect(bootstrap(MissingMetadata)).rejects.toThrow("no generated injection metadata");
+    class RequiredArguments {}
+    await expect(bootstrap(RequiredArguments)).rejects.toThrow(
+      "Service is a class provider and must be constructible without arguments",
+    );
   });
 
   it("isolates separate applications and preserves undefined value bindings", async () => {

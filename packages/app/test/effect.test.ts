@@ -1,7 +1,7 @@
 import type { ApplicationHookContext } from "@effex/core";
 import { Module } from "@effex/core";
 import { DIContainer, ProviderModule, UseModule, UseLayer, createToken } from "@effex/core";
-import { defineInjection } from "@effex/core/extension";
+import { methodDependency } from "@effex/core/extension";
 import { Cause, Context, Deferred, Effect, Exit, Layer, Path } from "effect";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import type { ApplicationServices } from "../src/index.js";
@@ -194,11 +194,13 @@ describe("class-root Effect compatibility", () => {
         return "parent";
       },
     })
-    @defineInjection(() => [Secret])
     class Parent {
-      constructor(_secret: string) {}
       onStartupInit() {}
     }
+    methodDependency(
+      Object.getOwnPropertyDescriptor(Parent.prototype, "onStartupInit")!.value,
+      Secret,
+    );
     @Module()
     @UseModule(Parent, { shared: true })
     class Root {}
@@ -282,9 +284,7 @@ describe("class-root Effect compatibility", () => {
             Effect.sync(() => calls.push("release")),
           ),
       })
-      @defineInjection(() => [Resource])
       class Root {
-        constructor(_resource: string) {}
         onStartupInit(_config: unknown, context: ApplicationHookContext) {
           if (phase === "provider") {
             context.useLayer({
@@ -302,6 +302,10 @@ describe("class-root Effect compatibility", () => {
           calls.push("dispose");
         }
       }
+      methodDependency(
+        Object.getOwnPropertyDescriptor(Root.prototype, "onStartupInit")!.value,
+        Resource,
+      );
       const controller = new AbortController();
       const running = Effect.runPromiseExit(Effect.scoped(createApplication(Root)), {
         signal: controller.signal,

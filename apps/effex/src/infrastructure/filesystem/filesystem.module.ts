@@ -21,8 +21,21 @@ import { PackageInstaller } from "./services/package-installer.service.js";
 @UseLayer({ token: TemplateRenderer, useClass: PlopRenderer })
 @UseLayer({ token: Installer, useClass: PackageInstaller })
 @UseLayer({ token: Prompter, useClass: TerminalPrompter })
-@UseLayer({ token: CapabilitySelector, useClass: TerminalCapabilitySelector })
-@UseLayer({ token: ModuleScaffolder, useClass: TemplateModuleScaffolder })
+@UseLayer({
+  token: CapabilitySelector,
+  inject: [Prompter],
+  useFactory: (prompter: Prompter) => new TerminalCapabilitySelector(prompter),
+})
+@UseLayer({
+  token: ModuleScaffolder,
+  inject: [FileWriter, TemplateRenderer, Installer],
+  useFactory: (files: FileWriter, templates: TemplateRenderer, installer: Installer) =>
+    new TemplateModuleScaffolder(files, templates, installer),
+})
 @UseLayer({ token: SchemaSource, useFactory: () => new NodeSchemaSource() })
-@UseLayer({ token: TypeGenerator, useClass: DefaultTypeGenerator })
+@UseLayer({
+  token: TypeGenerator,
+  inject: [SchemaSource, FileWriter],
+  useFactory: (source: SchemaSource, files: FileWriter) => new DefaultTypeGenerator(source, files),
+})
 export class FilesystemModule {}

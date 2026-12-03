@@ -1,0 +1,103 @@
+import { NodeRedis } from "@effect/platform-node";
+import { createModuleApplication } from "@effex/app";
+import { cache, CacheError } from "@effex/cache";
+import { Module, UseLayer } from "@effex/core";
+import { Context, Effect, Layer, Schema } from "effect";
+import { Persistence, Redis } from "effect/persistence";
+import { randomUUID } from "node:crypto";
+import { expect, it } from "vitest";
+import { redis } from "../src/index.js";
+
+const socket = process.env.EFFEX_CACHE_REDIS_SOCKET;
+const schema = Schema.Struct({ id: Schema.String, value: Schema.Number });
+
+it.skipIf(!socket)(
+  "shares cache entries across apps, expires and invalidates with L1 disabled",
+  async () => {
+    const namespace = `effex-cache-test-${randomUUID()}`;
+    let firstLoads = 0;
+    let secondLoads = 0;
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const services = yield* Layer.build(
+            NodeRedis.layer({ socket: { path: socket!, tls: false } }),
+          );
+          const connection = Context.get(services, Redis.Redis);
+          const definition = redis(connection);
+          @Module()
+          @UseLayer(definition.provider)
+          class Root {}
+          const firstApp = yield* createModuleApplication(Root);
+          const secondApp = yield* createModuleApplication(Root);
+          const policy = { namespace, ttl: 5_000, key: (id: string) => [id], schema };
+          const first = yield* cache({
+            adapter: firstApp.get(definition.token),
+            policy,
+            load: (id: string) => Effect.sync(() => ({ id, value: ++firstLoads })),
+          });
+          const second = yield* cache({
+            adapter: secondApp.get(definition.token),
+            policy,
+            load: (id: string) => Effect.sync(() => ({ id, value: ++secondLoads + 10 })),
+          });
+          expect(yield* first.get("a")).toEqual({ id: "a", value: 1 });
+          const shared = yield* second.get("a");
+          expect(shared).toEqual({ id: "a", value: 1 });
+          Object.assign(shared, { value: 99 });
+          expect(yield* second.get("a")).toEqual({ id: "a", value: 1 });
+          expect(secondLoads).toBe(0);
+          yield* first.invalidate("a");
+          expect(yield* second.get("a")).toEqual({ id: "a", value: 11 });
+          expect(secondLoads).toBe(1);
+          yield* second.invalidate("a");
+
+          const expiring = yield* cache({
+            adapter: firstApp.get(definition.token),
+            policy: { ...policy, namespace: `${namespace}-expiry`, ttl: 25 },
+            load: (id: string) => Effect.sync(() => ({ id, value: ++firstLoads })),
+          });
+          expect(yield* expiring.get("b")).toEqual({ id: "b", value: 2 });
+          yield* Effect.sleep("100 millis");
+          expect(yield* expiring.get("b")).toEqual({ id: "b", value: 3 });
+          yield* expiring.invalidate("b");
+        }),
+      ),
+    );
+  },
+);
+
+it("reports Redis read failures as cache errors", async () => {
+  const underlying = new Error("Redis unavailable");
+  const failure = new Redis.RedisError({ cause: underlying });
+  const definition = redis(
+    Redis.Redis.of({
+      send: () => Effect.fail(failure),
+      subscribe: () => Effect.never,
+      eval: () => () => Effect.fail(failure),
+      reserve: Effect.never,
+    }),
+  );
+  @Module()
+  @UseLayer(definition.provider)
+  class Root {}
+  const error = await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const app = yield* createModuleApplication(Root);
+        const handle = yield* cache({
+          adapter: app.get(definition.token),
+          policy: { namespace: `failed-${randomUUID()}`, ttl: 100, key: () => ["x"], schema },
+          load: () => Effect.succeed({ id: "x", value: 1 }),
+        });
+        return yield* Effect.flip(handle.get());
+      }),
+    ),
+  );
+  expect(error).toBeInstanceOf(CacheError);
+  expect(error).toMatchObject({
+    operation: "read",
+    cause: expect.any(Persistence.PersistenceError),
+  });
+  expect((error.cause as Persistence.PersistenceError).cause).toBe(underlying);
+});

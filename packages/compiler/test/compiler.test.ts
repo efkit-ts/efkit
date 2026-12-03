@@ -146,6 +146,7 @@ async function build(
 
 describe("Effex compiler", () => {
   it("compiles ordinary classes without running DI validation or importing a runtime helper", async () => {
+    let transformed = "";
     await build(
       `
       interface Payload { name: string }
@@ -164,6 +165,13 @@ describe("Effex compiler", () => {
           throw new Error("Missing compiled entry");
         }
         expect(exports.run()).toBe("Ada");
+        expect(transformed).not.toContain("effex:constructor");
+        expect(transformed).not.toContain("effex:service-dependencies");
+      },
+      undefined,
+      undefined,
+      (code) => {
+        transformed = code;
       },
     );
   });
@@ -173,18 +181,17 @@ describe("Effex compiler", () => {
     async (bundler) => {
       await build(
         `
-      import { Module, UseLayer, UseModule } from "@effex/core";
+      import { Module, UseLayer, UseModule, invoke, serviceKey } from "@effex/core";
       import type { ApplicationHookContext, ModuleConfig } from "@effex/core";
       import { bootstrap } from "@effex/app/host";
+      import { Effect } from "effect";
       import { Feature } from "./tokens.js";
       class Users { name() { return "Ada"; } }
       class First {
-        constructor(readonly users: Users) {}
-        read() { return this.users.name(); }
+        *read() { return (yield* serviceKey(Users)).name(); }
       }
       class Second {
-        constructor(readonly users: Users) {}
-        read() { return this.users.name() + "!"; }
+        *read() { return (yield* serviceKey(Users)).name() + "!"; }
       }
       @Feature()
       @UseLayer(Users)
@@ -202,7 +209,7 @@ describe("Effex compiler", () => {
       class Root {}
       export async function run() {
         const app = await bootstrap(Root);
-        try { return app.get(First).read(); }
+        try { return await Effect.runPromise(invoke(() => app.get(First).read())); }
         finally { await app.shutdown(); }
       }
       `,
@@ -224,27 +231,28 @@ describe("Effex compiler", () => {
     },
   );
 
-  it("lets a replacement class retain its own constructor facts", async () => {
+  it("lets a replacement class retain its own service facts", async () => {
     await build(
       `
-      import { Module, UseLayer } from "@effex/core";
+      import { Module, UseLayer, invoke, serviceKey } from "@effex/core";
       import { bootstrap } from "@effex/app/host";
+      import { Effect } from "effect";
       class Users { name() { return "Ada"; } }
       function Replace() {
         class Replacement {
-          constructor(readonly users: Users) {}
+          *read() { return (yield* serviceKey(Users)).name(); }
         }
         return () => Replacement;
       }
       @Replace()
-      class Service { declare readonly users: Users; }
+      class Service { *read(): Generator<any, string, any> { return ""; } }
       @Module()
       @UseLayer(Users)
       @UseLayer(Service)
       class Root {}
       export async function run() {
         const app = await bootstrap(Root);
-        try { return app.get(Service).users.name(); }
+        try { return await Effect.runPromise(invoke(() => app.get(Service).read())); }
         finally { await app.shutdown(); }
       }
       `,
@@ -257,19 +265,20 @@ describe("Effex compiler", () => {
     );
   });
 
-  it("preserves constructor injection through transparent class replacements", async () => {
+  it("preserves service access through transparent class replacements", async () => {
     await build(
       `
-      import { Module, UseLayer } from "@effex/core";
+      import { Module, UseLayer, invoke, serviceKey } from "@effex/core";
       import { bootstrap } from "@effex/app/host";
       import type { ServiceClass } from "@effex/core/contracts";
+      import { Effect } from "effect";
       class Users { name() { return "Ada"; } }
       function Wrap<T extends ServiceClass>(target: T) {
         return class extends target {};
       }
       @Wrap
       class Service {
-        constructor(readonly users: Users) {}
+        *read() { return (yield* serviceKey(Users)).name(); }
       }
       @Module()
       @UseLayer(Users)
@@ -277,7 +286,7 @@ describe("Effex compiler", () => {
       class Root {}
       export async function run() {
         const app = await bootstrap(Root);
-        try { return app.get(Service).users.name(); }
+        try { return await Effect.runPromise(invoke(() => app.get(Service).read())); }
         finally { await app.shutdown(); }
       }
       `,
@@ -290,24 +299,34 @@ describe("Effex compiler", () => {
     );
   });
 
-  it("allows explicit injection metadata to override inferred constructor diagnostics", async () => {
+  it("rejects required-argument class bindings before construction or readiness and permits a factory", async () => {
     await build(
       `
-      import { Module, UseLayer, createToken } from "@effex/core";
-      import { defineInjection } from "@effex/core/extension";
+      import { Module, UseLayer } from "@effex/core";
       import { bootstrap } from "@effex/app/host";
-      const Value = createToken<string>("manual-value");
-      @defineInjection(() => [Value])
+      const calls: string[] = [];
       class Service {
-        constructor(readonly value: string) {}
+        constructor(readonly value: string) { calls.push("construct"); }
       }
       @Module()
-      @UseLayer(Value, "explicit")
       @UseLayer(Service)
-      class Root {}
+      class Invalid {
+        onStartupStart() { calls.push("ready"); }
+      }
+      @Module()
+      @UseLayer({ token: Service, useFactory: () => new Service("explicit") })
+      class Valid {
+        onStartupStart() { calls.push("factory-ready"); }
+      }
       export async function run() {
-        const app = await bootstrap(Root);
-        try { return app.get(Service).value; }
+        let error: unknown;
+        try {
+          const invalid = await bootstrap(Invalid);
+          await invalid.shutdown();
+        } catch (caught) { error = caught; }
+        const beforeFactory = [...calls];
+        const app = await bootstrap(Valid);
+        try { return [error instanceof TypeError, String(error), beforeFactory, app.get(Service).value, calls]; }
         finally { await app.shutdown(); }
       }
       `,
@@ -315,7 +334,15 @@ describe("Effex compiler", () => {
         if (typeof exports.run !== "function") {
           throw new Error("Missing compiled entry");
         }
-        expect(await exports.run()).toBe("explicit");
+        expect(await exports.run()).toEqual([
+          true,
+          expect.stringContaining(
+            "Service is a class provider and must be constructible without arguments",
+          ),
+          [],
+          "explicit",
+          ["construct", "factory-ready"],
+        ]);
       },
     );
   });
@@ -323,20 +350,18 @@ describe("Effex compiler", () => {
   it("supports custom decorators and wrappers without compiler contracts", async () => {
     await build(
       `
-      import { Module, UseLayer, UseModule } from "@effex/core";
+      import { Module, UseLayer, UseModule, serviceKey } from "@effex/core";
       import { bootstrap } from "@effex/app/host";
       import { EventBus, EventModule } from "@effex/events";
       import { Direct, Forward } from "./tokens.js";
       class Users { name() { return "Ada"; } }
       @Direct
       class First {
-        constructor(readonly users: Users) {}
-        handle() { return this.users.name(); }
+        *handle() { return (yield* serviceKey(Users)).name(); }
       }
       @Forward()
       class Second {
-        constructor(readonly users: Users) {}
-        handle() { return this.users.name(); }
+        *handle() { return (yield* serviceKey(Users)).name(); }
       }
       @Module()
       @UseLayer(Users)
@@ -371,7 +396,7 @@ describe("Effex compiler", () => {
     );
   });
 
-  it("infers constructor injection for HTTP On and all method decorators, including aliases", async () => {
+  it("binds service access for HTTP On and all method decorators, including aliases", async () => {
     const decorators = [
       'Read("/user/:id")',
       'Read("/get")',
@@ -387,8 +412,9 @@ describe("Effex compiler", () => {
     const handlers = decorators.map((_, index) => `Handler${index}`);
     await build(
       `
-      import { Module, UseLayer, UseModule } from "@effex/core";
+      import { Module, UseLayer, UseModule, invoke, serviceKey } from "@effex/core";
       import { bootstrap } from "@effex/app/host";
+      import { Effect } from "effect";
       import { EventModule } from "@effex/events";
       import { Get as Read } from "@effex/http";
       import * as Http from "@effex/http";
@@ -398,8 +424,7 @@ describe("Effex compiler", () => {
           (decorator, index) => `
           @${decorator}
           class Handler${index} {
-            constructor(readonly users: Users) {}
-            handle() { return this.users.name(); }
+            *handle() { return (yield* serviceKey(Users)).name(); }
           }`,
         )
         .join("\n")}
@@ -410,7 +435,7 @@ describe("Effex compiler", () => {
       export async function run() {
         const app = await bootstrap(Root);
         try {
-          return [${handlers.map((handler) => `app.get(${handler}).handle()`).join(", ")}];
+          return await Promise.all([${handlers.map((handler) => `Effect.runPromise(invoke(() => app.get(${handler}).handle()))`).join(", ")}]);
         } finally {
           await app.shutdown();
         }
@@ -430,23 +455,23 @@ describe("Effex compiler", () => {
     async (asynchronous) => {
       await build(
         `
-      import { Module, SettingsService, UseLayer } from "@effex/core";
+      import { Module, SettingsService, UseLayer, serviceKey } from "@effex/core";
       import type { ApplicationHookContext } from "@effex/core";
       import { createApplication } from "@effex/app";
       import { Effect } from "effect";
       import { Repository } from "./tokens.js";
       const calls: string[] = [];
       class Store extends Repository {
-        constructor() { super(); }
         read() { return "generator"; }
       }
       class Command {
-        constructor(readonly config: SettingsService, readonly repository: Repository) {}
         ${asynchronous ? "async " : ""}*execute() {
           ${asynchronous ? "await Promise.resolve();" : ""}
           const settings = yield* SettingsService.key;
-          const value = this.repository.read();
-          yield* Effect.sync(() => calls.push(value + ":" + settings.app.name + ":" + this.config.app.name));
+          const repository = yield* serviceKey(Repository);
+          const config = yield* serviceKey(SettingsService);
+          const value = repository.read();
+          yield* Effect.sync(() => calls.push(value + ":" + settings.app.name + ":" + config.app.name));
           return value;
         }
       }
@@ -475,12 +500,12 @@ describe("Effex compiler", () => {
     },
   );
 
-  it("infers UseLayer classes and bridges native Layer services without changing legacy wiring", async () => {
+  it("binds UseLayer classes and bridges native Layer services", async () => {
     await build(
       `
-      import { Module, UseLayer } from "@effex/core";
+      import { Module, UseLayer, invoke, serviceKey } from "@effex/core";
       import { bootstrap } from "@effex/app/host";
-      import { Context, Layer } from "effect";
+      import { Context, Effect, Layer } from "effect";
       import { Repository } from "./tokens.js";
       class Native extends Context.Service<Native, string>()("test/compiled-native-layer") {}
       class Store extends Repository {
@@ -488,7 +513,7 @@ describe("Effex compiler", () => {
         read() { return this.value; }
       }
       class Consumer {
-        constructor(readonly repository: Repository) {}
+        *read() { return (yield* serviceKey(Repository)).read(); }
       }
       const live = Layer.succeed(Native)("native layer");
       @Module()
@@ -502,7 +527,7 @@ describe("Effex compiler", () => {
       class Root {}
       export async function run() {
         const app = await bootstrap(Root);
-        try { return app.get(Consumer).repository.read(); }
+        try { return await Effect.runPromise(invoke(() => app.get(Consumer).read())); }
         finally { await app.shutdown(); }
       }
       `,
@@ -529,7 +554,7 @@ describe("Effex compiler", () => {
         execute() { this.logging.info(this.config.app.message); }
       }
       @Module()
-      @UseLayer(Command)
+      @UseLayer({ token: Command, inject: [ConfigService, LoggingService], useFactory: (config: ConfigService, logging: LoggingService) => new Command(config, logging) })
       @UseLogger(Logger.make(({ message }) => messages.push(message)))
       class AppModule {
         onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
@@ -552,10 +577,10 @@ describe("Effex compiler", () => {
     );
   });
 
-  it("compiles UseLogger composition and ConfigService constructor injection", async () => {
+  it("compiles UseLogger composition and ConfigService access", async () => {
     await build(
       `
-      import { Module, ConfigService } from "@effex/core";
+      import { Module, ConfigService, invoke, serviceKey } from "@effex/core";
       import { UseLogger } from "@effex/logger";
       import { createModuleApplication } from "@effex/app";
       import { Effect, Logger } from "effect";
@@ -563,13 +588,13 @@ describe("Effex compiler", () => {
       @Module()
 @UseLogger({ logger: Logger.make(({ message }) => messages.push(message)) })
       class Root {
-        constructor(readonly config: ConfigService) {}
+        *config() { return (yield* serviceKey(ConfigService)).getAppConfig(); }
         onStartupStart() { return Effect.logInfo("ready"); }
       }
       export async function run() {
         return Effect.runPromise(Effect.scoped(Effect.gen(function* () {
           const app = yield* createModuleApplication(Root, { config: { name: "compiled" } });
-          return [app.get(Root).config.getAppConfig(), messages];
+          return [yield* invoke(() => app.get(Root).config()), messages];
         })));
       }
       `,
@@ -584,14 +609,14 @@ describe("Effex compiler", () => {
       },
     );
   });
-  it("infers module injection with declared shared module requirements", async () => {
+  it("binds module access with declared shared module requirements", async () => {
     await build(
       `
-      import { Module, UseModule, UseLayer } from "@effex/core";
+      import { Module, UseModule, UseLayer, invoke, serviceKey } from "@effex/core";
       import { bootstrap } from "@effex/app/host";
+      import { Effect } from "effect";
       import { Repository } from "./tokens.js";
       class Store extends Repository {
-        constructor() { super(); }
         read() { return "shared"; }
       }
       @Module()
@@ -599,7 +624,7 @@ describe("Effex compiler", () => {
       class Database {}
       @Module({ deps: [Database] })
       class Feature {
-        constructor(readonly repository: Repository) {}
+        *read() { return (yield* serviceKey(Repository)).read(); }
       }
       @Module()
 @UseModule(Feature)
@@ -607,7 +632,7 @@ describe("Effex compiler", () => {
       class Root {}
       export async function run() {
         const app = await bootstrap(Root);
-        try { return app.get(Feature).repository.read(); }
+        try { return await Effect.runPromise(invoke(() => app.get(Feature).read())); }
         finally { await app.shutdown(); }
       }
       `,
@@ -663,22 +688,23 @@ class Root {}
     );
   });
 
-  it("infers a plain module passed to the core composer", async () => {
+  it("binds a plain module passed to the core composer", async () => {
     await build(
       `
-      import { Module, UseLayer, createModuleRuntime } from "@effex/core";
+      import { Module, UseLayer, createModuleRuntime, invoke, serviceKey } from "@effex/core";
       import { metadata } from "@effex/core/extension";
+      import { Effect } from "effect";
       class Service {}
       @Module()
       @UseLayer(Service)
 class Root {
-        constructor(readonly service: Service) {}
+        *service() { return yield* serviceKey(Service); }
       }
       export async function run() {
         const runtime = createModuleRuntime();
         const definition = runtime.composer.compose(Root, metadata.snapshot());
         const services = await runtime.resources.open(definition);
-        try { return services.get(Root).service instanceof Service; }
+        try { return (await Effect.runPromise(invoke(() => services.get(Root).service()))) instanceof Service; }
         finally { await services.close(); }
       }
       `,
@@ -691,18 +717,19 @@ class Root {
     );
   });
 
-  it("infers plain imported modules and middleware with inherited stages", async () => {
+  it("binds plain imported modules and middleware with inherited stages", async () => {
     await build(
       `import { Middleware } from "@effex/events";
 
-      import { Module, UseModule, UseLayer } from "@effex/core";
+      import { Module, UseModule, UseLayer, invoke, serviceKey } from "@effex/core";
       import { bootstrap } from "@effex/app/host";
+      import { Effect } from "effect";
       import { EventBus, EventModule, On, OnStage, UseMiddleware } from "@effex/events";
       import type { EventLifecycle } from "@effex/events";
-      import { Child, Repository } from "./tokens.js";
+      import { Child } from "./tokens.js";
+      export abstract class Repository { abstract read(): string; }
       const Lifecycle = { before: ["guard"], after: [] } as const satisfies EventLifecycle;
       class Store extends Repository {
-        constructor() { super(); }
         read() { return "injected"; }
       }
       @Module()
@@ -726,6 +753,7 @@ class Audit extends Base {
       }
       @UseModule(Child)
       @UseModule(Database, { shared: true })
+      @UseLayer({ token: Audit, inject: [Repository], useFactory: (repository: Repository) => new Audit(repository) })
       @UseModule(EventModule.configure(() => ({
         lifecycle: Lifecycle,
         handlers: [Handler],
@@ -733,13 +761,13 @@ class Audit extends Base {
       })))
       @Module()
 class Root {
-        constructor(readonly child: Child) {}
+        *read() { return yield* (yield* serviceKey(Child)).fetch(); }
       }
       export async function run() {
         const app = await bootstrap(Root);
         try {
           const result = await app.get(EventBus).dispatch("Query");
-          return [app.get(Root).child.repository.read(), result, ...calls];
+          return [await Effect.runPromise(invoke(() => app.get(Root).read())), result, ...calls];
         } finally { await app.shutdown(); }
       }
       `,
@@ -750,36 +778,37 @@ class Root {
         expect(await exports.run()).toEqual(["injected", "handled", "injected", "guard"]);
       },
       `
-      import { Module } from "@effex/core";
-      export abstract class Repository { abstract read(): string; }
+      import { Module, serviceKey } from "@effex/core";
+      import * as Tokens from "./app.js";
       @Module()
       export class Child {
-        constructor(readonly repository: Repository) {}
+        *fetch() { return (yield* serviceKey(Tokens.Repository)).read(); }
       }
       `,
     );
   });
 
-  it("infers constructor injection for the container", async () => {
+  it("binds service access for the container", async () => {
     await build(
       `
-      import { Module, DIContainer, ProviderModule, UseModule, createToken } from "@effex/core";
+      import { Module, DIContainer, ProviderModule, UseModule, createToken, invoke, serviceKey } from "@effex/core";
       import { bootstrap } from "@effex/app/host";
       import { Effect } from "effect";
       const Value = createToken<string>("value");
       @Module()
 @UseModule(ProviderModule)
       class Root {
-        constructor(readonly container: DIContainer) {}
-        onStartupStart() {
-          return this.container.register({ token: Value, useValue: "dynamic" });
+        *onStartupStart() {
+          const container = yield* serviceKey(DIContainer);
+          yield* container.register({ token: Value, useValue: "dynamic" });
         }
+        *resolve() { return yield* (yield* serviceKey(DIContainer)).resolve(Value); }
       }
       export async function run() {
         const app = await bootstrap(Root);
         try {
           const root = app.get(Root);
-          return await Effect.runPromise(root.container.resolve(Value));
+          return await Effect.runPromise(invoke(() => root.resolve()));
         } finally { await app.shutdown(); }
       }
       `,
@@ -792,15 +821,16 @@ class Root {
     );
   });
 
-  it("infers constructor injection for useClass and shorthand class providers", async () => {
+  it("binds service access for useClass and shorthand class providers", async () => {
     await build(
       `
-      import { Module, UseLayer } from "@effex/core";
+      import { Module, UseLayer, invoke, serviceKey } from "@effex/core";
       import { bootstrap } from "@effex/app/host";
+      import { Effect } from "effect";
       import { Repository as Store } from "./tokens.js";
       class SqlRepository { read() { return "repository"; } }
       class Service {
-        constructor(readonly repository: Store) {}
+        *read() { return (yield* serviceKey(Store)).read(); }
       }
       @Module()
 @UseLayer({ token: Store, useClass: SqlRepository })
@@ -808,7 +838,7 @@ class Root {
       class Root {}
       export async function run() {
         const app = await bootstrap(Root);
-        try { return app.get(Service).repository.read(); }
+        try { return await Effect.runPromise(invoke(() => app.get(Service).read())); }
         finally { await app.shutdown(); }
       }
       `,
@@ -821,12 +851,13 @@ class Root {
     );
   });
 
-  it("infers class providers and skips inference for value-bound handlers using UseLayer", async () => {
+  it("binds class providers and preserves value-bound handlers using UseLayer", async () => {
     await build(
       `import { Middleware } from "@effex/events";
 
-      import { Module, UseModule, UseLayer } from "@effex/core";
+      import { Module, UseModule, UseLayer, invoke, serviceKey } from "@effex/core";
       import { bootstrap } from "@effex/app/host";
+      import { Effect } from "effect";
       import { EventModule, EventBus, On, OnStage, UseMiddleware } from "@effex/events";
       import type { EventLifecycle } from "@effex/events";
       import { Repository as Store } from "./tokens.js";
@@ -834,14 +865,13 @@ class Root {
       interface Config { value: string }
       class SqlRepository { read() { return "repository"; } }
       class Service {
-        constructor(readonly repository: Store) {}
+        *read() { return (yield* serviceKey(Store)).read(); }
       }
       const calls: string[] = [];
       @Middleware()
 class Log {
-        constructor(readonly service: Service) {}
         @OnStage(Lifecycle, "guard")
-        log() { calls.push(this.service.repository.read()); }
+        *log() { calls.push(yield* (yield* serviceKey(Service)).read()); }
       }
       class Query {}
       @On("Query")
@@ -863,7 +893,7 @@ class Root {}
         const app = await bootstrap(Root);
         try {
           const result = await app.get(EventBus).dispatch("Query");
-          return [app.get(Service).repository.read(), result, ...calls];
+          return [await Effect.runPromise(invoke(() => app.get(Service).read())), result, ...calls];
         }
         finally { await app.shutdown(); }
       }
@@ -878,12 +908,12 @@ class Root {}
   });
 
   it.each(["createModuleApplication"])(
-    "generates root configuration and constructor wiring through %s",
+    "generates root configuration and service wiring through %s",
     async (create) => {
       await build(
         `
       import { ${create} } from "@effex/app";
-      import { ConfigService, Module, UseLayer } from "@effex/core";
+      import { ConfigService, Module, UseLayer, invoke, serviceKey } from "@effex/core";
       import { Effect } from "effect";
       import { Repository as Store } from "./tokens.js";
       class SqlRepository {
@@ -891,7 +921,7 @@ class Root {}
         read() { return this.prefix; }
       }
       class Service {
-        constructor(readonly repository: Store) {}
+        *read() { return (yield* serviceKey(Store)).read(); }
       }
       @Module()
       @UseLayer(Service)
@@ -904,9 +934,8 @@ class Root {}
         static configure(factory: () => { prefix: string }) {
           return { module: Root, factory };
         }
-        constructor(readonly service: Service) {}
-        onStartupStart() {
-          if (this.service.repository.read() !== "root") throw new Error("Missing module injection");
+        *onStartupStart() {
+          if ((yield* (yield* serviceKey(Service)).read()) !== "root") throw new Error("Missing module injection");
         }
       }
       export async function run() {
@@ -914,7 +943,7 @@ class Root {}
           const app = yield* ${create}(Root, {
             module: { prefix: "root" },
           });
-          return app.get(Service).repository.read();
+          return yield* invoke(() => app.get(Service).read());
         })));
       }
       `,
@@ -947,25 +976,24 @@ class Service extends Context.Service<Service, string>()("test/compiler-native-s
     );
   });
 
-  it("infers constructors for roots supplied through an application layer", async () => {
+  it("binds service access for roots supplied through an application layer", async () => {
     await build(
-      `import { Module, UseLayer } from "@effex/core";
+      `import { Module, UseLayer, invoke, serviceKey } from "@effex/core";
 
       import { Application, applicationLayer } from "@effex/app";
       import { Effect } from "effect";
       import { Repository } from "./tokens.js";
       class Store extends Repository {
-        constructor() { super(); }
         read() { return "platform"; }
       }
       @Module()
       @UseLayer({ token: Repository, useClass: Store })
 class Root {
-        constructor(readonly repository: Repository) {}
+        *read() { return (yield* serviceKey(Repository)).read(); }
       }
       export async function run() {
         return Effect.runPromise(
-          Effect.map(Application, app => app.get(Root).repository.read()).pipe(
+          Effect.flatMap(Application, app => invoke(() => app.get(Root).read())).pipe(
             Effect.provide(applicationLayer(Root)),
           ),
         );
@@ -984,7 +1012,7 @@ class Root {
     await build(
       `import { Middleware } from "@effex/events";
 
-      import { Module, UseModule as Use, ProviderModule } from "@effex/core";
+      import { Module, UseModule as Use, ProviderModule, serviceKey } from "@effex/core";
       import { bootstrap } from "@effex/app/host";
       import { EventModule, EventBus, On, OnStage, UseMiddleware } from "@effex/events";
       import { Repository as Store } from "./tokens.js";
@@ -999,18 +1027,16 @@ class Root {
       }
       @Middleware()
 class Log {
-        constructor(readonly repository: Store) {}
         @OnStage(Lifecycle, "request")
-        handle(context: EventContext) {
-          context.result = this.repository.read();
+        *handle(context: EventContext) {
+          context.result = (yield* serviceKey(Store)).read();
         }
       }
       @On("GetUser.{id}")
       @UseMiddleware(Log)
       class Handler {
-        constructor(readonly repository: Store) {}
-        handle(context: EventContext<GetUser>) {
-          return context.result + ":" + this.repository.read() + ":" + context.params?.id ?? "";
+        *handle(context: EventContext<GetUser>) {
+          return context.result + ":" + (yield* serviceKey(Store)).read() + ":" + context.params?.id ?? "";
         }
       }
       @Use(ProviderModule.configure(() => ({ provide: [{ token: Store, useClass: SqlRepository }] })))
@@ -1037,34 +1063,6 @@ class Root {}
       },
     );
   });
-
-  it.each([
-    ["interface Contract {}", "Contract", "class or abstract class token"],
-    ['import type { Repository } from "./tokens.js";', "Repository", "value import"],
-    ["", "string", "Cannot infer a runtime token"],
-  ])(
-    "rejects erased injection tokens with actionable diagnostics",
-    async (declaration, type, message) => {
-      await build(
-        `
-        import { Module, UseLayer } from "@effex/core";
-        import { bootstrap } from "@effex/app/host";
-        ${declaration}
-        class Service { constructor(readonly dependency: ${type}) {} }
-        @Module()
-        @UseLayer(Service)
-        export class Root {}
-        export async function run() { return bootstrap(Root); }
-        `,
-        async (exports) => {
-          if (typeof exports.run !== "function") {
-            throw new Error("Missing compiled entry");
-          }
-          await expect(exports.run()).rejects.toThrow(message);
-        },
-      );
-    },
-  );
 
   it.each(["useFactory", "useEffect"])(
     "allows %s to construct handlers with erased dependencies",
@@ -1322,7 +1320,6 @@ describe("class service access", () => {
         }
       }
       class Child extends Base {
-        constructor() { super(); }
         @wrapped()
         *decorated() {
           const counter = yield* resolve(Counter);
@@ -1439,7 +1436,18 @@ describe("class service access", () => {
             Effect.provideService(HttpServerRequest.HttpServerRequest, request),
           );
           const body = yield* Effect.promise(() => HttpServerResponse.toWeb(response).json());
-          return [response.status, body];
+          const postRequest = HttpServerRequest.fromWeb(
+            new Request("http://localhost/greeting/", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ name: "Ada" }),
+            }),
+          );
+          const postResponse = yield* app.pipe(
+            Effect.provideService(HttpServerRequest.HttpServerRequest, postRequest),
+          );
+          const postBody = yield* Effect.promise(() => HttpServerResponse.toWeb(postResponse).json());
+          return [response.status, body, postResponse.status, postBody];
         });
         return Effect.runPromise(
           Effect.scoped(test).pipe(Effect.provideService(References.MinimumLogLevel, "None")),
@@ -1450,7 +1458,12 @@ describe("class service access", () => {
         if (typeof exports.run !== "function") {
           throw new Error("Missing compiled entry");
         }
-        expect(await exports.run()).toEqual([200, { message: "Hello, Ada!" }]);
+        expect(await exports.run()).toEqual([
+          200,
+          { message: "Hello, Ada!" },
+          200,
+          { message: "Hello, Ada!" },
+        ]);
       },
     );
   });
@@ -1493,6 +1506,8 @@ describe("class service access", () => {
           }
           expect(await exports.run()).toEqual([true, true, 7]);
           expect(transformed).toContain('globalThis.Symbol.for("effex:service-dependencies")');
+          expect(transformed).not.toContain("effex:constructor");
+          expect(transformed).not.toMatch(/construct:\s*\([^)]*\)\s*=>\s*new\s+/);
           // The arrow reads `this`; the nested generator and the `Effect.gen` callback read the hoist.
           expect(transformed.match(/serviceKey\(Counter, this\)/g)).toHaveLength(1);
           expect(transformed.match(/serviceKey\(Counter, __effexReceiver\)/g)).toHaveLength(2);
