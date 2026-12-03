@@ -1,5 +1,5 @@
 import type { HttpServerRequest } from "effect/http";
-import { Effect, Option, Scope } from "effect";
+import { Cause, Effect, Option, Scope } from "effect";
 import { HttpServerRequest as Request, HttpServerResponse } from "effect/http";
 import { RequestScope } from "./request-scope.js";
 
@@ -38,7 +38,8 @@ export class FetchHandler {
           : web;
       const response = yield* Effect.tryPromise({
         try: () => fetch(incoming),
-        catch: (error) => error,
+        catch: (cause) =>
+          new Cause.UnknownError(cause, cause instanceof Error ? cause.message : String(cause)),
       });
       return HttpServerResponse.fromWeb(response);
     });

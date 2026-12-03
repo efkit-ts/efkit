@@ -1,6 +1,6 @@
 import type { PlatformError } from "effect";
 import { generateApiPaths } from "@effex/client-fetch";
-import { Effect, FileSystem, Result, Stream } from "effect";
+import { Effect, FileSystem, Result, Schema, Stream } from "effect";
 import { Yaml } from "effect/encoding";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { basename, join, relative, resolve } from "node:path";
@@ -14,6 +14,10 @@ import { asyncApiTypes } from "./asyncapi-types.service.js";
 import { graphqlTypes } from "./graphql-types.service.js";
 
 const captureLimit = 1024 * 1024;
+
+class TypeGenerationError extends Schema.TaggedError<TypeGenerationError>()("TypeGenerationError", {
+  message: Schema.String,
+}) {}
 
 const capture = (
   source: Stream.Stream<Uint8Array, PlatformError.PlatformError>,
@@ -95,7 +99,9 @@ const publish = (
     }));
     for (const { destination } of files) {
       if (!input.force && (yield* fromPromise(() => writer.exists(destination)))) {
-        return yield* Effect.fail(new Error(`File already exists: ${destination}`));
+        return yield* Effect.fail(
+          new TypeGenerationError({ message: `File already exists: ${destination}` }),
+        );
       }
     }
     for (const { destination, path } of files) {
@@ -104,7 +110,9 @@ const publish = (
     }
     if (!files.length) {
       return yield* Effect.fail(
-        new Error(`No protobuf types generated from ${basename(input.schema)}`),
+        new TypeGenerationError({
+          message: `No protobuf types generated from ${basename(input.schema)}`,
+        }),
       );
     }
   });
@@ -168,7 +176,9 @@ export class DefaultTypeGenerator extends TypeGenerator {
       Effect.gen({ self: this }, function* () {
         const binary = resolve("node_modules/.bin/proto-loader-gen-types");
         if (!(yield* fromPromise(() => this.writer.exists(binary)))) {
-          return yield* Effect.fail(new Error("install @grpc/proto-loader in the project"));
+          return yield* Effect.fail(
+            new TypeGenerationError({ message: "install @grpc/proto-loader in the project" }),
+          );
         }
         const fs = yield* FileSystem.FileSystem;
         const temp = yield* fs.makeTempDirectoryScoped({ prefix: "effex-proto-" });

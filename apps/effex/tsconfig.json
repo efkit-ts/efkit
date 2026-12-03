@@ -6,7 +6,14 @@
         "name": "@effect/language-service",
         "includeSuggestionsInTsc": false,
         "ignoreEffectWarningsInTscExitCode": true,
-        "noExternal": true
+        "noExternal": true,
+        "allowedUnstableApis": [
+          "@effect/platform-node/NodeRuntime#runMain",
+          "@effect/platform-node/NodeServices#layer",
+          "effect/Terminal#QuitError",
+          "effect/cli/Prompt#Environment",
+          "effect/cli/Prompt#Select"
+        ]
       }
     ]
   },

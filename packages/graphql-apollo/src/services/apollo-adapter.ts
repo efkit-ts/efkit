@@ -6,7 +6,7 @@ import { ApolloServerPluginLandingPageDisabled } from "@apollo/server/plugin/dis
 import { bindGraphqlSchema, compileGraphqlSchema } from "@effex/graphql";
 import { FetchHandler } from "@effex/http";
 import { HostCalls } from "@effex/rpc";
-import { Effect } from "effect";
+import { Cause, Effect } from "effect";
 import { buildASTSchema, GraphQLError } from "graphql";
 import { executeHttp } from "./execute-http.js";
 
@@ -42,7 +42,11 @@ export class ApolloAdapter implements RpcAdapter {
         plugins: [ApolloServerPluginLandingPageDisabled()],
       });
       yield* Effect.acquireRelease(
-        Effect.tryPromise({ try: () => apollo.start(), catch: (error) => error }),
+        Effect.tryPromise({
+          try: () => apollo.start(),
+          catch: (cause) =>
+            new Cause.UnknownError(cause, cause instanceof Error ? cause.message : String(cause)),
+        }),
         () => Effect.promise(() => apollo.stop()),
       );
       yield* http.prepare((request) => executeHttp(apollo, request));

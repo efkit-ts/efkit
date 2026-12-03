@@ -1,6 +1,10 @@
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { Prompt } from "effect/cli";
 import { Prompter } from "../../../contracts/abstracts/prompter.abstract.js";
+
+class PromptInputError extends Schema.TaggedError<PromptInputError>()("PromptInputError", {
+  message: Schema.String,
+}) {}
 
 export class TerminalPrompter extends Prompter {
   constructor() {
@@ -11,13 +15,15 @@ export class TerminalPrompter extends Prompter {
     if (value !== undefined) {
       if (!choices.includes(value)) {
         return Effect.fail(
-          new Error(`Invalid --${flag} "${value}"; choose: ${choices.join(", ")}`),
+          new PromptInputError({
+            message: `Invalid --${flag} "${value}"; choose: ${choices.join(", ")}`,
+          }),
         );
       }
       return Effect.succeed(value);
     }
     if (!process.stdin.isTTY) {
-      return Effect.fail(new Error(`missing --${flag} (non-interactive)`));
+      return Effect.fail(new PromptInputError({ message: `missing --${flag} (non-interactive)` }));
     }
     return Prompt.Select({
       message: `Choose ${flag}`,

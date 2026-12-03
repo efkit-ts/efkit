@@ -1,8 +1,13 @@
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import type { CapabilitySpec } from "../../../contracts/dtos/capability.dto.js";
 import { CapabilitySelector } from "../../../contracts/abstracts/capability-selector.abstract.js";
 import { Prompter } from "../../../contracts/abstracts/prompter.abstract.js";
 import { capabilities } from "../../../contracts/consts/capabilities.js";
+
+class CapabilitySelectionError extends Schema.TaggedError<CapabilitySelectionError>()(
+  "CapabilitySelectionError",
+  { message: Schema.String },
+) {}
 
 export class TerminalCapabilitySelector extends CapabilitySelector {
   constructor(private readonly prompter: Prompter) {
@@ -17,9 +22,9 @@ export class TerminalCapabilitySelector extends CapabilitySelector {
         !candidates.some((spec) => spec.capability === capability)
       ) {
         return yield* Effect.fail(
-          new Error(
-            `feature "${capability}" is not addable; choose one of: ${candidates.map((spec) => spec.capability).join(", ")}`,
-          ),
+          new CapabilitySelectionError({
+            message: `feature "${capability}" is not addable; choose one of: ${candidates.map((spec) => spec.capability).join(", ")}`,
+          }),
         );
       }
       const selected = yield* this.prompter.choose(
@@ -34,7 +39,9 @@ export class TerminalCapabilitySelector extends CapabilitySelector {
         ? yield* this.prompter.choose(adapter, "adapter", spec.adapters)
         : "default";
       if (!spec.adapters.length && adapter !== undefined) {
-        return yield* Effect.fail(new Error(`${selected} does not accept an adapter`));
+        return yield* Effect.fail(
+          new CapabilitySelectionError({ message: `${selected} does not accept an adapter` }),
+        );
       }
       return { spec, adapter: chosen };
     });
