@@ -129,10 +129,9 @@ describe("HTTP request errors", () => {
     @UseHttp({ handlers: [], errorHandlers: [RootMissing] })
     class Root {}
     await withServer(Root, async (url) => {
-      // Unregistered paths never dispatch: the catch-all answers a bare 404.
       const missing = await fetch(`${url}/missing`);
       expect(missing.status).toBe(404);
-      expect(await missing.text()).toBe("");
+      expect(await missing.text()).toBe("root 404");
       const blocked = await fetch(`${url}/test/blocked`);
       expect(blocked.status).toBe(404);
       expect(await blocked.text()).toBe("root 404");
@@ -149,6 +148,7 @@ describe("HTTP request errors", () => {
         expect(await response.text()).toBe(body);
       }
       expect(calls).toEqual([
+        "root:route",
         "policy",
         "root:route",
         "specific",
@@ -203,9 +203,8 @@ describe("HTTP request errors", () => {
         expect(response.status).toBe(500);
         expect(await response.text()).toBe("");
       }
-      // Unregistered paths are the bare 404; no error event, no reporter.
       const missing = await fetch(`${url}/missing`);
-      expect(missing.status).toBe(404);
+      expect(missing.status).toBe(500);
       expect(await missing.text()).toBe("");
       const invalid = await fetch(`${url}/validate`, {
         method: "POST",
@@ -213,11 +212,11 @@ describe("HTTP request errors", () => {
         body: "{}",
       });
       expect(invalid.status).toBe(400);
-      expect(reports).toBe(1);
+      expect(reports).toBe(2);
     });
   });
 
-  it("reports native write and request cleanup failures once, replacing only an unsent response", async () => {
+  it("reports uWS write and request cleanup failures once, replacing only an unsent response", async () => {
     const steps: string[] = [];
     class Recover {
       handle(context: EventErrorContext) {

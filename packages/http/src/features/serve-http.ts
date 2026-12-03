@@ -12,13 +12,11 @@ import {
 } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
 import { RateLimiter } from "effect/persistence";
-import type { HttpNativeRoute } from "../routing/native-routes.js";
 import type { HttpApp, HttpPlan } from "../types/http-plan.js";
 import type { HttpModuleOptions } from "../types/http.js";
 import type { HttpMount } from "./create-mount.js";
 import { rateLimit } from "../middleware/rate-limit.js";
 import { preparePayload } from "../payload/payload-plan.js";
-import { NativeHttpRoutes } from "../routing/native-http-routes.js";
 import { registerHandlers } from "../routing/register-handlers.js";
 import { createMount } from "./create-mount.js";
 
@@ -66,7 +64,7 @@ function mountStatic(
 
 /**
  * One wrapper for every way a request enters: rate limiting or CORS, then the readiness gate,
- * then error reporting. The composed router and the native routes share it.
+ * then error reporting.
  */
 function requestWrapper(
   { errors }: HttpMount,
@@ -86,32 +84,6 @@ function requestWrapper(
       return errors ? errors.handle(gated) : gated;
     };
   });
-}
-
-/** The table a native server adapter may bind directly, wrapped like the composed router. */
-function nativeTable(
-  mount: HttpMount,
-  routes: readonly HttpNativeRoute[],
-  plan: HttpPlan,
-  wrap: (app: HttpApp) => HttpApp,
-): readonly HttpNativeRoute[] {
-  return [
-    ...routes.map((route) => ({
-      ...route,
-      run: (
-        request: HttpServerRequest.HttpServerRequest,
-        params: Parameters<HttpNativeRoute["run"]>[1],
-        searchParams: Parameters<HttpNativeRoute["run"]>[2],
-      ) => wrap(Effect.suspend(() => route.run(request, params, searchParams))),
-    })),
-    ...plan.endpoints.map((endpoint) => ({
-      method: endpoint.method,
-      path: endpoint.path,
-      paramNames: [],
-      run: (request: HttpServerRequest.HttpServerRequest) =>
-        wrap(mount.endpoint(endpoint)(request)),
-    })),
-  ];
 }
 
 /** Resolves each routed payload's body parsers and prepares it for dispatch. */
@@ -140,7 +112,7 @@ export function serveHttp(plan: HttpPlan, module: ModuleContext<HttpModuleOption
         if (manual && plan.manual) {
           yield* mountManual(mount, router, manual, plan.manual.owner);
         }
-        const native = yield* registerHandlers(router, mount, plan.routes, payloads);
+        yield* registerHandlers(router, mount, plan.routes, payloads);
         yield* router.addAll(
           plan.endpoints.map((endpoint) =>
             HttpRouter.route(endpoint.method, endpoint.path, mount.endpoint(endpoint)),
@@ -149,14 +121,9 @@ export function serveHttp(plan: HttpPlan, module: ModuleContext<HttpModuleOption
         yield* mountStatic(mount, router, plan);
         const wrap = yield* requestWrapper(mount, plan.features, readiness.ready);
         const app = wrap(mount.request.withMisses(router.asHttpEffect()));
-        const served = mount.errors
+        yield* mount.errors
           ? HttpServer.serveEffect(app, mount.errors.middleware)
           : HttpServer.serveEffect(app);
-        yield* Effect.provideService(
-          served,
-          NativeHttpRoutes,
-          nativeTable(mount, native, plan, wrap),
-        );
         const server = yield* HttpServer.HttpServer;
         yield* Effect.logInfo(`Listening on ${NetAddress.formatSocketAddress(server.address)}`);
         yield* Effect.logDebug("HTTP routes registered").pipe(

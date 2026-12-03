@@ -39,40 +39,6 @@ async function withServer(app: App, test: (url: string) => Promise<void>): Promi
 }
 
 describe("uWebSockets.js HTTP platform", () => {
-  it("recognizes native routes from an independent Effect service", async () => {
-    const routes = [
-      {
-        method: "GET",
-        path: "/declared",
-        paramNames: [],
-        run: () => Effect.succeed(HttpServerResponse.text("native")),
-      },
-    ];
-    const routeTable = Context.Service<typeof routes>("effex/http/NativeHttpRoutes");
-    let fallbackCalls = 0;
-    await Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          const services = yield* Layer.build(layer({ port: 0 }));
-          const server = Context.get(services, HttpServer.HttpServer);
-          yield* server
-            .serve(
-              Effect.sync(() => {
-                fallbackCalls++;
-                return HttpServerResponse.text("fallback");
-              }),
-            )
-            .pipe(Effect.provideService(routeTable, routes));
-          const url = HttpServer.formatAddress(server.address);
-          const response = yield* Effect.promise(() => fetch(`${url}/missing`));
-          expect(response.status).toBe(404);
-          expect(yield* Effect.promise(() => response.text())).toBe("");
-          expect(fallbackCalls).toBe(0);
-        }),
-      ),
-    );
-  });
-
   it("upgrades HTTP requests and echoes text and binary WebSocket messages", async () => {
     const app = Effect.gen(function* () {
       const request = yield* HttpServerRequest.HttpServerRequest;

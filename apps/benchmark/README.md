@@ -19,8 +19,8 @@ code. Run timings on an otherwise idle machine.
 Measurement history lives in [REPORT.md](./REPORT.md): the uWS routing
 experiment, the DI-only resolution batches and the per-cell server-CPU
 columns, with decisions recorded in the repository history. Select-once
-dispatch, dynamic event patterns, the common payload contract, native uWS
-routing and the flat WS/messaging topology are all shipped and measured here.
+dispatch, dynamic event patterns, the common payload contract
+and the flat WS/messaging topology are all shipped and measured here.
 
 Fixtures register actual framework endpoints, not local functions pretending to
 be handlers. [workload.ts](./suite/workload.ts) defines the common payload, hook

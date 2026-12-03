@@ -144,10 +144,10 @@ Key files:
 - `packages/http/src/events/request-lifecycle.ts` declares `HttpRequestLifecycle`.
 - `packages/http/src/events/request.module.ts` and `packages/http/src/events/dispatch-request.ts` prepare and run route dispatches.
 - `packages/http/src/decorators/use-http.ts`, `packages/http/src/decorators/get.ts`, and the other method decorators declare routes.
-- `packages/http/src/routing/native-http-routes.ts`, `packages/http/src/routing/native-routes.ts`, and `packages/http/src/routing/register-handlers.ts` prepare native route registration.
+- `packages/http/src/routing/register-handlers.ts` registers declared routes on Effect's `HttpRouter`.
 - `packages/http/src/middleware/payload.ts` and `packages/http/src/middleware/response.ts` implement boundary middleware.
 
-Main exports: `HttpModule`, `HttpRequestLifecycle` (`RequestLifecycle`), `UseHttp`, `OnHttpError`, the HTTP method decorators (`Get`, `Post`, `Put`, `Patch`, `Delete`, `Head`, `Options`, `Trace`), `Query`, `Sse`, `HttpCsrfMiddleware`, `HttpPayloadMiddleware`, `HttpResponseMiddleware`, `HttpMiddlewareId`, `NativeHttpRoutes`, `nativeRoutes`, body parsers, upload contracts, and the HTTP types.
+Main exports: `HttpModule`, `HttpRequestLifecycle` (`RequestLifecycle`), `UseHttp`, `OnHttpError`, the HTTP method decorators (`Get`, `Post`, `Put`, `Patch`, `Delete`, `Head`, `Options`, `Trace`), `Query`, `Sse`, `HttpCsrfMiddleware`, `HttpPayloadMiddleware`, `HttpResponseMiddleware`, `HttpMiddlewareId`, body parsers, upload contracts, and the HTTP types.
 
 Tests: `packages/http/test`.
 
@@ -165,14 +165,14 @@ Tests: `packages/health/test`.
 
 ## @effex/http-uws
 
-Purpose: experimental scoped uWebSockets.js transport for Effect HTTP.
+Purpose: experimental uWebSockets.js replacement for `NodeHttpServer`; it provides Effect's `HttpServer` without Effex packages.
 
 Entrypoint: `.`.
 
 Key files:
 
 - `packages/http-uws/src/server/layer.ts` builds the transport Layer.
-- `packages/http-uws/src/server/make-handler.ts` and `packages/http-uws/src/server/native-runner.ts` bind native routes.
+- `packages/http-uws/src/server/make-handler.ts` runs the served Effect HTTP application for each uWS request.
 - `packages/http-uws/src/server/server-request.ts`, `packages/http-uws/src/server/request-body.ts`, `packages/http-uws/src/server/response-head.ts`, and `packages/http-uws/src/server/write-response.ts` own the request and response boundary.
 - `packages/http-uws/src/server/websocket.ts` owns WebSocket upgrades.
 

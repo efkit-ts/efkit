@@ -1,20 +1,12 @@
-import type { Cause, Scope } from "effect";
+import type { Scope } from "effect";
 import type { HttpMiddleware } from "effect/http";
 import type { HttpRequest, HttpResponse, us_socket_context_t } from "uWebSockets.js";
-import { Context, Effect, ErrorReporter, Exit, Fiber } from "effect";
+import { Context, Effect, Exit, Fiber } from "effect";
 import { HttpEffect, HttpServerError, HttpServerRequest, HttpServerResponse } from "effect/http";
-import { causeResponse } from "effect/http/HttpServerError";
-import type { NativeRunner } from "./native-runner.js";
 import type { ResponseErrorHandler } from "./recover-response.js";
 import { Exchange } from "./exchange.js";
 import { recoverResponse } from "./recover-response.js";
 import { writeResponse } from "./write-response.js";
-
-function reportRemaining(remaining: Cause.Cause<unknown>): Effect.Effect<void> {
-  return remaining.reasons.length === 0
-    ? Effect.void
-    : Effect.catchCause(ErrorReporter.report(remaining), () => Effect.void);
-}
 
 export function makeHandler(
   httpEffect: Effect.Effect<
@@ -27,14 +19,7 @@ export function makeHandler(
     | undefined,
   protocol: "http" | "https",
 ): Effect.Effect<
-  {
-    readonly handle: (
-      response: HttpResponse,
-      request: HttpRequest,
-      context?: us_socket_context_t,
-    ) => void;
-    readonly native: NativeRunner;
-  },
+  (response: HttpResponse, request: HttpRequest, context?: us_socket_context_t) => void,
   never,
   Scope.Scope
 > {
@@ -93,36 +78,9 @@ export function makeHandler(
         fiber.interruptUnsafe(undefined, HttpServerError.ClientAbort.annotation),
       );
     };
-    return {
-      handle: (response, request, socketContext) => {
-        const exchange = new Exchange(response, request, protocol, socketContext);
-        runExchange(exchange, handled);
-      },
-      // Native routes write through the same exchange writer as the composed
-      // router (including its write-failure recovery) and render failures
-      // with the platform's cause-to-response mapping, mirroring toHandled.
-      // The app-level error reporting already ran inside the wrapped work.
-      native: (work, exchange) =>
-        runExchange(
-          exchange,
-          Effect.flatMap(
-            Effect.catchCause(work, (cause) =>
-              Effect.flatMap(causeResponse(cause), ([response, remaining]) =>
-                Effect.as(
-                  Effect.all(
-                    [
-                      Effect.asVoid(write(exchange.request, response)),
-                      Effect.asVoid(reportRemaining(remaining)),
-                    ],
-                    { discard: true },
-                  ),
-                  response,
-                ),
-              ),
-            ),
-            (response) => Effect.asVoid(write(exchange.request, response)),
-          ),
-        ),
+    return (response, request, socketContext) => {
+      const exchange = new Exchange(response, request, protocol, socketContext);
+      runExchange(exchange, handled);
     };
   });
 }

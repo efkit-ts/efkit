@@ -25,7 +25,7 @@ async function withServer(
   );
 }
 
-describe("native uWS route registration", () => {
+describe("Effex HTTP routes on uWS", () => {
   it("sends a CSRF cookie on GET and requires the matching header on POST", async () => {
     @Get("/form")
     class Form {
@@ -128,7 +128,7 @@ describe("native uWS route registration", () => {
     });
   });
 
-  it("executes declared routes with path parameters, query and payload without the composed router", async () => {
+  it("executes declared routes with path parameters, query and payload", async () => {
     let executions = 0;
     @Get("/users/:user_id")
     class Show {
@@ -169,7 +169,6 @@ describe("native uWS route registration", () => {
       });
       expect(created.status).toBe(201);
       expect(await created.json()).toEqual({ created: "Ada" });
-      // Unsupported shapes (the miss below) keep flowing through the catch-all.
       const missing = await fetch(`${url}/missing`);
       expect(missing.status).toBe(404);
     });

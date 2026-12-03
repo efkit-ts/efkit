@@ -51,7 +51,7 @@ that admits them is not an application event. Closing a child scope releases
 child resources before the parent continues. Concurrent operations never share
 contexts or mutable stores.
 
-## HTTP: one lifecycle, native registration
+## HTTP: one lifecycle
 
 [HttpModule](../packages/http/src/http.module.ts) prepares one dispatch plan per
 route at startup. [UseHttp](../packages/http/src/decorators/use-http.ts)
@@ -62,20 +62,13 @@ policies (authorization, body parsing, response validation) attach as **global
 scope** middleware; feature-local hooks attach to the feature's own module and
 run only on its routes.
 
-The [uWS adapter](../packages/http-uws/src/server/layer.ts) reads the
-`NativeHttpRoutes` context service at serve time: every declared route shape
-(concrete path, `:param` segments) binds directly with `app.get(path)` /
-`app.post(path)` and executes the prepared lifecycle without the Effect
-router. Path parameters and the query string are snapshotted synchronously in
-the native callback and provided as `RouteContext`/`ParsedSearchParams`
-services. Unregistered paths hit a bare catch-all 404 — no dispatch, no error
-event. Plain Effect HTTP applications (no route table) keep the served-effect
-catch-all instead. WebSocket upgrades delegate to the `app.ws` flow, which owns
-the socket context the handshake needs.
+`HttpModule` serves one Effect HTTP application through Effect's `HttpRouter`.
+Any `HttpServer` implementation can host it, including `NodeHttpServer` and
+the [uWS adapter](../packages/http-uws/src/server/layer.ts).
 
 ```mermaid
 flowchart TD
-    recv["uWS callback → request snapshot<br/>native app.method(path) match"]
+    recv["HttpServer request → HttpRouter match"]
     subgraph routeEvent["One HTTP event · context + scope"]
         request["request · global policy and optional parsing"]
         guard["guard · owning route/module authorization"]
@@ -87,7 +80,7 @@ flowchart TD
     end
     cleanup["Close request processing scope"]
     write["Protected HTTP response write<br/>No second response after headers are sent"]
-    finish["Native request cleanup"]
+    finish["Server request cleanup"]
     error["Owning module's error handler<br/>Unexpected uncaught error → empty 500"]
     recv --> request
     response --> cleanup --> write --> finish
