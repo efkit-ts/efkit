@@ -1,10 +1,13 @@
 import type { ModuleClass } from "@effex/core/contracts";
 import type { LifecycleStore } from "@effex/core/contracts";
-import { Module, createModuleRuntime } from "@effex/core";
+import { bootstrap } from "@effex/app/host";
+import { Module, UseLayer, UseModule, createModuleRuntime, serviceKey } from "@effex/core";
+import { defineInjection } from "@effex/core/extension";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import type { EventContext, HandlerClass } from "../src/index.js";
 import { prepareEventBus } from "../src/events/prepare-event-bus.js";
+import { EventBus, EventModule, On } from "../src/index.js";
 import { parseEventPattern } from "../src/index.js";
 import { reportMedianAsyncNs } from "./support/median-async.js";
 
@@ -94,5 +97,118 @@ describe.skipIf(!enabled)("event bus bench", () => {
     });
     expect(bus.handlerCount).toBe(2);
     await bus.close();
+  });
+});
+
+class Counter {
+  value = 7;
+}
+
+@On("bench.plain")
+class PlainHandler {
+  handle() {
+    return "plain";
+  }
+}
+
+@On("bench.constructor")
+@defineInjection(() => [Counter])
+class ConstructorHandler {
+  constructor(readonly counter: Counter) {}
+  // oxlint-disable-next-line eslint/require-yield -- The control sample: a generator with no yielded step.
+  *handle() {
+    return this.counter.value;
+  }
+}
+
+@On("bench.service-key")
+class ServiceKeyHandler {
+  *handle() {
+    const counter = yield* serviceKey(Counter, this);
+    return counter.value;
+  }
+}
+// The class fact exactly as the compiler emits it (Vitest does not run the injection plugin).
+Object.defineProperty(ServiceKeyHandler, Symbol.for("effex:service-dependencies"), {
+  value: Object.freeze({ dependencies: () => [Counter] }),
+});
+
+@Module()
+@UseLayer(Counter)
+@UseModule(EventModule.configure(() => ({ handlers: [PlainHandler] })))
+class PlainRoot {}
+
+@Module()
+@UseLayer(Counter)
+@UseModule(EventModule.configure(() => ({ handlers: [ConstructorHandler] })))
+class ConstructorRoot {}
+
+@Module()
+@UseLayer(Counter)
+@UseModule(EventModule.configure(() => ({ handlers: [ServiceKeyHandler] })))
+class ServiceKeyRoot {}
+
+/** Bootstraps `root` and checks one dispatch, so a measured dispatch is verified and bound. */
+async function registered(root: ModuleClass, event: string, expected: unknown) {
+  const app = await bootstrap(root);
+  const dispatch = app.get(EventBus).dispatchEffect(event);
+  if ((await Effect.runPromise(dispatch)) !== expected) {
+    await app.shutdown();
+    throw new Error(`${event} returned an unexpected result`);
+  }
+  return {
+    measure: (name: string, blocks = 30, inner = 200) =>
+      reportMedianAsyncNs(name, () => Effect.runPromise(dispatch), inner, blocks),
+    close: () => app.shutdown(),
+  };
+}
+
+async function measureRegistered(
+  name: string,
+  root: ModuleClass,
+  event: string,
+  expected: unknown,
+): Promise<void> {
+  const measured = await registered(root, event, expected);
+  try {
+    await measured.measure(name);
+  } finally {
+    await measured.close();
+  }
+}
+
+function median(values: number[]): number {
+  return values.sort((left, right) => left - right)[Math.floor(values.length / 2)]!;
+}
+
+describe.skipIf(!enabled)("registered dispatch bench", () => {
+  it("measures handlers registered through EventModule in a bootstrapped application", async () => {
+    await measureRegistered("registered plain dispatch", PlainRoot, "bench.plain", "plain");
+    await measureRegistered("registered constructor read", ConstructorRoot, "bench.constructor", 7);
+  });
+});
+
+describe.skipIf(!enabled)("registered serviceKey read bench", () => {
+  it("measures a bound serviceKey read against the constructor read of the same run", async () => {
+    const constructor = await registered(ConstructorRoot, "bench.constructor", 7);
+    const serviceKeyRead = await registered(ServiceKeyRoot, "bench.service-key", 7);
+    const constructorBlocks: number[] = [];
+    const serviceKeyBlocks: number[] = [];
+    try {
+      // Alternate the blocks so process-level warm-up cannot favor whichever handler runs last.
+      for (let round = 0; round < 5; round++) {
+        constructorBlocks.push(await constructor.measure("registered constructor read", 10, 1000));
+        serviceKeyBlocks.push(await serviceKeyRead.measure("registered serviceKey read", 10, 1000));
+      }
+    } finally {
+      await serviceKeyRead.close();
+      await constructor.close();
+    }
+    for (const [name, blocks] of [
+      ["registered constructor read", constructorBlocks],
+      ["registered serviceKey read", serviceKeyBlocks],
+    ] as const) {
+      process.stderr.write(`${name} (median of blocks): ${median([...blocks]).toFixed(0)} ns/op\n`);
+    }
   });
 });

@@ -83,14 +83,17 @@ failures. The example does not override the runner's exit policy.
 - [GreetingService](./src/modules/greeting/application/services/greeting.service.ts)
   is an ordinary TypeScript service with no framework dependency.
 - [GetGreetingHandler](./src/modules/greeting/presentation/handlers/get-greeting.handlers.ts)
-  receives the service through constructor DI. Its `@Get("/")` route is explicitly
-  registered with `EventModule`, reusing event dispatch and middleware.
+  reads the service with `yield* serviceKey(GreetingService)`. The compiler binds it
+  when Effex constructs the handler, so the class declares no constructor. Its
+  `@Get("/")` route is explicitly registered with `EventModule`, reusing event dispatch
+  and middleware.
   `@Payload` decodes its query through
   [GreetingQuery](./src/modules/greeting/presentation/models/greeting-query.models.ts).
   `Schema.ArrayEnsure` accepts single/repeated names while preserving the original
   first-value behavior and the `"Effex"` default when no name is supplied.
 - [PostGreetingHandler](./src/modules/greeting/presentation/handlers/post-greeting.handlers.ts)
-  uses `@Post("/")` and an explicit JSON body binding to
+  receives the same service through constructor DI. It uses `@Post("/")` and an
+  explicit JSON body binding to
   [GreetingBody](./src/modules/greeting/presentation/models/greeting-body.models.ts).
   Only nonempty string names reach the handler. Both handlers read typed decoded
   values through `HttpPayloadContext`, not raw request values.

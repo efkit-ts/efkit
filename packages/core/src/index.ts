@@ -3,6 +3,7 @@ export { UseModule } from "./decorators/use-module.js";
 export { isConfigurable } from "./composition/is-configurable.js";
 export { UseLayer } from "./decorators/use-layer.js";
 export { invoke } from "./runtime/invoke.js";
+export { serviceKey } from "./runtime/service-key.js";
 export type { InvocationResult } from "./types/invocation.js";
 export { DIContainer } from "./contracts/abstracts/di-container.js";
 export { MetadataRegistry } from "./services/metadata-registry.js";

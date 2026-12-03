@@ -35,7 +35,7 @@ The README lists one responsibility per package.
 Six steps turn a decorated module into dispatched work.
 
 1. Decorators attach metadata. `@Module`, `@UseModule`, `@UseLayer`, `@On`, `@Middleware`, and capability decorators call metadata helpers from `@effex/core`. They store declarations on class and method definitions. Importing a class does not register it globally.
-2. The compiler emits constructor facts. `@effex/compiler` runs through tsrs. It analyzes constructors before transforms erase types. It writes immutable class-local facts with lazy token references and construction factories. The facts import no runtime helper.
+2. The compiler emits class facts. `@effex/compiler` runs through tsrs. It analyzes constructors and `serviceKey` calls before transforms erase types. It writes immutable class-local constructor facts and service-dependency facts with lazy token references and construction factories, and rewrites each covered `serviceKey(Token)` call to pass its receiver. The facts import no runtime helper.
 3. Bootstrap prepares defaults and validates the graph. It acquires only configuration and named-init constructor dependencies, then resolves each import factory in its owner's scope.
 4. Init hooks receive all module registrations and queue declarations. Core validates the combined provider plan, then acquires remaining resources in the same scope and memo map.
 5. Lifecycle hooks run once per module in order. Startup is configure, moduleInit, moduleStart, moduleReady. Shutdown is moduleStop, moduleDrain, moduleDispose, closed.
@@ -61,6 +61,8 @@ The key files are:
 
 Constructor tokens must be classes or abstract classes imported as values. Interfaces, type-only imports, unions, generics, rest parameters, and inherited constructors need explicit factories or constructors. Unsupported inference is reported during provider planning, only when the class is registered for construction.
 
+The compiler also recognizes the canonical `serviceKey` export of `@effex/core` by symbol, through import aliases, local re-exports and namespace imports. For each class it records the direct tokens read in instance-method bodies and rewrites those calls to pass their receiver: `this` in the method body and arrow functions, or a receiver hoisted to the top of the method body inside nested functions. Static methods, constructors, accessors, field and parameter initializers, class expressions, object-literal methods and module-level functions are not rewritten. A token must be a module-level class of the file or an import binding; anything else becomes a deferred diagnostic in the class fact.
+
 Published packages ship generated wiring. Consumers do not analyze `node_modules`.
 
 ## Application lifetime
@@ -76,6 +78,8 @@ The lifecycle runner is in `packages/core/src/runtime/compile-lifecycle.ts` and 
 `UseLayer` accepts class, value, factory, Effect, and native Layer bindings. `packages/core/src/decorators/use-layer.ts` normalizes them. `packages/core/src/services/effect-di-container.ts` is the Effect-backed binding store.
 
 Providers are eager application singletons. Tokens are classes, abstract classes, typed Symbols, or Effect Context.Service keys. Bootstrap dependencies are checked before their acquisition; the combined plan is checked before ordinary acquisition. `packages/core/src/providers/plan-providers.ts` plans the bindings. `packages/core/src/providers/validate-layer-binding.ts` validates them.
+
+A class built by Effex may read its direct dependencies with `yield* serviceKey(Token)`. `createProviderPlan` appends the class's `serviceKey` tokens to its dependencies, after constructor and method-decorator tokens, so the planner validates, orders and resolves them exactly like constructor parameters. At construction it binds each resolved value to the new instance in a core-private store keyed by instance identity. `serviceKey(Token, receiver)` is the compiler-emitted form: for a bound instance it returns a reusable iterable whose `yield*` completes synchronously; otherwise it returns the unbound key, which reads the Effect context. Instances from factories, values or plain `new` are not bound.
 
 `DIContainer` is a fixed app service. Init uses `context.useLayer` to queue providers; dynamic registration and resolution are available after commit. Dynamic providers follow the same validation, singleton, and disposal rules. `packages/core/src/contracts/abstracts/di-container.ts` declares the contract.
 

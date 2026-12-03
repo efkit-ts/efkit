@@ -34,9 +34,11 @@ Key files:
 - `packages/core/src/services/effect-lifecycle-runner.ts` and `packages/core/src/services/lifecycle-store.ts` own isolated execution.
 - `packages/core/src/runtime/create-module-runtime.ts`, `packages/core/src/runtime/compile-lifecycle.ts`, and `packages/core/src/runtime/run-lifecycle.ts` own composition and execution.
 - `packages/core/src/runtime/invoke.ts` normalizes hook and handler results.
+- `packages/core/src/runtime/service-key.ts` exports `serviceKey`, and `packages/core/src/runtime/service-bindings.ts` holds the class services bound to Effex-constructed instances.
+- `packages/core/src/providers/create-provider-plan.ts` reads constructor and `serviceKey` facts and binds their values when a class is constructed.
 - `packages/core/src/provider.module.ts` collects provider declarations.
 
-Main exports: `Module`, `UseModule`, `UseLayer`, `ProviderModule`, `ModuleContext` (`ModuleInfo`), `ConfigService` (`SettingsService`), `DIContainer`, `MetadataRegistry`, `SetMetadata`, `GetMetadata`, `invoke`, `createModuleRuntime` (`createModuleCoordinator`), `runLifecycle`, `moduleLayer`, `CurrentLifecycle`, `LoggingService`, `ApplicationConfig`, and the core types.
+Main exports: `Module`, `UseModule`, `UseLayer`, `ProviderModule`, `ModuleContext` (`ModuleInfo`), `ConfigService` (`SettingsService`), `DIContainer`, `MetadataRegistry`, `SetMetadata`, `GetMetadata`, `invoke`, `serviceKey`, `createModuleRuntime` (`createModuleCoordinator`), `runLifecycle`, `moduleLayer`, `CurrentLifecycle`, `LoggingService`, `ApplicationConfig`, and the core types.
 
 Tests: `packages/core/test`.
 
@@ -80,14 +82,15 @@ Tests: `packages/events/test`.
 
 ## @effex/compiler
 
-Purpose: tsrs constructor analysis, generated factories, and TypeScript emission through a tsdown or Rolldown plugin.
+Purpose: tsrs constructor and `serviceKey` analysis, generated class facts, and TypeScript emission through a tsdown or Rolldown plugin.
 
 Entrypoint: `.`.
 
 Key files:
 
 - `packages/compiler/src/compiler/effex-compiler.ts` wraps the plugin.
-- `packages/compiler/src/compiler/tsrs-analyzer.ts` analyzes constructors.
+- `packages/compiler/src/compiler/tsrs-analyzer.ts` analyzes constructors and resolves the canonical `serviceKey` export of `@effex/core`.
+- `packages/compiler/src/compiler/service-access.ts` finds the `serviceKey` calls, tokens and receiver edits of each class's instance methods.
 - `packages/compiler/src/compiler/injection-plugin.ts` and `packages/compiler/src/compiler/injection-edits.ts` generate wiring.
 - `packages/compiler/src/compiler/tsrs-transform.ts` supports tests without inference.
 

@@ -1,9 +1,10 @@
+import { realpathSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { rolldown } from "rolldown";
+import { rolldown, type Plugin } from "rolldown";
 import { build as buildWithTsdown } from "tsdown";
 import { describe, expect, it } from "vitest";
 import { effexCompiler } from "../src/index.js";
@@ -11,6 +12,7 @@ import { effexCompiler } from "../src/index.js";
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const require = createRequire(new URL("../../core/package.json", import.meta.url));
 const effect = require.resolve("effect");
+const example = fileURLToPath(new URL("../../../apps/example-uws/src/", import.meta.url));
 const workspaceFiles: Record<string, string> = {
   "@effex/core": "packages/core/src/index.ts",
   "@effex/core/extension": "packages/core/src/extension.ts",
@@ -23,13 +25,48 @@ const workspaceFiles: Record<string, string> = {
   "@effex/events": "packages/events/src/index.ts",
   "@effex/http": "packages/http/src/index.ts",
   "@effex/logger": "packages/logger/src/index.ts",
+  "@effex/schema": "packages/schema/src/index.ts",
+  "@effex/schema/http": "packages/schema/src/events/http/index.ts",
 };
+
+/**
+ * The Effex compiler for a fixture in `directory` and for the example application. Packages ship
+ * without generated facts: the workspace build runs no injection plugin, so only application
+ * sources are compiled, exactly as a consumer build would.
+ */
+function fixtureCompiler(config: string, directory: string): Plugin[] {
+  const compiler = effexCompiler({ tsconfig: config });
+  const injection = compiler[0];
+  const transform = injection?.transform;
+  if (!injection || !transform || typeof transform === "function") {
+    throw new Error("Missing injection transform");
+  }
+  const { handler, ...hook } = transform;
+  const applications = [directory, example].map((path) => `${realpathSync(path)}/`);
+  return [
+    {
+      ...injection,
+      transform: {
+        ...hook,
+        handler(code: string, id: string, meta: Parameters<typeof handler>[2]) {
+          const file = realpathSync(id);
+          return applications.some((path) => file.startsWith(path))
+            ? handler.call(this, code, id, meta)
+            : null;
+        },
+      },
+    },
+    ...compiler.slice(1),
+  ];
+}
 
 async function build(
   source: string,
   assertions: (exports: Record<string, unknown>) => Promise<void>,
   tokens = "export abstract class Repository { abstract read(): string; }\n",
   bundler: "rolldown" | "tsdown" = "rolldown",
+  /** Receives `app.ts` after the Effex compiler and decorator lowering have transformed it. */
+  capture?: (code: string) => void,
 ) {
   const directory = await mkdtemp(join(tmpdir(), "effex-compiler-"));
   try {
@@ -46,22 +83,35 @@ async function build(
               Object.entries(workspaceFiles).map(([name, file]) => [name, [join(root, file)]]),
             ),
             effect: [effect.replace(/\.js$/, ".d.ts")],
+            "effect/*": [join(dirname(effect), "*")],
           },
         },
         include: ["./app.ts", "./tokens.ts"],
       }),
     );
     const plugins = [
-      ...effexCompiler({ tsconfig: config }),
+      ...fixtureCompiler(config, directory),
       {
         name: "test:workspace",
         resolveId(id: string) {
           if (workspaceFiles[id]) {
             return join(root, workspaceFiles[id]);
           }
-          if (id === "effect") {
-            return { id: effect, external: true };
+          // Every Effect subpath stays external like bare `effect`: a bundled copy would be a second Effect.
+          if (id === "effect" || id.startsWith("effect/")) {
+            return { id: require.resolve(id), external: true };
           }
+        },
+      },
+      {
+        name: "test:capture",
+        enforce: "post",
+        transform: {
+          filter: { id: { include: /[/\\]app\.ts$/ } },
+          handler(code: string) {
+            capture?.(code);
+            return null;
+          },
         },
       },
     ];
@@ -1047,6 +1097,414 @@ class Root {}
             throw new Error("Missing compiled entry");
           }
           expect(await exports.run()).toBe("factory");
+        },
+      );
+    },
+  );
+});
+
+describe("class service access", () => {
+  const paymentChain = `
+      import { Module, UseLayer, UseModule, serviceKey } from "@effex/core";
+      import { bootstrap } from "@effex/app/host";
+      import { EventModule, EventBus, On } from "@effex/events";
+
+      class GatewayService {
+        send(id: string) { return \`sent \${id}\`; }
+      }
+      class PaymentService {
+        *charge(id: string) {
+          const gateway = yield* serviceKey(GatewayService);
+          return gateway.send(id);
+        }
+        *gateway() { return yield* serviceKey(GatewayService); }
+      }
+      class OrderService {
+        *payment() { return yield* serviceKey(PaymentService); }
+        *place(id: string) {
+          const payment = yield* serviceKey(PaymentService);
+          return yield* payment.charge(id);
+        }
+      }
+      @On("order.place")
+      class PlaceOrderHandler {
+        *handle() {
+          const orders = yield* serviceKey(OrderService);
+          const payment = yield* orders.payment();
+          const gateway = yield* payment.gateway();
+          return [yield* orders.place("42"), payment, gateway];
+        }
+      }
+      @Module()
+      @UseLayer(GatewayService)
+      class GatewayModule {}
+      @Module()
+      @UseModule(GatewayModule)
+      @UseLayer(PaymentService)
+      class PaymentModule {}
+      `;
+
+  it("binds a compiled three-level chain through a handler to the app.get instances", async () => {
+    await build(
+      `${paymentChain}
+      @Module()
+      @UseModule(PaymentModule)
+      @UseLayer(OrderService)
+      @UseModule(EventModule.configure(() => ({ handlers: [PlaceOrderHandler] })))
+      class OrderModule {}
+      export async function run() {
+        const app = await bootstrap(OrderModule);
+        try {
+          const [result, payment, gateway] = await app.get(EventBus).dispatch("order.place");
+          return [
+            result,
+            payment === app.get(PaymentService),
+            gateway === app.get(GatewayService),
+            payment instanceof PaymentService,
+          ];
+        } finally {
+          await app.shutdown();
+        }
+      }
+      `,
+      async (exports) => {
+        if (typeof exports.run !== "function") {
+          throw new Error("Missing compiled entry");
+        }
+        expect(await exports.run()).toEqual(["sent 42", true, true, true]);
+      },
+    );
+  });
+
+  it("resolves one PaymentService and GatewayService on the shared order and accounting branches", async () => {
+    await build(
+      `${paymentChain}
+      @Module()
+      @UseModule(PaymentModule)
+      @UseLayer(OrderService)
+      @UseModule(EventModule.configure(() => ({ handlers: [PlaceOrderHandler] })))
+      class OrderModule {}
+      class RefundService {
+        *payment() { return yield* serviceKey(PaymentService); }
+        *refund(id: string) {
+          const payment = yield* serviceKey(PaymentService);
+          return yield* payment.charge(\`refund \${id}\`);
+        }
+      }
+      @On("order.refund")
+      class RefundOrderHandler {
+        *handle() {
+          const refunds = yield* serviceKey(RefundService);
+          const payment = yield* refunds.payment();
+          return [yield* refunds.refund("7"), payment];
+        }
+      }
+      @Module()
+      @UseModule(PaymentModule)
+      @UseLayer(RefundService)
+      class RefundModule {}
+      @Module()
+      @UseModule(RefundModule)
+      @UseModule(EventModule.configure(() => ({ handlers: [RefundOrderHandler] })))
+      class AccountingModule {}
+      @Module()
+      @UseModule(OrderModule)
+      @UseModule(AccountingModule)
+      class Root {}
+      export async function run() {
+        const app = await bootstrap(Root);
+        try {
+          const bus = app.get(EventBus);
+          const [order, orderPayment] = await bus.dispatch("order.place");
+          const [refund, refundPayment] = await bus.dispatch("order.refund");
+          return [
+            order,
+            refund,
+            orderPayment === refundPayment,
+            orderPayment === app.get(PaymentService),
+          ];
+        } finally {
+          await app.shutdown();
+        }
+      }
+      `,
+      async (exports) => {
+        if (typeof exports.run !== "function") {
+          throw new Error("Missing compiled entry");
+        }
+        expect(await exports.run()).toEqual(["sent 42", "sent refund 7", true, true]);
+      },
+    );
+  });
+
+  it.each([
+    ["missing", "", "", "Missing provider: GatewayService"],
+    [
+      "sibling-private",
+      "@Module() @UseLayer(GatewayService) class GatewayModule {}",
+      "@UseModule(GatewayModule)",
+      "PaymentModule cannot access provider: GatewayService",
+    ],
+  ])(
+    "rejects a compiled root with a %s dependency before any handler call",
+    async (_name, extra, imports, message) => {
+      await build(
+        `
+        import { Module, UseLayer, UseModule, serviceKey } from "@effex/core";
+        import { bootstrap } from "@effex/app/host";
+        import { EventModule, On } from "@effex/events";
+        const calls: string[] = [];
+        class GatewayService { send(id: string) { return id; } }
+        class PaymentService {
+          *charge(id: string) {
+            const gateway = yield* serviceKey(GatewayService);
+            return gateway.send(id);
+          }
+        }
+        @On("order.place")
+        class PlaceOrderHandler {
+          *handle() {
+            calls.push("handler");
+            const payment = yield* serviceKey(PaymentService);
+            return yield* payment.charge("42");
+          }
+        }
+        @Module()
+        @UseLayer(PaymentService)
+        class PaymentModule {}
+        ${extra}
+        @Module()
+        @UseModule(PaymentModule)
+        ${imports}
+        @UseModule(EventModule.configure(() => ({ handlers: [PlaceOrderHandler] })))
+        class Root {}
+        export async function run() {
+          try {
+            const app = await bootstrap(Root);
+            await app.shutdown();
+            return calls;
+          } catch (error) {
+            return [String(error), ...calls];
+          }
+        }
+        `,
+        async (exports) => {
+          if (typeof exports.run !== "function") {
+            throw new Error("Missing compiled entry");
+          }
+          expect(await exports.run()).toEqual([expect.stringContaining(message)]);
+        },
+      );
+    },
+  );
+
+  it("binds an aliased import, an inherited method, a decorated method and an Effect.gen callback", async () => {
+    await build(
+      `
+      import { invoke, Module, UseLayer, serviceKey as resolve } from "@effex/core";
+      import { bootstrap } from "@effex/app/host";
+      import { Effect } from "effect";
+      class Counter { value = 7; }
+      const seen: string[] = [];
+      function wrapped() {
+        return (method: () => Generator<never, string, never>, context: ClassMethodDecoratorContext) =>
+          function (this: unknown) {
+            seen.push(String(context.name));
+            return method.call(this);
+          };
+      }
+      class Base {
+        *read() {
+          const counter = yield* resolve(Counter);
+          return \`base \${counter.value}\`;
+        }
+      }
+      class Child extends Base {
+        constructor() { super(); }
+        @wrapped()
+        *decorated() {
+          const counter = yield* resolve(Counter);
+          return \`decorated \${counter.value}\`;
+        }
+        effect() {
+          const label = "effect";
+          return Effect.gen(function* () {
+            const counter = yield* resolve(Counter);
+            yield* Effect.sync(() => {});
+            return \`\${label} \${counter.value}\`;
+          });
+        }
+      }
+      /** Not registered as a provider: its facts never reach provider planning. */
+      class Unused {
+        *read() {
+          class Local {}
+          return yield* resolve(Local);
+        }
+      }
+      @Module()
+      @UseLayer(Counter)
+      @UseLayer(Child)
+      class Root {}
+      export async function run() {
+        const app = await bootstrap(Root);
+        try {
+          const child = app.get(Child);
+          return [
+            await Effect.runPromise(invoke(() => child.read())),
+            await Effect.runPromise(invoke(() => child.decorated())),
+            await Effect.runPromise(child.effect()),
+            seen,
+          ];
+        } finally {
+          await app.shutdown();
+        }
+      }
+      `,
+      async (exports) => {
+        if (typeof exports.run !== "function") {
+          throw new Error("Missing compiled entry");
+        }
+        expect(await exports.run()).toEqual(["base 7", "decorated 7", "effect 7", ["decorated"]]);
+      },
+    );
+  });
+
+  it("fails planning with the deferred diagnostic for a method-local class token", async () => {
+    await build(
+      `
+      import { Module, UseModule, serviceKey } from "@effex/core";
+      import { bootstrap } from "@effex/app/host";
+      import { EventModule, On } from "@effex/events";
+      @On("order.place")
+      class Broken {
+        *handle() {
+          class Local {}
+          return yield* serviceKey(Local);
+        }
+      }
+      @Module()
+      @UseModule(EventModule.configure(() => ({ handlers: [Broken] })))
+      class Root {}
+      export async function run() {
+        return bootstrap(Root);
+      }
+      `,
+      async (exports) => {
+        if (typeof exports.run !== "function") {
+          throw new Error("Missing compiled entry");
+        }
+        await expect(exports.run()).rejects.toThrow(
+          "serviceKey token Local must be a module-level class or an import; use a factory provider",
+        );
+      },
+    );
+  });
+
+  it("serves the example greeting handler compiled with serviceKey", async () => {
+    await build(
+      `
+      import { Module, UseModule } from "@effex/core";
+      import { createApplication } from "@effex/app";
+      import { Deferred, Effect, Exit, References } from "effect";
+      import { HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
+      import * as NetAddress from "effect/net/NetAddress";
+      import { GreetingModule } from "${example}modules/greeting/greeting.module.ts";
+
+      @Module()
+      @UseModule(GreetingModule)
+      class Root {}
+
+      export async function run() {
+        const test = Effect.gen(function* () {
+          const served = yield* Deferred.make();
+          const server = HttpServer.make({
+            address: NetAddress.inetAddressFromIpStringUnsafe("127.0.0.1", 3000),
+            serve: (app) => Deferred.succeed(served, app).pipe(Effect.asVoid),
+          });
+          const application = createApplication(Root).pipe(
+            Effect.provideService(HttpServer.HttpServer, server),
+            Effect.onExit((exit) =>
+              Exit.isFailure(exit) ? Deferred.failCause(served, exit.cause) : Effect.void,
+            ),
+          );
+          yield* Effect.forkScoped(application);
+          const app = yield* Deferred.await(served);
+          const request = HttpServerRequest.fromWeb(
+            new Request("http://localhost/greeting/?name=Ada"),
+          );
+          const response = yield* app.pipe(
+            Effect.provideService(HttpServerRequest.HttpServerRequest, request),
+          );
+          const body = yield* Effect.promise(() => HttpServerResponse.toWeb(response).json());
+          return [response.status, body];
+        });
+        return Effect.runPromise(
+          Effect.scoped(test).pipe(Effect.provideService(References.MinimumLogLevel, "None")),
+        );
+      }
+      `,
+      async (exports) => {
+        if (typeof exports.run !== "function") {
+          throw new Error("Missing compiled entry");
+        }
+        expect(await exports.run()).toEqual([200, { message: "Hello, Ada!" }]);
+      },
+    );
+  });
+
+  it.each(["rolldown", "tsdown"] as const)(
+    "rewrites receivers and hoists without new imports (%s)",
+    async (bundler) => {
+      let transformed = "";
+      await build(
+        `
+        import { invoke, Module, UseLayer, serviceKey } from "@effex/core";
+        import { bootstrap } from "@effex/app/host";
+        import { Effect } from "effect";
+        class Counter { value = 7; }
+        class Reader {
+          *read() {
+            const direct = function* () { return yield* serviceKey(Counter); };
+            const arrow = () => serviceKey(Counter);
+            const program = Effect.gen(function* () { return (yield* serviceKey(Counter)).value; });
+            return [yield* direct(), yield* arrow(), yield* program];
+          }
+        }
+        @Module()
+        @UseLayer(Counter)
+        @UseLayer(Reader)
+        class Root {}
+        export async function run() {
+          const app = await bootstrap(Root);
+          try {
+            const [direct, arrow, value] = await Effect.runPromise(invoke(() => app.get(Reader).read()));
+            return [direct === app.get(Counter), arrow === app.get(Counter), value];
+          } finally {
+            await app.shutdown();
+          }
+        }
+        `,
+        async (exports) => {
+          if (typeof exports.run !== "function") {
+            throw new Error("Missing compiled entry");
+          }
+          expect(await exports.run()).toEqual([true, true, 7]);
+          expect(transformed).toContain('globalThis.Symbol.for("effex:service-dependencies")');
+          // The arrow reads `this`; the nested generator and the `Effect.gen` callback read the hoist.
+          expect(transformed.match(/serviceKey\(Counter, this\)/g)).toHaveLength(1);
+          expect(transformed.match(/serviceKey\(Counter, __effexReceiver\)/g)).toHaveLength(2);
+          expect(transformed).toContain("const __effexReceiver = this;");
+          expect(transformed.match(/^import .* from "[^"]+";$/gm) ?? []).toEqual([
+            'import { invoke, Module, UseLayer, serviceKey } from "@effex/core";',
+            'import { bootstrap } from "@effex/app/host";',
+            'import { Effect } from "effect";',
+          ]);
+        },
+        undefined,
+        bundler,
+        (code) => {
+          transformed = code;
         },
       );
     },

@@ -1,4 +1,5 @@
 import type { HttpEventHandler, HttpPayloadContext } from "@effex/http";
+import { serviceKey } from "@effex/core";
 import { Get } from "@effex/http";
 import { Operation } from "@effex/schema";
 import { Payload, Response } from "@effex/schema/http";
@@ -17,10 +18,9 @@ export class GetGreetingHandler implements HttpEventHandler<
   HttpPayloadContext<typeof input>,
   HttpServerResponse.HttpServerResponse
 > {
-  constructor(private readonly greetings: GreetingService) {}
-
-  handle(context: HttpPayloadContext<typeof input>) {
+  *handle(context: HttpPayloadContext<typeof input>) {
     const name = context.payload.query.name?.[0] ?? "Effex";
-    return HttpServerResponse.jsonUnsafe({ message: this.greetings.execute(name) });
+    const greetings = yield* serviceKey(GreetingService);
+    return HttpServerResponse.jsonUnsafe({ message: greetings.execute(name) });
   }
 }

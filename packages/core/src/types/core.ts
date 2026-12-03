@@ -270,6 +270,11 @@ export interface InjectionDefinition {
   readonly construct?: (dependencies: readonly unknown[]) => unknown;
 }
 
+/** Compiled fact: the class services a class reads through `serviceKey`. */
+export interface ServiceDependencyDefinition {
+  readonly dependencies: () => readonly Token[];
+}
+
 export interface ProviderPlan {
   readonly provider: Provider;
   readonly owners?: ReadonlySet<ModuleClass>;

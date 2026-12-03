@@ -1,5 +1,5 @@
-import type { ClassDeclaration, Node, ParameterDeclaration } from "tsrs/ast";
-import type { Checker } from "tsrs/sync";
+import type { ClassDeclaration, Node, ParameterDeclaration, SourceFile } from "tsrs/ast";
+import type { Checker, Program, Symbol as TypeSymbol } from "tsrs/sync";
 import { realpathSync } from "node:fs";
 import {
   SyntaxKind,
@@ -7,12 +7,15 @@ import {
   isConstructorDeclaration,
   isDecorator,
   isImportClause,
+  isImportDeclaration,
   isImportSpecifier,
   isQualifiedName,
+  isStringLiteral,
   isTypeReferenceNode,
 } from "tsrs/ast";
 import { API, SymbolFlags } from "tsrs/sync";
 import type { Injection } from "../types/compiler.js";
+import { serviceAccess } from "./service-access.js";
 
 interface Diagnostic {
   readonly error: string;
@@ -118,28 +121,61 @@ function injectionFor(target: ClassDeclaration, checker: Checker): Injection {
   return entry;
 }
 
+/** The canonical `serviceKey` function of `@effex/core` as `source` resolves the package. */
+function serviceKeyExport(
+  program: Program,
+  checker: Checker,
+  source: SourceFile,
+): TypeSymbol | undefined {
+  // A file without imports cannot reach the export, even through a local re-export.
+  const specifier = source.statements.find(isImportDeclaration)?.moduleSpecifier;
+  if (!specifier || !isStringLiteral(specifier)) {
+    return undefined;
+  }
+  const mode = program.getModeForUsageLocation(source.fileName, specifier);
+  const resolved = program.getResolvedModule(source.fileName, "@effex/core", mode);
+  const module = resolved && program.getSourceFile(resolved.resolvedFileName);
+  const owner = module && checker.getSymbolOfSourceFile(module.fileName);
+  const member = owner && checker.getMemberInModuleExports(owner, "serviceKey");
+  if (!member) {
+    return undefined;
+  }
+  const canonical = member.flags & SymbolFlags.Alias ? checker.getAliasedSymbol(member) : member;
+  return checker.isUnknownSymbol(canonical) ? undefined : canonical;
+}
+
 export function analyze(api: API, config: string): Map<string, readonly Injection[]> {
   const snapshot = api.createSnapshot({ openProjects: [config] });
   const project = snapshot.getConfiguredProject(config);
   if (!project) {
     throw new Error(`Cannot open compiler project: ${config}`);
   }
+  const { program, checker } = project;
   const result = new Map<string, Injection[]>();
-  for (const name of project.program.getSourceFileNames()) {
+  for (const name of program.getSourceFileNames()) {
     if (name.includes("/node_modules/") || /\.d\.[cm]?ts$/.test(name)) {
       continue;
     }
-    const source = project.program.getSourceFile(name);
+    const source = program.getSourceFile(name);
     if (!source) {
       continue;
     }
     const entries: Injection[] = [];
+    // Resolved once per file, on its first class.
+    let canonical: TypeSymbol | undefined;
+    let resolved = false;
     const visit = (node: Node): void => {
       if (
         isClassDeclaration(node) &&
         !node.modifiers?.some((modifier) => modifier.kind === SyntaxKind.DeclareKeyword)
       ) {
-        entries.push(injectionFor(node, project.checker));
+        if (!resolved) {
+          canonical = serviceKeyExport(program, checker, source);
+          resolved = true;
+        }
+        const entry = injectionFor(node, checker);
+        const services = serviceAccess(node, checker, canonical);
+        entries.push(services ? { ...entry, services } : entry);
       }
       node.forEachChild(visit);
     };

@@ -42,7 +42,7 @@ owns process exit or starts a default server.
 | `@effex/schema-cli`                                                    | Headless schema generation command                                                      |
 | `@effex/create`                                                        | Scaffolding and client type generation application                                      |
 | `@effex/http-uws`                                                      | Experimental scoped uWebSockets.js transport for Effect HTTP                            |
-| `@effex/compiler`                                                      | tsrs constructor analysis, generated factories and TypeScript emission                  |
+| `@effex/compiler`                                                      | tsrs constructor and `serviceKey` analysis, generated facts and TypeScript emission     |
 | `@effex/oxlint-plugin`                                                 | Export structure and clean-architecture boundary enforcement                            |
 | `@effex/config`                                                        | Dev-only shared TypeScript and Oxlint app/module/tooling profiles                       |
 | `@effex/benchmark`                                                     | Private development benchmarks for framework and transport critical paths               |
@@ -237,8 +237,10 @@ Generators can delegate to other generator methods with `yield*`.
 No outer generator or per-method `Effect.gen` wrapper is required at framework
 invocation boundaries. Bootstrap remains
 `const program = createApplication(AppModule, config)`. Module-owned service keys
-remain available in module hooks and capability execution contexts; constructor
-injection remains the ordinary class dependency mechanism.
+remain available in module hooks and capability execution contexts. Constructor
+injection and
+[Class services with `serviceKey`](#class-services-with-servicekey) are the class
+dependency mechanisms.
 
 The optional `invoke(() => service.doStuff())` utility from `@effex/core` or
 `@effex/core/runtime` returns a composable Effect for manual invocation. Native
@@ -300,6 +302,100 @@ See [application contracts](./packages/app/README.md) and
 [custom logger composition](./packages/logger/README.md). The optional
 [uWebSockets.js adapter](./packages/http-uws/README.md) implements Effect HTTP
 without changing core or the application host.
+
+### Class services with `serviceKey`
+
+A class built by Effex can take its direct dependencies with
+`yield* serviceKey(Token)` instead of constructor parameters. Nothing else is
+declared: no constructor, no extra decorator and no list of indirect dependencies.
+
+```ts
+import { Module, serviceKey, UseLayer, UseModule } from "@effex/core";
+import { On, UseEvents } from "@effex/events";
+
+class GatewayService {
+  send(id: string) {
+    return `sent ${id}`;
+  }
+}
+
+class PaymentService {
+  *charge(id: string) {
+    const gateway = yield* serviceKey(GatewayService);
+    return gateway.send(id);
+  }
+}
+
+class OrderService {
+  *place(id: string) {
+    const payment = yield* serviceKey(PaymentService);
+    return yield* payment.charge(id);
+  }
+}
+
+@On("order.place")
+class PlaceOrderHandler {
+  *handle() {
+    const orders = yield* serviceKey(OrderService);
+    return yield* orders.place("42");
+  }
+}
+
+@Module()
+@UseLayer(GatewayService)
+class GatewayModule {}
+
+@Module()
+@UseModule(GatewayModule)
+@UseLayer(PaymentService)
+class PaymentModule {}
+
+@Module()
+@UseModule(PaymentModule)
+@UseLayer(OrderService)
+@UseEvents({ handlers: [PlaceOrderHandler] })
+class OrderModule {}
+```
+
+Each class names only what it uses directly. The handler never learns that
+`GatewayService` exists.
+
+Resolution happens in three steps:
+
+1. **Compile time.** `@effex/compiler` records each class's direct `serviceKey` tokens as
+   an immutable class fact and rewrites each call to `serviceKey(Token, this)`.
+2. **Bootstrap.** When Effex constructs the class, it adds those tokens to the provider's
+   dependencies. The provider planner validates them in the owning module (missing,
+   inaccessible, cyclic) before readiness, orders acquisition and binds each value to the
+   new instance once.
+3. **Runtime.** `yield*` returns the bound value synchronously. Nothing reaches the
+   Effect driver and nothing is allocated per call. Handlers that do not use
+   `serviceKey` cost what they cost today.
+
+Shared modules are visited once, so every consumer of `PaymentService` receives the
+same singleton. Imports stay one-way and are not transitive: a class reads only
+services its own module can see, exactly like constructor injection.
+
+Rules:
+
+- `serviceKey(Token)` takes a class or abstract class, including the registered token of
+  a `{ token, useClass }` provider. `yield*` gives the instance type and adds no Effect
+  requirement.
+- The compiler covers instance-method bodies at any depth, including arrow functions,
+  nested functions and `Effect.gen(function* () {...})` callbacks. Static methods,
+  constructors, accessors, field and parameter initializers, class expressions,
+  object-literal methods and module-level functions are not rewritten; their calls read
+  the Effect context.
+- A token must be a module-level class or an import of the same file. Anything else, such
+  as a method-local class or a shadowed name, is reported when the class is planned as a
+  provider, like unsupported constructor injection.
+- Instances from `useFactory`, `useValue`, `useEffect` or plain `new` are not bound. Give
+  such classes their dependencies through the factory's `inject` or the constructor. An
+  unbound call reads the Effect context, so a test can supply a fake with
+  `Effect.provideService(serviceKey(Token), fake)`.
+- Dependencies are bound at construction, and a cycle fails bootstrap, as with
+  constructor injection. Constructor parameters, `inject: [...]`, factories and method
+  decorators keep working and can be mixed with `serviceKey` on one class.
 
 ## Schema and middleware parameters
 
@@ -1181,11 +1277,40 @@ only if that class is registered for construction. Ordinary DTOs and event
 payloads may still have arbitrary constructors. Factory/value bindings bypass
 inferred construction; explicit injection declarations remain supported.
 
+The compiler also recognizes the canonical `serviceKey` export of `@effex/core` by
+symbol, through import aliases, local re-exports and namespace imports, and records
+the direct tokens of each class's instance methods as a second class fact while
+rewriting covered calls to pass their receiver. See
+[Class services with `serviceKey`](#class-services-with-servicekey) for the covered
+positions and token rules.
+
 `tsrsTransform()` is available for library tests without injection inference.
 Published packages ship generated wiring; consumers do not analyze `node_modules`.
 Runtime-selected classes work when their defining source has been compiled.
 New capability modules, decorator wrappers and registration helpers require no
 compiler changes.
+
+### Validate before deployment
+
+Bootstrap validation covers a dependency when its class is planned as a provider,
+and the compiler rewrites only the positions listed above. Before deploying,
+bootstrap and shut down **the compiled** application once for every supported
+production configuration, with isolated external resources:
+
+```ts
+import { bootstrap } from "@effex/app/host";
+import { AppModule } from "./app.js";
+import { config } from "./config/production.js";
+
+const app = await bootstrap(AppModule, { config });
+await app.shutdown();
+```
+
+`bootstrap` runs startup and stops before `onApplicationExecute`, so no business
+dispatch or server work runs. A missing, inaccessible or cyclic `serviceKey`
+dependency, or an unsupported token, fails this check before any start, ready or
+execute hook. Calls in positions the compiler does not cover can still fail on
+first use.
 
 ## Effect hosts
 

@@ -1,9 +1,18 @@
 import type { ApplicationContext, ApplicationHookContext, ModuleConfig } from "@effex/core";
 import type { ServiceClass } from "@effex/core/contracts";
-import { DIContainer, Module, UseLayer, UseModule, createToken } from "@effex/core";
+import {
+  DIContainer,
+  Module,
+  UseLayer,
+  UseModule,
+  createToken,
+  invoke,
+  serviceKey,
+} from "@effex/core";
 import { defineInjection } from "@effex/core/extension";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
+import { serviceFacts } from "../../core/test/support/service-facts.js";
 import { bootstrap } from "../src/host.js";
 
 interface HandoffOptions {
@@ -193,6 +202,57 @@ describe("registration handoff", () => {
     expect(app.get(Handler)).toBe(afterRegistration);
     expect(app.get(Instances)).toEqual([app.get(Handler)]);
     await app.shutdown();
+  });
+
+  it("grants a handed class its owner's private class service through serviceKey", async () => {
+    class Secret {
+      readonly value = "private";
+    }
+    class Handler {
+      *read() {
+        const secret = yield* serviceKey(Secret, this);
+        return secret.value;
+      }
+    }
+    serviceFacts(Handler, Secret);
+    class OtherHandler {
+      *read() {
+        const secret = yield* serviceKey(Secret, this);
+        return secret.value;
+      }
+    }
+    serviceFacts(OtherHandler, Secret);
+    let handed: unknown;
+    const Receiver = capability({
+      start: (context) =>
+        Effect.map(
+          invoke(() => context.get(Handler).read()),
+          (value: unknown) => {
+            handed = value;
+          },
+        ),
+    });
+    @Module()
+    @UseLayer(Secret)
+    @UseModule(Receiver.configure(() => ({ classes: [Handler] })))
+    class Orders {}
+    const app = await bootstrap(Orders);
+    expect(handed).toBe("private");
+    await app.shutdown();
+
+    const Strict = capability();
+    @Module()
+    @UseLayer(Secret)
+    @UseModule(Strict.configure(() => ({ classes: [OtherHandler] })))
+    class StrictOrders {}
+    @Module()
+    @UseModule(Strict.configure(() => ({ classes: [OtherHandler] })))
+    class Customers {}
+    @Module()
+    @UseModule(StrictOrders)
+    @UseModule(Customers)
+    class Root {}
+    await expect(bootstrap(Root)).rejects.toThrow("Customers cannot access provider: Secret");
   });
 
   it("does not extend the handed binding to modules the receiver imports", async () => {
