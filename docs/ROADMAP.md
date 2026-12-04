@@ -139,15 +139,31 @@ nested services on that connection join the active transaction.
 
 **Build.** Finish TypeORM and Drizzle around a shared connection and
 unit-of-work contract while keeping each ORM's query API. Add names to
-[MikroORM](../packages/mikro-orm/README.md) too, backed by typed provider tokens.
-Keep the default for single-connection apps and reject duplicate or unknown
-names. TypeORM's host supplies its `DataSource` and initializes
-`reflect-metadata` if required; Efkit-built libraries must not initialize or
-require it for their own execution. Verify both adapters, two named connections
-of one ORM, rollback, and cleanup on acquisition failure.
+[MikroORM](../packages/mikro-orm/README.md) too. The default connection is
+named `"default"`, and the name can be omitted: `UseMikroOrm(options)` and
+`UseRepository(Person)` use it. Reject duplicate or unknown names. TypeORM's
+host supplies its `DataSource` and initializes `reflect-metadata` if required;
+Efkit-built libraries must not initialize or require it for their own
+execution. Verify both adapters, two named connections of one ORM, rollback,
+and cleanup on acquisition failure.
 
-**Effect adoption.** Reuse `Scope` and `Effect.acquireRelease` (in use) for
-owned pools and sessions. Acquire the Drizzle connection with `useEffect`.
+`UseRepository(entity, { connection })` registers the entity's repository
+under `repository(entity)`, one cached Effect key per entity. The key's type
+comes from the entity's `repository` option, so `yield* repository(Person)`
+returns `PersonRepository`. Factory providers list the key in `inject`, and
+`app.get` accepts it. Reject a second registration of the same entity where
+both are visible; use separate modules for one entity on two connections.
+These reads emit no `serviceKey` dependency facts, so a missing registration
+fails at the first read instead of at bootstrap.
+
+A key read needs the module's Effect context. It works in lifecycle hooks
+and under `app.provide`, but not inside `EventBus.dispatch` or
+`dispatchEffect`. Run handler dispatch in the owner module's context and
+rerun the dispatch benchmark gate. Verify HTTP and transport adapters too.
+
+**Effect adoption.** Reuse `Context` (in use) for repository keys, and
+`Scope` and `Effect.acquireRelease` (in use) for owned pools and sessions.
+Acquire the Drizzle connection with `useEffect`.
 
 ```ts
 @Module()
@@ -155,8 +171,16 @@ owned pools and sessions. Acquire the Drizzle connection with `useEffect`.
 @UseMikroOrm(auditOptions, { name: "audit" })
 class DatabaseModule {}
 
+class People {
+  *named(name: string) {
+    const people = yield* repository(Person); // PersonRepository
+    return people.findOne({ name });
+  }
+}
+
 @Module()
-@UseRepository(Person, PersonRepository, { connection: "people" })
+@UseRepository(Person, { connection: "people" })
+@UseLayer(People)
 class PeopleModule {}
 
 @Module()
