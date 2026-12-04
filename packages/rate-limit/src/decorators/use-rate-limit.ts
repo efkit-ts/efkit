@@ -1,5 +1,5 @@
 import type { ModuleFactoryArguments, Token } from "@efkit/core";
-import { UseLayer } from "@efkit/core";
+import { serviceKey, UseLayer } from "@efkit/core";
 import type { RateLimitPolicy, RateLimitQuota } from "../types/rate-limit.js";
 import { validateQuota } from "../lib/validate-quota.js";
 
@@ -32,10 +32,15 @@ export function UseRateLimit<C, const Deps extends readonly Token[] = readonly [
     ) => RateLimitQuota<C> | Promise<RateLimitQuota<C>>;
     return UseLayer({
       token: policy.token,
-      ...(options.inject ? { inject: options.inject } : {}),
-      useFactory: async (...dependencies: never[]) => validateQuota(await factory(...dependencies)),
+      async *use() {
+        const dependencies: unknown[] = [];
+        for (const token of options.inject ?? []) {
+          dependencies.push(yield* serviceKey(token));
+        }
+        return validateQuota(await factory(...(dependencies as never[])));
+      },
     });
   }
   const quota = validateQuota(options as RateLimitQuota<C>);
-  return UseLayer({ token: policy.token, useFactory: () => quota });
+  return UseLayer({ token: policy.token, use: quota });
 }

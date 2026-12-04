@@ -1,5 +1,5 @@
 import type { ModuleClass, ModuleConfig, Provider, ServiceClass } from "@efkit/core/contracts";
-import { createToken, invoke } from "@efkit/core";
+import { createToken, invoke, serviceKey } from "@efkit/core";
 import { Context, Effect, Scope } from "effect";
 import type { HealthService } from "../contracts/abstracts/health-service.js";
 import type { HealthModuleOptions } from "../health.module.js";
@@ -34,18 +34,18 @@ export function serviceChecks(entries: readonly Registration[]) {
     const token = createToken<HealthServiceCheck>(`health/${service.name}`);
     const provider: Provider = {
       token,
-      inject: [service],
-      useEffect: (instance: HealthService) =>
-        Effect.map(Effect.context<never>(), (context) => {
-          if (typeof instance.health !== "function") {
-            throw new TypeError(`${service.name}.health must be a function`);
-          }
-          const environment = Context.omit(Scope.Scope)(context);
-          return {
-            name: instance.name,
-            run: () => invoke(() => instance.health()).pipe(Effect.provideContext(environment)),
-          };
-        }),
+      *use() {
+        const instance = yield* serviceKey(service);
+        if (typeof instance.health !== "function") {
+          throw new TypeError(`${service.name}.health must be a function`);
+        }
+        const context = yield* Effect.context<never>();
+        const environment = Context.omit(Scope.Scope)(context);
+        return {
+          name: instance.name,
+          run: () => invoke(() => instance.health()).pipe(Effect.provideContext(environment)),
+        };
+      },
     };
     return { registration, service, token, provider };
   });

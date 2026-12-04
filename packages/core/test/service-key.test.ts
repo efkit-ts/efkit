@@ -1,7 +1,7 @@
 import { expectTypeOf } from "@effect/vitest";
 import { Context, Effect } from "effect";
 import { describe, expect, it } from "vitest";
-import { invoke, serviceKey } from "../src/index.js";
+import { createToken, invoke, serviceKey } from "../src/index.js";
 import { serviceBindings } from "../src/runtime/service-bindings.js";
 
 class Gateway {
@@ -112,20 +112,31 @@ describe("serviceKey", () => {
     expect(serviceKey(Repository).key).toMatch(/^efkit\/class-service\/Repository#\d+$/);
   });
 
-  it("rejects non-class input and native Effect keys", () => {
-    class Native extends Context.Service<Native, string>()("test/service-key/native") {}
-    const key = Context.Service<never, string>("test/service-key/plain");
-    const native: unknown = Native;
-    const plain: unknown = key;
-    const invalid: readonly unknown[] = ["Gateway", {}, undefined, null, native, plain];
+  it("rejects input that is not a class, symbol token or Effect key", () => {
+    const invalid: readonly unknown[] = ["Gateway", {}, undefined, null, 1];
     for (const token of invalid) {
-      // @ts-expect-error Only classes and abstract classes are valid tokens.
+      // @ts-expect-error Only classes, symbol tokens and Effect keys are valid.
       expect(() => serviceKey(token)).toThrow(TypeError);
     }
-    // @ts-expect-error Only classes and abstract classes are valid tokens.
-    expect(() => serviceKey(native)).toThrow(/yield the native Effect service key directly/);
-    // @ts-expect-error Only classes and abstract classes are valid tokens.
-    expect(() => serviceKey(plain)).toThrow(/yield the native Effect service key directly/);
+  });
+
+  it("returns a native Effect key as is", () => {
+    class Greeting extends Context.Service<Greeting, { text: string }>()(
+      "test/service-key/greeting",
+    ) {}
+    const key = Context.Service<never, string>("test/service-key/plain");
+    expect(serviceKey(key)).toBe(key);
+    expect(serviceKey(Greeting)).toBe(Greeting);
+    expectTypeOf(serviceKey(key)).toEqualTypeOf<Context.Key<never, string>>();
+    expectTypeOf(serviceKey(Greeting)).toEqualTypeOf<Context.Key<Greeting, { text: string }>>();
+  });
+
+  it("mints one key per symbol token, resolved by core", () => {
+    const settings = createToken<{ url: string }>("test/service-key/settings");
+    const key = serviceKey(settings);
+    expect(serviceKey(settings)).toBe(key);
+    expect(key.key).toMatch(/^efkit\/token-service\/test\/service-key\/settings#\d+$/);
+    expectTypeOf(serviceKey(settings)).toEqualTypeOf<Context.Key<never, { url: string }>>();
   });
 
   it("types yield* as the instance and adds no Effect requirement", () => {

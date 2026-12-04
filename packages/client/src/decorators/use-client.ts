@@ -1,12 +1,12 @@
 import type { ModuleClass, Token } from "@efkit/core/contracts";
 import type { AdapterDefinition } from "@efkit/core/extension";
 import type { MiddlewareEntry } from "@efkit/events";
-import { UseLayer, UseModule } from "@efkit/core";
+import { UseLayer, UseModule, serviceKey } from "@efkit/core";
 import { applyDecorators } from "@efkit/core/extension";
 import { EventBus, EventModule, UseMiddleware } from "@efkit/events";
-import { Context, Effect } from "effect";
+import { Context } from "effect";
 import type { ClientIntercept } from "../types/call.js";
-import type { ClientAdapter, UseClientAdapterOptions, UseClientOptions } from "../types/client.js";
+import type { UseClientAdapterOptions, UseClientOptions } from "../types/client.js";
 import { ClientCallHandler } from "../events/client-call-handler.js";
 import { ClientLifecycle } from "../events/client-lifecycle.js";
 import { clientCall } from "../services/client-call.js";
@@ -74,8 +74,9 @@ export function UseClient<T>(
         ...(handler ? [useCall(handler)] : []),
         UseLayer({
           token,
-          inject: handler ? [selected, EventBus] : [selected],
-          useFactory: (resolved: ClientAdapter<T>, bus?: EventBus) => {
+          *use() {
+            const resolved = yield* serviceKey(selected);
+            const bus = handler ? yield* serviceKey(EventBus) : undefined;
             if (resolved?.client === undefined) {
               throw new TypeError(
                 "UseClient adapter has no client; an adapter that only consumes cannot be used as one",
@@ -100,21 +101,20 @@ export function UseClient<T>(
     const inject = client.inject ?? [];
     applyDecorators(
       ...(handler ? [useCall(handler)] : []),
-      UseLayer(
-        handler
-          ? {
-              token,
-              inject: [EventBus, ...inject],
-              useEffect: (bus: EventBus, ...dependencies: never[]) =>
-                Effect.map(client.acquire(...dependencies), (acquired) =>
-                  (client.intercept as (client: T, call: ClientIntercept) => T)(
-                    acquired,
-                    call(bus),
-                  ),
-                ),
-            }
-          : { token, inject, useEffect: client.acquire },
-      ),
+      UseLayer({
+        token,
+        *use() {
+          const bus = handler ? yield* serviceKey(EventBus) : undefined;
+          const dependencies: unknown[] = [];
+          for (const dependency of inject) {
+            dependencies.push(yield* serviceKey(dependency));
+          }
+          const acquired = yield* client.acquire(...(dependencies as never[]));
+          return handler
+            ? (client.intercept as (client: T, call: ClientIntercept) => T)(acquired, call(bus!))
+            : acquired;
+        },
+      }),
     )(target);
   };
 }

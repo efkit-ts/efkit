@@ -22,15 +22,16 @@ describe("message handler groups", () => {
         token,
         provider: {
           token,
-          inject: [],
-          useFactory: (): MessagingAdapter => ({
-            codec: JsonMessageCodec,
-            consume: (dispatch) =>
-              Effect.sync(() => {
-                deliveries.set(name, dispatch);
-                return Effect.never;
-              }),
-          }),
+          *use(): Generator<unknown, MessagingAdapter, unknown> {
+            return {
+              codec: JsonMessageCodec,
+              consume: (dispatch) =>
+                Effect.sync(() => {
+                  deliveries.set(name, dispatch);
+                  return Effect.never;
+                }),
+            };
+          },
         },
       };
     };

@@ -61,10 +61,10 @@ Inherit [package guidelines](../AGENTS.md) and
 - A class's compiled `serviceKey` facts are provider dependencies: `createProviderPlan`
   reads them from the class and its bases, appends them after method-decorator
   tokens, and binds each value to the new instance at construction.
-  Instances from factories, values or plain `new` are not bound; their calls read the
-  Effect context.
-- Class bindings construct with zero arguments. Use an explicit factory with
-  `inject` when construction requires arguments.
+  Instances from `use` generators, values or plain `new` are not bound; their calls
+  read the Effect context.
+- Class bindings construct with zero arguments. Use a `use` generator when
+  construction requires dependencies.
 - Validate bootstrap dependencies before acquiring them and validate the
   combined plan before ordinary acquisition.
   Tokens are classes/abstract classes/typed symbols/Effect keys; malformed token/class types
@@ -80,8 +80,9 @@ Inherit [package guidelines](../AGENTS.md) and
   provider-swap operation; decorators must reuse it, not replace the DI binding.
 - Containers cannot execute resolution/registration before DI commit; use
   module start or later hooks. Registration does not reconfigure modules/events.
-- `useEffect` executes in the application resource scope; `useFactory` may return
-  an Effect as a value. Preserve functions and undefined value bindings.
+- A `use` generator runs in the provider's resource scope; its result is never
+  reinterpreted, so an Effect or a generator function returned from it binds as a
+  value. Preserve functions and undefined value bindings.
 - Explicit disposal wins; externally owned values are not disposed. Preserve
   reverse dependency cleanup, interruption behavior and failure aggregation.
 
@@ -106,6 +107,6 @@ Inherit [package guidelines](../AGENTS.md) and
 - Normalize framework-invoked value, Promise, Effect and sync/async generator
   results through `invoke`. Close suspended generators on failure/interruption,
   preserve both execution and cleanup failures, and retain synchronous execution
-  where possible. Do not reinterpret generator/Effect values from `useFactory`.
+  where possible. Do not reinterpret generator or Effect values a provider returns.
 - Traces must not expose results or original errors. Preserve original failures
   for callers while emitting generic span failures.

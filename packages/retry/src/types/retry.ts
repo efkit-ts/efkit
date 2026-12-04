@@ -1,4 +1,4 @@
-import type { FactoryProvider } from "@efkit/core/contracts";
+import type { Awaitable, Token } from "@efkit/core/contracts";
 import type { RetryPolicy } from "../policies/decision.js";
 
 export interface RetryOptions {
@@ -9,9 +9,8 @@ export interface RetryOptions {
   readonly failPolicy?: (error: unknown) => RetryPolicy;
 }
 
-export interface UseRetryOptions extends Pick<
-  FactoryProvider<RetryOptions>,
-  "inject" | "useFactory"
-> {
+export interface UseRetryOptions {
   readonly name: string | symbol;
+  readonly inject?: readonly Token[];
+  readonly useFactory: (...dependencies: never[]) => Awaitable<RetryOptions>;
 }

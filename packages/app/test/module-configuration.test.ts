@@ -7,13 +7,14 @@ import type {
 import {
   ApplicationConfig,
   ConfigService,
+  createToken,
   DIContainer,
   LoggingService,
   Module,
   ModuleInfo,
-  UseModule,
+  serviceKey,
   UseLayer,
-  createToken,
+  UseModule,
 } from "@efkit/core";
 import { LifecycleRunner } from "@efkit/core/contracts";
 import { metadata } from "@efkit/core/extension";
@@ -70,8 +71,8 @@ describe("module registration and fixed app services", () => {
     @Module()
     @UseLayer({
       token: Early,
-      useEffect: () =>
-        Effect.acquireRelease(
+      *use() {
+        return yield* Effect.acquireRelease(
           Effect.sync(() => {
             calls.push("acquire");
             return "ready";
@@ -80,13 +81,19 @@ describe("module registration and fixed app services", () => {
             Effect.sync(() => {
               calls.push("release");
             }),
-        ),
+        );
+      },
     })
     @UseModule(Target.configure())
     class Root {
       onStartupInit(_config: unknown, context: ApplicationHookContext) {
         calls.push("init");
-        context.useLayer({ token: Late, inject: [Missing], useFactory: (value: string) => value });
+        context.useLayer({
+          token: Late,
+          *use() {
+            return yield* serviceKey(Missing);
+          },
+        });
       }
       onStartupStart() {
         calls.push("start");
@@ -145,8 +152,18 @@ describe("module registration and fixed app services", () => {
       }
     }
     @Module()
-    @UseLayer({ token: A, inject: [B], useFactory: (value: string) => value })
-    @UseLayer({ token: B, inject: [A], useFactory: (value: string) => value })
+    @UseLayer({
+      token: A,
+      *use() {
+        return yield* serviceKey(B);
+      },
+    })
+    @UseLayer({
+      token: B,
+      *use() {
+        return yield* serviceKey(A);
+      },
+    })
     @UseModule(Target.configure())
     class Root {}
     await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
@@ -197,7 +214,7 @@ describe("module registration and fixed app services", () => {
         }
         context.useLayer({
           token: Cache,
-          useFactory: () => {
+          *use() {
             calls.push("acquire");
             return { warm };
           },
@@ -207,8 +224,9 @@ describe("module registration and fixed app services", () => {
         });
         context.useLayer({
           token: Handler,
-          inject: [Cache],
-          useFactory: (cache: { warm: boolean }) => new Handler(cache),
+          *use() {
+            return new Handler(yield* serviceKey(Cache));
+          },
         });
       }
       onStartupStart() {
@@ -371,13 +389,13 @@ describe("module registration and fixed app services", () => {
     References.CurrentLoggers,
   ])("rejects static and dynamic replacement of fixed app service %s", async (token) => {
     @Module()
-    @UseLayer({ token, useValue: undefined })
+    @UseLayer({ token, use: undefined })
     class StaticRoot {}
     await expect(Effect.runPromise(createApplication(StaticRoot))).rejects.toThrow("read-only");
     @Module()
     class DynamicRoot {
       onStartupStart(_config: unknown, context: ApplicationContext) {
-        return context.get(DIContainer).register({ token, useValue: undefined, replace: true });
+        return context.get(DIContainer).register({ token, use: undefined, replace: true });
       }
     }
     await expect(Effect.runPromise(createApplication(DynamicRoot))).rejects.toThrow("read-only");
@@ -430,7 +448,7 @@ describe("module registration and fixed app services", () => {
     const Importer = createToken<string>("importer");
     const seen: { owner: string; value: number | undefined }[] = [];
     @Module()
-    @UseLayer({ token: Own, useValue: "probe" })
+    @UseLayer({ token: Own, use: "probe" })
     class Probe {
       onStartupStart(module: ModuleContext<{ value: number }>, app: ApplicationHookContext) {
         app.get(LoggingService).swapProvider(
@@ -455,7 +473,7 @@ describe("module registration and fixed app services", () => {
       }
     }
     @Module()
-    @UseLayer({ token: Importer, useValue: "first" })
+    @UseLayer({ token: Importer, use: "first" })
     @UseModule({ module: Probe, factory: () => ({ value: 1 }) })
     class First {}
     @Module()

@@ -193,12 +193,13 @@ describe("core without an application host", () => {
     @Module()
     @UseLayer({
       token: Value,
-      useEffect: () =>
-        Effect.acquireRelease(Effect.service(Current), () =>
+      *use() {
+        return yield* Effect.acquireRelease(Effect.service(Current), () =>
           Effect.map(Effect.service(Current), (value) => {
             released.push(value);
           }),
-        ),
+        );
+      },
     })
     class Root {}
     const runtime = createModuleRuntime();
@@ -283,7 +284,7 @@ describe("core without an application host", () => {
     @Module()
     @UseLayer({
       token: Name,
-      useFactory: () => {
+      *use() {
         calls.push("acquire");
         return "module";
       },

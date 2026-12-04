@@ -44,7 +44,12 @@ describe("event execution", () => {
     @UseEvents({ handlers: [Plain] })
     class PlainFeature {}
     @Module()
-    @UseLayer({ token: Names, useFactory: () => ["injected"] })
+    @UseLayer({
+      token: Names,
+      *use() {
+        return ["injected"];
+      },
+    })
     @UseEvents({
       inject: [Names],
       useFactory: (names) => ({ handlers: names.includes("injected") ? [Injected] : [] }),
@@ -998,9 +1003,7 @@ describe("event execution", () => {
       handle() {}
     }
     @Module()
-    @UseModule(
-      ProviderModule.configure(() => ({ provide: [{ token: Audit, useValue: instance }] })),
-    )
+    @UseModule(ProviderModule.configure(() => ({ provide: [{ token: Audit, use: instance }] })))
     @UseModule(
       EventModule.configure(() => ({
         lifecycle: Lifecycle,
@@ -1383,7 +1386,7 @@ describe("event execution", () => {
         provide: [
           {
             token: Resource,
-            useFactory: () => {
+            *use() {
               setup.push("provider");
               return 1;
             },
@@ -1916,7 +1919,9 @@ describe("event execution", () => {
         provide: [
           {
             token: Handler,
-            useFactory: () => new Handler(),
+            *use() {
+              return new Handler();
+            },
             dispose: () => {
               calls.push("released");
             },
@@ -1979,7 +1984,9 @@ describe("event execution", () => {
         provide: [
           {
             token: Handler,
-            useFactory: () => new Handler(),
+            *use() {
+              return new Handler();
+            },
             dispose: () => {
               calls.push("released");
             },

@@ -73,7 +73,9 @@ class OrderHandler {
 @Module()
 @UseLayer({
   token: OrdersAdapter,
-  useEffect: () => acquireOrdersAdapter(),
+  *use() {
+    return yield* acquireOrdersAdapter();
+  },
 })
 @UseMessaging({ adapter: OrdersAdapter, codec, handlers: [OrderHandler] })
 @UseClient({ token: OrdersClient, adapter: OrdersAdapter })

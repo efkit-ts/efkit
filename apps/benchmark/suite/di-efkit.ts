@@ -1,6 +1,6 @@
 import type { EventContext, HandlerClass } from "@efkit/events";
 import { createModuleApplication } from "@efkit/app";
-import { DIContainer, Module, UseLayer, UseModule } from "@efkit/core";
+import { DIContainer, Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
 import { CurrentLifecycleContext } from "@efkit/core/runtime";
 import { EventBus, EventModule, MessageLifecycle, On } from "@efkit/events";
 import { Effect, Exit, Layer, Logger, Scope } from "effect";
@@ -61,8 +61,9 @@ export async function startEfkitDI(cell: Cell, work: DiWork): Promise<Applicatio
   class Root {}
   UseLayer({
     token: Resolve,
-    inject: [DIContainer],
-    useFactory: (container: DIContainer) => new Resolve(container),
+    *use() {
+      return new Resolve(yield* serviceKey(DIContainer));
+    },
   })(Root);
   UseModule(
     EventModule.configure(() => ({

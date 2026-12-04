@@ -236,9 +236,7 @@ describe("metadata and application lifecycles", () => {
     @Module()
     class Root {}
     const original = createApplication(Root);
-    UseModule(ProviderModule.configure(() => ({ provide: [{ token: Name, useValue: "later" }] })))(
-      Root,
-    );
+    UseModule(ProviderModule.configure(() => ({ provide: [{ token: Name, use: "later" }] })))(Root);
     const later = createApplication(Root);
     await Promise.all([original.start(), later.start()]);
     expect(() => original.get(Name)).toThrow("Missing provider");
@@ -398,7 +396,7 @@ describe("metadata and application lifecycles", () => {
       }
     }
     const instance = new Root();
-    UseModule(ProviderModule.configure(() => ({ provide: [{ token: Root, useValue: instance }] })))(
+    UseModule(ProviderModule.configure(() => ({ provide: [{ token: Root, use: instance }] })))(
       Root,
     );
     const app = createApplication(Root);

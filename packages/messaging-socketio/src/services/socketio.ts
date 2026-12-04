@@ -1,8 +1,9 @@
 import type { Token } from "@efkit/core/contracts";
 import type { MessagingAdapterDefinition } from "@efkit/messaging";
 import { JsonMessageCodec } from "@efkit/client";
+import { serviceKey } from "@efkit/core";
 import { createToken } from "@efkit/core/extension";
-import { Context, Effect } from "effect";
+import { Context } from "effect";
 import { Server } from "socket.io";
 import { SocketIoAdapter } from "./socket-io-adapter.js";
 
@@ -33,15 +34,15 @@ export function socketio(
     token,
     provider: {
       token,
-      inject: injected ? [connection] : [],
-      useEffect: (resolved: Server) =>
-        Effect.sync(() => {
-          const server = injected ? resolved : (connection as Server);
-          if (!(server instanceof Server)) {
-            throw new TypeError("socketio connection must resolve to a Socket.IO Server");
-          }
-          return new SocketIoAdapter(server, options);
-        }),
+      *use() {
+        const server = injected
+          ? yield* serviceKey(connection as Token<Server>)
+          : (connection as Server);
+        if (!(server instanceof Server)) {
+          throw new TypeError("socketio connection must resolve to a Socket.IO Server");
+        }
+        return new SocketIoAdapter(server, options);
+      },
     },
     channels: options.events,
     codec: JsonMessageCodec,

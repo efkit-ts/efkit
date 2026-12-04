@@ -33,8 +33,7 @@ it("filters AsyncAPI output by owner and writes YAML without acquiring an adapte
       codec: JsonMessageCodec,
       provider: {
         token: Orders,
-        inject: [],
-        useFactory: () => {
+        *use() {
           acquisitions++;
           return {
             client: undefined,

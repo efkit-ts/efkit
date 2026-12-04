@@ -1,5 +1,5 @@
 import { createModuleApplication } from "@efkit/app";
-import { Module, UseLayer, createToken } from "@efkit/core";
+import { Module, UseLayer, createToken, serviceKey } from "@efkit/core";
 import { Context, Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import type { ClientAdapter } from "../src/index.js";
@@ -33,8 +33,11 @@ describe("explicit clients", () => {
     @UseClient({ token: Second, client: definition("two") })
     @UseLayer({
       token: Service,
-      inject: [First, Second],
-      useFactory: (first: Client, second: Client) => new Service(first, second),
+      *use() {
+        const first = yield* serviceKey(First);
+        const second = yield* serviceKey(Second);
+        return new Service(first, second);
+      },
     })
     class Root {}
     await Effect.runPromise(
@@ -57,8 +60,7 @@ describe("explicit clients", () => {
       token: adapter,
       provider: {
         token: adapter,
-        inject: [],
-        useFactory: (): ClientAdapter<Client> => {
+        *use() {
           built++;
           return { client: { name: "shared" } };
         },

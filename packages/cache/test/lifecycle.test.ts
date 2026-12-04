@@ -13,8 +13,8 @@ function ownedAdapter(calls: string[]): AdapterDefinition<CacheAdapter> {
     token,
     provider: {
       token,
-      useEffect: () =>
-        Effect.acquireRelease(
+      *use() {
+        return yield* Effect.acquireRelease(
           Effect.gen(function* () {
             const services = yield* Layer.build(Persistence.layerMemory);
             calls.push("acquire");
@@ -24,7 +24,8 @@ function ownedAdapter(calls: string[]): AdapterDefinition<CacheAdapter> {
             Effect.sync(() => {
               calls.push("release");
             }),
-        ),
+        );
+      },
     },
   };
 }
@@ -79,7 +80,7 @@ it("releases dependent services before the owned adapter exactly once", async ()
   })
   @UseLayer({
     token: Service,
-    useClass: Service,
+    use: Service,
     dispose: () => {
       calls.push("service");
     },

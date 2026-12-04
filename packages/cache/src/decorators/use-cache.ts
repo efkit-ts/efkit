@@ -1,7 +1,7 @@
 import type { Token } from "@efkit/core";
 import type { ModuleClass } from "@efkit/core/contracts";
 import type { AdapterDefinition } from "@efkit/core/extension";
-import { createToken, UseLayer } from "@efkit/core";
+import { createToken, serviceKey, UseLayer } from "@efkit/core";
 import { applyDecorators } from "@efkit/core/extension";
 import { Context, Effect, Predicate } from "effect";
 import type { CacheAdapter, CacheConfiguration, CacheKind } from "../types/cache.js";
@@ -71,8 +71,11 @@ export function UseCache<
   const defaultFactory = options.useFactory;
   const defaultProvider = UseLayer({
     token: defaultsToken,
-    ...(options.inject ? { inject: [...options.inject] } : {}),
-    useFactory: async (...dependencies: never[]) => {
+    async *use() {
+      const dependencies: unknown[] = [];
+      for (const token of options.inject ?? []) {
+        dependencies.push(yield* serviceKey(token));
+      }
       try {
         const result: unknown = defaultFactory
           ? Reflect.apply(defaultFactory, undefined, dependencies)
@@ -98,39 +101,43 @@ export function UseCache<
       UseLayer(marker, true),
       UseLayer({
         token: registration.token,
-        inject: [adapter, defaultsToken, ...(registration.inject ?? [])],
-        useEffect: (resolved: CacheAdapter, defaults: Required<CacheDefaults>, ...deps: never[]) =>
-          Effect.gen(function* () {
-            const value = yield* Effect.tryPromise({
-              try: () => Promise.resolve(registration.useFactory(...deps)),
-              catch: (cause) => new CacheError({ operation: "config", cause }),
+        *use() {
+          const resolved = yield* serviceKey(adapter);
+          const defaults = yield* serviceKey(defaultsToken);
+          const deps: unknown[] = [];
+          for (const token of registration.inject ?? []) {
+            deps.push(yield* serviceKey(token));
+          }
+          const value = yield* Effect.tryPromise({
+            try: () => Promise.resolve(registration.useFactory(...(deps as never[]))),
+            catch: (cause) => new CacheError({ operation: "config", cause }),
+          });
+          if (!Predicate.isObject(value) || Effect.isEffect(value)) {
+            return yield* new CacheError({
+              operation: "config",
+              cause: new TypeError("Invalid cache policy configuration"),
             });
-            if (!Predicate.isObject(value) || Effect.isEffect(value)) {
-              return yield* new CacheError({
-                operation: "config",
-                cause: new TypeError("Invalid cache policy configuration"),
-              });
-            }
-            const policy = {
-              ...defaults,
-              ...value,
-              namespace,
-            } as CacheConfiguration<never[], unknown>;
-            const handle = yield* makePolicyHandle<never[], unknown, CacheKind>({
-              adapter: resolved,
-              policy,
-              kind: registration.kind,
-            });
-            if (registration.kind === "promise") {
-              const context = yield* Effect.context<never>();
-              return {
-                ...handle,
-                runPromise: (args: never[], load: () => Promise<unknown>) =>
-                  Effect.runPromiseWith(context)(handle.getPromise(args, load)),
-              };
-            }
-            return handle;
-          }),
+          }
+          const policy = {
+            ...defaults,
+            ...value,
+            namespace,
+          } as CacheConfiguration<never[], unknown>;
+          const handle = yield* makePolicyHandle<never[], unknown, CacheKind>({
+            adapter: resolved,
+            policy,
+            kind: registration.kind,
+          });
+          if (registration.kind === "promise") {
+            const context = yield* Effect.context<never>();
+            return {
+              ...handle,
+              runPromise: (args: never[], load: () => Promise<unknown>) =>
+                Effect.runPromiseWith(context)(handle.getPromise(args, load)),
+            };
+          }
+          return handle;
+        },
       }),
     ];
   });

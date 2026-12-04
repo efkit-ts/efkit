@@ -1,6 +1,6 @@
 import type { MessagingAdapter } from "@efkit/messaging";
 import { JsonMessageCodec } from "@efkit/client";
-import { Module, UseLayer, UseModule, createToken } from "@efkit/core";
+import { Module, serviceKey, UseLayer, UseModule, createToken } from "@efkit/core";
 import { metadata } from "@efkit/core/extension";
 import { inspectModuleGraph } from "@efkit/core/runtime";
 import { OnMessage, UseMessaging } from "@efkit/messaging";
@@ -23,8 +23,8 @@ describe("consumer AsyncAPI", () => {
     @Module()
     @UseLayer({
       token: Unrelated,
-      inject: [Missing],
-      useFactory: (value: string) => {
+      *use() {
+        const value: string = yield* serviceKey(Missing);
         acquisitions++;
         return value;
       },
@@ -36,8 +36,7 @@ describe("consumer AsyncAPI", () => {
         codec: JsonMessageCodec,
         provider: {
           token: Orders,
-          inject: [],
-          useFactory: () => {
+          *use() {
             acquisitions++;
             return {
               client: undefined,
@@ -89,7 +88,7 @@ describe("consumer AsyncAPI", () => {
     @Module()
     @UseLayer({
       token: Input,
-      useFactory: () => {
+      *use() {
         calls++;
         return "value";
       },

@@ -1,5 +1,5 @@
 import { createModuleApplication } from "@efkit/app";
-import { Module, UseLayer, UseModule } from "@efkit/core";
+import { Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
 import { createChainHandler } from "@efkit/events/chain";
 import { Deferred, Effect, Fiber } from "effect";
 import { expect, it } from "vitest";
@@ -38,7 +38,12 @@ On("chain")(Chain);
 @Module()
 @UseLayer(Start)
 @UseLayer(Seed)
-@UseLayer({ token: AddOffset, inject: [Seed], useFactory: (seed: Seed) => new AddOffset(seed) })
+@UseLayer({
+  token: AddOffset,
+  *use() {
+    return new AddOffset(yield* serviceKey(Seed));
+  },
+})
 @UseLayer(Finish)
 @UseModule(EventModule.configure(() => ({ handlers: [Chain] })), { shared: true })
 class Root {}
@@ -63,7 +68,12 @@ it("rejects a malformed factory step before dispatch", async () => {
   On("invalid")(Handler);
 
   @Module()
-  @UseLayer({ token: Invalid, useFactory: () => ({}) as Invalid })
+  @UseLayer({
+    token: Invalid,
+    *use() {
+      return {} as Invalid;
+    },
+  })
   @UseModule(EventModule.configure(() => ({ handlers: [Handler] })), { shared: true })
   class InvalidRoot {}
 

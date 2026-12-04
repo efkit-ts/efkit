@@ -11,7 +11,7 @@ export function canAccessLayerService(
   if (!Context.isKey(token)) {
     return false;
   }
-  const layers = [...plans].filter((plan) => plan.provider.useLayer);
+  const layers = [...plans].filter((plan) => "useLayer" in plan.provider);
   if (!owners) {
     return layers.length > 0;
   }

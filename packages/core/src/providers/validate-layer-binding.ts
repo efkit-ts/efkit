@@ -25,7 +25,7 @@ export function validateLayerBinding(
   bindings: Iterable<LayerBinding>,
   readonlyTokens: ReadonlySet<Token> | undefined,
 ): void {
-  if (!binding.provider.useLayer) {
+  if (!("useLayer" in binding.provider)) {
     return;
   }
   if (!Context.isContext(binding.value)) {
@@ -36,7 +36,8 @@ export function validateLayerBinding(
     for (const previous of bindings) {
       if (
         previous.provider.token !== binding.provider.token &&
-        previous.provider.useLayer &&
+        "useLayer" in previous.provider &&
+        "useLayer" in binding.provider &&
         previous.provider.useLayer !== binding.provider.useLayer &&
         Context.isContext(previous.value) &&
         previous.value.mapUnsafe.has(key)

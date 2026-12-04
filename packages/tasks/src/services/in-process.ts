@@ -14,6 +14,11 @@ export function inProcessTasks<const S extends JsonRegistry<S>>(
   return {
     token,
     // A new adapter for each application that registers the definition.
-    provider: { token, useFactory: () => new InProcessTasks<S>(options) },
+    provider: {
+      token,
+      *use() {
+        return new InProcessTasks<S>(options);
+      },
+    },
   };
 }

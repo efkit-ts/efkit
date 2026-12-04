@@ -258,8 +258,8 @@ for it to settle. Use yielded Effects and `Effect.acquireRelease` for cancellabl
 operations and scoped resource cleanup.
 
 Only invocation results are adapted. Module configuration factories stay
-synchronous and definition-only. A `useFactory` returning an Effect or generator still binds that
-object as a value; native acquisition remains explicit through `useEffect`.
+synchronous and definition-only. A `use` value that is an Effect or a generator function binds
+that object as a value; acquisition that needs the provider's scope is a `use` generator.
 
 Bootstrap alone supplies app settings. Plain objects/arrays are snapshotted
 and frozen. Module options remain separate. Modules document required keys.
@@ -381,8 +381,8 @@ services its own module can see.
 Rules:
 
 - `serviceKey(Token)` takes a class or abstract class, including the registered token of
-  a `{ token, useClass }` provider. `yield*` gives the instance type and adds no Effect
-  requirement.
+  a class `use` provider (`use: Token`). `yield*` gives the instance type and adds no
+  Effect requirement.
 - The compiler covers instance-method bodies at any depth, including arrow functions,
   nested functions and `Effect.gen(function* () {...})` callbacks. Static methods,
   constructors, accessors, field and parameter initializers, class expressions,
@@ -391,8 +391,8 @@ Rules:
 - A token must be a module-level class or an import of the same file. Anything else, such
   as a method-local class or a shadowed name, is reported when the class is planned as a
   provider.
-- Instances from `useFactory`, `useValue`, `useEffect` or plain `new` are not bound. Give
-  such classes their dependencies through the factory's `inject` or the constructor. An
+- Instances from a value or a `use` generator, and plain `new`, are not bound. Give such
+  classes their dependencies where you construct them. An
   unbound call reads the Effect context, so a test can supply a fake with
   `Effect.provideService(serviceKey(Token), fake)`.
 - Dependencies are bound after construction, and a cycle fails bootstrap.
@@ -558,7 +558,12 @@ interface SomeModuleOptions extends Adapter<ClientDriver> {
   readonly label: string;
 }
 
-@UseLayer({ token: DriverToken, inject: [], useFactory: () => new ClientDriver(client) })
+@UseLayer({
+  token: DriverToken,
+  *use() {
+    return new ClientDriver(client);
+  },
+})
 @UseModule(SomeModule.configure(() => ({ adapter: DriverToken, label: "main" })))
 class MyModule {}
 ```
@@ -636,34 +641,54 @@ The registry does not implicitly include every loaded class.
 ## Layer declarations
 
 ```ts
-@UseLayer({ token: Repository, useClass: SqlRepository })
+@UseLayer({ token: Repository, use: SqlRepository })
 @UseLayer(ReportService)
 @UseLayer(Settings, settings)
 @UseLayer({
   token: Connection,
-  inject: [Settings],
-  useFactory: async (settings: SettingsValue) => Connection.open(settings.url),
+  *use() {
+    const settings = yield* serviceKey(Settings);
+    return yield* Effect.acquireRelease(Connection.open(settings.url), (connection) =>
+      connection.close(),
+    );
+  },
   dispose: async (connection: Connection) => connection.close(),
 })
 @Module()
 class PersistenceModule {}
 ```
 
+A provider is `{ token, use }`. `use` is one of three things, decided once:
+
+- a **value**: an object, a primitive, a function or an Effect, bound as it is;
+- a **class**, constructed without arguments;
+- a **generator** (`*use() { ... }` or `async *use() { ... }`), run by core when the
+  provider is acquired.
+
+A generator reads what it needs with `yield* serviceKey(Token)`, or `yield* Key` for
+a native Effect key, and returns the value to bind. It may `yield` a Promise to await
+it and `yield*` an Effect to run it in the provider's scope. Dependencies are read
+inside the generator and discovered at bootstrap: core acquires each provider the
+generator reads before the generator continues, with the same access and cycle checks
+as class dependencies, so a missing, hidden or cyclic dependency fails the startup.
+A factory's result is never classified again: to bind a class or a generator function
+as a value, return it from a generator.
+
 Tokens are classes, abstract classes, typed symbols (`InjectionToken<T>`) or
 Effect `Context.Service` keys.
-Invalid provider token or class binding types are reported as `TypeError`.
-`@UseLayer(ReportService)` binds the class to itself. For a different token,
-use a descriptor with `useClass`. Class providers are constructed without
-arguments; use a factory with `inject` for constructors that require arguments.
-`@UseLayer(token, value)` binds the value as-is, including functions and
-`undefined`; it does not call or dispose it. Use a provider descriptor for
-class, factory, Effect or disposable bindings. Multiple decorators preserve
-source order. Grouped `@UseModule(ProviderModule.configure(() => ({ provide: [...] })))`
+Invalid provider token and class binding types are reported as `TypeError`.
+`@UseLayer(ReportService)` binds the class to itself; `use` another class for a
+different token.
+`@UseLayer(token, value)` binds the value as-is, including functions, classes and
+`undefined`; it does not call or dispose it. Use a provider descriptor for class,
+generator or disposable bindings. Multiple decorators preserve source order.
+Grouped `@UseModule(ProviderModule.configure(() => ({ provide: [...] })))`
 registrations remain supported and are validated together with shorthand
 providers.
 Providers are eager application singletons. Bootstrap first acquires only inputs
-needed for configuration factories and named init dependencies. The combined
-plan is validated before ordinary acquisition; failures release bootstrap resources.
+needed for configuration factories and named init dependencies. Class dependencies
+are validated before ordinary acquisition and a generator's reads while it runs;
+failures release bootstrap resources.
 Provider tokens are unique within an application, including across module scopes.
 
 ### Native Effect Layers
@@ -687,8 +712,8 @@ class PersistenceModule {
 }
 ```
 
-Native outputs are available to visible module Effects and explicit provider
-`inject` lists, and to privileged host lookups. Module visibility applies to
+Native outputs are available to visible module Effects, to `use` generators that
+read them, and to privileged host lookups. Module visibility applies to
 native services as well as class bindings. Native Layers acquire before
 ordinary providers, share one application memo map, and own resources through
 Effect scopes. Reusing the same Layer shares its acquisition; competing Layer
@@ -746,8 +771,9 @@ every path. Direct imports and global modules remain visible independently.
 
 Requirements must refer to accessible registered module classes; they do not
 register or import modules. Use `deps: () => [ModuleB]` when references need
-to be lazy. Bootstrap validates requirements, module/provider cycles and
-provider visibility before acquisition, and initializes requirements first.
+to be lazy. Bootstrap validates requirements and module cycles before acquisition,
+validates provider cycles and visibility as providers are acquired, and initializes
+requirements first.
 Each module class is instantiated once per application, even when several modules
 import it or it is also global. Its hooks receive every registration and can
 reject conflicting options; imports do not create isolated instances.
@@ -755,25 +781,28 @@ The host's `app.get` remains a privileged application-wide lookup; injected
 providers, lifecycle-hook lookups and `DIContainer` resolution are scoped to
 their owning modules.
 
-For Effect acquisition, use `useEffect` instead of `useFactory`:
+For Effect acquisition, the generator yields the Effect that owns the resource:
 
 ```ts
+import { serviceKey } from "@efkit/core";
+import { Effect } from "effect";
+
 {
   token: Connection,
-  inject: [Settings],
-  useEffect: (settings: SettingsValue) =>
-    Effect.acquireRelease(
+  *use() {
+    const settings: SettingsValue = yield* serviceKey(Settings);
+    return yield* Effect.acquireRelease(
       openConnection(settings),
       (connection) => closeConnection(connection),
-    ),
+    );
+  },
 }
 ```
 
-`useEffect` runs in the provider's application resource scope and can use
-`Scope`; supply any other Effect services explicitly. An optional provider
-`dispose` can return an Effect. `useFactory` continues to treat an Effect as a
-value, so existing bindings do not change meaning. Promise acquisition cannot
-be forcibly cancelled; scope cleanup waits for acquisition to settle.
+The generator runs in the provider's application resource scope, so
+`Effect.acquireRelease` releases at shutdown and the generator can use `Scope`.
+An optional provider `dispose` can return an Effect. A Promise the generator
+`yield`s cannot be forcibly cancelled; scope cleanup waits for it to settle.
 
 ### Module configuration
 
@@ -861,7 +890,9 @@ export function createMailerModule(settings: { readonly token: Redacted.Redacted
   @Module()
   @UseLayer({
     token: MailClient,
-    useEffect: () => MailClient.connect(Redacted.value(settings.token)),
+    *use() {
+      return yield* MailClient.connect(Redacted.value(settings.token));
+    },
   })
   class MailerModule {}
   return MailerModule;
@@ -892,7 +923,7 @@ class AppModule {
     return Effect.gen(function* () {
       const container = yield* serviceKey(DIContainer);
       const registry = yield* serviceKey(MetadataRegistry);
-      yield* container.register({ token: Settings, useValue: settings });
+      yield* container.register({ token: Settings, use: settings });
       const value = yield* container.resolve(Settings);
       // Use value or the application-local registry.
     });

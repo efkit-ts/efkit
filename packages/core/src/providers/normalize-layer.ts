@@ -1,6 +1,7 @@
 import { createToken } from "@efkit/utils";
 import { Context, Layer } from "effect";
 import type { Provider, ServiceClass, Token } from "../types/core.js";
+import { classifyInput } from "../runtime/classify-input.js";
 
 export function normalizeLayer<T>(
   input: Token<T> | Provider<T> | Layer.Layer<never, unknown, unknown>,
@@ -10,7 +11,16 @@ export function normalizeLayer<T>(
     if (typeof input !== "symbol" && typeof input !== "function" && !Context.isKey(input)) {
       throw new TypeError("UseLayer requires a class, symbol or Effect service key");
     }
-    return { token: input, useValue: value[0] };
+    // The second argument is always the value itself, even when it is a class or a generator.
+    const bound = value[0];
+    return classifyInput(bound, "use").kind === "value"
+      ? { token: input, use: bound }
+      : {
+          token: input,
+          use: function* () {
+            return bound;
+          },
+        };
   }
   if (Layer.isLayer(input)) {
     return {
@@ -23,7 +33,7 @@ export function normalizeLayer<T>(
   }
   if (typeof input === "function") {
     const service = input as ServiceClass<T>;
-    return { token: service, useClass: service };
+    return { token: service, use: service };
   }
   if (typeof input !== "object" || input === null || !("token" in input)) {
     throw new TypeError("UseLayer requires a provider descriptor");

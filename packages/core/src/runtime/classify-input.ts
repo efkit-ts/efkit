@@ -1,0 +1,28 @@
+import { Context } from "effect";
+import type { LazyGenerator, ServiceClass } from "../types/core.js";
+
+export type ClassifiedInput<T = unknown> =
+  | { readonly kind: "value"; readonly value: T }
+  | { readonly kind: "class"; readonly service: ServiceClass<T> }
+  | { readonly kind: "factory"; readonly run: LazyGenerator<T> };
+
+const generator = Object.getPrototypeOf(function* () {});
+const asyncGenerator = Object.getPrototypeOf(async function* () {});
+
+/**
+ * Decides once what an input is. A generator or async generator function is a factory; in the
+ * `use` position a class is a class provider; anything else is the value, functions and
+ * Effects included. A factory's result is never classified again.
+ */
+export function classifyInput<T>(input: T, position: "use" | "options"): ClassifiedInput<T> {
+  if (typeof input === "function" && !Context.isKey(input)) {
+    const prototype = Object.getPrototypeOf(input);
+    if (prototype === generator || prototype === asyncGenerator) {
+      return { kind: "factory", run: input as LazyGenerator<T> };
+    }
+    if (position === "use" && /^class[\s{]/.test(Function.prototype.toString.call(input))) {
+      return { kind: "class", service: input as ServiceClass<T> };
+    }
+  }
+  return { kind: "value", value: input };
+}

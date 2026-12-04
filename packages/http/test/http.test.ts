@@ -4,7 +4,15 @@ import type { Scope } from "effect";
 import { NodeServices } from "@effect/platform-node";
 import { createApplication, createModuleApplication } from "@efkit/app";
 import { bootstrap } from "@efkit/app/host";
-import { applyDecorators, createToken, Module, ModuleInfo, UseLayer, UseModule } from "@efkit/core";
+import {
+  applyDecorators,
+  createToken,
+  Module,
+  ModuleInfo,
+  serviceKey,
+  UseLayer,
+  UseModule,
+} from "@efkit/core";
 import { LifecycleStore } from "@efkit/core/contracts";
 import {
   EventBus,
@@ -1380,7 +1388,7 @@ describe("HTTP event handlers", () => {
       }
     }
     @Module()
-    @UseLayer({ token: Prefix, useFactory: () => "/injected" })
+    @UseLayer({ token: Prefix, use: "/injected" })
     @UseHttp({
       handlers: [Ping],
       inject: [Prefix],
@@ -1788,7 +1796,7 @@ describe("HTTP event handlers", () => {
       }
     }
     @Module()
-    @UseLayer({ token: parser, useClass: CustomParser })
+    @UseLayer({ token: parser, use: CustomParser })
     @UseLayer(OverrideParser)
     @UseHttp({
       handlers: [Custom, Override, Raw],
@@ -1880,11 +1888,11 @@ describe("HTTP event handlers", () => {
       }
     }
     @Module()
-    @UseLayer({ token: first, useClass: FirstParser })
+    @UseLayer({ token: first, use: FirstParser })
     @UseHttp({ handlers: [First], bodyParser: { "application/example": first } })
     class FirstModule {}
     @Module()
-    @UseLayer({ token: second, useClass: SecondParser })
+    @UseLayer({ token: second, use: SecondParser })
     @UseHttp({ handlers: [Second], bodyParser: { "application/example": second } })
     class SecondModule {}
     @Module()
@@ -2032,12 +2040,19 @@ describe("HTTP event handlers", () => {
       }
       @Module()
       @UseLayer(MultipartUploads)
-      @UseLayer({ token: FileStorage, useFactory: () => new FileStorage(directory) })
+      @UseLayer({
+        token: FileStorage,
+        *use() {
+          return new FileStorage(directory);
+        },
+      })
       @UseLayer({
         token: Upload,
-        inject: [MultipartUploads, FileStorage],
-        useFactory: (uploads: MultipartUploads, storage: FileStorage) =>
-          new Upload(uploads, storage),
+        *use() {
+          const uploads = yield* serviceKey(MultipartUploads);
+          const storage = yield* serviceKey(FileStorage);
+          return new Upload(uploads, storage);
+        },
       })
       @UseHttp({ handlers: [Upload] })
       class Root {}
@@ -2246,8 +2261,9 @@ describe("HTTP event handlers", () => {
     @UseLayer(Users)
     @UseLayer({
       token: GetUserHandler,
-      inject: [Users],
-      useFactory: (users: Users) => new GetUserHandler(users),
+      *use() {
+        return new GetUserHandler(yield* serviceKey(Users));
+      },
     })
     @UseModule(
       EventModule.configure(() => ({

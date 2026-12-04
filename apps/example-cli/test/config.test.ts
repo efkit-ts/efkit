@@ -97,11 +97,12 @@ describe("CLI application settings", () => {
       @Module()
       @UseLayer({
         token: MailClient,
-        useEffect: () =>
-          Effect.sync(() => {
+        *use() {
+          return yield* Effect.sync(() => {
             received.push(mailer.token);
             return "connected";
-          }),
+          });
+        },
       })
       class MailerModule {}
       return MailerModule;

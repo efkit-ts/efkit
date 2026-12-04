@@ -1,7 +1,7 @@
 import type { Token } from "@efkit/core";
 import type { LazyOptions } from "@efkit/core/extension";
 import type { Options } from "@mikro-orm/core";
-import { UseLayer } from "@efkit/core";
+import { UseLayer, serviceKey } from "@efkit/core";
 import { applyDecorators } from "@efkit/core/extension";
 import { EntityManager, MikroORM, RequestContext } from "@mikro-orm/core";
 import { Effect } from "effect";
@@ -32,34 +32,43 @@ export function UseMikroOrm<const Deps extends readonly Token[] = []>(
   options: LazyOptions<MikroOrmOptions, Deps>,
 ) {
   const lazy = "useFactory" in options && typeof options.useFactory === "function";
-  const factory: (...dependencies: never[]) => MikroOrmOptions = lazy
-    ? (options.useFactory as (...dependencies: never[]) => MikroOrmOptions)
+  const factory: (...dependencies: unknown[]) => MikroOrmOptions = lazy
+    ? (options.useFactory as (...dependencies: unknown[]) => MikroOrmOptions)
     : () => options as MikroOrmOptions;
+  const inject: readonly Token[] = lazy ? (options.inject ?? []) : [];
   return applyDecorators(
     UseLayer({
       token: MikroOrmDatabase,
-      inject: lazy ? (options.inject ?? []) : [],
-      useEffect: (...dependencies: never[]) =>
-        Effect.acquireRelease(
+      *use() {
+        const values: unknown[] = [];
+        for (const token of inject) {
+          values.push(yield* serviceKey(token));
+        }
+        return yield* Effect.acquireRelease(
+          // @effect-diagnostics-next-line unknownInEffectCatch:off
           Effect.tryPromise({
-            try: () => initialize(factory(...dependencies)),
+            try: () => initialize(factory(...values)),
             catch: (error) => error,
           }),
           (database) =>
             Effect.orDie(
+              // @effect-diagnostics-next-line unknownInEffectCatch:off
               Effect.tryPromise({ try: () => database.close(), catch: (error) => error }),
             ),
-        ),
+        );
+      },
     }),
     UseLayer({
       token: MikroORM,
-      inject: [MikroOrmDatabase],
-      useFactory: (database: MikroOrmDatabase) => database.orm,
+      *use() {
+        return (yield* serviceKey(MikroOrmDatabase)).orm;
+      },
     }),
     UseLayer({
       token: EntityManager,
-      inject: [MikroORM],
-      useFactory: (orm: MikroORM) => orm.em,
+      *use() {
+        return (yield* serviceKey(MikroORM)).em;
+      },
     }),
   );
 }

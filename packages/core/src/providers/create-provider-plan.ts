@@ -8,6 +8,7 @@ import type {
   Token,
 } from "../types/core.js";
 import { coreMetadata } from "../metadata/metadata-keys.js";
+import { classifyInput } from "../runtime/classify-input.js";
 import { serviceBindings } from "../runtime/service-bindings.js";
 import { methodBindings } from "./method-bindings.js";
 
@@ -37,16 +38,15 @@ export function createProviderPlan(
   graph: ModuleGraph,
   moduleTokens: ReadonlySet<Token>,
 ): ProviderPlan {
-  const useClass = provider.useClass;
+  const input = "useLayer" in provider ? undefined : classifyInput(provider.use, "use");
+  const useClass = input?.kind === "class" ? input.service : undefined;
   if (useClass && useClass.length > 0) {
     throw new TypeError(
       `${useClass.name} is a class provider and must be constructible without arguments`,
     );
   }
+  // A value or factory has no static dependencies; a factory's are discovered while it runs.
   let dependencies: readonly Token[] = [];
-  if (provider.useFactory || provider.useEffect) {
-    dependencies = provider.inject ?? [];
-  }
   let construct: ProviderPlan["construct"];
   if (useClass) {
     const bindings = methodBindings(useClass, graph.metadata);
@@ -89,6 +89,7 @@ export function createProviderPlan(
   }
   return {
     provider,
+    ...(input ? { input } : {}),
     ...(owners ? { owners } : {}),
     dependencies,
     ...(construct ? { construct } : {}),

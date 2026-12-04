@@ -5,9 +5,17 @@ import type {
   ModuleConfig,
 } from "@efkit/core";
 import type { Provider } from "@efkit/core/contracts";
-import { DIContainer, Module, ProviderModule, UseModule, UseLayer, createToken } from "@efkit/core";
+import {
+  DIContainer,
+  Module,
+  ProviderModule,
+  UseModule,
+  UseLayer,
+  createToken,
+  serviceKey,
+} from "@efkit/core";
 import { methodDependency } from "@efkit/core/extension";
-import { Effect } from "effect";
+import { Effect, Layer } from "effect";
 import { describe, expect, it } from "vitest";
 import { createModuleApplication as application } from "../src/effect.js";
 import { bootstrap } from "../src/host.js";
@@ -16,10 +24,10 @@ describe("application composition", () => {
   it("reports invalid provider token and class types as TypeError", async () => {
     class Service {}
     const providers: Provider[] = [
-      // @ts-expect-error Provider tokens must be classes or symbols.
-      { token: "invalid", useValue: 1 },
-      // @ts-expect-error Class bindings must be constructible classes.
-      { token: Service, useClass: 1 },
+      // @ts-expect-error Provider tokens must be classes, symbols or Effect keys.
+      { token: "invalid", use: 1 },
+      // @ts-expect-error A removed binding kind is rejected.
+      { token: Service, useClass: Service },
     ];
     for (const provider of providers) {
       @Module()
@@ -94,7 +102,12 @@ describe("application composition", () => {
       },
     );
     @Module()
-    @UseLayer({ token: Value, useFactory: () => thenable })
+    @UseLayer({
+      token: Value,
+      *use() {
+        return (yield thenable) as string;
+      },
+    })
     class Root {
       onStartupStart(_config: unknown, context: { get<T>(token: InjectionToken<T>): T }) {
         expect(context.get(Value)).toBe("ready");
@@ -113,8 +126,9 @@ describe("application composition", () => {
     @UseLayer(Value, "value")
     @UseLayer({
       token: Lookup,
-      inject: [DIContainer],
-      useFactory: (container: DIContainer) => container.resolve(Value),
+      *use() {
+        return (yield* serviceKey(DIContainer)).resolve(Value);
+      },
     })
     class Root {}
     const app = await bootstrap(Root);
@@ -168,7 +182,7 @@ describe("application composition", () => {
     @Module()
     @UseLayer({
       token: Symbol("unimported"),
-      useFactory: () => {
+      *use() {
         acquired = true;
       },
     })
@@ -199,7 +213,7 @@ describe("application composition", () => {
         }
         context.useLayer({
           token: Connection,
-          useFactory: () => {
+          *use() {
             acquisitions++;
             return options[0]!.url;
           },
@@ -285,7 +299,7 @@ describe("application composition", () => {
     @Module({ deps: () => [Second] })
     @UseLayer({
       token: Symbol("resource"),
-      useFactory: () => {
+      *use() {
         acquired = true;
       },
     })
@@ -303,7 +317,7 @@ describe("application composition", () => {
   it("restricts provider dependencies to the importing module", async () => {
     const Secret = createToken<string>("private-secret");
     const Consumer = createToken<string>("consumer");
-    let acquired = false;
+    let completed = false;
     @Module()
     @UseLayer(Secret, "secret")
     class Private {}
@@ -313,9 +327,9 @@ describe("application composition", () => {
     @Module()
     @UseLayer({
       token: Consumer,
-      inject: [Secret],
-      useFactory: (secret: string) => {
-        acquired = true;
+      *use() {
+        const secret = yield* serviceKey(Secret);
+        completed = true;
         return secret;
       },
     })
@@ -325,7 +339,7 @@ describe("application composition", () => {
     @UseModule(Sibling)
     class Root {}
     await expect(bootstrap(Root)).rejects.toThrow("Sibling cannot access provider");
-    expect(acquired).toBe(false);
+    expect(completed).toBe(false);
   });
 
   it("does not re-export a module's private imports to its parent", async () => {
@@ -382,7 +396,7 @@ describe("application composition", () => {
     @Module()
     @UseLayer({
       token: Secret,
-      useFactory: () => {
+      *use() {
         acquired = true;
         return "secret";
       },
@@ -441,14 +455,17 @@ describe("application composition", () => {
       if (kind === "method") {
         methodDependency(Object.getOwnPropertyDescriptor(Child.prototype, "read")!.value, Secret);
       } else {
-        UseLayer({ token: Consumer, inject: [Secret], useFactory: (secret: string) => secret })(
-          Child,
-        );
+        UseLayer({
+          token: Consumer,
+          *use() {
+            return yield* serviceKey(Secret);
+          },
+        })(Child);
       }
       @Module()
       @UseLayer({
         token: Secret,
-        useFactory: () => {
+        *use() {
           acquired = true;
           return "secret";
         },
@@ -484,8 +501,9 @@ describe("application composition", () => {
           registrationError = yield* Effect.flip(
             container.register({
               token: Dynamic,
-              inject: [Secret],
-              useFactory: (secret: string) => secret,
+              *use() {
+                return yield* serviceKey(Secret);
+              },
             }),
           );
         });
@@ -494,7 +512,7 @@ describe("application composition", () => {
     @Module()
     @UseLayer({
       token: Secret,
-      useFactory: () => {
+      *use() {
         acquired = true;
         return "secret";
       },
@@ -571,12 +589,13 @@ describe("application composition", () => {
       Effect.runPromise(
         first.register({
           token: Dynamic,
-          inject: [Secret],
-          useFactory: (secret: string) => secret,
+          *use() {
+            return yield* serviceKey(Secret);
+          },
         }),
       ),
     ).rejects.toThrow("cannot access provider");
-    await Effect.runPromise(first.register({ token: Dynamic, useValue: "dynamic" }));
+    await Effect.runPromise(first.register({ token: Dynamic, use: "dynamic" }));
     await expect(Effect.runPromise(second.resolve(Dynamic))).rejects.toThrow(
       "cannot access provider",
     );
@@ -593,16 +612,17 @@ describe("application composition", () => {
     class Root {
       onStartupStart() {
         return Effect.gen({ self: this }, function* () {
-          yield* readContainer(this).register({ token: Value, useValue: "value" });
+          yield* readContainer(this).register({ token: Value, use: "value" });
           yield* readContainer(this).register({
             token: Derived,
-            inject: [Value],
-            useEffect: (value: string) =>
-              Effect.acquireRelease(Effect.succeed(`${value}:derived`), () =>
+            *use() {
+              const value: string = yield* serviceKey(Value);
+              return yield* Effect.acquireRelease(Effect.succeed(`${value}:derived`), () =>
                 Effect.sync(() => {
                   calls.push("released");
                 }),
-              ),
+              );
+            },
           });
         });
       }
@@ -634,23 +654,22 @@ describe("application composition", () => {
       Effect.runPromise(
         container.register({
           token: Resource,
-          useEffect: () =>
-            Effect.gen(function* () {
-              yield* Effect.acquireRelease(Effect.succeed("resource"), () =>
-                Effect.sync(() => {
-                  calls.push("released");
-                }),
-              );
-              return yield* Effect.fail(failure);
-            }),
+          *use() {
+            yield* Effect.acquireRelease(Effect.succeed("resource"), () =>
+              Effect.sync(() => {
+                calls.push("released");
+              }),
+            );
+            return yield* Effect.fail(failure);
+          },
         }),
       ),
     ).rejects.toBe(failure);
     expect(calls).toEqual(["released"]);
-    await Effect.runPromise(container.register({ token: Resource, useValue: "retry" }));
+    await Effect.runPromise(container.register({ token: Resource, use: "retry" }));
     await expect(Effect.runPromise(container.resolve(Resource))).resolves.toBe("retry");
     await expect(
-      Effect.runPromise(container.register({ token: Resource, useValue: "duplicate" })),
+      Effect.runPromise(container.register({ token: Resource, use: "duplicate" })),
     ).rejects.toThrow("Duplicate provider");
     await app.shutdown();
   });
@@ -665,15 +684,15 @@ describe("application composition", () => {
     const firstContainer = first.get(DIContainer);
     const secondContainer = second.get(DIContainer);
     expect(firstContainer).not.toBe(secondContainer);
-    await Effect.runPromise(firstContainer.register({ token: Value, useValue: "first" }));
+    await Effect.runPromise(firstContainer.register({ token: Value, use: "first" }));
     await expect(Effect.runPromise(secondContainer.resolve(Value))).rejects.toThrow(
       "Missing provider",
     );
     await first.shutdown();
     await expect(
-      Effect.runPromise(firstContainer.register({ token: Value, useValue: "late" })),
+      Effect.runPromise(firstContainer.register({ token: Value, use: "late" })),
     ).rejects.toThrow("closed");
-    await Effect.runPromise(secondContainer.register({ token: Value, useValue: "second" }));
+    await Effect.runPromise(secondContainer.register({ token: Value, use: "second" }));
     expect(second.get(Value)).toBe("second");
     await second.shutdown();
   });
@@ -686,7 +705,7 @@ describe("application composition", () => {
     @Module()
     class Consumer {
       onStartupStart() {
-        return readContainer(this).register({ token: Value, useValue: "registered" });
+        return readContainer(this).register({ token: Value, use: "registered" });
       }
     }
     const readContainer = methodDependency(
@@ -724,7 +743,7 @@ describe("application composition", () => {
     const registering = Effect.runPromise(
       container.register({
         token: Pending,
-        useFactory: async () => {
+        async *use() {
           entered();
           await gate;
           return "pending";
@@ -732,11 +751,12 @@ describe("application composition", () => {
       }),
     );
     await started;
-    await Effect.runPromise(container.register({ token: Independent, useValue: "independent" }));
+    await Effect.runPromise(container.register({ token: Independent, use: "independent" }));
     const dependent = {
       token: Dependent,
-      inject: [Pending],
-      useFactory: (value: string) => `${value}:dependent`,
+      *use() {
+        return `${yield* serviceKey(Pending)}:dependent`;
+      },
     };
     await expect(Effect.runPromise(container.register(dependent))).rejects.toThrow(
       "Missing provider",
@@ -759,14 +779,15 @@ describe("application composition", () => {
     const app = await bootstrap(Root);
     const container = app.get(DIContainer);
     await expect(
-      Effect.runPromise(container.register({ token: Base, useValue: "duplicate" })),
+      Effect.runPromise(container.register({ token: Base, use: "duplicate" })),
     ).rejects.toThrow("Duplicate provider");
     await expect(
       Effect.runPromise(
         container.register({
           token: Derived,
-          inject: [Symbol("missing")],
-          useFactory: () => "invalid",
+          *use() {
+            return (yield* serviceKey(Symbol("missing"))) as string;
+          },
         }),
       ),
     ).rejects.toThrow("Missing provider");
@@ -774,8 +795,9 @@ describe("application composition", () => {
     await Effect.runPromise(
       container.register({
         token: Resource,
-        inject: [Base],
-        useFactory: (base: string) => base,
+        *use() {
+          return yield* serviceKey(Base);
+        },
         dispose: () => {
           calls.push("resource");
         },
@@ -784,8 +806,9 @@ describe("application composition", () => {
     await Effect.runPromise(
       container.register({
         token: Derived,
-        inject: [Resource],
-        useFactory: (resource: string) => `${resource}:derived`,
+        *use() {
+          return `${yield* serviceKey(Resource)}:derived`;
+        },
         dispose: () => {
           calls.push("derived");
         },
@@ -804,8 +827,9 @@ describe("application composition", () => {
         provide: [
           {
             token: Value,
-            inject: [DIContainer],
-            useEffect: (container: DIContainer) => container.resolve(Value),
+            *use() {
+              return yield* (yield* serviceKey(DIContainer)).resolve(Value);
+            },
           },
         ],
       })),
@@ -833,8 +857,8 @@ describe("application composition", () => {
     const registering = Effect.runPromise(
       container.register({
         token: Resource,
-        useEffect: () =>
-          Effect.acquireRelease(
+        *use() {
+          return yield* Effect.acquireRelease(
             Effect.gen(function* () {
               entered();
               yield* Effect.promise(() => gate);
@@ -845,12 +869,13 @@ describe("application composition", () => {
               Effect.sync(() => {
                 calls.push("released");
               }),
-          ),
+          );
+        },
       }),
     ).catch((error: unknown) => error);
     await started;
     await expect(
-      Effect.runPromise(container.register({ token: Resource, useValue: "duplicate" })),
+      Effect.runPromise(container.register({ token: Resource, use: "duplicate" })),
     ).rejects.toThrow("Duplicate provider");
     let stopped = false;
     const shutdown = app.shutdown().then(() => {
@@ -863,7 +888,7 @@ describe("application composition", () => {
     expect(calls).toEqual(["acquired", "released"]);
   });
 
-  it("supports useClass bindings and shorthand class providers with injection", async () => {
+  it("supports class bindings and shorthand class providers with injection", async () => {
     abstract class Repository {
       abstract read(): string;
     }
@@ -887,7 +912,7 @@ describe("application composition", () => {
     @Module()
     @UseLayer({
       token: Repository,
-      useClass: SqlRepository,
+      use: SqlRepository,
       dispose: () => {
         calls.push("disposed");
       },
@@ -902,12 +927,11 @@ describe("application composition", () => {
     expect(calls).toEqual(["disposed"]);
   });
 
-  it("rejects class providers with conflicting binding kinds", async () => {
+  it("rejects providers with conflicting binding kinds", async () => {
     class Service {}
     @Module()
     class Root {}
-    // @ts-expect-error A provider cannot specify multiple binding kinds.
-    UseLayer({ token: Service, useClass: Service, useValue: new Service() })(Root);
+    UseLayer({ token: Service, use: Service, useLayer: Layer.effectDiscard(Effect.void) })(Root);
     await expect(bootstrap(Root)).rejects.toThrow("must have exactly one binding");
   });
 
@@ -926,14 +950,15 @@ describe("application composition", () => {
     @UseLayer(Empty, undefined)
     @UseLayer({
       token: Derived,
-      inject: [Value],
-      useEffect: (value: string) => Effect.succeed(`${value}:derived`),
+      *use() {
+        return `${yield* serviceKey(Value)}:derived`;
+      },
       dispose: () => {
         calls.push("disposed");
       },
     })
     @UseModule(
-      ProviderModule.configure(() => ({ provide: [{ token: Symbol("grouped"), useValue: 1 }] })),
+      ProviderModule.configure(() => ({ provide: [{ token: Symbol("grouped"), use: 1 }] })),
     )
     class Root {}
     const app = await bootstrap(Root);
@@ -949,7 +974,7 @@ describe("application composition", () => {
     const Value = createToken<string>("value");
     @Module()
     @UseLayer(Value, "one")
-    @UseModule(ProviderModule.configure(() => ({ provide: [{ token: Value, useValue: "two" }] })))
+    @UseModule(ProviderModule.configure(() => ({ provide: [{ token: Value, use: "two" }] })))
     class Root {}
     await expect(bootstrap(Root)).rejects.toThrow("Duplicate provider");
   });
@@ -968,13 +993,12 @@ describe("application composition", () => {
     @UseModule(
       ProviderModule.configure(() => ({
         provide: [
-          { token: Config, useValue: "test" },
+          { token: Config, use: "test" },
           {
             token: Database,
-            inject: [Config],
-            useFactory: (config: string) => {
+            *use() {
               calls.push("database acquired");
-              return new Database(config);
+              return new Database(yield* serviceKey(Config));
             },
             dispose: () => {
               calls.push("database released");
@@ -982,8 +1006,9 @@ describe("application composition", () => {
           },
           {
             token: Repository,
-            inject: [Database],
-            useFactory: (database: Database) => new Repository(database),
+            *use() {
+              return new Repository(yield* serviceKey(Database));
+            },
             dispose: () => {
               calls.push("repository released");
             },
@@ -1014,8 +1039,8 @@ describe("application composition", () => {
     expect(() => app.get(Database)).toThrow("shut down");
   });
 
-  it("validates the full provider graph before acquiring any resources", async () => {
-    let acquired = false;
+  it("reports a factory's missing read at bootstrap and releases what it acquired", async () => {
+    const calls: string[] = [];
     const Missing = Symbol("Missing");
     @Module()
     @UseModule(
@@ -1023,17 +1048,26 @@ describe("application composition", () => {
         provide: [
           {
             token: Symbol("Resource"),
-            useFactory: () => {
-              acquired = true;
+            *use() {
+              calls.push("acquired");
+              return "resource";
+            },
+            dispose: () => {
+              calls.push("released");
             },
           },
-          { token: Symbol("Dependent"), inject: [Missing], useFactory: () => null },
+          {
+            token: Symbol("Dependent"),
+            *use() {
+              return yield* serviceKey(Missing);
+            },
+          },
         ],
       })),
     )
     class Root {}
     await expect(bootstrap(Root)).rejects.toThrow("Missing provider: Symbol(Missing)");
-    expect(acquired).toBe(false);
+    expect(calls).toEqual(["acquired", "released"]);
   });
 
   it("cleans up acquired resources when initialization fails", async () => {
@@ -1044,14 +1078,16 @@ describe("application composition", () => {
         provide: [
           {
             token: Symbol("Resource"),
-            useFactory: () => "resource",
+            *use() {
+              return "resource";
+            },
             dispose: () => {
               calls.push("released");
             },
           },
           {
             token: Symbol("Failure"),
-            useFactory: () => {
+            *use() {
               throw new Error("initialization failed");
             },
           },
@@ -1071,14 +1107,18 @@ describe("application composition", () => {
         provide: [
           {
             token: Symbol("First"),
-            useFactory: () => 1,
+            *use() {
+              return 1;
+            },
             dispose: () => {
               calls.push("first");
             },
           },
           {
             token: Symbol("Second"),
-            useFactory: () => 2,
+            *use() {
+              return 2;
+            },
             dispose: () => {
               calls.push("second");
               throw new Error("cleanup failed");
@@ -1101,8 +1141,8 @@ describe("application composition", () => {
     @UseModule(
       ProviderModule.configure(() => ({
         provide: [
-          { token: First, useValue: 1 },
-          { token: First, useValue: 2 },
+          { token: First, use: 1 },
+          { token: First, use: 2 },
         ],
       })),
     )
@@ -1112,8 +1152,18 @@ describe("application composition", () => {
     @UseModule(
       ProviderModule.configure(() => ({
         provide: [
-          { token: First, inject: [Second], useFactory: () => 1 },
-          { token: Second, inject: [First], useFactory: () => 2 },
+          {
+            token: First,
+            *use() {
+              return yield* serviceKey(Second);
+            },
+          },
+          {
+            token: Second,
+            *use() {
+              return yield* serviceKey(First);
+            },
+          },
         ],
       })),
     )
@@ -1140,9 +1190,7 @@ describe("application composition", () => {
       constructor(readonly dependency: string) {}
     }
     @Module()
-    @UseModule(
-      ProviderModule.configure(() => ({ provide: [{ token: Service, useClass: Service }] })),
-    )
+    @UseModule(ProviderModule.configure(() => ({ provide: [{ token: Service, use: Service }] })))
     class RequiredArguments {}
     await expect(bootstrap(RequiredArguments)).rejects.toThrow(
       "Service is a class provider and must be constructible without arguments",
@@ -1156,8 +1204,8 @@ describe("application composition", () => {
     @UseModule(
       ProviderModule.configure(() => ({
         provide: [
-          { token: Service, useClass: Service },
-          { token: Empty, useValue: undefined },
+          { token: Service, use: Service },
+          { token: Empty, use: undefined },
         ],
       })),
     )
@@ -1180,7 +1228,9 @@ describe("application composition", () => {
         provide: [
           {
             token: Symbol("Resource"),
-            useFactory: () => "resource",
+            *use() {
+              return "resource";
+            },
             dispose: () => {
               releases++;
             },
@@ -1218,7 +1268,7 @@ describe("application composition", () => {
     expect(releases).toBe(3);
   });
 
-  it("acquires scoped Effect providers and keeps useFactory Effect and generator values unchanged", async () => {
+  it("acquires scoped Effect resources and keeps Effect and generator values unchanged", async () => {
     const calls: string[] = [];
     const Name: InjectionToken<string> = Symbol("Name");
     const Resource: InjectionToken<string> = Symbol("Resource");
@@ -1238,9 +1288,9 @@ describe("application composition", () => {
         provide: [
           {
             token: Resource,
-            inject: [Name],
-            useEffect: (name: string) =>
-              Effect.acquireRelease(
+            *use() {
+              const name: string = yield* serviceKey(Name);
+              return yield* Effect.acquireRelease(
                 Effect.sync(() => {
                   calls.push("acquire");
                   return name;
@@ -1249,15 +1299,16 @@ describe("application composition", () => {
                   Effect.sync(() => {
                     calls.push("release scope");
                   }),
-              ),
+              );
+            },
             dispose: () =>
               Effect.sync(() => {
                 calls.push("dispose");
               }),
           },
-          { token: Name, useValue: "resource" },
-          { token: EffectValue, useFactory: () => value },
-          { token: IteratorValue, useFactory: () => iterator },
+          { token: Name, use: "resource" },
+          { token: EffectValue, use: value },
+          { token: IteratorValue, use: iterator },
         ],
       })),
     )
@@ -1280,14 +1331,20 @@ describe("application composition", () => {
         provide: [
           {
             token: Symbol("first"),
-            useEffect: () =>
-              Effect.acquireRelease(Effect.succeed("resource"), () =>
+            *use() {
+              return yield* Effect.acquireRelease(Effect.succeed("resource"), () =>
                 Effect.sync(() => {
                   calls.push("release");
                 }),
-              ),
+              );
+            },
           },
-          { token: Symbol("failure"), useEffect: () => Effect.fail(failure) },
+          {
+            token: Symbol("failure"),
+            *use() {
+              return yield* Effect.fail(failure);
+            },
+          },
         ],
       })),
     )
@@ -1296,7 +1353,7 @@ describe("application composition", () => {
     expect(calls).toEqual(["release"]);
   });
 
-  it("validates Effect provider dependencies before acquiring resources", async () => {
+  it("rejects a factory cycle before either provider completes", async () => {
     let acquired = false;
     const First = Symbol("first");
     const Second = Symbol("second");
@@ -1306,18 +1363,24 @@ describe("application composition", () => {
         provide: [
           {
             token: First,
-            inject: [Second],
-            useEffect: () =>
-              Effect.sync(() => {
-                acquired = true;
-              }),
+            *use() {
+              yield* serviceKey(Second);
+              acquired = true;
+            },
           },
-          { token: Second, inject: [First], useEffect: () => Effect.void },
+          {
+            token: Second,
+            *use() {
+              return yield* serviceKey(First);
+            },
+          },
         ],
       })),
     )
     class Root {}
-    await expect(bootstrap(Root)).rejects.toThrow("Provider cycle");
+    await expect(bootstrap(Root)).rejects.toThrow(
+      "Provider cycle: Symbol(first) -> Symbol(second) -> Symbol(first)",
+    );
     expect(acquired).toBe(false);
   });
 });

@@ -1,4 +1,5 @@
 import type { ModuleClass, Provider, Token } from "@efkit/core/contracts";
+import { serviceKey } from "@efkit/core";
 import { createToken } from "@efkit/core/contracts";
 import { Context } from "effect";
 import type { BodyParser } from "../contracts/abstracts/body-parser.js";
@@ -84,8 +85,11 @@ export function parserPlans(
       owner,
       provider: {
         token: plan,
-        inject: tokens,
-        useFactory: (...instances: BodyParser[]) => {
+        *use() {
+          const instances: BodyParser[] = [];
+          for (const token of tokens) {
+            instances.push(yield* serviceKey(token));
+          }
           for (const instance of instances) {
             if (!instance || typeof instance.parse !== "function") {
               throw new TypeError("HTTP body parser must implement parse(request)");

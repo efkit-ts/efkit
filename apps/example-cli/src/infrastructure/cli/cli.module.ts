@@ -4,7 +4,7 @@ import type {
   ModuleLifecycle,
   ServiceClass,
 } from "@efkit/core/contracts";
-import { createToken, invoke, Module } from "@efkit/core";
+import { createToken, invoke, Module, serviceKey } from "@efkit/core";
 import { Effect } from "effect";
 import type { Command } from "../../contracts/abstracts/command.abstract.js";
 
@@ -24,8 +24,13 @@ export class CliModule implements ModuleLifecycle<CliOptions> {
     const commands = config.registrations.flatMap(({ options }) => options?.commands ?? []);
     context.useLayer({
       token: Commands,
-      inject: commands,
-      useFactory: (...handlers: Command[]) => handlers,
+      *use() {
+        const handlers: Command[] = [];
+        for (const command of commands) {
+          handlers.push(yield* serviceKey(command));
+        }
+        return handlers;
+      },
     });
   }
 

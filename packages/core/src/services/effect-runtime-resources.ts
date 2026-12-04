@@ -1,4 +1,4 @@
-import { Context, Effect, Exit, Layer, Scope } from "effect";
+import { Context, Effect, Exit, Layer, Option, Scope } from "effect";
 import type {
   ModuleDefinition,
   ModuleClass,
@@ -12,9 +12,11 @@ import { createDeclarationQueue } from "../composition/declaration-queue.js";
 import { discoverInitHooks } from "../composition/discover-init-hooks.js";
 import { isConfiguredModule } from "../composition/is-configured-module.js";
 import { resolveModuleOptions } from "../composition/resolve-module-options.js";
+import { canAccessProvider } from "../providers/can-access-provider.js";
 import { planProviders } from "../providers/plan-providers.js";
 import { tokenName } from "../providers/token-name.js";
 import { validateApplicationDependencies } from "../providers/validate-application-dependencies.js";
+import { serviceKeys } from "../runtime/service-keys.js";
 import { ApplicationConfig } from "./application-config.js";
 import { ConfigService } from "./config-service.js";
 import { CurrentLifecycle } from "./current-lifecycle.js";
@@ -43,7 +45,7 @@ function prepareNativeLayers(
 ) {
   return Effect.gen(function* () {
     for (const plan of definition.providers) {
-      if (plan.provider.useLayer) {
+      if ("useLayer" in plan.provider) {
         yield* acquire(plan);
       }
     }
@@ -60,6 +62,18 @@ function prepareNativeLayers(
   });
 }
 
+type AcquireConsumer = ProviderPlan | ModuleClass;
+
+/** Resolves a token a factory read: acquires its provider when needed, then returns its value. */
+type AcquireResolve = (token: Token, consumer: AcquireConsumer) => Effect.Effect<unknown, unknown>;
+
+/** Demands plans the acquisition does not hold yet; set only before init. */
+type AcquireDemand = (token: Token, consumer: AcquireConsumer) => readonly ProviderPlan[];
+
+function ownersOf(consumer: AcquireConsumer): ReadonlySet<ModuleClass> | undefined {
+  return typeof consumer === "function" ? new Set([consumer]) : consumer.owners;
+}
+
 function createAcquisition(
   definition: ModuleDefinition,
   scope: Scope.Closeable,
@@ -73,41 +87,160 @@ function createAcquisition(
   const session = createRuntimeSession(definition, scope, keys, config, logging, memo, bootstrap);
   let provided = Context.merge(environment, Context.merge(config.context(), logging.context()));
   const committed = new Map<Token, ProviderPlan>();
+  const planned = new Map<Token, ProviderPlan>();
+  /** Tokens whose build is in progress, outermost first. */
+  const acquiring: Token[] = [];
+  let demand: AcquireDemand | undefined;
+  const managed = (id: string): Token | undefined =>
+    serviceKeys.tokenOf(id) ??
+    [...planned.keys()].find((token) => Context.isKey(token) && token.key === id);
   const allocate = (plans: readonly ProviderPlan[]): void => {
     for (const plan of plans) {
-      if (!keys.has(plan.provider.token)) {
+      const { token } = plan.provider;
+      planned.set(token, plan);
+      if (!keys.has(token)) {
         const key = Context.Service<never, unknown>(`efkit/provider/${keys.size}`);
-        keys.set(plan.provider.token, key);
-        session.indexKey(plan.provider.token, key);
+        keys.set(token, key);
+        session.indexKey(token, key);
       }
     }
   };
-  const acquire = (plan: ProviderPlan) =>
-    Effect.gen(function* () {
-      if (committed.has(plan.provider.token)) {
-        return;
-      }
-      const key = keys.get(plan.provider.token);
-      if (!key) {
-        return yield* Effect.die(new Error("Missing provider key"));
+  /**
+   * A factory or native Layer may acquire other providers while it builds, so it builds in a scope
+   * registered once it completes: releases then run in reverse completion order. A class or value
+   * provider starts after everything it needs is registered and builds into `scope` directly.
+   */
+  const acquire = (plan: ProviderPlan): Effect.Effect<void, unknown> => {
+    const token = plan.provider.token;
+    const key = keys.get(token);
+    if (committed.has(token)) {
+      return Effect.void;
+    }
+    if (!key) {
+      return Effect.die(new Error("Missing provider key"));
+    }
+    const start = acquiring.lastIndexOf(token);
+    if (start !== -1) {
+      return Effect.fail(
+        // @effect-diagnostics-next-line globalErrorInEffectFailure:off
+        new Error(
+          `Provider cycle: ${[...acquiring.slice(start), token].map(tokenName).join(" -> ")}`,
+        ),
+      );
+    }
+    const nested = "useLayer" in plan.provider || plan.input?.kind === "factory";
+    const child = nested ? Scope.makeUnsafe() : scope;
+    acquiring.push(token);
+    // Ordered plans acquire dependencies first; only an out-of-order read needs them on demand.
+    const dependencies = plan.dependencies;
+    const pending = dependencies.every((dependency) => committed.has(dependency))
+      ? undefined
+      : Effect.forEach(dependencies, (dependency) => ensure(dependency, plan));
+    const build = Effect.gen(function* () {
+      // A factory acquires what it reads while it runs, through the same path.
+      if (pending) {
+        yield* pending;
       }
       const added = yield* Layer.buildWithMemoMap(
-        providerLayer(plan, key, session.readDependency, memo),
+        providerLayer(plan, key, session.readDependency, memo, {
+          resolve: (read) => ensure(read, plan),
+          resolveNow: (read) =>
+            committed.has(read) ? { value: session.readDependency(read, plan.owners) } : undefined,
+          managed,
+        }),
         memo,
-        scope,
+        child,
       ).pipe(
         Effect.updateContext((_context: Context.Context<never>) =>
           session.projectContext(plan.owners, environment),
         ),
       );
       const value = Context.get(added, key);
-      session.commit(plan, value);
+      try {
+        session.commit(plan, value);
+      } catch (error) {
+        return yield* Effect.fail(error);
+      }
       provided = Context.add(provided, key, value);
       if (Context.isKey(plan.provider.token)) {
         provided = Context.add(provided, plan.provider.token, value);
       }
-      committed.set(plan.provider.token, plan);
+      if (nested) {
+        yield* Scope.addFinalizerExit(scope, (exit) => Scope.close(child as Scope.Closeable, exit));
+      }
+      committed.set(token, plan);
+      acquiring.pop();
     });
+    return nested
+      ? build.pipe(
+          Effect.onExit((exit) =>
+            Exit.isFailure(exit)
+              ? Effect.gen(function* () {
+                  yield* Scope.close(child as Scope.Closeable, exit);
+                  const index = acquiring.lastIndexOf(token);
+                  if (index !== -1) {
+                    acquiring.splice(index, 1);
+                  }
+                })
+              : Effect.void,
+          ),
+        )
+      : build;
+  };
+  /** A token with no plan: its committed value, else the ambient service the caller's context holds. */
+  const readUnplanned = (token: Token, owners: ReadonlySet<ModuleClass> | undefined) =>
+    Effect.flatMap(Effect.context<never>(), (context) =>
+      // @effect-diagnostics-next-line unknownInEffectCatch:off
+      Effect.try({
+        try: () => {
+          try {
+            return session.readDependency(token, owners);
+          } catch (error) {
+            // A key no Efkit provider or Layer owns may still be an ambient service of the caller.
+            const ambient = Context.isKey(token)
+              ? Context.getOption(context, token)
+              : Option.none();
+            if (Option.isNone(ambient)) {
+              throw error;
+            }
+            return ambient.value;
+          }
+        },
+        catch: (error) => error,
+      }),
+    );
+  /** Resolves a token a factory read: acquires its provider when needed, then returns its value. */
+  const ensure: AcquireResolve = (token, consumer) => {
+    const owners = ownersOf(consumer);
+    return Effect.suspend(() => {
+      let target: ProviderPlan | undefined;
+      try {
+        target = planned.get(token);
+        if (!target && demand) {
+          allocate(demand(token, consumer));
+          target = planned.get(token);
+        }
+        if (target) {
+          for (const owner of owners ?? []) {
+            if (!canAccessProvider(owner, target.owners, session.graph(), target.receivers)) {
+              throw new Error(`${owner.name} cannot access provider: ${tokenName(token)}`);
+            }
+          }
+        }
+      } catch (error) {
+        return Effect.fail(error);
+      }
+      if (!target) {
+        return readUnplanned(token, owners);
+      }
+      // @effect-diagnostics-next-line unknownInEffectCatch:off
+      const read = Effect.try({
+        try: () => session.readDependency(token, owners),
+        catch: (error) => error,
+      });
+      return committed.has(token) ? read : Effect.flatMap(acquire(target), () => read);
+    });
+  };
   const finish = (definition: ModuleDefinition) =>
     Effect.gen(function* () {
       allocate(definition.providers);
@@ -153,12 +286,12 @@ function createAcquisition(
           // @effect-diagnostics-next-line globalErrorInEffectFailure:off
           return yield* Effect.fail(new TypeError("Logger factory must return a Layer"));
         }
-        const environment = Context.makeUnsafe<unknown>(
+        const ownersEnvironment = Context.makeUnsafe<unknown>(
           new Map(Context.merge(provided, session.contextFor(owners)).mapUnsafe),
         );
         // The Layer installs its providers through LoggingService; its output is not shared.
         yield* Layer.buildWithMemoMap(layer, memo, scope).pipe(
-          Effect.updateContext((_context: Context.Context<never>) => environment),
+          Effect.updateContext((_context: Context.Context<never>) => ownersEnvironment),
         );
       }
       for (const plan of definition.providers) {
@@ -172,7 +305,18 @@ function createAcquisition(
           : provided,
       );
     });
-  return { session, allocate, acquire, finish, committed };
+  return {
+    session,
+    allocate,
+    acquire,
+    ensure,
+    managed,
+    onDemand(resolver: AcquireDemand | undefined) {
+      demand = resolver;
+    },
+    finish,
+    committed,
+  };
 }
 
 function validateInitInstance(
@@ -255,6 +399,15 @@ export class EffectRuntimeResources implements RuntimeResources {
       };
       const acquisition = createAcquisition(definition, scope, config, logging, environment, true);
       const { session } = acquisition;
+      // Before init, a factory read with no plan yet is demanded like a declared dependency.
+      acquisition.onDemand((token, consumer) => {
+        const owner =
+          typeof consumer === "function"
+            ? consumer
+            : (consumer.owners?.values().next().value ?? startup.graph.root);
+        const requester = `${typeof consumer === "function" ? consumer.name : tokenName(consumer.provider.token)} factory`;
+        return startup.planner.demand([{ owner, token, requester }], true);
+      });
       // @effect-diagnostics-next-line unknownInEffectCatch:off
       const initial = yield* Effect.try({
         try: () => {
@@ -400,6 +553,7 @@ export class EffectRuntimeResources implements RuntimeResources {
               };
               session.committing(next.graph);
               startup.setResolvedGraph(next.graph);
+              acquisition.onDemand(undefined);
               const services = yield* acquisition.finish(finalDefinition);
               // @effect-diagnostics-next-line unknownInEffectCatch:off
               yield* Effect.try({

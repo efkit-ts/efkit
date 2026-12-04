@@ -47,16 +47,29 @@ describe("gRPC server settings", () => {
       definition: { protocol: "grpc" },
     });
     const provider = registration?.definition?.provider;
-    if (provider === undefined || !("useEffect" in provider)) {
+    if (provider === undefined || !("use" in provider)) {
       throw new Error("Missing gRPC adapter provider");
     }
     // The bind address is private to the adapter; reading it proves which port reached the listener options.
-    const adapter = await Effect.runPromise(
-      Effect.scoped(Reflect.apply(provider.useEffect, undefined, []) as Effect.Effect<GrpcAdapter>),
-    );
+    const { value: adapter } = drive(provider.use as () => Generator<never, GrpcAdapter, unknown>);
     expect((adapter as unknown as { options: GrpcAdapterOptions }).options).toMatchObject({
       address: "127.0.0.1:50051",
     });
     expect(adapter).toBeInstanceOf(GrpcAdapter);
   });
 });
+
+/** Steps a provider's `use` generator, answering each yielded key from `values`, and returns both. */
+function drive(
+  run: () => Generator<unknown, unknown, unknown>,
+  values: readonly unknown[] = [],
+): { readonly keys: readonly unknown[]; readonly value: unknown } {
+  const iterator = run();
+  const keys: unknown[] = [];
+  let step = iterator.next();
+  while (!step.done) {
+    keys.push(step.value);
+    step = iterator.next(values[keys.length - 1]);
+  }
+  return { keys, value: step.value };
+}

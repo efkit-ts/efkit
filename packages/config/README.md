@@ -50,6 +50,8 @@ export default defineConfig({
 - `/oxlint/base`: common strict rules without a package-role policy.
 
 All profiles require braces around control-flow bodies, including single statements.
+`require-yield` is off: a provider's `use` generator is how a value is built at
+acquisition, even when it reads no dependency.
 
 The package owns and resolves `@efkit/oxlint-plugin`, so consumers do not need to
 guess a plugin path under their own `node_modules`. Ignore patterns remain in

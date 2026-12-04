@@ -5,8 +5,10 @@ const {{camelCase name}}SocketDefinition = {
   channels: ["{{kebabCase name}}"],
   provider: {
     token: {{camelCase name}}SocketAdapter,
-    inject: [{{camelCase name}}Socket, SettingsService],
-    useFactory: (connection: SocketIoServer, config: SettingsService) =>
-      new SocketIoAdapter(connection, { connection, events: ["{{kebabCase name}}"], port: Number(config.app["socketPort"] ?? 3003) }),
+    *use() {
+      const connection = yield* serviceKey({{camelCase name}}Socket);
+      const config = yield* serviceKey(SettingsService);
+      return new SocketIoAdapter(connection, { connection, events: ["{{kebabCase name}}"], port: Number(config.app["socketPort"] ?? 3003) });
+    },
   },
 };

@@ -305,9 +305,10 @@ it("supports typed symbol repository injection in factory providers", async () =
   @UseRepository(User, token)
   @UseLayer({
     token: read,
-    inject: [token],
-    useFactory: (repository: EntityRepository<User>) => async () =>
-      (await repository.findAll()).map((user) => user.name),
+    *use() {
+      const repository = yield* serviceKey(token);
+      return async () => (await repository.findAll()).map((user) => user.name);
+    },
   })
   class SymbolRoot {}
   const app = await bootstrap(SymbolRoot);

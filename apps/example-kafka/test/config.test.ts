@@ -1,10 +1,11 @@
+import type { Token } from "@efkit/core/contracts";
 import type { MessagingModuleOptions } from "@efkit/messaging";
-import { createModuleRuntime } from "@efkit/core";
+import { createModuleRuntime, serviceKey } from "@efkit/core";
 import { metadata } from "@efkit/core/extension";
 import { inspectModuleGraph } from "@efkit/core/runtime";
 import { EventModule, eventName } from "@efkit/events";
 import { MessagingModule, messagingDeclarations } from "@efkit/messaging";
-import { ConfigProvider, Effect } from "effect";
+import { ConfigProvider, Context, Effect } from "effect";
 import { Kafka } from "kafkajs";
 import { describe, expect, it } from "vitest";
 import { createAppModule } from "../src/app.js";
@@ -80,20 +81,35 @@ describe("Kafka connection settings", () => {
       ]);
       expect(event && eventName(event)).toBe("messaging:created");
 
-      // Publishing selects the token as a provider dependency, which the graph does not list.
+      // Publishing selects the adapter through the client it reads, which the graph does not list.
       const { providers } = createModuleRuntime().composer.compose(root, reader);
+      // Only the first read of each factory is needed, so each generator is stepped once.
+      const firstRead = (token: Token): unknown => {
+        const plan = providers.find((candidate) => candidate.provider.token === token);
+        if (!plan || !("use" in plan.provider) || typeof plan.provider.use !== "function") {
+          return undefined;
+        }
+        const step = (
+          plan.provider.use as () => Generator<unknown, unknown, unknown> | (() => unknown)
+        )() as Generator<unknown, unknown, unknown>;
+        const first = step.next();
+        // A generator may yield an Effect before any provider; only a `Context` key is a read.
+        return first.done || !Context.isKey(first.value) ? undefined : first.value;
+      };
       const adapter = providers.filter((plan) => plan.provider.token === token);
-      const publisher = providers.find((plan) => plan.provider.token === PublisherService);
-      const messages = providers.find((plan) => plan.provider.token === publisher?.dependencies[0]);
       expect(adapter).toHaveLength(1);
-      expect(messages?.dependencies).toEqual([token]);
+      const connection = firstRead(token as Token);
+      // The client the publisher reads resolves through the same adapter token.
+      const messages = providers.find(
+        (plan) => serviceKey(plan.provider.token) === firstRead(PublisherService),
+      );
+      expect(firstRead(messages?.provider.token as Token)).toBe(serviceKey(token as Token));
       if (directInstance) {
-        expect(adapter[0]?.dependencies).toEqual([]);
+        expect(connection).toBeUndefined();
         return;
       }
-      const shared = providers.find((plan) => plan.provider.token === adapter[0]?.dependencies[0]);
-      expect(adapter[0]?.dependencies).toHaveLength(1);
-      expect(shared?.provider).toMatchObject({ useValue: expect.any(Kafka) });
+      const shared = providers.find((plan) => serviceKey(plan.provider.token) === connection);
+      expect(shared?.provider).toMatchObject({ use: expect.any(Kafka) });
     },
   );
 });

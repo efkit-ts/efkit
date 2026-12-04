@@ -1,7 +1,7 @@
 import type { ModuleLifecycle } from "@efkit/core/contracts";
 import type { Scope } from "effect";
 import { createModuleApplication } from "@efkit/app";
-import { ConfigService, Module, UseLayer, UseModule, createToken } from "@efkit/core";
+import { ConfigService, Module, serviceKey, UseLayer, UseModule, createToken } from "@efkit/core";
 import { ApplicationReadiness } from "@efkit/core/extension";
 import { Deferred, Effect } from "effect";
 import { HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
@@ -36,8 +36,9 @@ describe("health routes", () => {
     @UseLayer(Resource, { isAvailable: () => available })
     @UseLayer({
       token: SomeHealthService,
-      inject: [Resource],
-      useFactory: (resource: { isAvailable(): boolean }) => new SomeHealthService(resource),
+      *use() {
+        return new SomeHealthService(yield* serviceKey(Resource));
+      },
     })
     class SomeModule implements ModuleLifecycle {
       onStartupInit() {
@@ -239,7 +240,7 @@ describe("health routes", () => {
     @UseHealth()
     @UseLayer({
       token: Resource,
-      useFactory: () => {
+      *use() {
         acquired++;
         return { status: () => state };
       },

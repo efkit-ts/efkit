@@ -83,9 +83,17 @@ export class TaskModule implements ModuleLifecycle<TaskModuleOptions> {
         adapters.add(options.adapter);
         const plan = planTasks(options, use.owner, app.metadata);
         const scope = createToken<Scope.Closeable>(`tasks:scope:${use.owner.name}`);
-        module.useLayer({ token: scope, useEffect: () => Effect.scope }, use);
+        module.useLayer(
+          {
+            token: scope,
+            *use() {
+              return yield* Effect.scope;
+            },
+          },
+          use,
+        );
         const registration = new TaskRegistration(plan);
-        module.useLayer({ token: options.token, useValue: registration }, use);
+        module.useLayer({ token: options.token, use: registration }, use);
         return {
           use,
           plan,

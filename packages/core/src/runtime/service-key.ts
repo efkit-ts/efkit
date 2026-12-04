@@ -1,34 +1,37 @@
-import type { Class } from "@efkit/utils";
+import type { Class, TypedToken } from "@efkit/utils";
 import { Context } from "effect";
+import type { Token } from "../types/core.js";
 import { serviceBindings } from "./service-bindings.js";
-
-const keys = new WeakMap<Class, Context.Key<never, unknown>>();
-let sequence = 0;
+import { serviceKeys } from "./service-keys.js";
 
 /**
- * The class service `token`, for `yield* serviceKey(Token)` in generator methods and
- * `Effect.gen`. Efkit binds the value when it constructs the instance; the unbound key
- * reads the Effect context.
+ * The `Context` key behind a token, for `yield* serviceKey(token)` in `use` generators: core
+ * resolves the token and hands the value back. A native Effect key is returned as is.
+ */
+export function serviceKey<I, T>(token: Context.Key<I, T>): Context.Key<I, T>;
+/**
+ * The class service key, for `yield* serviceKey(Token)` in generator methods and `Effect.gen`.
+ * Efkit binds the value when it constructs the instance; the unbound key reads the Effect context.
  */
 export function serviceKey<T>(token: Class<T>): Context.Key<never, T>;
+export function serviceKey<T>(token: TypedToken<T>): Context.Key<never, T>;
+export function serviceKey<T>(token: Token<T>): Context.Key<never, T>;
 /** The compiler-emitted form: the binding of an Efkit-constructed `receiver`, else the key. */
 export function serviceKey<T>(token: Class<T>, receiver: unknown): Iterable<never, T>;
 export function serviceKey(
-  token: Class,
+  token: Token<unknown>,
   receiver?: unknown,
-): Context.Key<never, unknown> | Iterable<never, unknown> {
-  if (typeof token !== "function" || Context.isKey(token)) {
-    throw new TypeError(
-      Context.isKey(token)
-        ? "serviceKey requires a class or abstract class; yield the native Effect service key directly"
-        : "serviceKey requires a class or abstract class",
-    );
+): Context.Key<unknown, unknown> | Iterable<never, unknown> {
+  if (Context.isKey(token)) {
+    return token;
   }
-  let key = keys.get(token);
-  if (!key) {
-    key = Context.Service<never, unknown>(`efkit/class-service/${token.name}#${sequence++}`);
-    keys.set(token, key);
+  if (typeof token === "symbol") {
+    return serviceKeys.forToken(token);
   }
+  if (typeof token !== "function") {
+    throw new TypeError("serviceKey requires a class, abstract class, symbol token or Effect key");
+  }
+  const key = serviceKeys.forClass(token);
   if (receiver !== null && typeof receiver === "object") {
     return serviceBindings.lookup(receiver, token) ?? key;
   }

@@ -91,20 +91,20 @@ describe("tsrs serviceKey analysis", () => {
       tokens: [],
       calls: [{ line: line("return yield* serviceKey(aliased);"), hoisted: false }],
       hoists: [],
-      error: `${line("return yield* serviceKey(aliased);")}: serviceKey requires a class or abstract class token; use a factory provider`,
+      error: `${line("return yield* serviceKey(aliased);")}: serviceKey requires a class or abstract class token; symbol tokens and Effect keys are read in use generators`,
     });
     expect(access("LocalToken")).toEqual({
       tokens: [],
       calls: [{ line: line("return yield* serviceKey(LocalService);"), hoisted: false }],
       hoists: [],
-      error: `${line("return yield* serviceKey(LocalService);")}: serviceKey token LocalService must be a module-level class or an import; use a factory provider`,
+      error: `${line("return yield* serviceKey(LocalService);")}: serviceKey token LocalService must be a module-level class or an import; read it in a use generator`,
     });
     const shadowed = line("return yield* serviceKey(GatewayService);");
     expect(access("Nested")).toEqual({
       tokens: [],
       calls: [{ line: shadowed, hoisted: false }],
       hoists: [],
-      error: `${shadowed}: serviceKey token GatewayService is shadowed where it is read; use a factory provider`,
+      error: `${shadowed}: serviceKey token GatewayService is shadowed where it is read; read it in a use generator`,
     });
 
     // A class with no Efkit usage gets no service access.

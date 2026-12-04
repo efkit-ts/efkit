@@ -353,11 +353,11 @@ describe("class services", () => {
     }
   });
 
-  it("binds inherited facts for a subclass and reads a useClass implementation's facts", async () => {
+  it("binds inherited facts for a subclass and reads a class implementation's facts", async () => {
     @Module()
     @UseLayer(GatewayService)
     @UseLayer(ExtendedPayment)
-    @UseLayer({ token: AbstractPayment, useClass: SqlPayment })
+    @UseLayer({ token: AbstractPayment, use: SqlPayment })
     @UseLayer(Checkout)
     class Root {}
     const app = await bootstrap(Root);
@@ -377,7 +377,12 @@ describe("class services", () => {
 
   it("leaves a factory-produced instance unbound, so its calls read the Effect context", async () => {
     @Module()
-    @UseLayer({ token: PaymentService, useFactory: () => new PaymentService() })
+    @UseLayer({
+      token: PaymentService,
+      *use() {
+        return new PaymentService();
+      },
+    })
     class Root {}
     const app = await bootstrap(Root);
     try {
@@ -398,14 +403,14 @@ describe("class services", () => {
     const OrdersView = createToken<ViewReader>("orders-view");
     const BillingView = createToken<ViewReader>("billing-view");
     @Module()
-    @UseLayer({ token: OrdersView, useClass: ViewReader })
+    @UseLayer({ token: OrdersView, use: ViewReader })
     class Orders {
       static configure(factory: () => Options) {
         return { module: Orders, factory };
       }
     }
     @Module()
-    @UseLayer({ token: BillingView, useClass: ViewReader })
+    @UseLayer({ token: BillingView, use: ViewReader })
     class Billing {
       static configure(factory: () => Options) {
         return { module: Billing, factory };
@@ -470,11 +475,9 @@ describe("class services", () => {
       onStartupStart(_config: unknown, context: ApplicationHookContext) {
         const container = context.get(DIContainer);
         return Effect.gen(function* () {
-          yield* container.register({ token: PaymentService, useClass: PaymentService });
+          yield* container.register({ token: PaymentService, use: PaymentService });
           observed.push(yield* invoke(() => context.get(PaymentService).gateway()));
-          const rejected = yield* Effect.exit(
-            container.register({ token: Locked, useClass: Locked }),
-          );
+          const rejected = yield* Effect.exit(container.register({ token: Locked, use: Locked }));
           observed.push(rejected);
           // The failed registration is rolled back.
           try {
@@ -520,7 +523,7 @@ describe("class services", () => {
     @Module()
     @UseLayer({
       token: GatewayService,
-      useFactory: () => {
+      *use() {
         calls.push("acquire");
         return new GatewayService();
       },
@@ -553,14 +556,14 @@ describe("class services", () => {
     @Module()
     @UseLayer({
       token: MethodDependency,
-      useFactory: () => {
+      *use() {
         acquired.push("method");
         return "method";
       },
     })
     @UseLayer({
       token: FactDependency,
-      useFactory: () => {
+      *use() {
         acquired.push("fact");
         return new FactDependency("fact");
       },

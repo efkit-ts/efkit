@@ -2,12 +2,14 @@ import type {
   Block,
   CallExpression,
   ClassDeclaration,
+  FunctionExpression,
   Identifier,
   MethodDeclaration,
   Node,
+  ObjectLiteralElementLike,
   SourceFile,
 } from "tsrs/ast";
-import type { Checker, Symbol as TypeSymbol } from "tsrs/sync";
+import type { Checker, Symbol as TypeSymbol, Type } from "tsrs/sync";
 import {
   SyntaxKind,
   isArrowFunction,
@@ -19,11 +21,20 @@ import {
   isGetAccessorDeclaration,
   isIdentifier,
   isMethodDeclaration,
+  isObjectLiteralExpression,
   isPropertyAccessExpression,
+  isPropertyAssignment,
   isSetAccessorDeclaration,
+  isStringLiteral,
 } from "tsrs/ast";
 import { SymbolFlags } from "tsrs/sync";
 import type { ServiceAccess } from "../types/compiler.js";
+
+/** The `@efkit/core` types a generator argument is written against; core's driver runs it, not the method. */
+export interface LazyTypes {
+  readonly generator: TypeSymbol | undefined;
+  readonly options: TypeSymbol | undefined;
+}
 
 /** A token argument, `Token` or `Tokens.Token`, with the binding the emitted fact has to reach. */
 interface TokenReference {
@@ -42,6 +53,58 @@ type ServiceUse = {
 /** Follow import and re-export aliases; `getAliasedSymbol` accepts an alias only. */
 function dereference(checker: Checker, symbol: TypeSymbol): TypeSymbol {
   return symbol.flags & SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+}
+
+function member(node: ObjectLiteralElementLike, name: string): boolean {
+  if (!("name" in node) || !node.name) {
+    return false;
+  }
+  return (isIdentifier(node.name) || isStringLiteral(node.name)) && node.name.text === name;
+}
+
+/** A provider literal (`{ token, use }`): what its `use` factory reads belongs to the provider. */
+function useFactory(node: Node): boolean {
+  if (!isObjectLiteralExpression(node.parent)) {
+    return false;
+  }
+  if (!node.parent.properties.some((property) => member(property, "token"))) {
+    return false;
+  }
+  if (isMethodDeclaration(node)) {
+    return member(node, "use");
+  }
+  return (
+    isPropertyAssignment(node) && member(node, "use") && isFunctionExpression(node.initializer)
+  );
+}
+
+/** A generator expression passed where core's `LazyGenerator` or `LazyOptions` is expected. */
+function lazyArgument(node: FunctionExpression, checker: Checker, lazy: LazyTypes): boolean {
+  if (!node.asteriskToken || (!lazy.generator && !lazy.options)) {
+    return false;
+  }
+  const call = node.parent;
+  if (!isCallExpression(call)) {
+    return false;
+  }
+  const index = call.arguments.findIndex((argument) => argument.pos === node.pos);
+  const parameter = checker.getResolvedSignature(call)?.getParameters()[index];
+  return parameter
+    ? isLazyType(checker.getTypeOfSymbolAtLocation(parameter, node), checker, lazy)
+    : false;
+}
+
+function isLazyType(type: Type, checker: Checker, lazy: LazyTypes): boolean {
+  const symbol = type.getAliasSymbol() ?? type.getSymbol();
+  if (
+    symbol &&
+    [lazy.generator, lazy.options].some(
+      (canonical) => canonical && dereference(checker, symbol).id === canonical.id,
+    )
+  ) {
+    return true;
+  }
+  return type.isUnionType() && type.getTypes().some((item) => isLazyType(item, checker, lazy));
 }
 
 function diagnostic(node: Node, message: string): string {
@@ -102,7 +165,7 @@ function declaredAtModuleLevel(symbol: TypeSymbol, source: SourceFile): boolean 
 function shadowed(call: CallExpression, reference: string, where: string): string {
   return diagnostic(
     call,
-    `serviceKey token ${reference} is shadowed ${where}; use a factory provider`,
+    `serviceKey token ${reference} is shadowed ${where}; read it in a use generator`,
   );
 }
 
@@ -119,7 +182,7 @@ function resolveToken(
   const notAClass = (): ResolvedToken => ({
     error: diagnostic(
       call,
-      "serviceKey requires a class or abstract class token; use a factory provider",
+      "serviceKey requires a class or abstract class token; symbol tokens and Effect keys are read in use generators",
     ),
   });
   if (!token) {
@@ -143,7 +206,7 @@ function resolveToken(
     return {
       error: diagnostic(
         call,
-        `serviceKey token ${token.reference} must be a module-level class or an import; use a factory provider`,
+        `serviceKey token ${token.reference} must be a module-level class or an import; read it in a use generator`,
       ),
     };
   }
@@ -192,6 +255,7 @@ function serviceUses(
   target: ClassDeclaration,
   checker: Checker,
   canonical: TypeSymbol,
+  lazy: LazyTypes,
 ): { readonly uses: ServiceUse[]; readonly hoists: readonly number[] } {
   const source = target.getSourceFile();
   const uses: ServiceUse[] = [];
@@ -199,6 +263,10 @@ function serviceUses(
   const visit = (node: Node, receiver: Receiver): void => {
     // A nested class body, and a class expression, is not one of this class's instance methods.
     if (isClassDeclaration(node) || isClassExpression(node)) {
+      return;
+    }
+    // A factory core runs keeps its reads to itself: they are resolved when the factory runs.
+    if (useFactory(node) || (isFunctionExpression(node) && lazyArgument(node, checker, lazy))) {
       return;
     }
     if (isCallExpression(node) && isServiceKey(node, checker, canonical)) {
@@ -234,11 +302,12 @@ export function serviceAccess(
   target: ClassDeclaration,
   checker: Checker,
   canonical: TypeSymbol | undefined,
+  lazy: LazyTypes,
 ): ServiceAccess | undefined {
   if (!canonical) {
     return undefined;
   }
-  const { uses, hoists } = serviceUses(target, checker, canonical);
+  const { uses, hoists } = serviceUses(target, checker, canonical, lazy);
   if (!uses.length) {
     return undefined;
   }

@@ -262,7 +262,12 @@ describe("cache decorators", () => {
         },
       ],
     })
-    @UseLayer({ token: Service, useFactory: () => new Service() })
+    @UseLayer({
+      token: Service,
+      *use() {
+        return new Service();
+      },
+    })
     class Root {}
     const app = await bootstrap(Root);
     try {

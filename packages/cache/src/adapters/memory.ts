@@ -1,7 +1,7 @@
 import type { Token } from "@efkit/core";
 import type { AdapterDefinition } from "@efkit/core/extension";
 import { createToken } from "@efkit/core";
-import { Context, Effect, Layer } from "effect";
+import { Context, Layer } from "effect";
 import { Persistence } from "effect/persistence";
 import type { CacheAdapter } from "../types/cache.js";
 import { memoryBacking } from "./memory-backing.js";
@@ -18,16 +18,15 @@ export function memory(
     token,
     provider: {
       token,
-      useEffect: () =>
-        Effect.gen(function* () {
-          const backing = yield* memoryBacking(capacity);
-          const services = yield* Layer.build(
-            Persistence.layer.pipe(
-              Layer.provide(Layer.succeed(Persistence.BackingPersistence)(backing)),
-            ),
-          );
-          return Object.freeze({ persistence: Context.get(services, Persistence.Persistence) });
-        }),
+      *use() {
+        const backing = yield* memoryBacking(capacity);
+        const services = yield* Layer.build(
+          Persistence.layer.pipe(
+            Layer.provide(Layer.succeed(Persistence.BackingPersistence)(backing)),
+          ),
+        );
+        return Object.freeze({ persistence: Context.get(services, Persistence.Persistence) });
+      },
     },
   };
 }

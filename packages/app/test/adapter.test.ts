@@ -50,7 +50,12 @@ describe("adapters", () => {
   it("hands the adapter an importer provides to the module that its options select", async () => {
     seen.length = 0;
     @Module()
-    @UseLayer({ token: Selected, inject: [], useFactory: () => new ClientDriver({ name: "mine" }) })
+    @UseLayer({
+      token: Selected,
+      *use() {
+        return new ClientDriver({ name: "mine" });
+      },
+    })
     @UseModule(SomeModule.configure(() => ({ adapter: Selected, label: "first" })))
     class Mine {}
     const app = await bootstrap(Mine);
@@ -63,11 +68,21 @@ describe("adapters", () => {
     seen.length = 0;
     const Other = createToken<ClientDriver>("other-adapter");
     @Module()
-    @UseLayer({ token: Selected, inject: [], useFactory: () => new ClientDriver({ name: "a" }) })
+    @UseLayer({
+      token: Selected,
+      *use() {
+        return new ClientDriver({ name: "a" });
+      },
+    })
     @UseModule(SomeModule.configure(() => ({ adapter: Selected, label: "A" })))
     class A {}
     @Module()
-    @UseLayer({ token: Other, inject: [], useFactory: () => new ClientDriver({ name: "b" }) })
+    @UseLayer({
+      token: Other,
+      *use() {
+        return new ClientDriver({ name: "b" });
+      },
+    })
     @UseModule(SomeModule.configure(() => ({ adapter: Other, label: "B" })))
     class B {}
     @Module()

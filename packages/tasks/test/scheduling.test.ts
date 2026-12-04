@@ -2,7 +2,7 @@ import type { EventErrorContext, HandlerClass } from "@efkit/events";
 import type { ScheduleContext, TaskContext, TaskService } from "@efkit/tasks";
 import { describe, expect, it } from "@effect/vitest";
 import { createModuleApplication } from "@efkit/app";
-import { createToken, Module, UseLayer } from "@efkit/core";
+import { createToken, Module, serviceKey, UseLayer } from "@efkit/core";
 import { OnError } from "@efkit/events";
 import {
   every,
@@ -390,8 +390,9 @@ describe("scheduleTask with the in-process adapter", () => {
       @Module()
       @UseLayer({
         token: Later,
-        inject: [Tasks],
-        useFactory: (tasks: TaskService<typeof orderSchemas>) => new Later(tasks),
+        *use() {
+          return new Later(yield* serviceKey(Tasks));
+        },
       })
       @UseTasks({ adapter: tasks, token: Tasks, handlers: [HandleOrder], schemas: orderSchemas })
       class Root {}

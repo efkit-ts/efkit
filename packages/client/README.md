@@ -13,9 +13,9 @@ const orders = kafka({ connection, groupId, topics });
 ```
 
 The token is mandatory. Classes, typed symbols and Effect service keys are
-supported; duplicates and missing or invisible dependencies fail composition
-before acquisition. Use ordinary `UseLayer` factory injection to receive multiple
-facades in a service. See [the Kafka example](../../apps/example-kafka/README.md).
+supported; duplicates, and missing or invisible dependencies, fail bootstrap. Use
+an ordinary `UseLayer` `use` generator to receive multiple facades in a service.
+See [the Kafka example](../../apps/example-kafka/README.md).
 
 `ClientAdapter<T>` is `{ client: T }`: the outbound side of an adapter. It is a
 capability, so one class can implement it next to `MessagingAdapter` and share a

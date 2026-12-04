@@ -16,6 +16,7 @@ import { layerContext } from "../providers/layer-context.js";
 import { planProviders } from "../providers/plan-providers.js";
 import { tokenName } from "../providers/token-name.js";
 import { validateLayerBinding } from "../providers/validate-layer-binding.js";
+import { serviceKeys } from "../runtime/service-keys.js";
 import { ApplicationConfig } from "./application-config.js";
 import { ConfigService } from "./config-service.js";
 import { EffectDIContainer } from "./effect-di-container.js";
@@ -402,6 +403,16 @@ function projectContext(
   return Context.merge(Context.makeUnsafe<never>(values), contextForOwners(state, owners));
 }
 
+/** The committed token core manages under a `Context` key id, if any. */
+function managedToken(state: RuntimeState, id: string): Token | undefined {
+  return (
+    serviceKeys.tokenOf(id) ??
+    [...state.keys].find(
+      ([token, key]) => key.key === id || (Context.isKey(token) && token.key === id),
+    )?.[0]
+  );
+}
+
 function prepareRegistration(
   state: RuntimeState,
   provider: Provider,
@@ -459,6 +470,23 @@ function acquireRegistration(
           key,
           (token, owners) => resolveProvider(state, scopes, token, owners),
           state.memo,
+          {
+            resolve: (token) =>
+              // @effect-diagnostics-next-line unknownInEffectCatch:off
+              Effect.try({
+                try: () => resolveProvider(state, scopes, token, plan.owners),
+                catch: (error) => error,
+              }),
+            resolveNow: (token) => {
+              try {
+                return { value: resolveProvider(state, scopes, token, plan.owners) };
+              } catch {
+                // Not committed: `resolve` reports the missing provider.
+                return undefined;
+              }
+            },
+            managed: (id) => managedToken(state, id),
+          },
         ),
         state.memo,
         child,
@@ -510,7 +538,7 @@ function acquireRegistration(
         state.keyed.set(plan.provider.token, binding);
       }
       trackCommitted(state.committed, plan.provider.token, binding.value);
-      if (plan.provider.useLayer) {
+      if ("useLayer" in plan.provider) {
         state.layerTokens.add(plan.provider.token);
       } else {
         state.layerTokens.delete(plan.provider.token);
@@ -530,7 +558,7 @@ function registerProvider(
 ) {
   const token = serviceToken(provider.token);
   const registration =
-    token === provider.token || provider.useLayer ? provider : { ...provider, token };
+    token === provider.token || "useLayer" in provider ? provider : { ...provider, token };
   return Effect.acquireUseRelease(
     // @effect-diagnostics-next-line unknownInEffectCatch:off
     Effect.try({
@@ -683,6 +711,10 @@ export function createRuntimeSession(
   };
   const services = runtimeServices(state, scopes);
   return {
+    /** The graph committed bindings are checked against. */
+    graph(): ModuleGraph {
+      return state.graph;
+    },
     indexKey(token: Token, key: Context.Key<never, unknown>) {
       state.managedKeys.add(key.key);
       if (Context.isKey(token)) {
@@ -703,7 +735,7 @@ export function createRuntimeSession(
         state.keyed.set(plan.provider.token, binding);
       }
       trackCommitted(committed, plan.provider.token, value);
-      if (plan.provider.useLayer) {
+      if ("useLayer" in plan.provider) {
         layerTokens.add(plan.provider.token);
         if (Context.isContext(value)) {
           for (const key of value.mapUnsafe.keys()) {

@@ -74,15 +74,15 @@ describe("DI runtime session (open-runtime seam)", () => {
       const view = services.getFor(Feature, DIContainer);
       const dynamic = createToken<string>("di-session/dynamic");
       // Register through the owning view; the importing root sees it too.
-      await Effect.runPromise(view.register({ token: dynamic, useValue: "first" }));
+      await Effect.runPromise(view.register({ token: dynamic, use: "first" }));
       expect(await Effect.runPromise(host.resolve(dynamic))).toBe("first");
       // Memoized success effects must re-evaluate after a replacement.
-      await Effect.runPromise(host.register({ token: dynamic, useValue: "after", replace: true }));
+      await Effect.runPromise(host.register({ token: dynamic, use: "after", replace: true }));
       expect(await Effect.runPromise(host.resolve(dynamic))).toBe("after");
       expect(await Effect.runPromise(view.resolve(dynamic))).toBe("after");
       // Duplicate registration without replace still fires validation.
       await expect(
-        Effect.runPromise(host.register({ token: dynamic, useValue: "again" })),
+        Effect.runPromise(host.register({ token: dynamic, use: "again" })),
       ).rejects.toThrow("Duplicate provider");
     } finally {
       await services.close();
@@ -99,7 +99,7 @@ describe("DI runtime session (open-runtime seam)", () => {
       const surface = services.contextFor?.(Root);
       expect(surface?.mapUnsafe.has(Marker.key)).toBe(false);
       const marker = Marker.of({ marker: true });
-      await Effect.runPromise(host.register({ token: Marker, useValue: marker }));
+      await Effect.runPromise(host.register({ token: Marker, use: marker }));
       if (!services.contextFor) {
         throw new Error("RuntimeServices.contextFor is not available");
       }

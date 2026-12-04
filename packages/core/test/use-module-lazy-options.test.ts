@@ -36,7 +36,7 @@ describe("lazy module options", () => {
     @Module()
     @UseLayer({
       token: Input,
-      useFactory: () => {
+      *use() {
         acquisitions++;
         return "value";
       },

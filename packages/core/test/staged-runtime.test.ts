@@ -14,6 +14,7 @@ import {
   UseModule,
   createModuleRuntime,
   createToken,
+  serviceKey,
 } from "../src/index.js";
 import { BootstrapProviderPlanner } from "../src/providers/bootstrap-provider-planner.js";
 import { planProviders } from "../src/providers/plan-providers.js";
@@ -63,16 +64,44 @@ describe("bootstrap provider planning", () => {
   });
 
   it("does not acquire any provider when a final plan without bootstrap work is invalid", async () => {
-    const Ordinary = createToken<string>("ordinary-before-validation");
     const Missing = createToken<string>("missing-before-validation");
     let acquisitions = 0;
+    class Ordinary {
+      constructor() {
+        acquisitions++;
+      }
+      read() {
+        return read(this);
+      }
+    }
+    const read = methodDependency(
+      Object.getOwnPropertyDescriptor(Ordinary.prototype, "read")!.value,
+      Missing,
+    );
+    @Module()
+    @UseLayer(Ordinary)
+    class Root {}
+    const composer = new DefaultModuleComposer(createModuleRuntime().lifecycle);
+    const prepared = await Effect.runPromise(
+      new EffectRuntimeResources().prepareEffect(
+        composer.prepare(Root, metadata.snapshot()),
+        Scope.makeUnsafe("sequential"),
+      ),
+    );
+    await expect(Effect.runPromise(prepared.commitEffect())).rejects.toThrow("Missing provider");
+    expect(acquisitions).toBe(0);
+  });
+
+  it("runs a factory until its first missing read and reports the missing provider", async () => {
+    const Ordinary = createToken<string>("ordinary-missing-read");
+    const Missing = createToken<string>("missing-factory-read");
+    const calls: string[] = [];
     @Module()
     @UseLayer({
       token: Ordinary,
-      inject: [Missing],
-      useFactory: (value: string) => {
-        acquisitions++;
-        return value;
+      *use() {
+        calls.push("factory");
+        return yield* serviceKey(Missing);
       },
     })
     class Root {}
@@ -84,7 +113,7 @@ describe("bootstrap provider planning", () => {
       ),
     );
     await expect(Effect.runPromise(prepared.commitEffect())).rejects.toThrow("Missing provider");
-    expect(acquisitions).toBe(0);
+    expect(calls).toEqual(["factory"]);
   });
 
   it("snapshots root options before asynchronous preparation without fabricating imports", async () => {
@@ -107,7 +136,7 @@ describe("bootstrap provider planning", () => {
     await Effect.runPromise(prepared.closeEffect());
   });
 
-  it("rejects malformed unrelated providers before any bootstrap acquisition", () => {
+  it("rejects a removed provider field before any bootstrap acquisition", () => {
     const Input = createToken<string>("input");
     const Bad = createToken<string>("bad");
     @Module()
@@ -117,12 +146,12 @@ describe("bootstrap provider planning", () => {
       () =>
         new BootstrapProviderPlanner(
           [
-            { provider: { token: Input, useValue: "value" } },
-            { provider: { token: Bad, useFactory: "invalid" as never } },
+            { provider: { token: Input, use: "value" } },
+            { provider: { token: Bad, useFactory: () => "stale" } as never },
           ],
           graph,
         ),
-    ).toThrow("Factory provider Symbol(bad) must be a function");
+    ).toThrow('Provider Symbol(bad): use "use" (a value, class or generator) or "useLayer"');
   });
 
   it("installs a logger layer after its bootstrap dependency and before ordinary providers", async () => {
@@ -146,7 +175,7 @@ describe("bootstrap provider planning", () => {
     @UseLayer(Early, undefined)
     @UseLayer({
       token: Ordinary,
-      useFactory: () => {
+      *use() {
         calls.push("ordinary");
         return "ordinary";
       },
@@ -216,8 +245,8 @@ describe("bootstrap provider planning", () => {
     @Module()
     @UseLayer({
       token: Value,
-      useEffect: () =>
-        Effect.acquireRelease(
+      *use() {
+        return yield* Effect.acquireRelease(
           Effect.sync(() => {
             calls.push("acquire");
             return "initial";
@@ -226,7 +255,8 @@ describe("bootstrap provider planning", () => {
             Effect.sync(() => {
               calls.push("release");
             }),
-        ),
+        );
+      },
     })
     class Target {
       static configure() {
@@ -255,7 +285,7 @@ describe("bootstrap provider planning", () => {
       },
       true,
     );
-    lease.context.useLayer({ token: Value, useValue: "replacement", replace: true });
+    lease.context.useLayer({ token: Value, use: "replacement", replace: true });
     lease.release();
     await expect(Effect.runPromise(prepared.commitEffect())).rejects.toThrow(
       "Cannot replace acquired bootstrap provider",
@@ -282,9 +312,9 @@ describe("bootstrap provider planning", () => {
     class Root {}
     const { graph } = createModuleGraph(Root, metadata.snapshot());
     const providers: OwnedProvider[] = [
-      { provider: { token: Input, useValue: "ready" }, owners: new Set([Root]) },
-      { provider: { token: Needed, useClass: Needed }, owners: new Set([Root]) },
-      { provider: { token: Unrelated, useClass: Unrelated }, owners: new Set([Root]) },
+      { provider: { token: Input, use: "ready" }, owners: new Set([Root]) },
+      { provider: { token: Needed, use: Needed }, owners: new Set([Root]) },
+      { provider: { token: Unrelated, use: Unrelated }, owners: new Set([Root]) },
     ];
     const planner = new BootstrapProviderPlanner(providers, graph);
     expect(
@@ -306,9 +336,15 @@ describe("bootstrap provider planning", () => {
     const { graph } = createModuleGraph(Root, metadata.snapshot());
     const owners = new Set([Root]);
     const providers: OwnedProvider[] = [
-      { provider: { token: Required, useClass: Required }, owners },
+      { provider: { token: Required, use: Required }, owners },
       {
-        provider: { token: Required, useFactory: () => new Required("explicit"), replace: true },
+        provider: {
+          token: Required,
+          *use() {
+            return new Required("explicit");
+          },
+          replace: true,
+        },
         owners,
       },
     ];
@@ -331,7 +367,7 @@ describe("bootstrap provider planning", () => {
     class Root {}
     const { graph } = createModuleGraph(Root, metadata.snapshot());
     const planner = new BootstrapProviderPlanner(
-      [{ provider: { token: Private, useValue: "secret" }, owners: new Set([Owner]) }],
+      [{ provider: { token: Private, use: "secret" }, owners: new Set([Owner]) }],
       graph,
     );
     expect(() =>
@@ -342,21 +378,19 @@ describe("bootstrap provider planning", () => {
     ).toThrow(/Consumer factory.*late-input.*init hook/);
   });
 
-  it("detects transitive cycles and module tokens in the config dependency closure", () => {
+  it("detects module tokens in the demanded closure", () => {
     const A = createToken<string>("bootstrap-a");
-    const B = createToken<string>("bootstrap-b");
     @Module()
     class Root {}
     const { graph } = createModuleGraph(Root, metadata.snapshot());
     const providers: OwnedProvider[] = [
-      { provider: { token: A, inject: [B], useFactory: (value: string) => value } },
-      { provider: { token: B, inject: [A], useFactory: (value: string) => value } },
-      { provider: { token: Root, useClass: Root }, owners: new Set([Root]) },
+      { provider: { token: A, use: "value" } },
+      { provider: { token: Root, use: Root }, owners: new Set([Root]) },
     ];
     const planner = new BootstrapProviderPlanner(providers, graph);
-    expect(() =>
+    expect(
       planner.demand([{ owner: Root, token: A, requester: "Root factory" }], true),
-    ).toThrow("Provider cycle: Symbol(bootstrap-a) -> Symbol(bootstrap-b) -> Symbol(bootstrap-a)");
+    ).toHaveLength(1);
     expect(() =>
       planner.demand([{ owner: Root, token: Root, requester: "Root factory" }], true),
     ).toThrow("Root factory cannot use Root before configuration resolves");
@@ -388,7 +422,7 @@ describe("bootstrap provider planning", () => {
     lease.release();
     expect(() => lease.context.useLayer(Value, "late")).toThrow(/active init hook/);
     const sealed = queue.seal([]);
-    expect(sealed.providers[0]?.provider).toMatchObject({ token: Value, useValue: undefined });
+    expect(sealed.providers[0]?.provider).toMatchObject({ token: Value, use: undefined });
     expect(() => queue.seal([])).toThrow("already sealed");
   });
 
@@ -399,8 +433,8 @@ describe("bootstrap provider planning", () => {
     @Module()
     @UseLayer({
       token: Early,
-      useEffect: () =>
-        Effect.acquireRelease(
+      *use() {
+        return yield* Effect.acquireRelease(
           Effect.sync(() => {
             calls.push("acquire");
             return 7;
@@ -409,7 +443,8 @@ describe("bootstrap provider planning", () => {
             Effect.sync(() => {
               calls.push("release");
             }),
-        ),
+        );
+      },
     })
     class Target {
       read() {
@@ -462,7 +497,7 @@ describe("bootstrap provider planning", () => {
     expect(calls).toEqual(["acquire", "init", "release"]);
   });
 
-  it("releases bootstrap resources when final validation fails before ordinary acquisition", async () => {
+  it("releases bootstrap resources when an ordinary factory fails at acquisition", async () => {
     const Early = createToken<number>("early-resource-failure");
     const Missing = createToken<string>("late-missing");
     const Ordinary = createToken<string>("ordinary-failure");
@@ -470,8 +505,8 @@ describe("bootstrap provider planning", () => {
     @Module()
     @UseLayer({
       token: Early,
-      useEffect: () =>
-        Effect.acquireRelease(
+      *use() {
+        return yield* Effect.acquireRelease(
           Effect.sync(() => {
             calls.push("acquire");
             return 1;
@@ -480,7 +515,8 @@ describe("bootstrap provider planning", () => {
             Effect.sync(() => {
               calls.push("release");
             }),
-        ),
+        );
+      },
     })
     class Target {
       static configure() {
@@ -511,15 +547,14 @@ describe("bootstrap provider planning", () => {
     prepared.getFor(Target, Target).onStartupInit();
     lease.context.useLayer({
       token: Ordinary,
-      inject: [Missing],
-      useFactory: (value: string) => {
+      *use() {
         calls.push("ordinary");
-        return value;
+        return yield* serviceKey(Missing);
       },
     });
     lease.release();
     await expect(Effect.runPromise(prepared.commitEffect())).rejects.toThrow("Missing provider");
-    expect(calls).toEqual(["acquire", "init", "release"]);
+    expect(calls).toEqual(["acquire", "init", "ordinary", "release"]);
   });
 
   it("makes app settings available before local module options resolve", async () => {
@@ -562,7 +597,7 @@ describe("bootstrap provider planning", () => {
     @Module()
     @UseLayer({
       token: Private,
-      useFactory: () => {
+      *use() {
         calls.push("acquire");
         return "value";
       },

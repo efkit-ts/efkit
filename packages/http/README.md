@@ -628,7 +628,7 @@ class OverrideHandler {
 }
 
 @Module()
-@UseLayer({ token: parser, useClass: UppercaseParser })
+@UseLayer({ token: parser, use: UppercaseParser })
 @UseHttp({
   handlers: [MappedHandler, OverrideHandler],
   bodyParser: { "application/example": parser },
@@ -693,7 +693,12 @@ class UploadHandler implements HttpEventHandler {
 
 @Module()
 @UseLayer(MultipartUploads)
-@UseLayer({ token: FileStorage, useFactory: () => new FileStorage("./uploads") })
+@UseLayer({
+  token: FileStorage,
+  *use() {
+    return new FileStorage("./uploads");
+  },
+})
 @UseHttp({ handlers: [UploadHandler] })
 class UploadModule {}
 ```

@@ -1,7 +1,8 @@
 import type { Token } from "@efkit/core/contracts";
 import type { AdapterDefinition } from "@efkit/core/extension";
+import { serviceKey } from "@efkit/core";
 import { createToken } from "@efkit/core/extension";
-import { Context, Effect } from "effect";
+import { Context } from "effect";
 import { Kafka } from "kafkajs";
 import type { KafkaClientAdapterOptions } from "../types/kafka.js";
 import { KafkaClientAdapter } from "./kafka-client-adapter.js";
@@ -28,13 +29,14 @@ export function kafkaClient(
     token,
     provider: {
       token,
-      inject: injected ? [connection] : [],
-      useEffect: (injectedDriver: Kafka) => {
-        const driver = injected ? injectedDriver : (connection as Kafka);
-        return driver instanceof Kafka
-          ? KafkaClientAdapter.make(driver, adapter)
-          : // @effect-diagnostics-next-line globalErrorInEffectFailure:off
-            Effect.fail(new TypeError("Kafka connection must be a Kafka driver instance"));
+      *use() {
+        const driver = injected
+          ? yield* serviceKey(connection as Token<Kafka>)
+          : (connection as Kafka);
+        if (!(driver instanceof Kafka)) {
+          throw new TypeError("Kafka connection must be a Kafka driver instance");
+        }
+        return yield* KafkaClientAdapter.make(driver, adapter);
       },
     },
   };

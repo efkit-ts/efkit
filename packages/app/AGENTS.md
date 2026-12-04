@@ -42,8 +42,8 @@ Inherit [package guidelines](../AGENTS.md) and
 - Preserve cancellation, separate startup/shutdown stores, metadata snapshots
   and module visibility. Application resources outlive temporary hook scopes.
 - Hooks and disposal support direct, Promise, Effect and sync/async
-  generator results. Keep normalization in core's `invoke`; `useFactory` values
-  retain their existing semantics.
+  generator results. Keep normalization in core's `invoke`; a `use` provider that
+  returns an Effect or generator binds it as a value.
   Native execution remains in the caller fiber; no runners inside lifecycle work.
 - Advanced get/provide require running state. Promise adapters share concurrent
   starts and shutdown results; stopped applications cannot restart.

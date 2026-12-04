@@ -201,7 +201,7 @@ describe("Efkit compiler", () => {
         }
         onStartupInit(config: ModuleConfig<{ alternate: boolean }>, context: ApplicationHookContext) {
           const implementation = config.registrations[0]?.options?.alternate ? Second : First;
-          context.useLayer({ token: First, useClass: implementation });
+          context.useLayer({ token: First, use: implementation });
         }
       }
       @Module()
@@ -314,7 +314,10 @@ describe("Efkit compiler", () => {
         onStartupStart() { calls.push("ready"); }
       }
       @Module()
-      @UseLayer({ token: Service, useFactory: () => new Service("explicit") })
+      @UseLayer({
+        token: Service,
+        *use() { return new Service("explicit"); }
+      })
       class Valid {
         onStartupStart() { calls.push("factory-ready"); }
       }
@@ -477,7 +480,7 @@ describe("Efkit compiler", () => {
       }
       @Module()
       @UseLayer(Command)
-      @UseLayer({ token: Repository, useClass: Store })
+      @UseLayer({ token: Repository, use: Store })
       class Root {
         onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
           const command = context.get(Command);
@@ -520,8 +523,7 @@ describe("Efkit compiler", () => {
       @UseLayer(Consumer)
       @UseLayer({
         token: Repository,
-        inject: [Native],
-        useFactory: (value: string) => new Store(value)
+        *use() { return new Store(yield* serviceKey(Native)); }
       })
       @UseLayer(live)
       class Root {}
@@ -543,7 +545,7 @@ describe("Efkit compiler", () => {
   it("wires a class-root application and plain command without bootstrap Effect plumbing", async () => {
     await build(
       `
-      import { Module, UseLayer, ConfigService, LoggingService } from "@efkit/core";
+      import { Module, UseLayer, ConfigService, LoggingService, serviceKey } from "@efkit/core";
       import type { ApplicationHookContext } from "@efkit/core";
       import { UseLogger } from "@efkit/logger";
       import { createApplication } from "@efkit/app";
@@ -554,7 +556,10 @@ describe("Efkit compiler", () => {
         execute() { this.logging.info(this.config.app.message); }
       }
       @Module()
-      @UseLayer({ token: Command, inject: [ConfigService, LoggingService], useFactory: (config: ConfigService, logging: LoggingService) => new Command(config, logging) })
+      @UseLayer({
+        token: Command,
+        *use() { return new Command(yield* serviceKey(ConfigService), yield* serviceKey(LoggingService)); }
+      })
       @UseLogger(Logger.make(({ message }) => messages.push(message)))
       class AppModule {
         onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
@@ -620,7 +625,7 @@ describe("Efkit compiler", () => {
         read() { return "shared"; }
       }
       @Module()
-@UseLayer({ token: Repository, useClass: Store })
+@UseLayer({ token: Repository, use: Store })
       class Database {}
       @Module({ deps: [Database] })
       class Feature {
@@ -733,7 +738,7 @@ class Root {
         read() { return "injected"; }
       }
       @Module()
-@UseLayer({ token: Repository, useClass: Store })
+@UseLayer({ token: Repository, use: Store })
       class Database {}
       @Middleware()
 class Base {
@@ -753,7 +758,10 @@ class Audit extends Base {
       }
       @UseModule(Child)
       @UseModule(Database, { shared: true })
-      @UseLayer({ token: Audit, inject: [Repository], useFactory: (repository: Repository) => new Audit(repository) })
+      @UseLayer({
+        token: Audit,
+        *use() { return new Audit(yield* serviceKey(Repository)); }
+      })
       @UseModule(EventModule.configure(() => ({
         lifecycle: Lifecycle,
         handlers: [Handler],
@@ -800,7 +808,7 @@ class Root {
       class Root {
         *onStartupStart() {
           const container = yield* serviceKey(DIContainer);
-          yield* container.register({ token: Value, useValue: "dynamic" });
+          yield* container.register({ token: Value, use: "dynamic" });
         }
         *resolve() { return yield* (yield* serviceKey(DIContainer)).resolve(Value); }
       }
@@ -821,7 +829,7 @@ class Root {
     );
   });
 
-  it("binds service access for useClass and shorthand class providers", async () => {
+  it("binds service access for class and shorthand class providers", async () => {
     await build(
       `
       import { Module, UseLayer, invoke, serviceKey } from "@efkit/core";
@@ -833,7 +841,7 @@ class Root {
         *read() { return (yield* serviceKey(Store)).read(); }
       }
       @Module()
-@UseLayer({ token: Store, useClass: SqlRepository })
+@UseLayer({ token: Store, use: SqlRepository })
       @UseLayer(Service)
       class Root {}
       export async function run() {
@@ -880,7 +888,7 @@ class Log {
         handle() { return this.config.value; }
       }
       @UseLayer(Store, new SqlRepository())
-      @UseLayer({ token: Service, useClass: Service })
+      @UseLayer({ token: Service, use: Service })
       @UseLayer(Handler, new Handler({ value: "handler" }))
       @UseModule(EventModule.configure(() => ({
         lifecycle: Lifecycle,
@@ -927,8 +935,10 @@ class Root {}
       @UseLayer(Service)
       @UseLayer({
         token: Store,
-        inject: [ConfigService],
-        useFactory: (config: ConfigService) => new SqlRepository((config.getModuleConfig()[0] as { prefix: string }).prefix),
+        *use() {
+          const config = yield* serviceKey(ConfigService);
+          return new SqlRepository((config.getModuleConfig()[0] as { prefix: string }).prefix);
+        },
       })
       class Root {
         static configure(factory: () => { prefix: string }) {
@@ -987,7 +997,7 @@ class Service extends Context.Service<Service, string>()("test/compiler-native-s
         read() { return "platform"; }
       }
       @Module()
-      @UseLayer({ token: Repository, useClass: Store })
+      @UseLayer({ token: Repository, use: Store })
 class Root {
         *read() { return (yield* serviceKey(Repository)).read(); }
       }
@@ -1039,7 +1049,7 @@ class Log {
           return context.result + ":" + (yield* serviceKey(Store)).read() + ":" + context.params?.id ?? "";
         }
       }
-      @Use(ProviderModule.configure(() => ({ provide: [{ token: Store, useClass: SqlRepository }] })))
+      @Use(ProviderModule.configure(() => ({ provide: [{ token: Store, use: SqlRepository }] })))
       @Use(EventModule.configure(() => ({
         lifecycle: Lifecycle,
         handlers: [Handler],
@@ -1064,9 +1074,10 @@ class Root {}
     );
   });
 
-  it.each(["useFactory", "useEffect"])(
-    "allows %s to construct handlers with erased dependencies",
+  it.each(["factory", "Effect"])(
+    "allows a use %s to construct handlers with erased dependencies",
     async (kind) => {
+      const acquire = kind === "Effect" ? "return yield* Effect.succeed" : "return";
       await build(
         `
       import { Module, UseModule, ProviderModule } from "@efkit/core";
@@ -1081,7 +1092,7 @@ class Root {}
         handle() { return this.config.value; }
       }
       @UseModule(ProviderModule.configure(() => ({
-        provide: [{ token: Handler, ${kind}: () => ${kind === "useEffect" ? 'Effect.succeed(new Handler({ value: "factory" }))' : 'new Handler({ value: "factory" })'} }],
+        provide: [{ token: Handler, *use() { ${acquire}(new Handler({ value: "factory" })); } }],
       })))
       @Module()
 @UseModule(EventModule.configure(() => ({ handlers: [Handler] })))
@@ -1394,7 +1405,7 @@ describe("class service access", () => {
           throw new Error("Missing compiled entry");
         }
         await expect(exports.run()).rejects.toThrow(
-          "serviceKey token Local must be a module-level class or an import; use a factory provider",
+          "serviceKey token Local must be a module-level class or an import; read it in a use generator",
         );
       },
     );
@@ -1627,6 +1638,91 @@ describe("task handlers compiled with serviceKey", () => {
           expect.stringContaining("cannot access provider: SecretService"),
         ]);
       },
+    );
+  });
+
+  it("keeps a factory's reads out of the class facts and leaves the factory unbound", async () => {
+    let compiled = "";
+    await build(
+      `
+      import { Module, UseLayer, UseModule, createToken, invoke, serviceKey } from "@efkit/core";
+      import type { LazyGenerator } from "@efkit/core";
+      import { bootstrap } from "@efkit/app/host";
+      import { Effect } from "effect";
+      class Settings { url = "memory:"; }
+      class Counter { value = 7; }
+      class Sender {
+        constructor(readonly url: string) {}
+        send() { return \`sent:\${this.url}\`; }
+      }
+      const sender = createToken<Sender>("sender");
+      const other = createToken<Settings>("other");
+      const third = createToken<Sender>("third");
+      const take = <T>(factory: LazyGenerator<T>) => factory;
+      @Module()
+      @UseLayer(Settings)
+      @UseLayer(Counter)
+      class Foundation {}
+      @Module()
+      @UseModule(Foundation)
+      class Wiring {
+        onStartupInit(_config: unknown, context: ApplicationHookContext) {
+          context.useLayer({
+            token: sender,
+            *use() { return new Sender((yield* serviceKey(Settings)).url); },
+          });
+          context.useLayer({
+            token: other,
+            use: function* () { return yield* serviceKey(Settings); },
+          });
+          context.useLayer({
+            token: third,
+            use: take(function* () { return new Sender((yield* serviceKey(Settings)).url); }),
+          });
+        }
+      }
+      class Reader {
+        *read() {
+          const counter = yield* serviceKey(Counter);
+          return \`counter \${counter.value}\`;
+        }
+        effect() {
+          return Effect.gen(function* () {
+            const counter = yield* serviceKey(Counter);
+            return \`effect \${counter.value}\`;
+          });
+        }
+      }
+      @Module()
+      @UseModule(Foundation)
+      @UseModule(Wiring)
+      @UseLayer(Reader)
+      class Root {}
+      export async function run() {
+        const app = await bootstrap(Root);
+        try {
+          return [
+            await Effect.runPromise(invoke(() => app.get(Reader).read())),
+            await Effect.runPromise(invoke(() => app.get(Reader).effect())),
+            app.get(other).url,
+            app.get(third).send(),
+          ];
+        } finally { await app.shutdown(); }
+      }
+      `,
+      async (exports) => {
+        if (typeof exports.run !== "function") {
+          throw new Error("Missing compiled entry");
+        }
+        expect(await exports.run()).toEqual(["counter 7", "effect 7", "memory:", "sent:memory:"]);
+        expect(compiled).toContain("dependencies: () => [Counter]");
+        expect(compiled).toContain("serviceKey(Counter, this)");
+        expect(compiled).not.toContain("serviceKey(Settings, this)");
+        expect(compiled).not.toContain("dependencies: () => [Settings]");
+      },
+      "export abstract class Repository { abstract read(): string; }\n",
+      "rolldown",
+      (code) => (compiled = code),
     );
   });
 });

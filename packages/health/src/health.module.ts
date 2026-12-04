@@ -8,7 +8,7 @@ import type {
   ServiceClass,
   Token,
 } from "@efkit/core/contracts";
-import { Module } from "@efkit/core";
+import { Module, serviceKey } from "@efkit/core";
 import { Effect } from "effect";
 import type { HealthService } from "./contracts/abstracts/health-service.js";
 import type { HealthServiceCheck } from "./types/health.js";
@@ -77,11 +77,14 @@ export class HealthModule {
       context.useLayer(provider, registration);
     }
     const providers: readonly Provider[] = [
-      { token: HealthOptions, useValue: merged },
+      { token: HealthOptions, use: merged },
       {
         token: HealthRegistry,
-        inject: checks.map(({ token }) => token),
-        useFactory: (...services: HealthServiceCheck[]) => {
+        *use() {
+          const services: HealthServiceCheck[] = [];
+          for (const { token } of checks) {
+            services.push(yield* serviceKey(token));
+          }
           const registry = new HealthRegistry(services);
           for (const probe of merged.probes) {
             registry.add(probe);
@@ -91,13 +94,15 @@ export class HealthModule {
       },
       {
         token: HealthProbes,
-        inject: [HealthRegistry],
-        useFactory: (registry: HealthRegistry) => registry,
+        *use() {
+          return yield* serviceKey(HealthRegistry);
+        },
       },
       {
         token: HealthController,
-        inject: [HealthRegistry],
-        useFactory: (registry: HealthRegistry) => new HealthController(registry),
+        *use() {
+          return new HealthController(yield* serviceKey(HealthRegistry));
+        },
       },
     ];
     for (const provider of providers) {

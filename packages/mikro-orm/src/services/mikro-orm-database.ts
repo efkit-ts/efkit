@@ -31,6 +31,7 @@ export class MikroOrmDatabase {
     return this.#run(
       Effect.uninterruptibleMask((restore) =>
         Effect.gen({ self: this }, function* () {
+          // @effect-diagnostics-next-line unknownInEffectCatch:off
           const value = yield* Effect.tryPromise({
             try: () => {
               if (TransactionContext.getEntityManager(this.orm.em.name)) {
@@ -60,6 +61,7 @@ export class MikroOrmDatabase {
           const em = this.orm.em.fork({ useContext: false, disableContextResolution: true });
           let committed = false;
           return yield* Effect.acquireUseRelease(
+            // @effect-diagnostics-next-line unknownInEffectCatch:off
             Effect.tryPromise({
               try: () => {
                 if (TransactionContext.getEntityManager(this.orm.em.name)) {
@@ -74,11 +76,13 @@ export class MikroOrmDatabase {
             () =>
               Effect.gen(function* () {
                 yield* restore(Effect.void);
+                // @effect-diagnostics-next-line unknownInEffectCatch:off
                 const value = yield* Effect.tryPromise({
                   try: () => TransactionContext.create(em, () => runWork(work, em)),
                   catch: (error) => error,
                 });
                 yield* restore(Effect.void);
+                // @effect-diagnostics-next-line unknownInEffectCatch:off
                 yield* Effect.tryPromise({ try: () => em.commit(), catch: (error) => error });
                 committed = true;
                 return value;
@@ -87,6 +91,7 @@ export class MikroOrmDatabase {
               committed
                 ? Effect.void
                 : Effect.orDie(
+                    // @effect-diagnostics-next-line unknownInEffectCatch:off
                     Effect.tryPromise({ try: () => em.rollback(), catch: (error) => error }),
                   ),
           );
@@ -104,6 +109,7 @@ export class MikroOrmDatabase {
 
   #run<A>(effect: Effect.Effect<A, unknown>): Effect.Effect<A, unknown> {
     return Effect.acquireUseRelease(
+      // @effect-diagnostics-next-line unknownInEffectCatch:off
       Effect.try({
         try: () => {
           if (this.#closing) {

@@ -119,13 +119,17 @@ Efkit pins Effect 4.2.0 across the workspace.
   `HttpJwtBearerMiddleware` over `Signature.layerWebCrypto` and
   `SecureRandom.layerWebCrypto`; `JoseError` and `Jws` are used through `Jwt`.
 - **Class-service access:** [`serviceKey`](../packages/core/src/runtime/service-key.ts)
-  creates one native key per class with `Context.Service`. Unbound reads use
+  creates one native key per class or symbol token with `Context.Service`. Unbound reads use
   the Effect context, so tests can supply a fake with `Effect.provideService`.
   For compiled class providers, Efkit validates dependencies in the owning
   module and binds them at construction. Bound `yield*` reads reuse a
   synchronous iterable that returns the value without yielding an Effect,
   so `Effectable` does not help this path. See the
   [class-service documentation](../README.md#class-services-with-servicekey).
+- **Unified Effect inputs:** provider factories are generators. Core drives them
+  itself; each yielded `Context` key is resolved by acquiring that provider on
+  demand, in the owner module's `Context` and the provider's `Scope`. Dispatch
+  does not use this driver.
 
 ## Effect API table
 

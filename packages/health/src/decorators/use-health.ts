@@ -1,6 +1,6 @@
 import type { Token } from "@efkit/core/contracts";
 import type { LazyOptions } from "@efkit/core/extension";
-import { Module, UseLayer, UseModule } from "@efkit/core";
+import { Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
 import { lazyModule } from "@efkit/core/extension";
 import { Get, UseHttp } from "@efkit/http";
 import { Effect } from "effect";
@@ -75,13 +75,15 @@ export function UseHealth<const Deps extends readonly Token[] = []>(
   )
   @UseLayer({
     token: Ready,
-    inject: [HealthProbes],
-    useFactory: (registry: HealthRegistry) => new Ready(registry),
+    *use() {
+      return new Ready(yield* serviceKey(HealthProbes));
+    },
   })
   @UseLayer({
     token: Report,
-    inject: [HealthProbes],
-    useFactory: (registry: HealthRegistry) => new Report(registry),
+    *use() {
+      return new Report(yield* serviceKey(HealthProbes));
+    },
   })
   @UseHttp({ handlers: [Live, Ready, Report] })
   class HealthFeature {}

@@ -47,6 +47,7 @@ export function makeGate() {
         }),
       ),
     promise: <A>(load: () => Promise<A>): Effect.Effect<A, unknown> =>
+      // @effect-diagnostics-next-line unknownInEffectCatch:off
       Effect.tryPromise({
         try: () => {
           const value = load();

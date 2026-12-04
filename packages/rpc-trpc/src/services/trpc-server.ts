@@ -29,7 +29,12 @@ export function trpcServer(
     token,
     protocol: "trpc",
     ...(basePath === undefined ? {} : { settings: { basePath } }),
-    provider: { token, useFactory: () => new TrpcAdapter() },
+    provider: {
+      token,
+      *use() {
+        return new TrpcAdapter();
+      },
+    },
     mount: () => UseHttp({ handlers: trpcHttpHandlers(token, path) }),
   };
 }

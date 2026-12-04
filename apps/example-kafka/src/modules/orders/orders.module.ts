@@ -1,7 +1,7 @@
 import type { MessagingClient } from "@efkit/client";
 import type { ApplicationHookContext } from "@efkit/core";
 import { UseClient } from "@efkit/client";
-import { Module, UseLayer, createToken } from "@efkit/core";
+import { createToken, Module, serviceKey, UseLayer } from "@efkit/core";
 import { UseMessaging } from "@efkit/messaging";
 import { kafka } from "@efkit/messaging-kafka";
 import { Kafka } from "kafkajs";
@@ -32,8 +32,9 @@ export function createOrdersModule(settings: OrdersSettings) {
   @UseClient({ token: messages, adapter: adapter.token })
   @UseLayer({
     token: PublisherService,
-    inject: [messages],
-    useFactory: (client: MessagingClient) => new PublisherService(client),
+    *use() {
+      return new PublisherService(yield* serviceKey(messages));
+    },
   })
   class OrdersModule {
     onStartupReady(_config: unknown, context: ApplicationHookContext) {

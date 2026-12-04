@@ -65,9 +65,10 @@ Use `@efkit/compiler` for class-method `serviceKey` wiring.
 `UseRepository(entity, token)` registers the entity's MikroORM repository as a
 normal provider. A class token must be the repository class configured on the
 entity; an incompatible class fails bootstrap. Alternatively, a typed symbol
-such as `createToken<EntityRepository<Person>>("people")` works with ordinary
-provider `inject`. Generic type arguments do not create runtime tokens: use a
-distinct class or symbol per entity.
+such as `createToken<EntityRepository<Person>>("people")` works when another
+provider's `use` generator reads it with `yield* serviceKey(token)`. Generic
+type arguments do not create runtime tokens: use a distinct class or symbol
+per entity.
 
 ## Units of work
 

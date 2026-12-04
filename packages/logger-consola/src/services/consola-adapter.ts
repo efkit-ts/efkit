@@ -2,6 +2,7 @@ import type { Token } from "@efkit/core/contracts";
 import type { LazyOptions } from "@efkit/core/extension";
 import type { LoggerAdapter, LoggerAdapterDefinition } from "@efkit/logger";
 import type { ConsolaInstance } from "consola";
+import { serviceKey } from "@efkit/core";
 import { createToken } from "@efkit/core/extension";
 import { makeConsolaLogger } from "./consola-logger.js";
 
@@ -19,10 +20,21 @@ export function consolaAdapter<const Deps extends readonly Token[] = []>(
       "useFactory" in options
         ? {
             token,
-            ...(options.inject ? { inject: options.inject } : {}),
-            useFactory: (...dependencies: never[]) =>
-              makeConsolaLogger(Reflect.apply(options.useFactory, undefined, dependencies).logger),
+            *use() {
+              const dependencies: unknown[] = [];
+              for (const dependency of options.inject ?? []) {
+                dependencies.push(yield* serviceKey(dependency));
+              }
+              return makeConsolaLogger(
+                Reflect.apply(options.useFactory, undefined, dependencies).logger,
+              );
+            },
           }
-        : { token, useFactory: () => makeConsolaLogger(options.logger) },
+        : {
+            token,
+            *use() {
+              return makeConsolaLogger(options.logger);
+            },
+          },
   };
 }

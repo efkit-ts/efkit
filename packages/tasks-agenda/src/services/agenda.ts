@@ -1,6 +1,7 @@
 import type { Provider, Token } from "@efkit/core/contracts";
 import type { JsonRegistry, TaskAdapter } from "@efkit/tasks";
 import type { Agenda, AgendaBackend } from "agenda";
+import { serviceKey } from "@efkit/core";
 import { createToken } from "@efkit/core/extension";
 import { isTaskName } from "@efkit/tasks";
 import { Context } from "effect";
@@ -39,20 +40,20 @@ export function agendaTasks<const S extends JsonRegistry<S>>(
     token,
     provider: {
       token,
-      ...(injected && { inject: [backend as Token<AgendaBackend>] }),
-      useFactory: (resolved: AgendaBackend) =>
-        new AgendaTasks(
-          namespace,
-          injected ? resolved : (backend as AgendaBackend),
-          jobs,
-          processEvery,
-        ),
+      *use() {
+        const resolved = injected
+          ? yield* serviceKey(backend as Token<AgendaBackend>)
+          : (backend as AgendaBackend);
+        return new AgendaTasks(namespace, resolved, jobs, processEvery);
+      },
     } as Provider<TaskAdapter<S>>,
     providers: [
       {
         token: agenda,
-        inject: [token],
-        useFactory: (adapter: TaskAdapter<S>) => (adapter as AgendaTasks).agenda,
+        *use() {
+          const adapter = (yield* serviceKey(token)) as AgendaTasks;
+          return adapter.agenda;
+        },
       },
     ],
     agenda,

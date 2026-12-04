@@ -7,7 +7,7 @@ import type {
 } from "@efkit/rpc-grpc";
 import type { ClientUnaryCall, CallOptions, ServiceError } from "@grpc/grpc-js";
 import { createModuleApplication } from "@efkit/app";
-import { Module, UseLayer, UseModule, createToken } from "@efkit/core";
+import { Module, serviceKey, UseLayer, UseModule, createToken } from "@efkit/core";
 import { metadata } from "@efkit/core/extension";
 import { inspectModuleGraph } from "@efkit/core/runtime";
 import { EventModule, Middleware, On, OnError, OnStage } from "@efkit/events";
@@ -193,8 +193,8 @@ describe("@efkit/rpc-grpc", () => {
     @Module()
     @UseLayer({
       token: Unrelated,
-      inject: [Missing],
-      useFactory: (value: string) => {
+      *use() {
+        const value: string = yield* serviceKey(Missing);
         acquisitions++;
         return value;
       },

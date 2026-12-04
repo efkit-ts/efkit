@@ -32,7 +32,7 @@ export function compose(
         throw new Error(`${module.name} cannot access provider: ${module.name}`);
       }
     } else {
-      providers.push({ provider: { token: module, useClass: module }, owners: new Set([module]) });
+      providers.push({ provider: { token: module, use: module }, owners: new Set([module]) });
     }
   }
   return { graph, providers, configuration, globals };

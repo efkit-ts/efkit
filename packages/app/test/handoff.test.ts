@@ -56,8 +56,13 @@ function capability(probe: Probe = {}) {
       }
       context.useLayer({
         token: Instances,
-        inject: classes,
-        useFactory: (...instances: unknown[]) => instances,
+        *use() {
+          const instances: unknown[] = [];
+          for (const service of classes) {
+            instances.push(yield* serviceKey(service));
+          }
+          return instances;
+        },
       });
     }
     onStartupStart(_config: unknown, context: ApplicationContext) {
@@ -203,7 +208,7 @@ describe("registration handoff", () => {
     const Receiver = capability({
       start: (context) =>
         Effect.gen(function* () {
-          yield* context.get(DIContainer).register({ token: Dynamic, useValue: "later" });
+          yield* context.get(DIContainer).register({ token: Dynamic, use: "later" });
           afterRegistration = context.get(Handler);
         }),
     });

@@ -1,6 +1,7 @@
 import { createToken } from "@efkit/utils";
 import type { Adapter, AdapterOf } from "../types/adapter.js";
 import type { ModuleContext, ModuleUse, Token } from "../types/core.js";
+import { serviceKey } from "../runtime/service-key.js";
 
 /**
  * Resolves the adapter one use selected, in the scope of the module that used this one, and hands
@@ -17,7 +18,12 @@ export function resolveAdapter<Options extends Adapter>(
   }
   const token = createToken<AdapterOf<Options>>(`adapter:${module.module.name}:${use.owner.name}`);
   module.useLayer(
-    { token, inject: [adapter], useFactory: (resolved: AdapterOf<Options>) => resolved },
+    {
+      token,
+      *use() {
+        return yield* serviceKey(adapter);
+      },
+    },
     use,
   );
   return token;

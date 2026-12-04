@@ -15,7 +15,7 @@ export function layerContext(
 ): Context.Context<never> {
   let context = Context.empty();
   for (const binding of bindings) {
-    if (!binding.provider.useLayer || !Context.isContext(binding.value)) {
+    if (!("useLayer" in binding.provider) || !Context.isContext(binding.value)) {
       continue;
     }
     if (owners && [...owners].some((owner) => !canAccessProvider(owner, binding.owners, graph))) {

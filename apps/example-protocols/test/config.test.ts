@@ -90,13 +90,13 @@ describe("tRPC and Socket.IO settings", () => {
 
     const { providers } = createModuleRuntime().composer.compose(root, reader);
     const provider = providers.find((plan) => plan.provider.token === token)?.provider;
-    if (provider === undefined || !("useEffect" in provider)) {
+    if (provider === undefined || !("use" in provider)) {
       throw new Error("Missing Socket.IO adapter provider");
     }
     // Building the adapter does not listen; its options are private to the adapter.
-    const effect = Reflect.apply(provider.useEffect, undefined, [new Server()]);
-    const adapter = await Effect.runPromise(
-      Effect.scoped(effect as Effect.Effect<SocketIoAdapter>),
+    const { value: adapter } = drive(
+      provider.use as () => Generator<unknown, SocketIoAdapter, unknown>,
+      [new Server()],
     );
     expect(adapter).toBeInstanceOf(SocketIoAdapter);
     expect((adapter as unknown as { options: SocketIoOptions }).options).toMatchObject({
@@ -105,3 +105,18 @@ describe("tRPC and Socket.IO settings", () => {
     });
   });
 });
+
+/** Steps a provider's `use` generator, answering each yielded key from `values`, and returns both. */
+function drive(
+  run: () => Generator<unknown, unknown, unknown>,
+  values: readonly unknown[] = [],
+): { readonly keys: readonly unknown[]; readonly value: unknown } {
+  const iterator = run();
+  const keys: unknown[] = [];
+  let step = iterator.next();
+  while (!step.done) {
+    keys.push(step.value);
+    step = iterator.next(values[keys.length - 1]);
+  }
+  return { keys, value: step.value };
+}

@@ -1,11 +1,12 @@
 import type { ApplicationHookContext } from "@efkit/core/contracts";
 import {
+  createToken,
   DIContainer,
   Module,
+  serviceKey,
   SettingsService,
   UseLayer,
   UseModule,
-  createToken,
 } from "@efkit/core";
 import { Cause, Context, Effect, Layer, Scope } from "effect";
 import { describe, expect, it } from "vitest";
@@ -36,14 +37,16 @@ describe("UseLayer", () => {
     @UseLayer(Name, "hello")
     @UseLayer({
       token: Message,
-      inject: [Database, Name],
-      useFactory: (db: Database["Service"], name: string) => `${name} ${db.value}`,
+      *use() {
+        const db = yield* serviceKey(Database);
+        return `${yield* serviceKey(Name)} ${db.value}`;
+      },
       dispose: () => {
         calls.push("message released");
       },
     })
     @UseLayer(database)
-    @UseLayer({ token: Descriptor, useValue: "supported" })
+    @UseLayer({ token: Descriptor, use: "supported" })
     class Root {
       onStartupReady() {
         return Effect.map(Database, (db) => {
@@ -165,26 +168,27 @@ describe("UseLayer", () => {
     expect(seen).toEqual(["global"]);
   });
 
-  it("rejects unavailable native dependencies before ordinary providers acquire", async () => {
+  it("rejects an unavailable native key before the next ordinary provider acquires", async () => {
     let ordinary = 0;
     const Missing = Context.Service<never, string>("test/use-layer/missing");
     @Module()
     @UseLayer(Layer.succeed(Database)({ value: "other service" }))
     @UseLayer({
       token: createToken<string>("unavailable"),
-      inject: [Missing],
-      useFactory: (value: string) => value,
+      *use() {
+        return (yield* serviceKey(Missing)) as string;
+      },
     })
     @UseLayer({
       token: createToken<object>("ordinary"),
-      useFactory: () => {
+      *use() {
         ordinary++;
         return {};
       },
     })
     class Root {}
     await expect(Effect.runPromise(Effect.scoped(createModuleApplication(Root)))).rejects.toThrow(
-      "Missing Layer service",
+      "Missing provider: test/use-layer/missing",
     );
     expect(ordinary).toBe(0);
   });
@@ -313,15 +317,15 @@ describe("DI runtime caches", () => {
       onStartupStart(_config: unknown, context: ApplicationHookContext) {
         const container = context.get(DIContainer);
         return Effect.gen(function* () {
-          yield* container.register({ token: Token, useValue: "first" });
-          yield* container.register({ token: Other, useValue: "other" });
+          yield* container.register({ token: Token, use: "first" });
+          yield* container.register({ token: Other, use: "other" });
           const first = yield* container.resolve(Token);
           expect(first).toBe("first");
           expect(yield* container.resolve(Token)).toBe(first);
           expect(yield* container.resolve(Other)).toBe("other");
           // A replacement invalidates the memoized success effect and every
           // derived context view: later resolves see the new binding.
-          yield* container.register({ token: Token, useValue: "after", replace: true });
+          yield* container.register({ token: Token, use: "after", replace: true });
           expect(yield* container.resolve(Token)).toBe("after");
           expect(yield* container.resolve(Other)).toBe("other");
         });

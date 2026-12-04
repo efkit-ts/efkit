@@ -1,4 +1,4 @@
-import { Module, UseLayer } from "@efkit/core";
+import { Module, UseLayer, serviceKey } from "@efkit/core";
 import { CapabilitySelector } from "../../contracts/abstracts/capability-selector.abstract.js";
 import { FileWriter } from "../../contracts/abstracts/file-writer.abstract.js";
 import { Installer } from "../../contracts/abstracts/installer.abstract.js";
@@ -17,25 +17,37 @@ import { NodeFileWriter } from "./services/node-file-writer.service.js";
 import { PackageInstaller } from "./services/package-installer.service.js";
 
 @Module({ visibility: "global" })
-@UseLayer({ token: FileWriter, useClass: NodeFileWriter })
-@UseLayer({ token: TemplateRenderer, useClass: PlopRenderer })
-@UseLayer({ token: Installer, useClass: PackageInstaller })
-@UseLayer({ token: Prompter, useClass: TerminalPrompter })
+@UseLayer({ token: FileWriter, use: NodeFileWriter })
+@UseLayer({ token: TemplateRenderer, use: PlopRenderer })
+@UseLayer({ token: Installer, use: PackageInstaller })
+@UseLayer({ token: Prompter, use: TerminalPrompter })
 @UseLayer({
   token: CapabilitySelector,
-  inject: [Prompter],
-  useFactory: (prompter: Prompter) => new TerminalCapabilitySelector(prompter),
+  *use() {
+    return new TerminalCapabilitySelector(yield* serviceKey(Prompter));
+  },
 })
 @UseLayer({
   token: ModuleScaffolder,
-  inject: [FileWriter, TemplateRenderer, Installer],
-  useFactory: (files: FileWriter, templates: TemplateRenderer, installer: Installer) =>
-    new TemplateModuleScaffolder(files, templates, installer),
+  *use() {
+    const files = yield* serviceKey(FileWriter);
+    const templates = yield* serviceKey(TemplateRenderer);
+    const installer = yield* serviceKey(Installer);
+    return new TemplateModuleScaffolder(files, templates, installer);
+  },
 })
-@UseLayer({ token: SchemaSource, useFactory: () => new NodeSchemaSource() })
+@UseLayer({
+  token: SchemaSource,
+  *use() {
+    return new NodeSchemaSource();
+  },
+})
 @UseLayer({
   token: TypeGenerator,
-  inject: [SchemaSource, FileWriter],
-  useFactory: (source: SchemaSource, files: FileWriter) => new DefaultTypeGenerator(source, files),
+  *use() {
+    const source = yield* serviceKey(SchemaSource);
+    const files = yield* serviceKey(FileWriter);
+    return new DefaultTypeGenerator(source, files);
+  },
 })
 export class FilesystemModule {}

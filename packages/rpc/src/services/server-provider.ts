@@ -1,6 +1,7 @@
-import type { EffectProvider, Token } from "@efkit/core/contracts";
+import type { Provider, Token } from "@efkit/core/contracts";
 import type { LazyOptions } from "@efkit/core/extension";
-import { Context, Effect } from "effect";
+import { serviceKey } from "@efkit/core";
+import { Context } from "effect";
 
 interface ServerProviderConfig<Options, Connection, A> {
   readonly name: string;
@@ -28,7 +29,7 @@ export function serverProvider<
   token: Token<A>,
   options: LazyOptions<Options, Deps>,
   { name, required, accepts, make }: ServerProviderConfig<Options, Connection, A>,
-): EffectProvider<A> {
+): Provider<A> {
   const factory =
     "useFactory" in options && typeof options.useFactory === "function" ? options : undefined;
   const fixed = factory ? undefined : (options as Options);
@@ -40,19 +41,23 @@ export function serverProvider<
   ) {
     throw new TypeError(`${name} requires a server instance or injection token`);
   }
+  const inject: readonly Token[] = injected ? [injected] : [...(factory?.inject ?? [])];
   return {
     token,
-    inject: injected ? [injected] : [...(factory?.inject ?? [])],
-    useEffect: (...resolved: never[]) => {
+    *use() {
+      const values: unknown[] = [];
+      for (const dependency of inject) {
+        values.push(yield* serviceKey(dependency));
+      }
       const { connection, ...rest } = (
-        factory ? (factory.useFactory as (...values: never[]) => Options)(...resolved) : fixed!
+        factory ? (factory.useFactory as (...values: unknown[]) => Options)(...values) : fixed!
       ) as Options;
-      const server = injected ? resolved[0] : connection;
+      const server = injected ? values[0] : connection;
       const valid = server === undefined ? !required : accepts(server);
-      return valid
-        ? Effect.succeed(make(rest, server as Connection | undefined))
-        : // @effect-diagnostics-next-line globalErrorInEffectFailure:off
-          Effect.fail(new TypeError(`${name} connection must resolve to a server instance`));
+      if (!valid) {
+        throw new TypeError(`${name} connection must resolve to a server instance`);
+      }
+      return make(rest, server as Connection | undefined);
     },
   };
 }

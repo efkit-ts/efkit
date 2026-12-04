@@ -99,10 +99,10 @@ export function createDeclarationQueue(
             throw new Error(`${owner.name} cannot use another module's registration`);
           }
           const provider = normalizeLayer(input, []);
-          if (provider.useLayer) {
+          if ("useLayer" in provider) {
             throw new TypeError("A native Layer cannot be handed through a registration");
           }
-          if (typeof input === "function" && provider.useClass === input) {
+          if (typeof input === "function" && "use" in provider && provider.use === input) {
             addService(input as ServiceClass, registration.owner, owner);
           } else {
             addProvider(registration.owner, provider, owner);
@@ -221,7 +221,7 @@ export function createDeclarationQueue(
           }
         } else {
           combined.push({
-            provider: { token: service, useClass: service },
+            provider: { token: service, use: service },
             owners,
             ...(receivers.size ? { receivers } : {}),
           });

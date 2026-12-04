@@ -5,6 +5,7 @@ import {
   Module,
   ConfigService,
   LoggingService,
+  serviceKey,
   UseLayer,
   UseModule,
   createToken,
@@ -53,10 +54,11 @@ describe("generic Effect logger modules", () => {
     @UseLogger(logger)
     @UseLayer({
       token: Resource,
-      useEffect: () =>
-        Effect.acquireRelease(Effect.as(Effect.logInfo("acquire"), "resource"), () =>
+      *use() {
+        return yield* Effect.acquireRelease(Effect.as(Effect.logInfo("acquire"), "resource"), () =>
           Effect.logInfo("release"),
-        ),
+        );
+      },
     })
     class Root {
       onStartupStart(_config: unknown, context: ApplicationContext) {
@@ -199,7 +201,7 @@ describe("generic Effect logger modules", () => {
     @Module()
     @UseLayer({
       token: Resource,
-      useFactory: () => {
+      *use() {
         acquired = true;
         return "resource";
       },
@@ -220,8 +222,8 @@ describe("generic Effect logger modules", () => {
     @Module()
     @UseLayer({
       token: Adapter,
-      useEffect: () =>
-        Effect.acquireRelease(
+      *use() {
+        return yield* Effect.acquireRelease(
           Effect.sync(() => {
             calls.push("open");
             return Logger.make(({ message }) => calls.push(String(message)));
@@ -231,15 +233,17 @@ describe("generic Effect logger modules", () => {
               yield* Effect.logInfo("adapter release");
               calls.push("close");
             }),
-        ),
+        );
+      },
     })
     @UseLogger({ adapter: Adapter })
     @UseLayer({
       token: Resource,
-      useEffect: () =>
-        Effect.acquireRelease(Effect.as(Effect.logInfo("acquire"), "resource"), () =>
+      *use() {
+        return yield* Effect.acquireRelease(Effect.as(Effect.logInfo("acquire"), "resource"), () =>
           Effect.logInfo("release"),
-        ),
+        );
+      },
     })
     class Root {
       onStartupStart(_config: unknown, context: ApplicationContext) {
@@ -275,8 +279,10 @@ describe("generic Effect logger modules", () => {
         token: Adapter,
         provider: {
           token: Adapter,
-          inject: [Sink],
-          useFactory: (sink: unknown[]) => Logger.make(({ message }) => sink.push(message)),
+          *use() {
+            const sink = yield* serviceKey(Sink);
+            return Logger.make(({ message }) => sink.push(message));
+          },
         },
       },
       mergeWithExisting: true,
@@ -303,7 +309,7 @@ describe("generic Effect logger modules", () => {
     @UseLogger({ adapter: Adapter })
     @UseLayer({
       token: Resource,
-      useFactory: () => {
+      *use() {
         acquired = true;
         return "resource";
       },

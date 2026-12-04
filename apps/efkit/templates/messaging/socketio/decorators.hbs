@@ -1,2 +1,7 @@
-@UseLayer({ token: {{camelCase name}}Socket, useFactory: () => new SocketIoServer() })
+@UseLayer({
+  token: {{camelCase name}}Socket,
+  *use() {
+    return new SocketIoServer();
+  },
+})
 @UseMessaging({ adapter: {{camelCase name}}SocketDefinition, handlers: [{{pascalCase name}}MessageHandler] })

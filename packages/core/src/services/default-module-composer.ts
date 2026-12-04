@@ -1,4 +1,4 @@
-import { References } from "effect";
+import { Context, Effect, References } from "effect";
 import type {
   ModuleClass,
   ModuleComposer,
@@ -19,12 +19,18 @@ import { canAccessProvider } from "../providers/can-access-provider.js";
 import { isReadonlyToken } from "../providers/is-readonly-token.js";
 import { planProviders } from "../providers/plan-providers.js";
 import { tokenName } from "../providers/token-name.js";
+import { serviceKey } from "../runtime/service-key.js";
 import { ApplicationConfig } from "./application-config.js";
 import { ConfigService } from "./config-service.js";
 import { EffectDIContainer } from "./effect-di-container.js";
 import { LifecycleRunner } from "./lifecycle-runner.js";
 import { LoggingService } from "./logging-service.js";
 import { ModuleContext } from "./module-context.js";
+
+/** Reads a key the acquisition context already holds, without yielding it to the factory driver. */
+function ambient<I, T>(key: Context.Key<I, T>): Effect.Effect<T, never, I> {
+  return Effect.map(Effect.context<I>(), (context) => Context.get(context, key));
+}
 
 export class DefaultModuleComposer implements ModuleComposer {
   constructor(private readonly lifecycle: LifecycleRunner) {}
@@ -35,28 +41,62 @@ export class DefaultModuleComposer implements ModuleComposer {
     getGraph: () => ModuleGraph = () => graph,
   ): Map<Token, Provider> {
     const defaults: Provider[] = [
-      { token: LifecycleRunner, useValue: this.lifecycle },
-      { token: DIContainer, useFactory: () => new EffectDIContainer() },
-      { token: ApplicationConfig, useEffect: () => ApplicationConfig },
-      { token: ConfigService, useEffect: () => ConfigService.key },
+      { token: LifecycleRunner, use: this.lifecycle },
+      {
+        token: DIContainer,
+        *use() {
+          return new EffectDIContainer();
+        },
+      },
+      // Ambient keys have a provider with that key: reading it through the resolver would cycle.
+      {
+        token: ApplicationConfig,
+        *use() {
+          return yield* ambient(ApplicationConfig);
+        },
+      },
+      {
+        token: ConfigService,
+        *use() {
+          return yield* ambient(ConfigService.key);
+        },
+      },
       {
         token: ConfigService.key,
-        inject: [ConfigService],
-        useFactory: (config: ConfigService) => config,
+        *use() {
+          return yield* serviceKey(ConfigService);
+        },
       },
-      { token: ModuleContext, useFactory: () => new ModuleContext(getGraph(), graph.root) },
+      {
+        token: ModuleContext,
+        *use() {
+          return new ModuleContext(getGraph(), graph.root);
+        },
+      },
       {
         token: ModuleContext.key,
-        inject: [ModuleContext],
-        useFactory: (context: ModuleContext) => context,
+        *use() {
+          return yield* serviceKey(ModuleContext);
+        },
       },
-      { token: LoggingService, useEffect: () => LoggingService.key },
+      {
+        token: LoggingService,
+        *use() {
+          return yield* ambient(LoggingService.key);
+        },
+      },
       {
         token: LoggingService.key,
-        inject: [LoggingService],
-        useFactory: (logging: LoggingService) => logging,
+        *use() {
+          return yield* serviceKey(LoggingService);
+        },
       },
-      { token: References.CurrentLoggers, useEffect: () => References.CurrentLoggers },
+      {
+        token: References.CurrentLoggers,
+        *use() {
+          return yield* ambient(References.CurrentLoggers);
+        },
+      },
     ];
     const indexedDefaults = new Map(defaults.map((provider) => [provider.token, provider]));
     for (const provider of defaultProviders) {
@@ -95,7 +135,7 @@ export class DefaultModuleComposer implements ModuleComposer {
         }
       } else {
         const implicit = {
-          provider: { token: module, useClass: module },
+          provider: { token: module, use: module },
           owners: new Set([module]),
         };
         providers.push(implicit);

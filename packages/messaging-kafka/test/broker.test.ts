@@ -37,8 +37,13 @@ describe.skipIf(!broker)("Kafka broker integration", () => {
       @Module()
       @UseLayer({
         token: Adapter,
-        useEffect: () =>
-          KafkaAdapter.make(kafka, { groupId, topics: [topic], fromBeginning: true }),
+        *use() {
+          return yield* KafkaAdapter.make(kafka, {
+            groupId,
+            topics: [topic],
+            fromBeginning: true,
+          });
+        },
       })
       @UseMessaging({
         adapter: Adapter,
@@ -104,8 +109,13 @@ describe.skipIf(!broker)("Kafka broker integration", () => {
       @Module()
       @UseLayer({
         token: Adapter,
-        useEffect: () =>
-          KafkaAdapter.make(kafka, { groupId, topics: [topic], fromBeginning: true }),
+        *use() {
+          return yield* KafkaAdapter.make(kafka, {
+            groupId,
+            topics: [topic],
+            fromBeginning: true,
+          });
+        },
       })
       @UseMessaging({
         adapter: Adapter,
@@ -169,8 +179,13 @@ describe.skipIf(!broker)("Kafka broker integration", () => {
       @Module()
       @UseLayer({
         token: Adapter,
-        useEffect: () =>
-          KafkaAdapter.make(kafka, { groupId, topics: [topic], fromBeginning: true }),
+        *use() {
+          return yield* KafkaAdapter.make(kafka, {
+            groupId,
+            topics: [topic],
+            fromBeginning: true,
+          });
+        },
       })
       @UseMessaging({
         adapter: Adapter,

@@ -49,7 +49,7 @@ function orderPlans(plans: ReadonlyMap<Token, ProviderPlan>, graph: ModuleGraph)
   }
 
   for (const [token, plan] of plans) {
-    if (plan.provider.useLayer) {
+    if ("useLayer" in plan.provider) {
       visit(token);
     }
   }

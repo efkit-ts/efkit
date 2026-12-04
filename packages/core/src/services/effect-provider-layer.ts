@@ -1,7 +1,10 @@
-import { Context, Effect, Layer, Scope } from "effect";
+import { Context, Effect, Layer } from "effect";
+import type { FactoryHost } from "../runtime/run-factory.js";
 import type { ModuleClass, ProviderPlan, Token } from "../types/core.js";
+import { tokenName } from "../providers/token-name.js";
 import { call } from "../runtime/call.js";
 import { invoke } from "../runtime/invoke.js";
+import { runFactory } from "../runtime/run-factory.js";
 import { CurrentLifecycle } from "./current-lifecycle.js";
 
 type ReadDependency = (token: Token, owners: ReadonlySet<ModuleClass> | undefined) => unknown;
@@ -10,9 +13,14 @@ function dependenciesFor(plan: ProviderPlan, readDependency: ReadDependency) {
   return Effect.sync(() => plan.dependencies.map((token) => readDependency(token, plan.owners)));
 }
 
-function acquireProvider(plan: ProviderPlan, dependencies: unknown[], memo: Layer.MemoMap) {
+function acquireProvider(
+  plan: ProviderPlan,
+  dependencies: unknown[],
+  memo: Layer.MemoMap,
+  host: Omit<FactoryHost, "subject">,
+) {
   const { provider } = plan;
-  if (provider.useLayer) {
+  if ("useLayer" in provider) {
     return Effect.gen(function* () {
       const environment = yield* Effect.context<never>();
       const context = yield* Layer.buildWithMemoMap(
@@ -25,35 +33,29 @@ function acquireProvider(plan: ProviderPlan, dependencies: unknown[], memo: Laye
       return Context.makeUnsafe<never>(services.mapUnsafe);
     });
   }
-  if (provider.useEffect) {
-    return Effect.flatMap(
-      call(() => Reflect.apply(provider.useEffect, undefined, dependencies)),
-      (output) =>
-        Effect.isEffect(output)
-          ? (output as Effect.Effect<unknown, unknown, Scope.Scope>)
-          : // @effect-diagnostics-next-line globalErrorInEffectFailure:off
-            Effect.fail(new TypeError("useEffect must return an Effect")),
+  const input = plan.input;
+  if (input?.kind === "factory") {
+    return runFactory(input.run, { ...host, subject: tokenName(provider.token) });
+  }
+  if (input?.kind === "value") {
+    return Effect.succeed(input.value);
+  }
+  if (input?.kind === "class") {
+    return call(() =>
+      plan.construct ? plan.construct(dependencies) : Reflect.construct(input.service, []),
     );
   }
-  return call(() => {
-    const useClass = provider.useClass;
-    if (useClass) {
-      return plan.construct ? plan.construct(dependencies) : Reflect.construct(useClass, []);
-    }
-    if (provider.useFactory) {
-      return Reflect.apply(provider.useFactory, undefined, dependencies);
-    }
-    return provider.useValue;
-  });
+  // @effect-diagnostics-next-line globalErrorInEffectFailure:off
+  return Effect.fail(new TypeError(`Provider ${tokenName(provider.token)} has no usable binding`));
 }
 
 function disposeProvider(plan: ProviderPlan, value: unknown) {
   const { provider } = plan;
   const dispose = invoke((): unknown => {
-    if (provider.dispose) {
+    if (!("useLayer" in provider) && provider.dispose) {
       return provider.dispose(value);
     }
-    if (!("useValue" in provider) && plan.module && value && typeof value === "object") {
+    if (plan.input?.kind !== "value" && plan.module && value && typeof value === "object") {
       const name = "onShutdownDispose";
       if (!(name in value)) {
         return;
@@ -79,9 +81,10 @@ export function providerLayer(
   key: Context.Key<never, unknown>,
   readDependency: ReadDependency,
   memo: Layer.MemoMap,
+  host: Omit<FactoryHost, "subject">,
 ): Layer.Layer<never, unknown> {
   const acquire = Effect.flatMap(dependenciesFor(plan, readDependency), (dependencies) =>
-    acquireProvider(plan, dependencies, memo),
+    acquireProvider(plan, dependencies, memo, host),
   );
   return Layer.effect(
     key,

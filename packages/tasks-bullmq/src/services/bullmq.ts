@@ -1,6 +1,7 @@
 import type { Provider, Token } from "@efkit/core/contracts";
 import type { JsonRegistry, TaskAdapter } from "@efkit/tasks";
 import type { Queue } from "bullmq";
+import { serviceKey } from "@efkit/core";
 import { createToken } from "@efkit/core/extension";
 import { isTaskName } from "@efkit/tasks";
 import { Context } from "effect";
@@ -43,15 +44,20 @@ export function bullMqTasks<const S extends JsonRegistry<S>>(
     token,
     provider: {
       token,
-      ...(injected && { inject: [connection as Token<BullMqConnection>] }),
-      useFactory: (resolved: BullMqConnection) =>
-        new BullMqTasks(namespace, injected ? resolved : (connection as BullMqConnection), jobs),
+      *use() {
+        const resolved = injected
+          ? yield* serviceKey(connection as Token<BullMqConnection>)
+          : (connection as BullMqConnection);
+        return new BullMqTasks(namespace, resolved, jobs);
+      },
     } as Provider<TaskAdapter<S>>,
     providers: [
       {
         token: queue,
-        inject: [token],
-        useFactory: (adapter: TaskAdapter<S>) => (adapter as BullMqTasks).queue,
+        *use() {
+          const adapter = (yield* serviceKey(token)) as BullMqTasks;
+          return adapter.queue;
+        },
       },
     ],
     queue,

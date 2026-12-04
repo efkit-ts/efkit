@@ -1,5 +1,6 @@
 import type { Awaitable, Class, ServiceClass, TypedToken } from "@efkit/utils";
 import type { Context, Effect, Layer, Scope } from "effect";
+import type { ClassifiedInput } from "../runtime/classify-input.js";
 import type { LifecycleRunner } from "../services/lifecycle-runner.js";
 import type { LifecycleStore } from "../services/lifecycle-store.js";
 import type { LoggingService } from "../services/logging-service.js";
@@ -26,67 +27,29 @@ export type ModuleFactoryInject<Deps extends readonly Token[]> = Deps extends re
   : [inject: Deps];
 
 interface ProviderLifecycle<T> {
-  readonly useLayer?: never;
   dispose?(value: T): InvocationResult<void>;
 }
 interface ProviderRegistration {
   readonly replace?: boolean;
 }
 
-export interface ClassProvider<T = unknown> extends ProviderLifecycle<T>, ProviderRegistration {
-  readonly token: Token<T>;
-  readonly useClass: ServiceClass<T>;
-  readonly useValue?: never;
-  readonly useFactory?: never;
-  readonly useEffect?: never;
+/** A sync or async generator core runs; each value it yields is read before the generator continues. */
+export interface LazyGenerator<T> {
+  (): Generator<unknown, T, unknown> | AsyncGenerator<unknown, T, unknown>;
 }
 
-export interface ValueProvider<T = unknown> extends ProviderRegistration {
-  readonly useLayer?: never;
+export interface UseProvider<T = unknown> extends ProviderLifecycle<T>, ProviderRegistration {
   readonly token: Token<T>;
-  readonly useValue: T;
-  readonly useClass?: never;
-  readonly useFactory?: never;
-  readonly useEffect?: never;
-  readonly dispose?: never;
-}
-
-export interface FactoryProvider<T = unknown> extends ProviderLifecycle<T>, ProviderRegistration {
-  readonly token: Token<T>;
-  readonly inject?: readonly Token[];
-  readonly useFactory: (...dependencies: never[]) => Awaitable<T>;
-  readonly useClass?: never;
-  readonly useValue?: never;
-  readonly useEffect?: never;
-}
-
-export interface EffectProvider<T = unknown, R = unknown>
-  extends ProviderLifecycle<T>, ProviderRegistration {
-  readonly token: Token<T>;
-  readonly inject?: readonly Token[];
-  readonly useEffect: (...dependencies: never[]) => Effect.Effect<T, unknown, Scope.Scope | R>;
-  readonly useClass?: never;
-  readonly useValue?: never;
-  readonly useFactory?: never;
+  /** A value, a class constructed without arguments, or a generator that reads what it needs. */
+  readonly use: T | ServiceClass<T> | LazyGenerator<T>;
 }
 
 export interface LayerProvider extends ProviderRegistration {
   readonly token: Token<Context.Context<never>>;
   readonly useLayer: Layer.Layer<never, unknown, unknown>;
-  readonly useClass?: never;
-
-  readonly useValue?: never;
-  readonly useFactory?: never;
-  readonly useEffect?: never;
-  readonly dispose?: never;
 }
 
-export type Provider<T = unknown> =
-  | ClassProvider<T>
-  | ValueProvider<T>
-  | FactoryProvider<T>
-  | EffectProvider<T>
-  | LayerProvider;
+export type Provider<T = unknown> = UseProvider<T> | LayerProvider;
 
 /** A logger Layer built in its owner's scope and installed before ordinary providers acquire. */
 export interface LoggerInstall {
@@ -272,6 +235,8 @@ export interface ServiceDependencyDefinition {
 
 export interface ProviderPlan {
   readonly provider: Provider;
+  /** How `use` was classified; absent for a Layer provider. */
+  readonly input?: ClassifiedInput;
   readonly owners?: ReadonlySet<ModuleClass>;
   readonly receivers?: ReadonlySet<ModuleClass>;
   readonly dependencies: readonly Token[];

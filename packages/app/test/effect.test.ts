@@ -1,5 +1,5 @@
 import type { ApplicationHookContext } from "@efkit/core";
-import { Module } from "@efkit/core";
+import { Module, serviceKey } from "@efkit/core";
 import { DIContainer, ProviderModule, UseModule, UseLayer, createToken } from "@efkit/core";
 import { methodDependency } from "@efkit/core/extension";
 import { Cause, Context, Deferred, Effect, Exit, Layer, Path } from "effect";
@@ -77,15 +77,16 @@ describe("class-root Effect compatibility", () => {
     @Module()
     @UseLayer({
       token: Value,
-      useEffect: () =>
-        Effect.acquireRelease(
+      *use() {
+        return yield* Effect.acquireRelease(
           Effect.gen(function* () {
             const path = yield* Path.Path;
             calls.push("acquire");
             return path.join("tmp", "efkit");
           }),
           () => record("release"),
-        ),
+        );
+      },
       dispose: () => record("provider:dispose"),
     })
     class Root {
@@ -138,7 +139,9 @@ describe("class-root Effect compatibility", () => {
           );
           yield* app.get(DIContainer).register({
             token: Value,
-            useEffect: () => Effect.map(Path.Path, (path) => path.join("tmp", "dynamic")),
+            *use() {
+              return yield* Effect.map(Path.Path, (path) => path.join("tmp", "dynamic"));
+            },
           });
           expect(app.get(Value)).toBe("tmp/dynamic");
         }),
@@ -171,7 +174,9 @@ describe("class-root Effect compatibility", () => {
       onStartupInit(_config: unknown, context: ApplicationHookContext) {
         context.useLayer({
           token: Static,
-          useEffect: () => Effect.map(read, ({ secret }) => secret),
+          *use() {
+            return (yield* read).secret;
+          },
         });
       }
       onStartupStart(_config: unknown, context: ApplicationHookContext) {
@@ -180,7 +185,9 @@ describe("class-root Effect compatibility", () => {
           observed.push(yield* read);
           yield* context.get(DIContainer).register({
             token: Dynamic,
-            useEffect: () => read,
+            *use() {
+              return yield* read;
+            },
           });
         }).pipe(Effect.provideService(Ambient, "request"));
       }
@@ -189,7 +196,7 @@ describe("class-root Effect compatibility", () => {
     @UseModule(Child)
     @UseLayer({
       token: Secret,
-      useFactory: () => {
+      *use() {
         parentAcquired = true;
         return "parent";
       },
@@ -224,13 +231,14 @@ describe("class-root Effect compatibility", () => {
     @UseLayer(Own, "own")
     @UseLayer({
       token: Result,
-      useEffect: () =>
-        Effect.contextWith((context: Context.Context<never>) =>
+      *use() {
+        return yield* Effect.contextWith((context: Context.Context<never>) =>
           Effect.succeed([
             Context.getOrUndefined(context, Secret),
             Context.getOrUndefined(context, Own),
           ]),
-        ),
+        );
+      },
     })
     class Child {}
     @Module()
@@ -257,7 +265,7 @@ describe("class-root Effect compatibility", () => {
     @Module()
     class Root {
       onStartupStart(_config: unknown, context: ApplicationHookContext) {
-        return context.get(DIContainer).register({ token: Dynamic, useValue: "registered" });
+        return context.get(DIContainer).register({ token: Dynamic, use: "registered" });
       }
       onStartupReady() {
         return Effect.map(Dynamic, (value) => {
@@ -279,18 +287,21 @@ describe("class-root Effect compatibility", () => {
       @Module()
       @UseLayer({
         token: Resource,
-        useEffect: () =>
-          Effect.acquireRelease(Effect.succeed("resource"), () =>
+        *use() {
+          return yield* Effect.acquireRelease(Effect.succeed("resource"), () =>
             Effect.sync(() => calls.push("release")),
-          ),
+          );
+        },
       })
       class Root {
         onStartupInit(_config: unknown, context: ApplicationHookContext) {
           if (phase === "provider") {
             context.useLayer({
               token: Symbol("pending"),
-              useEffect: () => wait,
-              inject: [Resource],
+              *use() {
+                yield* serviceKey(Resource);
+                return yield* wait;
+              },
             });
           }
           return phase === "init" ? wait : Effect.void;

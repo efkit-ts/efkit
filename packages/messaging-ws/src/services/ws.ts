@@ -43,13 +43,13 @@ export function ws(
     token,
     provider: {
       token,
-      inject: [],
-      useFactory: () =>
-        new WsAdapter({
+      *use() {
+        return new WsAdapter({
           codec,
           ...(options.envelope && { envelope: options.envelope }),
           ...(options.connection && { connection: options.connection }),
-        }),
+        });
+      },
     },
     channels: [options.server.url],
     ...(options.envelope && {

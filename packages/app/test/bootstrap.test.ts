@@ -3,6 +3,7 @@ import {
   ConfigService,
   DIContainer,
   Module,
+  serviceKey,
   SettingsService,
   UseLayer,
   UseModule,
@@ -325,8 +326,9 @@ describe("complete decorated application programs", () => {
     @Module()
     @UseLayer({
       token: Handler,
-      inject: [DIContainer],
-      useFactory: (container: DIContainer) => new Handler(container),
+      *use() {
+        return new Handler(yield* serviceKey(DIContainer));
+      },
     })
     class Root {
       onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
@@ -334,7 +336,7 @@ describe("complete decorated application programs", () => {
         return handler.handle();
       }
       *onStartupStart(_config: unknown, context: ApplicationHookContext) {
-        yield* context.get(DIContainer).register({ token: Late, useValue: "registered" });
+        yield* context.get(DIContainer).register({ token: Late, use: "registered" });
         calls.push("init");
       }
       async *onStartupReady() {

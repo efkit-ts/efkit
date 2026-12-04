@@ -39,7 +39,7 @@ beforeAll(async () => {
   services = await openRuntime(Root);
   host = services.get(DIContainer);
   // Warm the memoized success Effect for `dynamic`.
-  await Effect.runPromise(host.register({ token: dynamic, useValue: 1 }));
+  await Effect.runPromise(host.register({ token: dynamic, use: 1 }));
   await Effect.runPromise(host.resolve(dynamic));
 });
 
@@ -65,7 +65,7 @@ describe.skipIf(!enabled)("DI session bench", () => {
       "replace registration + view rebuild",
       async () => {
         value = (value % 7) + 1;
-        await Effect.runPromise(host!.register({ token: dynamic, useValue: value, replace: true }));
+        await Effect.runPromise(host!.register({ token: dynamic, use: value, replace: true }));
         const resolved = await Effect.runPromise(host!.resolve(dynamic as never));
         expect(resolved).toBe(value);
         return resolved;

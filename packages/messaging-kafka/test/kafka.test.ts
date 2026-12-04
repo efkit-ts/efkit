@@ -4,7 +4,7 @@ import type { MessagingAdapter, MessagingEventContext } from "@efkit/messaging";
 import type { ConsumerRunConfig, EachMessageHandler, EachMessagePayload } from "kafkajs";
 import { createApplication, createModuleApplication } from "@efkit/app";
 import { UseClient } from "@efkit/client";
-import { Module, UseLayer, UseModule, createToken } from "@efkit/core";
+import { Module, UseLayer, UseModule, createToken, serviceKey } from "@efkit/core";
 import { LifecycleRunner } from "@efkit/core/contracts";
 import { CurrentLifecycleContext } from "@efkit/core/runtime";
 import { On } from "@efkit/events";
@@ -133,8 +133,10 @@ describe("Kafka messaging adapter", () => {
       @Module()
       @UseLayer({
         token: Adapter,
-        inject: [LifecycleRunner],
-        useEffect: () => KafkaAdapter.make(driver, options),
+        *use() {
+          yield* serviceKey(LifecycleRunner);
+          return yield* KafkaAdapter.make(driver, options);
+        },
       })
       @UseMessaging({
         adapter: Adapter,
@@ -312,7 +314,12 @@ describe("Kafka messaging adapter", () => {
         }
       }
       @Module()
-      @UseLayer({ token: Adapter, useEffect: () => KafkaAdapter.make(driver, options) })
+      @UseLayer({
+        token: Adapter,
+        *use() {
+          return yield* KafkaAdapter.make(driver, options);
+        },
+      })
       @UseMessaging({
         adapter: Adapter,
         handlers: [Process],

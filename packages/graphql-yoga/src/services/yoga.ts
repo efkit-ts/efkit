@@ -31,7 +31,12 @@ export function yoga(
       ...(schema === undefined ? {} : { schema }),
       ...(replaceResolvers === undefined ? {} : { replaceResolvers }),
     },
-    provider: { token, useFactory: () => new YogaAdapter(options) },
+    provider: {
+      token,
+      *use() {
+        return new YogaAdapter(options);
+      },
+    },
     mount: () =>
       UseHttp({ handlers: yogaHttpHandlers(token, (path ?? "/graphql") as HttpRouter.PathInput) }),
   };

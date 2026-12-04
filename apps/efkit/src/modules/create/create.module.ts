@@ -1,5 +1,5 @@
 import { UseCli } from "@efkit/cli";
-import { Module, UseLayer } from "@efkit/core";
+import { Module, UseLayer, serviceKey } from "@efkit/core";
 import { FileWriter } from "../../contracts/abstracts/file-writer.abstract.js";
 import { TemplateRenderer } from "../../contracts/abstracts/template-renderer.abstract.js";
 import { commandErrorHandler } from "../../infrastructure/errors/handlers/command-error.handlers.js";
@@ -9,9 +9,11 @@ import { CreateHandler } from "./presentation/handlers/create.handlers.js";
 @Module()
 @UseLayer({
   token: CreateService,
-  inject: [FileWriter, TemplateRenderer],
-  useFactory: (files: FileWriter, templates: TemplateRenderer) =>
-    new CreateService(files, templates),
+  *use() {
+    const files = yield* serviceKey(FileWriter);
+    const templates = yield* serviceKey(TemplateRenderer);
+    return new CreateService(files, templates);
+  },
 })
 @UseCli({ handlers: [CreateHandler], errorHandlers: [commandErrorHandler()] })
 export class CreateModule {}

@@ -31,7 +31,12 @@ export function apollo(
       ...(schema === undefined ? {} : { schema }),
       ...(replaceResolvers === undefined ? {} : { replaceResolvers }),
     },
-    provider: { token, useFactory: () => new ApolloAdapter(options) },
+    provider: {
+      token,
+      *use() {
+        return new ApolloAdapter(options);
+      },
+    },
     mount: () =>
       UseHttp({
         handlers: apolloHttpHandlers(token, (path ?? "/graphql") as HttpRouter.PathInput),

@@ -1,4 +1,5 @@
 import type { MetadataReader, ModuleClass, Provider, ServiceClass } from "@efkit/core/contracts";
+import { serviceKey } from "@efkit/core";
 import { LifecycleRunner } from "@efkit/core/contracts";
 import { isModule } from "@efkit/core/extension";
 import type { EventUse } from "../types/events.js";
@@ -59,12 +60,17 @@ export function configureEvents(
     services: catalog.services,
     provider: {
       token: EventBus,
-      inject: [LifecycleRunner, ...tokens],
-      useFactory: (runner: LifecycleRunner, ...instances: unknown[]) =>
-        buildEventBus(
+      *use() {
+        const runner = yield* serviceKey(LifecycleRunner);
+        const instances: unknown[] = [];
+        for (const token of tokens) {
+          instances.push(yield* serviceKey(token));
+        }
+        return buildEventBus(
           { runner, tokens, descriptors, eventModule, groups, errors, root },
           instances,
-        ),
+        );
+      },
       dispose: (bus: EventBus) => bus.close(),
     },
   };

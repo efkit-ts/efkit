@@ -57,6 +57,8 @@ flowchart LR
 
 ### 00. Unified Effect inputs
 
+**Status.** Done: 00.1. Next: 00.2. Plan: [00](./plans/00-effect-inputs.md).
+
 **Concept.** Every place that accepts something which may need dependencies
 takes one shape: a value or a generator. A generator reads its dependencies
 with `yield* serviceKey(Token)` or `yield* Key`; there is no `inject` list and

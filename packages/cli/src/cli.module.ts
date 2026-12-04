@@ -6,7 +6,7 @@ import type {
   ModuleFactoryInject,
   Token,
 } from "@efkit/core/contracts";
-import { createToken, Module, ModuleInfo } from "@efkit/core";
+import { createToken, Module, ModuleInfo, serviceKey } from "@efkit/core";
 import { EventBus, EventModule } from "@efkit/events";
 import type { UseCliOptions } from "./types/command.js";
 import { commandBindings } from "./commands/bindings.js";
@@ -38,8 +38,10 @@ export class CliModule {
     const event = graph.metadata.get(declarations.invocation, root) ?? CliInvocationHandler;
     context.useLayer({
       token: Execution,
-      inject: [EventBus],
-      useFactory: (bus: EventBus) => () => runCommands(bus, bindings, root, event),
+      *use() {
+        const bus = yield* serviceKey(EventBus);
+        return () => runCommands(bus, bindings, root, event);
+      },
     });
   }
 
