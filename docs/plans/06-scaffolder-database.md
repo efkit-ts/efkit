@@ -211,15 +211,16 @@ Cancelling any prompt (`Terminal.QuitError`) fails the chain before
 
 **Generated files for a new connection `people` and module `user`:**
 
-| Path                                                    | Content                                                                                                                        |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `src/infrastructure/database/database.module.ts`        | `DatabaseModule` with the marker line and `@UseMikroOrm(..., { name: "people" })`; created once, patched for later connections |
-| `src/infrastructure/database/schema/user.entity.ts`     | `defineEntity` with `id` and `name`, `repository: () => UserRepository`, exported class `User`                                 |
-| `src/infrastructure/database/schema/user.repository.ts` | `export class UserRepository extends EntityRepository<User> {}` with a type-only entity import                                 |
-| `src/modules/user/user.module.ts`                       | gains `@UseRepository(User, { connection: "people" })` and its imports                                                         |
-| `src/app.ts`                                            | gains `@UseModule(DatabaseModule, { shared: true })` and the import, once                                                      |
-| `.env.example`                                          | gains `PEOPLE_DATABASE_URL=people.sqlite` (file created if missing)                                                            |
-| `package.json`                                          | gains `@efkit/mikro-orm`, `@mikro-orm/core`, `@mikro-orm/sqlite`                                                               |
+| Path                                                              | Content                                                                                                                        |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `src/infrastructure/database/database.module.ts`                  | `DatabaseModule` with the marker line and `@UseMikroOrm(..., { name: "people" })`; created once, patched for later connections |
+| `src/infrastructure/database/people.entities.ts`                  | `export const peopleEntities = [User];` with the entity import; created with the connection, appended to for each module       |
+| `src/infrastructure/database/schema/user.entity.ts`               | `defineEntity` with `id` and `name`, exported class `User` (no repository class)                                               |
+| `src/modules/user/infrastructure/repositories/user.repository.ts` | `UserRepository` service: `*list()` reads `repository(User, "people")` inside `database.fork`                                  |
+| `src/modules/user/user.module.ts`                                 | gains `@UseLayer(UserRepository)` and its import                                                                               |
+| `src/app.ts`                                                      | gains `@UseModule(DatabaseModule, { shared: true })` and the import, once                                                      |
+| `.env.example`                                                    | gains `PEOPLE_DATABASE_URL=people.sqlite` (file created if missing)                                                            |
+| `package.json`                                                    | gains `@efkit/mikro-orm`, `@mikro-orm/core`, `@mikro-orm/sqlite`                                                               |
 
 The marker line `// efkit:connection mikro-orm people` sits directly above
 each connection decorator in `database.module.ts`. It is how the scaffolder
@@ -347,8 +348,7 @@ lists existing connections.
          useFactory: () => ({
            driver: SqliteDriver,
            dbName: process.env["{{envName}}"] ?? "{{connection}}.sqlite",
-           entities: [],
-           discovery: { warnWhenNoEntities: false },
+           entities: {{camelCase connection}}Entities,
          }),
        },
        { name: "{{connection}}" },
@@ -357,19 +357,39 @@ lists existing connections.
      ```
 
      Compute `envName` in TypeScript (connection name upper-cased, `-` to `_`,
-     plus `_DATABASE_URL`) and pass it in the template data.
+     plus `_DATABASE_URL`) and pass it in the template data. The file also
+     imports `{{camelCase connection}}Entities` from
+     `./{{connection}}.entities.js`.
+
+   - `connection/entities.ts.hbs` writes
+     `src/infrastructure/database/{{connection}}.entities.ts`:
+     `export const {{camelCase connection}}Entities = [];`. MikroORM needs its
+     entities at init, and Efkit registers none (plan 05.2), so each module
+     the scaffolder adds appends its entity here.
 
    - `connection/imports.hbs`, `connection/decorators.hbs`: the imports and
      the marker plus decorator, used with `patchModule` to add a second
      connection to an existing `DatabaseModule`.
    - `connection/env.hbs`: `{{envName}}={{connection}}.sqlite`.
-   - `module/entity.ts.hbs` and `module/repository.ts.hbs`: the two schema
-     files from the table, using `{{pascalCase name}}` like the existing
-     templates.
-   - `module/imports.hbs` and `module/decorators.hbs`: the
-     `UseRepository` import and decorator for the feature module, with
-     import paths relative to `src/modules/<name>/`
-     (`../../infrastructure/database/schema/<name>.entity.js`).
+   - `module/entity.ts.hbs` → `src/infrastructure/database/schema/{{kebab}}.entity.ts`:
+     `defineEntity` with `id` and `name`, exported class `{{pascalCase name}}`.
+     No `repository` option and no repository class.
+   - `module/repository.ts.hbs` →
+     `src/modules/{{kebab}}/infrastructure/repositories/{{kebab}}.repository.ts`:
+
+     ```ts
+     export class {{pascalCase name}}Repository {
+       *list() {
+         const database = yield* MikroOrmDatabase.key("{{connection}}");
+         const items = yield* repository({{pascalCase name}}, "{{connection}}");
+         return yield* database.fork(() => items.findAll());
+       }
+     }
+     ```
+
+   - `module/imports.hbs` and `module/decorators.hbs`:
+     `@UseLayer({{pascalCase name}}Repository)` and its import, relative to
+     `src/modules/<name>/`.
    - `packages.json.hbs`:
      `{ "dependencies": ["@efkit/mikro-orm", "@mikro-orm/core", "@mikro-orm/sqlite"], "devDependencies": [] }`.
 9. `TemplateModuleScaffolder.write`, when `input.database` is set. Extract a
@@ -384,13 +404,19 @@ lists existing connections.
       contain `DatabaseModule`, patch it with
       `import { DatabaseModule } from "./infrastructure/database/database.module.js";`
       and `@UseModule(DatabaseModule, { shared: true })`.
-   3. Plan the two schema files under `src/infrastructure/database/schema/`.
-      They are outside the module directory, so use explicit paths, not the
-      module `files/` loop.
-   4. Merge `packages.json.hbs` into the manifest with the existing
+   3. Plan the entity file under `src/infrastructure/database/schema/`. It is
+      outside the module directory, so use an explicit path, not the module
+      `files/` loop. Plan the repository file inside the module directory.
+   4. Append the entity to `src/infrastructure/database/<connection>.entities.ts`:
+      add its import at the top and its class name inside the array. Put the
+      patch in `apps/efkit/src/lib/add-array-entry.lib.ts` (pure string
+      function, no Efkit imports). It must be idempotent: a second run leaves
+      the file unchanged.
+   5. Merge `packages.json.hbs` into the manifest with the existing
       `version()` helper.
-   5. Run every conflict check (schema files exist and no `--force`) **before
-      the first write**, then perform the writes in the existing order.
+   6. Run every conflict check (entity or repository file exists and no
+      `--force`) **before the first write**, then perform the writes in the
+      existing order.
 10. [versions.ts](../../apps/efkit/src/contracts/consts/versions.ts): add
     `"@mikro-orm/core"` and `"@mikro-orm/sqlite"` with the exact versions
     pinned in [packages/mikro-orm/package.json](../../packages/mikro-orm/package.json).
@@ -402,23 +428,28 @@ lists existing connections.
 1. `addModule` for `user` with
    `database: { orm: "mikro-orm", connection: "people", existing: false }`
    writes every file in the generated-files table. Assert the marker line,
-   the decorator, the `UseRepository` line, the app `UseModule` line, the
+   the decorator, the `entities` import, `peopleEntities` containing `User`,
+   the `@UseLayer(UserRepository)` line, the app `UseModule` line, the
    `.env.example` line and the manifest dependencies.
 2. A second module `post` with `{ connection: "people", existing: true }`
-   changes only its feature module, its schema files and the manifest:
+   changes only its feature module, its entity and repository files,
+   `people.entities.ts` (now `[User, Post]`) and the manifest.
    `database.module.ts`, `app.ts` and `.env.example` are byte-identical. A
    third module with a new connection `audit` adds a second marker and
-   decorator to the same `DatabaseModule` and one `.env.example` line.
-3. `new SourceConnectionCatalog(files).list("mikro-orm")` returns
-   `["people", "audit"]` after step 2, and `[]` in a fresh project.
-4. `ResolveDatabaseOptions` with a fake `Prompter` (an object extending the
+   decorator to the same `DatabaseModule`, a new `audit.entities.ts` and one
+   `.env.example` line.
+3. `add-array-entry` unit cases: the first insertion, a second distinct entry
+   (both kept, in order), and a repeated entry (file unchanged).
+4. `new SourceConnectionCatalog(files).list("mikro-orm")` returns
+   `["people", "audit"]` after test 2, and `[]` in a fresh project.
+5. `ResolveDatabaseOptions` with a fake `Prompter` (an object extending the
    abstract class, returning scripted answers) and a fake `ConnectionCatalog`
    covers every row of the behavior table. Stub `process.stdin.isTTY` with
    `vi.spyOn` or `Object.defineProperty`, and restore it.
-5. Cancellation: a fake prompter whose `choose` fails with
+6. Cancellation: a fake prompter whose `choose` fails with
    `new Terminal.QuitError()` makes the dispatched chain fail. A snapshot of
    the temp project (paths plus contents) is identical before and after.
-6. The CLI (built `dist/index.js`, non-TTY):
+7. The CLI (built `dist/index.js`, non-TTY):
    `module:add --name=s --capability=plain --connection=x` fails with
    `missing --database (non-interactive)`. Running
    `module:add --name=s --capability=plain` in a non-TTY still succeeds
@@ -480,16 +511,14 @@ shape of files for their ORM.
      `src/modules/{{kebab}}/infrastructure/repositories/{{kebab}}.repository.ts`.
      `@efkit/typeorm` registers no repositories (plan 05.3), so the generated
      class uses the `repository` shorthand over the `DataSource`:
-     `*list() { const persons = yield* repository({{pascalCase name}}Schema, dataSource("{{connection}}")); return yield* Effect.promise(() => persons.find()); }`.
+     `*list() { const persons = yield* repository({{pascalCase name}}Schema, "{{connection}}"); return yield* Effect.promise(() => persons.find()); }`.
    - `module/imports.hbs`, `module/decorators.hbs`:
      `@UseLayer({{pascalCase name}}Repository)`.
    - `packages.json.hbs`: `@efkit/typeorm`, `typeorm`, `sql.js`,
      `reflect-metadata`.
    - The scaffolder adds each new entity to the data source's `entities: [`
-     array: insert the import at the top and the schema name after
-     `entities: [`. Put the patch in `apps/efkit/src/lib/add-array-entry.lib.ts`
-     (pure string function, no Efkit imports). It must be idempotent: a second
-     run leaves the file unchanged.
+     array with the `add-array-entry` helper from 06.3: the import at the top,
+     the schema name inside the array.
 3. `templates/database/drizzle/`:
    - `connection/database.module.ts.hbs`, `imports.hbs`, `decorators.hbs`:
      marker `// efkit:connection drizzle {{connection}}` and
@@ -529,10 +558,9 @@ shape of files for their ORM.
 
 **Tests.** In scaffolding.test.ts:
 
-1. Repeat 06.3 tests 1–3 for `typeorm` and for `drizzle`.
-2. `add-array-entry` unit cases: the first insertion, a second distinct entry
-   (both kept, in order), and a repeated entry (file unchanged).
-3. The behavior table's "unknown ORM" row now lists all four choices.
+1. Repeat 06.3 tests 1, 2 and 4 for `typeorm` and for `drizzle` (for TypeORM, the
+   entity lands in the data source's `entities` array).
+2. The behavior table's "unknown ORM" row now lists all four choices.
 
 **Command.** `pnpm --filter @efkit/create build && pnpm vitest run apps/efkit/test/scaffolding.test.ts`.
 

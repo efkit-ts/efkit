@@ -77,7 +77,7 @@ Researched 2026-12-04 from the published sources, not guessed.
   [application-runtime.ts](../../packages/app/src/services/application-runtime.ts)).
   The tracker's decision notes reject projecting it for class services
   because of its cost. 05.1 adds a narrow projection for Effect keys, which
-  is how services read connection and repository keys inside handlers.
+  is how services read connection keys inside handlers.
 - Test drivers without native builds: `sql.js` (TypeORM `type: "sqljs"`) and
   `@electric-sql/pglite` (`drizzle-orm/pglite`). TypeORM 1.1.4 depends on
   `reflect-metadata`; Drizzle is 0.45.4.
@@ -321,28 +321,37 @@ projection for class services" to:
 
 **Commit.** `feat(events): read owner Effect-key providers inside handler dispatch`
 
-## 05.2 Named MikroORM connections and repository keys
+## 05.2 Named MikroORM connections and shorthands
 
 **API after this task.**
 
 ```ts
 @Module()
 @UseMikroOrm(peopleOptions, { name: "people" }) // name defaults to "default"
-@UseRepository(Person, { connection: "people" }) // connection defaults to "default"
+@UseMikroOrm(auditOptions, { name: "audit" })
 @UseLayer(People)
 class PeopleModule {}
 
 class People {
   *add(name: string) {
     const database = yield* MikroOrmDatabase.key("people"); // fork / transaction as today
-    const persons = yield* repository(Person); // PersonRepository, bound to "people"
     // Shorthand for `(yield* MikroOrmDatabase.key("people")).orm.em`.
     const manager = yield* entityManager("people");
+    // Shorthand for `manager.getRepository(Person)`; registers nothing.
+    const persons = yield* repository(Person, "people");
     return yield* database.transaction(async () => {
       const person = persons.create({ name });
       await manager.flush(); // resolves to the transaction's fork, as today
       return person.id;
     });
+  }
+
+  *count() {
+    // Second argument omitted: the default connection's manager, the same
+    // object as `serviceKey(EntityManager)`.
+    const persons = yield* repository(Person);
+    const database = yield* MikroOrmDatabase.key();
+    return yield* database.fork(() => persons.count());
   }
 }
 ```
@@ -350,15 +359,26 @@ class People {
 `UseMikroOrm(options)` and `UseRepository(entity, token)` keep working
 unchanged. The default connection still registers the `MikroOrmDatabase`,
 `MikroORM` and `EntityManager` class tokens, so `yield* serviceKey(EntityManager)`
-keeps working for `"default"`. Class tokens are unique per application, so
-for a named connection `entityManager(name)` is a shorthand for
-`(yield* MikroOrmDatabase.key(name)).orm.em`; `entityManager()` returns the
-same object as `serviceKey(EntityManager)`. Both are MikroORM's context-aware
-manager, **not** an automatic per-request fork: they resolve to the current
-fork only inside `database.fork(...)` or `database.transaction(...)`
-callbacks, and throw MikroORM's `ValidationError` outside them, as today.
-Forking, transactions and repositories stay MikroORM's own behavior; this task
-only adds names, keys and the shorthand.
+keeps working for `"default"`.
+
+The two new functions are shorthands. They register nothing:
+
+- `entityManager(name?)` is `(yield* MikroOrmDatabase.key(name)).orm.em`.
+  `entityManager()` returns the same object as `serviceKey(EntityManager)`.
+- `repository(entity, connection?)` is
+  `(yield* manager).getRepository(entity)`. The second argument is either a
+  connection name (`"people"` becomes `entityManager("people")` inside) or any
+  manager you can `yield*`, such as `serviceKey(SomeToken)` for an application
+  token like a request-scoped fork (test 10). Omitted, it is the default
+  connection.
+
+`orm.em` is MikroORM's context-aware manager, **not** an automatic
+per-request fork. It and its repositories resolve to the current fork only
+inside `database.fork(...)` or `database.transaction(...)` callbacks, and
+throw MikroORM's `ValidationError` outside them, as today. Entities must be
+known to the ORM through its own `entities` option; no Efkit registration adds
+them. Forking, transactions and repositories stay MikroORM's own behavior.
+This task only adds names and the two shorthands.
 
 **Steps.**
 
@@ -387,95 +407,7 @@ only adds names, keys and the shorthand.
    - When `name === defaultConnection`, also register
      `{ token: MikroOrmDatabase, inject: [MikroOrmDatabase.key()], useFactory: (database: MikroOrmDatabase) => database }`
      and keep the existing `MikroORM` and `EntityManager` factories.
-5. New `src/runtime/repository.ts`:
-
-   ```ts
-   const keys = new WeakMap<object, Context.Key<never, unknown>>();
-   let sequence = 0;
-
-   export function repository<Entity extends object>(
-     entity: EntityClass<Entity> | EntitySchema<Entity>,
-   ): Context.Key<never, GetRepository<Entity, EntityRepository<Entity>>> {
-     let key = keys.get(entity);
-     if (!key) {
-       const name = "name" in entity ? String(entity.name) : "entity";
-       key = Context.Service<never, unknown>(`efkit/mikro-orm/repository/${name}#${sequence++}`);
-       keys.set(entity, key);
-     }
-     return key as never;
-   }
-   ```
-
-   Check that `GetRepository`, `EntityClass` and `EntitySchema` exist in
-   `node_modules/@mikro-orm/core` (v7.2.13) and use the exported names. The
-   type must make `yield* repository(User)` return `UserRepository` for an
-   entity defined with `repository: () => UserRepository`. Add a type-level
-   assertion in the test.
-
-   Add a second overload that takes the manager to read from:
-
-   ```ts
-   // `const persons = yield* repository(Person, serviceKey(OperationEntityManager));`
-   export function repository<Entity extends object>(
-     entity: EntityClass<Entity> | EntitySchema<Entity>,
-     manager: Yieldable<EntityManager>,
-   ): Effect.Effect<GetRepository<Entity, EntityRepository<Entity>>>;
-   ```
-
-   The implementation is
-   `Effect.gen(function* () { return (yield* manager).getRepository(entity); })`.
-   `manager` is typically `serviceKey(SomeManagerToken)` written in the
-   calling class method. The compiler records that token as the class's
-   dependency (validated at bootstrap) and rewrites the call to the instance's
-   binding: a value for a singleton manager, or plan 03's lazy per-operation
-   read for a request-scoped one. The compiler analyzes `serviceKey(Token)`
-   calls in method bodies even when they are passed as arguments (see the
-   `() => serviceKey(Counter)` case in
-   [compiler.test.ts](../../packages/compiler/test/compiler.test.ts)); check
-   this again before relying on it. Never pass a bare class
-   (`repository(Person, OperationEntityManager)`): the compiler would not see
-   a dependency, and a plain function cannot read class services. Define
-   `Yieldable<T>` as whatever type accepts both `Context.Key<never, T>` (the
-   declared type of `serviceKey(Token)`) and `Iterable<never, T>` (the bound
-   form). Look for an existing type in `node_modules/effect/src/Effect.ts`
-   (for example `Effect.Yieldable`) before declaring one. This form needs no
-   `UseRepository`: the entity must already be known to that manager's ORM
-   (`entities` option, or a `UseRepository` registration on that connection).
-   MikroORM caches repositories per manager, so repeated calls in one
-   operation return the same repository object.
-
-6. [use-repository.ts](../../packages/mikro-orm/src/decorators/use-repository.ts):
-   keep the `(entity, token)` overload and add
-   `(entity: EntityClass<E> | EntitySchema<E>, options?: { readonly connection?: string })`.
-   The second argument is the legacy token when it is a function, a symbol or
-   `Context.isKey(value)`. The new form returns:
-
-   ```ts
-   UseLayer({
-     token: repository(entity),
-     inject: [MikroOrmDatabase.key(options?.connection ?? defaultConnection)],
-     useFactory: (database: MikroOrmDatabase) => {
-       if (!isRegistered(database.orm, entity)) {
-         database.orm.discoverEntity(entity);
-       }
-       return database.orm.em.getRepository(entity);
-     },
-   });
-   ```
-
-   Do **not** use `getMetadata().find(entity)` as the registration test. For an
-   `EntitySchema` it returns the schema's own `meta` even when the ORM has not
-   registered it
-   (`node_modules/.pnpm/@mikro-orm+core@7.2.13/node_modules/@mikro-orm/core/metadata/MetadataStorage.js`,
-   `find`). Write a private helper `isRegistered(orm, entity)` in the same
-   file. It returns true when any value of `orm.getMetadata().getAll()` has
-   `meta.class === entity`, or `meta.class === entity.meta.class` for an
-   `EntitySchema`. Check `getAll` and `discoverEntity` in the installed
-   typings and adapt the call shapes. Discovery at registration mirrors
-   `autoLoadEntities` in `@mikro-orm/nestjs` and `@nestjs/typeorm`: a
-   connection can start with `entities: []`.
-
-7. New `src/runtime/entity-manager.ts`:
+5. New `src/runtime/entity-manager.ts`:
 
    ```ts
    /**
@@ -488,40 +420,91 @@ only adds names, keys and the shorthand.
    }
    ```
 
-   It is an Effect, not a DI key: it registers nothing, so `app.get` and
-   factory `inject` lists keep using `MikroOrmDatabase.key(name)` (or the
-   default `EntityManager` class token). The name is validated when
-   `entityManager` is called, through `MikroOrmDatabase.key(name)`.
+   The default reads the connection key, not the `EntityManager` class token.
+   A plain function cannot read class services, which only Efkit-constructed
+   class methods can bind. The value is the same object either way.
 
-8. Export `repository` and `entityManager` from
-   [index.ts](../../packages/mikro-orm/src/index.ts).
+6. New `src/runtime/repository.ts`:
+
+   ```ts
+   /**
+    * Shorthand for `(yield* manager).getRepository(entity)`. `connection` is a
+    * connection name (read through `entityManager(name)`) or a manager source
+    * such as `serviceKey(Token)`; omitted, the default connection. Registers
+    * nothing; MikroORM caches one repository per entity per manager.
+    */
+   export function repository<Entity extends object>(
+     entity: EntityClass<Entity> | EntitySchema<Entity>,
+     connection: string | Yieldable<EntityManager> = defaultConnection,
+   ): Effect.Effect<GetRepository<Entity, EntityRepository<Entity>>> {
+     const manager = typeof connection === "string" ? entityManager(connection) : connection;
+     return Effect.gen(function* () {
+       return (yield* manager).getRepository(entity) as never;
+     });
+   }
+   ```
+
+   - Check that `GetRepository`, `EntityClass` and `EntitySchema` exist in
+     `node_modules/@mikro-orm/core` (v7.2.13) and use the exported names. The
+     type must make `yield* repository(User)` return `UserRepository` for an
+     entity defined with `repository: () => UserRepository`, and
+     `EntityRepository<Note>` for an entity without one. Add type-level
+     assertions in the test.
+   - `Yieldable<T>` must accept `Effect.Effect<T>` (from `entityManager(...)`),
+     `Context.Key<never, T>` (the declared type of `serviceKey(Token)`), and
+     `Iterable<never, T>` (the compiler-bound form of `serviceKey`). Look for an
+     existing type in `node_modules/effect/src/Effect.ts` (for example
+     `Effect.Yieldable`) before declaring one.
+   - `manager` may be `serviceKey(SomeManagerToken)` written in the calling
+     class method. The compiler records that token as the class's dependency
+     (validated at bootstrap) and rewrites the call to the instance's binding:
+     a value for a singleton manager, or plan 03's lazy per-operation read for
+     a request-scoped one. The compiler analyzes `serviceKey(Token)` calls in
+     method bodies even when they are passed as arguments (see the
+     `() => serviceKey(Counter)` case in
+     [compiler.test.ts](../../packages/compiler/test/compiler.test.ts)); check
+     this again before relying on it.
+   - Never pass a bare class (`repository(Person, OperationEntityManager)`).
+     The compiler would not see a dependency, and a plain function cannot
+     read class services.
+
+7. Export `entityManager` and `repository` from
+   [index.ts](../../packages/mikro-orm/src/index.ts). Do not add a new
+   `UseRepository` form.
 
 **Tests.** New `packages/mikro-orm/test/named-connections.test.ts`, using the
-entity style of mikro-orm.test.ts (`defineEntity`, custom repository classes).
+entity style of mikro-orm.test.ts (`defineEntity`; one entity with a custom
+repository class, one without).
 
 1. Two connections, `people` and `audit`. Each is
-   `{ driver: SqliteDriver, dbName: ":memory:", entities: [], discovery: { warnWhenNoEntities: false } }`
-   (adapt if MikroORM requires a different flag), with
-   `@UseRepository(Person, { connection: "people" })` and
-   `@UseRepository(AuditEntry, { connection: "audit" })`. Create each schema
-   with `app.get(MikroOrmDatabase.key(name)).orm.schema.create()`.
-2. `app.get(repository(Person))` is a `PersonRepository`, and a factory
-   provider with `inject: [repository(Person)]` receives the same object.
+   `{ driver: SqliteDriver, dbName: ":memory:", entities: [...] }` listing its
+   own entities. Create each schema with
+   `app.get(MikroOrmDatabase.key(name)).orm.schema.create()`.
+2. Repository shorthand: inside an `invoke`d service method,
+   `yield* repository(Person, "people")` is
+   `app.get(MikroOrmDatabase.key("people")).orm.em.getRepository(Person)`.
+   Reading it twice returns the same object. With a default connection
+   present, `yield* repository(Person)` is
+   `app.get(EntityManager).getRepository(Person)`. Type assertions: the custom
+   repository class for the entity that declares one, and
+   `EntityRepository<…>` for the entity that does not.
 3. Isolation: inside a people transaction that fails after writing a person,
    also write an audit entry through the audit database. The person is
    absent afterwards and the audit entry persists.
 4. Join (MikroORM's own context): inside
    `app.get(MikroOrmDatabase.key("people")).transaction(async (em) => …)`, a
-   nested service's repository sees the transaction
+   nested service's repository from
+   `repository(Person, "people")` sees the transaction
    (`repository.getEntityManager().getContext() === em`).
-5. Dispatch: an `@On` handler in the module that registered `Person` reads
-   `yield* repository(Person)` during `bus.dispatchEffect` (05.1).
+5. Dispatch: an `@On` handler in a module that can see the people connection
+   reads `yield* repository(Person, "people")` during
+   `bus.dispatchEffect` (05.1).
 6. Errors:
    - two `UseMikroOrm(…, { name: "people" })` fail with `Duplicate provider`
      naming the people connection key;
-   - `@UseRepository(Person, { connection: "nope" })` fails with
-     `Missing provider` naming the nope key;
-   - a second `UseRepository(Person, …)` fails with `Duplicate provider`;
+   - with no `"nope"` connection, `yield* entityManager("nope")` and
+     `yield* repository(Person, "nope")` fail with a
+     missing-service error;
    - `contextName` in options fails with the step 4 `TypeError`;
    - `{ name: "1bad" }` throws `Invalid mikro-orm connection name` at
      decoration.
@@ -529,23 +512,25 @@ entity style of mikro-orm.test.ts (`defineEntity`, custom repository classes).
    fails, and the first connection's `orm.close` (spied through `vi.spyOn` on
    `MikroORM.prototype.close`, or a counter) ran.
 8. The existing `mikro-orm.test.ts` passes unchanged, including its
-   `serviceKey(EntityManager)` reads on the default connection.
+   `serviceKey(EntityManager)` reads and `UseRepository(entity, token)`
+   registrations on the default connection.
 9. Named managers: inside an `invoke`d service method,
    `yield* entityManager("people")` is
    `app.get(MikroOrmDatabase.key("people")).orm.em` and differs from
-   `yield* entityManager("audit")`; with no provider for `"nope"`,
-   `yield* entityManager("nope")` fails with a missing-service error. A
-   service reads `yield* entityManager("people")` before calling
+   `yield* entityManager("audit")`. A service reads
+   `yield* entityManager("people")` before calling
    `database.transaction(async (em) => …)`. Inside the callback,
    `manager.getContext() === em`, matching the existing default-connection
    test. `yield* entityManager()` with no name equals the `EntityManager`
-   class token value. Also assert: inside a people `fork`, the people manager's
-   `getContext()` is the fork (not the global manager), and is the same fork
-   after an `await`; inside a people `fork` or `transaction`, the audit
-   manager's `getContext()` still throws MikroORM's `ValidationError`
-   (connections do not share forks); outside any callback, the people
-   manager's `getContext()` throws `ValidationError`; two separate `fork`
-   calls see two distinct managers.
+   class token value. Also assert:
+   - inside a people `fork`, the people manager's `getContext()` is the fork
+     (not the global manager), and is the same fork after an `await`;
+   - inside a people `fork` or `transaction`, the audit manager's
+     `getContext()` still throws MikroORM's `ValidationError` (connections do
+     not share forks);
+   - outside any callback, the people manager's `getContext()` throws
+     `ValidationError`;
+   - two separate `fork` calls see two distinct managers.
 10. One fork per operation (application recipe, built on plan 03's request
     lifetime; no package code). Register in the test module:
 
@@ -563,38 +548,42 @@ entity style of mikro-orm.test.ts (`defineEntity`, custom repository classes).
 
     A handler and two nested Effect-style services (generator methods; use
     `serviceKey(OperationEntityManager, this)` plus facts) each read the token
-    during one `bus.dispatchEffect`. All three get the same fork. A second
-    dispatch gets a different fork. A `Person` loaded by the handler is the
+    during one `bus.dispatchEffect`. All three get the same fork, and a second
+    dispatch gets a different one. A `Person` loaded by the handler is the
     same object the innermost service loads (one identity map). The fork works
     with no `database.fork` callback, and `fork.begin()` / `fork.rollback()`
     around writes from all three services rolls all of them back. Reading the
     token outside an operation fails with plan 03's
     `needs an active operation` error.
 
-11. Repository from a manager source: with test 10's recipe, a handler and a
+11. Repository on the operation fork: with test 10's recipe, a handler and a
     nested service each read
     `yield* repository(Person, serviceKey(OperationEntityManager, this))`.
     Declare `OperationEntityManager` in the class facts, because the test
     emulates the compiler. In one dispatch both get the same object, and it is
     `fork.getRepository(Person)` of that operation's fork. The next dispatch
-    gets a different one. With the singleton,
-    `yield* repository(Person, serviceKey(EntityManager, this))` is
-    `orm.em.getRepository(Person)`. The one-argument `repository(Person)`
-    still returns the registered key (earlier tests unchanged).
+    gets a different one.
 
 **Command.** `pnpm vitest run packages/mikro-orm`.
 
 **Docs.**
 
-- [mikro-orm README](../../packages/mikro-orm/README.md): connection names,
-  `MikroOrmDatabase.key`, the `entityManager(name)` shorthand (same object as
-  `serviceKey(EntityManager)` for the default connection; context-aware, not an
-  automatic fork), the `repository()` key and its typing, entity
-  discovery at repository registration, one registration per entity,
-  `app.get`/`inject`/handler reads, and the default class tokens. Update the
-  README example to show both the default `serviceKey(EntityManager)` and a
-  named `entityManager("people")`. Add a `## One fork per operation` section
-  with the recipe from test 10, and state its rules:
+- [mikro-orm README](../../packages/mikro-orm/README.md): cover
+  - connection names and `MikroOrmDatabase.key`;
+  - the two shorthands, `entityManager(name?)` and
+    `repository(entity, manager?)`: they register nothing, the default is the
+    same object as `serviceKey(EntityManager)`, and both are context-aware
+    rather than an automatic fork;
+  - that entities come from the ORM's `entities` option;
+  - the default class tokens.
+
+  Update the README example to show the default `serviceKey(EntityManager)`,
+  `repository(Person)`, and a named `repository(Person, "people")`.
+  Show `UseRepository(entity, token)` as the existing way to inject a
+  repository class with `serviceKey`.
+
+- Also add a `## One fork per operation` section with the recipe from test 10
+  and its rules:
   - It needs its own token, because `EntityManager` is already the singleton.
   - Every service in one operation (HTTP request, message, command) shares the
     fork, Effect-style or Promise-style, with no `database.fork` callback.
@@ -603,18 +592,34 @@ entity style of mikro-orm.test.ts (`defineEntity`, custom repository classes).
   - `em.fork()` defaults to `useContext: false`, so the fork does not join a
     `database.transaction(...)` opened elsewhere.
   - Parallel fibers in one operation share it, so do not flush concurrently.
-  - Get repositories on the fork with
-    `yield* repository(Person, serviceKey(OperationEntityManager))`, which
-    is the same as `fork.getRepository(Person)`. Omitting the second argument
-    keeps the registered default repository.
+  - Repositories on it come from
+    `yield* repository(Person, serviceKey(OperationEntityManager))`. Never
+    pass the bare class.
 - [PACKAGES.md](../PACKAGES.md) `@efkit/mikro-orm`: add
   `packages/mikro-orm/src/runtime/repository.ts`,
   `packages/mikro-orm/src/runtime/entity-manager.ts` and
   `packages/mikro-orm/src/runtime/connection-key.ts`.
-- ROADMAP item 05: replace "Reject a second registration of the same entity
-  where both are visible; use separate modules for one entity on two
-  connections." with "Register each entity once per application; a second
-  registration fails as a duplicate provider."
+- ROADMAP item 05:
+  - In **Concept.**, replace "Repositories choose their connection at
+    registration." with "Repositories come from a connection's manager:
+    `repository(Person)` uses the default connection and
+    `repository(Person, manager)` another one."
+  - In **Build.**, replace "`UseMikroOrm(options)` and
+    `UseRepository(Person)` use it." with "`UseMikroOrm(options)` and
+    `repository(Person)` use it."
+  - Replace the whole paragraph that starts "`UseRepository(entity, { connection })`
+    registers the entity's repository" with: "`repository(entity, manager?)`
+    is a shorthand for `(yield* manager).getRepository(entity)`, and
+    `entityManager(name?)` for the named connection's `EntityManager`. Neither
+    registers anything. The repository's type comes from the entity's
+    `repository` option, so `yield* repository(Person)` returns
+    `PersonRepository`. Omitting the manager uses the default connection, the
+    same object as `serviceKey(EntityManager)`. Entities come from each ORM's
+    `entities` option."
+  - In **Effect adoption.**, replace "Reuse `Context` (in use) for repository
+    keys" with "Reuse `Context` (in use) for connection keys".
+  - In the example, drop `@UseRepository(Person, { connection: "people" })`
+    and use `yield* repository(Person, "people")`.
 
 **Status line.** `**Status.** Done: 05.1, 05.2. Next: 05.3. Plan: [05](./plans/05-named-orm-connections.md).`
 
@@ -622,12 +627,12 @@ entity style of mikro-orm.test.ts (`defineEntity`, custom repository classes).
 
 > **ORM connections:** each ORM package acquires its connections per name with
 > `Effect.acquireRelease` and registers them under one `Context.Service` key
-> per name. `@efkit/mikro-orm` also registers each entity repository under a
-> `Context.Service` key from `repository(entity)`, read with `yield*` in hooks,
-> `app.provide` and handler dispatch; `entityManager(name)` is an Effect
-> shorthand over the connection key.
+> per name. `@efkit/mikro-orm` adds two Effect shorthands over those keys:
+> `entityManager(name)` and `repository(entity, manager?)`. They register
+> nothing and are read with `yield*` in hooks, `app.provide` and handler
+> dispatch.
 
-**Commit.** `feat(mikro-orm): add named connections and repository keys`
+**Commit.** `feat(mikro-orm): add named connections and shorthands`
 
 ## 05.3 `@efkit/typeorm`
 
@@ -644,7 +649,7 @@ class DatabaseModule {}
 class People {
   *rename(id: number, name: string) {
     // Shorthand for `(yield* dataSource("people")).getRepository(Person)`.
-    const persons = yield* repository(Person, dataSource("people")); // omit → default DataSource
+    const persons = yield* repository(Person, "people"); // omit → default DataSource
     yield* Effect.promise(() => persons.update(id, { name }));
   }
 
@@ -681,12 +686,14 @@ class People {
   decorators.
 - No repository registration (`UseRepository`), no repository or
   `EntityManager` tokens, no transaction helper, no retry.
-  `repository(entity, source?)` is only a shorthand: it yields `source` (a
+  `repository(entity, connection?)` is only a shorthand: it yields a source
+  and calls TypeORM's own `getRepository`. The second argument is a
+  connection name (`"people"` becomes `dataSource("people")` inside), a
   connection token such as `dataSource("people")`, or `serviceKey(Token)` for
-  an application's own `DataSource` or `EntityManager` token; omitted means
-  `dataSource()`) and calls TypeORM's own `getRepository`. It registers
-  nothing and returns exactly what `getRepository(entity)` on that object
-  returns. This mirrors MikroORM's `repository(entity, manager)` in 05.2. Users call
+  an application's own `DataSource` or `EntityManager` token. Omitted, it
+  means `dataSource()`. It registers nothing and returns exactly what
+  `getRepository(entity)` on that object returns. This mirrors MikroORM's
+  `repository(entity, connection?)` in 05.2. Users call
   `dataSource.manager` and `dataSource.transaction` themselves (see
   [Prior art](#prior-art-checked) for what `@nestjs/typeorm` offers and why
   this plan skips the rest).
@@ -758,15 +765,17 @@ class People {
    }
 
    /**
-    * Shorthand for `(yield* source).getRepository(entity)`. `source` is a
-    * connection token (`dataSource("people")`) or `serviceKey(Token)` in the
-    * calling class method; omitted, it is the default `DataSource`.
-    * Registers nothing; TypeORM caches repositories per manager.
+    * Shorthand for `(yield* source).getRepository(entity)`. `connection` is a
+    * connection name (read through `dataSource(name)`) or a source such as
+    * `dataSource("people")` or `serviceKey(Token)` in the calling class method;
+    * omitted, the default `DataSource`. Registers nothing; TypeORM caches
+    * repositories per manager.
     */
    export function repository<Entity extends ObjectLiteral>(
      entity: EntityTarget<Entity>,
-     source: Yieldable<RepositorySource> = dataSource(),
+     connection: string | Yieldable<RepositorySource> = defaultConnection,
    ): Effect.Effect<Repository<Entity>> {
+     const source = typeof connection === "string" ? dataSource(connection) : connection;
      return Effect.gen(function* () {
        return (yield* source).getRepository(entity);
      });
@@ -806,11 +815,12 @@ class People {
    that injects `dataSource("nope")` fails with `Missing provider`.
    `{ name: "1bad" }` throws `Invalid typeorm connection name` at decoration.
 7. Repository shorthand: inside a handler or an `invoke`d service method,
-   `yield* repository(PersonSchema, dataSource("people"))` is the same object
+   `yield* repository(PersonSchema, "people")` and
+   `yield* repository(PersonSchema, dataSource("people"))` are the same object
    as `app.get(dataSource("people")).getRepository(PersonSchema)`.
    `yield* repository(PersonSchema)` reads the `default` connection. Writes
    through it land in the people database only. With no provider for
-   `"nope"`, `yield* repository(PersonSchema, dataSource("nope"))` fails with
+   `"nope"`, `yield* repository(PersonSchema, "nope")` fails with
    a missing-service error.
 8. Repository from an application token (plan 03 request lifetime): register
    `abstract class OperationManager extends EntityManager {}` as
@@ -827,8 +837,8 @@ class People {
 **Docs.** `packages/typeorm/README.md`: the host builds the `DataSource` and
 initializes `reflect-metadata` when TypeORM needs it (the package never
 does); ownership and destroy rules; names; `dataSource(name)`; the
-`repository(entity, source?)` shorthand (connection token or
-`serviceKey(Token)`, default `DataSource` when omitted) and that it registers
+`repository(entity, connection?)` shorthand (connection name, connection
+token or `serviceKey(Token)`, default `DataSource` when omitted) and that it registers
 nothing;
 and that managers and transactions are plain TypeORM, with the manager
 passed explicitly inside transactions. Also the package registration docs.
@@ -846,7 +856,7 @@ services join."
 **Adoption.** Refresh and re-evaluate the `unhelpful` rows for the new package.
 Extend the "ORM connections" note: "`@efkit/typeorm` injects the host's
 `DataSource` as-is, destroys it at shutdown only when Efkit initialized it, and
-offers `repository(entity, source?)` as an Effect over TypeORM's own
+offers `repository(entity, connection?)` as an Effect over TypeORM's own
 `getRepository`."
 
 **Commit.** `feat(typeorm): manage named TypeORM data sources`

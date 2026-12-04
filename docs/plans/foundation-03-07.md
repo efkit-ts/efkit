@@ -199,14 +199,7 @@ commit.
    providers, and lets incoming values win for readable keys (caller
    overrides). It copies the context only when something changes, so ordinary
    routes keep the existing path. The decision note is narrowed accordingly.
-4. **One entity, one registration (05.2).** Core rejects a duplicate
-   provider token application-wide, and core rules forbid per-module token
-   overrides. A second `UseRepository(Person, …)` anywhere in the application
-   fails as `Duplicate provider`. Replace the roadmap sentence "Reject a second
-   registration of the same entity where both are visible; use separate
-   modules for one entity on two connections." with "Register each entity once
-   per application; a second registration fails as a duplicate provider."
-5. **No shared database contract (05.3, 05.4).** On purpose there is no
+4. **No shared database contract (05.3, 05.4).** On purpose there is no
    `db-*` family. Each ORM package owns only its named connections' lifetime
    (Effect acquires and releases them) and injects the ORM's own object.
    TypeORM and Drizzle keep their own transaction APIs, with the transaction
@@ -216,8 +209,11 @@ commit.
    Replace the roadmap sentences "Finish TypeORM and Drizzle around a shared
    connection and unit-of-work contract while keeping each ORM's query API."
    and "Transactions stay explicit and nested services on that connection join
-   the active transaction." as 05.3 specifies.
-6. **Codec scope (07).** `Csv`, `Ndjson` and `JsonArray` are adopted. `Xml`,
+   the active transaction." as 05.3 specifies. MikroORM's `repository()` is
+   likewise a shorthand over a connection's manager, not a registration
+   (05.2), so the roadmap's `UseRepository(entity, { connection })`
+   paragraph is replaced there.
+5. **Codec scope (07).** `Csv`, `Ndjson` and `JsonArray` are adopted. `Xml`,
    `Tar`, `Zip`, `Ini`, `Json5`, `Jsonc`, `Toml`, `Base64`, `Base64Url`, `Hex`,
    `EncodingError` and `SchemaBinary` stay approved until a tool or feature
    needs them, as the roadmap says.
