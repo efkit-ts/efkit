@@ -1,5 +1,7 @@
 import { Context } from "effect";
 import type { LazyGenerator, ServiceClass } from "../types/core.js";
+import { isLazy } from "./is-lazy.js";
+import { LAZY } from "./lazy-brand.js";
 
 export type ClassifiedInput<T = unknown> =
   | { readonly kind: "value"; readonly value: T }
@@ -15,6 +17,12 @@ const asyncGenerator = Object.getPrototypeOf(async function* () {});
  * Effects included. A factory's result is never classified again.
  */
 export function classifyInput<T>(input: T, position: "use" | "options"): ClassifiedInput<T> {
+  // A `Lazy` handle is a factory, unless it holds a known value.
+  if (isLazy(input)) {
+    return input.known
+      ? { kind: "value", value: input.known.value as T }
+      : { kind: "factory", run: input[LAZY] as LazyGenerator<T> };
+  }
   if (typeof input === "function" && !Context.isKey(input)) {
     const prototype = Object.getPrototypeOf(input);
     if (prototype === generator || prototype === asyncGenerator) {

@@ -3,6 +3,8 @@ import type { LazyGenerator, Token } from "../types/core.js";
 import { tokenName } from "../providers/token-name.js";
 import { call } from "./call.js";
 import { invoke } from "./invoke.js";
+import { isLazy } from "./is-lazy.js";
+import { LAZY } from "./lazy-brand.js";
 import { serviceKeys } from "./service-keys.js";
 
 export interface FactoryHost {
@@ -156,6 +158,16 @@ function resume(
     return Effect.succeed(result.value);
   }
   const value = result.value;
+  if (isLazy(value)) {
+    // A `Lazy` handle: its known value goes straight back, else the generator it holds runs here.
+    if (value.known) {
+      state.input = value.known.value;
+      return undefined;
+    }
+    return Effect.flatMap(runFactory(value[LAZY], state.host), (resolved) =>
+      advance(state, "next", resolved),
+    );
+  }
   if (Context.isKey(value)) {
     let now: { readonly value: unknown } | undefined;
     try {

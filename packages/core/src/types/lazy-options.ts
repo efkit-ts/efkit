@@ -9,6 +9,12 @@ export interface LazyOptionsFactory<
   readonly useFactory: (...dependencies: ModuleFactoryArguments<Deps>) => Options;
 }
 
+/** Options as given to a decorator; `yield* options` inside a factory gives the resolved value. */
+export interface Lazy<T> extends Iterable<unknown, T, unknown> {
+  /** The value when the input was a plain value; undefined for a generator. */
+  readonly known: { readonly value: T } | undefined;
+}
+
 /**
  * Options for a module shorthand (`UseEvents`, `UseHttp`, ...): the object itself, or
  * `{ inject, useFactory }` to build it from injected dependencies. Either way `UseModule` receives a

@@ -638,6 +638,44 @@ retains committed bindings within one application.
 Only modules reachable from the selected root's declarations participate.
 The registry does not implicitly include every loaded class.
 
+### Capability decorators
+
+`createDecorator` from `@efkit/core/extension` builds a module decorator from a static part and
+options. The static part (`handlers`, routes, a name) is read at decoration. The options are a
+value or a generator and resolve when the provider acquires; `decorate` receives them as a `Lazy`,
+and `yield* options` inside a provider factory gives the checked value.
+
+```ts
+import { UseLayer, serviceKey } from "@efkit/core";
+import { createDecorator } from "@efkit/core/extension";
+
+export const UseRetry = createDecorator<RetryOptions, { readonly name: string | symbol }>({
+  name: "UseRetry",
+  input: "statics-first",
+  check: validateOptions,
+  decorate: (options, { name }) => [
+    UseLayer({
+      token: policyToken(name),
+      *use() {
+        return yield* options;
+      },
+    }),
+  ],
+});
+
+@UseRetry({ name: "payments" }, { times: 3 })
+@UseRetry({ name: "search" }, function* () {
+  return { times: (yield* serviceKey(Settings)).retry };
+})
+```
+
+`input` selects the argument order: `"statics-first"` is called `(statics, options?)` and
+`"options-first"` `(options?, statics?)`. `check` runs at decoration for a value and at bootstrap
+for a generator, so a bad value fails where the decorator is applied and a bad generator result
+fails the startup. `defaults` supply omitted options; without them, omitted options throw
+`<name> requires options`. `lazy(input)` from the same entry wraps any input in the `Lazy` handle:
+`known` holds a plain value, and the generator it holds runs where the handle is yielded.
+
 ## Layer declarations
 
 ```ts
