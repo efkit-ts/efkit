@@ -1,5 +1,13 @@
 {
   "printWidth": 100,
+  "overrides": [
+    {
+      "files": ["pnpm-workspace.yaml"],
+      "options": {
+        "singleQuote": true
+      }
+    }
+  ],
   "ignorePatterns": [
     ".vscode/**",
     ".agents/**",
