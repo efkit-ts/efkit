@@ -1,6 +1,6 @@
-import type { Token } from "@effex/core/contracts";
-import type { TypedToken } from "@effex/core/extension";
-import type { JsonRegistry, TaskAdapter, TaskAdapterDefinition, TaskSchemas } from "@effex/tasks";
+import type { Token } from "@efkit/core/contracts";
+import type { TypedToken } from "@efkit/core/extension";
+import type { JsonRegistry, TaskAdapter, TaskAdapterDefinition, TaskSchemas } from "@efkit/tasks";
 import type { JobsOptions, Queue } from "bullmq";
 import type { Cluster, Redis, RedisOptions } from "ioredis";
 

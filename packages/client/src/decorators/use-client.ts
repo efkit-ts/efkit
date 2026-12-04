@@ -1,9 +1,9 @@
-import type { ModuleClass, Token } from "@effex/core/contracts";
-import type { AdapterDefinition } from "@effex/core/extension";
-import type { MiddlewareEntry } from "@effex/events";
-import { UseLayer, UseModule } from "@effex/core";
-import { applyDecorators } from "@effex/core/extension";
-import { EventBus, EventModule, UseMiddleware } from "@effex/events";
+import type { ModuleClass, Token } from "@efkit/core/contracts";
+import type { AdapterDefinition } from "@efkit/core/extension";
+import type { MiddlewareEntry } from "@efkit/events";
+import { UseLayer, UseModule } from "@efkit/core";
+import { applyDecorators } from "@efkit/core/extension";
+import { EventBus, EventModule, UseMiddleware } from "@efkit/events";
 import { Context, Effect } from "effect";
 import type { ClientIntercept } from "../types/call.js";
 import type { ClientAdapter, UseClientAdapterOptions, UseClientOptions } from "../types/client.js";

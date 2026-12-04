@@ -1,4 +1,4 @@
-import { metadata } from "@effex/core/extension";
+import { metadata } from "@efkit/core/extension";
 import type { EventLifecycle, EventOrder } from "../types/events.js";
 import { registrationOrder } from "../events/registration-order.js";
 import { eventMetadata } from "../metadata/metadata-keys.js";

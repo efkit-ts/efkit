@@ -1,7 +1,7 @@
-import type { MetadataReader, ModuleClass } from "@effex/core/contracts";
-import type { HandlerClass } from "@effex/events";
-import type { RpcRegistration } from "@effex/rpc";
-import { EventModule, eventName } from "@effex/events";
+import type { MetadataReader, ModuleClass } from "@efkit/core/contracts";
+import type { HandlerClass } from "@efkit/events";
+import type { RpcRegistration } from "@efkit/rpc";
+import { EventModule, eventName } from "@efkit/events";
 import { Result } from "effect";
 import { ProtobufDescriptor, ProtobufMessage } from "effect/protobuf";
 import type { GrpcBinding, GrpcPlan, GrpcRpc } from "../types/plan.js";

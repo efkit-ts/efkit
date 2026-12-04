@@ -1,4 +1,4 @@
-import { SettingsService, Module, UseLayer } from "@effex/core";
+import { SettingsService, Module, UseLayer } from "@efkit/core";
 import { GreetingService } from "./application/services/greeting.service.js";
 import { GreetingRepository } from "./contracts/abstracts/greeting-repository.abstract.js";
 import { InMemoryGreetingRepository } from "./infrastructure/repositories/in-memory-greeting.repositories.js";

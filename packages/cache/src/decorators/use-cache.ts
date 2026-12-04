@@ -1,8 +1,8 @@
-import type { Token } from "@effex/core";
-import type { ModuleClass } from "@effex/core/contracts";
-import type { AdapterDefinition } from "@effex/core/extension";
-import { createToken, UseLayer } from "@effex/core";
-import { applyDecorators } from "@effex/core/extension";
+import type { Token } from "@efkit/core";
+import type { ModuleClass } from "@efkit/core/contracts";
+import type { AdapterDefinition } from "@efkit/core/extension";
+import { createToken, UseLayer } from "@efkit/core";
+import { applyDecorators } from "@efkit/core/extension";
 import { Context, Effect, Predicate } from "effect";
 import type { CacheAdapter, CacheConfiguration, CacheKind } from "../types/cache.js";
 import type { CacheDefaults, CacheRegistration, UseCacheOptions } from "../types/use-cache.js";
@@ -93,7 +93,7 @@ export function UseCache<
   });
   const providers = registrations.flatMap((registration) => {
     const namespace = registration.namespace;
-    const marker = Symbol.for(`effex:cache:namespace:${namespace}`);
+    const marker = Symbol.for(`efkit:cache:namespace:${namespace}`);
     return [
       UseLayer(marker, true),
       UseLayer({

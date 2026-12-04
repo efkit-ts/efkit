@@ -1,9 +1,9 @@
-import type { Token } from "@effex/core/contracts";
-import type { MessagingAdapterDefinition } from "@effex/messaging";
-import { UseModule } from "@effex/core";
-import { applyDecorators, createToken } from "@effex/core/extension";
-import { EventModule } from "@effex/events";
-import { HttpModule } from "@effex/http";
+import type { Token } from "@efkit/core/contracts";
+import type { MessagingAdapterDefinition } from "@efkit/messaging";
+import { UseModule } from "@efkit/core";
+import { applyDecorators, createToken } from "@efkit/core/extension";
+import { EventModule } from "@efkit/events";
+import { HttpModule } from "@efkit/http";
 import { Layer, Schema } from "effect";
 import type { UseWSOptions } from "../types/ws.js";
 import { PlaintextCodec } from "../codecs/plaintext.js";

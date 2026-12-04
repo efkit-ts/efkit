@@ -1,10 +1,10 @@
-import type { MiddlewareEntry } from "@effex/events";
+import type { MiddlewareEntry } from "@efkit/events";
 import type { HttpClientError, HttpClientResponse } from "effect/http";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { createModuleApplication } from "@effex/app";
-import { ClientLifecycle, UseClient } from "@effex/client";
-import { Module, createToken } from "@effex/core";
-import { Middleware, OnStage } from "@effex/events";
+import { createModuleApplication } from "@efkit/app";
+import { ClientLifecycle, UseClient } from "@efkit/client";
+import { Module, createToken } from "@efkit/core";
+import { Middleware, OnStage } from "@efkit/events";
 import { Effect } from "effect";
 import { createServer } from "node:http";
 import { describe, expect, expectTypeOf, it } from "vitest";

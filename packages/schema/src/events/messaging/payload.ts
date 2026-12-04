@@ -1,5 +1,5 @@
-import { applyDecorators } from "@effex/core/extension";
-import { UseMiddleware } from "@effex/events";
+import { applyDecorators } from "@efkit/core/extension";
+import { UseMiddleware } from "@efkit/events";
 import { Schema } from "effect";
 import { BasePayload } from "../../payload/base-payload.js";
 import { MessagingPayloadMiddleware } from "./payload-middleware.js";

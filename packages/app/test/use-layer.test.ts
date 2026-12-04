@@ -1,4 +1,4 @@
-import type { ApplicationHookContext } from "@effex/core/contracts";
+import type { ApplicationHookContext } from "@efkit/core/contracts";
 import {
   DIContainer,
   Module,
@@ -6,7 +6,7 @@ import {
   UseLayer,
   UseModule,
   createToken,
-} from "@effex/core";
+} from "@efkit/core";
 import { Cause, Context, Effect, Layer, Scope } from "effect";
 import { describe, expect, it } from "vitest";
 import { createModuleApplication } from "../src/index.js";

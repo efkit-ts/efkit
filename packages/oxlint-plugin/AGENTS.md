@@ -17,7 +17,7 @@ Inherit [package guidelines](../AGENTS.md) and
 
 ## Architecture checks
 
-- Keep the engine generic. Effex layout opinions belong in @effex/config.
+- Keep the engine generic. Efkit layout opinions belong in @efkit/config.
 - Without options, enforce nothing. Omitted sections are inactive; false disables them.
 - Every matching policy applies: allowlists intersect and deny wins.
   Omitted allow is unrestricted; an empty allowlist permits nothing.

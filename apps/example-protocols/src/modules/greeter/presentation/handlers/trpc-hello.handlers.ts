@@ -1,5 +1,5 @@
-import type { EventContext } from "@effex/events";
-import { TrpcProcedure } from "@effex/rpc-trpc";
+import type { EventContext } from "@efkit/events";
+import { TrpcProcedure } from "@efkit/rpc-trpc";
 import { Schema } from "effect";
 
 @TrpcProcedure({

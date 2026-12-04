@@ -1,5 +1,5 @@
 import type { Schema } from "effect";
-import { EventPriority, Middleware, OnStage } from "@effex/events";
+import { EventPriority, Middleware, OnStage } from "@efkit/events";
 import { Effect } from "effect";
 import { CliError } from "effect/cli";
 import type { CommandDispatchContext } from "../types/dispatch.js";

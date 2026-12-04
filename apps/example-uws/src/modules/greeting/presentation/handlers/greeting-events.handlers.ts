@@ -1,4 +1,4 @@
-import { Sse } from "@effex/http";
+import { Sse } from "@efkit/http";
 
 @Sse("/events", { interval: 1000 })
 export class GreetingEventsHandler {

@@ -1,4 +1,4 @@
-import type { ClientDefinition } from "@effex/client";
+import type { ClientDefinition } from "@efkit/client";
 import type { Client as GrpcRawClient, ServiceError } from "@grpc/grpc-js";
 import { Metadata } from "@grpc/grpc-js";
 import { Duration, Effect } from "effect";

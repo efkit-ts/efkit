@@ -1,5 +1,5 @@
-import { Middleware, OnStage } from "@effex/events";
-import { RpcLifecycle } from "@effex/rpc";
+import { Middleware, OnStage } from "@efkit/events";
+import { RpcLifecycle } from "@efkit/rpc";
 import { Effect } from "effect";
 import type { GrpcDispatchContext } from "../types/dispatch.js";
 import { InvalidGrpcPayload } from "../errors/invalid-payload.js";

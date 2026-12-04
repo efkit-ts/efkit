@@ -1,6 +1,6 @@
-import type { EventContext } from "@effex/events";
-import { serviceKey } from "@effex/core";
-import { On, UseMiddleware } from "@effex/events";
+import type { EventContext } from "@efkit/events";
+import { serviceKey } from "@efkit/core";
+import { On, UseMiddleware } from "@efkit/events";
 import { Effect } from "effect";
 import { GreetingService } from "../../application/services/greeting.service.js";
 import { GreetingMiddleware } from "../middleware/greeting.middleware.js";

@@ -1,5 +1,5 @@
-import { SetMetadata, applyDecorators, createToken } from "@effex/core/extension";
-import { On } from "@effex/events";
+import { SetMetadata, applyDecorators, createToken } from "@efkit/core/extension";
+import { On } from "@efkit/events";
 import { Schema } from "effect";
 
 export interface TrpcProcedureOptions {

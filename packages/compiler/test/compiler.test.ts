@@ -7,37 +7,37 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { rolldown, type Plugin } from "rolldown";
 import { build as buildWithTsdown } from "tsdown";
 import { describe, expect, it } from "vitest";
-import { effexCompiler } from "../src/index.js";
+import { efkitCompiler } from "../src/index.js";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const require = createRequire(new URL("../../core/package.json", import.meta.url));
 const effect = require.resolve("effect");
 const example = fileURLToPath(new URL("../../../apps/example-uws/src/", import.meta.url));
 const workspaceFiles: Record<string, string> = {
-  "@effex/core": "packages/core/src/index.ts",
-  "@effex/core/extension": "packages/core/src/extension.ts",
-  "@effex/core/contracts": "packages/core/src/contracts.ts",
-  "@effex/core/runtime": "packages/core/src/runtime.ts",
-  "@effex/app": "packages/app/src/index.ts",
-  "@effex/app/effect": "packages/app/src/effect.ts",
-  "@effex/app/host": "packages/app/src/host.ts",
-  "@effex/utils": "packages/utils/src/index.ts",
-  "@effex/events": "packages/events/src/index.ts",
-  "@effex/http": "packages/http/src/index.ts",
-  "@effex/logger": "packages/logger/src/index.ts",
-  "@effex/schema": "packages/schema/src/index.ts",
-  "@effex/schema/http": "packages/schema/src/events/http/index.ts",
-  "@effex/schema/tasks": "packages/schema/src/events/tasks/index.ts",
-  "@effex/tasks": "packages/tasks/src/index.ts",
+  "@efkit/core": "packages/core/src/index.ts",
+  "@efkit/core/extension": "packages/core/src/extension.ts",
+  "@efkit/core/contracts": "packages/core/src/contracts.ts",
+  "@efkit/core/runtime": "packages/core/src/runtime.ts",
+  "@efkit/app": "packages/app/src/index.ts",
+  "@efkit/app/effect": "packages/app/src/effect.ts",
+  "@efkit/app/host": "packages/app/src/host.ts",
+  "@efkit/utils": "packages/utils/src/index.ts",
+  "@efkit/events": "packages/events/src/index.ts",
+  "@efkit/http": "packages/http/src/index.ts",
+  "@efkit/logger": "packages/logger/src/index.ts",
+  "@efkit/schema": "packages/schema/src/index.ts",
+  "@efkit/schema/http": "packages/schema/src/events/http/index.ts",
+  "@efkit/schema/tasks": "packages/schema/src/events/tasks/index.ts",
+  "@efkit/tasks": "packages/tasks/src/index.ts",
 };
 
 /**
- * The Effex compiler for a fixture in `directory` and for the example application. Packages ship
+ * The Efkit compiler for a fixture in `directory` and for the example application. Packages ship
  * without generated facts: the workspace build runs no injection plugin, so only application
  * sources are compiled, exactly as a consumer build would.
  */
 function fixtureCompiler(config: string, directory: string): Plugin[] {
-  const compiler = effexCompiler({ tsconfig: config });
+  const compiler = efkitCompiler({ tsconfig: config });
   const injection = compiler[0];
   const transform = injection?.transform;
   if (!injection || !transform || typeof transform === "function") {
@@ -67,10 +67,10 @@ async function build(
   assertions: (exports: Record<string, unknown>) => Promise<void>,
   tokens = "export abstract class Repository { abstract read(): string; }\n",
   bundler: "rolldown" | "tsdown" = "rolldown",
-  /** Receives `app.ts` after the Effex compiler and decorator lowering have transformed it. */
+  /** Receives `app.ts` after the Efkit compiler and decorator lowering have transformed it. */
   capture?: (code: string) => void,
 ) {
-  const directory = await mkdtemp(join(tmpdir(), "effex-compiler-"));
+  const directory = await mkdtemp(join(tmpdir(), "efkit-compiler-"));
   try {
     await writeFile(join(directory, "app.ts"), source);
     await writeFile(join(directory, "tokens.ts"), tokens);
@@ -144,7 +144,7 @@ async function build(
   }
 }
 
-describe("Effex compiler", () => {
+describe("Efkit compiler", () => {
   it("compiles ordinary classes without running DI validation or importing a runtime helper", async () => {
     let transformed = "";
     await build(
@@ -165,8 +165,8 @@ describe("Effex compiler", () => {
           throw new Error("Missing compiled entry");
         }
         expect(exports.run()).toBe("Ada");
-        expect(transformed).not.toContain("effex:constructor");
-        expect(transformed).not.toContain("effex:service-dependencies");
+        expect(transformed).not.toContain("efkit:constructor");
+        expect(transformed).not.toContain("efkit:service-dependencies");
       },
       undefined,
       undefined,
@@ -181,9 +181,9 @@ describe("Effex compiler", () => {
     async (bundler) => {
       await build(
         `
-      import { Module, UseLayer, UseModule, invoke, serviceKey } from "@effex/core";
-      import type { ApplicationHookContext, ModuleConfig } from "@effex/core";
-      import { bootstrap } from "@effex/app/host";
+      import { Module, UseLayer, UseModule, invoke, serviceKey } from "@efkit/core";
+      import type { ApplicationHookContext, ModuleConfig } from "@efkit/core";
+      import { bootstrap } from "@efkit/app/host";
       import { Effect } from "effect";
       import { Feature } from "./tokens.js";
       class Users { name() { return "Ada"; } }
@@ -220,7 +220,7 @@ describe("Effex compiler", () => {
           expect(await exports.run()).toBe("Ada!");
         },
         `
-      import { Module } from "@effex/core";
+      import { Module } from "@efkit/core";
       export function Feature() {
         const decorate = Module();
         return (target: Parameters<typeof decorate>[0]) => decorate(target);
@@ -234,8 +234,8 @@ describe("Effex compiler", () => {
   it("lets a replacement class retain its own service facts", async () => {
     await build(
       `
-      import { Module, UseLayer, invoke, serviceKey } from "@effex/core";
-      import { bootstrap } from "@effex/app/host";
+      import { Module, UseLayer, invoke, serviceKey } from "@efkit/core";
+      import { bootstrap } from "@efkit/app/host";
       import { Effect } from "effect";
       class Users { name() { return "Ada"; } }
       function Replace() {
@@ -268,9 +268,9 @@ describe("Effex compiler", () => {
   it("preserves service access through transparent class replacements", async () => {
     await build(
       `
-      import { Module, UseLayer, invoke, serviceKey } from "@effex/core";
-      import { bootstrap } from "@effex/app/host";
-      import type { ServiceClass } from "@effex/core/contracts";
+      import { Module, UseLayer, invoke, serviceKey } from "@efkit/core";
+      import { bootstrap } from "@efkit/app/host";
+      import type { ServiceClass } from "@efkit/core/contracts";
       import { Effect } from "effect";
       class Users { name() { return "Ada"; } }
       function Wrap<T extends ServiceClass>(target: T) {
@@ -302,8 +302,8 @@ describe("Effex compiler", () => {
   it("rejects required-argument class bindings before construction or readiness and permits a factory", async () => {
     await build(
       `
-      import { Module, UseLayer } from "@effex/core";
-      import { bootstrap } from "@effex/app/host";
+      import { Module, UseLayer } from "@efkit/core";
+      import { bootstrap } from "@efkit/app/host";
       const calls: string[] = [];
       class Service {
         constructor(readonly value: string) { calls.push("construct"); }
@@ -350,9 +350,9 @@ describe("Effex compiler", () => {
   it("supports custom decorators and wrappers without compiler contracts", async () => {
     await build(
       `
-      import { Module, UseLayer, UseModule, serviceKey } from "@effex/core";
-      import { bootstrap } from "@effex/app/host";
-      import { EventBus, EventModule } from "@effex/events";
+      import { Module, UseLayer, UseModule, serviceKey } from "@efkit/core";
+      import { bootstrap } from "@efkit/app/host";
+      import { EventBus, EventModule } from "@efkit/events";
       import { Direct, Forward } from "./tokens.js";
       class Users { name() { return "Ada"; } }
       @Direct
@@ -384,9 +384,9 @@ describe("Effex compiler", () => {
         expect(await exports.run()).toEqual(["Ada", "Ada"]);
       },
       `
-      import { On } from "@effex/events";
-      import type { ServiceClass } from "@effex/core/contracts";
-      import type { EventHandler } from "@effex/events";
+      import { On } from "@efkit/events";
+      import type { ServiceClass } from "@efkit/core/contracts";
+      import type { EventHandler } from "@efkit/events";
       function Listen(event: string): (target: ServiceClass<EventHandler>) => void {
         return (target) => On(event)(target);
       }
@@ -412,12 +412,12 @@ describe("Effex compiler", () => {
     const handlers = decorators.map((_, index) => `Handler${index}`);
     await build(
       `
-      import { Module, UseLayer, UseModule, invoke, serviceKey } from "@effex/core";
-      import { bootstrap } from "@effex/app/host";
+      import { Module, UseLayer, UseModule, invoke, serviceKey } from "@efkit/core";
+      import { bootstrap } from "@efkit/app/host";
       import { Effect } from "effect";
-      import { EventModule } from "@effex/events";
-      import { Get as Read } from "@effex/http";
-      import * as Http from "@effex/http";
+      import { EventModule } from "@efkit/events";
+      import { Get as Read } from "@efkit/http";
+      import * as Http from "@efkit/http";
       class Users { name() { return "Ada"; } }
       ${decorators
         .map(
@@ -455,9 +455,9 @@ describe("Effex compiler", () => {
     async (asynchronous) => {
       await build(
         `
-      import { Module, SettingsService, UseLayer, serviceKey } from "@effex/core";
-      import type { ApplicationHookContext } from "@effex/core";
-      import { createApplication } from "@effex/app";
+      import { Module, SettingsService, UseLayer, serviceKey } from "@efkit/core";
+      import type { ApplicationHookContext } from "@efkit/core";
+      import { createApplication } from "@efkit/app";
       import { Effect } from "effect";
       import { Repository } from "./tokens.js";
       const calls: string[] = [];
@@ -503,8 +503,8 @@ describe("Effex compiler", () => {
   it("binds UseLayer classes and bridges native Layer services", async () => {
     await build(
       `
-      import { Module, UseLayer, invoke, serviceKey } from "@effex/core";
-      import { bootstrap } from "@effex/app/host";
+      import { Module, UseLayer, invoke, serviceKey } from "@efkit/core";
+      import { bootstrap } from "@efkit/app/host";
       import { Context, Effect, Layer } from "effect";
       import { Repository } from "./tokens.js";
       class Native extends Context.Service<Native, string>()("test/compiled-native-layer") {}
@@ -543,10 +543,10 @@ describe("Effex compiler", () => {
   it("wires a class-root application and plain command without bootstrap Effect plumbing", async () => {
     await build(
       `
-      import { Module, UseLayer, ConfigService, LoggingService } from "@effex/core";
-      import type { ApplicationHookContext } from "@effex/core";
-      import { UseLogger } from "@effex/logger";
-      import { createApplication } from "@effex/app";
+      import { Module, UseLayer, ConfigService, LoggingService } from "@efkit/core";
+      import type { ApplicationHookContext } from "@efkit/core";
+      import { UseLogger } from "@efkit/logger";
+      import { createApplication } from "@efkit/app";
       import { Effect, Logger } from "effect";
       const messages: unknown[] = [];
       class Command {
@@ -580,9 +580,9 @@ describe("Effex compiler", () => {
   it("compiles UseLogger composition and ConfigService access", async () => {
     await build(
       `
-      import { Module, ConfigService, invoke, serviceKey } from "@effex/core";
-      import { UseLogger } from "@effex/logger";
-      import { createModuleApplication } from "@effex/app";
+      import { Module, ConfigService, invoke, serviceKey } from "@efkit/core";
+      import { UseLogger } from "@efkit/logger";
+      import { createModuleApplication } from "@efkit/app";
       import { Effect, Logger } from "effect";
       const messages: unknown[] = [];
       @Module()
@@ -612,8 +612,8 @@ describe("Effex compiler", () => {
   it("binds module access with declared shared module requirements", async () => {
     await build(
       `
-      import { Module, UseModule, UseLayer, invoke, serviceKey } from "@effex/core";
-      import { bootstrap } from "@effex/app/host";
+      import { Module, UseModule, UseLayer, invoke, serviceKey } from "@efkit/core";
+      import { bootstrap } from "@efkit/app/host";
       import { Effect } from "effect";
       import { Repository } from "./tokens.js";
       class Store extends Repository {
@@ -647,12 +647,12 @@ describe("Effex compiler", () => {
 
   it("does not infer constructor tokens for value-bound middleware", async () => {
     await build(
-      `import { Middleware } from "@effex/events";
+      `import { Middleware } from "@efkit/events";
 
-      import { Module, UseModule, UseLayer } from "@effex/core";
-      import { bootstrap } from "@effex/app/host";
-      import { EventBus, EventModule, On, OnStage, UseMiddleware } from "@effex/events";
-      import type { EventLifecycle } from "@effex/events";
+      import { Module, UseModule, UseLayer } from "@efkit/core";
+      import { bootstrap } from "@efkit/app/host";
+      import { EventBus, EventModule, On, OnStage, UseMiddleware } from "@efkit/events";
+      import type { EventLifecycle } from "@efkit/events";
       const Lifecycle = { before: ["guard"], after: [] } as const satisfies EventLifecycle;
       interface Settings { value: string }
       const calls: string[] = [];
@@ -691,8 +691,8 @@ class Root {}
   it("binds a plain module passed to the core composer", async () => {
     await build(
       `
-      import { Module, UseLayer, createModuleRuntime, invoke, serviceKey } from "@effex/core";
-      import { metadata } from "@effex/core/extension";
+      import { Module, UseLayer, createModuleRuntime, invoke, serviceKey } from "@efkit/core";
+      import { metadata } from "@efkit/core/extension";
       import { Effect } from "effect";
       class Service {}
       @Module()
@@ -719,13 +719,13 @@ class Root {
 
   it("binds plain imported modules and middleware with inherited stages", async () => {
     await build(
-      `import { Middleware } from "@effex/events";
+      `import { Middleware } from "@efkit/events";
 
-      import { Module, UseModule, UseLayer, invoke, serviceKey } from "@effex/core";
-      import { bootstrap } from "@effex/app/host";
+      import { Module, UseModule, UseLayer, invoke, serviceKey } from "@efkit/core";
+      import { bootstrap } from "@efkit/app/host";
       import { Effect } from "effect";
-      import { EventBus, EventModule, On, OnStage, UseMiddleware } from "@effex/events";
-      import type { EventLifecycle } from "@effex/events";
+      import { EventBus, EventModule, On, OnStage, UseMiddleware } from "@efkit/events";
+      import type { EventLifecycle } from "@efkit/events";
       import { Child } from "./tokens.js";
       export abstract class Repository { abstract read(): string; }
       const Lifecycle = { before: ["guard"], after: [] } as const satisfies EventLifecycle;
@@ -778,7 +778,7 @@ class Root {
         expect(await exports.run()).toEqual(["injected", "handled", "injected", "guard"]);
       },
       `
-      import { Module, serviceKey } from "@effex/core";
+      import { Module, serviceKey } from "@efkit/core";
       import * as Tokens from "./app.js";
       @Module()
       export class Child {
@@ -791,8 +791,8 @@ class Root {
   it("binds service access for the container", async () => {
     await build(
       `
-      import { Module, DIContainer, ProviderModule, UseModule, createToken, invoke, serviceKey } from "@effex/core";
-      import { bootstrap } from "@effex/app/host";
+      import { Module, DIContainer, ProviderModule, UseModule, createToken, invoke, serviceKey } from "@efkit/core";
+      import { bootstrap } from "@efkit/app/host";
       import { Effect } from "effect";
       const Value = createToken<string>("value");
       @Module()
@@ -824,8 +824,8 @@ class Root {
   it("binds service access for useClass and shorthand class providers", async () => {
     await build(
       `
-      import { Module, UseLayer, invoke, serviceKey } from "@effex/core";
-      import { bootstrap } from "@effex/app/host";
+      import { Module, UseLayer, invoke, serviceKey } from "@efkit/core";
+      import { bootstrap } from "@efkit/app/host";
       import { Effect } from "effect";
       import { Repository as Store } from "./tokens.js";
       class SqlRepository { read() { return "repository"; } }
@@ -853,13 +853,13 @@ class Root {
 
   it("binds class providers and preserves value-bound handlers using UseLayer", async () => {
     await build(
-      `import { Middleware } from "@effex/events";
+      `import { Middleware } from "@efkit/events";
 
-      import { Module, UseModule, UseLayer, invoke, serviceKey } from "@effex/core";
-      import { bootstrap } from "@effex/app/host";
+      import { Module, UseModule, UseLayer, invoke, serviceKey } from "@efkit/core";
+      import { bootstrap } from "@efkit/app/host";
       import { Effect } from "effect";
-      import { EventModule, EventBus, On, OnStage, UseMiddleware } from "@effex/events";
-      import type { EventLifecycle } from "@effex/events";
+      import { EventModule, EventBus, On, OnStage, UseMiddleware } from "@efkit/events";
+      import type { EventLifecycle } from "@efkit/events";
       import { Repository as Store } from "./tokens.js";
       const Lifecycle = { before: ["guard"], after: [] } as const satisfies EventLifecycle;
       interface Config { value: string }
@@ -912,8 +912,8 @@ class Root {}
     async (create) => {
       await build(
         `
-      import { ${create} } from "@effex/app";
-      import { ConfigService, Module, UseLayer, invoke, serviceKey } from "@effex/core";
+      import { ${create} } from "@efkit/app";
+      import { ConfigService, Module, UseLayer, invoke, serviceKey } from "@efkit/core";
       import { Effect } from "effect";
       import { Repository as Store } from "./tokens.js";
       class SqlRepository {
@@ -960,7 +960,7 @@ class Root {}
   it("does not treat native Effect service keys as class-root modules", async () => {
     await build(
       `
-      import { createProgram } from "@effex/app";
+      import { createProgram } from "@efkit/app";
       import { Context, Effect, Layer } from "effect";
 class Service extends Context.Service<Service, string>()("test/compiler-native-service") {}
       export async function run() {
@@ -978,9 +978,9 @@ class Service extends Context.Service<Service, string>()("test/compiler-native-s
 
   it("binds service access for roots supplied through an application layer", async () => {
     await build(
-      `import { Module, UseLayer, invoke, serviceKey } from "@effex/core";
+      `import { Module, UseLayer, invoke, serviceKey } from "@efkit/core";
 
-      import { Application, applicationLayer } from "@effex/app";
+      import { Application, applicationLayer } from "@efkit/app";
       import { Effect } from "effect";
       import { Repository } from "./tokens.js";
       class Store extends Repository {
@@ -1010,13 +1010,13 @@ class Root {
 
   it("builds and executes module DI, event handlers and middleware without reflection", async () => {
     await build(
-      `import { Middleware } from "@effex/events";
+      `import { Middleware } from "@efkit/events";
 
-      import { Module, UseModule as Use, ProviderModule, serviceKey } from "@effex/core";
-      import { bootstrap } from "@effex/app/host";
-      import { EventModule, EventBus, On, OnStage, UseMiddleware } from "@effex/events";
+      import { Module, UseModule as Use, ProviderModule, serviceKey } from "@efkit/core";
+      import { bootstrap } from "@efkit/app/host";
+      import { EventModule, EventBus, On, OnStage, UseMiddleware } from "@efkit/events";
       import { Repository as Store } from "./tokens.js";
-      import type { EventContext, EventLifecycle } from "@effex/events";
+      import type { EventContext, EventLifecycle } from "@efkit/events";
 
       const Lifecycle = { before: ["request"], after: [] } as const satisfies EventLifecycle;
       class SqlRepository {
@@ -1069,9 +1069,9 @@ class Root {}
     async (kind) => {
       await build(
         `
-      import { Module, UseModule, ProviderModule } from "@effex/core";
-      import { bootstrap } from "@effex/app/host";
-      import { EventModule, EventBus, On } from "@effex/events";
+      import { Module, UseModule, ProviderModule } from "@efkit/core";
+      import { bootstrap } from "@efkit/app/host";
+      import { EventModule, EventBus, On } from "@efkit/events";
       import { Effect } from "effect";
       interface Config { value: string }
       class Query {}
@@ -1105,9 +1105,9 @@ class Root {}
 
 describe("class service access", () => {
   const paymentChain = `
-      import { Module, UseLayer, UseModule, serviceKey } from "@effex/core";
-      import { bootstrap } from "@effex/app/host";
-      import { EventModule, EventBus, On } from "@effex/events";
+      import { Module, UseLayer, UseModule, serviceKey } from "@efkit/core";
+      import { bootstrap } from "@efkit/app/host";
+      import { EventModule, EventBus, On } from "@efkit/events";
 
       class GatewayService {
         send(id: string) { return \`sent \${id}\`; }
@@ -1250,9 +1250,9 @@ describe("class service access", () => {
     async (_name, extra, imports, message) => {
       await build(
         `
-        import { Module, UseLayer, UseModule, serviceKey } from "@effex/core";
-        import { bootstrap } from "@effex/app/host";
-        import { EventModule, On } from "@effex/events";
+        import { Module, UseLayer, UseModule, serviceKey } from "@efkit/core";
+        import { bootstrap } from "@efkit/app/host";
+        import { EventModule, On } from "@efkit/events";
         const calls: string[] = [];
         class GatewayService { send(id: string) { return id; } }
         class PaymentService {
@@ -1301,8 +1301,8 @@ describe("class service access", () => {
   it("binds an aliased import, an inherited method, a decorated method and an Effect.gen callback", async () => {
     await build(
       `
-      import { invoke, Module, UseLayer, serviceKey as resolve } from "@effex/core";
-      import { bootstrap } from "@effex/app/host";
+      import { invoke, Module, UseLayer, serviceKey as resolve } from "@efkit/core";
+      import { bootstrap } from "@efkit/app/host";
       import { Effect } from "effect";
       class Counter { value = 7; }
       const seen: string[] = [];
@@ -1372,9 +1372,9 @@ describe("class service access", () => {
   it("fails planning with the deferred diagnostic for a method-local class token", async () => {
     await build(
       `
-      import { Module, UseModule, serviceKey } from "@effex/core";
-      import { bootstrap } from "@effex/app/host";
-      import { EventModule, On } from "@effex/events";
+      import { Module, UseModule, serviceKey } from "@efkit/core";
+      import { bootstrap } from "@efkit/app/host";
+      import { EventModule, On } from "@efkit/events";
       @On("order.place")
       class Broken {
         *handle() {
@@ -1403,8 +1403,8 @@ describe("class service access", () => {
   it("serves the example greeting handler compiled with serviceKey", async () => {
     await build(
       `
-      import { Module, UseModule } from "@effex/core";
-      import { createApplication } from "@effex/app";
+      import { Module, UseModule } from "@efkit/core";
+      import { createApplication } from "@efkit/app";
       import { Deferred, Effect, Exit, References } from "effect";
       import { HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
       import * as NetAddress from "effect/net/NetAddress";
@@ -1474,8 +1474,8 @@ describe("class service access", () => {
       let transformed = "";
       await build(
         `
-        import { invoke, Module, UseLayer, serviceKey } from "@effex/core";
-        import { bootstrap } from "@effex/app/host";
+        import { invoke, Module, UseLayer, serviceKey } from "@efkit/core";
+        import { bootstrap } from "@efkit/app/host";
         import { Effect } from "effect";
         class Counter { value = 7; }
         class Reader {
@@ -1505,16 +1505,16 @@ describe("class service access", () => {
             throw new Error("Missing compiled entry");
           }
           expect(await exports.run()).toEqual([true, true, 7]);
-          expect(transformed).toContain('globalThis.Symbol.for("effex:service-dependencies")');
-          expect(transformed).not.toContain("effex:constructor");
+          expect(transformed).toContain('globalThis.Symbol.for("efkit:service-dependencies")');
+          expect(transformed).not.toContain("efkit:constructor");
           expect(transformed).not.toMatch(/construct:\s*\([^)]*\)\s*=>\s*new\s+/);
           // The arrow reads `this`; the nested generator and the `Effect.gen` callback read the hoist.
           expect(transformed.match(/serviceKey\(Counter, this\)/g)).toHaveLength(1);
-          expect(transformed.match(/serviceKey\(Counter, __effexReceiver\)/g)).toHaveLength(2);
-          expect(transformed).toContain("const __effexReceiver = this;");
+          expect(transformed.match(/serviceKey\(Counter, __efkitReceiver\)/g)).toHaveLength(2);
+          expect(transformed).toContain("const __efkitReceiver = this;");
           expect(transformed.match(/^import .* from "[^"]+";$/gm) ?? []).toEqual([
-            'import { invoke, Module, UseLayer, serviceKey } from "@effex/core";',
-            'import { bootstrap } from "@effex/app/host";',
+            'import { invoke, Module, UseLayer, serviceKey } from "@efkit/core";',
+            'import { bootstrap } from "@efkit/app/host";',
             'import { Effect } from "effect";',
           ]);
         },
@@ -1530,10 +1530,10 @@ describe("class service access", () => {
 
 describe("task handlers compiled with serviceKey", () => {
   const taskSource = `
-      import { createToken, Module, UseLayer, UseModule, serviceKey } from "@effex/core";
-      import { bootstrap } from "@effex/app/host";
-      import { Payload } from "@effex/schema/tasks";
-      import { inProcessTasks, OnTask, UseTasks } from "@effex/tasks";
+      import { createToken, Module, UseLayer, UseModule, serviceKey } from "@efkit/core";
+      import { bootstrap } from "@efkit/app/host";
+      import { Payload } from "@efkit/schema/tasks";
+      import { inProcessTasks, OnTask, UseTasks } from "@efkit/tasks";
       import { Schema } from "effect";
 
       const Order = Schema.Struct({ orderId: Schema.Number });

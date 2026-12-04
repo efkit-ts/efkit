@@ -1,13 +1,13 @@
-# @effex/cache
+# @efkit/cache
 
 Named cache-aside policies for Promise and Effect methods. The original method
 loads a value on a miss; the adapter stores encoded data through Effect's
 unstable `PersistedCache` and `Persistence` APIs.
 
 ```ts
-import { Cacheable, memory, UseCache, type CachePolicy } from "@effex/cache";
-import { createToken, Module, UseLayer } from "@effex/core";
-import { methodDependency } from "@effex/core/extension";
+import { Cacheable, memory, UseCache, type CachePolicy } from "@efkit/cache";
+import { createToken, Module, UseLayer } from "@efkit/core";
+import { methodDependency } from "@efkit/core/extension";
 import { Schema } from "effect";
 
 const UserSchema = Schema.Struct({ id: Schema.String, name: Schema.String });
@@ -58,7 +58,7 @@ planning. Top-level defaults and individual policy settings can use
 `{ inject, useFactory }`; factories may return a Promise. Policies are ordinary
 providers and obey module visibility, duplicate-token and cycle checks.
 Duplicate namespaces in one application fail bootstrap. `memory({ capacity })`
-creates a bounded backing store; `@effex/cache-redis` provides `redis`.
+creates a bounded backing store; `@efkit/cache-redis` provides `redis`.
 
 Each policy factory supplies a positive TTL in milliseconds, a synchronous
 `key(...args)` returning a nonempty string tuple, and an Effect success schema
@@ -69,7 +69,7 @@ logical query and can be shared only when arguments, result schema,
 authorization boundaries and loader semantics match. Keep namespaces stable
 across processes and bump them for incompatible schema or key changes.
 
-`@Cacheable` supports public instance methods of Effex class providers, after
+`@Cacheable` supports public instance methods of Efkit class providers, after
 construction. Factory-created and manually constructed instances are not bound.
 The token's `"promise"` or `"effect"` kind must match the method. An Effect
 method's declared error channel must include `CacheError`; its domain errors
@@ -77,8 +77,8 @@ and service requirements are retained. For example:
 
 ```ts
 import type { Effect } from "effect";
-import { Cacheable, type CacheError, type CachePolicy } from "@effex/cache";
-import { createToken } from "@effex/core";
+import { Cacheable, type CacheError, type CachePolicy } from "@efkit/cache";
+import { createToken } from "@efkit/core";
 
 const ById = createToken<CachePolicy<[string], User, "effect", DomainError, Repository>>("by-id");
 
@@ -110,7 +110,7 @@ reusable handle in the caller's `Scope`; use its Effect-returning `get` and
 `invalidate` methods:
 
 ```ts
-import { cache, type CacheAdapter } from "@effex/cache";
+import { cache, type CacheAdapter } from "@efkit/cache";
 import { Effect, Schema } from "effect";
 
 declare const adapter: CacheAdapter;

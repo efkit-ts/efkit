@@ -1,4 +1,4 @@
-import type { RpcAdapter, RpcServeContext } from "@effex/rpc";
+import type { RpcAdapter, RpcServeContext } from "@efkit/rpc";
 import type { Server, ServerCredentials } from "@grpc/grpc-js";
 import { Effect } from "effect";
 import { compilePlan } from "../protobuf/compile-plan.js";

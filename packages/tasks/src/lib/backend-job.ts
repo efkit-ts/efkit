@@ -33,13 +33,13 @@ function scheduledJob(id: string, data: unknown): TaskJob {
  * beside it. A name this adapter never wrote is an error: the job fails instead of reaching a handler.
  */
 export function backendJob(namespace: string, name: string, data: unknown): TaskJob {
-  const manual = name.startsWith("effex-task-") ? sizedPart(name.slice(11)) : undefined;
+  const manual = name.startsWith("efkit-task-") ? sizedPart(name.slice(11)) : undefined;
   if (manual?.rest === "") {
     return { kind: "task", name: manual.value, input: data };
   }
   for (const [prefix, kind] of [
-    ["effex-schedule-", "schedule"],
-    ["effex-scheduled-", "scheduled"],
+    ["efkit-schedule-", "schedule"],
+    ["efkit-scheduled-", "scheduled"],
   ] as const) {
     if (!name.startsWith(prefix)) {
       continue;

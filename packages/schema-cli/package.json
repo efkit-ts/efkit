@@ -1,5 +1,5 @@
 {
-  "name": "@effex/schema-cli",
+  "name": "@efkit/schema-cli",
   "version": "0.0.0",
   "files": [
     "dist"
@@ -19,20 +19,20 @@
   },
   "devDependencies": {
     "@effect/platform-node": "4.2.0",
-    "@effex/app": "workspace:*",
-    "@effex/cli": "workspace:*",
-    "@effex/client": "workspace:*",
-    "@effex/client-fetch": "workspace:*",
-    "@effex/core": "workspace:*",
-    "@effex/events": "workspace:*",
-    "@effex/graphql": "workspace:*",
-    "@effex/graphql-yoga": "workspace:*",
-    "@effex/http": "workspace:*",
-    "@effex/messaging": "workspace:*",
-    "@effex/rpc": "workspace:*",
-    "@effex/rpc-grpc": "workspace:*",
-    "@effex/rpc-trpc": "workspace:*",
-    "@effex/schema": "workspace:*",
+    "@efkit/app": "workspace:*",
+    "@efkit/cli": "workspace:*",
+    "@efkit/client": "workspace:*",
+    "@efkit/client-fetch": "workspace:*",
+    "@efkit/core": "workspace:*",
+    "@efkit/events": "workspace:*",
+    "@efkit/graphql": "workspace:*",
+    "@efkit/graphql-yoga": "workspace:*",
+    "@efkit/http": "workspace:*",
+    "@efkit/messaging": "workspace:*",
+    "@efkit/rpc": "workspace:*",
+    "@efkit/rpc-grpc": "workspace:*",
+    "@efkit/rpc-trpc": "workspace:*",
+    "@efkit/schema": "workspace:*",
     "@grpc/grpc-js": "1.14.7",
     "@grpc/proto-loader": "0.8.1",
     "@redocly/openapi-core": "2.86.0",
@@ -43,39 +43,39 @@
     "yaml": "2.9.1"
   },
   "peerDependencies": {
-    "@effex/cli": "workspace:^",
-    "@effex/core": "workspace:^",
-    "@effex/events": "workspace:^",
-    "@effex/graphql": "workspace:^",
-    "@effex/http": "workspace:^",
-    "@effex/messaging": "workspace:^",
-    "@effex/rpc": "workspace:^",
-    "@effex/rpc-grpc": "workspace:^",
-    "@effex/rpc-trpc": "workspace:^",
-    "@effex/schema": "workspace:^",
+    "@efkit/cli": "workspace:^",
+    "@efkit/core": "workspace:^",
+    "@efkit/events": "workspace:^",
+    "@efkit/graphql": "workspace:^",
+    "@efkit/http": "workspace:^",
+    "@efkit/messaging": "workspace:^",
+    "@efkit/rpc": "workspace:^",
+    "@efkit/rpc-grpc": "workspace:^",
+    "@efkit/rpc-trpc": "workspace:^",
+    "@efkit/schema": "workspace:^",
     "effect": "^4.2.0",
     "graphql": "^16.15.0"
   },
   "peerDependenciesMeta": {
-    "@effex/events": {
+    "@efkit/events": {
       "optional": true
     },
-    "@effex/graphql": {
+    "@efkit/graphql": {
       "optional": true
     },
-    "@effex/http": {
+    "@efkit/http": {
       "optional": true
     },
-    "@effex/messaging": {
+    "@efkit/messaging": {
       "optional": true
     },
-    "@effex/rpc": {
+    "@efkit/rpc": {
       "optional": true
     },
-    "@effex/rpc-grpc": {
+    "@efkit/rpc-grpc": {
       "optional": true
     },
-    "@effex/rpc-trpc": {
+    "@efkit/rpc-trpc": {
       "optional": true
     },
     "graphql": {

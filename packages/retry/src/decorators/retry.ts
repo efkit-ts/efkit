@@ -1,5 +1,5 @@
 import type { Effect } from "effect";
-import { methodDependency } from "@effex/core/extension";
+import { methodDependency } from "@efkit/core/extension";
 import type { RetryOptions } from "../types/retry.js";
 import { policyToken } from "../policies/token.js";
 import { retry } from "../runtime/retry.js";

@@ -12,7 +12,7 @@ import { API, SymbolFlags } from "tsrs/sync";
 import type { ServiceEntry } from "../types/compiler.js";
 import { serviceAccess } from "./service-access.js";
 
-/** The canonical `serviceKey` function of `@effex/core` as `source` resolves the package. */
+/** The canonical `serviceKey` function of `@efkit/core` as `source` resolves the package. */
 function serviceKeyExport(
   program: Program,
   checker: Checker,
@@ -24,7 +24,7 @@ function serviceKeyExport(
     return undefined;
   }
   const mode = program.getModeForUsageLocation(source.fileName, specifier);
-  const resolved = program.getResolvedModule(source.fileName, "@effex/core", mode);
+  const resolved = program.getResolvedModule(source.fileName, "@efkit/core", mode);
   const module = resolved && program.getSourceFile(resolved.resolvedFileName);
   const owner = module && checker.getSymbolOfSourceFile(module.fileName);
   const member = owner && checker.getMemberInModuleExports(owner, "serviceKey");

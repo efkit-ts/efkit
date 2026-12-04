@@ -1,5 +1,5 @@
 {
-  "name": "@effex/cache",
+  "name": "@efkit/cache",
   "version": "0.0.0",
   "files": [
     "dist"
@@ -16,13 +16,13 @@
   },
   "devDependencies": {
     "@effect/vitest": "4.2.0",
-    "@effex/app": "workspace:*",
-    "@effex/core": "workspace:*",
-    "@effex/retry": "workspace:*",
+    "@efkit/app": "workspace:*",
+    "@efkit/core": "workspace:*",
+    "@efkit/retry": "workspace:*",
     "effect": "4.2.0"
   },
   "peerDependencies": {
-    "@effex/core": "workspace:^",
+    "@efkit/core": "workspace:^",
     "effect": "^4.2.0"
   }
 }

@@ -1,5 +1,5 @@
-import type { EventLifecycle } from "@effex/events";
-import { createToken, methodDependency } from "@effex/core/extension";
+import type { EventLifecycle } from "@efkit/events";
+import { createToken, methodDependency } from "@efkit/core/extension";
 import type { RateLimitPolicy, RateLimitQuota } from "../types/rate-limit.js";
 import { resolveStage } from "../lib/resolve-stage.js";
 import { limitMiddleware } from "../middleware/limit-middleware.js";

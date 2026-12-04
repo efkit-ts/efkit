@@ -1,4 +1,4 @@
-import type { LifecycleRunner, ModuleClass, ServiceClass } from "@effex/core/contracts";
+import type { LifecycleRunner, ModuleClass, ServiceClass } from "@efkit/core/contracts";
 import type { EventBus } from "../services/event-bus.js";
 import type { EventContext, EventHandler, HandlerClass, RouteDefinition } from "../types/events.js";
 import type { errorRoutes } from "./error-routes-plan.js";

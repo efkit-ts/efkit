@@ -1,4 +1,4 @@
-import { SetMetadata } from "@effex/core/extension";
+import { SetMetadata } from "@efkit/core/extension";
 import type { HandlerClass } from "../types/events.js";
 import { eventMetadata } from "../metadata/metadata-keys.js";
 

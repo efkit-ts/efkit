@@ -1,4 +1,4 @@
-import { compileGraphqlSchema, graphqlFields, validateGraphqlSchema } from "@effex/graphql";
+import { compileGraphqlSchema, graphqlFields, validateGraphqlSchema } from "@efkit/graphql";
 import { MapperKind, mapSchema, pruneSchema } from "@graphql-tools/utils";
 import { isSchema, print, printSchema, validateSchema } from "graphql";
 import type { SchemaGenerator } from "../types/generator.js";

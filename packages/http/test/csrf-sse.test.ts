@@ -1,8 +1,8 @@
-import type { ModuleClass } from "@effex/core/contracts";
+import type { ModuleClass } from "@efkit/core/contracts";
 import { it as effectTest } from "@effect/vitest";
-import { createApplication } from "@effex/app";
-import { Module, UseModule } from "@effex/core";
-import { EventModule, Middleware, OnStage, UseMiddleware } from "@effex/events";
+import { createApplication } from "@efkit/app";
+import { Module, UseModule } from "@efkit/core";
+import { EventModule, Middleware, OnStage, UseMiddleware } from "@efkit/events";
 import { Cause, Deferred, Effect, Exit, Fiber, Scope, Stream } from "effect";
 import {
   HttpServer,

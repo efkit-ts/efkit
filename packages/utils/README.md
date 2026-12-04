@@ -1,11 +1,11 @@
-# @effex/utils
+# @efkit/utils
 
 Portable typed token and decorator utilities.
 
 Dependency restrictions and maintenance rules are in [AGENTS.md](./AGENTS.md).
 
 ```ts
-import { createToken, applyDecorators } from "@effex/utils";
+import { createToken, applyDecorators } from "@efkit/utils";
 
 const Name = createToken<string>("Name");
 ```

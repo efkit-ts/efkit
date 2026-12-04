@@ -1,14 +1,14 @@
 import { NodeRedis } from "@effect/platform-node";
-import { createModuleApplication } from "@effex/app";
-import { bootstrap } from "@effex/app/host";
-import { createToken, Module, UseLayer } from "@effex/core";
+import { createModuleApplication } from "@efkit/app";
+import { bootstrap } from "@efkit/app/host";
+import { createToken, Module, UseLayer } from "@efkit/core";
 import { Context, Duration, Effect, Exit, Layer, Schema } from "effect";
 import { Persistable, Persistence, Redis } from "effect/persistence";
 import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
 import { redis } from "../src/index.js";
 
-const socket = process.env.EFFEX_CACHE_REDIS_SOCKET;
+const socket = process.env.EFKIT_CACHE_REDIS_SOCKET;
 
 it("rejects malformed Redis services", () => {
   expect(() => redis(null as never)).toThrow(
@@ -65,7 +65,7 @@ it.skipIf(!socket)(
   "shares Redis entries across adapters without closing the host service",
   async () => {
     let client: NodeRedis.NodeRedis["Service"]["client"] | undefined;
-    const namespace = `effex-test-${randomUUID()}`;
+    const namespace = `efkit-test-${randomUUID()}`;
     await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {

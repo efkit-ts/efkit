@@ -1,7 +1,7 @@
-import type { TaskContext } from "@effex/tasks";
-import { metadata } from "@effex/core/extension";
-import { eventMetadata } from "@effex/events";
-import { TaskPayloadMiddleware, taskMetadata } from "@effex/tasks";
+import type { TaskContext } from "@efkit/tasks";
+import { metadata } from "@efkit/core/extension";
+import { eventMetadata } from "@efkit/events";
+import { TaskPayloadMiddleware, taskMetadata } from "@efkit/tasks";
 import { Effect, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import { Payload } from "../src/events/tasks/index.js";
@@ -16,7 +16,7 @@ class SendNotification {
   }
 }
 
-describe("@effex/schema/tasks @Payload", () => {
+describe("@efkit/schema/tasks @Payload", () => {
   it("records the model for both schema and tasks, and attaches the task payload middleware", () => {
     const attached = metadata.get(eventMetadata.attached, SendNotification);
     expect(attached).toHaveLength(1);

@@ -1,4 +1,4 @@
-import plugin, { defineArchitecture } from "@effex/oxlint-plugin";
+import plugin, { defineArchitecture } from "@efkit/oxlint-plugin";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,7 +16,7 @@ import {
 RuleTester.describe = describe;
 RuleTester.it = it;
 const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } });
-const root = mkdtempSync(join(tmpdir(), "effex-policy-"));
+const root = mkdtempSync(join(tmpdir(), "efkit-policy-"));
 for (const path of [
   "code/domain",
   "code/adapters",
@@ -47,7 +47,7 @@ writeFileSync(
   join(root, "package.json"),
   JSON.stringify({
     name: "consumer",
-    dependencies: { effect: "*", "@effex/core": "*", provider: "*" },
+    dependencies: { effect: "*", "@efkit/core": "*", provider: "*" },
     devDependencies: { vitest: "*" },
   }),
 );
@@ -307,7 +307,7 @@ tester.run("architecture", architecture, {
     },
     {
       filename: file("src/lib/adapter.lib.ts"),
-      code: 'type Module = import("@effex/core").ModuleClass;',
+      code: 'type Module = import("@efkit/core").ModuleClass;',
       options: [packageArchitecture()],
       errors: [{ messageId: "import" }],
     },
@@ -331,7 +331,7 @@ tester.run("architecture", architecture, {
     },
     {
       filename: file("src/services/check.service.ts"),
-      code: 'export { Module } from "@effex/core/src/module";',
+      code: 'export { Module } from "@efkit/core/src/module";',
       options: [packageArchitecture()],
       errors: [{ messageId: "import" }],
     },
@@ -438,11 +438,11 @@ describe("declarative configuration", () => {
       JSON.stringify({
         jsPlugins: [
           {
-            name: "effex",
-            specifier: fileURLToPath(import.meta.resolve("@effex/oxlint-plugin")),
+            name: "efkit",
+            specifier: fileURLToPath(import.meta.resolve("@efkit/oxlint-plugin")),
           },
         ],
-        rules: { "effex/architecture": ["error", custom] },
+        rules: { "efkit/architecture": ["error", custom] },
       }),
     );
     const lint = () =>

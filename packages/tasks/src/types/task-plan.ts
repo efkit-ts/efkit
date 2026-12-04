@@ -1,5 +1,5 @@
-import type { ModuleClass } from "@effex/core/contracts";
-import type { HandlerClass } from "@effex/events";
+import type { ModuleClass } from "@efkit/core/contracts";
+import type { HandlerClass } from "@efkit/events";
 import type { Schema } from "effect";
 import type { Cron } from "effect/Cron";
 

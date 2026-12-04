@@ -1,4 +1,4 @@
-# @effex/rpc
+# @efkit/rpc
 
 `UseRpc({ adapter, handlers, middleware?, errorHandlers? })` serves handlers
 over a protocol, the way `UseMessaging` consumes a transport. The protocol is an `RpcAdapter`: an
@@ -13,9 +13,9 @@ class GreeterModule {}
 
 `adapter` is a token the module provides, or the definition a protocol returns, whose provider
 `UseRpc` registers on the module. The protocols are
-[`@effex/rpc-grpc`](../rpc-grpc/README.md) (`grpcServer`),
-[`@effex/rpc-trpc`](../rpc-trpc/README.md) (`trpcServer`), and the
-[`@effex/graphql`](../graphql/README.md) Yoga and Apollo adapters. The gRPC and tRPC packages have shorthands that take the
+[`@efkit/rpc-grpc`](../rpc-grpc/README.md) (`grpcServer`),
+[`@efkit/rpc-trpc`](../rpc-trpc/README.md) (`trpcServer`), and the
+[`@efkit/graphql`](../graphql/README.md) Yoga and Apollo adapters. The gRPC and tRPC packages have shorthands that take the
 server options and the handlers together: `UseGrpc`, `UseTrpc`.
 
 `RpcLifecycle` is fixed: `guard → validate → handle → result`. Hook its stages with middleware,
@@ -29,7 +29,7 @@ capabilities. Each handler must be a registered handler of the module that lists
 adapter on one listener, and each handler keeps its owner. Provide the adapter in a module they all
 import (`UseRpc({ adapter: definition, handlers: [] })` does that), then select `definition.token`.
 
-[`@effex/schema-cli`](../schema-cli/README.md) generates gRPC proto and tRPC
+[`@efkit/schema-cli`](../schema-cli/README.md) generates gRPC proto and tRPC
 OpenAPI documents from declarations without starting a listener or mounting a UI.
 
 ## Writing an adapter
@@ -43,7 +43,7 @@ class MyAdapter implements RpcAdapter {
 }
 ```
 
-`@effex/rpc` also exports what the schema-based protocols share: `schemaCall` (decode with an
+`@efkit/rpc` also exports what the schema-based protocols share: `schemaCall` (decode with an
 Effect schema, dispatch, encode, report failures to the owner) and `HostCalls` (run host callbacks
 outside the lifecycle fiber and abort them on close). Return an `RpcAdapterDefinition` (`{ token, provider, protocol }`) from a
 factory, like `grpcServer`.

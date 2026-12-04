@@ -1,4 +1,4 @@
-import type { MessagingCodec } from "@effex/client";
+import type { MessagingCodec } from "@efkit/client";
 import type { ProducerConfig } from "kafkajs";
 
 export interface KafkaClientAdapterOptions {

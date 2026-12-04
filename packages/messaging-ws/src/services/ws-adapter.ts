@@ -1,4 +1,4 @@
-import type { MessagingAdapter, MessagingConsumeContext } from "@effex/messaging";
+import type { MessagingAdapter, MessagingConsumeContext } from "@efkit/messaging";
 import type { Schema } from "effect";
 import { Effect, Layer } from "effect";
 import * as SocketServer from "effect/socket/SocketServer";

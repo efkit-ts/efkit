@@ -1,8 +1,8 @@
-import type { EventErrorContext } from "@effex/events";
-import { createModuleApplication } from "@effex/app";
-import { JsonMessageCodec } from "@effex/client";
-import { Module, UseModule, createToken } from "@effex/core";
-import { CurrentLifecycleContext } from "@effex/core/runtime";
+import type { EventErrorContext } from "@efkit/events";
+import { createModuleApplication } from "@efkit/app";
+import { JsonMessageCodec } from "@efkit/client";
+import { Module, UseModule, createToken } from "@efkit/core";
+import { CurrentLifecycleContext } from "@efkit/core/runtime";
 import {
   EventBus,
   EventModule,
@@ -11,7 +11,7 @@ import {
   On,
   OnStage,
   UseMiddleware,
-} from "@effex/events";
+} from "@efkit/events";
 import { Effect, Exit } from "effect";
 import { expect, it, vi } from "vitest";
 import type { MessagingEventContext } from "../src/index.js";

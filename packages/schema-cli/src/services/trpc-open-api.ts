@@ -1,5 +1,5 @@
-import { trpcMethods } from "@effex/rpc-trpc";
-import { toJsonSchemas } from "@effex/schema";
+import { trpcMethods } from "@efkit/rpc-trpc";
+import { toJsonSchemas } from "@efkit/schema";
 import { JsonSchema } from "effect";
 
 export function trpcOpenApi(methods: ReturnType<typeof trpcMethods>, basePath = "/") {

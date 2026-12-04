@@ -1,4 +1,4 @@
-import { UseLayer } from "@effex/core";
+import { UseLayer } from "@efkit/core";
 import { Layer } from "effect";
 import { RateLimiter } from "effect/persistence";
 

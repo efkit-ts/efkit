@@ -1,6 +1,6 @@
 # Framework dispatch benchmark
 
-Compare Effex/uWebSockets.js, NestJS/Fastify and NestJS/Express on HTTP,
+Compare Efkit/uWebSockets.js, NestJS/Fastify and NestJS/Express on HTTP,
 WebSocket, unary gRPC and inbound messages from an in-memory adapter.
 
 From the workspace root:
@@ -13,7 +13,7 @@ pnpm benchmark
 
 The verification command exercises all 36 cells without taking timings. The full
 run takes a few minutes and writes [REPORT.md](./REPORT.md) only after all cells
-pass. Both commands build the workspace packages so the Effex cases use current
+pass. Both commands build the workspace packages so the Efkit cases use current
 code. Run timings on an otherwise idle machine.
 
 Measurement history lives in [REPORT.md](./REPORT.md): the uWS routing
@@ -26,12 +26,12 @@ Fixtures register actual framework endpoints, not local functions pretending to
 be handlers. [workload.ts](./suite/workload.ts) defines the common payload, hook
 and DI workload. The audit fails on missing or out-of-order hooks, unequal
 input, incorrect token identities, or unexpected replies. Timed runs still check
-the replies. Nest tests use real guards, pipes and result interceptors. Effex
+the replies. Nest tests use real guards, pipes and result interceptors. Efkit
 uses route/gRPC/message lifecycle stages with corresponding hooks.
 
 ## Feature parity
 
-| Behavior                                                   | Effex                                                                                                         | NestJS with Fastify or Express                                                                                                                   |
+| Behavior                                                   | Efkit                                                                                                         | NestJS with Fastify or Express                                                                                                                   |
 | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Generated ID, timestamp, isolated store and resource scope | Native lifecycle context and Effect scope                                                                     | `nestjs-cls` `ClsModule` plus a per-operation disposable stack                                                                                   |
 | Application scopes                                         | One for HTTP and unary gRPC; one flat operation per WS frame / messaging record (no enclosing delivery scope) | One HTTP CLS scope (closed by the handler interceptor) or one unary gRPC interceptor scope; nested transport and handler scopes for WS/messaging |

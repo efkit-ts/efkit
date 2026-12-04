@@ -1,4 +1,4 @@
-import type { LifecycleRunner } from "@effex/core/contracts";
+import type { LifecycleRunner } from "@efkit/core/contracts";
 import { EventBus } from "../services/event-bus.js";
 
 /** The bus constructor's own parameter types — one source of truth, no copies. */

@@ -3,7 +3,7 @@
 Inherit [package guidelines](../AGENTS.md) and
 [repository guidelines](../../AGENTS.md).
 
-- Keep utilities framework-free: no Effex, Effect or Node runtime dependencies.
+- Keep utilities framework-free: no Efkit, Effect or Node runtime dependencies.
 - Provide reusable typed tokens, decorator composition/target resolution and
   shared types, not DI, metadata storage or lifecycle implementations.
 - Preserve typed symbol identity and inference for injection, metadata and stores.

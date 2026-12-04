@@ -3,7 +3,7 @@ export { UseMessaging } from "./decorators/use-messaging.js";
 export { OnMessage } from "./decorators/on-message.js";
 export { prepareMessageRouting } from "./events/prepare-message-routing.js";
 export { MessagingMiddlewareId } from "./middleware/ids.js";
-export { On } from "@effex/events";
+export { On } from "@efkit/events";
 export type {
   MessagingAdapterDefinition,
   UseMessagingOptions,

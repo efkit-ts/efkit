@@ -1,7 +1,7 @@
-import type { MessagingCodec } from "@effex/client";
-import type { MessagingAdapter, MessagingRecord } from "@effex/messaging";
+import type { MessagingCodec } from "@efkit/client";
+import type { MessagingAdapter, MessagingRecord } from "@efkit/messaging";
 import type { Server, Socket } from "socket.io";
-import { JsonMessageCodec } from "@effex/client";
+import { JsonMessageCodec } from "@efkit/client";
 import { Deferred, Effect, Exit } from "effect";
 import type { SocketIoOptions } from "./socketio.js";
 

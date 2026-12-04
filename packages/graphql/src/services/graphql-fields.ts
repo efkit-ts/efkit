@@ -1,7 +1,7 @@
-import type { MetadataReader, ModuleClass } from "@effex/core/contracts";
-import type { EventKey, HandlerClass } from "@effex/events";
-import type { RpcRegistration } from "@effex/rpc";
-import { EventModule } from "@effex/events";
+import type { MetadataReader, ModuleClass } from "@efkit/core/contracts";
+import type { EventKey, HandlerClass } from "@efkit/events";
+import type { RpcRegistration } from "@efkit/rpc";
+import { EventModule } from "@efkit/events";
 import type { GraphqlOperationKind } from "../types/graphql.js";
 import { graphqlDeclaration } from "../metadata/declarations.js";
 

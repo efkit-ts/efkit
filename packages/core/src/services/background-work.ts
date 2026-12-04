@@ -8,4 +8,4 @@ export class BackgroundWork extends Context.Service<
       acquire: Effect.Effect<Effect.Effect<void, E, R>, E, R | Scope.Scope>,
     ) => Effect.Effect<void, E, R>;
   }
->()("effex/BackgroundWork") {}
+>()("efkit/BackgroundWork") {}

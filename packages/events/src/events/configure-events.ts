@@ -1,6 +1,6 @@
-import type { MetadataReader, ModuleClass, Provider, ServiceClass } from "@effex/core/contracts";
-import { LifecycleRunner } from "@effex/core/contracts";
-import { isModule } from "@effex/core/extension";
+import type { MetadataReader, ModuleClass, Provider, ServiceClass } from "@efkit/core/contracts";
+import { LifecycleRunner } from "@efkit/core/contracts";
+import { isModule } from "@efkit/core/extension";
 import type { EventUse } from "../types/events.js";
 import { EventBus } from "../services/event-bus.js";
 import { buildEventBus } from "./build-event-bus.js";

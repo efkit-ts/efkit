@@ -50,7 +50,7 @@ function diagnostic(node: Node, message: string): string {
   return `${source.fileName}:${line}: ${message}`;
 }
 
-/** Only the canonical `@effex/core` export, found by symbol identity through any alias. */
+/** Only the canonical `@efkit/core` export, found by symbol identity through any alias. */
 function isServiceKey(
   call: CallExpression,
   checker: Checker,

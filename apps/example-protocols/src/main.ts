@@ -1,5 +1,5 @@
 import { NodeHttpServer, NodeRuntime } from "@effect/platform-node";
-import { createApplication } from "@effex/app";
+import { createApplication } from "@efkit/app";
 import { ConfigProvider, Effect } from "effect";
 import { createServer } from "node:http";
 import { createAppModule } from "./app.js";

@@ -1,14 +1,14 @@
-import type { MessagingClient } from "@effex/client";
-import type { EventErrorContext } from "@effex/events";
-import type { MessagingAdapter, MessagingEventContext } from "@effex/messaging";
+import type { MessagingClient } from "@efkit/client";
+import type { EventErrorContext } from "@efkit/events";
+import type { MessagingAdapter, MessagingEventContext } from "@efkit/messaging";
 import type { ConsumerRunConfig, EachMessageHandler, EachMessagePayload } from "kafkajs";
-import { createApplication, createModuleApplication } from "@effex/app";
-import { UseClient } from "@effex/client";
-import { Module, UseLayer, UseModule, createToken } from "@effex/core";
-import { LifecycleRunner } from "@effex/core/contracts";
-import { CurrentLifecycleContext } from "@effex/core/runtime";
-import { On } from "@effex/events";
-import { UseMessaging } from "@effex/messaging";
+import { createApplication, createModuleApplication } from "@efkit/app";
+import { UseClient } from "@efkit/client";
+import { Module, UseLayer, UseModule, createToken } from "@efkit/core";
+import { LifecycleRunner } from "@efkit/core/contracts";
+import { CurrentLifecycleContext } from "@efkit/core/runtime";
+import { On } from "@efkit/events";
+import { UseMessaging } from "@efkit/messaging";
 import { Cause, Deferred, Effect, Exit, Fiber } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

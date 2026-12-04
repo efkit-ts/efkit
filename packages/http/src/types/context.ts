@@ -1,4 +1,4 @@
-import type { EventContext } from "@effex/events";
+import type { EventContext } from "@efkit/events";
 import type { HttpServerRequest } from "effect/http";
 import type { HttpPayload, HttpPayloadOptions } from "./payload.js";
 

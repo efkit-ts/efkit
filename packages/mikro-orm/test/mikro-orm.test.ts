@@ -1,5 +1,5 @@
-import { bootstrap } from "@effex/app/host";
-import { createToken, invoke, Module, serviceKey, UseLayer } from "@effex/core";
+import { bootstrap } from "@efkit/app/host";
+import { createToken, invoke, Module, serviceKey, UseLayer } from "@efkit/core";
 import {
   EntityManager,
   EntityRepository,
@@ -53,7 +53,7 @@ class Users {
     });
   }
 }
-Object.defineProperty(Users, Symbol.for("effex:service-dependencies"), {
+Object.defineProperty(Users, Symbol.for("efkit:service-dependencies"), {
   value: Object.freeze({ dependencies: () => [MikroOrmDatabase, UserRepository, EntityManager] }),
 });
 

@@ -1,9 +1,9 @@
-import type { EventErrorContext, HandlerClass } from "@effex/events";
-import type { ScheduleContext, TaskContext, TaskService } from "@effex/tasks";
+import type { EventErrorContext, HandlerClass } from "@efkit/events";
+import type { ScheduleContext, TaskContext, TaskService } from "@efkit/tasks";
 import { describe, expect, it } from "@effect/vitest";
-import { createModuleApplication } from "@effex/app";
-import { createToken, Module, UseLayer } from "@effex/core";
-import { OnError } from "@effex/events";
+import { createModuleApplication } from "@efkit/app";
+import { createToken, Module, UseLayer } from "@efkit/core";
+import { OnError } from "@efkit/events";
 import {
   every,
   InvalidTaskSchedule,
@@ -14,7 +14,7 @@ import {
   TaskUnavailable,
   UnknownTaskSchedule,
   UseTasks,
-} from "@effex/tasks";
+} from "@efkit/tasks";
 import { Clock, Cause, Deferred, Duration, Effect } from "effect";
 import { Schema } from "effect";
 import { TestClock } from "effect/testing";

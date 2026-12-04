@@ -1,18 +1,18 @@
-# @effex/rpc-grpc
+# @efkit/rpc-grpc
 
 Code-first unary gRPC for Node.js, using the same event machinery as
-[`@effex/http`](../http/README.md). Each RPC uses one Effex lifecycle after
-`grpc-js` selects the method. Add `@effex/rpc-grpc` and `@grpc/grpc-js` to the
+[`@efkit/http`](../http/README.md). Each RPC uses one Efkit lifecycle after
+`grpc-js` selects the method. Add `@efkit/rpc-grpc` and `@grpc/grpc-js` to the
 application. Each served handler requires `@Unary`, `@Payload` and `@Response`.
 
 See the [runnable gRPC greeter](../../apps/example-grpc/README.md) for a complete
 server, `.proto` export, and a `grpcurl` call.
 
 ```ts
-import type { GrpcEventContext, GrpcEventHandler, GrpcMethod } from "@effex/rpc-grpc";
-import { Module } from "@effex/core";
-import { Unary, UseGrpc, defineMessage } from "@effex/rpc-grpc";
-import { Payload, Response } from "@effex/schema/grpc";
+import type { GrpcEventContext, GrpcEventHandler, GrpcMethod } from "@efkit/rpc-grpc";
+import { Module } from "@efkit/core";
+import { Unary, UseGrpc, defineMessage } from "@efkit/rpc-grpc";
+import { Payload, Response } from "@efkit/schema/grpc";
 import { ServerCredentials } from "@grpc/grpc-js";
 
 const SayHello = {
@@ -50,15 +50,15 @@ export class AppModule {}
 ```
 
 `UseGrpc` is the shorthand for `UseRpc({ adapter: grpcServer({ address, credentials }), handlers })`
-from `@effex/rpc`. `grpcServer(options, token?)` returns an adapter definition: a `GrpcAdapter`
+from `@efkit/rpc`. `grpcServer(options, token?)` returns an adapter definition: a `GrpcAdapter`
 provided under `token` (or a generated one). `UseRpc` registers the definition's provider on the declaring module.
 The adapter owns the listener, which opens when the application starts
 and closes with it (and is skipped with `createApplication(Root, { cli: true })`).
 `grpcServer` and `UseGrpc` also accept `{ inject, useFactory }` returning these options.
 `grpcServer({ connection })` can receive a native `grpc.Server` or a visible DI token for it.
-Supplying a server transfers its listener lifetime to the adapter; Effex shuts it down once,
+Supplying a server transfers its listener lifetime to the adapter; Efkit shuts it down once,
 including rollback. Do not also dispose it in a provider. A `grpc.Client` is a distinct outbound
-channel and is not accepted here (see [`@effex/client-grpc`](../client-grpc/README.md)).
+channel and is not accepted here (see [`@efkit/client-grpc`](../client-grpc/README.md)).
 
 **One listener, several modules.** Modules that select the same adapter token are served by one
 adapter on one listener, and each handler keeps its owner. Provide the adapter in a module they all
@@ -77,7 +77,7 @@ class Listener {}
 class Orders {}
 ```
 
-The lifecycle is `RpcLifecycle` from `@effex/rpc` and is not configurable. Hook its stages with
+The lifecycle is `RpcLifecycle` from `@efkit/rpc` and is not configurable. Hook its stages with
 middleware, as everywhere else: `UseGrpc({ ..., middleware: [Audit] })`, or the `EventModule`
 `middleware` option for a module or the whole app, with `@OnStage(RpcLifecycle, "guard")`.
 
@@ -88,9 +88,9 @@ TypeScript, so VS Code displays mismatches without generating client code.
 Incomplete declarations and duplicate RPC paths fail during module composition.
 
 `RpcLifecycle` runs `guard`, `validate`, the handler, then `result`.
-Effex decodes the wire request in `validate` with `ProtobufMessage.decode` and populates
+Efkit decodes the wire request in `validate` with `ProtobufMessage.decode` and populates
 `context.payload` with `{ metadata, data }`. `metadata` is gRPC call
-metadata, not a protobuf field or Effex's `context.metadata`. Handling may be
+metadata, not a protobuf field or Efkit's `context.metadata`. Handling may be
 synchronous, asynchronous, or Effect-based. See the [request lifecycle
 guide](../../docs/request-lifecycles.md) for middleware scoping.
 

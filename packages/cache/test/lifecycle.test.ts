@@ -1,6 +1,6 @@
-import type { AdapterDefinition } from "@effex/core/extension";
-import { bootstrap } from "@effex/app/host";
-import { createToken, Module, UseLayer } from "@effex/core";
+import type { AdapterDefinition } from "@efkit/core/extension";
+import { bootstrap } from "@efkit/app/host";
+import { createToken, Module, UseLayer } from "@efkit/core";
 import { Context, Effect, Layer, Schema } from "effect";
 import { Persistence } from "effect/persistence";
 import { expect, it } from "vitest";

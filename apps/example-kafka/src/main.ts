@@ -1,5 +1,5 @@
 import { NodeRuntime } from "@effect/platform-node";
-import { createApplication } from "@effex/app";
+import { createApplication } from "@efkit/app";
 import { ConfigProvider, Effect } from "effect";
 import { createAppModule } from "./app.js";
 import { kafka } from "./config/kafka.js";

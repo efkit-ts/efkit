@@ -1,6 +1,0 @@
-import type { ClientAdapter } from "@effex/client";
-import { NotImplemented } from "../../domain/errors/not-implemented.errors.js";
-
-export class Custom{{pascalCase name}}ClientAdapter implements ClientAdapter<{ execute(): never }> {
-  readonly client = { execute: (): never => { throw new NotImplemented(); } };
-}

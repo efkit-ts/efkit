@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, it } from "vitest";
 
-it("serves a plain Effect application without any Effex packages installed", async () => {
+it("serves a plain Effect application without any Efkit packages installed", async () => {
   const root = process.cwd();
   const directory = await mkdtemp(join(tmpdir(), "effect-uws-"));
   try {
@@ -67,14 +67,14 @@ await Effect.runPromise(Effect.scoped(Effect.gen(function* () {
       devDependencies?: Record<string, string>;
       peerDependencies?: Record<string, string>;
     };
-    expect(Object.keys(manifest.dependencies).filter((name) => name.startsWith("@effex/"))).toEqual(
+    expect(Object.keys(manifest.dependencies).filter((name) => name.startsWith("@efkit/"))).toEqual(
       [],
     );
     expect(
-      Object.keys(manifest.peerDependencies ?? {}).filter((name) => name.startsWith("@effex/")),
+      Object.keys(manifest.peerDependencies ?? {}).filter((name) => name.startsWith("@efkit/")),
     ).toEqual([]);
     expect(
-      Object.keys(manifest.devDependencies ?? {}).filter((name) => name.startsWith("@effex/")),
+      Object.keys(manifest.devDependencies ?? {}).filter((name) => name.startsWith("@efkit/")),
     ).toEqual([]);
   } finally {
     await rm(directory, { recursive: true, force: true });

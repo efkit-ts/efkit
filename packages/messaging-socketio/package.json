@@ -1,5 +1,5 @@
 {
-  "name": "@effex/messaging-socketio",
+  "name": "@efkit/messaging-socketio",
   "version": "0.0.0",
   "files": [
     "dist"
@@ -15,19 +15,19 @@
     "build:types": "tsrs -p tsconfig.build.json"
   },
   "devDependencies": {
-    "@effex/app": "workspace:*",
-    "@effex/client": "workspace:*",
-    "@effex/core": "workspace:*",
-    "@effex/messaging": "workspace:*",
+    "@efkit/app": "workspace:*",
+    "@efkit/client": "workspace:*",
+    "@efkit/core": "workspace:*",
+    "@efkit/messaging": "workspace:*",
     "@types/node": "24.10.1",
     "effect": "4.2.0",
     "socket.io": "4.8.1",
     "socket.io-client": "4.8.1"
   },
   "peerDependencies": {
-    "@effex/client": "workspace:^",
-    "@effex/core": "workspace:^",
-    "@effex/messaging": "workspace:^",
+    "@efkit/client": "workspace:^",
+    "@efkit/core": "workspace:^",
+    "@efkit/messaging": "workspace:^",
     "effect": "^4.2.0",
     "socket.io": "^4.8.1"
   }

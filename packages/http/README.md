@@ -1,6 +1,6 @@
-# @effex/http
+# @efkit/http
 
-Transport-independent HTTP routes backed by `@effex/events`. Requires Effect
+Transport-independent HTTP routes backed by `@efkit/events`. Requires Effect
 4.2.0. The host supplies Effect's `HttpServer`; this package neither selects a
 transport nor opens a listener by itself.
 
@@ -10,9 +10,9 @@ registered route and endpoint counts and whether manual routes, CORS, rate
 limiting and static files are enabled, without logging their configuration.
 
 ```ts
-import type { HttpEventContext, HttpEventHandler } from "@effex/http";
-import { Module, UseModule } from "@effex/core";
-import { Get, UseHttp } from "@effex/http";
+import type { HttpEventContext, HttpEventHandler } from "@efkit/http";
+import { Module, UseModule } from "@efkit/core";
+import { Get, UseHttp } from "@efkit/http";
 import { HttpServerResponse } from "effect/http";
 
 @Get("/user")
@@ -32,7 +32,7 @@ class AppModule {}
 ```
 
 Provide a concrete HTTP Layer at the entrypoint, for example
-`UwsHttpService.layer({ port: 3000 })` from `@effex/http-uws`. See the
+`UwsHttpService.layer({ port: 3000 })` from `@efkit/http-uws`. See the
 [runnable uWS example](../../apps/example-uws/README.md).
 
 `UseHttp` composes the existing module registrations and an internal, module-owned
@@ -43,9 +43,9 @@ the server options (`server`, `cors`, `static`, ...) are an object, or
 `UseHealthService` and `UseCli`. Route-only longhand registrations remain supported:
 
 ```ts
-import { UseModule } from "@effex/core";
-import { EventModule } from "@effex/events";
-import { HttpModule, HttpRequestLifecycle } from "@effex/http";
+import { UseModule } from "@efkit/core";
+import { EventModule } from "@efkit/events";
+import { HttpModule, HttpRequestLifecycle } from "@efkit/http";
 
 @UseModule(
   EventModule.configure(() => ({
@@ -95,8 +95,8 @@ only in stages present in each event.
 
 ## Routes and requests
 
-`@Get("/user/:id")` from `@effex/http` declares the `GET:/user/:id` event through
-`On` from `@effex/events`. Route decorators are `Get`, `Post`, `Put`, `Patch`, `Delete`,
+`@Get("/user/:id")` from `@efkit/http` declares the `GET:/user/:id` event through
+`On` from `@efkit/events`. Route decorators are `Get`, `Post`, `Put`, `Patch`, `Delete`,
 `Head`, `Options`, `Trace`, and `Query`, covering the pinned Effect HTTP method
 set. CONNECT is not supported.
 
@@ -133,7 +133,7 @@ owner module.
 
 ## Authentication and authorization
 
-Effex turns on no auth scheme by default. It gives each decision a stage, and the split keeps
+Efkit turns on no auth scheme by default. It gives each decision a stage, and the split keeps
 routes simple:
 
 | Question                             | Where                                                 | Stage     | On failure |
@@ -248,7 +248,7 @@ passwords should be checked against a salted hash, never a plain value. Basic an
 secret on every request, so serve them over HTTPS only. For a bearer JWT or an OpenID Connect
 access token, use `HttpJwtBearerMiddleware` below instead of verifying the token by hand.
 
-This is the server half. The calling half is `@effex/client-fetch`, whose auth middleware attach to
+This is the server half. The calling half is `@efkit/client-fetch`, whose auth middleware attach to
 the client lifecycle the same way (`@OnStage(ClientLifecycle, "auth")`): static bearer, basic,
 and API-key credentials, an OAuth 2 token endpoint, and OpenID Connect discovery. See its
 [README](../client-fetch/README.md).
@@ -260,10 +260,10 @@ routes without it are unchanged. It authenticates in that route's `guard` stage,
 credential must fail only on protected routes, and it runs before the body is decoded.
 
 ```ts
-import type { HttpJwtBearerOptions } from "@effex/http";
-import { createToken } from "@effex/core";
-import { UseMiddleware } from "@effex/events";
-import { Get, HttpJwtBearerMiddleware } from "@effex/http";
+import type { HttpJwtBearerOptions } from "@efkit/http";
+import { createToken } from "@efkit/core";
+import { UseMiddleware } from "@efkit/events";
+import { Get, HttpJwtBearerMiddleware } from "@efkit/http";
 
 const Principal = createToken<{ readonly sub: string }>("principal");
 
@@ -353,13 +353,13 @@ valid cookie without setting an expiry. Clearing the cookie or changing the
 signing key causes the next `GET` or `HEAD` to issue a new one. Issuance
 responses use `Cache-Control: no-store`.
 
-The cookie defaults to `effex_csrf` and the request header defaults to
+The cookie defaults to `efkit_csrf` and the request header defaults to
 `x-csrf-token`. Set `cookieName` or `headerName` to override them.
 With a `secret`, the cookie contains `token.signature`, where `signature` is
 an HMAC-SHA-256 of `token`. Send only the `token` portion in the request
 header. Without a secret the cookie contains only the token. This unsigned
 mode relies on the cookie's origin protections. Prefer a host-prefixed cookie
-name such as `__Host-effex_csrf` over HTTPS. The signature authenticates the
+name such as `__Host-efkit_csrf` over HTTPS. The signature authenticates the
 token but does not tie it to a login session.
 
 Other methods must send both values. The `guard` stage returns `403` before
@@ -453,8 +453,8 @@ transport and an in-memory limiter:
 
 ```ts
 import { NodeHttpPlatform, NodeRuntime, NodeServices } from "@effect/platform-node";
-import { createApplication } from "@effex/app";
-import * as UwsHttpService from "@effex/http-uws";
+import { createApplication } from "@efkit/app";
+import * as UwsHttpService from "@efkit/http-uws";
 import { Effect, Layer } from "effect";
 import { RateLimiter } from "effect/persistence";
 
@@ -495,7 +495,7 @@ The same context object reaches request middleware, the route handler and
 response middleware. Bodies remain lazy: use `context.request.json`,
 `text`, multipart or streams explicitly. A JSON or multipart content type alone
 does not trigger decoding. `@Payload({ query: Model })` decodes only the query
-and leaves the body unread. Effex does not copy matched path or query values into
+and leaves the body unread. Efkit does not copy matched path or query values into
 the event store. For raw route data in an Effect handler, `HttpRouter.params` and
 `HttpServerRequest.ParsedSearchParams` expose matched path and query parameters.
 
@@ -517,18 +517,18 @@ payload-based signature. `HttpEventHandler` extends `EventHandler` with
 `HttpEventContext` by default; its context and result types can be specified
 as `HttpEventHandler<CustomHttpContext, Result>`.
 
-Use `@effex/compiler` to bind class service-key dependencies independently of decorators.
+Use `@efkit/compiler` to bind class service-key dependencies independently of decorators.
 
 ## Payload schemas
 
 Request schemas are opt-in, using native models from
-[`@effex/schema`](../schema/README.md):
+[`@efkit/schema`](../schema/README.md):
 
 ```ts
-import type { HttpEventHandler, HttpPayloadContext, HttpPayloadOptions } from "@effex/http";
-import { Put, UseHttp } from "@effex/http";
-import { Model, Operation } from "@effex/schema";
-import { Payload } from "@effex/schema/http";
+import type { HttpEventHandler, HttpPayloadContext, HttpPayloadOptions } from "@efkit/http";
+import { Put, UseHttp } from "@efkit/http";
+import { Model, Operation } from "@efkit/schema";
+import { Payload } from "@efkit/schema/http";
 import { Schema } from "effect";
 
 class UserPath extends Model<UserPath>("UserPath")({
@@ -561,7 +561,7 @@ class UpdateUserHandler implements HttpEventHandler<HttpPayloadContext<typeof in
 class UsersModule {}
 ```
 
-`Payload(input)` from `@effex/schema/http` combines a `BasePayload` declaration
+`Payload(input)` from `@efkit/schema/http` combines a `BasePayload` declaration
 with `UseMiddleware(HttpPayloadMiddleware, input, { id: HttpMiddlewareId.payload })`.
 Payload decoding binds specifically to
 `HttpRequestLifecycle`; longhand registrations must use that exact lifecycle
@@ -593,11 +593,11 @@ also checks that the request has that media type before reading. An explicit
 handler-level parser overrides media-type selection:
 
 ```ts
-import type { HttpPayloadContext } from "@effex/http";
+import type { HttpPayloadContext } from "@efkit/http";
 import type { HttpServerRequest } from "effect/http";
-import { createToken, Module, UseLayer } from "@effex/core";
-import { BodyParser, Post, UseHttp } from "@effex/http";
-import { Payload } from "@effex/schema/http";
+import { createToken, Module, UseLayer } from "@efkit/core";
+import { BodyParser, Post, UseHttp } from "@efkit/http";
+import { Payload } from "@efkit/schema/http";
 import { Effect, Schema } from "effect";
 import { HttpServerResponse } from "effect/http";
 
@@ -661,9 +661,9 @@ parsers. For streaming uploads, use `MultipartUploads` in the handler, after
 guards:
 
 ```ts
-import type { HttpEventContext, HttpEventHandler } from "@effex/http";
-import { Module, UseLayer, serviceKey } from "@effex/core";
-import { FileStorage, MultipartUploads, Post, UseHttp } from "@effex/http";
+import type { HttpEventContext, HttpEventHandler } from "@efkit/http";
+import { Module, UseLayer, serviceKey } from "@efkit/core";
+import { FileStorage, MultipartUploads, Post, UseHttp } from "@efkit/http";
 import { Effect } from "effect";
 import { HttpServerResponse } from "effect/http";
 
@@ -724,9 +724,9 @@ need field validation to roll back uploads must arrange their own transaction.
 `HttpModule.getRoutes(graph)` exposes registered routes and their handler
 classes. `HttpModule.getPayload(handler, graph.metadata)` reads the original
 model bindings through the graph's metadata snapshot, including longhand
-registrations. Along with operation/response metadata from `@effex/schema`,
+registrations. Along with operation/response metadata from `@efkit/schema`,
 these declarations feed the OpenAPI generator in
-[`@effex/schema-cli`](../schema-cli/README.md).
+[`@efkit/schema-cli`](../schema-cli/README.md).
 
 ## Responses and lifetime
 
@@ -756,8 +756,8 @@ when no route matches. Returning `HttpServerResponse.empty({ status: 404 })`
 from a route succeeds and does not run an error handler.
 
 ```ts
-import { Module } from "@effex/core";
-import { OnHttpError, UseHttp } from "@effex/http";
+import { Module } from "@efkit/core";
+import { OnHttpError, UseHttp } from "@efkit/http";
 import { HttpServerResponse } from "effect/http";
 
 @OnHttpError(404)

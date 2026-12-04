@@ -1,5 +1,5 @@
 export const HttpMiddlewareId = {
-  csrf: "effex.http.csrf",
-  payload: "effex.http.payload",
-  response: "effex.http.response",
+  csrf: "efkit.http.csrf",
+  payload: "efkit.http.payload",
+  response: "efkit.http.response",
 } as const;

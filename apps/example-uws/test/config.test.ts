@@ -1,8 +1,8 @@
-import type { HttpUse } from "@effex/http";
-import { metadata } from "@effex/core/extension";
-import { inspectModuleGraph } from "@effex/core/runtime";
-import { HttpModule, registeredRoutes } from "@effex/http";
-import { messagingDeclarations } from "@effex/messaging";
+import type { HttpUse } from "@efkit/http";
+import { metadata } from "@efkit/core/extension";
+import { inspectModuleGraph } from "@efkit/core/runtime";
+import { HttpModule, registeredRoutes } from "@efkit/http";
+import { messagingDeclarations } from "@efkit/messaging";
 import { ConfigProvider, Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import { AppModule } from "../src/app.js";

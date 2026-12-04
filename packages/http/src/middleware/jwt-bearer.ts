@@ -1,5 +1,5 @@
 import type { HttpServerRequest } from "effect/http";
-import { Middleware, OnStage } from "@effex/events";
+import { Middleware, OnStage } from "@efkit/events";
 import { Effect, Layer, Option, Redacted, Schema } from "effect";
 import { SecureRandom, Signature } from "effect/crypto";
 import { Headers, HttpServerRespondable, HttpServerResponse } from "effect/http";

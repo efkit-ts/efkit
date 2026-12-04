@@ -1,4 +1,4 @@
-import type { ErrorHandlerOptions, EventContext, HandlerClass } from "@effex/events";
+import type { ErrorHandlerOptions, EventContext, HandlerClass } from "@efkit/events";
 import type { Schema } from "effect";
 import type { CliInvocationOptions } from "../services/cli-invocation.js";
 

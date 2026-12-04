@@ -1,4 +1,4 @@
-import type { DecoratorTarget, TypedToken } from "@effex/utils";
+import type { DecoratorTarget, TypedToken } from "@efkit/utils";
 
 export type MetadataKey<T> = TypedToken<T>;
 export type MetadataTarget = DecoratorTarget;

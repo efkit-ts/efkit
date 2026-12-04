@@ -1,5 +1,5 @@
-import type { InjectionToken } from "@effex/core";
-import { methodDependency } from "@effex/core/extension";
+import type { InjectionToken } from "@efkit/core";
+import { methodDependency } from "@efkit/core/extension";
 import { Effect, Predicate } from "effect";
 import type { PolicyHandle } from "../runtime/policy-handle.js";
 import type { CacheKind, CachePolicy } from "../types/cache.js";

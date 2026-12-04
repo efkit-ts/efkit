@@ -1,4 +1,4 @@
-import type { EventBus } from "@effex/events";
+import type { EventBus } from "@efkit/events";
 import type { handleUnaryCall, MethodDefinition, ServerCredentials } from "@grpc/grpc-js";
 import type { Buffer } from "node:buffer";
 import { Server } from "@grpc/grpc-js";

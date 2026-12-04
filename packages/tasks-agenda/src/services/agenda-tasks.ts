@@ -6,7 +6,7 @@ import type {
   TaskSchemas,
   TaskStartContext,
   TaskWorker,
-} from "@effex/tasks";
+} from "@efkit/tasks";
 import type { AgendaBackend } from "agenda";
 import type { Context, Scope } from "effect";
 import {
@@ -21,7 +21,7 @@ import {
   isTaskName,
   submitToBackend,
   taskBackendKeys,
-} from "@effex/tasks";
+} from "@efkit/tasks";
 import { Agenda } from "agenda";
 import { Cause, Deferred, Effect } from "effect";
 import type { AgendaJobOptions } from "../types/agenda.js";
@@ -77,7 +77,7 @@ export class AgendaTasks implements TaskAdapter<TaskSchemas>, TaskWorker {
     this.#backend = backend;
     this.#jobs = jobs;
     this.#processEvery = processEvery;
-    this.#scheduled = `effex-scheduled-${namespace.length}-${namespace}`;
+    this.#scheduled = `efkit-scheduled-${namespace.length}-${namespace}`;
   }
 
   /**
@@ -174,7 +174,7 @@ export class AgendaTasks implements TaskAdapter<TaskSchemas>, TaskWorker {
     });
 
   #manual(name: string): string {
-    return `effex-task-${this.namespace.length}-${this.namespace}-${name.length}-${name}`;
+    return `efkit-task-${this.namespace.length}-${this.namespace}-${name.length}-${name}`;
   }
 
   #connect(): Promise<void> {

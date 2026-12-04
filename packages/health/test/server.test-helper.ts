@@ -1,7 +1,7 @@
-import type { ApplicationServices } from "@effex/app";
-import type { ModuleClass } from "@effex/core/contracts";
-import { createModuleApplication } from "@effex/app";
-import { layer } from "@effex/http-uws";
+import type { ApplicationServices } from "@efkit/app";
+import type { ModuleClass } from "@efkit/core/contracts";
+import { createModuleApplication } from "@efkit/app";
+import { layer } from "@efkit/http-uws";
 import { Context, Effect, Layer } from "effect";
 import { HttpServer } from "effect/http";
 

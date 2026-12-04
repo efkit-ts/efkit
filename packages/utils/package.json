@@ -1,5 +1,5 @@
 {
-  "name": "@effex/utils",
+  "name": "@efkit/utils",
   "version": "0.0.0",
   "files": [
     "dist"

@@ -1,17 +1,17 @@
-import { effexCompiler } from "@effex/compiler";
+import { efkitCompiler } from "@efkit/compiler";
 import { defineConfig } from "tsdown";
 
 export default defineConfig({
   entry: { index: "src/main.ts" },
-  plugins: effexCompiler(),
+  plugins: efkitCompiler(),
   deps: {
     neverBundle: [
-      /^@effex\/(app|core|events|utils|logger-pino)(\/|$)/,
+      /^@efkit\/(app|core|events|utils|logger-pino)(\/|$)/,
       "effect",
       "pino",
       "pino-pretty",
     ],
-    alwaysBundle: ["@effex/logger"],
+    alwaysBundle: ["@efkit/logger"],
   },
   outDir: "dist",
   format: "esm",

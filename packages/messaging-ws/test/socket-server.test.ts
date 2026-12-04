@@ -1,7 +1,7 @@
 import { NodeSocketServer } from "@effect/platform-node";
-import { createApplication } from "@effex/app";
-import { Module, UseLayer, UseModule, createToken } from "@effex/core";
-import { OnMessage, UseMessaging } from "@effex/messaging";
+import { createApplication } from "@efkit/app";
+import { Module, UseLayer, UseModule, createToken } from "@efkit/core";
+import { OnMessage, UseMessaging } from "@efkit/messaging";
 import { Deferred, Effect, References } from "effect";
 import * as SocketServer from "effect/socket/SocketServer";
 import { describe, expect, it } from "vitest";

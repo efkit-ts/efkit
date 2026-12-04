@@ -1,7 +1,7 @@
-import type { MetadataReader, ModuleClass } from "@effex/core/contracts";
-import type { HandlerClass } from "@effex/events";
+import type { MetadataReader, ModuleClass } from "@efkit/core/contracts";
+import type { HandlerClass } from "@efkit/events";
 import type { HttpRouter } from "effect/http";
-import { EventModule, eventName } from "@effex/events";
+import { EventModule, eventName } from "@efkit/events";
 import { HttpMethod } from "effect/http";
 import type { HttpUse, RegisteredHttpRoute } from "../types/http.js";
 

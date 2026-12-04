@@ -1,4 +1,4 @@
-import type { Class, Token } from "@effex/core/contracts";
+import type { Class, Token } from "@efkit/core/contracts";
 
 /**
  * Defines the `serviceKey` fact the way the compiler emits it: an immutable own
@@ -6,7 +6,7 @@ import type { Class, Token } from "@effex/core/contracts";
  * emulate the compiler's rewrite.
  */
 export function serviceFacts(target: Class, ...tokens: readonly Token[]): void {
-  Object.defineProperty(target, Symbol.for("effex:service-dependencies"), {
+  Object.defineProperty(target, Symbol.for("efkit:service-dependencies"), {
     value: Object.freeze({ dependencies: () => tokens }),
   });
 }

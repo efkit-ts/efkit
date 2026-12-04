@@ -1,7 +1,7 @@
-import type { ServiceClass, Token } from "@effex/core/contracts";
-import type { LazyOptions } from "@effex/core/extension";
-import { UseModule } from "@effex/core";
-import { lazyModule } from "@effex/core/extension";
+import type { ServiceClass, Token } from "@efkit/core/contracts";
+import type { LazyOptions } from "@efkit/core/extension";
+import { UseModule } from "@efkit/core";
+import { lazyModule } from "@efkit/core/extension";
 import type { HealthService } from "../contracts/abstracts/health-service.js";
 import { HealthModule } from "../health.module.js";
 

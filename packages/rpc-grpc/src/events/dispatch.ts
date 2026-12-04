@@ -1,4 +1,4 @@
-import type { EventBus } from "@effex/events";
+import type { EventBus } from "@efkit/events";
 import { Effect } from "effect";
 import type { GrpcDispatchContext } from "../types/dispatch.js";
 import type { GrpcRequest } from "../types/grpc.js";

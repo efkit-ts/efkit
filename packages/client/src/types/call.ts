@@ -1,4 +1,4 @@
-import type { EventContext } from "@effex/events";
+import type { EventContext } from "@efkit/events";
 import type { Effect } from "effect";
 
 /** The context of one client call. Stages rewrite `request` before it is sent and `result` after. */

@@ -1,8 +1,8 @@
-import type { Provider, Token } from "@effex/core/contracts";
-import type { JsonRegistry, TaskAdapter } from "@effex/tasks";
+import type { Provider, Token } from "@efkit/core/contracts";
+import type { JsonRegistry, TaskAdapter } from "@efkit/tasks";
 import type { Queue } from "bullmq";
-import { createToken } from "@effex/core/extension";
-import { isTaskName } from "@effex/tasks";
+import { createToken } from "@efkit/core/extension";
+import { isTaskName } from "@efkit/tasks";
 import { Context } from "effect";
 import type {
   BullMqConnection,

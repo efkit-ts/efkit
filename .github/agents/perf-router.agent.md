@@ -1,6 +1,6 @@
 ---
 name: Perf Router
-description: Classifies performance engineering tasks and delegates to Max Expert, Flash Worker, or Bench Verifier. Use for full-stack performance work on the Effex toolkit.
+description: Classifies performance engineering tasks and delegates to Max Expert, Flash Worker, or Bench Verifier. Use for full-stack performance work on the Efkit toolkit.
 model: GLM 5.3 Flash
 reasoning-effort: low
 tools: ["read", "search", "agent", "todo"]

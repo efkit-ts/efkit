@@ -151,8 +151,8 @@ function checkExternal(dependency: Dependency, specifier: string): Violation | u
 export function checkDependency(dependency: Dependency): Violation | undefined {
   const source = locate(dependency.filename, dependency.layout);
   const { specifier, target } = dependency;
-  if (source?.layer === "lib" && matches(specifier, "@effex/*")) {
-    return { messageId: "forbidden", reason: "lib must not depend on Effex packages" };
+  if (source?.layer === "lib" && matches(specifier, "@efkit/*")) {
+    return { messageId: "forbidden", reason: "lib must not depend on Efkit packages" };
   }
   if (dependency.forbiddenPackages.some((pattern) => matches(specifier, pattern))) {
     return { messageId: "forbidden", reason: `${specifier} is forbidden in this package` };

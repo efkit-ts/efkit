@@ -1,4 +1,4 @@
-import { UseMessaging } from "@effex/messaging";
+import { UseMessaging } from "@efkit/messaging";
 import type { UseWSOptions } from "../types/ws.js";
 import { ws } from "../services/ws.js";
 

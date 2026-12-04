@@ -1,9 +1,9 @@
-import type { EventContext } from "@effex/events";
+import type { EventContext } from "@efkit/events";
 import { NodeHttpServer } from "@effect/platform-node";
-import { createModuleApplication } from "@effex/app";
-import { Module } from "@effex/core";
-import { RpcLifecycle } from "@effex/rpc";
-import { TrpcProcedure, UseTrpc } from "@effex/rpc-trpc";
+import { createModuleApplication } from "@efkit/app";
+import { Module } from "@efkit/core";
+import { RpcLifecycle } from "@efkit/rpc";
+import { TrpcProcedure, UseTrpc } from "@efkit/rpc-trpc";
 import { createTRPCUntypedClient, httpBatchLink } from "@trpc/client";
 import { Effect, Layer, Schema } from "effect";
 import { Server } from "node:http";

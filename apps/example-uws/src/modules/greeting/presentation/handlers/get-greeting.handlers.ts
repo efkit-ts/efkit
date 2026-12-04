@@ -1,8 +1,8 @@
-import type { HttpEventHandler, HttpPayloadContext } from "@effex/http";
-import { serviceKey } from "@effex/core";
-import { Get } from "@effex/http";
-import { Operation } from "@effex/schema";
-import { Payload, Response } from "@effex/schema/http";
+import type { HttpEventHandler, HttpPayloadContext } from "@efkit/http";
+import { serviceKey } from "@efkit/core";
+import { Get } from "@efkit/http";
+import { Operation } from "@efkit/schema";
+import { Payload, Response } from "@efkit/schema/http";
 import { HttpServerResponse } from "effect/http";
 import { GreetingService } from "../../application/services/greeting.service.js";
 import { GreetingQuery } from "../models/greeting-query.models.js";
@@ -19,7 +19,7 @@ export class GetGreetingHandler implements HttpEventHandler<
   HttpServerResponse.HttpServerResponse
 > {
   *handle(context: HttpPayloadContext<typeof input>) {
-    const name = context.payload.query.name?.[0] ?? "Effex";
+    const name = context.payload.query.name?.[0] ?? "Efkit";
     const greetings = yield* serviceKey(GreetingService);
     return HttpServerResponse.jsonUnsafe({ message: greetings.execute(name) });
   }

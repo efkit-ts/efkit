@@ -1,3 +1,3 @@
 export const CliMiddlewareId = {
-  payload: "effex.cli.payload",
+  payload: "efkit.cli.payload",
 } as const;

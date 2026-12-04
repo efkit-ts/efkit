@@ -9,8 +9,8 @@ export { SetMetadata } from "./decorators/set-metadata.js";
 export { GetMetadata } from "./decorators/get-metadata.js";
 export { resolveAdapter } from "./providers/resolve-adapter.js";
 export { lazyModule } from "./composition/lazy-options.js";
-export { applyDecorators, createToken } from "@effex/utils";
-export type { TypedToken } from "@effex/utils";
+export { applyDecorators, createToken } from "@efkit/utils";
+export type { TypedToken } from "@efkit/utils";
 export type { Adapter, AdapterDefinition, AdapterOf } from "./types/adapter.js";
 export type { LazyOptions, LazyOptionsFactory } from "./types/lazy-options.js";
 export type {

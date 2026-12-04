@@ -11,7 +11,7 @@ export function injectionPlugin(options: CompilerOptions = {}): Plugin & { enfor
   let api: API | undefined;
   let injections: Map<string, readonly ServiceEntry[]> | undefined;
   const injection: Plugin & { enforce: "pre" } = {
-    name: "effex:injection",
+    name: "efkit:injection",
     enforce: "pre",
     transform: {
       filter: { id: { include: /\.[cm]?tsx?$/, exclude: [/node_modules/, /\.d\.[cm]?ts$/] } },

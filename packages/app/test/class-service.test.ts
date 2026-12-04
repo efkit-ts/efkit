@@ -1,4 +1,4 @@
-import type { ApplicationHookContext } from "@effex/core/contracts";
+import type { ApplicationHookContext } from "@efkit/core/contracts";
 import {
   DIContainer,
   Module,
@@ -10,8 +10,8 @@ import {
   createToken,
   invoke,
   serviceKey,
-} from "@effex/core";
-import { metadata, methodDependency } from "@effex/core/extension";
+} from "@efkit/core";
+import { metadata, methodDependency } from "@efkit/core/extension";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import { bootstrap } from "../src/host.js";

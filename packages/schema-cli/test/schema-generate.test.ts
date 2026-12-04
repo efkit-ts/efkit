@@ -1,8 +1,8 @@
-import type { ModuleClass } from "@effex/core/contracts";
+import type { ModuleClass } from "@efkit/core/contracts";
 import { NodeServices } from "@effect/platform-node";
-import { createApplication } from "@effex/app";
-import { CliInvocation } from "@effex/cli";
-import { Module, UseModule, createToken } from "@effex/core";
+import { createApplication } from "@efkit/app";
+import { CliInvocation } from "@efkit/cli";
+import { Module, UseModule, createToken } from "@efkit/core";
 import { Effect } from "effect";
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -24,7 +24,7 @@ function run(root: ModuleClass, args: readonly string[]) {
 
 describe("schema command", () => {
   it("writes documents in JSON and YAML, reports unchanged files and defers injected options", async () => {
-    const out = await mkdtemp(join(tmpdir(), "effex-schema-cli-"));
+    const out = await mkdtemp(join(tmpdir(), "efkit-schema-cli-"));
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const Input = createToken<string>("schema-test-input");
@@ -90,7 +90,7 @@ describe("schema command", () => {
   });
 
   it("rejects duplicate and escaping output paths before writing", async () => {
-    const out = await mkdtemp(join(tmpdir(), "effex-schema-write-"));
+    const out = await mkdtemp(join(tmpdir(), "efkit-schema-write-"));
     try {
       const file = { kind: "text" as const, path: "same.proto", content: 'syntax = "proto3";' };
       await expect(writeFiles(out, [file, file], "json")).rejects.toThrow(
@@ -149,7 +149,7 @@ describe("schema command", () => {
         long: "x".repeat(200),
       },
     };
-    const out = await mkdtemp(join(tmpdir(), "effex-schema-yaml-"));
+    const out = await mkdtemp(join(tmpdir(), "efkit-schema-yaml-"));
     const file = { kind: "document" as const, path: "round-trip", document };
     try {
       expect(await writeFiles(out, [file], "yaml")).toEqual([expect.stringContaining("wrote")]);
@@ -171,7 +171,7 @@ describe("schema command", () => {
   });
 
   it("rewrites a YAML file written in the previous layout once without changing its document", async () => {
-    const out = await mkdtemp(join(tmpdir(), "effex-schema-yaml-"));
+    const out = await mkdtemp(join(tmpdir(), "efkit-schema-yaml-"));
     const file = {
       kind: "document" as const,
       path: "layout",
@@ -196,7 +196,7 @@ describe("schema command", () => {
   ] as const)(
     "rejects %s with the output path and cause before writing any file",
     async (_, document, message) => {
-      const out = await mkdtemp(join(tmpdir(), "effex-schema-yaml-"));
+      const out = await mkdtemp(join(tmpdir(), "efkit-schema-yaml-"));
       // Printable files come first, so writing before planning would leave them behind.
       const files = [
         {

@@ -1,8 +1,8 @@
-import type { RpcAdapter, RpcServeContext } from "@effex/rpc";
+import type { RpcAdapter, RpcServeContext } from "@efkit/rpc";
 import type { AnyTRPCProcedure } from "@trpc/server";
 import type { HttpServerRequest } from "effect/http";
-import { FetchHandler } from "@effex/http";
-import { HostCalls } from "@effex/rpc";
+import { FetchHandler } from "@efkit/http";
+import { HostCalls } from "@efkit/rpc";
 import { initTRPC } from "@trpc/server";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { Effect } from "effect";

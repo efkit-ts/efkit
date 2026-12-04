@@ -1,6 +1,6 @@
-import type { GrpcEventContext, GrpcEventHandler } from "@effex/rpc-grpc";
-import { Unary, defineMessage } from "@effex/rpc-grpc";
-import { Payload, Response } from "@effex/schema/grpc";
+import type { GrpcEventContext, GrpcEventHandler } from "@efkit/rpc-grpc";
+import { Unary, defineMessage } from "@efkit/rpc-grpc";
+import { Payload, Response } from "@efkit/schema/grpc";
 
 const HelloRequest = defineMessage({
   name: "HelloRequest",

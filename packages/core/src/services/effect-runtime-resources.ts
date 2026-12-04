@@ -76,7 +76,7 @@ function createAcquisition(
   const allocate = (plans: readonly ProviderPlan[]): void => {
     for (const plan of plans) {
       if (!keys.has(plan.provider.token)) {
-        const key = Context.Service<never, unknown>(`effex/provider/${keys.size}`);
+        const key = Context.Service<never, unknown>(`efkit/provider/${keys.size}`);
         keys.set(plan.provider.token, key);
         session.indexKey(plan.provider.token, key);
       }

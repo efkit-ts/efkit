@@ -1,5 +1,5 @@
-import type { MessagingEventContext } from "@effex/messaging";
-import { MessageLifecycle, Middleware, OnStage } from "@effex/events";
+import type { MessagingEventContext } from "@efkit/messaging";
+import { MessageLifecycle, Middleware, OnStage } from "@efkit/events";
 import { Effect, Schema } from "effect";
 
 @Middleware()

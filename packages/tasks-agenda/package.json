@@ -1,5 +1,5 @@
 {
-  "name": "@effex/tasks-agenda",
+  "name": "@efkit/tasks-agenda",
   "version": "0.0.0",
   "files": [
     "dist"
@@ -16,17 +16,17 @@
   },
   "devDependencies": {
     "@agendajs/mongo-backend": "4.0.5",
-    "@effex/app": "workspace:*",
-    "@effex/core": "workspace:*",
-    "@effex/tasks": "workspace:*",
+    "@efkit/app": "workspace:*",
+    "@efkit/core": "workspace:*",
+    "@efkit/tasks": "workspace:*",
     "@types/node": "24.10.1",
     "agenda": "6.2.8",
     "effect": "4.2.0",
     "mongodb": "7.9.1"
   },
   "peerDependencies": {
-    "@effex/core": "workspace:^",
-    "@effex/tasks": "workspace:^",
+    "@efkit/core": "workspace:^",
+    "@efkit/tasks": "workspace:^",
     "agenda": "^6.2.8",
     "effect": "^4.2.0"
   }

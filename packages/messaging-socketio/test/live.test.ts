@@ -1,7 +1,7 @@
-import type { MessagingEventContext } from "@effex/messaging";
-import { createModuleApplication } from "@effex/app";
-import { Module, UseLayer, createToken } from "@effex/core";
-import { OnMessage, UseMessaging } from "@effex/messaging";
+import type { MessagingEventContext } from "@efkit/messaging";
+import { createModuleApplication } from "@efkit/app";
+import { Module, UseLayer, createToken } from "@efkit/core";
+import { OnMessage, UseMessaging } from "@efkit/messaging";
 import { Effect } from "effect";
 import { Server as HttpServer } from "node:http";
 import { Server } from "socket.io";

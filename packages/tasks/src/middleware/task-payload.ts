@@ -1,4 +1,4 @@
-import { Middleware, OnStage } from "@effex/events";
+import { Middleware, OnStage } from "@efkit/events";
 import { Effect, Schema } from "effect";
 import type { TaskContext } from "../types/tasks.js";
 import { TaskLifecycle } from "../events/task-lifecycle.js";

@@ -1,9 +1,9 @@
-import type { ClientCallContext } from "@effex/client";
-import type { MiddlewareEntry } from "@effex/events";
-import { createModuleApplication } from "@effex/app";
-import { ClientLifecycle, UseClient } from "@effex/client";
-import { Module, createToken } from "@effex/core";
-import { Middleware, OnStage } from "@effex/events";
+import type { ClientCallContext } from "@efkit/client";
+import type { MiddlewareEntry } from "@efkit/events";
+import { createModuleApplication } from "@efkit/app";
+import { ClientLifecycle, UseClient } from "@efkit/client";
+import { Module, createToken } from "@efkit/core";
+import { Middleware, OnStage } from "@efkit/events";
 import { Effect, Exit, Fiber, Scope } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { describe, expect, it } from "vitest";

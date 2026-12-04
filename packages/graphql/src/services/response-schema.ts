@@ -1,5 +1,5 @@
-import type { Class, MetadataReader } from "@effex/core/contracts";
-import { schemaMetadata } from "@effex/schema";
+import type { Class, MetadataReader } from "@efkit/core/contracts";
+import { schemaMetadata } from "@efkit/schema";
 import { Schema } from "effect";
 
 export function graphqlResponseSchema(metadata: MetadataReader, handler: Class) {

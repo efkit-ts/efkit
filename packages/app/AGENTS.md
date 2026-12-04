@@ -15,7 +15,7 @@ Inherit [package guidelines](../AGENTS.md) and
   `execute` stage. Its completion/interruption determines application lifetime.
   No default server, process-exit policy or keepAlive switch.
 - createModuleApplication is explicit advanced scoped acquisition. Promise host
-  adapters remain in @effex/app/host. createProgram composes direct Effect code.
+  adapters remain in @efkit/app/host. createProgram composes direct Effect code.
 - Core owns module definitions, DI, metadata and generic resource/lifecycle
   mechanisms. Capabilities never depend on app.
 

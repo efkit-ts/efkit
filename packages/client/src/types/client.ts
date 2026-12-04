@@ -1,6 +1,6 @@
-import type { Token } from "@effex/core/contracts";
-import type { AdapterDefinition } from "@effex/core/extension";
-import type { MiddlewareEntry } from "@effex/events";
+import type { Token } from "@efkit/core/contracts";
+import type { AdapterDefinition } from "@efkit/core/extension";
+import type { MiddlewareEntry } from "@efkit/events";
 import type { Effect, Scope } from "effect";
 import type { ClientIntercept } from "./call.js";
 

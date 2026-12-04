@@ -1,4 +1,4 @@
-import type { ClientCallContext } from "@effex/client";
+import type { ClientCallContext } from "@efkit/client";
 import type { Duration } from "effect";
 import type { HttpClientRequest, HttpClientResponse } from "effect/http";
 

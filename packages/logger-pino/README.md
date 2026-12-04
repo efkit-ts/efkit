@@ -1,11 +1,11 @@
-# @effex/logger-pino
+# @efkit/logger-pino
 
-Adapt an existing Pino logger to Effect and `@effex/logger`:
+Adapt an existing Pino logger to Effect and `@efkit/logger`:
 
 ```ts
-import { Module } from "@effex/core";
-import { UseLogger } from "@effex/logger";
-import { pinoAdapter } from "@effex/logger-pino";
+import { Module } from "@efkit/core";
+import { UseLogger } from "@efkit/logger";
+import { pinoAdapter } from "@efkit/logger-pino";
 import pino from "pino";
 
 const logger = pino({ level: "trace" });

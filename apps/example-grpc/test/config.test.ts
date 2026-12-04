@@ -1,8 +1,8 @@
-import type { GrpcAdapterOptions } from "@effex/rpc-grpc";
-import { metadata } from "@effex/core/extension";
-import { inspectModuleGraph } from "@effex/core/runtime";
-import { rpcDeclarations } from "@effex/rpc";
-import { GrpcAdapter, grpcDeclarations } from "@effex/rpc-grpc";
+import type { GrpcAdapterOptions } from "@efkit/rpc-grpc";
+import { metadata } from "@efkit/core/extension";
+import { inspectModuleGraph } from "@efkit/core/runtime";
+import { rpcDeclarations } from "@efkit/rpc";
+import { GrpcAdapter, grpcDeclarations } from "@efkit/rpc-grpc";
 import { ConfigProvider, Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import { createAppModule } from "../src/app.js";

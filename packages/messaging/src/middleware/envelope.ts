@@ -1,6 +1,6 @@
 import type { Schema } from "effect";
-import { createToken } from "@effex/core/contracts";
-import { EventPriority, MessageLifecycle, Middleware, OnStage } from "@effex/events";
+import { createToken } from "@efkit/core/contracts";
+import { EventPriority, MessageLifecycle, Middleware, OnStage } from "@efkit/events";
 import { Effect } from "effect";
 import type { MessagingEventContext } from "../types/messaging.js";
 

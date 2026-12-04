@@ -1,6 +1,6 @@
-import type { ModuleClass } from "@effex/core/contracts";
-import type { LifecycleStore } from "@effex/core/contracts";
-import { Module, createModuleRuntime } from "@effex/core";
+import type { ModuleClass } from "@efkit/core/contracts";
+import type { LifecycleStore } from "@efkit/core/contracts";
+import { Module, createModuleRuntime } from "@efkit/core";
 import { Cause, Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import type { EventContext, EventMatcher, HandlerClass } from "../src/index.js";

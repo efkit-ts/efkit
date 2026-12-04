@@ -1,9 +1,9 @@
-import type { MiddlewareEntry } from "@effex/events";
+import type { MiddlewareEntry } from "@efkit/events";
 import type { ServiceError } from "@grpc/grpc-js";
-import { createModuleApplication } from "@effex/app";
-import { ClientLifecycle, UseClient } from "@effex/client";
-import { Module, createToken } from "@effex/core";
-import { Middleware, OnStage } from "@effex/events";
+import { createModuleApplication } from "@efkit/app";
+import { ClientLifecycle, UseClient } from "@efkit/client";
+import { Module, createToken } from "@efkit/core";
+import { Middleware, OnStage } from "@efkit/events";
 import {
   Server,
   ServerCredentials,

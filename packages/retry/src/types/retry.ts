@@ -1,4 +1,4 @@
-import type { FactoryProvider } from "@effex/core/contracts";
+import type { FactoryProvider } from "@efkit/core/contracts";
 import type { RetryPolicy } from "../policies/decision.js";
 
 export interface RetryOptions {

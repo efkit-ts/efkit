@@ -15,7 +15,7 @@ export { UseMiddleware } from "./decorators/use-middleware.js";
 export type {
   LifecycleStore as EventStore,
   LifecycleState as DispatchState,
-} from "@effex/core/contracts";
+} from "@efkit/core/contracts";
 export type {
   EventContext,
   EventOrder,

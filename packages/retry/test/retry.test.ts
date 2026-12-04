@@ -1,6 +1,6 @@
 import { it } from "@effect/vitest";
-import { bootstrap } from "@effex/app/host";
-import { createToken, Module, UseLayer, UseModule } from "@effex/core";
+import { bootstrap } from "@efkit/app/host";
+import { createToken, Module, UseLayer, UseModule } from "@efkit/core";
 import { Cause, Context, Deferred, Effect, Exit, Fiber } from "effect";
 import { TestClock } from "effect/testing";
 import { expect, expectTypeOf } from "vitest";

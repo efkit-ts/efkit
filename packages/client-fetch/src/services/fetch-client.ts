@@ -1,4 +1,4 @@
-import type { ClientDefinition } from "@effex/client";
+import type { ClientDefinition } from "@efkit/client";
 import { Deferred, Effect } from "effect";
 import { FetchHttpClient, Headers, HttpClient, HttpClientRequest } from "effect/http";
 import type { FetchClientOptions } from "../types/fetch.js";

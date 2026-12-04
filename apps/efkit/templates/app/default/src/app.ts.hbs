@@ -1,0 +1,12 @@
+import { Module{{#if cli}}, UseModule{{/if}} } from "@efkit/core";
+{{#if cli}}
+import { UseCli } from "@efkit/cli";
+import { LoggingModule } from "./infrastructure/logging/logging.module.js";
+{{/if}}
+
+@Module()
+{{#if cli}}
+@UseModule(LoggingModule)
+@UseCli({ handlers: [] })
+{{/if}}
+export class AppModule {}

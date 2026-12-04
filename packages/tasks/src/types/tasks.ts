@@ -1,11 +1,11 @@
-import type { Provider, ServiceClass, Token } from "@effex/core/contracts";
-import type { Adapter, TypedToken } from "@effex/core/extension";
+import type { Provider, ServiceClass, Token } from "@efkit/core/contracts";
+import type { Adapter, TypedToken } from "@efkit/core/extension";
 import type {
   ErrorHandlerOptions,
   EventContext,
   HandlerClass,
   MiddlewareEntry,
-} from "@effex/events";
+} from "@efkit/events";
 import type { Schema } from "effect";
 import type { Cron } from "effect/Cron";
 

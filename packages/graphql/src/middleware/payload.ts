@@ -1,6 +1,6 @@
 import type { Schema as SchemaType } from "effect";
-import { EventPriority, Middleware, OnStage } from "@effex/events";
-import { RpcLifecycle } from "@effex/rpc";
+import { EventPriority, Middleware, OnStage } from "@efkit/events";
+import { RpcLifecycle } from "@efkit/rpc";
 import { Effect, Schema } from "effect";
 import type { GraphqlContext } from "../types/graphql.js";
 

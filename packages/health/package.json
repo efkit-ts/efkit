@@ -1,5 +1,5 @@
 {
-  "name": "@effex/health",
+  "name": "@efkit/health",
   "version": "0.0.0",
   "files": [
     "dist"
@@ -15,15 +15,15 @@
     "build:types": "tsrs -p tsconfig.build.json"
   },
   "devDependencies": {
-    "@effex/app": "workspace:*",
-    "@effex/core": "workspace:*",
-    "@effex/http": "workspace:*",
-    "@effex/http-uws": "workspace:*",
+    "@efkit/app": "workspace:*",
+    "@efkit/core": "workspace:*",
+    "@efkit/http": "workspace:*",
+    "@efkit/http-uws": "workspace:*",
     "effect": "4.2.0"
   },
   "peerDependencies": {
-    "@effex/core": "workspace:^",
-    "@effex/http": "workspace:^",
+    "@efkit/core": "workspace:^",
+    "@efkit/http": "workspace:^",
     "effect": "^4.2.0"
   }
 }

@@ -4,8 +4,8 @@ import { snapshotConfig } from "../configuration/snapshot-config.js";
 import { ApplicationConfig } from "./application-config.js";
 
 export class ConfigService {
-  static readonly key = Context.Service<ConfigService, ConfigService>("effex/ConfigService");
-  static readonly pending = Symbol("effex:pending-module-config");
+  static readonly key = Context.Service<ConfigService, ConfigService>("efkit/ConfigService");
+  static readonly pending = Symbol("efkit:pending-module-config");
 
   constructor(
     readonly snapshot: ApplicationSettings,

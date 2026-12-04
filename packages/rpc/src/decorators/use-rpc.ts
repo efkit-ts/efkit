@@ -1,6 +1,6 @@
-import { UseLayer, UseModule } from "@effex/core";
-import { applyDecorators, metadata } from "@effex/core/extension";
-import { EventModule } from "@effex/events";
+import { UseLayer, UseModule } from "@efkit/core";
+import { applyDecorators, metadata } from "@efkit/core/extension";
+import { EventModule } from "@efkit/events";
 import type { RpcAdapterDefinition, UseRpcOptions } from "../types/rpc.js";
 import { RpcLifecycle } from "../events/lifecycle.js";
 import { rpcDeclarations } from "../metadata/declarations.js";

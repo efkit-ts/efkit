@@ -1,8 +1,8 @@
-import type { TaskContext, TaskService } from "@effex/tasks";
+import type { TaskContext, TaskService } from "@efkit/tasks";
 import type { AgendaBackend } from "agenda";
-import { createModuleApplication } from "@effex/app";
-import { bootstrap } from "@effex/app/host";
-import { createToken, Module } from "@effex/core";
+import { createModuleApplication } from "@efkit/app";
+import { bootstrap } from "@efkit/app/host";
+import { createToken, Module } from "@efkit/core";
 import {
   every,
   InvalidTaskInput,
@@ -12,7 +12,7 @@ import {
   OnTask,
   TaskUnavailable,
   UseTasks,
-} from "@effex/tasks";
+} from "@efkit/tasks";
 import { Effect, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import { payload } from "../../tasks/test/support/payload.js";
@@ -61,7 +61,7 @@ function application(backend: AgendaBackend, scheduled = false) {
   class Tick {
     handle() {}
   }
-  const tasks = agendaTasks<typeof schemas>({ backend, namespace: "effex-unit" });
+  const tasks = agendaTasks<typeof schemas>({ backend, namespace: "efkit-unit" });
   const Tasks = createToken<TaskService<typeof schemas>>("tasks");
   @Module()
   @UseTasks({

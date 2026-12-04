@@ -1,5 +1,5 @@
-import { Module } from "@effex/core";
-import { UseGrpc } from "@effex/rpc-grpc";
+import { Module } from "@efkit/core";
+import { UseGrpc } from "@efkit/rpc-grpc";
 import { ServerCredentials } from "@grpc/grpc-js";
 import { SayHelloHandler } from "./presentation/handlers/say-hello.handlers.js";
 

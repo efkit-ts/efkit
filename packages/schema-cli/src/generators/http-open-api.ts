@@ -1,8 +1,8 @@
-import type { HttpPayloadOptions, HttpUse, RegisteredHttpRoute } from "@effex/http";
+import type { HttpPayloadOptions, HttpUse, RegisteredHttpRoute } from "@efkit/http";
 import type { Schema } from "effect";
-import { documentation } from "@effex/core";
-import { HttpModule, registeredRoutes } from "@effex/http";
-import { schemaMetadata, toJsonSchemas } from "@effex/schema";
+import { documentation } from "@efkit/core";
+import { HttpModule, registeredRoutes } from "@efkit/http";
+import { schemaMetadata, toJsonSchemas } from "@efkit/schema";
 import { JsonSchema, Predicate, Schema as S } from "effect";
 import type { SchemaGenerator } from "../types/generator.js";
 

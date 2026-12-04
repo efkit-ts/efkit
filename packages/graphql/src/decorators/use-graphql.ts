@@ -1,5 +1,5 @@
-import type { UseRpcOptions } from "@effex/rpc";
-import { UseRpc } from "@effex/rpc";
+import type { UseRpcOptions } from "@efkit/rpc";
+import { UseRpc } from "@efkit/rpc";
 
 /** Register GraphQL handlers with the selected RPC adapter and lifecycle. */
 export function UseGraphql(options: UseRpcOptions) {

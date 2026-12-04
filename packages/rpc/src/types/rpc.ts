@@ -1,6 +1,6 @@
-import type { MetadataReader, ModuleClass } from "@effex/core/contracts";
-import type { Adapter, AdapterDefinition } from "@effex/core/extension";
-import type { ErrorHandlerOptions, EventBus, HandlerClass, MiddlewareEntry } from "@effex/events";
+import type { MetadataReader, ModuleClass } from "@efkit/core/contracts";
+import type { Adapter, AdapterDefinition } from "@efkit/core/extension";
+import type { ErrorHandlerOptions, EventBus, HandlerClass, MiddlewareEntry } from "@efkit/events";
 import type { Effect, Scope } from "effect";
 
 /** The handlers one module registered, with the module that owns them. */

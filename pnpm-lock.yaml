@@ -191,10 +191,10 @@ importers:
       '@effect/vitest':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.0)(vitest@5.1.0(@types/node@24.10.1)(vite@8.3.8(@types/node@24.10.1)(yaml@2.9.1)))
-      '@effex/config':
+      '@efkit/config':
         specifier: workspace:*
         version: link:packages/config
-      '@effex/oxlint-plugin':
+      '@efkit/oxlint-plugin':
         specifier: workspace:*
         version: link:packages/oxlint-plugin
       '@types/node':
@@ -236,37 +236,37 @@ importers:
 
   apps/benchmark:
     devDependencies:
-      '@effex/app':
+      '@efkit/app':
         specifier: workspace:*
         version: link:../../packages/app
-      '@effex/config':
+      '@efkit/config':
         specifier: workspace:*
         version: link:../../packages/config
-      '@effex/core':
+      '@efkit/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@effex/events':
+      '@efkit/events':
         specifier: workspace:*
         version: link:../../packages/events
-      '@effex/http':
+      '@efkit/http':
         specifier: workspace:*
         version: link:../../packages/http
-      '@effex/http-uws':
+      '@efkit/http-uws':
         specifier: workspace:*
         version: link:../../packages/http-uws
-      '@effex/messaging':
+      '@efkit/messaging':
         specifier: workspace:*
         version: link:../../packages/messaging
-      '@effex/messaging-ws':
+      '@efkit/messaging-ws':
         specifier: workspace:*
         version: link:../../packages/messaging-ws
-      '@effex/rpc':
+      '@efkit/rpc':
         specifier: workspace:*
         version: link:../../packages/rpc
-      '@effex/rpc-grpc':
+      '@efkit/rpc-grpc':
         specifier: workspace:*
         version: link:../../packages/rpc-grpc
-      '@effex/schema':
+      '@efkit/schema':
         specifier: workspace:*
         version: link:../../packages/schema
       '@grpc/grpc-js':
@@ -321,7 +321,7 @@ importers:
         specifier: 8.23.0
         version: 8.23.0
 
-  apps/effex:
+  apps/efkit:
     dependencies:
       '@asyncapi/modelina':
         specifier: 5.10.1
@@ -360,85 +360,85 @@ importers:
       '@effect/tsgo':
         specifier: 0.69.0
         version: 0.69.0
-      '@effex/app':
+      '@efkit/app':
         specifier: workspace:*
         version: link:../../packages/app
-      '@effex/cli':
+      '@efkit/cli':
         specifier: workspace:*
         version: link:../../packages/cli
-      '@effex/client':
+      '@efkit/client':
         specifier: workspace:*
         version: link:../../packages/client
-      '@effex/client-fetch':
+      '@efkit/client-fetch':
         specifier: workspace:*
         version: link:../../packages/client-fetch
-      '@effex/client-grpc':
+      '@efkit/client-grpc':
         specifier: workspace:*
         version: link:../../packages/client-grpc
-      '@effex/compiler':
+      '@efkit/compiler':
         specifier: workspace:*
         version: link:../../packages/compiler
-      '@effex/config':
+      '@efkit/config':
         specifier: workspace:*
         version: link:../../packages/config
-      '@effex/core':
+      '@efkit/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@effex/events':
+      '@efkit/events':
         specifier: workspace:*
         version: link:../../packages/events
-      '@effex/graphql':
+      '@efkit/graphql':
         specifier: workspace:*
         version: link:../../packages/graphql
-      '@effex/graphql-apollo':
+      '@efkit/graphql-apollo':
         specifier: workspace:*
         version: link:../../packages/graphql-apollo
-      '@effex/graphql-yoga':
+      '@efkit/graphql-yoga':
         specifier: workspace:*
         version: link:../../packages/graphql-yoga
-      '@effex/health':
+      '@efkit/health':
         specifier: workspace:*
         version: link:../../packages/health
-      '@effex/http':
+      '@efkit/http':
         specifier: workspace:*
         version: link:../../packages/http
-      '@effex/logger':
+      '@efkit/logger':
         specifier: workspace:*
         version: link:../../packages/logger
-      '@effex/logger-consola':
+      '@efkit/logger-consola':
         specifier: workspace:*
         version: link:../../packages/logger-consola
-      '@effex/messaging':
+      '@efkit/messaging':
         specifier: workspace:*
         version: link:../../packages/messaging
-      '@effex/messaging-kafka':
+      '@efkit/messaging-kafka':
         specifier: workspace:*
         version: link:../../packages/messaging-kafka
-      '@effex/messaging-socketio':
+      '@efkit/messaging-socketio':
         specifier: workspace:*
         version: link:../../packages/messaging-socketio
-      '@effex/rpc':
+      '@efkit/rpc':
         specifier: workspace:*
         version: link:../../packages/rpc
-      '@effex/rpc-grpc':
+      '@efkit/rpc-grpc':
         specifier: workspace:*
         version: link:../../packages/rpc-grpc
-      '@effex/rpc-trpc':
+      '@efkit/rpc-trpc':
         specifier: workspace:*
         version: link:../../packages/rpc-trpc
-      '@effex/schema':
+      '@efkit/schema':
         specifier: workspace:*
         version: link:../../packages/schema
-      '@effex/schema-cli':
+      '@efkit/schema-cli':
         specifier: workspace:*
         version: link:../../packages/schema-cli
-      '@effex/tasks':
+      '@efkit/tasks':
         specifier: workspace:*
         version: link:../../packages/tasks
-      '@effex/tasks-agenda':
+      '@efkit/tasks-agenda':
         specifier: workspace:*
         version: link:../../packages/tasks-agenda
-      '@effex/tasks-bullmq':
+      '@efkit/tasks-bullmq':
         specifier: workspace:*
         version: link:../../packages/tasks-bullmq
       '@grpc/grpc-js':
@@ -468,22 +468,22 @@ importers:
 
   apps/example-cli:
     dependencies:
-      '@effex/app':
+      '@efkit/app':
         specifier: workspace:*
         version: link:../../packages/app
-      '@effex/core':
+      '@efkit/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@effex/events':
+      '@efkit/events':
         specifier: workspace:*
         version: link:../../packages/events
-      '@effex/logger':
+      '@efkit/logger':
         specifier: workspace:*
         version: link:../../packages/logger
-      '@effex/logger-pino':
+      '@efkit/logger-pino':
         specifier: workspace:*
         version: link:../../packages/logger-pino
-      '@effex/utils':
+      '@efkit/utils':
         specifier: workspace:*
         version: link:../../packages/utils
       effect:
@@ -496,10 +496,10 @@ importers:
         specifier: 13.1.3
         version: 13.1.3
     devDependencies:
-      '@effex/compiler':
+      '@efkit/compiler':
         specifier: workspace:*
         version: link:../../packages/compiler
-      '@effex/config':
+      '@efkit/config':
         specifier: workspace:*
         version: link:../../packages/config
 
@@ -508,25 +508,25 @@ importers:
       '@effect/platform-node':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.0)(redis@6.3.1)
-      '@effex/app':
+      '@efkit/app':
         specifier: workspace:*
         version: link:../../packages/app
-      '@effex/cli':
+      '@efkit/cli':
         specifier: workspace:*
         version: link:../../packages/cli
-      '@effex/core':
+      '@efkit/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@effex/rpc':
+      '@efkit/rpc':
         specifier: workspace:*
         version: link:../../packages/rpc
-      '@effex/rpc-grpc':
+      '@efkit/rpc-grpc':
         specifier: workspace:*
         version: link:../../packages/rpc-grpc
-      '@effex/schema':
+      '@efkit/schema':
         specifier: workspace:*
         version: link:../../packages/schema
-      '@effex/schema-cli':
+      '@efkit/schema-cli':
         specifier: workspace:*
         version: link:../../packages/schema-cli
       '@grpc/grpc-js':
@@ -536,10 +536,10 @@ importers:
         specifier: 4.2.0
         version: 4.2.0
     devDependencies:
-      '@effex/compiler':
+      '@efkit/compiler':
         specifier: workspace:*
         version: link:../../packages/compiler
-      '@effex/config':
+      '@efkit/config':
         specifier: workspace:*
         version: link:../../packages/config
 
@@ -548,28 +548,28 @@ importers:
       '@effect/platform-node':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.0)(redis@6.3.1)
-      '@effex/app':
+      '@efkit/app':
         specifier: workspace:*
         version: link:../../packages/app
-      '@effex/cli':
+      '@efkit/cli':
         specifier: workspace:*
         version: link:../../packages/cli
-      '@effex/client':
+      '@efkit/client':
         specifier: workspace:*
         version: link:../../packages/client
-      '@effex/core':
+      '@efkit/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@effex/messaging':
+      '@efkit/messaging':
         specifier: workspace:*
         version: link:../../packages/messaging
-      '@effex/messaging-kafka':
+      '@efkit/messaging-kafka':
         specifier: workspace:*
         version: link:../../packages/messaging-kafka
-      '@effex/schema':
+      '@efkit/schema':
         specifier: workspace:*
         version: link:../../packages/schema
-      '@effex/schema-cli':
+      '@efkit/schema-cli':
         specifier: workspace:*
         version: link:../../packages/schema-cli
       effect:
@@ -579,13 +579,13 @@ importers:
         specifier: 2.2.4
         version: 2.2.4
     devDependencies:
-      '@effex/compiler':
+      '@efkit/compiler':
         specifier: workspace:*
         version: link:../../packages/compiler
-      '@effex/config':
+      '@efkit/config':
         specifier: workspace:*
         version: link:../../packages/config
-      '@effex/events':
+      '@efkit/events':
         specifier: workspace:*
         version: link:../../packages/events
 
@@ -594,31 +594,31 @@ importers:
       '@effect/platform-node':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.0)(redis@6.3.1)
-      '@effex/app':
+      '@efkit/app':
         specifier: workspace:*
         version: link:../../packages/app
-      '@effex/cli':
+      '@efkit/cli':
         specifier: workspace:*
         version: link:../../packages/cli
-      '@effex/core':
+      '@efkit/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@effex/events':
+      '@efkit/events':
         specifier: workspace:*
         version: link:../../packages/events
-      '@effex/messaging':
+      '@efkit/messaging':
         specifier: workspace:*
         version: link:../../packages/messaging
-      '@effex/messaging-socketio':
+      '@efkit/messaging-socketio':
         specifier: workspace:*
         version: link:../../packages/messaging-socketio
-      '@effex/rpc':
+      '@efkit/rpc':
         specifier: workspace:*
         version: link:../../packages/rpc
-      '@effex/rpc-trpc':
+      '@efkit/rpc-trpc':
         specifier: workspace:*
         version: link:../../packages/rpc-trpc
-      '@effex/schema-cli':
+      '@efkit/schema-cli':
         specifier: workspace:*
         version: link:../../packages/schema-cli
       effect:
@@ -628,13 +628,13 @@ importers:
         specifier: 4.8.1
         version: 4.8.1(supports-color@7.2.0)
     devDependencies:
-      '@effex/compiler':
+      '@efkit/compiler':
         specifier: workspace:*
         version: link:../../packages/compiler
-      '@effex/config':
+      '@efkit/config':
         specifier: workspace:*
         version: link:../../packages/config
-      '@effex/http':
+      '@efkit/http':
         specifier: workspace:*
         version: link:../../packages/http
 
@@ -643,50 +643,50 @@ importers:
       '@effect/platform-node':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.0)(redis@6.3.1)
-      '@effex/app':
+      '@efkit/app':
         specifier: workspace:*
         version: link:../../packages/app
-      '@effex/cli':
+      '@efkit/cli':
         specifier: workspace:*
         version: link:../../packages/cli
-      '@effex/core':
+      '@efkit/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@effex/http':
+      '@efkit/http':
         specifier: workspace:*
         version: link:../../packages/http
-      '@effex/http-uws':
+      '@efkit/http-uws':
         specifier: workspace:*
         version: link:../../packages/http-uws
-      '@effex/messaging':
+      '@efkit/messaging':
         specifier: workspace:*
         version: link:../../packages/messaging
-      '@effex/messaging-ws':
+      '@efkit/messaging-ws':
         specifier: workspace:*
         version: link:../../packages/messaging-ws
-      '@effex/schema':
+      '@efkit/schema':
         specifier: workspace:*
         version: link:../../packages/schema
-      '@effex/schema-cli':
+      '@efkit/schema-cli':
         specifier: workspace:*
         version: link:../../packages/schema-cli
       effect:
         specifier: 4.2.0
         version: 4.2.0
     devDependencies:
-      '@effex/compiler':
+      '@efkit/compiler':
         specifier: workspace:*
         version: link:../../packages/compiler
-      '@effex/config':
+      '@efkit/config':
         specifier: workspace:*
         version: link:../../packages/config
-      '@effex/events':
+      '@efkit/events':
         specifier: workspace:*
         version: link:../../packages/events
 
   packages/app:
     devDependencies:
-      '@effex/core':
+      '@efkit/core':
         specifier: workspace:*
         version: link:../core
       effect:
@@ -698,13 +698,13 @@ importers:
       '@effect/vitest':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.0)(vitest@5.1.0(@types/node@24.10.1)(vite@8.3.8(@types/node@24.10.1)(yaml@2.9.1)))
-      '@effex/app':
+      '@efkit/app':
         specifier: workspace:*
         version: link:../app
-      '@effex/core':
+      '@efkit/core':
         specifier: workspace:*
         version: link:../core
-      '@effex/retry':
+      '@efkit/retry':
         specifier: workspace:*
         version: link:../retry
       effect:
@@ -719,13 +719,13 @@ importers:
       '@effect/vitest':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.0)(vitest@5.1.0(@types/node@24.10.1)(vite@8.3.8(@types/node@24.10.1)(yaml@2.9.1)))
-      '@effex/app':
+      '@efkit/app':
         specifier: workspace:*
         version: link:../app
-      '@effex/cache':
+      '@efkit/cache':
         specifier: workspace:*
         version: link:../cache
-      '@effex/core':
+      '@efkit/core':
         specifier: workspace:*
         version: link:../core
       '@types/node':
@@ -743,13 +743,13 @@ importers:
       '@effect/platform-node':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.0)(redis@6.3.1)
-      '@effex/app':
+      '@efkit/app':
         specifier: workspace:*
         version: link:../app
-      '@effex/core':
+      '@efkit/core':
         specifier: workspace:*
         version: link:../core
-      '@effex/events':
+      '@efkit/events':
         specifier: workspace:*
         version: link:../events
       effect:
@@ -758,13 +758,13 @@ importers:
 
   packages/client:
     devDependencies:
-      '@effex/app':
+      '@efkit/app':
         specifier: workspace:*
         version: link:../app
-      '@effex/core':
+      '@efkit/core':
         specifier: workspace:*
         version: link:../core
-      '@effex/events':
+      '@efkit/events':
         specifier: workspace:*
         version: link:../events
       effect:
@@ -773,16 +773,16 @@ importers:
 
   packages/client-fetch:
     devDependencies:
-      '@effex/app':
+      '@efkit/app':
         specifier: workspace:*
         version: link:../app
-      '@effex/client':
+      '@efkit/client':
         specifier: workspace:*
         version: link:../client
-      '@effex/core':
+      '@efkit/core':
         specifier: workspace:*
         version: link:../core
-      '@effex/events':
+      '@efkit/events':
         specifier: workspace:*
         version: link:../events
       effect:
@@ -791,16 +791,16 @@ importers:
 
   packages/client-grpc:
     devDependencies:
-      '@effex/app':
+      '@efkit/app':
         specifier: workspace:*
         version: link:../app
-      '@effex/client':
+      '@efkit/client':
         specifier: workspace:*
         version: link:../client
-      '@effex/core':
+      '@efkit/core':
         specifier: workspace:*
         version: link:../core
-      '@effex/events':
+      '@efkit/events':
         specifier: workspace:*
         version: link:../events
       '@grpc/grpc-js':
@@ -818,16 +818,16 @@ importers:
 
   packages/client-kafka:
     devDependencies:
-      '@effex/app':
+      '@efkit/app':
         specifier: workspace:*
         version: link:../app
-      '@effex/client':
+      '@efkit/client':
         specifier: workspace:*
         version: link:../client
-      '@effex/core':
+      '@efkit/core':
         specifier: workspace:*
         version: link:../core
-      '@effex/events':
+      '@efkit/events':
         specifier: workspace:*
         version: link:../events
       effect:
@@ -846,7 +846,7 @@ importers:
         specifier: 0.25.0-ts7.1.0-beta
         version: 0.25.0-ts7.1.0-beta
     devDependencies:
-      '@effex/core':
+      '@efkit/core':
         specifier: workspace:*
         version: link:../core
       rolldown:
@@ -855,7 +855,7 @@ importers:
 
   packages/config:
     dependencies:
-      '@effex/oxlint-plugin':
+      '@efkit/oxlint-plugin':
         specifier: workspace:*
         version: link:../oxlint-plugin
     devDependencies:
@@ -865,7 +865,7 @@ importers:
 
   packages/core:
     dependencies:
-      '@effex/utils':
+      '@efkit/utils':
         specifier: workspace:*
         version: link:../utils
     devDependencies:
@@ -875,10 +875,10 @@ importers:
 
   packages/events:
     devDependencies:
-      '@effex/app':
+      '@efkit/app':
         specifier: workspace:*
         version: link:../app
-      '@effex/core':
+      '@efkit/core':
         specifier: workspace:*
         version: link:../core
       effect:
@@ -891,16 +891,16 @@ importers:
         specifier: 13.2.3
         version: 13.2.3(graphql@16.15.0)
     devDependencies:
-      '@effex/core':
+      '@efkit/core':
         specifier: workspace:*
         version: link:../core
-      '@effex/events':
+      '@efkit/events':
         specifier: workspace:*
         version: link:../events
-      '@effex/rpc':
+      '@efkit/rpc':
         specifier: workspace:*
         version: link:../rpc
-      '@effex/schema':
+      '@efkit/schema':
         specifier: workspace:*
         version: link:../schema
       effect:
@@ -916,19 +916,19 @@ importers:
         specifier: 5.5.2
         version: 5.5.2(graphql@16.15.0)(supports-color@7.2.0)
     devDependencies:
-      '@effex/core':
+      '@efkit/core':
         specifier: workspace:*
         version: link:../core
-      '@effex/events':
+      '@efkit/events':
         specifier: workspace:*
         version: link:../events
-      '@effex/graphql':
+      '@efkit/graphql':
         specifier: workspace:*
         version: link:../graphql
-      '@effex/http':
+      '@efkit/http':
         specifier: workspace:*
         version: link:../http
-      '@effex/rpc':
+      '@efkit/rpc':
         specifier: workspace:*
         version: link:../rpc
       '@types/node':
@@ -950,31 +950,31 @@ importers:
       '@effect/platform-node':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.0)(redis@6.3.1)
-      '@effex/app':
+      '@efkit/app':
         specifier: workspace:*
         version: link:../app
-      '@effex/core':
+      '@efkit/core':
         specifier: workspace:*
         version: link:../core
-      '@effex/events':
+      '@efkit/events':
         specifier: workspace:*
         version: link:../events
-      '@effex/graphql':
+      '@efkit/graphql':
         specifier: workspace:*
         version: link:../graphql
-      '@effex/graphql-apollo':
+      '@efkit/graphql-apollo':
         specifier: workspace:*
         version: link:../graphql-apollo
-      '@effex/http':
+      '@efkit/http':
         specifier: workspace:*
         version: link:../http
-      '@effex/http-uws':
+      '@efkit/http-uws':
         specifier: workspace:*
         version: link:../http-uws
-      '@effex/rpc':
+      '@efkit/rpc':
         specifier: workspace:*
         version: link:../rpc
-      '@effex/rpc-trpc':
+      '@efkit/rpc-trpc':
         specifier: workspace:*
         version: link:../rpc-trpc
       '@trpc/client':
@@ -998,16 +998,16 @@ importers:
 
   packages/health:
     devDependencies:
-      '@effex/app':
+      '@efkit/app':
         specifier: workspace:*
         version: link:../app
-      '@effex/core':
+      '@efkit/core':
         specifier: workspace:*
         version: link:../core
-      '@effex/http':
+      '@efkit/http':
         specifier: workspace:*
         version: link:../http
-      '@effex/http-uws':
+      '@efkit/http-uws':
         specifier: workspace:*
         version: link:../http-uws
       effect:
@@ -1023,13 +1023,13 @@ importers:
       '@effect/platform-node':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.0)(redis@6.3.1)
-      '@effex/app':
+      '@efkit/app':
         specifier: workspace:*
         version: link:../app
-      '@effex/core':
+      '@efkit/core':
         specifier: workspace:*
         version: link:../core
-      '@effex/events':
+      '@efkit/events':
         specifier: workspace:*
         version: link:../events
       effect:
@@ -1048,10 +1048,10 @@ importers:
 
   packages/logger:
     devDependencies:
-      '@effex/app':
+      '@efkit/app':
         specifier: workspace:*
         version: link:../app
-      '@effex/core':
+      '@efkit/core':
         specifier: workspace:*
         version: link:../core
       effect:
@@ -1060,13 +1060,13 @@ importers:
 
   packages/logger-consola:
     devDependencies:
-      '@effex/app':
+      '@efkit/app':
         specifier: workspace:*
         version: link:../app
-      '@effex/core':
+      '@efkit/core':
         specifier: workspace:*
         version: link:../core
-      '@effex/logger':
+      '@efkit/logger':
         specifier: workspace:*
         version: link:../logger
       consola:
@@ -1078,13 +1078,13 @@ importers:
 
   packages/logger-pino:
     devDependencies:
-      '@effex/app':
+      '@efkit/app':
         specifier: workspace:*
         version: link:../app
-      '@effex/core':
+      '@efkit/core':
         specifier: workspace:*
         version: link:../core
-      '@effex/logger':
+      '@efkit/logger':
         specifier: workspace:*
         version: link:../logger
       effect:
@@ -1096,22 +1096,22 @@ importers:
 
   packages/messaging:
     devDependencies:
-      '@effex/app':
+      '@efkit/app':
         specifier: workspace:*
         version: link:../app
-      '@effex/client':
+      '@efkit/client':
         specifier: workspace:*
         version: link:../client
-      '@effex/core':
+      '@efkit/core':
         specifier: workspace:*
         version: link:../core
-      '@effex/events':
+      '@efkit/events':
         specifier: workspace:*
         version: link:../events
-      '@effex/http':
+      '@efkit/http':
         specifier: workspace:*
         version: link:../http
-      '@effex/retry':
+      '@efkit/retry':
         specifier: workspace:*
         version: link:../retry
       effect:
@@ -1120,22 +1120,22 @@ importers:
 
   packages/messaging-kafka:
     devDependencies:
-      '@effex/app':
+      '@efkit/app':
         specifier: workspace:*
         version: link:../app
-      '@effex/client':
+      '@efkit/client':
         specifier: workspace:*
         version: link:../client
-      '@effex/client-kafka':
+      '@efkit/client-kafka':
         specifier: workspace:*
         version: link:../client-kafka
-      '@effex/core':
+      '@efkit/core':
         specifier: workspace:*
         version: link:../core
-      '@effex/events':
+      '@efkit/events':
         specifier: workspace:*
         version: link:../events
-      '@effex/messaging':
+      '@efkit/messaging':
         specifier: workspace:*
         version: link:../messaging
       '@types/node':
@@ -1150,16 +1150,16 @@ importers:
 
   packages/messaging-socketio:
     devDependencies:
-      '@effex/app':
+      '@efkit/app':
         specifier: workspace:*
         version: link:../app
-      '@effex/client':
+      '@efkit/client':
         specifier: workspace:*
         version: link:../client
-      '@effex/core':
+      '@efkit/core':
         specifier: workspace:*
         version: link:../core
-      '@effex/messaging':
+      '@efkit/messaging':
         specifier: workspace:*
         version: link:../messaging
       '@types/node':
@@ -1180,22 +1180,22 @@ importers:
       '@effect/platform-node':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.0)(redis@6.3.1)
-      '@effex/app':
+      '@efkit/app':
         specifier: workspace:*
         version: link:../app
-      '@effex/core':
+      '@efkit/core':
         specifier: workspace:*
         version: link:../core
-      '@effex/events':
+      '@efkit/events':
         specifier: workspace:*
         version: link:../events
-      '@effex/http':
+      '@efkit/http':
         specifier: workspace:*
         version: link:../http
-      '@effex/http-uws':
+      '@efkit/http-uws':
         specifier: workspace:*
         version: link:../http-uws
-      '@effex/messaging':
+      '@efkit/messaging':
         specifier: workspace:*
         version: link:../messaging
       effect:
@@ -1207,10 +1207,10 @@ importers:
       '@effect/vitest':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.0)(vitest@5.1.0(@types/node@24.10.1)(vite@8.3.8(@types/node@24.10.1)(yaml@2.9.1)))
-      '@effex/app':
+      '@efkit/app':
         specifier: workspace:*
         version: link:../app
-      '@effex/core':
+      '@efkit/core':
         specifier: workspace:*
         version: link:../core
       '@mikro-orm/core':
@@ -1244,37 +1244,37 @@ importers:
       '@effect/vitest':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.0)(vitest@5.1.0(@types/node@24.10.1)(vite@8.3.8(@types/node@24.10.1)(yaml@2.9.1)))
-      '@effex/app':
+      '@efkit/app':
         specifier: workspace:*
         version: link:../app
-      '@effex/client':
+      '@efkit/client':
         specifier: workspace:*
         version: link:../client
-      '@effex/core':
+      '@efkit/core':
         specifier: workspace:*
         version: link:../core
-      '@effex/events':
+      '@efkit/events':
         specifier: workspace:*
         version: link:../events
-      '@effex/http':
+      '@efkit/http':
         specifier: workspace:*
         version: link:../http
-      '@effex/messaging':
+      '@efkit/messaging':
         specifier: workspace:*
         version: link:../messaging
-      '@effex/rpc':
+      '@efkit/rpc':
         specifier: workspace:*
         version: link:../rpc
-      '@effex/rpc-grpc':
+      '@efkit/rpc-grpc':
         specifier: workspace:*
         version: link:../rpc-grpc
-      '@effex/rpc-trpc':
+      '@efkit/rpc-trpc':
         specifier: workspace:*
         version: link:../rpc-trpc
-      '@effex/schema':
+      '@efkit/schema':
         specifier: workspace:*
         version: link:../schema
-      '@effex/tasks':
+      '@efkit/tasks':
         specifier: workspace:*
         version: link:../tasks
       '@grpc/grpc-js':
@@ -1292,10 +1292,10 @@ importers:
 
   packages/retry:
     devDependencies:
-      '@effex/app':
+      '@efkit/app':
         specifier: workspace:*
         version: link:../app
-      '@effex/core':
+      '@efkit/core':
         specifier: workspace:*
         version: link:../core
       effect:
@@ -1304,10 +1304,10 @@ importers:
 
   packages/rpc:
     devDependencies:
-      '@effex/core':
+      '@efkit/core':
         specifier: workspace:*
         version: link:../core
-      '@effex/events':
+      '@efkit/events':
         specifier: workspace:*
         version: link:../events
       '@types/node':
@@ -1319,13 +1319,13 @@ importers:
 
   packages/rpc-grpc:
     devDependencies:
-      '@effex/core':
+      '@efkit/core':
         specifier: workspace:*
         version: link:../core
-      '@effex/events':
+      '@efkit/events':
         specifier: workspace:*
         version: link:../events
-      '@effex/rpc':
+      '@efkit/rpc':
         specifier: workspace:*
         version: link:../rpc
       '@grpc/grpc-js':
@@ -1347,19 +1347,19 @@ importers:
       '@effect/platform-node':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.0)(redis@6.3.1)
-      '@effex/app':
+      '@efkit/app':
         specifier: workspace:*
         version: link:../app
-      '@effex/core':
+      '@efkit/core':
         specifier: workspace:*
         version: link:../core
-      '@effex/events':
+      '@efkit/events':
         specifier: workspace:*
         version: link:../events
-      '@effex/http':
+      '@efkit/http':
         specifier: workspace:*
         version: link:../http
-      '@effex/rpc':
+      '@efkit/rpc':
         specifier: workspace:*
         version: link:../rpc
       '@trpc/client':
@@ -1378,28 +1378,28 @@ importers:
         specifier: 12.1.3
         version: 12.1.3
     devDependencies:
-      '@effex/cli':
+      '@efkit/cli':
         specifier: workspace:*
         version: link:../cli
-      '@effex/core':
+      '@efkit/core':
         specifier: workspace:*
         version: link:../core
-      '@effex/events':
+      '@efkit/events':
         specifier: workspace:*
         version: link:../events
-      '@effex/http':
+      '@efkit/http':
         specifier: workspace:*
         version: link:../http
-      '@effex/messaging':
+      '@efkit/messaging':
         specifier: workspace:*
         version: link:../messaging
-      '@effex/messaging-ws':
+      '@efkit/messaging-ws':
         specifier: workspace:*
         version: link:../messaging-ws
-      '@effex/rpc-grpc':
+      '@efkit/rpc-grpc':
         specifier: workspace:*
         version: link:../rpc-grpc
-      '@effex/tasks':
+      '@efkit/tasks':
         specifier: workspace:*
         version: link:../tasks
       effect:
@@ -1415,46 +1415,46 @@ importers:
       '@effect/platform-node':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.0)(redis@6.3.1)
-      '@effex/app':
+      '@efkit/app':
         specifier: workspace:*
         version: link:../app
-      '@effex/cli':
+      '@efkit/cli':
         specifier: workspace:*
         version: link:../cli
-      '@effex/client':
+      '@efkit/client':
         specifier: workspace:*
         version: link:../client
-      '@effex/client-fetch':
+      '@efkit/client-fetch':
         specifier: workspace:*
         version: link:../client-fetch
-      '@effex/core':
+      '@efkit/core':
         specifier: workspace:*
         version: link:../core
-      '@effex/events':
+      '@efkit/events':
         specifier: workspace:*
         version: link:../events
-      '@effex/graphql':
+      '@efkit/graphql':
         specifier: workspace:*
         version: link:../graphql
-      '@effex/graphql-yoga':
+      '@efkit/graphql-yoga':
         specifier: workspace:*
         version: link:../graphql-yoga
-      '@effex/http':
+      '@efkit/http':
         specifier: workspace:*
         version: link:../http
-      '@effex/messaging':
+      '@efkit/messaging':
         specifier: workspace:*
         version: link:../messaging
-      '@effex/rpc':
+      '@efkit/rpc':
         specifier: workspace:*
         version: link:../rpc
-      '@effex/rpc-grpc':
+      '@efkit/rpc-grpc':
         specifier: workspace:*
         version: link:../rpc-grpc
-      '@effex/rpc-trpc':
+      '@efkit/rpc-trpc':
         specifier: workspace:*
         version: link:../rpc-trpc
-      '@effex/schema':
+      '@efkit/schema':
         specifier: workspace:*
         version: link:../schema
       '@grpc/grpc-js':
@@ -1484,13 +1484,13 @@ importers:
 
   packages/tasks:
     devDependencies:
-      '@effex/app':
+      '@efkit/app':
         specifier: workspace:*
         version: link:../app
-      '@effex/core':
+      '@efkit/core':
         specifier: workspace:*
         version: link:../core
-      '@effex/events':
+      '@efkit/events':
         specifier: workspace:*
         version: link:../events
       effect:
@@ -1502,13 +1502,13 @@ importers:
       '@agendajs/mongo-backend':
         specifier: 4.0.5
         version: 4.0.5(agenda@6.2.8(supports-color@7.2.0))(mongodb@7.9.1)(supports-color@7.2.0)
-      '@effex/app':
+      '@efkit/app':
         specifier: workspace:*
         version: link:../app
-      '@effex/core':
+      '@efkit/core':
         specifier: workspace:*
         version: link:../core
-      '@effex/tasks':
+      '@efkit/tasks':
         specifier: workspace:*
         version: link:../tasks
       '@types/node':
@@ -1526,13 +1526,13 @@ importers:
 
   packages/tasks-bullmq:
     devDependencies:
-      '@effex/app':
+      '@efkit/app':
         specifier: workspace:*
         version: link:../app
-      '@effex/core':
+      '@efkit/core':
         specifier: workspace:*
         version: link:../core
-      '@effex/tasks':
+      '@efkit/tasks':
         specifier: workspace:*
         version: link:../tasks
       '@types/node':
@@ -7677,7 +7677,7 @@ snapshots:
       cors: 2.8.6
       debug: 4.4.3(supports-color@7.2.0)
       engine.io-parser: 5.2.3
-      ws: 8.23.0
+      ws: 8.23.1
     transitivePeerDependencies:
       - bufferutil
       - supports-color
@@ -9173,7 +9173,7 @@ snapshots:
   socket.io-adapter@2.5.9(supports-color@7.2.0):
     dependencies:
       debug: 4.4.3(supports-color@7.2.0)
-      ws: 8.23.0
+      ws: 8.23.1
     transitivePeerDependencies:
       - bufferutil
       - supports-color

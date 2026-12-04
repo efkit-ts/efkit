@@ -1,7 +1,7 @@
 import type { LogObject } from "consola";
-import { createModuleApplication } from "@effex/app";
-import { Module } from "@effex/core";
-import { LoggerModule, UseLogger } from "@effex/logger";
+import { createModuleApplication } from "@efkit/app";
+import { Module } from "@efkit/core";
+import { LoggerModule, UseLogger } from "@efkit/logger";
 import { consola } from "consola";
 import { Cause, Effect, Logger, References } from "effect";
 import { describe, expect, it } from "vitest";

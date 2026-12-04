@@ -1,7 +1,7 @@
-import type { Token } from "@effex/core/contracts";
-import type { MessagingAdapterDefinition } from "@effex/messaging";
+import type { Token } from "@efkit/core/contracts";
+import type { MessagingAdapterDefinition } from "@efkit/messaging";
 import type { Schema } from "effect";
-import { createToken } from "@effex/core/extension";
+import { createToken } from "@efkit/core/extension";
 import { Context, Effect } from "effect";
 import { Kafka as KafkaDriver } from "kafkajs";
 import type { KafkaAdapterOptions } from "../types/kafka.js";

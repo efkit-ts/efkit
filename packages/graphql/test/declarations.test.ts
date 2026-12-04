@@ -1,6 +1,6 @@
-import { metadata } from "@effex/core/extension";
-import { EventModule, eventName } from "@effex/events";
-import { schemaMetadata } from "@effex/schema";
+import { metadata } from "@efkit/core/extension";
+import { EventModule, eventName } from "@efkit/events";
+import { schemaMetadata } from "@efkit/schema";
 import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import { Payload, Query, Response, graphqlDeclaration } from "../src/index.js";

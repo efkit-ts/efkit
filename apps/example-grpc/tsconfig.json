@@ -1,4 +1,4 @@
 {
-  "extends": "@effex/config/ts-config.app.json",
+  "extends": "@efkit/config/ts-config.app.json",
   "include": ["src/**/*.ts", "tsdown.config.ts"]
 }

@@ -1,5 +1,5 @@
-import { bootstrap } from "@effex/app/host";
-import { Module, ModuleInfo, UseLayer, UseModule, serviceKey } from "@effex/core";
+import { bootstrap } from "@efkit/app/host";
+import { Module, ModuleInfo, UseLayer, UseModule, serviceKey } from "@efkit/core";
 import { describe, expect, it } from "vitest";
 import type { EventErrorContext, EventLifecycle } from "../src/index.js";
 import { serviceFacts } from "../../app/test/support/service-facts.js";

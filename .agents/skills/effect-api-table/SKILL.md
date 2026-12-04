@@ -27,13 +27,13 @@ The document has two generated sections:
 | Use status        | Reasoned by the agent                      | `helpful`, `unhelpful`, `unsure`                                 |
 | Adopt             | Reasoned by the agent, except observed use | `approved`, `planned`, `in use`, `user-side`, `rejected`, `—`    |
 
-- `in use`: imported by Effex production source (`packages/*/src`, `apps/*/src`).
+- `in use`: imported by Efkit production source (`packages/*/src`, `apps/*/src`).
   The script sets and clears it; tests don't count.
 - `planned`: approved and covered by a plan in `docs/plans`.
 - `approved`: will be used, but not planned yet.
-- `rejected`: Effex has decided not to use it. Do not use it unless the user
+- `rejected`: Efkit has decided not to use it. Do not use it unless the user
   makes a new decision in response to changed requirements.
-- `user-side`: helpful with an `Applications:` purpose and no Effex work
+- `user-side`: helpful with an `Applications:` purpose and no Efkit work
   needed. Authors can use the module through existing Effect APIs.
 - `unhelpful`: doesn't help its **Supports** purpose. Don't use it, and
   re-evaluate it whenever a new package is created.
@@ -53,20 +53,20 @@ This writes `modules.json` to a private temporary directory and prints its
 path. It does not change the tracker. Inspect the entries relevant to the
 request: `description` comes from Effect source, `current` contains the
 existing cells (or `null` for a new module), `importedBy` lists observed
-Effex source imports, and `removed` lists retired API URLs. The report is
+Efkit source imports, and `removed` lists retired API URLs. The report is
 evidence, not a recommendation.
 
 For each entry under review:
 
-1. Identify a concrete use. Compare the module's API with the Effex
+1. Identify a concrete use. Compare the module's API with the Efkit
    integration or application task it would serve. An import or a promising
    name does not prove that the module solves the task.
-2. Use `Framework:` if Effex uses the module for a named responsibility or
+2. Use `Framework:` if Efkit uses the module for a named responsibility or
    could add or improve a concrete integration. Use `Applications:` if an
-   author can use it directly without an Effex wrapper or new capability.
+   author can use it directly without an Efkit wrapper or new capability.
    For example, `BigDecimal` is `Applications: Exact decimal fields with
    Schema.BigDecimal or Schema.BigDecimalFromString` / `helpful` / `user-side`.
-   Effex already accepts Effect schemas; no per-datatype adoption is needed.
+   Efkit already accepts Effect schemas; no per-datatype adoption is needed.
 3. Use `helpful` for an evidenced fit, `unhelpful` for an evaluated poor
    fit, and `unsure` when not yet evaluated. Set `user-side` only for an
    evidenced direct application use with no framework work. Keep
@@ -101,7 +101,7 @@ The script:
 1. Fetches the three API indexes from `https://effect.website/docs/v4/api/`.
 2. Reads each module's description from the installed package sources, or from
    the published package at the installed `effect` version if it isn't installed.
-3. Scans Effex source imports and sets or clears `in use`.
+3. Scans Efkit source imports and sets or clears `in use`.
 4. Keeps authored purposes, usefulness and adoption decisions except for
    observed `in use` changes. Renders each main action category across
    namespaces and formats it with the repository's `oxfmt` config.

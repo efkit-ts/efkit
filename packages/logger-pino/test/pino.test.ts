@@ -1,6 +1,6 @@
-import { createModuleApplication } from "@effex/app";
-import { Module, UseLayer, createToken } from "@effex/core";
-import { LoggerModule, UseLogger } from "@effex/logger";
+import { createModuleApplication } from "@efkit/app";
+import { Module, UseLayer, createToken } from "@efkit/core";
+import { LoggerModule, UseLogger } from "@efkit/logger";
 import { Cause, Effect, Logger, References } from "effect";
 import pino from "pino";
 import { describe, expect, it } from "vitest";

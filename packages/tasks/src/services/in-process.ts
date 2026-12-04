@@ -1,4 +1,4 @@
-import { createToken } from "@effex/core/extension";
+import { createToken } from "@efkit/core/extension";
 import type { TaskAdapter, TaskAdapterDefinition, JsonRegistry } from "../types/tasks.js";
 import type { InProcessTasksOptions } from "../types/tasks.js";
 import { InProcessTasks } from "./in-process-tasks.js";

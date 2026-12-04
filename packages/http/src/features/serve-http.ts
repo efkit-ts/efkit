@@ -1,6 +1,6 @@
-import type { ModuleClass, ModuleContext } from "@effex/core/contracts";
-import { ApplicationReadiness, BackgroundWork } from "@effex/core/extension";
-import { EventBus } from "@effex/events";
+import type { ModuleClass, ModuleContext } from "@efkit/core/contracts";
+import { ApplicationReadiness, BackgroundWork } from "@efkit/core/extension";
+import { EventBus } from "@efkit/events";
 import { Effect } from "effect";
 import {
   HttpMiddleware,

@@ -1,5 +1,5 @@
 {
-  "name": "@effex/config",
+  "name": "@efkit/config",
   "version": "0.0.0",
   "files": [
     "*.json",
@@ -43,7 +43,7 @@
     }
   },
   "dependencies": {
-    "@effex/oxlint-plugin": "workspace:*"
+    "@efkit/oxlint-plugin": "workspace:*"
   },
   "devDependencies": {
     "oxlint": "1.93.0"

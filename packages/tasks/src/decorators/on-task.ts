@@ -1,6 +1,6 @@
-import type { EventOrder, HandlerClass } from "@effex/events";
-import { SetMetadata } from "@effex/core/extension";
-import { On } from "@effex/events";
+import type { EventOrder, HandlerClass } from "@efkit/events";
+import { SetMetadata } from "@efkit/core/extension";
+import { On } from "@efkit/events";
 import { isTaskName } from "../lib/task-name.js";
 import { taskMetadata } from "../metadata/keys.js";
 

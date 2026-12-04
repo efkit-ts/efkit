@@ -1,4 +1,4 @@
-import { createApplication } from "@effex/app";
+import { createApplication } from "@efkit/app";
 import { ConfigProvider, Effect } from "effect";
 import { AppModule } from "./app.js";
 import { config } from "./config/application.js";
@@ -15,7 +15,7 @@ await Effect.runPromise(
       logger: { level: "Info", includeTimestamp: settings.includeTimestamp },
       greetingPrefix: settings.greetingPrefix,
       greetingSuffix: settings.greetingSuffix,
-      recipient: process.argv[2] ?? "Effex",
+      recipient: process.argv[2] ?? "Efkit",
     },
   }),
 );

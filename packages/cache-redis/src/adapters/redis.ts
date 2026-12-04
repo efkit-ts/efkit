@@ -1,7 +1,7 @@
-import type { CacheAdapter } from "@effex/cache";
-import type { Token } from "@effex/core";
-import type { AdapterDefinition } from "@effex/core/extension";
-import { createToken } from "@effex/core";
+import type { CacheAdapter } from "@efkit/cache";
+import type { Token } from "@efkit/core";
+import type { AdapterDefinition } from "@efkit/core/extension";
+import { createToken } from "@efkit/core";
 import { Context, Effect, Layer, Predicate } from "effect";
 import { Persistence, Redis } from "effect/persistence";
 

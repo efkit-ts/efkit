@@ -27,13 +27,13 @@ export type {
 const decoder = new TextDecoder("utf-8", { fatal: true });
 
 /**
- * Topology per stack: Effex runs one admitted operation per record/frame
+ * Topology per stack: Efkit runs one admitted operation per record/frame
  * (flat); Nest's CLS genuinely nests a message scope
  * inside its connection scope, which its own audit keeps asserting.
  */
 function nestedTopology(cell: Pick<Cell, "stack" | "transport">): boolean {
   return (
-    cell.stack !== "Effex/uWS" && (cell.transport === "WebSocket" || cell.transport === "Messaging")
+    cell.stack !== "Efkit/uWS" && (cell.transport === "WebSocket" || cell.transport === "Messaging")
   );
 }
 

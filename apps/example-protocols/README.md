@@ -6,8 +6,8 @@ use real tRPC and Socket.IO implementations.
 
 ```sh
 pnpm build
-pnpm --filter @effex/example-protocols build
-pnpm --filter @effex/example-protocols start
+pnpm --filter @efkit/example-protocols build
+pnpm --filter @efkit/example-protocols start
 ```
 
 tRPC query on port 3001:
@@ -32,7 +32,7 @@ tRPC port to the HTTP layer it provides. Ctrl+C interrupts the application and r
 all listeners. Generate declarations without listening or mounting documentation UI:
 
 ```sh
-pnpm --filter @effex/example-protocols schema
+pnpm --filter @efkit/example-protocols schema
 ```
 
 The document is written to `schemas/all/trpc.openapi.json`.

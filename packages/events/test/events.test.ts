@@ -1,9 +1,9 @@
-import type { InjectionToken } from "@effex/core";
-import { createApplication } from "@effex/app";
-import { bootstrap } from "@effex/app/host";
-import { Module, UseLayer, createToken } from "@effex/core";
-import { ProviderModule, UseModule } from "@effex/core";
-import { methodDependency } from "@effex/core/extension";
+import type { InjectionToken } from "@efkit/core";
+import { createApplication } from "@efkit/app";
+import { bootstrap } from "@efkit/app/host";
+import { Module, UseLayer, createToken } from "@efkit/core";
+import { ProviderModule, UseModule } from "@efkit/core";
+import { methodDependency } from "@efkit/core/extension";
 import { Cause, Clock, Context, Effect, Exit, Logger, Tracer } from "effect";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import type {
@@ -1965,7 +1965,7 @@ describe("event execution", () => {
         return Effect.gen(function* () {
           const current = yield* Current;
           const span = yield* Effect.currentSpan;
-          expect(span.name).toBe("effex.lifecycle.stage");
+          expect(span.name).toBe("efkit.lifecycle.stage");
           entered();
           yield* Effect.promise(() => gate);
           calls.push("handled");
@@ -2005,9 +2005,9 @@ describe("event execution", () => {
     await shutdown;
     expect(calls).toEqual(["handled", "released"]);
     expect(spans.map((span) => span.name)).toEqual([
-      "effex.event.dispatch",
-      "effex.lifecycle",
-      "effex.lifecycle.stage",
+      "efkit.event.dispatch",
+      "efkit.lifecycle",
+      "efkit.lifecycle.stage",
     ]);
     for (const span of spans) {
       expect([...span.attributes]).toEqual([]);
@@ -2049,7 +2049,7 @@ describe("event execution", () => {
     for (const span of spans) {
       expect(span.status._tag).toBe("Ended");
       if (span.status._tag === "Ended" && Exit.isFailure(span.status.exit)) {
-        expect(Cause.squash(span.status.exit.cause)).toBe("Effex operation failed");
+        expect(Cause.squash(span.status.exit.cause)).toBe("Efkit operation failed");
       } else {
         throw new Error("Expected failed span");
       }

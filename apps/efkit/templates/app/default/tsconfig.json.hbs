@@ -1,0 +1,15 @@
+{
+  "extends": "@efkit/config/ts-config.app.json",
+  "compilerOptions": {
+    {{#if bun}}"types": ["bun-types"],{{/if}}
+    "plugins": [{
+      "name": "@effect/language-service",
+      "ignoreEffectWarningsInTscExitCode": true,
+      "allowedUnstableApis": [
+        "@effect/platform-node/NodeRuntime#runMain",
+        "@effect/platform-node/NodeServices#layer"
+      ]
+    }]
+  },
+  "include": ["src/**/*.ts", "tsdown.config.ts"]
+}

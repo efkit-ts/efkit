@@ -1,5 +1,5 @@
-import type { KafkaClientAdapterOptions } from "@effex/client-kafka";
-import type { MessagingEventContext, MessagingRecord } from "@effex/messaging";
+import type { KafkaClientAdapterOptions } from "@efkit/client-kafka";
+import type { MessagingEventContext, MessagingRecord } from "@efkit/messaging";
 import type { Effect } from "effect";
 import type { ConsumerConfig } from "kafkajs";
 

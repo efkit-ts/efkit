@@ -1,4 +1,4 @@
-import { metadata } from "@effex/core/extension";
+import { metadata } from "@efkit/core/extension";
 import { Effect, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import {

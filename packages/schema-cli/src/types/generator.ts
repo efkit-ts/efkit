@@ -1,4 +1,4 @@
-import type { ModuleClass, ModuleGraph } from "@effex/core/contracts";
+import type { ModuleClass, ModuleGraph } from "@efkit/core/contracts";
 
 export type SchemaType = "openapi" | "proto" | "asyncapi" | "graphql";
 

@@ -1,4 +1,4 @@
-import { Middleware, OnStage } from "@effex/events";
+import { Middleware, OnStage } from "@efkit/events";
 import { Predicate, Schedule, Stream } from "effect";
 import { Sse } from "effect/encoding";
 import { HttpServerResponse } from "effect/http";

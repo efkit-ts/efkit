@@ -33,11 +33,11 @@ async function runWorker() {
   const work = workload.prepare(cell);
   const port = cell.transport === "gRPC" ? await unusedPort() : undefined;
   const start: (cell: Cell, work: never, port?: number) => Promise<Application> = cell.di
-    ? cell.stack === "Effex/uWS"
-      ? (await import("./di-effex.js")).startEffexDI
+    ? cell.stack === "Efkit/uWS"
+      ? (await import("./di-efkit.js")).startEfkitDI
       : (await import("./di-nest.js")).startNestDI
-    : cell.stack === "Effex/uWS"
-      ? (await import("./effex.js")).startEffex
+    : cell.stack === "Efkit/uWS"
+      ? (await import("./efkit.js")).startEfkit
       : (await import("./nest.js")).startNest;
   const app = await start(cell, work as Work | DiWork as never, port);
   try {

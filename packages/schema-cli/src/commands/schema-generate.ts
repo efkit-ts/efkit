@@ -1,8 +1,8 @@
-import type { CommandContext } from "@effex/cli";
-import { Command, Doc, Optional } from "@effex/cli";
-import { metadata } from "@effex/core/extension";
-import { inspectModuleGraph } from "@effex/core/runtime";
-import { Payload } from "@effex/schema/cli";
+import type { CommandContext } from "@efkit/cli";
+import { Command, Doc, Optional } from "@efkit/cli";
+import { metadata } from "@efkit/core/extension";
+import { inspectModuleGraph } from "@efkit/core/runtime";
+import { Payload } from "@efkit/schema/cli";
 import { Schema } from "effect";
 import { resolve } from "node:path";
 import type { SchemaType } from "../types/generator.js";

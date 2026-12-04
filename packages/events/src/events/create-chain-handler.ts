@@ -1,7 +1,7 @@
-import type { ServiceClass } from "@effex/core/contracts";
-import type { InvocationValue } from "@effex/core/runtime";
-import { methodDependency } from "@effex/core/extension";
-import { invoke } from "@effex/core/runtime";
+import type { ServiceClass } from "@efkit/core/contracts";
+import type { InvocationValue } from "@efkit/core/runtime";
+import { methodDependency } from "@efkit/core/extension";
+import { invoke } from "@efkit/core/runtime";
 import { Effect } from "effect";
 import type { EventContext } from "../types/events.js";
 

@@ -1,6 +1,6 @@
-# @effex/oxlint-plugin
+# @efkit/oxlint-plugin
 
-Oxlint rules for Effex TypeScript modules. Uses Oxlint's JS plugin API and is
+Oxlint rules for Efkit TypeScript modules. Uses Oxlint's JS plugin API and is
 compatible with ESLint v9+.
 
 Repository maintainer rules are in [AGENTS.md](./AGENTS.md). The rule behavior
@@ -14,12 +14,12 @@ Install the package and Oxlint, then add this to `.oxlintrc.json`:
 {
   "jsPlugins": [
     {
-      "name": "effex",
-      "specifier": "@effex/oxlint-plugin"
+      "name": "efkit",
+      "specifier": "@efkit/oxlint-plugin"
     }
   ],
   "rules": {
-    "effex/one-export-per-file": ["error", { "allowBarrelFiles": true }]
+    "efkit/one-export-per-file": ["error", { "allowBarrelFiles": true }]
   }
 }
 ```
@@ -77,15 +77,15 @@ See [AGENTS.md](./AGENTS.md) for repository export and fixture-exemption rules.
 `pnpm lint` builds the plugin before invoking Oxlint, so it works without
 pre-existing build output and supports editor linting after that initial build.
 
-Reusable profiles are available from `@effex/config/oxlint`, `/oxlint/package`,
+Reusable profiles are available from `@efkit/config/oxlint`, `/oxlint/package`,
 `/oxlint/app` and `/oxlint/tooling`.
 
 ## architecture
 
-`effex/architecture` is a declarative policy engine, not a hard-coded Clean
+`efkit/architecture` is a declarative policy engine, not a hard-coded Clean
 Architecture layout. Without options it enforces nothing. Folder names, layers,
 package restrictions and declaration placement come from configuration.
-`@effex/config` supplies the opinionated presets.
+`@efkit/config` supplies the opinionated presets.
 
 Dependency and package-import selectors are matched once per source file. Applicable
 target patterns are compiled once and reused across that file's imports.
@@ -100,7 +100,7 @@ dependencies and names absent from the manifest remain disallowed.
 ```json
 {
   "rules": {
-    "effex/architecture": [
+    "efkit/architecture": [
       "error",
       {
         "root": "src",
@@ -109,7 +109,7 @@ dependencies and names absent from the manifest remain disallowed.
         "dependencies": [{ "from": "domain/**", "allow": ["domain/**"] }],
         "imports": {
           "dynamic": "deny",
-          "rules": [{ "from": "domain/**", "deny": ["@effex/**"] }]
+          "rules": [{ "from": "domain/**", "deny": ["@efkit/**"] }]
         }
       }
     ]
@@ -178,9 +178,9 @@ type-only files.
 ### Factories
 
 ```ts
-import { appArchitecture } from "@effex/config/architecture";
-import base from "@effex/config/oxlint/base";
-import { defineArchitecture } from "@effex/oxlint-plugin";
+import { appArchitecture } from "@efkit/config/architecture";
+import base from "@efkit/config/oxlint/base";
+import { defineArchitecture } from "@efkit/oxlint-plugin";
 import { defineConfig } from "oxlint";
 
 const policy = defineArchitecture(() =>
@@ -192,7 +192,7 @@ const policy = defineArchitecture(() =>
 
 export default defineConfig({
   extends: [base],
-  rules: { "effex/architecture": ["error", policy] },
+  rules: { "efkit/architecture": ["error", policy] },
 });
 ```
 

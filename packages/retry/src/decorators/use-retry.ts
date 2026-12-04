@@ -1,5 +1,5 @@
-import type { ModuleClass } from "@effex/core/contracts";
-import { UseLayer } from "@effex/core";
+import type { ModuleClass } from "@efkit/core/contracts";
+import { UseLayer } from "@efkit/core";
 import type { RetryOptions, UseRetryOptions } from "../types/retry.js";
 import { validateOptions } from "../lib/validate-options.js";
 import { policyToken } from "../policies/token.js";

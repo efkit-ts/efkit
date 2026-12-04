@@ -1,5 +1,5 @@
 {
-  "name": "@effex/messaging",
+  "name": "@efkit/messaging",
   "version": "0.0.0",
   "files": [
     "dist"
@@ -15,18 +15,18 @@
     "build:types": "tsrs -p tsconfig.build.json"
   },
   "devDependencies": {
-    "@effex/app": "workspace:*",
-    "@effex/client": "workspace:*",
-    "@effex/core": "workspace:*",
-    "@effex/events": "workspace:*",
-    "@effex/http": "workspace:*",
-    "@effex/retry": "workspace:*",
+    "@efkit/app": "workspace:*",
+    "@efkit/client": "workspace:*",
+    "@efkit/core": "workspace:*",
+    "@efkit/events": "workspace:*",
+    "@efkit/http": "workspace:*",
+    "@efkit/retry": "workspace:*",
     "effect": "4.2.0"
   },
   "peerDependencies": {
-    "@effex/client": "workspace:^",
-    "@effex/core": "workspace:^",
-    "@effex/events": "workspace:^",
+    "@efkit/client": "workspace:^",
+    "@efkit/core": "workspace:^",
+    "@efkit/events": "workspace:^",
     "effect": "^4.2.0"
   }
 }

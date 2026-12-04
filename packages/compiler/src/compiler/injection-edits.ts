@@ -39,8 +39,8 @@ export function injectionEdits(
   if (!entries.length) {
     return [];
   }
-  let target = "__effexTarget";
-  let receiver = "__effexReceiver";
+  let target = "__efkitTarget";
+  let receiver = "__efkitReceiver";
   while (code.includes(target)) {
     target += "_";
   }
@@ -50,7 +50,7 @@ export function injectionEdits(
   return entries.flatMap((entry) => [
     ...factPositions(
       entry,
-      fact(target, "effex:service-dependencies", definition(entry.error, entry.tokens)),
+      fact(target, "efkit:service-dependencies", definition(entry.error, entry.tokens)),
     ),
     ...entry.hoists.map((position) => ({
       position,

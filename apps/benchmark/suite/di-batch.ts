@@ -20,7 +20,7 @@ const diMixes = () =>
  *  Nest's application context has no Fastify/Express distinction, so the
  *  faster Nest fixture carries the Nest number. */
 const diCells: readonly Cell[] = diMixes().flatMap((di) => [
-  { stack: "Effex/uWS" as const, transport: "Messaging" as const, profile: "DI" as const, di },
+  { stack: "Efkit/uWS" as const, transport: "Messaging" as const, profile: "DI" as const, di },
   { stack: "Nest/Fastify" as const, transport: "Messaging" as const, profile: "DI" as const, di },
 ]);
 

@@ -1,6 +1,6 @@
-import { Module } from "@effex/core";
-import { UseMessaging } from "@effex/messaging";
-import { JsonCodec, UseWS, ws } from "@effex/messaging-ws";
+import { Module } from "@efkit/core";
+import { UseMessaging } from "@efkit/messaging";
+import { JsonCodec, UseWS, ws } from "@efkit/messaging-ws";
 import { EchoHandler } from "./presentation/handlers/echo.handlers.js";
 
 @Module()

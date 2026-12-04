@@ -1,4 +1,4 @@
-import type { EventBus } from "@effex/events";
+import type { EventBus } from "@efkit/events";
 import type { HttpServerRequest } from "effect/http";
 import { Effect } from "effect";
 import type { HttpPlan, OwnedEndpoint } from "../types/http-plan.js";

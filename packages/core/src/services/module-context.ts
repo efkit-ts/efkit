@@ -2,7 +2,7 @@ import { Context } from "effect";
 import type { ModuleClass, ModuleGraph, ModuleUse } from "../types/core.js";
 
 export class ModuleContext {
-  static readonly key = Context.Service<ModuleContext, ModuleContext>("effex/ModuleContext");
+  static readonly key = Context.Service<ModuleContext, ModuleContext>("efkit/ModuleContext");
 
   constructor(
     readonly graph: ModuleGraph,

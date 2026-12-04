@@ -1,7 +1,7 @@
-import { createModuleApplication } from "@effex/app";
-import { JsonMessageCodec } from "@effex/client";
-import { Module, UseModule, createToken } from "@effex/core";
-import { EventBus, EventModule, MessageLifecycle, On } from "@effex/events";
+import { createModuleApplication } from "@efkit/app";
+import { JsonMessageCodec } from "@efkit/client";
+import { Module, UseModule, createToken } from "@efkit/core";
+import { EventBus, EventModule, MessageLifecycle, On } from "@efkit/events";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import type {

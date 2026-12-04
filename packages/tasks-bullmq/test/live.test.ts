@@ -1,6 +1,6 @@
-import type { TaskContext, TaskService } from "@effex/tasks";
-import { bootstrap } from "@effex/app/host";
-import { createToken, Module } from "@effex/core";
+import type { TaskContext, TaskService } from "@efkit/tasks";
+import { bootstrap } from "@efkit/app/host";
+import { createToken, Module } from "@efkit/core";
 import {
   every,
   InvalidTaskSchedule,
@@ -11,7 +11,7 @@ import {
   UnknownTask,
   UnknownTaskSchedule,
   UseTasks,
-} from "@effex/tasks";
+} from "@efkit/tasks";
 import { Queue } from "bullmq";
 import { Schema } from "effect";
 import { Redis } from "ioredis";
@@ -20,20 +20,20 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { payload } from "../../tasks/test/support/payload.js";
 import { bullMqTasks } from "../src/services/bullmq.js";
 
-const url = process.env.EFFEX_TEST_REDIS_URL;
+const url = process.env.EFKIT_TEST_REDIS_URL;
 const Order = Schema.Struct({ orderId: Schema.Number });
 const schemas = { order: Order } as const;
 type Schemas = typeof schemas;
 const TIMEOUT = 20_000;
 
-/** The connection named by `EFFEX_TEST_REDIS_URL`; the URL itself is never printed. */
+/** The connection named by `EFKIT_TEST_REDIS_URL`; the URL itself is never printed. */
 function connection() {
   const { hostname, port, password } = new URL(url as string);
   return { host: hostname, port: Number(port), ...(password ? { password } : {}) };
 }
 
 function namespace(name: string): string {
-  return `effex-test-${name}-${randomUUID().slice(0, 8)}`;
+  return `efkit-test-${name}-${randomUUID().slice(0, 8)}`;
 }
 
 async function until<T>(read: () => T | Promise<T>, done: (value: T) => boolean): Promise<T> {

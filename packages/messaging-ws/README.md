@@ -1,4 +1,4 @@
-# @effex/messaging-ws
+# @efkit/messaging-ws
 
 The long form is `UseMessaging({ adapter: ws({ server: { url }, codec, envelope }, token?), handlers })`.
 `ws` provides a `WsAdapter` under `token`, or a generated one. `WsAdapter`
@@ -27,15 +27,15 @@ class WsModule {}
 listener, EventBus admission/drain and existing connection/frame scoped cleanup.
 See [the two-path example](../../apps/example-uws/README.md).
 
-WebSocket endpoints use `@effex/messaging` message handlers and share
-`@effex/http` routing and its host-provided Effect `HttpServer`. The server
-must support `HttpServerRequest.upgrade`, such as `@effex/http-uws`.
+WebSocket endpoints use `@efkit/messaging` message handlers and share
+`@efkit/http` routing and its host-provided Effect `HttpServer`. The server
+must support `HttpServerRequest.upgrade`, such as `@efkit/http-uws`.
 This package does not start a listener.
 
 ```ts
-import type { WsEventContext, WsEventHandler } from "@effex/messaging-ws";
-import { Module } from "@effex/core";
-import { JsonCodec, OnMessage, UseWS } from "@effex/messaging-ws";
+import type { WsEventContext, WsEventHandler } from "@efkit/messaging-ws";
+import { Module } from "@efkit/core";
+import { JsonCodec, OnMessage, UseWS } from "@efkit/messaging-ws";
 import { Schema } from "effect";
 
 const Envelope = Schema.Struct({
@@ -73,7 +73,7 @@ class AppModule {}
 ```
 
 Provide an Effect HTTP server Layer to the application, as described in
-[`@effex/http`](../http/README.md). `server.url` is the complete WebSocket
+[`@efkit/http`](../http/README.md). `server.url` is the complete WebSocket
 endpoint path, not an HTTP route prefix. HTTP and WebSocket endpoints share the
 server and route collision checks.
 
@@ -136,7 +136,7 @@ These transport hooks are internal, not new lifecycle configuration options.
 
 Message middleware uses `@OnStage(MessageLifecycle, "validate")` or
 `@OnStage(MessageLifecycle, "result")`; import `MessageLifecycle` and `OnStage`
-from `@effex/events`. Lifecycle matching uses object identity, so use the
+from `@efkit/events`. Lifecycle matching uses object identity, so use the
 exported constant rather than a copied lifecycle object. Stage-name-only
 registrations are not supported.
 
@@ -150,14 +150,14 @@ reply. Sending, backpressure and frame-type checks stay protected transport work
 with decoded `input` and `message`.
 Each message has its own store and metadata. Metadata has source
 `"ws"` and identifies the module decorated with `@UseWS`.
-`CurrentLifecycleContext` from `@effex/core/runtime` refers to the active context
+`CurrentLifecycleContext` from `@efkit/core/runtime` refers to the active context
 inside hooks and handlers. Use `WsEventHandler<T>` for validated message types.
 A peer disconnect interrupts the request fiber on uWS; use scoped finalizers for
 cleanup.
 
 ### Connection and frame errors
 
-`@UseWS` accepts `errorHandlers` from `@effex/events`.
+`@UseWS` accepts `errorHandlers` from `@efkit/events`.
 They belong to the registering module, not the HTTP server or an individual path.
 The first listed handler that matches runs: use `@On(predicate)` or `@OnError(Class)`
 for specific failures, and list an unmarked handler last to catch everything else,
@@ -189,7 +189,7 @@ supported on WebSocket handlers.
 The uWS adapter uses its default 16 KiB maximum message size and 120-second idle
 timeout. It closes the connection if unread messages exceed its 64 KiB buffer,
 and reports write backpressure failures. See
-[`@effex/http-uws`](../http-uws/README.md).
+[`@efkit/http-uws`](../http-uws/README.md).
 
 ## Middleware replacement
 

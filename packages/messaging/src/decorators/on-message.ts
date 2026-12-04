@@ -1,5 +1,5 @@
-import type { EventOrder } from "@effex/events";
-import { On } from "@effex/events";
+import type { EventOrder } from "@efkit/events";
+import { On } from "@efkit/events";
 
 export function OnMessage(name: string, options: EventOrder = {}) {
   if (typeof name !== "string" || name === "") {

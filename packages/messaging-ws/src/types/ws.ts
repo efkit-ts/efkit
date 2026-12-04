@@ -1,10 +1,10 @@
-import type { ServiceClass } from "@effex/core/contracts";
+import type { ServiceClass } from "@efkit/core/contracts";
 import type {
   ErrorHandlerOptions,
   EventContext,
   EventErrorContext,
   EventHandler,
-} from "@effex/events";
+} from "@efkit/events";
 import type { Layer, Schema } from "effect";
 import type { HttpRouter, HttpServerRequest } from "effect/http";
 import type { Socket } from "effect/socket/Socket";

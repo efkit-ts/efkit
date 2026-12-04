@@ -1,0 +1,435 @@
+import type { CommandContext, CommandPayload } from "@efkit/cli";
+import { NodeServices } from "@effect/platform-node";
+import { createApplication } from "@efkit/app";
+import { CliInvocation, Command, Optional, Switch, UseCli } from "@efkit/cli";
+import { Module, serviceKey } from "@efkit/core";
+import { Payload } from "@efkit/schema/cli";
+import { Effect, Fiber, PlatformError, Schema } from "effect";
+import { once } from "node:events";
+import { existsSync, fstatSync } from "node:fs";
+import {
+  chmod,
+  copyFile,
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from "node:fs/promises";
+import { createServer } from "node:http";
+import { createServer as createSocket } from "node:net";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { CapabilitySelector } from "../src/contracts/abstracts/capability-selector.abstract.js";
+import { Installer } from "../src/contracts/abstracts/installer.abstract.js";
+import { ModuleScaffolder } from "../src/contracts/abstracts/module-scaffolder.abstract.js";
+import { Prompter } from "../src/contracts/abstracts/prompter.abstract.js";
+import { commandErrorHandler } from "../src/infrastructure/errors/handlers/command-error.handlers.js";
+import { InstallFailed } from "../src/infrastructure/filesystem/errors/install-failed.errors.js";
+import { NodeFileWriter } from "../src/infrastructure/filesystem/services/node-file-writer.service.js";
+import { PackageInstaller } from "../src/infrastructure/filesystem/services/package-installer.service.js";
+import { TerminalCapabilitySelector } from "../src/infrastructure/prompts/services/capability-selector.service.js";
+import { TerminalPrompter } from "../src/infrastructure/prompts/services/choose.service.js";
+import { TemplateModuleScaffolder } from "../src/infrastructure/scaffolding/services/module-scaffolder.service.js";
+import { ProtobufGenerationFailed } from "../src/infrastructure/schemas/errors/protobuf-generation-failed.errors.js";
+import { DefaultTypeGenerator } from "../src/infrastructure/schemas/services/default-type-generator.service.js";
+import { NodeSchemaSource } from "../src/infrastructure/schemas/services/node-schema-source.service.js";
+import { PlopRenderer } from "../src/infrastructure/templates/services/plop-renderer.service.js";
+import { CreateService } from "../src/modules/create/application/services/create.service.js";
+import { CreateHandler } from "../src/modules/create/presentation/handlers/create.handlers.js";
+import { FeatureAddHandler } from "../src/modules/feature-add/presentation/handlers/feature-add.handlers.js";
+import { ModuleAddHandler } from "../src/modules/module-add/presentation/handlers/module-add.handlers.js";
+
+const fixture = join(process.cwd(), "apps/efkit/test/fixtures/process/child.mjs");
+const proto = 'syntax = "proto3";\n';
+const halfMiB = (1024 * 1024) / 2;
+
+const settle = <A, E>(effect: Effect.Effect<A, E, NodeServices.NodeServices>) =>
+  Effect.runPromise(Effect.provide(effect, NodeServices.layer));
+const failure = <A, E>(effect: Effect.Effect<A, E, NodeServices.NodeServices>): Promise<E> =>
+  settle(Effect.flip(effect));
+const descriptors = () =>
+  [0, 1, 2].map((fd) => {
+    const { dev, ino } = fstatSync(fd);
+    return `${dev}:${ino}`;
+  });
+const isRunning = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+interface Report {
+  argv: string[];
+  cwd: string;
+  pid: number;
+  fds: string[];
+  marker: string | undefined;
+}
+
+async function workspace() {
+  const directory = await mkdtemp(join(tmpdir(), "efkit-process-"));
+  await mkdir(join(directory, "node_modules/.bin"), { recursive: true });
+  return directory;
+}
+
+const binary = (directory: string) => join(directory, "node_modules/.bin/proto-loader-gen-types");
+
+async function use(mode: string, directory: string, target = binary(directory)) {
+  process.env.EFKIT_FIXTURE_MODE = mode;
+  process.env.EFKIT_FIXTURE_REPORT = join(directory, "report.json");
+  await copyFile(fixture, target);
+  await chmod(target, 0o755);
+}
+
+const report = async (directory: string) =>
+  JSON.parse(await readFile(join(directory, "report.json"), "utf8")) as Report;
+
+const scratchOf = async (directory: string) => dirname((await report(directory)).argv.at(-2)!);
+
+let generator: DefaultTypeGenerator;
+
+const fields = {
+  type: Schema.String,
+  schema: Schema.String,
+  header: Optional(Schema.String),
+  out: Optional(Schema.String),
+  force: Switch,
+};
+
+@Command({ command: "type:generate" })
+@Payload(fields)
+class Generate {
+  handle(context: CommandContext<CommandPayload<typeof fields>>) {
+    return generator.generate(context.payload);
+  }
+}
+
+@Module()
+@UseCli({ handlers: [Generate], errorHandlers: [commandErrorHandler()] })
+class CliRoot {}
+
+afterEach(() => {
+  for (const name of [
+    "EFKIT_FIXTURE_MODE",
+    "EFKIT_FIXTURE_REPORT",
+    "EFKIT_FIXTURE_SOCKET",
+    "EFKIT_FIXTURE_MARKER",
+  ]) {
+    delete process.env[name];
+  }
+});
+
+describe("scoped child processes", () => {
+  it("installs with literal argv, inherited stdio and environment in the project directory", async () => {
+    const directory = await workspace();
+    const manager = join(directory, "tools", "fake pnpm;echo nope");
+    try {
+      await mkdir(dirname(manager), { recursive: true });
+      await use("argv", directory, manager);
+      process.env.EFKIT_FIXTURE_MARKER = "inherited";
+      await settle(new PackageInstaller().install(manager, directory));
+      const result = await report(directory);
+      expect(result.argv).toEqual(["install"]);
+      expect(result.cwd).toBe(await realpath(directory));
+      expect(result.fds).toEqual(descriptors());
+      expect(result.marker).toBe("inherited");
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  }, 30_000);
+
+  it("distinguishes nonzero and signalled exits from launch failures", async () => {
+    const directory = await workspace();
+    const manager = join(directory, "fake-pnpm");
+    try {
+      await use("exit", directory, manager);
+      const exited = await failure(new PackageInstaller().install(manager, directory));
+      expect(exited).toBeInstanceOf(InstallFailed);
+      expect(exited).toMatchObject({
+        command: `${manager} install`,
+        reason: { _tag: "Exited", code: 3 },
+      });
+      expect(exited.message).toBe(`${manager} install failed (3)`);
+      await use("signal", directory, manager);
+      const signalled = await failure(new PackageInstaller().install(manager, directory));
+      expect(signalled).toMatchObject({ reason: { _tag: "Signaled", signal: "SIGTERM" } });
+      expect(signalled.message).toBe(`${manager} install failed (SIGTERM)`);
+      const missing = await failure(
+        new PackageInstaller().install(join(directory, "missing"), directory),
+      );
+      expect(PlatformError.isPlatformError(missing)).toBe(true);
+      expect(missing).toMatchObject({
+        reason: { _tag: "NotFound", module: "ChildProcess", method: "spawn" },
+      });
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  }, 30_000);
+
+  it("reports nonzero exits with stderr and rejects output beyond 1 MiB per stream", async () => {
+    const directory = await workspace();
+    const schema = join(directory, "schema.proto");
+    const previous = process.cwd();
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      process.chdir(directory);
+      await writeFile(schema, proto);
+      const generator = new DefaultTypeGenerator(new NodeSchemaSource(), new NodeFileWriter());
+      const generate = (force: boolean) => generator.generate({ type: "protobuf", schema, force });
+      await use("gen-invalid", directory);
+      const invalid = await failure(generate(false));
+      expect(invalid).toBeInstanceOf(ProtobufGenerationFailed);
+      expect(invalid).toMatchObject({
+        schema,
+        reason: { _tag: "Exited", code: 1, stderr: `invalid: ${proto}` },
+      });
+      expect(invalid.message).toBe(`${schema} is not valid protobuf: invalid: ${proto}`.trimEnd());
+      expect(existsSync(await scratchOf(directory))).toBe(false);
+      await use("gen-flood", directory);
+      const flooded = await failure(generate(false));
+      expect(flooded).toMatchObject({ reason: { _tag: "Exited", code: 1 } });
+      const { stderr } = (flooded as ProtobufGenerationFailed).reason as {
+        stderr: string;
+      };
+      // Half a MiB per stream keeps draining while the exit status is awaited.
+      expect(stderr.length).toBe(halfMiB + "invalid\n".length);
+      expect(stderr.startsWith("e".repeat(1024))).toBe(true);
+      expect(stderr.endsWith("invalid\n")).toBe(true);
+      await use("gen-exact", directory);
+      await settle(generate(false));
+      expect(await readFile("src/generated/grpc/thing.ts", "utf8")).toContain("Thing");
+      for (const [mode, stream] of [
+        ["gen-stdout", "stdout"],
+        ["gen-stderr", "stderr"],
+      ] as const) {
+        await use(mode, directory);
+        const limited = await failure(generate(true));
+        expect(limited).toMatchObject({ reason: { _tag: "OutputLimit", stream } });
+        expect(limited.message).toBe(
+          `${schema} is not valid protobuf: ${stream} maxBuffer length exceeded`,
+        );
+        expect(existsSync(await scratchOf(directory))).toBe(false);
+      }
+    } finally {
+      process.chdir(previous);
+      log.mockRestore();
+      await rm(directory, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  it("keeps the missing-tool instruction and typed launch failures", async () => {
+    const directory = await workspace();
+    const schema = join(directory, "schema.proto");
+    const previous = process.cwd();
+    try {
+      process.chdir(directory);
+      await writeFile(schema, proto);
+      const generator = new DefaultTypeGenerator(new NodeSchemaSource(), new NodeFileWriter());
+      const generate = () => generator.generate({ type: "protobuf", schema, force: false });
+      expect(await failure(generate())).toMatchObject({
+        message: "install @grpc/proto-loader in the project",
+      });
+      await writeFile(binary(directory), "#!/definitely/not/a/node\n");
+      await chmod(binary(directory), 0o755);
+      const broken = await failure(generate());
+      expect(PlatformError.isPlatformError(broken)).toBe(true);
+      expect(broken).toMatchObject({
+        reason: { _tag: "NotFound", module: "ChildProcess", method: "spawn" },
+      });
+    } finally {
+      process.chdir(previous);
+      await rm(directory, { recursive: true, force: true });
+    }
+  }, 30_000);
+
+  it("downloads HTTP schemas into scratch and keeps the layout and --force checks", async () => {
+    const directory = await workspace();
+    const schema = join(directory, "schema.proto");
+    const previous = process.cwd();
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const server = createServer((_request, response) => response.end(proto));
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const address = server.address();
+    if (!address || typeof address === "string") {
+      throw new Error("Expected TCP address");
+    }
+    const remote = `http://127.0.0.1:${address.port}/schema.proto`;
+    try {
+      process.chdir(directory);
+      await writeFile(schema, proto);
+      const generator = new DefaultTypeGenerator(new NodeSchemaSource(), new NodeFileWriter());
+      const generate = (source: string, force: boolean) =>
+        generator.generate({ type: "protobuf", schema: source, force });
+      await use("gen-ok", directory);
+      await settle(generate(remote, false));
+      expect(await readFile("src/generated/grpc/index.ts", "utf8")).toBe(proto);
+      expect(await readFile("src/generated/grpc/pkg/v1/thing.ts", "utf8")).toContain("Thing");
+      expect(existsSync("src/generated/grpc/link.ts")).toBe(false);
+      const { argv } = await report(directory);
+      expect(argv.slice(0, 2)).toEqual(["--grpcLib=@grpc/grpc-js", "--outDir"]);
+      expect(argv.at(-1)).toMatch(/efkit-proto-[^/]+\/download\.proto$/);
+      expect(existsSync(dirname(argv.at(-1)!))).toBe(false);
+      expect(await failure(generate(remote, false))).toMatchObject({
+        message: expect.stringContaining("File already exists:"),
+      });
+      await settle(generate(remote, true));
+      await use("gen-empty", directory);
+      expect(await failure(generate(schema, false))).toMatchObject({
+        message: "No protobuf types generated from schema.proto",
+      });
+    } finally {
+      process.chdir(previous);
+      log.mockRestore();
+      server.closeAllConnections();
+      await new Promise<void>((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+      );
+      await rm(directory, { recursive: true, force: true });
+    }
+  }, 30_000);
+
+  it("installs exactly once and only on request from the create, module:add and feature:add commands", async () => {
+    const directory = await workspace();
+    const previous = process.cwd();
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      process.chdir(directory);
+      const installer = new FakeInstaller();
+      const files = new NodeFileWriter();
+      const prompter = new TerminalPrompter();
+      const create = new CreateHandler();
+      const createService = new CreateService(files, new PlopRenderer());
+      const scaffolder = new TemplateModuleScaffolder(files, new PlopRenderer(), installer);
+      const selector = new TerminalCapabilitySelector(prompter);
+      const invoke = (
+        handler: {
+          handle(
+            context: CommandContext,
+          ): Effect.Effect<unknown, unknown, NodeServices.NodeServices>;
+        },
+        payload: unknown,
+      ) =>
+        settle(
+          handler
+            .handle({ payload } as CommandContext)
+            .pipe(
+              Effect.provideService(serviceKey(CreateService), createService),
+              Effect.provideService(serviceKey(Prompter), prompter),
+              Effect.provideService(serviceKey(Installer), installer),
+              Effect.provideService(serviceKey(ModuleScaffolder), scaffolder),
+              Effect.provideService(serviceKey(CapabilitySelector), selector),
+            ),
+        );
+      const project = (name: string, install: boolean) =>
+        invoke(create, {
+          name,
+          cli: false,
+          runtime: "node",
+          "package-manager": "pnpm",
+          install,
+          force: false,
+        });
+      await project("plain", false);
+      expect(installer.calls).toEqual([]);
+      expect(log).toHaveBeenCalledWith("run: pnpm install");
+      await project("installed", true);
+      const installed = join(await realpath(directory), "installed");
+      expect(installer.calls).toEqual([["pnpm", installed]]);
+      process.chdir(join(directory, "plain"));
+      await invoke(new ModuleAddHandler(), {
+        name: "user",
+        capability: "plain",
+        install: true,
+        force: false,
+      });
+      expect(installer.calls).toEqual([
+        ["pnpm", installed],
+        ["pnpm", process.cwd()],
+      ]);
+      const feature = (feature: string, install: boolean) =>
+        invoke(new FeatureAddHandler(), {
+          feature,
+          module: "user",
+          install,
+        });
+      await feature("http", false);
+      expect(installer.calls).toHaveLength(2);
+      await feature("events", true);
+      expect(installer.calls).toHaveLength(3);
+      process.chdir(directory);
+      await expect(project("plain", true)).rejects.toThrow("not empty");
+      expect(installer.calls).toHaveLength(3);
+    } finally {
+      process.chdir(previous);
+      log.mockRestore();
+      await rm(directory, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  it("runs and cancels protobuf generation through a CLI invocation", async () => {
+    const directory = await workspace();
+    const schema = join(directory, "schema.proto");
+    const socket = join(directory, "ready.sock");
+    const previous = process.cwd();
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const server = createSocket((connection) => connection.end());
+    const cli = (...args: string[]) =>
+      createApplication(CliRoot, { config: { logger: { level: "None" } } }).pipe(
+        Effect.provideService(CliInvocation, { name: "test", version: "1.0.0", args }),
+        Effect.provide(NodeServices.layer),
+      );
+    try {
+      process.chdir(directory);
+      await writeFile(schema, proto);
+      generator = new DefaultTypeGenerator(new NodeSchemaSource(), new NodeFileWriter());
+      await use("gen-ok", directory);
+      await Effect.runPromise(cli("type:generate", "--type=protobuf", "--schema", schema));
+      expect(await readFile("src/generated/grpc/index.ts", "utf8")).toBe(proto);
+      await use("gen-invalid", directory);
+      await expect(
+        Effect.runPromise(cli("type:generate", "--type=protobuf", "--schema", schema)),
+      ).rejects.toThrow("is not valid protobuf");
+      expect(error).toHaveBeenLastCalledWith(
+        `${schema} is not valid protobuf: invalid: ${proto}`.trimEnd(),
+      );
+      await use("gen-ready", directory);
+      server.listen(socket);
+      await once(server, "listening");
+      process.env.EFKIT_FIXTURE_SOCKET = socket;
+      const invocation = Effect.runFork(
+        cli("type:generate", "--type=protobuf", "--schema", schema),
+      );
+      await once(server, "connection");
+      const { argv, pid } = await report(directory);
+      const scratch = dirname(argv.at(-2)!);
+      expect(existsSync(scratch)).toBe(true);
+      const atSettle = Effect.runPromise(Fiber.interrupt(invocation)).then(() => ({
+        child: isRunning(pid),
+        scratch: existsSync(scratch),
+      }));
+      expect(await atSettle).toEqual({ child: false, scratch: false });
+    } finally {
+      process.chdir(previous);
+      error.mockRestore();
+      server.close();
+      await rm(directory, { recursive: true, force: true });
+    }
+  }, 60_000);
+});
+
+class FakeInstaller extends Installer {
+  readonly calls: Array<[string, string]> = [];
+
+  install(manager: string, directory: string) {
+    return Effect.sync(() => {
+      this.calls.push([manager, directory]);
+    });
+  }
+}

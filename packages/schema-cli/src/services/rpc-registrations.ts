@@ -1,6 +1,6 @@
-import type { ModuleClass, ModuleGraph, Token } from "@effex/core/contracts";
-import type { RpcAdapter, RpcAdapterDefinition, RpcRegistration } from "@effex/rpc";
-import { rpcDeclarations } from "@effex/rpc";
+import type { ModuleClass, ModuleGraph, Token } from "@efkit/core/contracts";
+import type { RpcAdapter, RpcAdapterDefinition, RpcRegistration } from "@efkit/rpc";
+import { rpcDeclarations } from "@efkit/rpc";
 
 export function rpcRegistrations(graph: ModuleGraph, selected: ModuleClass | undefined) {
   const definitions = new Map<Token<RpcAdapter>, RpcAdapterDefinition>();

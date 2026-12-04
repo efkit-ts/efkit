@@ -1,4 +1,4 @@
-# @effex/schema
+# @efkit/schema
 
 `BasePayload` records one payload declaration per handler and rejects duplicates.
 `BaseResponse(model)` records a protocol-neutral response; HTTP can instead use
@@ -14,7 +14,7 @@ Define fields once; Effect derives the class properties, constructor input,
 encoded representation and decoding/encoding requirements.
 
 ```ts
-import { Model, decode, toJsonSchema } from "@effex/schema";
+import { Model, decode, toJsonSchema } from "@efkit/schema";
 import { Effect, Schema } from "effect";
 
 class User extends Model<User>("User")({
@@ -47,7 +47,7 @@ only application/API boundaries should run that Effect.
 `toJsonSchema` returns an Effect JSON Schema document with `dialect`, `schema`
 and shared `definitions`. References use `#/$defs/...`; include `definitions`
 as `$defs` when writing a standalone JSON Schema. The
-[`@effex/schema-cli`](../schema-cli/README.md) OpenAPI generator relocates these
+[`@efkit/schema-cli`](../schema-cli/README.md) OpenAPI generator relocates these
 references and definitions into `components.schemas`.
 
 The default is the encoded side of the original model. `{ side: "type" }`
@@ -67,7 +67,7 @@ approximation rules apply. Errors from schema conversion propagate unchanged.
 ## Operation and response metadata
 
 ```ts
-import { BaseResponse, Operation } from "@effex/schema";
+import { BaseResponse, Operation } from "@efkit/schema";
 
 @Operation({
   operationId: "getUser",
@@ -82,7 +82,7 @@ class GetUserHandler {
 ```
 
 `Operation` stores partial OpenAPI 3.1 operation values and `x-*` extensions.
-The [`@effex/schema-cli`](../schema-cli/README.md) OpenAPI generator reads the
+The [`@efkit/schema-cli`](../schema-cli/README.md) OpenAPI generator reads the
 summary and description. `BaseResponse(status, model)` declares an integer HTTP
 status from 100 through 599 and an Effect schema. The generator describes these
 responses as `application/json`. Duplicate operation declarations or response
@@ -92,7 +92,7 @@ These decorators only describe a handler. They do not validate, encode or
 serialize its result, change HTTP status codes or turn failures into responses.
 
 For HTTP response serialization, use `Response(status, model)` from
-`@effex/schema/http`. It combines `BaseResponse` with result-stage middleware
+`@efkit/schema/http`. It combines `BaseResponse` with result-stage middleware
 that validates plain handler data and creates a JSON response with that status.
 Native `HttpServerResponse` results pass through unchanged.
 
@@ -100,9 +100,9 @@ Documentation consumers read core's definition metadata, including a graph's
 revision snapshot, without constructing handlers:
 
 ```ts
-import { EventModule } from "@effex/events";
-import { HttpModule } from "@effex/http";
-import { schemaMetadata } from "@effex/schema";
+import { EventModule } from "@efkit/events";
+import { HttpModule } from "@efkit/http";
+import { schemaMetadata } from "@efkit/schema";
 
 for (const handler of EventModule.getHandlers(graph)) {
   const operation = graph.metadata.get(schemaMetadata.operation, handler);
@@ -113,8 +113,8 @@ for (const handler of EventModule.getHandlers(graph)) {
 const routes = HttpModule.getRoutes(graph);
 ```
 
-[`@effex/http`](../http/README.md) owns HTTP request parsing. `@effex/schema/http`
+[`@efkit/http`](../http/README.md) owns HTTP request parsing. `@efkit/schema/http`
 binds schemas to it. The models and their annotations remain transport-independent.
 
-[`@effex/schema-cli`](../schema-cli/README.md) generates schemas from declarations
+[`@efkit/schema-cli`](../schema-cli/README.md) generates schemas from declarations
 without acquiring providers or opening listeners.

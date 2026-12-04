@@ -1,8 +1,8 @@
-import type { ModuleClass, Token } from "@effex/core/contracts";
-import type { LazyOptions } from "@effex/core/extension";
-import { UseModule } from "@effex/core";
-import { applyDecorators, lazyModule, SetMetadata } from "@effex/core/extension";
-import { EventModule } from "@effex/events";
+import type { ModuleClass, Token } from "@efkit/core/contracts";
+import type { LazyOptions } from "@efkit/core/extension";
+import { UseModule } from "@efkit/core";
+import { applyDecorators, lazyModule, SetMetadata } from "@efkit/core/extension";
+import { EventModule } from "@efkit/events";
 import type { UseCliOptions } from "../types/command.js";
 import { CliModule } from "../cli.module.js";
 import { CommandLifecycle } from "../events/command-lifecycle.js";

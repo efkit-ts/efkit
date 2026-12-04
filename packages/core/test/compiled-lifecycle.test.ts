@@ -90,10 +90,10 @@ describe("fused lifecycle execution", () => {
       await Effect.runPromise(program.pipe(Effect.withTracer(tracer), Effect.provide(logger))),
     ).toBe(42);
     expect(spans.map((span) => span.name)).toEqual([
-      "effex.lifecycle",
-      "effex.lifecycle.stage",
-      "effex.lifecycle.stage",
-      "effex.lifecycle.stage",
+      "efkit.lifecycle",
+      "efkit.lifecycle.stage",
+      "efkit.lifecycle.stage",
+      "efkit.lifecycle.stage",
     ]);
     for (const span of spans) {
       expect(span.status).toMatchObject({ _tag: "Ended", exit: Exit.void });
@@ -318,8 +318,8 @@ describe("fused lifecycle execution", () => {
             () =>
               Effect.gen(function* () {
                 const frame = yield* References.CurrentStackFrame;
-                expect(frame?.name).toBe("effex.lifecycle.stage");
-                expect(frame?.parent?.name).toBe("effex.lifecycle");
+                expect(frame?.name).toBe("efkit.lifecycle.stage");
+                expect(frame?.parent?.name).toBe("efkit.lifecycle");
                 expect(frame?.parent?.parent?.name).toBe("caller");
                 return index;
               }),
@@ -336,8 +336,8 @@ describe("fused lifecycle execution", () => {
       );
       expect(spans.map((span) => span.name)).toEqual([
         "caller",
-        "effex.lifecycle",
-        ...Array.from({ length: count }, () => "effex.lifecycle.stage"),
+        "efkit.lifecycle",
+        ...Array.from({ length: count }, () => "efkit.lifecycle.stage"),
       ]);
       for (const span of spans) {
         if (span.name !== "caller") {
@@ -379,7 +379,7 @@ describe("fused lifecycle execution", () => {
                       expect((yield* CurrentLifecycle).stage).toBe("handle");
                       expect((yield* References.CurrentLogAnnotations).request).toBe(context.label);
                       expect((yield* Effect.currentSpan.pipe(Effect.orDie)).name).toBe(
-                        "effex.lifecycle.stage",
+                        "efkit.lifecycle.stage",
                       );
                       released.push(`${context.label}:${yield* Caller}`);
                       active.delete(context.label);

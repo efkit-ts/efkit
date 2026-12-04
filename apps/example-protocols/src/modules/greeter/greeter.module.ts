@@ -1,7 +1,7 @@
-import { Module, UseLayer, createToken } from "@effex/core";
-import { UseMessaging } from "@effex/messaging";
-import { socketio } from "@effex/messaging-socketio";
-import { UseTrpc } from "@effex/rpc-trpc";
+import { Module, UseLayer, createToken } from "@efkit/core";
+import { UseMessaging } from "@efkit/messaging";
+import { socketio } from "@efkit/messaging-socketio";
+import { UseTrpc } from "@efkit/rpc-trpc";
 import { Server as SocketIoServer } from "socket.io";
 import { SocketHelloHandler } from "./presentation/handlers/socket-hello.handlers.js";
 import { TrpcHelloHandler } from "./presentation/handlers/trpc-hello.handlers.js";

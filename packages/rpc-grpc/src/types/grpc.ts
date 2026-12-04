@@ -1,4 +1,4 @@
-import type { EventContext, EventHandler } from "@effex/events";
+import type { EventContext, EventHandler } from "@efkit/events";
 import type { Metadata } from "@grpc/grpc-js";
 import type { GrpcMessage, GrpcMessageData } from "./message.js";
 

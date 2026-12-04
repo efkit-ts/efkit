@@ -1,10 +1,10 @@
-import type { TypedToken } from "@effex/utils";
-import { createToken } from "@effex/utils";
+import type { TypedToken } from "@efkit/utils";
+import { createToken } from "@efkit/utils";
 import type { ModuleOptionsDefinition, ServiceDependencyDefinition, Token } from "../types/core.js";
 import type { Declaration } from "../types/declaration.js";
 
 const serviceDependencies: TypedToken<ServiceDependencyDefinition> = Symbol.for(
-  "effex:service-dependencies",
+  "efkit:service-dependencies",
 );
 
 export const coreMetadata = {

@@ -3,10 +3,10 @@ import type {
   ApplicationHookContext,
   InjectionToken,
   ModuleConfig,
-} from "@effex/core";
-import type { Provider } from "@effex/core/contracts";
-import { DIContainer, Module, ProviderModule, UseModule, UseLayer, createToken } from "@effex/core";
-import { methodDependency } from "@effex/core/extension";
+} from "@efkit/core";
+import type { Provider } from "@efkit/core/contracts";
+import { DIContainer, Module, ProviderModule, UseModule, UseLayer, createToken } from "@efkit/core";
+import { methodDependency } from "@efkit/core/extension";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import { createModuleApplication as application } from "../src/effect.js";

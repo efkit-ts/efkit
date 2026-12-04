@@ -1,1 +1,1 @@
-export { ApplicationConfig } from "@effex/core";
+export { ApplicationConfig } from "@efkit/core";

@@ -1,5 +1,5 @@
-import type { RpcShorthandOptions } from "@effex/rpc";
-import { UseRpc } from "@effex/rpc";
+import type { RpcShorthandOptions } from "@efkit/rpc";
+import { UseRpc } from "@efkit/rpc";
 import type { TrpcServerOptions } from "../services/trpc-server.js";
 import { trpcServer } from "../services/trpc-server.js";
 

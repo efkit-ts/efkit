@@ -1,4 +1,4 @@
-import type { ApplicationHookContext, ModuleConfig } from "@effex/core";
+import type { ApplicationHookContext, ModuleConfig } from "@efkit/core";
 import {
   ConfigService,
   DIContainer,
@@ -6,9 +6,9 @@ import {
   SettingsService,
   UseLayer,
   UseModule,
-} from "@effex/core";
-import { LifecycleStore } from "@effex/core/contracts";
-import { BackgroundWork } from "@effex/core/extension";
+} from "@efkit/core";
+import { LifecycleStore } from "@efkit/core/contracts";
+import { BackgroundWork } from "@efkit/core/extension";
 import { Context, Deferred, Effect, Exit, Fiber, Logger } from "effect";
 import { describe, expect, it } from "vitest";
 import { CliModule } from "../../../apps/example-cli/src/infrastructure/cli/cli.module.js";

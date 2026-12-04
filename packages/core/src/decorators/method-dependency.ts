@@ -24,7 +24,7 @@ export function methodDependency<T>(
   });
   return (receiver) => {
     if (!values.has(receiver)) {
-      throw new Error("Decorated method requires an instance constructed by Effex DI");
+      throw new Error("Decorated method requires an instance constructed by Efkit DI");
     }
     return values.get(receiver) as T;
   };

@@ -1,8 +1,8 @@
-import type { ModuleLifecycle } from "@effex/core/contracts";
+import type { ModuleLifecycle } from "@efkit/core/contracts";
 import type { Scope } from "effect";
-import { createModuleApplication } from "@effex/app";
-import { ConfigService, Module, UseLayer, UseModule, createToken } from "@effex/core";
-import { ApplicationReadiness } from "@effex/core/extension";
+import { createModuleApplication } from "@efkit/app";
+import { ConfigService, Module, UseLayer, UseModule, createToken } from "@efkit/core";
+import { ApplicationReadiness } from "@efkit/core/extension";
 import { Deferred, Effect } from "effect";
 import { HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";

@@ -1,4 +1,4 @@
-import { defineArchitecture } from "@effex/oxlint-plugin";
+import { defineArchitecture } from "@efkit/oxlint-plugin";
 
 export function cleanModules(overrides = {}) {
   const neutral = [
@@ -39,7 +39,7 @@ export function cleanModules(overrides = {}) {
     imports: {
       rules: [
         { from: "modules/*/domain/**", allow: [] },
-        { from: "modules/*/application/**", deny: ["@effex/**", "effect", "effect/**"] },
+        { from: "modules/*/application/**", deny: ["@efkit/**", "effect", "effect/**"] },
       ],
     },
     ...overrides,

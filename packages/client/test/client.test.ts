@@ -1,5 +1,5 @@
-import { createModuleApplication } from "@effex/app";
-import { Module, UseLayer, createToken } from "@effex/core";
+import { createModuleApplication } from "@efkit/app";
+import { Module, UseLayer, createToken } from "@efkit/core";
 import { Context, Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import type { ClientAdapter } from "../src/index.js";

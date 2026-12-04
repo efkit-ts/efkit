@@ -10,7 +10,7 @@ class DeclarationRecord {
 }
 
 export class DeclarationMetadata extends MetadataRegistry {
-  readonly #key = Symbol("effex:declarations");
+  readonly #key = Symbol("efkit:declarations");
   readonly #symbols = new Map<symbol, DeclarationRecord>();
   #revision = 0;
 

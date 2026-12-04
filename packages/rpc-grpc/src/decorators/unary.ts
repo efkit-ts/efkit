@@ -1,5 +1,5 @@
-import { SetMetadata, applyDecorators } from "@effex/core/extension";
-import { On } from "@effex/events";
+import { SetMetadata, applyDecorators } from "@efkit/core/extension";
+import { On } from "@efkit/events";
 import type { GrpcMethod } from "../types/grpc.js";
 import { grpcDeclarations } from "../metadata/declarations.js";
 import { isProtoIdentifier } from "../protobuf/identifier.js";

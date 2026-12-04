@@ -1,1 +1,1 @@
-export const CONFIGURED_MODULE = Symbol("effex:configured-module");
+export const CONFIGURED_MODULE = Symbol("efkit:configured-module");

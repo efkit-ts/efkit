@@ -1,11 +1,11 @@
-# @effex/logger-consola
+# @efkit/logger-consola
 
-Adapt an existing Consola instance to Effect and `@effex/logger`:
+Adapt an existing Consola instance to Effect and `@efkit/logger`:
 
 ```ts
-import { Module } from "@effex/core";
-import { UseLogger } from "@effex/logger";
-import { consolaAdapter } from "@effex/logger-consola";
+import { Module } from "@efkit/core";
+import { UseLogger } from "@efkit/logger";
+import { consolaAdapter } from "@efkit/logger-consola";
 import { consola } from "consola";
 
 @Module()

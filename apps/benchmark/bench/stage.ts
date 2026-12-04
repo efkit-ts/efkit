@@ -1,4 +1,4 @@
-import { prepareTrace } from "@effex/core/runtime";
+import { prepareTrace } from "@efkit/core/runtime";
 import { Context, Effect, References, Tracer } from "effect";
 
 /**
@@ -36,7 +36,7 @@ const timed = (run: () => void): number => {
   return (samples[Math.floor(samples.length / 2)]! * 1e6) / inner;
 };
 
-const trace = prepareTrace("effex.lifecycle", () => Context.make(CurrentState, new State()));
+const trace = prepareTrace("efkit.lifecycle", () => Context.make(CurrentState, new State()));
 
 const operation = Effect.withFiber((fiber) =>
   Effect.succeed(

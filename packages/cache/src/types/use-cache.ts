@@ -1,5 +1,5 @@
-import type { InjectionToken, ModuleFactoryArguments, Token } from "@effex/core";
-import type { AdapterDefinition } from "@effex/core/extension";
+import type { InjectionToken, ModuleFactoryArguments, Token } from "@efkit/core";
+import type { AdapterDefinition } from "@efkit/core/extension";
 import type { CacheAdapter, CacheConfiguration, CacheKind, CachePolicy } from "./cache.js";
 
 export interface CacheDefaults {

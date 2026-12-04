@@ -1,6 +1,6 @@
-import { createModuleApplication } from "@effex/app";
-import { Module, UseModule } from "@effex/core";
-import { UseHttp } from "@effex/http";
+import { createModuleApplication } from "@efkit/app";
+import { Module, UseModule } from "@efkit/core";
+import { UseHttp } from "@efkit/http";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import type { HealthService } from "../src/index.js";

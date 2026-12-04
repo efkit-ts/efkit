@@ -1,5 +1,5 @@
-import { ClientLifecycle } from "@effex/client";
-import { Middleware, OnStage } from "@effex/events";
+import { ClientLifecycle } from "@efkit/client";
+import { Middleware, OnStage } from "@efkit/events";
 import { Effect, Redacted } from "effect";
 import { HttpClientRequest } from "effect/http";
 import type { StaticAuthOptions } from "../types/auth.js";

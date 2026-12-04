@@ -1,7 +1,7 @@
-import type { TaskContext, TaskService } from "@effex/tasks";
+import type { TaskContext, TaskService } from "@efkit/tasks";
 import { MongoBackend } from "@agendajs/mongo-backend";
-import { bootstrap } from "@effex/app/host";
-import { createToken, Module } from "@effex/core";
+import { bootstrap } from "@efkit/app/host";
+import { createToken, Module } from "@efkit/core";
 import {
   every,
   InvalidTaskSchedule,
@@ -12,7 +12,7 @@ import {
   UnknownTask,
   UnknownTaskSchedule,
   UseTasks,
-} from "@effex/tasks";
+} from "@efkit/tasks";
 import { constant } from "agenda";
 import { Schema } from "effect";
 import { type Db, MongoClient } from "mongodb";
@@ -21,7 +21,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { payload } from "../../tasks/test/support/payload.js";
 import { agendaTasks } from "../src/services/agenda.js";
 
-const uri = process.env.EFFEX_TEST_MONGODB_URI;
+const uri = process.env.EFKIT_TEST_MONGODB_URI;
 const Order = Schema.Struct({ orderId: Schema.Number });
 const schemas = { order: Order } as const;
 type Schemas = typeof schemas;
@@ -29,7 +29,7 @@ const TIMEOUT = 20_000;
 const MINUTE = normalizeCron(every(1, "minutes")).text;
 
 function unique(name: string): string {
-  return `effex-test-${name}-${randomUUID().slice(0, 8)}`;
+  return `efkit-test-${name}-${randomUUID().slice(0, 8)}`;
 }
 
 async function until<T>(read: () => T | Promise<T>, done: (value: T) => boolean): Promise<T> {
@@ -60,7 +60,7 @@ live("the Agenda adapter against MongoDB", () => {
   beforeAll(async () => {
     client = new MongoClient(uri as string);
     await client.connect();
-    db = client.db("effex-tasks-test");
+    db = client.db("efkit-tasks-test");
   });
 
   afterAll(async () => {
@@ -154,7 +154,7 @@ live("the Agenda adapter against MongoDB", () => {
     async () => {
       const { app, ns, Tasks, ran, jobs } = await start("schedule");
       const service = app.get(Tasks);
-      const name = `effex-scheduled-${ns.length}-${ns}`;
+      const name = `efkit-scheduled-${ns.length}-${ns}`;
       const stored = (id: string) => jobs.find({ name, "data.id": id }).toArray();
       try {
         expect(

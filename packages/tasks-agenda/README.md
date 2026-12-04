@@ -1,13 +1,13 @@
-# @effex/tasks-agenda
+# @efkit/tasks-agenda
 
-Agenda adapter for [`@effex/tasks`](../tasks/README.md). Tasks and schedules
+Agenda adapter for [`@efkit/tasks`](../tasks/README.md). Tasks and schedules
 are Agenda jobs in the application's Agenda backend, so they survive restarts
 and any worker of the deployment may run them.
 
 ```ts
 import { MongoBackend } from "@agendajs/mongo-backend";
-import { UseTasks } from "@effex/tasks";
-import { agendaTasks } from "@effex/tasks-agenda";
+import { UseTasks } from "@efkit/tasks";
+import { agendaTasks } from "@efkit/tasks-agenda";
 
 const backend = new MongoBackend({ mongo: db, collection: "billingJobs" });
 const tasks = agendaTasks<typeof taskSchemas>({ backend, namespace: "billing" });
@@ -79,18 +79,18 @@ Ordinary shutdown keeps schedules. Before removing or renaming an
 `@OnSchedule`, cancel its job by its exact name:
 
 ```ts
-import { taskBackendKeys } from "@effex/tasks";
+import { taskBackendKeys } from "@efkit/tasks";
 
 await app.get(tasks.agenda).cancel({ name: taskBackendKeys.schedule("billing", "daily-report") });
 ```
 
 ## Integration tests
 
-The live tests are skipped unless `EFFEX_TEST_MONGODB_URI` is set. They create
-uniquely named collections in the `effex-tasks-test` database and drop it.
+The live tests are skipped unless `EFKIT_TEST_MONGODB_URI` is set. They create
+uniquely named collections in the `efkit-tasks-test` database and drop it.
 
 ```sh
-docker run -d --name effex-tasks-mongo -p 127.0.0.1:27027:27017 mongo:8
-EFFEX_TEST_MONGODB_URI="mongodb://127.0.0.1:27027/?directConnection=true" \
+docker run -d --name efkit-tasks-mongo -p 127.0.0.1:27027:27017 mongo:8
+EFKIT_TEST_MONGODB_URI="mongodb://127.0.0.1:27027/?directConnection=true" \
   pnpm exec vitest run packages/tasks-agenda/test
 ```

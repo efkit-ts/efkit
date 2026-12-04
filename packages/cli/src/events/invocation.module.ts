@@ -1,5 +1,5 @@
-import { Module, UseModule } from "@effex/core";
-import { EventModule } from "@effex/events";
+import { Module, UseModule } from "@efkit/core";
+import { EventModule } from "@efkit/events";
 import { CliInvocationHandler } from "./invocation-handler.js";
 import { CliInvocationLifecycle } from "./invocation-lifecycle.js";
 

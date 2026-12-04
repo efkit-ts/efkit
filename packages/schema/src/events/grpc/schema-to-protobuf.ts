@@ -1,4 +1,4 @@
-import type { GrpcField, GrpcMessage } from "@effex/rpc-grpc";
+import type { GrpcField, GrpcMessage } from "@efkit/rpc-grpc";
 import { Schema } from "effect";
 
 /**

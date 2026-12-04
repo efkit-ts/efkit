@@ -5,7 +5,7 @@ import { API, ModuleKind, formatDiagnostics } from "tsrs/sync";
 export function tsrsTransform(): Plugin & { enforce: "pre" } {
   let api: API | undefined;
   return {
-    name: "effex:tsrs-transform",
+    name: "efkit:tsrs-transform",
     enforce: "pre",
     transform: {
       filter: { id: { include: /\.[cm]?tsx?$/, exclude: [/node_modules/, /\.d\.[cm]?ts$/] } },

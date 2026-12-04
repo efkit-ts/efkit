@@ -1,5 +1,5 @@
-import type { InjectionToken, ServiceClass } from "@effex/core";
-import type { EventLifecycle } from "@effex/events";
+import type { InjectionToken, ServiceClass } from "@efkit/core";
+import type { EventLifecycle } from "@efkit/events";
 
 export interface RateLimitQuota<C> {
   readonly limit: number;

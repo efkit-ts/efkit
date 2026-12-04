@@ -1,4 +1,4 @@
-import { createToken } from "@effex/utils";
+import { createToken } from "@efkit/utils";
 import { Context, Layer } from "effect";
 import type { Provider, ServiceClass, Token } from "../types/core.js";
 
@@ -14,7 +14,7 @@ export function normalizeLayer<T>(
   }
   if (Layer.isLayer(input)) {
     return {
-      token: createToken<Context.Context<never>>("effex/native-layer"),
+      token: createToken<Context.Context<never>>("efkit/native-layer"),
       useLayer: input,
     };
   }

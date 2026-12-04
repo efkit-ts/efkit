@@ -1,4 +1,4 @@
-import { parseEventPattern, patternGroup } from "@effex/events";
+import { parseEventPattern, patternGroup } from "@efkit/events";
 /**
  * Selector microbenchmark (transport plan item 1). Times the selector's two
  * tiers in isolation — the exact `Map.get` and the segment-trie pattern walk —

@@ -1,5 +1,5 @@
-import type { ModuleClass, ModuleConfig, Provider, ServiceClass } from "@effex/core/contracts";
-import { createToken, invoke } from "@effex/core";
+import type { ModuleClass, ModuleConfig, Provider, ServiceClass } from "@efkit/core/contracts";
+import { createToken, invoke } from "@efkit/core";
 import { Context, Effect, Scope } from "effect";
 import type { HealthService } from "../contracts/abstracts/health-service.js";
 import type { HealthModuleOptions } from "../health.module.js";

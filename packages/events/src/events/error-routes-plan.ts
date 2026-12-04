@@ -1,4 +1,4 @@
-import type { MetadataReader, ModuleClass } from "@effex/core/contracts";
+import type { MetadataReader, ModuleClass } from "@efkit/core/contracts";
 import type { ErrorMatch } from "../decorators/on-error.js";
 import type { ErrorRouteDefinition, EventUse, HandlerClass } from "../types/events.js";
 import { eventMetadata } from "../metadata/metadata-keys.js";

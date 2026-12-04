@@ -104,7 +104,7 @@ describe("compiled execution tracing", () => {
       if (span.name === "failure") {
         expect(Exit.isFailure(span.status.exit)).toBe(true);
         if (Exit.isFailure(span.status.exit)) {
-          expect(Cause.squash(span.status.exit.cause)).toBe("Effex operation failed");
+          expect(Cause.squash(span.status.exit.cause)).toBe("Efkit operation failed");
         }
       } else {
         expect(span.status.exit).toBe(Exit.void);
@@ -179,7 +179,7 @@ describe("compiled execution tracing", () => {
     const status = spans[0]?.status;
     expect(status?._tag).toBe("Ended");
     if (status?._tag === "Ended" && Exit.isFailure(status.exit)) {
-      expect(Cause.squash(status.exit.cause)).toBe("Effex operation failed");
+      expect(Cause.squash(status.exit.cause)).toBe("Efkit operation failed");
     } else {
       throw new Error("Missing redacted interrupted span exit");
     }

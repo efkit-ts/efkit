@@ -1,5 +1,5 @@
-import { SetMetadata, applyDecorators } from "@effex/core/extension";
-import { On } from "@effex/events";
+import { SetMetadata, applyDecorators } from "@efkit/core/extension";
+import { On } from "@efkit/events";
 import type { GraphqlOperationOptions } from "../types/graphql.js";
 import { graphqlDeclaration } from "../metadata/declarations.js";
 

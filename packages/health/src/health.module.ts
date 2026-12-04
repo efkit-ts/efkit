@@ -7,8 +7,8 @@ import type {
   Provider,
   ServiceClass,
   Token,
-} from "@effex/core/contracts";
-import { Module } from "@effex/core";
+} from "@efkit/core/contracts";
+import { Module } from "@efkit/core";
 import { Effect } from "effect";
 import type { HealthService } from "./contracts/abstracts/health-service.js";
 import type { HealthServiceCheck } from "./types/health.js";

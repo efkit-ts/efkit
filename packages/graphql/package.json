@@ -1,5 +1,5 @@
 {
-  "name": "@effex/graphql",
+  "name": "@efkit/graphql",
   "version": "0.0.0",
   "files": [
     "dist"
@@ -18,18 +18,18 @@
     "@graphql-tools/utils": "13.2.3"
   },
   "devDependencies": {
-    "@effex/core": "workspace:*",
-    "@effex/events": "workspace:*",
-    "@effex/rpc": "workspace:*",
-    "@effex/schema": "workspace:*",
+    "@efkit/core": "workspace:*",
+    "@efkit/events": "workspace:*",
+    "@efkit/rpc": "workspace:*",
+    "@efkit/schema": "workspace:*",
     "effect": "4.2.0",
     "graphql": "16.15.0"
   },
   "peerDependencies": {
-    "@effex/core": "workspace:^",
-    "@effex/events": "workspace:^",
-    "@effex/rpc": "workspace:^",
-    "@effex/schema": "workspace:^",
+    "@efkit/core": "workspace:^",
+    "@efkit/events": "workspace:^",
+    "@efkit/rpc": "workspace:^",
+    "@efkit/schema": "workspace:^",
     "effect": "^4.2.0",
     "graphql": "^16.15.0"
   }

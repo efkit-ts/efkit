@@ -1,4 +1,4 @@
-# Effex
+# Efkit
 
 A toolkit for constructing Effect applications, not a separate application
 runtime or HTTP platform.
@@ -13,43 +13,43 @@ owns process exit or starts a default server.
 
 | Package                                                                | Responsibility                                                                          |
 | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `@effex/utils`                                                         | Framework-free typed tokens, decorator composition/reflection and shared types          |
-| `@effex/core`                                                          | Module composition, fixed DI infrastructure, resource/lifecycle mechanisms and metadata |
-| `@effex/app`                                                           | Scoped Effect application creation, startup/shutdown and platform layer composition     |
-| `@effex/events`                                                        | Event handlers, method-stage middleware and event lifecycle definitions                 |
-| [`@effex/retry`](./packages/retry/README.md)                           | Named retry policies for Promise and Effect methods and standalone functions            |
-| [`@effex/rate-limit`](./packages/rate-limit/README.md)                 | Handler-level rate limits backed by Effect's rate limiter                               |
-| [`@effex/cache`](./packages/cache/README.md)                           | Scoped cache-aside policies for Promise and Effect methods                              |
-| [`@effex/cache-redis`](./packages/cache-redis/README.md)               | Redis-backed persistence adapter for cache policies                                     |
-| [`@effex/mikro-orm`](./packages/mikro-orm/README.md)                   | Scoped MikroORM connection, isolated units of work and repository injection             |
-| `@effex/schema`                                                        | Native Effect models, JSON Schema extraction and OpenAPI operation/response metadata    |
-| `@effex/http`                                                          | Transport-independent HTTP module and class route decorators using event dispatch       |
-| `@effex/health`                                                        | Named service health, liveness, and readiness with one registry per application         |
-| [`@effex/rpc-grpc`](./packages/rpc-grpc/README.md)                     | Code-first unary gRPC handlers and protobuf export                                      |
-| [`@effex/cli`](./packages/cli/README.md)                               | Decorated commands with schema-backed flags and scoped event dispatch                   |
-| `@effex/messaging-ws`                                                  | Native WebSocket connection handlers over Effect HTTP and sockets                       |
-| [`@effex/client`](./packages/client/README.md)                         | Explicit injectable outbound facades                                                    |
-| [`@effex/client-fetch`](./packages/client-fetch/README.md)             | Outbound HTTP client: Effect `HttpClient` over fetch, typed by an OpenAPI spec          |
-| [`@effex/client-grpc`](./packages/client-grpc/README.md)               | Outbound unary gRPC client over grpc-js, with abort control                             |
-| [`@effex/client-kafka`](./packages/client-kafka/README.md)             | Kafka publishing, with no consumer                                                      |
-| [`@effex/rpc`](./packages/rpc/README.md)                               | Role-specific RPC registration and schema inspection                                    |
-| [`@effex/rpc-trpc`](./packages/rpc-trpc/README.md)                     | Official tRPC query/mutation server                                                     |
-| [`@effex/graphql`](./packages/graphql/README.md)                       | GraphQL operations over the RPC lifecycle                                               |
-| [`@effex/graphql-yoga`](./packages/graphql-yoga/README.md)             | GraphQL Yoga server adapter                                                             |
-| [`@effex/graphql-apollo`](./packages/graphql-apollo/README.md)         | Apollo Server adapter                                                                   |
-| [`@effex/messaging-socketio`](./packages/messaging-socketio/README.md) | Socket.IO consumers                                                                     |
-| `@effex/messaging`                                                     | Transport-neutral messaging clients and EventModule dispatch                            |
-| `@effex/messaging-kafka`                                               | KafkaJS producer and consumer adapter for messaging                                     |
-| `@effex/logger`                                                        | Backend-independent Effect logger Layers and module/decorator composition               |
-| `@effex/logger-pino`                                                   | Pino adapter for Effect logging                                                         |
-| `@effex/logger-consola`                                                | Consola adapter for Effect logging                                                      |
-| `@effex/schema-cli`                                                    | Headless schema generation command                                                      |
-| `@effex/create`                                                        | Scaffolding and client type generation application                                      |
-| `@effex/http-uws`                                                      | Experimental scoped uWebSockets.js transport for Effect HTTP                            |
-| `@effex/compiler`                                                      | tsrs `serviceKey` analysis, generated facts and TypeScript emission                     |
-| `@effex/oxlint-plugin`                                                 | Export structure and clean-architecture boundary enforcement                            |
-| `@effex/config`                                                        | Dev-only shared TypeScript and Oxlint app/module/tooling profiles                       |
-| `@effex/benchmark`                                                     | Private development benchmarks for framework and transport critical paths               |
+| `@efkit/utils`                                                         | Framework-free typed tokens, decorator composition/reflection and shared types          |
+| `@efkit/core`                                                          | Module composition, fixed DI infrastructure, resource/lifecycle mechanisms and metadata |
+| `@efkit/app`                                                           | Scoped Effect application creation, startup/shutdown and platform layer composition     |
+| `@efkit/events`                                                        | Event handlers, method-stage middleware and event lifecycle definitions                 |
+| [`@efkit/retry`](./packages/retry/README.md)                           | Named retry policies for Promise and Effect methods and standalone functions            |
+| [`@efkit/rate-limit`](./packages/rate-limit/README.md)                 | Handler-level rate limits backed by Effect's rate limiter                               |
+| [`@efkit/cache`](./packages/cache/README.md)                           | Scoped cache-aside policies for Promise and Effect methods                              |
+| [`@efkit/cache-redis`](./packages/cache-redis/README.md)               | Redis-backed persistence adapter for cache policies                                     |
+| [`@efkit/mikro-orm`](./packages/mikro-orm/README.md)                   | Scoped MikroORM connection, isolated units of work and repository injection             |
+| `@efkit/schema`                                                        | Native Effect models, JSON Schema extraction and OpenAPI operation/response metadata    |
+| `@efkit/http`                                                          | Transport-independent HTTP module and class route decorators using event dispatch       |
+| `@efkit/health`                                                        | Named service health, liveness, and readiness with one registry per application         |
+| [`@efkit/rpc-grpc`](./packages/rpc-grpc/README.md)                     | Code-first unary gRPC handlers and protobuf export                                      |
+| [`@efkit/cli`](./packages/cli/README.md)                               | Decorated commands with schema-backed flags and scoped event dispatch                   |
+| `@efkit/messaging-ws`                                                  | Native WebSocket connection handlers over Effect HTTP and sockets                       |
+| [`@efkit/client`](./packages/client/README.md)                         | Explicit injectable outbound facades                                                    |
+| [`@efkit/client-fetch`](./packages/client-fetch/README.md)             | Outbound HTTP client: Effect `HttpClient` over fetch, typed by an OpenAPI spec          |
+| [`@efkit/client-grpc`](./packages/client-grpc/README.md)               | Outbound unary gRPC client over grpc-js, with abort control                             |
+| [`@efkit/client-kafka`](./packages/client-kafka/README.md)             | Kafka publishing, with no consumer                                                      |
+| [`@efkit/rpc`](./packages/rpc/README.md)                               | Role-specific RPC registration and schema inspection                                    |
+| [`@efkit/rpc-trpc`](./packages/rpc-trpc/README.md)                     | Official tRPC query/mutation server                                                     |
+| [`@efkit/graphql`](./packages/graphql/README.md)                       | GraphQL operations over the RPC lifecycle                                               |
+| [`@efkit/graphql-yoga`](./packages/graphql-yoga/README.md)             | GraphQL Yoga server adapter                                                             |
+| [`@efkit/graphql-apollo`](./packages/graphql-apollo/README.md)         | Apollo Server adapter                                                                   |
+| [`@efkit/messaging-socketio`](./packages/messaging-socketio/README.md) | Socket.IO consumers                                                                     |
+| `@efkit/messaging`                                                     | Transport-neutral messaging clients and EventModule dispatch                            |
+| `@efkit/messaging-kafka`                                               | KafkaJS producer and consumer adapter for messaging                                     |
+| `@efkit/logger`                                                        | Backend-independent Effect logger Layers and module/decorator composition               |
+| `@efkit/logger-pino`                                                   | Pino adapter for Effect logging                                                         |
+| `@efkit/logger-consola`                                                | Consola adapter for Effect logging                                                      |
+| `@efkit/schema-cli`                                                    | Headless schema generation command                                                      |
+| `@efkit/create`                                                        | Scaffolding and client type generation application                                      |
+| `@efkit/http-uws`                                                      | Experimental scoped uWebSockets.js transport for Effect HTTP                            |
+| `@efkit/compiler`                                                      | tsrs `serviceKey` analysis, generated facts and TypeScript emission                     |
+| `@efkit/oxlint-plugin`                                                 | Export structure and clean-architecture boundary enforcement                            |
+| `@efkit/config`                                                        | Dev-only shared TypeScript and Oxlint app/module/tooling profiles                       |
+| `@efkit/benchmark`                                                     | Private development benchmarks for framework and transport critical paths               |
 
 Repository architecture, dependency restrictions and contribution rules live in
 [AGENTS.md](./AGENTS.md), with scoped [package guidelines](./packages/AGENTS.md)
@@ -91,14 +91,14 @@ constructs a real Effect service Layer with validated configuration. The
 
 Tools: Effect tsgo, tsrs, Rolldown, type-aware Oxlint, Oxfmt and Vitest.
 Effect is pinned to 4.2.0.
-Effex libraries use standard decorators lowered by tsrs and do not require
+Efkit libraries use standard decorators lowered by tsrs and do not require
 `reflect-metadata`. A host using an important third-party library may need to
 initialize that library's own reflection dependency separately.
 
-TypeScript consumers can extend `@effex/config/ts-config.json`,
-`@effex/config/ts-config.module.json` or `@effex/config/ts-config.app.json`.
-Compiler/linter packages use `@effex/config/ts-config.tooling.json`.
-Oxlint exports include `@effex/config/oxlint` and `/oxlint/app`, `/oxlint/module`,
+TypeScript consumers can extend `@efkit/config/ts-config.json`,
+`@efkit/config/ts-config.module.json` or `@efkit/config/ts-config.app.json`.
+Compiler/linter packages use `@efkit/config/ts-config.tooling.json`.
+Oxlint exports include `@efkit/config/oxlint` and `/oxlint/app`, `/oxlint/module`,
 `/oxlint/tooling`. JSON/config assets require no build.
 
 ### Effect tooling and local skill
@@ -111,7 +111,7 @@ Oxlint exports include `@effex/config/oxlint` and `/oxlint/app`, `/oxlint/module
   relies on; other unstable APIs continue to produce warnings. Local diagnostic
   directives retain existing untagged errors and arbitrary thrown values at
   interop boundaries rather than changing failure types or identity.
-- `pnpm lint` retains the Effex architecture plugin and enables Oxlint's
+- `pnpm lint` retains the Efkit architecture plugin and enables Oxlint's
   type-aware engine through `oxlint-tsgolint`.
 - tsrs still owns service-key analysis, standard decorator lowering and
   declaration emission. Rolldown/Vitest continue using the existing compiler
@@ -146,11 +146,11 @@ DISABLE_TELEMETRY=1 DO_NOT_TRACK=1 pnpm dlx skills experimental_install \
 ## Decorated Effect applications
 
 Modules, decorators, service keys and ordinary TypeScript services are
-the primary API. Effex translates declarations into Effect-backed DI and scoped
+the primary API. Efkit translates declarations into Effect-backed DI and scoped
 execution; modules do not have to write Effect code.
 
 ```ts
-import { createApplication } from "@effex/app";
+import { createApplication } from "@efkit/app";
 import { Effect } from "effect";
 import { AppModule } from "./app.js";
 import { config } from "./config/application.js";
@@ -242,8 +242,8 @@ remain available in module hooks and capability execution contexts. See
 [Class services with `serviceKey`](#class-services-with-servicekey) for class
 dependencies and use explicit factories for constructor arguments.
 
-The optional `invoke(() => service.doStuff())` utility from `@effex/core` or
-`@effex/core/runtime` returns a composable Effect for manual invocation. Native
+The optional `invoke(() => service.doStuff())` utility from `@efkit/core` or
+`@efkit/core/runtime` returns a composable Effect for manual invocation. Native
 `Effect.gen`, `Effect.provide`, Layers and other Effect APIs remain directly usable.
 Neither route starts an internal Promise runner.
 `invoke(thunk, onSuccess)` optionally maps the fully normalized success value
@@ -294,7 +294,7 @@ counts at debug level, and the number of messaging consumers at info level.
 
 Advanced hosts can still use `createModuleApplication` for explicitly scoped
 acquisition, `applicationLayer` for Layer composition, and `createProgram` for
-direct Effect programs. Promise adapters remain at `@effex/app/host`.
+direct Effect programs. Promise adapters remain at `@efkit/app/host`.
 The runner stays at the platform/host boundary; core owns no server or exit policy.
 
 See [application contracts](./packages/app/README.md) and
@@ -304,7 +304,7 @@ without changing core or the application host.
 
 ### Class services with `serviceKey`
 
-A class built by Effex can read its direct dependencies with
+A class built by Efkit can read its direct dependencies with
 `yield* serviceKey(Token)`, without an extra decorator or list of indirect dependencies.
 Class providers are constructed with zero arguments; use a factory when a
 constructor needs arguments. The runtime rejects classes with required
@@ -312,8 +312,8 @@ parameters visible in JavaScript's `length`, but default, rest and inherited
 parameters may not be detected; the zero-argument contract still applies.
 
 ```ts
-import { Module, serviceKey, UseLayer, UseModule } from "@effex/core";
-import { On, UseEvents } from "@effex/events";
+import { Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
+import { On, UseEvents } from "@efkit/events";
 
 class GatewayService {
   send(id: string) {
@@ -364,9 +364,9 @@ Each class names only what it uses directly. The handler never learns that
 
 Resolution happens in three steps:
 
-1. **Compile time.** `@effex/compiler` records each class's direct `serviceKey` tokens as
+1. **Compile time.** `@efkit/compiler` records each class's direct `serviceKey` tokens as
    an immutable class fact and rewrites each call to `serviceKey(Token, this)`.
-2. **Bootstrap.** When Effex constructs the class, it adds those tokens to the provider's
+2. **Bootstrap.** When Efkit constructs the class, it adds those tokens to the provider's
    dependencies. The provider planner validates them in the owning module (missing,
    inaccessible, cyclic) before readiness, orders acquisition and binds each value to the
    new instance once.
@@ -400,18 +400,18 @@ Rules:
 
 ## Schema and middleware parameters
 
-[`@effex/schema`](./packages/schema/README.md) uses native Effect schema-backed
+[`@efkit/schema`](./packages/schema/README.md) uses native Effect schema-backed
 models as the single source for types, decoding and JSON Schema extraction.
 Handler operation/response declarations feed the OpenAPI generator in
-[`@effex/schema-cli`](./packages/schema-cli/README.md).
-[`@Payload`](./packages/http/README.md#payload-schemas) from `@effex/schema/http` maps
+[`@efkit/schema-cli`](./packages/schema-cli/README.md).
+[`@Payload`](./packages/http/README.md#payload-schemas) from `@efkit/schema/http` maps
 models to query, path, header and body inputs using ordinary event middleware.
 
 Middleware class dependencies follow the same class-provider rules. Each attachment can supply a typed
 options object to its stage methods as the second argument:
 
 ```ts
-import { HttpRequestLifecycle } from "@effex/http";
+import { HttpRequestLifecycle } from "@efkit/http";
 
 @Middleware()
 class TenantMiddleware {
@@ -483,12 +483,12 @@ Built-in attachment IDs are exported as constants:
 
 | Package               | Constant                         | ID                         | Attached when                                   |
 | --------------------- | -------------------------------- | -------------------------- | ----------------------------------------------- |
-| `@effex/http`         | `HttpMiddlewareId.payload`       | `effex.http.payload`       | HTTP `@Payload`                                 |
-| `@effex/http`         | `HttpMiddlewareId.response`      | `effex.http.response`      | `UseHttp`, unless `responseValidation` is false |
-| `@effex/cli`          | `CliMiddlewareId.payload`        | `effex.cli.payload`        | CLI `@Payload`                                  |
-| `@effex/rpc-grpc`     | `GrpcMiddlewareId.payload`       | `effex.grpc.payload`       | gRPC `@Payload`                                 |
-| `@effex/messaging-ws` | `WsMiddlewareId.envelope`        | `effex.ws.envelope`        | `UseWS` with an envelope                        |
-| `@effex/messaging`    | `MessagingMiddlewareId.envelope` | `effex.messaging.envelope` | `UseMessaging` with an envelope                 |
+| `@efkit/http`         | `HttpMiddlewareId.payload`       | `efkit.http.payload`       | HTTP `@Payload`                                 |
+| `@efkit/http`         | `HttpMiddlewareId.response`      | `efkit.http.response`      | `UseHttp`, unless `responseValidation` is false |
+| `@efkit/cli`          | `CliMiddlewareId.payload`        | `efkit.cli.payload`        | CLI `@Payload`                                  |
+| `@efkit/rpc-grpc`     | `GrpcMiddlewareId.payload`       | `efkit.grpc.payload`       | gRPC `@Payload`                                 |
+| `@efkit/messaging-ws` | `WsMiddlewareId.envelope`        | `efkit.ws.envelope`        | `UseWS` with an envelope                        |
+| `@efkit/messaging`    | `MessagingMiddlewareId.envelope` | `efkit.messaging.envelope` | `UseMessaging` with an envelope                 |
 
 These IDs identify decorator-created attachments. For opt-in CSRF, pass
 `HttpMiddlewareId.csrf` when [attaching the guard](./packages/http/README.md#csrf-protection).
@@ -504,19 +504,19 @@ registry or make it a service. Capabilities define and interpret their own
 metadata categories during the application's configure stage.
 
 ```ts
-import type { MetadataKey } from "@effex/core/extension";
-import { metadata } from "@effex/core/extension";
+import type { MetadataKey } from "@efkit/core/extension";
+import { metadata } from "@efkit/core/extension";
 
 const Description: MetadataKey<string> = Symbol("capability:description");
 metadata.set(Description, MyModule, "example");
 ```
 
-For custom decorators, use the helpers from `@effex/core` or
-`@effex/core/extension`:
+For custom decorators, use the helpers from `@efkit/core` or
+`@efkit/core/extension`:
 
 ```ts
-import type { MetadataKey } from "@effex/core";
-import { SetMetadata, GetMetadata, applyDecorators } from "@effex/core";
+import type { MetadataKey } from "@efkit/core";
+import { SetMetadata, GetMetadata, applyDecorators } from "@efkit/core";
 
 const Role: MetadataKey<string> = Symbol("role");
 
@@ -552,7 +552,7 @@ options extend `Adapter<A>`, which holds one field, `adapter`: the token of an a
 user module provides the adapter and passes the token:
 
 ```ts
-import type { Adapter } from "@effex/core/extension";
+import type { Adapter } from "@efkit/core/extension";
 
 interface SomeModuleOptions extends Adapter<ClientDriver> {
   readonly label: string;
@@ -564,7 +564,7 @@ class MyModule {}
 ```
 
 An adapter offers capabilities as interfaces on one class: `MessagingAdapter` (consume,
-from `@effex/messaging`) and `ClientAdapter` (publish, from `@effex/client`). One class, one
+from `@efkit/messaging`) and `ClientAdapter` (publish, from `@efkit/client`). One class, one
 connection, and each decorator takes the capability it needs: `UseMessaging({ adapter })` and
 `UseClient({ token, adapter })`. A transport's shorthand returns an `AdapterDefinition`
 (token plus provider). Pass the definition to one decorator and its `token` to the other, so
@@ -575,7 +575,7 @@ resolves each use's adapter with `resolveAdapter`. The adapter is built in the u
 and handed to the module under the returned token:
 
 ```ts
-import { resolveAdapter } from "@effex/core/extension";
+import { resolveAdapter } from "@efkit/core/extension";
 
 onStartupInit(module: ModuleContext<SomeModuleOptions>) {
   this.tokens = module.uses.map((use) => resolveAdapter(module, use));
@@ -591,12 +591,12 @@ onStartupStart(module: ModuleContext<SomeModuleOptions>) {
 fails like any missing provider.
 
 The implementation of generic decorator composition and target resolution lives
-in `@effex/utils`; core re-exports module-facing conveniences. Set/GetMetadata
+in `@efkit/utils`; core re-exports module-facing conveniences. Set/GetMetadata
 stay in core because they operate on its declaration storage. Symbol-backed injection and
 metadata keys share `createToken<T>` from utils, also re-exported by core:
 
 ```ts
-import { createToken } from "@effex/utils";
+import { createToken } from "@efkit/utils";
 
 const GreetingName = createToken<string>("GreetingName");
 ```
@@ -615,7 +615,7 @@ Repeatable additions are recorded incrementally. Their ordered, frozen arrays
 are materialized on reading and reused until the next addition.
 Module configuration receives that view as `graph.metadata`.
 
-`@effex/app` also provides an injectable `MetadataRegistry` per application.
+`@efkit/app` also provides an injectable `MetadataRegistry` per application.
 It reads class-local declarations through a revision snapshot captured at
 application creation, without enumerating imported classes. Writes to that
 registry remain application-local. Class declarations retain their own revision
@@ -672,7 +672,7 @@ Provider tokens are unique within an application, including across module scopes
 decoration or static configuration:
 
 ```ts
-import { Module, UseLayer } from "@effex/core";
+import { Module, UseLayer } from "@efkit/core";
 import { Context, Effect, Layer } from "effect";
 
 class Database extends Context.Service<Database, { readonly url: string }>()("Database") {}
@@ -847,7 +847,7 @@ unwrapped into an app settings snapshot or a log. An in-memory provider supplies
 the value in tests:
 
 ```ts
-import { Module, UseLayer } from "@effex/core";
+import { Module, UseLayer } from "@efkit/core";
 import { Config, ConfigProvider, Effect, Redacted } from "effect";
 
 // src/config/application.ts
@@ -882,7 +882,7 @@ collects grouped declarations; `@UseLayer` records providers directly.
 The container can be injected into modules and services:
 
 ```ts
-import { DIContainer, MetadataRegistry, ProviderModule, UseModule, serviceKey } from "@effex/core";
+import { DIContainer, MetadataRegistry, ProviderModule, UseModule, serviceKey } from "@efkit/core";
 import { Effect } from "effect";
 
 @UseModule(ProviderModule)
@@ -948,8 +948,8 @@ original `input`, dispatch `metadata`, and optional validated `payload` to the
 core context.
 
 ```ts
-import type { InjectionToken } from "@effex/core";
-import type { EventContext } from "@effex/events";
+import type { InjectionToken } from "@efkit/core";
+import type { EventContext } from "@efkit/events";
 
 const RequestId: InjectionToken<string> = Symbol("requestId");
 
@@ -972,7 +972,7 @@ explicitly.
 
 ## Event chains
 
-`createChainHandler` from `@effex/events/chain` creates an ordinary handler
+`createChainHandler` from `@efkit/events/chain` creates an ordinary handler
 class from one or more step classes passed as separate arguments. The first step receives the
 event context; each subsequent step receives the previous step's resolved
 output. TypeScript checks that the first step accepts an event context and that
@@ -981,11 +981,11 @@ tuple of steps. Register the steps as providers
 with `@UseLayer` and register only the resulting class as the event handler.
 
 ```ts
-import { applyDecorators, Module, UseLayer } from "@effex/core";
-import { UseMiddleware } from "@effex/events";
-import { createChainHandler } from "@effex/events/chain";
-import { Post, UseHttp } from "@effex/http";
-import { Payload } from "@effex/schema/http";
+import { applyDecorators, Module, UseLayer } from "@efkit/core";
+import { UseMiddleware } from "@efkit/events";
+import { createChainHandler } from "@efkit/events/chain";
+import { Post, UseHttp } from "@efkit/http";
+import { Payload } from "@efkit/schema/http";
 
 const Register = createChainHandler(CreateAccount, CreateOrganization, PrepareReply);
 const RegisterHandler =
@@ -1013,8 +1013,8 @@ use `?? Register` when calling `applyDecorators` as a function.
 ## Event middleware
 
 ```ts
-import type { EventContext, EventHandler, EventLifecycle } from "@effex/events";
-import { Middleware, OnStage } from "@effex/events";
+import type { EventContext, EventHandler, EventLifecycle } from "@efkit/events";
+import { Middleware, OnStage } from "@efkit/events";
 
 const UserLifecycle = {
   before: ["request", "guard"],
@@ -1047,7 +1047,7 @@ In addition to event classes and symbols, `@On("text")` matches a string,
 `@On((value) => ...)` accepts a synchronous boolean predicate over `unknown`.
 Use `@On({ filter: predicate })` for regular functions. `EventBus.dispatch`
 and `dispatchEffect` fail if no handler or multiple handlers match. They do not
-decode input; capabilities such as [`@effex/messaging-ws`](./packages/messaging-ws/README.md)
+decode input; capabilities such as [`@efkit/messaging-ws`](./packages/messaging-ws/README.md)
 decode messages before matching.
 
 ```ts
@@ -1083,7 +1083,7 @@ To declare an application-wide fallback, register a lifecycle **without** a
 `handlers` list; multiple fallback declarations must agree. Global
 and module middleware participate only in stages present in each handler's
 lifecycle; handler-local middleware stages must exist in its lifecycle.
-`@effex/http` uses this mechanism for its `HttpRequestLifecycle` and `UseHttp`
+`@efkit/http` uses this mechanism for its `HttpRequestLifecycle` and `UseHttp`
 shorthand.
 
 The runner executes `before → handle → after`. A failure stops that sequence
@@ -1154,7 +1154,7 @@ string representation). Optional `correlationId` links a workflow and optional
 `source`, they are `undefined` unless supplied as dispatch options:
 
 ```ts
-import type { EventBus, EventContext } from "@effex/events";
+import type { EventBus, EventContext } from "@efkit/events";
 
 function sendEmail(bus: EventBus, context: EventContext) {
   return bus.dispatchEffect(new SendEmail(), {
@@ -1177,9 +1177,9 @@ including repeated or concurrent dispatches.
 Capabilities can extend the context and dispatch with a context factory:
 
 ```ts
-import type { ModuleClass } from "@effex/core/contracts";
-import type { EventBus, EventContext, EventHandler } from "@effex/events";
-import { On } from "@effex/events";
+import type { ModuleClass } from "@efkit/core/contracts";
+import type { EventBus, EventContext, EventHandler } from "@efkit/events";
+import { On } from "@efkit/events";
 
 interface TenantContext extends EventContext<GetUser> {
   readonly tenantId: string;
@@ -1276,7 +1276,7 @@ handle(context: EventContext<GetUser>) {
 ```
 
 Provide any Effect-specific services explicitly, or use those already available
-in the lifecycle context; Effex class bindings are not automatically
+in the lifecycle context; Efkit class bindings are not automatically
 converted into Effect service tags. Missing services fail normally. The CLI
 handler demonstrates the optional Effect form.
 
@@ -1289,7 +1289,7 @@ the event scope and is reported as a failure if shutdown is already draining it.
 Promise-based work is only cancellable if that work supports cancellation.
 Drain completion promises are allocated only when a drain needs to wait for an
 in-flight dispatch; concurrent drains share that dispatch's completion.
-Effex emits lifecycle, stage and event-dispatch spans without recording results
+Efkit emits lifecycle, stage and event-dispatch spans without recording results
 or original errors; a failed span reports a generic failure. Custom
 instrumentation and application logs may still contain sensitive details.
 
@@ -1309,13 +1309,13 @@ stage labels. These messages do not record durations, payloads, or results.
 ## Compiler integration
 
 ```ts
-import { effexCompiler } from "@effex/compiler";
+import { efkitCompiler } from "@efkit/compiler";
 import { defineConfig } from "tsdown";
 
 export default defineConfig({
   entry: "src/main.ts",
-  plugins: effexCompiler({ tsconfig: "tsconfig.json" }),
-  deps: { neverBundle: [/^@effex\/(core|events)(\/|$)/, "effect"] },
+  plugins: efkitCompiler({ tsconfig: "tsconfig.json" }),
+  deps: { neverBundle: [/^@efkit\/(core|events)(\/|$)/, "effect"] },
   outDir: "dist",
   format: "esm",
   fixedExtension: false,
@@ -1327,7 +1327,7 @@ The compiler also works with Rolldown directly. The workspace uses tsdown for
 JavaScript builds and retains tsrs for declaration generation.
 
 The compiler analyzes project class declarations independently of decorators,
-module imports and provider configuration. It recognizes the canonical `serviceKey` export of `@effex/core` by
+module imports and provider configuration. It recognizes the canonical `serviceKey` export of `@efkit/core` by
 symbol, through import aliases, local re-exports and namespace imports, and records
 the direct tokens of each class's instance methods as an immutable class fact while
 rewriting covered calls to pass their receiver. See
@@ -1349,7 +1349,7 @@ bootstrap and shut down **the compiled** application once for every supported
 production configuration, with isolated external resources:
 
 ```ts
-import { bootstrap } from "@effex/app/host";
+import { bootstrap } from "@efkit/app/host";
 import { AppModule } from "./app.js";
 import { config } from "./config/production.js";
 
@@ -1365,13 +1365,13 @@ first use.
 
 ## Effect hosts
 
-`@effex/app/effect` provides `application(root, options)` as an alias of the
+`@efkit/app/effect` provides `application(root, options)` as an alias of the
 complete `createApplication` Effect program.
 Host completion, failure or interruption triggers application shutdown.
 `createApplication` is the complete Effect program; `createModuleApplication`
 is the advanced scoped acquisition API. Ordinary module/service code may stay
 synchronous or Promise-based.
 
-[`@effex/http`](./packages/http/README.md) supplies HTTP contexts and route
+[`@efkit/http`](./packages/http/README.md) supplies HTTP contexts and route
 decorators over the same event lifecycle. The host chooses a transport such as
-[`@effex/http-uws`](./packages/http-uws/README.md).
+[`@efkit/http-uws`](./packages/http-uws/README.md).

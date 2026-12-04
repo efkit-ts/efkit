@@ -1,4 +1,4 @@
-import { compilePlan } from "@effex/rpc-grpc";
+import { compilePlan } from "@efkit/rpc-grpc";
 import type { SchemaGenerator } from "../types/generator.js";
 import { rpcRegistrations } from "../services/rpc-registrations.js";
 

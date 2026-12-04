@@ -1,6 +1,6 @@
-import { createModuleApplication } from "@effex/app";
-import { Module, UseLayer, UseModule } from "@effex/core";
-import { createChainHandler } from "@effex/events/chain";
+import { createModuleApplication } from "@efkit/app";
+import { Module, UseLayer, UseModule } from "@efkit/core";
+import { createChainHandler } from "@efkit/events/chain";
 import { Deferred, Effect, Fiber } from "effect";
 import { expect, it } from "vitest";
 import type { EventContext } from "../src/index.js";

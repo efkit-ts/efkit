@@ -1,5 +1,5 @@
-import type { ApplicationContext } from "@effex/core";
-import { createProgram as createApplication, createModuleApplication } from "@effex/app";
+import type { ApplicationContext } from "@efkit/core";
+import { createProgram as createApplication, createModuleApplication } from "@efkit/app";
 import {
   ApplicationConfig,
   Module,
@@ -9,7 +9,7 @@ import {
   UseModule,
   createToken,
   moduleLayer,
-} from "@effex/core";
+} from "@efkit/core";
 import { Effect, Layer, Logger } from "effect";
 import { describe, expect, it } from "vitest";
 import type { LoggerAdapter } from "../src/index.js";

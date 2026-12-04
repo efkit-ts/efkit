@@ -1,5 +1,5 @@
 {
-  "name": "@effex/rpc-trpc",
+  "name": "@efkit/rpc-trpc",
   "version": "0.0.0",
   "files": [
     "dist"
@@ -19,20 +19,20 @@
   },
   "devDependencies": {
     "@effect/platform-node": "4.2.0",
-    "@effex/app": "workspace:*",
-    "@effex/core": "workspace:*",
-    "@effex/events": "workspace:*",
-    "@effex/http": "workspace:*",
-    "@effex/rpc": "workspace:*",
+    "@efkit/app": "workspace:*",
+    "@efkit/core": "workspace:*",
+    "@efkit/events": "workspace:*",
+    "@efkit/http": "workspace:*",
+    "@efkit/rpc": "workspace:*",
     "@trpc/client": "11.7.2",
     "@types/node": "24.10.1",
     "effect": "4.2.0"
   },
   "peerDependencies": {
-    "@effex/core": "workspace:^",
-    "@effex/events": "workspace:^",
-    "@effex/http": "workspace:^",
-    "@effex/rpc": "workspace:^",
+    "@efkit/core": "workspace:^",
+    "@efkit/events": "workspace:^",
+    "@efkit/http": "workspace:^",
+    "@efkit/rpc": "workspace:^",
     "effect": "^4.2.0"
   }
 }

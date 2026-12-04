@@ -108,8 +108,8 @@ describe("serviceKey", () => {
     expect(serviceKey(first)).not.toBe(serviceKey(second));
     expect(serviceKey(first).key).not.toBe(serviceKey(second).key);
     expect(serviceKey(first)).toBe(serviceKey(first));
-    expect(serviceKey(first).key).toMatch(/^effex\/class-service\/Named#\d+$/);
-    expect(serviceKey(Repository).key).toMatch(/^effex\/class-service\/Repository#\d+$/);
+    expect(serviceKey(first).key).toMatch(/^efkit\/class-service\/Named#\d+$/);
+    expect(serviceKey(Repository).key).toMatch(/^efkit\/class-service\/Repository#\d+$/);
   });
 
   it("rejects non-class input and native Effect keys", () => {

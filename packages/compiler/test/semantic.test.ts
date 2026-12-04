@@ -107,7 +107,7 @@ describe("tsrs serviceKey analysis", () => {
       error: `${shadowed}: serviceKey token GatewayService is shadowed where it is read; use a factory provider`,
     });
 
-    // A class with no Effex usage gets no service access.
+    // A class with no Efkit usage gets no service access.
     for (const name of ["Plain", "Shadowed", "Outer", "LocalService"]) {
       expect(byName.has(name)).toBe(false);
     }

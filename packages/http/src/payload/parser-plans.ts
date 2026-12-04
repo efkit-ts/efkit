@@ -1,5 +1,5 @@
-import type { ModuleClass, Provider, Token } from "@effex/core/contracts";
-import { createToken } from "@effex/core/contracts";
+import type { ModuleClass, Provider, Token } from "@efkit/core/contracts";
+import { createToken } from "@efkit/core/contracts";
 import { Context } from "effect";
 import type { BodyParser } from "../contracts/abstracts/body-parser.js";
 import type { HttpUse, RegisteredHttpRoute } from "../types/http.js";

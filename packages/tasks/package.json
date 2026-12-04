@@ -1,5 +1,5 @@
 {
-  "name": "@effex/tasks",
+  "name": "@efkit/tasks",
   "version": "0.0.0",
   "files": [
     "dist"
@@ -15,14 +15,14 @@
     "build:types": "tsrs -p tsconfig.build.json"
   },
   "devDependencies": {
-    "@effex/app": "workspace:*",
-    "@effex/core": "workspace:*",
-    "@effex/events": "workspace:*",
+    "@efkit/app": "workspace:*",
+    "@efkit/core": "workspace:*",
+    "@efkit/events": "workspace:*",
     "effect": "4.2.0"
   },
   "peerDependencies": {
-    "@effex/core": "workspace:^",
-    "@effex/events": "workspace:^",
+    "@efkit/core": "workspace:^",
+    "@efkit/events": "workspace:^",
     "effect": "^4.2.0"
   }
 }

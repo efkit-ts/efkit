@@ -1,10 +1,10 @@
-import { generateApiPaths } from "@effex/client-fetch";
-import { Module, createToken } from "@effex/core";
-import { metadata } from "@effex/core/extension";
-import { inspectModuleGraph } from "@effex/core/runtime";
-import { Get, Post, UseHttp } from "@effex/http";
-import { Operation } from "@effex/schema";
-import { Payload, Response } from "@effex/schema/http";
+import { generateApiPaths } from "@efkit/client-fetch";
+import { Module, createToken } from "@efkit/core";
+import { metadata } from "@efkit/core/extension";
+import { inspectModuleGraph } from "@efkit/core/runtime";
+import { Get, Post, UseHttp } from "@efkit/http";
+import { Operation } from "@efkit/schema";
+import { Payload, Response } from "@efkit/schema/http";
 import { createConfig, lintFromString } from "@redocly/openapi-core";
 import { Schema } from "effect";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
@@ -45,7 +45,7 @@ it("emits declared routes, parameters, bodies and responses with their server pr
     await readFile(new URL("./fixtures/http.openapi.json", import.meta.url), "utf8"),
   );
   expect(file.document).toEqual(expected);
-  const directory = await mkdtemp(join(tmpdir(), "effex-http-schema-"));
+  const directory = await mkdtemp(join(tmpdir(), "efkit-http-schema-"));
   const config = await createConfig({ extends: ["minimal"] });
   try {
     await writeFiles(directory, [file], "yaml");

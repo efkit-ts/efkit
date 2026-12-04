@@ -5,8 +5,8 @@
     ".agents/**",
     "packages/client-grpc/test/generated/**",
     "packages/client-fetch/test/generated/**",
-    "apps/effex/test/fixtures/generated/**",
-    "apps/effex/templates/**"
+    "apps/efkit/test/fixtures/generated/**",
+    "apps/efkit/templates/**"
   ],
   "sortImports": {
     "newlinesBetween": false,

@@ -1,4 +1,4 @@
-import { Module, UseModule } from "@effex/core";
+import { Module, UseModule } from "@efkit/core";
 import type { GreeterSettings } from "./modules/greeter/greeter.module.js";
 import { createGreeterModule } from "./modules/greeter/greeter.module.js";
 

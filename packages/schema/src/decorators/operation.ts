@@ -1,4 +1,4 @@
-import { SetMetadata } from "@effex/core/extension";
+import { SetMetadata } from "@efkit/core/extension";
 import type { OperationOptions } from "../types/schema.js";
 import { schemaMetadata } from "../metadata/metadata-keys.js";
 

@@ -88,7 +88,7 @@ export function compileLifecycle<C extends LifecycleContext>(
   definition: Pick<LifecycleDefinition<C>, "name" | "stages">,
 ): LifecycleExecution<C> {
   const execute = compileStages(definition);
-  const trace = prepareTrace("effex.lifecycle", () => Context.empty());
+  const trace = prepareTrace("efkit.lifecycle", () => Context.empty());
   return (createContext) =>
     Effect.suspend(() => {
       const context = createContext(new LifecycleStore());

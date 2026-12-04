@@ -1,4 +1,4 @@
-import type { EventLifecycle } from "@effex/events";
+import type { EventLifecycle } from "@efkit/events";
 
 /**
  * The one HTTP lifecycle. Routes compile

@@ -1,5 +1,5 @@
-import { ClientLifecycle } from "@effex/client";
-import { Middleware, OnStage } from "@effex/events";
+import { ClientLifecycle } from "@efkit/client";
+import { Middleware, OnStage } from "@efkit/events";
 import { Effect } from "effect";
 import { HttpClientRequest } from "effect/http";
 import type { OidcAuthOptions } from "../types/auth.js";

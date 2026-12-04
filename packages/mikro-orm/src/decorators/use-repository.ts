@@ -1,6 +1,6 @@
-import type { Token } from "@effex/core";
+import type { Token } from "@efkit/core";
 import type { EntityName, EntityRepository } from "@mikro-orm/core";
-import { UseLayer } from "@effex/core";
+import { UseLayer } from "@efkit/core";
 import { EntityManager } from "@mikro-orm/core";
 import { Context } from "effect";
 

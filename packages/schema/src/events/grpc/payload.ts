@@ -1,14 +1,14 @@
-import type { Class, ServiceClass } from "@effex/core/contracts";
-import type { EventHandler, HandlerClass } from "@effex/events";
-import type { GrpcEventContext, GrpcMessage } from "@effex/rpc-grpc";
-import { applyDecorators, metadata } from "@effex/core/extension";
-import { UseMiddleware } from "@effex/events";
+import type { Class, ServiceClass } from "@efkit/core/contracts";
+import type { EventHandler, HandlerClass } from "@efkit/events";
+import type { GrpcEventContext, GrpcMessage } from "@efkit/rpc-grpc";
+import { applyDecorators, metadata } from "@efkit/core/extension";
+import { UseMiddleware } from "@efkit/events";
 import {
   GrpcMiddlewareId,
   GrpcPayloadMiddleware,
   defineMessage,
   grpcDeclarations,
-} from "@effex/rpc-grpc";
+} from "@efkit/rpc-grpc";
 import { BasePayload } from "../../payload/base-payload.js";
 
 /** `@Payload(Message)` — the transport decodes the wire bytes and parses them into `context.payload`. */

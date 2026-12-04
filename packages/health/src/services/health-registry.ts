@@ -1,4 +1,4 @@
-import { invoke } from "@effex/core";
+import { invoke } from "@efkit/core";
 import { Cause, Effect } from "effect";
 import type { HealthCheckRegistry, HealthProbe } from "../health.module.js";
 import type { HealthReport, HealthStatus, HealthServiceCheck } from "../types/health.js";

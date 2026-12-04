@@ -1,5 +1,5 @@
 {
-  "name": "@effex/graphql-yoga",
+  "name": "@efkit/graphql-yoga",
   "version": "0.0.0",
   "files": [
     "dist"
@@ -19,15 +19,15 @@
   },
   "devDependencies": {
     "@effect/platform-node": "4.2.0",
-    "@effex/app": "workspace:*",
-    "@effex/core": "workspace:*",
-    "@effex/events": "workspace:*",
-    "@effex/graphql": "workspace:*",
-    "@effex/graphql-apollo": "workspace:*",
-    "@effex/http": "workspace:*",
-    "@effex/http-uws": "workspace:*",
-    "@effex/rpc": "workspace:*",
-    "@effex/rpc-trpc": "workspace:*",
+    "@efkit/app": "workspace:*",
+    "@efkit/core": "workspace:*",
+    "@efkit/events": "workspace:*",
+    "@efkit/graphql": "workspace:*",
+    "@efkit/graphql-apollo": "workspace:*",
+    "@efkit/http": "workspace:*",
+    "@efkit/http-uws": "workspace:*",
+    "@efkit/rpc": "workspace:*",
+    "@efkit/rpc-trpc": "workspace:*",
     "@trpc/client": "11.7.2",
     "@types/node": "24.10.1",
     "effect": "4.2.0",
@@ -36,11 +36,11 @@
     "type-graphql": "2.0.0-rc.3"
   },
   "peerDependencies": {
-    "@effex/core": "workspace:^",
-    "@effex/events": "workspace:^",
-    "@effex/graphql": "workspace:^",
-    "@effex/http": "workspace:^",
-    "@effex/rpc": "workspace:^",
+    "@efkit/core": "workspace:^",
+    "@efkit/events": "workspace:^",
+    "@efkit/graphql": "workspace:^",
+    "@efkit/http": "workspace:^",
+    "@efkit/rpc": "workspace:^",
     "effect": "^4.2.0",
     "graphql": "^16.15.0"
   }

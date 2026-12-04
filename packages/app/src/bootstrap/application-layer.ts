@@ -1,4 +1,4 @@
-import type { ModuleClass, ModuleConfiguration } from "@effex/core/contracts";
+import type { ModuleClass, ModuleConfiguration } from "@efkit/core/contracts";
 import { Layer } from "effect";
 import type { ApplicationOptions } from "../types/application.js";
 import { Application } from "../services/application.js";

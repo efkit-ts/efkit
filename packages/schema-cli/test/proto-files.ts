@@ -1,6 +1,6 @@
-import type { ModuleClass } from "@effex/core/contracts";
-import { metadata } from "@effex/core/extension";
-import { inspectModuleGraph } from "@effex/core/runtime";
+import type { ModuleClass } from "@efkit/core/contracts";
+import { metadata } from "@efkit/core/extension";
+import { inspectModuleGraph } from "@efkit/core/runtime";
 import { grpcProtoGenerator } from "../src/generators/grpc-proto.js";
 
 export function protoFilesFromGraph(root: ModuleClass) {

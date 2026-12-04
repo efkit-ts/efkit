@@ -1,4 +1,4 @@
-import type { ClientDefinition } from "@effex/client";
+import type { ClientDefinition } from "@efkit/client";
 import { Effect } from "effect";
 import type { FetchApi } from "../types/api.js";
 import type { FetchClientOptions } from "../types/fetch.js";

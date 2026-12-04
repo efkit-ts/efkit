@@ -1,8 +1,8 @@
-import type { Token } from "@effex/core";
-import type { LazyOptions } from "@effex/core/extension";
+import type { Token } from "@efkit/core";
+import type { LazyOptions } from "@efkit/core/extension";
 import type { Options } from "@mikro-orm/core";
-import { UseLayer } from "@effex/core";
-import { applyDecorators } from "@effex/core/extension";
+import { UseLayer } from "@efkit/core";
+import { applyDecorators } from "@efkit/core/extension";
 import { EntityManager, MikroORM, RequestContext } from "@mikro-orm/core";
 import { Effect } from "effect";
 import { MikroOrmDatabase } from "../services/mikro-orm-database.js";

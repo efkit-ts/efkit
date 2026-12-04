@@ -13,13 +13,13 @@ Inherit [package guidelines](../AGENTS.md) and
   `declaration: true` and `emitDeclarationOnly: true`.
 - Do not hard-code workspace paths, rootDir or outDir. Package builds extend a
   shared profile directly, not the workspace root config.
-- Own plugin resolution through the declared `@effex/oxlint-plugin` dependency,
+- Own plugin resolution through the declared `@efkit/oxlint-plugin` dependency,
   not guessed consumer node_modules paths.
 - Keep ignore patterns in consumer configurations because their paths are relative.
 
 ## Policy ownership
 
-- The plugin owns generic checks; config owns Effex conventions and presets.
+- The plugin owns generic checks; config owns Efkit conventions and presets.
 - Return declarative JSON-compatible architecture options. Factories are config
   construction, not predicates executed by lint workers.
 - Keep `packageArchitecture()`, `appBoundaries()`, `cleanModules()` and `appArchitecture()`

@@ -6,10 +6,10 @@ import type {
   ModuleFactoryInject,
   ModuleLifecycle,
   Token,
-} from "@effex/core/contracts";
-import { Module } from "@effex/core";
-import { ApplicationReadiness, BackgroundWork, resolveAdapter } from "@effex/core/extension";
-import { EventBus, EventModule } from "@effex/events";
+} from "@efkit/core/contracts";
+import { Module } from "@efkit/core";
+import { ApplicationReadiness, BackgroundWork, resolveAdapter } from "@efkit/core/extension";
+import { EventBus, EventModule } from "@efkit/events";
 import { Effect } from "effect";
 import type { RpcAdapter, RpcModuleOptions, RpcRegistration } from "./types/rpc.js";
 

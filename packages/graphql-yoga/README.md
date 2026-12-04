@@ -1,4 +1,4 @@
-# @effex/graphql-yoga
+# @efkit/graphql-yoga
 
 `yoga({ schema, path?, replaceResolvers? })` creates a Yoga RPC adapter definition
 for [`UseGraphql`](../graphql/README.md). It registers HTTP handlers on the

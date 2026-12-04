@@ -1,4 +1,4 @@
-import { parseEventPattern, patternGroup } from "@effex/events";
+import { parseEventPattern, patternGroup } from "@efkit/events";
 
 /**
  * Selector microbenchmark. Times the selector's two

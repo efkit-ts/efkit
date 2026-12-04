@@ -1,5 +1,5 @@
-import type { ModuleClass } from "@effex/core/contracts";
-import type { EventBus, EventContext, EventKey, Route } from "@effex/events";
+import type { ModuleClass } from "@efkit/core/contracts";
+import type { EventBus, EventContext, EventKey, Route } from "@efkit/events";
 import type { Schema as SchemaType } from "effect";
 import { Effect, Schema } from "effect";
 

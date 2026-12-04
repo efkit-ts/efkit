@@ -1,16 +1,16 @@
-# @effex/tasks
+# @efkit/tasks
 
 Typed background tasks and cron schedules on the event lifecycle. A task is a
 handler declared at bootstrap; code submits it by name with input that its
 schema's encoded type checks at compile time. The in-process adapter ships
-here; [`@effex/tasks-bullmq`](../tasks-bullmq/README.md) and
-[`@effex/tasks-agenda`](../tasks-agenda/README.md) persist tasks and schedules.
+here; [`@efkit/tasks-bullmq`](../tasks-bullmq/README.md) and
+[`@efkit/tasks-agenda`](../tasks-agenda/README.md) persist tasks and schedules.
 
 ```ts
-import type { TaskContext, TaskService } from "@effex/tasks";
-import { Module, createToken } from "@effex/core";
-import { Payload } from "@effex/schema/tasks";
-import { OnSchedule, OnTask, UseTasks, every, inProcessTasks } from "@effex/tasks";
+import type { TaskContext, TaskService } from "@efkit/tasks";
+import { Module, createToken } from "@efkit/core";
+import { Payload } from "@efkit/schema/tasks";
+import { OnSchedule, OnTask, UseTasks, every, inProcessTasks } from "@efkit/tasks";
 import { Schema } from "effect";
 
 const Refund = Schema.Struct({ orderId: Schema.Number });
@@ -63,7 +63,7 @@ await service.unscheduleTask("electricity");
 ## Declaring tasks
 
 - `@OnTask(name)` declares a task handler; `@Payload(schema)` from
-  `@effex/schema/tasks` decodes `context.payload` in the `validate` stage of
+  `@efkit/schema/tasks` decodes `context.payload` in the `validate` stage of
   `TaskLifecycle`. `context.input` is the JSON as submitted.
 - `@OnSchedule(cron, { id?, timezone?, startFrom? })` declares a handler that
   runs at each cron instant. It takes no input and nothing changes it at

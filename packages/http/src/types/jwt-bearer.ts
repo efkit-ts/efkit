@@ -1,4 +1,4 @@
-import type { Token } from "@effex/core/contracts";
+import type { Token } from "@efkit/core/contracts";
 import type { Jwk } from "effect/jose";
 
 /** The trusted verification policy of one `HttpJwtBearerMiddleware` attachment. */

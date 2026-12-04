@@ -1,1 +1,1 @@
-export type { ApplicationSettings } from "@effex/core";
+export type { ApplicationSettings } from "@efkit/core";

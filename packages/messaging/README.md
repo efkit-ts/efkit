@@ -1,4 +1,4 @@
-# @effex/messaging
+# @efkit/messaging
 
 Messaging talks to a transport through an adapter. A `MessagingAdapter` consumes: `consume`
 starts the transport (and any server it owns). The module selects it with the `adapter` option,
@@ -11,12 +11,12 @@ adapter under a generated token; pass your own token as the second argument
 (`kafka(options, OrdersKafka)`) to inject the adapter elsewhere.
 
 Publishing is a separate capability: a transport that can publish also implements
-`ClientAdapter` (from `@effex/client`) on the same class, so both sides share one connection.
+`ClientAdapter` (from `@efkit/client`) on the same class, so both sides share one connection.
 `UseClient({ token, adapter })` exposes it. The publishing abstractions (`MessagingClient`,
-`MessagingCodec`, `JsonMessageCodec`, `messagingClient`) live in `@effex/client`, so a
-publish-only app installs `@effex/client` and a client adapter, not this package.
+`MessagingCodec`, `JsonMessageCodec`, `messagingClient`) live in `@efkit/client`, so a
+publish-only app installs `@efkit/client` and a client adapter, not this package.
 
-Declare incoming messages with `@OnMessage("created")` from `@effex/messaging`.
+Declare incoming messages with `@OnMessage("created")` from `@efkit/messaging`.
 It delegates to `On("messaging:created")`, including pattern and ordering options.
 Wire envelopes use `eventName: "created"`; an already canonical
 `eventName: "messaging:created"` is also accepted. Routing does not rewrite the
@@ -24,21 +24,21 @@ decoded message. WebSocket, Kafka, Socket.IO, and custom consumers share the
 same event identity. Each registration selects only its configured `handlers`,
 so separate modules can handle the same name without cross-dispatch.
 
-[`@effex/schema-cli`](../schema-cli/README.md) reads
+[`@efkit/schema-cli`](../schema-cli/README.md) reads
 consumer channel and payload declarations without connecting.
 Groups declared solely with `On` retain their routed names.
 Exact `On` names also work alongside `OnMessage`.
 
 Transport-neutral messaging backed by the existing EventModule dispatch lifecycle.
 Each registration supplies an adapter token and its own handlers.
-Install a transport adapter such as [`@effex/messaging-kafka`](../messaging-kafka/README.md)
+Install a transport adapter such as [`@efkit/messaging-kafka`](../messaging-kafka/README.md)
 separately.
 
 ```ts
-import type { MessagingClient, MessagingCodec } from "@effex/client";
-import type { MessagingAdapter, MessagingEventContext } from "@effex/messaging";
-import { Module, UseLayer, createToken } from "@effex/core";
-import { OnMessage, UseMessaging } from "@effex/messaging";
+import type { MessagingClient, MessagingCodec } from "@efkit/client";
+import type { MessagingAdapter, MessagingEventContext } from "@efkit/messaging";
+import { Module, UseLayer, createToken } from "@efkit/core";
+import { OnMessage, UseMessaging } from "@efkit/messaging";
 
 type Order = { eventName: "order"; id: string };
 const OrdersAdapter = createToken<MessagingAdapter>("orders-adapter");
@@ -86,7 +86,7 @@ adapter carries its own, and a transport that dispatches for itself, such as `Ws
 needs none. Services inject `OrdersClient` and publish with
 `yield* ordersMessaging.publish({ destination: "orders", payload: order })`.
 The client returns an Effect; the adapter owns transport-specific publication.
-`JsonMessageCodec` (from `@effex/client`) is also available for untyped JSON. Custom codecs encode
+`JsonMessageCodec` (from `@efkit/client`) is also available for untyped JSON. Custom codecs encode
 to text, bytes or null and decode bytes or null, so binary formats do not pass
 through a string conversion.
 
@@ -124,13 +124,13 @@ call `codec.encode`; publication encoding stays in the client.
 
 Message middleware uses `@OnStage(MessageLifecycle, "validate")` or
 `@OnStage(MessageLifecycle, "result")`; import `MessageLifecycle` and `OnStage`
-from `@effex/events`. Lifecycle matching uses object identity: a copied
+from `@efkit/events`. Lifecycle matching uses object identity: a copied
 lifecycle object does not select these events. String-only stage registrations
 are not supported.
 
 Messaging performs one dispatch per delivered record. Escaped failures terminate
 processing and reach the owning module's error handler; returning from that handler
-does not acknowledge the record. Use [`@effex/retry`](../retry/README.md) to explicitly
+does not acknowledge the record. Use [`@efkit/retry`](../retry/README.md) to explicitly
 retry safe work within a handler. Its policy governs only that work, not decoding,
 validation, result hooks, processing-scope cleanup, or acknowledgement.
 
@@ -139,14 +139,14 @@ normal event fields.
 `MessagingEventContext<T, R>` extends it with decoded `input` and `message`.
 Each delivery has its own input,
 result, metadata and fresh store. `CurrentLifecycleContext` from
-`@effex/core/runtime` refers to the active context inside hooks and handlers.
+`@efkit/core/runtime` refers to the active context inside hooks and handlers.
 Individual adapters can provide a more specific record type.
 
 ### Consumer error handlers
 
 Pass `errorHandlers` to `@UseMessaging` to observe failed deliveries in the module
 that owns the consumer. The first listed match runs: `@On(predicate)` matches the
-failure value, `@OnError()` from `@effex/events` matches `Error` instances, and an
+failure value, `@OnError()` from `@efkit/events` matches `Error` instances, and an
 unmarked handler listed last catches everything else, including non-Errors. The handler's `EventErrorContext` contains the failure (`input`),
 Effect `cause`, `step`, and `metadata` (`source: "messaging"`, `module`: owner).
 

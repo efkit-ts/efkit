@@ -1,8 +1,8 @@
-import type { Class, ServiceClass } from "@effex/core/contracts";
-import type { EventHandler } from "@effex/events";
-import type { GrpcMessage, GrpcMessageData } from "@effex/rpc-grpc";
-import { metadata } from "@effex/core/extension";
-import { defineMessage, grpcDeclarations } from "@effex/rpc-grpc";
+import type { Class, ServiceClass } from "@efkit/core/contracts";
+import type { EventHandler } from "@efkit/events";
+import type { GrpcMessage, GrpcMessageData } from "@efkit/rpc-grpc";
+import { metadata } from "@efkit/core/extension";
+import { defineMessage, grpcDeclarations } from "@efkit/rpc-grpc";
 import { BaseResponse } from "../../payload/base-response.js";
 
 /** `@Response(Message)` — declares the proto output type; the transport encodes the handler result. */

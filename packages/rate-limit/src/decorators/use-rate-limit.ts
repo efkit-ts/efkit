@@ -1,5 +1,5 @@
-import type { ModuleFactoryArguments, Token } from "@effex/core";
-import { UseLayer } from "@effex/core";
+import type { ModuleFactoryArguments, Token } from "@efkit/core";
+import { UseLayer } from "@efkit/core";
 import type { RateLimitPolicy, RateLimitQuota } from "../types/rate-limit.js";
 import { validateQuota } from "../lib/validate-quota.js";
 

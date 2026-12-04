@@ -1,8 +1,8 @@
-import type { ModuleClass } from "@effex/core/contracts";
-import type { LifecycleStore } from "@effex/core/contracts";
-import { bootstrap } from "@effex/app/host";
-import { Module, UseLayer, UseModule, createModuleRuntime, serviceKey } from "@effex/core";
-import { methodDependency } from "@effex/core/extension";
+import type { ModuleClass } from "@efkit/core/contracts";
+import type { LifecycleStore } from "@efkit/core/contracts";
+import { bootstrap } from "@efkit/app/host";
+import { Module, UseLayer, UseModule, createModuleRuntime, serviceKey } from "@efkit/core";
+import { methodDependency } from "@efkit/core/extension";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import type { EventContext, HandlerClass } from "../src/index.js";
@@ -119,7 +119,7 @@ class ServiceKeyHandler {
   }
 }
 // The class fact exactly as the compiler emits it (Vitest does not run the injection plugin).
-Object.defineProperty(ServiceKeyHandler, Symbol.for("effex:service-dependencies"), {
+Object.defineProperty(ServiceKeyHandler, Symbol.for("efkit:service-dependencies"), {
   value: Object.freeze({ dependencies: () => [Counter] }),
 });
 
@@ -202,7 +202,7 @@ const startupProviders = Array.from({ length: 128 }, () => {
     Object.getOwnPropertyDescriptor(Provider.prototype, "read")!.value,
     MethodToken,
   );
-  Object.defineProperty(Provider, Symbol.for("effex:service-dependencies"), {
+  Object.defineProperty(Provider, Symbol.for("efkit:service-dependencies"), {
     value: Object.freeze({ dependencies: () => [KeyToken] }),
   });
   return Provider;

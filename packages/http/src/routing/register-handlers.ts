@@ -1,5 +1,5 @@
-import type { Class, LifecycleStore } from "@effex/core/contracts";
-import type { EventBus } from "@effex/events";
+import type { Class, LifecycleStore } from "@efkit/core/contracts";
+import type { EventBus } from "@efkit/events";
 import type { Scope } from "effect";
 import type { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { Effect } from "effect";

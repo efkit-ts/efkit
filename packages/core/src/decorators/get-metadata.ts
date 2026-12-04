@@ -1,4 +1,4 @@
-import { resolveDecoratorTarget } from "@effex/utils";
+import { resolveDecoratorTarget } from "@efkit/utils";
 import type { MetadataKey } from "../services/metadata-registry.js";
 import type { MetadataDecorator } from "../types/metadata-decorator.js";
 import { metadata } from "../metadata/metadata.js";

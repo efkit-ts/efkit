@@ -1,5 +1,5 @@
 {
-  "name": "@effex/example-uws",
+  "name": "@efkit/example-uws",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,20 +9,20 @@
   },
   "dependencies": {
     "@effect/platform-node": "4.2.0",
-    "@effex/app": "workspace:*",
-    "@effex/cli": "workspace:*",
-    "@effex/core": "workspace:*",
-    "@effex/http": "workspace:*",
-    "@effex/http-uws": "workspace:*",
-    "@effex/messaging": "workspace:*",
-    "@effex/messaging-ws": "workspace:*",
-    "@effex/schema": "workspace:*",
-    "@effex/schema-cli": "workspace:*",
+    "@efkit/app": "workspace:*",
+    "@efkit/cli": "workspace:*",
+    "@efkit/core": "workspace:*",
+    "@efkit/http": "workspace:*",
+    "@efkit/http-uws": "workspace:*",
+    "@efkit/messaging": "workspace:*",
+    "@efkit/messaging-ws": "workspace:*",
+    "@efkit/schema": "workspace:*",
+    "@efkit/schema-cli": "workspace:*",
     "effect": "4.2.0"
   },
   "devDependencies": {
-    "@effex/compiler": "workspace:*",
-    "@effex/config": "workspace:*",
-    "@effex/events": "workspace:*"
+    "@efkit/compiler": "workspace:*",
+    "@efkit/config": "workspace:*",
+    "@efkit/events": "workspace:*"
   }
 }

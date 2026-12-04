@@ -1,4 +1,4 @@
-import type { ModuleClass } from "@effex/core/contracts";
+import type { ModuleClass } from "@efkit/core/contracts";
 import type { EventUse, HandlerClass } from "../types/events.js";
 
 function isHandlerClass(value: unknown): value is HandlerClass {

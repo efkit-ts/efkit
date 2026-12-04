@@ -1,17 +1,17 @@
-import type { ApplicationHookContext } from "@effex/core/contracts";
-import type { EventContext, EventErrorContext } from "@effex/events";
+import type { ApplicationHookContext } from "@efkit/core/contracts";
+import type { EventContext, EventErrorContext } from "@efkit/events";
 import type {
   TaskAdapter,
   TaskContext,
   TaskService,
   TaskStartContext,
   TaskWorker,
-} from "@effex/tasks";
+} from "@efkit/tasks";
 import type { Scope } from "effect";
 import { describe, expect, it } from "@effect/vitest";
-import { createModuleApplication } from "@effex/app";
-import { bootstrap } from "@effex/app/host";
-import { createToken, Module, serviceKey, UseLayer, UseModule } from "@effex/core";
+import { createModuleApplication } from "@efkit/app";
+import { bootstrap } from "@efkit/app/host";
+import { createToken, Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
 import {
   EventBus,
   EventModule,
@@ -20,7 +20,7 @@ import {
   OnError,
   OnStage,
   UseMiddleware,
-} from "@effex/events";
+} from "@efkit/events";
 import {
   InvalidTaskInput,
   inProcessTasks,
@@ -30,7 +30,7 @@ import {
   TaskUnavailable,
   UnknownTask,
   UseTasks,
-} from "@effex/tasks";
+} from "@efkit/tasks";
 import { Cause, Deferred, Effect, Fiber } from "effect";
 import { Schema } from "effect";
 import { serviceFacts } from "../../app/test/support/service-facts.js";

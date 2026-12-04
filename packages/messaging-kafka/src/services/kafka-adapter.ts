@@ -1,13 +1,13 @@
-import type { ClientAdapter, MessagingClient, MessagingCodec } from "@effex/client";
-import type { MessagingAdapter, MessagingErrorReporter, MessagingRecord } from "@effex/messaging";
+import type { ClientAdapter, MessagingClient, MessagingCodec } from "@efkit/client";
+import type { MessagingAdapter, MessagingErrorReporter, MessagingRecord } from "@efkit/messaging";
 import type { Kafka } from "kafkajs";
-import { KafkaClientAdapter } from "@effex/client-kafka";
+import { KafkaClientAdapter } from "@efkit/client-kafka";
 import { Deferred, Effect, Exit } from "effect";
 import type { KafkaAdapterOptions, KafkaMessagingRecord } from "../types/kafka.js";
 
 /**
  * One Kafka connection offering both sides: it consumes (`MessagingAdapter`) and publishes
- * (`ClientAdapter`, through `KafkaClientAdapter` from `@effex/client-kafka`). Each side connects on
+ * (`ClientAdapter`, through `KafkaClientAdapter` from `@efkit/client-kafka`). Each side connects on
  * first use and shares this adapter's lifetime, so an app that only publishes never opens a
  * consumer, and `cli` mode connects neither.
  */

@@ -556,7 +556,7 @@ These analyses must cover HTTP request execution, WebSocket connection and
 message execution, and messaging publication and consumption, including their
 shared runtime mechanisms and their distinct scope ownership.
 
-# 10. Effex vs NestJS: methodology
+# 10. Efkit vs NestJS: methodology
 
 For each workload:
 

@@ -1,5 +1,5 @@
 {
-  "name": "@effex/logger-pino",
+  "name": "@efkit/logger-pino",
   "version": "0.0.0",
   "files": [
     "dist"
@@ -15,15 +15,15 @@
     "build:types": "tsrs -p tsconfig.build.json"
   },
   "devDependencies": {
-    "@effex/app": "workspace:*",
-    "@effex/core": "workspace:*",
-    "@effex/logger": "workspace:*",
+    "@efkit/app": "workspace:*",
+    "@efkit/core": "workspace:*",
+    "@efkit/logger": "workspace:*",
     "effect": "4.2.0",
     "pino": "10.3.1"
   },
   "peerDependencies": {
-    "@effex/core": "workspace:^",
-    "@effex/logger": "workspace:^",
+    "@efkit/core": "workspace:^",
+    "@efkit/logger": "workspace:^",
     "effect": "^4.2.0",
     "pino": "^10.3.1"
   }

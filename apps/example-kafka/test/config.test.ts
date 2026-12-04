@@ -1,9 +1,9 @@
-import type { MessagingModuleOptions } from "@effex/messaging";
-import { createModuleRuntime } from "@effex/core";
-import { metadata } from "@effex/core/extension";
-import { inspectModuleGraph } from "@effex/core/runtime";
-import { EventModule, eventName } from "@effex/events";
-import { MessagingModule, messagingDeclarations } from "@effex/messaging";
+import type { MessagingModuleOptions } from "@efkit/messaging";
+import { createModuleRuntime } from "@efkit/core";
+import { metadata } from "@efkit/core/extension";
+import { inspectModuleGraph } from "@efkit/core/runtime";
+import { EventModule, eventName } from "@efkit/events";
+import { MessagingModule, messagingDeclarations } from "@efkit/messaging";
 import { ConfigProvider, Effect } from "effect";
 import { Kafka } from "kafkajs";
 import { describe, expect, it } from "vitest";
@@ -12,7 +12,7 @@ import { kafka } from "../src/config/kafka.js";
 import { PublisherService } from "../src/modules/orders/infrastructure/services/publisher.service.js";
 import { OrderCreatedHandler } from "../src/modules/orders/presentation/handlers/order-created.handlers.js";
 
-const defaults = { brokers: ["127.0.0.1:9092"], group: "effex-example", directInstance: false };
+const defaults = { brokers: ["127.0.0.1:9092"], group: "efkit-example", directInstance: false };
 
 const read = (env: Record<string, unknown>) =>
   kafka.parse(ConfigProvider.fromUnknown(env, { preserveEmptyStrings: true }));
@@ -76,7 +76,7 @@ describe("Kafka connection settings", () => {
         orders,
       ]);
       expect(orders && reader.get(messagingDeclarations, orders)).toEqual([
-        { handlers: [OrderCreatedHandler], channels: ["effex-orders"] },
+        { handlers: [OrderCreatedHandler], channels: ["efkit-orders"] },
       ]);
       expect(event && eventName(event)).toBe("messaging:created");
 

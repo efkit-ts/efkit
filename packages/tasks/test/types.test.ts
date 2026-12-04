@@ -1,13 +1,13 @@
-import type { EventContext } from "@effex/events";
+import type { EventContext } from "@efkit/events";
 import type {
   ScheduleContext,
   TaskAdapter,
   TaskContext,
   TaskService,
   TriggerArguments,
-} from "@effex/tasks";
-import { createToken, Module, serviceKey } from "@effex/core";
-import { every, inProcessTasks, OnSchedule, OnTask, UseTasks } from "@effex/tasks";
+} from "@efkit/tasks";
+import { createToken, Module, serviceKey } from "@efkit/core";
+import { every, inProcessTasks, OnSchedule, OnTask, UseTasks } from "@efkit/tasks";
 import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 

@@ -1,5 +1,5 @@
 {
-  "name": "@effex/rate-limit",
+  "name": "@efkit/rate-limit",
   "version": "0.0.0",
   "files": [
     "dist"
@@ -17,25 +17,25 @@
   "devDependencies": {
     "@effect/platform-node": "4.2.0",
     "@effect/vitest": "4.2.0",
-    "@effex/app": "workspace:*",
-    "@effex/client": "workspace:*",
-    "@effex/core": "workspace:*",
-    "@effex/events": "workspace:*",
-    "@effex/http": "workspace:*",
-    "@effex/messaging": "workspace:*",
-    "@effex/rpc": "workspace:*",
-    "@effex/rpc-grpc": "workspace:*",
-    "@effex/rpc-trpc": "workspace:*",
-    "@effex/schema": "workspace:*",
-    "@effex/tasks": "workspace:*",
+    "@efkit/app": "workspace:*",
+    "@efkit/client": "workspace:*",
+    "@efkit/core": "workspace:*",
+    "@efkit/events": "workspace:*",
+    "@efkit/http": "workspace:*",
+    "@efkit/messaging": "workspace:*",
+    "@efkit/rpc": "workspace:*",
+    "@efkit/rpc-grpc": "workspace:*",
+    "@efkit/rpc-trpc": "workspace:*",
+    "@efkit/schema": "workspace:*",
+    "@efkit/tasks": "workspace:*",
     "@grpc/grpc-js": "1.14.7",
     "@trpc/client": "11.7.2",
     "@types/node": "24.10.1",
     "effect": "4.2.0"
   },
   "peerDependencies": {
-    "@effex/core": "workspace:^",
-    "@effex/events": "workspace:^",
+    "@efkit/core": "workspace:^",
+    "@efkit/events": "workspace:^",
     "effect": "^4.2.0"
   }
 }

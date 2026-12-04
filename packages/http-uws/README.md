@@ -1,4 +1,4 @@
-# @effex/http-uws
+# @efkit/http-uws
 
 Experimental HTTP transport for Effect 4.2.0 on uWebSockets.js. This package
 provides Effect's existing `HttpServer` service as a replacement for
@@ -9,7 +9,7 @@ shutdown, see the [runnable example](../../apps/example-uws/README.md).
 
 ```ts
 import { NodeRuntime } from "@effect/platform-node";
-import * as UwsHttpServer from "@effex/http-uws";
+import * as UwsHttpServer from "@efkit/http-uws";
 import { Effect } from "effect";
 import { HttpServer, HttpServerResponse } from "effect/http";
 
@@ -69,7 +69,7 @@ does not interpret forwarded protocol headers.
 
 Effect's `HttpServer.formatAddress` defaults to an `http://` scheme because its
 socket address does not contain TLS information. Use the configured TLS setting
-when constructing an HTTPS URL; `@effex/http` logs the socket address without a
+when constructing an HTTPS URL; `@efkit/http` logs the socket address without a
 scheme.
 
 Requires Node.js 24+ and a platform supported by uWebSockets.js's native addon.
@@ -96,7 +96,7 @@ portable runtime library. uWebSockets.js is pinned to GitHub tag `v20.70.0`;
 - Disconnect interruption and request-scope cleanup. Closing the serving scope
   closes native connections, interrupts active fibers and awaits their finalizers.
 
-When used with `@effex/http` error handlers, the adapter reports native write
+When used with `@efkit/http` error handlers, the adapter reports native write
 and request-scope cleanup failures to the owning module. If the response head
 has not been written, the handler can supply a replacement; the built-in
 fallback is an empty 500. A failed stream is closed, not replaced with a second
@@ -126,8 +126,8 @@ mapping.
 ## WebSocket integration
 
 HTTP decorators and module composition
-are available separately in [`@effex/http`](../http/README.md).
-WebSocket routes are available in [`@effex/messaging-ws`](../messaging-ws/README.md). The adapter
+are available separately in [`@efkit/http`](../http/README.md).
+WebSocket routes are available in [`@efkit/messaging-ws`](../messaging-ws/README.md). The adapter
 does not select subprotocols or support custom upgrade response headers. It
 uses uWS's default 16 KiB message limit and 120-second idle timeout; unread
 messages are limited to 64 KiB per connection. Exceeding that buffer closes the

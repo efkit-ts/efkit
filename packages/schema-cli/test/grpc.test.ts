@@ -1,17 +1,17 @@
-import type { EventErrorContext } from "@effex/events";
+import type { EventErrorContext } from "@efkit/events";
 import type {
   GrpcEventContext,
   GrpcEventHandler,
   GrpcMessageData,
   GrpcRequestContext,
-} from "@effex/rpc-grpc";
+} from "@efkit/rpc-grpc";
 import type { ClientUnaryCall, CallOptions, ServiceError } from "@grpc/grpc-js";
-import { createModuleApplication } from "@effex/app";
-import { Module, UseLayer, UseModule, createToken } from "@effex/core";
-import { metadata } from "@effex/core/extension";
-import { inspectModuleGraph } from "@effex/core/runtime";
-import { EventModule, Middleware, On, OnError, OnStage } from "@effex/events";
-import { RpcLifecycle, UseRpc } from "@effex/rpc";
+import { createModuleApplication } from "@efkit/app";
+import { Module, UseLayer, UseModule, createToken } from "@efkit/core";
+import { metadata } from "@efkit/core/extension";
+import { inspectModuleGraph } from "@efkit/core/runtime";
+import { EventModule, Middleware, On, OnError, OnStage } from "@efkit/events";
+import { RpcLifecycle, UseRpc } from "@efkit/rpc";
 import {
   GrpcMiddlewareId,
   GrpcPayloadMiddleware,
@@ -20,8 +20,8 @@ import {
   compilePlan,
   defineMessage,
   grpcServer,
-} from "@effex/rpc-grpc";
-import { Payload, Response } from "@effex/schema/grpc";
+} from "@efkit/rpc-grpc";
+import { Payload, Response } from "@efkit/schema/grpc";
 import { Client, Metadata, ServerCredentials, credentials, status } from "@grpc/grpc-js";
 import { Deferred, Effect } from "effect";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -147,7 +147,7 @@ function invoke(
   return { result, cancel: () => call.cancel() };
 }
 
-const directory = mkdtempSync(join(tmpdir(), "effex-grpc-"));
+const directory = mkdtempSync(join(tmpdir(), "efkit-grpc-"));
 const address = `unix:${join(directory, "server.sock")}`;
 afterAll(() => rmSync(directory, { recursive: true, force: true }));
 const server = grpcServer({ address, credentials: ServerCredentials.createInsecure() });
@@ -177,7 +177,7 @@ function planOf(root: Parameters<typeof protoFilesFromGraph>[0]) {
   );
 }
 
-describe("@effex/rpc-grpc", () => {
+describe("@efkit/rpc-grpc", () => {
   it("inspects protobuf and RPC schemas without planning unrelated late providers", () => {
     const Missing = createToken<string>("unavailable-late-input");
     const Unrelated = createToken<string>("unrelated-late-provider");

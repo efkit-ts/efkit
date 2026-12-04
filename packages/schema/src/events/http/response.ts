@@ -1,5 +1,5 @@
-import { applyDecorators } from "@effex/core/extension";
-import { UseMiddleware } from "@effex/events";
+import { applyDecorators } from "@efkit/core/extension";
+import { UseMiddleware } from "@efkit/events";
 import { Schema } from "effect";
 import { BaseResponse } from "../../payload/base-response.js";
 import { HttpResponseSerializationMiddleware } from "./response-serialization-middleware.js";
@@ -15,7 +15,7 @@ export function Response(status: number, model: Schema.Constraint) {
     UseMiddleware(
       HttpResponseSerializationMiddleware,
       { status, model },
-      { id: "effex.http.response-serialization" },
+      { id: "efkit.http.response-serialization" },
     ),
   );
 }

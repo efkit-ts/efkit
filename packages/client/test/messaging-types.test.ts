@@ -1,5 +1,5 @@
-import type { MessagingClient } from "@effex/client";
-import { interceptMessagingClient, JsonMessageCodec, messagingClient } from "@effex/client";
+import type { MessagingClient } from "@efkit/client";
+import { interceptMessagingClient, JsonMessageCodec, messagingClient } from "@efkit/client";
 import { Effect } from "effect";
 import { describe, expectTypeOf, it } from "vitest";
 
@@ -15,13 +15,13 @@ describe("messaging channel types", () => {
           readonly destination: "orders.created";
           readonly payload: { id: string };
           readonly key?: string | Uint8Array | null;
-          readonly headers?: import("@effex/client").MessageHeaders;
+          readonly headers?: import("@efkit/client").MessageHeaders;
         }
       | {
           readonly destination: "orders.cancelled";
           readonly payload: { reason: string };
           readonly key?: string | Uint8Array | null;
-          readonly headers?: import("@effex/client").MessageHeaders;
+          readonly headers?: import("@efkit/client").MessageHeaders;
         }
     >();
   });

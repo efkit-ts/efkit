@@ -1,5 +1,5 @@
 {
-  "name": "@effex/client-fetch",
+  "name": "@efkit/client-fetch",
   "version": "0.0.0",
   "files": [
     "dist"
@@ -15,15 +15,15 @@
     "build:types": "tsrs -p tsconfig.build.json"
   },
   "devDependencies": {
-    "@effex/app": "workspace:*",
-    "@effex/client": "workspace:*",
-    "@effex/core": "workspace:*",
-    "@effex/events": "workspace:*",
+    "@efkit/app": "workspace:*",
+    "@efkit/client": "workspace:*",
+    "@efkit/core": "workspace:*",
+    "@efkit/events": "workspace:*",
     "effect": "4.2.0"
   },
   "peerDependencies": {
-    "@effex/client": "workspace:^",
-    "@effex/events": "workspace:^",
+    "@efkit/client": "workspace:^",
+    "@efkit/events": "workspace:^",
     "effect": "^4.2.0"
   }
 }

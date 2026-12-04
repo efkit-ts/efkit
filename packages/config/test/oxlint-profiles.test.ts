@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 
 describe("shared Oxlint profile", () => {
   it("requires braces for single-statement conditionals and loops", () => {
-    const directory = mkdtempSync(join(tmpdir(), "effex-oxlint-"));
+    const directory = mkdtempSync(join(tmpdir(), "efkit-oxlint-"));
     const source = join(directory, "index.ts");
     const lint = () =>
       spawnSync(

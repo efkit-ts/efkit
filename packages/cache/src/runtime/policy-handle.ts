@@ -70,10 +70,10 @@ export const makePolicyHandle = Effect.fnUntraced(function* <
   );
   const stable = Context.make(Clock.Clock, clock);
   class Loader extends Context.Service<Loader, () => Effect.Effect<string, unknown>>()(
-    `@effex/cache/loader/${nextLoaderId++}`,
+    `@efkit/cache/loader/${nextLoaderId++}`,
   ) {}
   class Request extends Persistable.Class<{ payload: { readonly key: string } }>()(
-    "@effex/cache/request",
+    "@efkit/cache/request",
     { primaryKey: ({ key }) => key, success: Schema.String, error: Schema.Unknown },
   ) {}
   const persisted = yield* Effect.setContext(

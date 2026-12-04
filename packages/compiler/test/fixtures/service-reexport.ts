@@ -1,1 +1,1 @@
-export { serviceKey as lookup } from "@effex/core";
+export { serviceKey as lookup } from "@efkit/core";

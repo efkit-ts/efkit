@@ -1,18 +1,18 @@
-# @effex/cli
+# @efkit/cli
 
-Declare commands as Effex event handlers. Effect CLI parses arguments and
-generates `--help`; the selected handler runs with Effex DI, middleware and
+Declare commands as Efkit event handlers. Effect CLI parses arguments and
+generates `--help`; the selected handler runs with Efkit DI, middleware and
 scoped cleanup. The host supplies the invocation and platform services.
 On Node.js, `NodeServices.layer` includes Effect's `Terminal` for interactive
 input and output.
 
 ```ts
-import type { CommandContext, CommandPayload } from "@effex/cli";
+import type { CommandContext, CommandPayload } from "@efkit/cli";
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
-import { createApplication } from "@effex/app";
-import { CliInvocation, Command, Doc, UseCli } from "@effex/cli";
-import { Module } from "@effex/core";
-import { Payload } from "@effex/schema/cli";
+import { createApplication } from "@efkit/app";
+import { CliInvocation, Command, Doc, UseCli } from "@efkit/cli";
+import { Module } from "@efkit/core";
+import { Payload } from "@efkit/schema/cli";
 import { Effect, Schema, Terminal } from "effect";
 
 const name = Schema.NonEmptyString;
@@ -59,7 +59,7 @@ dispatch. Invalid values fail in the selected command's `validate` stage.
 ## Optional and boolean flags
 
 Use `Optional(schema)` for an optional text flag and `Switch` for a boolean
-flag, both imported from `@effex/cli`. An absent optional flag is omitted
+flag, both imported from `@efkit/cli`. An absent optional flag is omitted
 from the payload; an absent switch is `false`.
 
 ```ts

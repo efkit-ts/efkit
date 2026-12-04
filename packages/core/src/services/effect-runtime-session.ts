@@ -438,7 +438,7 @@ function prepareRegistration(
   if (!plan) {
     throw new Error("Missing dynamic provider plan");
   }
-  const key = Context.Service<never, unknown>(`effex/provider/${state.nextKey++}`);
+  const key = Context.Service<never, unknown>(`efkit/provider/${state.nextKey++}`);
   const done = Deferred.makeUnsafe<void>();
   state.pending.set(provider.token, done);
   return { plan, key, done };

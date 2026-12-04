@@ -267,7 +267,7 @@ describe("bootstrap provider planning", () => {
     let reads = 0;
     const Input = createToken<string>("early-input");
     class Needed {}
-    Object.defineProperty(Needed, Symbol.for("effex:service-dependencies"), {
+    Object.defineProperty(Needed, Symbol.for("efkit:service-dependencies"), {
       value: Object.freeze({
         dependencies: () => {
           reads++;

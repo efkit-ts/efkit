@@ -1,4 +1,4 @@
-import { Middleware, OnStage } from "@effex/events";
+import { Middleware, OnStage } from "@efkit/events";
 import { Effect } from "effect";
 import type { PayloadContext } from "../payload/payload-binding.js";
 import type { HttpEventContext } from "../types/context.js";

@@ -1,6 +1,6 @@
-import type { Class, InvocationResult } from "@effex/core/contracts";
+import type { Class, InvocationResult } from "@efkit/core/contracts";
 import type { Schema } from "effect";
-import { applyDecorators } from "@effex/core/extension";
+import { applyDecorators } from "@efkit/core/extension";
 import type { QueryOptions } from "../types/graphql.js";
 import { GraphqlOperation } from "./graphql-operation.js";
 import { Response } from "./response.js";

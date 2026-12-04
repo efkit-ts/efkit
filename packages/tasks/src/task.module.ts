@@ -7,16 +7,16 @@ import type {
   ModuleLifecycle,
   ModuleUse,
   Token,
-} from "@effex/core/contracts";
-import type { ModuleClass } from "@effex/core/contracts";
-import { Module } from "@effex/core";
+} from "@efkit/core/contracts";
+import type { ModuleClass } from "@efkit/core/contracts";
+import { Module } from "@efkit/core";
 import {
   ApplicationReadiness,
   BackgroundWork,
   createToken,
   resolveAdapter,
-} from "@effex/core/extension";
-import { EventBus, EventModule } from "@effex/events";
+} from "@efkit/core/extension";
+import { EventBus, EventModule } from "@efkit/events";
 import { Clock, Cause, Deferred, Effect, Exit, Fiber, Scope } from "effect";
 import type { TaskPlan } from "./types/task-plan.js";
 import type { TaskStartContext, TaskWorker } from "./types/task-worker.js";

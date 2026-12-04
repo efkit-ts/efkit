@@ -1,13 +1,13 @@
-import type { ModuleClass } from "@effex/core/contracts";
-import type { EventBus } from "@effex/events";
-import { CurrentLifecycle } from "@effex/core";
+import type { ModuleClass } from "@efkit/core/contracts";
+import type { EventBus } from "@efkit/events";
+import { CurrentLifecycle } from "@efkit/core";
 import { Cause, Context, Effect } from "effect";
 import { HttpMiddleware, HttpServerRequest, HttpServerResponse } from "effect/http";
 
 type Request = HttpServerRequest.HttpServerRequest;
 type Response = HttpServerResponse.HttpServerResponse;
 const serverError = HttpServerResponse.empty({ status: 500 });
-const reported = Context.Service<true>("@effex/http/Reported");
+const reported = Context.Service<true>("@efkit/http/Reported");
 const annotation = reported.context(true);
 
 export class RequestErrors {

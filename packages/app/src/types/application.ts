@@ -1,4 +1,4 @@
-import type { Token } from "@effex/core/contracts";
+import type { Token } from "@efkit/core/contracts";
 import type { Context, Effect } from "effect";
 
 export interface ApplicationOptions<RootOptions = never> {

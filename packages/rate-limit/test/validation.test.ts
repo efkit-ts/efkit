@@ -1,9 +1,9 @@
-import type { EventContext } from "@effex/events";
+import type { EventContext } from "@efkit/events";
 import { it } from "@effect/vitest";
-import { createModuleApplication } from "@effex/app";
-import { bootstrap } from "@effex/app/host";
-import { Module, UseModule } from "@effex/core";
-import { EventBus, EventModule, On } from "@effex/events";
+import { createModuleApplication } from "@efkit/app";
+import { bootstrap } from "@efkit/app/host";
+import { Module, UseModule } from "@efkit/core";
+import { EventBus, EventModule, On } from "@efkit/events";
 import { Cause, Deferred, Effect, Exit, Fiber, Layer } from "effect";
 import { RateLimiter } from "effect/persistence";
 import { describe, expect } from "vitest";

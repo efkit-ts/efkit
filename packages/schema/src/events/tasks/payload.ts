@@ -1,8 +1,8 @@
-import type { ServiceClass } from "@effex/core/contracts";
-import type { TaskContext } from "@effex/tasks";
-import { applyDecorators, SetMetadata } from "@effex/core/extension";
-import { UseMiddleware } from "@effex/events";
-import { TaskPayloadMiddleware, taskMetadata } from "@effex/tasks";
+import type { ServiceClass } from "@efkit/core/contracts";
+import type { TaskContext } from "@efkit/tasks";
+import { applyDecorators, SetMetadata } from "@efkit/core/extension";
+import { UseMiddleware } from "@efkit/events";
+import { TaskPayloadMiddleware, taskMetadata } from "@efkit/tasks";
 import { Schema } from "effect";
 import { BasePayload } from "../../payload/base-payload.js";
 

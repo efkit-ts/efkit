@@ -1,3 +1,3 @@
 export const WsMiddlewareId = {
-  envelope: "effex.ws.envelope",
+  envelope: "efkit.ws.envelope",
 } as const;

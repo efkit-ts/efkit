@@ -1,5 +1,5 @@
 {
-  "name": "@effex/core",
+  "name": "@efkit/core",
   "version": "0.0.0",
   "files": [
     "dist"
@@ -28,7 +28,7 @@
     "build:types": "tsrs -p tsconfig.build.json"
   },
   "dependencies": {
-    "@effex/utils": "workspace:*"
+    "@efkit/utils": "workspace:*"
   },
   "devDependencies": {
     "effect": "4.2.0"

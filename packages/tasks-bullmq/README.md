@@ -1,13 +1,13 @@
-# @effex/tasks-bullmq
+# @efkit/tasks-bullmq
 
-BullMQ adapter for [`@effex/tasks`](../tasks/README.md). Tasks and schedules
+BullMQ adapter for [`@efkit/tasks`](../tasks/README.md). Tasks and schedules
 live in Redis, so they survive restarts and any worker of the deployment may
 run them.
 
 ```ts
-import { createToken } from "@effex/core";
-import { UseTasks } from "@effex/tasks";
-import { bullMqTasks } from "@effex/tasks-bullmq";
+import { createToken } from "@efkit/core";
+import { UseTasks } from "@efkit/tasks";
+import { bullMqTasks } from "@efkit/tasks-bullmq";
 
 const tasks = bullMqTasks<typeof taskSchemas>({
   connection: { host: "127.0.0.1", port: 6379 },
@@ -61,17 +61,17 @@ Ordinary shutdown keeps schedulers. Before removing or renaming an
 `@OnSchedule`, remove its scheduler by its exact id:
 
 ```ts
-import { taskBackendKeys } from "@effex/tasks";
+import { taskBackendKeys } from "@efkit/tasks";
 
 await app.get(tasks.queue).removeJobScheduler(taskBackendKeys.schedule("billing", "daily-report"));
 ```
 
 ## Integration tests
 
-The live tests are skipped unless `EFFEX_TEST_REDIS_URL` is set. They create
+The live tests are skipped unless `EFKIT_TEST_REDIS_URL` is set. They create
 uniquely named queues; use a dedicated test Redis.
 
 ```sh
 redis-server --port 6390 --save "" &
-EFFEX_TEST_REDIS_URL=redis://127.0.0.1:6390 pnpm exec vitest run packages/tasks-bullmq/test
+EFKIT_TEST_REDIS_URL=redis://127.0.0.1:6390 pnpm exec vitest run packages/tasks-bullmq/test
 ```

@@ -1,4 +1,4 @@
-import type { EventLifecycle } from "@effex/events";
+import type { EventLifecycle } from "@efkit/events";
 
 export const CommandLifecycle = Object.freeze({
   before: Object.freeze(["validate"] as const),

@@ -1,6 +1,6 @@
-import type { EventLifecycle } from "@effex/events";
-import { methodDependency } from "@effex/core/extension";
-import { EventPriority, Middleware, OnStage } from "@effex/events";
+import type { EventLifecycle } from "@efkit/events";
+import { methodDependency } from "@efkit/core/extension";
+import { EventPriority, Middleware, OnStage } from "@efkit/events";
 import { Effect } from "effect";
 import { RateLimiter } from "effect/persistence";
 import type { RateLimitQuota } from "../types/rate-limit.js";

@@ -18,12 +18,12 @@ stricter than the suffix-free library conventions in packages.
 - Shared contracts use `src/contracts/dtos/`, `abstracts/` and `consts/`.
   Only enums in consts require `.enum.ts`. Service interfaces belong in `types/`.
 - Contracts are non-executable; DTOs/interfaces and their imports are type-only.
-- Lib must not import Effex or non-library local implementation code.
+- Lib must not import Efkit or non-library local implementation code.
 
 ## Dependency direction
 
 - Feature modules cannot import one another.
-- Domain has no external dependencies. Application cannot import Effex or Effect.
+- Domain has no external dependencies. Application cannot import Efkit or Effect.
 - Application depends inward on domain; infrastructure and presentation depend
   inward, not on one another.
 - Share declarations through `src/contracts/` and configuration through

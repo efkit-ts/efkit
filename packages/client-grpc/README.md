@@ -1,7 +1,7 @@
-# @effex/client-grpc
+# @efkit/client-grpc
 
-An outbound unary gRPC client for [`@effex/client`](../client/README.md), over `@grpc/grpc-js`.
-A client app installs this package, `@effex/client`,
+An outbound unary gRPC client for [`@efkit/client`](../client/README.md), over `@grpc/grpc-js`.
+A client app installs this package, `@efkit/client`,
 `@grpc/grpc-js` and the generated code only.
 
 ```ts
@@ -53,7 +53,7 @@ status. `credentials` is required, so plaintext is an explicit `credentials.crea
 ## Lifecycle and abort control
 
 With `UseClient({ middleware })` each call runs the client lifecycle,
-`auth -> envelope -> call -> result`, the same stage names as `@effex/client-fetch`. Middleware rewrites
+`auth -> envelope -> call -> result`, the same stage names as `@efkit/client-fetch`. Middleware rewrites
 `context.request` (`method`, `message`, `metadata`, `timeout`) before the call and `context.result`
 (the decoded reply) after it; type the hook's context as `GrpcCallContext`. A bearer token, for example, is `metadata: { authorization }` set in the
 `auth` stage.

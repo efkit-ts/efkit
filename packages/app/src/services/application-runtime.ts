@@ -5,11 +5,11 @@ import type {
   RuntimeServices,
   ModuleClass,
   Token,
-} from "@effex/core/contracts";
-import type { PreparedRuntime, StagedModuleRuntime } from "@effex/core/runtime";
-import { CurrentLifecycle, ProviderModule } from "@effex/core";
-import { ApplicationReadiness, BackgroundWork } from "@effex/core/extension";
-import { invoke } from "@effex/core/runtime";
+} from "@efkit/core/contracts";
+import type { PreparedRuntime, StagedModuleRuntime } from "@efkit/core/runtime";
+import { CurrentLifecycle, ProviderModule } from "@efkit/core";
+import { ApplicationReadiness, BackgroundWork } from "@efkit/core/extension";
+import { invoke } from "@efkit/core/runtime";
 import { Cause, Context, Deferred, Effect, Exit, Scope } from "effect";
 import type { Application, ApplicationOptions, ApplicationState } from "../types/application.js";
 import { ApplicationBackgroundWork } from "./background-work.js";

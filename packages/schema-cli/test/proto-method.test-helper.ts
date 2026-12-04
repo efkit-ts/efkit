@@ -10,7 +10,7 @@ export function protoMethod(
   service: string,
   rpc: string,
 ): MethodDefinition<object, object> {
-  const directory = mkdtempSync(join(tmpdir(), "effex-proto-"));
+  const directory = mkdtempSync(join(tmpdir(), "efkit-proto-"));
   try {
     const paths = files.map(({ name, content }) => {
       const path = join(directory, name);

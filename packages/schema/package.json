@@ -1,5 +1,5 @@
 {
-  "name": "@effex/schema",
+  "name": "@efkit/schema",
   "version": "0.0.0",
   "files": [
     "dist"
@@ -42,44 +42,44 @@
     "openapi-types": "12.1.3"
   },
   "devDependencies": {
-    "@effex/cli": "workspace:*",
-    "@effex/core": "workspace:*",
-    "@effex/events": "workspace:*",
-    "@effex/http": "workspace:*",
-    "@effex/messaging": "workspace:*",
-    "@effex/messaging-ws": "workspace:*",
-    "@effex/rpc-grpc": "workspace:*",
-    "@effex/tasks": "workspace:*",
+    "@efkit/cli": "workspace:*",
+    "@efkit/core": "workspace:*",
+    "@efkit/events": "workspace:*",
+    "@efkit/http": "workspace:*",
+    "@efkit/messaging": "workspace:*",
+    "@efkit/messaging-ws": "workspace:*",
+    "@efkit/rpc-grpc": "workspace:*",
+    "@efkit/tasks": "workspace:*",
     "effect": "4.2.0"
   },
   "peerDependencies": {
-    "@effex/cli": "workspace:^",
-    "@effex/core": "workspace:^",
-    "@effex/events": "workspace:^",
-    "@effex/http": "workspace:^",
-    "@effex/messaging": "workspace:^",
-    "@effex/messaging-ws": "workspace:^",
-    "@effex/rpc-grpc": "workspace:^",
-    "@effex/tasks": "workspace:^",
+    "@efkit/cli": "workspace:^",
+    "@efkit/core": "workspace:^",
+    "@efkit/events": "workspace:^",
+    "@efkit/http": "workspace:^",
+    "@efkit/messaging": "workspace:^",
+    "@efkit/messaging-ws": "workspace:^",
+    "@efkit/rpc-grpc": "workspace:^",
+    "@efkit/tasks": "workspace:^",
     "effect": "^4.2.0"
   },
   "peerDependenciesMeta": {
-    "@effex/cli": {
+    "@efkit/cli": {
       "optional": true
     },
-    "@effex/rpc-grpc": {
+    "@efkit/rpc-grpc": {
       "optional": true
     },
-    "@effex/http": {
+    "@efkit/http": {
       "optional": true
     },
-    "@effex/messaging": {
+    "@efkit/messaging": {
       "optional": true
     },
-    "@effex/messaging-ws": {
+    "@efkit/messaging-ws": {
       "optional": true
     },
-    "@effex/tasks": {
+    "@efkit/tasks": {
       "optional": true
     }
   }

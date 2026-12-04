@@ -10,9 +10,9 @@ import type {
   MetadataReader,
   Class,
   Token,
-} from "@effex/core/contracts";
-import { Module } from "@effex/core";
-import { metadata } from "@effex/core/extension";
+} from "@efkit/core/contracts";
+import { Module } from "@efkit/core";
+import { metadata } from "@efkit/core/extension";
 import type { EventModuleOptions, EventUse, HandlerClass } from "./types/events.js";
 import { configureEvents } from "./events/configure-events.js";
 import { registeredHandlers } from "./events/registered-handlers.js";

@@ -1,4 +1,4 @@
-import type { Token } from "@effex/core/contracts";
+import type { Token } from "@efkit/core/contracts";
 import type { Schema } from "effect";
 import type { BodyParser } from "../contracts/abstracts/body-parser.js";
 

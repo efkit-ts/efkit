@@ -1,6 +1,6 @@
-import type { Token } from "@effex/core/contracts";
-import type { AdapterDefinition } from "@effex/core/extension";
-import { createToken } from "@effex/core/extension";
+import type { Token } from "@efkit/core/contracts";
+import type { AdapterDefinition } from "@efkit/core/extension";
+import { createToken } from "@efkit/core/extension";
 import { Context, Effect } from "effect";
 import { Kafka } from "kafkajs";
 import type { KafkaClientAdapterOptions } from "../types/kafka.js";
@@ -12,7 +12,7 @@ export interface KafkaClientOptions extends KafkaClientAdapterOptions {
 
 /**
  * A publish-only Kafka adapter: `UseClient({ token, adapter: kafkaClient({ connection }) })`.
- * It never opens a consumer. Use `kafka()` from `@effex/messaging-kafka` to also consume.
+ * It never opens a consumer. Use `kafka()` from `@efkit/messaging-kafka` to also consume.
  */
 export function kafkaClient(
   options: KafkaClientOptions,

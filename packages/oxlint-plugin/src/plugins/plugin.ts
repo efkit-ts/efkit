@@ -5,7 +5,7 @@ import folderConvention from "../rules/folder-convention.js";
 import oneExportPerFile from "../rules/one-export-per-file.js";
 
 export default eslintCompatPlugin({
-  meta: { name: "@effex/oxlint-plugin" },
+  meta: { name: "@efkit/oxlint-plugin" },
   rules: {
     architecture,
     "one-export-per-file": oneExportPerFile,

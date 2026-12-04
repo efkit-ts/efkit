@@ -1,6 +1,6 @@
-import type { MetadataReader } from "@effex/core/contracts";
-import type { RpcRegistration } from "@effex/rpc";
-import { EventModule } from "@effex/events";
+import type { MetadataReader } from "@efkit/core/contracts";
+import type { RpcRegistration } from "@efkit/rpc";
+import { EventModule } from "@efkit/events";
 import { TrpcProcedure } from "../decorators/procedure.js";
 
 /** The procedures the registrations declare, each with its event and owner. */

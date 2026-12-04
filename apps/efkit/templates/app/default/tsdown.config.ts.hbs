@@ -1,0 +1,15 @@
+import { efkitCompiler } from "@efkit/compiler";
+import { defineConfig } from "tsdown";
+
+export default defineConfig({
+  entry: { index: "src/main.ts", cli: "src/cli.ts" },
+  plugins: efkitCompiler(),
+  {{#if bun}}
+  deps: { alwaysBundle: [/^@efkit\//], neverBundle: ["effect", /^effect\//, /^@effect\//] },
+  {{else}}
+  deps: { neverBundle: true },
+  {{/if}}
+  outDir: "dist",
+  format: "esm",
+  fixedExtension: false,
+});

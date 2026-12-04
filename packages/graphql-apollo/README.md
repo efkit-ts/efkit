@@ -1,4 +1,4 @@
-# @effex/graphql-apollo
+# @efkit/graphql-apollo
 
 `apollo({ schema, path?, replaceResolvers? })` creates an
 Apollo RPC adapter definition for [`UseGraphql`](../graphql/README.md).

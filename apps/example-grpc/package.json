@@ -1,5 +1,5 @@
 {
-  "name": "@effex/example-grpc",
+  "name": "@efkit/example-grpc",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,18 +9,18 @@
   },
   "dependencies": {
     "@effect/platform-node": "4.2.0",
-    "@effex/app": "workspace:*",
-    "@effex/cli": "workspace:*",
-    "@effex/core": "workspace:*",
-    "@effex/rpc": "workspace:*",
-    "@effex/rpc-grpc": "workspace:*",
-    "@effex/schema": "workspace:*",
-    "@effex/schema-cli": "workspace:*",
+    "@efkit/app": "workspace:*",
+    "@efkit/cli": "workspace:*",
+    "@efkit/core": "workspace:*",
+    "@efkit/rpc": "workspace:*",
+    "@efkit/rpc-grpc": "workspace:*",
+    "@efkit/schema": "workspace:*",
+    "@efkit/schema-cli": "workspace:*",
     "@grpc/grpc-js": "1.14.7",
     "effect": "4.2.0"
   },
   "devDependencies": {
-    "@effex/compiler": "workspace:*",
-    "@effex/config": "workspace:*"
+    "@efkit/compiler": "workspace:*",
+    "@efkit/config": "workspace:*"
   }
 }

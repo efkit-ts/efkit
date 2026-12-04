@@ -1,12 +1,12 @@
-import type { ModuleClass } from "@effex/core/contracts";
-import type { EventErrorContext } from "@effex/events";
-import type { HttpEventContext } from "@effex/http";
-import { createModuleApplication } from "@effex/app";
-import { Module, UseModule } from "@effex/core";
-import { EventModule, Middleware, OnStage } from "@effex/events";
-import { Get, HttpRequestLifecycle, OnHttpError, Post, UseHttp } from "@effex/http";
-import * as UwsHttpServer from "@effex/http-uws";
-import { Payload } from "@effex/schema/http";
+import type { ModuleClass } from "@efkit/core/contracts";
+import type { EventErrorContext } from "@efkit/events";
+import type { HttpEventContext } from "@efkit/http";
+import { createModuleApplication } from "@efkit/app";
+import { Module, UseModule } from "@efkit/core";
+import { EventModule, Middleware, OnStage } from "@efkit/events";
+import { Get, HttpRequestLifecycle, OnHttpError, Post, UseHttp } from "@efkit/http";
+import * as UwsHttpServer from "@efkit/http-uws";
+import { Payload } from "@efkit/schema/http";
 import { Context, Effect, Layer, Schema, Stream } from "effect";
 import {
   HttpClientError,

@@ -1,6 +1,6 @@
-import type { HandlerClass } from "@effex/events";
-import { SetMetadata } from "@effex/core/extension";
-import { On } from "@effex/events";
+import type { HandlerClass } from "@efkit/events";
+import { SetMetadata } from "@efkit/core/extension";
+import { On } from "@efkit/events";
 import * as Cron from "effect/Cron";
 import type { ScheduleDeclaration } from "../metadata/keys.js";
 import type { OnScheduleOptions, ScheduleHandlerClass } from "../types/tasks.js";

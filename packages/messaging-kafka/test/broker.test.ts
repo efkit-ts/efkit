@@ -1,9 +1,9 @@
-import type { MessagingClient } from "@effex/client";
-import { createApplication, createModuleApplication } from "@effex/app";
-import { JsonMessageCodec, UseClient } from "@effex/client";
-import { Module, UseLayer, createToken } from "@effex/core";
-import { On } from "@effex/events";
-import { UseMessaging } from "@effex/messaging";
+import type { MessagingClient } from "@efkit/client";
+import { createApplication, createModuleApplication } from "@efkit/app";
+import { JsonMessageCodec, UseClient } from "@efkit/client";
+import { Module, UseLayer, createToken } from "@efkit/core";
+import { On } from "@efkit/events";
+import { UseMessaging } from "@efkit/messaging";
 import { Cause, Deferred, Effect, Exit, Schedule } from "effect";
 import { Kafka, logLevel } from "kafkajs";
 import { randomUUID } from "node:crypto";
@@ -11,15 +11,15 @@ import { describe, expect, it } from "vitest";
 import type { KafkaMessagingEventContext } from "../src/index.js";
 import { KafkaAdapter } from "../src/index.js";
 
-const broker = process.env.EFFEX_TEST_KAFKA_BROKER;
+const broker = process.env.EFKIT_TEST_KAFKA_BROKER;
 
 describe.skipIf(!broker)("Kafka broker integration", () => {
   it("publishes, dispatches Kafka context, and commits after successful handling", async () => {
     if (!broker) {
       throw new Error("Missing test broker");
     }
-    const topic = `effex-success-${randomUUID()}`;
-    const groupId = `effex-group-${randomUUID()}`;
+    const topic = `efkit-success-${randomUUID()}`;
+    const groupId = `efkit-group-${randomUUID()}`;
     const kafka = new Kafka({ brokers: [broker], logLevel: logLevel.NOTHING });
     const admin = kafka.admin();
     await admin.connect();
@@ -80,8 +80,8 @@ describe.skipIf(!broker)("Kafka broker integration", () => {
     if (!broker) {
       throw new Error("Missing test broker");
     }
-    const topic = `effex-failure-${randomUUID()}`;
-    const groupId = `effex-group-${randomUUID()}`;
+    const topic = `efkit-failure-${randomUUID()}`;
+    const groupId = `efkit-group-${randomUUID()}`;
     const kafka = new Kafka({ brokers: [broker], logLevel: logLevel.NOTHING });
     const admin = kafka.admin();
     const producer = kafka.producer();
@@ -140,8 +140,8 @@ describe.skipIf(!broker)("Kafka broker integration", () => {
     if (!broker) {
       throw new Error("Missing test broker");
     }
-    const topic = `effex-shutdown-${randomUUID()}`;
-    const groupId = `effex-group-${randomUUID()}`;
+    const topic = `efkit-shutdown-${randomUUID()}`;
+    const groupId = `efkit-group-${randomUUID()}`;
     const kafka = new Kafka({ brokers: [broker], logLevel: logLevel.NOTHING });
     const admin = kafka.admin();
     const producer = kafka.producer();

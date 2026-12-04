@@ -1,7 +1,7 @@
-import type { Token } from "@effex/core/contracts";
+import type { Token } from "@efkit/core/contracts";
 import type { Layer } from "effect";
-import { UseLayer, UseModule } from "@effex/core";
-import { applyDecorators } from "@effex/core/extension";
+import { UseLayer, UseModule } from "@efkit/core";
+import { applyDecorators } from "@efkit/core/extension";
 import { Effect, Logger } from "effect";
 import type {
   LoggerAdapter,

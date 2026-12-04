@@ -1,4 +1,4 @@
-import type { EventLifecycle } from "@effex/events";
+import type { EventLifecycle } from "@efkit/events";
 
 /** The lifecycle of every task and schedule handler: `validate`, `handle`, `result`. */
 export const TaskLifecycle = Object.freeze({

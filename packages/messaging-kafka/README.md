@@ -1,15 +1,15 @@
-# @effex/messaging-kafka
+# @efkit/messaging-kafka
 
-KafkaJS adapter for [`@effex/messaging`](../messaging/README.md) and
-[`@effex/client`](../client/README.md). One `KafkaAdapter` consumes (`MessagingAdapter`)
+KafkaJS adapter for [`@efkit/messaging`](../messaging/README.md) and
+[`@efkit/client`](../client/README.md). One `KafkaAdapter` consumes (`MessagingAdapter`)
 and publishes (`ClientAdapter`) over one connection. Its publishing side is
-[`@effex/client-kafka`](../client-kafka/README.md)'s `KafkaClientAdapter`; install that alone to publish
+[`@efkit/client-kafka`](../client-kafka/README.md)'s `KafkaClientAdapter`; install that alone to publish
 without consuming:
 
 ```ts
-import { UseClient } from "@effex/client";
-import { UseMessaging } from "@effex/messaging";
-import { kafka } from "@effex/messaging-kafka";
+import { UseClient } from "@efkit/client";
+import { UseMessaging } from "@efkit/messaging";
+import { kafka } from "@efkit/messaging-kafka";
 
 const orders = kafka({ connection, groupId: "orders-worker", topics: ["orders"] });
 
@@ -73,14 +73,14 @@ when idle; assess the resulting timer activity before production use.
 
 ## Integration tests
 
-The integration tests are skipped unless `EFFEX_TEST_KAFKA_BROKER` is set.
+The integration tests are skipped unless `EFKIT_TEST_KAFKA_BROKER` is set.
 They create and delete uniquely named topics and consumer groups, so use a
 dedicated test broker, not a production cluster.
 
 ```sh
-docker compose -p effex-messaging-test -f packages/messaging-kafka/docker-compose.test.yml up -d --wait
-EFFEX_TEST_KAFKA_BROKER=127.0.0.1:19092 pnpm exec vitest run packages/messaging-kafka/test/broker.test.ts
-docker compose -p effex-messaging-test -f packages/messaging-kafka/docker-compose.test.yml down
+docker compose -p efkit-messaging-test -f packages/messaging-kafka/docker-compose.test.yml up -d --wait
+EFKIT_TEST_KAFKA_BROKER=127.0.0.1:19092 pnpm exec vitest run packages/messaging-kafka/test/broker.test.ts
+docker compose -p efkit-messaging-test -f packages/messaging-kafka/docker-compose.test.yml down
 ```
 
 The Compose service binds Kafka only to loopback and is intended for local

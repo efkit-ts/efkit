@@ -1,7 +1,7 @@
-import { createModuleApplication } from "@effex/app";
-import { Module } from "@effex/core";
-import { GraphqlOperation, UseGraphql } from "@effex/graphql";
-import { apollo } from "@effex/graphql-apollo";
+import { createModuleApplication } from "@efkit/app";
+import { Module } from "@efkit/core";
+import { GraphqlOperation, UseGraphql } from "@efkit/graphql";
+import { apollo } from "@efkit/graphql-apollo";
 import { Effect, Layer } from "effect";
 import { GraphQLObjectType, GraphQLSchema, GraphQLString } from "graphql";
 import { Server } from "node:http";

@@ -1,4 +1,4 @@
-import { Get } from "@effex/http";
+import { Get } from "@efkit/http";
 import { Effect } from "effect";
 import { HttpServerResponse } from "effect/http";
 import { HealthRegistry } from "./health-registry.js";

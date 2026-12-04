@@ -1,8 +1,8 @@
-import type { ModuleContext } from "@effex/core";
-import type { Token } from "@effex/core/contracts";
-import type { Adapter } from "@effex/core/extension";
-import { Module, UseLayer, UseModule, createToken } from "@effex/core";
-import { resolveAdapter } from "@effex/core/extension";
+import type { ModuleContext } from "@efkit/core";
+import type { Token } from "@efkit/core/contracts";
+import type { Adapter } from "@efkit/core/extension";
+import { Module, UseLayer, UseModule, createToken } from "@efkit/core";
+import { resolveAdapter } from "@efkit/core/extension";
 import { describe, expect, it } from "vitest";
 import { bootstrap } from "../src/host.js";
 

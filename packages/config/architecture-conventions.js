@@ -51,7 +51,7 @@ function imports() {
     noSelfImport: true,
     rules: [
       { from: "**", deny: ["**/src/**", "**/dist/**"] },
-      { from: "**/lib/**", deny: ["@effex/**"] },
+      { from: "**/lib/**", deny: ["@efkit/**"] },
     ],
   };
 }

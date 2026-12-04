@@ -15,11 +15,11 @@ READMEs document installation, public APIs and runtime behavior.
 
 ## Architecture and ownership
 
-- Effex is a TypeScript application toolkit, not an HTTP platform. Do not add a
+- Efkit is a TypeScript application toolkit, not an HTTP platform. Do not add a
   default server, process-exit policy or separate HTTP execution model to core.
 - Use Effect as the single execution backend for DI, resources and lifecycles.
   Modules, decorators, service keys and ordinary sync/Promise services are the
-  primary user API. Effex translates them into scoped Effect execution; user
+  primary user API. Efkit translates them into scoped Effect execution; user
   modules need not write Effect code.
   Cached synchronous reads and Promise-facing APIs are boundary adapters, not
   separate engines. Preserve existing public adapters unless an API migration
@@ -40,10 +40,10 @@ READMEs document installation, public APIs and runtime behavior.
   never on app. App composes public core mechanisms with selected capabilities.
 - Module-facing `ApplicationContext` stays in core; application creation, state
   and startup/shutdown policy stay in app. Core must not re-export app APIs.
-- `@effex/config` is development-only, outside the runtime dependency graph.
+- `@efkit/config` is development-only, outside the runtime dependency graph.
 - Capabilities own metadata categories and interpretation, not independent
   registry or lifecycle-store implementations.
-- Schema generation lives in `@effex/schema-cli`, not in the modules that
+- Schema generation lives in `@efkit/schema-cli`, not in the modules that
   declare the metadata.
 - Preserve public entrypoints and exported names. Do not rename APIs just to
   satisfy filename conventions.
@@ -58,7 +58,7 @@ READMEs document installation, public APIs and runtime behavior.
   private source/dist imports or self-import a package through its public name.
 - Respect checks on type-only imports, re-exports, aliases, `require` and dynamic
   imports. Do not bypass boundaries with computed specifiers.
-- Reuse `SetMetadata` and `applyDecorators` from `@effex/core/extension` when
+- Reuse `SetMetadata` and `applyDecorators` from `@efkit/core/extension` when
   building capability decorators. Both are also public core exports.
   `SetMetadata` writes a single declaration; `applyDecorators` composes decorators
   and preserves target replacements. Use `metadata.add` for repeatable array
@@ -79,13 +79,13 @@ bloat; do not copy their structure or add concepts to match it.
 - Isolate each feature in a small helper. Private helpers may sit beside their
   only caller; share a helper only when a second caller exists.
 - Modules that drive an external client take an `adapter` token option
-  (`Adapter` in `@effex/core/extension`) and resolve it with `resolveAdapter`.
+  (`Adapter` in `@efkit/core/extension`) and resolve it with `resolveAdapter`.
   A transport's shorthand returns an `AdapterDefinition` (token plus provider).
   One adapter class implements the capability interfaces it supports
   (`MessagingAdapter`, `ClientAdapter`) over one shared connection; pass the
   definition to one decorator and its token to the other. Outbound abstractions
   (`MessagingClient`, `MessagingCodec`, `JsonMessageCodec`, `messagingClient`) live in
-  `@effex/client`; `@effex/messaging` is consume-only and a publish-only app never installs it.
+  `@efkit/client`; `@efkit/messaging` is consume-only and a publish-only app never installs it.
 - Every capability has a lifecycle and takes the same options shape: `handlers`
   for the inbound side (`UseHttp`, `UseMessaging`) and `middleware` for any side
   (`UseClient` has middleware only). Middleware is one concept everywhere: a
@@ -115,14 +115,14 @@ bloat; do not copy their structure or add concepts to match it.
 - Use `@effect/tsgo` for workspace type-checking and the TypeScript language
   server, and `oxlint-tsgolint` for type-aware linting. Keep tsrs for service-key
   analysis, decorator lowering and declaration emission.
-- Effex-built libraries use standard decorators lowered by tsrs and never
+- Efkit-built libraries use standard decorators lowered by tsrs and never
   require or use `reflect-metadata` for their own execution, metadata or DI.
-  Do not add a legacy-decorator or reflection-based Effex execution path.
+  Do not add a legacy-decorator or reflection-based Efkit execution path.
 - Prefer third-party libraries that do not require `reflect-metadata`. If an
   explicitly selected library requires it, accept that requirement when the
   library is important; otherwise reject it. Document the reason and isolate its
   initialization in the host, application, test or tooling boundary. This
-  exception does not make an Effex-built library require `reflect-metadata`.
+  exception does not make an Efkit-built library require `reflect-metadata`.
 - Keep the Effect dependency pin consistent across packages.
 - Keep package builds independent of workspace source aliases.
 - Start with affected tests and type-checking; run `pnpm check` for changes

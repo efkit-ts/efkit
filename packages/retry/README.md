@@ -1,11 +1,11 @@
-# @effex/retry
+# @efkit/retry
 
 Opt-in retries for Promise- and Effect-returning functions. Retry is a separate capability:
 core resolves the method's dependency, but does not choose which errors to retry.
 
 ```ts
-import { Module, UseLayer, createToken } from "@effex/core";
-import { Retry, RetryPolicy, UseRetry } from "@effex/retry";
+import { Module, UseLayer, createToken } from "@efkit/core";
+import { Retry, RetryPolicy, UseRetry } from "@efkit/retry";
 
 const RemoteRead = Symbol("remote-read");
 const MaxAttempts = createToken<number>("max-attempts");
@@ -53,7 +53,7 @@ can retry cache failures; when cache wraps retry, only the loader is retried.
 For a free function or an unmanaged instance, pass the policy explicitly:
 
 ```ts
-import { retry } from "@effex/retry";
+import { retry } from "@efkit/retry";
 import { Effect } from "effect";
 
 const promise = retry({ attempts: 2 }, () => fetchDirectoryEntry("42"));

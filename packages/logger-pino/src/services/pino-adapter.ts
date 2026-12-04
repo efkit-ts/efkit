@@ -1,8 +1,8 @@
-import type { Token } from "@effex/core/contracts";
-import type { LazyOptions } from "@effex/core/extension";
-import type { LoggerAdapter, LoggerAdapterDefinition } from "@effex/logger";
+import type { Token } from "@efkit/core/contracts";
+import type { LazyOptions } from "@efkit/core/extension";
+import type { LoggerAdapter, LoggerAdapterDefinition } from "@efkit/logger";
 import type { Logger as PinoLogger } from "pino";
-import { createToken } from "@effex/core/extension";
+import { createToken } from "@efkit/core/extension";
 import { makePinoLogger } from "./pino-logger.js";
 
 export interface PinoAdapterOptions {

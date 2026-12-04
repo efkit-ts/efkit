@@ -1,4 +1,4 @@
-import { metadata, SetMetadata } from "@effex/core/extension";
+import { metadata, SetMetadata } from "@efkit/core/extension";
 import type { EventKey, EventOrder, HandlerClass } from "../types/events.js";
 import { isPattern } from "../events/is-pattern.js";
 import { parseEventPattern } from "../events/parse-event-pattern.js";

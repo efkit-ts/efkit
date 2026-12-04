@@ -18,7 +18,7 @@ function fakeContext(message: unknown) {
   };
 }
 
-describe("@effex/schema transport payload middleware", () => {
+describe("@efkit/schema transport payload middleware", () => {
   it("ws: parses the decoded message into context.payload", async () => {
     const context = fakeContext({ eventName: "greet", name: "Ada" });
     await run(WsPayloadMiddleware.prototype.validate(context as never, { model: Model }));

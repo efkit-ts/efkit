@@ -1,4 +1,4 @@
-import { createToken } from "@effex/core/extension";
+import { createToken } from "@efkit/core/extension";
 import type { HealthModuleOptions, HealthProbe } from "../health.module.js";
 
 export const HealthOptions = createToken<

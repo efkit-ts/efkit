@@ -1,10 +1,10 @@
-import type { GrpcEventContext } from "@effex/rpc-grpc";
+import type { GrpcEventContext } from "@efkit/rpc-grpc";
 import type { ServiceError } from "@grpc/grpc-js";
-import { createModuleApplication } from "@effex/app";
-import { Module } from "@effex/core";
-import { RpcLifecycle, UseRpc } from "@effex/rpc";
-import { defineMessage, grpcServer, Unary } from "@effex/rpc-grpc";
-import { Payload, Response } from "@effex/schema/grpc";
+import { createModuleApplication } from "@efkit/app";
+import { Module } from "@efkit/core";
+import { RpcLifecycle, UseRpc } from "@efkit/rpc";
+import { defineMessage, grpcServer, Unary } from "@efkit/rpc-grpc";
+import { Payload, Response } from "@efkit/schema/grpc";
 import { Client, credentials, Metadata, ServerCredentials, status } from "@grpc/grpc-js";
 import { Effect } from "effect";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -38,7 +38,7 @@ function invoke(client: Client, payload: Buffer): Promise<Buffer> {
 
 describe("gRPC rate limiting", () => {
   it("maps exhaustion to INTERNAL without invoking the handler again", async () => {
-    const directory = mkdtempSync(join(tmpdir(), "effex-rate-grpc-"));
+    const directory = mkdtempSync(join(tmpdir(), "efkit-rate-grpc-"));
     const address = `unix:${join(directory, "server.sock")}`;
     let calls = 0;
     let keys = 0;

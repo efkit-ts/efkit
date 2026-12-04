@@ -1,9 +1,9 @@
-import type { ModuleClass } from "@effex/core/contracts";
+import type { ModuleClass } from "@efkit/core/contracts";
 import type { Scope } from "effect";
-import { createApplication } from "@effex/app";
-import { Module, UseLayer } from "@effex/core";
-import { OnError } from "@effex/events";
-import { Get, HttpRequestLifecycle, UseHttp } from "@effex/http";
+import { createApplication } from "@efkit/app";
+import { Module, UseLayer } from "@efkit/core";
+import { OnError } from "@efkit/events";
+import { Get, HttpRequestLifecycle, UseHttp } from "@efkit/http";
 import {
   ByteSize,
   Deferred,

@@ -1,6 +1,6 @@
-import type { HandlerClass } from "@effex/events";
-import { SetMetadata } from "@effex/core/extension";
-import { eventMetadata } from "@effex/events";
+import type { HandlerClass } from "@efkit/events";
+import { SetMetadata } from "@efkit/core/extension";
+import { eventMetadata } from "@efkit/events";
 import { HttpClientError, HttpServerError } from "effect/http";
 import { serverStatus } from "./server-status.js";
 

@@ -5,7 +5,7 @@ import type {
   InvocationResult,
   ModuleClass,
   ModuleUse,
-} from "@effex/core/contracts";
+} from "@efkit/core/contracts";
 import type { Cause } from "effect";
 import type { EventPattern } from "../events/event-pattern.js";
 

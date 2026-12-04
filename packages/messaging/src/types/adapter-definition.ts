@@ -1,7 +1,7 @@
-import type { MessagingCodec } from "@effex/client";
-import type { ModuleClass } from "@effex/core/contracts";
-import type { AdapterDefinition } from "@effex/core/extension";
-import type { MiddlewareEntry } from "@effex/events";
+import type { MessagingCodec } from "@efkit/client";
+import type { ModuleClass } from "@efkit/core/contracts";
+import type { AdapterDefinition } from "@efkit/core/extension";
+import type { MiddlewareEntry } from "@efkit/events";
 import type { Schema } from "effect";
 import type { MessagingAdapter, MessagingModuleOptions } from "./messaging.js";
 

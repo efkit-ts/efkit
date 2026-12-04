@@ -1,6 +1,6 @@
-import type { Class, MetadataReader } from "@effex/core/contracts";
-import { metadata } from "@effex/core/extension";
-import { EventModule } from "@effex/events";
+import type { Class, MetadataReader } from "@efkit/core/contracts";
+import { metadata } from "@efkit/core/extension";
+import { EventModule } from "@efkit/events";
 import { HttpPayloadMiddleware } from "../middleware/payload.js";
 import { assertPayloadOptions } from "./assert-payload-options.js";
 

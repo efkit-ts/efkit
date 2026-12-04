@@ -1,8 +1,8 @@
-import type { ModuleClass, Token } from "@effex/core/contracts";
-import type { HandlerClass } from "@effex/events";
-import { createApplication } from "@effex/app";
-import { createToken, Module } from "@effex/core";
-import { UseMiddleware } from "@effex/events";
+import type { ModuleClass, Token } from "@efkit/core/contracts";
+import type { HandlerClass } from "@efkit/events";
+import { createApplication } from "@efkit/app";
+import { createToken, Module } from "@efkit/core";
+import { UseMiddleware } from "@efkit/events";
 import {
   Cause,
   Deferred,

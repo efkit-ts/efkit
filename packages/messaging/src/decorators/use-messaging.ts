@@ -1,7 +1,7 @@
-import type { MessagingCodec } from "@effex/client";
-import { UseLayer, UseModule } from "@effex/core";
-import { applyDecorators, metadata } from "@effex/core/extension";
-import { EventModule, MessageLifecycle } from "@effex/events";
+import type { MessagingCodec } from "@efkit/client";
+import { UseLayer, UseModule } from "@efkit/core";
+import { applyDecorators, metadata } from "@efkit/core/extension";
+import { EventModule, MessageLifecycle } from "@efkit/events";
 import { Schema } from "effect";
 import type {
   MessagingAdapterDefinition,

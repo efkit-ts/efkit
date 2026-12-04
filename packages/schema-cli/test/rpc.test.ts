@@ -1,10 +1,10 @@
-import { Module, UseModule } from "@effex/core";
-import { metadata } from "@effex/core/extension";
-import { inspectModuleGraph } from "@effex/core/runtime";
-import { UseRpc } from "@effex/rpc";
-import { Unary, defineMessage, grpcServer } from "@effex/rpc-grpc";
-import { TrpcProcedure, trpcServer } from "@effex/rpc-trpc";
-import { Payload, Response } from "@effex/schema/grpc";
+import { Module, UseModule } from "@efkit/core";
+import { metadata } from "@efkit/core/extension";
+import { inspectModuleGraph } from "@efkit/core/runtime";
+import { UseRpc } from "@efkit/rpc";
+import { Unary, defineMessage, grpcServer } from "@efkit/rpc-grpc";
+import { TrpcProcedure, trpcServer } from "@efkit/rpc-trpc";
+import { Payload, Response } from "@efkit/schema/grpc";
 import { ServerCredentials } from "@grpc/grpc-js";
 import { Schema } from "effect";
 import { expect, it } from "vitest";

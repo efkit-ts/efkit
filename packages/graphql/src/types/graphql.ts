@@ -1,4 +1,4 @@
-import type { EventContext } from "@effex/events";
+import type { EventContext } from "@efkit/events";
 import type { GraphQLResolveInfo, GraphQLSchema } from "graphql";
 
 export type GraphqlOperationKind = "query" | "mutation";
@@ -29,6 +29,6 @@ export interface GraphqlContext<Args = unknown, RawArgs = Args> extends EventCon
 export interface GraphqlSchemaOptions {
   readonly schema?: GraphQLSchema;
   readonly path?: string;
-  /** Explicitly replace schema-defined root resolvers with Effex handlers. */
+  /** Explicitly replace schema-defined root resolvers with Efkit handlers. */
   readonly replaceResolvers?: boolean;
 }

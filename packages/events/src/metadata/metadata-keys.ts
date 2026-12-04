@@ -1,4 +1,4 @@
-import { createToken } from "@effex/core/contracts";
+import { createToken } from "@efkit/core/contracts";
 import type {
   EventKey,
   EventLifecycle,

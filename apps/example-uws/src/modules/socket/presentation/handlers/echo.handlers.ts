@@ -1,5 +1,5 @@
-import type { WsEventContext } from "@effex/messaging-ws";
-import { OnMessage } from "@effex/messaging";
+import type { WsEventContext } from "@efkit/messaging-ws";
+import { OnMessage } from "@efkit/messaging";
 
 @OnMessage("echo")
 export class EchoHandler {

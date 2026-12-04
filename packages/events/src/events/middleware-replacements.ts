@@ -1,4 +1,4 @@
-import type { MetadataReader, ModuleClass } from "@effex/core/contracts";
+import type { MetadataReader, ModuleClass } from "@efkit/core/contracts";
 import type { HandlerClass, MiddlewareRegistration } from "../types/events.js";
 import type { DeclaredMiddleware } from "./declared-middleware.js";
 import { eventMetadata } from "../metadata/metadata-keys.js";

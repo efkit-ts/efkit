@@ -6,8 +6,8 @@ import type {
   ModuleFactoryInject,
   ModuleLifecycle,
   Token,
-} from "@effex/core/contracts";
-import { LoggingService, Module, moduleLayer } from "@effex/core";
+} from "@efkit/core/contracts";
+import { LoggingService, Module, moduleLayer } from "@efkit/core";
 import { Context, Effect, Layer, Logger, References } from "effect";
 import type { LoggerLayerOptions, LoggerModuleOptions, LoggerOptions } from "./types/logger.js";
 import { isLayer } from "./lib/is-layer.js";

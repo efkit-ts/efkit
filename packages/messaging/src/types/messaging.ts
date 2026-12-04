@@ -1,13 +1,13 @@
-import type { MessageHeaders, MessagingCodec } from "@effex/client";
-import type { ModuleClass } from "@effex/core/contracts";
-import type { Adapter } from "@effex/core/extension";
+import type { MessageHeaders, MessagingCodec } from "@efkit/client";
+import type { ModuleClass } from "@efkit/core/contracts";
+import type { Adapter } from "@efkit/core/extension";
 import type {
   ErrorHandlerOptions,
   EventBus,
   EventContext,
   EventHandler,
   HandlerClass,
-} from "@effex/events";
+} from "@efkit/events";
 import type { Cause, Effect, Schema, Scope } from "effect";
 
 export interface MessagingRecord {
@@ -29,7 +29,7 @@ export interface MessagingConsumeContext {
 /**
  * The inbound side of a transport. `consume` starts it: it listens, delivers records to
  * `dispatch`, and runs until its scope closes. A transport that also publishes implements
- * `ClientAdapter` on the same class (see `@effex/client`) and shares this connection.
+ * `ClientAdapter` on the same class (see `@efkit/client`) and shares this connection.
  */
 export interface MessagingAdapter {
   /** The codec this transport speaks natively. Used when the options name none. */

@@ -1,6 +1,6 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
-import { createApplication } from "@effex/app";
-import * as UwsHttpService from "@effex/http-uws";
+import { createApplication } from "@efkit/app";
+import * as UwsHttpService from "@efkit/http-uws";
 import { ConfigProvider, Effect } from "effect";
 import { AppModule } from "./app.js";
 import { http } from "./config/http.js";

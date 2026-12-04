@@ -1,11 +1,11 @@
-import { appArchitecture } from "@effex/config/architecture";
-import app from "@effex/config/oxlint/app";
-import base from "@effex/config/oxlint/base";
-import packages from "@effex/config/oxlint/package";
-import tooling from "@effex/config/oxlint/tooling";
+import { appArchitecture } from "@efkit/config/architecture";
+import app from "@efkit/config/oxlint/app";
+import base from "@efkit/config/oxlint/base";
+import packages from "@efkit/config/oxlint/package";
+import tooling from "@efkit/config/oxlint/tooling";
 import { defineConfig } from "oxlint";
 
-const effexApp = appArchitecture();
+const efkitApp = appArchitecture();
 
 export default defineConfig({
   extends: [base],
@@ -15,7 +15,7 @@ export default defineConfig({
     ".agents/**",
     "packages/client-grpc/test/generated/**",
     "packages/client-fetch/test/generated/**",
-    "apps/effex/test/fixtures/generated/**",
+    "apps/efkit/test/fixtures/generated/**",
   ],
   env: { node: true },
   overrides: [
@@ -25,24 +25,24 @@ export default defineConfig({
       rules: app.rules,
     },
     {
-      files: ["apps/effex/src/**/*.ts"],
+      files: ["apps/efkit/src/**/*.ts"],
       rules: {
         ...app.rules,
-        "effex/architecture": [
+        "efkit/architecture": [
           "error",
           {
-            ...effexApp,
+            ...efkitApp,
             imports: {
-              ...effexApp.imports,
+              ...efkitApp.imports,
               bundledDependencies: [
-                "@effex/app",
-                "@effex/cli",
-                "@effex/client-fetch",
-                "@effex/core",
-                "@effex/events",
-                "@effex/logger",
-                "@effex/logger-consola",
-                "@effex/schema",
+                "@efkit/app",
+                "@efkit/cli",
+                "@efkit/client-fetch",
+                "@efkit/core",
+                "@efkit/events",
+                "@efkit/logger",
+                "@efkit/logger-consola",
+                "@efkit/schema",
               ],
             },
           },
@@ -55,7 +55,7 @@ export default defineConfig({
     },
     {
       files: ["packages/compiler/test/fixtures/**/*.ts"],
-      rules: { "effex/one-export-per-file": "off" },
+      rules: { "efkit/one-export-per-file": "off" },
     },
   ],
 });

@@ -33,7 +33,7 @@ function spanTraced<A, E, R, P>(
       return Effect.succeed(value);
     },
     onFailure: (cause) => {
-      span.end(timing ? clock.currentTimeNanosUnsafe() : 0n, Exit.fail("Effex operation failed"));
+      span.end(timing ? clock.currentTimeNanosUnsafe() : 0n, Exit.fail("Efkit operation failed"));
       return Effect.failCause(cause);
     },
   });

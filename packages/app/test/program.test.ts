@@ -1,4 +1,4 @@
-import { CurrentLifecycle, moduleLayer } from "@effex/core";
+import { CurrentLifecycle, moduleLayer } from "@efkit/core";
 import { Cause, Context, Data, Effect, Exit, Layer, Logger, Path, Ref, References } from "effect";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { createProgram as createApplication } from "../src/index.js";

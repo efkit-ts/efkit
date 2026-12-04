@@ -1,5 +1,5 @@
 {
-  "extends": "@effex/config/ts-config.tooling.json",
+  "extends": "@efkit/config/ts-config.tooling.json",
   "compilerOptions": {
     "noEmit": false,
     "rootDir": ".",

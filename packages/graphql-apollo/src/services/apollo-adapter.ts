@@ -1,11 +1,11 @@
-import type { GraphqlSchemaOptions } from "@effex/graphql";
-import type { RpcAdapter, RpcServeContext } from "@effex/rpc";
+import type { GraphqlSchemaOptions } from "@efkit/graphql";
+import type { RpcAdapter, RpcServeContext } from "@efkit/rpc";
 import type { HttpServerRequest } from "effect/http";
 import { ApolloServer } from "@apollo/server";
 import { ApolloServerPluginLandingPageDisabled } from "@apollo/server/plugin/disabled";
-import { bindGraphqlSchema, compileGraphqlSchema } from "@effex/graphql";
-import { FetchHandler } from "@effex/http";
-import { HostCalls } from "@effex/rpc";
+import { bindGraphqlSchema, compileGraphqlSchema } from "@efkit/graphql";
+import { FetchHandler } from "@efkit/http";
+import { HostCalls } from "@efkit/rpc";
 import { Cause, Effect } from "effect";
 import { buildASTSchema, GraphQLError } from "graphql";
 import { executeHttp } from "./execute-http.js";

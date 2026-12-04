@@ -1,5 +1,5 @@
-import { createModuleRuntime } from "@effex/core";
-import { CurrentLifecycleContext } from "@effex/core/runtime";
+import { createModuleRuntime } from "@efkit/core";
+import { CurrentLifecycleContext } from "@efkit/core/runtime";
 import { Cause, Effect, Exit } from "effect";
 import { expect, it } from "vitest";
 import type { EventContext } from "../src/index.js";

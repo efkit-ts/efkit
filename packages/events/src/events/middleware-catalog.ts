@@ -1,4 +1,4 @@
-import type { MetadataReader, ModuleClass, ServiceClass } from "@effex/core/contracts";
+import type { MetadataReader, ModuleClass, ServiceClass } from "@efkit/core/contracts";
 import type { EventLifecycle, MiddlewareClass, StageMethod } from "../types/events.js";
 import { methodsFor } from "./methods-for.js";
 

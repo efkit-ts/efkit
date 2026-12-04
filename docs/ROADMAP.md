@@ -32,7 +32,6 @@ flowchart LR
         n05 --> n06["06 Database scaffolding"]
         n06 --> n08["08 First public release"]
         n01["01 CI and version policy"] --> n08
-        n02["02 Rename Effex"] --> n08
         n04["04 Event timeout policy"] --> n08
         n07["07 Approved data codecs"] --> n08
     end
@@ -69,23 +68,6 @@ coordinated SemVer for public packages and the scaffolder.
 pnpm install --frozen-lockfile
 pnpm check
 pnpm docs:check
-```
-
-### 02. Rename Effex
-
-**Concept.** Rename Effex to **Efkit** before publishing. Target the `@efkit`
-npm scope, the `efkit` CLI, and `efkit.dev` for docs, pending availability and
-trademark checks.
-
-**Build.** Rename manifests, imports, compiler package lookups, tooling
-profiles, templates, and docs together. Pack and install the renamed packages
-in a fresh generated project; compile a `serviceKey` consumer there.
-
-**Effect adoption.** None; the migration preserves the Effect execution model.
-
-```text
-@effex/core  -> @efkit/core
-effex create -> efkit create
 ```
 
 ### 03. Request and transient DI
@@ -160,7 +142,7 @@ unit-of-work contract while keeping each ORM's query API. Add names to
 [MikroORM](../packages/mikro-orm/README.md) too, backed by typed provider tokens.
 Keep the default for single-connection apps and reject duplicate or unknown
 names. TypeORM's host supplies its `DataSource` and initializes
-`reflect-metadata` if required; Effex-built libraries must not initialize or
+`reflect-metadata` if required; Efkit-built libraries must not initialize or
 require it for their own execution. Verify both adapters, two named connections
 of one ORM, rollback, and cleanup on acquisition failure.
 
@@ -189,7 +171,7 @@ class AppModule {}
 connection or create a named one. Supply those choices as flags or answer
 questions in the terminal.
 
-**Build.** Compose [`effex module:add`](../apps/effex/README.md#moduleadd) with
+**Build.** Compose [`efkit module:add`](../apps/efkit/README.md#moduleadd) with
 [`createChainHandler`](../packages/events/src/events/create-chain-handler.ts):
 resolve the module options, resolve the database choices, then write the
 scaffold. The database step validates supplied flags and uses the existing CLI
@@ -219,8 +201,8 @@ class ModuleAddModule {}
 ```
 
 ```sh
-effex module:add --name people --capability http # Prompts for database choices in a terminal.
-effex module:add --name people --capability http --database mikro-orm --connection people
+efkit module:add --name people --capability http # Prompts for database choices in a terminal.
+efkit module:add --name people --capability http --database mikro-orm --connection people
 ```
 
 ### 07. Approved data codecs
@@ -267,7 +249,7 @@ a read or a write. The call site chooses the handler and receives its typed
 result through one dispatch API. Local events that target one handler can
 already dispatch directly through `EventBus`.
 
-**Build.** Define `LocalEventLifecycle` in `@effex/events` with one before
+**Build.** Define `LocalEventLifecycle` in `@efkit/events` with one before
 stage, `validate`, and no after stages. `@OnCqrs` composes `@On`,
 `BasePayload`, and middleware that parses the payload schema at `validate`.
 `UseCqrs` wraps `UseEvents` and selects `LocalEventLifecycle` automatically.
@@ -447,8 +429,8 @@ supplies the handler logic.
 
 **Build.** Follow the naming and pagination patterns in
 `.references/vermi-main/packages/protocol/restapi`. Compose route decorators
-like `Get` from [`@effex/http`](../packages/http/README.md) with `Payload` and
-`Response` from `@effex/schema/http`. Register handlers with `UseHttp` to reuse
+like `Get` from [`@efkit/http`](../packages/http/README.md) with `Payload` and
+`Response` from `@efkit/schema/http`. Register handlers with `UseHttp` to reuse
 routing, the HTTP lifecycle, and middleware. Headless OpenAPI reads the same
 declarations. A typed interface checks the handler's path inputs and result.
 
@@ -477,13 +459,13 @@ class PeopleModule {}
 application's route declarations. Generate on a cache miss and reuse the
 serialized document on later requests.
 
-**Build.** Expose the existing `@effex/schema-cli` OpenAPI generator through a
+**Build.** Expose the existing `@efkit/schema-cli` OpenAPI generator through a
 programmatic entrypoint shared by the CLI and the handler. Generate from the
 application's composition snapshot and cache successful JSON in memory per
 application and selected module. Register the endpoint with `UseHttp`. Test
 CLI and HTTP parity for the same declarations, and reuse on repeat requests.
 
-**Effect adoption.** Reuse `PersistedCache` through `@effex/cache` and serve
+**Effect adoption.** Reuse `PersistedCache` through `@efkit/cache` and serve
 the result with `HttpServerResponse` (both in use).
 
 ```ts
@@ -528,7 +510,7 @@ examples with generated API references.
 
 **Build.** Start with existing guides and examples. Use
 [Fumadocs](https://www.fumadocs.dev) for navigation and generate API artifacts
-in CI with `@effex/schema-cli`. Add guides and artifacts for individual
+in CI with `@efkit/schema-cli`. Add guides and artifacts for individual
 packages as they are released.
 
 **Effect adoption.** Reuse `Yaml` (in use) when generating YAML artifacts.

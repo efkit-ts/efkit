@@ -1,9 +1,9 @@
-import type { Token } from "@effex/core/contracts";
-import type { HandlerClass } from "@effex/events";
-import type { HttpEventContext } from "@effex/http";
+import type { Token } from "@efkit/core/contracts";
+import type { HandlerClass } from "@efkit/events";
+import type { HttpEventContext } from "@efkit/http";
 import type { HttpRouter } from "effect/http";
-import { methodDependency } from "@effex/core/extension";
-import { On } from "@effex/events";
+import { methodDependency } from "@efkit/core/extension";
+import { On } from "@efkit/events";
 import type { TrpcAdapter } from "./trpc-adapter.js";
 
 export function trpcHttpHandlers(

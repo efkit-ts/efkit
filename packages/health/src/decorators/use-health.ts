@@ -1,8 +1,8 @@
-import type { Token } from "@effex/core/contracts";
-import type { LazyOptions } from "@effex/core/extension";
-import { Module, UseLayer, UseModule } from "@effex/core";
-import { lazyModule } from "@effex/core/extension";
-import { Get, UseHttp } from "@effex/http";
+import type { Token } from "@efkit/core/contracts";
+import type { LazyOptions } from "@efkit/core/extension";
+import { Module, UseLayer, UseModule } from "@efkit/core";
+import { lazyModule } from "@efkit/core/extension";
+import { Get, UseHttp } from "@efkit/http";
 import { Effect } from "effect";
 import { HttpServerResponse, type HttpRouter } from "effect/http";
 import { HealthModule, type HealthModuleOptions } from "../health.module.js";

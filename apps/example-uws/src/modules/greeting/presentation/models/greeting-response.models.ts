@@ -1,4 +1,4 @@
-import { Model } from "@effex/schema";
+import { Model } from "@efkit/schema";
 import { Schema } from "effect";
 
 export class GreetingResponse extends Model<GreetingResponse>("GreetingResponse")({

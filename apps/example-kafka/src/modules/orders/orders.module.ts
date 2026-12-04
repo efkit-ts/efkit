@@ -1,9 +1,9 @@
-import type { MessagingClient } from "@effex/client";
-import type { ApplicationHookContext } from "@effex/core";
-import { UseClient } from "@effex/client";
-import { Module, UseLayer, createToken } from "@effex/core";
-import { UseMessaging } from "@effex/messaging";
-import { kafka } from "@effex/messaging-kafka";
+import type { MessagingClient } from "@efkit/client";
+import type { ApplicationHookContext } from "@efkit/core";
+import { UseClient } from "@efkit/client";
+import { Module, UseLayer, createToken } from "@efkit/core";
+import { UseMessaging } from "@efkit/messaging";
+import { kafka } from "@efkit/messaging-kafka";
 import { Kafka } from "kafkajs";
 import { PublisherService } from "./infrastructure/services/publisher.service.js";
 import { OrderCreatedHandler } from "./presentation/handlers/order-created.handlers.js";
@@ -21,7 +21,7 @@ export function createOrdersModule(settings: OrdersSettings) {
   const adapter = kafka({
     connection: settings.directInstance ? sharedInstance : sharedKafka,
     groupId: settings.group,
-    topics: ["effex-orders"],
+    topics: ["efkit-orders"],
     fromBeginning: true,
   });
 

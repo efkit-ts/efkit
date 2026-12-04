@@ -1,5 +1,5 @@
-import type { MessagingEventContext } from "@effex/messaging";
-import { OnMessage } from "@effex/messaging";
+import type { MessagingEventContext } from "@efkit/messaging";
+import { OnMessage } from "@efkit/messaging";
 
 @OnMessage("hello")
 export class SocketHelloHandler {

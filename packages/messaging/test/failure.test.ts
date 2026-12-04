@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
-import { createModuleRuntime } from "@effex/core";
-import { EventBus } from "@effex/events";
+import { createModuleRuntime } from "@efkit/core";
+import { EventBus } from "@efkit/events";
 import { Cause, Effect, Exit, Schedule } from "effect";
 import type { MessagingRecord } from "../src/index.js";
 import { dispatchMessage } from "../src/events/dispatch-message.js";

@@ -1,5 +1,5 @@
-import type { ModuleClass } from "@effex/core/contracts";
-import type { EventBus, EventKey } from "@effex/events";
+import type { ModuleClass } from "@efkit/core/contracts";
+import type { EventBus, EventKey } from "@efkit/events";
 import { Effect } from "effect";
 import { Command } from "effect/cli";
 import type { CommandBinding } from "../types/binding.js";

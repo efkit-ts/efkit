@@ -1,4 +1,4 @@
-import type { EventLifecycle } from "@effex/events";
+import type { EventLifecycle } from "@efkit/events";
 
 export const CliInvocationLifecycle = Object.freeze({
   before: Object.freeze(["command"] as const),

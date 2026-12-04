@@ -1,12 +1,12 @@
-# @effex/mikro-orm
+# @efkit/mikro-orm
 
 Scoped MikroORM initialization, isolated units of work and repository injection.
 Install `@mikro-orm/core` and the MikroORM driver for your database alongside
 this package. The example uses `@mikro-orm/sqlite`:
 
 ```ts
-import { Module, serviceKey, UseLayer } from "@effex/core";
-import { MikroOrmDatabase, UseMikroOrm, UseRepository } from "@effex/mikro-orm";
+import { Module, serviceKey, UseLayer } from "@efkit/core";
+import { MikroOrmDatabase, UseMikroOrm, UseRepository } from "@efkit/mikro-orm";
 import { EntityManager, EntityRepository, defineEntity, p } from "@mikro-orm/core";
 import { SqliteDriver } from "@mikro-orm/sqlite";
 
@@ -60,7 +60,7 @@ class PeopleModule {}
 `UseMikroOrm` also accepts a configuration object directly. The injected factory
 runs once during provider acquisition, not when the decorator is evaluated.
 The ORM, `EntityManager` and `MikroOrmDatabase` are application-scoped services.
-Use `@effex/compiler` for class-method `serviceKey` wiring.
+Use `@efkit/compiler` for class-method `serviceKey` wiring.
 
 `UseRepository(entity, token)` registers the entity's MikroORM repository as a
 normal provider. A class token must be the repository class configured on the

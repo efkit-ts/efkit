@@ -1,4 +1,4 @@
-# @effex/messaging-socketio
+# @efkit/messaging-socketio
 
 See [the runnable protocol example](../../apps/example-protocols/README.md).
 
@@ -13,9 +13,9 @@ consumer-only; use a separate client package for outbound traffic.
 The event identity is `messaging:<eventName>`, not a Socket.IO namespace.
 Only the registration's configured `handlers` participate in dispatch.
 
-Without `port`, the caller owns the listening server. Effex removes its
+Without `port`, the caller owns the listening server. Efkit removes its
 connection and per-socket listeners but keeps that server alive. With `port`,
-Effex owns listening and closes the server. Active calls are interrupted and
+Efkit owns listening and closes the server. Active calls are interrupted and
 dispatch uses the same readiness and EventBus drain as broker consumers.
 
 Run the real Socket.IO-client proof:

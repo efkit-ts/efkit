@@ -1,4 +1,4 @@
-import { UseMiddleware } from "@effex/events";
+import { UseMiddleware } from "@efkit/events";
 import type { RateLimitOptions, RateLimitPolicy } from "../types/rate-limit.js";
 import { resolveStage } from "../lib/resolve-stage.js";
 import { validateOptions } from "../lib/validate-options.js";

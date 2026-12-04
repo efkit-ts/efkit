@@ -1,4 +1,4 @@
-import type { ModuleClass, ModuleConfiguration } from "@effex/core/contracts";
+import type { ModuleClass, ModuleConfiguration } from "@efkit/core/contracts";
 import type { ApplicationHost, ApplicationOptions } from "../types/application.js";
 import { createApplicationHost } from "./create-application-host.js";
 

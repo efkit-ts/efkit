@@ -1,4 +1,4 @@
-import type { ModuleClass } from "@effex/core/contracts";
+import type { ModuleClass } from "@efkit/core/contracts";
 import type { MiddlewareClass, MiddlewareRegistration } from "../types/events.js";
 import type { DeclaredMiddleware } from "./declared-middleware.js";
 import type { middlewareCatalog } from "./middleware-catalog.js";

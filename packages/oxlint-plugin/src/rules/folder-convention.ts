@@ -136,7 +136,7 @@ export default defineRule({
       dtosOnly: "The dtos folder may contain only types and interfaces.",
       constsOnly: "The consts folder may contain only constants and enums.",
       abstractsOnly: "The abstracts folder may contain only abstract classes.",
-      libDependency: "lib must not depend on Effex or non-library implementation code.",
+      libDependency: "lib must not depend on Efkit or non-library implementation code.",
     },
   },
   createOnce(context) {
@@ -174,7 +174,7 @@ export default defineRule({
       if (!libRoot || !sourceRoot) {
         return;
       }
-      if (specifier === "@effex" || specifier.startsWith("@effex/")) {
+      if (specifier === "@efkit" || specifier.startsWith("@efkit/")) {
         context.report({ node, messageId: "libDependency" });
         return;
       }

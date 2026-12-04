@@ -1,11 +1,11 @@
 import { NodeHttpServer } from "@effect/platform-node";
-import { createModuleApplication } from "@effex/app";
-import { Module } from "@effex/core";
-import { GraphqlOperation, UseGraphql } from "@effex/graphql";
-import { apollo } from "@effex/graphql-apollo";
-import { Get, UseHttp } from "@effex/http";
-import { layer as uws } from "@effex/http-uws";
-import { TrpcProcedure, UseTrpc } from "@effex/rpc-trpc";
+import { createModuleApplication } from "@efkit/app";
+import { Module } from "@efkit/core";
+import { GraphqlOperation, UseGraphql } from "@efkit/graphql";
+import { apollo } from "@efkit/graphql-apollo";
+import { Get, UseHttp } from "@efkit/http";
+import { layer as uws } from "@efkit/http-uws";
+import { TrpcProcedure, UseTrpc } from "@efkit/rpc-trpc";
 import { createTRPCUntypedClient, httpBatchStreamLink } from "@trpc/client";
 import { Context, Deferred, Effect, Layer, Schema } from "effect";
 import { HttpServer, HttpServerResponse } from "effect/http";

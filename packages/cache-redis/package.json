@@ -1,5 +1,5 @@
 {
-  "name": "@effex/cache-redis",
+  "name": "@efkit/cache-redis",
   "version": "0.0.0",
   "files": [
     "dist"
@@ -17,16 +17,16 @@
   "devDependencies": {
     "@effect/platform-node": "4.2.0",
     "@effect/vitest": "4.2.0",
-    "@effex/app": "workspace:*",
-    "@effex/cache": "workspace:*",
-    "@effex/core": "workspace:*",
+    "@efkit/app": "workspace:*",
+    "@efkit/cache": "workspace:*",
+    "@efkit/core": "workspace:*",
     "@types/node": "24.10.1",
     "effect": "4.2.0",
     "redis": "6.3.1"
   },
   "peerDependencies": {
-    "@effex/cache": "workspace:^",
-    "@effex/core": "workspace:^",
+    "@efkit/cache": "workspace:^",
+    "@efkit/core": "workspace:^",
     "effect": "^4.2.0"
   }
 }

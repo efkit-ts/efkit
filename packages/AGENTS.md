@@ -20,7 +20,7 @@ AGENTS.md adds ownership and implementation constraints.
   filenames need no category suffix.
 - Contracts contain non-executable declarations. DTOs are type-only; consts
   contain constants/enums; abstract contracts must not contain concrete methods.
-- `lib/` is general-purpose code. It must not depend on Effex or
+- `lib/` is general-purpose code. It must not depend on Efkit or
   application-specific/local runtime implementation outside lib.
 - One value export per implementation file; type/interface exports do not count.
   Pure explicit barrels are allowed. Compiler fixtures use their configured
@@ -28,7 +28,7 @@ AGENTS.md adds ownership and implementation constraints.
 
 ## Manifests
 
-- Declare `effect`, the Effex packages a package plugs into, and third-party
+- Declare `effect`, the Efkit packages a package plugs into, and third-party
   libraries whose instances or types users pass in as `peerDependencies`. Use
   caret or `workspace:^` ranges and repeat each peer as an exact
   `devDependencies` pin.
@@ -41,7 +41,7 @@ AGENTS.md adds ownership and implementation constraints.
 
 ## Profiles
 
-- Portable runtime libraries use `@effex/config/ts-config.module.json`, without
+- Portable runtime libraries use `@efkit/config/ts-config.module.json`, without
   ambient Node globals. Compiler/linter tooling uses the separate tooling profile.
 - Package builds extend a shared profile directly, never the workspace root
   config. The root config supplies source aliases and workspace validation only.

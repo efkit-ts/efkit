@@ -1,7 +1,7 @@
 # uWebSockets.js example
 
-A DI-managed greeting application served through `@effex/http`, Effect HTTP and
-`@effex/http-uws`, with native models from `@effex/schema`.
+A DI-managed greeting application served through `@efkit/http`, Effect HTTP and
+`@efkit/http-uws`, with native models from `@efkit/schema`.
 Workspace builds require Node.js 24.11+ (24.x) or 26+ and pnpm 12.23.0.
 
 From the repository root:
@@ -15,7 +15,7 @@ In another terminal:
 
 ```sh
 curl 'http://127.0.0.1:3000/greeting/'
-# {"message":"Hello, Effex!"}
+# {"message":"Hello, Efkit!"}
 
 curl 'http://127.0.0.1:3000/greeting/?name=Ada'
 # {"message":"Hello, Ada!"}
@@ -85,13 +85,13 @@ failures.
   is an ordinary TypeScript service with no framework dependency.
 - [GetGreetingHandler](./src/modules/greeting/presentation/handlers/get-greeting.handlers.ts)
   reads the service with `yield* serviceKey(GreetingService)`. The compiler binds it
-  when Effex constructs the handler, so the class declares no constructor. Its
+  when Efkit constructs the handler, so the class declares no constructor. Its
   `@Get("/")` route is explicitly registered with `EventModule`, reusing event dispatch
   and middleware.
   `@Payload` decodes its query through
   [GreetingQuery](./src/modules/greeting/presentation/models/greeting-query.models.ts).
   `Schema.ArrayEnsure` accepts single/repeated names while preserving the original
-  first-value behavior and the `"Effex"` default when no name is supplied.
+  first-value behavior and the `"Efkit"` default when no name is supplied.
 - [PostGreetingHandler](./src/modules/greeting/presentation/handlers/post-greeting.handlers.ts)
   reads the same service with `yield* serviceKey(GreetingService)`. It uses `@Post("/")` and an
   explicit JSON body binding to
@@ -112,18 +112,18 @@ failures.
   `NodeServices.layer` and the uWS HTTP Layer. Effect owns process signals,
   errors and exit policy; the native Layer owns listener cleanup.
 
-This example deliberately has one long-lived execution: Effex currently executes
+This example deliberately has one long-lived execution: Efkit currently executes
 capability contributions sequentially. The [HTTP capability](../../packages/http/README.md)
 provides route decorators without changing core or the application host.
-The adapter itself is pure Effect and has no dependency on these Effex
+The adapter itself is pure Effect and has no dependency on these Efkit
 modules. See the [adapter documentation](../../packages/http-uws/README.md)
 for supported behavior and current limitations.
 
 Generate the HTTP OpenAPI document without opening a listener:
 
 ```sh
-pnpm --filter @effex/example-uws build
-pnpm --filter @effex/example-uws schema
+pnpm --filter @efkit/example-uws build
+pnpm --filter @efkit/example-uws schema
 ```
 
 The document is written to `schemas/all/http.openapi.json`.

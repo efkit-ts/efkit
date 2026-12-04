@@ -4,10 +4,10 @@ import type {
   InjectionToken,
   ModuleConfig,
   ModuleLifecycle,
-} from "@effex/core";
-import type { ModuleConfiguration } from "@effex/core/contracts";
-import { CurrentLifecycle, Module, SettingsService } from "@effex/core";
-import { ProviderModule, UseModule } from "@effex/core";
+} from "@efkit/core";
+import type { ModuleConfiguration } from "@efkit/core/contracts";
+import { CurrentLifecycle, Module, SettingsService } from "@efkit/core";
+import { ProviderModule, UseModule } from "@efkit/core";
 import { Effect } from "effect";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import type { ApplicationOptions } from "../src/index.js";

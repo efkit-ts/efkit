@@ -1,6 +1,6 @@
-import * as Core from "@effex/core";
-import { serviceKey } from "@effex/core";
-import { serviceKey as resolve } from "@effex/core";
+import * as Core from "@efkit/core";
+import { serviceKey } from "@efkit/core";
+import { serviceKey as resolve } from "@efkit/core";
 import { Effect } from "effect";
 import { lookup } from "./service-reexport.js";
 import * as Tokens from "./service-tokens.js";
@@ -9,7 +9,7 @@ import { GatewayService, Repository } from "./service-tokens.js";
 /** A variable holding a class is not a class token. */
 const aliased = GatewayService;
 
-/** No Effex usage: the compiler emits no service fact. */
+/** No Efkit usage: the compiler emits no service fact. */
 export class Plain {
   read(repository: Repository): string {
     return repository.read();

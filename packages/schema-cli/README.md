@@ -1,10 +1,10 @@
-# @effex/schema-cli
+# @efkit/schema-cli
 
 Add the command to a separate CLI application:
 
 ```ts
-import { Module } from "@effex/core";
-import { UseSchemaCli } from "@effex/schema-cli";
+import { Module } from "@efkit/core";
+import { UseSchemaCli } from "@efkit/schema-cli";
 import { AppModule } from "./app.js";
 
 @Module()

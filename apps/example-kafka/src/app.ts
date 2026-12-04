@@ -1,4 +1,4 @@
-import { Module, UseModule } from "@effex/core";
+import { Module, UseModule } from "@efkit/core";
 import type { OrdersSettings } from "./modules/orders/orders.module.js";
 import { createOrdersModule } from "./modules/orders/orders.module.js";
 

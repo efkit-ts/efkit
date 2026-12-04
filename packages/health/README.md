@@ -1,17 +1,17 @@
-# @effex/health
+# @efkit/health
 
-`@effex/health` aggregates explicitly registered health services and adds health,
-liveness, and readiness routes to the application's existing `@effex/http` server.
+`@efkit/health` aggregates explicitly registered health services and adds health,
+liveness, and readiness routes to the application's existing `@efkit/http` server.
 It does not create a listener or start providers on demand.
 
 ```sh
-pnpm add @effex/health @effex/core @effex/events @effex/http effect
+pnpm add @efkit/health @efkit/core @efkit/events @efkit/http effect
 ```
 
 ```ts
-import type { HealthService } from "@effex/health";
-import { Module, UseModule } from "@effex/core";
-import { UseHealth, UseHealthService } from "@effex/health";
+import type { HealthService } from "@efkit/health";
+import { Module, UseModule } from "@efkit/core";
+import { UseHealth, UseHealthService } from "@efkit/health";
 
 class SomeHealthService implements HealthService {
   readonly name = "database";
@@ -31,7 +31,7 @@ class SomeModule {}
 class AppModule {}
 ```
 
-`HealthService` is an abstract contract exported by `@effex/health`. Services may
+`HealthService` is an abstract contract exported by `@efkit/health`. Services may
 implement it without extending it. It requires a nonempty `readonly name` string
 and a `health()` method returning `boolean`, `PromiseLike<boolean>`, or an Effect
 of boolean. The name is used exactly as the response property key. Duplicate
@@ -82,9 +82,9 @@ settings and dependencies.
 Use the exported `HealthController` directly instead of the shorthand:
 
 ```ts
-import { Module, UseModule } from "@effex/core";
-import { HealthController } from "@effex/health";
-import { UseHttp } from "@effex/http";
+import { Module, UseModule } from "@efkit/core";
+import { HealthController } from "@efkit/health";
+import { UseHttp } from "@efkit/http";
 
 @Module()
 @UseModule(SomeModule)

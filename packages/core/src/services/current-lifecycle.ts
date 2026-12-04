@@ -6,5 +6,5 @@ export interface LifecycleInfo {
 }
 
 export class CurrentLifecycle extends Context.Service<CurrentLifecycle, LifecycleInfo>()(
-  "effex/CurrentLifecycle",
+  "efkit/CurrentLifecycle",
 ) {}

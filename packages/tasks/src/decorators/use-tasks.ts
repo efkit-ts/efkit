@@ -1,7 +1,7 @@
-import type { Class, Token } from "@effex/core/contracts";
-import { UseLayer, UseModule } from "@effex/core";
-import { applyDecorators } from "@effex/core/extension";
-import { EventModule } from "@effex/events";
+import type { Class, Token } from "@efkit/core/contracts";
+import { UseLayer, UseModule } from "@efkit/core";
+import { applyDecorators } from "@efkit/core/extension";
+import { EventModule } from "@efkit/events";
 import type {
   JsonRegistry,
   TaskAdapter,

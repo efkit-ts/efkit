@@ -1,20 +1,20 @@
 import { NodeRedis } from "@effect/platform-node";
-import { createModuleApplication } from "@effex/app";
-import { cache, CacheError } from "@effex/cache";
-import { Module, UseLayer } from "@effex/core";
+import { createModuleApplication } from "@efkit/app";
+import { cache, CacheError } from "@efkit/cache";
+import { Module, UseLayer } from "@efkit/core";
 import { Context, Effect, Layer, Schema } from "effect";
 import { Persistence, Redis } from "effect/persistence";
 import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
 import { redis } from "../src/index.js";
 
-const socket = process.env.EFFEX_CACHE_REDIS_SOCKET;
+const socket = process.env.EFKIT_CACHE_REDIS_SOCKET;
 const schema = Schema.Struct({ id: Schema.String, value: Schema.Number });
 
 it.skipIf(!socket)(
   "shares cache entries across apps, expires and invalidates with L1 disabled",
   async () => {
-    const namespace = `effex-cache-test-${randomUUID()}`;
+    const namespace = `efkit-cache-test-${randomUUID()}`;
     let firstLoads = 0;
     let secondLoads = 0;
     await Effect.runPromise(

@@ -24,7 +24,7 @@ export function prepareStage(
   const lifecycle = { name, stage };
   const info = Context.make(CurrentLifecycle, lifecycle);
   const trace = prepareSpan<Readonly<Record<string, unknown>>, CurrentLifecycle>(
-    "effex.lifecycle.stage",
+    "efkit.lifecycle.stage",
     (current) => ({
       ...Context.get(current, References.CurrentLogAnnotations),
       lifecycle: name,

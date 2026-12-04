@@ -1,5 +1,5 @@
 {
-  "name": "@effex/example-protocols",
+  "name": "@efkit/example-protocols",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,21 +9,21 @@
   },
   "dependencies": {
     "@effect/platform-node": "4.2.0",
-    "@effex/app": "workspace:*",
-    "@effex/cli": "workspace:*",
-    "@effex/core": "workspace:*",
-    "@effex/events": "workspace:*",
-    "@effex/messaging": "workspace:*",
-    "@effex/messaging-socketio": "workspace:*",
-    "@effex/rpc": "workspace:*",
-    "@effex/rpc-trpc": "workspace:*",
-    "@effex/schema-cli": "workspace:*",
+    "@efkit/app": "workspace:*",
+    "@efkit/cli": "workspace:*",
+    "@efkit/core": "workspace:*",
+    "@efkit/events": "workspace:*",
+    "@efkit/messaging": "workspace:*",
+    "@efkit/messaging-socketio": "workspace:*",
+    "@efkit/rpc": "workspace:*",
+    "@efkit/rpc-trpc": "workspace:*",
+    "@efkit/schema-cli": "workspace:*",
     "effect": "4.2.0",
     "socket.io": "4.8.1"
   },
   "devDependencies": {
-    "@effex/compiler": "workspace:*",
-    "@effex/config": "workspace:*",
-    "@effex/http": "workspace:*"
+    "@efkit/compiler": "workspace:*",
+    "@efkit/config": "workspace:*",
+    "@efkit/http": "workspace:*"
   }
 }

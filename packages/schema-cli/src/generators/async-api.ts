@@ -1,6 +1,6 @@
-import { EventModule, eventName } from "@effex/events";
-import { messagingDeclarations } from "@effex/messaging";
-import { schemaMetadata, toJsonSchemas } from "@effex/schema";
+import { EventModule, eventName } from "@efkit/events";
+import { messagingDeclarations } from "@efkit/messaging";
+import { schemaMetadata, toJsonSchemas } from "@efkit/schema";
 import { JsonSchema, Schema } from "effect";
 import type { SchemaGenerator } from "../types/generator.js";
 

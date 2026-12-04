@@ -1,3 +1,3 @@
-import { createToken } from "@effex/utils";
+import { createToken } from "@efkit/utils";
 
 export const GreetingName = createToken<string>("GreetingName");

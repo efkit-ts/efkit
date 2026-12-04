@@ -1,4 +1,4 @@
-import type { EventContext } from "@effex/events";
+import type { EventContext } from "@efkit/events";
 import type { Effect } from "effect";
 import type { CliInvocationContext, CommandModel } from "./command.js";
 

@@ -3,7 +3,7 @@ import type {
   ApplicationHookContext,
   ModuleConfig,
   ModuleContext,
-} from "@effex/core";
+} from "@efkit/core";
 import {
   ApplicationConfig,
   ConfigService,
@@ -14,9 +14,9 @@ import {
   UseModule,
   UseLayer,
   createToken,
-} from "@effex/core";
-import { LifecycleRunner } from "@effex/core/contracts";
-import { metadata } from "@effex/core/extension";
+} from "@efkit/core";
+import { LifecycleRunner } from "@efkit/core/contracts";
+import { metadata } from "@efkit/core/extension";
 import { Effect, Logger, References } from "effect";
 import { describe, expect, it } from "vitest";
 import { bootstrap } from "../src/host.js";

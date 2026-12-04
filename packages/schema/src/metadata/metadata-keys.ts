@@ -1,5 +1,5 @@
-import { documentation } from "@effex/core";
-import { createToken } from "@effex/core/extension";
+import { documentation } from "@efkit/core";
+import { createToken } from "@efkit/core/extension";
 import type { DeclaredResponse } from "../types/schema.js";
 
 export const schemaMetadata = Object.freeze({

@@ -1,6 +1,6 @@
-import type { HandlerClass } from "@effex/events";
+import type { HandlerClass } from "@efkit/events";
 import type { HttpRouter } from "effect/http";
-import { UseMiddleware } from "@effex/events";
+import { UseMiddleware } from "@efkit/events";
 import { Effect, Predicate } from "effect";
 import { HttpSseMiddleware, type SseMiddlewareOptions } from "../middleware/sse.js";
 import { Get } from "./get.js";
@@ -8,7 +8,7 @@ import { Get } from "./get.js";
 export type SseOptions = SseMiddlewareOptions;
 
 function preserveAsyncIterable(result: unknown) {
-  // An Effect success value is not interpreted as Effex generator syntax.
+  // An Effect success value is not interpreted as Efkit generator syntax.
   return Predicate.hasProperty(result, Symbol.asyncIterator) ? Effect.succeed(result) : result;
 }
 

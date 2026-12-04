@@ -10,7 +10,7 @@ import { layer } from "../src/index.js";
 
 describe("uWS HTTPS", () => {
   it("serves HTTPS and upgrades secure WebSockets using the configured certificate", async () => {
-    const directory = await mkdtemp(join(tmpdir(), "effex-tls-test-"));
+    const directory = await mkdtemp(join(tmpdir(), "efkit-tls-test-"));
     const keyFile = join(directory, "server.key");
     const certFile = join(directory, "server.crt");
     try {
@@ -137,7 +137,7 @@ describe("uWS HTTPS", () => {
   });
 
   it("fails startup for missing or invalid TLS credentials", async () => {
-    const directory = await mkdtemp(join(tmpdir(), "effex-tls-invalid-"));
+    const directory = await mkdtemp(join(tmpdir(), "efkit-tls-invalid-"));
     try {
       const keyFile = join(directory, "missing.key");
       const certFile = join(directory, "invalid.crt");

@@ -1,14 +1,14 @@
-# @effex/graphql
+# @efkit/graphql
 
 Register GraphQL operations through `UseGraphql({ adapter, handlers })`. It
 uses the existing RPC lifecycle and EventModule dispatch. Effect schemas can
 define the GraphQL wire types and validate the handler's payload and result.
 
 ```ts
-import type { GraphqlContext } from "@effex/graphql";
-import { Module } from "@effex/core";
-import { Payload, Query, UseGraphql } from "@effex/graphql";
-import { yoga } from "@effex/graphql-yoga";
+import type { GraphqlContext } from "@efkit/graphql";
+import { Module } from "@efkit/core";
+import { Payload, Query, UseGraphql } from "@efkit/graphql";
+import { yoga } from "@efkit/graphql-yoga";
 import { Schema } from "effect";
 
 const Input = Schema.Struct({ name: Schema.String }).annotate({ identifier: "GetUser" });
@@ -42,7 +42,7 @@ custom scalar shapes fail explicitly. Effect validation remains authoritative
 for refinements GraphQL cannot express.
 
 `schema:generate --type graphql` writes SDL without starting the application.
-`effex type:generate --type graphql --schema schema.graphql` generates schema
+`efkit type:generate --type graphql --schema schema.graphql` generates schema
 types through GraphQL Code Generator; it does not generate operation types.
 
 ## Prebuilt schemas
@@ -50,9 +50,9 @@ types through GraphQL Code Generator; it does not generate operation types.
 Alternatively, pass an existing `GraphQLSchema`:
 
 ```ts
-import { Module } from "@effex/core";
-import { GraphqlOperation, UseGraphql } from "@effex/graphql";
-import { yoga } from "@effex/graphql-yoga";
+import { Module } from "@efkit/core";
+import { GraphqlOperation, UseGraphql } from "@efkit/graphql";
+import { yoga } from "@efkit/graphql-yoga";
 import { GraphQLObjectType, GraphQLSchema, GraphQLString } from "graphql";
 
 const schema = new GraphQLSchema({
@@ -74,23 +74,23 @@ class HelloHandler {
 class AppModule {}
 ```
 
-Swap `yoga` for `apollo` from `@effex/graphql-apollo`; the schema and handlers
+Swap `yoga` for `apollo` from `@efkit/graphql-apollo`; the schema and handlers
 do not change. The host supplies an Effect `HttpServer` layer, shared with HTTP
 and other HTTP-based RPC adapters. A handler's `GraphqlContext<Args>.payload` contains the
 GraphQL-coerced arguments. Middleware and error handlers are the same as
 `UseRpc`, and run within `RpcLifecycle`.
 
 The adapter accepts a prebuilt `GraphQLSchema`, including one built externally
-with TypeGraphQL. Effex itself does not load TypeGraphQL's legacy decorators or
+with TypeGraphQL. Efkit itself does not load TypeGraphQL's legacy decorators or
 reflection metadata. TypeGraphQL schema construction is not yet integrated into
-Effex's standard decorator metadata or schema CLI.
+Efkit's standard decorator metadata or schema CLI.
 If an important external schema builder requires `reflect-metadata`, its host
-must initialize that dependency; Effex itself does not load or depend on it.
+must initialize that dependency; Efkit itself does not load or depend on it.
 
 **Schema resolvers are not executed.** If the supplied schema contains root
 resolver functions, the adapter rejects it unless `replaceResolvers: true` is
-explicitly supplied. That option replaces them with Effex handlers; move any
-TypeGraphQL authorization, validation and middleware to Effex before enabling
+explicitly supplied. That option replaces them with Efkit handlers; move any
+TypeGraphQL authorization, validation and middleware to Efkit before enabling
 it. Non-root field resolvers and subscriptions are rejected. For TypeGraphQL
 object types, use data-only fields and `simpleResolvers: true` when building the
 external schema.
@@ -98,4 +98,4 @@ external schema.
 Each root field needs exactly one matching operation handler. Missing,
 duplicate, or undeclared operations fail startup before requests are admitted. Schema
 generation is provided separately by
-[`@effex/schema-cli`](../schema-cli/README.md).
+[`@efkit/schema-cli`](../schema-cli/README.md).

@@ -1,5 +1,5 @@
 export type Transport = "HTTP" | "WebSocket" | "gRPC" | "Messaging";
-export type Stack = "Effex/uWS" | "Nest/Fastify" | "Nest/Express";
+export type Stack = "Efkit/uWS" | "Nest/Fastify" | "Nest/Express";
 export type Profile = "Bare" | "Middleware" | "DI";
 export type EventMix = "map" | "pattern";
 export type EventBatch = { readonly count: number; readonly mix: EventMix };
@@ -24,7 +24,7 @@ export interface Application {
 }
 
 export const dimensions = Object.freeze({
-  stacks: Object.freeze(["Effex/uWS", "Nest/Fastify", "Nest/Express"] as readonly Stack[]),
+  stacks: Object.freeze(["Efkit/uWS", "Nest/Fastify", "Nest/Express"] as readonly Stack[]),
   transports: Object.freeze(["HTTP", "WebSocket", "gRPC", "Messaging"] as readonly Transport[]),
   profiles: Object.freeze(["Bare", "Middleware", "DI"] as readonly Profile[]),
 });

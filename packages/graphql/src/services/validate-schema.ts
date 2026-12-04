@@ -56,7 +56,7 @@ export function validateGraphqlSchema(
       }
       if (field.resolve && !options.replaceResolvers) {
         throw new TypeError(
-          `GraphQL ${kind} "${name}" has a schema resolver; set replaceResolvers only after moving its authorization and middleware to Effex`,
+          `GraphQL ${kind} "${name}" has a schema resolver; set replaceResolvers only after moving its authorization and middleware to Efkit`,
         );
       }
     }

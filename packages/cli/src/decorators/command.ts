@@ -1,4 +1,4 @@
-import { On } from "@effex/events";
+import { On } from "@efkit/events";
 import type { CommandModel } from "../types/command.js";
 import { isCommandLabel } from "../commands/command-label.js";
 

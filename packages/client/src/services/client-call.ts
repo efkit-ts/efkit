@@ -1,5 +1,5 @@
-import type { ModuleClass } from "@effex/core/contracts";
-import type { EventBus } from "@effex/events";
+import type { ModuleClass } from "@efkit/core/contracts";
+import type { EventBus } from "@efkit/events";
 import type { ClientCallHandler } from "../events/client-call-handler.js";
 import type { ClientCallContext, ClientIntercept } from "../types/call.js";
 

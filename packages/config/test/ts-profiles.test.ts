@@ -6,13 +6,13 @@ import { API, formatDiagnostics } from "tsrs/sync";
 import { describe, expect, it } from "vitest";
 
 async function diagnostics(profile: string, source: string): Promise<string> {
-  const directory = await mkdtemp(join(tmpdir(), "effex-config-"));
+  const directory = await mkdtemp(join(tmpdir(), "efkit-config-"));
   try {
-    await mkdir(join(directory, "node_modules/@effex"), { recursive: true });
+    await mkdir(join(directory, "node_modules/@efkit"), { recursive: true });
     await mkdir(join(directory, "node_modules/@types"), { recursive: true });
     await symlink(
       fileURLToPath(new URL("../", import.meta.url)),
-      join(directory, "node_modules/@effex/config"),
+      join(directory, "node_modules/@efkit/config"),
       "dir",
     );
     await symlink(
@@ -23,7 +23,7 @@ async function diagnostics(profile: string, source: string): Promise<string> {
     await writeFile(
       join(directory, "tsconfig.json"),
       JSON.stringify({
-        extends: `@effex/config/${profile}`,
+        extends: `@efkit/config/${profile}`,
         include: ["index.ts"],
       }),
     );

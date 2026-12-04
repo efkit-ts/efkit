@@ -1,11 +1,11 @@
-import type { ApplicationContext, ModuleClass } from "@effex/core/contracts";
-import type { EventContext, EventErrorContext, EventHandler, EventLifecycle } from "@effex/events";
+import type { ApplicationContext, ModuleClass } from "@efkit/core/contracts";
+import type { EventContext, EventErrorContext, EventHandler, EventLifecycle } from "@efkit/events";
 import type { Scope } from "effect";
 import { NodeServices } from "@effect/platform-node";
-import { createApplication, createModuleApplication } from "@effex/app";
-import { bootstrap } from "@effex/app/host";
-import { applyDecorators, createToken, Module, ModuleInfo, UseLayer, UseModule } from "@effex/core";
-import { LifecycleStore } from "@effex/core/contracts";
+import { createApplication, createModuleApplication } from "@efkit/app";
+import { bootstrap } from "@efkit/app/host";
+import { applyDecorators, createToken, Module, ModuleInfo, UseLayer, UseModule } from "@efkit/core";
+import { LifecycleStore } from "@efkit/core/contracts";
 import {
   EventBus,
   EventModule,
@@ -14,8 +14,8 @@ import {
   OnError,
   OnStage,
   UseMiddleware,
-} from "@effex/events";
-import { createChainHandler } from "@effex/events/chain";
+} from "@efkit/events";
+import { createChainHandler } from "@efkit/events/chain";
 import {
   ByteSize,
   Cause,
@@ -1994,7 +1994,7 @@ describe("HTTP event handlers", () => {
   });
 
   it("runs guarded multipart uploads with injected local storage", async () => {
-    const directory = await mkdtemp(join(tmpdir(), "effex-http-upload-"));
+    const directory = await mkdtemp(join(tmpdir(), "efkit-http-upload-"));
     try {
       @Middleware()
       class Guard {
@@ -2118,7 +2118,7 @@ describe("HTTP event handlers", () => {
   it.each([
     ["text/plain", "hello", Schema.String, "hello"],
     [
-      "application/vnd.effex+json",
+      "application/vnd.efkit+json",
       '{"name":"Ada"}',
       Schema.Struct({ name: Schema.String }),
       { name: "Ada" },

@@ -1,5 +1,5 @@
 {
-  "name": "@effex/graphql-apollo",
+  "name": "@efkit/graphql-apollo",
   "version": "0.0.0",
   "files": [
     "dist"
@@ -18,21 +18,21 @@
     "@apollo/server": "5.5.2"
   },
   "devDependencies": {
-    "@effex/core": "workspace:*",
-    "@effex/events": "workspace:*",
-    "@effex/graphql": "workspace:*",
-    "@effex/http": "workspace:*",
-    "@effex/rpc": "workspace:*",
+    "@efkit/core": "workspace:*",
+    "@efkit/events": "workspace:*",
+    "@efkit/graphql": "workspace:*",
+    "@efkit/http": "workspace:*",
+    "@efkit/rpc": "workspace:*",
     "@types/node": "24.10.1",
     "effect": "4.2.0",
     "graphql": "16.15.0"
   },
   "peerDependencies": {
-    "@effex/core": "workspace:^",
-    "@effex/events": "workspace:^",
-    "@effex/graphql": "workspace:^",
-    "@effex/http": "workspace:^",
-    "@effex/rpc": "workspace:^",
+    "@efkit/core": "workspace:^",
+    "@efkit/events": "workspace:^",
+    "@efkit/graphql": "workspace:^",
+    "@efkit/http": "workspace:^",
+    "@efkit/rpc": "workspace:^",
     "effect": "^4.2.0",
     "graphql": "^16.15.0"
   }

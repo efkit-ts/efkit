@@ -1,4 +1,4 @@
-import type { ModuleClass } from "@effex/core/contracts";
+import type { ModuleClass } from "@efkit/core/contracts";
 import type { ProtobufDescriptor } from "effect/protobuf";
 import type { GrpcMethod, GrpcProtoFile } from "./grpc.js";
 import type { GrpcMessage } from "./message.js";

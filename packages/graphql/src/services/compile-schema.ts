@@ -1,7 +1,7 @@
-import type { MetadataReader } from "@effex/core/contracts";
-import type { RpcRegistration } from "@effex/rpc";
+import type { MetadataReader } from "@efkit/core/contracts";
+import type { RpcRegistration } from "@efkit/rpc";
 import type { DocumentNode, FieldDefinitionNode } from "graphql";
-import { schemaMetadata } from "@effex/schema";
+import { schemaMetadata } from "@efkit/schema";
 import { Schema } from "effect";
 import { buildASTSchema, Kind, validateSchema } from "graphql";
 import { graphqlFields } from "./graphql-fields.js";

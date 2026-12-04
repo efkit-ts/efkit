@@ -1,5 +1,5 @@
 {
-  "name": "@effex/client-kafka",
+  "name": "@efkit/client-kafka",
   "version": "0.0.0",
   "files": [
     "dist"
@@ -15,16 +15,16 @@
     "build:types": "tsrs -p tsconfig.build.json"
   },
   "devDependencies": {
-    "@effex/app": "workspace:*",
-    "@effex/client": "workspace:*",
-    "@effex/core": "workspace:*",
-    "@effex/events": "workspace:*",
+    "@efkit/app": "workspace:*",
+    "@efkit/client": "workspace:*",
+    "@efkit/core": "workspace:*",
+    "@efkit/events": "workspace:*",
     "effect": "4.2.0",
     "kafkajs": "2.2.4"
   },
   "peerDependencies": {
-    "@effex/client": "workspace:^",
-    "@effex/core": "workspace:^",
+    "@efkit/client": "workspace:^",
+    "@efkit/core": "workspace:^",
     "effect": "^4.2.0",
     "kafkajs": "^2.2.4"
   }

@@ -4,11 +4,11 @@ import type {
   CommandFields,
   CommandModel,
   CommandPayload,
-} from "@effex/cli";
-import type { Class, ModuleClass } from "@effex/core/contracts";
-import type { EventErrorContext } from "@effex/events";
+} from "@efkit/cli";
+import type { Class, ModuleClass } from "@efkit/core/contracts";
+import type { EventErrorContext } from "@efkit/events";
 import { NodeServices } from "@effect/platform-node";
-import { createApplication } from "@effex/app";
+import { createApplication } from "@efkit/app";
 import {
   CliInvocation,
   CliMiddlewareId,
@@ -20,11 +20,11 @@ import {
   Optional,
   Switch,
   UseCli,
-} from "@effex/cli";
-import { CliInvocationLifecycle } from "@effex/cli";
-import { Module, UseModule } from "@effex/core";
-import { applyDecorators, metadata } from "@effex/core/extension";
-import { EventModule, Middleware, OnError, OnStage, UseMiddleware } from "@effex/events";
+} from "@efkit/cli";
+import { CliInvocationLifecycle } from "@efkit/cli";
+import { Module, UseModule } from "@efkit/core";
+import { applyDecorators, metadata } from "@efkit/core/extension";
+import { EventModule, Middleware, OnError, OnStage, UseMiddleware } from "@efkit/events";
 import { Effect, Schema } from "effect";
 import { describe, expect, expectTypeOf, it } from "vitest";
 
@@ -50,7 +50,7 @@ const Payload = <const Fields extends CommandFields>(fields: Fields) => {
 const fields = { user: { name: Schema.NonEmptyString }, count: Schema.Int };
 type Payload = CommandPayload<typeof fields>;
 
-describe("@effex/cli", () => {
+describe("@efkit/cli", () => {
   it("dispatches colon-separated names and rejects invalid labels", async () => {
     const calls: unknown[] = [];
     @Command({ command: "module:add" })

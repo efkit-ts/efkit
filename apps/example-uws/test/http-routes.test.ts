@@ -1,10 +1,10 @@
-import type { HttpEventContext } from "@effex/http";
-import { createModuleApplication } from "@effex/app";
-import { Module, UseModule } from "@effex/core";
-import { EventModule } from "@effex/events";
-import { Get, HttpCsrfMiddleware, HttpMiddlewareId, Post, Sse, UseHttp } from "@effex/http";
-import { layer } from "@effex/http-uws";
-import { Payload } from "@effex/schema/http";
+import type { HttpEventContext } from "@efkit/http";
+import { createModuleApplication } from "@efkit/app";
+import { Module, UseModule } from "@efkit/core";
+import { EventModule } from "@efkit/events";
+import { Get, HttpCsrfMiddleware, HttpMiddlewareId, Post, Sse, UseHttp } from "@efkit/http";
+import { layer } from "@efkit/http-uws";
+import { Payload } from "@efkit/schema/http";
 import { Context, Effect, Layer, Schema } from "effect";
 import { HttpServer, HttpServerResponse } from "effect/http";
 import { describe, expect, it } from "vitest";
@@ -25,7 +25,7 @@ async function withServer(
   );
 }
 
-describe("Effex HTTP routes on uWS", () => {
+describe("Efkit HTTP routes on uWS", () => {
   it("sends a CSRF cookie on GET and requires the matching header on POST", async () => {
     @Get("/form")
     class Form {
@@ -60,14 +60,14 @@ describe("Effex HTTP routes on uWS", () => {
       expect(form.status).toBe(200);
       expect(await form.text()).toBe("form");
       const cookie = form.headers.get("set-cookie")!.split(";")[0]!;
-      expect(cookie).toMatch(/^effex_csrf=[0-9a-f]{64}$/);
+      expect(cookie).toMatch(/^efkit_csrf=[0-9a-f]{64}$/);
 
       const denied = await fetch(`${url}/form`, { method: "POST", headers: { cookie } });
       expect(denied.status).toBe(403);
       await denied.text();
       const accepted = await fetch(`${url}/form`, {
         method: "POST",
-        headers: { cookie, "x-csrf-token": cookie.slice("effex_csrf=".length) },
+        headers: { cookie, "x-csrf-token": cookie.slice("efkit_csrf=".length) },
       });
       expect(accepted.status).toBe(200);
       expect(await accepted.text()).toBe("submitted");

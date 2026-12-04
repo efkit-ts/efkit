@@ -109,10 +109,10 @@ export function report(results: readonly Result[]) {
       .filter((result) => sameDi(result.cell, cell))
       .map(({ sample }) => sample);
     const rate = median(samples.map(({ opsPerSecond }) => opsPerSecond));
-    // Effex resolves its N singletons; Nest also resolves the M REQUEST-scoped
+    // Efkit resolves its N singletons; Nest also resolves the M REQUEST-scoped
     // providers, so ns/resolve divides by each stack's actual resolve count.
     const resolves =
-      cell.stack === "Effex/uWS" ? cell.di!.singletons : cell.di!.singletons + cell.di!.scoped;
+      cell.stack === "Efkit/uWS" ? cell.di!.singletons : cell.di!.singletons + cell.di!.scoped;
     return [
       `di=${cell.di!.singletons}/${cell.di!.scoped}`,
       cell.stack,
@@ -130,7 +130,7 @@ export function report(results: readonly Result[]) {
       (result, index) => diResults.findIndex((other) => sameDi(other.cell, result.cell)) === index,
     )
     .map(diRow);
-  return `# Effex vs. NestJS: transport dispatch benchmark
+  return `# Efkit vs. NestJS: transport dispatch benchmark
 
 Run on ${new Date().toISOString().slice(0, 10)} with Node ${process.version} on
 ${process.platform} ${release()} (${process.arch}, ${cpus()[0]?.model}, ${availableParallelism()} logical CPUs available).
@@ -141,9 +141,9 @@ Versions are pinned in the lockfile. See the [benchmark guide](./README.md) for 
 - **Bare:** no workload middleware and no DI lookups. The parity scopes below stay enabled. HTTP sends no request body; gRPC protobuf and WebSocket/messaging JSON are required wire codecs.
 - **Middleware:** 48 independent no-op handlers across guard/validate/result (16 each) or validate/result for WebSocket and Messaging (24 each).
 - **DI:** 6 no-op handlers across the same stages, plus 128 distinct singleton token lookups in the application handler on every operation. This times runtime lookup, not constructor injection, service construction, or request-scoped providers.
-- Across all transports, Effex uses native Effect lifecycle scopes and Nest uses \`nestjs-cls\` (\`ClsModule\`), isolated stores, IDs, timestamps, and disposable stacks. HTTP and gRPC use one application scope. WebSocket and Messaging run the flat topology: one admitted operation per frame/record with no enclosing delivery scope — a documented topology change, audited as such. Nest keeps its nested CLS scopes (connection \u2192 message), and its audit still asserts that nesting. On both stacks, two overlapping audit operations verify scope topology, context isolation and propagation across an asynchronous boundary, and handler cleanup before completion. See the [parity guide](./README.md#feature-parity) for remaining differences.
-- HTTP uses the same case-sensitive routing with significant trailing slashes and one parsed query string. Loaded HTTP uses each stack's JSON parser with a 1 MiB limit and no shape constraints. All three send HTTP 200 with a JSON reply. Effex skips its duplicate response-stage check; native response checks remain. No application logging, validation schemas, auth, compression, or business logic were added.
-- Nest/Fastify and Nest/Express use the same Nest \`ws\` adapter, \`grpc-js\` server, or in-memory custom transport outside HTTP. Those rows are independent repeats with different application configurations, not performance comparisons between Fastify and Express as non-HTTP transports. Effex uses uWS for HTTP/WebSocket, \`grpc-js\` for gRPC and its in-memory adapter for Messaging.
+- Across all transports, Efkit uses native Effect lifecycle scopes and Nest uses \`nestjs-cls\` (\`ClsModule\`), isolated stores, IDs, timestamps, and disposable stacks. HTTP and gRPC use one application scope. WebSocket and Messaging run the flat topology: one admitted operation per frame/record with no enclosing delivery scope — a documented topology change, audited as such. Nest keeps its nested CLS scopes (connection \u2192 message), and its audit still asserts that nesting. On both stacks, two overlapping audit operations verify scope topology, context isolation and propagation across an asynchronous boundary, and handler cleanup before completion. See the [parity guide](./README.md#feature-parity) for remaining differences.
+- HTTP uses the same case-sensitive routing with significant trailing slashes and one parsed query string. Loaded HTTP uses each stack's JSON parser with a 1 MiB limit and no shape constraints. All three send HTTP 200 with a JSON reply. Efkit skips its duplicate response-stage check; native response checks remain. No application logging, validation schemas, auth, compression, or business logic were added.
+- Nest/Fastify and Nest/Express use the same Nest \`ws\` adapter, \`grpc-js\` server, or in-memory custom transport outside HTTP. Those rows are independent repeats with different application configurations, not performance comparisons between Fastify and Express as non-HTTP transports. Efkit uses uWS for HTTP/WebSocket, \`grpc-js\` for gRPC and its in-memory adapter for Messaging.
 - Every sample audits one real operation before warm-up: the input, exact order and number of hooks, token identity, and response or completed mock delivery. The audit is off during measurement. Each of the ${groups.length * workload.stacks.length} cells ran ${sampling.rounds} times in rotating order, one cell at a time, with ${sampling.warmupMs} ms warm-up and ${sampling.measureMs} ms measured per sample.
 - ${sampling.lanes} closed-loop lanes, at most one operation per lane: HTTP/1.1 keep-alive connections, persistent WebSockets, and unary calls on a shared gRPC channel. Network clients and servers run in separate processes on loopback. Messaging measures in-process delivery from raw JSON bytes through dispatch completion; there is no broker, network, reply, retry, or publication.
 
@@ -153,7 +153,7 @@ Higher is better. These are synthetic workloads, not estimates of application ca
 The highest median throughput in each row is the baseline. Percentages show how
 far each other stack falls below it (\`(stack - baseline) / baseline × 100\`).
 
-| Transport | Profile | Effex/uWS (ops/s) | Nest/Fastify (ops/s) | Nest/Express (ops/s) |
+| Transport | Profile | Efkit/uWS (ops/s) | Nest/Fastify (ops/s) | Nest/Express (ops/s) |
 | --- | --- | ---: | ---: | ---: |
 ${groups
   .map(
@@ -186,12 +186,12 @@ every stack. Each side registers one handler per event: HTTP mixes literal
 and parameterized routes, ws/messaging mix literal events and trie patterns,
 gRPC generates N proto methods. Nest matches ws/messaging events exactly, so
 its pattern rows register the concrete event names; the difference between
-map and pattern dispatch is itself what these rows measure. Effex selector
+map and pattern dispatch is itself what these rows measure. Efkit selector
 costs: HTTP holds bootstrap-prebound lifecycles; ws/messaging/gRPC dispatch
 through per-adapter, namespace-partitioned tries. Same audits and lanes as
 the published matrix; misses are covered by the selector microbenchmark.
 
-| Transport | Count/Mix | Effex/uWS (ops/s) | Nest/Fastify (ops/s) | Nest/Express (ops/s) |
+| Transport | Count/Mix | Efkit/uWS (ops/s) | Nest/Fastify (ops/s) | Nest/Express (ops/s) |
 | --- | --- | ---: | ---: | ---: |
 ${batchRows.map((row) => `| ${row} |`).join("\n")}
 
@@ -200,14 +200,14 @@ ${batchRows.map((row) => `| ${row} |`).join("\n")}
 Plan item 1.0: isolated container speed with no handlers' hooks and no
 transport. One operation creates a scope, resolves its tokens through the
 stack's real container surface, and disposes the scope; registration is
-startup-time and excluded. Effex drives a minimal compiled message lifecycle
+startup-time and excluded. Efkit drives a minimal compiled message lifecycle
 (the container has no bare scoped-resolve API) and resolves the N singletons
 through the handler's factory-injected owner-scoped \`DIContainer\` view.
 Nest resolves the N singletons through \`ModuleRef.get\` and the M providers
 through \`ModuleRef.resolve(token, ContextIdFactory.create())\` in a real
-application context. Effex registers no request-scoped providers — that
+application context. Efkit registers no request-scoped providers — that
 asymmetry is a recorded plan finding, so \`ns/resolve\` divides by N+M for Nest
-and by N for Effex (\`scope only\` when an Effex cell resolves nothing). Same
+and by N for Efkit (\`scope only\` when an Efkit cell resolves nothing). Same
 audits (token identity, scoped isolation across overlapping operations,
 disposal before completion) and lanes as the matrix.
 

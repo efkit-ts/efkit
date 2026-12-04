@@ -1,0 +1,9 @@
+import { Get } from "@efkit/http";
+import { HttpServerResponse } from "effect/http";
+
+@Get("/{{kebabCase name}}")
+export class List{{pascalCase name}}Handler {
+  handle() {
+    return HttpServerResponse.text("{{kebabCase name}}");
+  }
+}

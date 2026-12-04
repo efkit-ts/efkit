@@ -1,4 +1,4 @@
-import type { Token } from "@effex/core/contracts";
+import type { Token } from "@efkit/core/contracts";
 import { Effect } from "effect";
 import type { ApplicationHost, ApplicationState } from "../types/application.js";
 import type { ApplicationRuntime } from "./application-runtime.js";

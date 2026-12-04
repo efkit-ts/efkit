@@ -1,4 +1,4 @@
-import { SettingsService, serviceKey } from "@effex/core";
+import { SettingsService, serviceKey } from "@efkit/core";
 import { Effect, Schema } from "effect";
 import { Command } from "../../../../contracts/abstracts/command.abstract.js";
 import { GreetingService } from "../../application/services/greeting.service.js";

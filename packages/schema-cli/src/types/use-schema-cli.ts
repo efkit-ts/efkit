@@ -1,4 +1,4 @@
-import type { ModuleClass } from "@effex/core/contracts";
+import type { ModuleClass } from "@efkit/core/contracts";
 
 export interface UseSchemaCliOptions {
   readonly root: ModuleClass;

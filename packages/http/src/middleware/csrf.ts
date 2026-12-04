@@ -1,5 +1,5 @@
-import { createToken } from "@effex/core/extension";
-import { Middleware, OnStage } from "@effex/events";
+import { createToken } from "@efkit/core/extension";
+import { Middleware, OnStage } from "@efkit/events";
 import { Effect, Schema } from "effect";
 import { HttpServerRespondable, HttpServerResponse } from "effect/http";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
@@ -7,7 +7,7 @@ import type { HttpEventContext } from "../types/context.js";
 import { HttpRequestLifecycle } from "../events/request-lifecycle.js";
 
 const SAFE_METHODS = new Set(["GET", "HEAD"]);
-const COOKIE_NAME = "effex_csrf";
+const COOKIE_NAME = "efkit_csrf";
 const HEADER_NAME = "x-csrf-token";
 const tokenPattern = /^[0-9a-f]{64}$/;
 const namePattern = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;

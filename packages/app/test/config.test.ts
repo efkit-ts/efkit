@@ -1,5 +1,5 @@
-import type { ApplicationContext } from "@effex/core";
-import { ConfigService, Module, UseModule } from "@effex/core";
+import type { ApplicationContext } from "@efkit/core";
+import { ConfigService, Module, UseModule } from "@efkit/core";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import { createApplication } from "../src/index.js";
@@ -48,7 +48,7 @@ describe("bootstrap-only app settings", () => {
       static configure(factory: () => typeof options) {
         return { module: Root, factory };
       }
-      onStartupInit(config: import("@effex/core").ModuleConfig<typeof options>) {
+      onStartupInit(config: import("@efkit/core").ModuleConfig<typeof options>) {
         seen = config.registrations[0]?.options;
       }
     }

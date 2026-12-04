@@ -1,5 +1,5 @@
-import type { MetadataReader, ModuleClass } from "@effex/core/contracts";
-import type { HandlerClass } from "@effex/events";
+import type { MetadataReader, ModuleClass } from "@efkit/core/contracts";
+import type { HandlerClass } from "@efkit/events";
 import { Schema } from "effect";
 import type { ScheduleDeclaration } from "../metadata/keys.js";
 import type { DeclaredSchedule, TaskEntry, TaskPlan } from "../types/task-plan.js";
@@ -19,7 +19,7 @@ function declaredTask(
 ): TaskEntry {
   const model = reader.get(taskMetadata.payload, handler);
   if (model === undefined || !Schema.isSchema(model)) {
-    throw new Error(`${handler.name} needs @Payload(Model) from @effex/schema/tasks`);
+    throw new Error(`${handler.name} needs @Payload(Model) from @efkit/schema/tasks`);
   }
   if (!Object.hasOwn(schemas, name)) {
     throw new Error(`Task "${name}" has no entry in the schema registry`);

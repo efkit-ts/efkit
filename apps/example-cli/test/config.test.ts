@@ -1,7 +1,7 @@
-import { createApplication } from "@effex/app";
-import { createToken, Module, UseLayer, UseModule } from "@effex/core";
-import { metadata } from "@effex/core/extension";
-import { inspectModuleGraph } from "@effex/core/runtime";
+import { createApplication } from "@efkit/app";
+import { createToken, Module, UseLayer, UseModule } from "@efkit/core";
+import { metadata } from "@efkit/core/extension";
+import { inspectModuleGraph } from "@efkit/core/runtime";
 import { Config, ConfigProvider, Effect, Logger, Redacted } from "effect";
 import { describe, expect, it } from "vitest";
 import { AppModule } from "../src/app.js";

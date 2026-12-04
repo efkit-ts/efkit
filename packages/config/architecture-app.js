@@ -1,4 +1,4 @@
-import { defineArchitecture } from "@effex/oxlint-plugin";
+import { defineArchitecture } from "@efkit/oxlint-plugin";
 import { appBoundaries } from "./architecture-boundaries.js";
 import { conventions } from "./architecture-conventions.js";
 import { cleanModules } from "./architecture-modules.js";

@@ -1,5 +1,5 @@
 {
-  "name": "@effex/mikro-orm",
+  "name": "@efkit/mikro-orm",
   "version": "0.0.0",
   "files": [
     "dist"
@@ -16,14 +16,14 @@
   },
   "devDependencies": {
     "@effect/vitest": "4.2.0",
-    "@effex/app": "workspace:*",
-    "@effex/core": "workspace:*",
+    "@efkit/app": "workspace:*",
+    "@efkit/core": "workspace:*",
     "@mikro-orm/core": "7.2.13",
     "@mikro-orm/sqlite": "7.2.13",
     "effect": "4.2.0"
   },
   "peerDependencies": {
-    "@effex/core": "workspace:^",
+    "@efkit/core": "workspace:^",
     "@mikro-orm/core": "^7.2.13",
     "effect": "^4.2.0"
   }

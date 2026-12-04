@@ -1,4 +1,4 @@
-import type { MessagingClient } from "@effex/client";
+import type { MessagingClient } from "@efkit/client";
 import { Effect } from "effect";
 
 export class PublisherService {
@@ -7,10 +7,10 @@ export class PublisherService {
   publish(name: string) {
     return Effect.andThen(
       this.messages.publish({
-        destination: "effex-orders",
+        destination: "efkit-orders",
         payload: { eventName: "created", name },
       }),
-      this.messages.publish({ destination: "effex-audit", payload: `Published ${name}` }),
+      this.messages.publish({ destination: "efkit-audit", payload: `Published ${name}` }),
     );
   }
 }

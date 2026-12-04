@@ -1,10 +1,10 @@
-import type { ModuleClass, ModuleConfiguration } from "@effex/core/contracts";
-import { isConfigurable, metadata } from "@effex/core/extension";
+import type { ModuleClass, ModuleConfiguration } from "@efkit/core/contracts";
+import { isConfigurable, metadata } from "@efkit/core/extension";
 import {
   createModuleCoordinator,
   snapshotConfig,
   snapshotModuleOptions,
-} from "@effex/core/runtime";
+} from "@efkit/core/runtime";
 import type { ApplicationOptions } from "../types/application.js";
 import { ApplicationRuntime } from "../services/application-runtime.js";
 

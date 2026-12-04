@@ -1,5 +1,5 @@
 /**
- * Core-private bindings of class services to the instances Effex constructed.
+ * Core-private bindings of class services to the instances Efkit constructed.
  * Instances are keyed by identity, so applications sharing one core instance
  * never share bindings and nothing needs disposal.
  */

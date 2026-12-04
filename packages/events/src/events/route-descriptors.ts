@@ -1,4 +1,4 @@
-import type { MetadataReader, ModuleClass } from "@effex/core/contracts";
+import type { MetadataReader, ModuleClass } from "@efkit/core/contracts";
 import type {
   EventKey,
   EventLifecycle,

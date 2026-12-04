@@ -1,7 +1,7 @@
-import type { Route } from "@effex/events";
-import type { RpcServeContext } from "@effex/rpc";
+import type { Route } from "@efkit/events";
+import type { RpcServeContext } from "@efkit/rpc";
 import type { GraphQLFieldConfig, GraphQLSchema } from "graphql";
-import { HostCalls } from "@effex/rpc";
+import { HostCalls } from "@efkit/rpc";
 import { MapperKind, mapSchema } from "@graphql-tools/utils";
 import { Effect, Schema } from "effect";
 import type { GraphqlContext, GraphqlOperationKind, GraphqlRequest } from "../types/graphql.js";

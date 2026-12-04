@@ -97,7 +97,7 @@ reaches the listener.
 
 Typed body decoding remains in [HttpPayloadMiddleware](../packages/http/src/middleware/payload.ts),
 composed by [`@Payload`](../packages/schema/src/events/http/payload.ts) from
-`@effex/schema/http`. Only declared payload locations are read. The result
+`@efkit/schema/http`. Only declared payload locations are read. The result
 stage can turn a logical value into an HTTP response, and
 [`@Response(status, Model)`](../packages/schema/src/events/http/response.ts)
 lets handlers return plain data that the serialization middleware validates
@@ -111,7 +111,7 @@ deliberately returned 404 is a controlled response, not an error event.
 ## gRPC: one lifecycle per call
 
 [`UseGrpc`](../packages/rpc-grpc/README.md) registers unary handlers through `EventModule`.
-`grpc-js` selects the method before Effex runs `RpcLifecycle`.
+`grpc-js` selects the method before Efkit runs `RpcLifecycle`.
 `guard` hooks can use `context.request.metadata` before `@Payload` decodes the
 protobuf message in `validate`. `result` hooks can transform the handler's reply
 before the call scope closes.
@@ -265,9 +265,9 @@ The only registration form is `OnStage(Lifecycle, stage, options?)`. The stage
 argument is a literal union from that lifecycle's `before` and `after` arrays:
 
 ```ts
-import type { RequestContext } from "@effex/http";
-import { Middleware, OnStage } from "@effex/events";
-import { HttpRequestLifecycle } from "@effex/http";
+import type { RequestContext } from "@efkit/http";
+import { Middleware, OnStage } from "@efkit/events";
+import { HttpRequestLifecycle } from "@efkit/http";
 
 @Middleware()
 class Authorization {
@@ -281,7 +281,7 @@ class Authorization {
 
 Default priority is `0`. Larger priorities execute first; `prepend: true`
 inserts at the beginning among equal-priority registrations. `EventPriority.FIRST` and
-`EventPriority.LAST` (from `@effex/events`) are the extremes for first and final checks. Stage order still comes exclusively
+`EventPriority.LAST` (from `@efkit/events`) are the extremes for first and final checks. Stage order still comes exclusively
 from `before`/`after`. Middleware class/method declaration and
 attachment-scope order remain the default when no ordering options are
 supplied. Use `scope: "global"` on `UseMiddleware` for request-wide policy

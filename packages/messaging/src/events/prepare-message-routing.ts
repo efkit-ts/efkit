@@ -1,5 +1,5 @@
-import type { HandlerClass } from "@effex/events";
-import { EventModule, eventName } from "@effex/events";
+import type { HandlerClass } from "@efkit/events";
+import { EventModule, eventName } from "@efkit/events";
 
 export function prepareMessageRouting(handlers: readonly HandlerClass[]) {
   const names = new Set<string>();

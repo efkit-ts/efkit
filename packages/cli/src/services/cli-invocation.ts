@@ -7,5 +7,5 @@ export interface CliInvocationOptions {
 }
 
 export class CliInvocation extends Context.Service<CliInvocation, CliInvocationOptions>()(
-  "effex/cli/Invocation",
+  "efkit/cli/Invocation",
 ) {}

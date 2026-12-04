@@ -1,8 +1,8 @@
-import type { ModuleClass } from "@effex/core/contracts";
-import type { EventContext } from "@effex/events";
-import { bootstrap } from "@effex/app/host";
-import { Module, UseModule } from "@effex/core";
-import { EventBus, EventModule, On } from "@effex/events";
+import type { ModuleClass } from "@efkit/core/contracts";
+import type { EventContext } from "@efkit/events";
+import { bootstrap } from "@efkit/app/host";
+import { Module, UseModule } from "@efkit/core";
+import { EventBus, EventModule, On } from "@efkit/events";
 import { Effect } from "effect";
 
 /**

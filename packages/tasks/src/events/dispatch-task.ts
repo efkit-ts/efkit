@@ -1,5 +1,5 @@
-import type { ModuleClass } from "@effex/core/contracts";
-import type { EventBus, EventContext, HandlerClass } from "@effex/events";
+import type { ModuleClass } from "@efkit/core/contracts";
+import type { EventBus, EventContext, HandlerClass } from "@efkit/events";
 import type { Cause } from "effect";
 import { Effect } from "effect";
 import type { TaskJob, TaskPlan } from "../types/task-plan.js";

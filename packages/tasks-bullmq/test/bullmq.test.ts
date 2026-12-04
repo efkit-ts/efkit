@@ -1,8 +1,8 @@
-import type { TaskContext, TaskService } from "@effex/tasks";
+import type { TaskContext, TaskService } from "@efkit/tasks";
 import type { Redis } from "ioredis";
-import { createModuleApplication } from "@effex/app";
-import { bootstrap } from "@effex/app/host";
-import { createToken, Module } from "@effex/core";
+import { createModuleApplication } from "@efkit/app";
+import { bootstrap } from "@efkit/app/host";
+import { createToken, Module } from "@efkit/core";
 import {
   every,
   InvalidTaskInput,
@@ -10,7 +10,7 @@ import {
   OnTask,
   TaskUnavailable,
   UseTasks,
-} from "@effex/tasks";
+} from "@efkit/tasks";
 import { Deferred, Effect } from "effect";
 import { Schema } from "effect";
 import { createServer, type Server } from "node:net";
@@ -71,8 +71,8 @@ describe("bullMqTasks", () => {
   it("constructs the queue from connection options without connecting", async () => {
     const tcp = await probe();
     try {
-      const adapter = new BullMqTasks("effex-probe", { host: "127.0.0.1", port: tcp.port });
-      expect(adapter.queue.name).toBe("effex-probe");
+      const adapter = new BullMqTasks("efkit-probe", { host: "127.0.0.1", port: tcp.port });
+      expect(adapter.queue.name).toBe("efkit-probe");
       expect((adapter.queue.opts.connection as Redis).options.lazyConnect).toBe(true);
       await pause(200);
       expect(tcp.connections()).toBe(0);
@@ -85,7 +85,7 @@ describe("bullMqTasks", () => {
   it("rejects input that is not JSON before anything reaches Redis", async () => {
     const tcp = await probe();
     try {
-      const adapter = new BullMqTasks("effex-probe", { host: "127.0.0.1", port: tcp.port });
+      const adapter = new BullMqTasks("efkit-probe", { host: "127.0.0.1", port: tcp.port });
       await expect(adapter.trigger("order", { orderId: 1n })).rejects.toBeInstanceOf(
         InvalidTaskInput,
       );
@@ -111,7 +111,7 @@ describe("bullMqTasks", () => {
       }
       const tasks = bullMqTasks<typeof schemas>({
         connection: { host: "127.0.0.1", port: tcp.port },
-        namespace: "effex-cli",
+        namespace: "efkit-cli",
       });
       const Tasks = createToken<TaskService<typeof schemas>>("tasks");
       @Module()
@@ -132,7 +132,7 @@ describe("bullMqTasks", () => {
               ).rejects.toBeInstanceOf(TaskUnavailable),
             );
             // The queue exists for application code, but it was never connected.
-            expect(app.get(tasks.queue).name).toBe("effex-cli");
+            expect(app.get(tasks.queue).name).toBe("efkit-cli");
             const done = Deferred.makeUnsafe<void, never>();
             setTimeout(() => Deferred.doneUnsafe(done, Effect.void), 200);
             yield* Deferred.await(done);
@@ -165,7 +165,7 @@ describe("bullMqTasks", () => {
           retryStrategy: () => null,
           maxRetriesPerRequest: 1,
         },
-        namespace: "effex-unreachable",
+        namespace: "efkit-unreachable",
       });
       const Tasks = createToken<TaskService<typeof schemas>>("tasks");
       @Module()

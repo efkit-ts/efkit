@@ -1,4 +1,4 @@
-import { Module, UseModule } from "@effex/core";
+import { Module, UseModule } from "@efkit/core";
 import { GreetingModule } from "./modules/greeting/greeting.module.js";
 import { SocketModule } from "./modules/socket/socket.module.js";
 

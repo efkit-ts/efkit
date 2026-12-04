@@ -1,6 +1,6 @@
-import { createModuleApplication } from "@effex/app";
-import { bootstrap } from "@effex/app/host";
-import { createToken, Module, UseLayer, UseModule } from "@effex/core";
+import { createModuleApplication } from "@efkit/app";
+import { bootstrap } from "@efkit/app/host";
+import { createToken, Module, UseLayer, UseModule } from "@efkit/core";
 import { Context, Effect, Layer, Schema } from "effect";
 import { Persistence } from "effect/persistence";
 import { expect, it } from "vitest";

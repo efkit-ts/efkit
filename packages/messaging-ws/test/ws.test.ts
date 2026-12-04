@@ -1,8 +1,8 @@
-import type { EventErrorContext } from "@effex/events";
-import type { HttpEventHandler } from "@effex/http";
-import { createApplication } from "@effex/app";
-import { bootstrap } from "@effex/app/host";
-import { Module, UseModule } from "@effex/core";
+import type { EventErrorContext } from "@efkit/events";
+import type { HttpEventHandler } from "@efkit/http";
+import { createApplication } from "@efkit/app";
+import { bootstrap } from "@efkit/app/host";
+import { Module, UseModule } from "@efkit/core";
 import {
   EventModule,
   MessageLifecycle,
@@ -10,9 +10,9 @@ import {
   OnError,
   OnStage,
   UseMiddleware,
-} from "@effex/events";
-import { Get, HttpMiddlewareId, HttpPayloadMiddleware, UseHttp } from "@effex/http";
-import * as UwsHttpServer from "@effex/http-uws";
+} from "@efkit/events";
+import { Get, HttpMiddlewareId, HttpPayloadMiddleware, UseHttp } from "@efkit/http";
+import * as UwsHttpServer from "@efkit/http-uws";
 import { Context, Effect, Layer, References, Schema, SchemaGetter } from "effect";
 import { HttpServer, HttpServerResponse } from "effect/http";
 import { describe, expect, it } from "vitest";
@@ -183,7 +183,7 @@ function closed(socket: WebSocket): Promise<CloseEvent> {
   return new Promise((resolve) => socket.addEventListener("close", resolve, { once: true }));
 }
 
-describe("@effex/messaging-ws", () => {
+describe("@efkit/messaging-ws", () => {
   it("lets handler middleware replace the automatically attached envelope middleware", async () => {
     @Middleware()
     class ReplacementEnvelope {

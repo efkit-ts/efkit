@@ -1,13 +1,13 @@
-import type { MessagingAdapter } from "@effex/messaging";
+import type { MessagingAdapter } from "@efkit/messaging";
 import { NodeServices } from "@effect/platform-node";
-import { createApplication } from "@effex/app";
-import { CliInvocation } from "@effex/cli";
-import { JsonMessageCodec } from "@effex/client";
-import { Module, createToken } from "@effex/core";
-import { metadata } from "@effex/core/extension";
-import { inspectModuleGraph } from "@effex/core/runtime";
-import { OnMessage, UseMessaging } from "@effex/messaging";
-import { Payload } from "@effex/schema/messaging";
+import { createApplication } from "@efkit/app";
+import { CliInvocation } from "@efkit/cli";
+import { JsonMessageCodec } from "@efkit/client";
+import { Module, createToken } from "@efkit/core";
+import { metadata } from "@efkit/core/extension";
+import { inspectModuleGraph } from "@efkit/core/runtime";
+import { OnMessage, UseMessaging } from "@efkit/messaging";
+import { Payload } from "@efkit/schema/messaging";
 import { Effect, Schema } from "effect";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -59,7 +59,7 @@ it("filters AsyncAPI output by owner and writes YAML without acquiring an adapte
   if (file?.kind !== "document") {
     throw new Error("Missing AsyncAPI document");
   }
-  const out = await mkdtemp(join(tmpdir(), "effex-asyncapi-"));
+  const out = await mkdtemp(join(tmpdir(), "efkit-asyncapi-"));
   const log = vi.spyOn(console, "log").mockImplementation(() => {});
   @Module()
   @UseSchemaCli({ root: Root, out })

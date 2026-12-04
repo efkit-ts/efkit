@@ -1,1 +1,1 @@
-export const DECLARATION_WRITER = Symbol("effex:declaration-writer");
+export const DECLARATION_WRITER = Symbol("efkit:declaration-writer");

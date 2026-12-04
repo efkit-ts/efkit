@@ -3,8 +3,8 @@ import type {
   ModuleConfig,
   ModuleLifecycle,
   ServiceClass,
-} from "@effex/core/contracts";
-import { createToken, invoke, Module } from "@effex/core";
+} from "@efkit/core/contracts";
+import { createToken, invoke, Module } from "@efkit/core";
 import { Effect } from "effect";
 import type { Command } from "../../contracts/abstracts/command.abstract.js";
 

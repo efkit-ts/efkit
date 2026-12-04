@@ -1,9 +1,9 @@
-# @effex/logger
+# @efkit/logger
 
 A backend-independent logging module. It keeps Effect's logging API and routes
 messages through the fixed LoggingService.
-Use [`@effex/logger-pino`](../logger-pino/README.md) or
-[`@effex/logger-consola`](../logger-consola/README.md) for backend adapters.
+Use [`@efkit/logger-pino`](../logger-pino/README.md) or
+[`@efkit/logger-consola`](../logger-consola/README.md) for backend adapters.
 
 `UseLogger({ adapter })` accepts a token for an owner-visible `LoggerAdapter`, or
 an adapter definition whose provider it registers. A `LoggerAdapter` is an Effect
@@ -11,8 +11,8 @@ Logger, so custom adapters can implement Effect's logger contract directly.
 Definitions follow the same `{ token, provider }` pattern as other capabilities:
 
 ```ts
-import { Module, UseLayer, createToken } from "@effex/core";
-import { UseLogger, type LoggerAdapter } from "@effex/logger";
+import { Module, UseLayer, createToken } from "@efkit/core";
+import { UseLogger, type LoggerAdapter } from "@efkit/logger";
 import { Logger } from "effect";
 
 const adapter = createToken<LoggerAdapter>("my-logger");
@@ -36,8 +36,8 @@ separate logger installations. Adapter tokens retain normal module visibility.
 Existing direct Effect logger and Layer forms remain available:
 
 ```ts
-import { Module } from "@effex/core";
-import { UseLogger } from "@effex/logger";
+import { Module } from "@efkit/core";
+import { UseLogger } from "@efkit/logger";
 import { Logger } from "effect";
 
 const customLogger = Logger.make(({ logLevel, message }) => {

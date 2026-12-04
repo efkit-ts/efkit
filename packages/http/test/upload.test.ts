@@ -23,7 +23,7 @@ afterEach(async () => {
 });
 
 async function setup() {
-  const directory = await mkdtemp(join(tmpdir(), "effex-upload-test-"));
+  const directory = await mkdtemp(join(tmpdir(), "efkit-upload-test-"));
   directories.push(directory);
   return { directory, storage: new FileStorage(directory), uploads: new MultipartUploads() };
 }

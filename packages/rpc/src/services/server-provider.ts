@@ -1,5 +1,5 @@
-import type { EffectProvider, Token } from "@effex/core/contracts";
-import type { LazyOptions } from "@effex/core/extension";
+import type { EffectProvider, Token } from "@efkit/core/contracts";
+import type { LazyOptions } from "@efkit/core/extension";
 import { Context, Effect } from "effect";
 
 interface ServerProviderConfig<Options, Connection, A> {

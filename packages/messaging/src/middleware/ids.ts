@@ -1,3 +1,3 @@
 export const MessagingMiddlewareId = {
-  envelope: "effex.messaging.envelope",
+  envelope: "efkit.messaging.envelope",
 } as const;

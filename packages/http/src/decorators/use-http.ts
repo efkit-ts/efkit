@@ -1,8 +1,8 @@
-import type { ModuleClass, Token } from "@effex/core/contracts";
-import type { LazyOptions } from "@effex/core/extension";
-import { UseModule } from "@effex/core";
-import { applyDecorators, lazyModule } from "@effex/core/extension";
-import { EventModule, UseMiddleware } from "@effex/events";
+import type { ModuleClass, Token } from "@efkit/core/contracts";
+import type { LazyOptions } from "@efkit/core/extension";
+import { UseModule } from "@efkit/core";
+import { applyDecorators, lazyModule } from "@efkit/core/extension";
+import { EventModule, UseMiddleware } from "@efkit/events";
 import type { HttpServerOptions, UseHttpOptions } from "../types/http.js";
 import { HttpRequestHandler } from "../events/request-handler.js";
 import { HttpRequestLifecycle } from "../events/request-lifecycle.js";

@@ -2,9 +2,9 @@
 
 Reference for the workspace packages and example applications. Each entry lists the responsibility, the public entrypoints, the key source files, the main exports, and the test location.
 
-## @effex/utils
+## @efkit/utils
 
-Purpose: framework-free typed tokens, decorator composition and target resolution, and shared types. It has no Effex, Effect, or Node runtime dependency.
+Purpose: framework-free typed tokens, decorator composition and target resolution, and shared types. It has no Efkit, Effect, or Node runtime dependency.
 
 Entrypoints: `.`.
 
@@ -19,7 +19,7 @@ Main exports: `applyDecorators`, `createToken`, `resolveDecoratorTarget`, and th
 
 Tests: no dedicated test directory.
 
-## @effex/core
+## @efkit/core
 
 Purpose: module composition, DI, metadata, resource scopes, and isolated lifecycles. Core is the mechanism layer that capability packages build on.
 
@@ -34,7 +34,7 @@ Key files:
 - `packages/core/src/services/effect-lifecycle-runner.ts` and `packages/core/src/services/lifecycle-store.ts` own isolated execution.
 - `packages/core/src/runtime/create-module-runtime.ts`, `packages/core/src/runtime/compile-lifecycle.ts`, and `packages/core/src/runtime/run-lifecycle.ts` own composition and execution.
 - `packages/core/src/runtime/invoke.ts` normalizes hook and handler results.
-- `packages/core/src/runtime/service-key.ts` exports `serviceKey`, and `packages/core/src/runtime/service-bindings.ts` holds the class services bound to Effex-constructed instances.
+- `packages/core/src/runtime/service-key.ts` exports `serviceKey`, and `packages/core/src/runtime/service-bindings.ts` holds the class services bound to Efkit-constructed instances.
 - `packages/core/src/providers/create-provider-plan.ts` reads method bindings and `serviceKey` facts and binds their values when a class is constructed.
 - `packages/core/src/provider.module.ts` collects provider declarations.
 
@@ -42,7 +42,7 @@ Main exports: `Module`, `UseModule`, `UseLayer`, `ProviderModule`, `ModuleContex
 
 Tests: `packages/core/test`.
 
-## @effex/app
+## @efkit/app
 
 Purpose: scoped Effect application creation, startup and shutdown policy, and platform layer composition.
 
@@ -61,7 +61,7 @@ Main exports from `.`: `createApplication`, `createProgram`, `createModuleApplic
 
 Tests: `packages/app/test`.
 
-## @effex/events
+## @efkit/events
 
 Purpose: event handlers, method-stage middleware, and event lifecycle definitions. It is the dispatch engine that transports share.
 
@@ -80,7 +80,7 @@ Main exports: `EventBus` (`EventDispatcher`), `EventModule`, `MessageLifecycle`,
 
 Tests: `packages/events/test`.
 
-## @effex/compiler
+## @efkit/compiler
 
 Purpose: tsrs `serviceKey` analysis, generated class facts, and TypeScript emission through a tsdown or Rolldown plugin.
 
@@ -88,17 +88,17 @@ Entrypoint: `.`.
 
 Key files:
 
-- `packages/compiler/src/compiler/effex-compiler.ts` wraps the plugin.
-- `packages/compiler/src/compiler/tsrs-analyzer.ts` resolves the canonical `serviceKey` export of `@effex/core` and analyzes class methods.
+- `packages/compiler/src/compiler/efkit-compiler.ts` wraps the plugin.
+- `packages/compiler/src/compiler/tsrs-analyzer.ts` resolves the canonical `serviceKey` export of `@efkit/core` and analyzes class methods.
 - `packages/compiler/src/compiler/service-access.ts` finds the `serviceKey` calls, tokens and receiver edits of each class's instance methods.
 - `packages/compiler/src/compiler/injection-plugin.ts` and `packages/compiler/src/compiler/injection-edits.ts` generate wiring.
 - `packages/compiler/src/compiler/tsrs-transform.ts` supports tests without service-key analysis.
 
-Main exports: `effexCompiler`, `tsrsTransform`, and the `CompilerOptions` type.
+Main exports: `efkitCompiler`, `tsrsTransform`, and the `CompilerOptions` type.
 
 Tests: `packages/compiler/test`.
 
-## @effex/oxlint-plugin
+## @efkit/oxlint-plugin
 
 Purpose: export structure and clean-architecture boundary enforcement.
 
@@ -115,7 +115,7 @@ Main exports: the default plugin, `defineArchitecture`, and the policy types.
 
 Tests: `packages/oxlint-plugin/test`.
 
-## @effex/config
+## @efkit/config
 
 Purpose: development-only TypeScript and Oxlint profiles for packages, applications, and tooling.
 
@@ -126,13 +126,13 @@ Key files:
 - `packages/config/package.json` declares the exports.
 - `packages/config/ts-config.json`, `packages/config/ts-config.module.json`, `packages/config/ts-config.app.json`, and `packages/config/ts-config.tooling.json` are the TypeScript profiles.
 - `packages/config/oxlint.js`, `packages/config/oxlint.module.js`, `packages/config/oxlint.app.js`, and `packages/config/oxlint.tooling.js` are the Oxlint presets.
-- `packages/config/architecture.js` and the `architecture-*.js` files hold Effex architecture presets.
+- `packages/config/architecture.js` and the `architecture-*.js` files hold Efkit architecture presets.
 
 Main exports: configuration assets only, no runtime API.
 
 Tests: `packages/config/test`.
 
-## @effex/http
+## @efkit/http
 
 Purpose: transport-independent HTTP module and class route decorators over event dispatch.
 
@@ -151,7 +151,7 @@ Main exports: `HttpModule`, `HttpRequestLifecycle` (`RequestLifecycle`), `UseHtt
 
 Tests: `packages/http/test`.
 
-## @effex/health
+## @efkit/health
 
 Purpose: named service health reports, HTTP liveness, and readiness with an application-local registry.
 
@@ -163,9 +163,9 @@ report, probe, and options types.
 
 Tests: `packages/health/test`.
 
-## @effex/http-uws
+## @efkit/http-uws
 
-Purpose: experimental uWebSockets.js replacement for `NodeHttpServer`; it provides Effect's `HttpServer` without Effex packages.
+Purpose: experimental uWebSockets.js replacement for `NodeHttpServer`; it provides Effect's `HttpServer` without Efkit packages.
 
 Entrypoint: `.`.
 
@@ -178,9 +178,9 @@ Key files:
 
 Main exports: `layer` and the `ServerOptions` type.
 
-Tests: `packages/http-uws/test` (standalone transport) and `apps/example-uws/test` (Effex integration).
+Tests: `packages/http-uws/test` (standalone transport) and `apps/example-uws/test` (Efkit integration).
 
-## @effex/messaging-ws
+## @efkit/messaging-ws
 
 Purpose: native WebSocket connection handlers over Effect HTTP and sockets.
 
@@ -197,7 +197,7 @@ Main exports: `UseWS`, `ws`, `WsAdapter`, `WsMiddlewareId`, `PlaintextCodec`, `J
 
 Tests: `packages/messaging-ws/test`.
 
-## @effex/rpc-grpc
+## @efkit/rpc-grpc
 
 `grpcServer()` returns an `RpcAdapterDefinition` for `UseRpc`; `UseGrpc` is the shorthand.
 Descriptors and wire codecs come from Effect's `effect/protobuf` (`ProtobufDescriptor`,
@@ -217,7 +217,7 @@ Key files:
 
 Main exports: `GrpcAdapter`, `grpcServer`, `UseGrpc`, `compilePlan`, `Unary`, `GrpcMiddlewareId`, `GrpcPayloadMiddleware`, `grpcDeclarations`, `defineMessage`, and the gRPC types.
 
-## @effex/graphql
+## @efkit/graphql
 
 Purpose: GraphQL operation declarations and RPC lifecycle dispatch against a prebuilt schema.
 
@@ -231,7 +231,7 @@ Key files:
 
 Main exports: `GraphqlOperation`, `UseGraphql`, and GraphQL context types.
 
-## @effex/graphql-yoga
+## @efkit/graphql-yoga
 
 Purpose: scoped GraphQL Yoga RPC adapter.
 
@@ -243,7 +243,7 @@ Main exports: `yoga`, `YogaAdapter`, and `YogaOptions`.
 
 Tests: `packages/graphql-yoga/test`.
 
-## @effex/graphql-apollo
+## @efkit/graphql-apollo
 
 Purpose: scoped Apollo Server RPC adapter.
 
@@ -255,7 +255,7 @@ Main exports: `apollo`, `ApolloAdapter`, and `ApolloOptions`.
 
 Tests: `packages/graphql-yoga/test`.
 
-## @effex/cli
+## @efkit/cli
 
 Purpose: decorated commands with schema-backed flags and scoped event dispatch.
 
@@ -273,7 +273,7 @@ Main exports: `CliModule`, `Command`, `Doc`, `CliMiddlewareId`, `CliPayloadMiddl
 
 Tests: `packages/cli/test`.
 
-## @effex/schema
+## @efkit/schema
 
 Purpose: native Effect models, JSON Schema extraction, OpenAPI metadata, and per-transport payload and response decorators.
 
@@ -292,7 +292,7 @@ Main exports: `Model` (`Class`), `decode`, `Operation`, `BasePayload`, `BaseResp
 
 Tests: `packages/schema/test`.
 
-## @effex/retry
+## @efkit/retry
 
 Purpose: named retry policies for Promise and Effect methods and standalone functions.
 
@@ -309,7 +309,7 @@ Main exports: `RetryPolicy`, `UseRetry`, `Retry`, `retry`, and the retry types.
 
 Tests: `packages/retry/test`.
 
-## @effex/rate-limit
+## @efkit/rate-limit
 
 Purpose: handler-level rate limiting with Effect's `RateLimiter`.
 
@@ -327,7 +327,7 @@ and the rate-limit types.
 
 Tests: `packages/rate-limit/test`.
 
-## @effex/cache
+## @efkit/cache
 
 Purpose: scoped named cache-aside policies and a bounded memory adapter.
 
@@ -345,7 +345,7 @@ cache types.
 
 Tests: `packages/cache/test`.
 
-## @effex/cache-redis
+## @efkit/cache-redis
 
 Purpose: adapt a host-supplied Effect Redis service to cache persistence.
 
@@ -357,7 +357,7 @@ Main export: `redis`.
 
 Tests: `packages/cache-redis/test`.
 
-## @effex/mikro-orm
+## @efkit/mikro-orm
 
 Purpose: scoped MikroORM acquisition, forked units of work, transactions and
 entity-specific repository providers.
@@ -374,9 +374,9 @@ Main exports: `UseMikroOrm`, `UseRepository`, and `MikroOrmDatabase`.
 
 Tests: `packages/mikro-orm/test`.
 
-## @effex/messaging
+## @efkit/messaging
 
-Purpose: transport-neutral message consumption and EventModule dispatch. Publishing lives in `@effex/client`.
+Purpose: transport-neutral message consumption and EventModule dispatch. Publishing lives in `@efkit/client`.
 
 Entrypoint: `.`.
 
@@ -391,7 +391,7 @@ Main exports: `MessagingModule`, `UseMessaging`, `MessagingAdapterDefinition`, `
 
 Tests: `packages/messaging/test`.
 
-## @effex/messaging-kafka
+## @efkit/messaging-kafka
 
 Purpose: KafkaJS producer and consumer adapter for messaging.
 
@@ -402,11 +402,11 @@ Key files:
 - `packages/messaging-kafka/src/services/kafka-adapter.ts` implements the adapter.
 - `packages/messaging-kafka/src/types/kafka.ts` declares the Kafka types.
 
-Main exports: `KafkaAdapter`, `kafka` and the Kafka types. `KafkaAdapter` is both a `MessagingAdapter` and a `ClientAdapter`; its publishing side is `KafkaClientAdapter` from `@effex/client-kafka`.
+Main exports: `KafkaAdapter`, `kafka` and the Kafka types. `KafkaAdapter` is both a `MessagingAdapter` and a `ClientAdapter`; its publishing side is `KafkaClientAdapter` from `@efkit/client-kafka`.
 
 Tests: `packages/messaging-kafka/test`.
 
-## @effex/tasks
+## @efkit/tasks
 
 Purpose: typed tasks and cron schedules dispatched through `TaskLifecycle`, with the in-process adapter and the contract persistent adapters implement.
 
@@ -425,7 +425,7 @@ Main exports: `TaskModule`, `UseTasks`, `OnTask`, `OnSchedule`, `TaskLifecycle`,
 
 Tests: `packages/tasks/test`.
 
-## @effex/tasks-bullmq
+## @efkit/tasks-bullmq
 
 Purpose: BullMQ adapter for tasks, with schedules as BullMQ job schedulers in Redis.
 
@@ -438,9 +438,9 @@ Key files:
 
 Main exports: `bullMqTasks`, `BullMqTasks`, and the BullMQ adapter types.
 
-Tests: `packages/tasks-bullmq/test`; the live tests need `EFFEX_TEST_REDIS_URL`.
+Tests: `packages/tasks-bullmq/test`; the live tests need `EFKIT_TEST_REDIS_URL`.
 
-## @effex/tasks-agenda
+## @efkit/tasks-agenda
 
 Purpose: Agenda adapter for tasks over an application-supplied Agenda backend.
 
@@ -453,9 +453,9 @@ Key files:
 
 Main exports: `agendaTasks`, `AgendaTasks`, and the Agenda adapter types.
 
-Tests: `packages/tasks-agenda/test`; the live tests need `EFFEX_TEST_MONGODB_URI`.
+Tests: `packages/tasks-agenda/test`; the live tests need `EFKIT_TEST_MONGODB_URI`.
 
-## @effex/schema-cli
+## @efkit/schema-cli
 
 Purpose: headless CLI generation of HTTP and tRPC OpenAPI, gRPC proto and messaging AsyncAPI.
 
@@ -470,7 +470,7 @@ Main exports: `UseSchemaCli` and generator types.
 
 Tests: `packages/schema-cli/test`.
 
-## @effex/logger
+## @efkit/logger
 
 Purpose: backend-independent Effect logger adapters, Layers and module/decorator composition.
 
@@ -486,7 +486,7 @@ Main exports: `LoggerModule`, `UseLogger`, `LoggerAdapter`, `LoggerAdapterDefini
 
 Tests: `packages/logger/test`.
 
-## @effex/logger-pino
+## @efkit/logger-pino
 
 Purpose: Pino adapter for Effect logging.
 
@@ -501,7 +501,7 @@ Main exports: `pinoAdapter`, `makePinoLogger`.
 
 Tests: `packages/logger-pino/test`.
 
-## @effex/logger-consola
+## @efkit/logger-consola
 
 Purpose: Consola adapter for Effect logging.
 
@@ -516,10 +516,10 @@ Main exports: `consolaAdapter`, `makeConsolaLogger`.
 
 Tests: `packages/logger-consola/test`.
 
-## apps/effex
+## apps/efkit
 
-Purpose: the `@effex/create` scaffolding application and client type generator.
-See `apps/effex/README.md` for local binaries, templates and commands.
+Purpose: the `@efkit/create` scaffolding application and client type generator.
+See `apps/efkit/README.md` for local binaries, templates and commands.
 
 ## apps/benchmark
 

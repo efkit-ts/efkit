@@ -1,5 +1,5 @@
 {
-  "name": "@effex/logger-consola",
+  "name": "@efkit/logger-consola",
   "version": "0.0.0",
   "files": [
     "dist"
@@ -15,15 +15,15 @@
     "build:types": "tsrs -p tsconfig.build.json"
   },
   "devDependencies": {
-    "@effex/app": "workspace:*",
-    "@effex/core": "workspace:*",
-    "@effex/logger": "workspace:*",
+    "@efkit/app": "workspace:*",
+    "@efkit/core": "workspace:*",
+    "@efkit/logger": "workspace:*",
     "consola": "3.4.2",
     "effect": "4.2.0"
   },
   "peerDependencies": {
-    "@effex/core": "workspace:^",
-    "@effex/logger": "workspace:^",
+    "@efkit/core": "workspace:^",
+    "@efkit/logger": "workspace:^",
     "consola": "^3.4.2",
     "effect": "^4.2.0"
   }

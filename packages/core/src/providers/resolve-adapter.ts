@@ -1,4 +1,4 @@
-import { createToken } from "@effex/utils";
+import { createToken } from "@efkit/utils";
 import type { Adapter, AdapterOf } from "../types/adapter.js";
 import type { ModuleContext, ModuleUse, Token } from "../types/core.js";
 

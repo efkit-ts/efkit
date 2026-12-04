@@ -1,7 +1,7 @@
-import type { TaskPlan } from "@effex/tasks";
-import { InvalidTaskInput } from "@effex/tasks";
-import { UnknownTask } from "@effex/tasks";
-import { InvalidTaskSchedule } from "@effex/tasks";
+import type { TaskPlan } from "@efkit/tasks";
+import { InvalidTaskInput } from "@efkit/tasks";
+import { UnknownTask } from "@efkit/tasks";
+import { InvalidTaskSchedule } from "@efkit/tasks";
 import {
   assertPortableCron,
   every,
@@ -9,7 +9,7 @@ import {
   normalizeCron,
   snapshotJson,
   taskBackendKeys,
-} from "@effex/tasks";
+} from "@efkit/tasks";
 import { Option } from "effect";
 import { DateTime } from "effect";
 import * as Cron from "effect/Cron";
@@ -379,8 +379,8 @@ describe("snapshotJson", () => {
 describe("taskBackendKeys", () => {
   it("derives keys that stay apart and identical across instances", () => {
     expect(taskBackendKeys.manual("a-b")).not.toBe(taskBackendKeys.manual("a"));
-    expect(taskBackendKeys.schedule("ns", "b")).toBe("effex-schedule-2-ns-1-b");
-    expect(taskBackendKeys.scheduled("ns", "b")).toBe("effex-scheduled-2-ns-1-b");
+    expect(taskBackendKeys.schedule("ns", "b")).toBe("efkit-schedule-2-ns-1-b");
+    expect(taskBackendKeys.scheduled("ns", "b")).toBe("efkit-scheduled-2-ns-1-b");
     expect(taskBackendKeys.schedule("n", "s-b")).not.toBe(taskBackendKeys.schedule("ns", "b"));
   });
 });

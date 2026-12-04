@@ -1,9 +1,9 @@
-import type { Token } from "@effex/core/contracts";
-import type { GraphqlSchemaOptions } from "@effex/graphql";
-import type { RpcAdapterDefinition } from "@effex/rpc";
+import type { Token } from "@efkit/core/contracts";
+import type { GraphqlSchemaOptions } from "@efkit/graphql";
+import type { RpcAdapterDefinition } from "@efkit/rpc";
 import type { HttpRouter } from "effect/http";
-import { createToken } from "@effex/core/extension";
-import { UseHttp } from "@effex/http";
+import { createToken } from "@efkit/core/extension";
+import { UseHttp } from "@efkit/http";
 import { isSchema } from "graphql";
 import { YogaAdapter } from "./yoga-adapter.js";
 import { yogaHttpHandlers } from "./yoga-http-handlers.js";

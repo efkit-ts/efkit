@@ -1,6 +1,15 @@
 packages:
   - packages/*
   - apps/*
+allowBuilds:
+  '@apollo/protobufjs': true
+  '@hyperjump/json-pointer': true
+  '@hyperjump/json-schema': true
+  '@hyperjump/json-schema-core': true
+  '@hyperjump/pact': true
+  '@scarf/scarf': true
+  msgpackr-extract: true
+  protobufjs: true
 minimumReleaseAgeExclude:
   - "@effect/platform-node-shared@4.2.0"
   - "@effect/platform-node@4.2.0"

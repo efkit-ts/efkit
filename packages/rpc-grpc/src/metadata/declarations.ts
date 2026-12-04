@@ -1,4 +1,4 @@
-import { createToken } from "@effex/core/extension";
+import { createToken } from "@efkit/core/extension";
 import type { GrpcMessage } from "../types/message.js";
 
 export const grpcDeclarations = Object.freeze({

@@ -1,4 +1,4 @@
-import { metadata } from "@effex/core/extension";
+import { metadata } from "@efkit/core/extension";
 import type {
   HandlerClass,
   MiddlewareClass,

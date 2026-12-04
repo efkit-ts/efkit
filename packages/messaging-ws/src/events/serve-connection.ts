@@ -1,7 +1,7 @@
-import type { ModuleClass } from "@effex/core/contracts";
-import type { EventBus, HandlerClass } from "@effex/events";
+import type { ModuleClass } from "@efkit/core/contracts";
+import type { EventBus, HandlerClass } from "@efkit/events";
 import type { HttpServerRequest } from "effect/http";
-import { CurrentLifecycleContext } from "@effex/core/runtime";
+import { CurrentLifecycleContext } from "@efkit/core/runtime";
 import { Cause, Effect, Schema, Scope } from "effect";
 import * as Socket from "effect/socket/Socket";
 import type { WsCodec, WsFrame } from "../types/ws.js";

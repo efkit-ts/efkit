@@ -16,7 +16,7 @@ export class FileStorage extends UploadStorage<FileSystem.FileSystem | Path.Path
       const path = yield* Path.Path;
       const directory = path.resolve(root);
       const uploadDirectory = yield* Effect.acquireRelease(
-        fs.makeTempDirectory({ directory, prefix: "effex-upload-" }),
+        fs.makeTempDirectory({ directory, prefix: "efkit-upload-" }),
         (name, exit) =>
           Exit.isFailure(exit)
             ? Effect.gen(function* () {

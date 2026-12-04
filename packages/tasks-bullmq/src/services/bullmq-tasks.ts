@@ -4,7 +4,7 @@ import type {
   TaskSchemas,
   TaskStartContext,
   TaskWorker,
-} from "@effex/tasks";
+} from "@efkit/tasks";
 import type { Job, QueueOptions } from "bullmq";
 import type { Context, Scope } from "effect";
 import type { RedisOptions } from "ioredis";
@@ -20,7 +20,7 @@ import {
   isTaskName,
   submitToBackend,
   taskBackendKeys,
-} from "@effex/tasks";
+} from "@efkit/tasks";
 import { Queue, Worker } from "bullmq";
 import { Cause, Deferred, Effect } from "effect";
 import { Cluster, Redis } from "ioredis";

@@ -1,10 +1,10 @@
-import type { Class } from "@effex/core/contracts";
-import { metadata } from "@effex/core/extension";
+import type { Class } from "@efkit/core/contracts";
+import { metadata } from "@efkit/core/extension";
 import { schemaMetadata } from "../metadata/metadata-keys.js";
 
 /**
  * Base payload declaration: pure data describing what a handler accepts.
- * Transport subpaths (`@effex/schema/http`, ...) build their `Payload`
+ * Transport subpaths (`@efkit/schema/http`, ...) build their `Payload`
  * decorator from this base plus their own middleware.
  */
 export function BasePayload<P>(declaration: P) {

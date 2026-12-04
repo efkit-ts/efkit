@@ -1,4 +1,4 @@
-import { trpcMethods } from "@effex/rpc-trpc";
+import { trpcMethods } from "@efkit/rpc-trpc";
 import type { SchemaGenerator } from "../types/generator.js";
 import { rpcRegistrations } from "../services/rpc-registrations.js";
 import { trpcOpenApi } from "../services/trpc-open-api.js";

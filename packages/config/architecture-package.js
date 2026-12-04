@@ -1,4 +1,4 @@
-import { defineArchitecture } from "@effex/oxlint-plugin";
+import { defineArchitecture } from "@efkit/oxlint-plugin";
 import { conventions } from "./architecture-conventions.js";
 
 export function packageArchitecture(overrides = {}) {

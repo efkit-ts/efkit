@@ -6,6 +6,6 @@ export default {
   env: { node: true },
   rules: {
     ...base.rules,
-    "effex/architecture": ["error", appArchitecture()],
+    "efkit/architecture": ["error", appArchitecture()],
   },
 };

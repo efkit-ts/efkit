@@ -1,5 +1,5 @@
-import type { HandlerClass } from "@effex/events";
-import type { HttpEndpoint } from "@effex/http";
+import type { HandlerClass } from "@efkit/events";
+import type { HttpEndpoint } from "@efkit/http";
 import type { Effect, Schema } from "effect";
 import { Effect as Fx } from "effect";
 import { HttpServerResponse } from "effect/http";

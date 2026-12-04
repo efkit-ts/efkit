@@ -1,4 +1,4 @@
-import type { MetadataReader } from "@effex/core/contracts";
+import type { MetadataReader } from "@efkit/core/contracts";
 import type { MiddlewareClass, StageMethod } from "../types/events.js";
 import { eventMetadata } from "../metadata/metadata-keys.js";
 

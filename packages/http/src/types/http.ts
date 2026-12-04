@@ -1,12 +1,12 @@
-import type { ModuleClass, ModuleUse, ServiceClass, Token } from "@effex/core/contracts";
-import type { LazyOptions } from "@effex/core/extension";
+import type { ModuleClass, ModuleUse, ServiceClass, Token } from "@efkit/core/contracts";
+import type { LazyOptions } from "@efkit/core/extension";
 import type {
   ErrorHandlerOptions,
   EventBus,
   EventHandler,
   HandlerClass,
   MiddlewareEntry,
-} from "@effex/events";
+} from "@efkit/events";
 import type { Effect } from "effect";
 import type { HttpMethod, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { BodyParser } from "../contracts/abstracts/body-parser.js";

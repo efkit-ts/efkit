@@ -1,11 +1,11 @@
-import type { EventErrorContext } from "@effex/events";
-import type { TaskService } from "@effex/tasks";
+import type { EventErrorContext } from "@efkit/events";
+import type { TaskService } from "@efkit/tasks";
 import { describe, expect, it } from "@effect/vitest";
-import { createModuleApplication } from "@effex/app";
-import { createToken, Module } from "@effex/core";
-import { SetMetadata, applyDecorators } from "@effex/core/extension";
-import { OnError, UseMiddleware } from "@effex/events";
-import { RateLimit, UseRateLimiter } from "@effex/rate-limit";
+import { createModuleApplication } from "@efkit/app";
+import { createToken, Module } from "@efkit/core";
+import { SetMetadata, applyDecorators } from "@efkit/core/extension";
+import { OnError, UseMiddleware } from "@efkit/events";
+import { RateLimit, UseRateLimiter } from "@efkit/rate-limit";
 import {
   inProcessTasks,
   OnTask,
@@ -13,7 +13,7 @@ import {
   TaskPayloadMiddleware,
   taskMetadata,
   UseTasks,
-} from "@effex/tasks";
+} from "@efkit/tasks";
 import { Cause, Deferred, Effect, Schema } from "effect";
 import { RateLimiter } from "effect/persistence";
 

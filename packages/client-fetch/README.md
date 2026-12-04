@@ -1,6 +1,6 @@
-# @effex/client-fetch
+# @efkit/client-fetch
 
-An outbound HTTP client for [`@effex/client`](../client/README.md): Effect's `HttpClient` over
+An outbound HTTP client for [`@efkit/client`](../client/README.md): Effect's `HttpClient` over
 `fetch`, with abort control.
 
 ```ts
@@ -110,7 +110,7 @@ Effect.gen(function* () {
 OpenAPI 3.0 or 3.1 document, already parsed from JSON:
 
 ```ts
-import { generateApiPaths } from "@effex/client-fetch";
+import { generateApiPaths } from "@efkit/client-fetch";
 import { readFileSync, writeFileSync } from "node:fs";
 
 const document = JSON.parse(readFileSync("swagger.json", "utf8"));
@@ -128,7 +128,7 @@ format it with your formatter. A YAML document needs converting to JSON first.
 ## Lifecycle: middleware
 
 With `UseClient({ middleware })` every request runs the client lifecycle from
-[`@effex/client`](../client/README.md), like an axios interceptor but on Effex's stages:
+[`@efkit/client`](../client/README.md), like an axios interceptor but on Efkit's stages:
 `auth -> envelope -> fetch -> result`. A middleware hooks a stage and rewrites `context.request`
 before the fetch, or `context.result` after it:
 

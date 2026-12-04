@@ -1,7 +1,7 @@
-import type { EventErrorContext } from "@effex/events";
-import { createModuleApplication } from "@effex/app";
-import { Module, UseModule } from "@effex/core";
-import { CurrentLifecycleContext } from "@effex/core/runtime";
+import type { EventErrorContext } from "@efkit/events";
+import { createModuleApplication } from "@efkit/app";
+import { Module, UseModule } from "@efkit/core";
+import { CurrentLifecycleContext } from "@efkit/core/runtime";
 import {
   EventBus,
   EventModule,
@@ -11,7 +11,7 @@ import {
   OnError,
   OnStage,
   UseMiddleware,
-} from "@effex/events";
+} from "@efkit/events";
 import { Cause, Deferred, Effect, Exit } from "effect";
 import { HttpServer, HttpServerRequest } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";

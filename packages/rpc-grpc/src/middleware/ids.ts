@@ -1,3 +1,3 @@
 export const GrpcMiddlewareId = {
-  payload: "effex.grpc.payload",
+  payload: "efkit.grpc.payload",
 } as const;

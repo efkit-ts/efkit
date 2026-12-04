@@ -6,9 +6,9 @@ import type {
   MessagingClient,
   MessagingCodec,
   MessagingPublish,
-} from "@effex/client";
+} from "@efkit/client";
 import type { IHeaders, Kafka, Producer } from "kafkajs";
-import { JsonMessageCodec, interceptMessagingClient, messagingClient } from "@effex/client";
+import { JsonMessageCodec, interceptMessagingClient, messagingClient } from "@efkit/client";
 import { Effect } from "effect";
 import { Buffer } from "node:buffer";
 import type { KafkaClientAdapterOptions } from "../types/kafka.js";
@@ -34,7 +34,7 @@ function headers(values: MessageHeaders): IHeaders {
 /**
  * The publishing side of Kafka. The producer connects on the first publish and disconnects when
  * the adapter's scope closes, so an application that never publishes (`cli` mode) never connects.
- * `@effex/messaging-kafka` builds its adapter on this class, so both sides share one connection.
+ * `@efkit/messaging-kafka` builds its adapter on this class, so both sides share one connection.
  */
 export class KafkaClientAdapter implements ClientAdapter<MessagingClient> {
   #producer: Promise<Producer> | undefined;

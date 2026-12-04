@@ -1,7 +1,7 @@
-import { createModuleApplication } from "@effex/app";
-import { Module, UseModule, createToken } from "@effex/core";
-import { layer } from "@effex/http-uws";
-import { OnMessage, UseMessaging } from "@effex/messaging";
+import { createModuleApplication } from "@efkit/app";
+import { Module, UseModule, createToken } from "@efkit/core";
+import { layer } from "@efkit/http-uws";
+import { OnMessage, UseMessaging } from "@efkit/messaging";
 import { Context, Effect, Layer } from "effect";
 import { HttpServer } from "effect/http";
 import { expect, it } from "vitest";

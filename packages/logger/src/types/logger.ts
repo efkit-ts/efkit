@@ -1,5 +1,5 @@
-import type { Token } from "@effex/core/contracts";
-import type { AdapterDefinition } from "@effex/core/extension";
+import type { Token } from "@efkit/core/contracts";
+import type { AdapterDefinition } from "@efkit/core/extension";
 import type { Effect, Layer, Logger } from "effect";
 
 export type LoggerAdapter = Logger.Logger<unknown, unknown>;

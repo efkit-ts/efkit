@@ -24,8 +24,8 @@ export type { LifecycleInfo } from "./services/current-lifecycle.js";
 export type { EffectLifecycle } from "./types/effect-lifecycle.js";
 export { SetMetadata } from "./decorators/set-metadata.js";
 export { GetMetadata } from "./decorators/get-metadata.js";
-export { applyDecorators, createToken } from "@effex/utils";
-export type { TypedToken } from "@effex/utils";
+export { applyDecorators, createToken } from "@efkit/utils";
+export type { TypedToken } from "@efkit/utils";
 export type {
   MetadataDecorator,
   ComposableDecorator,

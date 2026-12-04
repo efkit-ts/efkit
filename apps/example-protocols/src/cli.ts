@@ -1,8 +1,8 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
-import { createApplication } from "@effex/app";
-import { CliInvocation } from "@effex/cli";
-import { Module } from "@effex/core";
-import { UseSchemaCli } from "@effex/schema-cli";
+import { createApplication } from "@efkit/app";
+import { CliInvocation } from "@efkit/cli";
+import { Module } from "@efkit/core";
+import { UseSchemaCli } from "@efkit/schema-cli";
 import { ConfigProvider, Effect } from "effect";
 import { createAppModule } from "./app.js";
 import { protocols } from "./config/protocols.js";

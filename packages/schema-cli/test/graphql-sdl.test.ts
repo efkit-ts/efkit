@@ -1,11 +1,11 @@
 import { NodeServices } from "@effect/platform-node";
-import { createApplication } from "@effex/app";
-import { CliInvocation } from "@effex/cli";
-import { Module, UseModule } from "@effex/core";
-import { metadata } from "@effex/core/extension";
-import { inspectModuleGraph } from "@effex/core/runtime";
-import { GraphqlOperation, Payload, Query, UseGraphql, compileGraphqlSchema } from "@effex/graphql";
-import { yoga } from "@effex/graphql-yoga";
+import { createApplication } from "@efkit/app";
+import { CliInvocation } from "@efkit/cli";
+import { Module, UseModule } from "@efkit/core";
+import { metadata } from "@efkit/core/extension";
+import { inspectModuleGraph } from "@efkit/core/runtime";
+import { GraphqlOperation, Payload, Query, UseGraphql, compileGraphqlSchema } from "@efkit/graphql";
+import { yoga } from "@efkit/graphql-yoga";
 import { Effect, Schema } from "effect";
 import { GraphQLObjectType, GraphQLSchema, GraphQLString, print } from "graphql";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
@@ -81,7 +81,7 @@ it("emits selected TypeGraphQL schema declarations without starting a server", a
   }
   expect(files[0].content).toContain("hello: String");
   expect(files[0].content).not.toContain("goodbye");
-  const out = await mkdtemp(join(tmpdir(), "effex-graphql-sdl-"));
+  const out = await mkdtemp(join(tmpdir(), "efkit-graphql-sdl-"));
   const log = vi.spyOn(console, "log").mockImplementation(() => {});
   @Module()
   @UseSchemaCli({ root: Root, out })

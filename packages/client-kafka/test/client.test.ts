@@ -1,8 +1,8 @@
-import type { ClientCallContext, MessagingClient, MessagingPublication } from "@effex/client";
-import { createModuleApplication } from "@effex/app";
-import { ClientLifecycle, UseClient } from "@effex/client";
-import { Module, UseLayer, UseModule, createToken } from "@effex/core";
-import { Middleware, OnStage } from "@effex/events";
+import type { ClientCallContext, MessagingClient, MessagingPublication } from "@efkit/client";
+import { createModuleApplication } from "@efkit/app";
+import { ClientLifecycle, UseClient } from "@efkit/client";
+import { Module, UseLayer, UseModule, createToken } from "@efkit/core";
+import { Middleware, OnStage } from "@efkit/events";
 import { Context, Effect } from "effect";
 import { Kafka } from "kafkajs";
 import { describe, expect, it, vi } from "vitest";

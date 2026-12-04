@@ -24,135 +24,135 @@ export default defineConfig({
         "rpc",
         "messaging-socketio",
       ].map((name) => ({
-        find: `@effex/${name}`,
+        find: `@efkit/${name}`,
         replacement: fileURLToPath(new URL(`./packages/${name}/src/index.ts`, import.meta.url)),
       })),
       {
-        find: "@effex/utils",
+        find: "@efkit/utils",
         replacement: fileURLToPath(new URL("./packages/utils/src/index.ts", import.meta.url)),
       },
       {
-        find: /^@effex\/app\/(.+)$/,
+        find: /^@efkit\/app\/(.+)$/,
         replacement: fileURLToPath(new URL("./packages/app/src/$1.ts", import.meta.url)),
       },
       {
-        find: "@effex/app",
+        find: "@efkit/app",
         replacement: fileURLToPath(new URL("./packages/app/src/index.ts", import.meta.url)),
       },
       {
-        find: /^@effex\/core\/(.+)$/,
+        find: /^@efkit\/core\/(.+)$/,
         replacement: fileURLToPath(new URL("./packages/core/src/$1.ts", import.meta.url)),
       },
       {
-        find: "@effex/core",
+        find: "@efkit/core",
         replacement: fileURLToPath(new URL("./packages/core/src/index.ts", import.meta.url)),
       },
       {
-        find: "@effex/logger-pino",
+        find: "@efkit/logger-pino",
         replacement: fileURLToPath(new URL("./packages/logger-pino/src/index.ts", import.meta.url)),
       },
       {
-        find: "@effex/logger-consola",
+        find: "@efkit/logger-consola",
         replacement: fileURLToPath(
           new URL("./packages/logger-consola/src/index.ts", import.meta.url),
         ),
       },
       {
-        find: "@effex/logger",
+        find: "@efkit/logger",
         replacement: fileURLToPath(new URL("./packages/logger/src/index.ts", import.meta.url)),
       },
       {
-        find: "@effex/retry",
+        find: "@efkit/retry",
         replacement: fileURLToPath(new URL("./packages/retry/src/index.ts", import.meta.url)),
       },
       {
-        find: "@effex/rate-limit",
+        find: "@efkit/rate-limit",
         replacement: fileURLToPath(new URL("./packages/rate-limit/src/index.ts", import.meta.url)),
       },
       {
-        find: "@effex/cache-redis",
+        find: "@efkit/cache-redis",
         replacement: fileURLToPath(new URL("./packages/cache-redis/src/index.ts", import.meta.url)),
       },
       {
-        find: "@effex/cache",
+        find: "@efkit/cache",
         replacement: fileURLToPath(new URL("./packages/cache/src/index.ts", import.meta.url)),
       },
       {
-        find: "@effex/mikro-orm",
+        find: "@efkit/mikro-orm",
         replacement: fileURLToPath(new URL("./packages/mikro-orm/src/index.ts", import.meta.url)),
       },
       {
-        find: "@effex/health",
+        find: "@efkit/health",
         replacement: fileURLToPath(new URL("./packages/health/src/index.ts", import.meta.url)),
       },
       {
-        find: "@effex/events/chain",
+        find: "@efkit/events/chain",
         replacement: fileURLToPath(new URL("./packages/events/src/chain.ts", import.meta.url)),
       },
       {
-        find: "@effex/events",
+        find: "@efkit/events",
         replacement: fileURLToPath(new URL("./packages/events/src/index.ts", import.meta.url)),
       },
       {
-        find: /^@effex\/schema\/(http|ws|messaging|cli|grpc|tasks)$/,
+        find: /^@efkit\/schema\/(http|ws|messaging|cli|grpc|tasks)$/,
         replacement: fileURLToPath(
           new URL("./packages/schema/src/events/$1/index.ts", import.meta.url),
         ),
       },
       {
-        find: "@effex/schema",
+        find: "@efkit/schema",
         replacement: fileURLToPath(new URL("./packages/schema/src/index.ts", import.meta.url)),
       },
       {
-        find: "@effex/schema-cli",
+        find: "@efkit/schema-cli",
         replacement: fileURLToPath(new URL("./packages/schema-cli/src/index.ts", import.meta.url)),
       },
       {
-        find: "@effex/http",
+        find: "@efkit/http",
         replacement: fileURLToPath(new URL("./packages/http/src/index.ts", import.meta.url)),
       },
       {
-        find: "@effex/rpc-grpc",
+        find: "@efkit/rpc-grpc",
         replacement: fileURLToPath(new URL("./packages/rpc-grpc/src/index.ts", import.meta.url)),
       },
       {
-        find: "@effex/cli",
+        find: "@efkit/cli",
         replacement: fileURLToPath(new URL("./packages/cli/src/index.ts", import.meta.url)),
       },
       {
-        find: "@effex/tasks-bullmq",
+        find: "@efkit/tasks-bullmq",
         replacement: fileURLToPath(
           new URL("./packages/tasks-bullmq/src/index.ts", import.meta.url),
         ),
       },
       {
-        find: "@effex/tasks-agenda",
+        find: "@efkit/tasks-agenda",
         replacement: fileURLToPath(
           new URL("./packages/tasks-agenda/src/index.ts", import.meta.url),
         ),
       },
       {
-        find: "@effex/tasks",
+        find: "@efkit/tasks",
         replacement: fileURLToPath(new URL("./packages/tasks/src/index.ts", import.meta.url)),
       },
       {
-        find: "@effex/messaging-ws",
+        find: "@efkit/messaging-ws",
         replacement: fileURLToPath(
           new URL("./packages/messaging-ws/src/index.ts", import.meta.url),
         ),
       },
       {
-        find: "@effex/messaging-kafka",
+        find: "@efkit/messaging-kafka",
         replacement: fileURLToPath(
           new URL("./packages/messaging-kafka/src/index.ts", import.meta.url),
         ),
       },
       {
-        find: "@effex/messaging",
+        find: "@efkit/messaging",
         replacement: fileURLToPath(new URL("./packages/messaging/src/index.ts", import.meta.url)),
       },
       {
-        find: "@effex/http-uws",
+        find: "@efkit/http-uws",
         replacement: fileURLToPath(new URL("./packages/http-uws/src/index.ts", import.meta.url)),
       },
     ],
@@ -160,7 +160,7 @@ export default defineConfig({
   test: {
     include: [
       "packages/**/*.test.ts",
-      "apps/effex/test/**/*.test.ts",
+      "apps/efkit/test/**/*.test.ts",
       "apps/example-*/test/**/*.test.ts",
     ],
   },

@@ -1,7 +1,7 @@
-import type { MessagingCodec } from "@effex/client";
-import type { ModuleClass } from "@effex/core/contracts";
-import type { EventBus, HandlerClass } from "@effex/events";
-import { eventRoutingKey } from "@effex/events";
+import type { MessagingCodec } from "@efkit/client";
+import type { ModuleClass } from "@efkit/core/contracts";
+import type { EventBus, HandlerClass } from "@efkit/events";
+import { eventRoutingKey } from "@efkit/events";
 import { Effect, Exit, Schema } from "effect";
 import type { MessagingEventContext, MessagingRecord } from "../types/messaging.js";
 import { MessagingEnvelope } from "../middleware/envelope.js";

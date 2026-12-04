@@ -1,5 +1,5 @@
-export { On } from "@effex/events";
-export { OnMessage } from "@effex/messaging";
+export { On } from "@efkit/events";
+export { OnMessage } from "@efkit/messaging";
 export { UseWS } from "./decorators/use-ws.js";
 export { WsMiddlewareId } from "./middleware/ids.js";
 export { PlaintextCodec } from "./codecs/plaintext.js";

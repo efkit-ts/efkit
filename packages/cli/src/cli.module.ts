@@ -5,9 +5,9 @@ import type {
   ModuleFactoryArguments,
   ModuleFactoryInject,
   Token,
-} from "@effex/core/contracts";
-import { createToken, Module, ModuleInfo } from "@effex/core";
-import { EventBus, EventModule } from "@effex/events";
+} from "@efkit/core/contracts";
+import { createToken, Module, ModuleInfo } from "@efkit/core";
+import { EventBus, EventModule } from "@efkit/events";
 import type { UseCliOptions } from "./types/command.js";
 import { commandBindings } from "./commands/bindings.js";
 import { runCommands } from "./commands/run.js";

@@ -1,4 +1,4 @@
-import type { Class } from "@effex/utils";
+import type { Class } from "@efkit/utils";
 import { Context } from "effect";
 import { serviceBindings } from "./service-bindings.js";
 
@@ -7,11 +7,11 @@ let sequence = 0;
 
 /**
  * The class service `token`, for `yield* serviceKey(Token)` in generator methods and
- * `Effect.gen`. Effex binds the value when it constructs the instance; the unbound key
+ * `Effect.gen`. Efkit binds the value when it constructs the instance; the unbound key
  * reads the Effect context.
  */
 export function serviceKey<T>(token: Class<T>): Context.Key<never, T>;
-/** The compiler-emitted form: the binding of an Effex-constructed `receiver`, else the key. */
+/** The compiler-emitted form: the binding of an Efkit-constructed `receiver`, else the key. */
 export function serviceKey<T>(token: Class<T>, receiver: unknown): Iterable<never, T>;
 export function serviceKey(
   token: Class,
@@ -26,7 +26,7 @@ export function serviceKey(
   }
   let key = keys.get(token);
   if (!key) {
-    key = Context.Service<never, unknown>(`effex/class-service/${token.name}#${sequence++}`);
+    key = Context.Service<never, unknown>(`efkit/class-service/${token.name}#${sequence++}`);
     keys.set(token, key);
   }
   if (receiver !== null && typeof receiver === "object") {

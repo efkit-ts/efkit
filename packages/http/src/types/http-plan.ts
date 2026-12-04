@@ -1,5 +1,5 @@
-import type { Class, ModuleClass, Token } from "@effex/core/contracts";
-import type { EventKey } from "@effex/events";
+import type { Class, ModuleClass, Token } from "@efkit/core/contracts";
+import type { EventKey } from "@efkit/events";
 import type { Effect, Scope } from "effect";
 import type { HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { httpFeatures } from "../http/options.js";

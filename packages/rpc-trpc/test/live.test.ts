@@ -1,8 +1,8 @@
-import type { EventContext } from "@effex/events";
-import { createModuleApplication } from "@effex/app";
-import { Module, UseModule, createToken } from "@effex/core";
-import { EventModule, EventPriority, Middleware, OnStage } from "@effex/events";
-import { RpcLifecycle, UseRpc } from "@effex/rpc";
+import type { EventContext } from "@efkit/events";
+import { createModuleApplication } from "@efkit/app";
+import { Module, UseModule, createToken } from "@efkit/core";
+import { EventModule, EventPriority, Middleware, OnStage } from "@efkit/events";
+import { RpcLifecycle, UseRpc } from "@efkit/rpc";
 import { createTRPCUntypedClient, httpBatchLink, httpBatchStreamLink } from "@trpc/client";
 import { Effect, Layer, Schema } from "effect";
 import { Server } from "node:http";

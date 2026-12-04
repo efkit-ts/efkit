@@ -18,7 +18,7 @@ const appPackage = (layer: string) =>
 const app = [{ layout: "app" }];
 const moduleFile = (name: string, layer: string) =>
   `/project/app/src/modules/${name}/${layer}/example.ts`;
-const aliasRoot = mkdtempSync(join(tmpdir(), "effex-architecture-"));
+const aliasRoot = mkdtempSync(join(tmpdir(), "efkit-architecture-"));
 mkdirSync(join(aliasRoot, "src/modules/orders/application"), { recursive: true });
 mkdirSync(join(aliasRoot, "src/modules/orders/domain"), { recursive: true });
 mkdirSync(join(aliasRoot, "src/modules/users"), { recursive: true });
@@ -86,8 +86,8 @@ tester.run("clean-architecture", cleanArchitecture, {
     },
     {
       filename: filename("application"),
-      code: 'import { LifecycleRunner } from "@effex/core/contracts";',
-      options: [{ allowedInnerImports: ["@effex/core/contracts"] }],
+      code: 'import { LifecycleRunner } from "@efkit/core/contracts";',
+      options: [{ allowedInnerImports: ["@efkit/core/contracts"] }],
     },
     {
       filename: "/project/library/test/example.ts",
@@ -287,7 +287,7 @@ tester.run("clean-architecture", cleanArchitecture, {
     },
     {
       filename: filename("infrastructure"),
-      code: 'import { Internal } from "@effex/core/src/domain/internal";',
+      code: 'import { Internal } from "@efkit/core/src/domain/internal";',
       errors: [{ messageId: "privateImport" }],
     },
     {
@@ -317,13 +317,13 @@ tester.run("clean-architecture", cleanArchitecture, {
     },
     {
       filename: "/project/library/src/index.ts",
-      code: 'export { EventBus } from "@effex/events";',
-      options: [{ forbiddenPackages: ["@effex/events"] }],
+      code: 'export { EventBus } from "@efkit/events";',
+      options: [{ forbiddenPackages: ["@efkit/events"] }],
       errors: [{ messageId: "forbidden" }],
     },
     {
       filename: local,
-      code: 'import { plugin } from "@effex/oxlint-plugin";',
+      code: 'import { plugin } from "@efkit/oxlint-plugin";',
       errors: [{ messageId: "selfImport" }],
     },
     {
@@ -354,7 +354,7 @@ tester.run("clean-architecture", cleanArchitecture, {
     },
     {
       filename: filename("lib"),
-      code: 'import { UseModule } from "@effex/core";',
+      code: 'import { UseModule } from "@efkit/core";',
       errors: [{ messageId: "forbidden" }],
     },
     {

@@ -1,6 +1,6 @@
-import { bootstrap } from "@effex/app/host";
-import { createToken, Module, UseLayer } from "@effex/core";
-import { Retry, UseRetry } from "@effex/retry";
+import { bootstrap } from "@efkit/app/host";
+import { createToken, Module, UseLayer } from "@efkit/core";
+import { Retry, UseRetry } from "@efkit/retry";
 import { Context, Effect, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import type { CachePolicy } from "../src/index.js";
@@ -66,7 +66,7 @@ describe("cache decorators", () => {
       } finally {
         await other.shutdown();
       }
-      expect(() => new Users().find("one")).toThrow("constructed by Effex DI");
+      expect(() => new Users().find("one")).toThrow("constructed by Efkit DI");
     } finally {
       await app.shutdown();
     }
@@ -266,7 +266,7 @@ describe("cache decorators", () => {
     class Root {}
     const app = await bootstrap(Root);
     try {
-      expect(() => app.get(Service).find("x")).toThrow("constructed by Effex DI");
+      expect(() => app.get(Service).find("x")).toThrow("constructed by Efkit DI");
     } finally {
       await app.shutdown();
     }

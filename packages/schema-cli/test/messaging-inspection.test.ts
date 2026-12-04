@@ -1,10 +1,10 @@
-import type { MessagingAdapter } from "@effex/messaging";
-import { JsonMessageCodec } from "@effex/client";
-import { Module, UseLayer, UseModule, createToken } from "@effex/core";
-import { metadata } from "@effex/core/extension";
-import { inspectModuleGraph } from "@effex/core/runtime";
-import { OnMessage, UseMessaging } from "@effex/messaging";
-import { Payload } from "@effex/schema/messaging";
+import type { MessagingAdapter } from "@efkit/messaging";
+import { JsonMessageCodec } from "@efkit/client";
+import { Module, UseLayer, UseModule, createToken } from "@efkit/core";
+import { metadata } from "@efkit/core/extension";
+import { inspectModuleGraph } from "@efkit/core/runtime";
+import { OnMessage, UseMessaging } from "@efkit/messaging";
+import { Payload } from "@efkit/schema/messaging";
 import { Effect, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import { asyncApiGenerator } from "../src/generators/async-api.js";

@@ -1,0 +1,69 @@
+{
+  "name": "@efkit/create",
+  "version": "0.0.0",
+  "bin": {
+    "create": "dist/create.js",
+    "efkit": "dist/index.js"
+  },
+  "files": [
+    "dist",
+    "templates",
+    ".efkit-templates"
+  ],
+  "type": "module",
+  "scripts": {
+    "build": "tsdown",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@asyncapi/modelina": "5.10.1",
+    "@asyncapi/parser": "3.6.6",
+    "@effect/platform-node": "4.2.0",
+    "@graphql-codegen/core": "7.0.0",
+    "@graphql-codegen/typescript": "7.0.1",
+    "consola": "3.4.2",
+    "diff": "9.0.0",
+    "effect": "4.2.0",
+    "graphql": "16.15.0",
+    "node-plop": "0.32.3"
+  },
+  "devDependencies": {
+    "@agendajs/mongo-backend": "4.0.5",
+    "@effect/tsgo": "0.69.0",
+    "@efkit/app": "workspace:*",
+    "@efkit/cli": "workspace:*",
+    "@efkit/client": "workspace:*",
+    "@efkit/client-fetch": "workspace:*",
+    "@efkit/client-grpc": "workspace:*",
+    "@efkit/compiler": "workspace:*",
+    "@efkit/config": "workspace:*",
+    "@efkit/core": "workspace:*",
+    "@efkit/events": "workspace:*",
+    "@efkit/graphql": "workspace:*",
+    "@efkit/graphql-apollo": "workspace:*",
+    "@efkit/graphql-yoga": "workspace:*",
+    "@efkit/health": "workspace:*",
+    "@efkit/http": "workspace:*",
+    "@efkit/logger": "workspace:*",
+    "@efkit/logger-consola": "workspace:*",
+    "@efkit/messaging": "workspace:*",
+    "@efkit/messaging-kafka": "workspace:*",
+    "@efkit/messaging-socketio": "workspace:*",
+    "@efkit/rpc": "workspace:*",
+    "@efkit/rpc-grpc": "workspace:*",
+    "@efkit/rpc-trpc": "workspace:*",
+    "@efkit/schema": "workspace:*",
+    "@efkit/schema-cli": "workspace:*",
+    "@efkit/tasks": "workspace:*",
+    "@efkit/tasks-agenda": "workspace:*",
+    "@efkit/tasks-bullmq": "workspace:*",
+    "@grpc/grpc-js": "1.14.7",
+    "@grpc/proto-loader": "0.8.1",
+    "agenda": "6.2.8",
+    "bullmq": "6.7.10",
+    "ioredis": "6.1.0",
+    "kafkajs": "2.2.4",
+    "mongodb": "7.9.1",
+    "socket.io": "4.8.1"
+  }
+}

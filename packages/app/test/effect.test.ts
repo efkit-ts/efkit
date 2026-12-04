@@ -1,7 +1,7 @@
-import type { ApplicationHookContext } from "@effex/core";
-import { Module } from "@effex/core";
-import { DIContainer, ProviderModule, UseModule, UseLayer, createToken } from "@effex/core";
-import { methodDependency } from "@effex/core/extension";
+import type { ApplicationHookContext } from "@efkit/core";
+import { Module } from "@efkit/core";
+import { DIContainer, ProviderModule, UseModule, UseLayer, createToken } from "@efkit/core";
+import { methodDependency } from "@efkit/core/extension";
 import { Cause, Context, Deferred, Effect, Exit, Layer, Path } from "effect";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import type { ApplicationServices } from "../src/index.js";
@@ -72,7 +72,7 @@ describe("class-root Effect compatibility", () => {
     const record = (phase: string) =>
       Effect.gen(function* () {
         const path = yield* Path.Path;
-        calls.push(`${phase}:${path.join("tmp", "effex")}`);
+        calls.push(`${phase}:${path.join("tmp", "efkit")}`);
       });
     @Module()
     @UseLayer({
@@ -82,7 +82,7 @@ describe("class-root Effect compatibility", () => {
           Effect.gen(function* () {
             const path = yield* Path.Path;
             calls.push("acquire");
-            return path.join("tmp", "effex");
+            return path.join("tmp", "efkit");
           }),
           () => record("release"),
         ),
@@ -112,16 +112,16 @@ describe("class-root Effect compatibility", () => {
     expectTypeOf(layer).toEqualTypeOf<Layer.Layer<Application, unknown, Path.Path>>();
     const program = Effect.gen(function* () {
       const app = yield* Application;
-      expect(app.get(Value)).toBe("tmp/effex");
-      expect(calls).toEqual(["init:tmp/effex", "acquire", "start:tmp/effex", "ready:tmp/effex"]);
+      expect(app.get(Value)).toBe("tmp/efkit");
+      expect(calls).toEqual(["init:tmp/efkit", "acquire", "start:tmp/efkit", "ready:tmp/efkit"]);
     });
     await Effect.runPromise(program.pipe(Effect.provide(Layer.provide(layer, Path.layer))));
     expect(calls.slice(4)).toEqual([
-      "stop:tmp/effex",
-      "drain:tmp/effex",
-      "provider:dispose:tmp/effex",
-      "release:tmp/effex",
-      "dispose:tmp/effex",
+      "stop:tmp/efkit",
+      "drain:tmp/efkit",
+      "provider:dispose:tmp/efkit",
+      "release:tmp/efkit",
+      "dispose:tmp/efkit",
     ]);
   });
 

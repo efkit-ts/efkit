@@ -1,5 +1,5 @@
-import type { HandlerClass } from "@effex/events";
-import { createToken } from "@effex/core/extension";
+import type { HandlerClass } from "@efkit/events";
+import { createToken } from "@efkit/core/extension";
 
 /** What `UseMessaging` declares on a module: its handlers and the addresses it listens on. */
 export interface MessagingDeclaration {

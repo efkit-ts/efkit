@@ -8,7 +8,7 @@ import folderConvention from "../src/rules/folder-convention.js";
 RuleTester.describe = describe;
 RuleTester.it = (name, fn) => it(name, fn);
 const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } });
-const aliasRoot = mkdtempSync(join(tmpdir(), "effex-folders-"));
+const aliasRoot = mkdtempSync(join(tmpdir(), "efkit-folders-"));
 mkdirSync(join(aliasRoot, "src/services"), { recursive: true });
 writeFileSync(join(aliasRoot, "src/services/user.service.ts"), "export class User {}");
 writeFileSync(
@@ -152,7 +152,7 @@ tester.run("folder-convention", folderConvention, {
     },
     {
       filename: "/project/package/src/lib/adapter.lib.ts",
-      code: 'import { Module } from "@effex/core";',
+      code: 'import { Module } from "@efkit/core";',
       errors: [{ messageId: "libDependency" }],
     },
     {
@@ -162,7 +162,7 @@ tester.run("folder-convention", folderConvention, {
     },
     {
       filename: "/project/package/src/lib/adapter.lib.ts",
-      code: 'type Token = import("@effex/core").Token;',
+      code: 'type Token = import("@efkit/core").Token;',
       errors: [{ messageId: "libDependency" }],
     },
     {

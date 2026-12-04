@@ -1,5 +1,5 @@
-import { bootstrap } from "@effex/app/host";
-import { Module, UseModule } from "@effex/core";
+import { bootstrap } from "@efkit/app/host";
+import { Module, UseModule } from "@efkit/core";
 import { expect, it } from "vitest";
 import type { EventContext, EventLifecycle } from "../src/index.js";
 import {

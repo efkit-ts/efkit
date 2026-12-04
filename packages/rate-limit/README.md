@@ -1,13 +1,13 @@
-# @effex/rate-limit
+# @efkit/rate-limit
 
 Handler-attached middleware consumes a token from Effect's `RateLimiter` before
 an event handler runs. The limiter uses Effect's unstable persistence API.
 
 ```ts
-import type { HttpEventContext } from "@effex/http";
-import { Module, UseLayer } from "@effex/core";
-import { Get, HttpRequestLifecycle, UseHttp } from "@effex/http";
-import { RateLimit, rateLimitPolicy, UseRateLimit, UseRateLimiter } from "@effex/rate-limit";
+import type { HttpEventContext } from "@efkit/http";
+import { Module, UseLayer } from "@efkit/core";
+import { Get, HttpRequestLifecycle, UseHttp } from "@efkit/http";
+import { RateLimit, rateLimitPolicy, UseRateLimit, UseRateLimiter } from "@efkit/rate-limit";
 import { HttpServerResponse } from "effect/http";
 
 class Settings {

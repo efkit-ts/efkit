@@ -1,7 +1,7 @@
-# @effex/app
+# @efkit/app
 
 Modules, decorators, service keys and ordinary sync/Promise services
-are the application-development API. Effex wires these declarations into Effect
+are the application-development API. Efkit wires these declarations into Effect
 Layers, scopes and lifecycle execution internally.
 
 ```ts
@@ -16,7 +16,7 @@ failure or interruption.
 ## Modules and application work
 
 ```ts
-import { Module, UseModule } from "@effex/core";
+import { Module, UseModule } from "@efkit/core";
 
 @Module()
 @UseModule(GreetingModule)
@@ -34,7 +34,7 @@ A capability dispatches its handlers. For example, the CLI capability defines
 an ordinary DI-managed class:
 
 ```ts
-import { serviceKey } from "@effex/core";
+import { serviceKey } from "@efkit/core";
 
 class GreetCommand {
   *execute() {
@@ -53,7 +53,7 @@ later hooks. The application supervises that work, remains alive until it
 completes, and interrupts it before module shutdown. Startup completes before
 the next hook begins; background failures interrupt pending work and are
 reported to the host.
-Capability authors can use `BackgroundWork` from `@effex/core/extension` inside
+Capability authors can use `BackgroundWork` from `@efkit/core/extension` inside
 a lifecycle hook. Its `start` method takes a scoped acquisition Effect that returns
 the lifetime Effect. Acquisition must complete before `start` returns; the
 lifetime Effect runs under supervision until it finishes or the app stops.
@@ -64,7 +64,7 @@ A module graph with no execution work starts and then shuts down.
 Generator methods are optional:
 
 ```ts
-import { serviceKey } from "@effex/core";
+import { serviceKey } from "@efkit/core";
 
 class GreetCommand {
   *execute() {
@@ -85,7 +85,7 @@ methods remain valid alongside generator methods.
 
 Use `yield*` to compose native Effects, registered service keys available in the
 execution context, or nested generator methods. Outside framework dispatch,
-`invoke(() => instance.execute())` from `@effex/core` supplies the same adapter
+`invoke(() => instance.execute())` from `@efkit/core` supplies the same adapter
 as an ordinary composable Effect; manual Effect composition remains available.
 
 Generator `finally` cleanup is attempted on failure and interruption, preserving
@@ -154,8 +154,8 @@ owning modules fail explicitly if they request an ambiguous local config view.
 Modules define their own static `configure` method and return an import descriptor:
 
 ```ts
-import type { ApplicationHookContext, ModuleConfig, ModuleLifecycle } from "@effex/core";
-import { createToken, Module, UseModule } from "@effex/core";
+import type { ApplicationHookContext, ModuleConfig, ModuleLifecycle } from "@efkit/core";
+import { createToken, Module, UseModule } from "@efkit/core";
 
 interface Options {
   readonly name: string;
@@ -238,7 +238,7 @@ Ordinary info/warn/error/debug methods are synchronous public API adapters over
 Effect logging. They capture the app's logging context; Effect-aware code may
 use Effect.log* directly to retain its current fiber annotations.
 
-@effex/logger's LoggerModule/UseLogger reuse that swap mechanism. A custom logger
+@efkit/logger's LoggerModule/UseLogger reuse that swap mechanism. A custom logger
 owns only its backend resources; scoped sources can acquire and flush them.
 See [logger usage](../logger/README.md) and the
 [CLI example](../../apps/example-cli/src/main.ts).
@@ -269,5 +269,5 @@ fully synchronous.
 hosts that need an Application object. `applicationLayer` exposes that acquisition
 as an Effect Layer. These are not required for normal bootstrap. `createProgram`
 composes already-native programs and Layers. Promise adapters remain available
-from @effex/app/host; they share concurrent start/shutdown results and cannot
+from @efkit/app/host; they share concurrent start/shutdown results and cannot
 restart after shutdown.

@@ -7,8 +7,8 @@ Inherit [package guidelines](../AGENTS.md) and
   lowering; do not introduce legacy decorators or reflection-based DI.
 - Analyze before transforms erase types. Generate lazy token references;
   runtime graph validation remains authoritative.
-- Recognise only the canonical `serviceKey` export of `@effex/core` by symbol identity:
-  resolve it through the `@effex/core` module symbol (`getMemberInModuleExports`) and
+- Recognise only the canonical `serviceKey` export of `@efkit/core` by symbol identity:
+  resolve it through the `@efkit/core` module symbol (`getMemberInModuleExports`) and
   compare dereferenced symbols. Import aliases, local re-exports and namespace imports
   count; identifier text never does.
 - Rewrite only calls lexically inside instance-method bodies of class declarations. Pass

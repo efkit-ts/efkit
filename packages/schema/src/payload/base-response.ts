@@ -1,5 +1,5 @@
-import type { Class } from "@effex/core/contracts";
-import { metadata } from "@effex/core/extension";
+import type { Class } from "@efkit/core/contracts";
+import { metadata } from "@efkit/core/extension";
 import { Schema } from "effect";
 import type { DeclaredResponse } from "../types/schema.js";
 import { schemaMetadata } from "../metadata/metadata-keys.js";

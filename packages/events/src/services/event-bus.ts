@@ -1,6 +1,6 @@
-import type { LifecycleExecution, LifecycleStore, ModuleClass } from "@effex/core/contracts";
-import { LifecycleRunner } from "@effex/core/contracts";
-import { CurrentLifecycleContext, prepareTrace } from "@effex/core/runtime";
+import type { LifecycleExecution, LifecycleStore, ModuleClass } from "@efkit/core/contracts";
+import { LifecycleRunner } from "@efkit/core/contracts";
+import { CurrentLifecycleContext, prepareTrace } from "@efkit/core/runtime";
 import { Cause, Clock, Context, Effect, Exit } from "effect";
 import { SecureRandom, WebCrypto } from "effect/crypto";
 import type { EventPattern } from "../events/event-pattern.js";
@@ -89,7 +89,7 @@ interface ErrorPlans {
   >;
 }
 
-const handlingError = Context.Reference<boolean>("effex/events/handlingError", {
+const handlingError = Context.Reference<boolean>("efkit/events/handlingError", {
   defaultValue: () => false,
 });
 
@@ -129,7 +129,7 @@ function selectOrdered(entries: readonly Candidate[], value: unknown, selected?:
   return selected;
 }
 
-const ambiguous: unique symbol = Symbol("effex/events/ambiguous");
+const ambiguous: unique symbol = Symbol("efkit/events/ambiguous");
 
 /**
  * Exact literal tier: one family per group, monomorphic `Map.get` with zero
@@ -253,7 +253,7 @@ function invocationId(): string {
 
 export class EventBus {
   readonly #pending = new Set<PendingDispatch>();
-  readonly #traceDispatch = prepareTrace("effex.event.dispatch", () => Context.empty());
+  readonly #traceDispatch = prepareTrace("efkit.event.dispatch", () => Context.empty());
   readonly #definitions: ReadonlyMap<EventKey, BoundRoute>;
   private readonly routes: ReadonlyMap<EventKey, Action>;
   private readonly matchers: ReadonlyMap<HandlerClass, Candidate>;

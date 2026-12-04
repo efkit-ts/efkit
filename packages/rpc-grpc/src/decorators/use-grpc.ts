@@ -1,7 +1,7 @@
-import type { Token } from "@effex/core/contracts";
-import type { LazyOptions } from "@effex/core/extension";
-import type { RpcShorthandOptions } from "@effex/rpc";
-import { UseRpc } from "@effex/rpc";
+import type { Token } from "@efkit/core/contracts";
+import type { LazyOptions } from "@efkit/core/extension";
+import type { RpcShorthandOptions } from "@efkit/rpc";
+import { UseRpc } from "@efkit/rpc";
 import type { GrpcServerOptions } from "../services/grpc-server.js";
 import { grpcServer } from "../services/grpc-server.js";
 

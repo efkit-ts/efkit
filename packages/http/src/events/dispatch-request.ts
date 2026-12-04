@@ -1,5 +1,5 @@
-import type { ModuleClass } from "@effex/core/contracts";
-import type { EventBus, EventKey, Route } from "@effex/events";
+import type { ModuleClass } from "@efkit/core/contracts";
+import type { EventBus, EventKey, Route } from "@efkit/events";
 import type { HttpServerResponse } from "effect/http";
 import { Cause, Context, Effect, Scope } from "effect";
 import { HttpRouter, HttpServerError, HttpServerRequest } from "effect/http";

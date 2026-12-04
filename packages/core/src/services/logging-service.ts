@@ -8,7 +8,7 @@ import type {
 import { DECLARATION_WRITER } from "../composition/declaration-writer.js";
 
 export class LoggingService {
-  static readonly key = Context.Service<LoggingService, LoggingService>("effex/LoggingService");
+  static readonly key = Context.Service<LoggingService, LoggingService>("efkit/LoggingService");
   #providers: ReadonlySet<Logger.Logger<unknown, unknown>>;
   readonly #router: Logger.Logger<unknown, void>;
   readonly #parent: LoggingService | undefined;

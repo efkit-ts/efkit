@@ -9,10 +9,10 @@ import type {
   ModuleFactoryArguments,
   ModuleFactoryInject,
   Token,
-} from "@effex/core/contracts";
-import { Module } from "@effex/core";
-import { metadata } from "@effex/core/extension";
-import { EventModule } from "@effex/events";
+} from "@efkit/core/contracts";
+import { Module } from "@efkit/core";
+import { metadata } from "@efkit/core/extension";
+import { EventModule } from "@efkit/events";
 import type { HttpPlan } from "./types/http-plan.js";
 import type { HttpModuleOptions, HttpUse } from "./types/http.js";
 import { planHttp } from "./features/plan-http.js";
