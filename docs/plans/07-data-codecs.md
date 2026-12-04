@@ -1,24 +1,25 @@
 # Plan 07: approved data codecs
 
 **Status: plan.** Proposed work for [ROADMAP](../ROADMAP.md) item 07.
-Orchestrator: [foundation 03–07](./foundation-03-07.md). No dependency on
+Orchestrator: [foundation 00–07](./foundation-00-07.md). No dependency on
 other items.
 
 ## Every task ends the same way
 
-Details: [per-task procedure](./foundation-03-07.md#per-task-procedure).
+Details: [per-task procedure](./foundation-00-07.md#per-task-procedure).
 
-1. Targeted tests, then `pnpm typecheck`, `pnpm lint`,
-   `pnpm exec oxfmt <changed files>`, `pnpm format:check`, `pnpm docs:check`.
+1. Targeted tests while iterating.
    Add every unstable Effect API that typecheck names to `allowedUnstableApis`
    in the root [tsconfig.json](../../tsconfig.json), keeping the list sorted.
 2. Docs edits listed per task.
 3. ROADMAP: set the item 07 status paragraph to the task's **Status line**
-   ([rules](./foundation-03-07.md#updating-the-roadmap)).
+   ([rules](./foundation-00-07.md#updating-the-roadmap)).
 4. Adoption: `node .agents/skills/effect-api-table/scripts/refresh.mjs`, add
    the task's note, then `refresh.mjs --check`
-   ([rules](./foundation-03-07.md#updating-the-adoption-tracker)).
-5. `git add <this task's files>`, then `git commit` with the task's message and
+   ([rules](./foundation-00-07.md#updating-the-adoption-tracker)).
+5. After all edits, the [gate](./foundation-00-07.md#per-task-procedure):
+   `pnpm exec oxfmt <changed files>`, `pnpm check`, `pnpm docs:check`,
+   `refresh.mjs --check`. Then `git add <this task's files>`, then `git commit` with the task's message and
    `Roadmap 07.x.` in the body. `git status --short` must be empty.
 
 No task here touches dispatch or DI, so there is no benchmark gate.
@@ -64,7 +65,9 @@ body streamed) or any `Stream<Uint8Array>`, such as a multipart file part's
 content or a file read. Decode errors keep their identity: `CsvError`,
 `NdjsonError`, `JsonArrayError`, `Schema.SchemaError`. `RecordImportRejected`
 is only for a wrong content type. Every format defaults its per-record size
-limit to 1 MiB.
+limit to `1024 * 1024`. The unit differs by codec: CSV `maxRecordSize` and
+JSON-array `maxElementSize` count UTF-16 code units of decoded text, NDJSON
+`maxLineBytes` counts UTF-8 bytes. Name the units in option docs and README.
 
 **Scope.** `Csv`, `Ndjson` and `JsonArray` are adopted here. `Xml`, `Tar`,
 `Zip`, `Ini`, `Json5`, `Jsonc`, `Toml`, `Base64`, `Base64Url`, `Hex`,
@@ -185,7 +188,8 @@ Use `Stream.runCollect` and convert with `Array.from`.
    (`_tag` and `message`). `text/csv; charset=utf-8` is accepted.
 5. `age: "old"` fails with a `SchemaError` (`_tag: "SchemaError"`). A record
    longer than `maxRecordSize: 16` fails with a `CsvError` of
-   `kind: "RecordSize"`.
+   `kind: "RecordSize"`. A record of ten `€` characters (10 code units, 30 UTF-8 bytes)
+   passes `maxRecordSize: 16`, proving the limit counts code units, not bytes.
 6. A plain `Stream.make(new TextEncoder().encode("name,age\nAda,36\n"))`
    source decodes without any content-type check.
 7. `{ headers: false }` with a tuple schema
@@ -214,7 +218,8 @@ class ImportPeople {
 class PeopleModule {}
 ```
 
-Also cover the accepted content type, the 1 MiB record default, the error
+Also cover the accepted content type, the `1024 * 1024` record default and
+its unit per format, the error
 types and how to `Stream.catchTag` them, and a multipart file part as a
 source. Check the handler-context type name used elsewhere in that README.
 
@@ -272,6 +277,9 @@ record import."
    (`NdjsonError` or `JsonArrayError`).
 2. `jsonArray` with `pointer: "/items"` reads `{ "items": [ ... ] }`.
 3. `ndjson` skips empty lines when `ignoreEmptyLines: true`.
+4. Units: with `maxLineBytes: 16`, an NDJSON line whose JSON text is 6 `€`
+   characters inside a string (more than 16 UTF-8 bytes, fewer than 16 code
+   units) fails with `NdjsonError`.
 
 **Command.** `pnpm vitest run packages/http/test/record-imports.test.ts`.
 
@@ -368,9 +376,11 @@ streams responses with the same modules' `encodeSchema`."
 1. In [apps/example-uws](../../apps/example-uws/README.md), add a `people`
    feature module following [apps/AGENTS.md](../../apps/AGENTS.md) and the
    existing `greeting` module layout (`ls -R apps/example-uws/src/modules/greeting`):
-   - `src/modules/people/contracts/` (or `domain/`): the `Person` schema
-     (`name: Schema.String`, `age: Schema.NumberFromString` for import), as the
-     layer rules allow.
+   - `presentation/models/person.models.ts`: the `Person` schema
+     (`name: Schema.String`, `age: Schema.NumberFromString` for import) and
+     the `PersonRow` export schema, next to the handlers that use them, like
+     `greeting/presentation/models/greeting-body.models.ts`. Not in
+     `contracts/` (non-executable) or `domain/` (no external dependencies).
    - `presentation/handlers/import-people.handlers.ts`: `@Post("/people/import")`,
      returning `{ imported: number }` from `Stream.runCount(imports.csv(context.request, Person))`.
    - `presentation/handlers/export-people.handlers.ts`: `@Get("/people/export")`,
@@ -407,6 +417,6 @@ Change the mermaid node to `n07["07 Approved data codecs (done)"]`.
 
 **Adoption.** Verify only. The example uses the `Csv` APIs already recorded
 in 07.1–07.3. Run `refresh.mjs --check` and write
-`adoption: verified, no Effect API change` in the commit body.
+`adoption: refreshed, no decision change` in the commit body.
 
 **Commit.** `feat(example-uws): add CSV import and export routes`

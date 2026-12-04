@@ -1,14 +1,15 @@
-# Plan: roadmap items 03–07 (orchestrator)
+# Plan: roadmap items 00 and 03–07 (orchestrator)
 
 **Status: plan.** Everything in `docs/plans` is proposed work. Nothing in it
 describes the current API until the task that adds it is committed. Source:
-[ROADMAP](../ROADMAP.md) items 03–07.
+[ROADMAP](../ROADMAP.md) items 00 and 03–07.
 
 This file orders the work and defines the procedures every task shares. Each
 item has its own plan:
 
 | Item | Plan                                                             | Summary                                                                             |
 | ---- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| 00   | [Unified Effect inputs](./00-effect-inputs.md)                   | `use` providers, `LazyOptions`, `createDecorator`, discovered factory reads         |
 | 03   | [Request and transient DI](./03-request-transient-di.md)         | `lifetime` on providers, `OperationScope`, EventBus operations                      |
 | 04   | [Event execution timeout](./04-event-timeout.md)                 | Caller and `@On` budgets, `EventTimeoutError`                                       |
 | 05   | [Named ORM connections](./05-named-orm-connections.md)           | Owner context in dispatch, MikroORM names, TypeORM and Drizzle connection lifetimes |
@@ -21,36 +22,47 @@ the snippet, and record the difference in the commit message.
 
 ## Order
 
-Run the tasks top to bottom. Item 03 is the first priority. Never start a task
+Run the tasks top to bottom. Item 03 is the first priority; item 00 runs
+before it because 03's providers use 00's `use` form. Never start a task
 while the previous one is uncommitted.
 
 | #   | Task                                              | Depends on       | Package(s)                |
 | --- | ------------------------------------------------- | ---------------- | ------------------------- |
-| 1   | 03.1 Declare and validate provider lifetimes      | —                | core                      |
-| 2   | 03.2 Transient providers                          | 03.1             | core                      |
-| 3   | 03.3 Request providers and `OperationScope`       | 03.2             | core                      |
-| 4   | 03.4 EventBus admits operations                   | 03.3             | events                    |
-| 5   | 04.1 Caller execution budget                      | 03.4             | events                    |
-| 6   | 04.2 Handler execution budget on `@On`            | 04.1             | events                    |
-| 7   | 05.1 Owner Effect context in dispatch             | 03.4, 04.2       | core, events, http (test) |
-| 8   | 05.2 Named MikroORM connections and repo keys     | 05.1             | mikro-orm                 |
-| 9   | 05.3 `@efkit/typeorm`                             | 05.1             | new package               |
-| 10  | 05.4 `@efkit/drizzle`                             | 05.1             | new package               |
-| 11  | 06.1 Format displayed commands with `CommandLine` | —                | apps/efkit                |
-| 12  | 06.2 Split `module:add` into a handler chain      | —                | apps/efkit                |
-| 13  | 06.3 Database choice step and MikroORM scaffold   | 05.2, 06.2       | apps/efkit                |
-| 14  | 06.4 TypeORM and Drizzle scaffolds                | 05.3, 05.4, 06.3 | apps/efkit                |
-| 15  | 06.5 Generated-project driver smoke tests         | 06.4             | apps/efkit                |
-| 16  | 07.1 Typed CSV import                             | —                | http                      |
-| 17  | 07.2 NDJSON and JSON-array import                 | 07.1             | http                      |
-| 18  | 07.3 Streamed record export responses             | 07.1             | http                      |
-| 19  | 07.4 Import/export example routes                 | 07.2, 07.3       | apps/example-uws          |
+| 1   | 00.1 `use` providers and the factory driver       | —                | core, all providers       |
+| 2   | 00.2 `Lazy` and `createDecorator`                 | 00.1             | core, app (test)          |
+| 3   | 00.3 `LazyOptions` everywhere                     | 00.2             | core, all packages, apps  |
+| 4   | 03.1 Declare and validate provider lifetimes      | 00.3             | core                      |
+| 5   | 03.2 Transient providers                          | 03.1             | core                      |
+| 6   | 03.3 Request providers and `OperationScope`       | 03.2             | core                      |
+| 7   | 03.4 EventBus admits operations                   | 03.3             | events                    |
+| 8   | 04.1 Caller execution budget                      | 03.4             | events                    |
+| 9   | 04.2 Handler execution budget on `@On`            | 04.1             | events                    |
+| 10  | 05.1 Owner Effect context in dispatch             | 03.4, 04.2       | core, events, http (test) |
+| 11  | 05.2 Named MikroORM connections                   | 05.1             | mikro-orm                 |
+| 12  | 05.3 `@efkit/typeorm`                             | 05.1             | new package               |
+| 13  | 05.4 `@efkit/drizzle`                             | 05.1             | new package               |
+| 14  | 06.1 Format displayed commands with `CommandLine` | —                | apps/efkit                |
+| 15  | 06.2 Split `module:add` into a handler chain      | 00.3             | apps/efkit                |
+| 16  | 06.3 Database choice step and MikroORM scaffold   | 05.2, 06.2       | apps/efkit                |
+| 17  | 06.4 TypeORM and Drizzle scaffolds                | 05.3, 05.4, 06.3 | apps/efkit                |
+| 18  | 06.5 Generated-project driver smoke tests         | 06.4             | apps/efkit                |
+| 19  | 07.1 Typed CSV import                             | —                | http                      |
+| 20  | 07.2 NDJSON and JSON-array import                 | 07.1             | http                      |
+| 21  | 07.3 Streamed record export responses             | 07.1             | http                      |
+| 22  | 07.4 Import/export example routes                 | 07.2, 07.3       | apps/example-uws          |
 
 Each task is isolated. After it is committed, the repository compiles, every
 test passes, and nothing depends on a later task. Tasks with no listed
-dependency (06.1, 06.2, 07.x) may run earlier. 04.1 depends on 03.4
+dependency (06.1, 07.x) may run earlier. Each 00 task migrates the whole repository in one commit, because nothing
+keeps the old forms alive. 04.1 depends on 03.4
 because both edit `#runRoute` in the EventBus and 04.1's snippet starts from
 03.4's version of it.
+
+**Provider forms in later plans.** Plans 03–07 are written against the
+post-00 API: `UseLayer({ token, use })`, `LazyOptions` (a value or a
+generator) and `createDecorator`. Factories are plain generators everywhere,
+in apps, packages and tests; core discovers what they read at bootstrap.
+Class fixtures in tests keep `serviceKey(Token, this)` plus facts, as today.
 
 ## Before the first task
 
@@ -66,7 +78,7 @@ because both edit `#runRoute` in the EventBus and 04.1's snippet starts from
 
 ## Per-task procedure
 
-Every task in every item plan ends with the same seven steps. The item plans
+Every task in every item plan ends with the same eight steps. The item plans
 list the task-specific values (tests, docs, status line, adoption note, commit
 message).
 
@@ -77,27 +89,30 @@ message).
    entrypoints, no `reflect-metadata` in Efkit libraries, no
    AsyncLocalStorage, and `Effect.runPromise`/`runSync` only at host or
    third-party callback boundaries.
-3. **Test.** Add the listed tests. Run the task's targeted command, then:
-
-   ```sh
-   pnpm typecheck
-   pnpm lint
-   pnpm exec oxfmt <every file you changed>
-   pnpm format:check
-   pnpm docs:check
-   ```
-
-   `pnpm lint` applies fixes; review the diff afterwards. If `pnpm typecheck`
-   reports an unstable Effect API, add the exact `"module#export"` string to
-   `allowedUnstableApis` in the root [tsconfig.json](../../tsconfig.json),
-   keeping the list sorted.
-
+3. **Test.** Add the listed tests and run the task's targeted command while
+   iterating.
 4. **Docs.** Make the listed documentation edits. Describe only behavior that
    exists after this task.
 5. **ROADMAP.** Follow [Updating the roadmap](#updating-the-roadmap).
 6. **Effect adoption.** Follow
    [Updating the adoption tracker](#updating-the-adoption-tracker).
-7. **Commit.** Stage only this task's files (`git add <paths>`, including
+7. **Gate.** After every edit, including docs, roadmap and adoption:
+
+   ```sh
+   pnpm exec oxfmt <every file you changed>
+   pnpm check        # typecheck, lint, all tests, build, format check
+   pnpm docs:check
+   node .agents/skills/effect-api-table/scripts/refresh.mjs --check
+   ```
+
+   `pnpm check` is required for every task, because each commit must leave
+   the whole repository green. `pnpm lint` (inside it) applies fixes; review
+   the diff and rerun the gate if it changed anything. If `pnpm typecheck`
+   reports an unstable Effect API, add the exact `"module#export"` string to
+   `allowedUnstableApis` in the root [tsconfig.json](../../tsconfig.json),
+   keeping the list sorted.
+
+8. **Commit.** Stage only this task's files (`git add <paths>`, including
    `pnpm-lock.yaml` when a manifest changed) and commit with the listed
    message. Use Conventional Commits and put the task ID and any benchmark
    numbers in the body (`Roadmap 03.1.`). Confirm `git status --short` is
@@ -172,15 +187,15 @@ The tracker is [effect-adoption.md](../effect-adoption.md). Its rules are in
    pnpm exec oxfmt --check docs/effect-adoption.md
    ```
 
-5. Offline fallback: set the row's **Adopt** cell to `in use`, move the row
-   into the `### No framework action` table at its alphabetical position by
-   Feature, run `pnpm exec oxfmt docs/effect-adoption.md`, and write
-   `adoption refresh skipped: offline` in the commit body.
+5. If `refresh.mjs` cannot run (no network), do not edit generated rows by
+   hand. Stop before committing and report the task as blocked on the
+   adoption refresh.
 
-Every task records an adoption update. Tasks that use Effect APIs add or
-extend the decision note they specify. Tasks that use no new Effect API say
-"Verify only": run `refresh.mjs --check` and write
-`adoption: verified, no Effect API change` in the commit body.
+Every task runs `refresh.mjs` and commits whatever it changes, because usage
+evidence moves whenever imports move. Tasks that use Effect APIs also add or
+extend the decision note they specify. Tasks marked "Verify only" add no
+note: after the refresh, run `refresh.mjs --check` and write
+`adoption: refreshed, no decision change` in the commit body.
 
 ## Decisions that differ from the roadmap text
 
@@ -189,7 +204,9 @@ commit.
 
 1. **Lifetimes on class and symbol tokens only (03.1).** Providers whose token
    is an Effect `Context.Key` stay singletons, because an unbound `yield* Key`
-   reads the Effect context, which never holds a per-operation value.
+   reads the Effect context, which never holds a per-operation value. Class
+   methods read scoped values through compiled class-token bindings; symbol
+   tokens are read with `serviceKey(symbol)` inside `use` generators (00.1).
 2. **Timeouts on `@On` and dispatch options only (04).** Route decorators such
    as `@Get` and `Command` do not forward a timeout in this plan.
 3. **Owner context only for Effect-key providers (05.1).** The tracker rejects

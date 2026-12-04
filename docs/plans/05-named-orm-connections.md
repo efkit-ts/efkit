@@ -1,27 +1,28 @@
 # Plan 05: named ORM connections, TypeORM and Drizzle
 
 **Status: plan.** Proposed work for [ROADMAP](../ROADMAP.md) item 05.
-Orchestrator: [foundation 03–07](./foundation-03-07.md). Requires plans 03
+Orchestrator: [foundation 00–07](./foundation-00-07.md). Requires plans 03
 and 04 to be committed: 05.1 uses `ScopedProvider` (03.2), `OperationScope`
 (03.3/03.4) and the `DispatchRoute` fields added in 04.2.
 
 ## Every task ends the same way
 
-Details: [per-task procedure](./foundation-03-07.md#per-task-procedure).
+Details: [per-task procedure](./foundation-00-07.md#per-task-procedure).
 
-1. Targeted tests, then `pnpm typecheck`, `pnpm lint`,
-   `pnpm exec oxfmt <changed files>`, `pnpm format:check`, `pnpm docs:check`.
-2. Benchmark gate when listed ([procedure](./foundation-03-07.md#benchmark-gate);
+1. Targeted tests while iterating.
+2. Benchmark gate when listed ([procedure](./foundation-00-07.md#benchmark-gate);
    record the baseline **before** editing).
 3. Docs edits listed per task.
 4. ROADMAP: set the item 05 status paragraph to the task's **Status line**
-   ([rules](./foundation-03-07.md#updating-the-roadmap)), and apply any
+   ([rules](./foundation-00-07.md#updating-the-roadmap)), and apply any
    roadmap text change the task lists.
 5. Adoption: `node .agents/skills/effect-api-table/scripts/refresh.mjs`. For a
    new package, re-evaluate the `unhelpful` rows. Add the task's note, then
    run `refresh.mjs --check`
-   ([rules](./foundation-03-07.md#updating-the-adoption-tracker)).
-6. `git add <this task's files>` (plus `pnpm-lock.yaml` if manifests changed),
+   ([rules](./foundation-00-07.md#updating-the-adoption-tracker)).
+6. After all edits, the [gate](./foundation-00-07.md#per-task-procedure):
+   `pnpm exec oxfmt <changed files>`, `pnpm check`, `pnpm docs:check`,
+   `refresh.mjs --check`. Then `git add <this task's files>` (plus `pnpm-lock.yaml` if manifests changed),
    then `git commit` with the task's message and `Roadmap 05.x.` in the body.
    `git status --short` must be empty.
 
@@ -30,8 +31,8 @@ Details: [per-task procedure](./foundation-03-07.md#per-task-procedure).
 **Effect manages each connection's lifetime. Services receive the ORM's own
 object, unchanged.**
 
-- Each ORM package acquires its connection per name with `useEffect` and
-  `Effect.acquireRelease`, registers it under a key for that name, and
+- Each ORM package acquires its connection per name with a `use`
+  factory that uses `Effect.acquireRelease`, registers it under a key for that name, and
   releases it at shutdown. The value is the ORM's native object: MikroORM's
   `MikroOrmDatabase` (a thin wrapper that already exists), TypeORM's
   `DataSource`, or the Drizzle database.
@@ -57,8 +58,8 @@ Researched 2026-12-04 from the published sources, not guessed.
 ## Background
 
 - [@efkit/mikro-orm](../../packages/mikro-orm/README.md) exports
-  `UseMikroOrm(options)` (direct or `{ inject, useFactory }` options, no
-  name), `UseRepository(entity, token)` and `MikroOrmDatabase` (`fork`,
+  `UseMikroOrm(options)` (an options-first `createDecorator` since plan 00
+  task 00.3: options are a value or a generator; no name), `UseRepository(entity, token)` and `MikroOrmDatabase` (`fork`,
   `transaction`, close draining through a private `#run`). The default
   registration provides the `MikroOrmDatabase`, `MikroORM` and `EntityManager`
   class tokens. Its test
@@ -112,10 +113,23 @@ export function connectionKey<T>(orm: string, name: string): Context.Key<never, 
 }
 ```
 
+A `use` generator that reads a connection key with `yield*` gets it acquired
+on demand (plan 00, rule 2). A helper such as `repository(Person, "people")`
+called inside a factory reads the factory's context instead, so read the key
+directly first (`yield* dataSource("people")`) when the connection may not be
+acquired yet (plan 00, rule 4). Class methods are unaffected: they run at
+dispatch, after every singleton is acquired.
+
 The default name is `"default"` in every package. Check that core's
 `tokenName` prints the key id, so duplicate and missing errors read
 `Duplicate provider: efkit/<orm>/connection/<name>`. If it prints something
 else, assert what it prints in the tests.
+
+**Running service methods in tests.** A connection key is a native Effect
+key, provided only by the application's context. Run a service method that
+reads one with `app.provide(invoke(() => service.method()))`, never a bare
+`Effect.runPromise(invoke(...))`, and keep that context when nesting Promise
+or Effect runners.
 
 ### Adding a package (05.3, 05.4)
 
@@ -169,6 +183,9 @@ owners have no keyed providers, so any regression above 3% fails the task.
        owner: ModuleClass,
        incoming: Context.Context<never>,
      ): Context.Context<never> | undefined;
+
+     /** False when `owner` sees no Effect-key provider or native Layer: dispatch skips projection. */
+     abstract affects(owner: ModuleClass): boolean;
    }
    ```
 
@@ -176,68 +193,88 @@ owners have no keyed providers, so any regression above 3% fails the task.
 
 2. `packages/core/src/services/effect-module-effect-context.ts`: class
    `EffectModuleEffectContext extends ModuleEffectContext` with
-   `attach(project: (owner: ModuleClass, incoming: Context.Context<never>) => Context.Context<never> | undefined)`.
+   `attach(project: (owner: ModuleClass, incoming: Context.Context<never>) => Context.Context<never> | undefined, affects: (owner: ModuleClass) => boolean)`.
    A second `attach` throws `"Module Effect context is already initialized"`.
-   `project(...)` delegates, and throws
+   `project(...)` and `affects(...)` delegate, and throw
    `"Module Effect context is not initialized"` before attach. Follow
    [effect-di-container.ts](../../packages/core/src/services/effect-di-container.ts).
 3. Default provider in `#defaults` of
    [default-module-composer.ts](../../packages/core/src/services/default-module-composer.ts):
-   `{ token: ModuleEffectContext, useFactory: () => new EffectModuleEffectContext() },`.
+   `{ token: ModuleEffectContext, *use() { return new EffectModuleEffectContext(); } },`.
+   Use a factory, not a value, so each application gets its own instance.
 4. [effect-runtime-session.ts](../../packages/core/src/services/effect-runtime-session.ts):
-   - `RuntimeViews`: add `keyed: Map<ModuleClass, Context.Context<never> | undefined>`,
-     create it in `runtimeViews()`, and clear it in `invalidate()`.
-   - Add `function keyedFor(state: RuntimeState, owner: ModuleClass)`:
-     1. Return the cached value when `state.views.keyed.has(owner)`.
-     2. Collect into `const values = new Map<string, unknown>()`: for each
-        `[token, binding]` of `state.keyed`, skip read-only tokens
-        (`isReadonlyToken(token, state.readonlyTokens)`), skip
-        `binding.value instanceof ScopedProvider`, skip when
-        `!canAccessProvider(owner, binding.owners, state.graph, binding.receivers)`,
-        otherwise `values.set(token.key, binding.value)`.
-     3. Add the native Layer services the owner can see:
-        `layerContext(nativeBindings(state.bindings, state.layerTokens), state.graph, new Set([owner]))`.
-        Copy each of its `mapUnsafe` entries into `values`.
-     4. `const result = values.size ? Context.makeUnsafe<never>(values) : undefined;`
-        cache it only when `state.phase === "open"`, and return it.
-
-     Read `contextForOwners` in the same file first and reuse its helpers if
-     they already compute steps 2–3.
-
-   - Add `function projectForOwner(state: RuntimeState, owner: ModuleClass, incoming: Context.Context<never>)`.
-     This is the same idea as the existing `projectContext` (which drops
-     every managed incoming key) but cheaper and override-preserving:
+   - `RuntimeViews`: add
+     `projections: Map<ModuleClass, OwnerProjection | undefined>`, create it in
+     `runtimeViews()`, and clear it in `invalidate()`. Declare
+     `interface OwnerProjection { readonly hidden: ReadonlySet<string>; readonly added: Context.Context<never> | undefined }`
+     in the same file.
+   - Add `function projectionFor(state: RuntimeState, owner: ModuleClass): OwnerProjection | undefined`.
+     It touches **only capability keys**: Effect-key providers
+     (`state.keyed`, skipping read-only tokens with
+     `isReadonlyToken(token, state.readonlyTokens)`) and native Layer
+     services. Built-in keys (`ConfigService.key`, `ApplicationConfig`,
+     `LoggingService.key`, `References.CurrentLoggers`, the module context)
+     and every key that is not managed pass through unchanged, exactly as the
+     caller provided them. That keeps nested dispatch's settings and logging
+     behavior identical to today.
+     1. Return the cached entry when `state.views.projections.has(owner)`.
+     2. For each `[token, binding]` of `state.keyed` that is not read-only and
+        whose `binding.value` is not a `ScopedProvider`: when
+        `canAccessProvider(owner, binding.owners, state.graph, binding.receivers)`
+        put `[token.key, binding.value]` in an `added` map, otherwise put
+        `token.key` in `hidden`.
+     3. Native Layer services: let
+        `visible = layerContext(nativeBindings(state.bindings, state.layerTokens), state.graph, new Set([owner]))`
+        and `all = layerContext(nativeBindings(state.bindings, state.layerTokens), state.graph, undefined)`.
+        Read `layerContext` first and confirm that `undefined` owners means
+        "every service"; if not, collect `all` from the native bindings
+        directly. Copy `visible.mapUnsafe` entries into `added`; put every key
+        of `all.mapUnsafe` that `visible` lacks into `hidden`.
+     4. The result is `undefined` when `hidden` and `added` are both empty,
+        otherwise
+        `{ hidden, added: added.size ? Context.makeUnsafe<never>(added) : undefined }`.
+        Cache it only when `state.phase === "open"`, and return it.
+   - Add `function projectForOwner(state: RuntimeState, owner: ModuleClass, incoming: Context.Context<never>)`:
 
      ```ts
-     const keyed = keyedFor(state, owner);
+     const projection = projectionFor(state, owner);
+     if (projection === undefined) {
+       return undefined; // the owner sees no capability keys: existing path
+     }
      let kept: Map<string, unknown> | undefined;
-     for (const [key, value] of incoming.mapUnsafe) {
-       if (state.managedKeys.has(key) && !keyed?.mapUnsafe.has(key)) {
+     for (const key of projection.hidden) {
+       if (incoming.mapUnsafe.has(key)) {
          kept ??= new Map(incoming.mapUnsafe); // copy only when something must go
          kept.delete(key);
        }
      }
-     if (kept === undefined && keyed === undefined) {
-       return undefined; // nothing to remove, nothing to add: existing path
+     const adds =
+       projection.added !== undefined &&
+       [...projection.added.mapUnsafe.keys()].some((key) => !incoming.mapUnsafe.has(key));
+     if (kept === undefined && !adds) {
+       return undefined; // nothing to remove, every readable key already present
      }
      const base = kept ? Context.makeUnsafe<never>(kept) : incoming;
      // Owner services first, incoming second: incoming values for readable keys win.
-     return keyed ? Context.merge(keyed, base) : base;
+     return adds ? Context.merge(projection.added!, base) : base;
      ```
 
-     The loop walks the small incoming context, not the provider set.
+     It never copies when nothing is hidden in `incoming`, and returns
+     `undefined` when the owner only hides keys the caller does not have. Applications without Effect-key providers or native Layers get
+     `undefined` for every owner, so dispatch keeps today's path.
 
    - In `attach(context)` inside `createRuntimeSession`, after
      `attachContainers(state, scopes)`, look up the instance the same way
      `attachContainers` finds the container and call
-     `instance.attach((owner, incoming) => projectForOwner(state, owner, incoming))`.
+     `instance.attach((owner, incoming) => projectForOwner(state, owner, incoming), (owner) => projectionFor(state, owner) !== undefined)`.
 
 5. Events wiring. Add an 8th `EventBus` constructor parameter
    `private readonly contexts?: ModuleEffectContext`, plus `contexts` in
    `PreparedBusOptions` (`BusParameters[7]`) and `EventBusPlan`. In
    [configure-events.ts](../../packages/events/src/events/configure-events.ts),
-   use `inject: [LifecycleRunner, OperationScope, ModuleEffectContext, ...tokens]`
-   and a matching `useFactory`.
+   read `const contexts = yield* serviceKey(ModuleEffectContext);` after
+   `operations` in the EventBus provider's `*use()` generator (03.4 step 4)
+   and pass `contexts` to `buildEventBus`.
 6. Add `readonly owner?: ModuleClass | undefined;` to `DispatchRoute` and pass
    `owner: route.owner` everywhere `timeout` is passed (plan 04, 04.2 step 6:
    the constructor, `#childFactory`, `#prepareEnveloped`, `prepareEvent`). If
@@ -246,42 +283,64 @@ owners have no keyed providers, so any regression above 3% fails the task.
    `for (const [owner, routes] of errors?.routes ?? [])` loop) `owner` from
    that loop. Error handlers run after the failed handler's context has
    unwound and need their own module's context.
-7. In `#runRoute` and `#dispatchChildRoute`, both already inside
-   `Effect.withFiber((fiber) => …)`, innermost, directly around
-   `route.execute(...)` and before the deadline and operation wrappers:
+7. In `#runRoute` and `#dispatchChildRoute`, project **at execution time,
+   inside** the operation (03.4) and deadline (04.1) wrappers, so the
+   `CurrentOperation` and `CurrentDeadline` they install are part of the
+   context being projected. Wrap only the innermost `route.execute(...)`
+   effect, before those wrappers are applied around it:
 
    ```ts
-   const projected =
-     route.owner === undefined ? undefined : this.contexts?.project(route.owner, fiber.context);
-   if (projected !== undefined) {
-     execution = Effect.provideContext(execution, projected);
+   const contexts = this.contexts;
+   const owner = route.owner;
+   if (contexts !== undefined && owner !== undefined && contexts.affects(owner)) {
+     const inner = execution;
+     execution = Effect.withFiber((current) => {
+       const projected = contexts.project(owner, current.context);
+       return projected === undefined ? inner : Effect.provideContext(inner, projected);
+     });
    }
    ```
 
-   `projected` is the complete context. It already contains the incoming
-   entries the owner may keep, including `Scope`, references and
-   `CurrentOperation`.
+   `affects` is false for owners that see no capability keys (every
+   benchmark route), so ordinary dispatch keeps today's path. `projected`
+   is the complete context: it keeps the incoming entries the owner may
+   read, including `Scope`, references, `CurrentOperation` and
+   `CurrentDeadline`.
 
 **Tests.**
 
 1. New `packages/events/test/owner-context.test.ts`. Define a key the way
    `node_modules/effect/AGENTS.md` shows for `Context.Service`, for example
    `class Greeting extends Context.Service<Greeting, { readonly text: string }>()("test/Greeting") {}`.
-   - Module `Greetings` declares `@UseLayer({ token: Greeting, useValue: { text: "hi" } })`
+   - Module `Greetings` declares `@UseLayer({ token: Greeting, use: { text: "hi" } })`
      and a handler `*handle() { return (yield* Greeting).text; }`. Dispatching
      returns `"hi"`.
    - A sibling module's handler that cannot see `Greeting` fails with a
      missing-service error.
    - A handler that dispatches into another module's handler: the child sees
-     its own module's keys.
+     its own module's keys. Handlers reach the bus through a test-scoped
+     `let bus: EventBus` assigned right after bootstrap, never by injecting
+     `EventBus` into a handler the bus builds (a rejected cycle).
    - No leak: module A's handler (A owns private key `Secret`) dispatches into
      module B's handler, and B cannot see `Secret`. B's `yield* Secret` fails
      with a missing-service error. Run it once with B owning no keys at all
      and once with B owning its own key.
+   - Built-ins pass through: in an app that has an Effect-key provider (so
+     projection is active), a handler in module B, reached by a nested
+     dispatch from module A, reads `ConfigService` settings and logs through
+     a configured `UseLogger` logger. Both behave exactly as in a direct
+     dispatch to B (same settings value, the log line reaches the test
+     logger).
+   - Wrappers survive: with plan 03's request provider, plan 04's timeout and
+     an Effect-key provider in the same owner, one dispatch reads the request
+     value (no "needs an active operation" error), reads the key, and times
+     out at the configured budget.
    - Overrides survive: a handler in A runs
      `Effect.provideService(child, Greeting, { text: "override" })` around a
      dispatch into another A handler that reads `Greeting`. The child sees
      `"override"`.
+   - A nested dispatch inside the same module, whose incoming context already
+     holds every readable key, gets `undefined` from `project` (no copy).
    - `app.get(ModuleEffectContext).project(ModuleWithoutKeys, Context.empty())`
      is `undefined`.
    - An `errorHandlers` handler of module A reads A's `Greeting` after a
@@ -395,18 +454,24 @@ This task only adds names and the two shorthands.
      `static key(name: string = defaultConnection): Context.Key<never, MikroOrmDatabase> { return connectionKey("mikro-orm", name); }`.
    - Leave `fork`, `transaction`, `close` and `#run` unchanged.
 4. [use-mikro-orm.ts](../../packages/mikro-orm/src/decorators/use-mikro-orm.ts):
-   - Signature:
-     `UseMikroOrm(options, { name = defaultConnection }: { readonly name?: string } = {})`.
-     Validate the name eagerly by calling `MikroOrmDatabase.key(name)` at
-     decoration time.
+   - Since 00.3, `UseMikroOrm` is
+     `createDecorator({ name: "UseMikroOrm", input: "options-first", decorate })`
+     with no statics. Give it the statics type
+     `{ readonly name?: string } | undefined`, so the call is
+     `UseMikroOrm(options, { name })`. In `decorate(options, statics)`, read
+     `const name = statics?.name ?? defaultConnection;` and validate it
+     eagerly by calling `MikroOrmDatabase.key(name)` before building the
+     decorators.
    - `initialize(options, name)`: if `options.contextName !== undefined`, throw
      `TypeError("Use the UseMikroOrm name option instead of contextName")`.
      Pass `contextName: name`, and construct `new MikroOrmDatabase(orm, name)`.
-   - Register the acquired database under `MikroOrmDatabase.key(name)` (same
-     `useEffect` + `acquireRelease` as today).
-   - When `name === defaultConnection`, also register
-     `{ token: MikroOrmDatabase, inject: [MikroOrmDatabase.key()], useFactory: (database: MikroOrmDatabase) => database }`
-     and keep the existing `MikroORM` and `EntityManager` factories.
+   - Register the acquired database under `MikroOrmDatabase.key(name)`
+     instead of the `MikroOrmDatabase` class token: the same `*use()`
+     generator with `Effect.acquireRelease` that 00.3 wrote, only the
+     `token` changes.
+   - When `name === defaultConnection`, also register the class alias
+     `{ token: MikroOrmDatabase, *use() { return yield* MikroOrmDatabase.key(); } }`
+     and keep the existing `MikroORM` and `EntityManager` providers.
 5. New `src/runtime/entity-manager.ts`:
 
    ```ts
@@ -445,16 +510,17 @@ This task only adds names and the two shorthands.
    ```
 
    - Check that `GetRepository`, `EntityClass` and `EntitySchema` exist in
-     `node_modules/@mikro-orm/core` (v7.2.13) and use the exported names. The
+     `packages/mikro-orm/node_modules/@mikro-orm/core` (v7.2.13) and use the exported names. The
      type must make `yield* repository(User)` return `UserRepository` for an
      entity defined with `repository: () => UserRepository`, and
      `EntityRepository<Note>` for an entity without one. Add type-level
      assertions in the test.
-   - `Yieldable<T>` must accept `Effect.Effect<T>` (from `entityManager(...)`),
-     `Context.Key<never, T>` (the declared type of `serviceKey(Token)`), and
-     `Iterable<never, T>` (the compiler-bound form of `serviceKey`). Look for an
-     existing type in `node_modules/effect/src/Effect.ts` (for example
-     `Effect.Yieldable`) before declaring one.
+   - `Yieldable<T>` must accept `Effect.Effect<T>` (from
+     `entityManager(...)`), `Context.Key<never, T>` (the declared type of
+     `serviceKey(Token)`), and `Iterable<never, T>` (the compiler-bound form
+     of `serviceKey`). Look for an existing type in
+     `node_modules/effect/src/Effect.ts` (for example `Effect.Yieldable`)
+     before declaring one.
    - `manager` may be `serviceKey(SomeManagerToken)` written in the calling
      class method. The compiler records that token as the class's dependency
      (validated at bootstrap) and rewrites the call to the instance's binding:
@@ -480,7 +546,7 @@ repository class, one without).
    `{ driver: SqliteDriver, dbName: ":memory:", entities: [...] }` listing its
    own entities. Create each schema with
    `app.get(MikroOrmDatabase.key(name)).orm.schema.create()`.
-2. Repository shorthand: inside an `invoke`d service method,
+2. Repository shorthand: inside a service method run with `app.provide(invoke(...))`,
    `yield* repository(Person, "people")` is
    `app.get(MikroOrmDatabase.key("people")).orm.em.getRepository(Person)`.
    Reading it twice returns the same object. With a default connection
@@ -514,7 +580,7 @@ repository class, one without).
 8. The existing `mikro-orm.test.ts` passes unchanged, including its
    `serviceKey(EntityManager)` reads and `UseRepository(entity, token)`
    registrations on the default connection.
-9. Named managers: inside an `invoke`d service method,
+9. Named managers: inside a service method run with `app.provide(invoke(...))`,
    `yield* entityManager("people")` is
    `app.get(MikroOrmDatabase.key("people")).orm.em` and differs from
    `yield* entityManager("audit")`. A service reads
@@ -540,8 +606,9 @@ repository class, one without).
     @UseLayer({
       token: OperationEntityManager,
       lifetime: "request",
-      inject: [EntityManager],
-      useFactory: (em: EntityManager) => em.fork(),
+      *use() {
+        return (yield* serviceKey(EntityManager)).fork();
+      },
       dispose: (em: EntityManager) => em.clear(),
     })
     ```
@@ -583,7 +650,7 @@ repository class, one without).
   repository class with `serviceKey`.
 
 - Also add a `## One fork per operation` section with the recipe from test 10
-  and its rules:
+  (application form, `*use()`) and its rules:
   - It needs its own token, because `EntityManager` is already the singleton.
   - Every service in one operation (HTTP request, message, command) shares the
     fork, Effect-style or Promise-style, with no `database.fork` callback.
@@ -641,7 +708,9 @@ it as-is.
 
 ```ts
 @UseTypeOrm(
-  { inject: [Settings], useFactory: (settings) => new DataSource(peopleOptions(settings)) },
+  function* () {
+    return new DataSource(peopleOptions(yield* serviceKey(Settings)));
+  },
   { name: "people" },
 )
 class DatabaseModule {}
@@ -715,44 +784,49 @@ class People {
 3. `src/decorators/use-typeorm.ts`:
 
    ```ts
-   export function UseTypeOrm<const Deps extends readonly Token[] = []>(
-     options: LazyOptions<DataSource, Deps>,
-     { name = defaultConnection }: { readonly name?: string } = {},
-   ) {
-     const key = dataSource(name); // validates the name at decoration
-     // Resolve `factory` and `inject` from LazyOptions exactly as UseMikroOrm does.
-     return UseLayer({
-       token: key,
-       inject,
-       useEffect: (...dependencies: never[]) =>
-         Effect.acquireRelease(
-           Effect.tryPromise({
-             try: async () => {
-               const source = factory(...dependencies);
-               const owned = !source.isInitialized;
-               if (owned) await source.initialize();
-               return { source, owned };
-             },
-             catch: (error) => error,
-           }),
-           ({ source, owned }) =>
-             owned && source.isInitialized
-               ? Effect.orDie(
-                   Effect.tryPromise({ try: () => source.destroy(), catch: (error) => error }),
-                 )
-               : Effect.void,
-         ).pipe(Effect.map(({ source }) => source)),
+   type TypeOrmStatics = { readonly name?: string } | undefined;
+
+   function acquire(source: DataSource) {
+     const opened = Effect.tryPromise({
+       try: async () => {
+         const owned = !source.isInitialized;
+         if (owned) await source.initialize();
+         return { source, owned };
+       },
+       catch: (error) => error,
      });
+     return Effect.acquireRelease(opened, ({ source, owned }) =>
+       owned && source.isInitialized
+         ? Effect.orDie(Effect.tryPromise({ try: () => source.destroy(), catch: (error) => error }))
+         : Effect.void,
+     ).pipe(Effect.map(({ source }) => source));
    }
+
+   export const UseTypeOrm = createDecorator<DataSource, TypeOrmStatics>({
+     name: "UseTypeOrm",
+     input: "options-first",
+     decorate: (options, statics) => [
+       UseLayer({
+         token: dataSource(statics?.name ?? defaultConnection), // validates the name
+         *use() {
+           return yield* acquire(yield* options);
+         },
+       }),
+     ],
+   });
    ```
+
+   `createDecorator` and its `Lazy` handle come from `@efkit/core/extension`
+   (plan 00, 00.2). `yield* options` resolves the decorator's options (a
+   value or the caller's generator) inside the provider. `acquire` is a
+   private function in the same file (one value export per file still
+   holds: only `UseTypeOrm` is exported).
 
    Efkit destroys only a `DataSource` it initialized: "explicit disposal wins;
    externally owned values are not disposed" (core rule). A host that
-   initialized its `DataSource` before bootstrap keeps ownership. Check the
-   `LazyOptions` handling in
-   [use-mikro-orm.ts](../../packages/mikro-orm/src/decorators/use-mikro-orm.ts)
-   and reuse its detection of `{ inject, useFactory }`; a `DataSource`
-   instance has no `useFactory` property.
+   initialized its `DataSource` before bootstrap keeps ownership. A
+   `DataSource` instance passed directly is a value (plan 00 rule 1), so the
+   provider factory has no dependencies and receives it unchanged.
 
 4. `src/runtime/repository.ts`:
 
@@ -783,11 +857,11 @@ class People {
    ```
 
    Use the same `Yieldable<T>` type as MikroORM's 05.2 overload: it must
-   accept both `Context.Key<never, T>` (what `dataSource(name)` and the
-   declared type of `serviceKey(Token)` are) and `Iterable<never, T>` (the
+   accept `Context.Key<never, T>` (what `dataSource(name)` and the declared
+   type of `serviceKey(Token)` are) and `Iterable<never, T>` (the
    compiler-bound form of `serviceKey`). Each package declares or imports it
    on its own; do not share it across packages. It is an Effect, not a DI
-   key, so `app.get` and factory `inject` lists use `dataSource(name)` and
+   key, so `app.get` and `use` factories read `dataSource(name)` and
    call `getRepository` themselves. Never pass a bare class as `source`:
    wrap an application token in `serviceKey(...)` so the compiler records
    and binds the dependency.
@@ -800,8 +874,9 @@ class People {
 1. Two named connections: `app.get(dataSource("people"))` is the exact object
    the people factory returned, and differs from the audit one. Data written
    through one is absent from the other.
-2. A factory provider with `inject: [dataSource("people")]` receives the same
-   object.
+2. A factory provider
+   `*use() { return yield* dataSource("people"); }`
+   receives the same object.
 3. An `@On` handler reads `yield* dataSource("people")` during dispatch
    (05.1) and queries through `getRepository(PersonSchema)`.
 4. Ownership: an uninitialized `DataSource` is initialized at bootstrap and
@@ -812,9 +887,9 @@ class People {
    owned `DataSource` is destroyed.
 6. Errors: two `UseTypeOrm(…, { name: "people" })` fail with
    `Duplicate provider` naming `efkit/typeorm/connection/people`. A factory
-   that injects `dataSource("nope")` fails with `Missing provider`.
+   `*use() { return yield* dataSource("nope"); }` fails with `Missing provider`.
    `{ name: "1bad" }` throws `Invalid typeorm connection name` at decoration.
-7. Repository shorthand: inside a handler or an `invoke`d service method,
+7. Repository shorthand: inside a handler or a service method run with `app.provide(invoke(...))`,
    `yield* repository(PersonSchema, "people")` and
    `yield* repository(PersonSchema, dataSource("people"))` are the same object
    as `app.get(dataSource("people")).getRepository(PersonSchema)`.
@@ -824,7 +899,7 @@ class People {
    a missing-service error.
 8. Repository from an application token (plan 03 request lifetime): register
    `abstract class OperationManager extends EntityManager {}` as
-   `{ token: OperationManager, lifetime: "request", inject: [dataSource("people")], useFactory: (source: DataSource) => source.createQueryRunner().manager, dispose: (manager: EntityManager) => manager.queryRunner?.release() }`.
+   `{ token: OperationManager, lifetime: "request", *use() { return (yield* dataSource("people")).createQueryRunner().manager; }, dispose: (manager: EntityManager) => manager.queryRunner?.release() }`.
    A handler and a nested service each read
    `yield* repository(PersonSchema, serviceKey(OperationManager, this))`
    (with facts, because tests emulate the compiler). In one dispatch both
@@ -868,12 +943,9 @@ injects it as-is.
 
 ```ts
 @UseDrizzle(
-  {
-    inject: [Settings],
-    useFactory: (settings) => {
-      const client = new PGlite(settings.peopleUrl);
-      return { database: drizzle(client), close: () => client.close() };
-    },
+  function* () {
+    const client = new PGlite((yield* serviceKey(Settings)).peopleUrl);
+    return { database: drizzle(client), close: () => client.close() };
   },
   { name: "people" },
 )
@@ -927,13 +999,15 @@ class People {
    }
    ```
 
-4. `src/decorators/use-drizzle.ts`:
-   `UseDrizzle<Db, const Deps extends readonly Token[] = []>(options: LazyOptions<DrizzleOptions<Db>, Deps>, { name = defaultConnection } = {})`.
-   It registers `UseLayer({ token: drizzleDatabase(name), inject, useEffect })`.
-   `useEffect` runs
-   `Effect.acquireRelease(Effect.try({ try: () => factory(...dependencies), catch: (error) => error }), (options) => options.close ? Effect.orDie(Effect.tryPromise({ try: async () => options.close!(), catch: (e) => e })) : Effect.void)`
-   and maps to `options.database`. This is the roadmap's "acquire the Drizzle
-   connection with `useEffect`".
+4. `src/decorators/use-drizzle.ts`: an options-first `createDecorator`,
+   like `UseTypeOrm` in 05.3, with options `DrizzleOptions<unknown>` and
+   statics `{ readonly name?: string } | undefined`, written
+   `createDecorator<DrizzleOptions<unknown>, DrizzleStatics>({ … })`.
+   `decorate` registers
+   `UseLayer({ token: drizzleDatabase(statics?.name ?? defaultConnection), *use() { return yield* acquire(yield* options); } })`,
+   where the private `acquire(resolved)` is
+   `Effect.map(Effect.acquireRelease(Effect.succeed(resolved), (value) => value.close ? Effect.orDie(Effect.tryPromise({ try: async () => value.close!(), catch: (error) => error })) : Effect.void), (value) => value.database)`.
+   The caller states `Db` when reading, through `drizzleDatabase<Db>(name)`.
 5. `src/index.ts`: export `UseDrizzle`, `drizzleDatabase` and the
    `DrizzleOptions` type.
 
@@ -944,15 +1018,16 @@ class People {
 
 1. Two named connections (two PGlite instances): `app.get(drizzleDatabase("people"))`
    is the exact database the factory returned, and the data is separate.
-2. A factory provider with `inject: [drizzleDatabase("people")]` receives the
-   same object.
+2. A factory provider
+   `*use() { return yield* drizzleDatabase("people"); }`
+   receives the same object.
 3. An `@On` handler reads `yield* drizzleDatabase("people")` during dispatch
    (05.1) and runs a query.
 4. `close` runs once at `app.shutdown()`. When the second connection's factory
    throws, the first connection's `close` runs. Without `close`, shutdown
    succeeds and leaves the client open.
 5. Errors: duplicate name fails with `Duplicate provider` naming
-   `efkit/drizzle/connection/people`; an injected `drizzleDatabase("nope")`
+   `efkit/drizzle/connection/people`; a factory `*use() { return yield* drizzleDatabase("nope"); }`
    fails with `Missing provider`; `{ name: "1bad" }` throws at decoration.
 
 **Command.** `pnpm vitest run packages/drizzle`.

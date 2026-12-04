@@ -10,7 +10,7 @@ API status. Each item distinguishes APIs already in use from
 
 ## Release milestones
 
-1. **Foundation, tooling, and first publish (01-08).** Finish the
+1. **Foundation, tooling, and first publish (00-08).** Finish the
    foundation and tooling work, then publish the Efkit packages and CLI.
    The first release uses the repository docs and changelog.
 2. **Prebuilt packages (09-16).** Release each capability or prebuilt module
@@ -28,7 +28,9 @@ dependencies between roadmap items are shown.
 ```mermaid
 flowchart LR
     subgraph foundation["M1: Foundation and first publish"]
-        n03["03 DI lifetimes"] --> n05["05 Named ORM connections"]
+        n00["00 Unified Effect inputs"] --> n03["03 DI lifetimes"]
+        n00 --> n05
+        n03 --> n05["05 Named ORM connections"]
         n05 --> n06["06 Database scaffolding"]
         n06 --> n08["08 First public release"]
         n01["01 CI and version policy"] --> n08
@@ -52,6 +54,52 @@ flowchart LR
 ```
 
 ## Milestone 1: Foundation and tooling
+
+### 00. Unified Effect inputs
+
+**Concept.** Every place that accepts something which may need dependencies
+takes one shape: a value or a generator. A generator reads its dependencies
+with `yield* serviceKey(Token)` or `yield* Key`; there is no `inject` list and
+no `useClass`, `useValue`, `useFactory` or `useEffect`. Decorators only
+record these inputs; the application runs them.
+
+**Build.** Providers become `UseLayer({ token, use })`, where `use` is a
+value, a class or a generator, and module options become
+`Module.configure(value | generator)`. Every capability decorator is built
+with one core helper, `createDecorator`, so each takes its static part
+(handlers, routes, names) and its `LazyOptions<T>` as separate arguments.
+Adapter makers keep static options and take DI-driven connections as tokens.
+Core drives factory generators itself: each read acquires that provider on
+demand, with the existing access and cycle checks, so every missing, hidden
+or cyclic dependency fails at bootstrap. Factories run in their owner
+module's context. Module options resolve as an Effect at bootstrap; static
+inspection resolves values and defers factories that read services. Nothing
+is published yet, so each change replaces the old forms in one step. Keep
+the dispatch path unchanged and verify the DI and dispatch benchmark gates.
+
+**Effect adoption.** Reuse `Effect`, `Context` and `Scope` (in use) for factory
+execution, owner contexts and resource lifetimes.
+
+```ts
+@Module()
+@UseLayer({ token: Settings, use: { url: "memory:", origins: ["https://a.test"] } })
+@UseLayer({
+  token: Mailer,
+  *use() {
+    const settings = yield* serviceKey(Settings);
+    return makeMailer(settings);
+  },
+})
+@UseHttp({ handlers: [Orders] }, function* () {
+  return { cors: { allowedOrigins: (yield* serviceKey(Settings)).origins } };
+})
+@UseModule(
+  MailModule.configure(function* () {
+    return (yield* serviceKey(Settings)).mail;
+  }),
+)
+class AppModule {}
+```
 
 ### 01. CI and version policy
 
@@ -90,15 +138,18 @@ concurrent acquisition (both in use).
 
 ```ts
 @Module()
-@UseLayer({ token: OrderWork, useClass: OrderWork, lifetime: "request" })
-@UseLayer({ token: Draft, useClass: Draft, lifetime: "transient" })
+@UseLayer({ token: OrderWork, use: OrderWork, lifetime: "request" })
+@UseLayer({ token: Draft, use: Draft, lifetime: "transient" })
 class OrdersModule {}
 
-// In a compiled service method:
-const work = yield * serviceKey(OrderWork);
-yield * (yield * serviceKey(Inventory)).reserve(); // Reads the same OrderWork.
-const first = yield * serviceKey(Draft);
-const second = yield * serviceKey(Draft); // first !== second
+class Checkout {
+  *place() {
+    const work = yield* serviceKey(OrderWork);
+    yield* (yield* serviceKey(Inventory)).reserve(); // Reads the same OrderWork.
+    const first = yield* serviceKey(Draft);
+    const second = yield* serviceKey(Draft); // first !== second
+  }
+}
 ```
 
 ### 04. Event execution timeout policy
@@ -163,7 +214,8 @@ rerun the dispatch benchmark gate. Verify HTTP and transport adapters too.
 
 **Effect adoption.** Reuse `Context` (in use) for repository keys, and
 `Scope` and `Effect.acquireRelease` (in use) for owned pools and sessions.
-Acquire the Drizzle connection with `useEffect`.
+Acquire the Drizzle connection in a `use` factory with
+`Effect.acquireRelease`.
 
 ```ts
 @Module()
@@ -327,7 +379,7 @@ enables HTML sanitization inside `render`.
 **Build.** Register the plain service with `UseLayer(ReactRenderer)` or use
 the renderer supplied by a prebuilt module. To sanitize, use
 `UseReactRenderer` instead of the plain binding. It accepts render and
-sanitizer options directly or through `{ inject, useFactory }`, resolved when
+sanitizer options as `LazyOptions` (a value or a generator), resolved when
 the layer is acquired in the declaring module's DI scope. Use React's server
 renderer for HTTP and support [React Email's `render`](https://react.email/docs/utilities/render)
 for email templates. Await the rendered output before applying any configured
@@ -348,12 +400,12 @@ class CommentView {
 
 @Module()
 @UseLayer(ViewSettings)
-@UseReactRenderer({
-  inject: [ViewSettings],
-  useFactory: (settings) => ({
+@UseReactRenderer(function* () {
+  const settings = yield* serviceKey(ViewSettings);
+  return {
     render: { identifierPrefix: settings.identifierPrefix },
     sanitize: { ALLOWED_TAGS: settings.allowedHtmlTags },
-  }),
+  };
 })
 @UseLayer(CommentView)
 class ViewsModule {}
@@ -378,12 +430,9 @@ forwarding, rendering failures before SMTP, and SMTP rejections.
 transporter cleanup (both in use).
 
 ```ts
-const mailAdapter = smtpMailer({
-  inject: [MailSettings],
-  useFactory: (settings) => ({
-    transport: settings.smtp,
-    defaults: { from: settings.from },
-  }),
+const mailAdapter = smtpMailer(function* () {
+  const settings = yield* serviceKey(MailSettings);
+  return { transport: settings.smtp, defaults: { from: settings.from } };
 });
 
 const orderConfirmation = {
@@ -620,7 +669,7 @@ const sourceStore = mongoGatewaySources({ connection: GatewayMongo });
   registrationTtl: "90 seconds",
 })
 @UseModule(
-  GraphqlGatewayModule.configure(() => ({
+  GraphqlGatewayModule.configure({
     path: "/graphql",
     authentication: gatewayJwtPolicy,
     sources: [
@@ -653,7 +702,7 @@ const sourceStore = mongoGatewaySources({ connection: GatewayMongo });
         include: ["Query.account"],
       },
     ],
-  })),
+  }),
 )
 class GatewayModule {}
 ```
@@ -670,11 +719,11 @@ credential lookup instead of passing the inline array:
   registrationTtl: "90 seconds",
 })
 @UseModule(
-  GraphqlGatewayModule.configure(() => ({
+  GraphqlGatewayModule.configure({
     path: "/graphql",
     authentication: gatewayJwtPolicy,
     adapter: sourceStore.token,
-  })),
+  }),
 )
 class DatabaseGatewayModule {}
 ```

@@ -1,24 +1,25 @@
 # Plan 04: event execution timeout
 
 **Status: plan.** Proposed work for [ROADMAP](../ROADMAP.md) item 04.
-Orchestrator: [foundation 03–07](./foundation-03-07.md). Run after item 03,
+Orchestrator: [foundation 00–07](./foundation-00-07.md). Run after item 03,
 because both items edit `#runRoute`.
 
 ## Every task ends the same way
 
-Details: [per-task procedure](./foundation-03-07.md#per-task-procedure).
+Details: [per-task procedure](./foundation-00-07.md#per-task-procedure).
 
-1. Targeted tests, then `pnpm typecheck`, `pnpm lint`,
-   `pnpm exec oxfmt <changed files>`, `pnpm format:check`, `pnpm docs:check`.
-2. Benchmark gate `bench:bus` ([procedure](./foundation-03-07.md#benchmark-gate);
+1. Targeted tests while iterating.
+2. Benchmark gate `bench:bus` ([procedure](./foundation-00-07.md#benchmark-gate);
    record the baseline **before** editing), then `pnpm benchmark:verify`.
 3. Docs edits listed per task.
 4. ROADMAP: set the item 04 status paragraph to the task's **Status line**
-   ([rules](./foundation-03-07.md#updating-the-roadmap)).
+   ([rules](./foundation-00-07.md#updating-the-roadmap)).
 5. Adoption: `node .agents/skills/effect-api-table/scripts/refresh.mjs`, add
    the task's note, then `refresh.mjs --check`
-   ([rules](./foundation-03-07.md#updating-the-adoption-tracker)).
-6. `git add <this task's files>`, then `git commit` with the task's message and
+   ([rules](./foundation-00-07.md#updating-the-adoption-tracker)).
+6. After all edits, the [gate](./foundation-00-07.md#per-task-procedure):
+   `pnpm exec oxfmt <changed files>`, `pnpm check`, `pnpm docs:check`,
+   `refresh.mjs --check`. Then `git add <this task's files>`, then `git commit` with the task's message and
    `Roadmap 04.x.` plus the benchmark medians in the body. `git status --short`
    must be empty.
 
@@ -50,13 +51,11 @@ Details: [per-task procedure](./foundation-03-07.md#per-task-procedure).
   converts. `client-grpc` already does this
   ([grpc-client.ts](../../packages/client-grpc/src/services/grpc-client.ts)).
 - Test setup is as in [events.test.ts](../../packages/events/test/events.test.ts):
-  `@On(...)` classes, `@UseModule(EventModule.configure(() => ({ handlers })))`,
-  `bootstrap` from `@efkit/app/host`, `app.get(EventBus)`. Vitest does not run
-  the compiler's `serviceKey` rewrite. A handler that needs the bus for a
-  nested dispatch reads `yield* serviceKey(EventBus, this)` and declares its
-  facts with
-  `Object.defineProperty(Handler, Symbol.for("efkit:service-dependencies"), { value: Object.freeze({ dependencies: () => [EventBus] }) })`
-  (see [nested.test.ts](../../packages/events/test/nested.test.ts) for how
+  `@On(...)` classes, `@UseModule(EventModule.configure({ handlers }))`,
+  `bootstrap` from `@efkit/app/host`, `app.get(EventBus)`. A handler that needs the bus for a nested
+  dispatch reaches it through a test-scoped `let bus: EventBus` assigned
+  right after bootstrap; never inject `EventBus` into a handler the bus
+  builds, which is a rejected cycle (see [nested.test.ts](../../packages/events/test/nested.test.ts) for how
   existing tests dispatch children).
 
 **Deadline model.** An absolute deadline in epoch milliseconds lives in the
