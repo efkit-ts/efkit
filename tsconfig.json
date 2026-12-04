@@ -152,6 +152,7 @@
       "@effex/rate-limit": ["./packages/rate-limit/src/index.ts"],
       "@effex/cache": ["./packages/cache/src/index.ts"],
       "@effex/cache-redis": ["./packages/cache-redis/src/index.ts"],
+      "@effex/mikro-orm": ["./packages/mikro-orm/src/index.ts"],
       "@effex/health": ["./packages/health/src/index.ts"],
       "@effex/schema": ["./packages/schema/src/index.ts"],
       "@effex/schema-cli": ["./packages/schema-cli/src/index.ts"],

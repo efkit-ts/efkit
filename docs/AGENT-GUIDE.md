@@ -57,7 +57,8 @@ Node 24.11+ (24.x) or 26+ is required. The `package.json` `packageManager` field
 - Core never starts a server and never owns process exit.
 - Metadata is declaration data, not resolved service instances.
 - Application settings are immutable snapshots.
-- Promise continuations receive context explicitly.
+- Effex lifecycle Promise continuations receive context explicitly. MikroORM's
+  unit-of-work callbacks use its own context helpers for repository resolution.
 - Preferred and compatibility names refer to the same contracts. See the vocabulary table in `docs/ARCHITECTURE.md`.
 - For documentation-only changes, check formatting and links. Runtime suites are unnecessary unless apps or executable content change.
 - `@effex/config` is development-only. Do not add it to runtime dependencies.

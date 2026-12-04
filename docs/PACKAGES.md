@@ -357,6 +357,23 @@ Main export: `redis`.
 
 Tests: `packages/cache-redis/test`.
 
+## @effex/mikro-orm
+
+Purpose: scoped MikroORM acquisition, forked units of work, transactions and
+entity-specific repository providers.
+
+Entrypoint: `.`.
+
+Key files:
+
+- `packages/mikro-orm/src/decorators/use-mikro-orm.ts` registers lazy configuration and the scoped ORM.
+- `packages/mikro-orm/src/decorators/use-repository.ts` binds an entity repository to a token.
+- `packages/mikro-orm/src/services/mikro-orm-database.ts` owns work boundaries and shutdown draining.
+
+Main exports: `UseMikroOrm`, `UseRepository`, and `MikroOrmDatabase`.
+
+Tests: `packages/mikro-orm/test`.
+
 ## @effex/messaging
 
 Purpose: transport-neutral message consumption and EventModule dispatch. Publishing lives in `@effex/client`.

@@ -78,6 +78,10 @@ export default defineConfig({
         replacement: fileURLToPath(new URL("./packages/cache/src/index.ts", import.meta.url)),
       },
       {
+        find: "@effex/mikro-orm",
+        replacement: fileURLToPath(new URL("./packages/mikro-orm/src/index.ts", import.meta.url)),
+      },
+      {
         find: "@effex/health",
         replacement: fileURLToPath(new URL("./packages/health/src/index.ts", import.meta.url)),
       },

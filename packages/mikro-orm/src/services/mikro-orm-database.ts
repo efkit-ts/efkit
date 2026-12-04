@@ -1,0 +1,128 @@
+import { EntityManager, MikroORM, RequestContext, TransactionContext } from "@mikro-orm/core";
+import { Effect } from "effect";
+
+type Work<A> = (em: EntityManager) => A | Promise<A>;
+
+function runWork<A>(work: Work<A>, em: EntityManager): Promise<A> {
+  return Promise.resolve(work(em)).then((value) => {
+    if (
+      Effect.isEffect(value) ||
+      (typeof value === "object" &&
+        value !== null &&
+        "next" in value &&
+        typeof value.next === "function" &&
+        (Symbol.iterator in value || Symbol.asyncIterator in value))
+    ) {
+      throw new TypeError(
+        "MikroORM work must return a value or Promise, not an Effect or generator",
+      );
+    }
+    return value;
+  });
+}
+
+export class MikroOrmDatabase {
+  readonly #pending = new Set<Promise<void>>();
+  #closing: Promise<void> | undefined;
+
+  constructor(readonly orm: MikroORM) {}
+
+  fork<A>(work: Work<A>): Effect.Effect<A, unknown> {
+    return this.#run(
+      Effect.uninterruptibleMask((restore) =>
+        Effect.gen({ self: this }, function* () {
+          const value = yield* Effect.tryPromise({
+            try: () => {
+              if (TransactionContext.getEntityManager(this.orm.em.name)) {
+                throw new Error("Cannot fork inside a MikroORM transaction");
+              }
+              return RequestContext.create(this.orm.em, () => {
+                const em = RequestContext.getEntityManager(this.orm.em.name);
+                if (!em) {
+                  throw new Error("MikroORM did not create an EntityManager context");
+                }
+                return runWork(work, em);
+              });
+            },
+            catch: (error) => error,
+          });
+          yield* restore(Effect.void);
+          return value;
+        }),
+      ),
+    );
+  }
+
+  transaction<A>(work: Work<A>): Effect.Effect<A, unknown> {
+    return this.#run(
+      Effect.uninterruptibleMask((restore) =>
+        Effect.gen({ self: this }, function* () {
+          const em = this.orm.em.fork({ useContext: false, disableContextResolution: true });
+          let committed = false;
+          return yield* Effect.acquireUseRelease(
+            Effect.tryPromise({
+              try: () => {
+                if (TransactionContext.getEntityManager(this.orm.em.name)) {
+                  throw new Error(
+                    "Cannot start an independent MikroORM transaction inside another",
+                  );
+                }
+                return em.begin();
+              },
+              catch: (error) => error,
+            }),
+            () =>
+              Effect.gen(function* () {
+                yield* restore(Effect.void);
+                const value = yield* Effect.tryPromise({
+                  try: () => TransactionContext.create(em, () => runWork(work, em)),
+                  catch: (error) => error,
+                });
+                yield* restore(Effect.void);
+                yield* Effect.tryPromise({ try: () => em.commit(), catch: (error) => error });
+                committed = true;
+                return value;
+              }),
+            () =>
+              committed
+                ? Effect.void
+                : Effect.orDie(
+                    Effect.tryPromise({ try: () => em.rollback(), catch: (error) => error }),
+                  ),
+          );
+        }),
+      ),
+    );
+  }
+
+  close(): Promise<void> {
+    if (!this.#closing) {
+      this.#closing = Promise.all(this.#pending).then(() => this.orm.close());
+    }
+    return this.#closing;
+  }
+
+  #run<A>(effect: Effect.Effect<A, unknown>): Effect.Effect<A, unknown> {
+    return Effect.acquireUseRelease(
+      Effect.try({
+        try: () => {
+          if (this.#closing) {
+            throw new Error("MikroORM is shutting down");
+          }
+          let finish = () => {};
+          const pending = new Promise<void>((resolve) => {
+            finish = resolve;
+          });
+          this.#pending.add(pending);
+          return () => {
+            this.#pending.delete(pending);
+            finish();
+          };
+        },
+        catch: (error) => error,
+      }),
+      () => effect,
+      (finish) => Effect.sync(finish),
+    );
+  }
+}

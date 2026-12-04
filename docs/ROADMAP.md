@@ -11,7 +11,8 @@ Future feature work for Effex, ordered by dependency and risk. Each task is one 
 - Database requires TypeORM and Drizzle adapters. TypeORM is an important
   third-party integration: its host may initialize `reflect-metadata`, while
   Effex-built libraries never require or initialize it for their own execution.
-  MikroORM remains an option when a unit of work is needed.
+  `@effex/mikro-orm` provides scoped MikroORM units of work independently of
+  that future contract.
 - Tasks and queues support in-process, BullMQ and Agenda adapters.
 - RPC registers server adapters for gRPC and tRPC. Outbound clients use separate contracts and packages.
 - `@effex/rpc` owns `RpcLifecycle`, which is fixed (`guard`, `validate`, `result`). `UseRpc({ adapter, handlers, middleware })` selects an `RpcAdapter` the way `UseMessaging` does; `UseGrpc` and `UseTrpc` are the shorthands. Modules that select one adapter token share one listener.

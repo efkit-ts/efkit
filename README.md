@@ -21,6 +21,7 @@ owns process exit or starts a default server.
 | [`@effex/rate-limit`](./packages/rate-limit/README.md)                 | Handler-level rate limits backed by Effect's rate limiter                               |
 | [`@effex/cache`](./packages/cache/README.md)                           | Scoped cache-aside policies for Promise and Effect methods                              |
 | [`@effex/cache-redis`](./packages/cache-redis/README.md)               | Redis-backed persistence adapter for cache policies                                     |
+| [`@effex/mikro-orm`](./packages/mikro-orm/README.md)                   | Scoped MikroORM connection, isolated units of work and repository injection             |
 | `@effex/schema`                                                        | Native Effect models, JSON Schema extraction and OpenAPI operation/response metadata    |
 | `@effex/http`                                                          | Transport-independent HTTP module and class route decorators using event dispatch       |
 | `@effex/health`                                                        | Named service health, liveness, and readiness with one registry per application         |
