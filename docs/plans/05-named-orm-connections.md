@@ -1,9 +1,10 @@
 # Plan 05: named ORM connections, TypeORM and Drizzle
 
 **Status: plan.** Proposed work for [ROADMAP](../ROADMAP.md) item 05.
-Orchestrator: [foundation 00–07](./foundation-00-07.md). Requires plans 03
-and 04 to be committed: 05.1 uses `ScopedProvider` (03.2), `OperationScope`
-(03.3/03.4) and the `DispatchRoute` fields added in 04.2.
+Orchestrator: [foundation 00–07](./foundation-00-07.md). Item 03 is complete.
+Start with 05.1 after [04.2](./04-event-timeout.md#042-handler-execution-budget-on-on),
+then add named connections. The current MikroORM integration exposes only the
+class-token connection and `UseRepository(entity, token)`.
 
 ## Every task ends the same way
 
@@ -40,8 +41,8 @@ object, unchanged.**
   keep that ORM's query, transaction and repository APIs. This matches the
   workspace: there are `http-*` and `rpc-*` adapter families, but on purpose
   no `db-*` family.
-- Repository registration and per-execution forking exist only where the ORM
-  has them: MikroORM. TypeORM and Drizzle transactions use the ORM's own API
+- Keep MikroORM's existing repository registration and context-based
+  units of work. TypeORM and Drizzle transactions use the ORM's own API
   (`dataSource.transaction(manager => …)`, `db.transaction(tx => …)`), and
   callers pass the transaction object explicitly.
 
@@ -58,8 +59,8 @@ Researched 2026-12-04 from the published sources, not guessed.
 ## Background
 
 - [@efkit/mikro-orm](../../packages/mikro-orm/README.md) exports
-  `UseMikroOrm(options)` (an options-first `createDecorator`: options are a
-  value or a generator; no name), `UseRepository(entity, token)` and `MikroOrmDatabase` (`fork`,
+  `UseMikroOrm(options)` (an options-first `createDecorator` accepting
+  `LazyOptions`), `UseRepository(entity, token)` and `MikroOrmDatabase` (`fork`,
   `transaction`, close draining through a private `#run`). The default
   registration provides the `MikroOrmDatabase`, `MikroORM` and `EntityManager`
   class tokens. Its test
@@ -76,6 +77,7 @@ Researched 2026-12-04 from the published sources, not guessed.
 - Handler dispatch does not carry the owner module's Effect context today.
   Hooks do (`projectContext` in
   [application-runtime.ts](../../packages/app/src/services/application-runtime.ts)).
+  Core also projects the provider owner's context for scoped acquisition.
   The tracker's decision notes reject projecting it for class services
   because of its cost. 05.1 adds a narrow projection for Effect keys, which
   is how services read connection keys inside handlers.
@@ -118,7 +120,10 @@ on demand (README, `## Layer declarations`). A helper such as `repository(Person
 called inside a factory reads the factory's context instead, so read the key
 directly first (`yield* dataSource("people")`) when the connection may not be
 acquired yet. Class methods are unaffected: they run at
-dispatch, after every singleton is acquired.
+dispatch, after every singleton is acquired. A typed symbol read through
+`serviceKey(Token)` is also compiler-bound in class methods; this differs
+from directly yielding an ORM `Context.Key`, which requires the runtime
+context described in 05.1.
 
 The default name is `"default"` in every package. Check that core's
 `tokenName` prints the key id, so duplicate and missing errors read
@@ -273,7 +278,7 @@ owners have no keyed providers, so any regression above 3% fails the task.
    `PreparedBusOptions` (`BusParameters[7]`) and `EventBusPlan`. In
    [configure-events.ts](../../packages/events/src/events/configure-events.ts),
    read `const contexts = yield* serviceKey(ModuleEffectContext);` after
-   `operations` in the EventBus provider's `*use()` generator (03.4 step 4)
+   `operations` in the existing EventBus provider's `*use()` generator
    and pass `contexts` to `buildEventBus`.
 6. Add `readonly owner?: ModuleClass | undefined;` to `DispatchRoute` and pass
    `owner: route.owner` everywhere `timeout` is passed (plan 04, 04.2 step 6:
@@ -284,7 +289,7 @@ owners have no keyed providers, so any regression above 3% fails the task.
    that loop. Error handlers run after the failed handler's context has
    unwound and need their own module's context.
 7. In `#runRoute` and `#dispatchChildRoute`, project **at execution time,
-   inside** the operation (03.4) and deadline (04.1) wrappers, so the
+   inside** the existing operation wrapper and the deadline wrapper from 04, so the
    `CurrentOperation` and `CurrentDeadline` they install are part of the
    context being projected. Wrap only the innermost `route.execute(...)`
    effect, before those wrappers are applied around it:
@@ -331,7 +336,7 @@ owners have no keyed providers, so any regression above 3% fails the task.
      a configured `UseLogger` logger. Both behave exactly as in a direct
      dispatch to B (same settings value, the log line reaches the test
      logger).
-   - Wrappers survive: with plan 03's request provider, plan 04's timeout and
+   - Wrappers survive: with a `lifetime: "request"` provider, plan 04's timeout and
      an Effect-key provider in the same owner, one dispatch reads the request
      value (no "needs an active operation" error), reads the key, and times
      out at the configured budget.
@@ -454,9 +459,7 @@ This task only adds names and the two shorthands.
      `static key(name: string = defaultConnection): Context.Key<never, MikroOrmDatabase> { return connectionKey("mikro-orm", name); }`.
    - Leave `fork`, `transaction`, `close` and `#run` unchanged.
 4. [use-mikro-orm.ts](../../packages/mikro-orm/src/decorators/use-mikro-orm.ts):
-   - `UseMikroOrm` is
-     `createDecorator({ name: "UseMikroOrm", input: "options-first", decorate })`
-     with no statics. Give it the statics type
+   - Keep the existing options-first `createDecorator` and give it the statics type
      `{ readonly name?: string } | undefined`, so the call is
      `UseMikroOrm(options, { name })`. In `decorate(options, statics)`, read
      `const name = statics?.name ?? defaultConnection;` and validate it
@@ -467,7 +470,9 @@ This task only adds names and the two shorthands.
      Pass `contextName: name`, and construct `new MikroOrmDatabase(orm, name)`.
    - Register the acquired database under `MikroOrmDatabase.key(name)`
      instead of the `MikroOrmDatabase` class token: the same `*use()`
-     generator with `Effect.acquireRelease`, only the `token` changes.
+     generator with `Effect.acquireRelease`. Keep
+     `const values = yield* lazy(options)` in the provider so yieldable
+     options are resolved in the owning module at acquisition.
    - When `name === defaultConnection`, also register the class alias
      `{ token: MikroOrmDatabase, *use() { return yield* MikroOrmDatabase.key(); } }`
      and keep the existing `MikroORM` and `EntityManager` providers.
@@ -523,7 +528,7 @@ This task only adds names and the two shorthands.
    - `manager` may be `serviceKey(SomeManagerToken)` written in the calling
      class method. The compiler records that token as the class's dependency
      (validated at bootstrap) and rewrites the call to the instance's binding:
-     a value for a singleton manager, or plan 03's lazy per-operation read for
+     a value for a singleton manager, or a per-operation read for
      a request-scoped one. The compiler analyzes `serviceKey(Token)` calls in
      method bodies even when they are passed as arguments (see the
      `() => serviceKey(Counter)` case in
@@ -596,7 +601,7 @@ repository class, one without).
    - outside any callback, the people manager's `getContext()` throws
      `ValidationError`;
    - two separate `fork` calls see two distinct managers.
-10. One fork per operation (application recipe, built on plan 03's request
+10. One fork per operation (application recipe using the existing request
     lifetime; no package code). Register in the test module:
 
     ```ts
@@ -619,7 +624,7 @@ repository class, one without).
     same object the innermost service loads (one identity map). The fork works
     with no `database.fork` callback, and `fork.begin()` / `fork.rollback()`
     around writes from all three services rolls all of them back. Reading the
-    token outside an operation fails with plan 03's
+    token outside an operation fails with the
     `needs an active operation` error.
 
 11. Repository on the operation fork: with test 10's recipe, a handler and a
@@ -815,11 +820,9 @@ class People {
    });
    ```
 
-   `createDecorator` and its `Lazy` handle come from `@efkit/core/extension`.
-   `yield* options` resolves the decorator's options (a
-   value or the caller's generator) inside the provider. `acquire` is a
-   private function in the same file (one value export per file still
-   holds: only `UseTypeOrm` is exported).
+   `createDecorator` from `@efkit/core/extension` passes a `Lazy` handle to
+   `decorate`. `yield* options` resolves that handle inside the provider.
+   `acquire` is private to the decorator file.
 
    Efkit destroys only a `DataSource` it initialized: "explicit disposal wins;
    externally owned values are not disposed" (core rule). A host that
@@ -896,7 +899,7 @@ class People {
    through it land in the people database only. With no provider for
    `"nope"`, `yield* repository(PersonSchema, "nope")` fails with
    a missing-service error.
-8. Repository from an application token (plan 03 request lifetime): register
+8. Repository from an application token (request lifetime): register
    `abstract class OperationManager extends EntityManager {}` as
    `{ token: OperationManager, lifetime: "request", *use() { return (yield* dataSource("people")).createQueryRunner().manager; }, dispose: (manager: EntityManager) => manager.queryRunner?.release() }`.
    A handler and a nested service each read
@@ -1036,7 +1039,7 @@ class People {
 plain Drizzle, with `tx` passed explicitly. Also the package registration
 docs.
 
-**Status line.** `**Status.** Done. Plan: [05](./plans/05-named-orm-connections.md).`
+**Status line.** `**Status.** Done.`
 Change the mermaid node to `n05["05 Named ORM connections (done)"]`.
 
 **Adoption.** Refresh and re-evaluate the `unhelpful` rows for the new package.

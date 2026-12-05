@@ -1,8 +1,8 @@
 # Plan 04: event execution timeout
 
 **Status: plan.** Proposed work for [ROADMAP](../ROADMAP.md) item 04.
-Orchestrator: [foundation 00–07](./foundation-00-07.md). Run after item 03,
-because both items edit `#runRoute`.
+Orchestrator: [foundation 00–07](./foundation-00-07.md). Item 03 is complete;
+04.1 is next.
 
 ## Every task ends the same way
 
@@ -25,15 +25,21 @@ Details: [per-task procedure](./foundation-00-07.md#per-task-procedure).
 
 ## Background
 
-- Every dispatch API reaches `#runRoute` in
+- Regular and prepared dispatch reach `#runRoute` in
   [event-bus.ts](../../packages/events/src/services/event-bus.ts):
-  `dispatch`/`dispatchEffect`, `prepareMessageDispatch`, `prepareEvent` and
-  `dispatchMessageContextEffect`. Owned children go through
-  `#dispatchChildRoute`. In both, `metadata.timestamp` already holds the
-  current `Clock` time, read with `fiber.getRef(Clock.Clock)`.
+  `dispatch`/`dispatchEffect`, `dispatchContextEffect`, `prepareContextDispatch`,
+  `prepareMessageDispatch`, `prepareEvent` and `dispatchMessageContextEffect`.
+  `dispatchOwnedChild` uses `#dispatchChildRoute` for a compiled child and
+  the regular action path otherwise. Both paths already read `Clock` for
+  `metadata.timestamp`.
+- `OperationScope.run` wraps the top-level lifecycle in `#runRoute`. Children
+  reuse that operation. Keep the pending-dispatch entry until lifecycle and
+  operation cleanup finish, so `drain()` still waits for both.
 - Failures reach callers through `dispatchEffect`, which sends the cause to
   `errorHandlers` (`reportError`) and re-fails with the same cause.
   Interrupt-only causes skip error handlers.
+  Prepared and transport dispatch return the failure to the caller that
+  owns error reporting; do not report it again inside the route runner.
 - `@On(event, options: EventOrder)` is in
   [on.ts](../../packages/events/src/decorators/on.ts). `EventOrder` has
   `prepend` and `priority`. Its metadata keys are in
@@ -51,7 +57,7 @@ Details: [per-task procedure](./foundation-00-07.md#per-task-procedure).
   converts. `client-grpc` already does this
   ([grpc-client.ts](../../packages/client-grpc/src/services/grpc-client.ts)).
 - Test setup is as in [events.test.ts](../../packages/events/test/events.test.ts):
-  `@On(...)` classes, `@UseModule(EventModule.configure({ handlers }))`,
+  `@On(...)` classes, `@UseEvents({ handlers })`,
   `bootstrap` from `@efkit/app/host`, `app.get(EventBus)`. A handler that needs the bus for a nested
   dispatch reaches it through a test-scoped `let bus: EventBus` assigned
   right after bootstrap; never inject `EventBus` into a handler the bus
@@ -63,8 +69,8 @@ fiber reference `CurrentDeadline`. A dispatch computes
 `deadline = min(inherited, now + callerBudget, now + handlerBudget)`. It wraps
 the execution only when its own budget is strictly earlier than the inherited
 deadline. A child never extends its parent: the parent's own `timeoutOrElse`
-still interrupts it. Dispatch with no budget never reads the reference and
-keeps today's path.
+still interrupts it. An absent or infinite local budget installs no timer.
+Dispatch with no local budget never reads the reference and keeps today's path.
 
 ## 04.1 Caller execution budget
 
@@ -100,22 +106,12 @@ handlers receive `EventTimeoutError`.
    );
    ```
 
-3. `packages/events/src/events/to-budget.ts`:
-
-   ```ts
-   export function toBudget(input: Duration.Input, label: string): number {
-     let millis: number;
-     try {
-       millis = Duration.toMillis(input);
-     } catch {
-       millis = Number.NaN;
-     }
-     if (!(millis >= 0)) {
-       throw new TypeError(`${label} must be a non-negative duration`);
-     }
-     return millis;
-   }
-   ```
+3. `packages/events/src/events/to-budget.ts`: parse with `Duration.fromInput`
+   and reject an unparseable or negative duration with
+   `TypeError("${label} must be a non-negative duration")`. Reject a raw
+   numeric `NaN` before parsing: Effect normalizes it to zero. Convert the
+   parsed duration with `Duration.toMillis`; normalize positive infinity to
+   no local budget.
 
 4. `packages/events/src/events/apply-deadline.ts`:
 
@@ -153,7 +149,7 @@ handlers receive `EventTimeoutError`.
    - Inside the existing `try`, after `metadata` is built:
      `budget = options?.timeout === undefined ? undefined : toBudget(options.timeout, "Event dispatch timeout");`.
      The existing `catch` turns a throw into `Effect.fail`.
-   - Replace the final return (03.4 shape) with:
+   - Wrap the lifecycle before the existing operation admission:
 
      ```ts
      let execution = route.execute((store) => {
@@ -174,11 +170,10 @@ handlers receive `EventTimeoutError`.
      The operation wrapper from 03.4 stays outermost, so request cleanup still
      runs after a timeout.
 
-7. `#dispatchChildRoute`: same treatment. Compute
-   `budget = options?.timeout === undefined ? undefined : toBudget(...)`
-   inside the existing closed check, wrapping a throw in `Effect.fail`. Then
+7. `#dispatchChildRoute`: after the existing closed check, validate
+   `options?.timeout` and turn a validation throw into `Effect.fail`. Then call
    `applyDeadline(route.execute(...), route.name, metadata.timestamp, fiber.getRef(CurrentDeadline), budget)`
-   when `budget !== undefined`.
+   when `budget !== undefined`. Do not open a second operation.
 
 **Tests.** New `packages/events/test/timeout.test.ts`. Use real time with wide
 margins (`"20 millis"` budgets; assert a completion bound of under 1 second).
@@ -207,8 +202,13 @@ margins (`"20 millis"` budgets; assert a completion bound of under 1 second).
 7. An `errorHandlers` entry decorated to match `EventTimeoutError` (see
    [on-error.ts](../../packages/events/src/decorators/on-error.ts)) receives
    the error.
-8. `{ timeout: "-1 millis" as never }` fails with
-   `Event dispatch timeout must be a non-negative duration`.
+8. `{ timeout: "-1 millis" }` and `{ timeout: Number.NaN }` fail with
+   `Event dispatch timeout must be a non-negative duration`. An infinite
+   budget does not install a deadline or override a parent's deadline.
+9. A request-scoped provider acquired by a timed-out handler is disposed
+   before the caller and its error handler observe `EventTimeoutError`. Use
+   the fixtures in [request-lifetime.test.ts](../../packages/events/test/request-lifetime.test.ts)
+   and verify that an owned child still shares its parent's operation.
 
 **Command.** `pnpm vitest run packages/events`.
 
@@ -255,9 +255,8 @@ it.
    `timeout: createToken<number>("events:timeout"),`.
 3. [on.ts](../../packages/events/src/decorators/on.ts):
    - Signature `On(event: string, options: EventOptions = {})`.
-   - Call `registrationOrder({ prepend: options.prepend, priority: options.priority })`,
-     or check that `registrationOrder` ignores extra keys. Do not pass
-     `undefined` values if its validation rejects them.
+   - Keep the existing registration order and matcher metadata. Timeout data
+     must not change namespace or pattern selection.
    - Convert eagerly, before the returned decorator:
      `const timeout = options.timeout === undefined ? undefined : toBudget(options.timeout, "@On timeout");`.
    - In the returned decorator, after the matcher `SetMetadata`:
@@ -275,7 +274,8 @@ it.
      route: the constructor (`this.#bind(event, { name, execute, timeout: route.timeout })`),
      `#childFactory` (`{ name, execute, timeout: bound.timeout }`),
      `#prepareEnveloped` (`timeout: route.timeout`) and `prepareEvent`
-     (`timeout: definition.timeout`). `BoundRoute` already includes `timeout`
+     (`timeout: definition.timeout`). Unenveloped `prepareContextDispatch`
+     reuses the bound action. `BoundRoute` already includes `timeout`
      because it is derived from `Route`.
    - In `#runRoute` and `#dispatchChildRoute`, change the 04.1 condition to
      `if (budget !== undefined || route.timeout !== undefined)` and call
@@ -293,8 +293,9 @@ it.
 4. `@On("x", { timeout: "not a duration" as never })` throws `TypeError`
    (`@On timeout must be a non-negative duration`) at decoration.
 5. A budgeted handler that finishes in time returns its result.
-6. A budgeted handler reached as an owned child (`dispatchOwnedChild`), if an
-   existing test shows how to call it, honors its budget.
+6. An owned child (`dispatchOwnedChild`) honors its budget. Two same-shaped
+   patterns in different namespaces can carry different budgets; only the
+   selected route's budget applies.
 
 **Command.** `pnpm vitest run packages/events`.
 
@@ -302,7 +303,7 @@ it.
 state that the budget covers middleware and the handler and that the shortest
 budget wins.
 
-**Status line.** `**Status.** Done. Plan: [04](./plans/04-event-timeout.md).`
+**Status line.** `**Status.** Done.`
 Change the mermaid node to `n04["04 Event timeout policy (done)"]`.
 
 **Adoption.** Refresh (no new module). Extend the 04.1 note: "`@On` accepts

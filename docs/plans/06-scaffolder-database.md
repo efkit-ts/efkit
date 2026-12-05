@@ -1,8 +1,10 @@
 # Plan 06: database choice in the scaffolder
 
 **Status: plan.** Proposed work for [ROADMAP](../ROADMAP.md) item 06.
-Orchestrator: [foundation 00–07](./foundation-00-07.md). Tasks 06.1 and 06.2
-have no dependency. 06.3 needs plan 05 task 05.2; 06.4 needs 05.3 and 05.4.
+Orchestrator: [foundation 00–07](./foundation-00-07.md). The CLI still uses a
+single `module:add` handler and has no database flags. 06.1 and 06.2 can start
+on the current tree. 06.3 needs 06.2 and [05.2](./05-named-orm-connections.md#052-named-mikroorm-connections-and-shorthands);
+06.4 needs 06.3 and both new ORM packages.
 
 ## Every task ends the same way
 
@@ -78,23 +80,16 @@ it runs keep structured arguments.
    ``console.log(`run: ${manager} install`);`` with
    ``console.log(`run: ${CommandLine.display([manager, "install"])}`);`` and add
    `import { CommandLine } from "effect/process";`.
-2. Run `grep -rn "console.log(" apps/efkit/src`. Convert every other printed
-   command the same way where the file may import Effect (infrastructure or
-   presentation). For a file in an `application/` layer (for example
-   [create.service.ts](../../apps/efkit/src/modules/create/application/services/create.service.ts)),
-   leave it unchanged and name it in the commit body.
+2. Leave the install hint in
+   [create.service.ts](../../apps/efkit/src/modules/create/application/services/create.service.ts)
+   unchanged: the application layer does not import Effect.
 3. Add `"effect/process/CommandLine#display"` to `allowedUnstableApis` in the
    root [tsconfig.json](../../tsconfig.json), keeping the list sorted.
 
-**Tests.** In scaffolding.test.ts:
+**Tests.** Keep the `run: pnpm install` assertion in
+[process.test.ts](../../apps/efkit/test/process.test.ts).
 
-1. In the existing test that spies on `console.log`, assert that one call
-   received `"run: pnpm install"`.
-2. A unit case: `CommandLine.display(["pnpm", "add", "a b"])` is not equal to
-   `"pnpm add a b"` and contains `a b` inside quotes. This documents why the
-   helper is used.
-
-**Command.** `pnpm vitest run apps/efkit/test/scaffolding.test.ts`.
+**Command.** `pnpm vitest run apps/efkit/test/process.test.ts apps/efkit/test/scaffolding.test.ts`.
 
 **Docs.** None. Output is unchanged for plain words.
 
@@ -151,12 +146,10 @@ step.
    Payload(moduleAddFields)(ModuleAddHandler);
    ```
 
-   Import `createChainHandler` from the public entry that exports it
-   (`grep -n "createChainHandler" packages/events/src/index.ts packages/events/src/chain.ts`).
-   If `apps/efkit/package.json` lacks `@efkit/events`, add it and run
-   `pnpm install`. If the type checker rejects the chain, read the
-   `CheckedSteps` rules in create-chain-handler.ts. The first step must accept
-   the event context, and each step must accept the previous step's output.
+   Import `createChainHandler` from `@efkit/events/chain`, the existing
+   public subpath. `@efkit/events` is already declared in the CLI manifest.
+   The first step accepts the event context; each later step accepts the
+   previous step's output.
 
 6. [module-add.module.ts](../../apps/efkit/src/modules/module-add/module-add.module.ts):
    add `@UseLayer(ResolveModuleOptions)` and `@UseLayer(ScaffoldModule)`.
@@ -205,7 +198,7 @@ entity and a repository bound to the selected connection.
 | `--database mikro-orm` only                                         | prompt existing connections plus `new`; for `new`, ask a name | fail `missing --connection (non-interactive)` |
 | `--database mikro-orm --connection people`                          | reuse `people` if it exists; otherwise create it              | same                                          |
 | unknown ORM                                                         | fail `Invalid --database "x"; choose: none, mikro-orm`        | same                                          |
-| invalid connection name (not `/^[A-Za-z][A-Za-z0-9_-]*$/`)          | fail `Invalid --connection "x"`                               | same                                          |
+| invalid or reserved connection name (`new`)                         | fail `Invalid --connection "x"`                               | same                                          |
 | connection name already used by another ORM                         | fail `Connection "x" already uses <other orm>`                | same                                          |
 | name with the same slug as an existing one (`people-a`, `people_a`) | fail `Connection "x" collides with existing connection "y"`   | same                                          |
 
@@ -319,7 +312,7 @@ lists existing connections.
              ? yield* prompter.text(undefined, "connection", "Connection name")
              : picked;
        }
-       if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(connection)) {
+       if (connection === "new" || !/^[A-Za-z][A-Za-z0-9_-]*$/.test(connection)) {
          return yield* Effect.fail(
            new DatabaseOptionError({ message: `Invalid --connection "${connection}"` }),
          );
@@ -356,8 +349,8 @@ lists existing connections.
    Declare `DatabaseOptionError` as a `Schema.TaggedError` with a `message`
    field in its own file, like `CapabilitySelectionError`. In a non-TTY run,
    `choose(undefined, "connection", …)` already fails with
-   `missing --connection (non-interactive)`. A name typed as `new` in a
-   terminal is reserved: reject it with the invalid-connection message.
+   `missing --connection (non-interactive)`. Reserve `new` for the
+   connection menu and reject it both as a flag value and as a typed name.
    Connection names are unique across ORMs, because the generated environment
    variable (`<NAME>_DATABASE_URL`) and storage names derive from the name
    alone.
@@ -394,8 +387,9 @@ lists existing connections.
      export class DatabaseModule {}
      ```
 
-     The generator (`LazyOptions`) defers the environment read to
-     bootstrap. Compute `envName` in TypeScript (connection name upper-cased, `-` to `_`,
+     The options generator (`LazyOptions`) defers the environment read to
+     connection acquisition at bootstrap. The name is a static decorator
+     argument. Compute `envName` in TypeScript (connection name upper-cased, `-` to `_`,
      plus `_DATABASE_URL`) and pass it in the template data. The file also
      imports `{{camelCase connection}}Entities` from
      `./connections/{{connection}}.connections.js`.
@@ -535,21 +529,32 @@ shape of files for their ORM.
      import "reflect-metadata"; // TypeORM requires it; the host initializes it.
      import { DataSource } from "typeorm";
 
-     export const {{camelCase connection}}DataSource = new DataSource({
-       type: "sqljs",
-       location: process.env["{{envName}}"] ?? "{{connection}}.sqlite",
-       autoSave: true,
-       synchronize: true,
-       entities: [],
-     });
+     export function create{{pascalCase connection}}DataSource() {
+       return new DataSource({
+         type: "sqljs",
+         location: process.env["{{envName}}"] ?? "{{connection}}.sqlite",
+         autoSave: true,
+         synchronize: true,
+         entities: [],
+       });
+     }
      ```
 
      Check the `sqljs` options in the installed `typeorm` typings.
 
    - `connection/database.module.ts.hbs`, `imports.hbs` and `decorators.hbs`:
-     marker `// efkit:connection typeorm {{connection}}` and
-     `@UseTypeOrm({{camelCase connection}}DataSource, { name: "{{connection}}" })`
-     (the `DataSource` is a value; Efkit initializes it at bootstrap).
+     marker `// efkit:connection typeorm {{connection}}` and an options
+     generator that creates the `DataSource` at acquisition.
+
+     ```ts
+     @UseTypeOrm(
+       function* () {
+         return create{{pascalCase connection}}DataSource();
+       },
+       { name: "{{connection}}" },
+     )
+     ```
+
    - `connection/env.hbs`.
    - `module/entity.ts.hbs`: an `EntitySchema` named `{{pascalCase name}}`
      with `id` (primary, generated) and `name` columns, exported as
@@ -649,7 +654,9 @@ not invent a second one. For each ORM (`mikro-orm`, `typeorm`, `drizzle`):
    through `synchronize` (nothing to do), Drizzle with a `create table` run
    on `app.get(drizzleDatabase("people"))`. It then inserts
    one row and reads it back through the generated repository, prints the
-   row's name, and calls `app.shutdown()`. Build it with the project's own
+   row's name, and calls `app.shutdown()` in `finally`. Read the rows via
+   `app.provide(invoke(() => repo.list()))` so the repository runs with the
+   application's named Effect key. Build it with the project's own
    compiler setup so decorators and `serviceKey` are lowered. Copy the
    generated `tsdown.config.ts` to `tsdown.smoke.config.ts` with
    `entry: ["src/smoke.ts"]` and `outDir: "dist-smoke"`, then run
@@ -666,7 +673,7 @@ condition the existing compile tests use to skip, with the same reason.
 
 **Docs.** None beyond 06.4.
 
-**Status line.** `**Status.** Done. Plan: [06](./plans/06-scaffolder-database.md).`
+**Status line.** `**Status.** Done.`
 Change the mermaid node to `n06["06 Database scaffolding (done)"]`.
 
 **Adoption.** Verify only. This task uses no new Effect API. Run

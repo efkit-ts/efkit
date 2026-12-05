@@ -1,8 +1,8 @@
 # Plan 07: approved data codecs
 
 **Status: plan.** Proposed work for [ROADMAP](../ROADMAP.md) item 07.
-Orchestrator: [foundation 00–07](./foundation-00-07.md). No dependency on
-other items.
+Orchestrator: [foundation 00–07](./foundation-00-07.md). Start with 07.1;
+it has no dependency on another roadmap item.
 
 ## Every task ends the same way
 
@@ -69,7 +69,11 @@ limit to `1024 * 1024`. The unit differs by codec: CSV `maxRecordSize` and
 JSON-array `maxElementSize` count UTF-16 code units of decoded text, NDJSON
 `maxLineBytes` counts UTF-8 bytes. Name the units in option docs and README.
 
-**Scope.** `Csv`, `Ndjson` and `JsonArray` are adopted here. `Xml`, `Tar`,
+**Scope.** `Csv`, `Ndjson` and `JsonArray` are planned for HTTP record
+streams. tRPC procedure serialization stays with the
+[tRPC adapter](../../packages/rpc-trpc/src/services/trpc-adapter.ts):
+its lazy server options resolve `basePath`, and the router uses tRPC's
+default serialization. `Xml`, `Tar`,
 `Zip`, `Ini`, `Json5`, `Jsonc`, `Toml`, `Base64`, `Base64Url`, `Hex`,
 `EncodingError` and `SchemaBinary` stay approved. The roadmap adopts them "in
 the tools or features that need them", and no task in this plan needs them.
@@ -112,14 +116,15 @@ body or byte stream into a `Stream` of schema-typed rows, one row at a time.
 
    Export both types from the package index.
 
-3. `packages/http/src/upload/record-bytes.ts`:
+3. `packages/http/src/upload/record-bytes.ts` (`HttpServerError` is a
+   namespace export of `effect/http`):
 
    ```ts
    export function recordBytes<E>(
      source: RecordSource<E>,
      contentTypes: readonly string[],
-   ): Stream.Stream<Uint8Array, E | RecordImportRejected | /* request body error type */ unknown> {
-     if (!HttpServerRequest.isHttpServerRequest(source)) {
+   ): Stream.Stream<Uint8Array, E | RecordImportRejected | HttpServerError.HttpServerError> {
+     if (Stream.isStream(source)) {
        return source;
      }
      const actual = source.headers["content-type"]?.split(";")[0]?.trim().toLowerCase();
@@ -131,10 +136,8 @@ body or byte stream into a `Stream` of schema-typed rows, one row at a time.
    }
    ```
 
-   Use the real request guard and body error type from
-   `node_modules/effect/src/http/HttpServerRequest.ts`. If there is no
-   `isHttpServerRequest`, test `Stream.isStream(source)` first. Replace
-   `unknown` with the precise error type.
+   Use the same media-type normalization as `prepareBodyReader`. A raw byte stream
+   has no request headers and bypasses the media-type check.
 
 4. `packages/http/src/services/record-imports.ts`:
 
@@ -148,7 +151,7 @@ body or byte stream into a `Stream` of schema-typed rows, one row at a time.
        options: CsvImportOptions = {},
      ) {
        return recordBytes(source, ["text/csv"]).pipe(
-         Stream.pipeThroughChannel(
+         Stream.pipeThroughChannelOrFail(
            Csv.decodeSchema(schema)({
              headers: options.headers ?? true,
              maxRecordSize: options.maxRecordSize ?? defaultRecordSize,
@@ -163,12 +166,9 @@ body or byte stream into a `Stream` of schema-typed rows, one row at a time.
    }
    ```
 
-   Read `Stream.pipeThroughChannel` (and `pipeThroughChannelOrFail`) in
-   `node_modules/effect/src/Stream.ts`, and check how `Csv.decode`'s channel
-   expects its input: single `Uint8Array` elements or non-empty chunks. Adapt
-   so that the result is `Stream<S["Type"], …>` with one element per row, and
-   the upstream error type is preserved. The Csv doc examples near
-   `decodeSchemaString` show a working pipeline. Copy that shape.
+   `Stream.pipeThroughChannelOrFail` handles the codec's non-empty chunk
+   input/output and preserves upstream failures. The public result has
+   one `S["Type"]` per element and retains `S["DecodingServices"]`.
 
 5. Export `RecordImports` from [index.ts](../../packages/http/src/index.ts),
    next to `MultipartUploads`.
@@ -193,9 +193,8 @@ Use `Stream.runCollect` and convert with `Array.from`.
 6. A plain `Stream.make(new TextEncoder().encode("name,age\nAda,36\n"))`
    source decodes without any content-type check.
 7. `{ headers: false }` with a tuple schema
-   `Schema.Tuple([Schema.String, Schema.NumberFromString])` decodes
-   header-less rows. Check that the Csv module supports tuple schemas for
-   array records; if not, drop this case and note it in the commit.
+   `Schema.Tuple([Schema.String, Schema.Number])` decodes headerless rows.
+8. A failing upstream byte stream preserves its original error.
 
 **Command.** `pnpm vitest run packages/http/test/record-imports.test.ts`.
 
@@ -221,7 +220,7 @@ class PeopleModule {}
 Also cover the accepted content type, the `1024 * 1024` record default and
 its unit per format, the error
 types and how to `Stream.catchTag` them, and a multipart file part as a
-source. Check the handler-context type name used elsewhere in that README.
+source. `HttpEventContext` is exported by `@efkit/http`.
 
 **Status line.** `**Status.** Done: 07.1. Next: 07.2. Plan: [07](./plans/07-data-codecs.md).`
 In item 07's **Effect adoption.** paragraph, add "`Csv` is in use for HTTP
@@ -316,7 +315,7 @@ array response.
      ) {
        return HttpServerResponse.stream(
          rows.pipe(
-           Stream.pipeThroughChannel(
+           Stream.pipeThroughChannelOrFail(
              Csv.encodeSchema(schema)({ headers: options.headers ?? true, ...rest }),
            ),
          ),
@@ -332,27 +331,27 @@ array response.
    }
    ```
 
-   Adapt the generic constraints to what `encodeSchema` requires (it may need
-   the schema's encoding services to be `never`). Match the channel input
-   shape as in 07.1. Encoding failures stay in the response body stream. Say
-   so in the docs.
+   Require `S["EncodingServices"]` to be `never` at the response boundary:
+   `HttpServerResponse.stream` accepts a body with no service requirements.
+   Preserve row-source failures as well as encoding failures. Both surface
+   while consuming the response stream, not as a new HTTP response.
 
 3. Export `RecordExports` and `CsvExportOptions` from the package index.
 
 **Tests.** New `packages/http/test/record-exports.test.ts`. For each format,
 build the response from
 `Stream.make({ name: "Ada", age: 36 }, { name: "Smith, Jo", age: 45 })`, read
-it with `HttpServerResponse.toWeb(response)` and `await web.text()` (check the
-function name in `effect/http`), and compare:
+it with `HttpServerResponse.toWeb(response)` and `await web.text()`, and compare:
 
-1. CSV: `"name,age\r\nAda,36\r\n\"Smith, Jo\",45\r\n"` (check the default
-   newline; use `newline: "\n"` if you add that option). Content type
+1. CSV: `"name,age\r\nAda,36\r\n\"Smith, Jo\",45\r\n"` (the codec defaults to
+   CRLF). Content type
    `text/csv; charset=utf-8`.
 2. NDJSON: two JSON lines, each ending in `\n`, with content type
    `application/x-ndjson`.
 3. JSON array: `JSON.parse` of the body equals the two rows. Content type is
    `application/json`.
 4. `columns: ["age", "name"]` reorders the CSV columns.
+5. An upstream row failure rejects consumption of the response body.
 
 **Command.** `pnpm vitest run packages/http/test/record-exports.test.ts`.
 
@@ -410,9 +409,9 @@ curl -X POST http://localhost:3000/people/import -H 'content-type: text/csv' --d
 curl http://localhost:3000/people/export
 ```
 
-Check the port the example uses.
+These commands use the example's default port, `3000`.
 
-**Status line.** `**Status.** Done. Plan: [07](./plans/07-data-codecs.md).`
+**Status line.** `**Status.** Done.`
 Change the mermaid node to `n07["07 Approved data codecs (done)"]`.
 
 **Adoption.** Verify only. The example uses the `Csv` APIs already recorded
