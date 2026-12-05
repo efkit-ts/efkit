@@ -12,6 +12,7 @@ export const eventMetadata = {
   event: createToken<EventKey>("events:handler"),
   matcher: createToken<EventMatcher>("events:matcher"),
   order: createToken<EventOrder>("events:order"),
+  timeout: createToken<number>("events:timeout"),
   errorMatch: createToken<import("../decorators/on-error.js").ErrorMatch>("events:error-match"),
   methods:
     createToken<

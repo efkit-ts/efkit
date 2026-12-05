@@ -145,7 +145,8 @@ Efkit pins Effect 4.2.0 across the workspace.
   dispatch in `OperationScope.run`.
 - **Event budgets:** `Effect.timeoutOrElse` with `Duration` bounds opt-in event
   executions, waits for scoped cleanup, then reports `EventTimeoutError`
-  through the existing error path.
+  through the existing error path. `@On` accepts the same `Duration` input as a
+  handler budget, converted once at decoration.
 
 ## Effect API table
 

@@ -18,6 +18,11 @@ export interface EventOrder {
   readonly priority?: number;
 }
 
+export interface EventOptions extends EventOrder {
+  /** Execution budget for the handler's middleware and work; a caller may shorten it, never extend it. */
+  readonly timeout?: Duration.Input;
+}
+
 export type EventMatcher =
   | { readonly kind: "text"; readonly text: string }
   | { readonly kind: "pattern"; readonly pattern: EventPattern };
@@ -131,6 +136,8 @@ export type EventUse = ModuleUse<EventModuleOptions>;
 export interface Route<C extends EventContext<unknown> = EventContext<unknown>> {
   readonly handler: { handle(context: C): InvocationResult<unknown> };
   readonly owner?: ModuleClass;
+  /** The handler's execution budget in milliseconds, from `@On(event, { timeout })`. */
+  readonly timeout?: number;
   readonly before: readonly LifecycleStage<C>[];
   readonly after: readonly LifecycleStage<C>[];
 }
@@ -149,6 +156,7 @@ export interface RouteDefinition {
   readonly handler: HandlerClass;
   readonly owner: ModuleClass;
   readonly order?: EventOrder;
+  readonly timeout?: number;
   readonly before: readonly { readonly name: string; readonly methods: readonly StageMethod[] }[];
   readonly after: readonly { readonly name: string; readonly methods: readonly StageMethod[] }[];
 }

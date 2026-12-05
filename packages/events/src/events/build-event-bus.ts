@@ -86,6 +86,7 @@ export function buildEventBus(plan: EventBusPlan, instances: readonly unknown[])
         {
           handler: handlerFor(descriptor.handler),
           owner: descriptor.owner,
+          ...(descriptor.timeout === undefined ? {} : { timeout: descriptor.timeout }),
           before: descriptor.before.map(stageFor),
           after: descriptor.after.map(stageFor),
         },

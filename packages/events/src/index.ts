@@ -19,6 +19,7 @@ export type {
 } from "@efkit/core/contracts";
 export type {
   EventContext,
+  EventOptions,
   EventOrder,
   Route,
   EventDispatchOptions,

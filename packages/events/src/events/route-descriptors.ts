@@ -257,6 +257,7 @@ export function routeDescriptors(
       scopes.owners,
     );
     const order = metadata.get(eventMetadata.order, handler) ?? {};
+    const timeout = metadata.get(eventMetadata.timeout, handler);
     if (replacements.hasReplacements) {
       resolveReplacedStages(replacementPlan, groups, handler, owner, lifecycle);
       validateMiddlewareStages(groups[0], lifecycles.declarations, catalog);
@@ -268,6 +269,7 @@ export function routeDescriptors(
         handler,
         owner,
         order,
+        ...(timeout === undefined ? {} : { timeout }),
         before: combineStages(
           lifecycle.before,
           ...groups.map((group) =>
@@ -291,6 +293,7 @@ export function routeDescriptors(
       handler,
       owner,
       order,
+      ...(timeout === undefined ? {} : { timeout }),
       before: combineStages(
         lifecycle.before,
         globalPlan.before,

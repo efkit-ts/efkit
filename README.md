@@ -1477,6 +1477,12 @@ function* rebuildWithin(bus: EventBus) {
 }
 ```
 
+`@On(event, { timeout })` gives a handler a budget of its own, in the same
+input and validated once at decoration. It covers the handler's middleware
+stages and its work, and it applies to every dispatch of that handler, including
+nested and owned child dispatch. A caller's `timeout` may shorten it, never
+extend it: of all the budgets in a nested chain, the shortest wins.
+
 Nested dispatch never extends a budget. A child may pass a shorter `timeout`;
 the shorter deadline wins and the caller receives the `EventTimeoutError` of the
 dispatch that expired. A longer child `timeout` leaves the parent's deadline in

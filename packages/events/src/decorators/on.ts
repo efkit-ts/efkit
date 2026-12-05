@@ -1,8 +1,9 @@
 import { metadata, SetMetadata } from "@efkit/core/extension";
-import type { EventKey, EventOrder, HandlerClass } from "../types/events.js";
+import type { EventKey, EventOptions, HandlerClass } from "../types/events.js";
 import { isPattern } from "../events/is-pattern.js";
 import { parseEventPattern } from "../events/parse-event-pattern.js";
 import { registrationOrder } from "../events/registration-order.js";
+import { toBudget } from "../events/to-budget.js";
 import { eventMetadata } from "../metadata/metadata-keys.js";
 
 /** Namespaces are plain identifiers: `chat:room.join`, never `{ns}:x` or `chat.*:x`. */
@@ -15,8 +16,11 @@ const namespacePattern = /^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z_][A-Za-z0-9_-]*)*$/;
  * gRPC `${package}:${service}.${rpc}`, errors `error:{code}` with name
  * fallback). Patterns live only in the event part, never the namespace.
  */
-export function On(event: string, options: EventOrder = {}) {
-  const order = registrationOrder(options);
+export function On(event: string, options: EventOptions = {}) {
+  // The budget is declared apart from the order so it never reaches ordering metadata.
+  const { timeout: input, ...declared } = options;
+  const order = registrationOrder(declared);
+  const timeout = input === undefined ? undefined : toBudget(input, "@On timeout");
   if (typeof event !== "string" || event === "") {
     throw new TypeError("@On expects a non-empty event name string");
   }
@@ -42,5 +46,8 @@ export function On(event: string, options: EventOrder = {}) {
     set(target);
     SetMetadata(eventMetadata.order, order)(target);
     SetMetadata(eventMetadata.matcher, matcher)(target);
+    if (timeout !== undefined) {
+      SetMetadata(eventMetadata.timeout, timeout)(target);
+    }
   };
 }

@@ -364,3 +364,145 @@ describe("execution budgets", () => {
     }
   });
 });
+
+describe("handler budgets", () => {
+  it("applies an @On budget to a dispatch that passes none", async () => {
+    @On("rebuild", { timeout: "20 millis" })
+    class Rebuild {
+      handle() {
+        return Effect.never;
+      }
+    }
+    await withBus([Rebuild], {}, async (bus) => {
+      const started = Date.now();
+      await expect(bus.dispatch("rebuild")).rejects.toMatchObject({
+        _tag: "EventTimeoutError",
+        event: "rebuild",
+        timeout: 20,
+      });
+      expect(elapsed(started)).toBeLessThan(1000);
+    });
+  });
+
+  it("lets a caller shorten an @On budget but never extend it", async () => {
+    @On("rebuild", { timeout: "20 millis" })
+    class Rebuild {
+      handle() {
+        return Effect.never;
+      }
+    }
+    await withBus([Rebuild], {}, async (bus) => {
+      await expect(bus.dispatch("rebuild", { timeout: 5 })).rejects.toMatchObject({
+        _tag: "EventTimeoutError",
+        event: "rebuild",
+        timeout: 5,
+      });
+      const started = Date.now();
+      await expect(bus.dispatch("rebuild", { timeout: "10 seconds" })).rejects.toMatchObject({
+        _tag: "EventTimeoutError",
+        event: "rebuild",
+        timeout: 20,
+      });
+      expect(elapsed(started)).toBeLessThan(1000);
+    });
+  });
+
+  it("counts middleware toward an @On budget", async () => {
+    const Lifecycle = { before: ["delay"], after: [] } as const satisfies EventLifecycle;
+    let handled = false;
+    @Middleware()
+    class Delay {
+      @OnStage(Lifecycle, "delay")
+      delay() {
+        return Effect.sleep("50 millis");
+      }
+    }
+    @On("guarded", { timeout: "20 millis" })
+    class Guarded {
+      handle() {
+        handled = true;
+        return "done";
+      }
+    }
+    await withBus([Guarded], { lifecycle: Lifecycle, middleware: [Delay] }, async (bus) => {
+      await expect(bus.dispatch("guarded")).rejects.toMatchObject({
+        _tag: "EventTimeoutError",
+        event: "guarded",
+        timeout: 20,
+      });
+      expect(handled).toBe(false);
+    });
+  });
+
+  it("rejects an @On budget that is not a non-negative duration when declared", () => {
+    for (const timeout of ["not a duration", "-1 millis", Number.NaN]) {
+      expect(() => On("x", { timeout: timeout as never })).toThrow(
+        new TypeError("@On timeout must be a non-negative duration"),
+      );
+    }
+  });
+
+  it("returns the result of a budgeted handler that finishes in time", async () => {
+    @On("quick", { timeout: "1 second" })
+    class Quick {
+      handle() {
+        return Effect.as(Effect.sleep("5 millis"), "done");
+      }
+    }
+    await withBus([Quick], {}, async (bus) => {
+      await expect(bus.dispatch("quick")).resolves.toBe("done");
+      await expect(bus.dispatch("quick", { timeout: "2 seconds" })).resolves.toBe("done");
+    });
+  });
+
+  it("applies an owned child's own budget and only the selected route's budget for same-shaped patterns", async () => {
+    let bus: EventBus;
+    @On("child", { timeout: "20 millis" })
+    class Child {
+      handle() {
+        return Effect.never;
+      }
+    }
+    @On("parent")
+    class Parent {
+      *handle(context: EventContext) {
+        return yield* bus.dispatchOwnedChild(
+          "child",
+          [Child as HandlerClass],
+          context,
+          (store) => ({ input: "child", store, result: undefined }),
+        );
+      }
+    }
+    @On("a:item.{id}", { timeout: "20 millis" })
+    class First {
+      handle() {
+        return Effect.never;
+      }
+    }
+    @On("b:item.{id}", { timeout: "10 seconds" })
+    class Second {
+      handle() {
+        return Effect.never;
+      }
+    }
+    await withBus([Parent, Child, First, Second], {}, async (running) => {
+      bus = running;
+      await expect(bus.dispatch("parent")).rejects.toMatchObject({
+        _tag: "EventTimeoutError",
+        event: "child",
+        timeout: 20,
+      });
+      await expect(bus.dispatch("a:item.1")).rejects.toMatchObject({
+        _tag: "EventTimeoutError",
+        event: "a:item.{id}",
+        timeout: 20,
+      });
+      await expect(bus.dispatch("b:item.1", { timeout: "30 millis" })).rejects.toMatchObject({
+        _tag: "EventTimeoutError",
+        event: "b:item.{id}",
+        timeout: 30,
+      });
+    });
+  });
+});

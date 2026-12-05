@@ -34,7 +34,7 @@ flowchart LR
         n05 --> n06["06 Database scaffolding"]
         n06 --> n08["08 First public release"]
         n01["01 CI and version policy"] --> n08
-        n04["04 Event timeout policy"] --> n08
+        n04["04 Event timeout policy (done)"] --> n08
         n07["07 Approved data codecs"] --> n08
     end
 
@@ -158,7 +158,7 @@ class Checkout {
 
 ### 04. Event execution timeout policy
 
-**Status.** Done: 04.1. Next: 04.2. Plan: [04](./plans/04-event-timeout.md).
+**Status.** Done.
 
 **Concept.** A handler can opt in to one execution budget for its middleware
 and work. A caller or child event can shorten the remaining budget without

@@ -39,6 +39,8 @@ interface PendingDispatch {
 interface DispatchRoute<C extends EventContext<unknown> = EventContext<unknown>> {
   readonly name: string;
   readonly execute: LifecycleExecution<C>;
+  /** The handler's execution budget in milliseconds; a dispatch option may shorten it. */
+  readonly timeout?: number | undefined;
 }
 
 type BoundRoute<C extends EventContext<unknown> = EventContext<unknown>> = Omit<
@@ -279,7 +281,11 @@ export class EventBus {
       (cached ??= (() => {
         const bound = this.#definitions.get(event);
         return bound
-          ? { name: eventName(event), execute: this.#compileRoute(eventName(event), bound) }
+          ? {
+              name: eventName(event),
+              execute: this.#compileRoute(eventName(event), bound),
+              timeout: bound.timeout,
+            }
           : undefined;
       })());
   }
@@ -322,8 +328,8 @@ export class EventBus {
         }
         return child as C;
       });
-      // A child shares the caller's operation; its budget may only shorten the inherited deadline.
-      return budget === undefined
+      // A child shares the caller's operation; a budget may only shorten the inherited deadline.
+      return budget === undefined && route.timeout === undefined
         ? execution
         : applyDeadline(
             execution,
@@ -331,6 +337,7 @@ export class EventBus {
             metadata.timestamp,
             fiber.getRef(CurrentDeadline),
             budget,
+            route.timeout,
           );
     });
   }
@@ -365,6 +372,7 @@ export class EventBus {
             execute ??= this.#compileRoute(name, route);
             return execute(context);
           }) as LifecycleExecution<EventContext<unknown>>,
+          timeout: route.timeout,
         });
         if (route.owner) {
           this.#owners.set(action, route.owner);
@@ -685,6 +693,7 @@ export class EventBus {
         before: [...policy.before, ...route.before],
         after: [...route.after, ...policy.after],
       }),
+      timeout: route.timeout,
     });
   }
 
@@ -712,6 +721,7 @@ export class EventBus {
         ...definition,
         handle: handler.handle.bind(handler),
       }),
+      timeout: definition.timeout,
     });
     return (context: (store: LifecycleStore) => Omit<C, "metadata">) => action(context, options);
   }
@@ -788,14 +798,15 @@ export class EventBus {
               }
               return child as C;
             });
-            // The deadline wraps the lifecycle; a caller's budget only shortens an inherited one.
-            if (budget !== undefined) {
+            // The deadline wraps the lifecycle; a local budget only shortens an inherited one.
+            if (budget !== undefined || route.timeout !== undefined) {
               execution = applyDeadline(
                 execution,
                 route.name,
                 metadata.timestamp,
                 fiber.getRef(CurrentDeadline),
                 budget,
+                route.timeout,
               );
             }
             // A top-level dispatch is one DI operation; child dispatches share the caller's.
