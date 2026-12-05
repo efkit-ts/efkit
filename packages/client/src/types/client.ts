@@ -1,13 +1,12 @@
 import type { Token } from "@efkit/core/contracts";
-import type { AdapterDefinition } from "@efkit/core/extension";
+import type { AdapterDefinition, LazyOptions } from "@efkit/core/extension";
 import type { MiddlewareEntry } from "@efkit/events";
-import type { Effect, Scope } from "effect";
 import type { ClientIntercept } from "./call.js";
 
 /** A scoped outbound facade, with declared owner-visible dependencies. */
 export interface ClientDefinition<T> {
-  readonly inject?: readonly Token[];
-  readonly acquire: (...dependencies: never[]) => Effect.Effect<T, unknown, Scope.Scope>;
+  /** The facade, or a generator that returns it, reading what it needs and acquiring what it must release. */
+  readonly acquire: LazyOptions<T>;
   /** Routes the facade's calls through `call`. Required to use `middleware`. */
   readonly intercept?: (client: T, call: ClientIntercept) => T;
 }

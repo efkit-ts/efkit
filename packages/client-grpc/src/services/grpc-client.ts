@@ -95,20 +95,18 @@ export function grpcClient<Generated extends GrpcRawClient>(
           ),
       );
     },
-    acquire: () =>
-      Effect.acquireRelease(
+    *acquire() {
+      const client = yield* Effect.acquireRelease(
         Effect.sync(
           () => new options.client(options.address, options.credentials, options.channelOptions),
         ),
         (client) => Effect.sync(() => client.close()),
-      ).pipe(
-        Effect.map((client) => {
-          const dispatch = send(client, names, options.timeout);
-          return facade<Generated>(
-            names,
-            (method) => (message, callOptions) => dispatch({ method, message, ...callOptions }),
-          );
-        }),
-      ),
+      );
+      const dispatch = send(client, names, options.timeout);
+      return facade<Generated>(
+        names,
+        (method) => (message, callOptions) => dispatch({ method, message, ...callOptions }),
+      );
+    },
   };
 }

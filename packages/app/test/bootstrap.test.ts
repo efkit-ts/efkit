@@ -1,4 +1,5 @@
 import type { ApplicationHookContext, ModuleConfig } from "@efkit/core";
+import type { LazyOptions } from "@efkit/core/contracts";
 import {
   ConfigService,
   DIContainer,
@@ -54,8 +55,8 @@ describe("complete decorated application programs", () => {
     @Module({ visibility: "global" })
     @UseLayer(First, new First())
     @UseLayer(Second, new Second())
-    @UseModule(CliModule.configure(() => ({ commands: [First] })))
-    @UseModule(CliModule.configure(() => ({ commands: [Second] })))
+    @UseModule(CliModule.configure({ commands: [First] }))
+    @UseModule(CliModule.configure({ commands: [Second] }))
     class Root {}
     await Effect.runPromise(
       createApplication(Root, { config: { logger: { level: "Debug" } } }).pipe(
@@ -126,13 +127,13 @@ describe("complete decorated application programs", () => {
     const failure = new Error("invalid registration");
     @Module()
     class Configured {
-      static configure(factory: () => object) {
-        return { module: Configured, factory };
+      static configure(options: LazyOptions<object>) {
+        return { module: Configured, options };
       }
     }
     @Module()
     @UseModule(
-      Configured.configure(() => {
+      Configured.configure(function* () {
         throw failure;
       }),
     )
@@ -209,8 +210,8 @@ describe("complete decorated application programs", () => {
     const calls: string[] = [];
     @Module()
     class Feature {
-      static configure(factory: () => { readonly name: string }) {
-        return { module: Feature, factory };
+      static configure(options: LazyOptions<{ readonly name: string }>) {
+        return { module: Feature, options };
       }
       onStartupReady() {
         calls.push("ready:feature");
@@ -220,10 +221,10 @@ describe("complete decorated application programs", () => {
       }
     }
     @Module()
-    @UseModule(Feature.configure(() => ({ name: "a" })))
+    @UseModule(Feature.configure({ name: "a" }))
     class First {}
     @Module()
-    @UseModule(Feature.configure(() => ({ name: "b" })))
+    @UseModule(Feature.configure({ name: "b" }))
     class Second {
       onApplicationExecute() {
         calls.push("execute:second");

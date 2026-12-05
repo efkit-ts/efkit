@@ -1,5 +1,4 @@
 import type { ModuleClass, ModuleUse, ServiceClass, Token } from "@efkit/core/contracts";
-import type { LazyOptions } from "@efkit/core/extension";
 import type {
   ErrorHandlerOptions,
   EventBus,
@@ -95,6 +94,5 @@ export interface UseHttpRoutes extends ErrorHandlerOptions {
 /** The server options `UseHttp` hands to `HttpModule`. */
 export type HttpServerOptions = Omit<HttpModuleOptions, "handlers" | "requestHandler">;
 
-/** The routes, plus the server options as an object or as `{ inject, useFactory }`. */
-export type UseHttpOptions<Deps extends readonly Token[] = readonly Token[]> = UseHttpRoutes &
-  LazyOptions<HttpServerOptions, Deps>;
+/** The routes `UseHttp` takes as its static part. */
+export type UseHttpOptions = UseHttpRoutes;

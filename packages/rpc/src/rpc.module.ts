@@ -1,9 +1,8 @@
 import type {
   ApplicationHookContext,
   ConfiguredModule,
+  LazyOptions,
   ModuleContext,
-  ModuleFactoryArguments,
-  ModuleFactoryInject,
   ModuleLifecycle,
   Token,
 } from "@efkit/core/contracts";
@@ -22,15 +21,10 @@ interface Group {
 export class RpcModule implements ModuleLifecycle<RpcModuleOptions> {
   #groups: readonly Group[] = [];
 
-  static configure<const Deps extends readonly Token[] = []>(
-    factory: (...dependencies: ModuleFactoryArguments<Deps>) => RpcModuleOptions,
-    ...[inject]: ModuleFactoryInject<Deps>
+  static configure(
+    options: LazyOptions<RpcModuleOptions>,
   ): ConfiguredModule<typeof RpcModule, RpcModuleOptions> {
-    return {
-      module: RpcModule,
-      factory: factory as (...values: never[]) => RpcModuleOptions,
-      ...(inject ? { inject } : {}),
-    };
+    return { module: RpcModule, options };
   }
 
   /** Registrations that select the same adapter token are served by one adapter, on one listener. */

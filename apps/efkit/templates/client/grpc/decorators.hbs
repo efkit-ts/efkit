@@ -1,5 +1,7 @@
-@UseClient({ token: {{camelCase name}}Grpc, client: { inject: [SettingsService], acquire: (config: SettingsService) => Effect.suspend(() => {
+@UseClient({ token: {{camelCase name}}Grpc, client: { *acquire() {
   // Run efkit type:generate --type protobuf --schema greeter.proto, then adjust the names.
+  const config = yield* serviceKey(SettingsService);
   const proto = loadPackageDefinition(loadSync("greeter.proto")) as unknown as ProtoGrpcType;
-  return grpcClient({ client: proto.greeter.v1.Greeter, address: String(config.app["grpcAddress"] ?? "127.0.0.1:50051"), credentials: credentials.createInsecure(), timeout: "5 seconds" }).acquire();
-}) } })
+  const client = grpcClient({ client: proto.greeter.v1.Greeter, address: String(config.app["grpcAddress"] ?? "127.0.0.1:50051"), credentials: credentials.createInsecure(), timeout: "5 seconds" });
+  return yield* lazy(client.acquire);
+} } })

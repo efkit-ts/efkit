@@ -40,15 +40,12 @@ export function UseRpc(options: UseRpcOptions) {
     },
     ...(definition ? [UseLayer(definition.provider)] : []),
     UseModule(
-      RpcModule.configure(() => ({
+      RpcModule.configure({
         adapter: isDefinition(adapter) ? adapter.token : adapter,
         handlers,
-      })),
+      }),
     ),
-    UseModule(
-      EventModule.configure(() => events),
-      { shared: true },
-    ),
+    UseModule(EventModule.configure(events), { shared: true }),
     ...(definition?.mount ? [definition.mount()] : []),
   );
 }

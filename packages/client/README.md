@@ -70,5 +70,7 @@ A facade opts in by offering `intercept`: `ClientAdapter.intercept(call)` or
 `ClientDefinition.intercept(client, call)` returns the facade with its calls routed through
 `call`. `UseClient` rejects `middleware` for a client without it.
 
-`ClientDefinition<T>` declares `inject` and a scoped `acquire` Effect returning `T`.
-Finalizers run on shutdown, interruption and bootstrap rollback. Core remains generic DI.
+`ClientDefinition<T>` declares `acquire`: the facade, or a generator that reads
+owner-visible services with `yield* serviceKey(Token)` and yields Effects to
+acquire resources (for example `yield* Effect.acquireRelease(...)`). Finalizers
+run on shutdown, interruption and bootstrap rollback. Core remains generic DI.

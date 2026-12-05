@@ -125,12 +125,12 @@ Object.defineProperty(ServiceKeyHandler, Symbol.for("efkit:service-dependencies"
 
 @Module()
 @UseLayer(Counter)
-@UseModule(EventModule.configure(() => ({ handlers: [PlainHandler] })))
+@UseModule(EventModule.configure({ handlers: [PlainHandler] }))
 class PlainRoot {}
 
 @Module()
 @UseLayer(Counter)
-@UseModule(EventModule.configure(() => ({ handlers: [ServiceKeyHandler] })))
+@UseModule(EventModule.configure({ handlers: [ServiceKeyHandler] }))
 class ServiceKeyRoot {}
 
 /** Bootstraps `root` and checks one dispatch, so a measured dispatch is verified and bound. */

@@ -88,7 +88,7 @@ describe("HTTP CSRF", () => {
     }
     @Module()
     @UseModule(
-      EventModule.configure(() => ({
+      EventModule.configure({
         middleware: [
           {
             middleware: HttpCsrfMiddleware,
@@ -101,7 +101,7 @@ describe("HTTP CSRF", () => {
             scope: "global",
           },
         ],
-      })),
+      }),
     )
     @UseHttp({ handlers: [Form, Submit] })
     class Root {}
@@ -177,11 +177,11 @@ describe("HTTP CSRF", () => {
     }
     @Module()
     @UseModule(
-      EventModule.configure(() => ({
+      EventModule.configure({
         middleware: [
           { middleware: HttpCsrfMiddleware, id: HttpMiddlewareId.csrf, scope: "global" },
         ],
-      })),
+      }),
     )
     @UseHttp({ handlers: [Submit] })
     class Root {}

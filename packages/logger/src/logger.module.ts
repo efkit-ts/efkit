@@ -1,13 +1,11 @@
+import type { LazyOptions } from "@efkit/core";
 import type {
   ApplicationHookContext,
   ConfiguredModule,
   ModuleConfig,
-  ModuleFactoryArguments,
-  ModuleFactoryInject,
   ModuleLifecycle,
-  Token,
 } from "@efkit/core/contracts";
-import { LoggingService, Module, moduleLayer } from "@efkit/core";
+import { LoggingService, Module, moduleLayer, serviceKey } from "@efkit/core";
 import { Context, Effect, Layer, Logger, References } from "effect";
 import type { LoggerLayerOptions, LoggerModuleOptions, LoggerOptions } from "./types/logger.js";
 import { isLayer } from "./lib/is-layer.js";
@@ -63,15 +61,10 @@ export class LoggerModule implements ModuleLifecycle<LoggerModuleOptions> {
     );
   }
 
-  static configure<const Deps extends readonly Token[] = []>(
-    factory: (...dependencies: ModuleFactoryArguments<Deps>) => LoggerModuleOptions,
-    ...[inject]: ModuleFactoryInject<Deps>
+  static configure(
+    options: LazyOptions<LoggerModuleOptions>,
   ): ConfiguredModule<typeof LoggerModule, LoggerModuleOptions> {
-    return {
-      module: LoggerModule,
-      factory: factory as (...values: never[]) => LoggerModuleOptions,
-      ...(inject ? { inject } : {}),
-    };
+    return { module: LoggerModule, options };
   }
 
   onStartupInit(config: ModuleConfig<LoggerModuleOptions>, context: ApplicationHookContext) {
@@ -86,11 +79,9 @@ export class LoggerModule implements ModuleLifecycle<LoggerModuleOptions> {
     }
     const registrations = config.registrations.map(({ options }) => ({ option: options! }));
     for (const { option } of registrations) {
-      const bindings = ["logger", "layer", "useFactory", "adapter"].filter((key) => key in option);
+      const bindings = ["logger", "layer", "adapter"].filter((key) => key in option);
       if (bindings.length !== 1) {
-        throw new TypeError(
-          "LoggerModule requires exactly one logger, layer, useFactory or adapter",
-        );
+        throw new TypeError("LoggerModule requires exactly one logger, layer or adapter");
       }
       if ("applicationConfig" in option) {
         throw new TypeError("LoggerModule cannot change application settings");
@@ -107,25 +98,20 @@ export class LoggerModule implements ModuleLifecycle<LoggerModuleOptions> {
     const logging = context.get(LoggingService);
     for (const [index, { option }] of registrations.entries()) {
       logging.stageInstall(context, config.registrations[index]!, {
-        inject: [
-          ...("adapter" in option
-            ? [option.adapter]
-            : "useFactory" in option
-              ? (option.inject ?? [])
-              : []),
-          LoggingService,
-        ],
-        useFactory: (...dependencies: never[]) => {
-          const injected = dependencies.slice(0, -1);
-          let value;
+        layer: function* () {
+          let value: unknown;
           if ("adapter" in option) {
-            const adapter: unknown = injected[0];
-            if (!Logger.isLogger(adapter)) {
+            if (
+              typeof option.adapter !== "symbol" &&
+              typeof option.adapter !== "function" &&
+              !Context.isKey(option.adapter)
+            ) {
+              throw new TypeError("LoggerModule requires an adapter token");
+            }
+            value = yield* serviceKey(option.adapter);
+            if (!Logger.isLogger(value)) {
               throw new TypeError("LoggerModule requires an Effect Logger adapter");
             }
-            value = adapter;
-          } else if ("useFactory" in option) {
-            value = Reflect.apply(option.useFactory, undefined, injected);
           } else if ("layer" in option) {
             value = option.layer;
           } else {
@@ -138,7 +124,7 @@ export class LoggerModule implements ModuleLifecycle<LoggerModuleOptions> {
             return LoggerModule.layer({ layer: value });
           }
           return LoggerModule.layer({
-            logger: value,
+            logger: value as LoggerOptions["logger"],
             ...("mergeWithExisting" in option && option.mergeWithExisting !== undefined
               ? { mergeWithExisting: option.mergeWithExisting }
               : {}),

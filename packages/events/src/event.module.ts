@@ -1,15 +1,13 @@
 import type {
   ApplicationHookContext,
   ConfiguredModule,
+  LazyOptions,
   ModuleContext,
-  ModuleFactoryArguments,
-  ModuleFactoryInject,
   ModuleClass,
   ModuleGraph,
   ModuleLifecycle,
   MetadataReader,
   Class,
-  Token,
 } from "@efkit/core/contracts";
 import { Module } from "@efkit/core";
 import { metadata } from "@efkit/core/extension";
@@ -25,15 +23,10 @@ export class EventModule implements ModuleLifecycle<EventModuleOptions> {
     return reader.get(eventMetadata.attached, target) ?? [];
   }
 
-  static configure<const Deps extends readonly Token[] = []>(
-    factory: (...dependencies: ModuleFactoryArguments<Deps>) => EventModuleOptions,
-    ...[inject]: ModuleFactoryInject<Deps>
+  static configure(
+    options: LazyOptions<EventModuleOptions>,
   ): ConfiguredModule<typeof EventModule, EventModuleOptions> {
-    return {
-      module: EventModule,
-      factory: factory as (...values: never[]) => EventModuleOptions,
-      ...(inject ? { inject } : {}),
-    };
+    return { module: EventModule, options };
   }
 
   static getHandlerOwners(graph: ModuleGraph): ReadonlyMap<HandlerClass, ModuleClass> {

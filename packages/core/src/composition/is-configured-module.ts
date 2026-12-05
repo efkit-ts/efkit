@@ -1,9 +1,7 @@
-import type { ConfiguredModule, Token } from "../types/core.js";
+import type { ConfiguredModule } from "../types/core.js";
 import { CONFIGURED_MODULE } from "./configured-module-brand.js";
 
-export function isConfiguredModule(
-  value: unknown,
-): value is ConfiguredModule & { readonly inject: readonly Token[] } {
+export function isConfiguredModule(value: unknown): value is ConfiguredModule {
   return (
     typeof value === "object" &&
     value !== null &&

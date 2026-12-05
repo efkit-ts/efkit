@@ -27,7 +27,7 @@ class SomeModule {}
 
 @Module()
 @UseModule(SomeModule)
-@UseHealth({ path: "/health" })
+@UseHealth(undefined, { path: "/health" })
 class AppModule {}
 ```
 
@@ -88,7 +88,7 @@ import { UseHttp } from "@efkit/http";
 
 @Module()
 @UseModule(SomeModule)
-@UseHttp({ server: { url: "/health" }, handlers: [HealthController] })
+@UseHttp({handlers: [HealthController]}, {server: { url: "/health" }}))
 class AppModule {}
 ```
 
@@ -100,7 +100,8 @@ to provide the empty registry.
 
 ## Additional probes
 
-`UseHealth({ path, livePath, readyPath, probes })` configures the routes. A
+`UseHealth(probes?, { path?, livePath?, readyPath? }?)` configures the probes and
+routes; the probes are an object or a generator that reads what it needs. A
 `HealthProbe` returns `void`, `Promise<void>`, or an `Effect<void, unknown>`.
 Resolve any probe dependencies during the normal application lifecycle and
 check the existing resources. Register probes that need acquired resources

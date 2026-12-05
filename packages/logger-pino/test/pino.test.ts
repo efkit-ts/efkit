@@ -1,5 +1,5 @@
 import { createModuleApplication } from "@efkit/app";
-import { Module, UseLayer, createToken } from "@efkit/core";
+import { Module, UseLayer, createToken, serviceKey } from "@efkit/core";
 import { LoggerModule, UseLogger } from "@efkit/logger";
 import { Cause, Effect, Logger, References } from "effect";
 import pino from "pino";
@@ -81,9 +81,8 @@ describe("Pino logger adapter", () => {
   it("installs a pino adapter definition using an injected logger", async () => {
     const { entries, logger } = capture();
     const Pino = createToken<typeof logger>("pino");
-    const adapter = pinoAdapter({
-      inject: [Pino],
-      useFactory: (instance) => ({ logger: instance }),
+    const adapter = pinoAdapter(function* () {
+      return { logger: yield* serviceKey(Pino) };
     });
     @Module()
     @UseLayer(Pino, logger)

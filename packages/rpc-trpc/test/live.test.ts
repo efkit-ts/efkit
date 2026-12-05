@@ -42,7 +42,7 @@ describe("live tRPC", () => {
     }
     @Module()
     @UseRpc({ adapter: trpcServer(), handlers: [Hello, Save] })
-    @UseModule(EventModule.configure(() => ({ middleware: [Stages] })))
+    @UseModule(EventModule.configure({ middleware: [Stages] }))
     class Root {}
     const listen = vi.spyOn(server, "listen");
     expect(listen).not.toHaveBeenCalled();
@@ -191,10 +191,14 @@ describe("live tRPC", () => {
       }
     }
     @Module()
-    @UseTrpc({
-      handlers: [Echo],
-      basePath: "/api",
-    })
+    @UseTrpc(
+      {
+        handlers: [Echo],
+      },
+      {
+        basePath: "/api",
+      },
+    )
     class Root {}
     await Effect.runPromise(
       Effect.scoped(

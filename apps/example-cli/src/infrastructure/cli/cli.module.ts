@@ -1,6 +1,7 @@
 import type {
   ApplicationHookContext,
   ModuleConfig,
+  LazyOptions,
   ModuleLifecycle,
   ServiceClass,
 } from "@efkit/core/contracts";
@@ -16,8 +17,8 @@ const Commands = createToken<readonly Command[]>("cli/commands");
 
 @Module()
 export class CliModule implements ModuleLifecycle<CliOptions> {
-  static configure(factory: () => CliOptions) {
-    return { module: CliModule, factory };
+  static configure(options: LazyOptions<CliOptions>) {
+    return { module: CliModule, options };
   }
 
   onStartupInit(config: ModuleConfig<CliOptions>, context: ApplicationHookContext) {

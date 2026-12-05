@@ -5,7 +5,7 @@ an event handler runs. The limiter uses Effect's unstable persistence API.
 
 ```ts
 import type { HttpEventContext } from "@efkit/http";
-import { Module, UseLayer } from "@efkit/core";
+import { Module, serviceKey, UseLayer } from "@efkit/core";
 import { Get, HttpRequestLifecycle, UseHttp } from "@efkit/http";
 import { RateLimit, rateLimitPolicy, UseRateLimit, UseRateLimiter } from "@efkit/rate-limit";
 import { HttpServerResponse } from "effect/http";
@@ -27,13 +27,13 @@ class ListOrders {
 @Module()
 @UseLayer(Settings)
 @UseRateLimiter()
-@UseRateLimit(Orders, {
-  inject: [Settings],
-  useFactory: (settings: Settings) => ({
+@UseRateLimit(Orders, function* () {
+  const settings = yield* serviceKey(Settings);
+  return {
     limit: settings.ordersPerMinute,
     windowMs: 60_000,
     key: (context: HttpEventContext) => context.metadata.eventName,
-  }),
+  };
 })
 @UseHttp({ handlers: [ListOrders] })
 class OrdersModule {}
@@ -41,8 +41,9 @@ class OrdersModule {}
 
 Create each policy once at module scope. `UseRateLimit` provides its quota in
 the declaring module; ordinary module visibility determines whether a handler
-can use it. A quota can be a static object or `{ inject, useFactory }`, and a
-factory may return a Promise. The limiter service must also be visible: use
+can use it. A quota can be a static object or a generator that reads what it
+needs with `yield* serviceKey(token)`; an async generator may await. The
+limiter service must also be visible: use
 `UseRateLimiter()` for Effect's in-memory store or pass an Effect
 `RateLimiterStore` layer to share a different store. Supply any requirements
 of that layer in the application environment.

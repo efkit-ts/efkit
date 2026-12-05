@@ -8,14 +8,13 @@ export { ApplicationReadiness } from "./services/application-readiness.js";
 export { SetMetadata } from "./decorators/set-metadata.js";
 export { GetMetadata } from "./decorators/get-metadata.js";
 export { resolveAdapter } from "./providers/resolve-adapter.js";
-export { lazyModule } from "./composition/lazy-options.js";
 export { lazy } from "./runtime/lazy.js";
 export { createDecorator } from "./decorators/create-decorator.js";
 export type { DecoratorDefinition } from "./decorators/create-decorator.js";
 export { applyDecorators, createToken } from "@efkit/utils";
 export type { TypedToken } from "@efkit/utils";
 export type { Adapter, AdapterDefinition, AdapterOf } from "./types/adapter.js";
-export type { Lazy, LazyOptions, LazyOptionsFactory } from "./types/lazy-options.js";
+export type { Lazy, LazyOptions } from "./types/lazy-options.js";
 export type {
   MetadataDecorator,
   ComposableDecorator,

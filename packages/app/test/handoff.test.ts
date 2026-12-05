@@ -1,13 +1,14 @@
 import type { ApplicationContext, ApplicationHookContext, ModuleConfig } from "@efkit/core";
 import type { ServiceClass } from "@efkit/core/contracts";
+import type { LazyOptions } from "@efkit/core/contracts";
 import {
+  createToken,
   DIContainer,
+  invoke,
   Module,
+  serviceKey,
   UseLayer,
   UseModule,
-  createToken,
-  invoke,
-  serviceKey,
 } from "@efkit/core";
 import { methodDependency } from "@efkit/core/extension";
 import { Effect } from "effect";
@@ -39,8 +40,8 @@ function attempt(action: () => unknown): unknown {
 function capability(probe: Probe = {}) {
   @Module()
   class Receiver {
-    static configure(factory: () => HandoffOptions) {
-      return { module: Receiver, factory };
+    static configure(options: LazyOptions<HandoffOptions>) {
+      return { module: Receiver, options };
     }
     onStartupInit(config: ModuleConfig<HandoffOptions>, context: ApplicationHookContext) {
       if (probe.captured) {
@@ -94,7 +95,7 @@ describe("registration handoff", () => {
     });
     @Module()
     @UseLayer(Secret, "private")
-    @UseModule(Receiver.configure(() => ({ classes: [Handler] })))
+    @UseModule(Receiver.configure({ classes: [Handler] }))
     class Orders {}
     const app = await bootstrap(Orders);
     expect(handed).toBeInstanceOf(Handler);
@@ -117,10 +118,10 @@ describe("registration handoff", () => {
     const Receiver = capability();
     @Module()
     @UseLayer(Secret, "private")
-    @UseModule(Receiver.configure(() => ({ classes: [OrderHandler] })))
+    @UseModule(Receiver.configure({ classes: [OrderHandler] }))
     class Orders {}
     @Module()
-    @UseModule(Receiver.configure(() => ({ classes: [CustomerHandler] })))
+    @UseModule(Receiver.configure({ classes: [CustomerHandler] }))
     class Customers {}
     @Module()
     @UseModule(Orders)
@@ -133,14 +134,14 @@ describe("registration handoff", () => {
     class Handler {}
     const copied = capability({ copy: true });
     @Module()
-    @UseModule(copied.configure(() => ({ classes: [Handler] })))
+    @UseModule(copied.configure({ classes: [Handler] }))
     class Copied {}
     await expect(bootstrap(Copied)).rejects.toThrow("cannot use another module's registration");
 
     const captured: NonNullable<Probe["captured"]> = {};
     const Receiver = capability({ captured });
     @Module()
-    @UseModule(Receiver.configure(() => ({ classes: [Handler] })))
+    @UseModule(Receiver.configure({ classes: [Handler] }))
     class Released {}
     const app = await bootstrap(Released);
     const registration = captured.config!.registrations[0]!;
@@ -170,10 +171,10 @@ describe("registration handoff", () => {
     class Database {}
     @Module()
     @UseLayer(Private, "orders")
-    @UseModule(Receiver.configure(() => ({ classes: [Shared] })))
+    @UseModule(Receiver.configure({ classes: [Shared] }))
     class Orders {}
     @Module()
-    @UseModule(Receiver.configure(() => ({ classes: [Shared] })))
+    @UseModule(Receiver.configure({ classes: [Shared] }))
     class Customers {}
     @Module()
     @UseModule(Database, { global: true })
@@ -189,10 +190,10 @@ describe("registration handoff", () => {
     const Strict = capability();
     @Module()
     @UseLayer(Private, "orders")
-    @UseModule(Strict.configure(() => ({ classes: [OnlyOrders] })))
+    @UseModule(Strict.configure({ classes: [OnlyOrders] }))
     class StrictOrders {}
     @Module()
-    @UseModule(Strict.configure(() => ({ classes: [OnlyOrders] })))
+    @UseModule(Strict.configure({ classes: [OnlyOrders] }))
     class StrictCustomers {}
     @Module()
     @UseModule(StrictOrders)
@@ -214,7 +215,7 @@ describe("registration handoff", () => {
     });
     @Module()
     @UseLayer(Handler)
-    @UseModule(Receiver.configure(() => ({ classes: [Handler] })))
+    @UseModule(Receiver.configure({ classes: [Handler] }))
     class Orders {}
     const app = await bootstrap(Orders);
     expect(app.get(Handler)).toBe(afterRegistration);
@@ -252,7 +253,7 @@ describe("registration handoff", () => {
     });
     @Module()
     @UseLayer(Secret)
-    @UseModule(Receiver.configure(() => ({ classes: [Handler] })))
+    @UseModule(Receiver.configure({ classes: [Handler] }))
     class Orders {}
     const app = await bootstrap(Orders);
     expect(handed).toBe("private");
@@ -261,10 +262,10 @@ describe("registration handoff", () => {
     const Strict = capability();
     @Module()
     @UseLayer(Secret)
-    @UseModule(Strict.configure(() => ({ classes: [OtherHandler] })))
+    @UseModule(Strict.configure({ classes: [OtherHandler] }))
     class StrictOrders {}
     @Module()
-    @UseModule(Strict.configure(() => ({ classes: [OtherHandler] })))
+    @UseModule(Strict.configure({ classes: [OtherHandler] }))
     class Customers {}
     @Module()
     @UseModule(StrictOrders)
@@ -285,7 +286,7 @@ describe("registration handoff", () => {
     const Receiver = capability();
     UseModule(Sub)(Receiver);
     @Module()
-    @UseModule(Receiver.configure(() => ({ classes: [Handler] })))
+    @UseModule(Receiver.configure({ classes: [Handler] }))
     class Orders {}
     const app = await bootstrap(Orders);
     expect(String(error)).toContain("Sub cannot access provider");

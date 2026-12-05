@@ -130,6 +130,8 @@ Efkit pins Effect 4.2.0 across the workspace.
   itself; each yielded `Context` key is resolved by acquiring that provider on
   demand, in the owner module's `Context` and the provider's `Scope`. Dispatch
   does not use this driver.
+  Module options resolve as one Effect step at bootstrap; static inspection
+  resolves values and defers factories that read services.
 
 ## Effect API table
 

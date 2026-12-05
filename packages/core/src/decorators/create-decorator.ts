@@ -1,11 +1,10 @@
 import type { ComposableDecorator } from "@efkit/utils";
 import { applyDecorators } from "@efkit/utils";
-import type { LazyGenerator, ModuleClass } from "../types/core.js";
-import type { Lazy } from "../types/lazy-options.js";
+import type { ModuleClass } from "../types/core.js";
+import type { Lazy, LazyOptions } from "../types/lazy-options.js";
 import { lazy } from "../runtime/lazy.js";
 
 type ModuleDecorator = (target: ModuleClass) => void;
-type Input<T> = T | Lazy<T> | LazyGenerator<T>;
 
 /** How a capability decorator takes its static part and its options. */
 export interface DecoratorDefinition<Options, Statics, Resolved> {
@@ -56,12 +55,12 @@ export function createDecorator<Options, Statics, Resolved = Options>(
   definition: DecoratorDefinition<Options, Statics, Resolved> & {
     readonly input: "statics-first";
   },
-): (statics: Statics, options?: Input<Options>) => ModuleDecorator;
+): (statics: Statics, options?: LazyOptions<Options>) => ModuleDecorator;
 export function createDecorator<Options, Statics = undefined, Resolved = Options>(
   definition: DecoratorDefinition<Options, Statics, Resolved> & {
     readonly input: "options-first";
   },
-): (options?: Input<Options>, statics?: Statics) => ModuleDecorator;
+): (options?: LazyOptions<Options>, statics?: Statics) => ModuleDecorator;
 export function createDecorator(
   definition: DecoratorDefinition<unknown, unknown, unknown>,
 ): (...args: unknown[]) => ModuleDecorator {

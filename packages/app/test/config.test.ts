@@ -1,4 +1,5 @@
 import type { ApplicationContext } from "@efkit/core";
+import type { LazyOptions } from "@efkit/core/contracts";
 import { ConfigService, Module, UseModule } from "@efkit/core";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
@@ -21,8 +22,8 @@ describe("bootstrap-only app settings", () => {
     const seen: unknown[] = [];
     @Module()
     class Child {
-      static configure(factory: () => { label: string }) {
-        return { module: Child, factory };
+      static configure(options: LazyOptions<{ label: string }>) {
+        return { module: Child, options };
       }
       onStartupStart(_config: unknown, context: ApplicationContext) {
         const config = context.get(ConfigService);
@@ -30,7 +31,7 @@ describe("bootstrap-only app settings", () => {
       }
     }
     @Module()
-    @UseModule(Child.configure(() => ({ label: "module" })))
+    @UseModule(Child.configure({ label: "module" }))
     class Root {}
     const input = { feature: { enabled: true } };
     const program = createApplication(Root, { config: input });
@@ -45,8 +46,8 @@ describe("bootstrap-only app settings", () => {
     let seen: unknown;
     @Module()
     class Root {
-      static configure(factory: () => typeof options) {
-        return { module: Root, factory };
+      static configure(input: LazyOptions<typeof options>) {
+        return { module: Root, options: input };
       }
       onStartupInit(config: import("@efkit/core").ModuleConfig<typeof options>) {
         seen = config.registrations[0]?.options;

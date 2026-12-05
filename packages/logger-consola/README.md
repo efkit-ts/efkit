@@ -13,9 +13,8 @@ import { consola } from "consola";
 class AppModule {}
 ```
 
-`consolaAdapter({ logger }, token?)` returns an adapter definition. It also accepts
-`{ inject, useFactory }`, where the factory returns `{ logger }`, to construct
-the instance from owner-visible dependencies. Pass the definition to `UseLogger`
+`consolaAdapter({ logger }, token?)` returns an adapter definition. It also accepts a generator
+that reads owner-visible dependencies with `yield*` and returns `{ logger }`. Pass the definition to `UseLogger`
 to register it, or use its token after providing it separately.
 `makeConsolaLogger(logger)` remains available for direct Effect Logger and Layer use.
 

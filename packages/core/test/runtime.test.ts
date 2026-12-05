@@ -2,7 +2,10 @@ import { Context, Effect } from "effect";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import type { ConfigurableModule as ContractConfigurableModule } from "../src/contracts.js";
 import type { MetadataKey } from "../src/extension.js";
-import type { ConfigurableModule as ExtensionConfigurableModule } from "../src/extension.js";
+import type {
+  ConfigurableModule as ExtensionConfigurableModule,
+  LazyOptions,
+} from "../src/extension.js";
 import type { ConfigurableModule } from "../src/index.js";
 import type {
   LifecycleContext,
@@ -106,13 +109,13 @@ describe("core without an application host", () => {
     }
     @Module<ConfigurableModule<Options>>()
     class Configured {
-      static configure(factory: () => Options) {
-        return { module: Configured, factory };
+      static configure(options: LazyOptions<Options>) {
+        return { module: Configured, options };
       }
     }
     class Optional {
-      static configure(factory: () => Options | undefined) {
-        return { module: Optional, factory };
+      static configure(options: LazyOptions<Options | undefined>) {
+        return { module: Optional, options };
       }
     }
     expectTypeOf<typeof Optional>().toExtend<ModuleClass>();
@@ -122,15 +125,15 @@ describe("core without an application host", () => {
     // @ts-expect-error configure must return a module descriptor.
     @Module<ConfigurableModule<Options>>()
     class WrongReturn {
-      static configure(_factory: () => Options) {
+      static configure(_options: LazyOptions<Options>) {
         return 42;
       }
     }
     // @ts-expect-error configure must accept the declared module options.
     @Module<ConfigurableModule<Options>>()
     class WrongOptions {
-      static configure(factory: () => { readonly count: number }) {
-        return { module: WrongOptions, factory };
+      static configure(options: { readonly count: number }) {
+        return { module: WrongOptions, options };
       }
     }
 

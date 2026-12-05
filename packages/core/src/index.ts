@@ -33,7 +33,7 @@ export type {
 } from "./types/metadata-decorator.js";
 export type { MetadataKey, MetadataTarget } from "./services/metadata-registry.js";
 export type { ProviderModuleOptions } from "./provider.module.js";
-export type { Lazy } from "./types/lazy-options.js";
+export type { Lazy, LazyOptions } from "./types/lazy-options.js";
 export type {
   ApplicationContext,
   ApplicationHookContext,
@@ -51,8 +51,6 @@ export type {
   ModuleConfiguration,
   ModuleCoordinator,
   ModuleDefinition,
-  ModuleFactoryArguments,
-  ModuleFactoryInject,
   ModuleContext,
   ModuleLifecycle,
   ModuleOptions,

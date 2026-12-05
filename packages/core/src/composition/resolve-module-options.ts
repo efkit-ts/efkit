@@ -1,101 +1,86 @@
-import type { ModuleClass, ModuleConfig, ModuleGraph, ModuleUse, Token } from "../types/core.js";
+import { Context } from "effect";
+import type { ModuleClass, ModuleGraph, ModuleUse } from "../types/core.js";
 import { tokenName } from "../providers/token-name.js";
+import { classifyInput } from "../runtime/classify-input.js";
+import { isLazy } from "../runtime/is-lazy.js";
+import { lazy } from "../runtime/lazy.js";
+import { serviceKeys } from "../runtime/service-keys.js";
 import { assertLazyModuleResult } from "./assert-lazy-module-result.js";
 import { isConfiguredModule } from "./is-configured-module.js";
+import { collectModuleOptions } from "./module-options.js";
 import { snapshotModuleOptions } from "./snapshot-module-options.js";
 
 class InspectionDependencyError extends Error {}
 
-function resolveUse(
-  use: ModuleUse,
-  read: (owner: ModuleClass, token: Token) => unknown,
-  deferInjected: boolean,
-): ModuleUse {
+function failed(owner: ModuleClass, module: ModuleClass, cause: unknown): Error {
+  return new Error(`${owner.name} failed resolving configuration factory for ${module.name}`, {
+    cause,
+  });
+}
+
+/**
+ * Resolves one configured use without running anything that needs a provider: a value is used as it
+ * is, and so is a generator that returns without yielding. Any other generator defers the use.
+ */
+function resolveUse(use: ModuleUse, deferInjected: boolean): ModuleUse {
   const { options, owner, module } = use;
   if (!isConfiguredModule(options)) {
     return Object.freeze({ ...use });
   }
-  if (deferInjected && options.inject.length > 0) {
-    return Object.freeze({ ...use, options: undefined, deferred: true });
+  const input = options.options;
+  const known = lazy(input).known;
+  if (known) {
+    return Object.freeze({ ...use, options: snapshotModuleOptions(known.value) });
   }
-  const values = options.inject.map((token) => {
-    try {
-      return read(owner, token);
-    } catch (cause) {
-      const hint =
-        cause instanceof InspectionDependencyError
-          ? "; inspection requires a zero-dependency factory capturing explicit values"
-          : "";
+  const { run } = classifyInput(input, "options") as { run: () => Iterator<unknown> };
+  let result: IteratorResult<unknown>;
+  try {
+    const iterator = run();
+    // An async generator is deferred without stepping it; a `Lazy` handle with a known value is
+    // sent back like the factory driver does.
+    result = Symbol.asyncIterator in iterator ? { done: false, value: undefined } : iterator.next();
+    while (!result.done && isLazy(result.value) && result.value.known) {
+      result = iterator.next(result.value.known.value);
+    }
+    if (!result.done) {
+      // Closing runs the generator's `finally` blocks without finishing its work.
+      iterator.return?.();
+    }
+  } catch (cause) {
+    throw failed(owner, module, cause);
+  }
+  if (!result.done) {
+    const name = inspectionName(result.value);
+    if (!deferInjected) {
       throw new Error(
-        `${owner.name} failed resolving ${tokenName(token)} for ${module.name} configuration${hint}`,
-        { cause },
+        `${owner.name} failed resolving ${name} for ${module.name} configuration; inspection requires a value or a generator that yields nothing`,
+        { cause: new InspectionDependencyError(`${owner.name} requires DI to resolve ${name}`) },
       );
     }
-  });
-  let result: unknown;
-  try {
-    result = Reflect.apply(options.factory, undefined, values);
-  } catch (cause) {
-    throw new Error(`${owner.name} failed resolving configuration factory for ${module.name}`, {
-      cause,
-    });
+    return Object.freeze({ ...use, options: undefined, deferred: true });
   }
-  assertLazyModuleResult(result, owner, module);
-  return Object.freeze({ ...use, options: snapshotModuleOptions(result) });
+  assertLazyModuleResult(result.value, owner, module);
+  return Object.freeze({ ...use, options: snapshotModuleOptions(result.value) });
+}
+
+function inspectionName(value: unknown): string {
+  if (!Context.isKey(value)) {
+    return "a dependency";
+  }
+  // A `serviceKey` key stands for its class or symbol token.
+  return tokenName(serviceKeys.tokenOf(value.key) ?? value);
 }
 
 export function resolveModuleOptions(
   graph: ModuleGraph,
   rootConfiguration: readonly unknown[],
-  read: (owner: ModuleClass, token: Token) => unknown = (owner, token) => {
-    throw new InspectionDependencyError(`${owner.name} requires DI to resolve ${tokenName(token)}`);
-  },
   rootIsSnapshot = false,
   deferInjected = false,
 ) {
-  const registrations = new Map<ModuleClass, ModuleConfig["registrations"][number][]>(
-    graph.modules.map((module) => [module, []]),
+  return collectModuleOptions(
+    graph,
+    graph.uses.map((use) => resolveUse(use, deferInjected)),
+    rootConfiguration,
+    rootIsSnapshot,
   );
-  const uses = graph.uses.map((use) => {
-    const resolved = resolveUse(use, read, deferInjected);
-    registrations.get(use.module)!.push(
-      Object.freeze({
-        source: "import" as const,
-        owner: use.owner,
-        module: use.module,
-        options: resolved.options,
-        ...(use.visibility ? { visibility: use.visibility } : {}),
-      }),
-    );
-    return resolved;
-  });
-  for (const options of rootConfiguration) {
-    registrations.get(graph.root)!.push(
-      Object.freeze({
-        source: "root" as const,
-        owner: graph.root,
-        module: graph.root,
-        options: rootIsSnapshot ? options : snapshotModuleOptions(options),
-      }),
-    );
-  }
-  const configs = new Map(
-    [...registrations].map(([module, entries]) => [
-      module,
-      Object.freeze({ registrations: Object.freeze(entries) }),
-    ]),
-  );
-  const configuration = new Map(
-    [...configs].map(([module, config]) => [
-      module,
-      Object.freeze(
-        config.registrations.flatMap(({ options }) => (options === undefined ? [] : [options])),
-      ),
-    ]),
-  );
-  return {
-    graph: Object.freeze({ ...graph, uses: Object.freeze(uses) }),
-    configuration,
-    configs,
-  };
 }

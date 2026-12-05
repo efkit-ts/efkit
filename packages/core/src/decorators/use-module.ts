@@ -1,4 +1,3 @@
-import { Context } from "effect";
 import type { ConfiguredModule, ModuleClass, ModuleVisibility } from "../types/core.js";
 import { CONFIGURED_MODULE } from "../composition/configured-module-brand.js";
 import { coreMetadata } from "../metadata/metadata-keys.js";
@@ -19,24 +18,13 @@ export function UseModule(input: ModuleClass | ConfiguredModule, visibility?: Mo
     (input === null ||
       typeof input !== "object" ||
       typeof input.module !== "function" ||
-      typeof input.factory !== "function" ||
-      (input.inject !== undefined &&
-        (!Array.isArray(input.inject) ||
-          input.inject.some(
-            (token) =>
-              typeof token !== "function" && typeof token !== "symbol" && !Context.isKey(token),
-          ))))
+      !("options" in input))
   ) {
-    throw new TypeError("Configured module requires a class, factory and valid inject tokens");
+    throw new TypeError("Configured module requires a class and options");
   }
   const module = configured ? input.module : input;
   const options = configured
-    ? Object.freeze({
-        [CONFIGURED_MODULE]: true as const,
-        module,
-        factory: input.factory,
-        inject: Object.freeze([...(input.inject ?? [])]),
-      })
+    ? Object.freeze({ [CONFIGURED_MODULE]: true as const, module, options: input.options })
     : undefined;
   if (
     visibility !== undefined &&

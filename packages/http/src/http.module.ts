@@ -6,9 +6,7 @@ import type {
   ModuleGraph,
   ModuleLifecycle,
   ModuleContext,
-  ModuleFactoryArguments,
-  ModuleFactoryInject,
-  Token,
+  LazyOptions,
 } from "@efkit/core/contracts";
 import { Module } from "@efkit/core";
 import { metadata } from "@efkit/core/extension";
@@ -35,15 +33,10 @@ export class HttpModule implements ModuleLifecycle<HttpModuleOptions> {
     return getPayload(target, reader);
   }
 
-  static configure<const Deps extends readonly Token[] = []>(
-    factory: (...dependencies: ModuleFactoryArguments<Deps>) => HttpModuleOptions,
-    ...[inject]: ModuleFactoryInject<Deps>
+  static configure(
+    options: LazyOptions<HttpModuleOptions>,
   ): ConfiguredModule<typeof HttpModule, HttpModuleOptions> {
-    return {
-      module: HttpModule,
-      factory: factory as (...values: never[]) => HttpModuleOptions,
-      ...(inject ? { inject } : {}),
-    };
+    return { module: HttpModule, options };
   }
 
   onStartupInit(module: ModuleContext<HttpModuleOptions>, app: ApplicationHookContext) {

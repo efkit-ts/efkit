@@ -1,12 +1,10 @@
+import type { LazyOptions } from "@efkit/core";
 import type {
   ApplicationHookContext,
   ConfiguredModule,
   ModuleConfig,
-  ModuleFactoryArguments,
-  ModuleFactoryInject,
   Provider,
   ServiceClass,
-  Token,
 } from "@efkit/core/contracts";
 import { Module, serviceKey } from "@efkit/core";
 import { Effect } from "effect";
@@ -38,15 +36,10 @@ export interface HealthCheckRegistry {
   visibility: "global",
 })
 export class HealthModule {
-  static configure<const Deps extends readonly Token[] = []>(
-    factory: (...dependencies: ModuleFactoryArguments<Deps>) => HealthModuleOptions,
-    ...[inject]: ModuleFactoryInject<Deps>
+  static configure(
+    options: LazyOptions<HealthModuleOptions>,
   ): ConfiguredModule<typeof HealthModule, HealthModuleOptions> {
-    return {
-      module: HealthModule,
-      factory: factory as (...values: never[]) => HealthModuleOptions,
-      ...(inject ? { inject } : {}),
-    };
+    return { module: HealthModule, options };
   }
 
   onStartupInit(config: ModuleConfig<HealthModuleOptions>, context: ApplicationHookContext) {

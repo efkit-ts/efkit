@@ -20,7 +20,7 @@ import { Module, UseModule } from "@efkit/core";
 
 @Module()
 @UseModule(GreetingModule)
-@UseModule(CliModule.configure(() => ({ commands: [GreetCommand] })))
+@UseModule(CliModule.configure({ commands: [GreetCommand] }))
 class AppModule {}
 ```
 
@@ -164,8 +164,8 @@ const Names = createToken<readonly string[]>("names");
 
 @Module()
 class Feature implements ModuleLifecycle<Options> {
-  static configure(factory: () => Options) {
-    return { module: Feature, factory };
+  static configure(options: LazyOptions<Options>) {
+    return { module: Feature, options };
   }
 
   onStartupInit(config: ModuleConfig<Options>, context: ApplicationHookContext) {
@@ -175,7 +175,7 @@ class Feature implements ModuleLifecycle<Options> {
 }
 
 @Module()
-@UseModule(Feature.configure(() => ({ name: "example" })))
+@UseModule(Feature.configure({ name: "example" }))
 class AppModule {}
 ```
 

@@ -111,7 +111,7 @@ describe("GraphQL RPC adapters", () => {
     }
     @Module()
     @UseGraphql({ adapter: adapter(schema), handlers: [Hello] })
-    @UseModule(EventModule.configure(() => ({ middleware: [Stages] })))
+    @UseModule(EventModule.configure({ middleware: [Stages] }))
     class Root {}
     expect(listen).not.toHaveBeenCalled();
     await Effect.runPromise(

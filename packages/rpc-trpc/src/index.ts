@@ -1,5 +1,4 @@
 export { UseTrpc } from "./decorators/use-trpc.js";
-export type { UseTrpcOptions } from "./decorators/use-trpc.js";
 export { TrpcProcedure } from "./decorators/procedure.js";
 export { TrpcAdapter } from "./services/trpc-adapter.js";
 export { trpcServer } from "./services/trpc-server.js";

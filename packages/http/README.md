@@ -23,7 +23,7 @@ class GetUserHandler implements HttpEventHandler {
 }
 
 @Module()
-@UseHttp({ handlers: [GetUserHandler], server: { url: "/api" } })
+@UseHttp({ handlers: [GetUserHandler] }, { server: { url: "/api" } })
 class UsersModule {}
 
 @Module()
@@ -37,9 +37,10 @@ Provide a concrete HTTP Layer at the entrypoint, for example
 
 `UseHttp` composes the existing module registrations and an internal, module-owned
 request handler. `handlers`, `middleware`, `errorHandlers` and `responseValidation` are static;
-the server options (`server`, `cors`, `static`, ...) are an object, or
-`{ inject, useFactory }` to build them from injected dependencies at bootstrap. The same
-`options | { inject, useFactory }` form applies to `UseEvents`, `UseHealth` (probes),
+the server options (`server`, `cors`, `static`, ...) are an object, or a generator
+that reads owner-visible services with `yield*` and returns it at bootstrap:
+`UseHttp({ handlers }, function* () { return { cors: { allowedOrigins: [...] } } })`.
+The same `options | generator` form applies to `UseEvents`, `UseHealth` (probes),
 `UseHealthService` and `UseCli`. Route-only longhand registrations remain supported:
 
 ```ts
@@ -48,13 +49,13 @@ import { EventModule } from "@efkit/events";
 import { HttpModule, HttpRequestLifecycle } from "@efkit/http";
 
 @UseModule(
-  EventModule.configure(() => ({
+  EventModule.configure({
     handlers: [GetUserHandler],
     lifecycle: HttpRequestLifecycle,
-  })),
+  }),
   { shared: true },
 )
-@UseModule(HttpModule.configure(() => ({ server: { url: "/api" } })))
+@UseModule(HttpModule.configure({ server: { url: "/api" } }))
 class UsersModule {}
 ```
 
@@ -204,7 +205,7 @@ class AppModule {}
 ```
 
 Anonymous gets `200` on public routes and `401` on `/admin`; a bad credential gets `401` everywhere;
-an authenticated caller without the role gets `403`. `UseHttp({ middleware })` attaches middleware
+an authenticated caller without the role gets `403`. `UseHttp({}, {middleware})` attaches middleware
 to a module's routes the same way, and a feature module can put its own `guard` on its handlers
 without touching the root. Order several guards with `@OnStage`'s `priority`. Keep authorization
 out of the `request` stage: only root and global hooks run there, and they run before the route is
@@ -411,15 +412,19 @@ scoped to the registering module.
 
 ```ts
 @Module()
-@UseHttp({
-  handlers: [GetUserHandler],
-  cors: {
-    allowedOrigins: ["https://app.example.com"],
-    credentials: true,
+@UseHttp(
+  {
+    handlers: [GetUserHandler],
   },
-  static: { root: "./public", prefix: "/assets", cacheControl: "public, max-age=3600" },
-  rateLimit: { limit: 100, windowMs: 60_000 },
-})
+  {
+    cors: {
+      allowedOrigins: ["https://app.example.com"],
+      credentials: true,
+    },
+    static: { root: "./public", prefix: "/assets", cacheControl: "public, max-age=3600" },
+    rateLimit: { limit: 100, windowMs: 60_000 },
+  },
+)
 class UsersModule {}
 ```
 
@@ -629,10 +634,14 @@ class OverrideHandler {
 
 @Module()
 @UseLayer({ token: parser, use: UppercaseParser })
-@UseHttp({
-  handlers: [MappedHandler, OverrideHandler],
-  bodyParser: { "application/example": parser },
-})
+@UseHttp(
+  {
+    handlers: [MappedHandler, OverrideHandler],
+  },
+  {
+    bodyParser: { "application/example": parser },
+  },
+)
 class ParserModule {}
 ```
 
@@ -805,7 +814,7 @@ is not an opportunity to write another response.
 Existing router registration remains supported:
 
 ```ts
-@UseModule(HttpModule.configure(() => ({ routes: MyRoutes })))
+@UseModule(HttpModule.configure({ routes: MyRoutes }))
 ```
 
 `MyRoutes` must be a registered service visible to `HttpModule` (for example,

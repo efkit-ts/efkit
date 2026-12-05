@@ -28,36 +28,33 @@ export function fetchClient(
           ),
         client.preprocess,
       ) as HttpClient.HttpClient,
-    acquire: () =>
-      Effect.gen(function* () {
-        const closed = yield* Deferred.make<never>();
-        yield* Effect.addFinalizer(() => Deferred.interrupt(closed));
-        const base = yield* HttpClient.HttpClient;
-        const withDefaults = HttpClient.mapRequest(base, (request) => {
-          const prefixed =
-            baseUrl === undefined
-              ? request
-              : HttpClientRequest.prependUrl(request, String(baseUrl));
-          return headers === undefined
-            ? prefixed
-            : HttpClientRequest.setHeaders(
-                prefixed,
-                Headers.merge(Headers.fromInput(headers), prefixed.headers),
-              );
-        });
-        const timed =
-          timeout === undefined ? withDefaults : HttpClient.timeout(withDefaults, timeout);
-        return HttpClient.transformResponse(timed, (response) =>
-          Effect.suspend(() =>
-            Deferred.isDoneUnsafe(closed)
-              ? Effect.interrupt
-              : Effect.raceFirst(response, Deferred.await(closed)),
-          ),
-        );
-      }).pipe(Effect.provide(FetchHttpClient.layer), (acquire) =>
-        fetchImpl === undefined
-          ? acquire
-          : Effect.provideService(acquire, FetchHttpClient.Fetch, fetchImpl),
-      ),
+    *acquire() {
+      const closed = yield* Deferred.make<never>();
+      yield* Effect.addFinalizer(() => Deferred.interrupt(closed));
+      const base = yield* Effect.provideService(
+        Effect.provide(HttpClient.HttpClient, FetchHttpClient.layer),
+        FetchHttpClient.Fetch,
+        fetchImpl,
+      );
+      const withDefaults = HttpClient.mapRequest(base, (request) => {
+        const prefixed =
+          baseUrl === undefined ? request : HttpClientRequest.prependUrl(request, String(baseUrl));
+        return headers === undefined
+          ? prefixed
+          : HttpClientRequest.setHeaders(
+              prefixed,
+              Headers.merge(Headers.fromInput(headers), prefixed.headers),
+            );
+      });
+      const timed =
+        timeout === undefined ? withDefaults : HttpClient.timeout(withDefaults, timeout);
+      return HttpClient.transformResponse(timed, (response) =>
+        Effect.suspend(() =>
+          Deferred.isDoneUnsafe(closed)
+            ? Effect.interrupt
+            : Effect.raceFirst(response, Deferred.await(closed)),
+        ),
+      );
+    },
   };
 }

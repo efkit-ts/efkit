@@ -20,14 +20,6 @@ export interface LoggerOptions<E = never, R = never> {
   readonly mergeWithExisting?: boolean;
 }
 
-export interface LoggerFactoryOptions {
-  readonly inject?: readonly Token[];
-  readonly useFactory: (
-    ...dependencies: never[]
-  ) => LoggerOptions<unknown, unknown>["logger"] | Layer.Layer<never, unknown, unknown>;
-  readonly mergeWithExisting?: boolean;
-}
-
 export interface LoggerLayerOptions<E = never, R = never> {
   readonly layer: Layer.Layer<never, E, R>;
 }
@@ -35,5 +27,10 @@ export interface LoggerLayerOptions<E = never, R = never> {
 export type LoggerModuleOptions =
   | LoggerOptions<unknown, unknown>
   | LoggerLayerOptions<unknown, unknown>
-  | LoggerFactoryOptions
   | LoggerAdapterOptions;
+
+/** What `UseLogger` accepts as options: a logger, a Layer, or an adapter token or definition. */
+export type UseLoggerOptions =
+  | LoggerOptions<unknown, unknown>
+  | LoggerLayerOptions<unknown, unknown>
+  | UseLoggerAdapterOptions;

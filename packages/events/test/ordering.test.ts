@@ -35,7 +35,7 @@ it("evaluates higher-priority events first, prepends within a priority, and pres
     }
   }
   @Module()
-  @UseModule(EventModule.configure(() => ({ handlers: [Low, Mid, High] })))
+  @UseModule(EventModule.configure({ handlers: [Low, Mid, High] }))
   class Root {}
   const app = await bootstrap(Root);
   try {
@@ -54,7 +54,7 @@ it("evaluates higher-priority events first, prepends within a priority, and pres
     handle() {}
   }
   @Module()
-  @UseModule(EventModule.configure(() => ({ handlers: [First, Second] })))
+  @UseModule(EventModule.configure({ handlers: [First, Second] }))
   class Ambiguous {}
   const other = await bootstrap(Ambiguous);
   try {
@@ -108,11 +108,11 @@ it("orders hooks within a stage across scopes without changing the stage order o
   }
   @Module()
   @UseModule(
-    EventModule.configure(() => ({
+    EventModule.configure({
       handlers: [Handler],
       lifecycle: Lifecycle,
       middleware: [{ middleware: Global, scope: "global" }],
-    })),
+    }),
   )
   class Root {}
   const app = await bootstrap(Root);
@@ -172,11 +172,11 @@ it("selects hooks by lifecycle identity even when lifecycles have identical stag
     }
   }
   @Module()
-  @UseModule(EventModule.configure(() => ({ handlers: [First], lifecycle: FirstLifecycle })))
-  @UseModule(EventModule.configure(() => ({ handlers: [Second], lifecycle: SecondLifecycle })))
+  @UseModule(EventModule.configure({ handlers: [First], lifecycle: FirstLifecycle }))
+  @UseModule(EventModule.configure({ handlers: [Second], lifecycle: SecondLifecycle }))
   class Root {}
   @Module()
-  @UseModule(EventModule.configure(() => ({ handlers: [First], lifecycle: FirstLifecycle })))
+  @UseModule(EventModule.configure({ handlers: [First], lifecycle: FirstLifecycle }))
   class FirstOnly {}
   const firstOnly = await bootstrap(FirstOnly);
   try {
@@ -210,7 +210,7 @@ it("rejects stage bindings to an unregistered copy of a lifecycle", async () => 
     handle() {}
   }
   @Module()
-  @UseModule(EventModule.configure(() => ({ handlers: [Handler], lifecycle: Lifecycle })))
+  @UseModule(EventModule.configure({ handlers: [Handler], lifecycle: Lifecycle }))
   class Root {}
   await expect(bootstrap(Root)).rejects.toThrow("Unknown middleware stage");
 });

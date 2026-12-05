@@ -2,7 +2,7 @@ import type { ModuleClass, Token } from "@efkit/core/contracts";
 import type { AdapterDefinition } from "@efkit/core/extension";
 import type { MiddlewareEntry } from "@efkit/events";
 import { UseLayer, UseModule, serviceKey } from "@efkit/core";
-import { applyDecorators } from "@efkit/core/extension";
+import { applyDecorators, lazy } from "@efkit/core/extension";
 import { EventBus, EventModule, UseMiddleware } from "@efkit/events";
 import { Context } from "effect";
 import type { ClientIntercept } from "../types/call.js";
@@ -32,10 +32,9 @@ function callHandler(middleware: readonly MiddlewareEntry[]) {
 }
 
 function useCall(handler: typeof ClientCallHandler) {
-  return UseModule(
-    EventModule.configure(() => ({ handlers: [handler], lifecycle: ClientLifecycle })),
-    { shared: true },
-  );
+  return UseModule(EventModule.configure({ handlers: [handler], lifecycle: ClientLifecycle }), {
+    shared: true,
+  });
 }
 
 export function UseClient<I, T>(
@@ -54,7 +53,7 @@ export function UseClient<T>(
   ) {
     throw new TypeError("UseClient requires an explicit class, symbol or Effect service token");
   }
-  if ("adapter" in options ? !options.adapter : typeof options.client?.acquire !== "function") {
+  if ("adapter" in options ? !options.adapter : options.client?.acquire === undefined) {
     throw new TypeError(
       "adapter" in options
         ? "UseClient requires an adapter"
@@ -98,18 +97,13 @@ export function UseClient<T>(
     if (handler && !client.intercept) {
       throw new TypeError("UseClient middleware requires a client that can intercept");
     }
-    const inject = client.inject ?? [];
     applyDecorators(
       ...(handler ? [useCall(handler)] : []),
       UseLayer({
         token,
         *use() {
           const bus = handler ? yield* serviceKey(EventBus) : undefined;
-          const dependencies: unknown[] = [];
-          for (const dependency of inject) {
-            dependencies.push(yield* serviceKey(dependency));
-          }
-          const acquired = yield* client.acquire(...(dependencies as never[]));
+          const acquired = yield* lazy(client.acquire);
           return handler
             ? (client.intercept as (client: T, call: ClientIntercept) => T)(acquired, call(bus!))
             : acquired;

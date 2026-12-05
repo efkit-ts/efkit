@@ -193,8 +193,8 @@ class Child {
 
 Mark a parent `@UseModule(Orders, { global: true })` at the root to share it
 deliberately. A capability that needs a class from the importing module receives
-it through that module's registration. `EventModule.configure(() => ({ handlers:
-[CreateOrder] }))` makes `CreateOrder` build in `Orders`' scope, so it can inject
+it through that module's registration. `EventModule.configure({ handlers:
+[CreateOrder] })` makes `CreateOrder` build in `Orders`' scope, so it can inject
 `OrderRepo`, while `EventModule` receives that instance and nothing else from
 `Orders`. In a capability's init hook:
 
@@ -208,8 +208,8 @@ for (const registration of config.registrations) {
 
 `registration` must be one of the calling module's own `config.registrations`.
 Module-level middleware is declared in the same options, for example
-`EventModule.configure(() => ({ handlers, middleware: [Auth, { middleware:
-Tracing, scope: "global" }] }))`, or with the `UseEvents({ handlers, lifecycle,
+`EventModule.configure({ handlers, middleware: [Auth, { middleware:
+Tracing, scope: "global" }] })`, or with the `UseEvents({ handlers, lifecycle,
 middleware })` shorthand. `@UseMiddleware` applies to handler classes only.
 
 ### Class methods and Effect interop
@@ -564,7 +564,7 @@ interface SomeModuleOptions extends Adapter<ClientDriver> {
     return new ClientDriver(client);
   },
 })
-@UseModule(SomeModule.configure(() => ({ adapter: DriverToken, label: "main" })))
+@UseModule(SomeModule.configure({ adapter: DriverToken, label: "main" }))
 class MyModule {}
 ```
 
@@ -720,7 +720,7 @@ different token.
 `@UseLayer(token, value)` binds the value as-is, including functions, classes and
 `undefined`; it does not call or dispose it. Use a provider descriptor for class,
 generator or disposable bindings. Multiple decorators preserve source order.
-Grouped `@UseModule(ProviderModule.configure(() => ({ provide: [...] })))`
+Grouped `@UseModule(ProviderModule.configure({ provide: [...] }))`
 registrations remain supported and are validated together with shorthand
 providers.
 Providers are eager application singletons. Bootstrap first acquires only inputs
@@ -803,7 +803,7 @@ class AppModule {}
 `shared` makes the imported module visible to the importer's descendants.
 `global` instead makes it visible application-wide and may only be set by the
 root. For a configured module, visibility is the second argument:
-`@UseModule(DatabaseModule.configure(() => settings), { global: true })`. When a module is
+`@UseModule(DatabaseModule.configure(settings), { global: true })`. When a module is
 imported along multiple paths, an inherited shared module must be visible along
 every path. Direct imports and global modules remain visible independently.
 
@@ -845,31 +845,40 @@ An optional provider `dispose` can return an Effect. A Promise the generator
 ### Module configuration
 
 A module owns its static `configure` method and returns an import descriptor.
-The descriptor's factory receives explicitly injected services from the
-importer's scope, not other modules' option arrays.
+`configure` takes `LazyOptions<Options>`: the options as a value, or a generator that
+reads what it needs and returns them.
 
 ```ts
+import type { LazyOptions } from "@efkit/core/contracts";
+import { createToken, Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
+
 const Namespace = createToken<string>("namespace");
 
 @Module()
 class CacheModule {
-  static configure(factory: (namespace: string) => { namespace: string }) {
-    return { module: CacheModule, factory, inject: [Namespace] };
+  static configure(options: LazyOptions<{ namespace: string }>) {
+    return { module: CacheModule, options };
   }
 }
 
 @UseLayer(Namespace, "orders")
-@UseModule(CacheModule.configure((namespace) => ({ namespace })))
+@UseModule(
+  CacheModule.configure(function* () {
+    return { namespace: yield* serviceKey(Namespace) };
+  }),
+)
 @Module()
 class AppModule {}
 ```
 
-Factories resolve before init hooks, once per import. They must return synchronously;
-Promise, thenable and Effect results are rejected. Declare their dependencies
-early with `@UseLayer`; a provider first declared in init cannot satisfy a
-configuration factory or an init module's dependencies. Configuration cannot
-depend on module instances. Pure, dependency-free factories also work during
-headless schema inspection; DI-backed factories require explicit captured values.
+A generator resolves before init hooks, once per import, in the importer's context:
+core acquires each provider it reads on demand. It must return synchronously; Promise,
+thenable and Effect results are rejected. Declare its dependencies early with
+`@UseLayer`; a provider first declared in init cannot satisfy a configuration
+generator or an init module's dependencies. Configuration cannot depend on module
+instances. Generators run in the startup scope, which closes after startup: they may
+read services but must not own long-lived resources. Headless schema inspection uses
+values and generators that yield nothing as they are, and defers the rest.
 
 ### Bootstrap configuration
 
@@ -1192,9 +1201,7 @@ class ReportOrderFailure {
   }
 }
 
-@UseModule(
-  EventModule.configure(() => ({ handlers: [PlaceOrder], errorHandlers: [ReportOrderFailure] })),
-)
+@UseModule(EventModule.configure({ handlers: [PlaceOrder], errorHandlers: [ReportOrderFailure] }))
 @Module()
 class Orders {}
 ```

@@ -1,6 +1,6 @@
 import { it } from "@effect/vitest";
 import { bootstrap } from "@efkit/app/host";
-import { createToken, Module, UseLayer, UseModule } from "@efkit/core";
+import { createToken, Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
 import { Cause, Context, Deferred, Effect, Exit, Fiber } from "effect";
 import { TestClock } from "effect/testing";
 import { expect, expectTypeOf } from "vitest";
@@ -31,16 +31,15 @@ it("injects named policies per application and merges method overrides without m
   function root(attempts: number) {
     @Module()
     @UseLayer(limit, attempts)
-    @UseRetry({
-      name,
-      inject: [limit],
-      useFactory: (count: number) => ({
+    @UseRetry({ name }, function* () {
+      const count: number = yield* serviceKey(limit);
+      return {
         attempts: count,
         failPolicy: (err: unknown) => {
           decisions.push(err);
           return err === transient ? RetryPolicy.Retry : RetryPolicy.Fail;
         },
-      }),
+      };
     })
     @UseLayer(Client)
     class Root {}
@@ -81,8 +80,8 @@ it("preserves dependencies across stacked retry decorators", async () => {
     }
   }
   @Module()
-  @UseRetry({ name: "outer", useFactory: () => ({ attempts: 2 }) })
-  @UseRetry({ name: "inner", useFactory: () => ({ attempts: 2 }) })
+  @UseRetry({ name: "outer" }, { attempts: 2 })
+  @UseRetry({ name: "inner" }, { attempts: 2 })
   @UseLayer(Client)
   class Root {}
   const app = await bootstrap(Root);
@@ -114,16 +113,16 @@ it.effect(
         }
       }
       @Module()
-      @UseRetry({
-        name: "lookup",
-        useFactory: () => ({
+      @UseRetry(
+        { name: "lookup" },
+        {
           attempts: 1,
           backoff: (n) => {
             attempts.push(n);
             return n * 100;
           },
-        }),
-      })
+        },
+      )
       @UseLayer(Worker)
       class Root {}
       const app = yield* Effect.acquireRelease(
@@ -206,7 +205,7 @@ it("validates attempts before calling a standalone function, and never sleeps af
 
 it("rejects invisible method dependencies at bootstrap instead of falling back to another module's policy", async () => {
   @Module()
-  @UseRetry({ name: "private", useFactory: () => ({ attempts: 2 }) })
+  @UseRetry({ name: "private" }, { attempts: 2 })
   class Owner {}
   class Client {
     @Retry("private") async read() {
@@ -221,4 +220,14 @@ it("rejects invisible method dependencies at bootstrap instead of falling back t
   @UseModule(Consumer)
   class Root {}
   await expect(bootstrap(Root)).rejects.toThrow("cannot access provider");
+});
+
+it("rejects an invalid value at decoration and an invalid generator result at bootstrap", async () => {
+  expect(() => UseRetry({ name: "invalid" }, { attempts: 0 })).toThrow("positive safe integer");
+  @Module()
+  @UseRetry({ name: "invalid" }, function* () {
+    return { attempts: 0 };
+  })
+  class Root {}
+  await expect(bootstrap(Root)).rejects.toThrow("positive safe integer");
 });

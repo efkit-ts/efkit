@@ -68,8 +68,10 @@ function drive(
   const keys: unknown[] = [];
   let step = iterator.next();
   while (!step.done) {
-    keys.push(step.value);
-    step = iterator.next(values[keys.length - 1]);
+    const yielded = step.value as { known?: { value: unknown } };
+    keys.push(yielded);
+    // A `Lazy` handle with a known value is answered with it, as the factory driver does.
+    step = iterator.next(yielded?.known ? yielded.known.value : values[keys.length - 1]);
   }
   return { keys, value: step.value };
 }

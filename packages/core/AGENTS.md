@@ -40,8 +40,9 @@ Inherit [package guidelines](../AGENTS.md) and
 - Modules declare imports/providers/handlers. Optional hooks manage resources,
   not business work. A capability may define `onApplicationExecute` to dispatch
   its handlers after readiness and define its work's lifetime.
-- Static `configure` returns an import descriptor; its factory runs once per
-  registration in the importer's scope and must return synchronously.
+- Static `configure` takes `LazyOptions` and returns an import descriptor. A value
+  is used as it is; a generator runs once per registration in the importer's scope
+  before init and must return synchronously.
 - Invoke each module hook once with its ordered registrations. Queue provider
   declarations during init and reject incompatible configurations explicitly.
 - Direct imports expose a module and its providers only to the importer, not

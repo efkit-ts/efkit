@@ -54,7 +54,7 @@ it.each([
     adapter: apollo({ schema: schema("apollo"), path: "/apollo" }),
     handlers: [ApolloHello],
   })
-  @UseTrpc({ basePath: "/trpc", handlers: [TrpcHello] })
+  @UseTrpc({ handlers: [TrpcHello] }, { basePath: "/trpc" })
   class Root {}
   await Effect.runPromise(
     Effect.scoped(
@@ -149,7 +149,7 @@ it.each([
     }
   }
   @Module()
-  @UseHttp({ server: { url: "/v1" }, handlers: [] })
+  @UseHttp({ handlers: [] }, { server: { url: "/v1" } })
   @UseGraphql({ adapter: yoga({ schema }), handlers: [Hello] })
   @UseTrpc({ handlers: [Echo] })
   class Root {}
@@ -211,7 +211,7 @@ it.each([
     @Module()
     class Root {}
     if (protocol === "trpc") {
-      UseTrpc({ basePath: "/rpc", handlers: [TrpcWait] })(Root);
+      UseTrpc({ handlers: [TrpcWait] }, { basePath: "/rpc" })(Root);
     } else {
       UseGraphql({
         adapter: protocol === "yoga" ? yoga({ schema }) : apollo({ schema }),

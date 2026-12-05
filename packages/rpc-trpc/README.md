@@ -2,7 +2,7 @@
 
 The official tRPC server serves query/mutation and batch protocols through
 `UseRpc({ adapter: trpcServer({ basePath? }), handlers })`, or the shorthand
-`UseTrpc({ basePath?, handlers })`. Declare handlers with
+`UseTrpc({}, {basePath?, handlers})`. Declare handlers with
 `TrpcProcedure({ name, type: "query" | "mutation", input, output })`; input and
 output are Effect schemas. The handler receives decoded `context.payload`.
 

@@ -7,6 +7,6 @@ export type {
   UseLoggerAdapterOptions,
   LoggerOptions,
   LoggerLayerOptions,
-  LoggerFactoryOptions,
   LoggerModuleOptions,
+  UseLoggerOptions,
 } from "./types/logger.js";

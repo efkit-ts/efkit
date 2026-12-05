@@ -10,11 +10,6 @@ export function inspectModuleGraph(
   options: { readonly deferInjected?: boolean } = {},
 ): ModuleGraph {
   const { graph } = createModuleGraph(root, metadata);
-  return resolveModuleOptions(
-    graph,
-    rootConfiguration,
-    undefined,
-    false,
-    options.deferInjected ?? false,
-  ).graph;
+  return resolveModuleOptions(graph, rootConfiguration, false, options.deferInjected ?? false)
+    .graph;
 }

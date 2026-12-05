@@ -200,7 +200,7 @@ describe("fetch client", () => {
       expect(() =>
         UseClient({
           token: Api,
-          client: { acquire: () => Effect.succeed({} as HttpClient.HttpClient) },
+          client: { acquire: {} as HttpClient.HttpClient },
           middleware: [],
         })(class Root {} as never),
       ).toThrow(TypeError);

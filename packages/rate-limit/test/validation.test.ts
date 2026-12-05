@@ -37,10 +37,12 @@ describe("rate-limit validation", () => {
     ).toThrow(TypeError);
     const Policy = rateLimitPolicy("quota", Lifecycle);
     expect(() => UseRateLimit(Policy, { ...quota, limit: -1 })).toThrow(TypeError);
+    expect(() => UseRateLimit(Policy, null as never)).toThrow("Invalid rate limit quota");
+    expect(() => UseRateLimit(null as never, quota)).toThrow("Invalid rate limit policy");
     expect(() => RateLimit({ ...Policy, token: 1 } as never)).toThrow("Invalid rate limit policy");
   });
 
-  it("rejects invalid factory quotas, duplicate policies and lifecycle mismatch at bootstrap", async () => {
+  it("rejects invalid generator quotas, duplicate policies and lifecycle mismatch at bootstrap", async () => {
     const Policy = rateLimitPolicy("invalid-factory", Lifecycle);
     @On("invalid")
     @RateLimit(Policy)
@@ -49,8 +51,10 @@ describe("rate-limit validation", () => {
     }
     @Module()
     @UseRateLimiter()
-    @UseRateLimit(Policy, { useFactory: async () => ({ ...quota, limit: 0 }) })
-    @UseModule(EventModule.configure(() => ({ handlers: [Handler], lifecycle: Lifecycle })))
+    @UseRateLimit(Policy, async function* () {
+      return { ...quota, limit: await Promise.resolve(0) };
+    })
+    @UseModule(EventModule.configure({ handlers: [Handler], lifecycle: Lifecycle }))
     class Invalid {}
     await expect(bootstrap(Invalid)).rejects.toThrow("Invalid rate limit quota");
 
@@ -63,9 +67,7 @@ describe("rate-limit validation", () => {
     @Module()
     @UseRateLimiter()
     @UseRateLimit(Policy, quota)
-    @UseModule(
-      EventModule.configure(() => ({ handlers: [DuplicateHandler], lifecycle: Lifecycle })),
-    )
+    @UseModule(EventModule.configure({ handlers: [DuplicateHandler], lifecycle: Lifecycle }))
     class Duplicate {}
     await expect(bootstrap(Duplicate)).rejects.toThrow(
       'Duplicate middleware id "rate-limit:invalid-factory" for DuplicateHandler',
@@ -75,10 +77,10 @@ describe("rate-limit validation", () => {
     @UseRateLimiter()
     @UseRateLimit(Policy, quota)
     @UseModule(
-      EventModule.configure(() => ({
+      EventModule.configure({
         handlers: [Handler],
         lifecycle: { before: ["other"], after: [] },
-      })),
+      }),
     )
     class WrongLifecycle {}
     await expect(bootstrap(WrongLifecycle)).rejects.toThrow("Unknown middleware stage: request");
@@ -119,7 +121,7 @@ describe("rate-limit validation", () => {
       }
       @Module()
       @UseRateLimiter()
-      @UseModule(EventModule.configure(() => ({ handlers: [Throws, Empty], lifecycle: Lifecycle })))
+      @UseModule(EventModule.configure({ handlers: [Throws, Empty], lifecycle: Lifecycle }))
       class Root {}
       const bus = (yield* createModuleApplication(Root)).get(EventBus);
       expect(yield* Effect.flip(bus.dispatchEffect("throws"))).toBeInstanceOf(TypeError);
@@ -148,7 +150,7 @@ describe("rate-limit validation", () => {
       }
       @Module()
       @UseRateLimiter(store)
-      @UseModule(EventModule.configure(() => ({ handlers: [Handler], lifecycle: Lifecycle })))
+      @UseModule(EventModule.configure({ handlers: [Handler], lifecycle: Lifecycle }))
       class Root {}
       const bus = (yield* createModuleApplication(Root)).get(EventBus);
       const error = yield* Effect.flip(bus.dispatchEffect("store"));
@@ -178,7 +180,7 @@ describe("rate-limit validation", () => {
       }
       @Module()
       @UseRateLimiter(store)
-      @UseModule(EventModule.configure(() => ({ handlers: [Handler], lifecycle: Lifecycle })))
+      @UseModule(EventModule.configure({ handlers: [Handler], lifecycle: Lifecycle }))
       class Root {}
       const bus = (yield* createModuleApplication(Root)).get(EventBus);
       const fiber = yield* Effect.forkChild(bus.dispatchEffect("pending"));

@@ -54,10 +54,10 @@ describe("middleware attachment parameters", () => {
     }
     @Module()
     @UseModule(
-      EventModule.configure(() => ({
+      EventModule.configure({
         handlers: [FirstHandler, SecondHandler],
         lifecycle: Lifecycle,
-      })),
+      }),
     )
     class Root {}
     const app = await bootstrap(Root);
@@ -113,18 +113,18 @@ describe("middleware attachment parameters", () => {
     }
     @Module()
     @UseModule(
-      EventModule.configure(() => ({
+      EventModule.configure({
         handlers: [Handler],
         lifecycle: Lifecycle,
         middleware: [{ middleware: Local, parameters: { label: "module" } }],
-      })),
+      }),
     )
     class Feature {}
     @Module()
     @UseModule(
-      EventModule.configure(() => ({
+      EventModule.configure({
         middleware: [{ middleware: Global, parameters: { label: "global" }, scope: "global" }],
-      })),
+      }),
     )
     @UseModule(Feature)
     class Root {}
@@ -159,10 +159,10 @@ describe("middleware attachment parameters", () => {
     }
     @Module()
     @UseModule(
-      EventModule.configure(() => ({
+      EventModule.configure({
         handlers: [Handler],
         lifecycle: Lifecycle,
-      })),
+      }),
     )
     class Root {}
     const app = await bootstrap(Root);

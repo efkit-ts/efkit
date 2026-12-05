@@ -2,12 +2,10 @@ import type {
   ApplicationHookContext,
   ConfiguredModule,
   ModuleConfig,
-  ModuleFactoryArguments,
-  ModuleFactoryInject,
   ModuleLifecycle,
   Provider,
-  Token,
 } from "./types/core.js";
+import type { LazyOptions } from "./types/lazy-options.js";
 import { Module } from "./decorators/module.js";
 
 export interface ProviderModuleOptions {
@@ -16,15 +14,10 @@ export interface ProviderModuleOptions {
 
 @Module()
 export class ProviderModule implements ModuleLifecycle<ProviderModuleOptions> {
-  static configure<const Deps extends readonly Token[] = []>(
-    factory: (...dependencies: ModuleFactoryArguments<Deps>) => ProviderModuleOptions | undefined,
-    ...[inject]: ModuleFactoryInject<Deps>
+  static configure(
+    options: LazyOptions<ProviderModuleOptions | undefined>,
   ): ConfiguredModule<typeof ProviderModule, ProviderModuleOptions | undefined> {
-    return {
-      module: ProviderModule,
-      factory: factory as (...values: never[]) => ProviderModuleOptions | undefined,
-      ...(inject ? { inject } : {}),
-    };
+    return { module: ProviderModule, options };
   }
 
   onStartupInit(config: ModuleConfig<ProviderModuleOptions>, context: ApplicationHookContext) {

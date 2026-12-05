@@ -123,9 +123,7 @@ describe("HTTP request errors", () => {
     @Module()
     @UseModule(Feature)
     // Combined lifecycle: request-wide policies are global scope.
-    @UseModule(
-      EventModule.configure(() => ({ middleware: [{ middleware: RootPolicy, scope: "global" }] })),
-    )
+    @UseModule(EventModule.configure({ middleware: [{ middleware: RootPolicy, scope: "global" }] }))
     @UseHttp({ handlers: [], errorHandlers: [RootMissing] })
     class Root {}
     await withServer(Root, async (url) => {

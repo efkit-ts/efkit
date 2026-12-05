@@ -28,7 +28,7 @@ dependencies between roadmap items are shown.
 ```mermaid
 flowchart LR
     subgraph foundation["M1: Foundation and first publish"]
-        n00["00 Unified Effect inputs"] --> n03["03 DI lifetimes"]
+        n00["00 Unified Effect inputs (done)"] --> n03["03 DI lifetimes"]
         n00 --> n05
         n03 --> n05["05 Named ORM connections"]
         n05 --> n06["06 Database scaffolding"]
@@ -57,7 +57,7 @@ flowchart LR
 
 ### 00. Unified Effect inputs
 
-**Status.** Done: 00.1, 00.2. Next: 00.3. Plan: [00](./plans/00-effect-inputs.md).
+**Status.** Done. Plan: [00](./plans/00-effect-inputs.md).
 
 **Concept.** Every place that accepts something which may need dependencies
 takes one shape: a value or a generator. A generator reads its dependencies
@@ -203,8 +203,8 @@ and cleanup on acquisition failure.
 `UseRepository(entity, { connection })` registers the entity's repository
 under `repository(entity)`, one cached Effect key per entity. The key's type
 comes from the entity's `repository` option, so `yield* repository(Person)`
-returns `PersonRepository`. Factory providers list the key in `inject`, and
-`app.get` accepts it. Reject a second registration of the same entity where
+returns `PersonRepository`. Factories read the key with `yield*`, and `app.get`
+accepts it. Reject a second registration of the same entity where
 both are visible; use separate modules for one entity on two connections.
 These reads emit no `serviceKey` dependency facts, so a missing registration
 fails at the first read instead of at bootstrap.

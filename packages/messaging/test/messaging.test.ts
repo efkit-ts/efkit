@@ -2,8 +2,16 @@ import type { MessagingCodec } from "@efkit/client";
 import type { EventErrorContext } from "@efkit/events";
 import { createModuleApplication } from "@efkit/app";
 import { JsonMessageCodec, messagingClient } from "@efkit/client";
-import { Module, UseLayer, UseModule, createToken } from "@efkit/core";
-import { MessageLifecycle, Middleware, On, OnError, OnStage, UseMiddleware } from "@efkit/events";
+import { Module, serviceKey, UseLayer, UseModule, createToken } from "@efkit/core";
+import {
+  EventModule,
+  MessageLifecycle,
+  Middleware,
+  On,
+  OnError,
+  OnStage,
+  UseMiddleware,
+} from "@efkit/events";
 import { Get, UseHttp } from "@efkit/http";
 import { Retry, UseRetry } from "@efkit/retry";
 import { Cause, Deferred, Effect, Exit, Fiber, Logger, Option, References, Schema } from "effect";
@@ -11,7 +19,7 @@ import { HttpServer, HttpServerResponse } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
 import { describe, expect, it, vi } from "vitest";
 import type { MessagingAdapter, MessagingEventContext, MessagingRecord } from "../src/index.js";
-import { MessagingMiddlewareId, UseMessaging } from "../src/index.js";
+import { MessagingMiddlewareId, MessagingModule, UseMessaging } from "../src/index.js";
 
 class FakeAdapter implements MessagingAdapter {
   readonly publications: unknown[] = [];
@@ -82,6 +90,43 @@ describe("messaging modules", () => {
       ),
     );
     expect(seen).toEqual([99]);
+  });
+
+  it("resolves MessagingModule options from a generator that reads a provider", async () => {
+    const adapter = new FakeAdapter();
+    const Adapter = createToken<MessagingAdapter>("lazy-options-adapter");
+    const Codec = createToken<MessagingCodec>("lazy-options-codec");
+    const seen: unknown[] = [];
+    let resolutions = 0;
+    @On("lazy")
+    class Handler {
+      handle(context: MessagingEventContext) {
+        seen.push(context.message);
+      }
+    }
+    @Module()
+    @UseLayer(Adapter, adapter)
+    @UseLayer(Codec, JsonMessageCodec)
+    @UseModule(EventModule.configure({ handlers: [Handler], lifecycle: MessageLifecycle }), {
+      shared: true,
+    })
+    @UseModule(
+      MessagingModule.configure(function* () {
+        resolutions++;
+        return { adapter: Adapter, handlers: [Handler], codec: yield* serviceKey(Codec) };
+      }),
+    )
+    class Root {}
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          yield* createModuleApplication(Root);
+          yield* adapter.dispatch!(record('{"eventName":"lazy"}'));
+        }),
+      ),
+    );
+    expect(seen).toEqual([{ eventName: "lazy" }]);
+    expect(resolutions).toBe(1);
   });
 
   it("runs module middleware on the message lifecycle next to the handlers it serves", async () => {
@@ -559,10 +604,7 @@ describe("messaging modules", () => {
     const decode = vi.fn((value: Uint8Array | null) => JsonMessageCodec.decode(value));
     @Module()
     @UseLayer(Adapter, adapter)
-    @UseRetry({
-      name: Policy,
-      useFactory: () => ({ attempts: 3, failPolicy: (error) => error === failure }),
-    })
+    @UseRetry({ name: Policy }, { attempts: 3, failPolicy: (error) => error === failure })
     @UseMessaging({
       adapter: Adapter,
       handlers: [Handler],

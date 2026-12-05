@@ -1,8 +1,6 @@
-import type { Token } from "@efkit/core";
-import type { LazyOptions } from "@efkit/core/extension";
 import type { Options } from "@mikro-orm/core";
 import { UseLayer, serviceKey } from "@efkit/core";
-import { applyDecorators } from "@efkit/core/extension";
+import { createDecorator, lazy } from "@efkit/core/extension";
 import { EntityManager, MikroORM, RequestContext } from "@mikro-orm/core";
 import { Effect } from "effect";
 import { MikroOrmDatabase } from "../services/mikro-orm-database.js";
@@ -28,26 +26,19 @@ async function initialize(options: MikroOrmOptions): Promise<MikroOrmDatabase> {
   return new MikroOrmDatabase(orm);
 }
 
-export function UseMikroOrm<const Deps extends readonly Token[] = []>(
-  options: LazyOptions<MikroOrmOptions, Deps>,
-) {
-  const lazy = "useFactory" in options && typeof options.useFactory === "function";
-  const factory: (...dependencies: unknown[]) => MikroOrmOptions = lazy
-    ? (options.useFactory as (...dependencies: unknown[]) => MikroOrmOptions)
-    : () => options as MikroOrmOptions;
-  const inject: readonly Token[] = lazy ? (options.inject ?? []) : [];
-  return applyDecorators(
+/** The options, or a generator that reads what it needs. */
+export const UseMikroOrm = createDecorator<MikroOrmOptions, undefined>({
+  name: "UseMikroOrm",
+  input: "options-first",
+  decorate: (options) => [
     UseLayer({
       token: MikroOrmDatabase,
       *use() {
-        const values: unknown[] = [];
-        for (const token of inject) {
-          values.push(yield* serviceKey(token));
-        }
+        const values = yield* lazy(options);
         return yield* Effect.acquireRelease(
           // @effect-diagnostics-next-line unknownInEffectCatch:off
           Effect.tryPromise({
-            try: () => initialize(factory(...values)),
+            try: () => initialize(values),
             catch: (error) => error,
           }),
           (database) =>
@@ -70,5 +61,5 @@ export function UseMikroOrm<const Deps extends readonly Token[] = []>(
         return (yield* serviceKey(MikroORM)).em;
       },
     }),
-  );
-}
+  ],
+});

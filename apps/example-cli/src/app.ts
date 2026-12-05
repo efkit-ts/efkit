@@ -7,5 +7,5 @@ import { GreetCommand } from "./modules/greeting/presentation/commands/greet.com
 @Module()
 @UseModule(LoggingModule)
 @UseModule(GreetingModule)
-@UseModule(CliModule.configure(() => ({ commands: [GreetCommand] })))
+@UseModule(CliModule.configure({ commands: [GreetCommand] }))
 export class AppModule {}

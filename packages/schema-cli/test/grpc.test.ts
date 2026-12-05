@@ -342,16 +342,12 @@ describe("@efkit/rpc-grpc", () => {
 
     @Module()
     @UseRpc({ adapter: server, handlers: [Greeter] })
-    @UseModule(
-      EventModule.configure(() => ({ middleware: [FeatureStages], errorHandlers: [Reports] })),
-    )
+    @UseModule(EventModule.configure({ middleware: [FeatureStages], errorHandlers: [Reports] }))
     class Feature {}
 
     @Module()
     @UseModule(Feature)
-    @UseModule(
-      EventModule.configure(() => ({ middleware: [{ middleware: RootStages, scope: "global" }] })),
-    )
+    @UseModule(EventModule.configure({ middleware: [{ middleware: RootStages, scope: "global" }] }))
     class Root {}
 
     const files = protoFilesFromGraph(Root);
@@ -427,12 +423,37 @@ describe("@efkit/rpc-grpc", () => {
       }
     }
     @Module()
-    @UseGrpc({ address, credentials: ServerCredentials.createInsecure(), handlers: [Greeter] })
+    @UseGrpc({ handlers: [Greeter] }, { address, credentials: ServerCredentials.createInsecure() })
     class Root {}
     expect(protoFilesFromGraph(Root)).toHaveLength(1);
     await serveWithClient(Root, async (client) => {
       const reply = await invoke(client, Buffer.alloc(0)).result;
       expect(reply.toString()).toContain("short");
+    });
+  });
+
+  it("UseGrpc resolves its server options from a generator", async () => {
+    const Address = createToken<string>("grpc-address");
+    @Unary(Say)
+    @Payload(Request)
+    @Response(Reply)
+    class Greeter {
+      handle() {
+        return { greeting: "generated" };
+      }
+    }
+    @Module()
+    @UseGrpc({ handlers: [Greeter] }, function* () {
+      return {
+        address: yield* serviceKey(Address),
+        credentials: ServerCredentials.createInsecure(),
+      };
+    })
+    @UseLayer(Address, address)
+    class Root {}
+    await serveWithClient(Root, async (client) => {
+      const reply = await invoke(client, Buffer.alloc(0)).result;
+      expect(reply.toString()).toContain("generated");
     });
   });
 
@@ -684,7 +705,7 @@ describe("@efkit/rpc-grpc", () => {
     }
     @Module()
     @UseRpc({ adapter: server, handlers: [EchoHandler] })
-    @UseModule(EventModule.configure(() => ({ middleware: [Guard], errorHandlers: [Reports] })))
+    @UseModule(EventModule.configure({ middleware: [Guard], errorHandlers: [Reports] }))
     class Root {}
     await serveWithClient(Root, async (client) => {
       const call = (payload: Buffer) => invoke(client, payload, new Metadata(), echoPath).result;

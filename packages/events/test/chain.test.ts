@@ -45,7 +45,7 @@ On("chain")(Chain);
   },
 })
 @UseLayer(Finish)
-@UseModule(EventModule.configure(() => ({ handlers: [Chain] })), { shared: true })
+@UseModule(EventModule.configure({ handlers: [Chain] }), { shared: true })
 class Root {}
 
 it("injects steps and forwards values in order through one registered event", async () => {
@@ -74,7 +74,7 @@ it("rejects a malformed factory step before dispatch", async () => {
       return {} as Invalid;
     },
   })
-  @UseModule(EventModule.configure(() => ({ handlers: [Handler] })), { shared: true })
+  @UseModule(EventModule.configure({ handlers: [Handler] }), { shared: true })
   class InvalidRoot {}
 
   await expect(
@@ -102,7 +102,7 @@ it("runs repeated step tokens in their declared order", async () => {
   @Module()
   @UseLayer(First)
   @UseLayer(Repeat)
-  @UseModule(EventModule.configure(() => ({ handlers: [Handler] })), { shared: true })
+  @UseModule(EventModule.configure({ handlers: [Handler] }), { shared: true })
   class RepeatedRoot {}
 
   const result = await Effect.runPromise(
@@ -182,7 +182,7 @@ it("propagates the original failure, skips later steps, and closes the shared sc
   @UseLayer(Acquire)
   @UseLayer(Fail)
   @UseLayer(Unreachable)
-  @UseModule(EventModule.configure(() => ({ handlers: [Handler] })), { shared: true })
+  @UseModule(EventModule.configure({ handlers: [Handler] }), { shared: true })
   class FailureRoot {}
 
   await expect(
@@ -221,7 +221,7 @@ it("keeps all steps in the event fiber so interruption skips the rest and releas
   @Module()
   @UseLayer(Block)
   @UseLayer(Unreachable)
-  @UseModule(EventModule.configure(() => ({ handlers: [Handler] })), { shared: true })
+  @UseModule(EventModule.configure({ handlers: [Handler] }), { shared: true })
   class CancellationRoot {}
 
   await Effect.runPromise(

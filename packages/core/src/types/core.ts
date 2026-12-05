@@ -6,6 +6,7 @@ import type { LifecycleStore } from "../services/lifecycle-store.js";
 import type { LoggingService } from "../services/logging-service.js";
 import type { MetadataReader } from "../services/metadata-registry.js";
 import type { InvocationResult } from "./invocation.js";
+import type { LazyOptions } from "./lazy-options.js";
 
 export type { Awaitable, Class, ServiceClass } from "@efkit/utils";
 
@@ -19,12 +20,6 @@ export type Injected<T> =
       : T extends InjectionToken<infer S>
         ? S
         : never;
-export type ModuleFactoryArguments<Deps extends readonly Token[]> = {
-  [K in keyof Deps]: Injected<Deps[K]>;
-};
-export type ModuleFactoryInject<Deps extends readonly Token[]> = Deps extends readonly []
-  ? [inject?: Deps]
-  : [inject: Deps];
 
 interface ProviderLifecycle<T> {
   dispose?(value: T): InvocationResult<void>;
@@ -53,8 +48,7 @@ export type Provider<T = unknown> = UseProvider<T> | LayerProvider;
 
 /** A logger Layer built in its owner's scope and installed before ordinary providers acquire. */
 export interface LoggerInstall {
-  readonly inject?: readonly Token[];
-  readonly useFactory: (...dependencies: never[]) => Layer.Layer<never, unknown, unknown>;
+  readonly layer: LazyGenerator<Layer.Layer<never, unknown, unknown>>;
 }
 
 export interface ConfigurableModule<Options = unknown> extends ServiceClass {
@@ -65,8 +59,7 @@ export type ModuleClass = ServiceClass;
 
 export interface ConfiguredModule<M extends ModuleClass = ModuleClass, Options = unknown> {
   readonly module: M;
-  readonly factory: (...values: never[]) => Options;
-  readonly inject?: readonly Token[];
+  readonly options: LazyOptions<Options>;
 }
 
 export interface ModuleOptionsDefinition {

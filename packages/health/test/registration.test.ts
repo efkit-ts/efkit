@@ -48,8 +48,8 @@ describe("health service registrations", () => {
     @UseModule(UserModule)
     @UseModule(Nested)
     @UseModule(JobModule)
-    @UseHttp({ server: { url: "/manual" }, handlers: [HealthController] })
-    @UseHealth({ path: "/short" })
+    @UseHttp({ handlers: [HealthController] }, { server: { url: "/manual" } })
+    @UseHealth(undefined, { path: "/short" })
     class Root {}
 
     await withServer(Root, async (url, app) => {
@@ -91,12 +91,12 @@ describe("health service registrations", () => {
     );
 
     @Module()
-    @UseHealth({ path: "/one", livePath: "/one/live", readyPath: "/one/ready" })
+    @UseHealth(undefined, { path: "/one", livePath: "/one/live", readyPath: "/one/ready" })
     class First {}
     @Module()
     @UseModule(Services)
     @UseModule(First)
-    @UseHealth({ path: "/two", livePath: "/two/live", readyPath: "/two/ready" })
+    @UseHealth(undefined, { path: "/two", livePath: "/two/live", readyPath: "/two/ready" })
     class Root {}
     await withServer(Root, async (url) => {
       for (const path of ["/one", "/two"]) {
@@ -178,7 +178,7 @@ describe("health service registrations", () => {
   it("serves an empty report with explicit HealthModule and ordinary HTTP registration", async () => {
     @Module()
     @UseModule(HealthModule)
-    @UseHttp({ server: { url: "/health" }, handlers: [HealthController] })
+    @UseHttp({ handlers: [HealthController] }, { server: { url: "/health" } })
     class Root {}
     await withServer(Root, async (url) => {
       const response = await fetch(`${url}/health/`);

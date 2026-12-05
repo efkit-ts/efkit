@@ -40,11 +40,11 @@ const readRepository = methodDependency(
       token: UserById,
       kind: "promise",
       namespace: "users.by-id.v1",
-      useFactory: () => ({
+      options: {
         ttl: 60_000,
         key: (id: string) => [id],
         schema: UserSchema,
-      }),
+      },
     },
   ],
 })
@@ -52,11 +52,13 @@ const readRepository = methodDependency(
 class UsersModule {}
 ```
 
-`UseCache` accepts an adapter token or an `AdapterDefinition`. Its static policy
-registrations identify tokens, method kinds and namespaces before dependency
-planning. Top-level defaults and individual policy settings can use
-`{ inject, useFactory }`; factories may return a Promise. Policies are ordinary
-providers and obey module visibility, duplicate-token and cycle checks.
+`UseCache({ adapter, policies }, defaults?)` accepts an adapter token or an
+`AdapterDefinition`. Its static policy registrations identify tokens, method
+kinds and namespaces before dependency planning. The defaults (`{ localCapacity,
+localTtl }`) and each policy's `options` are the value, or a generator that reads
+owner-visible services with `yield*` and returns it; an invalid value is a
+`CacheError` with operation `config`. Policies are ordinary providers and obey
+module visibility, duplicate-token and cycle checks.
 Duplicate namespaces in one application fail bootstrap. `memory({ capacity })`
 creates a bounded backing store; `@efkit/cache-redis` provides `redis`.
 

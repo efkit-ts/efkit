@@ -1,7 +1,9 @@
+import type { LazyOptions } from "@efkit/core";
+import type { EventModuleOptions, HandlerClass } from "@efkit/events";
 import { createModuleApplication } from "@efkit/app";
 import { JsonMessageCodec } from "@efkit/client";
-import { Module, UseModule, createToken } from "@efkit/core";
-import { EventBus, EventModule, MessageLifecycle, On } from "@efkit/events";
+import { Module, serviceKey, UseLayer, UseModule, createToken } from "@efkit/core";
+import { EventBus, EventModule, MessageLifecycle, On, UseEvents } from "@efkit/events";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import type {
@@ -110,9 +112,7 @@ describe("message handler groups", () => {
       }
     }
     @Module()
-    @UseModule(
-      EventModule.configure(() => ({ handlers: [Selected, Lower], lifecycle: MessageLifecycle })),
-    )
+    @UseModule(EventModule.configure({ handlers: [Selected, Lower], lifecycle: MessageLifecycle }))
     class Root {}
     await Effect.runPromise(
       Effect.scoped(
@@ -147,4 +147,38 @@ describe("message handler groups", () => {
       );
     },
   );
+});
+
+describe("lazy event options", () => {
+  it.each([
+    ["UseEvents", (options: LazyOptions<EventModuleOptions>) => UseEvents(options)],
+    [
+      "EventModule.configure",
+      (options: LazyOptions<EventModuleOptions>) => UseModule(EventModule.configure(options)),
+    ],
+  ] as const)("%s resolves a generator that reads a provider", async (_name, decorate) => {
+    const seen: string[] = [];
+    const Handlers = createToken<readonly HandlerClass[]>("lazy-event-handlers");
+    @On("lazy")
+    class Handler {
+      handle() {
+        seen.push("handler");
+      }
+    }
+    @Module()
+    @UseLayer(Handlers, [Handler])
+    @decorate(function* () {
+      return { handlers: yield* serviceKey(Handlers), lifecycle: MessageLifecycle };
+    })
+    class Root {}
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const app = yield* createModuleApplication(Root);
+          yield* app.get(EventBus).dispatchEffect("lazy");
+        }),
+      ),
+    );
+    expect(seen).toEqual(["handler"]);
+  });
 });

@@ -5,6 +5,7 @@ export { DIContainer } from "./contracts/abstracts/di-container.js";
 export { createToken } from "@efkit/utils";
 export type { TypedToken } from "@efkit/utils";
 export type { InvocationResult } from "./types/invocation.js";
+export type { Lazy, LazyOptions } from "./types/lazy-options.js";
 export type { MetadataKey, MetadataReader, MetadataTarget } from "./services/metadata-registry.js";
 export type {
   ApplicationContext,
@@ -28,8 +29,6 @@ export type {
   ModuleConfiguration,
   ModuleCoordinator,
   ModuleDefinition,
-  ModuleFactoryArguments,
-  ModuleFactoryInject,
   ModuleGraph,
   ModuleContext,
   ModuleLifecycle,

@@ -41,11 +41,15 @@ class SayHelloHandler implements GrpcEventHandler<typeof HelloRequest, typeof He
 }
 
 @Module()
-@UseGrpc({
-  address: "127.0.0.1:50051",
-  credentials: ServerCredentials.createInsecure(),
-  handlers: [SayHelloHandler],
-})
+@UseGrpc(
+  {
+    handlers: [SayHelloHandler],
+  },
+  {
+    address: "127.0.0.1:50051",
+    credentials: ServerCredentials.createInsecure(),
+  },
+)
 export class AppModule {}
 ```
 
@@ -54,7 +58,8 @@ from `@efkit/rpc`. `grpcServer(options, token?)` returns an adapter definition: 
 provided under `token` (or a generated one). `UseRpc` registers the definition's provider on the declaring module.
 The adapter owns the listener, which opens when the application starts
 and closes with it (and is skipped with `createApplication(Root, { cli: true })`).
-`grpcServer` and `UseGrpc` also accept `{ inject, useFactory }` returning these options.
+`grpcServer` and `UseGrpc` also accept a generator that reads what it needs and
+returns these options: `UseGrpc({ handlers }, function* () { ... })`.
 `grpcServer({ connection })` can receive a native `grpc.Server` or a visible DI token for it.
 Supplying a server transfers its listener lifetime to the adapter; Efkit shuts it down once,
 including rollback. Do not also dispose it in a provider. A `grpc.Client` is a distinct outbound
@@ -78,7 +83,7 @@ class Orders {}
 ```
 
 The lifecycle is `RpcLifecycle` from `@efkit/rpc` and is not configurable. Hook its stages with
-middleware, as everywhere else: `UseGrpc({ ..., middleware: [Audit] })`, or the `EventModule`
+middleware, as everywhere else: `UseGrpc({middleware: [Audit]}, {...})`, or the `EventModule`
 `middleware` option for a module or the whole app, with `@OnStage(RpcLifecycle, "guard")`.
 
 `service` can include a protobuf package; `rpc` is the case-sensitive wire

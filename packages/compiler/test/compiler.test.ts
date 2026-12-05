@@ -182,7 +182,7 @@ describe("Efkit compiler", () => {
       await build(
         `
       import { Module, UseLayer, UseModule, invoke, serviceKey } from "@efkit/core";
-      import type { ApplicationHookContext, ModuleConfig } from "@efkit/core";
+      import type { ApplicationHookContext, LazyOptions, ModuleConfig } from "@efkit/core";
       import { bootstrap } from "@efkit/app/host";
       import { Effect } from "effect";
       import { Feature } from "./tokens.js";
@@ -196,8 +196,8 @@ describe("Efkit compiler", () => {
       @Feature()
       @UseLayer(Users)
       class CustomModule {
-        static configure(factory: () => { alternate: boolean }) {
-          return { module: CustomModule, factory };
+        static configure(options: LazyOptions<{ alternate: boolean }>) {
+          return { module: CustomModule, options };
         }
         onStartupInit(config: ModuleConfig<{ alternate: boolean }>, context: ApplicationHookContext) {
           const implementation = config.registrations[0]?.options?.alternate ? Second : First;
@@ -205,7 +205,7 @@ describe("Efkit compiler", () => {
         }
       }
       @Module()
-      @UseModule(CustomModule.configure(() => ({ alternate: true })))
+      @UseModule(CustomModule.configure({ alternate: true }))
       class Root {}
       export async function run() {
         const app = await bootstrap(Root);
@@ -368,7 +368,7 @@ describe("Efkit compiler", () => {
       }
       @Module()
       @UseLayer(Users)
-      @UseModule(EventModule.configure(() => ({ handlers: [First, Second] })))
+      @UseModule(EventModule.configure({ handlers: [First, Second] }))
       class Root {}
       export async function run() {
         const app = await bootstrap(Root);
@@ -433,7 +433,7 @@ describe("Efkit compiler", () => {
         .join("\n")}
       @Module()
       @UseLayer(Users)
-      @UseModule(EventModule.configure(() => ({ handlers: [${handlers.join(", ")}] })))
+      @UseModule(EventModule.configure({ handlers: [${handlers.join(", ")}] }))
       class Root {}
       export async function run() {
         const app = await bootstrap(Root);
@@ -670,11 +670,11 @@ class Audit {
       @On("Query")
       class Handler { handle() { return "handled"; } }
       @UseLayer(Audit, new Audit({ value: "value" }))
-      @UseModule(EventModule.configure(() => ({
-        lifecycle: Lifecycle,
-        handlers: [Handler],
-        middleware: [Audit],
-      })))
+      @UseModule(EventModule.configure({
+      lifecycle: Lifecycle,
+      handlers: [Handler],
+      middleware: [Audit],
+    }))
       @Module()
 class Root {}
       export async function run() {
@@ -762,11 +762,11 @@ class Audit extends Base {
         token: Audit,
         *use() { return new Audit(yield* serviceKey(Repository)); }
       })
-      @UseModule(EventModule.configure(() => ({
-        lifecycle: Lifecycle,
-        handlers: [Handler],
-        middleware: [...middleware],
-      })))
+      @UseModule(EventModule.configure({
+      lifecycle: Lifecycle,
+      handlers: [Handler],
+      middleware: [...middleware],
+    }))
       @Module()
 class Root {
         *read() { return yield* (yield* serviceKey(Child)).fetch(); }
@@ -890,11 +890,11 @@ class Log {
       @UseLayer(Store, new SqlRepository())
       @UseLayer({ token: Service, use: Service })
       @UseLayer(Handler, new Handler({ value: "handler" }))
-      @UseModule(EventModule.configure(() => ({
-        lifecycle: Lifecycle,
-        handlers: [Handler],
-        middleware: [Log],
-      })))
+      @UseModule(EventModule.configure({
+      lifecycle: Lifecycle,
+      handlers: [Handler],
+      middleware: [Log],
+    }))
       @Module()
 class Root {}
       export async function run() {
@@ -922,6 +922,7 @@ class Root {}
         `
       import { ${create} } from "@efkit/app";
       import { ConfigService, Module, UseLayer, invoke, serviceKey } from "@efkit/core";
+      import type { LazyOptions } from "@efkit/core/contracts";
       import { Effect } from "effect";
       import { Repository as Store } from "./tokens.js";
       class SqlRepository {
@@ -941,8 +942,8 @@ class Root {}
         },
       })
       class Root {
-        static configure(factory: () => { prefix: string }) {
-          return { module: Root, factory };
+        static configure(options: LazyOptions<{ prefix: string }>) {
+          return { module: Root, options };
         }
         *onStartupStart() {
           if ((yield* (yield* serviceKey(Service)).read()) !== "root") throw new Error("Missing module injection");
@@ -1049,11 +1050,11 @@ class Log {
           return context.result + ":" + (yield* serviceKey(Store)).read() + ":" + context.params?.id ?? "";
         }
       }
-      @Use(ProviderModule.configure(() => ({ provide: [{ token: Store, use: SqlRepository }] })))
-      @Use(EventModule.configure(() => ({
-        lifecycle: Lifecycle,
-        handlers: [Handler],
-      })))
+      @Use(ProviderModule.configure({ provide: [{ token: Store, use: SqlRepository }] }))
+      @Use(EventModule.configure({
+      lifecycle: Lifecycle,
+      handlers: [Handler],
+    }))
       @Module()
 class Root {}
       export async function run() {
@@ -1091,11 +1092,11 @@ class Root {}
         constructor(readonly config: Config) {}
         handle() { return this.config.value; }
       }
-      @UseModule(ProviderModule.configure(() => ({
-        provide: [{ token: Handler, *use() { ${acquire}(new Handler({ value: "factory" })); } }],
-      })))
+      @UseModule(ProviderModule.configure({
+      provide: [{ token: Handler, *use() { ${acquire}(new Handler({ value: "factory" })); } }],
+    }))
       @Module()
-@UseModule(EventModule.configure(() => ({ handlers: [Handler] })))
+@UseModule(EventModule.configure({ handlers: [Handler] }))
       class Root {}
       export async function run() {
         const app = await bootstrap(Root);
@@ -1161,7 +1162,7 @@ describe("class service access", () => {
       @Module()
       @UseModule(PaymentModule)
       @UseLayer(OrderService)
-      @UseModule(EventModule.configure(() => ({ handlers: [PlaceOrderHandler] })))
+      @UseModule(EventModule.configure({ handlers: [PlaceOrderHandler] }))
       class OrderModule {}
       export async function run() {
         const app = await bootstrap(OrderModule);
@@ -1193,7 +1194,7 @@ describe("class service access", () => {
       @Module()
       @UseModule(PaymentModule)
       @UseLayer(OrderService)
-      @UseModule(EventModule.configure(() => ({ handlers: [PlaceOrderHandler] })))
+      @UseModule(EventModule.configure({ handlers: [PlaceOrderHandler] }))
       class OrderModule {}
       class RefundService {
         *payment() { return yield* serviceKey(PaymentService); }
@@ -1216,7 +1217,7 @@ describe("class service access", () => {
       class RefundModule {}
       @Module()
       @UseModule(RefundModule)
-      @UseModule(EventModule.configure(() => ({ handlers: [RefundOrderHandler] })))
+      @UseModule(EventModule.configure({ handlers: [RefundOrderHandler] }))
       class AccountingModule {}
       @Module()
       @UseModule(OrderModule)
@@ -1287,7 +1288,7 @@ describe("class service access", () => {
         @Module()
         @UseModule(PaymentModule)
         ${imports}
-        @UseModule(EventModule.configure(() => ({ handlers: [PlaceOrderHandler] })))
+        @UseModule(EventModule.configure({ handlers: [PlaceOrderHandler] }))
         class Root {}
         export async function run() {
           try {
@@ -1394,7 +1395,7 @@ describe("class service access", () => {
         }
       }
       @Module()
-      @UseModule(EventModule.configure(() => ({ handlers: [Broken] })))
+      @UseModule(EventModule.configure({ handlers: [Broken] }))
       class Root {}
       export async function run() {
         return bootstrap(Root);

@@ -22,7 +22,7 @@ import {
   UseCli,
 } from "@efkit/cli";
 import { CliInvocationLifecycle } from "@efkit/cli";
-import { Module, UseModule } from "@efkit/core";
+import { Module, serviceKey, UseLayer, UseModule, createToken } from "@efkit/core";
 import { applyDecorators, metadata } from "@efkit/core/extension";
 import { EventModule, Middleware, OnError, OnStage, UseMiddleware } from "@efkit/events";
 import { Effect, Schema } from "effect";
@@ -68,6 +68,25 @@ describe("@efkit/cli", () => {
     for (const command of ["a::b", "a:", ":a", "toString"]) {
       expect(() => Command({ command })).toThrow(TypeError);
     }
+  });
+
+  it("UseCli resolves its options from a generator that reads a provider", async () => {
+    const calls: unknown[] = [];
+    @Command({ command: "generated" })
+    class Handler {
+      handle() {
+        calls.push("generated");
+      }
+    }
+    const Handlers = createToken<readonly (typeof Handler)[]>("handlers");
+    @Module()
+    @UseLayer(Handlers, [Handler])
+    @UseCli(function* () {
+      return { handlers: yield* serviceKey(Handlers) };
+    })
+    class Root {}
+    await run(Root, ["generated"]);
+    expect(calls).toEqual(["generated"]);
   });
 
   it("decodes optional and boolean flags including nested groups", async () => {
@@ -196,13 +215,13 @@ describe("@efkit/cli", () => {
 
     @Module()
     @UseCli({ handlers: [CommandHandler, OtherHandler] })
-    @UseModule(EventModule.configure(() => ({ middleware: [Stages] })))
+    @UseModule(EventModule.configure({ middleware: [Stages] }))
     class Commands {}
 
     @Module()
     @UseModule(Commands)
     @UseCli({ handlers: [] })
-    @UseModule(EventModule.configure(() => ({ middleware: [InvocationStages] })))
+    @UseModule(EventModule.configure({ middleware: [InvocationStages] }))
     class Root {}
 
     const args = ["cmd", "--user.name=Ada Lovelace", "--count=2"];
@@ -296,7 +315,7 @@ describe("@efkit/cli", () => {
     @Module()
     @UseModule(Feature)
     @UseCli({ handlers: [], errorHandlers: [RootErrors] })
-    @UseModule(EventModule.configure(() => ({ middleware: [Output] })))
+    @UseModule(EventModule.configure({ middleware: [Output] }))
     class Root {}
 
     await run(Root, ["--help"]);

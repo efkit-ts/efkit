@@ -1,7 +1,8 @@
 import type { ModuleContext } from "@efkit/core";
 import type { Token } from "@efkit/core/contracts";
+import type { LazyOptions } from "@efkit/core/contracts";
 import type { Adapter } from "@efkit/core/extension";
-import { Module, UseLayer, UseModule, createToken } from "@efkit/core";
+import { createToken, Module, UseLayer, UseModule } from "@efkit/core";
 import { resolveAdapter } from "@efkit/core/extension";
 import { describe, expect, it } from "vitest";
 import { bootstrap } from "../src/host.js";
@@ -24,8 +25,8 @@ let direct: unknown;
 
 @Module()
 class SomeModule {
-  static configure(factory: () => SomeOptions) {
-    return { module: SomeModule, factory };
+  static configure(options: LazyOptions<SomeOptions>) {
+    return { module: SomeModule, options };
   }
   #adapters: { label: string; token: Token<ClientDriver> }[] = [];
   onStartupInit(module: ModuleContext<SomeOptions>) {
@@ -56,7 +57,7 @@ describe("adapters", () => {
         return new ClientDriver({ name: "mine" });
       },
     })
-    @UseModule(SomeModule.configure(() => ({ adapter: Selected, label: "first" })))
+    @UseModule(SomeModule.configure({ adapter: Selected, label: "first" }))
     class Mine {}
     const app = await bootstrap(Mine);
     await app.shutdown();
@@ -74,7 +75,7 @@ describe("adapters", () => {
         return new ClientDriver({ name: "a" });
       },
     })
-    @UseModule(SomeModule.configure(() => ({ adapter: Selected, label: "A" })))
+    @UseModule(SomeModule.configure({ adapter: Selected, label: "A" }))
     class A {}
     @Module()
     @UseLayer({
@@ -83,7 +84,7 @@ describe("adapters", () => {
         return new ClientDriver({ name: "b" });
       },
     })
-    @UseModule(SomeModule.configure(() => ({ adapter: Other, label: "B" })))
+    @UseModule(SomeModule.configure({ adapter: Other, label: "B" }))
     class B {}
     @Module()
     @UseModule(A, { shared: true })
@@ -96,11 +97,11 @@ describe("adapters", () => {
 
   it("fails when the importer provides no adapter, or the options select none", async () => {
     @Module()
-    @UseModule(SomeModule.configure(() => ({ adapter: Selected, label: "missing" })))
+    @UseModule(SomeModule.configure({ adapter: Selected, label: "missing" }))
     class Missing {}
     await expect(bootstrap(Missing)).rejects.toThrow();
     @Module()
-    @UseModule(SomeModule.configure(() => ({ label: "none" }) as unknown as SomeOptions))
+    @UseModule(SomeModule.configure({ label: "none" } as unknown as SomeOptions))
     class None {}
     await expect(bootstrap(None)).rejects.toThrow("must select an adapter for SomeModule");
   });

@@ -2,4 +2,5 @@ import type { FetchApi } from "@efkit/client-fetch";
 import type { Paths } from "./contracts/dtos/paths.dto.js";
 import { UseClient } from "@efkit/client";
 import { fetchApi } from "@efkit/client-fetch";
-import { SettingsService, createToken } from "@efkit/core";
+import { SettingsService, createToken, serviceKey } from "@efkit/core";
+import { lazy } from "@efkit/core/extension";

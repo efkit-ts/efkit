@@ -27,6 +27,7 @@ import {
   OnTask,
   TaskGate,
   TaskLifecycle,
+  TaskModule,
   TaskUnavailable,
   UnknownTask,
   UseTasks,
@@ -109,6 +110,49 @@ describe("tasks with the in-process adapter", () => {
         expect(contexts[0]?.metadata).toMatchObject({ source: "tasks", eventName: "task:order" });
         expect(seen).toEqual(["2:hi", "2:hi"]);
       }),
+  );
+
+  it.effect("resolves TaskModule options from a generator that reads a provider", () =>
+    Effect.gen(function* () {
+      const payloads: number[] = [];
+      const done = Deferred.makeUnsafe<void, never>();
+      @OnTask("order")
+      @payload(Order)
+      class HandleOrder {
+        handle(context: TaskContext<typeof Order>) {
+          payloads.push(context.payload.orderId);
+          settle(done, undefined);
+        }
+      }
+      const tasks = inProcessTasks<typeof schemas>();
+      const Tasks = createToken<TaskService<Schemas>>("tasks");
+      const Registry = createToken<Schemas>("task-schemas");
+      let resolutions = 0;
+      @Module()
+      @UseLayer(Registry, schemas)
+      @UseModule(EventModule.configure({ handlers: [HandleOrder], lifecycle: TaskLifecycle }), {
+        shared: true,
+      })
+      @UseModule(
+        TaskModule.configure(function* () {
+          resolutions++;
+          return {
+            adapter: tasks.token,
+            token: Tasks,
+            handlers: [HandleOrder],
+            schemas: yield* serviceKey(Registry),
+          };
+        }),
+      )
+      @UseLayer(tasks.provider)
+      class Root {}
+      const app = yield* createModuleApplication(Root);
+      yield* Effect.promise(() => app.get(tasks.token).trigger("order", { orderId: 21 }));
+      yield* Deferred.await(done);
+      expect(payloads).toEqual([21]);
+      expect(typeof app.get(Tasks).scheduleTask).toBe("function");
+      expect(resolutions).toBe(1);
+    }),
   );
 
   it.effect("runs sync, Promise, Effect and generator handlers in FIFO order", () =>
@@ -422,7 +466,7 @@ describe("tasks with the in-process adapter", () => {
       const tasks = inProcessTasks<typeof schemas>();
       const Tasks = createToken<TaskService<Schemas>>("tasks");
       @Module()
-      @UseModule(EventModule.configure(() => ({ handlers: [Pinged] })))
+      @UseModule(EventModule.configure({ handlers: [Pinged] }))
       @UseTasks({ adapter: tasks, token: Tasks, handlers: [HandleOrder], schemas })
       class Root {}
       const app = yield* createModuleApplication(Root);

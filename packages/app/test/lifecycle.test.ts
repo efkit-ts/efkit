@@ -6,6 +6,7 @@ import type {
   ModuleLifecycle,
 } from "@efkit/core";
 import type { ModuleConfiguration } from "@efkit/core/contracts";
+import type { LazyOptions } from "@efkit/core/contracts";
 import { CurrentLifecycle, Module, SettingsService } from "@efkit/core";
 import { ProviderModule, UseModule } from "@efkit/core";
 import { Effect } from "effect";
@@ -22,18 +23,18 @@ describe("metadata and application lifecycles", () => {
     const seen: unknown[] = [];
     @Module()
     class Dependency implements ModuleLifecycle {
-      static configure(factory: () => Options) {
-        return { module: Dependency, factory };
+      static configure(options: LazyOptions<Options>) {
+        return { module: Dependency, options };
       }
       onStartupInit(_config: unknown, context: ApplicationContext) {
         seen.push(context.get(SettingsService).module);
       }
     }
     @Module()
-    @UseModule(Dependency.configure(() => ({ name: "child" })), { shared: true })
+    @UseModule(Dependency.configure({ name: "child" }), { shared: true })
     class Root implements ModuleLifecycle {
-      static configure(factory: () => Options) {
-        return { module: Root, factory };
+      static configure(options: LazyOptions<Options>) {
+        return { module: Root, options };
       }
       onStartupInit(_config: unknown, context: ApplicationContext) {
         seen.push(context.get(SettingsService).module);
@@ -53,8 +54,8 @@ describe("metadata and application lifecycles", () => {
     }
     @Module()
     class Dependency implements ModuleLifecycle {
-      static configure(factory: () => Options) {
-        return { module: Dependency, factory };
+      static configure(options: LazyOptions<Options>) {
+        return { module: Dependency, options };
       }
 
       *onStartupInit(_config: unknown, context: ApplicationContext) {
@@ -85,7 +86,7 @@ describe("metadata and application lifecycles", () => {
     }
     @Module()
     @UseModule(
-      Dependency.configure(() => {
+      Dependency.configure(function* () {
         calls.push("configure");
         return { name: "dependency" };
       }),
@@ -236,7 +237,7 @@ describe("metadata and application lifecycles", () => {
     @Module()
     class Root {}
     const original = createApplication(Root);
-    UseModule(ProviderModule.configure(() => ({ provide: [{ token: Name, use: "later" }] })))(Root);
+    UseModule(ProviderModule.configure({ provide: [{ token: Name, use: "later" }] }))(Root);
     const later = createApplication(Root);
     await Promise.all([original.start(), later.start()]);
     expect(() => original.get(Name)).toThrow("Missing provider");
@@ -252,8 +253,8 @@ describe("metadata and application lifecycles", () => {
     const ChildName: InjectionToken<string> = Symbol("child name");
     @Module()
     class Child {
-      static configure(factory: () => Settings) {
-        return { module: Child, factory };
+      static configure(options: LazyOptions<Settings>) {
+        return { module: Child, options };
       }
       onStartupInit(config: ModuleConfig<Settings>, context: ApplicationHookContext) {
         const settings = config.registrations[0]?.options;
@@ -264,10 +265,10 @@ describe("metadata and application lifecycles", () => {
       }
     }
     @Module()
-    @UseModule(Child.configure(() => ({ value: "child" })))
+    @UseModule(Child.configure({ value: "child" }))
     class Root {
-      static configure(factory: () => Settings) {
-        return { module: Root, factory };
+      static configure(options: LazyOptions<Settings>) {
+        return { module: Root, options };
       }
       onStartupInit(config: ModuleConfig<Settings>, context: ApplicationHookContext) {
         const settings = config.registrations[0]?.options;
@@ -396,9 +397,7 @@ describe("metadata and application lifecycles", () => {
       }
     }
     const instance = new Root();
-    UseModule(ProviderModule.configure(() => ({ provide: [{ token: Root, use: instance }] })))(
-      Root,
-    );
+    UseModule(ProviderModule.configure({ provide: [{ token: Root, use: instance }] }))(Root);
     const app = createApplication(Root);
     await app.start();
     expect(app.get(Root)).toBe(instance);

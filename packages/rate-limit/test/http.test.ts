@@ -134,11 +134,10 @@ describe("HTTP rate limiting", () => {
     @Module()
     @UseRateLimiter()
     @UseLayer(ManualRoutes)
-    @UseHttp({
-      handlers: [Api],
-      routes: ManualRoutes,
-      static: { root: "/public", prefix: "/assets" },
-    })
+    @UseHttp(
+      { handlers: [Api] },
+      { routes: ManualRoutes, static: { root: "/public", prefix: "/assets" } },
+    )
     class Root {}
     await withHttp(
       Root,
@@ -185,11 +184,10 @@ describe("HTTP rate limiting", () => {
     }
     @Module()
     @UseRateLimiter()
-    @UseHttp({
-      handlers: [Api],
-      errorHandlers: [TooMany],
-      cors: { allowedOrigins: ["https://example.com"] },
-    })
+    @UseHttp(
+      { handlers: [Api], errorHandlers: [TooMany] },
+      { cors: { allowedOrigins: ["https://example.com"] } },
+    )
     class Root {}
     await withHttp(Root, (app) =>
       Effect.gen(function* () {

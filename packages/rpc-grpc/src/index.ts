@@ -1,7 +1,6 @@
 export { GrpcAdapter } from "./services/grpc-adapter.js";
 export { grpcServer } from "./services/grpc-server.js";
 export { UseGrpc } from "./decorators/use-grpc.js";
-export type { UseGrpcOptions } from "./decorators/use-grpc.js";
 export { Unary } from "./decorators/unary.js";
 export { GrpcMiddlewareId } from "./middleware/ids.js";
 export { GrpcPayloadMiddleware } from "./middleware/payload.js";

@@ -92,13 +92,12 @@ bloat; do not copy their structure or add concepts to match it.
   `@Middleware()` class whose `@OnStage(Lifecycle, stage)` methods hook the
   lifecycle's stages. Do not add a second interceptor or hook mechanism.
 - Module shorthands (`UseEvents`, `UseHttp`, `UseHealth`, `UseHealthService`, `UseCli`) take
-  options or `{ inject, useFactory }` (`LazyOptions`) and reach `UseModule` as a lazy
-  `ConfiguredModule` through `lazyModule`. Options the decorator reads at decoration time
-  (`handlers`, `middleware`, `errorHandlers`, routes, an adapter definition) stay static; supply
-  DI-driven transport configuration through an adapter token. RPC servers (`grpcServer`,
-  `trpcServer`, `UseGrpc`, `UseTrpc`) take their runtime options as
-  `{ inject, useFactory }` through `serverProvider`; options that shape the described document
-  (`basePath`) stay static.
+  `LazyOptions` (a value or a generator) and are built with `createDecorator`. Options the
+  decorator reads at decoration time (`handlers`, `middleware`, `errorHandlers`, routes, an
+  adapter definition) are its separate static argument; supply DI-driven transport
+  configuration through the generator. RPC servers (`grpcServer`, `trpcServer`, `UseGrpc`,
+  `UseTrpc`) take their runtime options as `LazyOptions` through `serverProvider`; options
+  that shape the described document (`basePath`) stay static.
 - Error handlers register only in `errorHandlers`, first match wins in array order, and an
   unmarked handler is the catch-all. Do not add a default handler or an ordering option.
 - Reuse existing names. Do not add public functions, names or module-level

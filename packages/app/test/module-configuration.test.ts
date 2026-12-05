@@ -4,6 +4,7 @@ import type {
   ModuleConfig,
   ModuleContext,
 } from "@efkit/core";
+import type { LazyOptions } from "@efkit/core/contracts";
 import {
   ApplicationConfig,
   ConfigService,
@@ -28,22 +29,20 @@ describe("module registration and fixed app services", () => {
     const messages: unknown[] = [];
     @Module()
     class Target {
-      static configure() {
-        return {
-          module: Target,
-          inject: [LoggingService],
-          factory: (logging: LoggingService) => {
-            logging.info("config");
-            return {};
-          },
-        };
+      static configure(options: LazyOptions<object>) {
+        return { module: Target, options };
       }
       onStartupInit(_config: unknown, context: ApplicationHookContext) {
         context.get(LoggingService).info("init");
       }
     }
     @Module()
-    @UseModule(Target.configure())
+    @UseModule(
+      Target.configure(function* () {
+        (yield* serviceKey(LoggingService)).info("config");
+        return {};
+      }),
+    )
     class Root {}
     await Effect.runPromise(
       createApplication(Root).pipe(
@@ -60,12 +59,8 @@ describe("module registration and fixed app services", () => {
     const calls: string[] = [];
     @Module()
     class Target {
-      static configure() {
-        return {
-          module: Target,
-          inject: [Early],
-          factory: (value: string) => ({ value }),
-        };
+      static configure(options: LazyOptions<{ value: string }>) {
+        return { module: Target, options };
       }
     }
     @Module()
@@ -84,7 +79,11 @@ describe("module registration and fixed app services", () => {
         );
       },
     })
-    @UseModule(Target.configure())
+    @UseModule(
+      Target.configure(function* () {
+        return { value: yield* serviceKey(Early) };
+      }),
+    )
     class Root {
       onStartupInit(_config: unknown, context: ApplicationHookContext) {
         calls.push("init");
@@ -108,15 +107,17 @@ describe("module registration and fixed app services", () => {
     let starts = 0;
     @Module()
     class Target {
-      static configure(factory: () => { value: number }) {
-        return { module: Target, factory };
+      static configure(options: LazyOptions<{ value: number }>) {
+        return { module: Target, options };
       }
       onStartupStart(config: ModuleConfig<{ value: number }>) {
         starts++;
         expect(config.registrations.map(({ options }) => options?.value)).toHaveLength(3);
       }
     }
-    const descriptor = Target.configure(() => ({ value: ++evaluations }));
+    const descriptor = Target.configure(function* () {
+      return { value: ++evaluations };
+    });
     @Module()
     @UseModule(descriptor)
     @UseModule(descriptor)
@@ -140,15 +141,8 @@ describe("module registration and fixed app services", () => {
     let calls = 0;
     @Module()
     class Target {
-      static configure() {
-        return {
-          module: Target,
-          inject: [A],
-          factory: (_value: string) => {
-            calls++;
-            return {};
-          },
-        };
+      static configure(options: LazyOptions<object>) {
+        return { module: Target, options };
       }
     }
     @Module()
@@ -164,7 +158,13 @@ describe("module registration and fixed app services", () => {
         return yield* serviceKey(A);
       },
     })
-    @UseModule(Target.configure())
+    @UseModule(
+      Target.configure(function* () {
+        yield* serviceKey(A);
+        calls++;
+        return {};
+      }),
+    )
     class Root {}
     await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
       /Provider cycle:.*config-cycle-a.*config-cycle-b.*config-cycle-a/,
@@ -202,8 +202,8 @@ describe("module registration and fixed app services", () => {
       constructor() {
         constructed++;
       }
-      static configure(factory: () => { warmCache: boolean }) {
-        return { module: Reports, factory };
+      static configure(options: LazyOptions<{ warmCache: boolean }>) {
+        return { module: Reports, options };
       }
       onStartupInit(config: ModuleConfig<{ warmCache: boolean }>, context: ApplicationHookContext) {
         calls.push("init");
@@ -239,7 +239,7 @@ describe("module registration and fixed app services", () => {
         calls.push("stop");
       }
     }
-    const descriptor = Reports.configure(() => {
+    const descriptor = Reports.configure(function* () {
       calls.push("config");
       return { warmCache: true };
     });
@@ -284,8 +284,8 @@ describe("module registration and fixed app services", () => {
     let initialized = 0;
     @Module()
     class Reusable {
-      static configure(factory: () => { label: string }) {
-        return { module: Reusable, factory };
+      static configure(options: LazyOptions<{ label: string }>) {
+        return { module: Reusable, options };
       }
       onStartupStart(_config: unknown, context: ApplicationContext) {
         initialized++;
@@ -300,11 +300,11 @@ describe("module registration and fixed app services", () => {
       }
     }
     @Module()
-    @UseModule(Reusable.configure(() => ({ label: "one" })))
-    @UseModule(Reusable.configure(() => ({ label: "two" })))
+    @UseModule(Reusable.configure({ label: "one" }))
+    @UseModule(Reusable.configure({ label: "two" }))
     class First {}
     @Module()
-    @UseModule(Reusable.configure(() => ({ label: "three" })))
+    @UseModule(Reusable.configure({ label: "three" }))
     class Second {}
     @Module()
     @UseModule(First)
@@ -364,15 +364,15 @@ describe("module registration and fixed app services", () => {
     const seen: unknown[] = [];
     @Module({ visibility: "global" })
     class Global {
-      static configure(factory: () => { own: string }) {
-        return { module: Global, factory };
+      static configure(options: LazyOptions<{ own: string }>) {
+        return { module: Global, options };
       }
       onStartupStart(_config: unknown, context: ApplicationContext) {
         seen.push(context.get(ConfigService).module, context.get(ApplicationConfig));
       }
     }
     @Module()
-    @UseModule(Global.configure(() => ({ own: "not-an-app-setting" })))
+    @UseModule(Global.configure({ own: "not-an-app-setting" }))
     class Root {}
     await Effect.runPromise(createApplication(Root, { config: { caller: true } }));
     expect(seen).toEqual([[{ caller: true }], { caller: true }]);
@@ -450,6 +450,9 @@ describe("module registration and fixed app services", () => {
     @Module()
     @UseLayer({ token: Own, use: "probe" })
     class Probe {
+      static configure(options: LazyOptions<{ value: number }>) {
+        return { module: Probe, options };
+      }
       onStartupStart(module: ModuleContext<{ value: number }>, app: ApplicationHookContext) {
         app.get(LoggingService).swapProvider(
           Logger.make(({ message, fiber }) =>
@@ -474,10 +477,10 @@ describe("module registration and fixed app services", () => {
     }
     @Module()
     @UseLayer({ token: Importer, use: "first" })
-    @UseModule({ module: Probe, factory: () => ({ value: 1 }) })
+    @UseModule(Probe.configure({ value: 1 }))
     class First {}
     @Module()
-    @UseModule({ module: Probe, factory: () => ({ value: 2 }) })
+    @UseModule(Probe.configure({ value: 2 }))
     class Second {}
     @Module()
     @UseModule(First)

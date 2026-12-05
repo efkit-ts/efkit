@@ -1,15 +1,16 @@
 import type { ApplicationHookContext } from "@efkit/core/contracts";
+import type { LazyOptions } from "@efkit/core/contracts";
 import {
+  createModuleRuntime,
+  createToken,
   DIContainer,
+  invoke,
   Module,
   ModuleInfo,
+  serviceKey,
   SettingsService,
   UseLayer,
   UseModule,
-  createModuleRuntime,
-  createToken,
-  invoke,
-  serviceKey,
 } from "@efkit/core";
 import { metadata, methodDependency } from "@efkit/core/extension";
 import { Effect } from "effect";
@@ -405,20 +406,20 @@ describe("class services", () => {
     @Module()
     @UseLayer({ token: OrdersView, use: ViewReader })
     class Orders {
-      static configure(factory: () => Options) {
-        return { module: Orders, factory };
+      static configure(options: LazyOptions<Options>) {
+        return { module: Orders, options };
       }
     }
     @Module()
     @UseLayer({ token: BillingView, use: ViewReader })
     class Billing {
-      static configure(factory: () => Options) {
-        return { module: Billing, factory };
+      static configure(options: LazyOptions<Options>) {
+        return { module: Billing, options };
       }
     }
     @Module()
-    @UseModule(Orders.configure(() => ({ name: "orders" })))
-    @UseModule(Billing.configure(() => ({ name: "billing" })))
+    @UseModule(Orders.configure({ name: "orders" }))
+    @UseModule(Billing.configure({ name: "billing" }))
     class Root {}
     const app = await bootstrap(Root);
     try {

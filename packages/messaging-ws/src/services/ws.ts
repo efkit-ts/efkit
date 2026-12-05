@@ -79,13 +79,13 @@ export function ws(
         ],
       };
       return applyDecorators(
-        UseModule(HttpModule.configure(() => httpOptions)),
+        UseModule(HttpModule.configure(httpOptions)),
         ...(options.envelope
           ? [
               UseModule(
-                EventModule.configure(() => ({
+                EventModule.configure({
                   middleware: [{ middleware: WsEnvelope, id: WsMiddlewareId.envelope }],
-                })),
+                }),
               ),
             ]
           : []),

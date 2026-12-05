@@ -4,7 +4,7 @@ Opt-in retries for Promise- and Effect-returning functions. Retry is a separate 
 core resolves the method's dependency, but does not choose which errors to retry.
 
 ```ts
-import { Module, UseLayer, createToken } from "@efkit/core";
+import { Module, serviceKey, UseLayer, createToken } from "@efkit/core";
 import { Retry, RetryPolicy, UseRetry } from "@efkit/retry";
 
 const RemoteRead = Symbol("remote-read");
@@ -20,15 +20,14 @@ class Directory {
 
 @Module()
 @UseLayer(MaxAttempts, 3)
-@UseRetry({
-  name: RemoteRead,
-  inject: [MaxAttempts],
-  useFactory: (attempts: number) => ({
+@UseRetry({ name: RemoteRead }, function* () {
+  const attempts = yield* serviceKey(MaxAttempts);
+  return {
     attempts,
     backoff: (attempt) => 100 * 2 ** (attempt - 1),
     failPolicy: (error) =>
       error instanceof TemporaryFailure ? RetryPolicy.Retry : RetryPolicy.Fail,
-  }),
+  };
 })
 @UseLayer(Directory)
 class DirectoryModule {}
@@ -41,8 +40,10 @@ failures are retried up to the limit. The final failure propagates. For Effects 
 schedule runs on the caller's fiber and clock; a defect or cancellation isn't an ordinary
 retryable failure.
 
-`@UseRetry` accepts a string or symbol name and registers a normal `UseLayer` factory: normal
-provider visibility, duplicate-name checks, and application isolation apply. `@Retry` takes
+`@UseRetry({ name }, options)` takes a string or symbol name and the policy options: a value,
+or a generator that reads what it needs with `yield* serviceKey(token)`. It registers a normal
+`UseLayer` provider, so provider visibility, duplicate-name checks, and application isolation
+apply. `@Retry` takes
 partial overrides and preserves the method's arguments, receiver and return kind. Use it on
 public instance methods of DI-constructed classes, after construction. It does not decorate
 static methods, private `#` methods, or manually constructed instances.

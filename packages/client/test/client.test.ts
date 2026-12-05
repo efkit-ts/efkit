@@ -15,12 +15,13 @@ describe("explicit clients", () => {
   it("injects multiple independently scoped facades in an ordinary service", async () => {
     const disposed: string[] = [];
     const definition = (name: string) => ({
-      acquire: () =>
-        Effect.acquireRelease(Effect.succeed({ name }), (value) =>
+      *acquire() {
+        return yield* Effect.acquireRelease(Effect.succeed({ name }), (value) =>
           Effect.sync(() => {
             disposed.push(value.name);
           }),
-        ),
+        );
+      },
     });
     class Service {
       constructor(
@@ -51,6 +52,29 @@ describe("explicit clients", () => {
       ),
     );
     expect(disposed.sort()).toEqual(["one", "two"]);
+  });
+
+  it("acquires a client from a generator that reads a provider", async () => {
+    const Name = createToken<string>("client-name");
+    @Module()
+    @UseLayer(Name, "generated")
+    @UseClient({
+      token: First,
+      client: {
+        *acquire() {
+          return { name: yield* serviceKey(Name) };
+        },
+      },
+    })
+    class Root {}
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const app = yield* createModuleApplication(Root);
+          expect(app.get(First).name).toBe("generated");
+        }),
+      ),
+    );
   });
 
   it("exposes an adapter's client through a token it provides or a definition it brings", async () => {
@@ -98,11 +122,10 @@ describe("explicit clients", () => {
   it("rejects omitted, malformed and duplicate tokens before acquisition", async () => {
     let acquired = 0;
     const client = {
-      acquire: () =>
-        Effect.sync(() => {
-          acquired++;
-          return { name: "unused" };
-        }),
+      *acquire() {
+        acquired++;
+        return { name: "unused" };
+      },
     };
     // @ts-expect-error A token is mandatory.
     expect(() => UseClient({ client })).toThrow(TypeError);

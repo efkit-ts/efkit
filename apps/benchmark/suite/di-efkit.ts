@@ -66,10 +66,10 @@ export async function startEfkitDI(cell: Cell, work: DiWork): Promise<Applicatio
     },
   })(Root);
   UseModule(
-    EventModule.configure(() => ({
+    EventModule.configure({
       handlers: [Resolve] satisfies readonly HandlerClass[],
       lifecycle: MessageLifecycle,
-    })),
+    }),
   )(Root);
   for (const { token, value } of providers) {
     UseLayer(token, value)(Root);

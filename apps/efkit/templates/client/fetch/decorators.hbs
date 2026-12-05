@@ -1,1 +1,5 @@
-@UseClient({ token: {{camelCase name}}Api, client: { inject: [SettingsService], acquire: (config: SettingsService) => fetchApi<Paths>({ baseUrl: String(config.app["apiUrl"] ?? "http://127.0.0.1:3000") }).acquire() } })
+@UseClient({ token: {{camelCase name}}Api, client: { *acquire() {
+  const config = yield* serviceKey(SettingsService);
+  const api = fetchApi<Paths>({ baseUrl: String(config.app["apiUrl"] ?? "http://127.0.0.1:3000") });
+  return yield* lazy(api.acquire);
+} } })

@@ -1,11 +1,5 @@
-import type {
-  ApplicationHookContext,
-  ConfiguredModule,
-  ModuleConfig,
-  ModuleFactoryArguments,
-  ModuleFactoryInject,
-  Token,
-} from "@efkit/core/contracts";
+import type { LazyOptions } from "@efkit/core";
+import type { ApplicationHookContext, ConfiguredModule, ModuleConfig } from "@efkit/core/contracts";
 import { createToken, Module, ModuleInfo, serviceKey } from "@efkit/core";
 import { EventBus, EventModule } from "@efkit/events";
 import type { UseCliOptions } from "./types/command.js";
@@ -18,15 +12,10 @@ const Execution = createToken<() => ReturnType<typeof runCommands>>("cli/executi
 
 @Module({ deps: [EventModule] })
 export class CliModule {
-  static configure<const Deps extends readonly Token[] = []>(
-    factory: (...dependencies: ModuleFactoryArguments<Deps>) => UseCliOptions,
-    ...[inject]: ModuleFactoryInject<Deps>
+  static configure(
+    options: LazyOptions<UseCliOptions>,
   ): ConfiguredModule<typeof CliModule, UseCliOptions> {
-    return {
-      module: CliModule,
-      factory: factory as (...values: never[]) => UseCliOptions,
-      ...(inject ? { inject } : {}),
-    };
+    return { module: CliModule, options };
   }
 
   onStartupInit(_config: ModuleConfig<UseCliOptions>, context: ApplicationHookContext): void {

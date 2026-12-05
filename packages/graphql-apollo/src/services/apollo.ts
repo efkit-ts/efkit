@@ -15,7 +15,7 @@ export function apollo(
   token: Token<ApolloAdapter> = createToken<ApolloAdapter>("graphql/apollo"),
 ): RpcAdapterDefinition<ApolloAdapter> {
   const { schema, path, replaceResolvers } = options;
-  if ("connection" in options || "port" in options || "useFactory" in options) {
+  if ("connection" in options || "port" in options) {
     throw new TypeError("Apollo uses the application's HTTP server, not a separate connection");
   }
   if (schema !== undefined && !isSchema(schema)) {

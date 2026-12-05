@@ -1,5 +1,5 @@
 import { bootstrap } from "@efkit/app/host";
-import { createToken, Module, UseLayer } from "@efkit/core";
+import { createToken, Module, serviceKey, UseLayer } from "@efkit/core";
 import { Retry, UseRetry } from "@efkit/retry";
 import { Context, Effect, Schema } from "effect";
 import { describe, expect, it } from "vitest";
@@ -25,27 +25,27 @@ describe("cache decorators", () => {
     }
     @Module()
     @UseLayer(Settings)
-    @UseCache({
-      adapter: memory({ capacity: 10 }),
-      inject: [Settings],
-      useFactory: async (settings: Settings) => {
+    @UseCache(
+      {
+        adapter: memory({ capacity: 10 }),
+        policies: [
+          {
+            token: UserById,
+            kind: "promise",
+            namespace: "users",
+            options: async function* () {
+              const settings = yield* serviceKey(Settings);
+              return { ttl: settings.ttl, key: (id: string) => [id], schema: User };
+            },
+          },
+        ],
+      },
+      async function* () {
         defaults++;
+        const settings = yield* serviceKey(Settings);
         return { localCapacity: 10, localTtl: settings.ttl };
       },
-      policies: [
-        {
-          token: UserById,
-          kind: "promise",
-          namespace: "users",
-          inject: [Settings],
-          useFactory: async (settings: Settings) => ({
-            ttl: settings.ttl,
-            key: (id: string) => [id],
-            schema: User,
-          }),
-        },
-      ],
-    })
+    )
     @UseLayer(Users)
     class Root {}
     const app = await bootstrap(Root);
@@ -96,7 +96,7 @@ describe("cache decorators", () => {
       }
     }
     @Module()
-    @UseRetry({ name: "attempt", useFactory: () => ({ attempts: 2 }) })
+    @UseRetry({ name: "attempt" }, { attempts: 2 })
     @UseCache({
       adapter: memory({ capacity: 10 }),
       policies: [
@@ -104,13 +104,13 @@ describe("cache decorators", () => {
           token: First,
           kind: "promise",
           namespace: "first",
-          useFactory: () => ({ ttl: 1000, key: (id: string) => [id], schema: Schema.String }),
+          options: { ttl: 1000, key: (id: string) => [id], schema: Schema.String },
         },
         {
           token: Second,
           kind: "promise",
           namespace: "second",
-          useFactory: () => ({ ttl: 1000, key: (id: string) => [id], schema: Schema.String }),
+          options: { ttl: 1000, key: (id: string) => [id], schema: Schema.String },
         },
       ],
     })
@@ -156,7 +156,7 @@ describe("cache decorators", () => {
           token,
           kind: "promise",
           namespace: "inherited",
-          useFactory: () => ({ ttl: 1000, key: (id: string) => [id], schema: Schema.String }),
+          options: { ttl: 1000, key: (id: string) => [id], schema: Schema.String },
         },
       ],
     })
@@ -199,7 +199,7 @@ describe("cache decorators", () => {
           token,
           kind: "effect",
           namespace: "effects",
-          useFactory: () => ({ ttl: 1000, key: (id: string) => [id], schema: Schema.String }),
+          options: { ttl: 1000, key: (id: string) => [id], schema: Schema.String },
         },
       ],
     })
@@ -258,7 +258,7 @@ describe("cache decorators", () => {
           token: UserById,
           kind: "promise",
           namespace: "factory",
-          useFactory: () => ({ ttl: 1000, key: (id: string) => [id], schema: User }),
+          options: { ttl: 1000, key: (id: string) => [id], schema: User },
         },
       ],
     })
@@ -298,13 +298,13 @@ describe("cache decorators", () => {
           token: PromisePolicy,
           kind: "promise",
           namespace: "promise-kind",
-          useFactory: () => ({ ttl: 1000, key: (id: string) => [id], schema: Schema.String }),
+          options: { ttl: 1000, key: (id: string) => [id], schema: Schema.String },
         },
         {
           token: EffectPolicy,
           kind: "effect",
           namespace: "effect-kind",
-          useFactory: () => ({ ttl: 1000, key: (id: string) => [id], schema: Schema.String }),
+          options: { ttl: 1000, key: (id: string) => [id], schema: Schema.String },
         },
       ],
     })
@@ -374,7 +374,7 @@ function checkCacheableTypes() {
     token: UserById,
     kind: "effect" as const,
     namespace: "wrong",
-    useFactory: () => ({ ttl: 1, key: (id: string) => [id], schema: User }),
+    options: { ttl: 1, key: (id: string) => [id], schema: User },
   };
   UseCache({
     adapter,
@@ -385,7 +385,7 @@ function checkCacheableTypes() {
     token: UserById,
     kind: "promise" as const,
     namespace: "wrong",
-    useFactory: () => ({ ttl: 1, key: (id: number) => [String(id)], schema: User }),
+    options: { ttl: 1, key: (id: number) => [String(id)], schema: User },
   };
   UseCache({
     adapter,
@@ -396,42 +396,18 @@ function checkCacheableTypes() {
     token: UserById,
     kind: "promise" as const,
     namespace: "wrong",
-    useFactory: () => ({ ttl: 1, key: (id: string) => [id], schema: Schema.String }),
+    options: { ttl: 1, key: (id: string) => [id], schema: Schema.String },
   };
   UseCache({
     adapter,
     // @ts-expect-error The schema result must match the policy token.
     policies: [wrongSchema],
   });
-  class RequiredSettings {
-    readonly required = 1;
-  }
-  class OtherSettings {
-    readonly other = 1;
-  }
-  const wrongInject = {
-    token: UserById,
-    kind: "promise" as const,
-    namespace: "wrong",
-    inject: [RequiredSettings] as const,
-    useFactory: (_settings: OtherSettings) => ({
-      ttl: 1,
-      key: (id: string) => [id],
-      schema: User,
-    }),
-  };
-  UseCache({
-    adapter,
-    // @ts-expect-error Factory dependencies must match the inject list.
-    policies: [wrongInject],
-  });
-  UseCache({
-    adapter,
-    inject: [RequiredSettings],
-    // @ts-expect-error Defaults factory dependencies must match the inject list.
-    useFactory: (_settings: OtherSettings) => ({}),
-    policies: [],
-  });
+  UseCache(
+    { adapter, policies: [] },
+    // @ts-expect-error Defaults are cache defaults, not a policy configuration.
+    { ttl: 1 },
+  );
   return [Valid, Invalid];
 }
 void checkCacheableTypes;

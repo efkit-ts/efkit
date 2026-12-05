@@ -38,7 +38,7 @@ function buildRoot(count: number, mix: Mix): ModuleClass {
   });
   class Root {}
   Module()(Root);
-  UseModule(EventModule.configure(() => ({ handlers })))(Root);
+  UseModule(EventModule.configure({ handlers }))(Root);
   return Root;
 }
 

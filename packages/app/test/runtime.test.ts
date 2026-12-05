@@ -5,14 +5,15 @@ import type {
   ModuleConfig,
 } from "@efkit/core";
 import type { Provider } from "@efkit/core/contracts";
+import type { LazyOptions } from "@efkit/core/contracts";
 import {
+  createToken,
   DIContainer,
   Module,
   ProviderModule,
-  UseModule,
-  UseLayer,
-  createToken,
   serviceKey,
+  UseLayer,
+  UseModule,
 } from "@efkit/core";
 import { methodDependency } from "@efkit/core/extension";
 import { Effect, Layer } from "effect";
@@ -32,7 +33,7 @@ describe("application composition", () => {
     for (const provider of providers) {
       @Module()
       class Root {}
-      UseModule(ProviderModule.configure(() => ({ provide: [provider] })))(Root);
+      UseModule(ProviderModule.configure({ provide: [provider] }))(Root);
       await expect(bootstrap(Root)).rejects.toBeInstanceOf(TypeError);
     }
   });
@@ -202,8 +203,8 @@ describe("application composition", () => {
     let acquisitions = 0;
     @Module()
     class Database {
-      static configure(factory: () => { url: string }) {
-        return { module: Database, factory };
+      static configure(options: LazyOptions<{ url: string }>) {
+        return { module: Database, options };
       }
       onStartupInit(config: ModuleConfig<{ url: string }>, context: ApplicationHookContext) {
         const options = config.registrations.flatMap(({ options }) => (options ? [options] : []));
@@ -221,10 +222,10 @@ describe("application composition", () => {
       }
     }
     @Module()
-    @UseModule(Database.configure(() => ({ url: "one" })))
+    @UseModule(Database.configure({ url: "one" }))
     class First {}
     @Module()
-    @UseModule(Database.configure(() => ({ url: "one" })))
+    @UseModule(Database.configure({ url: "one" }))
     class Second {}
     @Module()
     @UseModule(First)
@@ -236,7 +237,7 @@ describe("application composition", () => {
     await app.shutdown();
 
     @Module()
-    @UseModule(Database.configure(() => ({ url: "two" })))
+    @UseModule(Database.configure({ url: "two" }))
     class Different {}
     @Module()
     @UseModule(First)
@@ -823,7 +824,7 @@ describe("application composition", () => {
     const Value = createToken<string>("static-acquisition");
     @Module()
     @UseModule(
-      ProviderModule.configure(() => ({
+      ProviderModule.configure({
         provide: [
           {
             token: Value,
@@ -832,7 +833,7 @@ describe("application composition", () => {
             },
           },
         ],
-      })),
+      }),
     )
     class Root {}
     await expect(bootstrap(Root)).rejects.toThrow("DI container is not initialized");
@@ -957,9 +958,7 @@ describe("application composition", () => {
         calls.push("disposed");
       },
     })
-    @UseModule(
-      ProviderModule.configure(() => ({ provide: [{ token: Symbol("grouped"), use: 1 }] })),
-    )
+    @UseModule(ProviderModule.configure({ provide: [{ token: Symbol("grouped"), use: 1 }] }))
     class Root {}
     const app = await bootstrap(Root);
     expect(app.get(Value)).toBe("value");
@@ -974,7 +973,7 @@ describe("application composition", () => {
     const Value = createToken<string>("value");
     @Module()
     @UseLayer(Value, "one")
-    @UseModule(ProviderModule.configure(() => ({ provide: [{ token: Value, use: "two" }] })))
+    @UseModule(ProviderModule.configure({ provide: [{ token: Value, use: "two" }] }))
     class Root {}
     await expect(bootstrap(Root)).rejects.toThrow("Duplicate provider");
   });
@@ -991,7 +990,7 @@ describe("application composition", () => {
     }
     @Module()
     @UseModule(
-      ProviderModule.configure(() => ({
+      ProviderModule.configure({
         provide: [
           { token: Config, use: "test" },
           {
@@ -1014,7 +1013,7 @@ describe("application composition", () => {
             },
           },
         ],
-      })),
+      }),
     )
     class Shared {}
     @Module()
@@ -1044,7 +1043,7 @@ describe("application composition", () => {
     const Missing = Symbol("Missing");
     @Module()
     @UseModule(
-      ProviderModule.configure(() => ({
+      ProviderModule.configure({
         provide: [
           {
             token: Symbol("Resource"),
@@ -1063,7 +1062,7 @@ describe("application composition", () => {
             },
           },
         ],
-      })),
+      }),
     )
     class Root {}
     await expect(bootstrap(Root)).rejects.toThrow("Missing provider: Symbol(Missing)");
@@ -1074,7 +1073,7 @@ describe("application composition", () => {
     const calls: string[] = [];
     @Module()
     @UseModule(
-      ProviderModule.configure(() => ({
+      ProviderModule.configure({
         provide: [
           {
             token: Symbol("Resource"),
@@ -1092,7 +1091,7 @@ describe("application composition", () => {
             },
           },
         ],
-      })),
+      }),
     )
     class Root {}
     await expect(bootstrap(Root)).rejects.toThrow("initialization failed");
@@ -1103,7 +1102,7 @@ describe("application composition", () => {
     const calls: string[] = [];
     @Module()
     @UseModule(
-      ProviderModule.configure(() => ({
+      ProviderModule.configure({
         provide: [
           {
             token: Symbol("First"),
@@ -1125,7 +1124,7 @@ describe("application composition", () => {
             },
           },
         ],
-      })),
+      }),
     )
     class Root {}
     const app = await bootstrap(Root);
@@ -1139,18 +1138,18 @@ describe("application composition", () => {
     const Second = Symbol("Second");
     @Module()
     @UseModule(
-      ProviderModule.configure(() => ({
+      ProviderModule.configure({
         provide: [
           { token: First, use: 1 },
           { token: First, use: 2 },
         ],
-      })),
+      }),
     )
     class Duplicate {}
     await expect(bootstrap(Duplicate)).rejects.toThrow("Duplicate provider");
     @Module()
     @UseModule(
-      ProviderModule.configure(() => ({
+      ProviderModule.configure({
         provide: [
           {
             token: First,
@@ -1165,7 +1164,7 @@ describe("application composition", () => {
             },
           },
         ],
-      })),
+      }),
     )
     class Cycle {}
     await expect(bootstrap(Cycle)).rejects.toThrow(
@@ -1190,7 +1189,7 @@ describe("application composition", () => {
       constructor(readonly dependency: string) {}
     }
     @Module()
-    @UseModule(ProviderModule.configure(() => ({ provide: [{ token: Service, use: Service }] })))
+    @UseModule(ProviderModule.configure({ provide: [{ token: Service, use: Service }] }))
     class RequiredArguments {}
     await expect(bootstrap(RequiredArguments)).rejects.toThrow(
       "Service is a class provider and must be constructible without arguments",
@@ -1202,12 +1201,12 @@ describe("application composition", () => {
     class Service {}
     @Module()
     @UseModule(
-      ProviderModule.configure(() => ({
+      ProviderModule.configure({
         provide: [
           { token: Service, use: Service },
           { token: Empty, use: undefined },
         ],
-      })),
+      }),
     )
     class Root {}
     const first = await bootstrap(Root);
@@ -1224,7 +1223,7 @@ describe("application composition", () => {
     let releases = 0;
     @Module()
     @UseModule(
-      ProviderModule.configure(() => ({
+      ProviderModule.configure({
         provide: [
           {
             token: Symbol("Resource"),
@@ -1236,7 +1235,7 @@ describe("application composition", () => {
             },
           },
         ],
-      })),
+      }),
     )
     class Root {}
     await Effect.runPromise(Effect.scoped(application(Root)));
@@ -1284,7 +1283,7 @@ describe("application composition", () => {
     });
     @Module()
     @UseModule(
-      ProviderModule.configure(() => ({
+      ProviderModule.configure({
         provide: [
           {
             token: Resource,
@@ -1310,7 +1309,7 @@ describe("application composition", () => {
           { token: EffectValue, use: value },
           { token: IteratorValue, use: iterator },
         ],
-      })),
+      }),
     )
     class Root {}
     const app = await bootstrap(Root);
@@ -1327,7 +1326,7 @@ describe("application composition", () => {
     const calls: string[] = [];
     @Module()
     @UseModule(
-      ProviderModule.configure(() => ({
+      ProviderModule.configure({
         provide: [
           {
             token: Symbol("first"),
@@ -1346,7 +1345,7 @@ describe("application composition", () => {
             },
           },
         ],
-      })),
+      }),
     )
     class Root {}
     await expect(bootstrap(Root)).rejects.toBe(failure);
@@ -1359,7 +1358,7 @@ describe("application composition", () => {
     const Second = Symbol("second");
     @Module()
     @UseModule(
-      ProviderModule.configure(() => ({
+      ProviderModule.configure({
         provide: [
           {
             token: First,
@@ -1375,7 +1374,7 @@ describe("application composition", () => {
             },
           },
         ],
-      })),
+      }),
     )
     class Root {}
     await expect(bootstrap(Root)).rejects.toThrow(

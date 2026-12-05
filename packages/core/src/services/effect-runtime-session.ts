@@ -48,6 +48,8 @@ interface RuntimeState {
   modules: ModuleContext;
   readonly readonlyTokens: ReadonlySet<Token> | undefined;
   configOptions: ReadonlyMap<ModuleClass, readonly unknown[]> | undefined;
+  /** Modules with registrations still being resolved while bootstrap resolves configuration. */
+  configUnresolved: ReadonlySet<ModuleClass>;
   readonly globals: ReadonlySet<ModuleClass> | undefined;
   closed: boolean;
   phase: "bootstrap" | "declaring" | "committing" | "open" | "closed";
@@ -309,7 +311,7 @@ function configurationFor(state: RuntimeState, owners?: ProviderOwners): ConfigS
   const owner = moduleOwner(owners, state.graph.root);
   return state.config.forModule(
     owner
-      ? state.configPending
+      ? state.configPending && state.configUnresolved.has(owner)
         ? ConfigService.pending
         : (state.configOptions?.get(owner) ?? [])
       : undefined,
@@ -707,6 +709,7 @@ export function createRuntimeSession(
     closed: false,
     phase: bootstrap ? "bootstrap" : "committing",
     configPending: bootstrap,
+    configUnresolved: new Set(),
     nextKey: keys.size,
   };
   const services = runtimeServices(state, scopes);
@@ -783,8 +786,17 @@ export function createRuntimeSession(
       state.graph = graph;
       state.modules = new ModuleContext(graph, graph.root);
       state.configOptions = configuration;
+      state.configUnresolved = new Set();
       state.configPending = false;
       state.phase = "declaring";
+      state.views.invalidate();
+    },
+    previewConfiguration(
+      configuration: ReadonlyMap<ModuleClass, readonly unknown[]>,
+      pending: ReadonlySet<ModuleClass>,
+    ) {
+      state.configOptions = configuration;
+      state.configUnresolved = pending;
       state.views.invalidate();
     },
     committing(graph: ModuleGraph) {

@@ -23,6 +23,7 @@
   },
   "peerDependencies": {
     "@efkit/client": "workspace:^",
+    "@efkit/core": "workspace:^",
     "@efkit/events": "workspace:^",
     "effect": "^4.2.0"
   }

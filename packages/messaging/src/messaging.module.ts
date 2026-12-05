@@ -1,9 +1,8 @@
 import type {
   ApplicationHookContext,
   ConfiguredModule,
+  LazyOptions,
   ModuleContext,
-  ModuleFactoryArguments,
-  ModuleFactoryInject,
   ModuleLifecycle,
   ModuleUse,
   Token,
@@ -30,15 +29,10 @@ interface Binding {
 export class MessagingModule implements ModuleLifecycle<MessagingModuleOptions> {
   #bindings: readonly Binding[] = [];
 
-  static configure<const Deps extends readonly Token[] = []>(
-    factory: (...dependencies: ModuleFactoryArguments<Deps>) => MessagingModuleOptions,
-    ...[inject]: ModuleFactoryInject<Deps>
+  static configure(
+    options: LazyOptions<MessagingModuleOptions>,
   ): ConfiguredModule<typeof MessagingModule, MessagingModuleOptions> {
-    return {
-      module: MessagingModule,
-      factory: factory as (...values: never[]) => MessagingModuleOptions,
-      ...(inject ? { inject } : {}),
-    };
+    return { module: MessagingModule, options };
   }
 
   onStartupInit(module: ModuleContext<MessagingModuleOptions>) {

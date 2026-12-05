@@ -15,7 +15,7 @@ export function yoga(
   token: Token<YogaAdapter> = createToken<YogaAdapter>("graphql/yoga"),
 ): RpcAdapterDefinition<YogaAdapter> {
   const { schema, path, replaceResolvers } = options;
-  if ("connection" in options || "port" in options || "useFactory" in options) {
+  if ("connection" in options || "port" in options) {
     throw new TypeError("Yoga uses the application's HTTP server, not a separate connection");
   }
   if (schema !== undefined && !isSchema(schema)) {

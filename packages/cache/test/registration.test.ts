@@ -1,6 +1,6 @@
 import { createModuleApplication } from "@efkit/app";
 import { bootstrap } from "@efkit/app/host";
-import { createToken, Module, UseLayer, UseModule } from "@efkit/core";
+import { createToken, Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
 import { Context, Effect, Layer, Schema } from "effect";
 import { Persistence } from "effect/persistence";
 import { expect, it } from "vitest";
@@ -25,7 +25,7 @@ it("resolves an explicitly provided adapter token", async () => {
   @UseLayer(adapter.provider)
   @UseCache({
     adapter: adapter.token,
-    policies: [{ token, kind: "promise", namespace: "token-adapter", useFactory: () => config }],
+    policies: [{ token, kind: "promise", namespace: "token-adapter", options: config }],
   })
   @UseLayer(Service)
   class Root {}
@@ -58,18 +58,20 @@ it("lets policy-local settings override injected defaults", async () => {
         }
         @Module()
         @UseLayer(Adapter, shared)
-        @UseCache({
-          adapter: Adapter,
-          useFactory: () => ({ localTtl: 1000, localCapacity: 10 }),
-          policies: [
-            {
-              token,
-              kind: "promise",
-              namespace: "override",
-              useFactory: () => ({ ...config, localTtl: 0 }),
-            },
-          ],
-        })
+        @UseCache(
+          {
+            adapter: Adapter,
+            policies: [
+              {
+                token,
+                kind: "promise",
+                namespace: "override",
+                options: { ...config, localTtl: 0 },
+              },
+            ],
+          },
+          { localTtl: 1000, localCapacity: 10 },
+        )
         @UseLayer(Service)
         class Root {}
         const first = yield* createModuleApplication(Root);
@@ -95,8 +97,22 @@ it("rejects duplicate policy tokens and namespaces before acquiring policies", a
   @UseCache({
     adapter: memory({ capacity: 4 }),
     policies: [
-      { token: first, kind: "promise", namespace: "one", useFactory: make },
-      { token: first, kind: "promise", namespace: "two", useFactory: make },
+      {
+        token: first,
+        kind: "promise",
+        namespace: "one",
+        options: function* () {
+          return make();
+        },
+      },
+      {
+        token: first,
+        kind: "promise",
+        namespace: "two",
+        options: function* () {
+          return make();
+        },
+      },
     ],
   })
   class DuplicateToken {}
@@ -107,8 +123,22 @@ it("rejects duplicate policy tokens and namespaces before acquiring policies", a
   @UseCache({
     adapter: memory({ capacity: 4 }),
     policies: [
-      { token: first, kind: "promise", namespace: "same", useFactory: make },
-      { token: second, kind: "promise", namespace: "same", useFactory: make },
+      {
+        token: first,
+        kind: "promise",
+        namespace: "same",
+        options: function* () {
+          return make();
+        },
+      },
+      {
+        token: second,
+        kind: "promise",
+        namespace: "same",
+        options: function* () {
+          return make();
+        },
+      },
     ],
   })
   class DuplicateNamespace {}
@@ -116,23 +146,15 @@ it("rejects duplicate policy tokens and namespaces before acquiring policies", a
   expect(factories).toBe(0);
 });
 
-it("wraps asynchronous defaults and policy factory failures as configuration errors", async () => {
+it("reports defaults and policy option failures as they are and invalid values as configuration errors", async () => {
   const token = createToken<Policy>("config");
   const cause = new Error("configuration failed");
   @Module()
-  @UseCache({
-    adapter: memory({ capacity: 4 }),
-    useFactory: async () => {
-      throw cause;
-    },
-    policies: [],
+  @UseCache({ adapter: memory({ capacity: 4 }), policies: [] }, async function* () {
+    throw cause;
   })
   class InvalidDefaults {}
-  await expect(bootstrap(InvalidDefaults)).rejects.toMatchObject({
-    _tag: "CacheError",
-    operation: "config",
-    cause,
-  });
+  await expect(bootstrap(InvalidDefaults)).rejects.toBe(cause);
 
   @Module()
   @UseCache({
@@ -142,44 +164,20 @@ it("wraps asynchronous defaults and policy factory failures as configuration err
         token,
         kind: "promise",
         namespace: "failed",
-        useFactory: async (): Promise<typeof config> => {
+        options: async function* () {
           throw cause;
         },
       },
     ],
   })
   class InvalidPolicy {}
-  await expect(bootstrap(InvalidPolicy)).rejects.toMatchObject({
-    _tag: "CacheError",
-    operation: "config",
-    cause,
-  });
+  await expect(bootstrap(InvalidPolicy)).rejects.toBe(cause);
 
-  @Module()
-  @UseCache({
-    adapter: memory({ capacity: 4 }),
-    useFactory: () => ({ localCapacity: null }) as never,
-    policies: [],
-  })
-  class NullDefaults {}
-  await expect(bootstrap(NullDefaults)).rejects.toMatchObject({
-    _tag: "CacheError",
-    operation: "config",
-    cause: expect.any(TypeError),
-  });
-
-  @Module()
-  @UseCache({
-    adapter: memory({ capacity: 4 }),
-    useFactory: () => Effect.succeed({}) as never,
-    policies: [],
-  })
-  class EffectDefaults {}
-  await expect(bootstrap(EffectDefaults)).rejects.toMatchObject({
-    _tag: "CacheError",
-    operation: "config",
-    cause: expect.any(TypeError),
-  });
+  const invalid = { adapter: memory({ capacity: 4 }), policies: [] };
+  expect(() => UseCache(invalid, { localCapacity: null } as never)).toThrow(
+    "Invalid local cache capacity",
+  );
+  expect(() => UseCache(invalid, Effect.succeed({}) as never)).toThrow("Invalid cache defaults");
 
   @Module()
   @UseCache({
@@ -189,7 +187,7 @@ it("wraps asynchronous defaults and policy factory failures as configuration err
         token,
         kind: "promise",
         namespace: "effect-config",
-        useFactory: () => Effect.succeed(config) as never,
+        options: Effect.succeed(config) as never,
       },
     ],
   })
@@ -212,7 +210,7 @@ it("uses ordinary owner visibility and rejects missing and cyclic dependencies",
   @Module()
   @UseCache({
     adapter: memory({ capacity: 4 }),
-    policies: [{ token, kind: "promise", namespace: "visible", useFactory: () => config }],
+    policies: [{ token, kind: "promise", namespace: "visible", options: config }],
   })
   class Owner {}
   @Module()
@@ -244,8 +242,10 @@ it("uses ordinary owner visibility and rejects missing and cyclic dependencies",
         token,
         kind: "promise",
         namespace: "cycle",
-        inject: [Service],
-        useFactory: (_service: Service) => config,
+        options: function* () {
+          yield* serviceKey(Service);
+          return config;
+        },
       },
     ],
   })

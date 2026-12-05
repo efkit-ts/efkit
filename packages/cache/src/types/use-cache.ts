@@ -1,4 +1,4 @@
-import type { InjectionToken, ModuleFactoryArguments, Token } from "@efkit/core";
+import type { InjectionToken, LazyOptions, Token } from "@efkit/core";
 import type { AdapterDefinition } from "@efkit/core/extension";
 import type { CacheAdapter, CacheConfiguration, CacheKind, CachePolicy } from "./cache.js";
 
@@ -11,15 +11,9 @@ export interface CacheRegistration {
   readonly token: InjectionToken<unknown>;
   readonly kind: CacheKind;
   readonly namespace: string;
-  readonly inject?: readonly Token[];
-  readonly useFactory: (...dependencies: never[]) => unknown;
+  /** The policy without its namespace, or a generator that reads what it needs. */
+  readonly options: LazyOptions<object>;
 }
-
-type FactoryArguments<Registration extends CacheRegistration> = Registration extends {
-  readonly inject: infer Deps extends readonly Token[];
-}
-  ? ModuleFactoryArguments<Deps>
-  : [];
 
 type CheckedRegistration<Registration extends CacheRegistration> =
   Registration["token"] extends InjectionToken<
@@ -27,11 +21,7 @@ type CheckedRegistration<Registration extends CacheRegistration> =
   >
     ? Registration & {
         readonly kind: Kind;
-        readonly useFactory: (
-          ...dependencies: FactoryArguments<Registration>
-        ) =>
-          | Omit<CacheConfiguration<Args, A>, "namespace">
-          | Promise<Omit<CacheConfiguration<Args, A>, "namespace">>;
+        readonly options: LazyOptions<Omit<CacheConfiguration<Args, A>, "namespace">>;
       }
     : never;
 
@@ -41,14 +31,7 @@ export type CheckedRegistrations<Registrations extends readonly CacheRegistratio
     : never;
 };
 
-export interface UseCacheOptions<
-  Registrations extends readonly CacheRegistration[],
-  Deps extends readonly Token[],
-> {
+export interface UseCacheStatics<Registrations extends readonly CacheRegistration[]> {
   readonly adapter: Token<CacheAdapter> | AdapterDefinition<CacheAdapter>;
   readonly policies: Registrations & NoInfer<CheckedRegistrations<Registrations>>;
-  readonly inject?: Deps;
-  readonly useFactory?: (
-    ...dependencies: ModuleFactoryArguments<Deps>
-  ) => CacheDefaults | Promise<CacheDefaults>;
 }

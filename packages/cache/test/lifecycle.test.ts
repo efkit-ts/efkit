@@ -42,18 +42,14 @@ it("releases an acquired adapter when policy configuration fails", async () => {
         token,
         kind: "promise",
         namespace: "failure",
-        useFactory: async () => {
+        options: async function* () {
           throw failure;
         },
       },
     ],
   })
   class Root {}
-  await expect(bootstrap(Root)).rejects.toMatchObject({
-    _tag: "CacheError",
-    operation: "config",
-    cause: failure,
-  });
+  await expect(bootstrap(Root)).rejects.toBe(failure);
   expect(calls).toEqual(["acquire", "release"]);
 });
 
@@ -74,7 +70,7 @@ it("releases dependent services before the owned adapter exactly once", async ()
         token,
         kind: "promise",
         namespace: "ordered",
-        useFactory: () => ({ ttl: 1000, key: (id: string) => [id], schema: Schema.String }),
+        options: { ttl: 1000, key: (id: string) => [id], schema: Schema.String },
       },
     ],
   })
@@ -117,7 +113,7 @@ it("drains an in-flight cached Promise before releasing the adapter", async () =
         token,
         kind: "promise",
         namespace: "pending",
-        useFactory: () => ({ ttl: 1000, key: (id: string) => [id], schema: Schema.String }),
+        options: { ttl: 1000, key: (id: string) => [id], schema: Schema.String },
       },
     ],
   })

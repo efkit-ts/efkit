@@ -38,6 +38,6 @@ development. Stop it with Ctrl+C.
 Set `GRPC_PORT` to change the default port 50051. `0` selects an ephemeral port; any
 other value outside `0..65535` fails before the server is created.
 
-The feature uses `UseGrpc({ address, credentials, handlers })`, the shorthand for
+The feature uses `UseGrpc({}, {address, credentials, handlers})`, the shorthand for
 `UseRpc({ adapter: grpcServer({ address, credentials }), handlers })`. The adapter
 owns the listener; modules that select the same adapter share one listener.

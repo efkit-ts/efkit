@@ -299,7 +299,7 @@ describe("@efkit/messaging-ws", () => {
     }
     @Module()
     @UseModule(App)
-    @UseModule(EventModule.configure(() => ({ errorHandlers: [RootFailure] })), {
+    @UseModule(EventModule.configure({ errorHandlers: [RootFailure] }), {
       shared: true,
     })
     class Root {}

@@ -1,5 +1,5 @@
 import type { ClientDefinition } from "@efkit/client";
-import { Effect } from "effect";
+import { lazy } from "@efkit/core/extension";
 import type { FetchApi } from "../types/api.js";
 import type { FetchClientOptions } from "../types/fetch.js";
 import { makeApi } from "../api/make-api.js";
@@ -16,7 +16,9 @@ export function fetchApi<Paths = unknown>(
 ): ClientDefinition<FetchApi<Paths>> {
   const raw = fetchClient(options);
   return {
-    acquire: () => Effect.map(raw.acquire(), (http) => makeApi<Paths>(http)),
+    *acquire() {
+      return makeApi<Paths>(yield* lazy(raw.acquire));
+    },
     intercept: (api, call) => makeApi<Paths>(raw.intercept!(api.http, call)),
   };
 }

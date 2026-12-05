@@ -13,11 +13,11 @@ export interface GrpcServerOptions extends GrpcAdapterOptions {
 }
 
 /**
- * A gRPC adapter from its options, or from `{ inject, useFactory }` returning them. `token` names
- * it for injection; one is generated when omitted.
+ * A gRPC adapter from its options: the value, or a generator that reads what it needs. `token`
+ * names it for injection; one is generated when omitted.
  */
-export function grpcServer<const Deps extends readonly Token[] = []>(
-  options: LazyOptions<GrpcServerOptions, Deps>,
+export function grpcServer(
+  options: LazyOptions<GrpcServerOptions>,
   token: Token<GrpcAdapter> = createToken<GrpcAdapter>("rpc/grpc"),
 ): RpcAdapterDefinition<GrpcAdapter> {
   return {

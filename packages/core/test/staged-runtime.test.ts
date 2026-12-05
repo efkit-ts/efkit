@@ -2,6 +2,7 @@ import { Context, Effect, Layer, Scope } from "effect";
 import { describe, expect, it } from "vitest";
 import type { OwnedProvider } from "../src/composition/compose.js";
 import type { ApplicationHookContext as StagedHookContext } from "../src/contracts.js";
+import type { LazyOptions } from "../src/extension.js";
 import { createDeclarationQueue } from "../src/composition/declaration-queue.js";
 import { createModuleGraph } from "../src/composition/module-graph.js";
 import { LifecycleStore } from "../src/contracts.js";
@@ -28,15 +29,8 @@ describe("bootstrap provider planning", () => {
     let factories = 0;
     @Module()
     class Target {
-      static configure() {
-        return {
-          module: Target,
-          inject: [Native],
-          factory: (value: string) => {
-            factories++;
-            return { value };
-          },
-        };
+      static configure(options: LazyOptions<{ value: string }>) {
+        return { module: Target, options };
       }
     }
     @Module()
@@ -48,7 +42,13 @@ describe("bootstrap provider planning", () => {
         }),
       ),
     )
-    @UseModule(Target.configure())
+    @UseModule(
+      Target.configure(function* () {
+        const value = yield* serviceKey(Native);
+        factories++;
+        return { value };
+      }),
+    )
     class Root {}
     const composer = new DefaultModuleComposer(createModuleRuntime().lifecycle);
     await expect(
@@ -160,15 +160,8 @@ describe("bootstrap provider planning", () => {
     const calls: string[] = [];
     @Module()
     class Target {
-      static configure() {
-        return {
-          module: Target,
-          inject: [Early],
-          factory: (value: string | undefined) => {
-            calls.push(`config:${String(value)}`);
-            return { value };
-          },
-        };
+      static configure(options: LazyOptions<{ value: string | undefined }>) {
+        return { module: Target, options };
       }
     }
     @Module()
@@ -180,7 +173,13 @@ describe("bootstrap provider planning", () => {
         return "ordinary";
       },
     })
-    @UseModule(Target.configure())
+    @UseModule(
+      Target.configure(function* () {
+        const value = yield* serviceKey(Early);
+        calls.push(`config:${String(value)}`);
+        return { value };
+      }),
+    )
     class Root {}
     const composer = new DefaultModuleComposer(createModuleRuntime().lifecycle);
     const prepared = await Effect.runPromise(
@@ -203,13 +202,14 @@ describe("bootstrap provider planning", () => {
     );
     const registration = prepared.configs.get(Target)!.registrations[0]!;
     prepared.getFor(Root, LoggingService).stageInstall(lease.context, registration, {
-      inject: [Early],
-      useFactory: (value: string | undefined) =>
-        Layer.effectDiscard(
+      *layer() {
+        const value: string | undefined = yield* serviceKey(Early);
+        return Layer.effectDiscard(
           Effect.sync(() => {
             calls.push(`layer:${String(value)}`);
           }),
-        ),
+        );
+      },
     });
     lease.release();
     const { services } = await Effect.runPromise(prepared.commitEffect());
@@ -259,12 +259,16 @@ describe("bootstrap provider planning", () => {
       },
     })
     class Target {
-      static configure() {
-        return { module: Target, inject: [Value], factory: (value: string) => ({ value }) };
+      static configure(options: LazyOptions<{ value: string }>) {
+        return { module: Target, options };
       }
     }
     @Module()
-    @UseModule(Target.configure())
+    @UseModule(
+      Target.configure(function* () {
+        return { value: yield* serviceKey(Value) };
+      }),
+    )
     class Root {}
     const composer = new DefaultModuleComposer(createModuleRuntime().lifecycle);
     const prepared = await Effect.runPromise(
@@ -450,12 +454,8 @@ describe("bootstrap provider planning", () => {
       read() {
         return readEarly(this);
       }
-      static configure() {
-        return {
-          module: Target,
-          inject: [Early],
-          factory: (value: number) => ({ value }),
-        };
+      static configure(options: LazyOptions<{ value: number }>) {
+        return { module: Target, options };
       }
       onStartupInit(_config: unknown, context: StagedHookContext) {
         calls.push("init");
@@ -467,7 +467,11 @@ describe("bootstrap provider planning", () => {
       Early,
     );
     @Module()
-    @UseModule(Target.configure())
+    @UseModule(
+      Target.configure(function* () {
+        return { value: yield* serviceKey(Early) };
+      }),
+    )
     class Root {}
     const composer = new DefaultModuleComposer(createModuleRuntime().lifecycle);
     const resources = new EffectRuntimeResources();
@@ -519,15 +523,19 @@ describe("bootstrap provider planning", () => {
       },
     })
     class Target {
-      static configure() {
-        return { module: Target, inject: [Early], factory: (value: number) => ({ value }) };
+      static configure(options: LazyOptions<{ value: number }>) {
+        return { module: Target, options };
       }
       onStartupInit() {
         calls.push("init");
       }
     }
     @Module()
-    @UseModule(Target.configure())
+    @UseModule(
+      Target.configure(function* () {
+        return { value: yield* serviceKey(Early) };
+      }),
+    )
     class Root {}
     const composer = new DefaultModuleComposer(createModuleRuntime().lifecycle);
     const resources = new EffectRuntimeResources();
@@ -559,22 +567,22 @@ describe("bootstrap provider planning", () => {
 
   it("makes app settings available before local module options resolve", async () => {
     let seen: unknown;
+    let local: unknown;
     @Module()
     class Target {
-      static configure() {
-        return {
-          module: Target,
-          inject: [ConfigService],
-          factory: (config: ConfigService) => {
-            seen = config.app.name;
-            expect(() => config.getModuleConfig()).toThrow("not resolved during bootstrap");
-            return { value: config.app.name };
-          },
-        };
+      static configure(options: LazyOptions<{ value: string }>) {
+        return { module: Target, options };
       }
     }
     @Module()
-    @UseModule(Target.configure())
+    @UseModule(
+      Target.configure(function* () {
+        const config = yield* serviceKey(ConfigService);
+        seen = config.app.name;
+        local = config.getModuleConfig();
+        return { value: String(config.app.name) };
+      }),
+    )
     class Root {}
     const composer = new DefaultModuleComposer(createModuleRuntime().lifecycle);
     const resources = new EffectRuntimeResources();
@@ -585,10 +593,61 @@ describe("bootstrap provider planning", () => {
     };
     const prepared = await Effect.runPromise(resources.prepareEffect(startup, scope));
     expect(seen).toBe("application");
+    expect(local).toEqual([]);
     expect(prepared.configs.get(Target)?.registrations[0]?.options).toEqual({
       value: "application",
     });
     await Effect.runPromise(prepared.closeEffect());
+  });
+
+  it("lets a generator read a module's configuration once all of it is resolved", async () => {
+    const Probe = createToken<readonly unknown[]>("probe");
+    @Module()
+    @UseLayer({
+      token: Probe,
+      *use() {
+        return (yield* serviceKey(ConfigService)).getModuleConfig();
+      },
+    })
+    class Pending {
+      static configure(options: LazyOptions<{ value: string }>) {
+        return { module: Pending, options };
+      }
+    }
+    @Module()
+    class Reader {
+      static configure(options: LazyOptions<{ value: unknown }>) {
+        return { module: Reader, options };
+      }
+    }
+    @Module()
+    @UseModule(Pending.configure({ value: "first" }))
+    @UseModule(
+      Reader.configure(function* () {
+        return { value: yield* serviceKey(Probe) };
+      }),
+    )
+    class Settled {}
+    @Module()
+    @UseModule(
+      Pending.configure(function* () {
+        return { value: String((yield* serviceKey(Probe)).length) };
+      }),
+    )
+    class Unsettled {}
+    const prepare = async (root: typeof Settled) => {
+      const composer = new DefaultModuleComposer(createModuleRuntime().lifecycle);
+      const startup = { ...composer.prepare(root, metadata.snapshot()), applicationConfig: {} };
+      return Effect.runPromise(
+        new EffectRuntimeResources().prepareEffect(startup, Scope.makeUnsafe("sequential")),
+      );
+    };
+    const prepared = await prepare(Settled);
+    expect(prepared.configs.get(Reader)?.registrations[0]?.options).toEqual({
+      value: [{ value: "first" }],
+    });
+    await Effect.runPromise(prepared.closeEffect());
+    await expect(prepare(Unsettled)).rejects.toThrow("not resolved during bootstrap");
   });
 
   it("rejects an inaccessible config input before acquiring it or running the factory", async () => {
@@ -605,19 +664,18 @@ describe("bootstrap provider planning", () => {
     class Hidden {}
     @Module()
     class Target {
-      static configure() {
-        return {
-          module: Target,
-          inject: [Private],
-          factory: (value: string) => {
-            calls.push("factory");
-            return { value };
-          },
-        };
+      static configure(options: LazyOptions<{ value: string }>) {
+        return { module: Target, options };
       }
     }
     @Module()
-    @UseModule(Target.configure())
+    @UseModule(
+      Target.configure(function* () {
+        const value: string = yield* serviceKey(Private);
+        calls.push("factory");
+        return { value };
+      }),
+    )
     class Importer {}
     @Module()
     @UseModule(Hidden)

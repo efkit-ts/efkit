@@ -70,10 +70,7 @@ export function UseMessaging<T>(options: UseMessagingOptions<T>) {
     ...(definition ? [UseLayer(definition.provider)] : []),
     definition?.mount
       ? definition.mount({ handlers })
-      : UseModule(MessagingModule.configure(() => messaging)),
-    UseModule(
-      EventModule.configure(() => events),
-      { shared: true },
-    ),
+      : UseModule(MessagingModule.configure(messaging)),
+    UseModule(EventModule.configure(events), { shared: true }),
   );
 }

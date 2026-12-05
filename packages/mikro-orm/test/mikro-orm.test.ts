@@ -60,12 +60,10 @@ Object.defineProperty(Users, Symbol.for("efkit:service-dependencies"), {
 let configurations = 0;
 @Module()
 @UseLayer(Settings)
-@UseMikroOrm({
-  inject: [Settings],
-  useFactory: (settings) => {
-    configurations++;
-    return { driver: SqliteDriver, entities: [User, Note], dbName: settings.database };
-  },
+@UseMikroOrm(function* () {
+  const settings = yield* serviceKey(Settings);
+  configurations++;
+  return { driver: SqliteDriver, entities: [User, Note], dbName: settings.database };
 })
 @UseRepository(User, UserRepository)
 @UseRepository(Note, NoteRepository)
@@ -237,10 +235,8 @@ it("rejects Effect and generator callbacks instead of letting work escape its co
 it("preserves configuration failures and rejects shared global identity maps", async () => {
   const failure = new Error("configuration failed");
   @Module()
-  @UseMikroOrm({
-    useFactory: () => {
-      throw failure;
-    },
+  @UseMikroOrm(function* () {
+    throw failure;
   })
   class Broken {}
   await expect(bootstrap(Broken)).rejects.toBe(failure);
@@ -269,7 +265,7 @@ it("accepts frozen lazy options without mutating MikroORM configuration objects"
     extensions,
   });
   @Module()
-  @UseMikroOrm({ useFactory: () => options })
+  @UseMikroOrm(options)
   class Frozen {}
   const app = await bootstrap(Frozen);
   try {

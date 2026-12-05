@@ -49,27 +49,26 @@ const customLogger = Logger.make(({ logLevel, message }) => {
 class AppModule {}
 ```
 
-UseLogger composes `UseModule(LoggerModule.configure(() => options))`. It accepts a
+UseLogger composes `UseModule(LoggerModule.configure(options))`. It accepts a
 direct Effect Logger, an Effect producing a logger, or a logger Layer. The
-explicit module form is `@UseModule(LoggerModule.configure(() => ({ logger: customLogger })))`.
+explicit module form is `@UseModule(LoggerModule.configure({ logger: customLogger }))`.
 For native Effect hosts, `LoggerModule.layer({ logger })` or `{ layer }` provides
 the same mechanism.
 
-Factories can use ordinary DI/config reads:
+The options can be a generator that reads services with `yield*`:
 
 ```ts
 @Module()
-@UseLogger({
-  inject: [SettingsService],
-  useFactory: (config: SettingsService) =>
-    Logger.make(({ message }) => console.log(config.app.name, message)),
+@UseLogger(function* () {
+  const config = yield* serviceKey(SettingsService);
+  return { logger: Logger.make(({ message }) => console.log(config.app.name, message)) };
 })
 class LoggingModule {}
 ```
 
-LoggerModule acquires only its declared factory dependencies before installing
-the provider, then unrelated application providers acquire. Hooks, capability
-executions and finalizers use the installed provider.
+LoggerModule acquires what the generator reads before installing the provider,
+then unrelated application providers acquire. Hooks, capability executions and
+finalizers use the installed provider.
 
 LoggingService and all other built-in app service bindings cannot be replaced.
 Its `swapProvider(loggerOrSet)` operation swaps only logging sinks and returns the

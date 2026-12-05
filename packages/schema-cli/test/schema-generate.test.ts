@@ -2,7 +2,7 @@ import type { ModuleClass } from "@efkit/core/contracts";
 import { NodeServices } from "@effect/platform-node";
 import { createApplication } from "@efkit/app";
 import { CliInvocation } from "@efkit/cli";
-import { Module, UseModule, createToken } from "@efkit/core";
+import { Module, serviceKey, UseModule, createToken } from "@efkit/core";
 import { Effect } from "effect";
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -23,7 +23,7 @@ function run(root: ModuleClass, args: readonly string[]) {
 }
 
 describe("schema command", () => {
-  it("writes documents in JSON and YAML, reports unchanged files and defers injected options", async () => {
+  it("writes documents in JSON and YAML, reports unchanged files and defers options that read a provider", async () => {
     const out = await mkdtemp(join(tmpdir(), "efkit-schema-cli-"));
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -34,8 +34,8 @@ describe("schema command", () => {
       static configure() {
         return {
           module: Configured,
-          inject: [Input],
-          factory: (value: string) => {
+          options: function* () {
+            const value: string = yield* serviceKey(Input);
             calls++;
             return { value };
           },

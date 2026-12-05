@@ -108,16 +108,16 @@ describe("class services in event capabilities", () => {
     @Module()
     @UseLayer(OrdersCounter)
     @UseModule(
-      EventModule.configure(() => ({
+      EventModule.configure({
         handlers: [PlaceOrder],
         lifecycle: Lifecycle,
         errorHandlers: [Report],
-      })),
+      }),
     )
     class Orders {}
     @Module()
     @UseLayer(BillingCounter)
-    @UseModule(EventModule.configure(() => ({ handlers: [CreateInvoice] })))
+    @UseModule(EventModule.configure({ handlers: [CreateInvoice] }))
     class Billing {}
     @Module()
     @UseModule(Orders)
@@ -174,7 +174,7 @@ describe("class services in event capabilities", () => {
     @Module()
     @UseModule(PaymentModule)
     @UseLayer(OrderService)
-    @UseModule(EventModule.configure(() => ({ handlers: [PlaceOrder] })))
+    @UseModule(EventModule.configure({ handlers: [PlaceOrder] }))
     class OrderModule {}
     @Module()
     @UseModule(PaymentModule)
@@ -182,7 +182,7 @@ describe("class services in event capabilities", () => {
     class RefundModule {}
     @Module()
     @UseModule(RefundModule)
-    @UseModule(EventModule.configure(() => ({ handlers: [RefundOrder] })))
+    @UseModule(EventModule.configure({ handlers: [RefundOrder] }))
     class AccountingModule {}
     @Module()
     @UseModule(OrderModule)
@@ -216,7 +216,7 @@ describe("class services in event capabilities", () => {
     }
     serviceFacts(Broken, GatewayService);
     @Module()
-    @UseModule(EventModule.configure(() => ({ handlers: [Broken] })))
+    @UseModule(EventModule.configure({ handlers: [Broken] }))
     class Root {}
     await expect(bootstrap(Root)).rejects.toThrow("Missing provider: GatewayService");
     expect(calls).toBe(0);
@@ -232,7 +232,7 @@ describe("class services in event capabilities", () => {
     }
     serviceFacts(Selfish, EventBus);
     @Module()
-    @UseModule(EventModule.configure(() => ({ handlers: [Selfish] })))
+    @UseModule(EventModule.configure({ handlers: [Selfish] }))
     class Root {}
     await expect(bootstrap(Root)).rejects.toThrow(
       "Provider cycle: EventBus -> Selfish -> EventBus",

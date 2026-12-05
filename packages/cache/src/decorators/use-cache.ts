@@ -1,13 +1,14 @@
-import type { Token } from "@efkit/core";
-import type { ModuleClass } from "@efkit/core/contracts";
+import type { LazyOptions } from "@efkit/core";
 import type { AdapterDefinition } from "@efkit/core/extension";
 import { createToken, serviceKey, UseLayer } from "@efkit/core";
-import { applyDecorators } from "@efkit/core/extension";
+import { applyDecorators, createDecorator, lazy } from "@efkit/core/extension";
 import { Context, Effect, Predicate } from "effect";
 import type { CacheAdapter, CacheConfiguration, CacheKind } from "../types/cache.js";
-import type { CacheDefaults, CacheRegistration, UseCacheOptions } from "../types/use-cache.js";
+import type { CacheDefaults, CacheRegistration, UseCacheStatics } from "../types/use-cache.js";
 import { CacheError } from "../errors/cache-error.js";
 import { makePolicyHandle } from "../runtime/policy-handle.js";
+
+type Statics = UseCacheStatics<readonly CacheRegistration[]>;
 
 function isDefinition(value: unknown): value is AdapterDefinition<CacheAdapter> {
   return Predicate.isObject(value) && "token" in value && "provider" in value;
@@ -35,115 +36,89 @@ function validateRegistration(registration: CacheRegistration): void {
     (registration.kind !== "promise" && registration.kind !== "effect") ||
     typeof registration.namespace !== "string" ||
     !registration.namespace.trim() ||
-    typeof registration.useFactory !== "function" ||
-    (registration.inject !== undefined && !Array.isArray(registration.inject))
+    (typeof registration.options !== "object" && typeof registration.options !== "function")
   ) {
     throw new TypeError("Invalid cache policy registration");
   }
 }
 
-export function UseCache<
-  const Registrations extends readonly CacheRegistration[],
-  const Deps extends readonly Token[] = readonly [],
->(options: UseCacheOptions<Registrations, Deps>): (target: ModuleClass) => void {
-  if (!options || !Array.isArray(options.policies)) {
-    throw new TypeError("Cache policies must be an array");
-  }
-  const definition = isDefinition(options.adapter) ? options.adapter : undefined;
-  const adapter = definition ? definition.token : options.adapter;
-  if (
-    (typeof adapter !== "symbol" && typeof adapter !== "function" && !Context.isKey(adapter)) ||
-    (definition &&
-      (!Predicate.isObject(definition.provider) || definition.provider.token !== adapter))
-  ) {
-    throw new TypeError("UseCache requires an adapter token or definition");
-  }
-  if (
-    (options.inject !== undefined && !Array.isArray(options.inject)) ||
-    (options.useFactory !== undefined && typeof options.useFactory !== "function")
-  ) {
-    throw new TypeError("Invalid cache defaults factory");
-  }
-  if (options.inject && !options.useFactory) {
-    throw new TypeError("Cache defaults inject requires a factory");
-  }
-  const defaultsToken = createToken<Required<CacheDefaults>>("cache/defaults");
-  const defaultFactory = options.useFactory;
-  const defaultProvider = UseLayer({
-    token: defaultsToken,
-    async *use() {
-      const dependencies: unknown[] = [];
-      for (const token of options.inject ?? []) {
-        dependencies.push(yield* serviceKey(token));
-      }
-      try {
-        const result: unknown = defaultFactory
-          ? Reflect.apply(defaultFactory, undefined, dependencies)
-          : {};
-        const value: unknown = await result;
-        return cacheDefaults(value);
-      } catch (cause) {
-        throw new CacheError({ operation: "config", cause });
-      }
-    },
-  });
-  const registrations = options.policies.map((registration) => {
-    validateRegistration(registration);
-    return {
-      ...registration,
-      ...(registration.inject ? { inject: [...registration.inject] } : {}),
-    };
-  });
-  const providers = registrations.flatMap((registration) => {
-    const namespace = registration.namespace;
-    const marker = Symbol.for(`efkit:cache:namespace:${namespace}`);
-    return [
-      UseLayer(marker, true),
-      UseLayer({
-        token: registration.token,
-        *use() {
-          const resolved = yield* serviceKey(adapter);
-          const defaults = yield* serviceKey(defaultsToken);
-          const deps: unknown[] = [];
-          for (const token of registration.inject ?? []) {
-            deps.push(yield* serviceKey(token));
-          }
-          const value = yield* Effect.tryPromise({
-            try: () => Promise.resolve(registration.useFactory(...(deps as never[]))),
-            catch: (cause) => new CacheError({ operation: "config", cause }),
-          });
-          if (!Predicate.isObject(value) || Effect.isEffect(value)) {
-            return yield* new CacheError({
-              operation: "config",
-              cause: new TypeError("Invalid cache policy configuration"),
+const cache = createDecorator<CacheDefaults, Statics>({
+  name: "UseCache",
+  input: "statics-first",
+  defaults: {},
+  check: cacheDefaults,
+  decorate: (options, statics) => {
+    if (!statics || !Array.isArray(statics.policies)) {
+      throw new TypeError("Cache policies must be an array");
+    }
+    const definition = isDefinition(statics.adapter) ? statics.adapter : undefined;
+    const adapter = definition ? definition.token : statics.adapter;
+    if (
+      (typeof adapter !== "symbol" && typeof adapter !== "function" && !Context.isKey(adapter)) ||
+      (definition &&
+        (!Predicate.isObject(definition.provider) || definition.provider.token !== adapter))
+    ) {
+      throw new TypeError("UseCache requires an adapter token or definition");
+    }
+    const defaultsToken = createToken<Required<CacheDefaults>>("cache/defaults");
+    const registrations = statics.policies;
+    for (const registration of registrations) {
+      validateRegistration(registration);
+    }
+    const defaultProvider = UseLayer({
+      token: defaultsToken,
+      *use() {
+        return yield* lazy(options);
+      },
+    });
+    const providers = registrations.map((registration) => {
+      const namespace = registration.namespace;
+      const marker = Symbol.for(`efkit:cache:namespace:${namespace}`);
+      return applyDecorators(
+        UseLayer(marker, true),
+        UseLayer({
+          token: registration.token,
+          *use() {
+            const resolved = yield* serviceKey(adapter);
+            const defaults = yield* serviceKey(defaultsToken);
+            const value: unknown = yield* lazy(registration.options);
+            if (!Predicate.isObject(value) || Effect.isEffect(value)) {
+              return yield* new CacheError({
+                operation: "config",
+                cause: new TypeError("Invalid cache policy configuration"),
+              });
+            }
+            const policy = {
+              ...defaults,
+              ...value,
+              namespace,
+            } as CacheConfiguration<never[], unknown>;
+            const handle = yield* makePolicyHandle<never[], unknown, CacheKind>({
+              adapter: resolved,
+              policy,
+              kind: registration.kind,
             });
-          }
-          const policy = {
-            ...defaults,
-            ...value,
-            namespace,
-          } as CacheConfiguration<never[], unknown>;
-          const handle = yield* makePolicyHandle<never[], unknown, CacheKind>({
-            adapter: resolved,
-            policy,
-            kind: registration.kind,
-          });
-          if (registration.kind === "promise") {
-            const context = yield* Effect.context<never>();
-            return {
-              ...handle,
-              runPromise: (args: never[], load: () => Promise<unknown>) =>
-                Effect.runPromiseWith(context)(handle.getPromise(args, load)),
-            };
-          }
-          return handle;
-        },
-      }),
-    ];
-  });
-  return applyDecorators(
-    ...(definition ? [UseLayer(definition.provider)] : []),
-    defaultProvider,
-    ...providers,
-  );
+            if (registration.kind === "promise") {
+              const context = yield* Effect.context<never>();
+              return {
+                ...handle,
+                runPromise: (args: never[], load: () => Promise<unknown>) =>
+                  Effect.runPromiseWith(context)(handle.getPromise(args, load)),
+              };
+            }
+            return handle;
+          },
+        }),
+      );
+    });
+    return [...(definition ? [UseLayer(definition.provider)] : []), defaultProvider, ...providers];
+  },
+});
+
+/** Registers cache policies; the defaults, or a generator that reads what it needs, come second. */
+export function UseCache<const Registrations extends readonly CacheRegistration[]>(
+  statics: UseCacheStatics<Registrations>,
+  options?: LazyOptions<CacheDefaults>,
+) {
+  return cache(statics as Statics, options);
 }

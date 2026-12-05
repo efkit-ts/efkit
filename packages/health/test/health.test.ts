@@ -1,3 +1,4 @@
+import type { LazyOptions } from "@efkit/core";
 import type { ModuleLifecycle } from "@efkit/core/contracts";
 import type { Scope } from "effect";
 import { createModuleApplication } from "@efkit/app";
@@ -51,7 +52,7 @@ describe("health routes", () => {
     class Nested {}
 
     @Module()
-    @UseHealth({ path: "/status" })
+    @UseHealth(undefined, { path: "/status" })
     @UseModule(Nested)
     @UseModule(SomeModule)
     class Root {
@@ -172,13 +173,13 @@ describe("health routes", () => {
     @Module()
     @UseHealthService({ service: SettingsHealthService })
     class SettingsModule {
-      static configure(factory: () => { label: string }) {
-        return { module: SettingsModule, factory };
+      static configure(options: LazyOptions<{ label: string }>) {
+        return { module: SettingsModule, options };
       }
     }
     @Module()
     @UseHealth()
-    @UseModule(SettingsModule.configure(() => ({ label: "owned" })))
+    @UseModule(SettingsModule.configure({ label: "owned" }))
     class Root {}
     await withServer(Root, async (url) => {
       const response = await fetch(`${url}/health`);
@@ -283,17 +284,38 @@ describe("health routes", () => {
     });
   });
 
+  it("UseHealth resolves its probes from a generator that reads a provider", async () => {
+    let probed = 0;
+    const Probe = createToken<() => void>("probe");
+    @Module()
+    @UseLayer(Probe, () => {
+      probed++;
+    })
+    @UseHealth(function* () {
+      return { probes: [yield* serviceKey(Probe)] };
+    })
+    class Root {}
+    await withServer(Root, async (url) => {
+      const response = await fetch(`${url}/health/ready`);
+      expect(response.status).toBe(200);
+      await response.text();
+    });
+    expect(probed).toBe(1);
+  });
+
   it("keeps registered probes local to each application and supports custom paths", async () => {
     let configured = 0;
     @Module()
-    @UseHealth({
-      readyPath: "/ready",
-      probes: [
-        () => {
-          configured++;
-        },
-      ],
-    })
+    @UseHealth(
+      {
+        probes: [
+          () => {
+            configured++;
+          },
+        ],
+      },
+      { readyPath: "/ready" },
+    )
     class Root {}
 
     await withServer(Root, async (url, app) => {

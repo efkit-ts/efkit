@@ -10,12 +10,11 @@ import type {
 import type { PreparedRuntime, StartupDefinition } from "../types/staged-runtime.js";
 import { createDeclarationQueue } from "../composition/declaration-queue.js";
 import { discoverInitHooks } from "../composition/discover-init-hooks.js";
-import { isConfiguredModule } from "../composition/is-configured-module.js";
-import { resolveModuleOptions } from "../composition/resolve-module-options.js";
+import { resolveModuleOptionsEffect } from "../composition/resolve-module-options-effect.js";
 import { canAccessProvider } from "../providers/can-access-provider.js";
 import { planProviders } from "../providers/plan-providers.js";
 import { tokenName } from "../providers/token-name.js";
-import { validateApplicationDependencies } from "../providers/validate-application-dependencies.js";
+import { runFactory } from "../runtime/run-factory.js";
 import { serviceKeys } from "../runtime/service-keys.js";
 import { ApplicationConfig } from "./application-config.js";
 import { ConfigService } from "./config-service.js";
@@ -23,19 +22,6 @@ import { CurrentLifecycle } from "./current-lifecycle.js";
 import { providerLayer } from "./effect-provider-layer.js";
 import { createRuntimeSession } from "./effect-runtime-session.js";
 import { LoggingService } from "./logging-service.js";
-
-function validateNativeInjections(
-  declaration: { readonly inject?: readonly Token[]; readonly owner: ModuleClass },
-  plans: ReadonlyMap<Token, ProviderPlan>,
-  session: ReturnType<typeof createRuntimeSession>,
-): void {
-  const owners = new Set([declaration.owner]);
-  for (const token of declaration.inject ?? []) {
-    if (!plans.has(token)) {
-      session.layerValue(token, owners);
-    }
-  }
-}
 
 function prepareNativeLayers(
   definition: ModuleDefinition,
@@ -56,13 +42,16 @@ function prepareNativeLayers(
         }
       }
     }
-    for (const declaration of definition.loggerInstalls ?? []) {
-      validateNativeInjections(declaration, plans, session);
-    }
   });
 }
 
-type AcquireConsumer = ProviderPlan | ModuleClass;
+/** A module's option factory, named as the planner named an injected configuration input. */
+interface ModuleOption {
+  readonly owner: ModuleClass;
+  readonly requester: string;
+}
+
+type AcquireConsumer = ProviderPlan | ModuleClass | ModuleOption;
 
 /** Resolves a token a factory read: acquires its provider when needed, then returns its value. */
 type AcquireResolve = (token: Token, consumer: AcquireConsumer) => Effect.Effect<unknown, unknown>;
@@ -70,8 +59,19 @@ type AcquireResolve = (token: Token, consumer: AcquireConsumer) => Effect.Effect
 /** Demands plans the acquisition does not hold yet; set only before init. */
 type AcquireDemand = (token: Token, consumer: AcquireConsumer) => readonly ProviderPlan[];
 
+function ownerOf(consumer: AcquireConsumer): ModuleClass | undefined {
+  return typeof consumer === "function"
+    ? consumer
+    : "provider" in consumer
+      ? consumer.owners?.values().next().value
+      : consumer.owner;
+}
+
 function ownersOf(consumer: AcquireConsumer): ReadonlySet<ModuleClass> | undefined {
-  return typeof consumer === "function" ? new Set([consumer]) : consumer.owners;
+  if (typeof consumer === "function") {
+    return new Set([consumer]);
+  }
+  return "provider" in consumer ? consumer.owners : new Set([consumer.owner]);
 }
 
 function createAcquisition(
@@ -245,53 +245,24 @@ function createAcquisition(
     Effect.gen(function* () {
       allocate(definition.providers);
       const plans = new Map(definition.providers.map((plan) => [plan.provider.token, plan]));
-      function required(token: Token, result: Set<Token>): void {
-        if (result.has(token)) {
-          return;
-        }
-        const plan = plans.get(token);
-        if (!plan) {
-          session.layerValue(token);
-          return;
-        }
-        for (const dependency of plan.dependencies) {
-          required(dependency, result);
-        }
-        result.add(token);
-      }
       yield* prepareNativeLayers(definition, plans, session, acquire);
       for (const declaration of definition.loggerInstalls ?? []) {
-        const needed = new Set<Token>();
-        for (const token of declaration.inject ?? []) {
-          required(token, needed);
-        }
-        for (const plan of definition.providers) {
-          if (needed.has(plan.provider.token) && !committed.has(plan.provider.token)) {
-            yield* acquire(plan);
-          }
-        }
         const owners = new Set([declaration.owner]);
-        const dependencies = (declaration.inject ?? []).map((token) => {
-          const key = keys.get(token);
-          return key
-            ? session.scopedDependency(token, Context.get(provided, key), owners)
-            : session.layerValue(token, owners);
-        });
-        // @effect-diagnostics-next-line unknownInEffectCatch:off
-        const layer = yield* Effect.try({
-          try: () => Reflect.apply(declaration.useFactory, undefined, dependencies),
-          catch: (error) => error,
-        });
+        const environment = Context.makeUnsafe<unknown>(
+          new Map(Context.merge(provided, session.contextFor(owners)).mapUnsafe),
+        );
+        // The Layer installs its providers through LoggingService; its output is not shared.
+        const layer = yield* runFactory(declaration.layer, {
+          resolve: (token) => ensure(token, declaration.owner),
+          managed,
+          subject: "logger install",
+        }).pipe(Effect.updateContext((_context: Context.Context<never>) => environment));
         if (!Layer.isLayer(layer)) {
           // @effect-diagnostics-next-line globalErrorInEffectFailure:off
           return yield* Effect.fail(new TypeError("Logger factory must return a Layer"));
         }
-        const ownersEnvironment = Context.makeUnsafe<unknown>(
-          new Map(Context.merge(provided, session.contextFor(owners)).mapUnsafe),
-        );
-        // The Layer installs its providers through LoggingService; its output is not shared.
         yield* Layer.buildWithMemoMap(layer, memo, scope).pipe(
-          Effect.updateContext((_context: Context.Context<never>) => ownersEnvironment),
+          Effect.updateContext((_context: Context.Context<never>) => environment),
         );
       }
       for (const plan of definition.providers) {
@@ -400,47 +371,41 @@ export class EffectRuntimeResources implements RuntimeResources {
       const acquisition = createAcquisition(definition, scope, config, logging, environment, true);
       const { session } = acquisition;
       // Before init, a factory read with no plan yet is demanded like a declared dependency.
-      acquisition.onDemand((token, consumer) => {
-        const owner =
-          typeof consumer === "function"
-            ? consumer
-            : (consumer.owners?.values().next().value ?? startup.graph.root);
-        const requester = `${typeof consumer === "function" ? consumer.name : tokenName(consumer.provider.token)} factory`;
-        return startup.planner.demand([{ owner, token, requester }], true);
-      });
+      acquisition.onDemand((token, consumer) =>
+        startup.planner.demand(
+          [
+            {
+              owner: ownerOf(consumer) ?? startup.graph.root,
+              token,
+              requester:
+                typeof consumer === "function"
+                  ? `${consumer.name} factory`
+                  : "provider" in consumer
+                    ? `${tokenName(consumer.provider.token)} factory`
+                    : consumer.requester,
+            },
+          ],
+          true,
+        ),
+      );
       // @effect-diagnostics-next-line unknownInEffectCatch:off
       const initial = yield* Effect.try({
         try: () => {
-          const initHooks = discoverInitHooks(startup.graph.modules);
-          const demands = startup.graph.uses.flatMap(({ owner, module, options }) =>
-            isConfiguredModule(options)
-              ? options.inject.map((token) => ({
-                  owner,
-                  token,
-                  requester: `${owner.name} configuration for ${module.name}`,
-                }))
-              : [],
-          );
-          return { initHooks, plans: startup.planner.demand(demands, true) };
+          // Option generators are demanded when they run and read a provider.
+          return { initHooks: discoverInitHooks(startup.graph.modules) };
         },
         catch: (error) => error,
       });
-      acquisition.allocate(initial.plans);
-      for (const plan of initial.plans) {
-        yield* acquisition.acquire(plan);
-      }
 
-      // @effect-diagnostics-next-line unknownInEffectCatch:off
-      const resolved = yield* Effect.try({
-        try: () => {
-          return resolveModuleOptions(
-            startup.graph,
-            startup.rootConfiguration,
-            (owner, token) => session.getFor(owner, token),
-            true,
-          );
-        },
-        catch: (error) => error,
+      const resolved = yield* resolveModuleOptionsEffect(startup.graph, startup.rootConfiguration, {
+        ensure: (token, use) =>
+          acquisition.ensure(token, {
+            owner: use.owner,
+            requester: `${use.owner.name} configuration for ${use.module.name}`,
+          }),
+        managed: acquisition.managed,
+        projectContext: (owners, context) => session.projectContext(owners, context),
+        publish: (configuration, pending) => session.previewConfiguration(configuration, pending),
       });
       const configuration = resolved.configuration;
       session.setConfiguration(resolved.graph, configuration);
@@ -535,7 +500,6 @@ export class EffectRuntimeResources implements RuntimeResources {
                       );
                     }
                   }
-                  validateApplicationDependencies(staged.loggerInstalls, plans, staged.graph);
                   return { ...staged, plans };
                 },
                 catch: (error) => error,

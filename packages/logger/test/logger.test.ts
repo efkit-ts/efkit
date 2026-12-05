@@ -90,7 +90,7 @@ describe("generic Effect logger modules", () => {
   it("applies the app's logger level to the installed sink", async () => {
     const messages: unknown[] = [];
     @Module()
-    @UseLogger({ useFactory: () => Logger.make(({ message }) => messages.push(message)) })
+    @UseLogger({ logger: Logger.make(({ message }) => messages.push(message)) })
     class Root {
       onStartupStart() {
         return Effect.gen(function* () {
@@ -125,18 +125,20 @@ describe("generic Effect logger modules", () => {
     const Sink = createToken<{ write(message: string): void }>("sink");
     @Module()
     @UseLayer(Sink, { write: (message: string) => messages.push(message) })
-    @UseLogger({
-      inject: [Sink, ConfigService],
-      useFactory: (sink: { write(message: string): void }, config: ConfigService) =>
-        Effect.sync(() => {
+    @UseLogger(function* () {
+      const sink = yield* serviceKey(Sink);
+      const config = yield* serviceKey(ConfigService);
+      return {
+        logger: Effect.sync(() => {
           expect(config.getModuleConfig()).toEqual([{ label: "root" }]);
           const app = config.getAppConfig();
           return Logger.make(({ message }) => sink.write(`${app.name}:${String(message)}`));
         }),
+      };
     })
     class Root {
-      static configure(factory: () => { label: string }) {
-        return { module: Root, factory };
+      static configure(options: { label: string }) {
+        return { module: Root, options };
       }
       onStartupStart() {
         return Effect.logInfo("ready");
@@ -194,7 +196,7 @@ describe("generic Effect logger modules", () => {
     expect(results).toEqual(["first", "second"]);
   });
 
-  it("checks factory dependencies before acquiring unrelated resources", async () => {
+  it("checks configuration generator dependencies before acquiring unrelated resources", async () => {
     let acquired = false;
     const Resource = createToken<string>("unrelated");
     const Missing = createToken<string>("missing");
@@ -206,11 +208,14 @@ describe("generic Effect logger modules", () => {
         return "resource";
       },
     })
-    @UseLogger({ inject: [Missing], useFactory: () => Logger.make(() => {}) })
+    @UseLogger(function* () {
+      yield* serviceKey(Missing);
+      return { logger: Logger.make(() => {}) };
+    })
     class MissingRoot {}
     await expect(
       Effect.runPromise(Effect.scoped(createModuleApplication(MissingRoot))),
-    ).rejects.toThrow("Missing provider");
+    ).rejects.toThrow("requires pre-init provider");
     expect(acquired).toBe(false);
   });
 
@@ -339,17 +344,15 @@ describe("generic Effect logger modules", () => {
     @UseLogger(options)
     class Root {}
     await expect(Effect.runPromise(Effect.scoped(createModuleApplication(Root)))).rejects.toThrow(
-      "requires exactly one logger, layer, useFactory or adapter",
+      "requires exactly one logger, layer or adapter",
     );
   });
 
-  it("rejects multiple logger registrations from different modules before acquiring them", async () => {
+  it("rejects multiple logger registrations from different modules", async () => {
     let acquired = 0;
-    const options = {
-      useFactory: () => {
-        acquired++;
-        return Logger.make(() => {});
-      },
+    const options = function* () {
+      acquired++;
+      return { logger: Logger.make(() => {}) };
     };
     @Module()
     @UseLogger(options)
@@ -364,7 +367,7 @@ describe("generic Effect logger modules", () => {
     await expect(Effect.runPromise(Effect.scoped(createModuleApplication(Root)))).rejects.toThrow(
       "LoggerModule requires exactly one registration per application",
     );
-    expect(acquired).toBe(0);
+    expect(acquired).toBe(2);
   });
 
   it("rejects repeated logger registrations in the same module", async () => {
@@ -409,13 +412,11 @@ describe("generic Effect logger modules", () => {
     const messages: string[] = [];
     let created = 0;
     @Module()
-    @UseLogger({
-      inject: [ConfigService],
-      useFactory: (config: ConfigService) => {
-        created++;
-        const name = config.getAppConfig().name;
-        return Logger.make(({ message }) => messages.push(`${name}:${String(message)}`));
-      },
+    @UseLogger(function* () {
+      const config = yield* serviceKey(ConfigService);
+      created++;
+      const name = config.getAppConfig().name;
+      return { logger: Logger.make(({ message }) => messages.push(`${name}:${String(message)}`)) };
     })
     class Root {
       onStartupStart() {

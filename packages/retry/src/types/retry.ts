@@ -1,4 +1,3 @@
-import type { Awaitable, Token } from "@efkit/core/contracts";
 import type { RetryPolicy } from "../policies/decision.js";
 
 export interface RetryOptions {
@@ -11,6 +10,4 @@ export interface RetryOptions {
 
 export interface UseRetryOptions {
   readonly name: string | symbol;
-  readonly inject?: readonly Token[];
-  readonly useFactory: (...dependencies: never[]) => Awaitable<RetryOptions>;
 }

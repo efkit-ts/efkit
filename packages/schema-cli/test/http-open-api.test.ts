@@ -1,5 +1,5 @@
 import { generateApiPaths } from "@efkit/client-fetch";
-import { Module, createToken } from "@efkit/core";
+import { Module, createToken, serviceKey } from "@efkit/core";
 import { metadata } from "@efkit/core/extension";
 import { inspectModuleGraph } from "@efkit/core/runtime";
 import { Get, Post, UseHttp } from "@efkit/http";
@@ -34,7 +34,7 @@ it("emits declared routes, parameters, bodies and responses with their server pr
     handle() {}
   }
   @Module()
-  @UseHttp({ handlers: [Find, Create], server: { url: "/api" } })
+  @UseHttp({ handlers: [Find, Create] }, { server: { url: "/api" } })
   class Root {}
   const graph = inspectModuleGraph(Root, metadata.fork());
   const file = httpOpenApiGenerator.generate(graph, undefined)[0];
@@ -96,7 +96,9 @@ it("skips HTTP registrations whose server options require DI", () => {
     handle() {}
   }
   @Module()
-  @UseHttp({ handlers: [List], inject: [Port], useFactory: (url) => ({ server: { url } }) })
+  @UseHttp({ handlers: [List] }, function* () {
+    return { server: { url: yield* serviceKey(Port) } };
+  })
   class Root {}
   const graph = inspectModuleGraph(Root, metadata.fork(), [], { deferInjected: true });
   expect(graph.uses.some((use) => use.deferred)).toBe(true);

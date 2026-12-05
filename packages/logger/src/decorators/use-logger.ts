@@ -1,51 +1,51 @@
-import type { Token } from "@efkit/core/contracts";
+import type { Lazy } from "@efkit/core";
 import type { Layer } from "effect";
 import { UseLayer, UseModule } from "@efkit/core";
-import { applyDecorators } from "@efkit/core/extension";
+import { createDecorator } from "@efkit/core/extension";
 import { Effect, Logger } from "effect";
 import type {
-  LoggerAdapter,
   LoggerAdapterDefinition,
   LoggerModuleOptions,
   LoggerOptions,
-  UseLoggerAdapterOptions,
+  UseLoggerOptions,
 } from "../types/logger.js";
 import { isLayer } from "../lib/is-layer.js";
 import { LoggerModule } from "../logger.module.js";
 
-function isDefinition(
-  adapter: Token<LoggerAdapter> | LoggerAdapterDefinition,
-): adapter is LoggerAdapterDefinition {
+type LoggerInput = Layer.Layer<never, unknown, unknown> | LoggerOptions<unknown, unknown>["logger"];
+
+function isDefinition(adapter: unknown): adapter is LoggerAdapterDefinition {
   return (
     typeof adapter === "object" && adapter !== null && "token" in adapter && "provider" in adapter
   );
 }
 
-export function UseLogger(
-  options:
-    | LoggerModuleOptions
-    | UseLoggerAdapterOptions
-    | LoggerOptions<unknown, unknown>["logger"]
-    | Layer.Layer<never, unknown, unknown>,
-) {
-  if (isLayer(options)) {
-    return UseModule(LoggerModule.configure(() => ({ layer: options })));
-  }
-  if (Logger.isLogger(options) || Effect.isEffect(options)) {
-    return UseModule(LoggerModule.configure(() => ({ logger: options })));
-  }
-  if ("adapter" in options) {
-    const adapter = options.adapter;
-    const definition = isDefinition(adapter) ? adapter : undefined;
-    return applyDecorators(
-      ...(definition ? [UseLayer(definition.provider)] : []),
-      UseModule(
-        LoggerModule.configure(() => ({
-          ...options,
-          adapter: isDefinition(adapter) ? adapter.token : adapter,
-        })),
-      ),
-    );
-  }
-  return UseModule(LoggerModule.configure(() => options));
-}
+/** The logger, its Layer, its options, or a generator that reads what it needs. */
+export const UseLogger = createDecorator<UseLoggerOptions | LoggerInput>({
+  name: "UseLogger",
+  input: "options-first",
+  decorate: (options) => {
+    const value: unknown = options.known?.value;
+    if (value === undefined) {
+      return [UseModule(LoggerModule.configure(options as Lazy<LoggerModuleOptions>))];
+    }
+    if (isLayer(value)) {
+      return [UseModule(LoggerModule.configure({ layer: value }))];
+    }
+    if (Logger.isLogger(value) || Effect.isEffect(value)) {
+      return [UseModule(LoggerModule.configure({ logger: value as LoggerOptions["logger"] }))];
+    }
+    if (
+      typeof value === "object" &&
+      value !== null &&
+      "adapter" in value &&
+      isDefinition(value.adapter)
+    ) {
+      return [
+        UseLayer(value.adapter.provider),
+        UseModule(LoggerModule.configure({ ...value, adapter: value.adapter.token })),
+      ];
+    }
+    return [UseModule(LoggerModule.configure(options as Lazy<LoggerModuleOptions>))];
+  },
+});

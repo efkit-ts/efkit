@@ -1,7 +1,5 @@
-import type { Token } from "@efkit/core/contracts";
-import type { LazyOptions } from "@efkit/core/extension";
 import { Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
-import { lazyModule } from "@efkit/core/extension";
+import { createDecorator } from "@efkit/core/extension";
 import { Get, UseHttp } from "@efkit/http";
 import { Effect } from "effect";
 import { HttpServerResponse, type HttpRouter } from "effect/http";
@@ -18,75 +16,75 @@ export interface UseHealthRoutes {
   readonly readyPath?: string;
 }
 
-/** The routes, plus the probes as an object or as `{ inject, useFactory }`. */
-export type UseHealthOptions<Deps extends readonly Token[] = readonly Token[]> = UseHealthRoutes &
-  LazyOptions<Pick<HealthModuleOptions, "probes">, Deps>;
+/** The probes, as an object or as a generator that reads what it needs. */
+export type UseHealthOptions = Pick<HealthModuleOptions, "probes">;
 
-export function UseHealth<const Deps extends readonly Token[] = []>(
-  options: UseHealthOptions<Deps> = {},
-) {
-  const {
-    path = "/health",
-    livePath = "/health/live",
-    readyPath = "/health/ready",
-    ...probeOptions
-  } = options;
-  for (const route of [path, livePath, readyPath]) {
-    if (!route.startsWith("/") || /[?#\s]/.test(route)) {
-      throw new TypeError("Health route paths must be absolute paths without queries or fragments");
+export const UseHealth = createDecorator<UseHealthOptions, UseHealthRoutes | undefined>({
+  name: "UseHealth",
+  input: "options-first",
+  defaults: {},
+  decorate: (options, routes) => {
+    const {
+      path = "/health",
+      livePath = "/health/live",
+      readyPath = "/health/ready",
+    } = routes ?? {};
+    for (const route of [path, livePath, readyPath]) {
+      if (!route.startsWith("/") || /[?#\s]/.test(route)) {
+        throw new TypeError(
+          "Health route paths must be absolute paths without queries or fragments",
+        );
+      }
     }
-  }
-  class Live {
-    handle() {
-      return HttpServerResponse.text("ok");
+    class Live {
+      handle() {
+        return HttpServerResponse.text("ok");
+      }
     }
-  }
 
-  class Ready {
-    constructor(private readonly registry: HealthRegistry) {}
+    class Ready {
+      constructor(private readonly registry: HealthRegistry) {}
 
-    handle() {
-      return Effect.map(healthReport(this.registry), (report) =>
-        report.status === "healthy"
-          ? HttpServerResponse.text("ok")
-          : HttpServerResponse.text("not ready", { status: 503 }),
-      );
+      handle() {
+        return Effect.map(healthReport(this.registry), (report) =>
+          report.status === "healthy"
+            ? HttpServerResponse.text("ok")
+            : HttpServerResponse.text("not ready", { status: 503 }),
+        );
+      }
     }
-  }
 
-  class Report extends HealthController {}
+    class Report extends HealthController {}
 
-  Get(path as HttpRouter.PathInput)(Report);
-  Get(livePath as HttpRouter.PathInput)(Live);
-  Get(readyPath as HttpRouter.PathInput)(Ready);
+    Get(path as HttpRouter.PathInput)(Report);
+    Get(livePath as HttpRouter.PathInput)(Live);
+    Get(readyPath as HttpRouter.PathInput)(Ready);
 
-  @Module()
-  @UseModule(
-    lazyModule(
-      HealthModule,
-      probeOptions as LazyOptions<Pick<HealthModuleOptions, "probes">>,
-      (resolved) => ({
-        path,
-        livePath,
-        readyPath,
-        probes: [...(resolved.probes ?? [])],
-      }),
-    ),
-  )
-  @UseLayer({
-    token: Ready,
-    *use() {
-      return new Ready(yield* serviceKey(HealthProbes));
-    },
-  })
-  @UseLayer({
-    token: Report,
-    *use() {
-      return new Report(yield* serviceKey(HealthProbes));
-    },
-  })
-  @UseHttp({ handlers: [Live, Ready, Report] })
-  class HealthFeature {}
+    @Module()
+    @UseModule(HealthModule)
+    @UseLayer({
+      token: Ready,
+      *use() {
+        return new Ready(yield* serviceKey(HealthProbes));
+      },
+    })
+    @UseLayer({
+      token: Report,
+      *use() {
+        return new Report(yield* serviceKey(HealthProbes));
+      },
+    })
+    @UseHttp({ handlers: [Live, Ready, Report] })
+    class HealthFeature {}
 
-  return UseModule(HealthFeature);
-}
+    return [
+      // Configured on the declaring module, so a generator reads its providers.
+      UseModule(
+        HealthModule.configure(function* () {
+          return { path, livePath, readyPath, probes: [...((yield* options).probes ?? [])] };
+        }),
+      ),
+      UseModule(HealthFeature),
+    ];
+  },
+});

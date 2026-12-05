@@ -77,8 +77,8 @@ describe("consumer AsyncAPI", () => {
       static configure() {
         return {
           module: Configured,
-          inject: [Input],
-          factory: (value: string) => {
+          options: function* () {
+            const value: string = yield* serviceKey(Input);
             calls++;
             return { value };
           },
@@ -96,7 +96,7 @@ describe("consumer AsyncAPI", () => {
     @UseModule(Configured.configure())
     class Root {}
     expect(() => inspectModuleGraph(Root, metadata.fork())).toThrow(
-      /Root.*Configured.*zero-dependency factory/,
+      "Root failed resolving Symbol(asyncapi-input) for Configured configuration; inspection requires a value or a generator that yields nothing",
     );
     expect(calls).toBe(0);
   });

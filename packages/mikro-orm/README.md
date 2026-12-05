@@ -44,21 +44,18 @@ class People {
 
 @Module()
 @UseLayer(DatabaseSettings)
-@UseMikroOrm({
-  inject: [DatabaseSettings],
-  useFactory: (settings) => ({
-    driver: SqliteDriver,
-    dbName: settings.path,
-    entities: [Person],
-  }),
+@UseMikroOrm(function* () {
+  const settings = yield* serviceKey(DatabaseSettings);
+  return { driver: SqliteDriver, dbName: settings.path, entities: [Person] };
 })
 @UseRepository(Person, PersonRepository)
 @UseLayer(People)
 class PeopleModule {}
 ```
 
-`UseMikroOrm` also accepts a configuration object directly. The injected factory
-runs once during provider acquisition, not when the decorator is evaluated.
+`UseMikroOrm` also accepts a configuration object directly. A generator runs
+once while the `MikroOrmDatabase` provider is acquired, not when the decorator is
+evaluated, and may read owner-visible services with `yield*`.
 The ORM, `EntityManager` and `MikroOrmDatabase` are application-scoped services.
 Use `@efkit/compiler` for class-method `serviceKey` wiring.
 

@@ -2,7 +2,7 @@ import type { EventContext } from "@efkit/events";
 import { it } from "@effect/vitest";
 import { createModuleApplication } from "@efkit/app";
 import { bootstrap } from "@efkit/app/host";
-import { Module, UseLayer, UseModule } from "@efkit/core";
+import { Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
 import { EventBus, EventModule, Middleware, On, OnStage } from "@efkit/events";
 import { Cause, Effect, Exit } from "effect";
 import { RateLimiter } from "effect/persistence";
@@ -26,7 +26,7 @@ describe("event rate limiting", () => {
       }
       @Module()
       @UseRateLimiter()
-      @UseModule(EventModule.configure(() => ({ handlers: [Handler], lifecycle: Lifecycle })))
+      @UseModule(EventModule.configure({ handlers: [Handler], lifecycle: Lifecycle }))
       class Root {}
       const app = yield* createModuleApplication(Root);
       const bus = app.get(EventBus);
@@ -96,10 +96,10 @@ describe("event rate limiting", () => {
       @Module()
       @UseRateLimiter()
       @UseModule(
-        EventModule.configure(() => ({
+        EventModule.configure({
           handlers: [One, Two, Other, FirstAmbiguous, SecondAmbiguous],
           lifecycle: Lifecycle,
-        })),
+        }),
       )
       class Root {}
       const bus = (yield* createModuleApplication(Root)).get(EventBus);
@@ -147,11 +147,11 @@ describe("event rate limiting", () => {
       @Module()
       @UseRateLimiter()
       @UseModule(
-        EventModule.configure(() => ({
+        EventModule.configure({
           handlers: [Handler],
           lifecycle: Lifecycle,
           middleware: [{ middleware: Observe, scope: "global" }],
-        })),
+        }),
       )
       class Root {}
       const bus = (yield* createModuleApplication(Root)).get(EventBus);
@@ -204,25 +204,19 @@ describe("event rate limiting", () => {
       @Module()
       @UseLayer(Settings)
       @UseRateLimiter()
-      @UseRateLimit(Sync, {
-        inject: [Settings],
-        useFactory: (settings: Settings) => {
-          factories++;
-          return settings.quota;
-        },
+      @UseRateLimit(Sync, function* () {
+        factories++;
+        return (yield* serviceKey(Settings)).quota;
       })
-      @UseRateLimit(Async, {
-        inject: [Settings],
-        useFactory: async (settings: Settings) => {
-          factories++;
-          return settings.quota;
-        },
+      @UseRateLimit(Async, async function* () {
+        factories++;
+        return (yield* serviceKey(Settings)).quota;
       })
       @UseModule(
-        EventModule.configure(() => ({
+        EventModule.configure({
           handlers: [First, Second, Third, Unlimited],
           lifecycle: Lifecycle,
-        })),
+        }),
       )
       class Root {}
       const bus = (yield* createModuleApplication(Root)).get(EventBus);
@@ -248,13 +242,13 @@ describe("event rate limiting", () => {
     }
     @Module()
     @UseRateLimiter()
-    @UseModule(EventModule.configure(() => ({ handlers: [Handler], lifecycle: Lifecycle })))
+    @UseModule(EventModule.configure({ handlers: [Handler], lifecycle: Lifecycle }))
     class MissingPolicy {}
     await expect(bootstrap(MissingPolicy)).rejects.toThrow("Missing provider: Symbol(missing)");
 
     @Module()
     @UseRateLimit(Policy, { limit: 1, windowMs: 1_000, key })
-    @UseModule(EventModule.configure(() => ({ handlers: [Handler], lifecycle: Lifecycle })))
+    @UseModule(EventModule.configure({ handlers: [Handler], lifecycle: Lifecycle }))
     class MissingLimiter {}
     await expect(bootstrap(MissingLimiter)).rejects.toThrow(
       "Missing provider: ~effect/persistence/RateLimiter",
@@ -283,10 +277,10 @@ describe("event rate limiting", () => {
     class Policies {}
     @Module()
     @UseModule(Policies)
-    @UseModule(EventModule.configure(() => ({ handlers: [VisibleHandler], lifecycle: Lifecycle })))
+    @UseModule(EventModule.configure({ handlers: [VisibleHandler], lifecycle: Lifecycle }))
     class Visible {}
     @Module()
-    @UseModule(EventModule.configure(() => ({ handlers: [HiddenHandler], lifecycle: Lifecycle })))
+    @UseModule(EventModule.configure({ handlers: [HiddenHandler], lifecycle: Lifecycle }))
     class Hidden {}
     @Module()
     @UseModule(Limiter, { global: true })

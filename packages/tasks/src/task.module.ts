@@ -1,9 +1,8 @@
 import type {
   ApplicationHookContext,
   ConfiguredModule,
+  LazyOptions,
   ModuleContext,
-  ModuleFactoryArguments,
-  ModuleFactoryInject,
   ModuleLifecycle,
   ModuleUse,
   Token,
@@ -57,15 +56,10 @@ export class TaskModule implements ModuleLifecycle<TaskModuleOptions> {
   #bindings: readonly Binding[] = [];
   #started: readonly Binding[] = [];
 
-  static configure<const Deps extends readonly Token[] = []>(
-    factory: (...dependencies: ModuleFactoryArguments<Deps>) => TaskModuleOptions,
-    ...[inject]: ModuleFactoryInject<Deps>
+  static configure(
+    options: LazyOptions<TaskModuleOptions>,
   ): ConfiguredModule<typeof TaskModule, TaskModuleOptions> {
-    return {
-      module: TaskModule,
-      factory: factory as (...values: never[]) => TaskModuleOptions,
-      ...(inject ? { inject } : {}),
-    };
+    return { module: TaskModule, options };
   }
 
   onStartupInit(module: ModuleContext<TaskModuleOptions>, app: ApplicationHookContext) {

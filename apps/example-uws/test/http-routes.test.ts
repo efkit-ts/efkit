@@ -42,7 +42,7 @@ describe("Efkit HTTP routes on uWS", () => {
     @Module()
     @UseHttp({ handlers: [Form, Submit] })
     @UseModule(
-      EventModule.configure(() => ({
+      EventModule.configure({
         middleware: [
           {
             middleware: HttpCsrfMiddleware,
@@ -51,7 +51,7 @@ describe("Efkit HTTP routes on uWS", () => {
             scope: "global",
           },
         ],
-      })),
+      }),
     )
     class Root {}
 

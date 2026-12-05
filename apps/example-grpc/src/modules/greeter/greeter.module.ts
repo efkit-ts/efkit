@@ -9,11 +9,15 @@ export interface GreeterSettings {
 
 export function createGreeterModule(settings: GreeterSettings) {
   @Module()
-  @UseGrpc({
-    address: `127.0.0.1:${settings.port}`,
-    credentials: ServerCredentials.createInsecure(),
-    handlers: [SayHelloHandler],
-  })
+  @UseGrpc(
+    {
+      handlers: [SayHelloHandler],
+    },
+    {
+      address: `127.0.0.1:${settings.port}`,
+      credentials: ServerCredentials.createInsecure(),
+    },
+  )
   class GreeterModule {}
   return GreeterModule;
 }

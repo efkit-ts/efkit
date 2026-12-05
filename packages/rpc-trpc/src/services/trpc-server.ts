@@ -17,7 +17,7 @@ export function trpcServer(
   token: Token<TrpcAdapter> = createToken<TrpcAdapter>("rpc/trpc"),
 ): RpcAdapterDefinition<TrpcAdapter> {
   const { basePath } = options;
-  if ("connection" in options || "port" in options || "useFactory" in options) {
+  if ("connection" in options || "port" in options) {
     throw new TypeError("tRPC uses the application's HTTP server, not a separate connection");
   }
   if (basePath !== undefined && (!basePath.startsWith("/") || /[?#\s]/.test(basePath))) {

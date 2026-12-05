@@ -49,10 +49,7 @@ export function UseTasks<const S extends JsonRegistry<S>>(
     ...(definition
       ? [definition.provider, ...(definition.providers ?? [])].map((provider) => UseLayer(provider))
       : []),
-    UseModule(TaskModule.configure(() => tasks)),
-    UseModule(
-      EventModule.configure(() => events),
-      { shared: true },
-    ),
+    UseModule(TaskModule.configure(tasks)),
+    UseModule(EventModule.configure(events), { shared: true }),
   );
 }

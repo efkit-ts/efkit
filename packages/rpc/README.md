@@ -48,7 +48,7 @@ Effect schema, dispatch, encode, report failures to the owner) and `HostCalls` (
 outside the lifecycle fiber and abort them on close). Return an `RpcAdapterDefinition` (`{ token, provider, protocol }`) from a
 factory, like `grpcServer`.
 
-A protocol's runtime options may support `{ inject, useFactory }`
-instead of an object, e.g. `grpcServer({ inject: [Config], useFactory: (config) => ({ address: config.address, credentials }) })`.
-A lazy `connection` is the server instance itself: inject the server and return it. `serverProvider`
+A protocol's runtime options are a value or a generator that reads what it needs,
+e.g. `grpcServer(function* () { return { address: (yield* serviceKey(Config)).address, credentials } })`.
+A generator may return the server instance itself as `connection`. `serverProvider`
 builds such a provider for a new protocol package.
