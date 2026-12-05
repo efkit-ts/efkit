@@ -11,9 +11,10 @@ import type { PreparedRuntime, StagedModuleRuntime } from "@efkit/core/runtime";
 import { ApplicationConfig, CurrentLifecycle, ProviderModule } from "@efkit/core";
 import { ApplicationReadiness, BackgroundWork } from "@efkit/core/extension";
 import { invoke } from "@efkit/core/runtime";
-import { Cause, Context, Deferred, Effect, Exit, Scope } from "effect";
+import { Cause, Context, Deferred, Duration, Effect, Exit, Scope } from "effect";
 import type { Application, ApplicationState } from "../types/application.js";
 import { ApplicationBackgroundWork } from "./background-work.js";
+import { shutdownBudget } from "./shutdown-budget.js";
 
 /** The settings a module sees: host settings only, never another module's values. */
 function hostConfig(settings: ApplicationSettings): ApplicationHostConfig {
@@ -21,6 +22,27 @@ function hostConfig(settings: ApplicationSettings): ApplicationHostConfig {
 }
 
 type Hook = "init" | "start" | "ready" | "execute" | "stop" | "drain";
+
+/**
+ * The one deadline that bounds the stop and drain hooks of a shutdown. The clock starts before
+ * the first hook runs; a hook that overruns is cut and every later hook is skipped.
+ */
+class ShutdownDeadline {
+  #at: number | undefined;
+  #reported = false;
+  constructor(readonly budget: number) {}
+  /** The milliseconds left for one more hook; not positive once the deadline passed. */
+  left(): number {
+    this.#at ??= performance.now() + this.budget;
+    return this.#at - performance.now();
+  }
+  /** Whether this call is the first to find the budget exhausted, which is reported once. */
+  report(): boolean {
+    const first = !this.#reported;
+    this.#reported = true;
+    return first;
+  }
+}
 
 const lifecycleHooks: Readonly<Record<Hook, string>> = {
   init: "onStartupInit",
@@ -41,6 +63,8 @@ export class ApplicationRuntime implements Application {
   /** The complete settings; `#host` is what module-facing contexts expose. */
   #config: ApplicationSettings | undefined;
   #host: ApplicationHostConfig = {};
+  /** From the effective settings; absent when nothing bounds shutdown. */
+  #shutdownBudget: number | undefined;
   readonly #scope = Scope.makeUnsafe("sequential");
   readonly #background = new ApplicationBackgroundWork(
     () => this.#config?.app?.cli?.enable === true,
@@ -173,6 +197,7 @@ export class ApplicationRuntime implements Application {
     hook: Hook,
     context: ApplicationContext,
     failures?: unknown[],
+    deadline?: ShutdownDeadline,
   ): Effect.Effect<void, unknown> {
     return Effect.gen({ self: this }, function* () {
       const modules = (hook === "init" ? this.#prepared : this.#definition)?.graph.modules ?? [];
@@ -182,8 +207,41 @@ export class ApplicationRuntime implements Application {
         if (shuttingDown && !this.#initialized.has(module)) {
           continue;
         }
-        yield* this.#runModuleHook(module, hook, context, failures);
+        yield* this.#runModuleHook(module, hook, context, failures, deadline);
       }
+    });
+  }
+
+  /** Gives one stop or drain hook the remaining budget: a spent budget skips it, an overrun cuts it. */
+  #bounded(
+    invoke: Effect.Effect<void, unknown>,
+    module: ModuleClass,
+    hook: string,
+    deadline: ShutdownDeadline,
+  ): Effect.Effect<void, unknown> {
+    return Effect.suspend(() => {
+      const left = deadline.left();
+      const exhausted = (): Effect.Effect<void> => {
+        if (!deadline.report()) {
+          return Effect.void;
+        }
+        const warning = Effect.logWarning(
+          "Shutdown timeout reached; skipping the remaining stop and drain hooks",
+        ).pipe(Effect.annotateLogs({ application: this.root.name, module: module.name, hook }));
+        const environment = this.#services?.contextFor?.(this.root);
+        return environment ? warning.pipe(Effect.provideContext(environment)) : warning;
+      };
+      // A synchronous hook cannot be cut; the check before the next hook is what stops it.
+      return left <= 0
+        ? exhausted()
+        : Effect.interruptible(
+            invoke.pipe(
+              Effect.timeoutOrElse({
+                duration: Duration.millis(left),
+                orElse: exhausted,
+              }),
+            ),
+          );
     });
   }
 
@@ -197,6 +255,7 @@ export class ApplicationRuntime implements Application {
     hook: Hook,
     context: ApplicationContext,
     failures?: unknown[],
+    deadline?: ShutdownDeadline,
   ): Effect.Effect<void, unknown> {
     return Effect.gen({ self: this }, function* () {
       const initializing = hook === "init";
@@ -237,12 +296,13 @@ export class ApplicationRuntime implements Application {
       const projectContext = initializing
         ? (context: Context.Context<never>) => prepared.projectContext(module, context)
         : services?.projectContext?.bind(services, module);
+      const bounded = deadline ? this.#bounded(invoke, module, namedHook, deadline) : invoke;
       const exit = yield* Effect.exit(
         (projectContext
-          ? invoke.pipe(Effect.updateContext(projectContext))
+          ? bounded.pipe(Effect.updateContext(projectContext))
           : environment
-            ? invoke.pipe(Effect.provideContext(environment))
-            : invoke
+            ? bounded.pipe(Effect.provideContext(environment))
+            : bounded
         ).pipe(
           Effect.ensuring(Effect.sync(() => lease.release())),
           Effect.provideService(BackgroundWork, this.#background),
@@ -318,6 +378,7 @@ export class ApplicationRuntime implements Application {
                   );
                   this.#config = this.#prepared.applicationConfig;
                   this.#host = hostConfig(this.#config);
+                  this.#shutdownBudget = shutdownBudget(this.#config);
                 }),
             ],
           },
@@ -388,6 +449,9 @@ export class ApplicationRuntime implements Application {
   ): Effect.Effect<void, unknown> {
     return Effect.suspend(() => {
       const failures: unknown[] = [];
+      // One window for stop and drain; background close and dispose stay outside it.
+      const budget = this.#shutdownBudget;
+      const deadline = budget === undefined ? undefined : new ShutdownDeadline(budget);
       return this.runtime.lifecycle
         .runEffect({
           name: "shutdown",
@@ -404,10 +468,13 @@ export class ApplicationRuntime implements Application {
                       }
                     }),
                   ),
-                (context) => this.#hooks("stop", context, failures),
+                (context) => this.#hooks("stop", context, failures, deadline),
               ],
             },
-            { name: "moduleDrain", hooks: [(context) => this.#hooks("drain", context, failures)] },
+            {
+              name: "moduleDrain",
+              hooks: [(context) => this.#hooks("drain", context, failures, deadline)],
+            },
             {
               name: "moduleDispose",
               hooks: [

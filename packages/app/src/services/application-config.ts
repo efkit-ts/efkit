@@ -1,3 +1,5 @@
+import type { Duration } from "effect";
+
 export { ApplicationConfig } from "@efkit/core";
 
 declare module "@efkit/core" {
@@ -7,5 +9,9 @@ declare module "@efkit/core" {
      * through `BackgroundWork` (servers, consumers, jobs that run until cancelled) does not start.
      */
     readonly cli?: { readonly enable?: boolean };
+    readonly shutdown?: {
+      /** Bounds the modules' stop and drain hooks; dispose always runs. */
+      readonly timeout?: Duration.Input;
+    };
   }
 }

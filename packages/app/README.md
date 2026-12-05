@@ -124,10 +124,18 @@ const app = await bootstrap(AppModule, settings); // a Promise host
 | `app.logger.level`            | `@efkit/core` | Sets Effect's minimum log level.                                                                                                                                                                                                                            |
 | `app.logger.format`           | `@efkit/core` | `"pretty"`, `"json"` or `"logfmt"` selects Effect's console logger: `Logger.consolePretty()`, `Logger.consoleJson` or `Logger.consoleLogFmt`. Without it Effect's default logger stays.                                                                     |
 | `app.cli.enable`              | `@efkit/app`  | Runs the application as a command-line process. Modules still configure themselves, but serving work (servers, consumers and jobs that run until cancelled, started through `BackgroundWork`) does not start, so the process ends when its commands finish. |
+| `app.shutdown.timeout`        | `@efkit/app`  | Bounds the modules' stop and drain hooks of one shutdown with any `Duration` input. Dispose and resource finalizers are never cut.                                                                                                                          |
 
 A `UseLogger` adapter replaces the format logger as it replaces the default
 logger, or merges with it when `mergeWithExisting` is set. An unknown format
 fails bootstrap.
+
+When `app.shutdown.timeout` elapses, the running interruptible hook is
+interrupted, every remaining stop and drain hook is skipped and one warning is
+logged; shutdown then disposes as usual and is not a failure. A synchronous
+hook cannot be interrupted, so the deadline is checked again before the next
+hook starts. Without the setting, or with `Infinity`, shutdown is unbounded. A
+value that is not a non-negative duration fails bootstrap.
 
 `createModuleApplication`, `applicationLayer` and `createApplicationHost` take
 the same object. Omitted settings inherit the ambient Effect `ApplicationConfig`
@@ -336,7 +344,8 @@ Startup stages are `configure`, `moduleInit`, `moduleStart`, and `moduleReady`.
 `onStartupReady`; each stage runs dependency-first. Shutdown runs
 `moduleStop`, `moduleDrain`, `moduleDispose`, and `closed`. The corresponding
 hooks are `onShutdownStop`, `onShutdownDrain`, and
-`onShutdownDispose`. Stop and drain run in reverse dependency order;
+`onShutdownDispose`. `app.shutdown.timeout` bounds the stop and drain hooks,
+never finalizers. Stop and drain run in reverse dependency order;
 disposal follows resource ownership and releases dependents first. Dispose takes
 no hook context. Hooks may return values, Promises, Effects or generators.
 `CurrentLifecycle` exposes the stage names above.

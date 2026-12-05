@@ -7,13 +7,14 @@ import type {
 } from "@efkit/core";
 import type { ModuleConfiguration } from "@efkit/core/contracts";
 import type { LazyOptions } from "@efkit/core/contracts";
-import { CurrentLifecycle, Module, SettingsService } from "@efkit/core";
+import { createToken, CurrentLifecycle, Module, SettingsService, UseLayer } from "@efkit/core";
 import { ProviderModule, UseModule } from "@efkit/core";
-import { Effect } from "effect";
+import { Effect, Logger } from "effect";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import type { ApplicationOptions } from "../src/index.js";
 import { createModuleApplication as application } from "../src/effect.js";
 import { bootstrap, createApplicationHost as createApplication } from "../src/host.js";
+import { createApplication as createProgram } from "../src/index.js";
 
 describe("metadata and application lifecycles", () => {
   it("stores typed module options through module-owned configuration", async () => {
@@ -559,5 +560,116 @@ describe("metadata and application lifecycles", () => {
     const app = createApplication(Root);
     await expect(app.start()).rejects.toBe(failure);
     expect(calls).toEqual(["dependency:init", "root:dispose", "dependency:dispose"]);
+  });
+
+  describe("app.shutdown.timeout", () => {
+    const Resource = createToken<string>("shutdown-resource");
+    /** A root whose drain hook answers `drain` and whose disposed provider records it. */
+    function draining(drain: () => Promise<void>, record: string[]) {
+      @Module()
+      @UseLayer({
+        token: Resource,
+        use: "held",
+        dispose: () => {
+          record.push("disposed");
+        },
+      })
+      class Feature {
+        onShutdownDrain(): Promise<void> {
+          return drain();
+        }
+      }
+      @Module()
+      @UseModule(Feature)
+      class Root {}
+      return Root;
+    }
+
+    it("cuts a drain hook that never settles and still disposes", async () => {
+      const record: string[] = [];
+      const Root = draining(() => new Promise(() => {}), record);
+      const app = await bootstrap(Root, { app: { shutdown: { timeout: "50 millis" } } });
+      const started = performance.now();
+      await app.shutdown();
+      expect(performance.now() - started).toBeLessThan(2_000);
+      expect(record).toEqual(["disposed"]);
+      expect(app.state).toBe("stopped");
+    });
+
+    it("lets a hook finish inside the budget", async () => {
+      const record: string[] = [];
+      const Root = draining(
+        () =>
+          new Promise<void>((resolve) =>
+            setTimeout(() => {
+              record.push("drained");
+              resolve();
+            }, 10),
+          ),
+        record,
+      );
+      const app = await bootstrap(Root, { app: { shutdown: { timeout: "1 second" } } });
+      await app.shutdown();
+      expect(record).toEqual(["drained", "disposed"]);
+    });
+
+    it("rejects a negative duration before any hook runs", async () => {
+      const record: string[] = [];
+      const Root = draining(() => Promise.resolve(), record);
+      const app = createApplication(Root, { app: { shutdown: { timeout: "-1 millis" } } });
+      await expect(app.start()).rejects.toThrow(
+        "app.shutdown.timeout must be a non-negative duration",
+      );
+    });
+
+    it("checks the deadline again after a hook blocked synchronously", async () => {
+      const record: string[] = [];
+      const warnings: string[] = [];
+      @Module()
+      class Dependency {
+        onShutdownStop() {
+          record.push("dependency:stop");
+        }
+        onShutdownDrain() {
+          record.push("dependency:drain");
+        }
+      }
+      @Module()
+      @UseLayer({
+        token: Resource,
+        use: "held",
+        dispose: () => {
+          record.push("disposed");
+        },
+      })
+      @UseModule(Dependency)
+      class Root {
+        onShutdownStop() {
+          const end = performance.now() + 60;
+          while (performance.now() < end) {
+            // A synchronous hook cannot be interrupted: it overruns the budget.
+          }
+          record.push("root:stop");
+        }
+        onShutdownDrain() {
+          record.push("root:drain");
+        }
+      }
+      await Effect.runPromise(
+        createProgram(Root, { app: { shutdown: { timeout: "20 millis" } } }).pipe(
+          Effect.provide(
+            Logger.layer([
+              Logger.make(({ message }) => {
+                if (String(message).includes("Shutdown timeout reached")) {
+                  warnings.push(String(message));
+                }
+              }),
+            ]),
+          ),
+        ),
+      );
+      expect(record).toEqual(["root:stop", "disposed"]);
+      expect(warnings).toHaveLength(1);
+    });
   });
 });
