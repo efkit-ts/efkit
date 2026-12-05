@@ -2,6 +2,7 @@ import type {
   LifecycleExecution,
   LifecycleStore,
   ModuleClass,
+  ModuleEffectContext,
   OperationScope,
 } from "@efkit/core/contracts";
 import { LifecycleRunner } from "@efkit/core/contracts";
@@ -41,6 +42,8 @@ interface DispatchRoute<C extends EventContext<unknown> = EventContext<unknown>>
   readonly execute: LifecycleExecution<C>;
   /** The handler's execution budget in milliseconds; a dispatch option may shorten it. */
   readonly timeout?: number | undefined;
+  /** The module whose Effect context the route runs in. */
+  readonly owner?: ModuleClass | undefined;
 }
 
 type BoundRoute<C extends EventContext<unknown> = EventContext<unknown>> = Omit<
@@ -285,6 +288,7 @@ export class EventBus {
               name: eventName(event),
               execute: this.#compileRoute(eventName(event), bound),
               timeout: bound.timeout,
+              owner: bound.owner,
             }
           : undefined;
       })());
@@ -316,18 +320,21 @@ export class EventBus {
           return Effect.fail(error);
         }
       }
-      const execution = route.execute((store) => {
-        const child = adoptContext(context(store), parent);
-        Object.defineProperty(child, "parent", { value: parent, enumerable: true });
-        Object.defineProperty(child, "metadata", {
-          value: metadata,
-          enumerable: true,
-        });
-        if (params !== undefined) {
-          Object.defineProperty(child, "params", { value: params, enumerable: true });
-        }
-        return child as C;
-      });
+      const execution = this.#owned(
+        route,
+        route.execute((store) => {
+          const child = adoptContext(context(store), parent);
+          Object.defineProperty(child, "parent", { value: parent, enumerable: true });
+          Object.defineProperty(child, "metadata", {
+            value: metadata,
+            enumerable: true,
+          });
+          if (params !== undefined) {
+            Object.defineProperty(child, "params", { value: params, enumerable: true });
+          }
+          return child as C;
+        }),
+      );
       // A child shares the caller's operation; a budget may only shorten the inherited deadline.
       return budget === undefined && route.timeout === undefined
         ? execution
@@ -353,6 +360,7 @@ export class EventBus {
     groups: readonly (readonly HandlerClass[])[] = [],
     private readonly errors?: ErrorPlans,
     private readonly operations?: OperationScope,
+    private readonly contexts?: ModuleEffectContext,
   ) {
     this.#definitions = new Map(
       [...routes].map(([event, { handler, ...route }]) => [
@@ -373,6 +381,7 @@ export class EventBus {
             return execute(context);
           }) as LifecycleExecution<EventContext<unknown>>,
           timeout: route.timeout,
+          owner: route.owner,
         });
         if (route.owner) {
           this.#owners.set(action, route.owner);
@@ -429,6 +438,8 @@ export class EventBus {
               },
             ],
           }),
+          // An error handler runs after the failed context unwound, in its own module's context.
+          owner,
         });
         const prepared: Prepared = {
           action,
@@ -694,6 +705,7 @@ export class EventBus {
         after: [...route.after, ...policy.after],
       }),
       timeout: route.timeout,
+      owner: route.owner,
     });
   }
 
@@ -722,6 +734,7 @@ export class EventBus {
         handle: handler.handle.bind(handler),
       }),
       timeout: definition.timeout,
+      owner: definition.owner,
     });
     return (context: (store: LifecycleStore) => Omit<C, "metadata">) => action(context, options);
   }
@@ -732,6 +745,26 @@ export class EventBus {
   ): Action<C> {
     return (context, options, inherit, params) =>
       this.#runRoute(route, event, context, options, inherit, params);
+  }
+
+  /**
+   * Runs a route in its owner's Effect context when the owner sees Effect-key
+   * providers or native Layers. Called inside the operation and deadline
+   * wrappers, so what they install is part of the context being projected.
+   */
+  #owned<C extends EventContext<unknown>>(
+    route: DispatchRoute<C>,
+    execution: Effect.Effect<unknown, unknown>,
+  ): Effect.Effect<unknown, unknown> {
+    const contexts = this.contexts;
+    const owner = route.owner;
+    if (contexts === undefined || owner === undefined || !contexts.affects(owner)) {
+      return execution; // the owner sees no capability key: existing path
+    }
+    return Effect.updateContext(
+      execution,
+      (incoming) => contexts.project(owner, incoming) ?? incoming,
+    );
   }
 
   #runRoute<C extends EventContext<unknown>>(
@@ -798,6 +831,7 @@ export class EventBus {
               }
               return child as C;
             });
+            execution = this.#owned(route, execution);
             // The deadline wraps the lifecycle; a local budget only shortens an inherited one.
             if (budget !== undefined || route.timeout !== undefined) {
               execution = applyDeadline(

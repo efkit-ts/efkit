@@ -27,6 +27,7 @@ import { createChainHandler } from "@efkit/events/chain";
 import {
   ByteSize,
   Cause,
+  Context,
   Deferred,
   Effect,
   Exit,
@@ -216,6 +217,27 @@ describe("HTTP event handlers", () => {
         const response = yield* send(app, "/replacement");
         expect(yield* json(response)).toEqual({ value: "custom" });
         expect(calls).toEqual(["payload", "response"]);
+      }),
+    );
+  });
+
+  it("runs a route handler in the Effect context of its module", async () => {
+    class Salute extends Context.Service<Salute, { readonly text: string }>()("test/Salute") {}
+    @Get("/salute")
+    class SaluteHandler {
+      *handle() {
+        return HttpServerResponse.text((yield* Salute).text);
+      }
+    }
+    @Module()
+    @UseLayer({ token: Salute, use: { text: "hi" } })
+    @UseHttp({ handlers: [SaluteHandler] })
+    class Root {}
+    await withHttp(Root, (app) =>
+      Effect.gen(function* () {
+        const response = yield* send(app, "/salute");
+        expect(response.status).toBe(200);
+        expect(yield* Effect.promise(() => HttpServerResponse.toWeb(response).text())).toBe("hi");
       }),
     );
   });

@@ -10,6 +10,7 @@ import type {
   Token,
 } from "../types/core.js";
 import { DIContainer } from "../contracts/abstracts/di-container.js";
+import { ModuleEffectContext } from "../contracts/abstracts/module-effect-context.js";
 import { OperationScope } from "../contracts/abstracts/operation-scope.js";
 import { assertLifetimeEdge } from "../providers/assert-lifetime-edge.js";
 import { canAccessProvider } from "../providers/can-access-provider.js";
@@ -24,6 +25,7 @@ import { serviceKeys } from "../runtime/service-keys.js";
 import { ApplicationConfig } from "./application-config.js";
 import { ConfigService } from "./config-service.js";
 import { EffectDIContainer } from "./effect-di-container.js";
+import { EffectModuleEffectContext } from "./effect-module-effect-context.js";
 import { EffectOperationScope } from "./effect-operation-scope.js";
 import { providerLayer } from "./effect-provider-layer.js";
 import { LoggingService } from "./logging-service.js";
@@ -84,20 +86,35 @@ interface RuntimeViews {
   readonly contexts: Map<ModuleClass, Context.Context<never>>;
   /** Per-container memoized resolve effects, cleared with the other caches. */
   readonly containers: Map<Token, Effect.Effect<unknown, unknown>>[];
+  /** Per-owner handler-context projections; an entry is undefined when the owner sees no capability key. */
+  readonly projections: Map<ModuleClass, OwnerProjection | undefined>;
   invalidate(): void;
+}
+
+/**
+ * The capability keys a handler of one owner is given: the Effect-key services
+ * it may read, and the ones it may not and that are removed from its context.
+ * Built-in services and keys core does not manage pass through unchanged.
+ */
+interface OwnerProjection {
+  readonly hidden: ReadonlySet<string>;
+  readonly added: Context.Context<never> | undefined;
 }
 
 function runtimeViews(): RuntimeViews {
   const access = new Map<ModuleClass, Set<Token>>();
   const contexts = new Map<ModuleClass, Context.Context<never>>();
   const containers: Map<Token, Effect.Effect<unknown, unknown>>[] = [];
+  const projections = new Map<ModuleClass, OwnerProjection | undefined>();
   return {
     access,
     contexts,
     containers,
+    projections,
     invalidate() {
       access.clear();
       contexts.clear();
+      projections.clear();
       for (const resolved of containers) {
         resolved.clear();
       }
@@ -442,6 +459,80 @@ function projectContext(
     }
   }
   return Context.merge(Context.makeUnsafe<never>(values), contextForOwners(state, owners));
+}
+
+/** The capability keys an owner's handler context is projected from; undefined when it sees none. */
+function projectionFor(state: RuntimeState, owner: ModuleClass): OwnerProjection | undefined {
+  if (state.views.projections.has(owner)) {
+    return state.views.projections.get(owner);
+  }
+  const values = new Map<string, unknown>();
+  const hidden = new Set<string>();
+  for (const [token, binding] of state.keyed) {
+    // Read-only keys are built-in services; a scoped binding never enters an Effect context.
+    if (isReadonlyToken(token, state.readonlyTokens) || binding.value instanceof ScopedProvider) {
+      continue;
+    }
+    if (canAccessProvider(owner, binding.owners, state.graph, binding.receivers)) {
+      values.set(token.key, binding.value);
+    } else {
+      hidden.add(token.key);
+    }
+  }
+  const layers = nativeBindings(state.bindings, state.layerTokens);
+  const visible = layerContext(layers, state.graph, new Set([owner])).mapUnsafe;
+  for (const [key, value] of visible) {
+    values.set(key, value);
+  }
+  // Every native service the owner cannot see is hidden, were a caller's context to carry it.
+  for (const key of layerContext(layers, state.graph, undefined).mapUnsafe.keys()) {
+    if (!visible.has(key) && !values.has(key)) {
+      hidden.add(key);
+    }
+  }
+  let projection: OwnerProjection | undefined;
+  if (hidden.size !== 0 || values.size !== 0) {
+    projection = { hidden, added: values.size ? Context.makeUnsafe<never>(values) : undefined };
+  }
+  // Only committed bindings may be cached: a later registration invalidates every view.
+  if (state.phase === "open") {
+    state.views.projections.set(owner, projection);
+  }
+  return projection;
+}
+
+/** `incoming` made safe and complete for a handler of `owner`; undefined when it needs no change. */
+function projectForOwner(
+  state: RuntimeState,
+  owner: ModuleClass,
+  incoming: Context.Context<never>,
+): Context.Context<never> | undefined {
+  const projection = projectionFor(state, owner);
+  if (projection === undefined) {
+    return undefined;
+  }
+  let kept: Map<string, unknown> | undefined;
+  for (const key of projection.hidden) {
+    if (incoming.mapUnsafe.has(key)) {
+      kept ??= new Map(incoming.mapUnsafe); // copy only when something must go
+      kept.delete(key);
+    }
+  }
+  let adds = false;
+  if (projection.added !== undefined) {
+    for (const key of projection.added.mapUnsafe.keys()) {
+      if (!incoming.mapUnsafe.has(key)) {
+        adds = true;
+        break;
+      }
+    }
+  }
+  if (kept === undefined && !adds) {
+    return undefined; // nothing to remove, every readable key already present
+  }
+  const base = kept ? Context.makeUnsafe<never>(kept) : incoming;
+  // Owner services first, incoming second: incoming values for readable keys win.
+  return adds ? Context.merge(projection.added!, base) : base;
 }
 
 /** The committed token core manages under a `Context` key id, if any. */
@@ -878,6 +969,14 @@ export function createRuntimeSession(
       state.nextKey = keys.size;
       state.views.invalidate();
       attachContainers(state, scopes);
+      const contextKey = state.keys.get(ModuleEffectContext);
+      const effectContext = contextKey ? Context.get(state.context, contextKey) : undefined;
+      if (effectContext instanceof EffectModuleEffectContext) {
+        effectContext.attach(
+          (owner, incoming) => projectForOwner(state, owner, incoming),
+          (owner) => projectionFor(state, owner) !== undefined,
+        );
+      }
       return services;
     },
   };

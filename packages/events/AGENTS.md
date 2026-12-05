@@ -43,6 +43,10 @@ Inherit [package guidelines](../AGENTS.md) and
 - Failure skips later stages; after hooks are not finalizers. Scoped resources
   remain alive through after stages and release on success, failure or interruption.
 - Stores are per execution, including nested/overlapping/repeated/failed dispatches.
+- A route runs in the Effect context of its owner module for Effect-key
+  providers and native Layers (`ModuleEffectContext`). Project inside the
+  operation and deadline wrappers, at execution time; an owner that sees no
+  capability key keeps the path without projection.
 - Both dispatch APIs participate in stop/drain. Reject new dispatches before
   draining and release handler dependencies only after active dispatches settle.
 - Preserve concurrent drain behavior and failure aggregation without replaying

@@ -87,10 +87,13 @@ Efkit pins Effect 4.2.0 across the workspace.
 **Rejected:**
 
 - **Per-dispatch context projection for class services:** the
-  `Effect.updateContext` dry run on Effect 4.2.0 increased registered event
+  `Effect.updateContext` dry run on Effect 4.2.0 raised registered event
   dispatch from 2736 to about 3550 ns/op (about 30%) in a synthetic benchmark.
-  Keep class-service resolution out of dispatch: do not project the owning
-  module's context around callbacks or resolve a `Context.Reference` per execution.
+  Class services stay bound at construction. Dispatch projects only Effect-key
+  services: `ModuleEffectContext.project` drops managed keys the owner cannot
+  read and adds the owner's readable Effect-key providers and native Layer
+  services. It copies the context only when something changes, so routes whose
+  owner reads none and whose caller carries none keep the existing path.
 - **`rpc/*`:** Effect RPC has its own wire protocol and can't speak gRPC or
   tRPC, so it can't be the base of [@efkit/rpc](../packages/rpc/src/types/rpc.ts).
 - **`workers/*` and Node workers:** task handlers run in-process under

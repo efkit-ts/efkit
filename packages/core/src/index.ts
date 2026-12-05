@@ -7,6 +7,7 @@ export { serviceKey } from "./runtime/service-key.js";
 export type { InvocationResult } from "./types/invocation.js";
 export { DIContainer } from "./contracts/abstracts/di-container.js";
 export { OperationScope } from "./contracts/abstracts/operation-scope.js";
+export { ModuleEffectContext } from "./contracts/abstracts/module-effect-context.js";
 export { MetadataRegistry } from "./services/metadata-registry.js";
 export { documentation } from "./metadata/documentation.js";
 export {

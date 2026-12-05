@@ -751,12 +751,20 @@ class PersistenceModule {
 ```
 
 Native outputs are available to visible module Effects, to `use` generators that
-read them, and to privileged host lookups. Module visibility applies to
-native services as well as class bindings. Native Layers acquire before
+read them, to handlers during dispatch, and to privileged host lookups. Module
+visibility applies to native services as well as class bindings. Native Layers acquire before
 ordinary providers, share one application memo map, and own resources through
 Effect scopes. Reusing the same Layer shares its acquisition; competing Layer
 definitions for the same service fail explicitly. Fixed infrastructure cannot
 be replaced through a native Layer.
+
+A handler or middleware method reads an Effect-key provider or a native Layer
+service with `yield* Key`. Each dispatch runs in the Effect context of the
+module that owns the handler: the context gains the Effect-key providers and
+native Layer services that module can see and loses the managed keys it cannot,
+so one module's private service never reaches another module's handler through a
+nested dispatch. A value the caller provided for a key the owner can read wins
+over the owner's. Modules that see no such service dispatch without projection.
 
 Compose a native Layer's own dependencies using Effect's `Layer.provide` or
 provide them at the host boundary. Output service keys are checked after native

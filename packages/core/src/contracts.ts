@@ -3,6 +3,7 @@ export { isConfigurable } from "./composition/is-configurable.js";
 export { LifecycleStore, LifecycleStore as LifecycleState } from "./services/lifecycle-store.js";
 export { DIContainer } from "./contracts/abstracts/di-container.js";
 export { OperationScope } from "./contracts/abstracts/operation-scope.js";
+export { ModuleEffectContext } from "./contracts/abstracts/module-effect-context.js";
 export { createToken } from "@efkit/utils";
 export type { TypedToken } from "@efkit/utils";
 export type { InvocationResult } from "./types/invocation.js";

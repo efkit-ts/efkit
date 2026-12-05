@@ -189,6 +189,8 @@ function* rebuildSoon(bus: EventBus) {
 
 ### 05. Named ORM connections, TypeORM and Drizzle
 
+**Status.** Done: 05.1. Next: 05.2. Plan: [05](./plans/05-named-orm-connections.md).
+
 **Concept.** One pool or connection per `(ORM, name)` for the application;
 one manager or session per execution where the ORM needs it. Repositories
 choose their connection at registration. Transactions stay explicit and
@@ -213,10 +215,9 @@ both are visible; use separate modules for one entity on two connections.
 These reads emit no `serviceKey` dependency facts, so a missing registration
 fails at the first read instead of at bootstrap.
 
-A key read needs the module's Effect context. It works in lifecycle hooks
-and under `app.provide`, but not inside `EventBus.dispatch` or
-`dispatchEffect`. Run handler dispatch in the owner module's context and
-rerun the dispatch benchmark gate. Verify HTTP and transport adapters too.
+A key read needs the module's Effect context. It works in lifecycle hooks,
+under `app.provide`, and inside handler dispatch for keys the handler's module
+can see.
 
 **Effect adoption.** Reuse `Context` (in use) for repository keys, and
 `Scope` and `Effect.acquireRelease` (in use) for owned pools and sessions.
