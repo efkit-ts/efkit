@@ -1,5 +1,6 @@
 import { generateApiPaths } from "@efkit/client-fetch";
 import { Effect } from "effect";
+import { CommandLine } from "effect/process";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { ScaffoldInput } from "../../../contracts/dtos/scaffold.dto.js";
 import { FileWriter } from "../../../contracts/abstracts/file-writer.abstract.js";
@@ -181,7 +182,7 @@ export class TemplateModuleScaffolder extends ModuleScaffolder {
         : typeof manifest["packageManager"] === "string"
           ? manifest["packageManager"].split("@")[0]!
           : "pnpm";
-    console.log(`run: ${manager} install`);
+    console.log(`run: ${CommandLine.display([manager, "install"])}`);
     return input.install ? manager : undefined;
   }
 }

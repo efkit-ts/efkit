@@ -250,6 +250,8 @@ class AppModule {}
 
 ### 06. Database choice in the scaffolder
 
+**Status.** Done: 06.1. Next: 06.2. Plan: [06](./plans/06-scaffolder-database.md).
+
 **Concept.** Pick MikroORM, TypeORM, or Drizzle, then select an existing
 connection or create a named one. Supply those choices as flags or answer
 questions in the terminal.
@@ -267,8 +269,8 @@ schema, and a repository bound to the selected connection. Smoke-test the
 generated project against each driver.
 
 **Effect adoption.** Reuse `Prompt` and `Terminal` for interactive choices and
-`ChildProcessSpawner` for scoped installs (all in use). Adopt `CommandLine`
-(approved) to format commands for display; execute with structured arguments.
+`ChildProcessSpawner` for scoped installs (all in use). `CommandLine`
+(in use) formats commands for display; execute with structured arguments.
 
 ```ts
 const ModuleAdd = createChainHandler(ResolveModuleOptions, ResolveDatabaseOptions, ScaffoldModule);

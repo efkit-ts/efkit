@@ -110,6 +110,7 @@
           "effect/process/ChildProcess#Command",
           "effect/process/ChildProcess#make",
           "effect/process/ChildProcessSpawner#ChildProcessSpawner",
+          "effect/process/CommandLine#display",
           "effect/socket/Socket",
           "effect/socket/SocketServer#SocketServer"
         ],
