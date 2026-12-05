@@ -396,6 +396,24 @@ Main exports: `UseTypeOrm`, `dataSource`, and `repository`.
 
 Tests: `packages/typeorm/test`.
 
+## @efkit/drizzle
+
+Purpose: named Drizzle connections. The host builds the database; Efkit acquires
+it at bootstrap, injects it as-is and closes the driver client at shutdown.
+
+Entrypoint: `.`.
+
+Key files:
+
+- `packages/drizzle/src/decorators/use-drizzle.ts` registers each connection's provider over its options.
+- `packages/drizzle/src/runtime/drizzle-database.ts` is the Effect key of a named connection.
+- `packages/drizzle/src/runtime/connection-key.ts` mints one Effect key per connection name.
+- `packages/drizzle/src/types/drizzle.ts` declares the database and `close` options.
+
+Main exports: `UseDrizzle`, `drizzleDatabase`, and the `DrizzleOptions` type.
+
+Tests: `packages/drizzle/test`.
+
 ## @efkit/messaging
 
 Purpose: transport-neutral message consumption and EventModule dispatch. Publishing lives in `@efkit/client`.

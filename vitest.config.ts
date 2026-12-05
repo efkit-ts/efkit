@@ -86,6 +86,10 @@ export default defineConfig({
         replacement: fileURLToPath(new URL("./packages/typeorm/src/index.ts", import.meta.url)),
       },
       {
+        find: "@efkit/drizzle",
+        replacement: fileURLToPath(new URL("./packages/drizzle/src/index.ts", import.meta.url)),
+      },
+      {
         find: "@efkit/health",
         replacement: fileURLToPath(new URL("./packages/health/src/index.ts", import.meta.url)),
       },

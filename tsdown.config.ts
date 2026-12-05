@@ -75,6 +75,10 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
     outDir: "packages/typeorm/dist",
   },
   {
+    entry: { index: "packages/drizzle/src/index.ts" },
+    outDir: "packages/drizzle/dist",
+  },
+  {
     entry: { index: "packages/health/src/index.ts" },
     outDir: "packages/health/dist",
   },

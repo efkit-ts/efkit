@@ -165,6 +165,7 @@
       "@efkit/cache-redis": ["./packages/cache-redis/src/index.ts"],
       "@efkit/mikro-orm": ["./packages/mikro-orm/src/index.ts"],
       "@efkit/typeorm": ["./packages/typeorm/src/index.ts"],
+      "@efkit/drizzle": ["./packages/drizzle/src/index.ts"],
       "@efkit/health": ["./packages/health/src/index.ts"],
       "@efkit/schema": ["./packages/schema/src/index.ts"],
       "@efkit/schema-cli": ["./packages/schema-cli/src/index.ts"],

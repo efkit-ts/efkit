@@ -30,7 +30,7 @@ flowchart LR
     subgraph foundation["M1: Foundation and first publish"]
         n00["00 Unified Effect inputs (done)"] --> n03["03 DI lifetimes (done)"]
         n00 --> n05
-        n03 --> n05["05 Named ORM connections"]
+        n03 --> n05["05 Named ORM connections (done)"]
         n05 --> n06["06 Database scaffolding"]
         n06 --> n08["08 First public release"]
         n01["01 CI and version policy"] --> n08
@@ -189,7 +189,7 @@ function* rebuildSoon(bus: EventBus) {
 
 ### 05. Named ORM connections, TypeORM and Drizzle
 
-**Status.** Done: 05.1–05.3. Next: 05.4. Plan: [05](./plans/05-named-orm-connections.md).
+**Status.** Done.
 
 **Concept.** One pool or connection per `(ORM, name)` for the application;
 one manager or session per execution where the ORM needs it. Repositories

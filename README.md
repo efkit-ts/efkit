@@ -23,6 +23,7 @@ owns process exit or starts a default server.
 | [`@efkit/cache-redis`](./packages/cache-redis/README.md)               | Redis-backed persistence adapter for cache policies                                     |
 | [`@efkit/mikro-orm`](./packages/mikro-orm/README.md)                   | Named MikroORM connections, isolated units of work and repository shorthands            |
 | [`@efkit/typeorm`](./packages/typeorm/README.md)                       | Named TypeORM data sources with owned shutdown and a repository shorthand               |
+| [`@efkit/drizzle`](./packages/drizzle/README.md)                       | Named Drizzle connections: Efkit owns each database's lifetime and injects it as-is     |
 | `@efkit/schema`                                                        | Native Effect models, JSON Schema extraction and OpenAPI operation/response metadata    |
 | `@efkit/http`                                                          | Transport-independent HTTP module and class route decorators using event dispatch       |
 | `@efkit/health`                                                        | Named service health, liveness, and readiness with one registry per application         |

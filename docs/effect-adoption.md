@@ -158,7 +158,8 @@ Efkit pins Effect 4.2.0 across the workspace.
   dispatch. `@efkit/typeorm` injects the host's `DataSource` as-is, destroys
   it at shutdown only when Efkit initialized it, and offers
   `repository(entity, connection?)` as an Effect over TypeORM's own
-  `getRepository`.
+  `getRepository`. `@efkit/drizzle` injects the host's Drizzle database
+  as-is and runs the host's `close` at shutdown.
 - **Displayed commands:** `CommandLine.display` formats the commands the Efkit
   CLI prints; execution keeps structured `ChildProcess` arguments.
 - **Record import:** `RecordImports` in `@efkit/http` decodes request bodies
