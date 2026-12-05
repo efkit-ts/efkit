@@ -35,7 +35,7 @@ flowchart LR
         n06 --> n08["08 First public release"]
         n01["01 CI and version policy"] --> n08
         n04["04 Event timeout policy (done)"] --> n08
-        n07["07 Approved data codecs"] --> n08
+        n07["07 Approved data codecs (done)"] --> n08
     end
 
     subgraph packages["M2: Individual package releases"]
@@ -292,7 +292,7 @@ efkit module:add --name people --capability http --database mikro-orm --connecti
 
 ### 07. Approved data codecs
 
-**Status.** Done: 07.1–07.3. Next: 07.4. Plan: [07](./plans/07-data-codecs.md).
+**Status.** Done.
 
 **Concept.** Use Effect's codecs at actual file and wire boundaries, starting
 with typed CSV import that can read rows incrementally.
@@ -304,7 +304,7 @@ the feature. Adopt the other formats in the tools or features that need them.
 `Tar` and `Zip` for archives; `Ini`, `Json5`, `Jsonc`, and `Toml` for config
 files; `Base64`, `Base64Url`, `Hex`, `EncodingError`, and `SchemaBinary` for
 wire encoding. All are approved; reuse `Stream` and `Schema` (in use). `Csv`,
-`Ndjson` and `JsonArray` are in use for HTTP record import.
+`Ndjson` and `JsonArray` are in use for HTTP record import and export.
 
 ```ts
 const rows = csvBytes.pipe(

@@ -1,13 +1,23 @@
 import type { HttpEventContext } from "@efkit/http";
 import { createModuleApplication } from "@efkit/app";
-import { Module, UseModule } from "@efkit/core";
+import { Module, serviceKey, UseModule } from "@efkit/core";
 import { EventModule } from "@efkit/events";
-import { Get, HttpCsrfMiddleware, HttpMiddlewareId, Post, Sse, UseHttp } from "@efkit/http";
+import {
+  Get,
+  HttpCsrfMiddleware,
+  HttpMiddlewareId,
+  Post,
+  RecordExports,
+  RecordImports,
+  Sse,
+  UseHttp,
+} from "@efkit/http";
 import { layer } from "@efkit/http-uws";
 import { Payload } from "@efkit/schema/http";
 import { Context, Effect, Layer, Schema } from "effect";
 import { HttpServer, HttpServerResponse } from "effect/http";
 import { describe, expect, it } from "vitest";
+import { PeopleModule } from "../src/modules/people/people.module.js";
 
 async function withServer(
   root: new () => object,
@@ -189,6 +199,56 @@ describe("Efkit HTTP routes on uWS", () => {
       const response = await fetch(`${url}/files/a%20b.txt`);
       expect(response.status).toBe(200);
       expect(await response.text()).toBe("a b.txt");
+    });
+  });
+});
+
+/** The example source is not compiled under Vitest, so class reads stay unbound and take the Effect context. */
+async function withPeople(test: (url: string) => Promise<void>) {
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      const services = yield* Layer.build(layer({ port: 0 }));
+      const server = Context.get(services, HttpServer.HttpServer);
+      yield* createModuleApplication(PeopleRoot).pipe(
+        Effect.provideService(HttpServer.HttpServer, server),
+        Effect.provideService(serviceKey(RecordImports), new RecordImports()),
+        Effect.provideService(serviceKey(RecordExports), new RecordExports()),
+      );
+      yield* Effect.promise(() => test(HttpServer.formatAddress(server.address)));
+    }).pipe(Effect.scoped),
+  );
+}
+
+@Module()
+@UseModule(PeopleModule)
+class PeopleRoot {}
+
+describe("people record routes on uWS", () => {
+  it("imports a CSV body row by row and exports the sample people as CSV", async () => {
+    await withPeople(async (url) => {
+      const imported = await fetch(`${url}/people/import`, {
+        method: "POST",
+        headers: { "content-type": "text/csv" },
+        body: "name,age\nAda,36\nGrace,45\nLinus,28\n",
+      });
+      expect(imported.status).toBe(200);
+      expect(await imported.json()).toEqual({ imported: 3 });
+      const exported = await fetch(`${url}/people/export`);
+      expect(exported.status).toBe(200);
+      expect(exported.headers.get("content-type")).toBe("text/csv; charset=utf-8");
+      expect(await exported.text()).toBe("name,age\r\nAda,36\r\nGrace,45\r\n");
+    });
+  });
+
+  it("does not import a body with another media type", async () => {
+    await withPeople(async (url) => {
+      const rejected = await fetch(`${url}/people/import`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: '[{"name":"Ada","age":36}]',
+      });
+      expect(rejected.status).toBeGreaterThanOrEqual(400);
+      await rejected.text();
     });
   });
 });

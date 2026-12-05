@@ -10,6 +10,8 @@ import { http } from "../src/config/http.js";
 import { GetGreetingHandler } from "../src/modules/greeting/presentation/handlers/get-greeting.handlers.js";
 import { GreetingEventsHandler } from "../src/modules/greeting/presentation/handlers/greeting-events.handlers.js";
 import { PostGreetingHandler } from "../src/modules/greeting/presentation/handlers/post-greeting.handlers.js";
+import { ExportPeople } from "../src/modules/people/presentation/handlers/export-people.handlers.js";
+import { ImportPeople } from "../src/modules/people/presentation/handlers/import-people.handlers.js";
 import { EchoHandler } from "../src/modules/socket/presentation/handlers/echo.handlers.js";
 
 const read = (env: Record<string, unknown>) =>
@@ -50,6 +52,8 @@ describe("uWS listener settings", () => {
       ["GET", "/greeting/", GetGreetingHandler],
       ["POST", "/greeting/", PostGreetingHandler],
       ["GET", "/greeting/events", GreetingEventsHandler],
+      ["POST", "/people/import", ImportPeople],
+      ["GET", "/people/export", ExportPeople],
     ]);
     expect(socket && reader.get(messagingDeclarations, socket)).toEqual([
       { handlers: [EchoHandler], channels: ["/ws-short"] },

@@ -46,6 +46,21 @@ curl -i 'http://127.0.0.1:3000/missing'
 
 curl -N 'http://127.0.0.1:3000/greeting/events'
 # One greeting event per second. Press Ctrl+C to disconnect.
+
+curl -X POST 'http://127.0.0.1:3000/people/import' \
+  -H 'content-type: text/csv' \
+  --data-binary $'name,age\nAda,36\nGrace,45\n'
+# {"imported":2}
+
+curl 'http://127.0.0.1:3000/people/export'
+# name,age
+# Ada,36
+# Grace,45
+
+curl -i -X POST 'http://127.0.0.1:3000/people/import' \
+  -H 'content-type: application/json' \
+  -d '[{"name":"Ada","age":36}]'
+# A non-2xx status: the import reads text/csv bodies only
 ```
 
 Effect HTTP converts native schema errors and malformed JSON into empty `400`
@@ -80,7 +95,16 @@ failures.
 
 ## Composition
 
-- [AppModule](./src/app.ts) composes the greeting feature.
+- [AppModule](./src/app.ts) composes the greeting feature and the people
+  record routes.
+- [PeopleModule](./src/modules/people/people.module.ts) registers
+  [ImportPeople](./src/modules/people/presentation/handlers/import-people.handlers.ts) and
+  [ExportPeople](./src/modules/people/presentation/handlers/export-people.handlers.ts) with
+  `@UseLayer(RecordImports)` and `@UseLayer(RecordExports)`. `POST /people/import` streams the
+  CSV request body through `imports.csv(context.request, Person)` and returns the number of
+  rows it decoded, reading `age` from a string cell; a row the schema rejects fails the
+  request. `GET /people/export` returns a fixed two-person list as CSV through
+  `exports.csv(rows, PersonRow)`. See [record imports and exports](../../packages/http/README.md#record-imports).
 - [GreetingService](./src/modules/greeting/application/services/greeting.service.ts)
   is an ordinary TypeScript service with no framework dependency.
 - [GetGreetingHandler](./src/modules/greeting/presentation/handlers/get-greeting.handlers.ts)
