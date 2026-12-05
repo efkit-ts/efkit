@@ -29,10 +29,10 @@ result in an `Option`; the median cost is now +628 ns. A dispatch without a
 deadline takes the unchanged path.
 
 Transport throughput, descriptive only, is within -1.5% and +2.5% in eleven of
-the twelve Efkit cells over five runs per side. `WebSocket Middleware` reads
--10.4% with equal median latency and server CPU per operation, and a
-permutation test on the ten runs gives p = 0.10; it is recorded as a noisy cell,
-not as a regression.
+the twelve Efkit cells over five runs per side. `WebSocket Middleware` read
+-10.4% in the full suite. Twenty alternating pairs of that cell alone give
+-0.1% (p = 0.72), and CPU profiles of its server show the same time in every
+stage of the path, so the full-suite reading was noise.
 
 ## Commits measured
 
@@ -185,8 +185,31 @@ per operation 22.5 and 22.3 µs, so the gap sits in the tail (p99 0.297 ->
 0.401 ms). A permutation test on the ten values gives p = 0.10, `HTTP
 Middleware` runs the same Efkit middleware machinery at -1.1%, and no
 per-dispatch code on the messaging path changed between the two SHAs. The
-cell's run-to-run spread is about 25% on each side; the reading is recorded as
-noise.
+cell's run-to-run spread is about 25% on each side.
+
+The cell was then measured on its own, in the same built worktrees, with the
+suite's worker, client, audits, lanes, warm-up and window: one cell per
+process, baseline and candidate alternating, the order flipped every pair.
+
+| Cell                   | Pairs | Before median (min–max)   | After median (min–max)    | Change | p (permutation) | p50 ms          | p99 ms        | Server CPU µs/op |
+| ---------------------- | ----: | ------------------------- | ------------------------- | -----: | --------------: | --------------- | ------------- | ---------------- |
+| WebSocket / Middleware |    20 | 74,556 (58,703–77,114)    | 74,492 (66,372–77,110)    |  -0.1% |            0.72 | 0.0857 → 0.0851 | 0.249 → 0.256 | 21.84 → 21.68    |
+| WebSocket / Bare       |    10 | 114,838 (111,288–116,526) | 114,528 (101,451–115,220) |  -0.3% |            0.25 | 0.0518 → 0.0516 | 0.195 → 0.210 | 14.01 → 14.11    |
+| WebSocket / DI         |    10 | 82,404 (80,903–84,068)    | 82,066 (80,064–83,999)    |  -0.4% |            0.71 | 0.0749 → 0.0752 | 0.247 → 0.239 | 19.88 → 19.98    |
+| HTTP / Middleware      |    30 | 46,125 (42,095–48,028)    | 46,005 (43,703–48,244)    |  -0.3% |            0.87 | 0.1278 → 0.1277 | 0.472 → 0.472 | 40.78 → 40.69    |
+
+Three server CPU profiles per side (4 s windows) locate the path and its cost.
+A frame enters through the uWS `message` callback in `@efkit/http-uws`, is
+decoded and admitted by `UseWS` in `@efkit/messaging-ws`, and is dispatched by
+the `EventBus` in `@efkit/events`. The `@efkit/core` lifecycle runner then
+runs the 48 middleware hooks around the handler. Inclusive share of server
+samples, before → after: uWS callback 59.9% → 60.2%, `UseWS` adapter 9.3% →
+9.6%, `EventBus` dispatch 5.6% → 6.2%, lifecycle runner and DI 14.5% → 14.8%,
+fixture codec and handler 7.1% → 7.7%, Effect runtime 60.1% → 60.2%. Idle,
+program and GC time is 36.4% → 36.3%. No stage moves by more than 0.6
+percentage points. The per-function differences are bundle renames and line
+shifts from rebuilding, such as the `@efkit/core` chunk (8.7% → 8.5%).
+The full-suite reading was noise; there is no regression on this path.
 
 Three pairs, the plan's requirement, gave the same two medians for that cell
 (72,671 -> 65,136), `HTTP Bare` -1.8%, `gRPC Bare` -3.2% and `WebSocket DI`
