@@ -38,6 +38,7 @@
     "@efkit/compiler": "workspace:*",
     "@efkit/config": "workspace:*",
     "@efkit/core": "workspace:*",
+    "@efkit/drizzle": "workspace:*",
     "@efkit/events": "workspace:*",
     "@efkit/graphql": "workspace:*",
     "@efkit/graphql-apollo": "workspace:*",
@@ -58,15 +59,21 @@
     "@efkit/tasks": "workspace:*",
     "@efkit/tasks-agenda": "workspace:*",
     "@efkit/tasks-bullmq": "workspace:*",
+    "@efkit/typeorm": "workspace:*",
+    "@electric-sql/pglite": "0.6.1",
     "@grpc/grpc-js": "1.14.7",
     "@grpc/proto-loader": "0.8.1",
     "@mikro-orm/core": "7.2.13",
     "@mikro-orm/sqlite": "7.2.13",
     "agenda": "6.2.8",
     "bullmq": "6.7.10",
+    "drizzle-orm": "0.45.4",
     "ioredis": "6.1.0",
     "kafkajs": "2.2.4",
     "mongodb": "7.9.1",
-    "socket.io": "4.8.1"
+    "reflect-metadata": "0.2.2",
+    "socket.io": "4.8.1",
+    "sql.js": "1.17.0",
+    "typeorm": "1.1.4"
   }
 }

@@ -2,7 +2,7 @@ import { generateApiPaths } from "@efkit/client-fetch";
 import { Effect } from "effect";
 import { CommandLine } from "effect/process";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
-import type { ScaffoldInput } from "../../../contracts/dtos/scaffold.dto.js";
+import type { DatabaseOrm, ScaffoldInput } from "../../../contracts/dtos/scaffold.dto.js";
 import { FileWriter } from "../../../contracts/abstracts/file-writer.abstract.js";
 import { Installer } from "../../../contracts/abstracts/installer.abstract.js";
 import { ModuleScaffolder } from "../../../contracts/abstracts/module-scaffolder.abstract.js";
@@ -25,9 +25,9 @@ interface DatabasePlan {
   /** Written inside the module directory, like the capability's own files. */
   readonly files: readonly ScaffoldFile[];
   readonly packages: ScaffoldPackages;
-  /** The module's entity schema and its place in the connection's entity list. */
+  /** The module's entity or table schema, and its entry in the connection's entity list. */
   readonly entity: ScaffoldFile;
-  readonly entities: ScaffoldFile;
+  readonly entities: ScaffoldFile | undefined;
   /** Added only for a connection the project does not declare yet. */
   readonly connection?: {
     readonly module: ScaffoldFile;
@@ -36,6 +36,37 @@ interface DatabasePlan {
     readonly app: { readonly imports: string; readonly decorators: string } | undefined;
   };
 }
+
+/** The file that declares a module's entity or table. */
+const entityTemplates: Record<DatabaseOrm, string> = {
+  "mikro-orm": "module/entity.ts.hbs",
+  typeorm: "module/entity.ts.hbs",
+  drizzle: "module/schema.ts.hbs",
+};
+
+/** How a connection file lists its entities. Drizzle tables are listed nowhere. */
+const entityLists: Record<
+  DatabaseOrm,
+  | {
+      /** The template that creates the connection file. */
+      readonly template: string;
+      readonly array: (connection: string) => string;
+      readonly entry: (entity: string) => string;
+    }
+  | undefined
+> = {
+  "mikro-orm": {
+    template: "connection/entities.ts.hbs",
+    array: (connection) => `${identifier(connection)}Entities`,
+    entry: (entity) => entity,
+  },
+  typeorm: {
+    template: "connection/data-source.ts.hbs",
+    array: () => "entities",
+    entry: (entity) => `${entity}Schema`,
+  },
+  drizzle: undefined,
+};
 
 /** The environment variable of a connection: its name upper-cased, `-` as `_`. */
 function envName(connection: string): string {
@@ -269,9 +300,23 @@ export class TemplateModuleScaffolder extends ModuleScaffolder {
       `${name.kebab}.repositories.ts`,
     );
     const entitiesPath = resolve(infrastructure, "connections", `${connection}.connections.ts`);
-    const entities = (await this.files.exists(entitiesPath))
-      ? await this.files.read(entitiesPath)
-      : await fragment("connection/entities.ts.hbs", connectionData);
+    const list = entityLists[choice.orm];
+    let entities: ScaffoldFile | undefined;
+    if (list) {
+      const current = (await this.files.exists(entitiesPath))
+        ? await this.files.read(entitiesPath)
+        : await fragment(list.template, connectionData);
+      const entry = list.entry(name.pascal);
+      entities = {
+        path: entitiesPath,
+        content: addArrayEntry(
+          current,
+          list.array(connection),
+          entry,
+          `import { ${entry} } from "../schemas/${name.kebab}.schemas.js";`,
+        ),
+      };
+    }
     const plan: DatabasePlan = {
       imports: await fragment("module/imports.hbs", moduleData),
       decorators: await fragment("module/decorators.hbs", moduleData),
@@ -284,17 +329,9 @@ export class TemplateModuleScaffolder extends ModuleScaffolder {
       packages: JSON.parse(await fragment("packages.json.hbs", {})) as ScaffoldPackages,
       entity: {
         path: resolve(infrastructure, "schemas", `${name.kebab}.schemas.ts`),
-        content: await fragment("module/entity.ts.hbs", moduleData),
+        content: await fragment(entityTemplates[choice.orm], moduleData),
       },
-      entities: {
-        path: entitiesPath,
-        content: addArrayEntry(
-          entities,
-          `${identifier(connection)}Entities`,
-          name.pascal,
-          `import { ${name.pascal} } from "../schemas/${name.kebab}.schemas.js";`,
-        ),
-      },
+      entities,
     };
     if (choice.existing) {
       return plan;
@@ -335,7 +372,9 @@ export class TemplateModuleScaffolder extends ModuleScaffolder {
   /** Writes the database files; every conflict was checked before the first write. */
   private async writeDatabase(plan: DatabasePlan, force: boolean): Promise<void> {
     await this.files.create(plan.entity.path, plan.entity.content, force);
-    await this.writeList(plan.entities, force);
+    if (plan.entities) {
+      await this.writeList(plan.entities, force);
+    }
     for (const file of [plan.connection?.module, plan.connection?.env]) {
       if (file) {
         await this.writeList(file, force);

@@ -1,0 +1,10 @@
+import { EntitySchema } from "typeorm";
+
+export const {{pascalCase name}}Schema = new EntitySchema({
+  name: "{{pascalCase name}}",
+  tableName: "{{snakeCase name}}",
+  columns: {
+    id: { type: Number, primary: true, generated: true },
+    name: { type: String },
+  },
+});

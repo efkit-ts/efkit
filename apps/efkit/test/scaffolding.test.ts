@@ -10,7 +10,11 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import type { DatabaseChoice, ScaffoldInput } from "../src/contracts/dtos/scaffold.dto.js";
+import type {
+  DatabaseChoice,
+  DatabaseOrm,
+  ScaffoldInput,
+} from "../src/contracts/dtos/scaffold.dto.js";
 import { CapabilitySelector } from "../src/contracts/abstracts/capability-selector.abstract.js";
 import { ConnectionCatalog } from "../src/contracts/abstracts/connection-catalog.abstract.js";
 import { ModuleScaffolder } from "../src/contracts/abstracts/module-scaffolder.abstract.js";
@@ -350,7 +354,15 @@ describe("database scaffolding", () => {
     expect(addArrayEntry(second, "peopleEntities", "Post", post)).toBe(second);
     expect(() =>
       addArrayEntry("export const other = [];\n", "peopleEntities", "User", user),
-    ).toThrow('anchor "export const peopleEntities = []" not found');
+    ).toThrow('anchor "peopleEntities = []" not found');
+    // An object property, such as a data source's `entities: []`.
+    const source =
+      "export function create() {\n  return new DataSource({\n    entities: [],\n  });\n}\n";
+    const property = addArrayEntry(source, "entities", "UserSchema", user);
+    expect(property).toBe(
+      `${user}\nexport function create() {\n  return new DataSource({\n    entities: [UserSchema],\n  });\n}\n`,
+    );
+    expect(addArrayEntry(property, "entities", "UserSchema", user)).toBe(property);
   });
 
   it("writes a new connection once and adds each module's entity and repository to it", async () => {
@@ -501,13 +513,14 @@ class ScriptedPrompter extends Prompter {
   }
 }
 
+/** Lists the given MikroORM connections and no connection of the other ORMs. */
 class ListedConnections extends ConnectionCatalog {
   constructor(private readonly names: readonly string[]) {
     super();
   }
 
-  override list() {
-    return Effect.succeed(this.names);
+  override list(orm: DatabaseOrm) {
+    return Effect.succeed(orm === "mikro-orm" ? this.names : []);
   }
 }
 
@@ -591,7 +604,7 @@ describe("database choices in module:add", () => {
       "missing --connection (non-interactive)",
     );
     await expect(resolveFlags(prompter, empty, { database: "unknown" })).rejects.toThrow(
-      'Invalid --database "unknown"; choose: none, mikro-orm',
+      'Invalid --database "unknown"; choose: none, mikro-orm, typeorm, drizzle',
     );
     for (const connection of ["new", "1bad"]) {
       await expect(
@@ -620,7 +633,7 @@ describe("database choices in module:add", () => {
         withDatabase("people", false),
       );
       expect(fresh.asked).toEqual([
-        "choose database [none,mikro-orm]",
+        "choose database [none,mikro-orm,typeorm,drizzle]",
         "choose connection [new]",
         "text Connection name",
       ]);
@@ -630,7 +643,7 @@ describe("database choices in module:add", () => {
         withDatabase("people", true),
       );
       expect(listed.asked).toEqual([
-        "choose database [none,mikro-orm]",
+        "choose database [none,mikro-orm,typeorm,drizzle]",
         "choose connection [people,new]",
       ]);
 
@@ -638,7 +651,7 @@ describe("database choices in module:add", () => {
       await expect(
         resolveFlags(supplied, new ListedConnections([]), { connection: "x" }),
       ).resolves.toEqual(withDatabase("x", false));
-      expect(supplied.asked).toEqual(["choose database [none,mikro-orm]"]);
+      expect(supplied.asked).toEqual(["choose database [none,mikro-orm,typeorm,drizzle]"]);
 
       const named = new ScriptedPrompter("new", "ledger");
       await expect(
@@ -742,4 +755,145 @@ describe("database choices in module:add", () => {
       }
     }
   }, 60_000);
+});
+
+const starters = {
+  typeorm: { decorator: "@UseTypeOrm(", env: "PEOPLE_DATABASE_URL=people.sqlite", list: true },
+  drizzle: { decorator: "@UseDrizzle(", env: "PEOPLE_DATABASE_URL=./people-data", list: false },
+} as const;
+
+describe("TypeORM and Drizzle scaffolds", () => {
+  it.each(["typeorm", "drizzle"] as const)(
+    "writes a %s connection the way the MikroORM one is written",
+    async (orm) => {
+      const starter = starters[orm];
+      const log = vi.spyOn(console, "log").mockImplementation(() => "");
+      const previous = process.cwd();
+      let directory: string | undefined;
+      try {
+        const created = await project(`efkit-${orm}-`);
+        directory = created.directory;
+        const { files, scaffolder } = created;
+        const add = (name: string, connection: string, existing = false) =>
+          scaffold(
+            scaffolder.addModule({
+              name,
+              spec: plain,
+              adapter: "default",
+              install: false,
+              force: false,
+              database: { orm, connection, existing },
+            }),
+          );
+        const read = (path: string) => readFile(path, "utf8");
+        const connectionFiles = ["src/infrastructure/database/database.module.ts", ".env.example"];
+        const listPath = "src/infrastructure/database/connections/people.connections.ts";
+
+        await add("user", "people");
+        const database = await read("src/infrastructure/database/database.module.ts");
+        expect(database).toContain(`// efkit:connection ${orm} people\n${starter.decorator}`);
+        expect(database).toContain('{ name: "people" }');
+        expect(await read("src/modules/user/user.module.ts")).toContain(
+          "@UseLayer(UserRepository)",
+        );
+        expect(await read("src/app.ts")).toContain("@UseModule(DatabaseModule, { shared: true })");
+        expect(await read(".env.example")).toBe(`${starter.env}\n`);
+        expect(await read("src/infrastructure/database/schemas/user.schemas.ts")).toContain(
+          orm === "typeorm"
+            ? "export const UserSchema = new EntitySchema"
+            : "export const userTable",
+        );
+        const repository = await read(
+          "src/modules/user/infrastructure/repositories/user.repositories.ts",
+        );
+        expect(repository).toContain(
+          orm === "typeorm"
+            ? 'repository(UserSchema, "people")'
+            : 'drizzleDatabase<PgliteDatabase>("people")',
+        );
+        const manifest = JSON.parse(await read("package.json")) as {
+          dependencies: Record<string, string>;
+        };
+        for (const pkg of orm === "typeorm"
+          ? ["@efkit/typeorm", "typeorm", "sql.js", "reflect-metadata"]
+          : ["@efkit/drizzle", "drizzle-orm", "@electric-sql/pglite"]) {
+          expect(manifest.dependencies[pkg]).toBeDefined();
+        }
+        expect(await files.exists(listPath)).toBe(starter.list);
+        if (orm === "typeorm") {
+          expect(await read(listPath)).toBe(
+            'import { UserSchema } from "../schemas/user.schemas.js";\nimport "reflect-metadata"; // TypeORM requires it; the host initializes it.\nimport { DataSource } from "typeorm";\n\nexport function createPeopleDataSource() {\n  return new DataSource({\n    type: "sqljs",\n    location: process.env["PEOPLE_DATABASE_URL"] ?? "people.sqlite",\n    autoSave: true,\n    synchronize: true,\n    entities: [UserSchema],\n  });\n}\n',
+          );
+        }
+
+        const before = await Promise.all(connectionFiles.map(read));
+        await add("post", "people", true);
+        expect(await Promise.all(connectionFiles.map(read))).toEqual(before);
+        if (orm === "typeorm") {
+          expect(await read(listPath)).toContain("entities: [UserSchema, PostSchema]");
+        }
+        expect(await files.exists("src/infrastructure/database/connections")).toBe(starter.list);
+
+        await add("audit", "audit");
+        const patched = await read("src/infrastructure/database/database.module.ts");
+        expect(patched.match(new RegExp(`// efkit:connection ${orm} \\S+`, "g"))).toEqual([
+          `// efkit:connection ${orm} people`,
+          `// efkit:connection ${orm} audit`,
+        ]);
+        expect(await read(".env.example")).toBe(
+          `${starter.env}\n${starter.env.replace("PEOPLE", "AUDIT").replace("people", "audit")}\n`,
+        );
+        expect(await Effect.runPromise(new SourceConnectionCatalog(files).list(orm))).toEqual([
+          "people",
+          "audit",
+        ]);
+      } finally {
+        process.chdir(previous);
+        log.mockRestore();
+        if (directory) {
+          await rm(directory, { recursive: true, force: true });
+        }
+      }
+    },
+  );
+
+  it("refuses a name another ORM uses, and a colliding slug, while keeping them for their ORM", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => "");
+    const previous = process.cwd();
+    let directory: string | undefined;
+    try {
+      const created = await project("efkit-cross-orm-");
+      directory = created.directory;
+      const { files, scaffolder } = created;
+      for (const connection of ["people", "people-a"]) {
+        await scaffold(
+          scaffolder.addModule({
+            name: connection,
+            spec: plain,
+            adapter: "default",
+            install: false,
+            force: false,
+            database: { orm: "mikro-orm", connection, existing: false },
+          }),
+        );
+      }
+      const prompter = new TerminalPrompter();
+      const catalog = new SourceConnectionCatalog(files);
+      await expect(
+        resolveFlags(prompter, catalog, { database: "typeorm", connection: "people" }),
+      ).rejects.toThrow('Connection "people" already uses mikro-orm');
+      await expect(
+        resolveFlags(prompter, catalog, { database: "drizzle", connection: "people_a" }),
+      ).rejects.toThrow('Connection "people_a" collides with existing connection "people-a"');
+      await expect(
+        resolveFlags(prompter, catalog, { database: "mikro-orm", connection: "people-a" }),
+      ).resolves.toMatchObject({ database: { connection: "people-a", existing: true } });
+    } finally {
+      process.chdir(previous);
+      log.mockRestore();
+      if (directory) {
+        await rm(directory, { recursive: true, force: true });
+      }
+    }
+  });
 });

@@ -1,0 +1,10 @@
+import { repository } from "@efkit/typeorm";
+import { Effect } from "effect";
+import { {{pascalCase name}}Schema } from "../../../../infrastructure/database/schemas/{{kebabCase name}}.schemas.js";
+
+export class {{pascalCase name}}Repository {
+  *list() {
+    const items = yield* repository({{pascalCase name}}Schema, "{{connection}}");
+    return yield* Effect.promise(() => items.find());
+  }
+}

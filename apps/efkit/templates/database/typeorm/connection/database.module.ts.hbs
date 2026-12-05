@@ -1,0 +1,14 @@
+import { Module } from "@efkit/core";
+import { UseTypeOrm } from "@efkit/typeorm";
+
+import { create{{pascalCase connection}}DataSource } from "./connections/{{connection}}.connections.js";
+
+@Module()
+// efkit:connection typeorm {{connection}}
+@UseTypeOrm(
+  function* () {
+    return create{{pascalCase connection}}DataSource();
+  },
+  { name: "{{connection}}" },
+)
+export class DatabaseModule {}

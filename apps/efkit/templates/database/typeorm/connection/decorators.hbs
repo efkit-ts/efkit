@@ -1,0 +1,7 @@
+// efkit:connection typeorm {{connection}}
+@UseTypeOrm(
+  function* () {
+    return create{{pascalCase connection}}DataSource();
+  },
+  { name: "{{connection}}" },
+)

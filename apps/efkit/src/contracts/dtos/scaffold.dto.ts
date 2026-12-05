@@ -11,7 +11,7 @@ export interface ScaffoldInput {
   readonly database?: DatabaseChoice | undefined;
 }
 
-export type DatabaseOrm = "mikro-orm";
+export type DatabaseOrm = "mikro-orm" | "typeorm" | "drizzle";
 
 export interface DatabaseChoice {
   readonly orm: DatabaseOrm;

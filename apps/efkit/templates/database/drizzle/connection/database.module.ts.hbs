@@ -1,0 +1,15 @@
+import { PGlite } from "@electric-sql/pglite";
+import { Module } from "@efkit/core";
+import { drizzle } from "drizzle-orm/pglite";
+import { UseDrizzle } from "@efkit/drizzle";
+
+@Module()
+// efkit:connection drizzle {{connection}}
+@UseDrizzle(
+  function* () {
+    const client = new PGlite(process.env["{{envName}}"] ?? "./{{connection}}-data");
+    return { database: drizzle(client), close: () => client.close() };
+  },
+  { name: "{{connection}}" },
+)
+export class DatabaseModule {}

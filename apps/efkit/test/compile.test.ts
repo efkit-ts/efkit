@@ -127,49 +127,55 @@ describe("generated capability matrix", () => {
     120_000,
   );
 
-  it("compiles, lints and builds a module with a MikroORM connection", async () => {
-    const temporary = await mkdtemp(join(app, ".generated-"));
-    const previous = process.cwd();
-    const log = vi.spyOn(console, "log").mockImplementation(() => {});
-    try {
-      process.chdir(temporary);
-      const files = new NodeFileWriter();
-      const renderer = new PlopRenderer();
-      const installer = new PackageInstaller();
-      await new CreateService(files, renderer).run({
-        name: "database",
-        cli: false,
-        runtime: "node",
-        packageManager: "pnpm",
-        efkitSource: root,
-        install: false,
-        force: false,
-      });
-      process.chdir(join(temporary, "database"));
-      const scaffolder = new TemplateModuleScaffolder(files, renderer, installer);
-      const plain = capabilities.find((spec) => spec.capability === "plain")!;
-      await run(
-        scaffolder.addModule({
-          name: "people",
-          spec: plain,
-          adapter: "default",
+  it.each(["mikro-orm", "typeorm", "drizzle"] as const)(
+    "compiles, lints and builds a module with a %s connection",
+    async (orm) => {
+      const temporary = await mkdtemp(join(app, ".generated-"));
+      const previous = process.cwd();
+      const log = vi.spyOn(console, "log").mockImplementation(() => {});
+      try {
+        process.chdir(temporary);
+        const files = new NodeFileWriter();
+        const renderer = new PlopRenderer();
+        const installer = new PackageInstaller();
+        await new CreateService(files, renderer).run({
+          name: "database",
+          cli: false,
+          runtime: "node",
+          packageManager: "pnpm",
           efkitSource: root,
           install: false,
           force: false,
-          database: { orm: "mikro-orm", connection: "people", existing: false },
-        }),
-      );
-      execFileSync("pnpm", ["exec", "effect-tsgo", "tsc", "--noEmit", "-p", "tsconfig.json"], {
-        stdio: "inherit",
-      });
-      execFileSync("pnpm", ["exec", "oxlint", "-c", "oxlint.config.ts", "src"], { stdio: "pipe" });
-      execFileSync("pnpm", ["exec", "tsdown"], { stdio: "pipe" });
-    } finally {
-      process.chdir(previous);
-      log.mockRestore();
-      await rm(temporary, { recursive: true, force: true });
-    }
-  }, 120_000);
+        });
+        process.chdir(join(temporary, "database"));
+        const scaffolder = new TemplateModuleScaffolder(files, renderer, installer);
+        const plain = capabilities.find((spec) => spec.capability === "plain")!;
+        await run(
+          scaffolder.addModule({
+            name: "people",
+            spec: plain,
+            adapter: "default",
+            efkitSource: root,
+            install: false,
+            force: false,
+            database: { orm, connection: "people", existing: false },
+          }),
+        );
+        execFileSync("pnpm", ["exec", "effect-tsgo", "tsc", "--noEmit", "-p", "tsconfig.json"], {
+          stdio: "inherit",
+        });
+        execFileSync("pnpm", ["exec", "oxlint", "-c", "oxlint.config.ts", "src"], {
+          stdio: "pipe",
+        });
+        execFileSync("pnpm", ["exec", "tsdown"], { stdio: "pipe" });
+      } finally {
+        process.chdir(previous);
+        log.mockRestore();
+        await rm(temporary, { recursive: true, force: true });
+      }
+    },
+    120_000,
+  );
 
   it("contains one specification for each capability", () => {
     expect(new Set(capabilities.map((spec) => spec.capability)).size).toBe(capabilities.length);

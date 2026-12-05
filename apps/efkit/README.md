@@ -56,13 +56,14 @@ efkit module:add --name orders --capability messaging --adapter kafka
 GraphQL adapters are `yoga` and `apollo`. Task adapters are `in-process`,
 `bullmq`, and `agenda`.
 `--adapter` selects the adapter. `--efkit-source`, `--install`, and `--force`
-have the same meanings as for `create`.
+have the same meanings as for `create`. A Kafka scaffold uses one adapter for
+both consuming and publishing. Custom adapters throw `NotImplemented`.
 
-`--database` picks the ORM of the module's repository: `mikro-orm`, or `none`
-for no database. `--connection` names the connection the module joins. In a
-terminal, a missing choice is prompted: the ORM first, with `none` as the first
-choice, then one of the existing connections or `new`, which asks for a name.
-Outside a terminal, a missing choice fails:
+`--database` picks the ORM of the module's repository: `mikro-orm`, `typeorm`,
+`drizzle`, or `none` for no database. `--connection` names the connection the
+module joins. In a terminal, a missing choice is prompted: the ORM first, with
+`none` as the first choice, then one of the existing connections or `new`, which
+asks for a name. Outside a terminal, a missing choice fails:
 
 | Flags                                      | Terminal                            | Non-interactive                               |
 | ------------------------------------------ | ----------------------------------- | --------------------------------------------- |
@@ -74,36 +75,44 @@ Outside a terminal, a missing choice fails:
 | `--database mikro-orm --connection people` | reuse `people`, or create it        | same                                          |
 
 Cancelling a prompt stops the command before any file is written. An unknown ORM
-fails with `Invalid --database "x"; choose: none, mikro-orm`. A connection name
-starts with a letter and continues with letters, digits, `-` or `_`; `new` is
-reserved for the menu. An invalid name fails with `Invalid --connection "x"`,
-and a name that differs from an existing one only by `-`, `_` or letter case
-fails with `Connection "people_a" collides with existing connection
-"people-a"`, because both produce the same identifiers.
+fails with `Invalid --database "x"; choose: none, mikro-orm, typeorm, drizzle`.
+A connection name starts with a letter and continues with letters, digits, `-`
+or `_`; `new` is reserved for the menu. An invalid name fails with
+`Invalid --connection "x"`, and a name that differs from an existing one only
+by `-`, `_` or letter case fails with
+`Connection "people_a" collides with existing connection "people-a"`, because
+both produce the same identifiers. A name that another ORM already uses fails
+with `Connection "people" already uses mikro-orm`.
 
-A MikroORM connection generates:
+A connection generates the same files for every ORM, each with the ORM's own
+registration:
 
 - `src/infrastructure/database/database.module.ts`: `DatabaseModule`, with one
-  `@UseMikroOrm(..., { name })` per connection. The marker comment
-  `// efkit:connection mikro-orm <name>` above each decorator is how later runs
+  connection decorator per connection. The marker comment
+  `// efkit:connection <orm> <name>` above each decorator is how later runs
   list the existing connections. The application imports the module with
   `@UseModule(DatabaseModule, { shared: true })`, so feature modules can read
   the connection.
-- `src/infrastructure/database/connections/<name>.connections.ts`: the
-  connection's entity list. Each module of the connection adds its entity.
 - `src/infrastructure/database/schemas/<module>.schemas.ts`: a starter entity
-  with `id` and `name`.
+  or table with `id` and `name`.
 - `src/modules/<module>/infrastructure/repositories/<module>.repositories.ts`:
-  a repository service with `*list()`, which reads
-  `repository(Entity, "<name>")` inside `database.fork(...)`. The module
-  registers it with `@UseLayer`.
-- `.env.example`: `<NAME>_DATABASE_URL=<name>.sqlite`, creating the file when
-  it is missing, and the `@efkit/mikro-orm`, `@mikro-orm/core` and
-  `@mikro-orm/sqlite` dependencies in `package.json`.
+  a repository service with `*list()`, registered on the module with
+  `@UseLayer`.
+- `.env.example`: `<NAME>_DATABASE_URL=...`, creating the file when it is
+  missing, and the ORM's dependencies in `package.json`.
 
-The connection reads its SQLite file from `<NAME>_DATABASE_URL` when it is
-acquired. A Kafka scaffold uses one adapter for
-both consuming and publishing. Custom adapters throw `NotImplemented`.
+| ORM         | Starter driver                        | Connection                    | Entity or table                                                                        | Repository reads                            |
+| ----------- | ------------------------------------- | ----------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------- |
+| `mikro-orm` | SQLite through `@mikro-orm/sqlite`    | `@UseMikroOrm(..., { name })` | a `defineEntity` class, listed in `connections/<name>.connections.ts`                  | `repository(Entity, "<name>")` in `fork`    |
+| `typeorm`   | `sql.js`                              | `@UseTypeOrm(..., { name })`  | an `EntitySchema` exported as `<Module>Schema`, listed in the data source's `entities` | `repository(<Module>Schema, "<name>")`      |
+| `drizzle`   | PGlite through `@electric-sql/pglite` | `@UseDrizzle(..., { name })`  | a `pgTable` exported as `<module>Table`                                                | `drizzleDatabase<PgliteDatabase>("<name>")` |
+
+MikroORM and TypeORM read a SQLite file from `<NAME>_DATABASE_URL`
+(`<name>.sqlite` by default). TypeORM's data source file,
+`connections/<name>.connections.ts`, imports `reflect-metadata` first because
+TypeORM requires it; that file is the application boundary that initializes it.
+Drizzle opens a PGlite data directory from `<NAME>_DATABASE_URL`
+(`./<name>-data` by default) and closes its client at shutdown.
 
 A tasks scaffold declares one task, its payload schema and a `TaskService`
 token. The BullMQ scaffold reads `redisHost` and `redisPort` from the

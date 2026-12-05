@@ -1,0 +1,12 @@
+import "reflect-metadata"; // TypeORM requires it; the host initializes it.
+import { DataSource } from "typeorm";
+
+export function create{{pascalCase connection}}DataSource() {
+  return new DataSource({
+    type: "sqljs",
+    location: process.env["{{envName}}"] ?? "{{connection}}.sqlite",
+    autoSave: true,
+    synchronize: true,
+    entities: [],
+  });
+}

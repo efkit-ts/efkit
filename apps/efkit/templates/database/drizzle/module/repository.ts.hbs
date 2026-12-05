@@ -1,0 +1,11 @@
+import { drizzleDatabase } from "@efkit/drizzle";
+import { Effect } from "effect";
+import type { PgliteDatabase } from "drizzle-orm/pglite";
+import { {{camelCase name}}Table } from "../../../../infrastructure/database/schemas/{{kebabCase name}}.schemas.js";
+
+export class {{pascalCase name}}Repository {
+  *list() {
+    const db = yield* drizzleDatabase<PgliteDatabase>("{{connection}}");
+    return yield* Effect.promise(() => db.select().from({{camelCase name}}Table));
+  }
+}

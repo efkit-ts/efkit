@@ -10,12 +10,12 @@ API status. Each item distinguishes APIs already in use from
 
 ## Release milestones
 
-1. **Foundation, tooling, and first publish (00-08).** Finish the
+1. **Foundation, tooling, and first publish (00-08, 16).** Finish the
    foundation and tooling work, then publish the Efkit packages and CLI.
-   The first release uses the repository docs and changelog.
-2. **Prebuilt packages (09-16).** Release each capability or prebuilt module
+   The Fumadocs site (16) must be live before the first publish (08).
+2. **Prebuilt packages (09-15).** Release each capability or prebuilt module
    when it and its dependencies are ready. Ship the CRUD example (15) once its
-   packages are available; the Fumadocs site (16) can roll out independently.
+   packages are available.
 3. **GraphQL gateway (17).** Give the gateway its own release milestone.
    Validate HTTP, gRPC, and GraphQL upstreams using an existing identity
    provider.
@@ -36,6 +36,7 @@ flowchart LR
         n01["01 CI and version policy"] --> n08
         n04["04 Event timeout policy (done)"] --> n08
         n07["07 Approved data codecs (done)"] --> n08
+        n16["16 Fumadocs site"] --> n08
     end
 
     subgraph packages["M2: Individual package releases"]
@@ -44,7 +45,6 @@ flowchart LR
         n12["12 GraphQL subscriptions"]
         n13["13 REST decorators"] --> n15["15 Named-database CRUD"]
         n14["14 Dynamic OpenAPI endpoint"] --> n15
-        n16["16 Fumadocs site"]
     end
     n05 --> n15
 
@@ -109,8 +109,12 @@ class AppModule {}
 tag identifies the exact revision and versions to ship.
 
 **Build.** Pin the workspace toolchain in CI, protect the main branch with
-required checks, and record public changes in a changelog. Start with one
-coordinated SemVer for public packages and the scaffolder.
+required checks, and use [Changesets](https://changesets.dev/) for
+PR-declared release notes, version bumps, and changelogs. Keep the M1
+publishable packages and scaffolder in one fixed version group; version M2
+packages independently. Review version changes in a Changesets release PR,
+then publish from the approved release tag using the protected CI workflow
+described in item 08.
 
 **Effect adoption.** None; these are repository and CI policies.
 
@@ -250,7 +254,7 @@ class AppModule {}
 
 ### 06. Database choice in the scaffolder
 
-**Status.** Done: 06.1–06.3. Next: 06.4. Plan: [06](./plans/06-scaffolder-database.md).
+**Status.** Done: 06.1–06.4. Next: 06.5. Plan: [06](./plans/06-scaffolder-database.md).
 
 **Concept.** Pick MikroORM, TypeORM, or Drizzle, then select an existing
 connection or create a named one. Supply those choices as flags or answer
@@ -315,20 +319,40 @@ const rows = csvBytes.pipe(
 ### 08. First public release
 
 **Concept.** Publish the Efkit foundation packages and CLI from one versioned
-revision when the foundation and tooling items are complete.
+revision when the foundation and tooling items are complete and the docs site
+is live.
 
 **Build.** Pack and smoke-test packages in a fresh project under the new name.
-Publish public packages in dependency order through a protected registry job.
-Record the released versions and changelog in the matching tag. Reuse this
-pipeline for individual milestone 2 packages.
+Build, deploy, and verify the docs site from the same tag before publishing
+public packages in dependency order through a protected registry job. Record
+the versions and changelog in the tagged revision. Reuse this pipeline for
+individual milestone 2 packages.
 
 **Effect adoption.** None; publication and deployment are CI responsibilities.
 
 ```text
-Approved release tag -> pack -> install smoke test -> publish
+Approved release tag -> pack -> install smoke test -> deploy and verify docs -> publish
 ```
 
-## Milestone 2: Packages, examples, and docs
+### 16. Fumadocs documentation site
+
+**Concept.** A searchable docs app pairs versioned guides and runnable
+examples with generated API references.
+
+**Build.** Start with existing guides and examples. Use
+[Fumadocs](https://www.fumadocs.dev) for navigation and generate API artifacts
+in CI with `@efkit/schema-cli`. Add guides and artifacts for individual
+packages as they are released.
+
+**Effect adoption.** Reuse `Yaml` (in use) when generating YAML artifacts.
+The site needs no new Effect API.
+
+```text
+Guides (MDX) + example READMEs + schema:generate output
+  -> Fumadocs build -> versioned docs
+```
+
+## Milestone 2: Packages and examples
 
 ### 09. CQRS
 
@@ -586,24 +610,6 @@ audit database is not part of that transaction.
 curl -X POST http://localhost:3000/people --json '{"name":"Ada"}'
 curl http://localhost:3000/people
 curl http://localhost:3000/openapi.json
-```
-
-### 16. Fumadocs documentation site
-
-**Concept.** A searchable docs app pairs versioned guides and runnable
-examples with generated API references.
-
-**Build.** Start with existing guides and examples. Use
-[Fumadocs](https://www.fumadocs.dev) for navigation and generate API artifacts
-in CI with `@efkit/schema-cli`. Add guides and artifacts for individual
-packages as they are released.
-
-**Effect adoption.** Reuse `Yaml` (in use) when generating YAML artifacts.
-The site needs no new Effect API.
-
-```text
-Guides (MDX) + example READMEs + schema:generate output
-  -> Fumadocs build -> versioned docs
 ```
 
 ## Milestone 3: Gateway

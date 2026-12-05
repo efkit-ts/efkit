@@ -1,0 +1,8 @@
+// efkit:connection drizzle {{connection}}
+@UseDrizzle(
+  function* () {
+    const client = new PGlite(process.env["{{envName}}"] ?? "./{{connection}}-data");
+    return { database: drizzle(client), close: () => client.close() };
+  },
+  { name: "{{connection}}" },
+)
