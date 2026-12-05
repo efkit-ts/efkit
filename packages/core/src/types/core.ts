@@ -33,10 +33,14 @@ export interface LazyGenerator<T> {
   (): Generator<unknown, T, unknown> | AsyncGenerator<unknown, T, unknown>;
 }
 
+export type ProviderLifetime = "singleton" | "request" | "transient";
+
 export interface UseProvider<T = unknown> extends ProviderLifecycle<T>, ProviderRegistration {
   readonly token: Token<T>;
   /** A value, a class constructed without arguments, or a generator that reads what it needs. */
   readonly use: T | ServiceClass<T> | LazyGenerator<T>;
+  /** How long a class or factory value lives; the default is `singleton`. */
+  readonly lifetime?: ProviderLifetime;
 }
 
 export interface LayerProvider extends ProviderRegistration {
@@ -235,6 +239,9 @@ export interface ProviderPlan {
   readonly dependencies: readonly Token[];
   readonly construct?: (dependencies: readonly unknown[]) => unknown;
   readonly module: boolean;
+  readonly lifetime: ProviderLifetime;
+  /** `serviceKey` tokens that no method decorator also binds: a class reads them lazily. */
+  readonly lazy?: ReadonlySet<Token>;
 }
 
 export interface ModuleDefinition {

@@ -11,6 +11,8 @@ import { coreMetadata } from "../metadata/metadata-keys.js";
 import { classifyInput } from "../runtime/classify-input.js";
 import { serviceBindings } from "../runtime/service-bindings.js";
 import { methodBindings } from "./method-bindings.js";
+import { providerLifetime } from "./provider-lifetime.js";
+import { tokenName } from "./token-name.js";
 
 /** `serviceKey` facts of a class and every base class, deduplicated by identity. */
 function serviceDependencies(service: ServiceClass, metadata: MetadataReader): Token[] {
@@ -40,6 +42,16 @@ export function createProviderPlan(
 ): ProviderPlan {
   const input = "useLayer" in provider ? undefined : classifyInput(provider.use, "use");
   const useClass = input?.kind === "class" ? input.service : undefined;
+  const lifetime = providerLifetime(provider);
+  if (moduleTokens.has(provider.token) && lifetime !== "singleton") {
+    throw new Error(`Module ${tokenName(provider.token)} must be a singleton`);
+  }
+  if (input?.kind === "value" && lifetime !== "singleton") {
+    throw new TypeError(
+      `Provider ${tokenName(provider.token)}: value and Layer providers are singletons`,
+    );
+  }
+  let lazy: Set<Token> | undefined;
   if (useClass && useClass.length > 0) {
     throw new TypeError(
       `${useClass.name} is a class provider and must be constructible without arguments`,
@@ -74,6 +86,9 @@ export function createProviderPlan(
         dependencies = services;
         serviceSlots = services.map((_, index) => index);
       }
+      lazy = new Set(
+        services.filter((token) => !bindings.some((binding) => binding.token === token)),
+      );
       construct = (values) => {
         const instance = Reflect.construct(useClass, []);
         if (typeof instance !== "object" || instance === null) {
@@ -94,5 +109,7 @@ export function createProviderPlan(
     dependencies,
     ...(construct ? { construct } : {}),
     module: moduleTokens.has(provider.token),
+    lifetime,
+    ...(lazy?.size ? { lazy } : {}),
   };
 }

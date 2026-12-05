@@ -1,5 +1,6 @@
 import type { OwnedProvider } from "../composition/compose.js";
 import type { ModuleGraph, ProviderPlan, Token } from "../types/core.js";
+import { assertLifetimeEdge } from "./assert-lifetime-edge.js";
 import { canAccessLayerService } from "./can-access-layer-service.js";
 import { canAccessProvider } from "./can-access-provider.js";
 import { createProviderPlan } from "./create-provider-plan.js";
@@ -40,6 +41,7 @@ function orderPlans(plans: ReadonlyMap<Token, ProviderPlan>, graph: ModuleGraph)
           throw new Error(`${owner.name} cannot access provider: ${name(dependency)}`);
         }
       }
+      assertLifetimeEdge(plan, dependency, target.lifetime);
       visit(dependency);
     }
     visiting.pop();

@@ -37,6 +37,7 @@ export type {
   ModuleRuntime,
   ModuleUse,
   Provider,
+  ProviderLifetime,
   RuntimeResources,
   RuntimeServices,
   ServiceClass,

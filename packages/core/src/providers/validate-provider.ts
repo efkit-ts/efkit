@@ -22,4 +22,20 @@ export function validateProvider(provider: Provider): void {
   if ("useLayer" in provider && !Layer.isLayer(provider.useLayer)) {
     throw new TypeError("useLayer must be an Effect Layer");
   }
+  const lifetime = (provider as { readonly lifetime?: unknown }).lifetime;
+  if (lifetime !== undefined) {
+    if (lifetime !== "singleton" && lifetime !== "request" && lifetime !== "transient") {
+      throw new TypeError(
+        `Provider ${tokenName(token)} lifetime must be "singleton", "request" or "transient"`,
+      );
+    }
+    if (lifetime !== "singleton" && "useLayer" in provider) {
+      throw new TypeError(`Provider ${tokenName(token)}: value and Layer providers are singletons`);
+    }
+    if (lifetime !== "singleton" && Context.isKey(token)) {
+      throw new TypeError(
+        `Provider ${tokenName(token)}: Effect service key providers are singletons`,
+      );
+    }
+  }
 }

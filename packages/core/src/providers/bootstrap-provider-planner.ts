@@ -1,8 +1,10 @@
 import type { OwnedProvider } from "../composition/compose.js";
 import type { ModuleClass, ModuleGraph, ProviderPlan, Token } from "../types/core.js";
 import { ModuleContext } from "../services/module-context.js";
+import { assertLifetimeEdge } from "./assert-lifetime-edge.js";
 import { canAccessProvider } from "./can-access-provider.js";
 import { createProviderPlan } from "./create-provider-plan.js";
+import { providerLifetime } from "./provider-lifetime.js";
 import { tokenName } from "./token-name.js";
 import { validateProvider } from "./validate-provider.js";
 
@@ -61,6 +63,12 @@ export class BootstrapProviderPlanner {
           `${requester} requires pre-init provider ${tokenName(token)}; a provider declared in an init hook cannot satisfy a pre-init dependency`,
         );
       }
+      const lifetime = providerLifetime(candidate.provider);
+      if (lifetime !== "singleton") {
+        throw new Error(
+          `${requester} cannot use ${lifetime} provider ${tokenName(token)} before startup; configuration and logger factories read singletons only`,
+        );
+      }
       let plan = this.cache.get(candidate);
       if (!plan) {
         plan = createProviderPlan(candidate.provider, candidate.owners, this.graph, this.#modules);
@@ -78,6 +86,7 @@ export class BootstrapProviderPlanner {
               );
             }
           }
+          assertLifetimeEdge(plan, dependency, providerLifetime(target.provider));
         }
         visit(dependency, requester);
       }

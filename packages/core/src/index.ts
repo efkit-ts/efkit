@@ -59,6 +59,7 @@ export type {
   ModuleRuntime,
   ModuleVisibility,
   Provider,
+  ProviderLifetime,
   RuntimeResources,
   RuntimeServices,
   ServiceClass,

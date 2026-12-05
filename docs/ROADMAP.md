@@ -122,6 +122,8 @@ pnpm docs:check
 
 ### 03. Request and transient DI
 
+**Status.** Done: 03.1. Next: 03.2. Plan: [03](./plans/03-request-transient-di.md).
+
 **Concept.** Declare lifetime once on the provider; keep `yield* serviceKey(Token)`.
 Singleton stays the default. Request providers resolve once per admitted
 operation, including non-HTTP work. Nested calls and child dispatches in that

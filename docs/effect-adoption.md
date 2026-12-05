@@ -132,6 +132,9 @@ Efkit pins Effect 4.2.0 across the workspace.
   does not use this driver.
   Module options resolve as one Effect step at bootstrap; static inspection
   resolves values and defers factories that read services.
+- **Provider lifetimes:** providers declare `lifetime` (`singleton` by
+  default). Lifetimes are validated when provider plans are built; request and
+  transient support follows in the next tasks.
 
 ## Effect API table
 

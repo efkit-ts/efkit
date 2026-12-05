@@ -11,6 +11,7 @@ import type { PreparedRuntime, StartupDefinition } from "../types/staged-runtime
 import { createDeclarationQueue } from "../composition/declaration-queue.js";
 import { discoverInitHooks } from "../composition/discover-init-hooks.js";
 import { resolveModuleOptionsEffect } from "../composition/resolve-module-options-effect.js";
+import { assertLifetimeEdge } from "../providers/assert-lifetime-edge.js";
 import { canAccessProvider } from "../providers/can-access-provider.js";
 import { planProviders } from "../providers/plan-providers.js";
 import { tokenName } from "../providers/token-name.js";
@@ -67,6 +68,18 @@ function ownerOf(consumer: AcquireConsumer): ModuleClass | undefined {
       : consumer.owner;
 }
 
+/** A factory read of a scoped provider from a singleton factory captures it; reject it. */
+function assertFactoryLifetime(target: ProviderPlan, consumer: AcquireConsumer): void {
+  if (
+    typeof consumer !== "function" &&
+    "provider" in consumer &&
+    consumer.lifetime === "singleton" &&
+    target.lifetime !== "singleton"
+  ) {
+    assertLifetimeEdge(consumer, target.provider.token, target.lifetime);
+  }
+}
+
 function ownersOf(consumer: AcquireConsumer): ReadonlySet<ModuleClass> | undefined {
   if (typeof consumer === "function") {
     return new Set([consumer]);
@@ -105,6 +118,18 @@ function createAcquisition(
       }
     }
   };
+  /** Configuration and logger generators run before startup, so they read singletons only. */
+  const assertStartupRead = (requester: string, token: Token): Effect.Effect<void, unknown> => {
+    const target = planned.get(token);
+    return target && target.lifetime !== "singleton"
+      ? Effect.fail(
+          // @effect-diagnostics-next-line globalErrorInEffectFailure:off
+          new Error(
+            `${requester} cannot use ${target.lifetime} provider ${tokenName(token)} before startup; configuration and logger factories read singletons only`,
+          ),
+        )
+      : Effect.void;
+  };
   /**
    * A factory or native Layer may acquire other providers while it builds, so it builds in a scope
    * registered once it completes: releases then run in reverse completion order. A class or value
@@ -118,6 +143,14 @@ function createAcquisition(
     }
     if (!key) {
       return Effect.die(new Error("Missing provider key"));
+    }
+    if (plan.lifetime !== "singleton") {
+      return Effect.fail(
+        // @effect-diagnostics-next-line globalErrorInEffectFailure:off
+        new Error(
+          `Provider ${tokenName(token)}: lifetime "${plan.lifetime}" is not implemented yet`,
+        ),
+      );
     }
     const start = acquiring.lastIndexOf(token);
     if (start !== -1) {
@@ -226,6 +259,7 @@ function createAcquisition(
               throw new Error(`${owner.name} cannot access provider: ${tokenName(token)}`);
             }
           }
+          assertFactoryLifetime(target, consumer);
         }
       } catch (error) {
         return Effect.fail(error);
@@ -253,7 +287,10 @@ function createAcquisition(
         );
         // The Layer installs its providers through LoggingService; its output is not shared.
         const layer = yield* runFactory(declaration.layer, {
-          resolve: (token) => ensure(token, declaration.owner),
+          resolve: (token) =>
+            Effect.flatMap(ensure(token, declaration.owner), (value) =>
+              Effect.as(assertStartupRead("logger install", token), value),
+            ),
           managed,
           subject: "logger install",
         }).pipe(Effect.updateContext((_context: Context.Context<never>) => environment));
@@ -282,6 +319,7 @@ function createAcquisition(
     acquire,
     ensure,
     managed,
+    assertStartupRead,
     onDemand(resolver: AcquireDemand | undefined) {
       demand = resolver;
     },
@@ -399,10 +437,20 @@ export class EffectRuntimeResources implements RuntimeResources {
 
       const resolved = yield* resolveModuleOptionsEffect(startup.graph, startup.rootConfiguration, {
         ensure: (token, use) =>
-          acquisition.ensure(token, {
-            owner: use.owner,
-            requester: `${use.owner.name} configuration for ${use.module.name}`,
-          }),
+          Effect.flatMap(
+            acquisition.ensure(token, {
+              owner: use.owner,
+              requester: `${use.owner.name} configuration for ${use.module.name}`,
+            }),
+            (value) =>
+              Effect.as(
+                acquisition.assertStartupRead(
+                  `${use.owner.name} configuration for ${use.module.name}`,
+                  token,
+                ),
+                value,
+              ),
+          ),
         managed: acquisition.managed,
         projectContext: (owners, context) => session.projectContext(owners, context),
         publish: (configuration, pending) => session.previewConfiguration(configuration, pending),

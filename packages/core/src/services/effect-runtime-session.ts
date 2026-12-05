@@ -14,6 +14,7 @@ import { canAccessProvider } from "../providers/can-access-provider.js";
 import { isReadonlyToken } from "../providers/is-readonly-token.js";
 import { layerContext } from "../providers/layer-context.js";
 import { planProviders } from "../providers/plan-providers.js";
+import { providerLifetime } from "../providers/provider-lifetime.js";
 import { tokenName } from "../providers/token-name.js";
 import { validateLayerBinding } from "../providers/validate-layer-binding.js";
 import { serviceKeys } from "../runtime/service-keys.js";
@@ -428,6 +429,9 @@ function prepareRegistration(
   }
   if (isReadonlyToken(provider.token, state.readonlyTokens)) {
     throw new TypeError(`Application service is read-only: ${tokenName(provider.token)}`);
+  }
+  if (providerLifetime(provider) !== "singleton") {
+    throw new Error(`Dynamic provider ${tokenName(provider.token)} must be a singleton`);
   }
   const previous = state.bindings.get(provider.token);
   if (previous && provider.replace) {
