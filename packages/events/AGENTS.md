@@ -48,4 +48,5 @@ Inherit [package guidelines](../AGENTS.md) and
 - Preserve concurrent drain behavior and failure aggregation without replaying
   completed failures. Do not claim cancellation for non-cancellable Promise work.
 - Keep traces free of payloads/results/original errors; caller errors retain identity.
-- Do not impose retries, pub/sub, transport, timeout or separate HTTP execution.
+- Do not impose retries, pub/sub, transport or separate HTTP execution. Execution
+  budgets are opt-in; dispatch without one keeps the existing path.

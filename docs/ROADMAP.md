@@ -158,6 +158,8 @@ class Checkout {
 
 ### 04. Event execution timeout policy
 
+**Status.** Done: 04.1. Next: 04.2. Plan: [04](./plans/04-event-timeout.md).
+
 **Concept.** A handler can opt in to one execution budget for its middleware
 and work. A caller or child event can shorten the remaining budget without
 extending it. Adapters keep their own connection, idle, and stream timeouts.

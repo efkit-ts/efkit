@@ -23,10 +23,13 @@ import type {
   HandlerClass,
   Route,
 } from "../types/events.js";
+import { applyDeadline } from "../events/apply-deadline.js";
+import { CurrentDeadline } from "../events/current-deadline.js";
 import { eventName } from "../events/event-name.js";
 import { matchesEvent } from "../events/matches-event.js";
 import { ordered } from "../events/ordered.js";
 import { patternGroup } from "../events/pattern-group.js";
+import { toBudget } from "../events/to-budget.js";
 
 interface PendingDispatch {
   completion?: Promise<PromiseSettledResult<unknown>>;
@@ -299,7 +302,15 @@ export class EventBus {
         return Effect.fail(new Error("EventBus is shut down"));
       }
       const metadata = childMetadata(route, parent.metadata, options, fiber.getRef(currentClock));
-      return route.execute((store) => {
+      let budget: number | undefined;
+      if (options?.timeout !== undefined) {
+        try {
+          budget = toBudget(options.timeout, "Event dispatch timeout");
+        } catch (error) {
+          return Effect.fail(error);
+        }
+      }
+      const execution = route.execute((store) => {
         const child = adoptContext(context(store), parent);
         Object.defineProperty(child, "parent", { value: parent, enumerable: true });
         Object.defineProperty(child, "metadata", {
@@ -311,6 +322,16 @@ export class EventBus {
         }
         return child as C;
       });
+      // A child shares the caller's operation; its budget may only shorten the inherited deadline.
+      return budget === undefined
+        ? execution
+        : applyDeadline(
+            execution,
+            route.name,
+            metadata.timestamp,
+            fiber.getRef(CurrentDeadline),
+            budget,
+          );
     });
   }
 
@@ -719,6 +740,7 @@ export class EventBus {
         return Effect.onExitPrimitive(
           Effect.withFiber((fiber) => {
             let metadata: EventMetadata;
+            let budget: number | undefined;
             const inherited = fiber.getRef(CurrentLifecycleContext);
             const parent =
               inherited && "metadata" in inherited
@@ -743,11 +765,15 @@ export class EventBus {
                 eventName: route.name,
                 module: options?.module,
               });
+              budget =
+                options?.timeout === undefined
+                  ? undefined
+                  : toBudget(options.timeout, "Event dispatch timeout");
             } catch (error) {
               return Effect.fail(error);
             }
             this.#pending.add(pending);
-            const execution = route.execute((store) => {
+            let execution = route.execute((store) => {
               const own = context(store);
               const child = parent ? inherit(own, parent) : own;
               if (parent) {
@@ -762,6 +788,16 @@ export class EventBus {
               }
               return child as C;
             });
+            // The deadline wraps the lifecycle; a caller's budget only shortens an inherited one.
+            if (budget !== undefined) {
+              execution = applyDeadline(
+                execution,
+                route.name,
+                metadata.timestamp,
+                fiber.getRef(CurrentDeadline),
+                budget,
+              );
+            }
             // A top-level dispatch is one DI operation; child dispatches share the caller's.
             return parent === undefined && this.operations
               ? this.operations.run(execution)

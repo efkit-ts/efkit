@@ -1454,6 +1454,42 @@ declarations and unknown stages fail at startup.
 EventModule's conventional stop/drain hooks reject new dispatches and wait for
 active ones before dependencies are released.
 
+### Execution budgets
+
+Dispatch runs without a budget. `timeout` opts one dispatch into an execution
+budget: any `Duration` input Effect accepts, such as `"20 millis"` or a number
+of milliseconds. When the budget runs out, Efkit interrupts the work, waits for
+the dispatch's scoped cleanup, and then fails the caller with
+`EventTimeoutError` (`event` and the `timeout` in milliseconds). The error
+reaches the module's error handlers through the ordinary error path, so
+`@OnError(EventTimeoutError)` can match it.
+
+```ts
+import type { EventBus } from "@efkit/events";
+import { Effect } from "effect";
+
+function* rebuildWithin(bus: EventBus) {
+  return yield* bus
+    .dispatchEffect("orders:rebuild", { timeout: "1 second" })
+    .pipe(
+      Effect.catchTag("EventTimeoutError", (error) => Effect.logWarning(`Gave up: ${error.event}`)),
+    );
+}
+```
+
+Nested dispatch never extends a budget. A child may pass a shorter `timeout`;
+the shorter deadline wins and the caller receives the `EventTimeoutError` of the
+dispatch that expired. A longer child `timeout` leaves the parent's deadline in
+force, and `Infinity` installs none. A budget that is not a non-negative
+duration fails the dispatch before its handler runs.
+
+Cleanup precedes the report: a handler's `onInterrupt`, the scoped finalizers of
+middleware stages and request providers acquired by the dispatch have all run
+when the caller and its error handlers observe the error. Raw Promise work stops
+only if it honors the abort signal of `Effect.tryPromise`. Transports keep their
+own connection, idle and stream timeouts; a dispatch budget bounds handler
+execution only.
+
 ### Lifecycle debug logs
 
 At Debug level, lifecycle stages log their start and outcome with lifecycle and

@@ -6,7 +6,7 @@ import type {
   ModuleClass,
   ModuleUse,
 } from "@efkit/core/contracts";
-import type { Cause } from "effect";
+import type { Cause, Duration } from "effect";
 import type { EventPattern } from "../events/event-pattern.js";
 
 export type EventKey = Function | symbol;
@@ -41,6 +41,8 @@ export interface EventDispatchOptions {
   readonly correlationId?: string | undefined;
   readonly causationId?: string | undefined;
   readonly module?: ModuleClass | undefined;
+  /** Execution budget for this dispatch: it may shorten an inherited deadline, never extend it. */
+  readonly timeout?: Duration.Input;
 }
 
 export interface EventContext<E = object, P = unknown> extends LifecycleContext {
