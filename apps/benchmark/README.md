@@ -18,6 +18,9 @@ code. Run timings on an otherwise idle machine.
 
 [REPORT-before-after.md](./REPORT-before-after.md) compares one release
 against the one before it, against NestJS in the same runs.
+[REPORT-module-settings.md](./REPORT-module-settings.md) records the module
+settings plan against its baseline: component gates, the opt-in cost of
+`events.timeout` and transport throughput.
 Measurement history lives in [REPORT.md](./REPORT.md): the uWS routing
 experiment, the DI-only resolution batches and the per-cell server-CPU
 columns, with decisions recorded in the repository history. Select-once
