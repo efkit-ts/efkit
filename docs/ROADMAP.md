@@ -292,7 +292,7 @@ efkit module:add --name people --capability http --database mikro-orm --connecti
 
 ### 07. Approved data codecs
 
-**Status.** Done: 07.1. Next: 07.2. Plan: [07](./plans/07-data-codecs.md).
+**Status.** Done: 07.1, 07.2. Next: 07.3. Plan: [07](./plans/07-data-codecs.md).
 
 **Concept.** Use Effect's codecs at actual file and wire boundaries, starting
 with typed CSV import that can read rows incrementally.
@@ -303,8 +303,8 @@ the feature. Adopt the other formats in the tools or features that need them.
 **Effect adoption.** `Csv`, `JsonArray`, `Ndjson`, and `Xml` for import/export;
 `Tar` and `Zip` for archives; `Ini`, `Json5`, `Jsonc`, and `Toml` for config
 files; `Base64`, `Base64Url`, `Hex`, `EncodingError`, and `SchemaBinary` for
-wire encoding. All are approved; reuse `Stream` and `Schema` (in use). `Csv`
-is in use for HTTP record import.
+wire encoding. All are approved; reuse `Stream` and `Schema` (in use). `Csv`,
+`Ndjson` and `JsonArray` are in use for HTTP record import.
 
 ```ts
 const rows = csvBytes.pipe(

@@ -11,3 +11,14 @@ export interface CsvImportOptions {
   readonly maxRecordSize?: number;
   readonly ignoreEmptyLines?: boolean;
 }
+
+export interface NdjsonImportOptions {
+  readonly maxLineBytes?: number;
+  readonly ignoreEmptyLines?: boolean;
+}
+
+export interface JsonArrayImportOptions {
+  readonly pointer?: string;
+  readonly maxDepth?: number;
+  readonly maxElementSize?: number;
+}

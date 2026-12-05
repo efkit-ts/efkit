@@ -773,28 +773,44 @@ class ImportPeople implements HttpEventHandler {
 class PeopleModule {}
 ```
 
-`csv(source, schema, options?)` returns a `Stream` of decoded rows. `source`
-is the request, whose media type must be `text/csv` (parameters such as
-`; charset=utf-8` are ignored), or any `Stream<Uint8Array>`, which is read
-without a media-type check. A request with another media type fails with
-`RecordImportRejected`; `@efkit/http` exports it so handlers can match it.
+`csv`, `ndjson` and `jsonArray` each take `(source, schema, options?)` and
+return a `Stream` of decoded records. `source` is the request, whose media
+type must match the format (parameters such as `; charset=utf-8` are
+ignored), or any `Stream<Uint8Array>`, which is read without a media-type
+check. A request with another media type fails with `RecordImportRejected`;
+`@efkit/http` exports it so handlers can match it.
 
-Records arrive as they are parsed: `Stream.runHead` returns the first row
+| Method      | Request media types                         | Options                                                     |
+| ----------- | ------------------------------------------- | ----------------------------------------------------------- |
+| `csv`       | `text/csv`                                  | `headers`, `delimiter`, `maxRecordSize`, `ignoreEmptyLines` |
+| `ndjson`    | `application/x-ndjson`, `application/jsonl` | `maxLineBytes`, `ignoreEmptyLines`                          |
+| `jsonArray` | `application/json`                          | `pointer`, `maxDepth`, `maxElementSize`                     |
+
+Records arrive as they are parsed: `Stream.runHead` returns the first record
 while the body is still open, and `Stream.take`, `Stream.filter` and
-`Stream.runForEach` work per row. The first record names the struct's fields
-by default (`headers: true`); pass `{ headers: false }` with a tuple schema
-for headerless files. `delimiter` and `ignoreEmptyLines` follow Effect's CSV
-decoder. Cells are strings, so declare typed columns with string
-transformations such as `Schema.FiniteFromString`; Effect's default string
-adaptation also accepts `Schema.Number` and `Schema.Boolean` cells.
-`maxRecordSize` defaults to `1024 * 1024` UTF-16 code units of one record,
-including quotes and delimiters.
+`Stream.runForEach` work per record.
+
+Format options follow Effect's codecs. CSV reads the first record as the
+struct's field names by default (`headers: true`); pass `{ headers: false }`
+with a tuple schema for headerless files. CSV cells are strings, so declare
+typed columns with string transformations such as `Schema.FiniteFromString`;
+Effect's default string adaptation also accepts `Schema.Number` and
+`Schema.Boolean` cells. NDJSON and JSON arrays carry JSON values, so
+`Schema.Number` fits a numeric field. `jsonArray` reads the root array, or the
+array selected by `pointer`, an RFC 6901 JSON Pointer such as `"/items"`.
+
+Each size limit defaults to `1024 * 1024`. `maxRecordSize` counts the UTF-16
+code units of one CSV record, including quotes and delimiters; `maxLineBytes`
+counts the UTF-8 bytes of one NDJSON line; `maxElementSize` counts the UTF-16
+code units of one JSON array element.
 
 Decode failures keep their Effect types and surface while the stream is
-consumed: `Schema.SchemaError` for a row the schema rejects, `Csv.CsvError`
-from `effect/encoding` for a syntax error, a row that does not match the
-header row or an oversized record, and `HttpServerError` for an unreadable
-request body. Handle them with `Stream.catchTag` or `Stream.catchTags`:
+consumed: `Schema.SchemaError` for a record the schema rejects;
+`Csv.CsvError`, `Ndjson.NdjsonError` and `JsonArray.JsonArrayError` from
+`effect/encoding` for malformed input, a row that does not match the CSV
+header row, or a record over its size limit; and `HttpServerError` for an
+unreadable request body. Handle them with `Stream.catchTag` or
+`Stream.catchTags`:
 
 ```ts
 class ImportError extends Schema.TaggedError<ImportError>()("ImportError", {

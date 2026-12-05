@@ -41,7 +41,12 @@ export type {
   UploadedFile,
   UploadLimits,
 } from "./types/upload.js";
-export type { CsvImportOptions, RecordSource } from "./types/record-import.js";
+export type {
+  CsvImportOptions,
+  JsonArrayImportOptions,
+  NdjsonImportOptions,
+  RecordSource,
+} from "./types/record-import.js";
 export type {
   HttpCorsOptions,
   HttpEventHandler,
