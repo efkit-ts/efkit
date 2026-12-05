@@ -184,6 +184,37 @@ describe("transient providers", () => {
     }
   });
 
+  it("reads a transient symbol token through a class method", async () => {
+    let constructed = 0;
+    const Draft = createToken<{ readonly id: number }>("draft");
+    class Orders {
+      *twice() {
+        const first = yield* serviceKey(Draft, this);
+        const second = yield* serviceKey(Draft, this);
+        return [first.id, second.id] as const;
+      }
+    }
+    Object.defineProperty(Orders, Symbol.for("efkit:service-dependencies"), {
+      value: Object.freeze({ dependencies: () => [Draft] }),
+    });
+    @Module()
+    @UseLayer({
+      token: Draft,
+      lifetime: "transient",
+      *use() {
+        return { id: ++constructed };
+      },
+    })
+    @UseLayer(Orders)
+    class Root {}
+    const app = await bootstrap(Root);
+    try {
+      expect(await Effect.runPromise(invoke(() => app.get(Orders).twice()))).toEqual([1, 2]);
+    } finally {
+      await app.shutdown();
+    }
+  });
+
   it("resolves a transient factory per read through the container", async () => {
     let count = 0;
     const Counter = createToken<{ readonly n: number }>("counter");

@@ -1,10 +1,10 @@
 import * as Core from "@efkit/core";
-import { serviceKey } from "@efkit/core";
+import { createToken, serviceKey } from "@efkit/core";
 import { serviceKey as resolve } from "@efkit/core";
 import { Effect } from "effect";
 import { lookup } from "./service-reexport.js";
 import * as Tokens from "./service-tokens.js";
-import { GatewayService, Repository } from "./service-tokens.js";
+import { GatewayService, Repository, Threshold } from "./service-tokens.js";
 
 /** A variable holding a class is not a class token. */
 const aliased = GatewayService;
@@ -88,6 +88,22 @@ export class LocalToken {
   *read() {
     class LocalService {}
     return yield* serviceKey(LocalService);
+  }
+}
+
+/** A symbol token declared at module level is read like a class token. */
+const Limit = createToken<number>("limit");
+
+export class SymbolToken {
+  *read() {
+    return yield* serviceKey(Limit);
+  }
+}
+
+/** An imported symbol token, directly and through a namespace import. */
+export class ImportedToken {
+  *read() {
+    return (yield* serviceKey(Threshold)) + (yield* serviceKey(Tokens.Threshold));
   }
 }
 

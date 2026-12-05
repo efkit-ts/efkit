@@ -1406,7 +1406,7 @@ describe("class service access", () => {
           throw new Error("Missing compiled entry");
         }
         await expect(exports.run()).rejects.toThrow(
-          "serviceKey token Local must be a module-level class or an import; read it in a use generator",
+          "serviceKey token Local must be a module-level class or symbol token, or an import; read it in a use generator",
         );
       },
     );
@@ -1659,10 +1659,13 @@ describe("task handlers compiled with serviceKey", () => {
       const sender = createToken<Sender>("sender");
       const other = createToken<Settings>("other");
       const third = createToken<Sender>("third");
+      const ticket = createToken<{ readonly n: number }>("ticket");
+      let tickets = 0;
       const take = <T>(factory: LazyGenerator<T>) => factory;
       @Module()
       @UseLayer(Settings)
       @UseLayer(Counter)
+      @UseLayer({ token: ticket, lifetime: "transient", *use() { return { n: ++tickets }; } })
       class Foundation {}
       @Module()
       @UseModule(Foundation)
@@ -1693,6 +1696,11 @@ describe("task handlers compiled with serviceKey", () => {
             return \`effect \${counter.value}\`;
           });
         }
+        *tickets() {
+          const first = yield* serviceKey(ticket);
+          const second = yield* serviceKey(ticket);
+          return first === second ? "shared" : "distinct";
+        }
       }
       @Module()
       @UseModule(Foundation)
@@ -1705,6 +1713,7 @@ describe("task handlers compiled with serviceKey", () => {
           return [
             await Effect.runPromise(invoke(() => app.get(Reader).read())),
             await Effect.runPromise(invoke(() => app.get(Reader).effect())),
+            await Effect.runPromise(invoke(() => app.get(Reader).tickets())),
             app.get(other).url,
             app.get(third).send(),
           ];
@@ -1715,9 +1724,16 @@ describe("task handlers compiled with serviceKey", () => {
         if (typeof exports.run !== "function") {
           throw new Error("Missing compiled entry");
         }
-        expect(await exports.run()).toEqual(["counter 7", "effect 7", "memory:", "sent:memory:"]);
-        expect(compiled).toContain("dependencies: () => [Counter]");
+        expect(await exports.run()).toEqual([
+          "counter 7",
+          "effect 7",
+          "distinct",
+          "memory:",
+          "sent:memory:",
+        ]);
+        expect(compiled).toContain("dependencies: () => [Counter, ticket]");
         expect(compiled).toContain("serviceKey(Counter, this)");
+        expect(compiled).toContain("serviceKey(ticket, this)");
         expect(compiled).not.toContain("serviceKey(Settings, this)");
         expect(compiled).not.toContain("dependencies: () => [Settings]");
       },

@@ -1,3 +1,4 @@
+import { createToken } from "@efkit/core";
 export abstract class Repository {
   abstract read(): string;
 }
@@ -7,3 +8,5 @@ export class GatewayService {
     return `sent ${id}`;
   }
 }
+
+export const Threshold = createToken<number>("threshold");

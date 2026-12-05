@@ -27,7 +27,7 @@ import {
   isSetAccessorDeclaration,
   isStringLiteral,
 } from "tsrs/ast";
-import { SymbolFlags } from "tsrs/sync";
+import { SymbolFlags, TypeFlags } from "tsrs/sync";
 import type { ServiceAccess } from "../types/compiler.js";
 
 /** The `@efkit/core` types a generator argument is written against; core's driver runs it, not the method. */
@@ -150,16 +150,33 @@ function tokenReference(argument: Node, checker: Checker): TokenReference | unde
   return undefined;
 }
 
+/** A class declaration, or a `const Token = createToken(...)` through its statement, at the top level. */
 function declaredAtModuleLevel(symbol: TypeSymbol, source: SourceFile): boolean {
   return (symbol.declarations ?? []).some((handle) => {
     const declaration = handle.resolve();
+    if (declaration === undefined) {
+      return false;
+    }
+    const statement =
+      declaration.kind === SyntaxKind.VariableDeclaration
+        ? declaration.parent?.parent
+        : declaration;
     return (
-      declaration !== undefined &&
-      isClassDeclaration(declaration) &&
-      declaration.parent?.kind === SyntaxKind.SourceFile &&
-      declaration.getSourceFile().fileName === source.fileName
+      statement !== undefined &&
+      statement.parent?.kind === SyntaxKind.SourceFile &&
+      statement.getSourceFile().fileName === source.fileName
     );
   });
+}
+
+/** A `createToken` result: its type is an `ESSymbol` intersection, unlike a class instance. */
+function isSymbolToken(checker: Checker, symbol: TypeSymbol, location: Node): boolean {
+  const type = checker.getTypeOfSymbolAtLocation(symbol, location);
+  const symbolType = (candidate: Type): boolean =>
+    candidate.isUnionType() || candidate.isIntersectionType()
+      ? candidate.getTypes().some(symbolType)
+      : (candidate.flags & TypeFlags.ESSymbolLike) !== 0;
+  return symbolType(type);
 }
 
 function shadowed(call: CallExpression, reference: string, where: string): string {
@@ -179,26 +196,29 @@ function resolveToken(
   source: SourceFile,
 ): ResolvedToken {
   const token = tokenReference(call.arguments[0]!, checker);
-  const notAClass = (): ResolvedToken => ({
+  const notAToken = (): ResolvedToken => ({
     error: diagnostic(
       call,
-      "serviceKey requires a class or abstract class token; symbol tokens and Effect keys are read in use generators",
+      "serviceKey requires a class, abstract class or symbol token from createToken; Effect keys are read in use generators",
     ),
   });
   if (!token) {
-    return notAClass();
+    return notAToken();
   }
   const resolved = dereference(checker, token.symbol);
-  if (!(resolved.flags & SymbolFlags.Class)) {
+  if (
+    !(resolved.flags & SymbolFlags.Class) &&
+    !isSymbolToken(checker, resolved, call.arguments[0]!)
+  ) {
     const module = checker.resolveName(token.reference, SymbolFlags.Value, source);
     return module && dereference(checker, module).flags & SymbolFlags.Class
       ? { error: shadowed(call, token.reference, "where it is read") }
-      : notAClass();
+      : notAToken();
   }
   const binding = checker.getResolvedSymbol(token.binding);
   const imported = (symbol: TypeSymbol | undefined): boolean =>
     Boolean(symbol && symbol.flags & SymbolFlags.Alias);
-  // `Token` names a module-level class of this file or an import; `Tokens.Token` needs the namespace import.
+  // `Token` names a module-level class or symbol token of this file, or an import; `Tokens.Token` needs the namespace import.
   const reachable = token.namespaced
     ? imported(binding)
     : imported(token.symbol) || declaredAtModuleLevel(token.symbol, source);
@@ -206,7 +226,7 @@ function resolveToken(
     return {
       error: diagnostic(
         call,
-        `serviceKey token ${token.reference} must be a module-level class or an import; read it in a use generator`,
+        `serviceKey token ${token.reference} must be a module-level class or symbol token, or an import; read it in a use generator`,
       ),
     };
   }

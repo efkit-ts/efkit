@@ -52,6 +52,8 @@ describe("tsrs serviceKey analysis", () => {
       "Inner",
       "AliasedToken",
       "LocalToken",
+      "SymbolToken",
+      "ImportedToken",
       "Nested",
     ]);
 
@@ -86,18 +88,32 @@ describe("tsrs serviceKey analysis", () => {
       calls: [{ line: line("return (yield* serviceKey(Repository)).read();"), hoisted: false }],
       hoists: [],
     });
+    // A symbol token declared here or imported is a token too, directly or through a namespace import.
+    expect(access("SymbolToken")).toEqual({
+      tokens: ["Limit"],
+      calls: [{ line: line("return yield* serviceKey(Limit);"), hoisted: false }],
+      hoists: [],
+    });
+    expect(access("ImportedToken")).toEqual({
+      tokens: ["Threshold"],
+      calls: [
+        { line: line("return (yield* serviceKey(Threshold)) +"), hoisted: false },
+        { line: line("return (yield* serviceKey(Threshold)) +"), hoisted: false },
+      ],
+      hoists: [],
+    });
     // Deferred diagnostics: a non-class token, a method-local class and a shadowed name.
     expect(access("AliasedToken")).toEqual({
       tokens: [],
       calls: [{ line: line("return yield* serviceKey(aliased);"), hoisted: false }],
       hoists: [],
-      error: `${line("return yield* serviceKey(aliased);")}: serviceKey requires a class or abstract class token; symbol tokens and Effect keys are read in use generators`,
+      error: `${line("return yield* serviceKey(aliased);")}: serviceKey requires a class, abstract class or symbol token from createToken; Effect keys are read in use generators`,
     });
     expect(access("LocalToken")).toEqual({
       tokens: [],
       calls: [{ line: line("return yield* serviceKey(LocalService);"), hoisted: false }],
       hoists: [],
-      error: `${line("return yield* serviceKey(LocalService);")}: serviceKey token LocalService must be a module-level class or an import; read it in a use generator`,
+      error: `${line("return yield* serviceKey(LocalService);")}: serviceKey token LocalService must be a module-level class or symbol token, or an import; read it in a use generator`,
     });
     const shadowed = line("return yield* serviceKey(GatewayService);");
     expect(access("Nested")).toEqual({

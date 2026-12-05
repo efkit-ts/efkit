@@ -18,6 +18,7 @@ export function serviceKey<T>(token: TypedToken<T>): Context.Key<never, T>;
 export function serviceKey<T>(token: Token<T>): Context.Key<never, T>;
 /** The compiler-emitted form: the binding of an Efkit-constructed `receiver`, else the key. */
 export function serviceKey<T>(token: Class<T>, receiver: unknown): Iterable<never, T>;
+export function serviceKey<T>(token: TypedToken<T>, receiver: unknown): Iterable<never, T>;
 export function serviceKey(
   token: Token<unknown>,
   receiver?: unknown,
@@ -26,7 +27,12 @@ export function serviceKey(
     return token;
   }
   if (typeof token === "symbol") {
-    return serviceKeys.forToken(token);
+    // A constructed instance may hold a lazily resolved binding for the token.
+    const bound =
+      receiver !== null && typeof receiver === "object"
+        ? serviceBindings.lookup(receiver, token)
+        : undefined;
+    return bound ?? serviceKeys.forToken(token);
   }
   if (typeof token !== "function") {
     throw new TypeError("serviceKey requires a class, abstract class, symbol token or Effect key");

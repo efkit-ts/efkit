@@ -381,16 +381,16 @@ services its own module can see.
 Rules:
 
 - `serviceKey(Token)` takes a class or abstract class, including the registered token of
-  a class `use` provider (`use: Token`). `yield*` gives the instance type and adds no
-  Effect requirement.
+  a class `use` provider (`use: Token`), or a symbol token from `createToken`. `yield*`
+  gives the instance type and adds no Effect requirement.
 - The compiler covers instance-method bodies at any depth, including arrow functions,
   nested functions and `Effect.gen(function* () {...})` callbacks. Static methods,
   constructors, accessors, field and parameter initializers, class expressions,
   object-literal methods and module-level functions are not rewritten; their calls read
   the Effect context.
-- A token must be a module-level class or an import of the same file. Anything else, such
-  as a method-local class or a shadowed name, is reported when the class is planned as a
-  provider.
+- A token must be a module-level class or symbol token of the same file, or an import of
+  it. Anything else, such as a method-local class or a shadowed name, is reported when the
+  class is planned as a provider.
 - Instances from a value or a `use` generator, and plain `new`, are not bound. Give such
   classes their dependencies where you construct them. An
   unbound call reads the Effect context, so a test can supply a fake with
@@ -872,7 +872,11 @@ class AppModule {}
 ```
 
 A generator resolves before init hooks, once per import, in the importer's context:
-core acquires each provider it reads on demand. It must return synchronously; Promise,
+core acquires each provider it reads on demand. Generators resolve in graph
+order, so one can read a module's configuration with
+`ConfigService.getModuleConfig()` only once every registration of that module
+is already resolved; otherwise the read fails with `Module configuration is
+not resolved during bootstrap`. It must return synchronously; Promise,
 thenable and Effect results are rejected. Declare its dependencies early with
 `@UseLayer`; a provider first declared in init cannot satisfy a configuration
 generator or an init module's dependencies. Configuration cannot depend on module
@@ -1022,7 +1026,8 @@ class OrdersModule {}
 `"singleton"` is the default: one value, acquired eagerly with the
 application. `"transient"` builds a new value on every read. Read a transient
 the same way as any provider, with `yield* serviceKey(Token)` in a class
-method or in the `use` factory of another transient provider, or through
+method (a class or symbol token), in the `use` factory of another transient
+provider, or through
 `DIContainer.resolve(Token)`, which returns an Effect. `app.get(Token)` and
 `module.get(Token)` reject it. A singleton cannot capture a transient at
 construction: a class method reads it lazily, a singleton factory that yields
