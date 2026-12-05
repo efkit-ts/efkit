@@ -38,6 +38,8 @@
           "effect/crypto/SecureRandom#uuidV4Unsafe",
           "effect/crypto/Signature#layerWebCrypto",
           "effect/crypto/WebCrypto#WebCrypto",
+          "effect/encoding/Csv#CsvError",
+          "effect/encoding/Csv#decodeSchema",
           "effect/encoding/Sse#encoder",
           "effect/encoding/Yaml#parse",
           "effect/encoding/Yaml#stringify",

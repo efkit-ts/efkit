@@ -742,6 +742,83 @@ registrations. Along with operation/response metadata from `@efkit/schema`,
 these declarations feed the OpenAPI generator in
 [`@efkit/schema-cli`](../schema-cli/README.md).
 
+## Record imports
+
+`RecordImports` turns a request body or any other byte stream into
+schema-typed records, one record at a time; the body is never buffered as a
+whole. Register it with `@UseLayer` and read it in the handler with
+`serviceKey`, as for [multipart uploads](#multipart-uploads):
+
+```ts
+import type { HttpEventContext, HttpEventHandler } from "@efkit/http";
+import { Module, UseLayer, serviceKey } from "@efkit/core";
+import { Post, RecordImports, UseHttp } from "@efkit/http";
+import { Schema, Stream } from "effect";
+import { HttpServerResponse } from "effect/http";
+
+const Person = Schema.Struct({ name: Schema.String, age: Schema.FiniteFromString });
+
+@Post("/people/import")
+class ImportPeople implements HttpEventHandler {
+  *handle(context: HttpEventContext) {
+    const imports = yield* serviceKey(RecordImports);
+    const count = yield* Stream.runCount(imports.csv(context.request, Person));
+    return HttpServerResponse.jsonUnsafe({ imported: count });
+  }
+}
+
+@Module()
+@UseLayer(RecordImports)
+@UseHttp({ handlers: [ImportPeople] })
+class PeopleModule {}
+```
+
+`csv(source, schema, options?)` returns a `Stream` of decoded rows. `source`
+is the request, whose media type must be `text/csv` (parameters such as
+`; charset=utf-8` are ignored), or any `Stream<Uint8Array>`, which is read
+without a media-type check. A request with another media type fails with
+`RecordImportRejected`; `@efkit/http` exports it so handlers can match it.
+
+Records arrive as they are parsed: `Stream.runHead` returns the first row
+while the body is still open, and `Stream.take`, `Stream.filter` and
+`Stream.runForEach` work per row. The first record names the struct's fields
+by default (`headers: true`); pass `{ headers: false }` with a tuple schema
+for headerless files. `delimiter` and `ignoreEmptyLines` follow Effect's CSV
+decoder. Cells are strings, so declare typed columns with string
+transformations such as `Schema.FiniteFromString`; Effect's default string
+adaptation also accepts `Schema.Number` and `Schema.Boolean` cells.
+`maxRecordSize` defaults to `1024 * 1024` UTF-16 code units of one record,
+including quotes and delimiters.
+
+Decode failures keep their Effect types and surface while the stream is
+consumed: `Schema.SchemaError` for a row the schema rejects, `Csv.CsvError`
+from `effect/encoding` for a syntax error, a row that does not match the
+header row or an oversized record, and `HttpServerError` for an unreadable
+request body. Handle them with `Stream.catchTag` or `Stream.catchTags`:
+
+```ts
+class ImportError extends Schema.TaggedError<ImportError>()("ImportError", {
+  message: Schema.String,
+}) {}
+
+const rows = imports.csv(context.request, Person).pipe(
+  Stream.catchTags({
+    RecordImportRejected: (error) => Stream.fail(new ImportError({ message: error.message })),
+    CsvError: (error) => Stream.fail(new ImportError({ message: error.message })),
+  }),
+);
+```
+
+A multipart file part's `content` is a byte stream and imports the same way.
+`Stream.flatMap` reads one part at a time:
+
+```ts
+const rows = context.request.multipartStream.pipe(
+  Stream.filter((part) => part._tag === "File"),
+  Stream.flatMap((file) => imports.csv(file.content, Person)),
+);
+```
+
 ## Responses and lifetime
 
 Handlers return an Effect `HttpServerResponse`, directly or through a Promise,
