@@ -1,4 +1,4 @@
-import type { ApplicationHookContext, ModuleConfig } from "@efkit/core";
+import type { ApplicationHookContext, ModuleConfig, ModuleContext } from "@efkit/core";
 import type { LazyOptions } from "@efkit/core/contracts";
 import {
   ConfigService,
@@ -12,7 +12,7 @@ import {
 import { LifecycleStore } from "@efkit/core/contracts";
 import { BackgroundWork } from "@efkit/core/extension";
 import { Context, Deferred, Effect, Exit, Fiber, Logger } from "effect";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CliModule } from "../../../apps/example-cli/src/infrastructure/cli/cli.module.js";
 import { Greet } from "../../../apps/example-cli/src/modules/greeting/domain/events/greet.events.js";
 import { GreetingMiddleware } from "../../../apps/example-cli/src/modules/greeting/presentation/middleware/greeting.middleware.js";
@@ -20,6 +20,26 @@ import { bootstrap } from "../src/host.js";
 import { createApplication } from "../src/index.js";
 
 describe("complete decorated application programs", () => {
+  it("writes module logs in the configured console format until an adapter replaces it", async () => {
+    const lines: string[] = [];
+    const log = vi.spyOn(console, "log").mockImplementation((line: string) => {
+      lines.push(String(line));
+    });
+    try {
+      @Module()
+      class Root {
+        onStartupStart(module: ModuleContext) {
+          module.logger.info("hello");
+        }
+      }
+      await Effect.runPromise(createApplication(Root, { app: { logger: { format: "json" } } }));
+      const entries = lines.map((line) => JSON.parse(line) as { message: unknown });
+      expect(entries.filter((entry) => JSON.stringify(entry).includes("hello"))).toHaveLength(1);
+    } finally {
+      log.mockRestore();
+    }
+  });
+
   it("rejects a non-string greeting result as a type error", () => {
     const context = {
       input: new Greet("Ada"),

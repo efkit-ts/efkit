@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, References } from "effect";
+import { Context, Effect, Layer, Logger, References } from "effect";
 import type {
   ApplicationHostConfig,
   ApplicationModuleSettings,
@@ -17,6 +17,11 @@ export interface ModuleSetting {
 }
 
 const noHostSettings: ApplicationHostConfig = Object.freeze({});
+const formats = {
+  pretty: Logger.consolePretty(),
+  json: Logger.consoleJson,
+  logfmt: Logger.consoleLogFmt,
+} satisfies Record<string, Logger.Logger<unknown, void>>;
 
 export class ConfigService {
   static readonly key = Context.Service<ConfigService, ConfigService>("efkit/ConfigService");
@@ -35,6 +40,10 @@ export class ConfigService {
 
   static make(values: ApplicationSettings, options: readonly unknown[] = []) {
     return Effect.sync(() => {
+      const format = values.app?.logger?.format;
+      if (format !== undefined && !Object.hasOwn(formats, format)) {
+        throw new TypeError('app.logger.format must be "pretty", "json" or "logfmt"');
+      }
       const application = snapshotConfig(values);
       const app = application.app;
       return new ConfigService(
@@ -90,11 +99,16 @@ export class ConfigService {
     return setting.value as ApplicationModuleSettings[K];
   }
   context(): Context.Context<ConfigService> {
-    const context = Context.make(ConfigService.key, this).pipe(
+    let context = Context.make(ConfigService.key, this).pipe(
       Context.add(ApplicationConfig, this.application),
     );
-    const level = this.snapshot.app?.logger?.level;
-    return level === undefined ? context : Context.add(context, References.MinimumLogLevel, level);
+    const logger = this.snapshot.app?.logger;
+    if (logger?.level !== undefined) {
+      context = Context.add(context, References.MinimumLogLevel, logger.level);
+    }
+    return logger?.format === undefined
+      ? context
+      : Context.add(context, References.CurrentLoggers, new Set([formats[logger.format]]));
   }
   /** The caller's own setting: another module's key, an unidentified caller and an ambiguous owner are rejected. */
   #own(key: string): ModuleSetting {

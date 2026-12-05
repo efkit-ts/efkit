@@ -1,4 +1,4 @@
-import { Context, Effect, References } from "effect";
+import { Context, Effect, Logger, References } from "effect";
 import { describe, expect, it } from "vitest";
 import { ApplicationConfig, ConfigService, Module } from "../src/index.js";
 
@@ -40,6 +40,25 @@ describe("read-only caller settings", () => {
     expect(Context.get(config.context(), References.MinimumLogLevel)).toBe("Debug");
     const quiet = await Effect.runPromise(ConfigService.make({}));
     expect(Context.getOrUndefined(quiet.context(), References.MinimumLogLevel)).toBeUndefined();
+  });
+
+  it("selects Effect's console logger from app.logger.format", async () => {
+    const json = await Effect.runPromise(
+      ConfigService.make({ app: { logger: { format: "json" } } }),
+    );
+    const loggers = Context.get(json.context(), References.CurrentLoggers);
+    expect([...loggers]).toEqual([Logger.consoleJson]);
+    const pretty = await Effect.runPromise(
+      ConfigService.make({ app: { logger: { format: "pretty" } } }),
+    );
+    expect(Context.get(pretty.context(), References.CurrentLoggers).size).toBe(1);
+    const unformatted = await Effect.runPromise(ConfigService.make({}));
+    expect(
+      Context.getOrUndefined(unformatted.context(), References.CurrentLoggers),
+    ).toBeUndefined();
+    await expect(
+      Effect.runPromise(ConfigService.make({ app: { logger: { format: "xml" } } } as never)),
+    ).rejects.toThrow('app.logger.format must be "pretty", "json" or "logfmt"');
   });
 
   it("keeps local registration options separate", async () => {

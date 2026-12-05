@@ -118,12 +118,16 @@ const program = createApplication(AppModule, settings); // an Effect
 const app = await bootstrap(AppModule, settings); // a Promise host
 ```
 
-- `app.cli.enable` runs the application as a command-line process. Modules
-  still configure themselves, but serving work (servers, consumers and jobs
-  that run until cancelled, started through `BackgroundWork`) does not start,
-  so the process ends when its commands finish.
-- `app.logger.level` sets Effect's minimum log level.
-- `app.name` and `app.environment` label the application.
+| Setting                       | Declared in   | Effect                                                                                                                                                                                                                                                      |
+| ----------------------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app.name`, `app.environment` | `@efkit/core` | Label the application and its logs.                                                                                                                                                                                                                         |
+| `app.logger.level`            | `@efkit/core` | Sets Effect's minimum log level.                                                                                                                                                                                                                            |
+| `app.logger.format`           | `@efkit/core` | `"pretty"`, `"json"` or `"logfmt"` selects Effect's console logger: `Logger.consolePretty()`, `Logger.consoleJson` or `Logger.consoleLogFmt`. Without it Effect's default logger stays.                                                                     |
+| `app.cli.enable`              | `@efkit/app`  | Runs the application as a command-line process. Modules still configure themselves, but serving work (servers, consumers and jobs that run until cancelled, started through `BackgroundWork`) does not start, so the process ends when its commands finish. |
+
+A `UseLogger` adapter replaces the format logger as it replaces the default
+logger, or merges with it when `mergeWithExisting` is set. An unknown format
+fails bootstrap.
 
 `createModuleApplication`, `applicationLayer` and `createApplicationHost` take
 the same object. Omitted settings inherit the ambient Effect `ApplicationConfig`

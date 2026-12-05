@@ -4,7 +4,11 @@ import type { LogLevel } from "effect";
 export interface ApplicationHostSettings {
   readonly name?: string;
   readonly environment?: string;
-  readonly logger?: { readonly level?: LogLevel.LogLevel };
+  readonly logger?: {
+    readonly level?: LogLevel.LogLevel;
+    /** Effect's console logger used when no logger adapter replaces it. */
+    readonly format?: "pretty" | "json" | "logfmt";
+  };
 }
 
 export interface ApplicationHostConfig {
