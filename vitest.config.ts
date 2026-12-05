@@ -82,6 +82,10 @@ export default defineConfig({
         replacement: fileURLToPath(new URL("./packages/mikro-orm/src/index.ts", import.meta.url)),
       },
       {
+        find: "@efkit/typeorm",
+        replacement: fileURLToPath(new URL("./packages/typeorm/src/index.ts", import.meta.url)),
+      },
+      {
         find: "@efkit/health",
         replacement: fileURLToPath(new URL("./packages/health/src/index.ts", import.meta.url)),
       },

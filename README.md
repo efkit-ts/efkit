@@ -22,6 +22,7 @@ owns process exit or starts a default server.
 | [`@efkit/cache`](./packages/cache/README.md)                           | Scoped cache-aside policies for Promise and Effect methods                              |
 | [`@efkit/cache-redis`](./packages/cache-redis/README.md)               | Redis-backed persistence adapter for cache policies                                     |
 | [`@efkit/mikro-orm`](./packages/mikro-orm/README.md)                   | Named MikroORM connections, isolated units of work and repository shorthands            |
+| [`@efkit/typeorm`](./packages/typeorm/README.md)                       | Named TypeORM data sources with owned shutdown and a repository shorthand               |
 | `@efkit/schema`                                                        | Native Effect models, JSON Schema extraction and OpenAPI operation/response metadata    |
 | `@efkit/http`                                                          | Transport-independent HTTP module and class route decorators using event dispatch       |
 | `@efkit/health`                                                        | Named service health, liveness, and readiness with one registry per application         |

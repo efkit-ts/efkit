@@ -71,6 +71,10 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
     outDir: "packages/mikro-orm/dist",
   },
   {
+    entry: { index: "packages/typeorm/src/index.ts" },
+    outDir: "packages/typeorm/dist",
+  },
+  {
     entry: { index: "packages/health/src/index.ts" },
     outDir: "packages/health/dist",
   },

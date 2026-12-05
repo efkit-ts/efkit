@@ -155,7 +155,10 @@ Efkit pins Effect 4.2.0 across the workspace.
   per name. `@efkit/mikro-orm` adds two Effect shorthands over those keys:
   `entityManager(name)` and `repository(entity, manager?)`. They register
   nothing and are read with `yield*` in hooks, `app.provide` and handler
-  dispatch.
+  dispatch. `@efkit/typeorm` injects the host's `DataSource` as-is, destroys
+  it at shutdown only when Efkit initialized it, and offers
+  `repository(entity, connection?)` as an Effect over TypeORM's own
+  `getRepository`.
 
 ## Effect API table
 

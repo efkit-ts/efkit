@@ -1,0 +1,32 @@
+{
+  "name": "@efkit/typeorm",
+  "version": "0.0.0",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build:types": "tsrs -p tsconfig.build.json"
+  },
+  "devDependencies": {
+    "@effect/vitest": "4.2.0",
+    "@efkit/app": "workspace:*",
+    "@efkit/core": "workspace:*",
+    "@efkit/events": "workspace:*",
+    "effect": "4.2.0",
+    "reflect-metadata": "0.2.2",
+    "sql.js": "1.17.0",
+    "typeorm": "1.1.4"
+  },
+  "peerDependencies": {
+    "@efkit/core": "workspace:^",
+    "effect": "^4.2.0",
+    "typeorm": "^1.1.4"
+  }
+}

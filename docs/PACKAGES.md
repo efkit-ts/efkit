@@ -378,6 +378,24 @@ Main exports: `UseMikroOrm`, `UseRepository`, `MikroOrmDatabase`, `entityManager
 
 Tests: `packages/mikro-orm/test`.
 
+## @efkit/typeorm
+
+Purpose: named TypeORM data sources with an application-owned lifetime, and a
+repository shorthand over TypeORM's own `getRepository`.
+
+Entrypoint: `.`.
+
+Key files:
+
+- `packages/typeorm/src/decorators/use-typeorm.ts` acquires the host's `DataSource` for one name.
+- `packages/typeorm/src/runtime/data-source.ts` is the Effect key of a named connection.
+- `packages/typeorm/src/runtime/repository.ts` reads an entity's repository from a manager.
+- `packages/typeorm/src/runtime/connection-key.ts` mints one Effect key per connection name.
+
+Main exports: `UseTypeOrm`, `dataSource`, and `repository`.
+
+Tests: `packages/typeorm/test`.
+
 ## @efkit/messaging
 
 Purpose: transport-neutral message consumption and EventModule dispatch. Publishing lives in `@efkit/client`.

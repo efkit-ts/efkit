@@ -189,16 +189,17 @@ function* rebuildSoon(bus: EventBus) {
 
 ### 05. Named ORM connections, TypeORM and Drizzle
 
-**Status.** Done: 05.1, 05.2. Next: 05.3. Plan: [05](./plans/05-named-orm-connections.md).
+**Status.** Done: 05.1–05.3. Next: 05.4. Plan: [05](./plans/05-named-orm-connections.md).
 
 **Concept.** One pool or connection per `(ORM, name)` for the application;
 one manager or session per execution where the ORM needs it. Repositories
 come from a connection's manager: `repository(Person)` uses the default
 connection and `repository(Person, manager)` another one. Transactions stay explicit and
-nested services on that connection join the active transaction.
+use each ORM's own API; MikroORM's own context lets nested services join.
 
-**Build.** Finish TypeORM and Drizzle around a shared connection and
-unit-of-work contract while keeping each ORM's query API. Add names to
+**Build.** TypeORM and Drizzle packages own only each named connection's
+lifetime and inject the ORM's own object; each ORM keeps its own query,
+repository and transaction API. Add names to
 [MikroORM](../packages/mikro-orm/README.md) too. The default connection is
 named `"default"`, and the name can be omitted: `UseMikroOrm(options)` and
 `repository(Person)` use it. Reject duplicate or unknown names. TypeORM's
