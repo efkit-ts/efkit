@@ -163,7 +163,8 @@ Efkit pins Effect 4.2.0 across the workspace.
   CLI prints; execution keeps structured `ChildProcess` arguments.
 - **Record import:** `RecordImports` in `@efkit/http` decodes request bodies
   or byte streams row by row with `Csv.decodeSchema`, `Ndjson.decodeSchema`
-  and `JsonArray.decodeSchema`.
+  and `JsonArray.decodeSchema`. `RecordExports` streams responses with the
+  same modules' `encodeSchema`.
 
 ## Effect API table
 

@@ -292,7 +292,7 @@ efkit module:add --name people --capability http --database mikro-orm --connecti
 
 ### 07. Approved data codecs
 
-**Status.** Done: 07.1, 07.2. Next: 07.3. Plan: [07](./plans/07-data-codecs.md).
+**Status.** Done: 07.1–07.3. Next: 07.4. Plan: [07](./plans/07-data-codecs.md).
 
 **Concept.** Use Effect's codecs at actual file and wire boundaries, starting
 with typed CSV import that can read rows incrementally.

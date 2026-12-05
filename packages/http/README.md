@@ -835,6 +835,51 @@ const rows = context.request.multipartStream.pipe(
 );
 ```
 
+## Record exports
+
+`RecordExports` streams schema-encoded rows as a CSV, NDJSON or JSON array
+response, encoding each record as it is written. Register it with `@UseLayer`
+and read it with `serviceKey`, as for `RecordImports`:
+
+```ts
+import type { HttpEventContext, HttpEventHandler } from "@efkit/http";
+import { Module, UseLayer, serviceKey } from "@efkit/core";
+import { Get, RecordExports, UseHttp } from "@efkit/http";
+import { Schema, Stream } from "effect";
+
+const PersonRow = Schema.Struct({ name: Schema.String, age: Schema.Number });
+
+@Get("/people/export")
+class ExportPeople implements HttpEventHandler {
+  *handle() {
+    const exports = yield* serviceKey(RecordExports);
+    return exports.csv(Stream.fromIterable(samplePeople), PersonRow);
+  }
+}
+
+@Module()
+@UseLayer(RecordExports)
+@UseHttp({ handlers: [ExportPeople] })
+class PeopleModule {}
+```
+
+| Method      | Content type              | Options                           |
+| ----------- | ------------------------- | --------------------------------- |
+| `csv`       | `text/csv; charset=utf-8` | `headers`, `columns`, `delimiter` |
+| `ndjson`    | `application/x-ndjson`    | none                              |
+| `jsonArray` | `application/json`        | none                              |
+
+`rows` is any `Stream` of the schema's type. The schema must encode without a
+service, because a response body has no service context. CSV writes a header
+row by default (`headers: false` omits it), ends lines with CRLF and quotes a
+cell that contains the delimiter or a line break; `columns` selects and orders
+the struct's fields. NDJSON writes one JSON value per line.
+
+A failing row source, or a record the schema cannot encode, ends the response
+body while the client reads it. The status and headers are already sent, so the
+failure cannot become another response; filter or transform the rows before
+calling the method when a failure must become an error response.
+
 ## Responses and lifetime
 
 Handlers return an Effect `HttpServerResponse`, directly or through a Promise,
