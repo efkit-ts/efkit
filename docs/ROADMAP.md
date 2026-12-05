@@ -189,37 +189,37 @@ function* rebuildSoon(bus: EventBus) {
 
 ### 05. Named ORM connections, TypeORM and Drizzle
 
-**Status.** Done: 05.1. Next: 05.2. Plan: [05](./plans/05-named-orm-connections.md).
+**Status.** Done: 05.1, 05.2. Next: 05.3. Plan: [05](./plans/05-named-orm-connections.md).
 
 **Concept.** One pool or connection per `(ORM, name)` for the application;
 one manager or session per execution where the ORM needs it. Repositories
-choose their connection at registration. Transactions stay explicit and
+come from a connection's manager: `repository(Person)` uses the default
+connection and `repository(Person, manager)` another one. Transactions stay explicit and
 nested services on that connection join the active transaction.
 
 **Build.** Finish TypeORM and Drizzle around a shared connection and
 unit-of-work contract while keeping each ORM's query API. Add names to
 [MikroORM](../packages/mikro-orm/README.md) too. The default connection is
 named `"default"`, and the name can be omitted: `UseMikroOrm(options)` and
-`UseRepository(Person)` use it. Reject duplicate or unknown names. TypeORM's
+`repository(Person)` use it. Reject duplicate or unknown names. TypeORM's
 host supplies its `DataSource` and initializes `reflect-metadata` if required;
 Efkit-built libraries must not initialize or require it for their own
 execution. Verify both adapters, two named connections of one ORM, rollback,
 and cleanup on acquisition failure.
 
-`UseRepository(entity, { connection })` registers the entity's repository
-under `repository(entity)`, one cached Effect key per entity. The key's type
-comes from the entity's `repository` option, so `yield* repository(Person)`
-returns `PersonRepository`. Factories read the key with `yield*`, and `app.get`
-accepts it. Reject a second registration of the same entity where
-both are visible; use separate modules for one entity on two connections.
-These reads emit no `serviceKey` dependency facts, so a missing registration
-fails at the first read instead of at bootstrap.
+`repository(entity, manager?)` is a shorthand for
+`(yield* manager).getRepository(entity)`, and `entityManager(name?)` for the
+named connection's `EntityManager`. Neither registers anything. The
+repository's type comes from the entity's `repository` option, so
+`yield* repository(Person)` returns `PersonRepository`. Omitting the manager
+uses the default connection, the same object as `serviceKey(EntityManager)`.
+Entities come from each ORM's `entities` option.
 
 A key read needs the module's Effect context. It works in lifecycle hooks,
 under `app.provide`, and inside handler dispatch for keys the handler's module
 can see.
 
-**Effect adoption.** Reuse `Context` (in use) for repository keys, and
+**Effect adoption.** Reuse `Context` (in use) for connection keys, and
 `Scope` and `Effect.acquireRelease` (in use) for owned pools and sessions.
 Acquire the Drizzle connection in a `use` factory with
 `Effect.acquireRelease`.
@@ -232,13 +232,12 @@ class DatabaseModule {}
 
 class People {
   *named(name: string) {
-    const people = yield* repository(Person); // PersonRepository
+    const people = yield* repository(Person, "people"); // PersonRepository
     return people.findOne({ name });
   }
 }
 
 @Module()
-@UseRepository(Person, { connection: "people" })
 @UseLayer(People)
 class PeopleModule {}
 

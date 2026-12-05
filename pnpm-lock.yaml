@@ -1213,6 +1213,9 @@ importers:
       '@efkit/core':
         specifier: workspace:*
         version: link:../core
+      '@efkit/events':
+        specifier: workspace:*
+        version: link:../events
       '@mikro-orm/core':
         specifier: 7.2.13
         version: 7.2.13

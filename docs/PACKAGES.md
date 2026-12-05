@@ -360,8 +360,8 @@ Tests: `packages/cache-redis/test`.
 
 ## @efkit/mikro-orm
 
-Purpose: scoped MikroORM acquisition, forked units of work, transactions and
-entity-specific repository providers.
+Purpose: scoped MikroORM acquisition, named connections, forked units of work,
+transactions and repository shorthands.
 
 Entrypoint: `.`.
 
@@ -370,8 +370,11 @@ Key files:
 - `packages/mikro-orm/src/decorators/use-mikro-orm.ts` registers lazy configuration and the scoped ORM.
 - `packages/mikro-orm/src/decorators/use-repository.ts` binds an entity repository to a token.
 - `packages/mikro-orm/src/services/mikro-orm-database.ts` owns work boundaries and shutdown draining.
+- `packages/mikro-orm/src/runtime/connection-key.ts` mints one Effect key per connection name.
+- `packages/mikro-orm/src/runtime/entity-manager.ts` reads a connection's context-aware manager.
+- `packages/mikro-orm/src/runtime/repository.ts` reads an entity's repository from a manager.
 
-Main exports: `UseMikroOrm`, `UseRepository`, and `MikroOrmDatabase`.
+Main exports: `UseMikroOrm`, `UseRepository`, `MikroOrmDatabase`, `entityManager`, and `repository`.
 
 Tests: `packages/mikro-orm/test`.
 

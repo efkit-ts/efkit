@@ -21,7 +21,7 @@ owns process exit or starts a default server.
 | [`@efkit/rate-limit`](./packages/rate-limit/README.md)                 | Handler-level rate limits backed by Effect's rate limiter                               |
 | [`@efkit/cache`](./packages/cache/README.md)                           | Scoped cache-aside policies for Promise and Effect methods                              |
 | [`@efkit/cache-redis`](./packages/cache-redis/README.md)               | Redis-backed persistence adapter for cache policies                                     |
-| [`@efkit/mikro-orm`](./packages/mikro-orm/README.md)                   | Scoped MikroORM connection, isolated units of work and repository injection             |
+| [`@efkit/mikro-orm`](./packages/mikro-orm/README.md)                   | Named MikroORM connections, isolated units of work and repository shorthands            |
 | `@efkit/schema`                                                        | Native Effect models, JSON Schema extraction and OpenAPI operation/response metadata    |
 | `@efkit/http`                                                          | Transport-independent HTTP module and class route decorators using event dispatch       |
 | `@efkit/health`                                                        | Named service health, liveness, and readiness with one registry per application         |

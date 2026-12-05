@@ -1,5 +1,7 @@
 import { EntityManager, MikroORM, RequestContext, TransactionContext } from "@mikro-orm/core";
-import { Effect } from "effect";
+import { Context, Effect } from "effect";
+import { defaultConnection } from "../contracts/consts/default-connection.js";
+import { connectionKey } from "../runtime/connection-key.js";
 
 type Work<A> = (em: EntityManager) => A | Promise<A>;
 
@@ -25,7 +27,15 @@ export class MikroOrmDatabase {
   readonly #pending = new Set<Promise<void>>();
   #closing: Promise<void> | undefined;
 
-  constructor(readonly orm: MikroORM) {}
+  constructor(
+    readonly orm: MikroORM,
+    readonly name: string = defaultConnection,
+  ) {}
+
+  /** The Effect key `UseMikroOrm(options, { name })` registers the connection under. */
+  static key(name: string = defaultConnection): Context.Key<never, MikroOrmDatabase> {
+    return connectionKey("mikro-orm", name);
+  }
 
   fork<A>(work: Work<A>): Effect.Effect<A, unknown> {
     return this.#run(

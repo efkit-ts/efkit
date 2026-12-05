@@ -18,6 +18,7 @@
     "@effect/vitest": "4.2.0",
     "@efkit/app": "workspace:*",
     "@efkit/core": "workspace:*",
+    "@efkit/events": "workspace:*",
     "@mikro-orm/core": "7.2.13",
     "@mikro-orm/sqlite": "7.2.13",
     "effect": "4.2.0"
