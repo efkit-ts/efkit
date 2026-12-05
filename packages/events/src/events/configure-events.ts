@@ -26,6 +26,7 @@ export function configureEvents(
   metadata: MetadataReader,
   eventModule: ModuleClass,
   root: ModuleClass,
+  settings: { readonly timeout?: number | undefined } = {},
 ): EventPlan {
   const options = uses.map((use) => use.options ?? {});
   const handlers = registeredHandlers(uses, (target) => isModule(metadata, target));
@@ -69,7 +70,18 @@ export function configureEvents(
           instances.push(yield* serviceKey(token));
         }
         return buildEventBus(
-          { runner, operations, contexts, tokens, descriptors, eventModule, groups, errors, root },
+          {
+            runner,
+            operations,
+            contexts,
+            tokens,
+            descriptors,
+            eventModule,
+            groups,
+            errors,
+            root,
+            timeout: settings.timeout,
+          },
           instances,
         );
       },

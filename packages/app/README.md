@@ -193,6 +193,14 @@ export class GreetingModule {
 }
 ```
 
+A package declares its own key the same way: `@efkit/events` owns `events`,
+whose `timeout` is described under
+[Execution budgets](../../README.md#execution-budgets).
+
+```ts
+createApplication(AppModule, { events: { timeout: "30 seconds" } });
+```
+
 `@Module({ namespace, name })` gives the identity `@<namespace>/<name>`, which
 is the settings key. **Only Efkit uses unqualified settings keys**: a module
 with `namespace: "efkit"` is keyed by its `name` alone, so every other package

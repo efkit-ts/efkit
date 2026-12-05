@@ -9,15 +9,23 @@ import type {
   MetadataReader,
   Class,
 } from "@efkit/core/contracts";
+import type { Duration } from "effect";
 import { Module } from "@efkit/core";
 import { metadata } from "@efkit/core/extension";
 import type { EventModuleOptions, EventUse, HandlerClass } from "./types/events.js";
 import { configureEvents } from "./events/configure-events.js";
 import { registeredHandlers } from "./events/registered-handlers.js";
+import { toBudget } from "./events/to-budget.js";
 import { eventMetadata } from "./metadata/metadata-keys.js";
 import { EventBus as EventDispatcher } from "./services/event-bus.js";
 
-@Module()
+declare module "@efkit/core" {
+  interface ApplicationModuleSettings {
+    readonly events: { readonly timeout?: Duration.Input };
+  }
+}
+
+@Module({ namespace: "efkit", name: "events" })
 export class EventModule implements ModuleLifecycle<EventModuleOptions> {
   static getMiddleware(target: Class, reader: MetadataReader = metadata) {
     return reader.get(eventMetadata.attached, target) ?? [];
@@ -47,7 +55,13 @@ export class EventModule implements ModuleLifecycle<EventModuleOptions> {
   }
 
   onStartupInit(module: ModuleContext<EventModuleOptions>, app: ApplicationHookContext) {
-    const plan = configureEvents(module.uses, app.metadata, module.module, app.root);
+    const settings = module.hasModuleSetting("events")
+      ? module.getModuleSetting("events")
+      : undefined;
+    const plan = configureEvents(module.uses, app.metadata, module.module, app.root, {
+      timeout:
+        settings?.timeout === undefined ? undefined : toBudget(settings.timeout, "events.timeout"),
+    });
     for (const [service, owners] of plan.services) {
       for (const owner of owners) {
         module.useLayer(

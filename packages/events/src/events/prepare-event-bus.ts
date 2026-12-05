@@ -18,6 +18,7 @@ export interface PreparedBusOptions {
   readonly errors?: BusParameters[5];
   readonly operations?: BusParameters[6];
   readonly contexts?: BusParameters[7];
+  readonly timeout?: BusParameters[8];
 }
 
 /**
@@ -37,5 +38,6 @@ export function prepareEventBus(options: PreparedBusOptions): EventBus {
     options.errors as BusParameters[5],
     options.operations as BusParameters[6],
     options.contexts as BusParameters[7],
+    options.timeout as BusParameters[8],
   );
 }

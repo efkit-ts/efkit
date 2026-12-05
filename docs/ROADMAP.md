@@ -166,7 +166,8 @@ class Checkout {
 
 **Concept.** A handler can opt in to one execution budget for its middleware
 and work. A caller or child event can shorten the remaining budget without
-extending it. Adapters keep their own connection, idle, and stream timeouts.
+extending it. An application can set one ceiling for every event execution with
+`events.timeout`. Adapters keep their own connection, idle, and stream timeouts.
 
 **Build.** Have `EventBus` apply the deadline around the compiled event
 lifecycle so normal, prepared, and nested dispatch all honor it. On expiry,

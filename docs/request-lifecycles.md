@@ -259,9 +259,10 @@ and serve errors as 503); the bare form matches any HTTP protocol failure.
 Report a failure with `bus.reportError(cause, options)`; a failing error
 handler terminates that branch and the original failure still propagates.
 
-An expired execution budget takes the same path. A dispatch `timeout` or an
-`@On(event, { timeout })` budget that runs out interrupts the handler, waits for
-the dispatch's scoped cleanup, and then fails with
+An expired execution budget takes the same path. A dispatch `timeout`, an
+`@On(event, { timeout })` budget or the application-wide `events.timeout`
+ceiling that runs out interrupts the handler, waits for the dispatch's scoped
+cleanup, and then fails with
 [`EventTimeoutError`](../packages/events/src/errors/event-timeout-error.ts),
 which `@OnError(EventTimeoutError)` matches like any other error class.
 

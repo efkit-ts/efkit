@@ -105,6 +105,7 @@ import { AppModule } from "../src/app.js";
 const programs = [
   createApplication(AppModule, {
     app: { name: "shared", logger: { level: "None" }, cli: { enable: false } },
+    events: { timeout: "30 seconds" },
     "@app/orders": { "tasks-bullmq": { connection: { host: "redis", port: 6379 } } },
     "@app/billing": { "tasks-bullmq": { connection: { port: 6380 } } },
     "@app/users": {
@@ -116,6 +117,8 @@ const programs = [
   createApplication(AppModule, { "@app/orders": { "client-fetch": {} } }),
   // @ts-expect-error An undeclared module key is unknown.
   createApplication(AppModule, { "@app/unknown": {} }),
+  // @ts-expect-error @efkit/events takes a Duration input.
+  createApplication(AppModule, { events: { timeout: true } }),
   // @ts-expect-error The CLI flag is app.cli.enable.
   createApplication(AppModule, { app: { cli: true } }),
   // @ts-expect-error Registration options belong to @UseModule.

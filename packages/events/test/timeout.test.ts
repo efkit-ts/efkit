@@ -2,7 +2,7 @@ import type { LifecycleStore, Token } from "@efkit/core/contracts";
 import type { Duration } from "effect";
 import { bootstrap } from "@efkit/app/host";
 import { invoke, Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
-import { Effect, Fiber } from "effect";
+import { Cause, Effect, Fiber } from "effect";
 import { describe, expect, it } from "vitest";
 import type {
   EventContext,
@@ -49,6 +49,124 @@ async function withBus(
     await app.shutdown();
   }
 }
+
+/** Boots one module with these options under an application-wide `events.timeout` and runs `body` with its bus. */
+async function withAppTimeout(
+  options: Pick<EventModuleOptions, "handlers" | "errorHandlers">,
+  timeout: Duration.Input,
+  body: (bus: EventBus) => Promise<void>,
+): Promise<void> {
+  @Module()
+  @UseEvents(options as EventModuleOptions)
+  class Root {}
+  const app = await bootstrap(Root, { events: { timeout } });
+  try {
+    await body(app.get(EventBus));
+  } finally {
+    await app.shutdown();
+  }
+}
+
+describe("application-wide timeout", () => {
+  it("bounds a handler that declares no budget of its own", async () => {
+    @On("slow")
+    class Slow {
+      handle() {
+        return Effect.never;
+      }
+    }
+    await withAppTimeout({ handlers: [Slow] }, "20 millis", async (bus) => {
+      const started = Date.now();
+      await expect(bus.dispatch("slow")).rejects.toMatchObject({
+        _tag: "EventTimeoutError",
+        event: "slow",
+        timeout: 20,
+      });
+      expect(elapsed(started)).toBeLessThan(1000);
+    });
+  });
+
+  it("lets the shortest of the application, handler and caller budgets win", async () => {
+    @On("short", { timeout: "10 millis" })
+    class Short {
+      handle() {
+        return Effect.never;
+      }
+    }
+    @On("long", { timeout: "10 seconds" })
+    class Long {
+      handle() {
+        return Effect.never;
+      }
+    }
+    await withAppTimeout({ handlers: [Short] }, "1 second", async (bus) => {
+      await expect(bus.dispatch("short")).rejects.toMatchObject({ timeout: 10 });
+    });
+    await withAppTimeout({ handlers: [Long] }, "20 millis", async (bus) => {
+      await expect(bus.dispatch("long")).rejects.toMatchObject({ timeout: 20 });
+      await expect(bus.dispatch("long", { timeout: "10 seconds" })).rejects.toMatchObject({
+        timeout: 20,
+      });
+    });
+  });
+
+  it("bounds a transport envelope prepared from the bus", async () => {
+    @On("unused")
+    class Unused {
+      handle() {
+        return "unused";
+      }
+    }
+    await withAppTimeout({ handlers: [Unused] }, "20 millis", async (bus) => {
+      const dispatch = bus.prepareEvent<EventContext<string>>(Symbol("Envelope"), {
+        before: [],
+        after: [],
+        handler: { handle: () => Effect.never },
+      });
+      await expect(Effect.runPromise(dispatch(contextFactory))).rejects.toMatchObject({
+        _tag: "EventTimeoutError",
+        timeout: 20,
+      });
+    });
+  });
+
+  it("leaves error handlers unbounded", async () => {
+    const failure = new Error("boom");
+    const reported: unknown[] = [];
+    @On("boom")
+    class Failing {
+      handle(): Effect.Effect<never, Error> {
+        return Effect.fail(failure);
+      }
+    }
+    @OnError(Error)
+    class Report {
+      *handle(context: EventErrorContext) {
+        yield* Effect.sleep("50 millis");
+        reported.push(Cause.squash(context.cause));
+      }
+    }
+    await withAppTimeout(
+      { handlers: [Failing], errorHandlers: [Report] },
+      "20 millis",
+      async (bus) => {
+        await expect(bus.dispatch("boom")).rejects.toBe(failure);
+        expect(reported).toEqual([failure]);
+      },
+    );
+  });
+
+  it("rejects a negative duration at bootstrap", async () => {
+    @Module()
+    @UseEvents({ handlers: [] })
+    class Root {}
+    await expect(bootstrap(Root, { events: { timeout: "-1 millis" } })).rejects.toThrow(
+      "events.timeout must be a non-negative duration",
+    );
+    // @ts-expect-error events.timeout takes a Duration input
+    void (() => bootstrap(Root, { events: { timeout: true } }));
+  });
+});
 
 describe("execution budgets", () => {
   it("interrupts the handler at its budget and finishes its cleanup before the caller sees the timeout", async () => {

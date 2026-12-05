@@ -29,11 +29,23 @@ export interface EventBusPlan {
   readonly root: ModuleClass;
   readonly operations?: OperationScope;
   readonly contexts?: ModuleEffectContext;
+  /** The application-wide ceiling in milliseconds; folded into every route's budget. */
+  readonly timeout?: number | undefined;
 }
 
 export function buildEventBus(plan: EventBusPlan, instances: readonly unknown[]): EventBus {
-  const { runner, tokens, descriptors, eventModule, groups, errors, root, operations, contexts } =
-    plan;
+  const {
+    runner,
+    tokens,
+    descriptors,
+    eventModule,
+    groups,
+    errors,
+    root,
+    operations,
+    contexts,
+    timeout,
+  } = plan;
   const resolved = new Map(tokens.map((token, index) => [token, instances[index]]));
   const noParameters = Symbol("unparameterized middleware");
   const bound = new WeakMap<
@@ -84,6 +96,7 @@ export function buildEventBus(plan: EventBusPlan, instances: readonly unknown[])
   return prepareEventBus({
     operations,
     contexts,
+    timeout,
     routes: new Map(
       descriptors.map((descriptor) => [
         descriptor.event,

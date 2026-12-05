@@ -257,6 +257,13 @@ function identitySelect(map: Map<unknown, Prepared>, value: unknown): Prepared |
   return undefined;
 }
 
+function earliest(first: number | undefined, second: number | undefined) {
+  if (first === undefined) {
+    return second;
+  }
+  return second === undefined ? first : Math.min(first, second);
+}
+
 function invocationId(): string {
   const crypto = WebCrypto.WebCrypto.defaultValue();
   return typeof crypto.randomUUID === "function"
@@ -361,12 +368,20 @@ export class EventBus {
     private readonly errors?: ErrorPlans,
     private readonly operations?: OperationScope,
     private readonly contexts?: ModuleEffectContext,
+    private readonly timeout?: number,
   ) {
     this.#definitions = new Map(
-      [...routes].map(([event, { handler, ...route }]) => [
-        event,
-        { ...route, handle: handler.handle.bind(handler) },
-      ]),
+      [...routes].map(([event, { handler, ...route }]) => {
+        const timeout = earliest(route.timeout, this.timeout);
+        return [
+          event,
+          {
+            ...route,
+            ...(timeout === undefined ? {} : { timeout }),
+            handle: handler.handle.bind(handler),
+          },
+        ];
+      }),
     );
     this.routes = new Map(
       [...this.#definitions].map(([event, route]) => {
@@ -733,7 +748,7 @@ export class EventBus {
         ...definition,
         handle: handler.handle.bind(handler),
       }),
-      timeout: definition.timeout,
+      timeout: earliest(definition.timeout, this.timeout),
       owner: definition.owner,
     });
     return (context: (store: LifecycleStore) => Omit<C, "metadata">) => action(context, options);

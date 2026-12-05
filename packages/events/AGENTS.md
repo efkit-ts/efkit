@@ -53,4 +53,5 @@ Inherit [package guidelines](../AGENTS.md) and
   completed failures. Do not claim cancellation for non-cancellable Promise work.
 - Keep traces free of payloads/results/original errors; caller errors retain identity.
 - Do not impose retries, pub/sub, transport or separate HTTP execution. Execution
-  budgets are opt-in; dispatch without one keeps the existing path.
+  budgets are opt-in, per dispatch, per handler or application-wide through
+  `events.timeout`; dispatch without one keeps the existing path.

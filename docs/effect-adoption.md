@@ -158,7 +158,9 @@ Efkit pins Effect 4.2.0 across the workspace.
 - **Event budgets:** `Effect.timeoutOrElse` with `Duration` bounds opt-in event
   executions, waits for scoped cleanup, then reports `EventTimeoutError`
   through the existing error path. `@On` accepts the same `Duration` input as a
-  handler budget, converted once at decoration.
+  handler budget, converted once at decoration. An application-wide ceiling from
+  `events.timeout` is converted once at bootstrap and folded into each route's
+  budget.
 - **ORM connections:** each ORM package acquires its connections per name with
   `Effect.acquireRelease` and registers them under one `Context.Service` key
   per name. `@efkit/mikro-orm` adds two Effect shorthands over those keys:

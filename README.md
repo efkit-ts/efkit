@@ -1508,8 +1508,8 @@ active ones before dependencies are released.
 
 ### Execution budgets
 
-Dispatch runs without a budget. `timeout` opts one dispatch into an execution
-budget: any `Duration` input Effect accepts, such as `"20 millis"` or a number
+Dispatch runs without a budget unless the application sets one. `timeout` opts
+one dispatch into an execution budget: any `Duration` input Effect accepts, such as `"20 millis"` or a number
 of milliseconds. When the budget runs out, Efkit interrupts the work, waits for
 the dispatch's scoped cleanup, and then fails the caller with
 `EventTimeoutError` (`event` and the `timeout` in milliseconds). The error
@@ -1534,6 +1534,17 @@ input and validated once at decoration. It covers the handler's middleware
 stages and its work, and it applies to every dispatch of that handler, including
 nested and owned child dispatch. A caller's `timeout` may shorten it, never
 extend it: of all the budgets in a nested chain, the shortest wins.
+
+`events.timeout` sets one ceiling for every execution on the application's
+EventBus (HTTP requests, CLI commands, outbound client calls, WebSocket frames
+and messages, not only `@On` handlers); `@On` and dispatch budgets may only
+shorten it; error handlers are not bounded; an invalid value fails bootstrap.
+
+```ts
+import { createApplication } from "@efkit/app";
+
+createApplication(AppModule, { events: { timeout: "30 seconds" } });
+```
 
 Nested dispatch never extends a budget. A child may pass a shorter `timeout`;
 the shorter deadline wins and the caller receives the `EventTimeoutError` of the
