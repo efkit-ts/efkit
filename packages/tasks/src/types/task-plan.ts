@@ -32,6 +32,8 @@ export interface TaskPlan {
   readonly schedules: readonly DeclaredSchedule[];
   /** Declared ids and runtime schedule ids share this namespace. */
   readonly scheduleIds: ReadonlySet<string>;
+  /** The application's `app.timezone`: the zone of every schedule that names none. */
+  readonly timezone: string | undefined;
 }
 
 export type TaskJob =

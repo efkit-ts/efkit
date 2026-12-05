@@ -17,6 +17,8 @@ export interface ModuleSetting {
 }
 
 const noHostSettings: ApplicationHostConfig = Object.freeze({});
+/** ISO 639 letters, then an ISO 3166-1 or UN M.49 region: `en`, `en-US`, `es-419`. */
+const localeTag = /^[a-z]{2,3}(?:-[a-z]{2}|-\d{3})?$/i;
 const formats = {
   pretty: Logger.consolePretty(),
   json: Logger.consoleJson,
@@ -43,6 +45,12 @@ export class ConfigService {
       const format = values.app?.logger?.format;
       if (format !== undefined && !Object.hasOwn(formats, format)) {
         throw new TypeError('app.logger.format must be "pretty", "json" or "logfmt"');
+      }
+      const locale = values.app?.locale;
+      if (locale !== undefined && (typeof locale !== "string" || !localeTag.test(locale))) {
+        throw new TypeError(
+          'app.locale must be a language subtag ("en") or a language-region tag ("en-US")',
+        );
       }
       const application = snapshotConfig(values);
       const app = application.app;

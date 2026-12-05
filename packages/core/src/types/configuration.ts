@@ -4,6 +4,10 @@ import type { LogLevel } from "effect";
 export interface ApplicationHostSettings {
   readonly name?: string;
   readonly environment?: string;
+  /** A named IANA zone, such as `Asia/Bangkok`: the zone of schedules that name none. */
+  readonly timezone?: string;
+  /** A language subtag (`en`) or a language-region tag (`en-US`). */
+  readonly locale?: string;
   readonly logger?: {
     readonly level?: LogLevel.LogLevel;
     /** Effect's console logger used when no logger adapter replaces it. */

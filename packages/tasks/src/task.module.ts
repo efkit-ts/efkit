@@ -23,6 +23,7 @@ import type { TaskAdapter, TaskModuleOptions, TaskSchemas } from "./types/tasks.
 import { TaskUnavailable } from "./errors/task-unavailable.js";
 import { dispatchTask } from "./events/dispatch-task.js";
 import { planTasks } from "./events/plan-tasks.js";
+import { namedZone } from "./schedules/named-zone.js";
 import { TaskRegistration } from "./services/task-registration.js";
 
 type Worker = TaskAdapter<TaskSchemas> & TaskWorker;
@@ -63,6 +64,14 @@ export class TaskModule implements ModuleLifecycle<TaskModuleOptions> {
   }
 
   onStartupInit(module: ModuleContext<TaskModuleOptions>, app: ApplicationHookContext) {
+    // The application zone applies to every schedule that names none; a bad value fails here.
+    const timezone = app.config.app?.timezone;
+    if (timezone !== undefined) {
+      if (typeof timezone !== "string") {
+        throw new TypeError("app.timezone must be a named timezone");
+      }
+      namedZone(timezone, "app.timezone");
+    }
     const adapters = new Set<Token>();
     this.#bindings = module.uses
       .filter((use) => use.source === "import")
@@ -75,7 +84,7 @@ export class TaskModule implements ModuleLifecycle<TaskModuleOptions> {
           throw new Error("Tasks adapter is registered more than once");
         }
         adapters.add(options.adapter);
-        const plan = planTasks(options, use.owner, app.metadata);
+        const plan = planTasks(options, use.owner, app.metadata, timezone);
         const scope = createToken<Scope.Closeable>(`tasks:scope:${use.owner.name}`);
         module.useLayer(
           {

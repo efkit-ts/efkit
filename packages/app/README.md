@@ -131,6 +131,8 @@ const app = await bootstrap(AppModule, settings); // a Promise host
 | `app.logger.format`           | `@efkit/core` | `"pretty"`, `"json"` or `"logfmt"` selects Effect's console logger: `Logger.consolePretty()`, `Logger.consoleJson` or `Logger.consoleLogFmt`. Without it Effect's default logger stays.                                                                     |
 | `app.cli.enable`              | `@efkit/app`  | Runs the application as a command-line process. Modules still configure themselves, but serving work (servers, consumers and jobs that run until cancelled, started through `BackgroundWork`) does not start, so the process ends when its commands finish. |
 | `app.shutdown.timeout`        | `@efkit/app`  | Bounds the modules' stop and drain hooks of one shutdown with any `Duration` input. Dispose and resource finalizers are never cut.                                                                                                                          |
+| `app.timezone`                | `@efkit/core` | The named IANA zone every cron schedule of `UseTasks` uses when it names none. It does not change the process timezone; a bad value fails startup when `TaskModule` is installed.                                                                           |
+| `app.locale`                  | `@efkit/core` | The application's locale: a language subtag (`en`) or a language-region tag (`en-US`). Modules read it from host settings; any other shape fails bootstrap.                                                                                                 |
 
 A `UseLogger` adapter replaces the format logger as it replaces the default
 logger, or merges with it when `mergeWithExisting` is set. An unknown format

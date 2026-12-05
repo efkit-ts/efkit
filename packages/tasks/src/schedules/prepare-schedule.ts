@@ -8,6 +8,7 @@ import { firstOccurrence } from "../lib/first-occurrence.js";
 import { snapshotJson } from "../lib/json-input.js";
 import { isTaskName } from "../lib/task-name.js";
 import { normalizeCron } from "./normalize-cron.js";
+import { scheduleZone } from "./schedule-zone.js";
 
 function validInstant(at: unknown, id: string): number | undefined {
   if (at === undefined) {
@@ -48,10 +49,11 @@ export function prepareSchedule(
   if (instant === undefined && repeat === undefined) {
     throw new InvalidTaskSchedule({ message: `Schedule ${id} needs "at" or "repeat"` });
   }
+  const zone = scheduleZone(repeat, timezone, plan.timezone);
   const normalized =
     repeat === undefined
       ? undefined
-      : normalizeCron(repeat, ...(timezone !== undefined ? [{ timezone }] : []));
+      : normalizeCron(repeat, { ...(zone !== undefined && { timezone: zone }) });
   const snapshot = snapshotJson(input);
   if (!snapshot.valid) {
     throw new InvalidTaskInput({ message: `Input of schedule ${id}: ${snapshot.reason}` });

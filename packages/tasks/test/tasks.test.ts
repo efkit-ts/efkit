@@ -1,6 +1,8 @@
 import type { ApplicationHookContext } from "@efkit/core/contracts";
 import type { EventContext, EventErrorContext } from "@efkit/events";
+import type { HandlerClass } from "@efkit/events";
 import type {
+  PreparedSchedule,
   TaskAdapter,
   TaskContext,
   TaskService,
@@ -24,6 +26,7 @@ import {
 import {
   InvalidTaskInput,
   inProcessTasks,
+  OnSchedule,
   OnTask,
   TaskGate,
   TaskLifecycle,
@@ -34,6 +37,7 @@ import {
 } from "@efkit/tasks";
 import { Cause, Deferred, Effect, Fiber } from "effect";
 import { Schema } from "effect";
+import * as Cron from "effect/Cron";
 import { serviceFacts } from "../../app/test/support/service-facts.js";
 import { payload } from "./support/payload.js";
 
@@ -527,6 +531,115 @@ describe("tasks with the in-process adapter", () => {
         }),
       ),
     );
+  });
+
+  describe("app.timezone", () => {
+    /** An adapter that records the zone of each declared and runtime schedule it receives. */
+    class Recording implements TaskAdapter<Schemas>, TaskWorker {
+      readonly declared: string[] = [];
+      readonly scheduled: string[] = [];
+
+      trigger(): Promise<void> {
+        return Promise.resolve();
+      }
+
+      start(
+        context: TaskStartContext,
+      ): Effect.Effect<Effect.Effect<void, unknown>, unknown, Scope.Scope> {
+        this.declared.push(...context.plan.schedules.map(({ cron }) => cron.timezone));
+        return Effect.succeed(Effect.asVoid(context.ready));
+      }
+
+      schedule(prepared: PreparedSchedule): Promise<void> {
+        this.scheduled.push(prepared.repeat?.timezone ?? "once");
+        return Promise.resolve();
+      }
+
+      unschedule(): Promise<void> {
+        return Promise.resolve();
+      }
+
+      reject(): void {}
+
+      stop(): Promise<void> {
+        return Promise.resolve();
+      }
+    }
+
+    /** One registration of `handlers` over a recording adapter. */
+    function compose(handlers: readonly HandlerClass[]) {
+      const adapter = new Recording();
+      const Adapter = createToken<TaskAdapter<Schemas>>("adapter");
+      const Tasks = createToken<TaskService<Schemas>>("tasks");
+      @Module()
+      @UseLayer(Adapter, adapter)
+      @UseTasks({ adapter: Adapter, token: Tasks, handlers, schemas })
+      class Root {}
+      return { Root, adapter, Tasks };
+    }
+
+    @OnTask("order")
+    @payload(Order)
+    class HandleOrder {
+      handle() {}
+    }
+
+    it.effect("evaluates declared and runtime schedules without a zone in the application's", () =>
+      Effect.gen(function* () {
+        @OnSchedule("0 0 8 * * *")
+        class Morning {
+          handle() {}
+        }
+        const { Root, adapter, Tasks } = compose([Morning, HandleOrder]);
+        const app = yield* createModuleApplication(Root, { app: { timezone: "Asia/Bangkok" } });
+        yield* Effect.promise(() =>
+          app
+            .get(Tasks)
+            .scheduleTask("order", { id: "daily", repeat: "0 0 8 * * *" }, { orderId: 1 }),
+        );
+        expect(adapter.declared).toEqual(["Asia/Bangkok"]);
+        expect(adapter.scheduled).toEqual(["Asia/Bangkok"]);
+      }),
+    );
+
+    it.effect("lets a schedule's own timezone and a Cron's own zone take precedence", () =>
+      Effect.gen(function* () {
+        @OnSchedule("0 0 8 * * *", { timezone: "Europe/Paris" })
+        class Declared {
+          handle() {}
+        }
+        @OnSchedule(Cron.parseUnsafe("0 0 8 * * *", "Europe/Paris"))
+        class Carried {
+          handle() {}
+        }
+        @OnSchedule("0 0 8 * * *")
+        class Inherited {
+          handle() {}
+        }
+        const { Root, adapter, Tasks } = compose([Declared, Carried, Inherited, HandleOrder]);
+        const app = yield* createModuleApplication(Root, { app: { timezone: "Asia/Bangkok" } });
+        yield* Effect.promise(() =>
+          app
+            .get(Tasks)
+            .scheduleTask(
+              "order",
+              { id: "daily", repeat: "0 0 8 * * *", timezone: "Europe/Paris" },
+              { orderId: 1 },
+            ),
+        );
+        expect(adapter.declared).toEqual(["Europe/Paris", "Europe/Paris", "Asia/Bangkok"]);
+        expect(adapter.scheduled).toEqual(["Europe/Paris"]);
+      }),
+    );
+
+    it("rejects a UTC offset as the application zone before any worker starts", async () => {
+      const { Root } = compose([HandleOrder]);
+      await expect(
+        Effect.runPromise(
+          Effect.scoped(createModuleApplication(Root, { app: { timezone: "+07:00" } })),
+        ),
+      ).rejects.toThrow("app.timezone must be a named timezone");
+    });
   });
 
   it("rejects an adapter that is registered twice", async () => {

@@ -61,6 +61,28 @@ describe("read-only caller settings", () => {
     ).rejects.toThrow('app.logger.format must be "pretty", "json" or "logfmt"');
   });
 
+  it("accepts app.locale as a language subtag or a language-region tag and keeps it as given", async () => {
+    for (const locale of ["en", "EN", "eng", "en-US", "en-us", "pt-BR", "es-419"]) {
+      const config = await Effect.runPromise(ConfigService.make({ app: { locale } }));
+      expect(config.snapshot.app?.locale).toBe(locale);
+      expect(Context.get(config.context(), ApplicationConfig)).toEqual({ app: { locale } });
+    }
+    for (const locale of ["", "e", "enUS", "en_US", "en-US-x-twain", "en-", "123", 1, null]) {
+      const rejected = await Effect.runPromise(
+        ConfigService.make({ app: { locale } } as never),
+      ).then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+      expect(rejected).toBeInstanceOf(TypeError);
+      expect((rejected as Error).message).toBe(
+        'app.locale must be a language subtag ("en") or a language-region tag ("en-US")',
+      );
+    }
+    const absent = await Effect.runPromise(ConfigService.make({ app: { name: "worker" } }));
+    expect(absent.snapshot.app).toEqual({ name: "worker" });
+  });
+
   it("keeps local registration options separate", async () => {
     const root = await Effect.runPromise(ConfigService.make({ app: { name: "worker" } }));
     expect(root.forModule([{ label: "first" }, { label: "second" }], undefined).module).toEqual([

@@ -240,6 +240,7 @@ const plan: TaskPlan = Object.freeze({
   ]),
   schedules: Object.freeze([]),
   scheduleIds: new Set(["daily-report"]),
+  timezone: undefined,
 });
 
 describe("prepareSchedule", () => {
@@ -294,6 +295,40 @@ describe("prepareSchedule", () => {
       prepareSchedule(plan, "refund-order", { id: "late", at: new Date(now - 5_000) }, Model, now)
         .first,
     ).toBe(now - 5_000);
+  });
+
+  it("evaluates a schedule without its own zone in the application's timezone", () => {
+    const bangkok = Object.freeze({ ...plan, timezone: "Asia/Bangkok" });
+    const plain = prepareSchedule(
+      bangkok,
+      "refund-order",
+      { id: "morning", repeat: "0 0 8 * * *" },
+      Model,
+      now,
+    );
+    expect(plain.repeat?.timezone).toBe("Asia/Bangkok");
+    // 08:00 in Bangkok is 01:00 UTC on the same day.
+    expect(plain.first).toBe(utc("2026-12-04T01:00:00Z"));
+    const own = prepareSchedule(
+      bangkok,
+      "refund-order",
+      { id: "morning", repeat: "0 0 8 * * *", timezone: "Europe/Paris" },
+      Model,
+      now,
+    );
+    expect(own.repeat?.timezone).toBe("Europe/Paris");
+    const carried = prepareSchedule(
+      bangkok,
+      "refund-order",
+      { id: "morning", repeat: Cron.parseUnsafe("0 0 8 * * *", "Europe/Paris") },
+      Model,
+      now,
+    );
+    expect(carried.repeat?.timezone).toBe("Europe/Paris");
+    expect(
+      prepareSchedule(plan, "refund-order", { id: "morning", repeat: "0 0 8 * * *" }, Model, now)
+        .repeat?.timezone,
+    ).toBe("UTC");
   });
 
   it("rejects what a schedule cannot be built from", () => {

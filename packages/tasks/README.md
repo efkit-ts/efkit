@@ -114,10 +114,21 @@ Errors are `Schema.TaggedError` classes:
 
 ## Time zones and missed runs
 
-Cron is evaluated in `timezone`, a named IANA zone (`UTC` by default); offset
-ids such as `+02:00` are rejected. `startFrom` delays the first occurrence to
-the first cron instant at or after it. A run that is late is not replayed for
-each missed instant: the next occurrence is the following cron instant.
+Cron is evaluated in the Cron's own zone, else the declaration's or call's
+`timezone`, else the application's `app.timezone`, else `UTC`. Each is a named
+IANA zone; offset ids such as `+02:00` are rejected. `app.timezone` is the
+default of every schedule of every `UseTasks` registration:
+
+```ts
+createApplication(AppModule, { app: { timezone: "Asia/Bangkok" } });
+```
+
+It does not change the process timezone, and a schedule a persistent backend
+stored earlier keeps the zone it was stored with. A value that is not a named
+zone fails startup when `TaskModule` is installed. `startFrom` delays the first
+occurrence to the first cron instant at or after it. A run that is late is not
+replayed for each missed instant: the next occurrence is the following cron
+instant.
 
 ## In-process adapter
 

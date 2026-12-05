@@ -104,7 +104,13 @@ import { AppModule } from "../src/app.js";
 
 const programs = [
   createApplication(AppModule, {
-    app: { name: "shared", logger: { level: "None" }, cli: { enable: false } },
+    app: {
+      name: "shared",
+      logger: { level: "None" },
+      cli: { enable: false },
+      timezone: "Asia/Bangkok",
+      locale: "en-US",
+    },
     events: { timeout: "30 seconds" },
     "@app/orders": { "tasks-bullmq": { connection: { host: "redis", port: 6379 } } },
     "@app/billing": { "tasks-bullmq": { connection: { port: 6380 } } },
@@ -119,6 +125,10 @@ const programs = [
   createApplication(AppModule, { "@app/unknown": {} }),
   // @ts-expect-error @efkit/events takes a Duration input.
   createApplication(AppModule, { events: { timeout: true } }),
+  // @ts-expect-error app.timezone is a string without importing @efkit/tasks.
+  createApplication(AppModule, { app: { timezone: 7 } }),
+  // @ts-expect-error app.locale is a string.
+  createApplication(AppModule, { app: { locale: ["en"] } }),
   // @ts-expect-error The CLI flag is app.cli.enable.
   createApplication(AppModule, { app: { cli: true } }),
   // @ts-expect-error Registration options belong to @UseModule.

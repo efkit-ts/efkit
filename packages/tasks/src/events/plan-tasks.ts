@@ -7,6 +7,7 @@ import type { TaskModuleOptions, TaskSchemas } from "../types/tasks.js";
 import { isTaskName } from "../lib/task-name.js";
 import { taskMetadata } from "../metadata/keys.js";
 import { normalizeCron } from "../schedules/normalize-cron.js";
+import { scheduleZone } from "../schedules/schedule-zone.js";
 
 type Declared = ScheduleDeclaration & { readonly id: string };
 
@@ -40,6 +41,7 @@ function declaredSchedule(
   handler: HandlerClass,
   declaration: Declared,
   ids: Set<string>,
+  timezone: string | undefined,
 ): DeclaredSchedule {
   const { id } = declaration;
   if (ids.has(id)) {
@@ -47,11 +49,12 @@ function declaredSchedule(
   }
   ids.add(id);
   try {
+    const zone = scheduleZone(declaration.cron, declaration.timezone, timezone);
     return Object.freeze({
       id,
       handler,
       cron: normalizeCron(declaration.cron, {
-        ...(declaration.timezone !== undefined && { timezone: declaration.timezone }),
+        ...(zone !== undefined && { timezone: zone }),
       }),
       startFrom: declaration.startFrom,
     });
@@ -62,11 +65,15 @@ function declaredSchedule(
   }
 }
 
-/** Validates one `@UseTasks` registration against its handlers' decorators and builds its plan. */
+/**
+ * Validates one `@UseTasks` registration against its handlers' decorators and builds its plan.
+ * `timezone` is the application's zone, used by schedules that name none.
+ */
 export function planTasks<S extends TaskSchemas>(
   options: TaskModuleOptions<S>,
   owner: ModuleClass,
   reader: MetadataReader,
+  timezone?: string,
 ): TaskPlan {
   const { handlers, schemas } = options;
   if (schemas === null || typeof schemas !== "object" || Array.isArray(schemas)) {
@@ -93,7 +100,7 @@ export function planTasks<S extends TaskSchemas>(
     if (reader.has(taskMetadata.payload, handler)) {
       throw new Error(`${handler.name} runs on a schedule and takes no @Payload`);
     }
-    schedules.push(declaredSchedule(handler, schedule!, scheduleIds));
+    schedules.push(declaredSchedule(handler, schedule!, scheduleIds, timezone));
   }
   for (const name of Object.keys(schemas)) {
     if (!tasks.has(name)) {
@@ -106,5 +113,6 @@ export function planTasks<S extends TaskSchemas>(
     tasks,
     schedules: Object.freeze(schedules),
     scheduleIds,
+    timezone,
   });
 }
