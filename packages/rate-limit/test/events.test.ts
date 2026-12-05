@@ -284,7 +284,7 @@ describe("event rate limiting", () => {
     @UseModule(EventModule.configure({ handlers: [HiddenHandler], lifecycle: Lifecycle }))
     class Hidden {}
     @Module()
-    @UseModule(Limiter, { global: true })
+    @UseModule(Limiter)
     @UseModule(Visible)
     class VisibleRoot {}
     const app = await bootstrap(VisibleRoot);
@@ -294,7 +294,7 @@ describe("event rate limiting", () => {
       await app.shutdown();
     }
     @Module()
-    @UseModule(Limiter, { global: true })
+    @UseModule(Limiter)
     @UseModule(Policies)
     @UseModule(Hidden)
     class HiddenRoot {}

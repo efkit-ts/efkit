@@ -29,6 +29,12 @@ and handlers. Optional `ModuleLifecycle` hooks manage resources, not application
 business work. Static `configure` returns an import descriptor; it does not
 plan contributions or acquire resources.
 
+`@UseModule(Module, { shared: true })` keeps the imported module visible to the
+importer's descendants. Application-wide visibility is the module's own
+declaration, `@Module({ visibility: "global" })`: whichever module imports it,
+every module sees it and its providers. Visibility never changes registration;
+one module instance receives every import's options.
+
 A capability dispatches its handlers. For example, the CLI capability defines
 `onApplicationExecute`, which runs its commands after readiness. The handler is
 an ordinary DI-managed class:

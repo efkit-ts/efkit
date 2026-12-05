@@ -79,9 +79,10 @@ export interface ModuleOptionsDefinition {
   readonly name?: string;
 }
 
+/** What an import does for the importer's descendants; application-wide visibility is a class declaration. */
 export interface ModuleVisibility {
+  /** The imported module stays visible along every path below the importer. */
   readonly shared?: boolean;
-  readonly global?: boolean;
 }
 
 export interface ModuleConfig<Options = unknown> {

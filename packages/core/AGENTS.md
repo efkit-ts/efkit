@@ -53,7 +53,9 @@ Inherit [package guidelines](../AGENTS.md) and
   scope and handed to the capability with `context.useLayer(Class, registration)`;
   the registration must be one of the caller's own `config.registrations`.
 - Shared imports propagate to descendants only when visible along every parent
-  path. Direct and global visibility remain independent; globals require root imports.
+  path. Direct and global visibility remain independent; application-wide
+  visibility comes only from a module's own `@Module({ visibility: "global" })`,
+  whichever module imports it.
 - Requirements must name accessible registered modules; they do not import them.
   Preserve lazy `deps: () => [...]` and dependency-first order.
 

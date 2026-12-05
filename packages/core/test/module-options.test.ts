@@ -39,6 +39,25 @@ describe("lazy module options", () => {
     },
   );
 
+  it("rejects the import-level global flag on any importer and keeps validating shared", () => {
+    @Module()
+    class Target {}
+    @Module()
+    class Intermediate {}
+    @Module()
+    class Root {}
+    for (const importer of [Intermediate, Root]) {
+      // @ts-expect-error Application-wide visibility is a declaration of the imported module.
+      expect(() => UseModule(Target, { global: true })(importer)).toThrow(
+        'Invalid module visibility: @UseModule takes only { shared }; declare @Module({ visibility: "global" }) on the imported module instead',
+      );
+      expect(() => UseModule(Target, { shared: true })(importer)).toBeInstanceOf(Function);
+      expect(() => UseModule(Target, { shared: 1 } as never)(importer)).toThrow(
+        "Invalid module visibility",
+      );
+    }
+  });
+
   it("requires a class and options for a configured module", () => {
     @Module()
     class Target {}

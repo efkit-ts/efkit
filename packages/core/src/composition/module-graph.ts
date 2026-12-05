@@ -32,9 +32,6 @@ function collectImports(root: ModuleClass, metadata: MetadataReader) {
         continue;
       }
       const use = declaration.registration;
-      if (use.visibility?.global && module !== root) {
-        throw new Error("Global modules must be imported by the application root");
-      }
       uses.push({ owner: module, ...use });
       visit(use.module);
     }
@@ -51,7 +48,6 @@ function indexImports(uses: readonly ModuleUse[]) {
   const imports = new Map<ModuleClass, ModuleUse[]>();
   const parents = new Map<ModuleClass, ModuleUse[]>();
   const shared = new Map<ModuleClass, ModuleClass[]>();
-  const globals: ModuleClass[] = [];
   for (const use of uses) {
     const imported = imports.get(use.owner) ?? [];
     imported.push(use);
@@ -64,14 +60,15 @@ function indexImports(uses: readonly ModuleUse[]) {
       siblings.push(use.module);
       shared.set(use.owner, siblings);
     }
-    if (use.visibility?.global) {
-      globals.push(use.module);
-    }
   }
-  return { imports, parents, shared, globals };
+  return { imports, parents, shared };
 }
 
-function moduleVisibility(modules: readonly ModuleClass[], index: ReturnType<typeof indexImports>) {
+function moduleVisibility(
+  modules: readonly ModuleClass[],
+  index: ReturnType<typeof indexImports>,
+  globals: readonly ModuleClass[],
+) {
   const sharedTargets = new Set([...index.shared.values()].flat());
   const sharedAncestors = new Map<ModuleClass, ReadonlySet<ModuleClass>>();
   if (sharedTargets.size > 0) {
@@ -137,8 +134,8 @@ function moduleVisibility(modules: readonly ModuleClass[], index: ReturnType<typ
   const visible = new Map<ModuleClass, Set<ModuleClass>>();
   for (const module of modules) {
     const accessible = new Set([module]);
-    for (const global of index.globals) {
-      accessible.add(global);
+    for (const module of globals) {
+      accessible.add(module);
     }
     for (const shared of inheritedFor(module)) {
       if (!sharedAncestors.get(module)?.has(shared)) {
@@ -225,12 +222,11 @@ export function createModuleGraph(root: ModuleClass, metadata: MetadataReader) {
   const { modules, uses, earlyProviders } = collectImports(root, metadata);
   const index = indexImports(uses);
   assertUniqueIdentities(modules, metadata);
-  for (const module of modules) {
-    if (metadata.get(coreMetadata.module, module)?.visibility === "global") {
-      index.globals.push(module);
-    }
-  }
-  const visible = moduleVisibility(modules, index);
+  // Only a class declaration makes a module visible application-wide, wherever it is imported.
+  const globals = modules.filter(
+    (module) => metadata.get(coreMetadata.module, module)?.visibility === "global",
+  );
+  const visible = moduleVisibility(modules, index, globals);
   const requirements = moduleRequirements(modules, metadata);
   const ordered = orderModules(root, index.imports, requirements);
   for (const [module, dependencies] of requirements) {

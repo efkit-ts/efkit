@@ -166,7 +166,7 @@ describe("registration handoff", () => {
     }
     methodDependency(Object.getOwnPropertyDescriptor(OnlyOrders.prototype, "read")!.value, Private);
     const Receiver = capability();
-    @Module()
+    @Module({ visibility: "global" })
     @UseLayer(Common, "common")
     class Database {}
     @Module()
@@ -177,7 +177,7 @@ describe("registration handoff", () => {
     @UseModule(Receiver.configure({ classes: [Shared] }))
     class Customers {}
     @Module()
-    @UseModule(Database, { global: true })
+    @UseModule(Database)
     @UseModule(Orders)
     @UseModule(Customers)
     class Root {}

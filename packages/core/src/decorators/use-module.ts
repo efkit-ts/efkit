@@ -26,17 +26,22 @@ export function UseModule(input: ModuleClass | ConfiguredModule, visibility?: Mo
   const options = configured
     ? Object.freeze({ [CONFIGURED_MODULE]: true as const, module, options: input.options })
     : undefined;
-  if (
-    visibility !== undefined &&
-    (visibility === null ||
-      typeof visibility !== "object" ||
-      Array.isArray(visibility) ||
-      Reflect.ownKeys(visibility).some((key) => key !== "global" && key !== "shared") ||
-      (visibility.global !== undefined && typeof visibility.global !== "boolean") ||
-      (visibility.shared !== undefined && typeof visibility.shared !== "boolean") ||
-      (visibility.global && visibility.shared))
-  ) {
-    throw new TypeError("Invalid module visibility");
+  if (visibility !== undefined) {
+    const record =
+      typeof visibility === "object" && visibility !== null && !Array.isArray(visibility);
+    const keys = record ? Reflect.ownKeys(visibility) : [];
+    if (
+      !record ||
+      keys.some((key) => key !== "shared") ||
+      (visibility.shared !== undefined && typeof visibility.shared !== "boolean")
+    ) {
+      // Application-wide visibility belongs to the imported module's own declaration.
+      throw new TypeError(
+        keys.includes("global")
+          ? 'Invalid module visibility: @UseModule takes only { shared }; declare @Module({ visibility: "global" }) on the imported module instead'
+          : "Invalid module visibility",
+      );
+    }
   }
   const savedVisibility = visibility === undefined ? undefined : Object.freeze({ ...visibility });
   return (target: ModuleClass): void => {

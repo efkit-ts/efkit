@@ -142,7 +142,7 @@ describe("application composition", () => {
     await expect(Effect.runPromise(initialized)).rejects.toThrow("closed");
   });
 
-  it("reuses a module imported by multiple owners and through global scope", async () => {
+  it("reuses a module imported by several owners", async () => {
     const Value = createToken<string>("shared-module-value");
     const instances: object[] = [];
     let starts = 0;
@@ -170,11 +170,50 @@ describe("application composition", () => {
     @Module()
     @UseModule(First)
     @UseModule(Second)
-    @UseModule(Database, { global: true })
+    @UseModule(Database)
     class Root {}
     const app = await bootstrap(Root);
     expect(starts).toBe(1);
     expect(instances).toEqual([{ value: "database" }, { value: "database" }]);
+    await app.shutdown();
+  });
+
+  it("registers a class-global module once for two parents and hands it both registrations in order", async () => {
+    const seen: string[] = [];
+    let starts = 0;
+    let siblingSaw: unknown;
+    @Module({ visibility: "global" })
+    class Shared {
+      static configure(options: LazyOptions<string>) {
+        return { module: Shared, options };
+      }
+      onStartupStart(config: ModuleConfig<string>) {
+        starts++;
+        seen.push(...config.registrations.map(({ owner, options }) => `${owner.name}:${options}`));
+      }
+    }
+    @Module()
+    @UseModule(Shared.configure("first"))
+    class First {}
+    @Module()
+    @UseModule(Shared.configure("second"))
+    class Second {}
+    @Module()
+    class Sibling {
+      onStartupStart(_config: unknown, context: ApplicationContext) {
+        // The class declaration alone makes Shared visible to a module that never imported it.
+        siblingSaw = context.get(Shared);
+      }
+    }
+    @Module()
+    @UseModule(First)
+    @UseModule(Second)
+    @UseModule(Sibling)
+    class Root {}
+    const app = await bootstrap(Root);
+    expect(starts).toBe(1);
+    expect(seen).toEqual(["First:first", "Second:second"]);
+    expect(siblingSaw).toBe(app.get(Shared));
     await app.shutdown();
   });
 
@@ -247,7 +286,7 @@ describe("application composition", () => {
     expect(acquisitions).toBe(1);
   });
 
-  it("allows explicit shared and global module requirements and initializes dependencies first", async () => {
+  it("allows shared and class-global module requirements and initializes dependencies first", async () => {
     const Data = createToken<string>("shared-data");
     const calls: string[] = [];
     @Module()
@@ -279,11 +318,27 @@ describe("application composition", () => {
     expect(shared.get(Feature).data).toBe("database");
     await shared.shutdown();
 
+    // Application-wide reach is a declaration of the module itself, not of one import.
+    @Module({ visibility: "global" })
+    @UseLayer(Data, "global")
+    class GlobalDatabase {
+      onStartupInit() {
+        calls.push("global database");
+      }
+    }
+    @Module({ deps: [GlobalDatabase] })
+    class GlobalFeature {
+      onStartupInit() {
+        calls.push("global feature");
+      }
+    }
     @Module()
-    @UseModule(Feature)
-    @UseModule(Database, { global: true })
+    @UseModule(GlobalFeature)
+    @UseModule(GlobalDatabase)
     class GlobalRoot {}
+    calls.length = 0;
     const global = await bootstrap(GlobalRoot);
+    expect(calls).toEqual(["global database", "global feature"]);
     await global.shutdown();
 
     @Module()
@@ -422,7 +477,7 @@ describe("application composition", () => {
     await app.shutdown();
   });
 
-  it("allows a child to use an explicitly global ancestor", async () => {
+  it("allows a child to use a class-global ancestor", async () => {
     const Value = createToken<string>("global-ancestor");
     let observed: string | undefined;
     @Module()
@@ -431,12 +486,12 @@ describe("application composition", () => {
         observed = context.get(Value);
       }
     }
-    @Module()
+    @Module({ visibility: "global" })
     @UseLayer(Value, "global")
     @UseModule(Child)
     class Parent {}
     @Module()
-    @UseModule(Parent, { global: true })
+    @UseModule(Parent)
     class Root {}
     const app = await bootstrap(Root);
     expect(observed).toBe("global");
@@ -578,7 +633,7 @@ describe("application composition", () => {
     @Module()
     @UseModule(First)
     @UseModule(Second)
-    @UseModule(ProviderModule, { global: true })
+    @UseModule(ProviderModule)
     class Root {}
     const app = await bootstrap(Root);
     const first = app.get(First).read();

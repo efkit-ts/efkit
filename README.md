@@ -193,8 +193,8 @@ class Child {
 }
 ```
 
-Mark a parent `@UseModule(Orders, { global: true })` at the root to share it
-deliberately. A capability that needs a class from the importing module receives
+Mark `Orders` itself with `@Module({ visibility: "global" })` to share it
+application-wide when imported. A capability that needs a class from the importing module receives
 it through that module's registration. `EventModule.configure({ handlers:
 [CreateOrder] })` makes `CreateOrder` build in `Orders`' scope, so it can inject
 `OrderRepo`, while `EventModule` receives that instance and nothing else from
@@ -812,11 +812,15 @@ class AppModule {}
 ```
 
 `shared` makes the imported module visible to the importer's descendants.
-`global` instead makes it visible application-wide and may only be set by the
-root. For a configured module, visibility is the second argument:
-`@UseModule(DatabaseModule.configure(settings), { global: true })`. When a module is
+Application-wide visibility is the module's own declaration,
+`@Module({ visibility: "global" })`: once any module imports it, every module
+sees it and its providers, and an importer cannot widen another module's reach.
+For a configured module, sharing is the second argument:
+`@UseModule(DatabaseModule.configure(settings), { shared: true })`. When a module is
 imported along multiple paths, an inherited shared module must be visible along
-every path. Direct imports and global modules remain visible independently.
+every path. Direct imports and class-global modules remain visible independently.
+Visibility never changes registration: one module instance receives every
+import's options, whatever the visibility.
 
 Requirements must refer to accessible registered module classes; they do not
 register or import modules. Use `deps: () => [ModuleB]` when references need
