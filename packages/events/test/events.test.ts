@@ -66,6 +66,46 @@ describe("event execution", () => {
     await app.shutdown();
   });
 
+  it("keeps same-shaped patterns apart by namespace and rejects them within one", async () => {
+    const calls: string[] = [];
+    @On("GET:*")
+    class Get {
+      handle() {
+        calls.push("get");
+      }
+    }
+    @On("POST:*")
+    class Post {
+      handle() {
+        calls.push("post");
+      }
+    }
+    @Module()
+    @UseEvents({ handlers: [Get, Post] })
+    class Root {}
+    const app = await bootstrap(Root);
+    try {
+      const bus = app.get(EventBus);
+      await Effect.runPromise(bus.dispatchEffect("GET:/anything"));
+      await Effect.runPromise(bus.dispatchEffect("POST:/anything"));
+      expect(calls).toEqual(["get", "post"]);
+    } finally {
+      await app.shutdown();
+    }
+    @On("GET:{id}")
+    class First {
+      handle() {}
+    }
+    @On("GET:{key}")
+    class Second {
+      handle() {}
+    }
+    @Module()
+    @UseEvents({ handlers: [First, Second] })
+    class Ambiguous {}
+    await expect(bootstrap(Ambiguous)).rejects.toThrow("Ambiguous event patterns");
+  });
+
   it("reports the module that registered a handler, and none for an unregistered one", async () => {
     @On("owned")
     class Owned {

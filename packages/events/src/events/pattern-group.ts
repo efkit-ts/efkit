@@ -28,14 +28,22 @@ const staticCount = (pattern: EventPattern) =>
 const specificity = (a: EventPattern, b: EventPattern) =>
   staticCount(b) - staticCount(a) || b.segments.length - a.segments.length;
 
+/** The literal before the first colon; a pattern only competes within its own namespace. */
+const namespaceOf = (pattern: EventPattern): string => {
+  const separator = pattern.source.indexOf(":");
+  return separator === -1 ? "" : pattern.source.slice(0, separator);
+};
+
 /**
- * Two patterns are genuinely ambiguous when both can match the same key
- * (equal arity, statics never disagree) **and** their segment kinds are
- * identical at every position — the trie's static-before-param-before-
- * wildcard walk breaks every mixed-kind tie deterministically, so only
- * same-shape declarations leave nothing to break the tie.
+ * Two patterns are genuinely ambiguous when they share a namespace, both can
+ * match the same key (equal arity, statics never disagree) **and** their
+ * segment kinds are identical at every position — the trie's
+ * static-before-param-before-wildcard walk breaks every mixed-kind tie
+ * deterministically, so only same-shape declarations leave nothing to break
+ * the tie.
  */
 const ambiguous = (a: EventPattern, b: EventPattern) =>
+  namespaceOf(a) === namespaceOf(b) &&
   a.segments.length === b.segments.length &&
   a.segments.every((left, index) => {
     const right = b.segments[index]!;
