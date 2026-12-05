@@ -31,7 +31,7 @@ flowchart LR
         n00["00 Unified Effect inputs (done)"] --> n03["03 DI lifetimes (done)"]
         n00 --> n05
         n03 --> n05["05 Named ORM connections (done)"]
-        n05 --> n06["06 Database scaffolding"]
+        n05 --> n06["06 Database scaffolding (done)"]
         n06 --> n08["08 First public release"]
         n01["01 CI and version policy"] --> n08
         n04["04 Event timeout policy (done)"] --> n08
@@ -254,7 +254,7 @@ class AppModule {}
 
 ### 06. Database choice in the scaffolder
 
-**Status.** Done: 06.1–06.4. Next: 06.5. Plan: [06](./plans/06-scaffolder-database.md).
+**Status.** Done.
 
 **Concept.** Pick MikroORM, TypeORM, or Drizzle, then select an existing
 connection or create a named one. Supply those choices as flags or answer
