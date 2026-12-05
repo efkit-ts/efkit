@@ -249,7 +249,8 @@ class: `@OnError(OrderFailed)` matches a reported failure that is an
 name (Effect's identity for `Data.TaggedError` and plain tagged failures).
 Error handlers register only in a module's `errorHandlers`. Within the owning
 module the **first listed** matching handler runs, so list specific handlers
-first. A handler without `@OnError` matches every failure: put it last as the
+first; a failure the owning module does not match goes to the root module's
+list, which is the place for app-wide reporting. A handler without `@OnError` matches every failure: put it last as the
 catch-all, including for non-`Error` values. A class that declares `@OnError`
 is rejected in `handlers`.
 

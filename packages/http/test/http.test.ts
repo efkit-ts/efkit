@@ -1306,6 +1306,39 @@ describe("HTTP event handlers", () => {
     );
   });
 
+  it("maps a child route's failure to a response through the root's error handlers", async () => {
+    const failure = new Error("route failed");
+    @Get("/boom")
+    class Boom {
+      handle(): Effect.Effect<HttpServerResponse.HttpServerResponse, Error> {
+        return Effect.fail(failure);
+      }
+    }
+    class Recover {
+      handle(context: EventErrorContext) {
+        expect(context.metadata.module).toBe(Feature);
+        expect(context.input).toBe(failure);
+        return HttpServerResponse.text(`recovered: ${String(context.input)}`, { status: 502 });
+      }
+    }
+    @Module()
+    @UseHttp({ handlers: [Boom] })
+    class Feature {}
+    @Module()
+    @UseModule(Feature)
+    @UseHttp({ handlers: [], errorHandlers: [Recover] })
+    class Root {}
+    await withHttp(Root, (app) =>
+      Effect.gen(function* () {
+        const response = yield* sendHandled(app, "/boom");
+        expect(response.status).toBe(502);
+        expect(yield* Effect.promise(() => HttpServerResponse.toWeb(response).text())).toBe(
+          "recovered: Error: route failed",
+        );
+      }),
+    );
+  });
+
   it("isolates HTTP lifecycle stages from ordinary events and supports the equivalent longhand", async () => {
     const calls: string[] = [];
     const OrdinaryLifecycle = { before: ["request"], after: [] } as const satisfies EventLifecycle;

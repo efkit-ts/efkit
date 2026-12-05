@@ -1337,12 +1337,16 @@ class Orders {}
 
 A returned error response is a controlled outcome: it does not dispatch an error event.
 For an escaped failure, the boundary runs the first handler in the owning module's
-`errorHandlers` whose matcher accepts it. Order is priority, left to right:
+`errorHandlers` whose matcher accepts it, then in the root module's. Order is priority,
+left to right:
 
 - `@On(predicate)`, `@OnHttpError(404)`, `@OnHttpError()` (any Effect HTTP error) and
   `@OnError(Class)` (an `instanceof` or `_tag` match) are matchers. A string or an object with
   just a `message` property does **not** match `@OnError`.
 - A handler without a matcher matches everything, including thrown strings. List it last.
+
+The root list is the place for app-wide reporting; read `context.metadata.source` to tell
+protocols apart.
 
 Error handlers register only in `errorHandlers`; a class that declares `@OnError` is
 rejected in `handlers`. Reporting does not recurse if the error handler fails. Generic dispatch,

@@ -517,8 +517,13 @@ export class EventBus {
     });
   }
 
+  /** A module's own list or the root fallback handles a failure of `module`. */
   hasErrorHandlers(module = this.errors?.root): boolean {
-    return module !== undefined && this.#errorGroups.has(module);
+    const root = this.errors?.root;
+    return (
+      (module !== undefined && this.#errorGroups.has(module)) ||
+      (root !== undefined && this.#errorGroups.has(root))
+    );
   }
 
   dispatchError(
@@ -526,7 +531,12 @@ export class EventBus {
     options: ErrorDispatchOptions,
   ): Effect.Effect<unknown, unknown> {
     const module = options.module ?? this.errors?.root;
-    const select = module && this.#errorGroups.get(module);
+    const root = this.errors?.root;
+    const local = module && this.#errorGroups.get(module);
+    const fallback = root && module !== root ? this.#errorGroups.get(root) : undefined;
+    // The failing module's list is tried first; its misses go to the root's.
+    const select =
+      local && fallback ? (input: unknown) => local(input) ?? fallback(input) : local || fallback;
     if (!select || Cause.hasInterruptsOnly(cause) || this.#closed) {
       return Effect.void;
     }

@@ -100,8 +100,10 @@ bloat; do not copy their structure or add concepts to match it.
   that shape the described document (`basePath`) are read at declaration: a value,
   or a generator that reads nothing. A generator that reads a provider mounts a
   wildcard route instead and leaves the described document without that prefix.
-- Error handlers register only in `errorHandlers`, first match wins in array order, and an
-  unmarked handler is the catch-all. Do not add a default handler or an ordering option.
+- Error handlers register only in `errorHandlers`. A failure tries the failing
+  module's list, then the root module's; within a list the first match in array
+  order wins and an unmarked handler is the catch-all. Do not add a default
+  handler, an ordering option or error handlers in `ApplicationOptions`.
 - Reuse existing names. Do not add public functions, names or module-level
   metadata keys to simplify an implementation.
 - Delete before adding. Report line counts without blank lines or comments and

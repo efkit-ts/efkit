@@ -29,7 +29,8 @@ function httpStatus(input: unknown): number | undefined {
  * Declare an HTTP error handler. `OnHttpError(status)` matches protocol
  * failures carrying that status (server or upstream); `OnHttpError()`
  * matches any HTTP protocol failure. Register it in `errorHandlers`; the
- * array order decides among handlers.
+ * array order decides among handlers; a module without a match falls back to
+ * the root module's list.
  */
 export function OnHttpError(status?: number): (target: HandlerClass) => void {
   if (status !== undefined && (!Number.isInteger(status) || status < 100 || status > 599)) {

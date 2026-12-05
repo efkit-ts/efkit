@@ -21,7 +21,8 @@ function isTagged(input: unknown): input is { readonly _tag: string } {
  * `input instanceof SomeError` and failures tagged with the class name
  * (`_tag === "SomeError"` — Effect's identity for `Data.TaggedError` and
  * plain tagged failures). Register it in `errorHandlers`: the order of that
- * array, left to right, decides which handler runs first.
+ * array, left to right, decides which handler runs first; a module without a
+ * match falls back to the root module's list.
  */
 export function OnError(
   match: abstract new (...args: never[]) => Error,

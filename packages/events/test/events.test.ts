@@ -340,6 +340,89 @@ describe("event execution", () => {
     }
   });
 
+  it("falls back to the root module's error handlers when the failing module has no match", async () => {
+    const seen: string[] = [];
+    const failures = { type: new TypeError("type"), range: new RangeError("range") };
+    @On("a.type")
+    class AType {
+      handle(): never {
+        throw failures.type;
+      }
+    }
+    @On("a.range")
+    class ARange {
+      handle(): never {
+        throw failures.range;
+      }
+    }
+    @On("b.fail")
+    class BFail {
+      handle(): never {
+        throw new Error("b");
+      }
+    }
+    @On("root.fail")
+    class RootFail {
+      handle(): never {
+        throw new Error("root");
+      }
+    }
+    @OnError(TypeError)
+    class Local {
+      handle(context: EventErrorContext) {
+        seen.push(`local:${context.metadata.module?.name}`);
+      }
+    }
+    class AppHandler {
+      handle(context: EventErrorContext) {
+        seen.push(`app:${context.metadata.module?.name}:${String(context.input)}`);
+      }
+    }
+    @Module()
+    @UseModule(EventModule.configure({ handlers: [AType, ARange], errorHandlers: [Local] }))
+    class A {}
+    @Module()
+    @UseModule(EventModule.configure({ handlers: [BFail] }))
+    class B {}
+    @Module()
+    @UseModule(A)
+    @UseModule(B)
+    @UseModule(EventModule.configure({ handlers: [RootFail], errorHandlers: [AppHandler] }))
+    class Root {}
+    const app = await bootstrap(Root);
+    try {
+      const bus = app.get(EventBus);
+      await expect(bus.dispatch("a.type")).rejects.toBe(failures.type);
+      await expect(bus.dispatch("a.range")).rejects.toBe(failures.range);
+      const b = await bus.dispatch("b.fail").catch((error: unknown) => error);
+      const root = await bus.dispatch("root.fail").catch((error: unknown) => error);
+      expect(b).toBeInstanceOf(Error);
+      expect(root).toBeInstanceOf(Error);
+      expect(seen).toEqual([
+        "local:A",
+        `app:A:${failures.range}`,
+        `app:B:${String(b)}`,
+        `app:Root:${String(root)}`,
+      ]);
+    } finally {
+      await app.shutdown();
+    }
+    // Without root handlers, a failure the owning module does not match reaches nobody.
+    @Module()
+    @UseModule(EventModule.configure({ handlers: [ARange], errorHandlers: [Local] }))
+    class LoneA {}
+    @Module()
+    @UseModule(LoneA)
+    class LoneRoot {}
+    const lone = await bootstrap(LoneRoot);
+    try {
+      await expect(lone.get(EventBus).dispatch("a.range")).rejects.toBe(failures.range);
+      expect(seen).toHaveLength(4);
+    } finally {
+      await lone.shutdown();
+    }
+  });
+
   it("uses registered candidate groups without walking handler declarations after startup", async () => {
     let enumerations = 0;
     @On("ping")
