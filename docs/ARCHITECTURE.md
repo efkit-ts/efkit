@@ -94,7 +94,7 @@ Effect Context is fiber-local. Promise continuations receive the context or stor
 
 `packages/events/src/services/event-bus.ts` owns dispatch. Each top-level dispatch runs as one DI operation; nested dispatches share it. Each event has exactly one handler. `@On` declares the matcher. `EventModule` registers handlers. Dispatch fails when no handler or multiple handlers match. A route runs in the Effect context of the module that owns it: `ModuleEffectContext` (core) adds the Effect-key providers and native Layer services the owner can see and removes the managed keys it cannot; owners that see none dispatch without projection.
 
-An event lifecycle has `before` and `after` stages. The runner executes before, handle, after. A failure stops the sequence. Middleware attaches with `@UseMiddleware` and selects stages with `@OnStage`. Scope order for before is global, module, handler. For after it is handler, module, global.
+An event lifecycle has `before` and `after` stages. The runner executes before, handle, after. A failure stops the sequence. Middleware attaches with `@UseMiddleware` and selects stages with `@OnStage`. Scope order for before is app-wide, module, handler. For after it is handler, module, app-wide.
 
 Capabilities build on this one execution engine. HTTP, gRPC, CLI, WebSocket, messaging, and tasks all declare lifecycle constants and register handlers through `EventModule`. Wire decoding and reply encoding are transport boundaries, not lifecycle stages.
 

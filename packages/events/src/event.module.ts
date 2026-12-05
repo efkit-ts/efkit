@@ -12,7 +12,12 @@ import type {
 import type { Duration } from "effect";
 import { Module } from "@efkit/core";
 import { metadata } from "@efkit/core/extension";
-import type { EventModuleOptions, EventUse, HandlerClass } from "./types/events.js";
+import type {
+  AppMiddlewareEntry,
+  EventModuleOptions,
+  EventUse,
+  HandlerClass,
+} from "./types/events.js";
 import { configureEvents } from "./events/configure-events.js";
 import { registeredHandlers } from "./events/registered-handlers.js";
 import { toBudget } from "./events/to-budget.js";
@@ -21,7 +26,11 @@ import { EventBus as EventDispatcher } from "./services/event-bus.js";
 
 declare module "@efkit/core" {
   interface ApplicationModuleSettings {
-    readonly events: { readonly timeout?: Duration.Input };
+    readonly events: {
+      readonly timeout?: Duration.Input;
+      /** Middleware that applies to every handler of the application. */
+      readonly middleware?: readonly AppMiddlewareEntry[];
+    };
   }
 }
 
@@ -61,13 +70,19 @@ export class EventModule implements ModuleLifecycle<EventModuleOptions> {
     const plan = configureEvents(module.uses, app.metadata, module.module, app.root, {
       timeout:
         settings?.timeout === undefined ? undefined : toBudget(settings.timeout, "events.timeout"),
+      middleware: settings?.middleware,
     });
     for (const [service, owners] of plan.services) {
       for (const owner of owners) {
-        module.useLayer(
-          service,
-          module.uses.find((use) => use.owner === owner)!,
-        );
+        // App-wide middleware is EventModule's own; the rest is handed over by its registrar.
+        if (owner === module.module) {
+          module.useLayer(service);
+        } else {
+          module.useLayer(
+            service,
+            module.uses.find((use) => use.owner === owner)!,
+          );
+        }
       }
     }
     module.useLayer(plan.provider);

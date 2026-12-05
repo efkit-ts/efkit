@@ -83,9 +83,6 @@ function handlerMiddleware(
   const scoped = scopes.local.get(owner);
   for (const registration of metadata.get(eventMetadata.attached, handler) ?? []) {
     const item = registration.middleware;
-    if (registration.scope === "global") {
-      throw new Error(`Global middleware must be declared on a module: ${handler.name}`);
-    }
     if (registration.replace) {
       continue;
     }

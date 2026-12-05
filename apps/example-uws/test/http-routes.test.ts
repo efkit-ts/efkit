@@ -1,7 +1,7 @@
+import type { AppMiddlewareEntry } from "@efkit/events";
 import type { HttpEventContext } from "@efkit/http";
 import { createModuleApplication } from "@efkit/app";
 import { Module, serviceKey, UseModule } from "@efkit/core";
-import { EventModule } from "@efkit/events";
 import {
   Get,
   HttpCsrfMiddleware,
@@ -22,12 +22,13 @@ import { PeopleModule } from "../src/modules/people/people.module.js";
 async function withServer(
   root: new () => object,
   test: (url: string) => Promise<void>,
+  middleware: readonly AppMiddlewareEntry[] = [],
 ): Promise<void> {
   await Effect.runPromise(
     Effect.gen(function* () {
       const services = yield* Layer.build(layer({ port: 0 }));
       const server = Context.get(services, HttpServer.HttpServer);
-      yield* createModuleApplication(root as never).pipe(
+      yield* createModuleApplication(root as never, { events: { middleware } }).pipe(
         Effect.provideService(HttpServer.HttpServer, server),
       );
       yield* Effect.promise(() => test(HttpServer.formatAddress(server.address)));
@@ -51,37 +52,35 @@ describe("Efkit HTTP routes on uWS", () => {
     }
     @Module()
     @UseHttp({ handlers: [Form, Submit] })
-    @UseModule(
-      EventModule.configure({
-        middleware: [
-          {
-            middleware: HttpCsrfMiddleware,
-            parameters: { secure: false },
-            id: HttpMiddlewareId.csrf,
-            scope: "global",
-          },
-        ],
-      }),
-    )
     class Root {}
 
-    await withServer(Root, async (url) => {
-      const form = await fetch(`${url}/form`);
-      expect(form.status).toBe(200);
-      expect(await form.text()).toBe("form");
-      const cookie = form.headers.get("set-cookie")!.split(";")[0]!;
-      expect(cookie).toMatch(/^efkit_csrf=[0-9a-f]{64}$/);
+    await withServer(
+      Root,
+      async (url) => {
+        const form = await fetch(`${url}/form`);
+        expect(form.status).toBe(200);
+        expect(await form.text()).toBe("form");
+        const cookie = form.headers.get("set-cookie")!.split(";")[0]!;
+        expect(cookie).toMatch(/^efkit_csrf=[0-9a-f]{64}$/);
 
-      const denied = await fetch(`${url}/form`, { method: "POST", headers: { cookie } });
-      expect(denied.status).toBe(403);
-      await denied.text();
-      const accepted = await fetch(`${url}/form`, {
-        method: "POST",
-        headers: { cookie, "x-csrf-token": cookie.slice("efkit_csrf=".length) },
-      });
-      expect(accepted.status).toBe(200);
-      expect(await accepted.text()).toBe("submitted");
-    });
+        const denied = await fetch(`${url}/form`, { method: "POST", headers: { cookie } });
+        expect(denied.status).toBe(403);
+        await denied.text();
+        const accepted = await fetch(`${url}/form`, {
+          method: "POST",
+          headers: { cookie, "x-csrf-token": cookie.slice("efkit_csrf=".length) },
+        });
+        expect(accepted.status).toBe(200);
+        expect(await accepted.text()).toBe("submitted");
+      },
+      [
+        {
+          middleware: HttpCsrfMiddleware,
+          parameters: { secure: false },
+          id: HttpMiddlewareId.csrf,
+        },
+      ],
+    );
   });
 
   it("closes a pending SSE iterator on disconnect and stops pulling events", async () => {

@@ -210,9 +210,11 @@ for (const registration of config.registrations) {
 
 `registration` must be one of the calling module's own `config.registrations`.
 Module-level middleware is declared in the same options, for example
-`EventModule.configure({ handlers, middleware: [Auth, { middleware:
-Tracing, scope: "global" }] })`, or with the `UseEvents({ handlers, lifecycle,
-middleware })` shorthand. `@UseMiddleware` applies to handler classes only.
+`EventModule.configure({ handlers, middleware: [Auth] })`, or with the
+`UseEvents({ handlers, lifecycle, middleware })` shorthand. Middleware for the
+whole application is declared in the `events.middleware` setting; see
+[Event middleware](#event-middleware). `@UseMiddleware` applies to handler
+classes only.
 
 ### Class methods and Effect interop
 
@@ -436,11 +438,11 @@ Function/class-valued configuration should be wrapped in an options object.
 Parameterized middleware requires its options; existing parameterless and
 batched registrations remain supported.
 
-Scope remains separate:
-`UseMiddleware(TenantMiddleware, { tenant: "example" }, { scope: "global" })`.
-The existing two-argument `{ scope }` form remains reserved for scope options;
-if a middleware's own options have that same shape (or are empty), pass an
-explicit third argument, such as `{}`, to disambiguate.
+Options remain separate:
+`UseMiddleware(TenantMiddleware, { tenant: "example" }, { id: "tenant" })`.
+The existing two-argument form remains reserved for middleware options (`id`
+and `replace`); if a middleware's own options have that same shape (or are
+empty), pass an explicit third argument, such as `{}`, to disambiguate.
 `EventModule.getMiddleware(target, reader)` exposes attachment definitions for
 capability interpreters and documentation tools.
 
@@ -454,25 +456,24 @@ class Handler {
   // Declare @On and implement handle(context) normally.
 }
 
-@Module()
-@UseEvents({
-  middleware: [{ middleware: DefaultAudit, id: "myapp.audit", scope: "global" }],
-})
-class AppModule {}
+// Application settings: the app-wide slot every handler receives.
+createApplication(AppModule, {
+  events: { middleware: [{ middleware: DefaultAudit, id: "myapp.audit" }] },
+});
 ```
 
 A handler attachment takes the third `UseMiddleware` argument for its options;
 pass `undefined` for middleware without parameters. Module-level entries use the
-object form `{ middleware, parameters, id, replace, scope }` in the `middleware`
-option. The original parameters are not inherited. Existing two-argument
+object form `{ middleware, parameters, id, replace }` in the `middleware`
+option; app-wide entries in `events.middleware` take `{ middleware, parameters,
+id }`. The original parameters are not inherited. Existing two-argument
 parameter objects, including objects with an `id` property, remain parameters.
 
-Replacement direction is global, then module, then handler: a replacement can
-target the same scope or a less specific scope, never a more specific one.
-Reverse-direction matches fail during bootstrap. Move a global replacement of a
-module slot to module or handler scope; move a global or module replacement of a
-handler slot onto each target handler. A global replacement applies to matching
-global attachments in the application.
+Replacement direction is app-wide, then module, then handler: a module or
+handler replacement can target an app-wide slot or its own scope, never a more
+specific one. Reverse-direction matches fail during bootstrap; move a module
+replacement of a handler slot onto each target handler. To change app-wide
+middleware for the whole application, change the `events.middleware` list.
 A module-local replacement applies only to handlers owned by that module; a
 handler-local replacement applies only to that handler. The replacement keeps
 the target's scope and position, but its own `@OnStage` priorities still apply.
@@ -1245,9 +1246,25 @@ class Authorization {
 Handlers use `@On(Event)` and `handle(context)`. `@UseMiddleware` applies to
 handler classes only. A module declares its own middleware in the `middleware`
 option of `EventModule.configure` (or `UseEvents`). Module middleware applies to
-the handlers that module registered, not to imported modules. Global middleware
-is declared the same way with `scope: "global"`. A module class that carries
-`@UseMiddleware` fails at bootstrap:
+the handlers that module registered, not to imported modules. App-wide
+middleware is declared in the application settings, once for every handler:
+
+```ts
+import { createApplication } from "@efkit/app";
+
+// An entry is a class, or a class with parameters and a replaceable id.
+createApplication(AppModule, {
+  events: {
+    middleware: [{ middleware: RequestLogger, parameters: { prefix: "orders" } }, Audit],
+  },
+});
+```
+
+`EventModule` owns the app-wide instances, so a dependency they read must be
+visible to `EventModule`: a module imported with
+`@UseModule(AuditServices, { shared: true })` on the root is, while a private
+`@UseLayer` on the root is not. The root need not register events. A module
+class that carries `@UseMiddleware` fails at bootstrap:
 
 In addition to event classes and symbols, `@On("text")` matches a string,
 `@On({ eventName: "name" })` matches an object property, and
@@ -1258,10 +1275,6 @@ decode input; capabilities such as [`@efkit/messaging-ws`](./packages/messaging-
 decode messages before matching.
 
 ```ts
-@Module()
-@UseEvents({ middleware: [{ middleware: AuditMiddleware, scope: "global" }] })
-class ObservabilityModule {}
-
 @Module()
 @UseEvents({
   lifecycle: UserLifecycle,
@@ -1423,8 +1436,7 @@ Before middleware, the handler and after middleware share it. The optional
 `payload` may be populated by validation middleware; `input` stays unchanged.
 For typed payloads, use `EventContext<Input, Payload>`.
 
-Import the observability and users modules from the application composition
-root.
+Import the users module from the application composition root.
 Handler registrations belong to the module that directly uses `EventModule`;
 registering the same handler from different modules is rejected at bootstrap.
 Register handlers explicitly in `EventModule` options:
@@ -1442,15 +1454,15 @@ Only marked classes contribute `@OnStage` methods, including inherited bases.
 Use method-level `@OnStage` to select phases. Only public instance methods are
 accepted. One middleware class can participate
 in multiple stages. Stage names follow configured order. Within each before
-stage, middleware runs global, module, then handler; within each after stage the
-scope order is handler, module, then global. Within a scope, decorators follow
-source order and methods follow declaration order. Entries in a `middleware`
-option keep array order, and global declarations from different modules follow
-registration order. Existing grouped `@UseMiddleware(First, Second)`
-declarations remain supported on handlers.
+stage, middleware runs app-wide, module, then handler; within each after stage
+the order is handler, module, then app-wide. Within a scope, decorators follow
+source order and methods follow declaration order. Entries in the
+`events.middleware` list and in a `middleware` option keep array order. Existing
+grouped `@UseMiddleware(First, Second)` declarations remain supported on
+handlers.
 
 Middleware and routes are validated and constructed during bootstrap, not per
-event. Global and module stage selections are reused across handlers. Bound hook
+event. App-wide and module stage selections are reused across handlers. Bound hook
 wrappers are shared only for the same instance and function; attachment scope
 does not create a new middleware instance per dispatch.
 Handler methods are also bound to their service instances at bootstrap. Each
@@ -1460,7 +1472,7 @@ method after bootstrap does not rewire the running application.
 Message matcher functions are prepared once; predicate results are still
 evaluated for every event, so changing application state is not cached.
 Non-callable middleware stage implementations fail bootstrap with `TypeError`.
-A middleware class cannot be registered both globally and locally for a
+A middleware class cannot be declared both in `events.middleware` and on a
 module, or in multiple scopes for a handler. Repeated handler-level
 registrations retain their existing behavior.
 

@@ -40,5 +40,6 @@ export type {
   EventModuleOptions,
   EventUse,
   MiddlewareEntry,
+  AppMiddlewareEntry,
 } from "./types/events.js";
 export { Middleware } from "./decorators/middleware.js";

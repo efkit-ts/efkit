@@ -996,7 +996,7 @@ describe("event execution", () => {
     expect(() => UseMiddleware(Audit)(Root)).toThrow("EventModule options.middleware");
   });
 
-  it("scopes middleware declared in EventModule options by global and local entries", async () => {
+  it("applies app-wide middleware from settings and keeps a module's entries local", async () => {
     const Lifecycle = { before: ["guard"], after: [] } as const satisfies EventLifecycle;
     const calls: string[] = [];
     @Middleware()
@@ -1024,7 +1024,7 @@ describe("event execution", () => {
       EventModule.configure({
         handlers: [AHandler],
         lifecycle: Lifecycle,
-        middleware: [{ middleware: GlobalAudit, scope: "global" }, LocalAudit],
+        middleware: [LocalAudit],
       }),
     )
     class ModuleA {}
@@ -1035,7 +1035,7 @@ describe("event execution", () => {
     @UseModule(ModuleA)
     @UseModule(ModuleB)
     class Root {}
-    const app = await bootstrap(Root);
+    const app = await bootstrap(Root, { events: { middleware: [GlobalAudit] } });
     try {
       const bus = app.get(EventBus);
       await bus.dispatch("AQuery");
@@ -1046,6 +1046,149 @@ describe("event execution", () => {
     } finally {
       await app.shutdown();
     }
+  });
+
+  it("runs the app-wide list around each feature's own middleware while the root registers no events", async () => {
+    const Lifecycle = { before: ["guard"], after: ["response"] } as const satisfies EventLifecycle;
+    const calls: string[] = [];
+    @Middleware()
+    class Audit {
+      @OnStage(Lifecycle, "guard")
+      before() {
+        calls.push("app:before");
+      }
+      @OnStage(Lifecycle, "response")
+      after() {
+        calls.push("app:after");
+      }
+    }
+    @Middleware()
+    class Log {
+      @OnStage(Lifecycle, "guard")
+      before(_context: EventContext, options: { prefix: string }) {
+        calls.push(`${options.prefix}:before`);
+      }
+      @OnStage(Lifecycle, "response")
+      after(_context: EventContext, options: { prefix: string }) {
+        calls.push(`${options.prefix}:after`);
+      }
+    }
+    @Middleware()
+    class FeatureAudit {
+      @OnStage(Lifecycle, "guard")
+      before() {
+        calls.push("feature-a:before");
+      }
+      @OnStage(Lifecycle, "response")
+      after() {
+        calls.push("feature-a:after");
+      }
+    }
+    @On("a.query")
+    class AHandler {
+      handle() {
+        calls.push("a:handle");
+      }
+    }
+    @On("b.query")
+    class BHandler {
+      handle() {
+        calls.push("b:handle");
+      }
+    }
+    @Module()
+    @UseModule(
+      EventModule.configure({
+        handlers: [AHandler],
+        lifecycle: Lifecycle,
+        middleware: [FeatureAudit],
+      }),
+    )
+    class FeatureA {}
+    @Module()
+    @UseModule(EventModule.configure({ handlers: [BHandler], lifecycle: Lifecycle }))
+    class FeatureB {}
+    @Module()
+    @UseModule(FeatureA)
+    @UseModule(FeatureB)
+    class Root {}
+    const app = await bootstrap(Root, {
+      events: { middleware: [Audit, { middleware: Log, parameters: { prefix: "orders" } }] },
+    });
+    try {
+      const bus = app.get(EventBus);
+      await bus.dispatch("a.query");
+      expect(calls).toEqual([
+        "app:before",
+        "orders:before",
+        "feature-a:before",
+        "a:handle",
+        "feature-a:after",
+        "app:after",
+        "orders:after",
+      ]);
+      calls.length = 0;
+      await bus.dispatch("b.query");
+      // Groups reverse for the after stages; entries keep their list order inside a group.
+      expect(calls).toEqual([
+        "app:before",
+        "orders:before",
+        "b:handle",
+        "app:after",
+        "orders:after",
+      ]);
+    } finally {
+      await app.shutdown();
+    }
+  });
+
+  it("builds app-wide middleware in EventModule's scope with the dependencies it can see", async () => {
+    const Lifecycle = { before: ["guard"], after: [] } as const satisfies EventLifecycle;
+    const Sink = createToken<string>("app-audit-sink");
+    const calls: string[] = [];
+    @Middleware()
+    class Reporting {
+      *before() {
+        calls.push(yield* serviceKey(Sink, this));
+      }
+      @OnStage(Lifecycle, "guard")
+      guard() {
+        return this.before();
+      }
+    }
+    // The class fact exactly as the compiler emits it (Vitest does not run the injection plugin).
+    Object.defineProperty(Reporting, Symbol.for("efkit:service-dependencies"), {
+      value: Object.freeze({ dependencies: () => [Sink] }),
+    });
+    @On("query")
+    class Handler {
+      handle() {}
+    }
+    @Module()
+    @UseModule(EventModule.configure({ handlers: [Handler], lifecycle: Lifecycle }))
+    class Feature {}
+    @Module()
+    @UseLayer({ token: Sink, use: "shared" })
+    class AuditServices {}
+    const middleware = [Reporting];
+    @Module()
+    @UseModule(Feature)
+    @UseModule(AuditServices, { shared: true })
+    class Shared {}
+    const app = await bootstrap(Shared, { events: { middleware } });
+    try {
+      await app.get(EventBus).dispatch("query");
+      expect(calls).toEqual(["shared"]);
+    } finally {
+      await app.shutdown();
+    }
+    @Module()
+    @UseLayer({ token: Sink, use: "private" })
+    @UseModule(Feature)
+    class Private {}
+    await expect(bootstrap(Private, { events: { middleware } })).rejects.toThrow(
+      "EventModule cannot access provider",
+    );
   });
 
   it("rejects attached middleware that is not explicitly marked", async () => {
@@ -1181,10 +1324,9 @@ describe("event execution", () => {
     )
     class Feature {}
     @Module()
-    @UseModule(EventModule.configure({ middleware: [{ middleware: Global, scope: "global" }] }))
     @UseModule(Feature)
     class Root {}
-    const app = await bootstrap(Root);
+    const app = await bootstrap(Root, { events: { middleware: [Global] } });
     await app.get(EventBus).dispatch("FirstQuery");
     await app.get(EventBus).dispatch("SecondQuery");
     expect(calls).toEqual([
@@ -1235,7 +1377,7 @@ describe("event execution", () => {
     await app.shutdown();
   });
 
-  it("applies global, owning-module and handler middleware in phase order without inheritance", async () => {
+  it("applies app-wide, owning-module and handler middleware in phase order without inheritance", async () => {
     const Lifecycle = { before: ["guard"], after: ["response"] } as const satisfies EventLifecycle;
     const calls: string[] = [];
     const constructed: string[] = [];
@@ -1323,15 +1465,11 @@ describe("event execution", () => {
     @UseModule(EventModule.configure({ handlers: [OtherHandler] }))
     class Other {}
     @Module()
-    @UseModule(EventModule.configure({ middleware: [{ middleware: Global, scope: "global" }] }))
-    class Observability {}
-    @Module()
-    @UseModule(Observability)
     @UseModule(EventModule.configure({ lifecycle: Lifecycle }))
     @UseModule(Parent)
     @UseModule(Other)
     class Root {}
-    const app = await bootstrap(Root);
+    const app = await bootstrap(Root, { events: { middleware: [Global] } });
     try {
       expect(constructed).toEqual(["global", "module-first"]);
       const bus = app.get(EventBus);
@@ -1404,31 +1542,40 @@ describe("event execution", () => {
     )
     class WithLocal {}
     @Module()
-    @Middleware()
-    @UseModule(EventModule.configure({ middleware: [{ middleware: Audit, scope: "global" }] }))
-    class Global {}
-    @Module()
-    @UseModule(Global)
     @UseModule(WithLocal)
     class Conflicting {}
-    await expect(bootstrap(Conflicting)).rejects.toThrow("registered globally and on");
+    await expect(bootstrap(Conflicting, { events: { middleware: [Audit] } })).rejects.toThrow(
+      "is declared in events.middleware and also on WithLocal",
+    );
 
     @On("OtherQuery")
-    @UseMiddleware(Audit, { scope: "global" })
     class InvalidHandler {
       handle() {}
     }
-    @Module()
-    @UseModule(
-      EventModule.configure({
-        lifecycle: Lifecycle,
-        handlers: [InvalidHandler],
-      }),
-    )
-    class InvalidGlobal {}
-    await expect(bootstrap(InvalidGlobal)).rejects.toThrow(
-      "Global middleware must be declared on a module",
+    // @ts-expect-error App-wide middleware is declared in events.middleware.
+    expect(() => UseMiddleware(Audit, { scope: "global" })(InvalidHandler)).toThrow(
+      "App-wide middleware is declared in events.middleware",
     );
+    const legacy = { middleware: [{ middleware: Audit, scope: "global" }] };
+    @Module()
+    @UseModule(EventModule.configure(legacy as EventModuleOptions))
+    class InvalidModule {}
+    await expect(bootstrap(InvalidModule)).rejects.toThrow(
+      'App-wide middleware is declared in events.middleware; "global" is not a middleware option here',
+    );
+    await expect(
+      bootstrap(InvalidModule, {
+        events: { middleware: [{ middleware: Audit, scope: "global" } as never] },
+      }),
+    ).rejects.toThrow(
+      'events.middleware entries take middleware, parameters and id only; "scope" is a module or handler option',
+    );
+    await expect(
+      bootstrap(InvalidModule, { events: { middleware: "Audit" as never } }),
+    ).rejects.toThrow("events.middleware must be an array");
+    await expect(
+      bootstrap(InvalidModule, { events: { middleware: [{ middleware: Lifecycle } as never] } }),
+    ).rejects.toThrow("events.middleware entries must be classes or { middleware } objects");
 
     @Module()
     @UseModule(EventModule.configure({ middleware: [Audit] }))

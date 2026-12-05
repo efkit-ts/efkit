@@ -10,7 +10,7 @@ function validateScopeOverlap(
   for (const [module, middleware] of local) {
     for (const item of middleware.keys()) {
       if (global.has(item)) {
-        throw new Error(`${item.name} is registered globally and on ${module.name}`);
+        throw new Error(`${item.name} is declared in events.middleware and also on ${module.name}`);
       }
     }
   }

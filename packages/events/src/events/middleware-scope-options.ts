@@ -9,8 +9,13 @@ function isMiddlewareOptions(value: unknown): boolean {
   );
 }
 
-function validateScope(scope: unknown): "local" | "global" | undefined {
-  if (scope !== undefined && scope !== "local" && scope !== "global") {
+function validateScope(scope: unknown): "local" | undefined {
+  if (scope === "global") {
+    throw new TypeError(
+      'App-wide middleware is declared in events.middleware; "global" is not a middleware option here',
+    );
+  }
+  if (scope !== undefined && scope !== "local") {
     throw new TypeError("Invalid middleware scope");
   }
   return scope;

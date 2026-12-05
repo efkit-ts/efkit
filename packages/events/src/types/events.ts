@@ -83,7 +83,8 @@ export type HandlerClass = ServiceClass<EventHandler<never>>;
 export type MiddlewareClass = ServiceClass<object>;
 
 export type MiddlewareOptions = {
-  readonly scope?: "local" | "global";
+  /** Module middleware applies to the handlers of that module only. */
+  readonly scope?: "local";
 } & (
   | { readonly id?: string; readonly replace?: false }
   | { readonly id: string; readonly replace: true }
@@ -96,6 +97,15 @@ export interface MiddlewareRegistration {
   readonly id?: string;
   readonly replace?: boolean;
 }
+
+/** One entry of the app-wide `events.middleware` list: a class, or a class with parameters and a replaceable id. */
+export type AppMiddlewareEntry =
+  | MiddlewareClass
+  | {
+      readonly middleware: MiddlewareClass;
+      readonly parameters?: unknown;
+      readonly id?: string;
+    };
 
 export type MiddlewareParameters<M extends object> = {
   [K in keyof M]: M[K] extends (...args: infer A) => unknown
@@ -126,7 +136,7 @@ export type MiddlewareEntry =
 export interface EventModuleOptions extends ErrorHandlerOptions {
   readonly lifecycle?: EventLifecycle;
   readonly handlers?: readonly HandlerClass[];
-  /** Middleware declared by the importing module. Global entries apply to every handler. */
+  /** Middleware the importing module declares for its own handlers. */
   readonly middleware?: readonly MiddlewareEntry[];
 }
 

@@ -82,7 +82,7 @@ function assertUniqueScopes(handler: HandlerClass, owner: ModuleClass, groups: G
   }
   for (const item of locals) {
     if (globals.has(item)) {
-      throw new Error(`${item.name} is registered globally and on ${owner.name}`);
+      throw new Error(`${item.name} is declared in events.middleware and also on ${owner.name}`);
     }
   }
   for (const { middleware } of groups[2]) {
@@ -94,7 +94,6 @@ function assertUniqueScopes(handler: HandlerClass, owner: ModuleClass, groups: G
 
 function addModuleDeclarations(
   declared: readonly DeclaredMiddleware[],
-  global: Declarations,
   local: Map<ModuleClass, Declarations>,
   all: Declaration[],
 ): void {
@@ -104,13 +103,9 @@ function addModuleDeclarations(
     }
     const declaration = { registration, owner };
     all.push(declaration);
-    if (registration.scope === "global") {
-      addDeclaration(global, declaration);
-    } else {
-      const entries = local.get(owner) ?? new Map();
-      addDeclaration(entries, declaration);
-      local.set(owner, entries);
-    }
+    const entries = local.get(owner) ?? new Map();
+    addDeclaration(entries, declaration);
+    local.set(owner, entries);
   }
 }
 
@@ -124,9 +119,6 @@ function addHandlerDeclarations(
     for (const registration of reader.get(eventMetadata.attached, handler) ?? []) {
       if (!registration.replace) {
         continue;
-      }
-      if (registration.scope === "global") {
-        throw new Error(`Global middleware must be declared on a module: ${handler.name}`);
       }
       const declaration = { registration, owner };
       all.push(declaration);
@@ -142,7 +134,6 @@ export function middlewareReplacements(
   reader: MetadataReader,
   handlers: ReadonlyMap<HandlerClass, ModuleClass>,
 ) {
-  const global: Declarations = new Map();
   const local = new Map<ModuleClass, Declarations>();
   const attached = new Map<HandlerClass, Declarations>();
   const all: Declaration[] = [];
@@ -150,7 +141,7 @@ export function middlewareReplacements(
   const originals = new WeakMap<MiddlewareRegistration, MiddlewareRegistration>();
   let globalSlots: Slots | undefined;
   const moduleSlots = new Map<ModuleClass, Slots>();
-  addModuleDeclarations(declared, global, local, all);
+  addModuleDeclarations(declared, local, all);
   addHandlerDeclarations(handlers, reader, attached, all);
   return {
     hasReplacements: all.length > 0,
@@ -167,16 +158,17 @@ export function middlewareReplacements(
         moduleSlots.set(owner, ownerSlots);
       }
       const handlerSlots = indexSlots(handler, groups[2], globalSlots, ownerSlots);
-      const sources = [global, local.get(owner), attached.get(handler)];
+      // Levels follow the groups: the app-wide list may be replaced from either later level.
+      const sources = [local.get(owner), attached.get(handler)];
       let modified = false;
       for (const [group, slots] of [globalSlots, ownerSlots, handlerSlots].entries()) {
         const entries = groups[group]!;
         const replace = (sourceLevel: number, index: number, declaration: Declaration) => {
           const original = entries[index]!;
-          if (sourceLevel < group) {
-            const scopes = ["global", "module", "handler"];
+          if (sourceLevel < group - 1) {
+            const scopes = ["app-wide", "module", "handler"];
             throw new Error(
-              `Middleware replacement "${original.id}" from ${scopes[sourceLevel]} scope cannot replace ${scopes[group]} middleware on ${handler.name}`,
+              `Middleware replacement "${original.id}" from ${scopes[sourceLevel + 1]} scope cannot replace ${scopes[group]} middleware on ${handler.name}`,
             );
           }
           if (originals.has(original)) {

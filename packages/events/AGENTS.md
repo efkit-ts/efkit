@@ -13,9 +13,11 @@ Inherit [package guidelines](../AGENTS.md) and
   class that carries `@UseMiddleware`.
 - Module middleware applies only to handlers owned by that module, not imported
   modules. Handler middleware applies only to its handler.
-- Global middleware must be declared in a registration's options. Reject
-  global/local conflicts and multiple scopes for a handler; preserve supported
-  repeat registrations.
+- App-wide middleware is declared only in the `events.middleware` application
+  setting and EventModule owns its instances, so their dependencies must be
+  visible to EventModule. Reject a class declared both app-wide and on a
+  module, and multiple scopes for a handler; preserve supported repeat
+  registrations.
 - Each class a registration names is built in that registration owner's scope
   with `context.useLayer(Class, registration)`. EventModule receives instances
   only and never resolves an importer's services itself.
@@ -27,11 +29,11 @@ Inherit [package guidelines](../AGENTS.md) and
 
 ## Order and reusable definitions
 
-- Stages follow configured order. Before scope order: global, module, handler.
-  After scope order: handler, module, global.
-- Preserve decorator source order, method declaration order and dependency-first
-  module order for globals, including inherited-method shadowing.
-- Reuse global/module stage selections and bound wrappers only for the same
+- Stages follow configured order. Before scope order: app-wide, module, handler.
+  After scope order: handler, module, app-wide.
+- Preserve decorator source order, method declaration order and list order for
+  app-wide middleware, including inherited-method shadowing.
+- Reuse app-wide/module stage selections and bound wrappers only for the same
   instance and function. Do not cache contexts, results or executed Effects.
 
 ## Execution

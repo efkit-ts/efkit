@@ -1,9 +1,9 @@
 import type { ModuleClass } from "@efkit/core/contracts";
-import type { EventErrorContext } from "@efkit/events";
+import type { AppMiddlewareEntry, EventErrorContext } from "@efkit/events";
 import type { HttpEventContext } from "@efkit/http";
 import { createModuleApplication } from "@efkit/app";
 import { Module, UseModule } from "@efkit/core";
-import { EventModule, Middleware, OnStage } from "@efkit/events";
+import { Middleware, OnStage } from "@efkit/events";
 import { Get, HttpRequestLifecycle, OnHttpError, Post, UseHttp } from "@efkit/http";
 import * as UwsHttpServer from "@efkit/http-uws";
 import { Payload } from "@efkit/schema/http";
@@ -18,13 +18,17 @@ import {
 } from "effect/http";
 import { describe, expect, it } from "vitest";
 
-function withServer(root: ModuleClass, test: (url: string) => Promise<void>) {
+function withServer(
+  root: ModuleClass,
+  test: (url: string) => Promise<void>,
+  middleware: readonly AppMiddlewareEntry[] = [],
+) {
   return Effect.runPromise(
     Effect.scoped(
       Effect.gen(function* () {
         const services = yield* Layer.build(UwsHttpServer.layer({ port: 0 }));
         const server = Context.get(services, HttpServer.HttpServer);
-        yield* createModuleApplication(root).pipe(
+        yield* createModuleApplication(root, { events: { middleware } }).pipe(
           Effect.provideService(HttpServer.HttpServer, server),
         );
         yield* Effect.promise(() => test(HttpServer.formatAddress(server.address)));
@@ -122,40 +126,43 @@ describe("HTTP request errors", () => {
     }
     @Module()
     @UseModule(Feature)
-    // Combined lifecycle: request-wide policies are global scope.
-    @UseModule(EventModule.configure({ middleware: [{ middleware: RootPolicy, scope: "global" }] }))
     @UseHttp({ handlers: [], errorHandlers: [RootMissing] })
     class Root {}
-    await withServer(Root, async (url) => {
-      const missing = await fetch(`${url}/missing`);
-      expect(missing.status).toBe(404);
-      expect(await missing.text()).toBe("root 404");
-      const blocked = await fetch(`${url}/test/blocked`);
-      expect(blocked.status).toBe(404);
-      expect(await blocked.text()).toBe("root 404");
-      for (const [kind, status, body] of [
-        ["404", 404, "ordinary"],
-        ["upstream", 404, "feature 404"],
-        ["transport", 502, ""],
-        ["serve", 502, ""],
-        ["error", 503, ""],
-        ["plain", 503, ""],
-      ] as const) {
-        const response = await fetch(`${url}/test/${kind}`);
-        expect(response.status).toBe(status);
-        expect(await response.text()).toBe(body);
-      }
-      expect(calls).toEqual([
-        "root:route",
-        "policy",
-        "root:route",
-        "specific",
-        "http",
-        "http",
-        "generic",
-        "generic",
-      ]);
-    });
+    // Combined lifecycle: request-wide policies are app-wide.
+    await withServer(
+      Root,
+      async (url) => {
+        const missing = await fetch(`${url}/missing`);
+        expect(missing.status).toBe(404);
+        expect(await missing.text()).toBe("root 404");
+        const blocked = await fetch(`${url}/test/blocked`);
+        expect(blocked.status).toBe(404);
+        expect(await blocked.text()).toBe("root 404");
+        for (const [kind, status, body] of [
+          ["404", 404, "ordinary"],
+          ["upstream", 404, "feature 404"],
+          ["transport", 502, ""],
+          ["serve", 502, ""],
+          ["error", 503, ""],
+          ["plain", 503, ""],
+        ] as const) {
+          const response = await fetch(`${url}/test/${kind}`);
+          expect(response.status).toBe(status);
+          expect(await response.text()).toBe(body);
+        }
+        expect(calls).toEqual([
+          "root:route",
+          "policy",
+          "root:route",
+          "specific",
+          "http",
+          "http",
+          "generic",
+          "generic",
+        ]);
+      },
+      [RootPolicy],
+    );
   });
 
   it("keeps protocol defaults and isolates an uncaught throw and a failing reporter", async () => {

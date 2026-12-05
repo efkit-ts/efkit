@@ -86,7 +86,7 @@ describe("middleware replacement", () => {
     }
   });
 
-  it("replaces a global attachment only for the selected handler", async () => {
+  it("replaces an app-wide slot only for the selected handler", async () => {
     const calls: string[] = [];
     @Middleware()
     class Original {
@@ -117,11 +117,12 @@ describe("middleware replacement", () => {
       EventModule.configure({
         handlers: [FirstHandler, SecondHandler],
         lifecycle: Lifecycle,
-        middleware: [{ middleware: Original, id: "slot", scope: "global" }],
       }),
     )
     class Root {}
-    const app = await bootstrap(Root);
+    const app = await bootstrap(Root, {
+      events: { middleware: [{ middleware: Original, id: "slot" }] },
+    });
     try {
       await app.get(EventBus).dispatch("First");
       await app.get(EventBus).dispatch("Second");
@@ -164,48 +165,10 @@ describe("middleware replacement", () => {
     );
   });
 
-  it.each(["module", "handler"] as const)(
-    "rejects global replacement of a %s slot",
-    async (target) => {
-      @Middleware()
-      class Original {
-        @OnStage(Lifecycle, "before")
-        before() {}
-      }
-      @Middleware()
-      class Custom {
-        @OnStage(Lifecycle, "before")
-        before() {}
-      }
-      @On("event")
-      class Handler {
-        handle() {}
-      }
-      if (target === "handler") {
-        UseMiddleware(Original, undefined, { id: "slot" })(Handler);
-      }
-      @Module()
-      @UseModule(
-        EventModule.configure({
-          handlers: [Handler],
-          lifecycle: Lifecycle,
-          middleware: [
-            ...(target === "module" ? [{ middleware: Original, id: "slot" }] : []),
-            { middleware: Custom, id: "slot", replace: true, scope: "global" },
-          ],
-        }),
-      )
-      class Root {}
-      await expect(bootstrap(Root)).rejects.toThrow(
-        `Middleware replacement "slot" from global scope cannot replace ${target} middleware on Handler`,
-      );
-    },
-  );
-
   it.each([
-    ["handler", "local"],
-    ["local", "global"],
-    ["global", "global"],
+    ["handler", "module"],
+    ["module", "app-wide"],
+    ["handler", "app-wide"],
   ] as const)("allows %s replacement of a %s slot", async (source, target) => {
     const calls: string[] = [];
     @Middleware()
@@ -235,15 +198,17 @@ describe("middleware replacement", () => {
         handlers: [Handler],
         lifecycle: Lifecycle,
         middleware: [
-          { middleware: Original, id: "slot", scope: target },
-          ...(source === "handler"
-            ? []
-            : [{ middleware: Custom, id: "slot", replace: true as const, scope: source }]),
+          ...(target === "module" ? [{ middleware: Original, id: "slot" }] : []),
+          ...(source === "handler" ? [] : [{ middleware: Custom, id: "slot", replace: true }]),
         ],
       }),
     )
     class Root {}
-    const app = await bootstrap(Root);
+    const app = await bootstrap(Root, {
+      events: {
+        middleware: target === "app-wide" ? [{ middleware: Original, id: "slot" }] : [],
+      },
+    });
     try {
       await app.get(EventBus).dispatch("event");
       expect(calls).toEqual(["custom"]);
@@ -273,7 +238,7 @@ describe("middleware replacement", () => {
       EventModule.configure({
         handlers: [Handler],
         lifecycle: Lifecycle,
-        middleware: [{ middleware: Second, id: "missing", replace: true, scope: "global" }],
+        middleware: [{ middleware: Second, id: "missing", replace: true }],
       }),
     )
     class Missing {}
@@ -302,16 +267,13 @@ describe("middleware replacement", () => {
       EventModule.configure({
         handlers: [Conflict],
         lifecycle: Lifecycle,
-        middleware: [
-          { middleware: First, id: "slot", scope: "global" },
-          { middleware: Second, id: "slot", replace: true, scope: "global" },
-        ],
+        middleware: [{ middleware: Second, id: "slot", replace: true }],
       }),
     )
     class ConflictRoot {}
-    await expect(bootstrap(ConflictRoot)).rejects.toThrow(
-      'Conflicting middleware replacements for "slot"',
-    );
+    await expect(
+      bootstrap(ConflictRoot, { events: { middleware: [{ middleware: First, id: "slot" }] } }),
+    ).rejects.toThrow('Conflicting middleware replacements for "slot"');
   });
 
   it("rejects a replacement that does not implement the target lifecycle", async () => {

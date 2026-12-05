@@ -1,8 +1,9 @@
 import type { ModuleClass } from "@efkit/core/contracts";
+import type { AppMiddlewareEntry } from "@efkit/events";
 import { it as effectTest } from "@effect/vitest";
 import { createApplication } from "@efkit/app";
-import { Module, UseModule } from "@efkit/core";
-import { EventModule, Middleware, OnStage, UseMiddleware } from "@efkit/events";
+import { Module } from "@efkit/core";
+import { Middleware, OnStage, UseMiddleware } from "@efkit/events";
 import { Cause, Deferred, Effect, Exit, Fiber, Scope, Stream } from "effect";
 import {
   HttpServer,
@@ -29,7 +30,11 @@ type HttpApp = Effect.Effect<
   HttpServerRequest.HttpServerRequest | Scope.Scope
 >;
 
-function withHttp(root: ModuleClass, test: (app: HttpApp) => Effect.Effect<void, unknown>) {
+function withHttp(
+  root: ModuleClass,
+  test: (app: HttpApp) => Effect.Effect<void, unknown>,
+  middleware: readonly AppMiddlewareEntry[] = [],
+) {
   return Effect.scoped(
     Effect.gen(function* () {
       const served = yield* Deferred.make<HttpApp, unknown>();
@@ -37,7 +42,7 @@ function withHttp(root: ModuleClass, test: (app: HttpApp) => Effect.Effect<void,
         address: NetAddress.inetAddressFromIpStringUnsafe("127.0.0.1", 3000),
         serve: (app) => Deferred.succeed(served, app).pipe(Effect.asVoid),
       });
-      const application = createApplication(root).pipe(
+      const application = createApplication(root, { events: { middleware } }).pipe(
         Effect.provideService(HttpServer.HttpServer, server),
         Effect.onExit((exit) =>
           exit._tag === "Failure" ? Deferred.failCause(served, exit.cause) : Effect.void,
@@ -86,78 +91,74 @@ describe("HTTP CSRF", () => {
         return HttpServerResponse.text("submitted");
       }
     }
+    const guard = {
+      middleware: HttpCsrfMiddleware,
+      parameters: {
+        cookieName: "__Host-form",
+        headerName: "X-Form-Token",
+        secret: "test-signing-key",
+      },
+      id: HttpMiddlewareId.csrf,
+    };
     @Module()
-    @UseModule(
-      EventModule.configure({
-        middleware: [
-          {
-            middleware: HttpCsrfMiddleware,
-            parameters: {
-              cookieName: "__Host-form",
-              headerName: "X-Form-Token",
-              secret: "test-signing-key",
-            },
-            id: HttpMiddlewareId.csrf,
-            scope: "global",
-          },
-        ],
-      }),
-    )
     @UseHttp({ handlers: [Form, Submit] })
     class Root {}
 
     await Effect.runPromise(
-      withHttp(Root, (app) =>
-        Effect.gen(function* () {
-          const get = HttpServerResponse.toWeb(yield* send(app, "/form"));
-          expect(get.status).toBe(200);
-          expect(yield* Effect.promise(() => get.text())).toBe("ok");
-          const issued = get.headers.get("set-cookie")!;
-          expect(issued).toMatch(/^__Host-form=[0-9a-f]{64}\.[0-9a-f]{64};/);
-          expect(issued).toContain("Secure");
-          expect(get.headers.get("cache-control")).toBe("no-store");
-          const [cookie] = issued.split(";");
-          const token = cookie!.slice("__Host-form=".length).split(".")[0]!;
+      withHttp(
+        Root,
+        (app) =>
+          Effect.gen(function* () {
+            const get = HttpServerResponse.toWeb(yield* send(app, "/form"));
+            expect(get.status).toBe(200);
+            expect(yield* Effect.promise(() => get.text())).toBe("ok");
+            const issued = get.headers.get("set-cookie")!;
+            expect(issued).toMatch(/^__Host-form=[0-9a-f]{64}\.[0-9a-f]{64};/);
+            expect(issued).toContain("Secure");
+            expect(get.headers.get("cache-control")).toBe("no-store");
+            const [cookie] = issued.split(";");
+            const token = cookie!.slice("__Host-form=".length).split(".")[0]!;
 
-          for (const headers of [
-            new Headers(),
-            new Headers({ cookie: cookie! }),
-            new Headers({ cookie: cookie!, "x-form-token": "0".repeat(64) }),
-            new Headers({ cookie: `${cookie}.extra`, "x-form-token": token }),
-            new Headers({
-              cookie: `__Host-form=${token}.${"0".repeat(64)}`,
-              "x-form-token": token,
-            }),
-          ]) {
-            const response = yield* send(app, "/submit", { method: "POST", headers });
-            expect(response.status).toBe(403);
-          }
-          expect(submitted).toBe(0);
-          const forbidden = yield* Effect.flip(
-            Effect.scoped(dispatch(app, "/submit", { method: "POST" })),
-          );
-          expect(forbidden).toMatchObject({ _tag: "CsrfForbiddenError", message: "Forbidden" });
-          expect((forbidden as Error).name).toBe("CsrfForbiddenError");
-          expect(HttpServerRespondable.isRespondable(forbidden)).toBe(true);
-          const accepted = yield* send(app, "/submit", {
-            method: "POST",
-            headers: { cookie: cookie!, "x-form-token": token },
-          });
-          expect(accepted.status).toBe(200);
-          expect(submitted).toBe(1);
-          expect(HttpServerResponse.toWeb(accepted).headers.has("set-cookie")).toBe(false);
+            for (const headers of [
+              new Headers(),
+              new Headers({ cookie: cookie! }),
+              new Headers({ cookie: cookie!, "x-form-token": "0".repeat(64) }),
+              new Headers({ cookie: `${cookie}.extra`, "x-form-token": token }),
+              new Headers({
+                cookie: `__Host-form=${token}.${"0".repeat(64)}`,
+                "x-form-token": token,
+              }),
+            ]) {
+              const response = yield* send(app, "/submit", { method: "POST", headers });
+              expect(response.status).toBe(403);
+            }
+            expect(submitted).toBe(0);
+            const forbidden = yield* Effect.flip(
+              Effect.scoped(dispatch(app, "/submit", { method: "POST" })),
+            );
+            expect(forbidden).toMatchObject({ _tag: "CsrfForbiddenError", message: "Forbidden" });
+            expect((forbidden as Error).name).toBe("CsrfForbiddenError");
+            expect(HttpServerRespondable.isRespondable(forbidden)).toBe(true);
+            const accepted = yield* send(app, "/submit", {
+              method: "POST",
+              headers: { cookie: cookie!, "x-form-token": token },
+            });
+            expect(accepted.status).toBe(200);
+            expect(submitted).toBe(1);
+            expect(HttpServerResponse.toWeb(accepted).headers.has("set-cookie")).toBe(false);
 
-          const reused = yield* send(app, "/form", {
-            method: "HEAD",
-            headers: { cookie: cookie! },
-          });
-          expect(reused.status).toBe(200);
-          expect(HttpServerResponse.toWeb(reused).headers.has("set-cookie")).toBe(false);
-          const rotated = yield* send(app, "/form", { headers: { cookie: `${cookie}.invalid` } });
-          expect(HttpServerResponse.toWeb(rotated).headers.get("set-cookie")).toMatch(
-            /^__Host-form=[0-9a-f]{64}\.[0-9a-f]{64};/,
-          );
-        }),
+            const reused = yield* send(app, "/form", {
+              method: "HEAD",
+              headers: { cookie: cookie! },
+            });
+            expect(reused.status).toBe(200);
+            expect(HttpServerResponse.toWeb(reused).headers.has("set-cookie")).toBe(false);
+            const rotated = yield* send(app, "/form", { headers: { cookie: `${cookie}.invalid` } });
+            expect(HttpServerResponse.toWeb(rotated).headers.get("set-cookie")).toMatch(
+              /^__Host-form=[0-9a-f]{64}\.[0-9a-f]{64};/,
+            );
+          }),
+        [guard],
       ),
     );
   });
@@ -176,25 +177,21 @@ describe("HTTP CSRF", () => {
       }
     }
     @Module()
-    @UseModule(
-      EventModule.configure({
-        middleware: [
-          { middleware: HttpCsrfMiddleware, id: HttpMiddlewareId.csrf, scope: "global" },
-        ],
-      }),
-    )
     @UseHttp({ handlers: [Submit] })
     class Root {}
 
     await Effect.runPromise(
-      withHttp(Root, (app) =>
-        Effect.gen(function* () {
-          const response = HttpServerResponse.toWeb(
-            yield* send(app, "/submit", { method: "POST" }),
-          );
-          expect(response.status).toBe(200);
-          expect(yield* Effect.promise(() => response.text())).toBe("submitted");
-        }),
+      withHttp(
+        Root,
+        (app) =>
+          Effect.gen(function* () {
+            const response = HttpServerResponse.toWeb(
+              yield* send(app, "/submit", { method: "POST" }),
+            );
+            expect(response.status).toBe(200);
+            expect(yield* Effect.promise(() => response.text())).toBe("submitted");
+          }),
+        [{ middleware: HttpCsrfMiddleware, id: HttpMiddlewareId.csrf }],
       ),
     );
   });

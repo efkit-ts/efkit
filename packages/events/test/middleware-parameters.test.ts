@@ -82,7 +82,7 @@ describe("middleware attachment parameters", () => {
     }
   });
 
-  it("passes independent global and module parameters while preserving before/after scope order", async () => {
+  it("passes independent app-wide and module parameters while preserving before/after scope order", async () => {
     const Lifecycle = { before: ["before"], after: ["after"] } as const satisfies EventLifecycle;
     const calls: string[] = [];
     interface Options {
@@ -121,14 +121,11 @@ describe("middleware attachment parameters", () => {
     )
     class Feature {}
     @Module()
-    @UseModule(
-      EventModule.configure({
-        middleware: [{ middleware: Global, parameters: { label: "global" }, scope: "global" }],
-      }),
-    )
     @UseModule(Feature)
     class Root {}
-    const app = await bootstrap(Root);
+    const app = await bootstrap(Root, {
+      events: { middleware: [{ middleware: Global, parameters: { label: "global" } }] },
+    });
     try {
       await app.get(EventBus).dispatch("Query");
       expect(calls).toEqual([

@@ -1,5 +1,11 @@
 import type { ApplicationContext, ModuleClass } from "@efkit/core/contracts";
-import type { EventContext, EventErrorContext, EventHandler, EventLifecycle } from "@efkit/events";
+import type {
+  AppMiddlewareEntry,
+  EventContext,
+  EventErrorContext,
+  EventHandler,
+  EventLifecycle,
+} from "@efkit/events";
 import type { Scope } from "effect";
 import { NodeServices } from "@effect/platform-node";
 import { createApplication, createModuleApplication } from "@efkit/app";
@@ -102,6 +108,8 @@ function withHttp(
   root: ModuleClass,
   test: (app: HttpApp) => Effect.Effect<void, unknown, Scope.Scope>,
   provide?: (app: Effect.Effect<void, unknown>) => Effect.Effect<void, unknown>,
+  /** The application's app-wide `events.middleware` list. */
+  middleware?: readonly AppMiddlewareEntry[],
 ) {
   return Effect.runPromise(
     Effect.scoped(
@@ -111,7 +119,10 @@ function withHttp(
           address: NetAddress.inetAddressFromIpStringUnsafe("127.0.0.1", 3000),
           serve: (app) => Deferred.succeed(served, app).pipe(Effect.asVoid),
         });
-        const application = createApplication(root).pipe(
+        const application = createApplication(
+          root,
+          middleware ? { events: { middleware } } : undefined,
+        ).pipe(
           Effect.provideService(HttpServer.HttpServer, server),
           Effect.onExit((exit) =>
             Exit.isFailure(exit) ? Deferred.failCause(served, exit.cause) : Effect.void,
@@ -430,27 +441,26 @@ describe("HTTP event handlers", () => {
       }
     }
     @Module()
-    @UseModule(
-      EventModule.configure({
-        middleware: [{ middleware: Authenticate, scope: "global" }],
-      }),
-    )
     @UseHttp({ handlers: [Open, Admin] })
     class Root {}
-    await withHttp(Root, (app) =>
-      Effect.gen(function* () {
-        const status = (path: string, authorization?: string) =>
-          Effect.map(
-            sendHandled(app, path, "GET", authorization ? { authorization } : {}),
-            (response) => response.status,
-          );
-        expect(yield* status("/public")).toBe(200);
-        expect(yield* status("/admin")).toBe(401);
-        expect(yield* status("/admin", "Bearer unknown")).toBe(401);
-        expect(yield* status("/public", "Bearer unknown")).toBe(401);
-        expect(yield* status("/admin", "Bearer user-token")).toBe(403);
-        expect(yield* status("/admin", "Bearer admin-token")).toBe(200);
-      }),
+    await withHttp(
+      Root,
+      (app) =>
+        Effect.gen(function* () {
+          const status = (path: string, authorization?: string) =>
+            Effect.map(
+              sendHandled(app, path, "GET", authorization ? { authorization } : {}),
+              (response) => response.status,
+            );
+          expect(yield* status("/public")).toBe(200);
+          expect(yield* status("/admin")).toBe(401);
+          expect(yield* status("/admin", "Bearer unknown")).toBe(401);
+          expect(yield* status("/public", "Bearer unknown")).toBe(401);
+          expect(yield* status("/admin", "Bearer user-token")).toBe(403);
+          expect(yield* status("/admin", "Bearer admin-token")).toBe(200);
+        }),
+      undefined,
+      [Authenticate],
     );
   });
 
@@ -669,60 +679,56 @@ describe("HTTP event handlers", () => {
     @UseHttp({ handlers: [Sibling] })
     class SiblingFeature {}
     @Module()
-    @UseModule(
-      EventModule.configure({
-        middleware: [
-          { middleware: GlobalAudit, scope: "global" },
-          // Combined lifecycle: request-wide policies are global scope.
-          { middleware: RequestAudit, scope: "global" },
-        ],
-      }),
-    )
     @UseHttp({ handlers: [] })
     @UseModule(Feature)
     @UseModule(SiblingFeature)
     class Root {}
-    await withHttp(Root, (app) =>
-      Effect.gen(function* () {
-        expect(
-          (yield* send(app, "/feature", "POST", '{"value":"parsed in request"}', {
-            authorization: "allowed",
-            "content-type": "application/json",
-          })).status,
-        ).toBe(202);
-        expect(calls).toEqual([
-          "global",
-          "request",
-          "feature.request",
-          "feature",
-          "handle",
-          "response",
-          "route.release",
-          "release",
-        ]);
-        calls.length = 0;
-        expect(
-          (yield* send(app, "/sibling", "GET", undefined, { authorization: "allowed" })).status,
-        ).toBe(202);
-        expect(calls).toEqual(["global", "request", "sibling", "handle", "response", "release"]);
-        calls.length = 0;
-        const denied = yield* Effect.exit(send(app, "/missing"));
-        expect(Exit.isFailure(denied) && Cause.squash(denied.cause)).toBe(forbidden);
-        expect(calls).toEqual(["global", "request"]);
-        calls.length = 0;
-        expect(
-          Exit.isFailure(
-            yield* Effect.exit(
-              send(app, "/missing", "GET", undefined, { authorization: "allowed" }),
+    await withHttp(
+      Root,
+      (app) =>
+        Effect.gen(function* () {
+          expect(
+            (yield* send(app, "/feature", "POST", '{"value":"parsed in request"}', {
+              authorization: "allowed",
+              "content-type": "application/json",
+            })).status,
+          ).toBe(202);
+          expect(calls).toEqual([
+            "global",
+            "request",
+            "feature.request",
+            "feature",
+            "handle",
+            "response",
+            "route.release",
+            "release",
+          ]);
+          calls.length = 0;
+          expect(
+            (yield* send(app, "/sibling", "GET", undefined, { authorization: "allowed" })).status,
+          ).toBe(202);
+          expect(calls).toEqual(["global", "request", "sibling", "handle", "response", "release"]);
+          calls.length = 0;
+          const denied = yield* Effect.exit(send(app, "/missing"));
+          expect(Exit.isFailure(denied) && Cause.squash(denied.cause)).toBe(forbidden);
+          expect(calls).toEqual(["global", "request"]);
+          calls.length = 0;
+          expect(
+            Exit.isFailure(
+              yield* Effect.exit(
+                send(app, "/missing", "GET", undefined, { authorization: "allowed" }),
+              ),
             ),
-          ),
-        ).toBe(true);
-        expect(calls).toEqual(["global", "request", "release"]);
-      }),
+          ).toBe(true);
+          expect(calls).toEqual(["global", "request", "release"]);
+        }),
+      undefined,
+      // Combined lifecycle: request-wide policies are app-wide.
+      [GlobalAudit, RequestAudit],
     );
   });
 
-  it("runs global request middleware alongside an imported feature's local request hooks", async () => {
+  it("runs app-wide request middleware alongside an imported feature's local request hooks", async () => {
     const calls: string[] = [];
     @Middleware()
     class Global {
@@ -753,15 +759,18 @@ describe("HTTP event handlers", () => {
     @UseHttp({ handlers: [Handler] })
     class Feature {}
     @Module()
-    @UseModule(EventModule.configure({ middleware: [{ middleware: Global, scope: "global" }] }))
     @UseModule(Feature)
     class Root {}
-    await withHttp(Root, (app) =>
-      Effect.gen(function* () {
-        expect((yield* send(app, "/feature")).status).toBe(204);
-        // Combined lifecycle: the feature's request hook runs on its own routes.
-        expect(calls).toEqual(["global", "local request", "guard"]);
-      }),
+    await withHttp(
+      Root,
+      (app) =>
+        Effect.gen(function* () {
+          expect((yield* send(app, "/feature")).status).toBe(204);
+          // Combined lifecycle: the feature's request hook runs on its own routes.
+          expect(calls).toEqual(["global", "local request", "guard"]);
+        }),
+      undefined,
+      [Global],
     );
   });
 
@@ -1416,15 +1425,6 @@ describe("HTTP event handlers", () => {
     @UseModule(HttpModule.configure({ handlers: [Long], server: { url: "/api" } }))
     class LongFeature {}
     @Module()
-    @UseModule(
-      EventModule.configure({
-        middleware: [
-          { middleware: GlobalAudit, scope: "global" },
-          // Combined lifecycle: response-stage policies are global scope.
-          { middleware: HttpResponseAudit, scope: "global" },
-        ],
-      }),
-    )
     @UseModule(ShortFeature)
     @UseModule(LongFeature)
     @UseHttp({ handlers: [] })
@@ -1433,50 +1433,55 @@ describe("HTTP event handlers", () => {
         bus = context.get(EventBus);
       }
     }
-    await withHttp(Root, (app) =>
-      Effect.gen(function* () {
-        expect(
-          yield* json(
-            yield* send(app, "/api/short", "POST", '{"name":"Ada"}', {
-              "content-type": "application/json",
-            }),
-          ),
-        ).toEqual({ name: "Ada" });
-        expect(calls).toEqual(["global-http", "guard:Ada", "http-handler", "response"]);
-        expect(
-          Exit.isFailure(
-            yield* Effect.exit(
-              send(app, "/api/short", "POST", '{"name":1}', {
+    await withHttp(
+      Root,
+      (app) =>
+        Effect.gen(function* () {
+          expect(
+            yield* json(
+              yield* send(app, "/api/short", "POST", '{"name":"Ada"}', {
                 "content-type": "application/json",
               }),
             ),
-          ),
-        ).toBe(true);
-        expect(calls).toEqual([
-          "global-http",
-          "guard:Ada",
-          "http-handler",
-          "response",
-          "global-http",
-        ]);
-        const long = yield* send(app, "/api/long");
-        expect(yield* Effect.promise(() => HttpServerResponse.toWeb(long).text())).toBe("long");
-        if (!bus) {
-          throw new Error("Missing dispatcher");
-        }
-        expect(yield* bus.dispatchEffect("ping")).toBe("pong");
-        expect(calls).toEqual([
-          "global-http",
-          "guard:Ada",
-          "http-handler",
-          "response",
-          "global-http",
-          "global-http",
-          "global-event",
-          "event-stage",
-          "event-handler",
-        ]);
-      }),
+          ).toEqual({ name: "Ada" });
+          expect(calls).toEqual(["global-http", "guard:Ada", "http-handler", "response"]);
+          expect(
+            Exit.isFailure(
+              yield* Effect.exit(
+                send(app, "/api/short", "POST", '{"name":1}', {
+                  "content-type": "application/json",
+                }),
+              ),
+            ),
+          ).toBe(true);
+          expect(calls).toEqual([
+            "global-http",
+            "guard:Ada",
+            "http-handler",
+            "response",
+            "global-http",
+          ]);
+          const long = yield* send(app, "/api/long");
+          expect(yield* Effect.promise(() => HttpServerResponse.toWeb(long).text())).toBe("long");
+          if (!bus) {
+            throw new Error("Missing dispatcher");
+          }
+          expect(yield* bus.dispatchEffect("ping")).toBe("pong");
+          expect(calls).toEqual([
+            "global-http",
+            "guard:Ada",
+            "http-handler",
+            "response",
+            "global-http",
+            "global-http",
+            "global-event",
+            "event-stage",
+            "event-handler",
+          ]);
+        }),
+      undefined,
+      // Combined lifecycle: response-stage policies are app-wide.
+      [GlobalAudit, HttpResponseAudit],
     );
   });
 
@@ -2621,24 +2626,23 @@ describe("HTTP event handlers", () => {
     }
     @Module()
     // HTTP routes declare the combined lifecycle to carry its stages.
-    @UseModule(
-      EventModule.configure({
-        handlers: [Pending],
-        lifecycle: HttpRequestLifecycle,
-        middleware: [{ middleware: RequestResource, scope: "global" }],
-      }),
-      { shared: true },
-    )
+    @UseModule(EventModule.configure({ handlers: [Pending], lifecycle: HttpRequestLifecycle }), {
+      shared: true,
+    })
     @UseHttp({ handlers: [Pending] })
     class Root {}
-    await withHttp(Root, (app) =>
-      Effect.gen(function* () {
-        const request = yield* Effect.forkScoped(send(app, "/pending"));
-        yield* Deferred.await(entered);
-        yield* Fiber.interrupt(request);
-        expect(released).toBe(true);
-        expect(cleanup).toEqual(["route", "request"]);
-      }),
+    await withHttp(
+      Root,
+      (app) =>
+        Effect.gen(function* () {
+          const request = yield* Effect.forkScoped(send(app, "/pending"));
+          yield* Deferred.await(entered);
+          yield* Fiber.interrupt(request);
+          expect(released).toBe(true);
+          expect(cleanup).toEqual(["route", "request"]);
+        }),
+      undefined,
+      [RequestResource],
     );
   });
 

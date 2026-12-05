@@ -1,4 +1,5 @@
 import type { EventErrorContext } from "@efkit/events";
+import type { AppMiddlewareEntry } from "@efkit/events";
 import type {
   GrpcEventContext,
   GrpcEventHandler,
@@ -155,11 +156,12 @@ const server = grpcServer({ address, credentials: ServerCredentials.createInsecu
 async function serveWithClient(
   root: Parameters<typeof protoFilesFromGraph>[0],
   run: (client: Client) => Promise<void>,
+  middleware: readonly AppMiddlewareEntry[] = [],
 ) {
   await Effect.runPromise(
     Effect.scoped(
       Effect.gen(function* () {
-        yield* createModuleApplication(root);
+        yield* createModuleApplication(root, { events: { middleware } });
         const client = yield* Effect.acquireRelease(
           Effect.sync(() => new Client(address, credentials.createInsecure())),
           (native) => Effect.sync(() => native.close()),
@@ -347,7 +349,6 @@ describe("@efkit/rpc-grpc", () => {
 
     @Module()
     @UseModule(Feature)
-    @UseModule(EventModule.configure({ middleware: [{ middleware: RootStages, scope: "global" }] }))
     class Root {}
 
     const files = protoFilesFromGraph(Root);
@@ -357,44 +358,51 @@ describe("@efkit/rpc-grpc", () => {
     const request = method.requestSerialize({ user_name: "Ada" });
     const metadata = new Metadata();
     metadata.add("prefix", "Hi");
-    await serveWithClient(Root, async (client) => {
-      const response = await invoke(client, request, metadata).result;
-      expect(method.responseDeserialize(response)).toEqual({ greeting: "Hi Ada (0)!" });
-      expect(stages).toEqual([
-        "global guard",
-        "guard",
-        "handle",
-        "result",
-        "global result",
-        "cleanup",
-      ]);
-      stages.length = 0;
-      await expect(
-        invoke(client, request, metadata, "/demo.v1.Greeter/Missing").result,
-      ).rejects.toMatchObject({ code: status.UNIMPLEMENTED });
-      expect(stages).toEqual([]);
-      await expect(
-        invoke(client, Buffer.from([0x0a, 0x05]), metadata).result,
-      ).rejects.toMatchObject({
-        code: status.INVALID_ARGUMENT,
-        details: "Invalid protobuf request",
-      });
-      expect(stages).toEqual(["global guard", "guard"]);
-      metadata.add("invalid-response", "yes");
-      await expect(invoke(client, request, metadata).result).rejects.toMatchObject({
-        code: status.INTERNAL,
-        details: "gRPC request failed",
-      });
-      const [payloadStep, payload] = reported[0]!;
-      const [encodeStep, encoded] = reported[1]!;
-      expect([payloadStep, encodeStep]).toEqual(["grpc.request", "grpc.encode"]);
-      expect(payload).toMatchObject({ _tag: "InvalidGrpcPayload", cause: expect.any(Error) });
-      expect(encoded).toMatchObject({ _tag: "InvalidGrpcResponse", cause: expect.any(TypeError) });
-      expect(encoded).toHaveProperty(
-        "cause.message",
-        "Invalid protobuf response field SayReply.greeting",
-      );
-    });
+    await serveWithClient(
+      Root,
+      async (client) => {
+        const response = await invoke(client, request, metadata).result;
+        expect(method.responseDeserialize(response)).toEqual({ greeting: "Hi Ada (0)!" });
+        expect(stages).toEqual([
+          "global guard",
+          "guard",
+          "handle",
+          "result",
+          "global result",
+          "cleanup",
+        ]);
+        stages.length = 0;
+        await expect(
+          invoke(client, request, metadata, "/demo.v1.Greeter/Missing").result,
+        ).rejects.toMatchObject({ code: status.UNIMPLEMENTED });
+        expect(stages).toEqual([]);
+        await expect(
+          invoke(client, Buffer.from([0x0a, 0x05]), metadata).result,
+        ).rejects.toMatchObject({
+          code: status.INVALID_ARGUMENT,
+          details: "Invalid protobuf request",
+        });
+        expect(stages).toEqual(["global guard", "guard"]);
+        metadata.add("invalid-response", "yes");
+        await expect(invoke(client, request, metadata).result).rejects.toMatchObject({
+          code: status.INTERNAL,
+          details: "gRPC request failed",
+        });
+        const [payloadStep, payload] = reported[0]!;
+        const [encodeStep, encoded] = reported[1]!;
+        expect([payloadStep, encodeStep]).toEqual(["grpc.request", "grpc.encode"]);
+        expect(payload).toMatchObject({ _tag: "InvalidGrpcPayload", cause: expect.any(Error) });
+        expect(encoded).toMatchObject({
+          _tag: "InvalidGrpcResponse",
+          cause: expect.any(TypeError),
+        });
+        expect(encoded).toHaveProperty(
+          "cause.message",
+          "Invalid protobuf response field SayReply.greeting",
+        );
+      },
+      [RootStages],
+    );
   });
 
   it("keeps the decoder's own failure as the cause of a rejected payload", async () => {

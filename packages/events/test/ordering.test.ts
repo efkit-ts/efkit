@@ -111,11 +111,10 @@ it("orders hooks within a stage across scopes without changing the stage order o
     EventModule.configure({
       handlers: [Handler],
       lifecycle: Lifecycle,
-      middleware: [{ middleware: Global, scope: "global" }],
     }),
   )
   class Root {}
-  const app = await bootstrap(Root);
+  const app = await bootstrap(Root, { events: { middleware: [Global] } });
   try {
     expect(await app.get(EventBus).dispatch("message")).toBe("ok!");
     expect(seen).toEqual([

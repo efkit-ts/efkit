@@ -89,8 +89,8 @@ flowchart TD
     error -->|can still send a response| write
 ```
 
-A feature's local `request`-stage hook runs on its own routes only; a global
-one runs on every route. Request-wide parsing runs in `request`.
+A feature's local `request`-stage hook runs on its own routes only; one from
+the app-wide `events.middleware` list runs on every route. Request-wide parsing runs in `request`.
 Resources acquired in the route remain open
 through `response`. An upstream proxy is needed to reject traffic before it
 reaches the listener.
@@ -116,9 +116,9 @@ deliberately returned 404 is a controlled response, not an error event.
 protobuf message in `validate`. `result` hooks can transform the handler's reply
 before the call scope closes.
 
-Module-local hooks apply only to methods owned by that module. Use global
-middleware for app-wide guards and result hooks, including for methods in
-imported modules. Unknown RPC paths never enter the lifecycle.
+Module-local hooks apply only to methods owned by that module. Use the
+`events.middleware` list for app-wide guards and result hooks, including for
+methods in imported modules. Unknown RPC paths never enter the lifecycle.
 
 Reply encoding and the native gRPC write run after the call scope closes.
 Client cancellation interrupts scoped execution rather than reporting an
@@ -128,7 +128,7 @@ application error.
 
 [`UseCli`](../packages/cli/README.md) registers commands through `EventModule`.
 `CliInvocationLifecycle` runs `command` before handing `argv` to Effect CLI.
-Root-local and global hooks can run even for `--help` or invalid arguments.
+Root-local and app-wide hooks can run even for `--help` or invalid arguments.
 Effect CLI selects the command and parses flags; the child `CommandLifecycle`
 decodes the typed payload in `validate`, runs the handler, then `result`.
 After the child scope closes, the invocation's `out` hooks decide how to
@@ -292,8 +292,9 @@ inserts at the beginning among equal-priority registrations. `EventPriority.FIRS
 `EventPriority.LAST` (from `@efkit/events`) are the extremes for first and final checks. Stage order still comes exclusively
 from `before`/`after`. Middleware class/method declaration and
 attachment-scope order remain the default when no ordering options are
-supplied. Use `scope: "global"` on `UseMiddleware` for request-wide policy
-that must span modules.
+supplied. Declare request-wide policy that must span modules in the
+application's `events.middleware` list; `@UseMiddleware` and a module's
+`middleware` option are local to their handler or module.
 
 Lifecycle identity is explicit: a CLI `validate` hook cannot match a Message
 `validate` stage, even though both strings are identical. A middleware class

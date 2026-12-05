@@ -150,11 +150,12 @@ describe("event rate limiting", () => {
         EventModule.configure({
           handlers: [Handler],
           lifecycle: Lifecycle,
-          middleware: [{ middleware: Observe, scope: "global" }],
         }),
       )
       class Root {}
-      const bus = (yield* createModuleApplication(Root)).get(EventBus);
+      const bus = (yield* createModuleApplication(Root, { events: { middleware: [Observe] } })).get(
+        EventBus,
+      );
       yield* bus.dispatchEffect("ordered");
       expect(calls).toEqual(["request", "limit", "validate", "handle"]);
       calls.length = 0;

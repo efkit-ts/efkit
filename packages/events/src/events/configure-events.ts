@@ -2,8 +2,9 @@ import type { MetadataReader, ModuleClass, Provider, ServiceClass } from "@efkit
 import { serviceKey } from "@efkit/core";
 import { LifecycleRunner, ModuleEffectContext, OperationScope } from "@efkit/core/contracts";
 import { isModule } from "@efkit/core/extension";
-import type { EventUse } from "../types/events.js";
+import type { AppMiddlewareEntry, EventUse } from "../types/events.js";
 import { EventBus } from "../services/event-bus.js";
+import { appMiddleware } from "./app-middleware.js";
 import { buildEventBus } from "./build-event-bus.js";
 import { declaredMiddleware } from "./declared-middleware.js";
 import { errorRoutes } from "./error-routes-plan.js";
@@ -26,14 +27,21 @@ export function configureEvents(
   metadata: MetadataReader,
   eventModule: ModuleClass,
   root: ModuleClass,
-  settings: { readonly timeout?: number | undefined } = {},
+  settings: {
+    readonly timeout?: number | undefined;
+    readonly middleware?: readonly AppMiddlewareEntry[] | undefined;
+  } = {},
 ): EventPlan {
   const options = uses.map((use) => use.options ?? {});
   const handlers = registeredHandlers(uses, (target) => isModule(metadata, target));
   const errors = errorRoutes(uses, metadata, (target) => isModule(metadata, target), handlers);
   const lifecycles = eventLifecycles(options);
   const catalog = middlewareCatalog(metadata);
-  const declared = declaredMiddleware(uses);
+  // The app-wide list comes first: its stages precede every module's own middleware.
+  const declared = [
+    ...appMiddleware(settings.middleware, eventModule),
+    ...declaredMiddleware(uses),
+  ];
   const replacements = middlewareReplacements(declared, metadata, handlers);
   const scopes = moduleMiddleware(
     declared,

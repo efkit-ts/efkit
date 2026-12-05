@@ -199,17 +199,19 @@ class Admin {
 }
 
 @Module()
-@UseEvents({ middleware: [{ middleware: Authenticate, scope: "global" }] })
 @UseHttp({ handlers: [Open, Admin] })
 class AppModule {}
+
+// Application settings: Authenticate runs before every route.
+createApplication(AppModule, { events: { middleware: [Authenticate] } });
 ```
 
 Anonymous gets `200` on public routes and `401` on `/admin`; a bad credential gets `401` everywhere;
 an authenticated caller without the role gets `403`. `UseHttp({}, {middleware})` attaches middleware
 to a module's routes the same way, and a feature module can put its own `guard` on its handlers
 without touching the root. Order several guards with `@OnStage`'s `priority`. Keep authorization
-out of the `request` stage: only root and global hooks run there, and they run before the route is
-known to the feature that owns it.
+out of the `request` stage: only the root's hooks and app-wide middleware run there, and they run
+before the route is known to the feature that owns it.
 
 ### Credential schemes
 
@@ -327,23 +329,22 @@ private JWK for `Jwt.sign`; use ephemeral keys only.
 
 ## CSRF protection
 
-CSRF protection is opt-in. Attach `HttpCsrfMiddleware` globally on the
-application root to protect decorated HTTP routes. Pass the signing secret
-from application configuration, not from source code.
+CSRF protection is opt-in. Declare `HttpCsrfMiddleware` in the application's
+`events.middleware` list to protect decorated HTTP routes. Pass the signing
+secret from application configuration, not from source code.
 
 ```ts
-@Module()
-@UseEvents({
-  middleware: [
-    {
-      middleware: HttpCsrfMiddleware,
-      parameters: { secret: csrfSecret },
-      id: HttpMiddlewareId.csrf,
-      scope: "global",
-    },
-  ],
-})
-class AppModule {}
+createApplication(AppModule, {
+  events: {
+    middleware: [
+      {
+        middleware: HttpCsrfMiddleware,
+        parameters: { secret: csrfSecret },
+        id: HttpMiddlewareId.csrf,
+      },
+    ],
+  },
+});
 ```
 
 `GET` and `HEAD` bypass the guard. If the request has no valid CSRF cookie,
