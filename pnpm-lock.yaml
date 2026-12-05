@@ -417,6 +417,9 @@ importers:
       '@efkit/messaging-socketio':
         specifier: workspace:*
         version: link:../../packages/messaging-socketio
+      '@efkit/mikro-orm':
+        specifier: workspace:*
+        version: link:../../packages/mikro-orm
       '@efkit/rpc':
         specifier: workspace:*
         version: link:../../packages/rpc
@@ -447,6 +450,12 @@ importers:
       '@grpc/proto-loader':
         specifier: 0.8.1
         version: 0.8.1
+      '@mikro-orm/core':
+        specifier: 7.2.13
+        version: 7.2.13
+      '@mikro-orm/sqlite':
+        specifier: 7.2.13
+        version: 7.2.13(@mikro-orm/core@7.2.13)
       agenda:
         specifier: 6.2.8
         version: 6.2.8(supports-color@7.2.0)
@@ -889,7 +898,7 @@ importers:
         version: 0.6.1
       drizzle-orm:
         specifier: 0.45.4
-        version: 0.45.4(@electric-sql/pglite@0.6.1)(better-sqlite3@13.2.0)(bun-types@1.4.5)(kysely@0.29.9)
+        version: 0.45.4(@electric-sql/pglite@0.6.1)(better-sqlite3@13.2.0)(bun-types@1.4.5)(kysely@0.29.9)(sql.js@1.17.0)
       effect:
         specifier: 4.2.0
         version: 4.2.0
@@ -7920,12 +7929,13 @@ snapshots:
       no-case: 3.0.4
       tslib: 2.9.1
 
-  drizzle-orm@0.45.4(@electric-sql/pglite@0.6.1)(better-sqlite3@13.2.0)(bun-types@1.4.5)(kysely@0.29.9):
+  drizzle-orm@0.45.4(@electric-sql/pglite@0.6.1)(better-sqlite3@13.2.0)(bun-types@1.4.5)(kysely@0.29.9)(sql.js@1.17.0):
     optionalDependencies:
       '@electric-sql/pglite': 0.6.1
       better-sqlite3: 13.2.0
       bun-types: 1.4.5
       kysely: 0.29.9
+      sql.js: 1.17.0
 
   dts-resolver@3.0.0: {}
 

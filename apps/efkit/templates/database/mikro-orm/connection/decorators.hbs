@@ -1,0 +1,11 @@
+// efkit:connection mikro-orm {{connection}}
+@UseMikroOrm(
+  function* () {
+    return {
+      driver: SqliteDriver,
+      dbName: process.env["{{envName}}"] ?? "{{connection}}.sqlite",
+      entities: {{camelCase connection}}Entities,
+    };
+  },
+  { name: "{{connection}}" },
+)

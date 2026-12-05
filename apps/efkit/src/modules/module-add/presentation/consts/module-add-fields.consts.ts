@@ -8,4 +8,6 @@ export const moduleAddFields = {
   "efkit-source": Optional(Schema.String),
   install: Switch,
   force: Switch,
+  database: Optional(Schema.String),
+  connection: Optional(Schema.String),
 };

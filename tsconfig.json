@@ -33,6 +33,7 @@
           "effect/cli/Flag",
           "effect/cli/Prompt#Environment",
           "effect/cli/Prompt#Select",
+          "effect/cli/Prompt#String",
           "effect/crypto/Mac#layerWebCrypto",
           "effect/crypto/SecureRandom#layerWebCrypto",
           "effect/crypto/SecureRandom#uuidV4Unsafe",

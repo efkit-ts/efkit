@@ -7,6 +7,17 @@ export interface ScaffoldInput {
   readonly efkitSource?: string | undefined;
   readonly install: boolean;
   readonly force: boolean;
+  /** The connection the module's repository uses; omitted, the module gets no database files. */
+  readonly database?: DatabaseChoice | undefined;
+}
+
+export type DatabaseOrm = "mikro-orm";
+
+export interface DatabaseChoice {
+  readonly orm: DatabaseOrm;
+  readonly connection: string;
+  /** The connection already has files in the project; the module only adds its entity to them. */
+  readonly existing: boolean;
 }
 
 export interface ModuleAddRequest {

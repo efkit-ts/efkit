@@ -1,20 +1,37 @@
+import type { CommandContext } from "@efkit/cli";
 import { NodeServices } from "@effect/platform-node";
+import { createModuleApplication } from "@efkit/app";
+import { Module, serviceKey, UseLayer } from "@efkit/core";
+import { Terminal } from "effect";
 import { Effect } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import type { DatabaseChoice, ScaffoldInput } from "../src/contracts/dtos/scaffold.dto.js";
+import { CapabilitySelector } from "../src/contracts/abstracts/capability-selector.abstract.js";
+import { ConnectionCatalog } from "../src/contracts/abstracts/connection-catalog.abstract.js";
+import { ModuleScaffolder } from "../src/contracts/abstracts/module-scaffolder.abstract.js";
+import { Prompter } from "../src/contracts/abstracts/prompter.abstract.js";
 import { capabilities } from "../src/contracts/consts/capabilities.js";
 import { versions } from "../src/contracts/consts/versions.js";
 import { NodeFileWriter } from "../src/infrastructure/filesystem/services/node-file-writer.service.js";
 import { PackageInstaller } from "../src/infrastructure/filesystem/services/package-installer.service.js";
+import { TerminalCapabilitySelector } from "../src/infrastructure/prompts/services/capability-selector.service.js";
+import { TerminalPrompter } from "../src/infrastructure/prompts/services/choose.service.js";
+import { SourceConnectionCatalog } from "../src/infrastructure/scaffolding/services/connection-catalog.service.js";
 import { TemplateModuleScaffolder } from "../src/infrastructure/scaffolding/services/module-scaffolder.service.js";
 import { PlopRenderer } from "../src/infrastructure/templates/services/plop-renderer.service.js";
+import { addArrayEntry } from "../src/lib/add-array-entry.lib.js";
 import { moduleName } from "../src/lib/module-name.lib.js";
 import { patchModule } from "../src/lib/patch-module.lib.js";
 import { CreateService } from "../src/modules/create/application/services/create.service.js";
+import { ModuleAddHandler } from "../src/modules/module-add/presentation/handlers/module-add.handlers.js";
+import { ResolveDatabaseOptions } from "../src/modules/module-add/presentation/handlers/resolve-database-options.handlers.js";
+import { ResolveModuleOptions } from "../src/modules/module-add/presentation/handlers/resolve-module-options.handlers.js";
+import { ScaffoldModule } from "../src/modules/module-add/presentation/handlers/scaffold-module.handlers.js";
 
 const scaffold = (effect: Effect.Effect<void, Error, ChildProcessSpawner.ChildProcessSpawner>) =>
   Effect.runPromise(effect.pipe(Effect.provide(NodeServices.layer)));
@@ -85,6 +102,11 @@ describe("scaffolding", () => {
     };
     expect(versions["@grpc/grpc-js"]).toBe(grpc.devDependencies["@grpc/grpc-js"]);
     expect(versions["@grpc/proto-loader"]).toBe(grpc.devDependencies["@grpc/proto-loader"]);
+    const orm = JSON.parse(await readFile("packages/mikro-orm/package.json", "utf8")) as {
+      devDependencies: Record<string, string>;
+    };
+    expect(versions["@mikro-orm/core"]).toBe(orm.devDependencies["@mikro-orm/core"]);
+    expect(versions["@mikro-orm/sqlite"]).toBe(orm.devDependencies["@mikro-orm/sqlite"]);
   });
 
   it("creates and patches projects, refusing conflicts and unsupported combinations", async () => {
@@ -222,7 +244,9 @@ describe("scaffolding", () => {
     } finally {
       process.chdir(previous);
       log.mockRestore();
-      await rm(directory, { recursive: true, force: true });
+      if (directory) {
+        await rm(directory, { recursive: true, force: true });
+      }
     }
   });
 
@@ -247,5 +271,475 @@ describe("scaffolding", () => {
         { stdio: "pipe" },
       ),
     ).toThrow("missing --adapter (non-interactive)");
+    expect(() =>
+      execFileSync(
+        "node",
+        [
+          "apps/efkit/dist/index.js",
+          "module:add",
+          "--name=sample",
+          "--capability=plain",
+          "--connection=x",
+        ],
+        { stdio: "pipe" },
+      ),
+    ).toThrow("missing --database (non-interactive)");
+  }, 60_000);
+});
+
+/** A fresh project in a temporary directory, with the helpers its tests need. */
+async function project(prefix: string) {
+  const directory = await mkdtemp(join(tmpdir(), prefix));
+  const files = new NodeFileWriter();
+  const templates = new PlopRenderer();
+  process.chdir(directory);
+  await new CreateService(files, templates).run({
+    name: "demo",
+    cli: false,
+    runtime: "node",
+    packageManager: "pnpm",
+    install: false,
+    force: false,
+  });
+  process.chdir(join(directory, "demo"));
+  return {
+    directory,
+    files,
+    scaffolder: new TemplateModuleScaffolder(files, templates, new PackageInstaller()),
+  };
+}
+
+/** Every file of the current project, by path, without installed or built output. */
+async function snapshot() {
+  const entries: Record<string, string> = {};
+  const visit = async (directory: string): Promise<void> => {
+    for (const entry of await readdir(directory, { withFileTypes: true })) {
+      const path = join(directory, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name !== "node_modules" && entry.name !== "dist") {
+          await visit(path);
+        }
+      } else {
+        entries[path] = await readFile(path, "utf8");
+      }
+    }
+  };
+  await visit(process.cwd());
+  return entries;
+}
+
+const mikroOrm = (connection: string, existing = false): DatabaseChoice => ({
+  orm: "mikro-orm",
+  connection,
+  existing,
+});
+
+describe("database scaffolding", () => {
+  it("appends an entry to an exported array with its import, once", () => {
+    const user = 'import { User } from "../schemas/user.schemas.js";';
+    const post = 'import { Post } from "../schemas/post.schemas.js";';
+    const first = addArrayEntry(
+      "export const peopleEntities = [];\n",
+      "peopleEntities",
+      "User",
+      user,
+    );
+    expect(first).toBe(`${user}\nexport const peopleEntities = [User];\n`);
+    const second = addArrayEntry(first, "peopleEntities", "Post", post);
+    expect(second).toBe(`${post}\n${user}\nexport const peopleEntities = [User, Post];\n`);
+    expect(addArrayEntry(second, "peopleEntities", "Post", post)).toBe(second);
+    expect(() =>
+      addArrayEntry("export const other = [];\n", "peopleEntities", "User", user),
+    ).toThrow('anchor "export const peopleEntities = []" not found');
+  });
+
+  it("writes a new connection once and adds each module's entity and repository to it", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const previous = process.cwd();
+    let directory: string | undefined;
+    try {
+      const created = await project("efkit-database-");
+      directory = created.directory;
+      const { files, scaffolder } = created;
+      const plain = capabilities.find((spec) => spec.capability === "plain")!;
+      const add = (name: string, database: DatabaseChoice, force = false) =>
+        scaffold(
+          scaffolder.addModule({
+            name,
+            spec: plain,
+            adapter: "default",
+            install: false,
+            force,
+            database,
+          }),
+        );
+      const read = (path: string) => readFile(path, "utf8");
+      const once = ["src/infrastructure/database/database.module.ts", "src/app.ts", ".env.example"];
+      expect(await Effect.runPromise(new SourceConnectionCatalog(files).list("mikro-orm"))).toEqual(
+        [],
+      );
+
+      await add("user", mikroOrm("people"));
+      const database = await read("src/infrastructure/database/database.module.ts");
+      expect(database).toContain("// efkit:connection mikro-orm people\n@UseMikroOrm(");
+      expect(database).toContain('{ name: "people" }');
+      expect(database).toContain(
+        'import { peopleEntities } from "./connections/people.connections.js";',
+      );
+      expect(database).toContain("entities: peopleEntities,");
+      expect(await read("src/infrastructure/database/connections/people.connections.ts")).toBe(
+        'import { User } from "../schemas/user.schemas.js";\nexport const peopleEntities = [User];\n',
+      );
+      expect(await read("src/infrastructure/database/schemas/user.schemas.ts")).toContain(
+        "export class User extends userSchema.class {}",
+      );
+      const userModule = await read("src/modules/user/user.module.ts");
+      expect(userModule).toContain("@UseLayer(UserRepository)");
+      expect(userModule).toContain('from "./infrastructure/repositories/user.repositories.js"');
+      expect(
+        await read("src/modules/user/infrastructure/repositories/user.repositories.ts"),
+      ).toContain('MikroOrmDatabase.key("people")');
+      const app = await read("src/app.ts");
+      expect(app).toContain("@UseModule(DatabaseModule, { shared: true })");
+      expect(app).toContain(
+        'import { DatabaseModule } from "./infrastructure/database/database.module.js";',
+      );
+      expect(await read(".env.example")).toBe("PEOPLE_DATABASE_URL=people.sqlite\n");
+      const manifest = JSON.parse(await read("package.json")) as {
+        dependencies: Record<string, string>;
+      };
+      expect(manifest.dependencies).toMatchObject({
+        "@mikro-orm/core": "7.2.13",
+        "@mikro-orm/sqlite": "7.2.13",
+        "@efkit/mikro-orm": "latest",
+      });
+
+      // A second module of the same connection leaves the connection files as they are;
+      // the app only gains the module's own composition.
+      const before = await Promise.all(once.map(read));
+      await add("post", mikroOrm("people", true));
+      const after = await Promise.all(once.map(read));
+      expect(after.slice(0, 1)).toEqual(before.slice(0, 1));
+      expect(after[2]!).toBe(before[2]!);
+      expect(after[1]).toBe(
+        before[1]!
+          .replace(
+            'from "./modules/user/user.module.js";',
+            'from "./modules/user/user.module.js";\nimport { PostModule } from "./modules/post/post.module.js";',
+          )
+          .replace("@UseModule(UserModule)", "@UseModule(UserModule)\n@UseModule(PostModule)"),
+      );
+      expect(await read("src/infrastructure/database/connections/people.connections.ts")).toBe(
+        'import { Post } from "../schemas/post.schemas.js";\nimport { User } from "../schemas/user.schemas.js";\nexport const peopleEntities = [User, Post];\n',
+      );
+      expect(await files.exists("src/infrastructure/database/schemas/post.schemas.ts")).toBe(true);
+
+      // A new connection joins the same database module and adds one environment line.
+      await add("audit", mikroOrm("audit"));
+      const patched = await read("src/infrastructure/database/database.module.ts");
+      expect(patched.match(/\/\/ efkit:connection mikro-orm \S+/g)).toEqual([
+        "// efkit:connection mikro-orm people",
+        "// efkit:connection mikro-orm audit",
+      ]);
+      expect(patched.match(/@UseMikroOrm\(/g)).toHaveLength(2);
+      expect(await read("src/infrastructure/database/connections/audit.connections.ts")).toContain(
+        "auditEntities = [Audit]",
+      );
+      expect(await read(".env.example")).toBe(
+        "PEOPLE_DATABASE_URL=people.sqlite\nAUDIT_DATABASE_URL=audit.sqlite\n",
+      );
+      expect(await Effect.runPromise(new SourceConnectionCatalog(files).list("mikro-orm"))).toEqual(
+        ["people", "audit"],
+      );
+
+      // A conflict is reported before anything is written.
+      await writeFile("src/infrastructure/database/schemas/ghost.schemas.ts", "stale\n");
+      await expect(add("ghost", mikroOrm("people", true))).rejects.toThrow("already exists");
+      expect(await files.exists("src/modules/ghost/ghost.module.ts")).toBe(false);
+    } finally {
+      process.chdir(previous);
+      log.mockRestore();
+      if (directory) {
+        await rm(directory, { recursive: true, force: true });
+      }
+    }
+  });
+});
+
+/** A prompter with scripted answers that records what it was asked. */
+class ScriptedPrompter extends Prompter {
+  readonly asked: string[] = [];
+  readonly #answers: string[];
+
+  constructor(...answers: string[]) {
+    super();
+    this.#answers = answers;
+  }
+
+  override choose(value: string | undefined, flag: string, choices: readonly string[]) {
+    if (value !== undefined) {
+      return Effect.succeed(value);
+    }
+    this.asked.push(`choose ${flag} [${choices.join(",")}]`);
+    const answer = this.#answers.shift();
+    return answer !== undefined && choices.includes(answer)
+      ? Effect.succeed(answer)
+      : // @effect-diagnostics-next-line globalErrorInEffectFailure:off
+        Effect.fail(new Error(`no answer for ${flag}`));
+  }
+
+  override text(value: string | undefined, flag: string, message: string) {
+    if (value !== undefined) {
+      return Effect.succeed(value);
+    }
+    this.asked.push(`text ${message}`);
+    const answer = this.#answers.shift();
+    return answer === undefined
+      ? // @effect-diagnostics-next-line globalErrorInEffectFailure:off
+        Effect.fail(new Error(`no answer for ${flag}`))
+      : Effect.succeed(answer);
+  }
+}
+
+class ListedConnections extends ConnectionCatalog {
+  constructor(private readonly names: readonly string[]) {
+    super();
+  }
+
+  override list() {
+    return Effect.succeed(this.names);
+  }
+}
+
+// A chain handler resolves its steps through DI, so Efkit must construct it.
+@Module()
+@UseLayer(ResolveModuleOptions)
+@UseLayer(ResolveDatabaseOptions)
+@UseLayer(ScaffoldModule)
+@UseLayer(ModuleAddHandler)
+class ModuleAddRoot {}
+
+const plain = capabilities.find((spec) => spec.capability === "plain")!;
+const moduleInput: ScaffoldInput = {
+  name: "user",
+  spec: plain,
+  adapter: "default",
+  install: false,
+  force: false,
+};
+
+/** Runs the database step with the given prompter and connections. */
+function resolveFlags(prompter: Prompter, catalog: ConnectionCatalog, flags: ModuleAddFlags) {
+  return Effect.runPromise(
+    Effect.gen(function* () {
+      const app = yield* createModuleApplication(ResolveRoot, {
+        config: { logger: { level: "None" } },
+      });
+      return yield* app
+        .get(ResolveDatabaseOptions)
+        .handle({ input: moduleInput, database: flags.database, connection: flags.connection })
+        .pipe(
+          Effect.provideService(serviceKey(Prompter), prompter),
+          Effect.provideService(serviceKey(ConnectionCatalog), catalog),
+          Effect.provide(NodeServices.layer),
+        );
+    }).pipe(Effect.scoped),
+  );
+}
+
+interface ModuleAddFlags {
+  readonly database?: string | undefined;
+  readonly connection?: string | undefined;
+}
+
+@Module()
+@UseLayer(ResolveDatabaseOptions)
+class ResolveRoot {}
+
+const withDatabase = (connection: string, existing: boolean): ScaffoldInput => ({
+  ...moduleInput,
+  database: { orm: "mikro-orm", connection, existing },
+});
+
+/** Makes stdin look like a terminal for one test. */
+function terminal() {
+  const descriptor = Object.getOwnPropertyDescriptor(process.stdin, "isTTY");
+  Object.defineProperty(process.stdin, "isTTY", { value: true, configurable: true });
+  return () => {
+    if (descriptor) {
+      Object.defineProperty(process.stdin, "isTTY", descriptor);
+    } else {
+      delete (process.stdin as { isTTY?: boolean }).isTTY;
+    }
+  };
+}
+
+describe("database choices in module:add", () => {
+  it("resolves supplied flags without a terminal", async () => {
+    const prompter = new TerminalPrompter();
+    const empty = new ListedConnections([]);
+    const listed = new ListedConnections(["people", "people-a"]);
+    await expect(resolveFlags(prompter, empty, {})).resolves.toBe(moduleInput);
+    await expect(resolveFlags(prompter, empty, { database: "none" })).resolves.toBe(moduleInput);
+    await expect(
+      resolveFlags(prompter, empty, { database: "none", connection: "x" }),
+    ).rejects.toThrow("--connection requires a --database ORM");
+    await expect(resolveFlags(prompter, empty, { connection: "x" })).rejects.toThrow(
+      "missing --database (non-interactive)",
+    );
+    await expect(resolveFlags(prompter, empty, { database: "mikro-orm" })).rejects.toThrow(
+      "missing --connection (non-interactive)",
+    );
+    await expect(resolveFlags(prompter, empty, { database: "unknown" })).rejects.toThrow(
+      'Invalid --database "unknown"; choose: none, mikro-orm',
+    );
+    for (const connection of ["new", "1bad"]) {
+      await expect(
+        resolveFlags(prompter, empty, { database: "mikro-orm", connection }),
+      ).rejects.toThrow(`Invalid --connection "${connection}"`);
+    }
+    await expect(
+      resolveFlags(prompter, listed, { database: "mikro-orm", connection: "people" }),
+    ).resolves.toEqual(withDatabase("people", true));
+    await expect(
+      resolveFlags(prompter, listed, { database: "mikro-orm", connection: "audit" }),
+    ).resolves.toEqual(withDatabase("audit", false));
+    await expect(
+      resolveFlags(prompter, listed, { database: "mikro-orm", connection: "people_a" }),
+    ).rejects.toThrow('Connection "people_a" collides with existing connection "people-a"');
+    await expect(
+      resolveFlags(prompter, listed, { database: "mikro-orm", connection: "people-a" }),
+    ).resolves.toEqual(withDatabase("people-a", true));
+  });
+
+  it("prompts for the missing choices in a terminal, in order", async () => {
+    const restore = terminal();
+    try {
+      const fresh = new ScriptedPrompter("mikro-orm", "new", "people");
+      await expect(resolveFlags(fresh, new ListedConnections([]), {})).resolves.toEqual(
+        withDatabase("people", false),
+      );
+      expect(fresh.asked).toEqual([
+        "choose database [none,mikro-orm]",
+        "choose connection [new]",
+        "text Connection name",
+      ]);
+
+      const listed = new ScriptedPrompter("mikro-orm", "people");
+      await expect(resolveFlags(listed, new ListedConnections(["people"]), {})).resolves.toEqual(
+        withDatabase("people", true),
+      );
+      expect(listed.asked).toEqual([
+        "choose database [none,mikro-orm]",
+        "choose connection [people,new]",
+      ]);
+
+      const supplied = new ScriptedPrompter("mikro-orm");
+      await expect(
+        resolveFlags(supplied, new ListedConnections([]), { connection: "x" }),
+      ).resolves.toEqual(withDatabase("x", false));
+      expect(supplied.asked).toEqual(["choose database [none,mikro-orm]"]);
+
+      const named = new ScriptedPrompter("new", "ledger");
+      await expect(
+        resolveFlags(named, new ListedConnections(["people"]), { database: "mikro-orm" }),
+      ).resolves.toEqual(withDatabase("ledger", false));
+      expect(named.asked).toEqual(["choose connection [people,new]", "text Connection name"]);
+
+      const picked = new ScriptedPrompter("people");
+      await expect(
+        resolveFlags(picked, new ListedConnections(["people"]), { database: "mikro-orm" }),
+      ).resolves.toEqual(withDatabase("people", true));
+      expect(picked.asked).toEqual(["choose connection [people,new]"]);
+
+      const none = new ScriptedPrompter();
+      await expect(
+        resolveFlags(none, new ListedConnections([]), { database: "none" }),
+      ).resolves.toBe(moduleInput);
+      expect(none.asked).toEqual([]);
+    } finally {
+      restore();
+    }
+  });
+
+  it("stops the command before any file is written when a prompt is cancelled", async () => {
+    const restore = terminal();
+    const log = vi.spyOn(console, "log").mockImplementation(() => "");
+    const previous = process.cwd();
+    let directory: string | undefined;
+    const quit = new Terminal.QuitError({});
+    class Quitting extends Prompter {
+      override choose(): Effect.Effect<string, Error | Terminal.QuitError> {
+        return Effect.fail(quit);
+      }
+      override text(): Effect.Effect<string, Error | Terminal.QuitError> {
+        return Effect.fail(quit);
+      }
+    }
+    try {
+      const created = await project("efkit-cancelled-");
+      directory = created.directory;
+      const { files, scaffolder } = created;
+      const prompter = new Quitting();
+      const before = await snapshot();
+      await expect(
+        Effect.runPromise(
+          Effect.gen(function* () {
+            const app = yield* createModuleApplication(ModuleAddRoot, {
+              config: { logger: { level: "None" } },
+            });
+            const chain = app.get(ModuleAddHandler) as {
+              handle(context: CommandContext): Effect.Effect<unknown, unknown, never>;
+            };
+            return yield* chain
+              .handle({ payload: { name: "user", capability: "plain" } } as CommandContext)
+              .pipe(
+                Effect.provideService(serviceKey(Prompter), prompter),
+                Effect.provideService(
+                  serviceKey(CapabilitySelector),
+                  new TerminalCapabilitySelector(prompter),
+                ),
+                Effect.provideService(
+                  serviceKey(ConnectionCatalog),
+                  new SourceConnectionCatalog(files),
+                ),
+                Effect.provideService(serviceKey(ModuleScaffolder), scaffolder),
+              );
+          }).pipe(Effect.scoped),
+        ),
+      ).rejects.toBe(quit);
+      expect(await snapshot()).toEqual(before);
+    } finally {
+      restore();
+      process.chdir(previous);
+      log.mockRestore();
+      if (directory) {
+        await rm(directory, { recursive: true, force: true });
+      }
+    }
+  });
+
+  it("adds a module without a database from a non-interactive terminal", async () => {
+    const cli = resolve("apps/efkit/dist/index.js");
+    execFileSync("pnpm", ["--filter", "@efkit/create", "build"], { stdio: "pipe" });
+    const log = vi.spyOn(console, "log").mockImplementation(() => "");
+    const previous = process.cwd();
+    let directory: string | undefined;
+    try {
+      const created = await project("efkit-cli-");
+      directory = created.directory;
+      execFileSync("node", [cli, "module:add", "--name=s", "--capability=plain"], {
+        stdio: "pipe",
+      });
+      expect(await created.files.exists("src/modules/s/s.module.ts")).toBe(true);
+      expect(await created.files.exists("src/infrastructure/database")).toBe(false);
+      expect(await created.files.exists(".env.example")).toBe(false);
+    } finally {
+      process.chdir(previous);
+      log.mockRestore();
+      if (directory) {
+        await rm(directory, { recursive: true, force: true });
+      }
+    }
   }, 60_000);
 });

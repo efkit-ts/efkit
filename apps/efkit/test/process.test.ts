@@ -23,6 +23,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CapabilitySelector } from "../src/contracts/abstracts/capability-selector.abstract.js";
+import { ConnectionCatalog } from "../src/contracts/abstracts/connection-catalog.abstract.js";
 import { Installer } from "../src/contracts/abstracts/installer.abstract.js";
 import { ModuleScaffolder } from "../src/contracts/abstracts/module-scaffolder.abstract.js";
 import { Prompter } from "../src/contracts/abstracts/prompter.abstract.js";
@@ -32,6 +33,7 @@ import { NodeFileWriter } from "../src/infrastructure/filesystem/services/node-f
 import { PackageInstaller } from "../src/infrastructure/filesystem/services/package-installer.service.js";
 import { TerminalCapabilitySelector } from "../src/infrastructure/prompts/services/capability-selector.service.js";
 import { TerminalPrompter } from "../src/infrastructure/prompts/services/choose.service.js";
+import { SourceConnectionCatalog } from "../src/infrastructure/scaffolding/services/connection-catalog.service.js";
 import { TemplateModuleScaffolder } from "../src/infrastructure/scaffolding/services/module-scaffolder.service.js";
 import { ProtobufGenerationFailed } from "../src/infrastructure/schemas/errors/protobuf-generation-failed.errors.js";
 import { DefaultTypeGenerator } from "../src/infrastructure/schemas/services/default-type-generator.service.js";
@@ -41,6 +43,7 @@ import { CreateService } from "../src/modules/create/application/services/create
 import { CreateHandler } from "../src/modules/create/presentation/handlers/create.handlers.js";
 import { FeatureAddHandler } from "../src/modules/feature-add/presentation/handlers/feature-add.handlers.js";
 import { ModuleAddHandler } from "../src/modules/module-add/presentation/handlers/module-add.handlers.js";
+import { ResolveDatabaseOptions } from "../src/modules/module-add/presentation/handlers/resolve-database-options.handlers.js";
 import { ResolveModuleOptions } from "../src/modules/module-add/presentation/handlers/resolve-module-options.handlers.js";
 import { ScaffoldModule } from "../src/modules/module-add/presentation/handlers/scaffold-module.handlers.js";
 
@@ -123,6 +126,7 @@ interface CommandHandler {
 // A chain handler resolves its steps through DI, so Efkit must construct it.
 @Module()
 @UseLayer(ResolveModuleOptions)
+@UseLayer(ResolveDatabaseOptions)
 @UseLayer(ScaffoldModule)
 @UseLayer(ModuleAddHandler)
 class ModuleAddRoot {}
@@ -321,6 +325,7 @@ describe("scoped child processes", () => {
       const createService = new CreateService(files, new PlopRenderer());
       const scaffolder = new TemplateModuleScaffolder(files, new PlopRenderer(), installer);
       const selector = new TerminalCapabilitySelector(prompter);
+      const catalog = new SourceConnectionCatalog(files);
       const dispatch = (handler: CommandHandler, payload: unknown) =>
         handler
           .handle({ payload } as CommandContext)
@@ -330,6 +335,7 @@ describe("scoped child processes", () => {
             Effect.provideService(serviceKey(Installer), installer),
             Effect.provideService(serviceKey(ModuleScaffolder), scaffolder),
             Effect.provideService(serviceKey(CapabilitySelector), selector),
+            Effect.provideService(serviceKey(ConnectionCatalog), catalog),
           );
       const invoke = (handler: CommandHandler, payload: unknown) =>
         settle(dispatch(handler, payload));

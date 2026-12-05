@@ -19,8 +19,8 @@ export class ResolveModuleOptions {
           install: payload.install,
           force: payload.force,
         },
-        database: undefined,
-        connection: undefined,
+        database: payload.database,
+        connection: payload.connection,
       };
     });
   }

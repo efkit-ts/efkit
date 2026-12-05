@@ -5,6 +5,8 @@ export const versions: Readonly<Record<string, string>> = {
   "@effect/tsgo": "0.69.0",
   "@grpc/grpc-js": "1.14.7",
   "@grpc/proto-loader": "0.8.1",
+  "@mikro-orm/core": "7.2.13",
+  "@mikro-orm/sqlite": "7.2.13",
   "@types/node": "24.10.1",
   agenda: "6.2.8",
   bullmq: "6.7.10",

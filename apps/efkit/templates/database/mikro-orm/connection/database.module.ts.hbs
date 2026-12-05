@@ -1,0 +1,18 @@
+import { Module } from "@efkit/core";
+import { UseMikroOrm } from "@efkit/mikro-orm";
+import { SqliteDriver } from "@mikro-orm/sqlite";
+import { {{camelCase connection}}Entities } from "./connections/{{connection}}.connections.js";
+
+@Module()
+// efkit:connection mikro-orm {{connection}}
+@UseMikroOrm(
+  function* () {
+    return {
+      driver: SqliteDriver,
+      dbName: process.env["{{envName}}"] ?? "{{connection}}.sqlite",
+      entities: {{camelCase connection}}Entities,
+    };
+  },
+  { name: "{{connection}}" },
+)
+export class DatabaseModule {}

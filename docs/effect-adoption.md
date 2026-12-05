@@ -162,6 +162,9 @@ Efkit pins Effect 4.2.0 across the workspace.
   as-is and runs the host's `close` at shutdown.
 - **Displayed commands:** `CommandLine.display` formats the commands the Efkit
   CLI prints; execution keeps structured `ChildProcess` arguments.
+  `module:add` asks for missing database choices with `Prompt.Select` and a new
+  connection name with `Prompt.String`; a `Terminal.QuitError` stops the
+  command before any file is written.
 - **Record import:** `RecordImports` in `@efkit/http` decodes request bodies
   or byte streams row by row with `Csv.decodeSchema`, `Ndjson.decodeSchema`
   and `JsonArray.decodeSchema`. `RecordExports` streams responses with the

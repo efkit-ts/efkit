@@ -1,0 +1,10 @@
+import { defineEntity, p } from "@mikro-orm/core";
+
+const {{camelCase name}}Schema = defineEntity({
+  name: "{{pascalCase name}}",
+  properties: { id: p.integer().primary(), name: p.string() },
+});
+
+export class {{pascalCase name}} extends {{camelCase name}}Schema.class {}
+
+{{camelCase name}}Schema.setClass({{pascalCase name}});

@@ -1,0 +1,10 @@
+import { MikroOrmDatabase, repository } from "@efkit/mikro-orm";
+import { {{pascalCase name}} } from "../../../../infrastructure/database/schemas/{{kebabCase name}}.schemas.js";
+
+export class {{pascalCase name}}Repository {
+  *list() {
+    const database = yield* MikroOrmDatabase.key("{{connection}}");
+    const items = yield* repository({{pascalCase name}}, "{{connection}}");
+    return yield* database.fork(() => items.findAll());
+  }
+}

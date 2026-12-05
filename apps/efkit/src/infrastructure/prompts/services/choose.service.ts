@@ -30,4 +30,14 @@ export class TerminalPrompter extends Prompter {
       choices: choices.map((item) => ({ title: item, value: item })),
     });
   }
+
+  override text(value: string | undefined, flag: string, message: string) {
+    if (value !== undefined) {
+      return Effect.succeed(value);
+    }
+    if (!process.stdin.isTTY) {
+      return Effect.fail(new PromptInputError({ message: `missing --${flag} (non-interactive)` }));
+    }
+    return Prompt.String({ message });
+  }
 }

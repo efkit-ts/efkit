@@ -7,4 +7,10 @@ export abstract class Prompter {
     flag: string,
     choices: readonly string[],
   ): Effect.Effect<string, Error | Terminal.QuitError, Prompt.Environment>;
+  /** Returns a supplied value, or asks for one with a free-text prompt. */
+  abstract text(
+    value: string | undefined,
+    flag: string,
+    message: string,
+  ): Effect.Effect<string, Error | Terminal.QuitError, Prompt.Environment>;
 }

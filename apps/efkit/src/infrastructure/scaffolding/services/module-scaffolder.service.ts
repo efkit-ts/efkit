@@ -10,9 +10,44 @@ import { TemplateRenderer } from "../../../contracts/abstracts/template-renderer
 import { capabilities } from "../../../contracts/consts/capabilities.js";
 import { featureSupport } from "../../../contracts/consts/feature-support.js";
 import { versions } from "../../../contracts/consts/versions.js";
+import { addArrayEntry } from "../../../lib/add-array-entry.lib.js";
 import { moduleName } from "../../../lib/module-name.lib.js";
 import { patchModule } from "../../../lib/patch-module.lib.js";
 import { fromPromise } from "../../../lib/promise.lib.js";
+
+type ScaffoldPackages = { dependencies: string[]; devDependencies: string[] };
+type ScaffoldFile = { path: string; content: string };
+
+/** What one database choice adds around a feature module. */
+interface DatabasePlan {
+  readonly imports: string;
+  readonly decorators: string;
+  /** Written inside the module directory, like the capability's own files. */
+  readonly files: readonly ScaffoldFile[];
+  readonly packages: ScaffoldPackages;
+  /** The module's entity schema and its place in the connection's entity list. */
+  readonly entity: ScaffoldFile;
+  readonly entities: ScaffoldFile;
+  /** Added only for a connection the project does not declare yet. */
+  readonly connection?: {
+    readonly module: ScaffoldFile;
+    readonly env: ScaffoldFile;
+    /** The app composition, absent when the app already imports `DatabaseModule`. */
+    readonly app: { readonly imports: string; readonly decorators: string } | undefined;
+  };
+}
+
+/** The environment variable of a connection: its name upper-cased, `-` as `_`. */
+function envName(connection: string): string {
+  return `${connection.toUpperCase().replace(/-/g, "_")}_DATABASE_URL`;
+}
+
+/** The identifier a connection's entity list is exported as; the same value the templates render. */
+function identifier(connection: string): string {
+  return connection
+    .replace(/[-_]+(.)/g, (_, letter: string) => letter.toUpperCase())
+    .replace(/^./, (letter) => letter.toLowerCase());
+}
 
 export class TemplateModuleScaffolder extends ModuleScaffolder {
   constructor(
@@ -85,10 +120,13 @@ export class TemplateModuleScaffolder extends ModuleScaffolder {
     const extra = await this.templates.files(`${folder}/files`, data);
     const packages = JSON.parse(
       await this.templates.fragment(`${folder}/packages.json.hbs`, data),
-    ) as {
-      dependencies: string[];
-      devDependencies: string[];
-    };
+    ) as ScaffoldPackages;
+    const database = input.database ? await this.planDatabase(input, name) : undefined;
+    const extraFiles = [...extra, ...(database?.files ?? [])];
+    if (database) {
+      packages.dependencies.push(...database.packages.dependencies);
+      packages.devDependencies.push(...database.packages.devDependencies);
+    }
     let updatedModule: string;
     let updatedApp: string | undefined;
     try {
@@ -96,25 +134,25 @@ export class TemplateModuleScaffolder extends ModuleScaffolder {
         ? current
         : `import { Module } from "@efkit/core";\n\n@Module()\nexport class ${name.pascal}Module {}\n`;
       updatedModule = patchModule(base, imports, declarations, decorators, false);
-      if (!feature) {
-        const app = await this.files.read(appPath);
-        updatedApp = patchModule(
-          app,
-          `import { ${name.pascal}Module } from "./modules/${name.kebab}/${name.kebab}.module.js";`,
+      if (database) {
+        updatedModule = patchModule(
+          updatedModule,
+          database.imports,
           "",
-          `@UseModule(${name.pascal}Module)`,
-          true,
+          database.decorators,
+          false,
         );
-        if (
-          !/\bUseModule\b/.test(
-            app.split("\n").find((line) => line.includes('from "@efkit/core"')) ?? "",
-          )
-        ) {
-          updatedApp = updatedApp.replace(
-            /import \{ ([^}]+) \} from "@efkit\/core";/,
-            'import { $1, UseModule } from "@efkit/core";',
-          );
-        }
+      }
+      if (!feature) {
+        // The database module is composed before the feature so it precedes it in the app.
+        const composition = database?.connection?.app;
+        const app = await this.files.read(appPath);
+        updatedApp = this.composeModule(
+          composition
+            ? patchModule(app, composition.imports, "", composition.decorators, true)
+            : app,
+          name,
+        );
       }
     } catch (error) {
       throw new Error(
@@ -144,7 +182,10 @@ export class TemplateModuleScaffolder extends ModuleScaffolder {
     }
     manifest["dependencies"] = dependencies;
     manifest["devDependencies"] = devDependencies;
-    for (const file of extra) {
+    if (database && (await this.files.exists(database.entity.path)) && !input.force) {
+      throw new Error(`File already exists: ${database.entity.path}`);
+    }
+    for (const file of extraFiles) {
       const target = resolve(directory, file.path);
       const path = relative(directory, target);
       if (!path || path === ".." || path.startsWith(`..${sep}`) || isAbsolute(path)) {
@@ -163,8 +204,11 @@ export class TemplateModuleScaffolder extends ModuleScaffolder {
     } else {
       await this.files.create(modulePath, updatedModule, input.force);
     }
-    for (const file of extra) {
+    for (const file of extraFiles) {
       await this.files.create(resolve(directory, file.path), file.content, input.force);
+    }
+    if (database) {
+      await this.writeDatabase(database, input.force);
     }
     if (updatedApp !== undefined) {
       await this.files.patch(appPath, updatedApp);
@@ -184,5 +228,127 @@ export class TemplateModuleScaffolder extends ModuleScaffolder {
           : "pnpm";
     console.log(`run: ${CommandLine.display([manager, "install"])}`);
     return input.install ? manager : undefined;
+  }
+
+  /** Adds `module` to the app's composition, importing `UseModule` where the app does not yet. */
+  private composeModule(app: string, name: ReturnType<typeof moduleName>): string {
+    const composed = patchModule(
+      app,
+      `import { ${name.pascal}Module } from "./modules/${name.kebab}/${name.kebab}.module.js";`,
+      "",
+      `@UseModule(${name.pascal}Module)`,
+      true,
+    );
+    if (
+      /\bUseModule\b/.test(
+        app.split("\n").find((line) => line.includes('from "@efkit/core"')) ?? "",
+      )
+    ) {
+      return composed;
+    }
+    return composed.replace(
+      /import \{ ([^}]+) \} from "@efkit\/core";/,
+      'import { $1, UseModule } from "@efkit/core";',
+    );
+  }
+
+  /** Renders what the database choice adds around the module, reading the files it will patch. */
+  private async planDatabase(input: ScaffoldInput, name: ReturnType<typeof moduleName>) {
+    const choice = input.database!;
+    const folder = `database/${choice.orm}`;
+    const { connection } = choice;
+    const connectionData = { connection, envName: envName(connection) };
+    const moduleData = { name: name.kebab };
+    const infrastructure = resolve("src/infrastructure/database");
+    const fragment = (template: string, data: Record<string, unknown>) =>
+      this.templates.fragment(`${folder}/${template}`, data);
+    const repositoryPath = resolve(
+      "src/modules",
+      name.kebab,
+      "infrastructure/repositories",
+      `${name.kebab}.repositories.ts`,
+    );
+    const entitiesPath = resolve(infrastructure, "connections", `${connection}.connections.ts`);
+    const entities = (await this.files.exists(entitiesPath))
+      ? await this.files.read(entitiesPath)
+      : await fragment("connection/entities.ts.hbs", connectionData);
+    const plan: DatabasePlan = {
+      imports: await fragment("module/imports.hbs", moduleData),
+      decorators: await fragment("module/decorators.hbs", moduleData),
+      files: [
+        {
+          path: repositoryPath,
+          content: await fragment("module/repository.ts.hbs", { ...moduleData, connection }),
+        },
+      ],
+      packages: JSON.parse(await fragment("packages.json.hbs", {})) as ScaffoldPackages,
+      entity: {
+        path: resolve(infrastructure, "schemas", `${name.kebab}.schemas.ts`),
+        content: await fragment("module/entity.ts.hbs", moduleData),
+      },
+      entities: {
+        path: entitiesPath,
+        content: addArrayEntry(
+          entities,
+          `${identifier(connection)}Entities`,
+          name.pascal,
+          `import { ${name.pascal} } from "../schemas/${name.kebab}.schemas.js";`,
+        ),
+      },
+    };
+    if (choice.existing) {
+      return plan;
+    }
+    const modulePath = resolve(infrastructure, "database.module.ts");
+    const envPath = resolve(".env.example");
+    const envLine = (await fragment("connection/env.hbs", connectionData)).trimEnd();
+    const env = (await this.files.exists(envPath)) ? await this.files.read(envPath) : "";
+    const app = await this.files.read(resolve("src/app.ts"));
+    return {
+      ...plan,
+      connection: {
+        module: {
+          path: modulePath,
+          content: (await this.files.exists(modulePath))
+            ? patchModule(
+                await this.files.read(modulePath),
+                await fragment("connection/imports.hbs", connectionData),
+                "",
+                await fragment("connection/decorators.hbs", connectionData),
+                false,
+              )
+            : await fragment("connection/database.module.ts.hbs", connectionData),
+        },
+        // A second module of the same connection finds its line already there.
+        env: { path: envPath, content: env.includes(envLine) ? env : `${env}${envLine}\n` },
+        app: app.includes("DatabaseModule")
+          ? undefined
+          : {
+              imports:
+                'import { DatabaseModule } from "./infrastructure/database/database.module.js";',
+              decorators: "@UseModule(DatabaseModule, { shared: true })",
+            },
+      },
+    };
+  }
+
+  /** Writes the database files; every conflict was checked before the first write. */
+  private async writeDatabase(plan: DatabasePlan, force: boolean): Promise<void> {
+    await this.files.create(plan.entity.path, plan.entity.content, force);
+    await this.writeList(plan.entities, force);
+    for (const file of [plan.connection?.module, plan.connection?.env]) {
+      if (file) {
+        await this.writeList(file, force);
+      }
+    }
+  }
+
+  /** Creates a file, or patches it with the appended content when the project already has it. */
+  private async writeList(file: ScaffoldFile, force: boolean): Promise<void> {
+    if (await this.files.exists(file.path)) {
+      await this.files.patch(file.path, file.content);
+    } else {
+      await this.files.create(file.path, file.content, force);
+    }
   }
 }

@@ -56,7 +56,53 @@ efkit module:add --name orders --capability messaging --adapter kafka
 GraphQL adapters are `yoga` and `apollo`. Task adapters are `in-process`,
 `bullmq`, and `agenda`.
 `--adapter` selects the adapter. `--efkit-source`, `--install`, and `--force`
-have the same meanings as for `create`. A Kafka scaffold uses one adapter for
+have the same meanings as for `create`.
+
+`--database` picks the ORM of the module's repository: `mikro-orm`, or `none`
+for no database. `--connection` names the connection the module joins. In a
+terminal, a missing choice is prompted: the ORM first, with `none` as the first
+choice, then one of the existing connections or `new`, which asks for a name.
+Outside a terminal, a missing choice fails:
+
+| Flags                                      | Terminal                            | Non-interactive                               |
+| ------------------------------------------ | ----------------------------------- | --------------------------------------------- |
+| neither                                    | prompt the ORM, then the connection | no database                                   |
+| `--database none`                          | no database                         | no database                                   |
+| `--database none --connection x`           | fail: a connection requires an ORM  | same                                          |
+| `--connection x` only                      | prompt the ORM                      | fail `missing --database (non-interactive)`   |
+| `--database mikro-orm` only                | prompt the connection               | fail `missing --connection (non-interactive)` |
+| `--database mikro-orm --connection people` | reuse `people`, or create it        | same                                          |
+
+Cancelling a prompt stops the command before any file is written. An unknown ORM
+fails with `Invalid --database "x"; choose: none, mikro-orm`. A connection name
+starts with a letter and continues with letters, digits, `-` or `_`; `new` is
+reserved for the menu. An invalid name fails with `Invalid --connection "x"`,
+and a name that differs from an existing one only by `-`, `_` or letter case
+fails with `Connection "people_a" collides with existing connection
+"people-a"`, because both produce the same identifiers.
+
+A MikroORM connection generates:
+
+- `src/infrastructure/database/database.module.ts`: `DatabaseModule`, with one
+  `@UseMikroOrm(..., { name })` per connection. The marker comment
+  `// efkit:connection mikro-orm <name>` above each decorator is how later runs
+  list the existing connections. The application imports the module with
+  `@UseModule(DatabaseModule, { shared: true })`, so feature modules can read
+  the connection.
+- `src/infrastructure/database/connections/<name>.connections.ts`: the
+  connection's entity list. Each module of the connection adds its entity.
+- `src/infrastructure/database/schemas/<module>.schemas.ts`: a starter entity
+  with `id` and `name`.
+- `src/modules/<module>/infrastructure/repositories/<module>.repositories.ts`:
+  a repository service with `*list()`, which reads
+  `repository(Entity, "<name>")` inside `database.fork(...)`. The module
+  registers it with `@UseLayer`.
+- `.env.example`: `<NAME>_DATABASE_URL=<name>.sqlite`, creating the file when
+  it is missing, and the `@efkit/mikro-orm`, `@mikro-orm/core` and
+  `@mikro-orm/sqlite` dependencies in `package.json`.
+
+The connection reads its SQLite file from `<NAME>_DATABASE_URL` when it is
+acquired. A Kafka scaffold uses one adapter for
 both consuming and publishing. Custom adapters throw `NotImplemented`.
 
 A tasks scaffold declares one task, its payload schema and a `TaskService`
