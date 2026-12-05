@@ -1,4 +1,4 @@
-import { Module, UseModule } from "@efkit/core";
+import { Module, createToken, serviceKey, UseModule } from "@efkit/core";
 import { metadata } from "@efkit/core/extension";
 import { inspectModuleGraph } from "@efkit/core/runtime";
 import { UseRpc } from "@efkit/rpc";
@@ -106,5 +106,36 @@ it("names separate tRPC adapter documents in registration order", () => {
   expect(trpcOpenApiGenerator.generate(graph, undefined).map(({ path }) => path)).toEqual([
     "trpc.openapi",
     "trpc.2.openapi",
+  ]);
+});
+
+it("describes a document whose base path a generator returns without reading anything", () => {
+  @TrpcProcedure({ name: "one", type: "query", input: Schema.String, output: Schema.String })
+  class One {
+    handle() {}
+  }
+  const shared = trpcServer(function* () {
+    return { basePath: "/generated/" };
+  });
+  @Module()
+  @UseRpc({ adapter: shared, handlers: [One] })
+  class Root {}
+  const graph = inspectModuleGraph(Root, metadata.fork());
+  expect(trpcOpenApiGenerator.generate(graph, undefined)).toMatchObject([
+    { kind: "document", document: { paths: { "/generated/one": {} } } },
+  ]);
+  // A generator that reads a provider is deferred by inspection and describes no prefix.
+  const Settings = createToken<{ readonly path: string }>("settings");
+  @Module()
+  @UseRpc({
+    adapter: trpcServer(function* () {
+      return { basePath: (yield* serviceKey(Settings)).path };
+    }),
+    handlers: [One],
+  })
+  class Deferred {}
+  const deferred = inspectModuleGraph(Deferred, metadata.fork(), [], { deferInjected: true });
+  expect(trpcOpenApiGenerator.generate(deferred, undefined)).toMatchObject([
+    { kind: "document", document: { paths: { "/one": {} } } },
   ]);
 });

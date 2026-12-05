@@ -113,6 +113,11 @@ Dispatch is at parity: every `bench:bus` dispatch case is within 1.7%, and the
   number is sensitive to the heap state left by the dispatch benches that run
   before it; it is kept as a watch item, not treated as a regression.
 
+The follow-up commits (symbol tokens in class methods, tRPC options read by a
+generator, pattern namespaces) ran eight more interleaved `bench:bus` pairs
+against the previous commit: every case stayed within 2% (`generic literal
+dispatch` +0.4%, `pre-bound literal dispatch` -1.9%).
+
 `pnpm benchmark:verify` passes after the change (all six Efkit and Nest cells
 verified).
 

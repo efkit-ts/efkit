@@ -1,17 +1,22 @@
 # @efkit/rpc-trpc
 
 The official tRPC server serves query/mutation and batch protocols through
-`UseRpc({ adapter: trpcServer({ basePath? }), handlers })`, or the shorthand
-`UseTrpc({}, {basePath?, handlers})`. Declare handlers with
+`UseRpc({ adapter: trpcServer(options), handlers })`, or the shorthand
+`UseTrpc({ handlers }, options)`, where `options` is `{ basePath? }` or a
+generator that reads what it needs and returns it. Declare handlers with
 `TrpcProcedure({ name, type: "query" | "mutation", input, output })`; input and
 output are Effect schemas. The handler receives decoded `context.payload`.
 
-`trpcServer({ basePath? }, token?)` returns an adapter definition for a `TrpcAdapter`.
+`trpcServer(options?, token?)` returns an adapter definition for a `TrpcAdapter`.
 It registers HTTP handlers on the shared `HttpModule`; the host must provide an
-Effect `HttpServer` layer, such as NodeHttpServer or `@efkit/http-uws`.
+Effect `HttpServer` layer, such as NodeHttpServer or `@efkit/http-uws`. A `basePath`
+given as a value, or returned by a generator that reads nothing, mounts the exact
+route at declaration; a generator that reads a provider mounts every route and
+the adapter answers 404 outside the base path it reads at bootstrap.
 
 [`@efkit/schema-cli`](../schema-cli/README.md) emits the schema-derived OpenAPI description without
-listening. The tRPC wire protocol, not plain REST, remains the callable contract.
+listening. A base path read from a provider at bootstrap is not part of that
+description. The tRPC wire protocol, not plain REST, remains the callable contract.
 Modules that select the same adapter token share one server (see
 [`@efkit/rpc`](../rpc/README.md)).
 

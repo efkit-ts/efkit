@@ -9,13 +9,32 @@ import { Effect } from "effect";
 import { trpcCall } from "./trpc-call.js";
 import { trpcMethods } from "./trpc-methods.js";
 
+/** Whether `path` is one procedure under `basePath`, the way the declared route would match it. */
+function serves(path: string, basePath: string | undefined): boolean {
+  const prefix = (basePath ?? "").replace(/\/+$/, "");
+  return (
+    path.length > prefix.length + 1 &&
+    path.startsWith(`${prefix}/`) &&
+    !path.slice(prefix.length + 1).includes("/")
+  );
+}
+
 export interface TrpcAdapterOptions {
   readonly basePath?: string;
 }
 
-/** Serves tRPC procedures through a host-selected Effect HTTP server. */
+/**
+ * Serves tRPC procedures through a host-selected Effect HTTP server. `anyPath` is set when
+ * `basePath` was read at bootstrap: the route then matches every path and the adapter
+ * answers 404 outside it.
+ */
 export class TrpcAdapter implements RpcAdapter {
   readonly #http = new FetchHandler();
+
+  constructor(
+    readonly basePath?: string,
+    private readonly anyPath = false,
+  ) {}
 
   handle(request: HttpServerRequest.HttpServerRequest) {
     return this.#http.handle(request);
@@ -23,6 +42,7 @@ export class TrpcAdapter implements RpcAdapter {
 
   serve({ bus, metadata, registrations, ready }: RpcServeContext) {
     const http = this.#http;
+    const { basePath, anyPath } = this;
     return Effect.gen(function* () {
       const calls = new HostCalls(yield* Effect.context<never>());
       const trpc = initTRPC.create();
@@ -39,7 +59,12 @@ export class TrpcAdapter implements RpcAdapter {
       const router = trpc.router(procedures);
       yield* http.prepare((req) => {
         const path = new URL(req.url).pathname;
-        const endpoint = path.slice(0, path.lastIndexOf("/")) || "/";
+        if (anyPath && !serves(path, basePath)) {
+          return Promise.resolve(new Response(null, { status: 404 }));
+        }
+        const endpoint = anyPath
+          ? (basePath ?? "/").replace(/\/+$/, "") || "/"
+          : path.slice(0, path.lastIndexOf("/")) || "/";
         return fetchRequestHandler({ req, router, endpoint });
       });
       yield* Effect.addFinalizer(calls.abortAll);

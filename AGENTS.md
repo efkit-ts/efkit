@@ -96,8 +96,10 @@ bloat; do not copy their structure or add concepts to match it.
   decorator reads at decoration time (`handlers`, `middleware`, `errorHandlers`, routes, an
   adapter definition) are its separate static argument; supply DI-driven transport
   configuration through the generator. RPC servers (`grpcServer`, `trpcServer`, `UseGrpc`,
-  `UseTrpc`) take their runtime options as `LazyOptions` through `serverProvider`; options
-  that shape the described document (`basePath`) stay static.
+  `UseTrpc`) take their runtime options as `LazyOptions`; options
+  that shape the described document (`basePath`) are read at declaration: a value,
+  or a generator that reads nothing. A generator that reads a provider mounts a
+  wildcard route instead and leaves the described document without that prefix.
 - Error handlers register only in `errorHandlers`, first match wins in array order, and an
   unmarked handler is the catch-all. Do not add a default handler or an ordering option.
 - Reuse existing names. Do not add public functions, names or module-level
