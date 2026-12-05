@@ -1,8 +1,8 @@
 import type { CommandContext, CommandPayload } from "@efkit/cli";
 import { NodeServices } from "@effect/platform-node";
-import { createApplication } from "@efkit/app";
+import { createApplication, createModuleApplication } from "@efkit/app";
 import { CliInvocation, Command, Optional, Switch, UseCli } from "@efkit/cli";
-import { Module, serviceKey } from "@efkit/core";
+import { Module, serviceKey, UseLayer } from "@efkit/core";
 import { Payload } from "@efkit/schema/cli";
 import { Effect, Fiber, PlatformError, Schema } from "effect";
 import { once } from "node:events";
@@ -41,6 +41,8 @@ import { CreateService } from "../src/modules/create/application/services/create
 import { CreateHandler } from "../src/modules/create/presentation/handlers/create.handlers.js";
 import { FeatureAddHandler } from "../src/modules/feature-add/presentation/handlers/feature-add.handlers.js";
 import { ModuleAddHandler } from "../src/modules/module-add/presentation/handlers/module-add.handlers.js";
+import { ResolveModuleOptions } from "../src/modules/module-add/presentation/handlers/resolve-module-options.handlers.js";
+import { ScaffoldModule } from "../src/modules/module-add/presentation/handlers/scaffold-module.handlers.js";
 
 const fixture = join(process.cwd(), "apps/efkit/test/fixtures/process/child.mjs");
 const proto = 'syntax = "proto3";\n';
@@ -113,6 +115,17 @@ class Generate {
 @Module()
 @UseCli({ handlers: [Generate], errorHandlers: [commandErrorHandler()] })
 class CliRoot {}
+
+interface CommandHandler {
+  handle(context: CommandContext): Effect.Effect<unknown, unknown, NodeServices.NodeServices>;
+}
+
+// A chain handler resolves its steps through DI, so Efkit must construct it.
+@Module()
+@UseLayer(ResolveModuleOptions)
+@UseLayer(ScaffoldModule)
+@UseLayer(ModuleAddHandler)
+class ModuleAddRoot {}
 
 afterEach(() => {
   for (const name of [
@@ -308,25 +321,18 @@ describe("scoped child processes", () => {
       const createService = new CreateService(files, new PlopRenderer());
       const scaffolder = new TemplateModuleScaffolder(files, new PlopRenderer(), installer);
       const selector = new TerminalCapabilitySelector(prompter);
-      const invoke = (
-        handler: {
-          handle(
-            context: CommandContext,
-          ): Effect.Effect<unknown, unknown, NodeServices.NodeServices>;
-        },
-        payload: unknown,
-      ) =>
-        settle(
-          handler
-            .handle({ payload } as CommandContext)
-            .pipe(
-              Effect.provideService(serviceKey(CreateService), createService),
-              Effect.provideService(serviceKey(Prompter), prompter),
-              Effect.provideService(serviceKey(Installer), installer),
-              Effect.provideService(serviceKey(ModuleScaffolder), scaffolder),
-              Effect.provideService(serviceKey(CapabilitySelector), selector),
-            ),
-        );
+      const dispatch = (handler: CommandHandler, payload: unknown) =>
+        handler
+          .handle({ payload } as CommandContext)
+          .pipe(
+            Effect.provideService(serviceKey(CreateService), createService),
+            Effect.provideService(serviceKey(Prompter), prompter),
+            Effect.provideService(serviceKey(Installer), installer),
+            Effect.provideService(serviceKey(ModuleScaffolder), scaffolder),
+            Effect.provideService(serviceKey(CapabilitySelector), selector),
+          );
+      const invoke = (handler: CommandHandler, payload: unknown) =>
+        settle(dispatch(handler, payload));
       const project = (name: string, install: boolean) =>
         invoke(create, {
           name,
@@ -343,12 +349,20 @@ describe("scoped child processes", () => {
       const installed = join(await realpath(directory), "installed");
       expect(installer.calls).toEqual([["pnpm", installed]]);
       process.chdir(join(directory, "plain"));
-      await invoke(new ModuleAddHandler(), {
-        name: "user",
-        capability: "plain",
-        install: true,
-        force: false,
-      });
+      await settle(
+        Effect.gen(function* () {
+          const app = yield* createModuleApplication(ModuleAddRoot, {
+            config: { logger: { level: "None" } },
+          });
+          const chain = app.get(ModuleAddHandler) as CommandHandler;
+          return yield* dispatch(chain, {
+            name: "user",
+            capability: "plain",
+            install: true,
+            force: false,
+          });
+        }).pipe(Effect.scoped),
+      );
       expect(installer.calls).toEqual([
         ["pnpm", installed],
         ["pnpm", process.cwd()],

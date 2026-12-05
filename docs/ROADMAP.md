@@ -250,7 +250,7 @@ class AppModule {}
 
 ### 06. Database choice in the scaffolder
 
-**Status.** Done: 06.1. Next: 06.2. Plan: [06](./plans/06-scaffolder-database.md).
+**Status.** Done: 06.1, 06.2. Next: 06.3. Plan: [06](./plans/06-scaffolder-database.md).
 
 **Concept.** Pick MikroORM, TypeORM, or Drizzle, then select an existing
 connection or create a named one. Supply those choices as flags or answer

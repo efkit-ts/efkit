@@ -8,3 +8,9 @@ export interface ScaffoldInput {
   readonly install: boolean;
   readonly force: boolean;
 }
+
+export interface ModuleAddRequest {
+  readonly input: ScaffoldInput;
+  readonly database: string | undefined;
+  readonly connection: string | undefined;
+}

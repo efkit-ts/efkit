@@ -1,8 +1,12 @@
 import { UseCli } from "@efkit/cli";
-import { Module } from "@efkit/core";
+import { Module, UseLayer } from "@efkit/core";
 import { commandErrorHandler } from "../../infrastructure/errors/handlers/command-error.handlers.js";
 import { ModuleAddHandler } from "./presentation/handlers/module-add.handlers.js";
+import { ResolveModuleOptions } from "./presentation/handlers/resolve-module-options.handlers.js";
+import { ScaffoldModule } from "./presentation/handlers/scaffold-module.handlers.js";
 
 @Module()
+@UseLayer(ResolveModuleOptions)
+@UseLayer(ScaffoldModule)
 @UseCli({ handlers: [ModuleAddHandler], errorHandlers: [commandErrorHandler()] })
 export class ModuleAddModule {}
