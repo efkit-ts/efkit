@@ -24,8 +24,12 @@ export function applyDeadline<A, E, R>(
     return execution;
   }
   const remaining = Math.max(0, deadline - now);
-  return Effect.timeoutOrElse(Effect.provideService(execution, CurrentDeadline, deadline), {
-    duration: Duration.millis(remaining),
-    orElse: () => Effect.fail(new EventTimeoutError({ event, timeout: remaining })),
-  });
+  // A sleeper that fails with the error saves every dispatch the Option that
+  // Effect's timeout family allocates and unwraps; the race cleanup is the same.
+  return Effect.raceFirst(
+    Effect.provideService(execution, CurrentDeadline, deadline),
+    Effect.andThen(Effect.sleep(Duration.millis(remaining)), () =>
+      Effect.fail(new EventTimeoutError({ event, timeout: remaining })),
+    ),
+  );
 }

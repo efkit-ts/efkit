@@ -155,9 +155,10 @@ Efkit pins Effect 4.2.0 across the workspace.
   `Scope`. Only request-scoped resolutions read the reference; applications
   without request providers never install it. EventBus runs each top-level
   dispatch in `OperationScope.run`.
-- **Event budgets:** `Effect.timeoutOrElse` with `Duration` bounds opt-in event
-  executions, waits for scoped cleanup, then reports `EventTimeoutError`
-  through the existing error path. `@On` accepts the same `Duration` input as a
+- **Event budgets:** `Effect.raceFirst` between the execution and an
+  `Effect.sleep` that fails with `EventTimeoutError` bounds opt-in event
+  executions, waits for scoped cleanup, then reports the error through the
+  existing error path. `@On` accepts the same `Duration` input as a
   handler budget, converted once at decoration. An application-wide ceiling from
   `events.timeout` is converted once at bootstrap and folded into each route's
   budget.
