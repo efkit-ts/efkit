@@ -31,6 +31,7 @@ Key files:
 - `packages/core/src/decorators/use-module.ts` and `packages/core/src/decorators/use-layer.ts` declare composition and providers.
 - `packages/core/src/metadata/metadata.ts` and `packages/core/src/services/metadata-registry.ts` own declaration storage and snapshots.
 - `packages/core/src/services/effect-di-container.ts` is the Effect-backed binding store.
+- `packages/core/src/services/effect-operation-scope.ts` is the default `OperationScope`, the boundary of a request-provider operation.
 - `packages/core/src/services/effect-lifecycle-runner.ts` and `packages/core/src/services/lifecycle-store.ts` own isolated execution.
 - `packages/core/src/runtime/create-module-runtime.ts`, `packages/core/src/runtime/compile-lifecycle.ts`, and `packages/core/src/runtime/run-lifecycle.ts` own composition and execution.
 - `packages/core/src/runtime/invoke.ts` normalizes hook and handler results.

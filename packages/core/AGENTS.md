@@ -57,7 +57,9 @@ Inherit [package guidelines](../AGENTS.md) and
 
 ## DI and resources
 
-- Use one Effect-backed binding store with eager application singletons.
+- Use one Effect-backed binding store. Singletons are eager and the default;
+  request and transient providers commit a scoped binding that resolves per
+  operation or per read and never enters an Effect context.
   Do not introduce per-module token overrides or a parallel resolver backend.
 - A class's compiled `serviceKey` facts are provider dependencies: `createProviderPlan`
   reads them from the class and its bases, appends them after method-decorator

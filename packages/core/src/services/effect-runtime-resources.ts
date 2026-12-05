@@ -11,6 +11,7 @@ import type { PreparedRuntime, StartupDefinition } from "../types/staged-runtime
 import { createDeclarationQueue } from "../composition/declaration-queue.js";
 import { discoverInitHooks } from "../composition/discover-init-hooks.js";
 import { resolveModuleOptionsEffect } from "../composition/resolve-module-options-effect.js";
+import { OperationScope } from "../contracts/abstracts/operation-scope.js";
 import { assertLifetimeEdge } from "../providers/assert-lifetime-edge.js";
 import { canAccessProvider } from "../providers/can-access-provider.js";
 import { planProviders } from "../providers/plan-providers.js";
@@ -21,6 +22,7 @@ import { serviceKeys } from "../runtime/service-keys.js";
 import { ApplicationConfig } from "./application-config.js";
 import { ConfigService } from "./config-service.js";
 import { CurrentLifecycle } from "./current-lifecycle.js";
+import { EffectOperationScope } from "./effect-operation-scope.js";
 import { providerLayer } from "./effect-provider-layer.js";
 import { createRuntimeSession } from "./effect-runtime-session.js";
 import { LoggingService } from "./logging-service.js";
@@ -145,7 +147,7 @@ function createAcquisition(
     if (!key) {
       return Effect.die(new Error("Missing provider key"));
     }
-    if (plan.lifetime === "transient") {
+    if (plan.lifetime !== "singleton") {
       session.commit(
         plan,
         createScopedProvider(plan, session.readDependency, memo, managed, (owners, context) =>
@@ -154,14 +156,6 @@ function createAcquisition(
       );
       committed.set(plan.provider.token, plan);
       return Effect.void;
-    }
-    if (plan.lifetime !== "singleton") {
-      return Effect.fail(
-        // @effect-diagnostics-next-line globalErrorInEffectFailure:off
-        new Error(
-          `Provider ${tokenName(token)}: lifetime "${plan.lifetime}" is not implemented yet`,
-        ),
-      );
     }
     const start = acquiring.lastIndexOf(token);
     if (start !== -1) {
@@ -319,6 +313,13 @@ function createAcquisition(
       for (const plan of definition.providers) {
         if (!committed.has(plan.provider.token)) {
           yield* acquire(plan);
+        }
+      }
+      if (definition.providers.some((plan) => plan.lifetime === "request")) {
+        const key = keys.get(OperationScope);
+        const operations = key ? Context.get(provided, key) : undefined;
+        if (operations instanceof EffectOperationScope) {
+          operations.enable();
         }
       }
       return session.attach(

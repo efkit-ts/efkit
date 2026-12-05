@@ -1,7 +1,9 @@
 import type { Layer } from "effect";
-import { Context, Effect, Option, Scope } from "effect";
+import { Cause, Context, Deferred, Effect, Exit, Option, Scope } from "effect";
 import type { ModuleClass, ProviderPlan, Token } from "../types/core.js";
+import type { Operation } from "../types/operation.js";
 import type { ReadDependency } from "../types/read-dependency.js";
+import { CurrentOperation } from "../services/current-operation.js";
 import { ResolutionPath } from "../services/resolution-path.js";
 import { acquireProvider } from "./acquire-provider.js";
 import { disposeProvider } from "./dispose-provider.js";
@@ -60,6 +62,33 @@ function transientEffect(
   });
 }
 
+/** Resolves a request value once per operation: concurrent readers share one acquisition. */
+function shared(
+  key: object,
+  operation: Operation,
+  build: (scope: Scope.Scope) => Effect.Effect<unknown, unknown>,
+): Effect.Effect<unknown, unknown> {
+  return Effect.suspend(() => {
+    const existing = operation.cache.get(key);
+    if (existing) {
+      // An interrupted acquisition is not cached by the reader that outlived it: retry.
+      return Effect.catchCause(Deferred.await(existing), (cause) =>
+        Cause.hasInterruptsOnly(cause) && operation.cache.get(key) !== existing
+          ? shared(key, operation, build)
+          : Effect.failCause(cause),
+      );
+    }
+    const deferred = Deferred.makeUnsafe<unknown, unknown>();
+    operation.cache.set(key, deferred);
+    return Effect.onExitPrimitive(build(operation.scope), (exit) => {
+      if (Exit.isFailure(exit)) {
+        operation.cache.delete(key);
+      }
+      Deferred.doneUnsafe(deferred, exit as Exit.Exit<unknown, unknown>);
+    });
+  });
+}
+
 /** The binding of a non-singleton provider: each read builds a value in the caller's fiber. */
 export function createScopedProvider(
   plan: ProviderPlan,
@@ -95,9 +124,30 @@ export function createScopedProvider(
       scope,
     );
   const transient = transientEffect(plan, dependencies, disposable, build, acquire);
-  return new ScopedProvider(
+  if (plan.lifetime === "transient") {
+    return new ScopedProvider(
+      plan.provider.token,
+      "transient",
+      guarded(plan.provider.token, transient),
+    );
+  }
+  const name = tokenName(plan.provider.token);
+  let scoped: ScopedProvider;
+  const request = Effect.withFiber((fiber) => {
+    const operation = fiber.getRef(CurrentOperation);
+    return operation
+      ? shared(scoped, operation, build)
+      : Effect.fail(
+          // @effect-diagnostics-next-line globalErrorInEffectFailure:off
+          new Error(
+            `${name} has request lifetime and needs an active operation; dispatch through EventBus or run the work with OperationScope.run`,
+          ),
+        );
+  });
+  scoped = new ScopedProvider(
     plan.provider.token,
-    "transient",
-    guarded(plan.provider.token, transient),
+    "request",
+    guarded(plan.provider.token, request),
   );
+  return scoped;
 }

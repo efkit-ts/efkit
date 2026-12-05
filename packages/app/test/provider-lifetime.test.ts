@@ -3,6 +3,7 @@ import {
   createToken,
   DIContainer,
   invoke,
+  OperationScope,
   Module,
   serviceKey,
   UseLayer,
@@ -44,9 +45,10 @@ describe("provider lifetimes", () => {
     class Unknown {}
     await expect(bootstrap(Unknown)).rejects.toThrow('lifetime must be "singleton"');
     @Module()
+    @UseModule(Unknown)
     @UseLayer({ token: Unknown, use: Unknown, lifetime: "request" })
     class Root {}
-    await expect(bootstrap(Root)).rejects.toThrow('lifetime "request"');
+    await expect(bootstrap(Root)).rejects.toThrow(/must be a singleton|cannot access provider/);
   });
 
   it("rejects a singleton factory that captures a request value", async () => {
@@ -93,7 +95,7 @@ describe("provider lifetimes", () => {
     }
   });
 
-  it("lets a singleton class read a request provider lazily, until the lifetime is implemented", async () => {
+  it("rejects a singleton method that reads a request provider outside an operation", async () => {
     class Work {
       readonly done = true;
     }
@@ -107,9 +109,14 @@ describe("provider lifetimes", () => {
     @UseLayer({ token: Work, use: Work, lifetime: "request" })
     @UseLayer(Orders)
     class Root {}
-    const app = await bootstrap(Root).catch((error: unknown) => error);
-    expect(app).toBeInstanceOf(Error);
-    expect(String(app)).toContain("not implemented yet");
+    const app = await bootstrap(Root);
+    try {
+      await expect(Effect.runPromise(invoke(() => app.get(Orders).work()))).rejects.toThrow(
+        "needs an active operation",
+      );
+    } finally {
+      await app.shutdown();
+    }
   });
 
   it("rejects a configuration factory that reads a request provider before startup", async () => {
@@ -433,6 +440,252 @@ describe("transient providers", () => {
       await Effect.runPromise(Deferred.await(acquired));
       await Effect.runPromise(Fiber.interrupt(fiber));
       expect(calls).toEqual(["release"]);
+    } finally {
+      await app.shutdown();
+    }
+  });
+});
+
+describe("request providers", () => {
+  const requestRoot = (use: () => Generator<unknown, { readonly id: number }, unknown>) => {
+    const Work = createToken<{ readonly id: number }>("request-work");
+    @Module()
+    @UseLayer({
+      token: Work,
+      lifetime: "request",
+      *use() {
+        return yield* use();
+      },
+    })
+    class Root {}
+    return { Work, Root };
+  };
+
+  it("resolves once per operation and once per operation again", async () => {
+    let count = 0;
+    const { Work, Root } = requestRoot(function* () {
+      return { id: ++count };
+    });
+    const app = await bootstrap(Root);
+    try {
+      const operations = app.get(OperationScope);
+      const container = app.get(DIContainer);
+      const ids = await Effect.runPromise(
+        operations.run(
+          Effect.gen(function* () {
+            const first = yield* container.resolve(Work);
+            const second = yield* container.resolve(Work);
+            return [first.id, second.id, first === second] as const;
+          }),
+        ),
+      );
+      expect(ids).toEqual([1, 1, true]);
+      const next = await Effect.runPromise(operations.run(container.resolve(Work)));
+      expect(next.id).toBe(2);
+    } finally {
+      await app.shutdown();
+    }
+  });
+
+  it("shares one acquisition between concurrent first reads", async () => {
+    let count = 0;
+    const { Work, Root } = requestRoot(function* () {
+      yield* Effect.sleep("10 millis");
+      return { id: ++count };
+    });
+    const app = await bootstrap(Root);
+    try {
+      const operations = app.get(OperationScope);
+      const container = app.get(DIContainer);
+      const [first, second] = await Effect.runPromise(
+        operations.run(
+          Effect.all([container.resolve(Work), container.resolve(Work)], {
+            concurrency: "unbounded",
+          }),
+        ),
+      );
+      expect(first).toBe(second);
+      expect(count).toBe(1);
+    } finally {
+      await app.shutdown();
+    }
+  });
+
+  it("releases request values when the operation succeeds, fails or is interrupted", async () => {
+    const disposed: number[] = [];
+    let count = 0;
+    const Work = createToken<{ readonly id: number }>("released-work");
+    @Module()
+    @UseLayer({
+      token: Work,
+      lifetime: "request",
+      dispose: (value) => {
+        disposed.push(value.id);
+      },
+      *use() {
+        return { id: ++count };
+      },
+    })
+    class Root {}
+    const app = await bootstrap(Root);
+    try {
+      const operations = app.get(OperationScope);
+      const container = app.get(DIContainer);
+      await Effect.runPromise(operations.run(container.resolve(Work)));
+      expect(disposed).toEqual([1]);
+      const failed = await Effect.runPromise(
+        operations
+          .run(
+            Effect.gen(function* () {
+              yield* container.resolve(Work);
+              return yield* Effect.fail("failed");
+            }),
+          )
+          .pipe(Effect.exit),
+      );
+      expect(Exit.isFailure(failed)).toBe(true);
+      expect(disposed).toEqual([1, 2]);
+      const entered = Deferred.makeUnsafe<void>();
+      const fiber = Effect.runFork(
+        operations.run(
+          Effect.gen(function* () {
+            yield* container.resolve(Work);
+            Deferred.doneUnsafe(entered, Exit.void);
+            return yield* Effect.never;
+          }),
+        ),
+      );
+      await Effect.runPromise(Deferred.await(entered));
+      await Effect.runPromise(Fiber.interrupt(fiber));
+      expect(disposed).toEqual([1, 2, 3]);
+    } finally {
+      await app.shutdown();
+    }
+  });
+
+  it("does not cache a failed acquisition", async () => {
+    let fail = true;
+    const { Work, Root } = requestRoot(function* () {
+      if (fail) {
+        fail = false;
+        throw new Error("first attempt");
+      }
+      return { id: 1 };
+    });
+    const app = await bootstrap(Root);
+    try {
+      const operations = app.get(OperationScope);
+      const container = app.get(DIContainer);
+      const [first, second] = await Effect.runPromise(
+        operations.run(
+          Effect.all([Effect.exit(container.resolve(Work)), Effect.exit(container.resolve(Work))]),
+        ),
+      );
+      expect(Exit.isFailure(first)).toBe(true);
+      expect(Exit.isSuccess(second)).toBe(true);
+    } finally {
+      await app.shutdown();
+    }
+  });
+
+  it("shares one request value between singleton methods in one operation", async () => {
+    let count = 0;
+    class Work {
+      readonly id = ++count;
+    }
+    class Inventory {
+      *reserve() {
+        return (yield* serviceKey(Work, this)).id;
+      }
+      *peek() {
+        return yield* serviceKey(Work, this);
+      }
+    }
+    serviceFacts(Inventory, Work);
+    @Module()
+    @UseLayer({ token: Work, use: Work, lifetime: "request" })
+    @UseLayer(Inventory)
+    class Root {}
+    const app = await bootstrap(Root);
+    try {
+      const operations = app.get(OperationScope);
+      const inventory = app.get(Inventory);
+      const [reserved, peeked] = await Effect.runPromise(
+        operations.run(
+          Effect.all([invoke(() => inventory.reserve()), invoke(() => inventory.peek())]),
+        ),
+      );
+      expect(reserved).toBe(peeked.id);
+      expect(count).toBe(1);
+    } finally {
+      await app.shutdown();
+    }
+  });
+
+  it("gives each operation a new transient dependency", async () => {
+    class Draft {}
+    const Work = createToken<{ readonly draft: Draft }>("draft-work");
+    @Module()
+    @UseLayer({ token: Draft, use: Draft, lifetime: "transient" })
+    @UseLayer({
+      token: Work,
+      lifetime: "request",
+      *use() {
+        return { draft: yield* serviceKey(Draft) };
+      },
+    })
+    class Root {}
+    const app = await bootstrap(Root);
+    try {
+      const operations = app.get(OperationScope);
+      const container = app.get(DIContainer);
+      const first = await Effect.runPromise(operations.run(container.resolve(Work)));
+      const second = await Effect.runPromise(operations.run(container.resolve(Work)));
+      expect(first.draft).not.toBe(second.draft);
+    } finally {
+      await app.shutdown();
+    }
+  });
+
+  it("returns the effect unchanged without request providers", async () => {
+    @Module()
+    class Root {}
+    const app = await bootstrap(Root);
+    try {
+      const effect = Effect.succeed(1);
+      expect(app.get(OperationScope).run(effect)).toBe(effect);
+    } finally {
+      await app.shutdown();
+    }
+  });
+
+  it("rejects a cycle between request factories inside one operation", async () => {
+    const A = createToken<unknown>("request-A");
+    const B = createToken<unknown>("request-B");
+    @Module()
+    @UseLayer({
+      token: A,
+      lifetime: "request",
+      *use() {
+        return yield* serviceKey(B);
+      },
+    })
+    @UseLayer({
+      token: B,
+      lifetime: "request",
+      *use() {
+        return yield* serviceKey(A);
+      },
+    })
+    class Root {}
+    const app = await bootstrap(Root);
+    try {
+      const operations = app.get(OperationScope);
+      const container = app.get(DIContainer);
+      const rejected = await Effect.runPromise(
+        operations.run(Effect.exit(container.resolve(A)).pipe(Effect.timeout("2 seconds"))),
+      );
+      expect(String(rejected)).toContain("Provider cycle:");
     } finally {
       await app.shutdown();
     }

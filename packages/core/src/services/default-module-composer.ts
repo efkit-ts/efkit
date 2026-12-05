@@ -13,6 +13,7 @@ import { compose } from "../composition/compose.js";
 import { createModuleGraph } from "../composition/module-graph.js";
 import { snapshotModuleOptions } from "../composition/snapshot-module-options.js";
 import { DIContainer } from "../contracts/abstracts/di-container.js";
+import { OperationScope } from "../contracts/abstracts/operation-scope.js";
 import { coreMetadata } from "../metadata/metadata-keys.js";
 import { BootstrapProviderPlanner } from "../providers/bootstrap-provider-planner.js";
 import { canAccessProvider } from "../providers/can-access-provider.js";
@@ -23,6 +24,7 @@ import { serviceKey } from "../runtime/service-key.js";
 import { ApplicationConfig } from "./application-config.js";
 import { ConfigService } from "./config-service.js";
 import { EffectDIContainer } from "./effect-di-container.js";
+import { EffectOperationScope } from "./effect-operation-scope.js";
 import { LifecycleRunner } from "./lifecycle-runner.js";
 import { LoggingService } from "./logging-service.js";
 import { ModuleContext } from "./module-context.js";
@@ -46,6 +48,12 @@ export class DefaultModuleComposer implements ModuleComposer {
         token: DIContainer,
         *use() {
           return new EffectDIContainer();
+        },
+      },
+      {
+        token: OperationScope,
+        *use() {
+          return new EffectOperationScope();
         },
       },
       // Ambient keys have a provider with that key: reading it through the resolver would cycle.

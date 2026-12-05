@@ -957,6 +957,7 @@ const settings = await Effect.runPromise(
 
 `DIContainer` is a fixed app service available by default. `ProviderModule`
 collects grouped declarations; `@UseLayer` records providers directly.
+Dynamic providers are singletons.
 The container can be injected into modules and services:
 
 ```ts
@@ -1033,6 +1034,28 @@ disposed when that scope closes, in reverse acquisition order. Every event
 dispatch has one. A transient factory's `Effect.acquireRelease` resources live
 as long as the scope that read it. Outside a scope, a disposable transient
 fails with `is a disposable transient provider`.
+
+`"request"` resolves once per operation. An operation is the scope
+`OperationScope.run(effect)` opens, a fixed app service; request values are
+shared inside it and released when it ends. Outside one, a read fails with
+`needs an active operation`. Concurrent first reads share one acquisition, a
+failed acquisition is not cached, and the next read retries. A request factory
+may read a transient, which it then gets anew in each operation:
+
+```ts
+import { OperationScope, Module, UseLayer, serviceKey } from "@efkit/core";
+
+class OrderWork {}
+@Module()
+@UseLayer({ token: OrderWork, use: OrderWork, lifetime: "request" })
+class OrdersModule {}
+
+// in a service method, after `const operations = yield* serviceKey(OperationScope)`
+const work = yield * operations.run(serviceKey(OrderWork));
+```
+
+Without request providers, `run` returns the effect it was given. A singleton
+method reads a request provider the same lazy way it reads a transient.
 
 These declarations are rejected: a scoped value, Layer or Effect service key
 provider (`value and Layer providers are singletons`,

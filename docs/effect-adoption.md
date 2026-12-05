@@ -137,6 +137,11 @@ Efkit pins Effect 4.2.0 across the workspace.
   value on each read; Efkit-constructed instances bind that `Effect` so
   `yield*` runs it in the caller's fiber. Disposable transients register
   their disposal on the caller's `Scope`.
+- **Request-scoped providers:** `OperationScope` keeps a per-operation cache
+  in a `Context.Reference` (`CurrentOperation`), shares concurrent first
+  acquisitions with `Deferred`, and releases values with the operation's
+  `Scope`. Only request-scoped resolutions read the reference; applications
+  without request providers never install it.
 
 ## Effect API table
 
