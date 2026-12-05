@@ -92,7 +92,7 @@ Effect Context is fiber-local. Promise continuations receive the context or stor
 
 ## Events and middleware
 
-`packages/events/src/services/event-bus.ts` owns dispatch. Each event has exactly one handler. `@On` declares the matcher. `EventModule` registers handlers. Dispatch fails when no handler or multiple handlers match.
+`packages/events/src/services/event-bus.ts` owns dispatch. Each top-level dispatch runs as one DI operation; nested dispatches share it. Each event has exactly one handler. `@On` declares the matcher. `EventModule` registers handlers. Dispatch fails when no handler or multiple handlers match.
 
 An event lifecycle has `before` and `after` stages. The runner executes before, handle, after. A failure stops the sequence. Middleware attaches with `@UseMiddleware` and selects stages with `@OnStage`. Scope order for before is global, module, handler. For after it is handler, module, global.
 

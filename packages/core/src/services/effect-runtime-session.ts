@@ -10,6 +10,7 @@ import type {
   Token,
 } from "../types/core.js";
 import { DIContainer } from "../contracts/abstracts/di-container.js";
+import { OperationScope } from "../contracts/abstracts/operation-scope.js";
 import { assertLifetimeEdge } from "../providers/assert-lifetime-edge.js";
 import { canAccessProvider } from "../providers/can-access-provider.js";
 import { isReadonlyToken } from "../providers/is-readonly-token.js";
@@ -23,6 +24,7 @@ import { serviceKeys } from "../runtime/service-keys.js";
 import { ApplicationConfig } from "./application-config.js";
 import { ConfigService } from "./config-service.js";
 import { EffectDIContainer } from "./effect-di-container.js";
+import { EffectOperationScope } from "./effect-operation-scope.js";
 import { providerLayer } from "./effect-provider-layer.js";
 import { LoggingService } from "./logging-service.js";
 import { ModuleContext } from "./module-context.js";
@@ -50,6 +52,8 @@ interface RuntimeState {
   readonly pending: Map<Token, Deferred.Deferred<void>>;
   readonly config: ConfigService;
   readonly logging: LoggingService;
+  /** The fixed `OperationScope` of this application. */
+  readonly operations: EffectOperationScope;
   modules: ModuleContext;
   readonly readonlyTokens: ReadonlySet<Token> | undefined;
   configOptions: ReadonlyMap<ModuleClass, readonly unknown[]> | undefined;
@@ -127,6 +131,8 @@ function* nativeBindings(
     }
   }
 }
+
+const operationsKey = serviceKeys.forClass(OperationScope);
 
 function serviceToken(token: Token): Token {
   if (token === ConfigService.key) {
@@ -300,6 +306,10 @@ function resolveProvider<T>(
   }
   const binding = state.bindings.get(serviceToken(token));
   if (!binding) {
+    // The fixed operation scope is never a provider; the session owns one per application.
+    if (token === OperationScope || token === operationsKey) {
+      return state.operations as T;
+    }
     if (state.phase !== "open") {
       const canonical = serviceToken(token);
       if (canonical === ConfigService) {
@@ -380,7 +390,10 @@ function contextForOwners(state: RuntimeState, owners?: ReadonlySet<ModuleClass>
         ApplicationConfig,
         state.config.snapshot,
       ),
-      Context.merge(state.modules.forModule(owner).context(), state.logging.context()),
+      Context.merge(
+        state.modules.forModule(owner).context(),
+        Context.add(state.logging.context(), operationsKey, state.operations),
+      ),
     ),
   );
   for (const [token, binding] of state.keyed) {
@@ -747,6 +760,7 @@ export function createRuntimeSession(
     pending: new Map(),
     config,
     logging,
+    operations: new EffectOperationScope(),
     modules,
     readonlyTokens: definition.readonlyTokens,
     configOptions: definition.configuration,
@@ -759,6 +773,10 @@ export function createRuntimeSession(
   };
   const services = runtimeServices(state, scopes);
   return {
+    /** The fixed operation scope of this application. */
+    get operations(): EffectOperationScope {
+      return state.operations;
+    },
     /** The graph committed bindings are checked against. */
     graph(): ModuleGraph {
       return state.graph;

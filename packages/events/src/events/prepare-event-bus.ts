@@ -16,6 +16,7 @@ export interface PreparedBusOptions {
   readonly matchers?: BusParameters[3];
   readonly groups?: BusParameters[4];
   readonly errors?: BusParameters[5];
+  readonly operations?: BusParameters[6];
 }
 
 /**
@@ -33,5 +34,6 @@ export function prepareEventBus(options: PreparedBusOptions): EventBus {
     (options.matchers ?? new Map()) as BusParameters[3],
     options.groups ?? [],
     options.errors as BusParameters[5],
+    options.operations as BusParameters[6],
   );
 }

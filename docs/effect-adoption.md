@@ -141,7 +141,8 @@ Efkit pins Effect 4.2.0 across the workspace.
   in a `Context.Reference` (`CurrentOperation`), shares concurrent first
   acquisitions with `Deferred`, and releases values with the operation's
   `Scope`. Only request-scoped resolutions read the reference; applications
-  without request providers never install it.
+  without request providers never install it. EventBus runs each top-level
+  dispatch in `OperationScope.run`.
 
 ## Effect API table
 

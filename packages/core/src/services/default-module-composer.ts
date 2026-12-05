@@ -24,7 +24,6 @@ import { serviceKey } from "../runtime/service-key.js";
 import { ApplicationConfig } from "./application-config.js";
 import { ConfigService } from "./config-service.js";
 import { EffectDIContainer } from "./effect-di-container.js";
-import { EffectOperationScope } from "./effect-operation-scope.js";
 import { LifecycleRunner } from "./lifecycle-runner.js";
 import { LoggingService } from "./logging-service.js";
 import { ModuleContext } from "./module-context.js";
@@ -37,6 +36,7 @@ function ambient<I, T>(key: Context.Key<I, T>): Effect.Effect<T, never, I> {
 export class DefaultModuleComposer implements ModuleComposer {
   constructor(private readonly lifecycle: LifecycleRunner) {}
 
+  // `OperationScope` is a fixed service too: the runtime session owns its instance.
   #defaults(
     graph: ModuleGraph,
     defaultProviders: readonly Provider[],
@@ -48,12 +48,6 @@ export class DefaultModuleComposer implements ModuleComposer {
         token: DIContainer,
         *use() {
           return new EffectDIContainer();
-        },
-      },
-      {
-        token: OperationScope,
-        *use() {
-          return new EffectOperationScope();
         },
       },
       // Ambient keys have a provider with that key: reading it through the resolver would cycle.
@@ -123,7 +117,7 @@ export class DefaultModuleComposer implements ModuleComposer {
     const { graph, earlyProviders } = createModuleGraph(root, metadata);
     let currentGraph = graph;
     const defaults = this.#defaults(graph, defaultProviders, () => currentGraph);
-    const readonlyTokens = new Set(defaults.keys());
+    const readonlyTokens = new Set<Token>([...defaults.keys(), OperationScope]);
     const explicit = new Map(earlyProviders.map((entry) => [entry.provider.token, entry]));
     for (const { provider } of earlyProviders) {
       if (isReadonlyToken(provider.token, readonlyTokens)) {
@@ -181,7 +175,7 @@ export class DefaultModuleComposer implements ModuleComposer {
   ): ModuleDefinition {
     const { graph, providers, ...configuration } = compose(root, metadata, rootConfiguration);
     const indexedDefaults = this.#defaults(graph, defaultProviders);
-    const readonlyTokens = new Set(indexedDefaults.keys());
+    const readonlyTokens = new Set<Token>([...indexedDefaults.keys(), OperationScope]);
     for (const { provider } of providers) {
       if (isReadonlyToken(provider.token, readonlyTokens)) {
         throw new TypeError(`Application service is read-only: ${tokenName(provider.token)}`);

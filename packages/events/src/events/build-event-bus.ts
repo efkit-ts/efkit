@@ -1,4 +1,9 @@
-import type { LifecycleRunner, ModuleClass, ServiceClass } from "@efkit/core/contracts";
+import type {
+  LifecycleRunner,
+  ModuleClass,
+  OperationScope,
+  ServiceClass,
+} from "@efkit/core/contracts";
 import type { EventBus } from "../services/event-bus.js";
 import type { EventContext, EventHandler, HandlerClass, RouteDefinition } from "../types/events.js";
 import type { errorRoutes } from "./error-routes-plan.js";
@@ -21,10 +26,11 @@ export interface EventBusPlan {
   readonly groups: readonly (readonly HandlerClass[])[];
   readonly errors: ReturnType<typeof errorRoutes>;
   readonly root: ModuleClass;
+  readonly operations?: OperationScope;
 }
 
 export function buildEventBus(plan: EventBusPlan, instances: readonly unknown[]): EventBus {
-  const { runner, tokens, descriptors, eventModule, groups, errors, root } = plan;
+  const { runner, tokens, descriptors, eventModule, groups, errors, root, operations } = plan;
   const resolved = new Map(tokens.map((token, index) => [token, instances[index]]));
   const noParameters = Symbol("unparameterized middleware");
   const bound = new WeakMap<
@@ -73,6 +79,7 @@ export function buildEventBus(plan: EventBusPlan, instances: readonly unknown[])
     }),
   });
   return prepareEventBus({
+    operations,
     routes: new Map(
       descriptors.map((descriptor) => [
         descriptor.event,

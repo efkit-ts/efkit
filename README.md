@@ -1054,8 +1054,12 @@ class OrdersModule {}
 const work = yield * operations.run(serviceKey(OrderWork));
 ```
 
-Without request providers, `run` returns the effect it was given. A singleton
-method reads a request provider the same lazy way it reads a transient.
+Every EventBus dispatch is one operation: an HTTP request, gRPC call, CLI
+command, message or task run shares one request value across its handlers and
+middleware, and a handler's nested dispatch shares it too. Independent
+dispatches get their own. Without request providers, `run` returns the effect
+it was given. A singleton method reads a request provider the same lazy way it
+reads a transient.
 
 These declarations are rejected: a scoped value, Layer or Effect service key
 provider (`value and Layer providers are singletons`,

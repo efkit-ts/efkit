@@ -1,4 +1,9 @@
-import type { LifecycleExecution, LifecycleStore, ModuleClass } from "@efkit/core/contracts";
+import type {
+  LifecycleExecution,
+  LifecycleStore,
+  ModuleClass,
+  OperationScope,
+} from "@efkit/core/contracts";
 import { LifecycleRunner } from "@efkit/core/contracts";
 import { CurrentLifecycleContext, prepareTrace } from "@efkit/core/runtime";
 import { Cause, Clock, Context, Effect, Exit } from "effect";
@@ -319,6 +324,7 @@ export class EventBus {
     > = new Map(),
     groups: readonly (readonly HandlerClass[])[] = [],
     private readonly errors?: ErrorPlans,
+    private readonly operations?: OperationScope,
   ) {
     this.#definitions = new Map(
       [...routes].map(([event, { handler, ...route }]) => [
@@ -741,7 +747,7 @@ export class EventBus {
               return Effect.fail(error);
             }
             this.#pending.add(pending);
-            return route.execute((store) => {
+            const execution = route.execute((store) => {
               const own = context(store);
               const child = parent ? inherit(own, parent) : own;
               if (parent) {
@@ -756,6 +762,10 @@ export class EventBus {
               }
               return child as C;
             });
+            // A top-level dispatch is one DI operation; child dispatches share the caller's.
+            return parent === undefined && this.operations
+              ? this.operations.run(execution)
+              : execution;
           }),
           (exit) => {
             pending.settle?.(
