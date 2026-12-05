@@ -1,5 +1,4 @@
-import { Module, serviceKey, SettingsService } from "@efkit/core";
-import { UseLogger } from "@efkit/logger";
+import { Module, serviceKey, SettingsService, UseLayer } from "@efkit/core";
 import { pinoAdapter } from "@efkit/logger-pino";
 import pino from "pino";
 import pretty from "pino-pretty";
@@ -15,26 +14,29 @@ declare module "@efkit/core" {
   }
 }
 
+const logging = pinoAdapter(function* () {
+  const settings = yield* serviceKey(SettingsService);
+  const includeTimestamp =
+    settings.hasModuleSetting("@app/logging") &&
+    settings.getModuleSetting("@app/logging").includeTimestamp === true;
+  return {
+    logger: pino(
+      { name: String(settings.snapshot.app?.name ?? "application"), level: "trace" },
+      pretty({
+        sync: true,
+        colorize: process.stdout.isTTY,
+        translateTime: includeTimestamp ? "SYS:standard" : false,
+        ignore: includeTimestamp
+          ? "pid,hostname,effectTimestamp"
+          : "pid,hostname,time,effectTimestamp",
+      }),
+    ),
+  };
+});
+
 @Module({ visibility: "global", namespace: "app", name: "logging" })
-@UseLogger({
-  adapter: pinoAdapter(function* () {
-    const settings = yield* serviceKey(SettingsService);
-    const includeTimestamp =
-      settings.hasModuleSetting("@app/logging") &&
-      settings.getModuleSetting("@app/logging").includeTimestamp === true;
-    return {
-      logger: pino(
-        { name: String(settings.snapshot.app?.name ?? "application"), level: "trace" },
-        pretty({
-          sync: true,
-          colorize: process.stdout.isTTY,
-          translateTime: includeTimestamp ? "SYS:standard" : false,
-          ignore: includeTimestamp
-            ? "pid,hostname,effectTimestamp"
-            : "pid,hostname,time,effectTimestamp",
-        }),
-      ),
-    };
-  }),
-})
-export class LoggingModule {}
+@UseLayer(logging.provider)
+export class LoggingModule {
+  /** The logger this module builds from its settings; the application root installs it. */
+  static readonly adapter = logging.token;
+}

@@ -37,6 +37,8 @@ Inherit [package guidelines](../AGENTS.md) and
   application-wide visibility; it never merges options. @Module namespace and name
   give the identity that keys a module's application settings, and only an `efkit`
   namespace yields an unqualified key. A module reads only its own key.
+- @Module rootOnly admits only the application root as an importer. Reject any
+  other importer in the module graph before init, naming both modules.
 - Preserve repeated registrations, compose a class once, and pass all options.
   ModuleContext exposes imports per owner/application for optional duplicate checks.
 - Modules declare imports/providers/handlers. Optional hooks manage resources,

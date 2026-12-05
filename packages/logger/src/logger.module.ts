@@ -38,7 +38,7 @@ function install<E, R>(layer: Layer.Layer<never, E, R>) {
   );
 }
 
-@Module()
+@Module({ rootOnly: true })
 export class LoggerModule implements ModuleLifecycle<LoggerModuleOptions> {
   static layer<E = never, R = never, EL = never, RL = never>(
     options: LoggerOptions<E, R> | LoggerLayerOptions<EL, RL>,

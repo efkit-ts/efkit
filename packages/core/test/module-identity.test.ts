@@ -95,6 +95,49 @@ describe("module identity", () => {
     );
   });
 
+  it("admits only the application root as an importer of a root-only module", () => {
+    for (const options of [
+      { rootOnly: "yes" },
+      { rootOnly: 1 },
+      { rootOnly: null },
+      { rootonly: true },
+    ]) {
+      expect(() => Module(options as never)(class {})).toThrow(TypeError);
+    }
+    @Module({ rootOnly: true })
+    class Restricted {}
+    @Module({ rootOnly: true, visibility: "global", namespace: "efkit", name: "restricted" })
+    class Declared {}
+    @Module()
+    @UseModule(Restricted)
+    class Root {}
+    @Module()
+    @UseModule(Declared)
+    class DeclaredRoot {}
+    // The root may import it, use it as the root itself, or import it once for everyone.
+    expect(() => createModuleGraph(Root, metadata.snapshot())).not.toThrow();
+    expect(() => createModuleGraph(DeclaredRoot, metadata.snapshot())).not.toThrow();
+    expect(() => createModuleGraph(Restricted, metadata.snapshot())).not.toThrow();
+    @Module()
+    @UseModule(Declared)
+    class Wrapper {}
+    @Module()
+    @UseModule(Wrapper)
+    class Indirect {}
+    expect(() => createModuleGraph(Indirect, metadata.snapshot())).toThrow(
+      "Declared is root-only: import it from the application root, not from Wrapper",
+    );
+    @Module({ visibility: "global" })
+    @UseModule(Restricted)
+    class Somewhere {}
+    @Module()
+    @UseModule(Somewhere)
+    class Elsewhere {}
+    expect(() => createModuleGraph(Elsewhere, metadata.snapshot())).toThrow(
+      "Restricted is root-only: import it from the application root, not from Somewhere",
+    );
+  });
+
   it("lets each module read only its own value, whatever the import order", async () => {
     @Module({ namespace: "acme", name: "identity-audit" })
     @UseLayer({

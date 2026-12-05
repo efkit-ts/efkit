@@ -2,6 +2,7 @@ import { createApplication } from "@efkit/app";
 import { createToken, Module, UseLayer, UseModule } from "@efkit/core";
 import { metadata } from "@efkit/core/extension";
 import { inspectModuleGraph } from "@efkit/core/runtime";
+import { LoggerModule } from "@efkit/logger";
 import { Config, ConfigProvider, Effect, Logger, Redacted } from "effect";
 import { describe, expect, it } from "vitest";
 import { AppModule } from "../src/app.js";
@@ -66,7 +67,9 @@ describe("CLI application settings", () => {
 
     expect(graph.root).toBe(AppModule);
     expect(graph.uses.some((use) => use.deferred)).toBe(false);
+    // The root installs the one logger; the logging module only builds it.
     expect(graph.uses.filter((use) => use.owner === AppModule).map((use) => use.module)).toEqual([
+      LoggerModule,
       LoggingModule,
       GreetingModule,
       CliModule,

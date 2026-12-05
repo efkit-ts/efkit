@@ -822,6 +822,23 @@ every path. Direct imports and class-global modules remain visible independently
 Visibility never changes registration: one module instance receives every
 import's options, whatever the visibility.
 
+`@Module({ rootOnly: true })` admits only the application root as an importer.
+Any other module that imports it, directly or below the root, fails bootstrap
+with an error that names both modules:
+
+```ts
+@Module({ rootOnly: true })
+class LoggerModule {}
+
+@UseModule(LoggerModule.configure({ logger }))
+class AppModule {} // the application root: allowed
+```
+
+`@UseModule(LoggerModule.configure({ logger }))` on any other module fails
+with `LoggerModule is root-only: import it from the application root, not from
+ObservabilityModule`. `@efkit/logger`'s `LoggerModule` is root-only, so
+configure logging on the application root.
+
 Requirements must refer to accessible registered module classes; they do not
 register or import modules. Use `deps: () => [ModuleB]` when references need
 to be lazy. Bootstrap validates requirements and module cycles before acquisition,

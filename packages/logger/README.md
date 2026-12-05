@@ -5,9 +5,10 @@ messages through the fixed LoggingService.
 Use [`@efkit/logger-pino`](../logger-pino/README.md) or
 [`@efkit/logger-consola`](../logger-consola/README.md) for backend adapters.
 
-`UseLogger({ adapter })` accepts a token for an owner-visible `LoggerAdapter`, or
-an adapter definition whose provider it registers. A `LoggerAdapter` is an Effect
-Logger, so custom adapters can implement Effect's logger contract directly.
+`UseLogger({ adapter })` accepts a token for a `LoggerAdapter` that is visible
+to the application root, or an adapter definition whose provider it registers.
+A `LoggerAdapter` is an Effect Logger, so custom adapters can implement
+Effect's logger contract directly.
 Definitions follow the same `{ token, provider }` pattern as other capabilities:
 
 ```ts
@@ -28,10 +29,38 @@ providers. An adapter provider can use a scoped Effect and release resources;
 the previous logger is restored before the adapter is released. Definitions
 can specify `mergeWithExisting` on `UseLogger`, just like direct loggers.
 
-Configure `UseLogger` or `LoggerModule` only once per application, even when
-different modules configure it; multiple registrations fail at startup. The
-installed logger serves the whole application. Separate applications have
-separate logger installations. Adapter tokens retain normal module visibility.
+Configure `UseLogger` or `LoggerModule` once per application; multiple
+registrations fail at startup. The installed logger serves the whole
+application. Separate applications have separate logger installations. Adapter
+tokens retain normal module visibility.
+
+`LoggerModule` is root-only (`@Module({ rootOnly: true })`): apply `UseLogger`,
+or import `LoggerModule.configure(...)`, on the application root. Bootstrap
+rejects any other importer with an error that names both modules. A module
+that owns a logger backend therefore builds the adapter and exposes its token
+for the root to install:
+
+```ts
+import { Module, UseLayer } from "@efkit/core";
+import { UseLogger } from "@efkit/logger";
+import { consolaAdapter } from "@efkit/logger-consola";
+import { consola } from "consola";
+
+// infrastructure/logging.module.ts: this module builds the logger from its own services.
+const logging = consolaAdapter({ logger: consola.create() });
+
+@Module({ visibility: "global" })
+@UseLayer(logging.provider)
+class LoggingModule {
+  static readonly adapter = logging.token;
+}
+
+// The composition root installs it.
+@Module()
+@UseLogger({ adapter: LoggingModule.adapter })
+@UseModule(LoggingModule)
+class AppModule {}
+```
 
 Existing direct Effect logger and Layer forms remain available:
 

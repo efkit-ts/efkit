@@ -32,6 +32,12 @@ function collectImports(root: ModuleClass, metadata: MetadataReader) {
         continue;
       }
       const use = declaration.registration;
+      // A root-only module is imported by the application root alone, wherever the import sits.
+      if (module !== root && metadata.get(coreMetadata.module, use.module)?.rootOnly === true) {
+        throw new Error(
+          `${use.module.name} is root-only: import it from the application root, not from ${module.name}`,
+        );
+      }
       uses.push({ owner: module, ...use });
       visit(use.module);
     }

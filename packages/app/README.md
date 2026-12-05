@@ -350,6 +350,9 @@ use Effect.log* directly to retain its current fiber annotations.
 
 @efkit/logger's LoggerModule/UseLogger reuse that swap mechanism. A custom logger
 owns only its backend resources; scoped sources can acquire and flush them.
+`LoggerModule` is root-only (`@Module({ rootOnly: true })`): apply `UseLogger`
+on the application root. A module that owns a logger backend builds the adapter
+and exposes its token for the root to install.
 See [logger usage](../logger/README.md) and the
 [CLI example](../../apps/example-cli/src/main.ts).
 

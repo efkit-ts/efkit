@@ -120,37 +120,58 @@ describe("generic Effect logger modules", () => {
     expect(messages).toContainEqual(["Provider bindings initialized"]);
   });
 
-  it("resolves injected logger factories using the importing module's configuration", async () => {
+  it("resolves an injected logger factory in the root's scope and keeps the logger root-only", async () => {
     const messages: string[] = [];
     const Sink = createToken<{ write(message: string): void }>("sink");
-    @Module()
-    @UseLayer(Sink, { write: (message: string) => messages.push(message) })
-    @UseLogger(function* () {
+    const factory = function* () {
       const sink = yield* serviceKey(Sink);
       const config = yield* serviceKey(ConfigService);
       return {
         logger: Effect.sync(() => {
-          expect(config.getModuleConfig()).toEqual([{ label: "root" }]);
+          // The root registers the logger and has no registration options of its own.
+          expect(config.getModuleConfig()).toEqual([]);
           const app = config.getAppConfig();
           return Logger.make(({ message }) => sink.write(`${app.app?.name}:${String(message)}`));
         }),
       };
-    })
+    };
+    @Module()
+    @UseLayer(Sink, { write: (message: string) => messages.push(message) })
+    @UseLogger(factory)
     class Root {
-      static configure(options: { label: string }) {
-        return { module: Root, options };
-      }
       onStartupStart() {
         return Effect.logInfo("ready");
       }
     }
-    @Module()
-    @UseModule(Root.configure({ label: "root" }))
-    class AppModule {}
     await Effect.runPromise(
-      Effect.scoped(createModuleApplication(AppModule, { app: { name: "host" } })),
+      Effect.scoped(createModuleApplication(Root, { app: { name: "host" } })),
     );
     expect(messages).toEqual(["host:ready", "host:Application initialized"]);
+
+    // A module below the root cannot install a logger, in either form.
+    @Module()
+    @UseLayer(Sink, { write: (message: string) => messages.push(message) })
+    @UseLogger(factory)
+    class Feature {}
+    @Module()
+    @UseModule(Feature)
+    class AppModule {}
+    await expect(
+      Effect.runPromise(Effect.scoped(createModuleApplication(AppModule))),
+    ).rejects.toThrow(
+      "LoggerModule is root-only: import it from the application root, not from Feature",
+    );
+    @Module()
+    @UseModule(LoggerModule.configure({ logger: Logger.make(() => {}) }))
+    class Explicit {}
+    @Module()
+    @UseModule(Explicit)
+    class ExplicitRoot {}
+    await expect(
+      Effect.runPromise(Effect.scoped(createModuleApplication(ExplicitRoot))),
+    ).rejects.toThrow(
+      "LoggerModule is root-only: import it from the application root, not from Explicit",
+    );
   });
 
   it("accepts native logger Layers and explicitly merges only when requested", async () => {
@@ -346,7 +367,7 @@ describe("generic Effect logger modules", () => {
     );
   });
 
-  it("rejects multiple logger registrations from different modules", async () => {
+  it("rejects multiple logger registrations on the root", async () => {
     let acquired = 0;
     const options = function* () {
       acquired++;
@@ -354,13 +375,7 @@ describe("generic Effect logger modules", () => {
     };
     @Module()
     @UseLogger(options)
-    class First {}
-    @Module()
-    @UseLogger(options)
-    class Second {}
-    @Module()
-    @UseModule(First)
-    @UseModule(Second)
+    @UseModule(LoggerModule.configure(options))
     class Root {}
     await expect(Effect.runPromise(Effect.scoped(createModuleApplication(Root)))).rejects.toThrow(
       "LoggerModule requires exactly one registration per application",
