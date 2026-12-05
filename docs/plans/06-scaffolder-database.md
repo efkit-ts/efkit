@@ -1,10 +1,8 @@
 # Plan 06: database choice in the scaffolder
 
 **Status: plan.** Proposed work for [ROADMAP](../ROADMAP.md) item 06.
-Orchestrator: [foundation 00–07](./foundation-00-07.md). Task 06.1 has no
-dependency. 06.2 runs after plan 00 task 00.3, which migrates the scaffolder
-templates to the `use`/`LazyOptions` forms; generated code uses those
-forms. 06.3 needs plan 05 task 05.2; 06.4 needs 05.3 and 05.4.
+Orchestrator: [foundation 00–07](./foundation-00-07.md). Tasks 06.1 and 06.2
+have no dependency. 06.3 needs plan 05 task 05.2; 06.4 needs 05.3 and 05.4.
 
 ## Every task ends the same way
 
@@ -396,7 +394,7 @@ lists existing connections.
      export class DatabaseModule {}
      ```
 
-     The generator (plan 00 `LazyOptions`) defers the environment read to
+     The generator (`LazyOptions`) defers the environment read to
      bootstrap. Compute `envName` in TypeScript (connection name upper-cased, `-` to `_`,
      plus `_DATABASE_URL`) and pass it in the template data. The file also
      imports `{{camelCase connection}}Entities` from

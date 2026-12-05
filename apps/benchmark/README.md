@@ -16,6 +16,8 @@ run takes a few minutes and writes [REPORT.md](./REPORT.md) only after all cells
 pass. Both commands build the workspace packages so the Efkit cases use current
 code. Run timings on an otherwise idle machine.
 
+[REPORT-before-after.md](./REPORT-before-after.md) compares one release
+against the one before it, against NestJS in the same runs.
 Measurement history lives in [REPORT.md](./REPORT.md): the uWS routing
 experiment, the DI-only resolution batches and the per-cell server-CPU
 columns, with decisions recorded in the repository history. Select-once

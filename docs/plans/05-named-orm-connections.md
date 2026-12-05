@@ -58,8 +58,8 @@ Researched 2026-12-04 from the published sources, not guessed.
 ## Background
 
 - [@efkit/mikro-orm](../../packages/mikro-orm/README.md) exports
-  `UseMikroOrm(options)` (an options-first `createDecorator` since plan 00
-  task 00.3: options are a value or a generator; no name), `UseRepository(entity, token)` and `MikroOrmDatabase` (`fork`,
+  `UseMikroOrm(options)` (an options-first `createDecorator`: options are a
+  value or a generator; no name), `UseRepository(entity, token)` and `MikroOrmDatabase` (`fork`,
   `transaction`, close draining through a private `#run`). The default
   registration provides the `MikroOrmDatabase`, `MikroORM` and `EntityManager`
   class tokens. Its test
@@ -114,10 +114,10 @@ export function connectionKey<T>(orm: string, name: string): Context.Key<never, 
 ```
 
 A `use` generator that reads a connection key with `yield*` gets it acquired
-on demand (plan 00, rule 2). A helper such as `repository(Person, "people")`
+on demand (README, `## Layer declarations`). A helper such as `repository(Person, "people")`
 called inside a factory reads the factory's context instead, so read the key
 directly first (`yield* dataSource("people")`) when the connection may not be
-acquired yet (plan 00, rule 4). Class methods are unaffected: they run at
+acquired yet. Class methods are unaffected: they run at
 dispatch, after every singleton is acquired.
 
 The default name is `"default"` in every package. Check that core's
@@ -454,7 +454,7 @@ This task only adds names and the two shorthands.
      `static key(name: string = defaultConnection): Context.Key<never, MikroOrmDatabase> { return connectionKey("mikro-orm", name); }`.
    - Leave `fork`, `transaction`, `close` and `#run` unchanged.
 4. [use-mikro-orm.ts](../../packages/mikro-orm/src/decorators/use-mikro-orm.ts):
-   - Since 00.3, `UseMikroOrm` is
+   - `UseMikroOrm` is
      `createDecorator({ name: "UseMikroOrm", input: "options-first", decorate })`
      with no statics. Give it the statics type
      `{ readonly name?: string } | undefined`, so the call is
@@ -467,8 +467,7 @@ This task only adds names and the two shorthands.
      Pass `contextName: name`, and construct `new MikroOrmDatabase(orm, name)`.
    - Register the acquired database under `MikroOrmDatabase.key(name)`
      instead of the `MikroOrmDatabase` class token: the same `*use()`
-     generator with `Effect.acquireRelease` that 00.3 wrote, only the
-     `token` changes.
+     generator with `Effect.acquireRelease`, only the `token` changes.
    - When `name === defaultConnection`, also register the class alias
      `{ token: MikroOrmDatabase, *use() { return yield* MikroOrmDatabase.key(); } }`
      and keep the existing `MikroORM` and `EntityManager` providers.
@@ -816,8 +815,8 @@ class People {
    });
    ```
 
-   `createDecorator` and its `Lazy` handle come from `@efkit/core/extension`
-   (plan 00, 00.2). `yield* options` resolves the decorator's options (a
+   `createDecorator` and its `Lazy` handle come from `@efkit/core/extension`.
+   `yield* options` resolves the decorator's options (a
    value or the caller's generator) inside the provider. `acquire` is a
    private function in the same file (one value export per file still
    holds: only `UseTypeOrm` is exported).
@@ -825,7 +824,7 @@ class People {
    Efkit destroys only a `DataSource` it initialized: "explicit disposal wins;
    externally owned values are not disposed" (core rule). A host that
    initialized its `DataSource` before bootstrap keeps ownership. A
-   `DataSource` instance passed directly is a value (plan 00 rule 1), so the
+   `DataSource` instance passed directly is a value, so the
    provider factory has no dependencies and receives it unchanged.
 
 4. `src/runtime/repository.ts`:

@@ -4,13 +4,13 @@
 describes the current API until the task that adds it is committed. Source:
 [ROADMAP](../ROADMAP.md) items 00 and 03–07.
 
-This file orders the work and defines the procedures every task shares. Each
-item has its own plan:
+This file orders the work and defines the procedures every task shares.
+Items 00 and 03 are done; each remaining item has its own plan:
 
 | Item | Plan                                                             | Summary                                                                             |
 | ---- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| 00   | [Unified Effect inputs](./00-effect-inputs.md)                   | `use` providers, `LazyOptions`, `createDecorator`, discovered factory reads         |
-| 03   | [Request and transient DI](./03-request-transient-di.md)         | `lifetime` on providers, `OperationScope`, EventBus operations                      |
+| 00   | Unified Effect inputs (done)                                     | `use` providers, `LazyOptions`, `createDecorator`, discovered factory reads         |
+| 03   | Request and transient DI (done)                                  | `lifetime` on providers, `OperationScope`, EventBus operations                      |
 | 04   | [Event execution timeout](./04-event-timeout.md)                 | Caller and `@On` budgets, `EventTimeoutError`                                       |
 | 05   | [Named ORM connections](./05-named-orm-connections.md)           | Owner context in dispatch, MikroORM names, TypeORM and Drizzle connection lifetimes |
 | 06   | [Database choice in the scaffolder](./06-scaffolder-database.md) | `CommandLine`, `module:add` chain, ORM templates, smoke tests                       |
@@ -22,9 +22,8 @@ the snippet, and record the difference in the commit message.
 
 ## Order
 
-Run the tasks top to bottom. Item 03 is the first priority; item 00 runs
-before it because 03's providers use 00's `use` form. Never start a task
-while the previous one is uncommitted.
+Run the tasks top to bottom. Items 00 and 03 are done; item 04 is next.
+Never start a task while the previous one is uncommitted.
 
 | #   | Task                                              | Depends on       | Package(s)                |
 | --- | ------------------------------------------------- | ---------------- | ------------------------- |
@@ -154,11 +153,10 @@ to:
 
 - Keep a status paragraph as the first paragraph under the item heading,
   before **Concept.** While in progress:
-  `**Status.** Done: 03.1, 03.2. Next: 03.3. Plan: [03](./plans/03-request-transient-di.md).`
-- When the item's last task lands:
-  `**Status.** Done. Plan: [03](./plans/03-request-transient-di.md).` Then
-  append ` (done)` to the item's node label in the mermaid graph, for example
-  `n03["03 DI lifetimes (done)"]`.
+  `**Status.** Done: 04.1. Next: 04.2. Plan: [04](./plans/04-event-timeout.md).`
+- When the item's last task lands, write `**Status.** Done.`, delete the plan
+  file and append ` (done)` to the item's node label in the mermaid graph, for
+  example `n03["03 DI lifetimes (done)"]`.
 - If the task changes a decision the roadmap states, edit that sentence in the
   same commit. Planned deviations are listed in [Decisions](#decisions-that-differ-from-the-roadmap-text).
 - When an Effect module changes from approved to in use, update the wording in

@@ -57,7 +57,7 @@ flowchart LR
 
 ### 00. Unified Effect inputs
 
-**Status.** Done. Plan: [00](./plans/00-effect-inputs.md).
+**Status.** Done.
 
 **Concept.** Every place that accepts something which may need dependencies
 takes one shape: a value or a generator. A generator reads its dependencies
@@ -122,7 +122,7 @@ pnpm docs:check
 
 ### 03. Request and transient DI
 
-**Status.** Done. Plan: [03](./plans/03-request-transient-di.md).
+**Status.** Done.
 
 **Concept.** Declare lifetime once on the provider; keep `yield* serviceKey(Token)`.
 Singleton stays the default. Request providers resolve once per admitted
