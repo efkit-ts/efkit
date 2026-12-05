@@ -107,7 +107,7 @@ describe("WebSocket on a platform socket server", () => {
     })
     class App {}
     await Effect.runPromise(
-      createApplication(App, { cli: true }).pipe(
+      createApplication(App, { app: { cli: { enable: true } } }).pipe(
         Effect.provideService(References.MinimumLogLevel, "None"),
       ),
     );

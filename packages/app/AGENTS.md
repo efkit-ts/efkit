@@ -21,9 +21,10 @@ Inherit [package guidelines](../AGENTS.md) and
 
 ## Settings and services
 
-- Bootstrap alone supplies immutable app values. No schemas, validators,
+- Bootstrap alone supplies immutable settings. No schemas, validators,
   configuration mutation APIs, module defaults or automatic option promotion.
-- Local module options remain separate. Global modules read the same app settings.
+- Local module options remain separate. A module reads host settings and the
+  one value its `@Module` identity owns; visibility changes neither.
 - Built-in service bindings cannot be replaced. LoggingService provides the
   controlled logging-provider swap API.
 - Default logging uses Effect. Plain logging methods are public API boundary

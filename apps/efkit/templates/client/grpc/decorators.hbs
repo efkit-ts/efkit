@@ -1,7 +1,10 @@
 @UseClient({ token: {{camelCase name}}Grpc, client: { *acquire() {
   // Run efkit type:generate --type protobuf --schema greeter.proto, then adjust the names.
-  const config = yield* serviceKey(SettingsService);
+  const settings = yield* serviceKey(SettingsService);
+  const own = settings.hasModuleSetting("@app/{{kebabCase name}}")
+    ? settings.getModuleSetting("@app/{{kebabCase name}}")
+    : undefined;
   const proto = loadPackageDefinition(loadSync("greeter.proto")) as unknown as ProtoGrpcType;
-  const client = grpcClient({ client: proto.greeter.v1.Greeter, address: String(config.app["grpcAddress"] ?? "127.0.0.1:50051"), credentials: credentials.createInsecure(), timeout: "5 seconds" });
+  const client = grpcClient({ client: proto.greeter.v1.Greeter, address: String(own?.["{{settings}}"]?.address ?? "127.0.0.1:50051"), credentials: credentials.createInsecure(), timeout: "5 seconds" });
   return yield* lazy(client.acquire);
 } } })

@@ -24,6 +24,13 @@ import { describe, expect, it } from "vitest";
 import { bootstrap } from "../src/host.js";
 import { createApplication } from "../src/index.js";
 
+declare module "@efkit/core" {
+  interface ApplicationModuleSettings {
+    readonly "@app/configuration-global": { readonly scope?: string };
+    readonly "@app/configuration-root": { readonly owner?: string };
+  }
+}
+
 describe("module registration and fixed app services", () => {
   it("uses the caller logger for configuration and init before a custom logger is installed", async () => {
     const messages: unknown[] = [];
@@ -360,22 +367,41 @@ describe("module registration and fixed app services", () => {
     );
   });
 
-  it("keeps global module config equal to the caller settings without promoting options", async () => {
+  it("keeps a global module on its registration options and its own settings", async () => {
     const seen: unknown[] = [];
-    @Module({ visibility: "global" })
+    @Module({ visibility: "global", namespace: "app", name: "configuration-global" })
     class Global {
       static configure(options: LazyOptions<{ own: string }>) {
         return { module: Global, options };
       }
-      onStartupStart(_config: unknown, context: ApplicationContext) {
-        seen.push(context.get(ConfigService).module, context.get(ApplicationConfig));
+      onStartupStart(module: ModuleContext<{ own: string }>, context: ApplicationContext) {
+        seen.push(
+          context.get(ConfigService).module,
+          module.getModuleSetting("@app/configuration-global"),
+          module.get(ApplicationConfig),
+          context.get(ConfigService).getAppConfig(),
+        );
+        expect(() => module.getModuleSetting("@app/configuration-root" as never)).toThrow(
+          'Global cannot read module setting "@app/configuration-root"',
+        );
       }
     }
-    @Module()
+    @Module({ namespace: "app", name: "configuration-root" })
     @UseModule(Global.configure({ own: "not-an-app-setting" }))
     class Root {}
-    await Effect.runPromise(createApplication(Root, { config: { caller: true } }));
-    expect(seen).toEqual([[{ caller: true }], { caller: true }]);
+    await Effect.runPromise(
+      createApplication(Root, {
+        app: { name: "caller" },
+        "@app/configuration-global": { scope: "application" },
+        "@app/configuration-root": { owner: "root" },
+      }),
+    );
+    expect(seen).toEqual([
+      [{ own: "not-an-app-setting" }],
+      { scope: "application" },
+      { app: { name: "caller" } },
+      { app: { name: "caller" } },
+    ]);
   });
 
   it.each([
@@ -413,10 +439,10 @@ describe("module registration and fixed app services", () => {
         logging.swapProvider(Logger.make(({ message }) => second.push(message)));
         logging.info("second");
         expect(context.get(LoggingService)).toBe(logging);
-        expect(context.get(ApplicationConfig)).toEqual({ name: "caller" });
+        expect(context.get(ApplicationConfig)).toEqual({ app: { name: "caller" } });
       }
     }
-    await Effect.runPromise(createApplication(Root, { config: { name: "caller" } }));
+    await Effect.runPromise(createApplication(Root, { app: { name: "caller" } }));
     expect(first).toEqual([["first"]]);
     expect(second).toEqual([["second"], ["Application initialized"]]);
   });

@@ -34,7 +34,9 @@ Inherit [package guidelines](../AGENTS.md) and
   installation; unrelated providers must acquire afterward. Installed context
   must reach hooks/finalizers without replacing their lifecycle scope/span.
 - Require @Module on every root/imported module. @Module visibility global grants
-  application-wide visibility and a caller-app-config view; it never merges options.
+  application-wide visibility; it never merges options. @Module namespace and name
+  give the identity that keys a module's application settings, and only an `efkit`
+  namespace yields an unqualified key. A module reads only its own key.
 - Preserve repeated registrations, compose a class once, and pass all options.
   ModuleContext exposes imports per owner/application for optional duplicate checks.
 - Modules declare imports/providers/handlers. Optional hooks manage resources,

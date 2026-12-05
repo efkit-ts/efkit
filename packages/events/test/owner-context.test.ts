@@ -31,9 +31,9 @@ function facts(target: object, ...tokens: readonly Token[]) {
 async function withApp(
   root: Parameters<typeof bootstrap>[0],
   body: (app: ApplicationHost, bus: EventBus) => Promise<void>,
-  config?: Readonly<Record<string, unknown>>,
+  options?: Parameters<typeof bootstrap>[1],
 ): Promise<void> {
-  const app = await bootstrap(root, config ? { config } : undefined);
+  const app = await bootstrap(root, options);
   try {
     await body(app, app.get(EventBus));
   } finally {
@@ -289,7 +289,7 @@ describe("owner Effect context in dispatch", () => {
       *handle() {
         const settings = yield* serviceKey(ConfigService, this);
         yield* Effect.logInfo("from inner");
-        return { name: settings.app.name, caller: (yield* Caller).id };
+        return { name: settings.app.app?.name, caller: (yield* Caller).id };
       }
     }
     facts(Inner, ConfigService);
@@ -328,7 +328,7 @@ describe("owner Effect context in dispatch", () => {
         );
         expect(lines.filter((line) => line.includes("from inner"))).toHaveLength(2);
       },
-      { name: "owner-context" },
+      { app: { name: "owner-context" } },
     );
   });
 

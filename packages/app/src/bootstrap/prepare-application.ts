@@ -1,33 +1,28 @@
-import type { ModuleClass, ModuleConfiguration } from "@efkit/core/contracts";
-import { isConfigurable, metadata } from "@efkit/core/extension";
-import {
-  createModuleCoordinator,
-  snapshotConfig,
-  snapshotModuleOptions,
-} from "@efkit/core/runtime";
+import type { ModuleClass } from "@efkit/core/contracts";
+import { metadata } from "@efkit/core/extension";
+import { createModuleCoordinator, snapshotConfig } from "@efkit/core/runtime";
 import type { ApplicationOptions } from "../types/application.js";
 import { ApplicationRuntime } from "../services/application-runtime.js";
 
-export function prepareApplication<M extends ModuleClass>(
-  root: M,
-  options: ApplicationOptions<ModuleConfiguration<M>> = {},
+/** Options of the earlier bootstrap shape; each now has one place in the application settings. */
+const replaced = new Set(["config", "module", "cli", "configSchema", "validator"]);
+
+/** Snapshots direct settings once, before any execution; omitted settings inherit the ambient snapshot. */
+export function prepareApplication(
+  root: ModuleClass,
+  options?: ApplicationOptions,
 ): () => ApplicationRuntime {
-  for (const key of Object.keys(options)) {
-    if (key === "modules") {
+  if (options) {
+    if ("modules" in options) {
       throw new TypeError("Declare module imports with @UseModule(), not application options");
     }
-    if (key !== "config" && key !== "module" && key !== "cli") {
-      throw new TypeError(`Unknown application option: ${key}`);
+    for (const key of Object.keys(options)) {
+      if (replaced.has(key)) {
+        throw new TypeError(`Unknown application option: ${key}`);
+      }
     }
   }
-  if (Object.hasOwn(options, "module") && !isConfigurable(root)) {
-    throw new TypeError(`${root.name} does not accept module configuration`);
-  }
   const declarations = metadata.snapshot();
-  const snapshot = {
-    ...options,
-    ...(options.config ? { config: snapshotConfig(options.config) } : {}),
-    ...(Object.hasOwn(options, "module") ? { module: snapshotModuleOptions(options.module) } : {}),
-  };
-  return () => new ApplicationRuntime(root, snapshot, declarations, createModuleCoordinator());
+  const settings = options && snapshotConfig(options);
+  return () => new ApplicationRuntime(root, settings, declarations, createModuleCoordinator());
 }

@@ -65,7 +65,7 @@ it("filters AsyncAPI output by owner and writes YAML without acquiring an adapte
   class CliApp {}
   const run = (args: string[]) =>
     Effect.runPromise(
-      createApplication(CliApp, { config: { logger: { level: "None" } } }).pipe(
+      createApplication(CliApp, { app: { logger: { level: "None" } } }).pipe(
         Effect.provideService(CliInvocation, { name: "test", version: "1.0.0", args }),
         Effect.provide(NodeServices.layer),
       ),

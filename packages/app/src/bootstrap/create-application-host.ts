@@ -1,11 +1,11 @@
-import type { ModuleClass, ModuleConfiguration } from "@efkit/core/contracts";
+import type { ModuleClass } from "@efkit/core/contracts";
 import type { ApplicationHost, ApplicationOptions } from "../types/application.js";
 import { PromiseApplicationHost } from "../services/application-host.js";
 import { prepareApplication } from "./prepare-application.js";
 
 export function createApplicationHost<M extends ModuleClass>(
   root: M,
-  options?: ApplicationOptions<ModuleConfiguration<M>>,
+  options?: ApplicationOptions,
 ): ApplicationHost {
   return new PromiseApplicationHost(prepareApplication(root, options)());
 }

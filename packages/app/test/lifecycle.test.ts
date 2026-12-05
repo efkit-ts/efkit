@@ -41,7 +41,10 @@ describe("metadata and application lifecycles", () => {
       }
     }
     expectTypeOf<ModuleConfiguration<typeof Dependency>>().toEqualTypeOf<Options>();
-    const app = createApplication(Root, { module: { name: "root" } });
+    @Module()
+    @UseModule(Root.configure({ name: "root" }))
+    class AppModule {}
+    const app = createApplication(AppModule);
     await app.start();
     expect(seen).toEqual([[{ name: "child" }], [{ name: "root" }]]);
     await app.shutdown();
@@ -158,7 +161,7 @@ describe("metadata and application lifecycles", () => {
     @Module()
     class Dependency {
       onStartupInit(_config: unknown, context: ApplicationContext) {
-        calls.push(`dependency:init:${String(context.config.name)}`);
+        calls.push(`dependency:init:${String(context.config.app?.name)}`);
         context.store.set(Local, "startup");
         startupStore = context.store;
       }
@@ -202,7 +205,7 @@ describe("metadata and application lifecycles", () => {
         calls.push("root:dispose");
       }
     }
-    const app = createApplication(Root, { config: { name: "test" } });
+    const app = createApplication(Root, { app: { name: "test" } });
     expect(app.state).toBe("created");
     expect(calls).toEqual([]);
     expect(() => app.get(Dependency)).toThrow("not running");
@@ -279,40 +282,36 @@ describe("metadata and application lifecycles", () => {
       }
 
       onStartupStart(_config: unknown, context: ApplicationContext) {
-        expect(context.config).toEqual({ environment: "test" });
+        expect(context.config).toEqual({ app: { environment: "test" } });
         expect(context.get(ChildName)).toBe("child");
       }
     }
+    // Each host composes its own root around the module it configures.
+    function compose(value: string) {
+      @Module()
+      @UseModule(Root.configure({ value }))
+      class AppModule {}
+      return AppModule;
+    }
     expectTypeOf<Parameters<typeof createApplication<typeof Root>>[1]>().toEqualTypeOf<
-      ApplicationOptions<Settings> | undefined
+      ApplicationOptions | undefined
     >();
-    const first = createApplication(Root, {
-      config: { environment: "test" },
-      module: { value: "first" },
-    });
-    const second = createApplication(Root, {
-      config: { environment: "test" },
-      module: { value: "second" },
-    });
+    const settings = { app: { environment: "test" } };
+    const first = createApplication(compose("first"), settings);
+    const second = createApplication(compose("second"), settings);
     await Promise.all([first.start(), second.start()]);
     expect(first.get(Name)).toBe("first");
     expect(second.get(Name)).toBe("second");
     await Promise.all([first.shutdown(), second.shutdown()]);
 
-    const started = await bootstrap(Root, {
-      config: { environment: "test" },
-      module: { value: "bootstrap" },
-    });
+    const started = await bootstrap(compose("bootstrap"), settings);
     expect(started.get(Name)).toBe("bootstrap");
     await started.shutdown();
     expect(
       await Effect.runPromise(
         Effect.scoped(
           Effect.gen(function* () {
-            const app = yield* application(Root, {
-              config: { environment: "test" },
-              module: { value: "effect" },
-            });
+            const app = yield* application(compose("effect"), settings);
             return app.get(Name);
           }),
         ),
@@ -320,20 +319,20 @@ describe("metadata and application lifecycles", () => {
     ).toBe("effect");
   });
 
-  it("rejects module lists and configuration for a non-configurable root", () => {
+  it("rejects module lists and replaced wrapper options", () => {
     @Module()
     class Root {}
     // @ts-expect-error Imports belong to the module declaration.
     expect(() => createApplication(Root, { modules: [] })).toThrow("@UseModule()");
-    const rootOptions = { module: { value: "invalid" } };
-    // @ts-expect-error This root has no configure contract.
-    expect(() => createApplication(Root, rootOptions)).toThrow(
-      "does not accept module configuration",
-    );
     const obsolete = { config: {}, modules: [] };
+    // @ts-expect-error Imports belong to the module declaration.
     expect(() => createApplication(Root, obsolete)).toThrow("@UseModule()");
-    const unknown = { config: {}, debug: true };
-    expect(() => createApplication(Root, unknown)).toThrow("Unknown application option: debug");
+    // @ts-expect-error Registration options belong to @UseModule.
+    expect(() => createApplication(Root, { module: { value: "invalid" } })).toThrow(
+      "Unknown application option: module",
+    );
+    // @ts-expect-error The cli flag moved under app.cli.enable.
+    expect(() => createApplication(Root, { cli: true })).toThrow("Unknown application option: cli");
   });
 
   it("disposes partially initialized modules and preserves the initialization failure", async () => {

@@ -413,7 +413,6 @@ export class EffectRuntimeResources implements RuntimeResources {
         graph: startup.graph,
         providers: [],
         readonlyTokens: startup.readonlyTokens,
-        globals: startup.globals,
       };
       const acquisition = createAcquisition(definition, scope, config, logging, environment, true);
       const { session } = acquisition;
@@ -512,7 +511,8 @@ export class EffectRuntimeResources implements RuntimeResources {
         configs: resolved.configs,
         initHooks: initial.initHooks,
         hasProviderDeclarations: startup.hasProviderDeclarations,
-        applicationConfig: config.snapshot,
+        // The host-facing view; module contexts receive only the projection of it.
+        applicationConfig: Context.get(config.context(), ApplicationConfig),
         getFor,
         contextFor(owner: ModuleClass) {
           if (!session.services.contextFor) {
@@ -566,7 +566,6 @@ export class EffectRuntimeResources implements RuntimeResources {
                 providers: next.plans,
                 configuration,
                 readonlyTokens: startup.readonlyTokens,
-                globals: startup.globals,
                 loggerInstalls: next.loggerInstalls,
                 ...(startup.applicationConfig
                   ? { applicationConfig: startup.applicationConfig }

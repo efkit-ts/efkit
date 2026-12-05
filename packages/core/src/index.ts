@@ -21,7 +21,12 @@ export { ApplicationConfig } from "./services/application-config.js";
 export { ConfigService, ConfigService as SettingsService } from "./services/config-service.js";
 export { ModuleContext as ModuleInfo } from "./services/module-context.js";
 export { LoggingService } from "./services/logging-service.js";
-export type { ApplicationSettings } from "./types/configuration.js";
+export type {
+  ApplicationHostConfig,
+  ApplicationHostSettings,
+  ApplicationModuleSettings,
+  ApplicationSettings,
+} from "./types/configuration.js";
 export type { LifecycleInfo } from "./services/current-lifecycle.js";
 export type { EffectLifecycle } from "./types/effect-lifecycle.js";
 export { SetMetadata } from "./decorators/set-metadata.js";

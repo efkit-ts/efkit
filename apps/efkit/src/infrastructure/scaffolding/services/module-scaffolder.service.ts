@@ -12,6 +12,7 @@ import { featureSupport } from "../../../contracts/consts/feature-support.js";
 import { versions } from "../../../contracts/consts/versions.js";
 import { addArrayEntry } from "../../../lib/add-array-entry.lib.js";
 import { moduleName } from "../../../lib/module-name.lib.js";
+import { declareModuleSettings } from "../../../lib/module-settings.lib.js";
 import { patchModule } from "../../../lib/patch-module.lib.js";
 import { fromPromise } from "../../../lib/promise.lib.js";
 
@@ -144,10 +145,18 @@ export class TemplateModuleScaffolder extends ModuleScaffolder {
             },
           })
         : "";
-    const data = { name: name.kebab, adapter: input.adapter, paths };
+    const data = {
+      name: name.kebab,
+      adapter: input.adapter,
+      paths,
+      settings: input.spec.settings?.[input.adapter],
+    };
     const imports = await this.templates.fragment(`${folder}/imports.hbs`, data);
     const declarations = await this.templates.fragment(`${folder}/declarations.hbs`, data);
     const decorators = await this.templates.fragment(`${folder}/decorators.hbs`, data);
+    const settings = data.settings
+      ? await this.templates.fragment(`${folder}/settings.hbs`, data)
+      : undefined;
     const extra = await this.templates.files(`${folder}/files`, data);
     const packages = JSON.parse(
       await this.templates.fragment(`${folder}/packages.json.hbs`, data),
@@ -161,10 +170,18 @@ export class TemplateModuleScaffolder extends ModuleScaffolder {
     let updatedModule: string;
     let updatedApp: string | undefined;
     try {
-      const base = feature
-        ? current
-        : `import { Module } from "@efkit/core";\n\n@Module()\nexport class ${name.pascal}Module {}\n`;
-      updatedModule = patchModule(base, imports, declarations, decorators, false);
+      const empty = `import { Module } from "@efkit/core";\n\n@Module()\nexport class ${name.pascal}Module {}\n`;
+      updatedModule = patchModule(
+        feature ? current : empty,
+        imports,
+        declarations,
+        decorators,
+        false,
+      );
+      // The module owns the settings its adapter reads; each configured adapter adds a section.
+      if (settings !== undefined) {
+        updatedModule = declareModuleSettings(updatedModule, name, settings);
+      }
       if (database) {
         updatedModule = patchModule(
           updatedModule,

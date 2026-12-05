@@ -1,5 +1,8 @@
 @UseClient({ token: {{camelCase name}}Api, client: { *acquire() {
-  const config = yield* serviceKey(SettingsService);
-  const api = fetchApi<Paths>({ baseUrl: String(config.app["apiUrl"] ?? "http://127.0.0.1:3000") });
+  const settings = yield* serviceKey(SettingsService);
+  const own = settings.hasModuleSetting("@app/{{kebabCase name}}")
+    ? settings.getModuleSetting("@app/{{kebabCase name}}")
+    : undefined;
+  const api = fetchApi<Paths>({ baseUrl: String(own?.["{{settings}}"]?.baseUrl ?? "http://127.0.0.1:3000") });
   return yield* lazy(api.acquire);
 } } })

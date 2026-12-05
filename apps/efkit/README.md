@@ -115,9 +115,41 @@ Drizzle opens a PGlite data directory from `<NAME>_DATABASE_URL`
 (`./<name>-data` by default) and closes its client at shutdown.
 
 A tasks scaffold declares one task, its payload schema and a `TaskService`
-token. The BullMQ scaffold reads `redisHost` and `redisPort` from the
-application settings; the Agenda scaffold creates a `MongoBackend` from
-`mongodbUri` and disconnects it when the application stops.
+token. The BullMQ and Agenda scaffolds read their connection from the module's
+settings; the Agenda scaffold creates a `MongoBackend` and disconnects it when
+the application stops.
+
+#### Module settings
+
+A scaffold whose adapter needs an address owns its settings. The generated
+module declares `@Module({ namespace: "app", name: "<module>" })`, claims the
+`"@app/<module>"` key of `ApplicationModuleSettings` and reads the value with
+`getModuleSetting`. Pass the values to `createApplication` in
+`src/config/application.ts`; an omitted setting keeps the adapter's default.
+
+```ts
+// src/config/application.ts
+export const config = {
+  app: { name: "orders" },
+  "@app/orders": { "tasks-bullmq": { connection: { host: "redis", port: 6379 } } },
+};
+```
+
+| Scaffold             | Section                | Shape                                               |
+| -------------------- | ---------------------- | --------------------------------------------------- |
+| `tasks/bullmq`       | `"tasks-bullmq"`       | `{ connection?: { host?: string; port?: number } }` |
+| `tasks/agenda`       | `"tasks-agenda"`       | `{ address?: string }`                              |
+| `rpc/grpc`           | `"rpc-grpc"`           | `{ address?: string }`                              |
+| `client/grpc`        | `"client-grpc"`        | `{ address?: string }`                              |
+| `client/fetch`       | `"client-fetch"`       | `{ baseUrl?: string }`                              |
+| `client/kafka`       | `"client-kafka"`       | `{ brokers?: readonly string[] }`                   |
+| `messaging/kafka`    | `"messaging-kafka"`    | `{ brokers?: readonly string[] }`                   |
+| `messaging/socketio` | `"messaging-socketio"` | `{ port?: number }`                                 |
+
+Two modules that use one adapter own independent values under their own keys.
+`feature:add` adds its adapter's section to the settings the module already
+declares; a module that declares another identity fails with
+`<Module> already declares identity` and is left unchanged.
 
 The gRPC client scaffold expects `greeter.proto` and the generated greeter
 types. Run `efkit type:generate --type protobuf --schema greeter.proto` and

@@ -30,7 +30,7 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 
 function run(root: ModuleClass, args: readonly string[]) {
   return Effect.runPromise(
-    createApplication(root, { config: { logger: { level: "None" } } }).pipe(
+    createApplication(root, { app: { logger: { level: "None" } } }).pipe(
       Effect.provideService(CliInvocation, { name: "test-cli", version: "1.0.0", args }),
       Effect.provide(NodeServices.layer),
     ),

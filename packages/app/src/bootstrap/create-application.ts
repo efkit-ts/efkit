@@ -1,17 +1,16 @@
-import type { ModuleClass, ModuleConfiguration } from "@efkit/core/contracts";
+import type { ModuleClass } from "@efkit/core/contracts";
 import { Effect } from "effect";
 import type { ApplicationOptions } from "../types/application.js";
 import { prepareApplication } from "./prepare-application.js";
 
+/** Omitted settings inherit the ambient `ApplicationConfig`; a supplied object, even `{}`, replaces it. */
 export function createApplication<M extends ModuleClass, R = never>(
   root: M,
-  configuration:
-    | ApplicationOptions<ModuleConfiguration<M>>
-    | Effect.Effect<ApplicationOptions<ModuleConfiguration<M>>, unknown, R> = {},
+  options?: ApplicationOptions | Effect.Effect<ApplicationOptions, unknown, R>,
 ): Effect.Effect<void, unknown, R> {
-  const acquire = Effect.isEffect(configuration)
-    ? Effect.flatMap(configuration, (options) => Effect.sync(prepareApplication(root, options)))
-    : Effect.sync(prepareApplication(root, configuration));
+  const acquire = Effect.isEffect(options)
+    ? Effect.flatMap(options, (resolved) => Effect.sync(prepareApplication(root, resolved)))
+    : Effect.sync(prepareApplication(root, options));
   return Effect.scoped(
     Effect.gen(function* () {
       const app = yield* Effect.acquireRelease(acquire, (app) =>

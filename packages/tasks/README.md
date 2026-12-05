@@ -93,7 +93,7 @@ declared `@OnSchedule` id.
 
 All three resolve once the adapter accepted the request, not when the task
 ran. Calls made before the application is ready wait for it. A process started
-with `cli: true` starts no worker, and these calls reject.
+with `app: { cli: { enable: true } }` starts no worker, and these calls reject.
 
 Input must be JSON data: the encoded type of every registry schema is checked
 at compile time, and `trigger`/`scheduleTask` snapshot the input and reject

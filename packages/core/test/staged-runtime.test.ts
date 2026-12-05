@@ -578,9 +578,9 @@ describe("bootstrap provider planning", () => {
     @UseModule(
       Target.configure(function* () {
         const config = yield* serviceKey(ConfigService);
-        seen = config.app.name;
+        seen = config.app.app?.name;
         local = config.getModuleConfig();
-        return { value: String(config.app.name) };
+        return { value: String(config.app.app?.name) };
       }),
     )
     class Root {}
@@ -589,7 +589,7 @@ describe("bootstrap provider planning", () => {
     const scope = Scope.makeUnsafe("sequential");
     const startup = {
       ...composer.prepare(Root, metadata.snapshot()),
-      applicationConfig: { name: "application" },
+      applicationConfig: { app: { name: "application" } },
     };
     const prepared = await Effect.runPromise(resources.prepareEffect(startup, scope));
     expect(seen).toBe("application");

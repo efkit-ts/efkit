@@ -1,5 +1,6 @@
 import { Context, Deferred, Effect, Exit, Layer, Scope } from "effect";
 import type { OwnedProvider } from "../composition/compose.js";
+import type { ApplicationSettings } from "../types/configuration.js";
 import type {
   ModuleClass,
   ModuleDefinition,
@@ -9,9 +10,11 @@ import type {
   RuntimeServices,
   Token,
 } from "../types/core.js";
+import { moduleIdentity } from "../composition/module-identity.js";
 import { DIContainer } from "../contracts/abstracts/di-container.js";
 import { ModuleEffectContext } from "../contracts/abstracts/module-effect-context.js";
 import { OperationScope } from "../contracts/abstracts/operation-scope.js";
+import { coreMetadata } from "../metadata/metadata-keys.js";
 import { assertLifetimeEdge } from "../providers/assert-lifetime-edge.js";
 import { canAccessProvider } from "../providers/can-access-provider.js";
 import { isReadonlyToken } from "../providers/is-readonly-token.js";
@@ -23,7 +26,7 @@ import { tokenName } from "../providers/token-name.js";
 import { validateLayerBinding } from "../providers/validate-layer-binding.js";
 import { serviceKeys } from "../runtime/service-keys.js";
 import { ApplicationConfig } from "./application-config.js";
-import { ConfigService } from "./config-service.js";
+import { ConfigService, type ModuleSetting } from "./config-service.js";
 import { EffectDIContainer } from "./effect-di-container.js";
 import { EffectModuleEffectContext } from "./effect-module-effect-context.js";
 import { EffectOperationScope } from "./effect-operation-scope.js";
@@ -53,6 +56,9 @@ interface RuntimeState {
   readonly layerTokens: Set<Token>;
   readonly pending: Map<Token, Deferred.Deferred<void>>;
   readonly config: ConfigService;
+  /** The complete settings; module-owned code reaches only what `config` projects for it. */
+  readonly settings: ApplicationSettings;
+  readonly moduleSettings: ReadonlyMap<ModuleClass, ModuleSetting>;
   readonly logging: LoggingService;
   /** The fixed `OperationScope` of this application. */
   readonly operations: EffectOperationScope;
@@ -61,7 +67,6 @@ interface RuntimeState {
   configOptions: ReadonlyMap<ModuleClass, readonly unknown[]> | undefined;
   /** Modules with registrations still being resolved while bootstrap resolves configuration. */
   configUnresolved: ReadonlySet<ModuleClass>;
-  readonly globals: ReadonlySet<ModuleClass> | undefined;
   closed: boolean;
   phase: "bootstrap" | "declaring" | "committing" | "open" | "closed";
   configPending: boolean;
@@ -237,6 +242,32 @@ function containerScopes(graph: ModuleGraph) {
   };
 }
 
+/** Each module's own setting: the key its identity gives and the value the application supplied. */
+function moduleSettings(
+  settings: ApplicationSettings,
+  graph: ModuleGraph,
+): ReadonlyMap<ModuleClass, ModuleSetting> {
+  const result = new Map<ModuleClass, ModuleSetting>();
+  for (const module of graph.modules) {
+    const identity = moduleIdentity(graph.metadata.get(coreMetadata.module, module));
+    const key =
+      identity === undefined
+        ? undefined
+        : identity.startsWith("@efkit/")
+          ? identity.slice(7)
+          : identity;
+    result.set(module, {
+      module,
+      key,
+      value:
+        key !== undefined && Object.hasOwn(settings, key)
+          ? (settings as Record<string, unknown>)[key]
+          : undefined,
+    });
+  }
+  return result;
+}
+
 /** Per-owner accessible-token set, built once from committed bindings. */
 function accessibleTokens(state: RuntimeState, owner: ModuleClass): Set<Token> {
   const cached = state.views.access.get(owner);
@@ -339,7 +370,8 @@ function resolveProvider<T>(
         return state.logging as T;
       }
       if (Context.isKey(token) && token.key === ApplicationConfig.key) {
-        return state.config.snapshot as T;
+        // The host reads the complete settings; a module only their host part.
+        return (owners ? state.config.snapshot : state.settings) as T;
       }
     }
     const visible = layerContext(
@@ -355,20 +387,23 @@ function resolveProvider<T>(
   assertProviderAccess(state, token, owners);
   const value =
     Context.isKey(token) && token.key === ApplicationConfig.key
-      ? state.config.snapshot
+      ? owners
+        ? state.config.snapshot
+        : state.settings
       : binding.value;
   return (owners ? scopedDependency(state, scopes, token, value, owners) : value) as T;
 }
 
 function configurationFor(state: RuntimeState, owners?: ProviderOwners): ConfigService {
   const owner = moduleOwner(owners, state.graph.root);
+  // A provider with no single owning module has an ambiguous caller.
   return state.config.forModule(
     owner
       ? state.configPending && state.configUnresolved.has(owner)
         ? ConfigService.pending
         : (state.configOptions?.get(owner) ?? [])
       : undefined,
-    owner ? state.globals?.has(owner) : false,
+    owner ? state.moduleSettings.get(owner)! : "ambiguous",
   );
 }
 
@@ -399,14 +434,12 @@ function contextForOwners(state: RuntimeState, owners?: ReadonlySet<ModuleClass>
   if (cached) {
     return cached;
   }
+  const config = configurationFor(state, owners).context();
   let context = Context.merge(
     layerContext(nativeBindings(state.bindings, state.layerTokens), state.graph, owners),
     Context.merge(
-      Context.add(
-        configurationFor(state, owners).context(),
-        ApplicationConfig,
-        state.config.snapshot,
-      ),
+      // Only the host sees the complete settings; a module's context projects them.
+      owners === undefined ? Context.add(config, ApplicationConfig, state.settings) : config,
       Context.merge(
         state.modules.forModule(owner).context(),
         Context.add(state.logging.context(), operationsKey, state.operations),
@@ -827,6 +860,7 @@ export function createRuntimeSession(
   bootstrap = false,
 ) {
   const config = initialConfig;
+  const settings: ApplicationSettings = Context.get(config.context(), ApplicationConfig);
   const modules = new ModuleContext(definition.graph, definition.graph.root);
   const scopes = containerScopes(definition.graph);
   const providers: OwnedProvider[] = [];
@@ -850,12 +884,13 @@ export function createRuntimeSession(
     layerTokens,
     pending: new Map(),
     config,
+    settings,
+    moduleSettings: moduleSettings(settings, definition.graph),
     logging,
     operations: new EffectOperationScope(),
     modules,
     readonlyTokens: definition.readonlyTokens,
     configOptions: definition.configuration,
-    globals: definition.globals,
     closed: false,
     phase: bootstrap ? "bootstrap" : "committing",
     configPending: bootstrap,

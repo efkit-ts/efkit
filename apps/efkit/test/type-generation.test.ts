@@ -74,7 +74,7 @@ describe("client type generation", () => {
     @UseSchemaCli({ root: Root, out: directory })
     class CliRoot {}
     await Effect.runPromise(
-      createApplication(CliRoot, { config: { logger: { level: "None" } } }).pipe(
+      createApplication(CliRoot, { app: { logger: { level: "None" } } }).pipe(
         Effect.provideService(CliInvocation, {
           name: "test",
           version: "1.0.0",

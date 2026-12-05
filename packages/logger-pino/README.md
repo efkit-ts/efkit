@@ -21,7 +21,7 @@ to register it, or use its token after providing it separately.
 `makePinoLogger(logger)` remains available for direct Effect Logger and Layer use.
 
 Effect controls the minimum log level; Pino also applies its own level filter.
-Set the application's `config.logger.level` to configure the Effect minimum.
+Set the application's `app.logger.level` to configure the Effect minimum.
 Set Pino to `trace` to avoid discarding messages accepted by Effect. The adapter
 does not change or close the supplied Pino logger or its destination; the caller
 owns their configuration and lifecycle.

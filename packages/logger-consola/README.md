@@ -19,7 +19,7 @@ to register it, or use its token after providing it separately.
 `makeConsolaLogger(logger)` remains available for direct Effect Logger and Layer use.
 
 Effect controls the minimum log level; Consola also applies its own filter.
-Set the application's `config.logger.level` for Effect and Consola's level to
+Set the application's `app.logger.level` for Effect and Consola's level to
 `5` to avoid discarding messages accepted by Effect. The adapter does not change
 or close the supplied instance; the caller owns its configuration and lifecycle.
 Structured annotations, spans and nonempty causes are included when present.

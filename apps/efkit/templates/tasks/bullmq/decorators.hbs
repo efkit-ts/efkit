@@ -1,8 +1,12 @@
 @UseLayer({
   token: {{camelCase name}}Redis,
   *use() {
-    const config = yield* serviceKey(SettingsService);
-    return { host: String(config.app["redisHost"] ?? "127.0.0.1"), port: Number(config.app["redisPort"] ?? 6379) };
+    const settings = yield* serviceKey(SettingsService);
+    const own = settings.hasModuleSetting("@app/{{kebabCase name}}")
+      ? settings.getModuleSetting("@app/{{kebabCase name}}")
+      : undefined;
+    const connection = own?.["{{settings}}"]?.connection;
+    return { host: String(connection?.host ?? "127.0.0.1"), port: Number(connection?.port ?? 6379) };
   },
 })
 @UseTasks({ adapter: {{camelCase name}}Tasks, token: {{camelCase name}}TaskService, handlers: [{{pascalCase name}}TaskHandler], schemas: {{camelCase name}}TaskSchemas })

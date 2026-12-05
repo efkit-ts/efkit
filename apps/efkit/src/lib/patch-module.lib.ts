@@ -44,6 +44,9 @@ function insertImports(source: string, imports: string) {
   return `${source.slice(0, at)}\n${added.join("\n")}${source.slice(at)}`;
 }
 
+/** The module decorator, with or without options: the anchor of declarations and composition. */
+const moduleDecorator = /^@Module(?:\(\)|\(([\s\S]*?)\))[ \t]*$/m;
+
 export function patchModule(
   source: string,
   imports: string,
@@ -53,7 +56,7 @@ export function patchModule(
 ) {
   let next = insertImports(source, imports);
   if (declarations.trim() && !next.includes(declarations.trim())) {
-    const anchor = next.indexOf("@Module()");
+    const anchor = moduleDecorator.exec(next)?.index ?? -1;
     if (anchor < 0) {
       throw new Error('anchor "@Module()" not found');
     }
@@ -66,9 +69,10 @@ export function patchModule(
   if (composition) {
     const uses = [...next.matchAll(/^@UseModule\(.*\)\s*$/gm)];
     const last = uses.at(-1);
+    const module = moduleDecorator.exec(next);
     const anchor = last
       ? last.index! + last[0].length
-      : next.indexOf("@Module()") + "@Module()".length;
+      : (module?.index ?? -1) + (module?.[0].length ?? 0);
     if (anchor < "@Module()".length) {
       throw new Error('anchor "@Module()" not found');
     }

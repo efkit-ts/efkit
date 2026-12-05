@@ -88,7 +88,7 @@ it("emits selected TypeGraphQL schema declarations without starting a server", a
   class CliApp {}
   try {
     await Effect.runPromise(
-      createApplication(CliApp, { config: { logger: { level: "None" } } }).pipe(
+      createApplication(CliApp, { app: { logger: { level: "None" } } }).pipe(
         Effect.provideService(CliInvocation, {
           name: "test",
           version: "1.0.0",

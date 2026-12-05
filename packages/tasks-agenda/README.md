@@ -40,7 +40,7 @@ needs its backend as a separate package.
 ## Behavior
 
 - Nothing connects until the worker starts or code uses the Agenda instance;
-  a process started with `cli: true` starts no worker. A backend that fails to
+  a process started with `app: { cli: { enable: true } }` starts no worker. A backend that fails to
   connect fails startup.
 - Startup defines a job per task and declared schedule and upserts each
   `@OnSchedule` as Agenda's single job of its name, first due at its first

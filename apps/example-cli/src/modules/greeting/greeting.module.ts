@@ -4,15 +4,32 @@ import { GreetingRepository } from "./contracts/abstracts/greeting-repository.ab
 import { InMemoryGreetingRepository } from "./infrastructure/repositories/in-memory-greeting.repositories.js";
 import { GreetCommand } from "./presentation/commands/greet.commands.js";
 
-@Module({ visibility: "global" })
+/** The application settings this module owns, passed to `createApplication` under `"@app/greeting"`. */
+interface GreetingSettings {
+  readonly prefix?: string;
+  readonly suffix?: string;
+  readonly recipient?: string;
+}
+
+declare module "@efkit/core" {
+  interface ApplicationModuleSettings {
+    readonly "@app/greeting": GreetingSettings;
+  }
+}
+
+@Module({ visibility: "global", namespace: "app", name: "greeting" })
 @UseLayer({
   token: GreetingRepository,
   *use() {
-    const { greetingPrefix, greetingSuffix } = (yield* serviceKey(SettingsService)).app;
-    if (typeof greetingPrefix !== "string" || typeof greetingSuffix !== "string") {
-      throw new TypeError("Set greetingPrefix and greetingSuffix in bootstrap config");
+    const settings = yield* serviceKey(SettingsService);
+    if (!settings.hasModuleSetting("@app/greeting")) {
+      throw new TypeError("Pass prefix and suffix in the @app/greeting settings");
     }
-    return new InMemoryGreetingRepository(greetingPrefix, greetingSuffix);
+    const { prefix, suffix } = settings.getModuleSetting("@app/greeting");
+    if (typeof prefix !== "string" || typeof suffix !== "string") {
+      throw new TypeError("Set prefix and suffix in the @app/greeting settings");
+    }
+    return new InMemoryGreetingRepository(prefix, suffix);
   },
 })
 @UseLayer({

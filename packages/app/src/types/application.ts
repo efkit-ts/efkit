@@ -1,15 +1,8 @@
-import type { Token } from "@efkit/core/contracts";
+import type { ApplicationSettings, Token } from "@efkit/core/contracts";
 import type { Context, Effect } from "effect";
 
-export interface ApplicationOptions<RootOptions = never> {
-  readonly config?: Readonly<Record<string, unknown>>;
-  readonly module?: RootOptions;
-  /**
-   * Run as a command-line process. Modules still configure themselves, but serving work started
-   * through `BackgroundWork` (servers, consumers, jobs that run until cancelled) does not start.
-   */
-  readonly cli?: boolean;
-}
+/** The closed application settings: host settings under `app`, and module-owned settings under their keys. */
+export type ApplicationOptions = ApplicationSettings;
 
 export type ApplicationState =
   | "created"

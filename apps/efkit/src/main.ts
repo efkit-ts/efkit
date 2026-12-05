@@ -6,7 +6,7 @@ import { Effect } from "effect";
 import { AppModule } from "./app.js";
 
 NodeRuntime.runMain(
-  createApplication(AppModule, { config: { logger: { level: "Info" } } }).pipe(
+  createApplication(AppModule, { app: { logger: { level: "Info" } } }).pipe(
     Effect.provideService(CliInvocation, {
       name: "efkit",
       version: "0.0.0",

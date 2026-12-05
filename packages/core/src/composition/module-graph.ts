@@ -2,6 +2,7 @@ import type { MetadataReader } from "../services/metadata-registry.js";
 import type { ModuleClass, ModuleGraph, ModuleUse } from "../types/core.js";
 import type { OwnedProvider } from "./compose.js";
 import { coreMetadata } from "../metadata/metadata-keys.js";
+import { moduleIdentity } from "./module-identity.js";
 
 function collectImports(root: ModuleClass, metadata: MetadataReader) {
   const modules: ModuleClass[] = [];
@@ -203,9 +204,27 @@ function orderModules(
   return ordered;
 }
 
+/** Two different module classes may not claim one identity; one class may be used repeatedly. */
+function assertUniqueIdentities(modules: readonly ModuleClass[], metadata: MetadataReader): void {
+  const owners = new Map<string, ModuleClass>();
+  for (const module of modules) {
+    const identity = moduleIdentity(metadata.get(coreMetadata.module, module));
+    const previous = identity === undefined ? undefined : owners.get(identity);
+    if (previous !== undefined && previous !== module) {
+      throw new Error(
+        `Module identity "${identity}" is declared by both ${previous.name} and ${module.name}`,
+      );
+    }
+    if (identity !== undefined) {
+      owners.set(identity, module);
+    }
+  }
+}
+
 export function createModuleGraph(root: ModuleClass, metadata: MetadataReader) {
   const { modules, uses, earlyProviders } = collectImports(root, metadata);
   const index = indexImports(uses);
+  assertUniqueIdentities(modules, metadata);
   for (const module of modules) {
     if (metadata.get(coreMetadata.module, module)?.visibility === "global") {
       index.globals.push(module);

@@ -1,23 +1,49 @@
 import { Context, Effect, Layer, References } from "effect";
-import type { ApplicationSettings } from "../types/configuration.js";
+import type {
+  ApplicationHostConfig,
+  ApplicationModuleSettings,
+  ApplicationSettings,
+} from "../types/configuration.js";
+import type { ModuleClass } from "../types/core.js";
 import { snapshotConfig } from "../configuration/snapshot-config.js";
 import { ApplicationConfig } from "./application-config.js";
+
+/** What one module may read under its own identity key; `key` is absent for a module without identity. */
+export interface ModuleSetting {
+  readonly module: ModuleClass;
+  readonly key: string | undefined;
+  /** `undefined` until the application supplies the key. */
+  readonly value: unknown;
+}
+
+const noHostSettings: ApplicationHostConfig = Object.freeze({});
 
 export class ConfigService {
   static readonly key = Context.Service<ConfigService, ConfigService>("efkit/ConfigService");
   static readonly pending = Symbol("efkit:pending-module-config");
 
   constructor(
-    readonly snapshot: ApplicationSettings,
+    /** Host settings. A module reads its own settings with `getModuleSetting`. */
+    readonly snapshot: ApplicationHostConfig,
     private readonly options: readonly unknown[] | undefined | typeof ConfigService.pending,
+    private readonly setting: ModuleSetting | "ambiguous" | undefined,
+    /** The complete settings; a module-scoped service carries only its `snapshot`. */
+    private readonly application: ApplicationSettings = snapshot,
   ) {
     Object.freeze(this);
   }
 
   static make(values: ApplicationSettings, options: readonly unknown[] = []) {
-    return Effect.sync(
-      () => new ConfigService(snapshotConfig(values), Object.freeze([...options])),
-    );
+    return Effect.sync(() => {
+      const application = snapshotConfig(values);
+      const app = application.app;
+      return new ConfigService(
+        app === undefined ? noHostSettings : { app },
+        Object.freeze([...options]),
+        undefined,
+        application,
+      );
+    });
   }
   static layer(values: ApplicationSettings) {
     return Layer.effectContext(
@@ -26,11 +52,12 @@ export class ConfigService {
   }
   forModule(
     options: readonly unknown[] | undefined | typeof ConfigService.pending,
-    global = false,
+    /** `module` is the caller's own setting, or `"ambiguous"` for a shared provider with several owners. */
+    module?: ModuleSetting | "ambiguous",
   ): ConfigService {
-    return new ConfigService(this.snapshot, global ? Object.freeze([this.snapshot]) : options);
+    return new ConfigService(this.snapshot, options, module);
   }
-  get app(): ApplicationSettings {
+  get app(): ApplicationHostConfig {
     return this.snapshot;
   }
   get module(): readonly unknown[] {
@@ -42,18 +69,50 @@ export class ConfigService {
     }
     return this.options;
   }
-  getAppConfig(): ApplicationSettings {
+  getAppConfig(): ApplicationHostConfig {
     return this.app;
   }
   getModuleConfig(): readonly unknown[] {
     return this.module;
   }
+  hasModuleSetting(key: keyof ApplicationModuleSettings): boolean {
+    return this.#own(key).value !== undefined;
+  }
+  getModuleSetting<K extends keyof ApplicationModuleSettings>(
+    key: K,
+  ): ApplicationModuleSettings[K] {
+    const setting = this.#own(key);
+    if (setting.value === undefined) {
+      throw new TypeError(
+        `Module setting "${key}" is not set for ${setting.module.name}; supply it in the application options or check hasModuleSetting`,
+      );
+    }
+    return setting.value as ApplicationModuleSettings[K];
+  }
   context(): Context.Context<ConfigService> {
     const context = Context.make(ConfigService.key, this).pipe(
-      Context.add(ApplicationConfig, this.snapshot),
+      Context.add(ApplicationConfig, this.application),
     );
-    return this.snapshot.logger?.level === undefined
-      ? context
-      : Context.add(context, References.MinimumLogLevel, this.snapshot.logger.level);
+    const level = this.snapshot.app?.logger?.level;
+    return level === undefined ? context : Context.add(context, References.MinimumLogLevel, level);
+  }
+  /** The caller's own setting: another module's key, an unidentified caller and an ambiguous owner are rejected. */
+  #own(key: string): ModuleSetting {
+    const setting = this.setting;
+    if (setting === "ambiguous") {
+      throw new Error("Current module configuration is ambiguous for a shared provider");
+    }
+    if (!setting) {
+      throw new TypeError(`Module setting "${key}" is not readable outside a module`);
+    }
+    if (setting.key === undefined) {
+      throw new TypeError(
+        `${setting.module.name} has no module identity: declare @Module({ namespace, name }) to read "${key}"`,
+      );
+    }
+    if (setting.key !== key) {
+      throw new TypeError(`${setting.module.name} cannot read module setting "${key}"`);
+    }
+    return setting;
   }
 }

@@ -785,7 +785,7 @@ describe("HTTP event handlers", () => {
     });
     await Effect.runPromise(
       Effect.scoped(
-        createModuleApplication(Root, { config: { logger: { level: "Debug" } } }).pipe(
+        createModuleApplication(Root, { app: { logger: { level: "Debug" } } }).pipe(
           Effect.provideService(HttpServer.HttpServer, server),
           Effect.provide(logger),
         ),
@@ -828,7 +828,7 @@ describe("HTTP event handlers", () => {
     const services = Layer.mergeAll(filesystem, Path.layer, platform, limiter);
     await Effect.runPromise(
       Effect.scoped(
-        createModuleApplication(WithFeatures, { config: { logger: { level: "Debug" } } }).pipe(
+        createModuleApplication(WithFeatures, { app: { logger: { level: "Debug" } } }).pipe(
           Effect.provideService(HttpServer.HttpServer, server),
           Effect.provide(Layer.mergeAll(services, logger)),
         ),

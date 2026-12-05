@@ -1,8 +1,11 @@
 @UseLayer({
   token: {{camelCase name}}Backend,
   *use() {
-    const config = yield* serviceKey(SettingsService);
-    return new MongoBackend({ address: String(config.app["mongodbUri"] ?? "mongodb://127.0.0.1:27017/{{kebabCase name}}") });
+    const settings = yield* serviceKey(SettingsService);
+    const own = settings.hasModuleSetting("@app/{{kebabCase name}}")
+      ? settings.getModuleSetting("@app/{{kebabCase name}}")
+      : undefined;
+    return new MongoBackend({ address: String(own?.["{{settings}}"]?.address ?? "mongodb://127.0.0.1:27017/{{kebabCase name}}") });
   },
   dispose: (backend: AgendaBackend) => backend.disconnect(),
 })

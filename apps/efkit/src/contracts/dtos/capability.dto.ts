@@ -16,4 +16,6 @@ export interface CapabilitySpec {
   readonly addable: boolean;
   readonly detect: RegExp;
   readonly template?: string;
+  /** The settings section each adapter reads under the module's `"@app/<module>"` key. */
+  readonly settings?: Readonly<Record<string, string>>;
 }

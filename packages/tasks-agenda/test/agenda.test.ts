@@ -107,7 +107,7 @@ describe("agendaTasks", () => {
     await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {
-          const app = yield* createModuleApplication(Root, { cli: true });
+          const app = yield* createModuleApplication(Root, { app: { cli: { enable: true } } });
           yield* Effect.promise(() =>
             expect(app.get(tasks.token).trigger("order", { orderId: 1 })).rejects.toBeInstanceOf(
               TaskUnavailable,

@@ -474,7 +474,7 @@ describe("Efkit compiler", () => {
           const repository = yield* serviceKey(Repository);
           const config = yield* serviceKey(SettingsService);
           const value = repository.read();
-          yield* Effect.sync(() => calls.push(value + ":" + settings.app.name + ":" + config.app.name));
+          yield* Effect.sync(() => calls.push(value + ":" + settings.app.app?.name + ":" + config.app.app?.name));
           return value;
         }
       }
@@ -488,7 +488,7 @@ describe("Efkit compiler", () => {
         }
       }
       export async function run() {
-        const program = createApplication(Root, { config: { name: "class-first" } });
+        const program = createApplication(Root, { app: { name: "class-first" } });
         await Effect.runPromise(program);
         return calls;
       }
@@ -553,9 +553,9 @@ describe("Efkit compiler", () => {
       const messages: unknown[] = [];
       class Command {
         constructor(readonly config: ConfigService, readonly logging: LoggingService) {}
-        execute() { this.logging.info(this.config.app.message); }
+        execute() { this.logging.info(this.config.getModuleSetting("@app/commands").message); }
       }
-      @Module()
+      @Module({ namespace: "app", name: "commands" })
       @UseLayer({
         token: Command,
         *use() { return new Command(yield* serviceKey(ConfigService), yield* serviceKey(LoggingService)); }
@@ -568,7 +568,7 @@ describe("Efkit compiler", () => {
         }
       }
       export async function run() {
-        const program = createApplication(AppModule, { config: { message: "plain command" } });
+        const program = createApplication(AppModule, { "@app/commands": { message: "plain command" } });
         await Effect.runPromise(program);
         return messages;
       }
@@ -598,7 +598,7 @@ describe("Efkit compiler", () => {
       }
       export async function run() {
         return Effect.runPromise(Effect.scoped(Effect.gen(function* () {
-          const app = yield* createModuleApplication(Root, { config: { name: "compiled" } });
+          const app = yield* createModuleApplication(Root, { app: { name: "compiled" } });
           return [yield* invoke(() => app.get(Root).config()), messages];
         })));
       }
@@ -608,7 +608,7 @@ describe("Efkit compiler", () => {
           throw new Error("Missing compiled entry");
         }
         expect(await exports.run()).toEqual([
-          { name: "compiled" },
+          { app: { name: "compiled" } },
           [["ready"], ["Application initialized"]],
         ]);
       },
@@ -916,12 +916,12 @@ class Root {}
   });
 
   it.each(["createModuleApplication"])(
-    "generates root configuration and service wiring through %s",
+    "generates module configuration and service wiring through %s",
     async (create) => {
       await build(
         `
       import { ${create} } from "@efkit/app";
-      import { ConfigService, Module, UseLayer, invoke, serviceKey } from "@efkit/core";
+      import { ConfigService, Module, UseLayer, UseModule, invoke, serviceKey } from "@efkit/core";
       import type { LazyOptions } from "@efkit/core/contracts";
       import { Effect } from "effect";
       import { Repository as Store } from "./tokens.js";
@@ -949,11 +949,12 @@ class Root {}
           if ((yield* (yield* serviceKey(Service)).read()) !== "root") throw new Error("Missing module injection");
         }
       }
+      @Module()
+      @UseModule(Root.configure({ prefix: "root" }))
+      class AppModule {}
       export async function run() {
         return Effect.runPromise(Effect.scoped(Effect.gen(function* () {
-          const app = yield* ${create}(Root, {
-            module: { prefix: "root" },
-          });
+          const app = yield* ${create}(AppModule);
           return yield* invoke(() => app.get(Service).read());
         })));
       }

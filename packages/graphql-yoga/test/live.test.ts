@@ -160,7 +160,7 @@ describe("GraphQL RPC adapters", () => {
       await Effect.runPromise(
         Effect.scoped(
           createModuleApplication(Root, {
-            config: { logger: { level: "None" } },
+            app: { logger: { level: "None" } },
           }),
         ).pipe(Effect.provide(NodeHttpServer.layer(() => server, { port: 0 }))),
       );
@@ -211,7 +211,7 @@ describe("GraphQL RPC adapters", () => {
       await Effect.runPromise(
         Effect.scoped(
           createModuleApplication(Root, {
-            config: { logger: { level: "None" } },
+            app: { logger: { level: "None" } },
           }),
         ).pipe(Effect.provide(NodeHttpServer.layer(() => server, { port: 0 }))),
       );
@@ -245,7 +245,7 @@ describe("GraphQL RPC adapters", () => {
       await Effect.runPromise(
         Effect.scoped(
           createModuleApplication(Root, {
-            config: { logger: { level: "None" } },
+            app: { logger: { level: "None" } },
           }),
         ).pipe(Effect.provide(NodeHttpServer.layer(() => server, { port: 0 }))),
       );
@@ -306,7 +306,7 @@ describe("GraphQL RPC adapters", () => {
         Effect.scoped(
           Effect.gen(function* () {
             const services = yield* Layer.build(NodeHttpServer.layer(() => server, { port: 0 }));
-            yield* createModuleApplication(Root, { config: { logger: { level: "None" } } }).pipe(
+            yield* createModuleApplication(Root, { app: { logger: { level: "None" } } }).pipe(
               Effect.provideContext(services),
             );
             const address = server.address();
@@ -367,7 +367,7 @@ describe("GraphQL RPC adapters", () => {
         Effect.scoped(
           Effect.gen(function* () {
             const services = yield* Layer.build(NodeHttpServer.layer(() => server, { port: 0 }));
-            yield* createModuleApplication(Root, { config: { logger: { level: "None" } } }).pipe(
+            yield* createModuleApplication(Root, { app: { logger: { level: "None" } } }).pipe(
               Effect.provideContext(services),
             );
             const address = server.address();
@@ -415,7 +415,7 @@ describe("GraphQL RPC adapters", () => {
     await Effect.runPromise(
       Effect.scoped(
         createModuleApplication(Root, {
-          config: { logger: { level: "None" } },
+          app: { logger: { level: "None" } },
         }),
       ).pipe(Effect.provide(NodeHttpServer.layer(() => server, { port: 0 }))),
     );

@@ -1,4 +1,7 @@
 @UseGrpc({handlers: [{{pascalCase name}}RpcHandler]}, function* () {
-  const config = yield* serviceKey(SettingsService);
-  return { address: String(config.app["grpcAddress"] ?? "127.0.0.1:50051"), credentials: ServerCredentials.createInsecure() };
+  const settings = yield* serviceKey(SettingsService);
+  const own = settings.hasModuleSetting("@app/{{kebabCase name}}")
+    ? settings.getModuleSetting("@app/{{kebabCase name}}")
+    : undefined;
+  return { address: String(own?.["{{settings}}"]?.address ?? "127.0.0.1:50051"), credentials: ServerCredentials.createInsecure() };
 })

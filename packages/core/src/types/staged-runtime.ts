@@ -23,7 +23,6 @@ export interface StartupDefinition {
   readonly implicitProviders: ReadonlySet<OwnedProvider>;
   readonly rootConfiguration: readonly unknown[];
   readonly readonlyTokens: ReadonlySet<Token>;
-  readonly globals: ReadonlySet<ModuleClass>;
   readonly applicationConfig?: ApplicationSettings;
   readonly hasProviderDeclarations: boolean;
   readonly planner: BootstrapProviderPlanner;

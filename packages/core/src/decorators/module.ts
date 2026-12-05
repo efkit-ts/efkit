@@ -2,21 +2,33 @@ import type { ModuleClass, ModuleOptionsDefinition } from "../types/core.js";
 import { coreMetadata } from "../metadata/metadata-keys.js";
 import { SetMetadata } from "./set-metadata.js";
 
+const segment = /^[^@/:]+$/;
+
 export function Module<M extends ModuleClass = ModuleClass>(
   options: ModuleOptionsDefinition = {},
 ): (target: M) => void {
   for (const key of Object.keys(options)) {
-    if (key !== "deps" && key !== "visibility") {
+    if (key !== "deps" && key !== "visibility" && key !== "namespace" && key !== "name") {
       throw new TypeError(`Unknown module option: ${key}`);
     }
   }
   if (options.visibility !== undefined && options.visibility !== "global") {
     throw new TypeError("Module visibility must be global or omitted");
   }
-  const visibility = options.visibility;
+  const { namespace, name } = options;
+  if ((namespace === undefined) !== (name === undefined)) {
+    throw new TypeError("Module namespace and name must be given together");
+  }
+  if (namespace !== undefined && (!segment.test(namespace) || !segment.test(name!))) {
+    throw new TypeError(
+      'Module namespace and name must be non-empty path segments without "@", "/" or ":"',
+    );
+  }
   const deps = options.deps;
+  const visibility = options.visibility;
   return SetMetadata(coreMetadata.module, {
     ...(deps ? { deps: typeof deps === "function" ? deps : Object.freeze([...deps]) } : {}),
     ...(visibility ? { visibility } : {}),
+    ...(namespace === undefined ? {} : { namespace, name }),
   });
 }

@@ -47,7 +47,7 @@ async function measure(count: number, mix: Mix) {
   // construction, prepareGroup). Lazy compilation must keep route compile
   // out of this number.
   const startupStarted = performance.now();
-  const app = await bootstrap(buildRoot(count, mix), { config: { logger: { level: "None" } } });
+  const app = await bootstrap(buildRoot(count, mix), { app: { logger: { level: "None" } } });
   const startupMs = performance.now() - startupStarted;
   const bus = app.get(EventBus);
   try {

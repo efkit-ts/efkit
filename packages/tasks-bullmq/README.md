@@ -38,7 +38,7 @@ for jobs of your own under your own names. Do not close it.
 ## Behavior
 
 - Nothing connects until the worker starts or code uses the queue; a process
-  started with `cli: true` starts no worker.
+  started with `app: { cli: { enable: true } }` starts no worker.
 - Startup registers each `@OnSchedule` as a BullMQ job scheduler and resolves
   only after Redis accepted them; an unreachable Redis fails startup.
 - The worker fetches jobs only after the application is ready. Shutdown stops

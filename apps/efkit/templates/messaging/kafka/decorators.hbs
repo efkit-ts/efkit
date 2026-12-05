@@ -1,8 +1,11 @@
 @UseLayer({
   token: {{camelCase name}}Kafka,
   *use() {
-    const config = yield* serviceKey(SettingsService);
-    return new Kafka({ brokers: String(config.app["kafkaBrokers"] ?? "127.0.0.1:9092").split(",") });
+    const settings = yield* serviceKey(SettingsService);
+    const own = settings.hasModuleSetting("@app/{{kebabCase name}}")
+      ? settings.getModuleSetting("@app/{{kebabCase name}}")
+      : undefined;
+    return new Kafka({ brokers: [...(own?.["{{settings}}"]?.brokers ?? ["127.0.0.1:9092"])] });
   },
 })
 @UseMessaging({ adapter: {{camelCase name}}Adapter, handlers: [{{pascalCase name}}MessageHandler] })

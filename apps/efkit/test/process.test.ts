@@ -358,7 +358,7 @@ describe("scoped child processes", () => {
       await settle(
         Effect.gen(function* () {
           const app = yield* createModuleApplication(ModuleAddRoot, {
-            config: { logger: { level: "None" } },
+            app: { logger: { level: "None" } },
           });
           const chain = app.get(ModuleAddHandler) as CommandHandler;
           return yield* dispatch(chain, {
@@ -401,7 +401,7 @@ describe("scoped child processes", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const server = createSocket((connection) => connection.end());
     const cli = (...args: string[]) =>
-      createApplication(CliRoot, { config: { logger: { level: "None" } } }).pipe(
+      createApplication(CliRoot, { app: { logger: { level: "None" } } }).pipe(
         Effect.provideService(CliInvocation, { name: "test", version: "1.0.0", args }),
         Effect.provide(NodeServices.layer),
       );

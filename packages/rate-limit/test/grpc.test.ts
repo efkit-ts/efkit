@@ -72,7 +72,7 @@ describe("gRPC rate limiting", () => {
       await Effect.runPromise(
         Effect.scoped(
           Effect.gen(function* () {
-            yield* createModuleApplication(Root, { config: { logger: { level: "None" } } });
+            yield* createModuleApplication(Root, { app: { logger: { level: "None" } } });
             const client = yield* Effect.acquireRelease(
               Effect.sync(() => new Client(address, credentials.createInsecure())),
               (native) => Effect.sync(() => native.close()),

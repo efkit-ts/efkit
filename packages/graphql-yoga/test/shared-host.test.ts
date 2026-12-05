@@ -61,7 +61,7 @@ it.each([
       Effect.gen(function* () {
         const services = yield* Layer.build(serverLayer());
         const server = Context.get(services, HttpServer.HttpServer);
-        yield* createModuleApplication(Root, { config: { logger: { level: "None" } } }).pipe(
+        yield* createModuleApplication(Root, { app: { logger: { level: "None" } } }).pipe(
           Effect.provideContext(services),
         );
         const url = HttpServer.formatAddress(server.address);
@@ -158,7 +158,7 @@ it.each([
       Effect.gen(function* () {
         const services = yield* Layer.build(serverLayer());
         const server = Context.get(services, HttpServer.HttpServer);
-        yield* createModuleApplication(Root, { config: { logger: { level: "None" } } }).pipe(
+        yield* createModuleApplication(Root, { app: { logger: { level: "None" } } }).pipe(
           Effect.provideContext(services),
         );
         const url = HttpServer.formatAddress(server.address);
@@ -223,7 +223,7 @@ it.each([
         Effect.gen(function* () {
           const services = yield* Layer.build(serverLayer());
           const server = Context.get(services, HttpServer.HttpServer);
-          yield* createModuleApplication(Root, { config: { logger: { level: "None" } } }).pipe(
+          yield* createModuleApplication(Root, { app: { logger: { level: "None" } } }).pipe(
             Effect.provideContext(services),
           );
           const url = HttpServer.formatAddress(server.address);

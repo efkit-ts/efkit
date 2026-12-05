@@ -204,7 +204,7 @@ describe("messaging modules", () => {
     await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {
-          yield* createModuleApplication(Root, { config: { logger: { level: "Debug" } } });
+          yield* createModuleApplication(Root, { app: { logger: { level: "Debug" } } });
           const [, invalid] = yield* Effect.all(
             [
               adapter.dispatch!(record('{"eventName":"text","payload":"42"}')),

@@ -7,8 +7,11 @@ const {{camelCase name}}SocketDefinition = {
     token: {{camelCase name}}SocketAdapter,
     *use() {
       const connection = yield* serviceKey({{camelCase name}}Socket);
-      const config = yield* serviceKey(SettingsService);
-      return new SocketIoAdapter(connection, { connection, events: ["{{kebabCase name}}"], port: Number(config.app["socketPort"] ?? 3003) });
+      const settings = yield* serviceKey(SettingsService);
+      const own = settings.hasModuleSetting("@app/{{kebabCase name}}")
+        ? settings.getModuleSetting("@app/{{kebabCase name}}")
+        : undefined;
+      return new SocketIoAdapter(connection, { connection, events: ["{{kebabCase name}}"], port: Number(own?.["{{settings}}"]?.port ?? 3003) });
     },
   },
 };

@@ -15,7 +15,7 @@ const program = Effect.flatMap(
     @UseSchemaCli({ root: createAppModule(settings) })
     class CliApp {}
 
-    return createApplication(CliApp, { config: { logger: { level: "Error" } } }).pipe(
+    return createApplication(CliApp, { app: { logger: { level: "Error" } } }).pipe(
       Effect.provideService(CliInvocation, {
         name: "protocols",
         version: "0.0.0",

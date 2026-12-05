@@ -430,9 +430,7 @@ describe("event execution", () => {
     @UseModule(EventModule.configure({ handlers: [First] }))
     class Root {}
     await Effect.runPromise(
-      createApplication(Root, { config: { logger: { level: "Debug" } } }).pipe(
-        Effect.provide(logger),
-      ),
+      createApplication(Root, { app: { logger: { level: "Debug" } } }).pipe(Effect.provide(logger)),
     );
     expect(records).toContainEqual(
       expect.objectContaining({
@@ -1355,7 +1353,7 @@ describe("event execution", () => {
     await expect(bootstrap(InvalidPhase)).rejects.toThrow("Unknown middleware stage");
   });
 
-  it("allows repeat handler registration by one owner and supports EventModule as the root", async () => {
+  it("allows repeat handler registration by one owner and boots through a composition root", async () => {
     @On("Query")
     class Handler {
       handle() {
@@ -1367,7 +1365,10 @@ describe("event execution", () => {
     @UseModule(EventModule.configure({ handlers: [Handler] }))
     class Root {}
     const app = await bootstrap(Root);
-    const direct = await bootstrap(EventModule, { module: { handlers: [Handler] } });
+    @Module()
+    @UseModule(EventModule.configure({ handlers: [Handler] }))
+    class DirectRoot {}
+    const direct = await bootstrap(DirectRoot);
     try {
       await expect(app.get(EventBus).dispatch("Query")).resolves.toBe("handled");
       await expect(direct.get(EventBus).dispatch("Query")).resolves.toBe("handled");

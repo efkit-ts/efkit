@@ -7,7 +7,8 @@ export class GreetCommand extends Command {
   *execute() {
     const config = yield* serviceKey(SettingsService);
     const greetings = yield* serviceKey(GreetingService);
-    const name = config.app.recipient;
+    const settings = config.getModuleSetting("@app/greeting");
+    const name = settings.recipient;
     if (typeof name !== "string" || !name.trim()) {
       throw new InvalidGreetingName({ message: "Name must not be empty" });
     }

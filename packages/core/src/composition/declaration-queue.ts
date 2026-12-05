@@ -1,4 +1,5 @@
 import type { Context, Layer } from "effect";
+import type { ApplicationModuleSettings } from "../types/configuration.js";
 import type {
   ApplicationContext,
   ApplicationHookContext,
@@ -17,8 +18,15 @@ import { canAccessProvider } from "../providers/can-access-provider.js";
 import { isReadonlyToken } from "../providers/is-readonly-token.js";
 import { normalizeLayer } from "../providers/normalize-layer.js";
 import { tokenName } from "../providers/token-name.js";
+import { ConfigService } from "../services/config-service.js";
 import { LoggingService } from "../services/logging-service.js";
 import { DECLARATION_WRITER } from "./declaration-writer.js";
+
+/** The keyed readers of the owner-scoped settings service, called with a runtime-validated key. */
+type SettingReader = {
+  hasModuleSetting(key: string): boolean;
+  getModuleSetting(key: string): unknown;
+};
 
 export function createDeclarationQueue(
   graph: ModuleGraph,
@@ -131,6 +139,8 @@ export function createDeclarationQueue(
       };
       const uses = configs.get(owner)?.registrations ?? [];
       let logger: LoggingService | undefined;
+      // Core declares no settings key, so the typed readers are reached through their runtime contract.
+      const settings = () => getFor(owner, ConfigService) as SettingReader;
       const module: ModuleContext = {
         module: owner,
         uses,
@@ -141,6 +151,10 @@ export function createDeclarationQueue(
         },
         get: <T>(token: Token<T>): T => getFor(owner, token),
         useLayer,
+        hasModuleSetting: (key: keyof ApplicationModuleSettings) =>
+          settings().hasModuleSetting(key),
+        getModuleSetting: <K extends keyof ApplicationModuleSettings>(key: K) =>
+          settings().getModuleSetting(key) as ApplicationModuleSettings[K],
       };
       const write = (registration: ModuleUse, install: LoggerInstall) => {
         assertActive();

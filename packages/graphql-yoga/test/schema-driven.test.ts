@@ -58,7 +58,7 @@ it.each([
         Effect.gen(function* () {
           const services = yield* Layer.build(serverLayer());
           const server = Context.get(services, HttpServer.HttpServer);
-          yield* createModuleApplication(Root, { config: { logger: { level: "None" } } }).pipe(
+          yield* createModuleApplication(Root, { app: { logger: { level: "None" } } }).pipe(
             Effect.provideContext(services),
           );
 
@@ -115,7 +115,7 @@ it.each([
       Effect.gen(function* () {
         const services = yield* Layer.build(NodeHttpServer.layer(createServer, { port: 0 }));
         const server = Context.get(services, HttpServer.HttpServer);
-        yield* createModuleApplication(Root, { config: { logger: { level: "None" } } }).pipe(
+        yield* createModuleApplication(Root, { app: { logger: { level: "None" } } }).pipe(
           Effect.provideContext(services),
         );
 
@@ -164,7 +164,7 @@ it.each([
             Layer.merge(uws({ port: 0 }), NodeHttpServer.layerHttpServices),
           );
           const server = Context.get(services, HttpServer.HttpServer);
-          yield* createModuleApplication(Root, { config: { logger: { level: "None" } } }).pipe(
+          yield* createModuleApplication(Root, { app: { logger: { level: "None" } } }).pipe(
             Effect.provideContext(services),
           );
           yield* Effect.promise(async () => {

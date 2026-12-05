@@ -425,7 +425,9 @@ describe("one adapter, both capabilities", () => {
     @UseMessaging({ adapter: orders, handlers: [] })
     @UseClient({ token: Client, adapter: orders.token })
     class Root {}
-    await Effect.runPromise(Effect.scoped(createModuleApplication(Root, { cli: true })));
+    await Effect.runPromise(
+      Effect.scoped(createModuleApplication(Root, { app: { cli: { enable: true } } })),
+    );
     expect(fake.consumer.connect).not.toHaveBeenCalled();
     expect(fake.producer.connect).not.toHaveBeenCalled();
   });

@@ -15,7 +15,6 @@ import { snapshotModuleOptions } from "../composition/snapshot-module-options.js
 import { DIContainer } from "../contracts/abstracts/di-container.js";
 import { ModuleEffectContext } from "../contracts/abstracts/module-effect-context.js";
 import { OperationScope } from "../contracts/abstracts/operation-scope.js";
-import { coreMetadata } from "../metadata/metadata-keys.js";
 import { BootstrapProviderPlanner } from "../providers/bootstrap-provider-planner.js";
 import { canAccessProvider } from "../providers/can-access-provider.js";
 import { isReadonlyToken } from "../providers/is-readonly-token.js";
@@ -153,11 +152,6 @@ export class DefaultModuleComposer implements ModuleComposer {
         implicitProviders.add(implicit);
       }
     }
-    const globals = new Set(
-      graph.modules.filter(
-        (module) => metadata.get(coreMetadata.module, module)?.visibility === "global",
-      ),
-    );
     const planner = new BootstrapProviderPlanner(providers, graph);
     return {
       graph,
@@ -167,7 +161,6 @@ export class DefaultModuleComposer implements ModuleComposer {
         rootIsSnapshot ? [...rootConfiguration] : rootConfiguration.map(snapshotModuleOptions),
       ),
       readonlyTokens,
-      globals,
       hasProviderDeclarations: earlyProviders.length > 0,
       planner,
       setResolvedGraph(value) {

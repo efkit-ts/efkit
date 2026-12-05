@@ -10,7 +10,7 @@ const program = Effect.map(
   http.parse(ConfigProvider.fromEnv({ preserveEmptyStrings: true })),
   (options) =>
     createApplication(AppModule, {
-      config: { name: "uws-example", logger: { level: "Info" } },
+      app: { name: "uws-example", logger: { level: "Info" } },
     }).pipe(Effect.provide([NodeServices.layer, UwsHttpService.layer(options)])),
 );
 

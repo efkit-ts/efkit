@@ -97,7 +97,110 @@ try {
 `,
 } as const;
 
+/** A consumer of the built declarations: typed settings for modules that own their values. */
+const settingsSource = `
+import { createApplication } from "@efkit/app";
+import { AppModule } from "../src/app.js";
+
+const programs = [
+  createApplication(AppModule, {
+    app: { name: "shared", logger: { level: "None" }, cli: { enable: false } },
+    "@app/orders": { "tasks-bullmq": { connection: { host: "redis", port: 6379 } } },
+    "@app/billing": { "tasks-bullmq": { connection: { port: 6380 } } },
+    "@app/users": {
+      "client-fetch": { baseUrl: "http://api.local" },
+      "messaging-socketio": { port: 4000 },
+    },
+  }),
+  // @ts-expect-error A module reads only the sections it declares.
+  createApplication(AppModule, { "@app/orders": { "client-fetch": {} } }),
+  // @ts-expect-error An undeclared module key is unknown.
+  createApplication(AppModule, { "@app/unknown": {} }),
+  // @ts-expect-error The CLI flag is app.cli.enable.
+  createApplication(AppModule, { app: { cli: true } }),
+  // @ts-expect-error Registration options belong to @UseModule.
+  createApplication(AppModule, { module: {} }),
+];
+void programs;
+`;
+
 describe("generated capability matrix", () => {
+  it("compiles modules that own their settings against the built declarations", async () => {
+    const temporary = await mkdtemp(join(app, ".generated-"));
+    const previous = process.cwd();
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      process.chdir(temporary);
+      const files = new NodeFileWriter();
+      const renderer = new PlopRenderer();
+      const installer = new PackageInstaller();
+      await new CreateService(files, renderer).run({
+        name: "shared",
+        cli: false,
+        runtime: "node",
+        packageManager: "pnpm",
+        efkitSource: root,
+        install: false,
+        force: false,
+      });
+      process.chdir(join(temporary, "shared"));
+      const scaffolder = new TemplateModuleScaffolder(files, renderer, installer);
+      const spec = (capability: string, adapter: string) =>
+        capabilities.find(
+          (candidate) =>
+            candidate.capability === capability && candidate.adapters.includes(adapter),
+        )!;
+      const input = (name: string, capability: string, adapter: string) => ({
+        name,
+        spec: spec(capability, adapter),
+        adapter,
+        efkitSource: root,
+        install: false,
+        force: false,
+      });
+      await run(
+        scaffolder.addModule({
+          ...input("users", "plain", "default"),
+          spec: capabilities.find((candidate) => candidate.capability === "plain")!,
+        }),
+      );
+      for (const [name, capability, adapter] of [
+        ["orders", "tasks", "bullmq"],
+        ["billing", "tasks", "bullmq"],
+      ] as const) {
+        await run(scaffolder.addModule(input(name, capability, adapter)));
+      }
+      await run(scaffolder.addFeature(input("users", "client", "fetch")));
+      await run(scaffolder.addFeature(input("users", "messaging", "socketio")));
+      // Outside `src`, so the application's location rules do not apply to a type-only consumer.
+      await mkdir("consumer");
+      await writeFile("consumer/settings.ts", settingsSource);
+      execFileSync("pnpm", ["exec", "effect-tsgo", "tsc", "--noEmit", "-p", "tsconfig.json"], {
+        cwd: process.cwd(),
+        stdio: "pipe",
+      });
+      execFileSync("pnpm", ["exec", "oxlint", "-c", "oxlint.config.ts", "src"], {
+        cwd: process.cwd(),
+        stdio: "pipe",
+      });
+      expect(await readFile("src/config/application.ts", "utf8")).toContain(
+        'export const config = { app: { logger: { level: "Info" as const } } };',
+      );
+    } finally {
+      process.chdir(previous);
+      log.mockRestore();
+      await rm(temporary, { recursive: true, force: true });
+    }
+    // The host augmentation reaches a consumer through the public entrypoint's emitted types.
+    const types = join(root, "packages/app/dist");
+    expect(await readFile(join(types, "index.d.ts"), "utf8")).toContain(
+      'from "./services/application-config.js"',
+    );
+    expect(await readFile(join(types, "services/application-config.d.ts"), "utf8")).toContain(
+      'declare module "@efkit/core" {',
+    );
+  }, 120_000);
+
   it.each(entries)(
     "compiles and lints $spec.capability/$adapter for module:add and feature:add",
     async ({ spec, adapter }) => {

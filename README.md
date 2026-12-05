@@ -87,7 +87,7 @@ For an HTTP application with service keys and signal-aware shutdown, run
 
 The CLI logs `Hello, Ada!` through Pino with pretty output, then shuts down. Its
 [greeting module](./apps/example-cli/src/modules/greeting/greeting.module.ts)
-constructs a real Effect service Layer with validated configuration. The
+constructs a real Effect service Layer from the settings the module owns. The
 [app module](./apps/example-cli/src/app.ts) imports the greeting module, and the
 [entrypoint](./apps/example-cli/src/main.ts) composes and runs the scoped application.
 
@@ -155,9 +155,9 @@ execution; modules do not have to write Effect code.
 import { createApplication } from "@efkit/app";
 import { Effect } from "effect";
 import { AppModule } from "./app.js";
-import { config } from "./config/application.js";
+import { settings } from "./config/application.js";
 
-const program = createApplication(AppModule, config);
+const program = createApplication(AppModule, settings);
 await Effect.runPromise(program);
 ```
 
@@ -263,9 +263,10 @@ Only invocation results are adapted. Module configuration factories stay
 synchronous and definition-only. A `use` value that is an Effect or a generator function binds
 that object as a value; acquisition that needs the provider's scope is a `use` generator.
 
-Bootstrap alone supplies app settings. Plain objects/arrays are snapshotted
-and frozen. Module options remain separate. Modules document required keys.
-SettingsService exposes ordinary read-only `app` and `module` views.
+Bootstrap alone supplies the settings. Plain objects/arrays are snapshotted
+and frozen. Module options remain separate. A module documents the key it owns
+and reads it with `getModuleSetting`. SettingsService exposes read-only `app`,
+`module` and module-setting views.
 
 Repeated module registrations remain allowed. Each import factory runs once
 in its importer's DI scope; each module instance receives its ordered
@@ -274,9 +275,8 @@ ModuleInfo exposes registrations across
 the application and grouped by importer so each module can optionally reject
 duplicates in its own scope or across all scopes.
 
-`@Module({ visibility: "global" })` grants app-wide visibility and makes that module's
-config view read the caller's app settings. Its import options never overwrite
-those settings.
+`@Module({ visibility: "global" })` grants app-wide visibility. A global module
+keeps its own registration options and application settings like any other module.
 
 All built-in app-service bindings are fixed, including SettingsService, logging,
 DIContainer, ModuleInfo, lifecycle and metadata. LoggingService alone exposes
@@ -894,6 +894,46 @@ instances. Generators run in the startup scope, which closes after startup: they
 read services but must not own long-lived resources. Headless schema inspection uses
 values and generators that yield nothing as they are, and defers the rest.
 
+### Application settings
+
+The second argument of `createApplication` is one closed settings object: host
+settings under `app`, and each module's own settings under the key its
+identity gives. [The app README](./packages/app/README.md#application-settings)
+describes inheritance, the typed readers and what a module may see.
+
+```ts
+import type { ModuleContext } from "@efkit/core";
+import { Module } from "@efkit/core";
+
+declare module "@efkit/core" {
+  interface ApplicationModuleSettings {
+    readonly "@app/greeting": { readonly prefix?: string; readonly recipient?: string };
+  }
+}
+
+@Module({ namespace: "app", name: "greeting" })
+class GreetingModule {
+  onStartupInit(module: ModuleContext) {
+    // The identity "@app/greeting" is the key; another module's key is rejected.
+    const prefix = module.hasModuleSetting("@app/greeting")
+      ? module.getModuleSetting("@app/greeting").prefix
+      : undefined;
+  }
+}
+
+// The host: settings from `src/config`, composed into one object.
+createApplication(AppModule, {
+  app: { name: "greetings", logger: { level: "Info" } },
+  "@app/greeting": { prefix: "Hello", recipient: "Ada" },
+});
+```
+
+Only Efkit uses unqualified settings keys: `namespace: "efkit"` keys a module by
+its `name` alone, and every other package or application writes `@<namespace>/<name>`.
+In a lifecycle hook, `app.config` and `SettingsService.app` hold host settings
+only; native code at the host boundary reads the complete settings through
+`ApplicationConfig`.
+
 ### Bootstrap configuration
 
 Environment settings are read where the process starts (`src/main.ts`, `src/cli.ts`),
@@ -924,10 +964,12 @@ Apply a default per entry; it is used only when the variable is absent. Validate
 ranges with `Schema` so a malformed value fails before any module, driver or listener
 is created. `0` stays valid where it selects an ephemeral port. A present but empty
 variable keeps its empty value because the provider preserves empty strings; drop the
-option to treat it as absent instead. A module that needs a transport setting takes it
-as the argument of a feature-local factory that declares the same decorators;
-`src/app.ts` composes the root from the decoded values, and a schema `cli` builds its
-root from the same description.
+option to treat it as absent instead. A module that reads its settings declares
+them on `ApplicationModuleSettings` and receives the decoded values under its
+key in the settings object, or takes them as the argument of a feature-local
+factory that declares the same decorators; `src/app.ts` composes the root from
+the decoded values, and a schema `cli` builds its root from the same
+description.
 [The gRPC example](./apps/example-grpc/README.md) does this for `GRPC_PORT`.
 
 An application-supplied secret is `Config.Redacted`. Pass it redacted to the module

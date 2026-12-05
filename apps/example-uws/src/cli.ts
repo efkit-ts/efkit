@@ -11,7 +11,7 @@ import { AppModule } from "./app.js";
 class CliApp {}
 
 NodeRuntime.runMain(
-  createApplication(CliApp, { config: { logger: { level: "Error" } } }).pipe(
+  createApplication(CliApp, { app: { logger: { level: "Error" } } }).pipe(
     Effect.provideService(CliInvocation, {
       name: "uws",
       version: "0.0.0",

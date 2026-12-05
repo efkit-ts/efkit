@@ -4,14 +4,27 @@ import { pinoAdapter } from "@efkit/logger-pino";
 import pino from "pino";
 import pretty from "pino-pretty";
 
-@Module({ visibility: "global" })
+/** The application settings this module owns, passed to `createApplication` under `"@app/logging"`. */
+interface LoggingSettings {
+  readonly includeTimestamp?: boolean;
+}
+
+declare module "@efkit/core" {
+  interface ApplicationModuleSettings {
+    readonly "@app/logging": LoggingSettings;
+  }
+}
+
+@Module({ visibility: "global", namespace: "app", name: "logging" })
 @UseLogger({
   adapter: pinoAdapter(function* () {
-    const settings = (yield* serviceKey(SettingsService)).snapshot;
-    const includeTimestamp = settings.logger?.includeTimestamp === true;
+    const settings = yield* serviceKey(SettingsService);
+    const includeTimestamp =
+      settings.hasModuleSetting("@app/logging") &&
+      settings.getModuleSetting("@app/logging").includeTimestamp === true;
     return {
       logger: pino(
-        { name: String(settings.name ?? "application"), level: "trace" },
+        { name: String(settings.snapshot.app?.name ?? "application"), level: "trace" },
         pretty({
           sync: true,
           colorize: process.stdout.isTTY,

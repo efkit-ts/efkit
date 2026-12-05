@@ -61,7 +61,9 @@ The options can be a generator that reads services with `yield*`:
 @Module()
 @UseLogger(function* () {
   const config = yield* serviceKey(SettingsService);
-  return { logger: Logger.make(({ message }) => console.log(config.app.name, message)) };
+  return {
+    logger: Logger.make(({ message }) => console.log(config.snapshot.app?.name, message)),
+  };
 })
 class LoggingModule {}
 ```

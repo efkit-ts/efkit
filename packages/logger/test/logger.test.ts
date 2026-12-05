@@ -101,7 +101,7 @@ describe("generic Effect logger modules", () => {
       }
     }
     await Effect.runPromise(
-      Effect.scoped(createModuleApplication(Root, { config: { logger: { level: "Error" } } })),
+      Effect.scoped(createModuleApplication(Root, { app: { logger: { level: "Error" } } })),
     );
     expect(messages).toEqual([["error"]]);
   });
@@ -114,7 +114,7 @@ describe("generic Effect logger modules", () => {
     @UseLayer(Resource, "ready")
     class Root {}
     await Effect.runPromise(
-      Effect.scoped(createModuleApplication(Root, { config: { logger: { level: "Debug" } } })),
+      Effect.scoped(createModuleApplication(Root, { app: { logger: { level: "Debug" } } })),
     );
     expect(messages).toContainEqual(["Logger provider installed"]);
     expect(messages).toContainEqual(["Provider bindings initialized"]);
@@ -132,7 +132,7 @@ describe("generic Effect logger modules", () => {
         logger: Effect.sync(() => {
           expect(config.getModuleConfig()).toEqual([{ label: "root" }]);
           const app = config.getAppConfig();
-          return Logger.make(({ message }) => sink.write(`${app.name}:${String(message)}`));
+          return Logger.make(({ message }) => sink.write(`${app.app?.name}:${String(message)}`));
         }),
       };
     })
@@ -144,13 +144,11 @@ describe("generic Effect logger modules", () => {
         return Effect.logInfo("ready");
       }
     }
+    @Module()
+    @UseModule(Root.configure({ label: "root" }))
+    class AppModule {}
     await Effect.runPromise(
-      Effect.scoped(
-        createModuleApplication(Root, {
-          module: { label: "root" },
-          config: { name: "host" },
-        }),
-      ),
+      Effect.scoped(createModuleApplication(AppModule, { app: { name: "host" } })),
     );
     expect(messages).toEqual(["host:ready", "host:Application initialized"]);
   });
@@ -184,8 +182,8 @@ describe("generic Effect logger modules", () => {
     const run = (name: string) =>
       Effect.scoped(
         Effect.map(
-          createModuleApplication(Root, { config: { name } }),
-          (app) => app.get(ApplicationConfig).name,
+          createModuleApplication(Root, { app: { name } }),
+          (app) => app.get(ApplicationConfig).app?.name,
         ),
       );
     const results = await Effect.runPromise(
@@ -415,7 +413,7 @@ describe("generic Effect logger modules", () => {
     @UseLogger(function* () {
       const config = yield* serviceKey(ConfigService);
       created++;
-      const name = config.getAppConfig().name;
+      const name = config.getAppConfig().app?.name;
       return { logger: Logger.make(({ message }) => messages.push(`${name}:${String(message)}`)) };
     })
     class Root {
@@ -426,7 +424,7 @@ describe("generic Effect logger modules", () => {
     await Effect.runPromise(
       Effect.all(
         ["first", "second"].map((name) =>
-          Effect.scoped(createModuleApplication(Root, { config: { name } })),
+          Effect.scoped(createModuleApplication(Root, { app: { name } })),
         ),
         { concurrency: "unbounded" },
       ),

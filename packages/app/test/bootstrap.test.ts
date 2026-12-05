@@ -59,9 +59,7 @@ describe("complete decorated application programs", () => {
     @UseModule(CliModule.configure({ commands: [Second] }))
     class Root {}
     await Effect.runPromise(
-      createApplication(Root, { config: { logger: { level: "Debug" } } }).pipe(
-        Effect.provide(logger),
-      ),
+      createApplication(Root, { app: { logger: { level: "Debug" } } }).pipe(Effect.provide(logger)),
     );
     expect(records).toContainEqual(
       expect.objectContaining({
@@ -99,7 +97,7 @@ describe("complete decorated application programs", () => {
     }
     await expect(
       Effect.runPromise(
-        createApplication(Broken, { config: { secret: "private setting" } }).pipe(
+        createApplication(Broken, { app: { environment: "private setting" } }).pipe(
           Effect.provide(logger),
         ),
       ),
@@ -320,7 +318,7 @@ describe("complete decorated application programs", () => {
       *handle() {
         const value = yield* this.container.resolve(Late);
         const config = yield* SettingsService.key;
-        calls.push(`${config.app.name}:${value}`);
+        calls.push(`${config.app.app?.name}:${value}`);
         return value;
       }
     }
@@ -355,7 +353,7 @@ describe("complete decorated application programs", () => {
         });
       }
     }
-    const program = createApplication(Root, { config: { name: "class-first" } });
+    const program = createApplication(Root, { app: { name: "class-first" } });
     expect(calls).toEqual([]);
     await Effect.runPromise(program);
     expect(calls).toEqual([
@@ -407,7 +405,7 @@ describe("complete decorated application programs", () => {
         throw new Error("Modules are not executable applications");
       }
     }
-    const program = createApplication(AppModule, { config: { application: "caller" } });
+    const program = createApplication(AppModule, { app: { name: "caller" } });
     expect(Effect.isEffect(program)).toBe(true);
     expect(calls).toEqual([]);
     await Effect.runPromise(program);
@@ -421,13 +419,13 @@ describe("complete decorated application programs", () => {
     class AppModule {
       onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
         const config = context.get(ConfigService);
-        expect(config.app).toEqual({ run: loads });
+        expect(config.app).toEqual({ app: { name: `run-${loads}` } });
         executions++;
       }
     }
     const program = createApplication(
       AppModule,
-      Effect.sync(() => ({ config: { run: ++loads } })),
+      Effect.sync(() => ({ app: { name: `run-${++loads}` } })),
     );
     expect(loads).toBe(0);
     await Effect.runPromise(program);
@@ -483,7 +481,7 @@ describe("complete decorated application programs", () => {
         calls.push("command");
       }
     }
-    await Effect.runPromise(createApplication(Root, { cli: true }));
+    await Effect.runPromise(createApplication(Root, { app: { cli: { enable: true } } }));
     expect(calls).toEqual(["init", "command"]);
     const controller = new AbortController();
     const running = Effect.runPromise(createApplication(Root), { signal: controller.signal });

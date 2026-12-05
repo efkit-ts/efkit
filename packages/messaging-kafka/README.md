@@ -33,7 +33,7 @@ Each side connects on first use and lives as long as the adapter:
   original error and is retried by the next publish.
 
 So an app that only publishes leaves `groupId` and `topics` unset and never opens a consumer, and
-an application started with `cli: true` connects neither side. The cost of lazy connection is that a
+an application started with `app: { cli: { enable: true } }` connects neither side. The cost of lazy connection is that a
 publish-only app finds a broker problem on its first publish, not at startup.
 
 For tests or custom wiring, `KafkaAdapter.make(kafka, options)` builds the adapter directly.

@@ -5,6 +5,11 @@ import type { LifecycleRunner } from "../services/lifecycle-runner.js";
 import type { LifecycleStore } from "../services/lifecycle-store.js";
 import type { LoggingService } from "../services/logging-service.js";
 import type { MetadataReader } from "../services/metadata-registry.js";
+import type {
+  ApplicationHostConfig,
+  ApplicationModuleSettings,
+  ApplicationSettings,
+} from "./configuration.js";
 import type { InvocationResult } from "./invocation.js";
 import type { LazyOptions } from "./lazy-options.js";
 
@@ -69,6 +74,9 @@ export interface ConfiguredModule<M extends ModuleClass = ModuleClass, Options =
 export interface ModuleOptionsDefinition {
   readonly deps?: readonly ModuleClass[] | (() => readonly ModuleClass[]);
   readonly visibility?: "global" | undefined;
+  /** Together name the module's settings: `@<namespace>/<name>`, or just `name` under `efkit`. */
+  readonly namespace?: string;
+  readonly name?: string;
 }
 
 export interface ModuleVisibility {
@@ -140,7 +148,8 @@ export type LifecycleExecution<C extends LifecycleContext> = (
 ) => Effect.Effect<unknown, unknown>;
 
 export interface ApplicationContext extends LifecycleContext {
-  readonly config: Readonly<Record<string, unknown>>;
+  /** Host settings; a module reads its own settings through the keyed readers. */
+  readonly config: ApplicationHostConfig;
   get<I, S>(token: Context.Key<I, S>): S;
   get<T>(token: Token<T>): T;
 }
@@ -173,6 +182,10 @@ export interface ModuleContext<Options = unknown>
   /** Resolves as this module. */
   get<I, S>(token: Context.Key<I, S>): S;
   get<T>(token: Token<T>): T;
+  /** Whether the application supplied this module's own settings. */
+  hasModuleSetting(key: keyof ApplicationModuleSettings): boolean;
+  /** This module's own application settings; throws when they were not supplied. */
+  getModuleSetting<K extends keyof ApplicationModuleSettings>(key: K): ApplicationModuleSettings[K];
 }
 
 /**
@@ -247,9 +260,8 @@ export interface ProviderPlan {
 export interface ModuleDefinition {
   readonly graph: ModuleGraph;
   readonly providers: readonly ProviderPlan[];
-  readonly applicationConfig?: Readonly<Record<string, unknown>>;
+  readonly applicationConfig?: ApplicationSettings;
   readonly configuration?: ReadonlyMap<ModuleClass, readonly unknown[]>;
-  readonly globals?: ReadonlySet<ModuleClass>;
   readonly readonlyTokens?: ReadonlySet<Token>;
   readonly loggerInstalls?: readonly (LoggerInstall & { readonly owner: ModuleClass })[];
 }

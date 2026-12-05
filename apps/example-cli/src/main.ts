@@ -10,12 +10,12 @@ const settings = await Effect.runPromise(
 
 await Effect.runPromise(
   createApplication(AppModule, {
-    config: {
-      name: settings.name,
-      logger: { level: "Info", includeTimestamp: settings.includeTimestamp },
-      greetingPrefix: settings.greetingPrefix,
-      greetingSuffix: settings.greetingSuffix,
+    app: { name: settings.name, logger: { level: "Info" } },
+    "@app/greeting": {
+      prefix: settings.greetingPrefix,
+      suffix: settings.greetingSuffix,
       recipient: process.argv[2] ?? "Efkit",
     },
+    "@app/logging": { includeTimestamp: settings.includeTimestamp },
   }),
 );

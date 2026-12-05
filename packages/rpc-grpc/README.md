@@ -57,7 +57,7 @@ export class AppModule {}
 from `@efkit/rpc`. `grpcServer(options, token?)` returns an adapter definition: a `GrpcAdapter`
 provided under `token` (or a generated one). `UseRpc` registers the definition's provider on the declaring module.
 The adapter owns the listener, which opens when the application starts
-and closes with it (and is skipped with `createApplication(Root, { cli: true })`).
+and closes with it (and is skipped with `createApplication(Root, { app: { cli: { enable: true } } })`).
 `grpcServer` and `UseGrpc` also accept a generator that reads what it needs and
 returns these options: `UseGrpc({ handlers }, function* () { ... })`.
 `grpcServer({ connection })` can receive a native `grpc.Server` or a visible DI token for it.

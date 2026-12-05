@@ -30,7 +30,11 @@ export function createProgram(
       const application = Effect.gen(function* () {
         const config = yield* SettingsService.key;
         const settings = config.snapshot;
-        const run = runLifecycle(settings.name ?? "application", "run", Effect.scoped(program));
+        const run = runLifecycle(
+          settings.app?.name ?? "application",
+          "run",
+          Effect.scoped(program),
+        );
         return yield* run.pipe(Effect.provideContext(config.context()));
       });
       return yield* (services ? Effect.provide(application, services) : application).pipe(
@@ -42,7 +46,7 @@ export function createProgram(
           return Effect.logError("Application failed").pipe(
             Effect.provideContext(root.context()),
             Effect.annotateLogs({
-              lifecycle: info?.name ?? root.snapshot.name ?? "application",
+              lifecycle: info?.name ?? root.snapshot.app?.name ?? "application",
               stage: info?.stage ?? "run",
             }),
           );

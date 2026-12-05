@@ -90,7 +90,7 @@ export function moduleLayer<O, E, R, EL = never, RL = never, EC = never, RC = ne
           ),
         );
       }
-      const scoped = root.forModule(config ? [snapshotConfig(config)] : []);
+      const scoped = root.forModule(config ? [snapshotConfig(config)] : [], undefined);
       const context = yield* runLifecycle(
         definition.name,
         "acquire",

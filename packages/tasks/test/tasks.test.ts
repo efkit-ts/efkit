@@ -511,7 +511,7 @@ describe("tasks with the in-process adapter", () => {
     await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {
-          const app = yield* createModuleApplication(Root, { cli: true });
+          const app = yield* createModuleApplication(Root, { app: { cli: { enable: true } } });
           const adapter = app.get(tasks.token);
           yield* Effect.promise(() =>
             expect(adapter.trigger("order", { orderId: 1 })).rejects.toThrow(TaskUnavailable),

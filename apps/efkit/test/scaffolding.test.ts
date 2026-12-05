@@ -30,6 +30,7 @@ import { TemplateModuleScaffolder } from "../src/infrastructure/scaffolding/serv
 import { PlopRenderer } from "../src/infrastructure/templates/services/plop-renderer.service.js";
 import { addArrayEntry } from "../src/lib/add-array-entry.lib.js";
 import { moduleName } from "../src/lib/module-name.lib.js";
+import { declareModuleSettings } from "../src/lib/module-settings.lib.js";
 import { patchModule } from "../src/lib/patch-module.lib.js";
 import { CreateService } from "../src/modules/create/application/services/create.service.js";
 import { ModuleAddHandler } from "../src/modules/module-add/presentation/handlers/module-add.handlers.js";
@@ -245,6 +246,179 @@ describe("scaffolding", () => {
         ),
       ).rejects.toThrow("cannot patch");
       expect(await files.exists("src/modules/broken/broken.module.ts")).toBe(false);
+    } finally {
+      process.chdir(previous);
+      log.mockRestore();
+      if (directory) {
+        await rm(directory, { recursive: true, force: true });
+      }
+    }
+  });
+
+  it("anchors on a module decorator that carries options", () => {
+    const source =
+      'import { Module } from "@efkit/core";\n\n@Module({ visibility: "global", deps: () => [] })\nexport class UserModule {}\n';
+    const first = patchModule(
+      source,
+      'import { UseHttp } from "@efkit/http";',
+      'const route = "users";\n',
+      "@UseHttp({ route })",
+      false,
+    );
+    expect(first).toContain(
+      'const route = "users";\n\n@Module({ visibility: "global", deps: () => [] })\n@UseHttp({ route })\nexport class UserModule {}',
+    );
+    expect(() =>
+      patchModule("export class UserModule {}", "", "", "@UseModule(OtherModule)", true),
+    ).toThrow('anchor "@Module()" not found');
+  });
+
+  it("gives a module its settings identity and extends the sections it declares", () => {
+    const user = { kebab: "user", pascal: "User" };
+    const fresh =
+      'import { Module } from "@efkit/core";\n\n@Module()\nexport class UserModule {}\n';
+    const first = declareModuleSettings(
+      fresh,
+      user,
+      '  readonly "client-fetch"?: { readonly baseUrl?: string };\n',
+    );
+    expect(first).toBe(
+      [
+        'import { Module } from "@efkit/core";',
+        "",
+        '/** The application settings UserModule owns, passed to `createApplication` under `"@app/user"`. */',
+        "interface UserSettings {",
+        '  readonly "client-fetch"?: { readonly baseUrl?: string };',
+        "}",
+        "",
+        'declare module "@efkit/core" {',
+        "  interface ApplicationModuleSettings {",
+        '    readonly "@app/user": UserSettings;',
+        "  }",
+        "}",
+        "",
+        '@Module({ namespace: "app", name: "user" })',
+        "export class UserModule {}",
+        "",
+      ].join("\n"),
+    );
+    const second = declareModuleSettings(
+      first,
+      user,
+      '  readonly "messaging-socketio"?: { readonly port?: number };\n',
+    );
+    expect(second.match(/interface ApplicationModuleSettings/g)).toHaveLength(1);
+    expect(second).toContain(
+      [
+        "interface UserSettings {",
+        '  readonly "messaging-socketio"?: { readonly port?: number };',
+        '  readonly "client-fetch"?: { readonly baseUrl?: string };',
+      ].join("\n"),
+    );
+    expect(declareModuleSettings(second, user, "")).toContain(
+      '@Module({ namespace: "app", name: "user" })',
+    );
+    const decorated = fresh.replace("@Module()", '@Module({ visibility: "global" })');
+    expect(declareModuleSettings(decorated, user, "")).toContain(
+      '@Module({ namespace: "app", name: "user", visibility: "global" })',
+    );
+    const multiline = fresh.replace("@Module()", '@Module({\n  visibility: "global",\n})');
+    expect(declareModuleSettings(multiline, user, "")).toContain(
+      '@Module({ namespace: "app", name: "user",\n  visibility: "global",\n})',
+    );
+    const foreign = fresh.replace("@Module()", '@Module({ namespace: "acme", name: "user" })');
+    expect(() => declareModuleSettings(foreign, user, "")).toThrow(
+      'UserModule already declares identity "@acme/user"; generated settings need "@app/user"',
+    );
+    expect(() => declareModuleSettings("export class UserModule {}", user, "")).toThrow(
+      'anchor "@Module()" not found',
+    );
+  });
+
+  it("writes module-owned settings for configured adapters, once per module and per feature", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const previous = process.cwd();
+    let directory: string | undefined;
+    try {
+      const created = await project("efkit-settings-");
+      directory = created.directory;
+      const { scaffolder } = created;
+      const spec = (capability: string, adapter: string) =>
+        capabilities.find(
+          (candidate) =>
+            candidate.capability === capability && candidate.adapters.includes(adapter),
+        )!;
+      const input = (name: string, capability: string, adapter: string) => ({
+        name,
+        spec: spec(capability, adapter),
+        adapter,
+        install: false,
+        force: false,
+      });
+      const read = (path: string) => readFile(path, "utf8");
+      await scaffold(scaffolder.addModule(input("orders", "tasks", "bullmq")));
+      await scaffold(scaffolder.addModule(input("billing", "tasks", "bullmq")));
+      const orders = await read("src/modules/orders/orders.module.ts");
+      expect(orders).toContain("interface OrdersSettings {");
+      expect(orders).toContain('readonly "tasks-bullmq"?: {');
+      expect(orders).toContain('readonly "@app/orders": OrdersSettings;');
+      expect(orders).toContain('@Module({ namespace: "app", name: "orders" })');
+      expect(orders).toContain('own?.["tasks-bullmq"]?.connection');
+      expect(orders).toContain('host: String(connection?.host ?? "127.0.0.1")');
+      const billing = await read("src/modules/billing/billing.module.ts");
+      expect(billing).toContain('readonly "@app/billing": BillingSettings;');
+      expect(billing).not.toContain("@app/orders");
+      // A plain module gains its identity and registry claim with its first configured feature.
+      await scaffold(
+        scaffolder.addModule({
+          ...input("users", "plain", "default"),
+          spec: capabilities.find((candidate) => candidate.capability === "plain")!,
+        }),
+      );
+      expect(await read("src/modules/users/users.module.ts")).toBe(
+        'import { Module } from "@efkit/core";\n\n@Module()\nexport class UsersModule {}\n',
+      );
+      await scaffold(scaffolder.addFeature(input("users", "client", "fetch")));
+      await scaffold(scaffolder.addFeature(input("users", "messaging", "socketio")));
+      const users = await read("src/modules/users/users.module.ts");
+      expect(users.match(/interface ApplicationModuleSettings/g)).toHaveLength(1);
+      expect(users.match(/@Module\(/g)).toHaveLength(1);
+      expect(users).toContain('@Module({ namespace: "app", name: "users" })');
+      expect(users).toContain('readonly "client-fetch"?: { readonly baseUrl?: string };');
+      expect(users).toContain('readonly "messaging-socketio"?: { readonly port?: number };');
+      expect(users).toContain('own?.["client-fetch"]?.baseUrl ?? "http://127.0.0.1:3000"');
+      expect(users).toContain('own?.["messaging-socketio"]?.port ?? 3003');
+      expect(await read("src/config/application.ts")).toBe(
+        'export const config = { app: { logger: { level: "Info" as const } } };\n',
+      );
+      // A module that declares another identity keeps it; the feature fails before writing.
+      await scaffold(
+        scaffolder.addModule({
+          ...input("legacy", "plain", "default"),
+          spec: capabilities.find((candidate) => candidate.capability === "plain")!,
+        }),
+      );
+      const path = "src/modules/legacy/legacy.module.ts";
+      const legacy = (await read(path)).replace("@Module()", '@Module({ visibility: "global" })');
+      await writeFile(path, legacy);
+      await scaffold(scaffolder.addFeature(input("legacy", "rpc", "grpc")));
+      expect(await read(path)).toContain(
+        '@Module({ namespace: "app", name: "legacy", visibility: "global" })',
+      );
+      await writeFile(
+        path,
+        legacy.replace(
+          '@Module({ visibility: "global" })',
+          '@Module({ namespace: "acme", name: "legacy" })',
+        ),
+      );
+      const conflicting = await read(path);
+      await expect(
+        scaffold(scaffolder.addFeature(input("legacy", "tasks", "agenda"))),
+      ).rejects.toThrow(
+        'LegacyModule already declares identity "@acme/legacy"; generated settings need "@app/legacy"',
+      );
+      expect(await read(path)).toBe(conflicting);
     } finally {
       process.chdir(previous);
       log.mockRestore();
@@ -546,7 +720,7 @@ function resolveFlags(prompter: Prompter, catalog: ConnectionCatalog, flags: Mod
   return Effect.runPromise(
     Effect.gen(function* () {
       const app = yield* createModuleApplication(ResolveRoot, {
-        config: { logger: { level: "None" } },
+        app: { logger: { level: "None" } },
       });
       return yield* app
         .get(ResolveDatabaseOptions)
@@ -699,7 +873,7 @@ describe("database choices in module:add", () => {
         Effect.runPromise(
           Effect.gen(function* () {
             const app = yield* createModuleApplication(ModuleAddRoot, {
-              config: { logger: { level: "None" } },
+              app: { logger: { level: "None" } },
             });
             const chain = app.get(ModuleAddHandler) as {
               handle(context: CommandContext): Effect.Effect<unknown, unknown, never>;

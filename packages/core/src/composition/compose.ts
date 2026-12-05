@@ -1,6 +1,5 @@
 import type { MetadataReader } from "../services/metadata-registry.js";
 import type { ModuleClass, Provider } from "../types/core.js";
-import { coreMetadata } from "../metadata/metadata-keys.js";
 import { canAccessProvider } from "../providers/can-access-provider.js";
 import { createModuleGraph } from "./module-graph.js";
 import { resolveModuleOptions } from "./resolve-module-options.js";
@@ -21,11 +20,7 @@ export function compose(
   const { graph, configuration } = resolveModuleOptions(unresolved, rootConfiguration);
   const providers: OwnedProvider[] = [...earlyProviders];
   const explicit = new Map(providers.map((entry) => [entry.provider.token, entry]));
-  const globals = new Set<ModuleClass>();
   for (const module of graph.modules) {
-    if (metadata.get(coreMetadata.module, module)?.visibility === "global") {
-      globals.add(module);
-    }
     const binding = explicit.get(module);
     if (binding) {
       if (!canAccessProvider(module, binding.owners, graph)) {
@@ -35,5 +30,5 @@ export function compose(
       providers.push({ provider: { token: module, use: module }, owners: new Set([module]) });
     }
   }
-  return { graph, providers, configuration, globals };
+  return { graph, providers, configuration };
 }

@@ -1,3 +1,4 @@
+import type { ApplicationHostConfig, ApplicationSettings } from "@efkit/core";
 import type {
   ApplicationContext,
   MetadataReader,
@@ -7,12 +8,17 @@ import type {
   Token,
 } from "@efkit/core/contracts";
 import type { PreparedRuntime, StagedModuleRuntime } from "@efkit/core/runtime";
-import { CurrentLifecycle, ProviderModule } from "@efkit/core";
+import { ApplicationConfig, CurrentLifecycle, ProviderModule } from "@efkit/core";
 import { ApplicationReadiness, BackgroundWork } from "@efkit/core/extension";
 import { invoke } from "@efkit/core/runtime";
 import { Cause, Context, Deferred, Effect, Exit, Scope } from "effect";
-import type { Application, ApplicationOptions, ApplicationState } from "../types/application.js";
+import type { Application, ApplicationState } from "../types/application.js";
 import { ApplicationBackgroundWork } from "./background-work.js";
+
+/** The settings a module sees: host settings only, never another module's values. */
+function hostConfig(settings: ApplicationSettings): ApplicationHostConfig {
+  return settings.app === undefined ? {} : { app: settings.app };
+}
 
 type Hook = "init" | "start" | "ready" | "execute" | "stop" | "drain";
 
@@ -32,19 +38,22 @@ export class ApplicationRuntime implements Application {
   #prepared: PreparedRuntime | undefined;
   #startupFailureModule: { readonly module: string; readonly hook: string } | undefined;
   readonly #initialized = new Set<ModuleClass>();
-  #config: Readonly<Record<string, unknown>>;
+  /** The complete settings; `#host` is what module-facing contexts expose. */
+  #config: ApplicationSettings | undefined;
+  #host: ApplicationHostConfig = {};
   readonly #scope = Scope.makeUnsafe("sequential");
-  readonly #background = new ApplicationBackgroundWork(() => this.options.cli === true);
+  readonly #background = new ApplicationBackgroundWork(
+    () => this.#config?.app?.cli?.enable === true,
+  );
   readonly #ready = Deferred.makeUnsafe<void, unknown>();
 
   constructor(
     private readonly root: ModuleClass,
-    private readonly options: ApplicationOptions<unknown>,
+    /** Supplied settings, snapshotted; omitted settings inherit the ambient `ApplicationConfig`. */
+    private readonly settings: ApplicationSettings | undefined,
     private readonly declarations: MetadataReader,
     private readonly runtime: StagedModuleRuntime,
-  ) {
-    this.#config = options.config ?? {};
-  }
+  ) {}
 
   get state(): ApplicationState {
     return this.#state;
@@ -64,11 +73,17 @@ export class ApplicationRuntime implements Application {
 
   provide<A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> {
     return Effect.suspend(() => {
-      if (this.#state !== "running" || !this.#services) {
+      if (this.#state !== "running" || !this.#services || !this.#config) {
         return Effect.die(new Error("Application is not running"));
       }
       const context = this.#services.contextFor?.(this.root);
-      return context ? effect.pipe(Effect.provideContext(context)) : effect;
+      // The host boundary keeps the complete settings, which a module's context projects.
+      return context
+        ? effect.pipe(
+            Effect.provideService(ApplicationConfig, this.#config),
+            Effect.provideContext(context),
+          )
+        : effect;
     });
   }
 
@@ -266,7 +281,7 @@ export class ApplicationRuntime implements Application {
   }
 
   #context(store: ApplicationContext["store"]): ApplicationContext {
-    const config = () => this.#config;
+    const config = () => this.#host;
     return {
       store,
       result: undefined,
@@ -293,21 +308,16 @@ export class ApplicationRuntime implements Application {
             hooks: [
               () =>
                 Effect.gen({ self: this }, function* () {
-                  const startup = this.runtime.composer.prepare(
-                    this.root,
-                    this.declarations,
-                    Object.hasOwn(this.options, "module") ? [this.options.module] : [],
-                    [],
-                    true,
-                  );
+                  const startup = this.runtime.composer.prepare(this.root, this.declarations);
                   this.#prepared = yield* this.runtime.resources.prepareEffect(
                     {
                       ...startup,
-                      ...(this.options.config ? { applicationConfig: this.options.config } : {}),
+                      ...(this.settings ? { applicationConfig: this.settings } : {}),
                     },
                     this.#scope,
                   );
                   this.#config = this.#prepared.applicationConfig;
+                  this.#host = hostConfig(this.#config);
                 }),
             ],
           },

@@ -5,7 +5,7 @@ are the application-development API. Efkit wires these declarations into Effect
 Layers, scopes and lifecycle execution internally.
 
 ```ts
-const program = createApplication(AppModule, config);
+const program = createApplication(AppModule, settings);
 await Effect.runPromise(program);
 ```
 
@@ -75,7 +75,7 @@ class GreetCommand {
   }
 }
 
-const program = createApplication(AppModule, config);
+const program = createApplication(AppModule, settings);
 ```
 
 The same adaptation applies to module hooks, event handlers/middleware and
@@ -93,63 +93,146 @@ execution and cleanup failures. Awaiting a non-cancellable Promise inside an
 async generator can delay iterator closing and shutdown until that Promise settles.
 Prefer Effect-scoped resources for cleanup guarantees.
 
-## Caller-owned configuration
+## Application settings
 
-The second argument is an options object with only:
-
-- `config`: caller-supplied app values.
-- `module`: options for the root's static configure contract, if it has one.
-- `cli`: run as a command-line process. Modules still configure themselves, but serving work
-  (servers, consumers and jobs that run until cancelled, started through `BackgroundWork`) does not
-  start, so the process ends when its commands finish.
+The second argument is one closed settings object: host settings live under
+`app`, and each module-owned setting lives under the key of the module that
+declares it.
 
 ```ts
-const config = {
-  config: { name: "greetings", logger: { level: "Info" }, recipient: "Ada" },
+import { createApplication } from "@efkit/app";
+import { bootstrap } from "@efkit/app/host";
+
+const settings = {
+  app: {
+    name: "greetings",
+    environment: "production",
+    logger: { level: "Info" },
+    cli: { enable: false },
+  },
+  "@app/greeting": { prefix: "Hello", suffix: "!", recipient: "Ada" },
+  "@acme/audit": { timeout: 500 },
 };
+
+const program = createApplication(AppModule, settings); // an Effect
+const app = await bootstrap(AppModule, settings); // a Promise host
 ```
 
-`logger.level` sets Effect's minimum log level. Other logger settings remain
-caller-owned and are interpreted by the selected logger configuration.
+- `app.cli.enable` runs the application as a command-line process. Modules
+  still configure themselves, but serving work (servers, consumers and jobs
+  that run until cancelled, started through `BackgroundWork`) does not start,
+  so the process ends when its commands finish.
+- `app.logger.level` sets Effect's minimum log level.
+- `app.name` and `app.environment` label the application.
 
-An Effect producing those options is also accepted and evaluated inside the
-application, allowing hosts to opt into Effect Config or platform-based loading
-without changing bootstrap shape. Imported-module options belong to UseModule,
-not the bootstrap options.
-
-For example, the caller can load settings using native Effect configuration:
+`createModuleApplication`, `applicationLayer` and `createApplicationHost` take
+the same object. Omitted settings inherit the ambient Effect `ApplicationConfig`
+snapshot; a supplied object, even `{}`, replaces it, and nothing is merged:
 
 ```ts
-const options = Effect.gen(function* () {
-  return { config: { name: yield* Config.string("APP_NAME") } };
-});
-const program = createApplication(AppModule, options);
+// Inherits what the host provided through ApplicationConfig.
+createApplication(AppModule);
+// Replaces the ambient snapshot with exactly these settings.
+createApplication(AppModule, {});
 ```
 
-`Config` and `Effect` above come from `effect`. Loading failures stay Effect
-failures.
+An Effect producing the settings is also accepted and evaluated inside the
+application, so a host can load them with Effect `Config` without changing the
+bootstrap shape. Loading failures stay Effect failures.
 
-App values remain separate from module values. Modules requiring settings
-document the keys for the caller.
-Plain objects/arrays are snapshotted and deeply frozen; opaque class instances
-and resource-like values retain identity and should not be used as mutable
-settings. Separate hook runs never share mutable plain configuration data.
+```ts
+const program = createApplication(
+  AppModule,
+  Effect.map(settingsFromEnvironment, (loaded) => ({ app: { name: loaded.name } })),
+);
+```
 
-SettingsService is injectable by class for ordinary code, and by SettingsService.key
-for optional native Effects. Its ordinary getters/methods are:
+Plain objects and arrays are snapshotted and deeply frozen once, before any
+execution; opaque class instances and resource-like values keep their identity.
+Separate executions never share mutable plain settings data.
 
-- `app` / `getAppConfig()`: the immutable app snapshot.
-- `module` / `getModuleConfig()`: this module's separate registration-options array.
+### Module-owned settings
 
-`ConfigService` remains a compatibility export of the same class and service key.
-Native programs can consume `ApplicationConfig` directly without this façade.
-`ModuleInfo` likewise retains `ModuleContext` as a compatibility name, and
-`ApplicationHookContext` extends `ApplicationContext` with init-only declarations.
+A module that reads application settings declares its identity and the shape
+of its value:
 
-Global modules (`@Module({ visibility: "global" })`) receive the same app snapshot in
-their module-config view, not a merge of import options. The global declaration
-also grants application-wide provider visibility. Shared services with multiple
-owning modules fail explicitly if they request an ambiguous local config view.
+```ts
+import type { ModuleContext } from "@efkit/core";
+import { Module, SettingsService, serviceKey, UseLayer } from "@efkit/core";
+
+interface GreetingSettings {
+  readonly prefix?: string;
+  readonly suffix?: string;
+}
+
+declare module "@efkit/core" {
+  interface ApplicationModuleSettings {
+    readonly "@app/greeting": GreetingSettings;
+  }
+}
+
+@Module({ namespace: "app", name: "greeting" })
+export class GreetingModule {
+  onStartupInit(module: ModuleContext) {
+    const settings = module.hasModuleSetting("@app/greeting")
+      ? module.getModuleSetting("@app/greeting")
+      : {};
+  }
+}
+```
+
+`@Module({ namespace, name })` gives the identity `@<namespace>/<name>`, which
+is the settings key. **Only Efkit uses unqualified settings keys**: a module
+with `namespace: "efkit"` is keyed by its `name` alone, so every other package
+and application writes its full key. Identity is not inferred from a class
+name. Two different module classes that claim one identity fail bootstrap with
+`Module identity "@acme/audit" is declared by both AuditA and AuditB`; one
+class may be imported repeatedly and reads the same value through each
+registration.
+
+A module reads only its own value, whichever other keys the application
+supplied:
+
+```ts
+const settings = yield * serviceKey(SettingsService);
+if (settings.hasModuleSetting("@app/greeting")) {
+  prefix = settings.getModuleSetting("@app/greeting").prefix;
+}
+```
+
+The key selects the typed shape and the runtime checks that the reading module
+owns it: another module's key, or a module without an identity, throws a
+`TypeError`. A caller may omit a module's settings; `hasModuleSetting(key)` is
+then `false`, and `getModuleSetting(key)` throws a `TypeError` naming the key.
+A supplied `{}` counts as present. Both readers also exist on the `module`
+argument of a lifecycle hook.
+
+### What a module sees
+
+Host settings are shared; module settings are not. In a lifecycle hook,
+`app.config`, `SettingsService.app`, `snapshot`, `getAppConfig()` and the
+`ApplicationConfig` reference expose host settings only, as `{ app: ... }`.
+Native application code at the host boundary keeps the complete settings:
+`app.get(ApplicationConfig)` and a program run through `app.provide` or
+`createProgram` read every key.
+
+SettingsService is injectable by class for ordinary code, and by
+SettingsService.key for optional native Effects. Its ordinary getters/methods
+are:
+
+- `app` / `getAppConfig()`: the immutable host settings.
+- `module` / `getModuleConfig()`: this module's separate registration-options
+  array.
+- `hasModuleSetting(key)` / `getModuleSetting(key)`: this module's own
+  application settings.
+
+`ConfigService` remains a compatibility export of the same class and service
+key. `ModuleInfo` likewise retains `ModuleContext` as a compatibility name, and
+`ApplicationHookContext` extends `ApplicationContext` with init-only
+declarations. A class shared by several modules has an ambiguous owner and
+fails explicitly if it requests a module view.
+
+Registration options are separate from settings: they belong to `UseModule`.
 
 Modules define their own static `configure` method and return an import descriptor:
 
@@ -182,8 +265,7 @@ class AppModule {}
 `Names` is a typed token declared by the application. An import factory is
 evaluated once per registration in the importer's DI scope. A lifecycle hook
 runs once per module instance per stage with all registrations, including
-optionless imports. Root options appear only in the root's config. A singleton
-is acquired once even when multiple registrations request the same behavior.
+optionless imports. A singleton is acquired once even when multiple registrations request the same behavior.
 Use `@UseLayer` for dependencies needed by factories or init modules;
 providers queued in init are available only after commit. Config factories must
 not depend on module instances. Services shared across importers need a common

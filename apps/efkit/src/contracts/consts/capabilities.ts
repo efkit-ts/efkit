@@ -18,23 +18,27 @@ export const capabilities: readonly CapabilitySpec[] = [
     adapters: ["socketio", "kafka", "custom"],
     addable: true,
     detect: /@UseMessaging\(/,
+    settings: { socketio: "messaging-socketio", kafka: "messaging-kafka" },
   },
   {
     capability: "rpc",
     adapters: ["grpc", "trpc", "custom"],
     addable: true,
     detect: /@Use(Rpc|Grpc|Trpc)\(/,
+    settings: { grpc: "rpc-grpc" },
   },
   {
     capability: "tasks",
     adapters: ["in-process", "bullmq", "agenda"],
     addable: true,
     detect: /@UseTasks\(/,
+    settings: { bullmq: "tasks-bullmq", agenda: "tasks-agenda" },
   },
   {
     capability: "client",
     adapters: ["fetch", "grpc", "kafka", "custom"],
     addable: true,
     detect: /@UseClient\(/,
+    settings: { fetch: "client-fetch", grpc: "client-grpc", kafka: "client-kafka" },
   },
 ];

@@ -116,11 +116,20 @@ Efkit pins Effect 4.2.0 across the workspace.
   `Yaml.stringify` prints the schema CLI's YAML and `Yaml.parse` reads the
   Efkit CLI's OpenAPI input (the `yaml` package serves as the schema
   CLI's test reader). `Config` and `ConfigProvider` read environment settings
-  only at the example bootstrap boundaries, before the root is composed;
-  module config stays owner-scoped. `Jwt.verifyWithKeySet` with
+  at example bootstrap boundaries, before the root is composed.
+  `Jwt.verifyWithKeySet` with
   `Jwk.PublicJwk` and `Jwks.makeLocal` verifies bearer tokens in the opt-in
   `HttpJwtBearerMiddleware` over `Signature.layerWebCrypto` and
   `SecureRandom.layerWebCrypto`; `JoseError` and `Jws` are used through `Jwt`.
+- **Application settings:** `ApplicationConfig` is a `Context.Reference`
+  carrying the complete settings at the host boundary. Omitted settings inherit
+  its ambient value; supplied settings replace it. `createApplication` also
+  accepts an Effect that produces settings. The host snapshots plain objects
+  and arrays, while module contexts expose only host settings under `app`.
+  Modules declare an identity to read their own keyed application settings via
+  `SettingsService` or the lifecycle hook's `module` argument. Registration
+  options remain separate and owner-scoped. `app.logger.level` configures
+  Effect's `References.MinimumLogLevel`.
 - **Class-service access:** [`serviceKey`](../packages/core/src/runtime/service-key.ts)
   creates one native key per class or symbol token with `Context.Service`. Unbound reads use
   the Effect context, so tests can supply a fake with `Effect.provideService`.
@@ -479,8 +488,8 @@ Generated from the API indexes and module sources for effect 4.2.0, @effect/plat
 | [effect/cli/Prompt](https://effect.website/docs/v4/api/effect/cli/Prompt)                                             | Builds interactive terminal prompts for CLI applications. _(unstable)_                                                                                                                        | Framework: CLI capability (@efkit/cli, efkit app)                                                | helpful    | in use    |
 | [effect/Clock](https://effect.website/docs/v4/api/effect/Clock)                                                       | Service and helpers for reading time and sleeping inside Effect programs.                                                                                                                     | Framework: Time and scheduling                                                                   | helpful    | in use    |
 | [effect/Combiner](https://effect.website/docs/v4/api/effect/Combiner)                                                 | Defines reusable rules for merging two values of the same type.                                                                                                                               | Applications: Combine application values with a shared rule                                      | helpful    | user-side |
-| [effect/Config](https://effect.website/docs/v4/api/effect/Config)                                                     | Descriptions of configuration values that can be read from a `ConfigProvider`.                                                                                                                | Framework: Application config at the bootstrap boundary                                          | helpful    | in use    |
-| [effect/ConfigProvider](https://effect.website/docs/v4/api/effect/ConfigProvider)                                     | Data sources used by `Config` to load raw configuration values.                                                                                                                               | Framework: Application config at the bootstrap boundary                                          | helpful    | in use    |
+| [effect/Config](https://effect.website/docs/v4/api/effect/Config)                                                     | Descriptions of configuration values that can be read from a `ConfigProvider`.                                                                                                                | Applications: Read typed settings at the bootstrap boundary                                      | helpful    | in use    |
+| [effect/ConfigProvider](https://effect.website/docs/v4/api/effect/ConfigProvider)                                     | Data sources used by `Config` to load raw configuration values.                                                                                                                               | Applications: Supply configuration sources at the bootstrap boundary                             | helpful    | in use    |
 | [effect/Context](https://effect.website/docs/v4/api/effect/Context)                                                   | Stores Effect services in typed maps.                                                                                                                                                         | Framework: Core runtime (DI, lifecycle, dispatch), `serviceKey`                                  | helpful    | in use    |
 | [effect/Cron](https://effect.website/docs/v4/api/effect/Cron)                                                         | Utilities for recurring calendar schedules written as cron expressions or explicit field constraints.                                                                                         | Framework: Cron scheduling (every builder, Tasks)                                                | helpful    | in use    |
 | [effect/DateTime](https://effect.website/docs/v4/api/effect/DateTime)                                                 | Works with absolute instants, UTC date-times, zoned date-times, and time zones.                                                                                                               | Framework: Normalize timezones for task schedules                                                | helpful    | in use    |
