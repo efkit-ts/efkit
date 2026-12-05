@@ -14,6 +14,7 @@ import { resolveModuleOptionsEffect } from "../composition/resolve-module-option
 import { assertLifetimeEdge } from "../providers/assert-lifetime-edge.js";
 import { canAccessProvider } from "../providers/can-access-provider.js";
 import { planProviders } from "../providers/plan-providers.js";
+import { createScopedProvider } from "../providers/scoped-resolution.js";
 import { tokenName } from "../providers/token-name.js";
 import { runFactory } from "../runtime/run-factory.js";
 import { serviceKeys } from "../runtime/service-keys.js";
@@ -144,6 +145,16 @@ function createAcquisition(
     if (!key) {
       return Effect.die(new Error("Missing provider key"));
     }
+    if (plan.lifetime === "transient") {
+      session.commit(
+        plan,
+        createScopedProvider(plan, session.readDependency, memo, managed, (owners, context) =>
+          session.projectContext(owners, context),
+        ),
+      );
+      committed.set(plan.provider.token, plan);
+      return Effect.void;
+    }
     if (plan.lifetime !== "singleton") {
       return Effect.fail(
         // @effect-diagnostics-next-line globalErrorInEffectFailure:off
@@ -178,7 +189,10 @@ function createAcquisition(
         providerLayer(plan, key, session.readDependency, memo, {
           resolve: (read) => ensure(read, plan),
           resolveNow: (read) =>
-            committed.has(read) ? { value: session.readDependency(read, plan.owners) } : undefined,
+            // A scoped binding must go through `resolve`, which checks the consumer's lifetime.
+            committed.has(read) && planned.get(read)?.lifetime === "singleton"
+              ? { value: session.readDependency(read, plan.owners) }
+              : undefined,
           managed,
         }),
         memo,

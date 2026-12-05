@@ -10,11 +10,13 @@ import type {
   Token,
 } from "../types/core.js";
 import { DIContainer } from "../contracts/abstracts/di-container.js";
+import { assertLifetimeEdge } from "../providers/assert-lifetime-edge.js";
 import { canAccessProvider } from "../providers/can-access-provider.js";
 import { isReadonlyToken } from "../providers/is-readonly-token.js";
 import { layerContext } from "../providers/layer-context.js";
 import { planProviders } from "../providers/plan-providers.js";
 import { providerLifetime } from "../providers/provider-lifetime.js";
+import { ScopedProvider } from "../providers/scoped-provider.js";
 import { tokenName } from "../providers/token-name.js";
 import { validateLayerBinding } from "../providers/validate-layer-binding.js";
 import { serviceKeys } from "../runtime/service-keys.js";
@@ -42,6 +44,8 @@ interface RuntimeState {
   readonly bindings: Map<Token, RuntimeBinding>;
   /** Symbol and class tokens that resolve to `binding.value` without owners; aliases and Layer keys use `bindings`. */
   readonly committed: Map<Token, unknown>;
+  /** Tokens whose committed binding is a `ScopedProvider`. */
+  readonly scoped: Set<Token>;
   readonly layerTokens: Set<Token>;
   readonly pending: Map<Token, Deferred.Deferred<void>>;
   readonly config: ConfigService;
@@ -253,6 +257,27 @@ function assertProviderAccess(state: RuntimeState, token: Token, owners?: Provid
       }
     }
   }
+}
+
+/** A scoped binding is read with `yield*` or `DIContainer.resolve`, never synchronously. */
+function rejectSyncRead(token: Token, value: ScopedProvider): never {
+  throw new Error(
+    `${tokenName(token)} has ${value.lifetime} lifetime; read it with yield* serviceKey(...) or DIContainer.resolve`,
+  );
+}
+
+/** A dynamic provider is a singleton: it cannot capture a scoped binding. */
+function readDependency<T>(
+  state: RuntimeState,
+  scopes: ReturnType<typeof containerScopes>,
+  token: Token<T>,
+  consumer: ProviderPlan,
+): T {
+  const value = resolveProvider(state, scopes, token, consumer.owners);
+  if (value instanceof ScopedProvider) {
+    assertLifetimeEdge(consumer, token, value.lifetime);
+  }
+  return value;
 }
 
 function resolveProvider<T>(
@@ -480,12 +505,12 @@ function acquireRegistration(
             resolve: (token) =>
               // @effect-diagnostics-next-line unknownInEffectCatch:off
               Effect.try({
-                try: () => resolveProvider(state, scopes, token, plan.owners),
+                try: () => readDependency(state, scopes, token, plan),
                 catch: (error) => error,
               }),
             resolveNow: (token) => {
               try {
-                return { value: resolveProvider(state, scopes, token, plan.owners) };
+                return { value: readDependency(state, scopes, token, plan) };
               } catch {
                 // Not committed: `resolve` reports the missing provider.
                 return undefined;
@@ -613,9 +638,18 @@ function runtimeServices(
       return closeEffect;
     });
   return {
-    get: <T>(token: Token<T>): T => resolveProvider(state, scopes, token),
-    getFor: <T>(owner: ModuleClass, token: Token<T>): T =>
-      resolveProvider(state, scopes, token, owner),
+    get: <T>(token: Token<T>): T => {
+      const value: unknown = resolveProvider(state, scopes, token);
+      return state.scoped.size !== 0 && state.scoped.has(token)
+        ? rejectSyncRead(token, value as ScopedProvider)
+        : (value as T);
+    },
+    getFor: <T>(owner: ModuleClass, token: Token<T>): T => {
+      const value: unknown = resolveProvider(state, scopes, token, owner);
+      return state.scoped.size !== 0 && state.scoped.has(token)
+        ? rejectSyncRead(token, value as ScopedProvider)
+        : (value as T);
+    },
     close() {
       closing ??= Effect.runPromise(close());
       return closing;
@@ -658,16 +692,21 @@ function attachContainers(state: RuntimeState, scopes: ReturnType<typeof contain
           return cached as Effect.Effect<T, unknown>;
         }
         // @effect-diagnostics-next-line unknownInEffectCatch:off
-        return Effect.try({
-          try: () => {
-            const value = resolveProvider(state, scopes, token, owners);
-            if (memoizable(token)) {
-              resolved.set(token, Effect.succeed(value));
-            }
-            return value;
-          },
+        const read = Effect.try({
+          try: () => resolveProvider(state, scopes, token, owners),
           catch: (error) => error,
-        }) as Effect.Effect<T, unknown>;
+        });
+        return Effect.flatMap(read, (value) => {
+          // A scoped binding resolves per read, so it is never memoized.
+          if (value instanceof ScopedProvider) {
+            return value.resolve as Effect.Effect<T, unknown>;
+          }
+          const effect = Effect.succeed(value as T);
+          if (memoizable(token)) {
+            resolved.set(token, effect);
+          }
+          return effect;
+        });
       },
       register: (provider) => registerProvider(state, scopes, provider, owners),
     });
@@ -689,6 +728,7 @@ export function createRuntimeSession(
   const providers: OwnedProvider[] = [];
   const bindings = new Map<Token, RuntimeBinding>();
   const committed = new Map<Token, unknown>();
+  const scoped = new Set<Token>();
   const layerTokens = new Set<Token>();
   const state: RuntimeState = {
     context: Context.empty(),
@@ -702,6 +742,7 @@ export function createRuntimeSession(
     providers,
     bindings,
     committed,
+    scoped,
     layerTokens,
     pending: new Map(),
     config,
@@ -742,6 +783,7 @@ export function createRuntimeSession(
         state.keyed.set(plan.provider.token, binding);
       }
       trackCommitted(committed, plan.provider.token, value);
+      scoped[plan.lifetime === "singleton" ? "delete" : "add"](plan.provider.token);
       if ("useLayer" in plan.provider) {
         layerTokens.add(plan.provider.token);
         if (Context.isContext(value)) {

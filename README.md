@@ -996,6 +996,51 @@ module start or a later hook, not during acquisition or init.
 Dynamic registration adds services only; it does not rerun bootstrap or
 automatically wire modules and events.
 
+### Provider lifetimes
+
+A class or factory provider declares how long its value lives with `lifetime`:
+
+```ts
+import { DIContainer, Module, UseLayer, invoke, serviceKey } from "@efkit/core";
+
+class Draft {}
+class Orders {
+  *twice() {
+    const first = yield* serviceKey(Draft, this);
+    const second = yield* serviceKey(Draft, this);
+    return [first, second] as const; // two instances
+  }
+}
+
+@Module()
+@UseLayer({ token: Draft, use: Draft, lifetime: "transient" })
+@UseLayer(Orders)
+class OrdersModule {}
+```
+
+`"singleton"` is the default: one value, acquired eagerly with the
+application. `"transient"` builds a new value on every read. Read a transient
+the same way as any provider, with `yield* serviceKey(Token)` in a class
+method or in the `use` factory of another transient provider, or through
+`DIContainer.resolve(Token)`, which returns an Effect. `app.get(Token)` and
+`module.get(Token)` reject it. A singleton cannot capture a transient at
+construction: a class method reads it lazily, a singleton factory that yields
+it fails bootstrap with `cannot inject transient provider`, and dynamic
+providers are singletons.
+
+A transient with `dispose` must be read inside an Effect scope; the value is
+disposed when that scope closes, in reverse acquisition order. Every event
+dispatch has one. A transient factory's `Effect.acquireRelease` resources live
+as long as the scope that read it. Outside a scope, a disposable transient
+fails with `is a disposable transient provider`.
+
+These declarations are rejected: a scoped value, Layer or Effect service key
+provider (`value and Layer providers are singletons`,
+`Effect service key providers are singletons`), a scoped module or dynamic
+provider (`must be a singleton`), an unknown lifetime, and a transient class
+with a method-decorator dependency on another transient
+(`must be a singleton`).
+
 ## Isolated lifecycle execution
 
 `LifecycleRunner`, `LifecycleContext` and `LifecycleStore` are core contracts.

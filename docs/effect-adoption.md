@@ -133,8 +133,10 @@ Efkit pins Effect 4.2.0 across the workspace.
   Module options resolve as one Effect step at bootstrap; static inspection
   resolves values and defers factories that read services.
 - **Provider lifetimes:** providers declare `lifetime` (`singleton` by
-  default). Lifetimes are validated when provider plans are built; request and
-  transient support follows in the next tasks.
+  default). A transient provider commits a binding whose `Effect` builds a
+  value on each read; Efkit-constructed instances bind that `Effect` so
+  `yield*` runs it in the caller's fiber. Disposable transients register
+  their disposal on the caller's `Scope`.
 
 ## Effect API table
 

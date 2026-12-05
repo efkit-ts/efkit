@@ -1,0 +1,103 @@
+import type { Layer } from "effect";
+import { Context, Effect, Option, Scope } from "effect";
+import type { ModuleClass, ProviderPlan, Token } from "../types/core.js";
+import type { ReadDependency } from "../types/read-dependency.js";
+import { ResolutionPath } from "../services/resolution-path.js";
+import { acquireProvider } from "./acquire-provider.js";
+import { disposeProvider } from "./dispose-provider.js";
+import { ScopedProvider } from "./scoped-provider.js";
+import { tokenName } from "./token-name.js";
+
+type Project = (
+  owners: ReadonlySet<ModuleClass> | undefined,
+  context: Context.Context<never>,
+) => Context.Context<never>;
+
+/** Fails when the provider is already being resolved on this fiber, and records it otherwise. */
+function guarded(
+  token: Token,
+  effect: Effect.Effect<unknown, unknown>,
+): Effect.Effect<unknown, unknown> {
+  return Effect.withFiber((fiber) => {
+    const path = fiber.getRef(ResolutionPath);
+    const cycle = path.includes(token);
+    return Effect.provideService(
+      cycle
+        ? Effect.fail(
+            // @effect-diagnostics-next-line globalErrorInEffectFailure:off
+            new Error(
+              `Provider cycle: ${[...path.slice(path.indexOf(token)), token].map(tokenName).join(" -> ")}`,
+            ),
+          )
+        : effect,
+      ResolutionPath,
+      [...path, token],
+    );
+  });
+}
+
+/** Builds a transient value in the caller's scope, so its resources live as long as that scope. */
+function transientEffect(
+  plan: ProviderPlan,
+  dependencies: Effect.Effect<unknown[], never>,
+  disposable: boolean,
+  build: (scope: Scope.Scope) => Effect.Effect<unknown, unknown>,
+  acquire: (values: unknown[]) => Effect.Effect<unknown, unknown>,
+): Effect.Effect<unknown, unknown> {
+  return Effect.withFiber((fiber) => {
+    const scope = Context.getOption(fiber.context, Scope.Scope);
+    if (Option.isSome(scope)) {
+      return build(scope.value);
+    }
+    return !disposable
+      ? Effect.flatMap(dependencies, acquire)
+      : Effect.fail(
+          // @effect-diagnostics-next-line globalErrorInEffectFailure:off
+          new Error(
+            `${tokenName(plan.provider.token)} is a disposable transient provider; read it inside an Effect scope`,
+          ),
+        );
+  });
+}
+
+/** The binding of a non-singleton provider: each read builds a value in the caller's fiber. */
+export function createScopedProvider(
+  plan: ProviderPlan,
+  readDependency: ReadDependency,
+  memo: Layer.MemoMap,
+  managed: (id: string) => Token | undefined,
+  project: Project,
+): ScopedProvider {
+  const disposable = "use" in plan.provider && plan.provider.dispose !== undefined;
+  // Class dependencies are resolved per read; a scoped one is bound to the class lazily.
+  const dependencies = Effect.sync(() =>
+    plan.dependencies.map((token) => readDependency(token, plan.owners)),
+  );
+  const resolve = (token: Token) =>
+    Effect.suspend(() => {
+      const value = readDependency(token, plan.owners);
+      return value instanceof ScopedProvider ? value.resolve : Effect.succeed(value);
+    });
+  const acquire = (deps: unknown[]) =>
+    Effect.updateContext(
+      acquireProvider(plan, deps, memo, { resolve, managed }) as Effect.Effect<unknown, unknown>,
+      (context: Context.Context<never>) => project(plan.owners, context),
+    );
+  const build = (scope: Scope.Scope) =>
+    Scope.provide(
+      Effect.flatMap(dependencies, (deps) =>
+        disposable
+          ? Effect.acquireRelease(acquire(deps), (value) => disposeProvider(plan, value), {
+              interruptible: true,
+            })
+          : acquire(deps),
+      ),
+      scope,
+    );
+  const transient = transientEffect(plan, dependencies, disposable, build, acquire);
+  return new ScopedProvider(
+    plan.provider.token,
+    "transient",
+    guarded(plan.provider.token, transient),
+  );
+}

@@ -12,6 +12,7 @@ import { classifyInput } from "../runtime/classify-input.js";
 import { serviceBindings } from "../runtime/service-bindings.js";
 import { methodBindings } from "./method-bindings.js";
 import { providerLifetime } from "./provider-lifetime.js";
+import { ScopedProvider } from "./scoped-provider.js";
 import { tokenName } from "./token-name.js";
 
 /** `serviceKey` facts of a class and every base class, deduplicated by identity. */
@@ -94,10 +95,22 @@ export function createProviderPlan(
         if (typeof instance !== "object" || instance === null) {
           throw new TypeError(`${useClass.name} did not construct a service instance`);
         }
-        bindings.forEach((binding, i) => binding.bind(instance, values[methodSlots[i]!]));
-        services.forEach((token, i) =>
-          serviceBindings.bind(instance, token, values[serviceSlots[i]!]),
-        );
+        bindings.forEach((binding, i) => {
+          if (values[methodSlots[i]!] instanceof ScopedProvider) {
+            throw new TypeError(
+              `${useClass.name} method dependency ${tokenName(binding.token)} must be a singleton`,
+            );
+          }
+          binding.bind(instance, values[methodSlots[i]!]);
+        });
+        services.forEach((token, i) => {
+          const value = values[serviceSlots[i]!];
+          if (value instanceof ScopedProvider) {
+            serviceBindings.bindEffect(instance, token, value.resolve);
+          } else {
+            serviceBindings.bind(instance, token, value);
+          }
+        });
         return instance;
       };
     }

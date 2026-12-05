@@ -1,3 +1,5 @@
+import type { Effect } from "effect";
+
 /**
  * Core-private bindings of class services to the instances Efkit constructed.
  * Instances are keyed by identity, so applications sharing one core instance
@@ -19,6 +21,26 @@ class ServiceBindings {
       this.#instances.set(receiver, bindings);
     }
     bindings.set(token, iterable);
+  }
+
+  /** Binds a lazily resolved dependency: `yield*` yields `effect` for the caller's fiber to run. */
+  bindEffect(receiver: object, token: object, effect: Effect.Effect<unknown, unknown>): void {
+    const iterable: Iterable<unknown, unknown, unknown> = {
+      [Symbol.iterator]: () => {
+        let yielded = false;
+        return {
+          next: (value: unknown) =>
+            yielded ? { done: true, value } : ((yielded = true), { done: false, value: effect }),
+          return: (value: unknown) => ({ done: true, value }),
+        };
+      },
+    };
+    let bindings = this.#instances.get(receiver);
+    if (!bindings) {
+      bindings = new Map();
+      this.#instances.set(receiver, bindings);
+    }
+    bindings.set(token, iterable as unknown as Iterable<never, unknown>);
   }
 
   lookup(receiver: object, token: object): Iterable<never, unknown> | undefined {
