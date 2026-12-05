@@ -1,72 +1,81 @@
-# Efkit before and after: unified Effect inputs and DI lifetimes
+# Efkit before and after: event timeouts, named ORM connections, database scaffolding and data codecs
 
-Before: commit `214c3474` (the plans committed, no implementation). After:
-`79eac9f3` (roadmap items 00 and 03: `use` providers, `LazyOptions`,
-`createDecorator`, provider lifetimes, `OperationScope`, EventBus operations).
-Node v24.17.0, darwin 27.2.0, Apple M5 (10 logical CPUs). Numbers are
-synthetic workloads on one machine; see the [benchmark guide](./README.md)
-for the harness and the [transport report](./REPORT.md) for the current run.
+Before: commit `8c746131` (the plans committed, no implementation). After:
+`32a7fb7f` (roadmap items 04 to 07: `timeout` on handlers and dispatches,
+named MikroORM connections, the `@efkit/typeorm` and `@efkit/drizzle` packages,
+the owner's Effect context in handler dispatch, the `module:add` database
+choice, and the CSV, NDJSON and JSON-array codecs). Node v24.17.0, darwin
+27.2.0, Apple M5 (10 logical CPUs). Numbers are synthetic workloads on one
+machine; see the [benchmark guide](./README.md) for the harness and the
+[transport report](./REPORT.md) for the current run.
 
 ## Transport dispatch: before vs after, and against NestJS
 
 Median closed-loop throughput in operations per second from `pnpm benchmark`
-(before: one run; after: two runs of all 36 cells). "Change" compares the
-before run with after run 2. "vs Nest/Fastify" is how far Efkit is above
-(`+`) or below (`-`) Nest/Fastify in the same run.
+(before: two runs; after: three runs of all 36 cells). "Change" compares the
+median of the before runs with the median of the after runs. "vs Nest/Fastify"
+and "vs Nest/Express" are how far Efkit is above (`+`) or below (`-`) the
+same stack in the same runs, medians again. After runs 1 and 2 were taken
+while other processes were active on the machine; after run 3 was taken after
+they had finished.
 
-| Transport | Profile     | Efkit before | Efkit after run 1 | Efkit after run 2 | Change (run 2) | vs Nest/Fastify before | vs Nest/Fastify run 1 | vs Nest/Fastify run 2 |
-| --------- | ----------- | -----------: | ----------------: | ----------------: | -------------: | ---------------------: | --------------------: | --------------------: |
-| HTTP      | Bare        |       74,301 |            68,788 |            75,233 |          +1.3% |                 +10.7% |                 -6.9% |                 -4.2% |
-| HTTP      | Middleware  |       45,263 |            45,653 |            46,712 |          +3.2% |                 +24.2% |                +25.7% |                +22.7% |
-| HTTP      | DI          |       49,230 |            51,408 |            53,345 |          +8.4% |                 +10.8% |                 +8.1% |                +10.1% |
-| WebSocket | Bare        |      111,909 |           114,677 |           116,990 |          +4.5% |                 +41.2% |                +29.3% |                +32.8% |
-| WebSocket | Middleware  |       65,796 |            76,037 |            77,891 |         +18.4% |                 +90.9% |               +118.2% |               +124.9% |
-| WebSocket | DI          |       72,671 |            83,943 |            87,947 |         +21.0% |                 +49.7% |                +56.0% |                +60.7% |
-| gRPC      | Bare        |       20,757 |            24,429 |            23,930 |         +15.3% |                  -3.2% |                 -1.5% |                 -4.2% |
-| gRPC      | Middleware  |       21,908 |            22,670 |            22,578 |          +3.1% |                 +28.0% |                +18.0% |                +17.7% |
-| gRPC      | DI          |       21,613 |            23,790 |            24,214 |         +12.0% |                 +11.2% |                +13.3% |                +15.3% |
-| Messaging | Bare        |      368,325 |           381,656 |           386,427 |          +4.9% |                  +3.7% |                 +3.6% |                 +5.7% |
-| Messaging | Middleware  |      139,010 |           146,840 |           147,080 |          +5.8% |                +141.2% |               +151.5% |               +148.6% |
-| Messaging | DI          |      190,614 |           194,630 |           193,470 |          +1.5% |                 +71.5% |                +67.4% |                +65.3% |
-| HTTP      | 1/map       |       66,254 |            73,114 |            74,125 |         +11.9% |                  +8.4% |                 -2.0% |                 -0.4% |
-| WebSocket | 1/map       |      115,851 |           114,278 |           115,794 |          -0.0% |                 +51.3% |                +28.5% |                +27.9% |
-| gRPC      | 1/map       |       23,791 |            25,556 |            25,197 |          +5.9% |                  +6.0% |                 +4.4% |                 +4.3% |
-| Messaging | 1/map       |      341,846 |           381,070 |           385,257 |         +12.7% |                  -2.8% |                 +2.9% |                 +4.2% |
-| HTTP      | 1/pattern   |       63,657 |            72,977 |            75,271 |         +18.2% |                  +0.3% |                 -2.1% |                 -3.5% |
-| WebSocket | 1/pattern   |      111,673 |           110,936 |           114,920 |          +2.9% |                 +24.9% |                +26.9% |                +24.5% |
-| gRPC      | 1/pattern   |       22,001 |            25,352 |            25,319 |         +15.1% |                  +4.8% |                 +3.5% |                 +3.2% |
-| Messaging | 1/pattern   |      329,634 |           350,879 |           352,665 |          +7.0% |                  -1.8% |                 -2.4% |                 -4.4% |
-| HTTP      | 32/map      |       60,175 |            72,436 |            75,982 |         +26.3% |                  -5.0% |                 -2.2% |                 -2.4% |
-| WebSocket | 32/map      |       91,008 |           111,471 |           117,097 |         +28.7% |                 +22.5% |                +24.9% |                +29.5% |
-| gRPC      | 32/map      |       22,503 |            25,447 |            25,586 |         +13.7% |                  +5.5% |                 +5.1% |                 +5.1% |
-| Messaging | 32/map      |      337,431 |           378,322 |           381,441 |         +13.0% |                  +5.0% |                 +3.4% |                 +2.7% |
-| HTTP      | 32/pattern  |       61,553 |            73,273 |            75,360 |         +22.4% |                  -1.2% |                 -1.8% |                 -3.0% |
-| WebSocket | 32/pattern  |       87,720 |           114,060 |           113,425 |         +29.3% |                 +15.7% |                +28.8% |                +25.2% |
-| gRPC      | 32/pattern  |       21,932 |            25,826 |            25,846 |         +17.8% |                  -2.8% |                 +9.3% |                 +6.0% |
-| Messaging | 32/pattern  |      319,689 |           353,325 |           355,080 |         +11.1% |                  -1.8% |                 -4.0% |                 -3.8% |
-| HTTP      | 512/map     |       62,044 |            71,299 |            74,111 |         +19.4% |                  +0.5% |                 +4.0% |                 +3.2% |
-| WebSocket | 512/map     |       98,303 |           111,905 |           114,437 |         +16.4% |                 +40.3% |                +26.4% |                +27.2% |
-| gRPC      | 512/map     |       22,566 |            25,335 |            25,540 |         +13.2% |                  +0.0% |                 +5.6% |                 +3.9% |
-| Messaging | 512/map     |      330,897 |           357,795 |           368,529 |         +11.4% |                  +0.6% |                 -3.0% |                 +0.0% |
-| HTTP      | 512/pattern |       66,513 |            71,272 |            73,613 |         +10.7% |                  +5.9% |                 +1.7% |                 +6.7% |
-| WebSocket | 512/pattern |       96,442 |           109,270 |           111,573 |         +15.7% |                 +23.9% |                +23.8% |                +23.8% |
-| gRPC      | 512/pattern |       22,562 |            25,777 |            25,607 |         +13.5% |                  -1.5% |                 +7.9% |                 +3.6% |
-| Messaging | 512/pattern |      302,652 |           337,549 |           341,467 |         +12.8% |                 -14.1% |                 -7.2% |                 -6.9% |
+| Transport | Profile     |                Efkit before | Efkit after run 1 |   run 2 |   run 3 | Change | vs Nest/Fastify before |   after | vs Nest/Express before |   after |
+| --------- | ----------- | --------------------------: | ----------------: | ------: | ------: | -----: | ---------------------: | ------: | ---------------------: | ------: |
+| HTTP      | Bare        |    70,937 (69,090 / 72,784) |            74,873 |  71,690 |  71,411 |  +1.1% |                  -5.1% |   -3.9% |                  +5.7% |  +10.7% |
+| HTTP      | Middleware  |    45,849 (45,814 / 45,884) |            47,132 |  48,977 |  44,709 |  +2.8% |                 +23.7% |  +30.3% |                 +45.4% |  +43.5% |
+| HTTP      | DI          |    52,087 (51,938 / 52,235) |            52,175 |  55,325 |  52,911 |  +1.6% |                 +10.4% |  +13.1% |                 +44.6% |  +43.5% |
+| WebSocket | Bare        | 113,235 (108,903 / 117,567) |           111,484 | 119,970 | 117,274 |  +3.6% |                 +29.7% |  +30.4% |                 +28.5% |  +31.5% |
+| WebSocket | Middleware  |    74,406 (72,010 / 76,801) |            77,762 |  75,429 |  73,431 |  +1.4% |                +118.8% | +122.3% |                +127.9% | +120.2% |
+| WebSocket | DI          |    86,476 (85,126 / 87,826) |            84,254 |  88,662 |  79,410 |  -2.6% |                 +67.8% |  +48.5% |                 +66.6% |  +55.8% |
+| gRPC      | Bare        |    23,649 (23,394 / 23,903) |            24,867 |  24,823 |  23,206 |  +5.0% |                  -2.4% |   -2.4% |                  -3.1% |   -2.8% |
+| gRPC      | Middleware  |    22,784 (22,646 / 22,921) |            22,629 |  23,478 |  22,829 |  +0.2% |                 +17.2% |  +19.9% |                 +18.9% |  +17.6% |
+| gRPC      | DI          |    23,755 (23,647 / 23,862) |            24,077 |  24,681 |  23,695 |  +1.4% |                 +17.1% |  +13.9% |                 +14.1% |  +15.2% |
+| Messaging | Bare        | 381,518 (377,270 / 385,765) |           373,822 | 381,592 | 381,720 |  +0.0% |                  +3.9% |   +3.6% |                  +6.6% |   +1.5% |
+| Messaging | Middleware  | 143,285 (142,495 / 144,075) |           140,338 | 148,803 | 148,979 |  +3.9% |                +155.3% | +145.5% |                +152.1% | +154.2% |
+| Messaging | DI          | 189,410 (183,117 / 195,703) |           184,930 | 191,102 | 189,707 |  +0.2% |                 +63.6% |  +60.0% |                 +65.8% |  +61.5% |
+| HTTP      | 1/map       |    74,394 (73,875 / 74,913) |            76,768 |  76,505 |  73,658 |  +2.8% |                  +1.1% |   +0.8% |                 +13.0% |  +11.2% |
+| WebSocket | 1/map       | 114,703 (114,763 / 114,643) |           119,610 | 118,198 | 116,065 |  +3.0% |                 +29.6% |  +26.7% |                 +29.9% |  +32.9% |
+| gRPC      | 1/map       |    25,072 (25,460 / 24,684) |            26,643 |  26,006 |  24,960 |  +3.7% |                  +6.3% |   +3.5% |                  +3.1% |   +3.8% |
+| Messaging | 1/map       | 366,862 (354,318 / 379,406) |           372,382 | 389,958 | 377,512 |  +2.9% |                  +0.7% |   +3.9% |                  +1.6% |   +2.0% |
+| HTTP      | 1/pattern   |    69,289 (71,846 / 66,731) |            73,630 |  71,573 |  70,168 |  +3.3% |                  -7.7% |   -0.8% |                  +3.0% |   +9.6% |
+| WebSocket | 1/pattern   | 110,930 (109,740 / 112,120) |           107,903 | 111,469 | 111,441 |  +0.5% |                 +24.7% |  +27.2% |                 +23.8% |  +25.1% |
+| gRPC      | 1/pattern   |    25,323 (25,207 / 25,439) |            25,365 |  25,392 |  25,468 |  +0.3% |                  +5.2% |   +6.0% |                  +4.6% |   +5.5% |
+| Messaging | 1/pattern   | 348,798 (341,495 / 356,101) |           342,337 | 340,151 | 342,067 |  -1.9% |                  -3.1% |   -5.0% |                  -3.7% |   -3.4% |
+| HTTP      | 32/map      |    72,044 (69,321 / 74,766) |            73,065 |  70,256 |  71,727 |  -0.4% |                  -2.0% |   -0.8% |                 +12.8% |  +12.2% |
+| WebSocket | 32/map      | 109,357 (102,201 / 116,513) |           113,777 | 113,436 | 111,973 |  +3.7% |                 +23.7% |  +29.8% |                 +23.9% |  +28.7% |
+| gRPC      | 32/map      |    25,259 (24,991 / 25,526) |            26,396 |  25,024 |  25,567 |  +1.2% |                  +6.5% |   +6.9% |                  +6.7% |   +3.1% |
+| Messaging | 32/map      | 371,744 (364,672 / 378,816) |           368,299 | 369,089 | 361,569 |  -0.9% |                  +3.5% |   +1.5% |                  +2.5% |   +1.5% |
+| HTTP      | 32/pattern  |    69,622 (65,897 / 73,346) |            72,834 |  72,421 |  70,037 |  +4.0% |                  -2.0% |   -2.9% |                  +8.0% |  +13.7% |
+| WebSocket | 32/pattern  | 108,420 (104,843 / 111,997) |           111,985 | 110,716 | 109,162 |  +2.1% |                 +23.1% |  +25.6% |                 +22.0% |  +23.6% |
+| gRPC      | 32/pattern  |    24,299 (23,803 / 24,794) |            25,476 |  25,086 |  24,380 |  +3.2% |                  +2.2% |   +5.0% |                  +0.9% |   +3.2% |
+| Messaging | 32/pattern  | 343,524 (333,148 / 353,899) |           343,865 | 344,981 | 330,234 |  +0.1% |                  -3.6% |   -4.7% |                  -5.1% |   -5.7% |
+| HTTP      | 512/map     |    71,498 (70,572 / 72,423) |            73,184 |  70,490 |  66,721 |  -1.4% |                  +2.1% |   +3.5% |                +130.2% | +132.6% |
+| WebSocket | 512/map     | 111,385 (108,636 / 114,134) |           111,715 | 110,880 | 109,003 |  -0.5% |                 +25.0% |  +26.9% |                 +24.0% |  +20.8% |
+| gRPC      | 512/map     |    24,874 (24,248 / 25,499) |            24,964 |  24,988 |  25,069 |  +0.5% |                  +1.9% |   +7.8% |                  +1.7% |   +0.7% |
+| Messaging | 512/map     | 362,031 (357,960 / 366,101) |           371,221 | 367,718 | 344,414 |  +1.6% |                  -1.5% |   +1.1% |                  -0.7% |   -1.6% |
+| HTTP      | 512/pattern |    71,184 (69,379 / 72,989) |            72,592 |  69,512 |  67,556 |  -2.3% |                  +1.1% |   -1.4% |                +133.3% | +121.5% |
+| WebSocket | 512/pattern | 109,696 (109,325 / 110,066) |           108,415 | 112,902 | 106,920 |  -1.2% |                 +23.8% |  +22.8% |                 +24.0% |  +19.9% |
+| gRPC      | 512/pattern |    24,854 (24,398 / 25,310) |            25,773 |  25,708 |  25,263 |  +3.4% |                  +2.5% |   +4.4% |                  +3.3% |   +2.4% |
+| Messaging | 512/pattern | 333,086 (328,644 / 337,528) |           334,127 | 340,267 | 319,713 |  +0.3% |                  -8.5% |  -11.2% |                  -9.1% |   -9.8% |
 
-Efkit's own throughput rose in 34 of 36 cells (up to +29% on the loaded
-WebSocket cells and +26% on `HTTP 32/map`). The two exceptions are flat:
-`WebSocket 1/map` (0.0%) and `WebSocket 1/pattern` (+2.9%). Against
-Nest/Fastify, Efkit leads in 30 cells after the change and led in 27 before.
-The six cells where it trails are the same kind as before: bare HTTP and bare
-gRPC, which are bound by the codec and the loopback transport rather than by
-the framework, and the HTTP literal-routing cells, which stay within 4% of
-Nest in both runs.
+Efkit's own throughput rose in 20 of 36 cells and stayed within 0.5% in 10.
+The six cells below the before median are `WebSocket DI` (-2.6%), `HTTP
+512/pattern` (-2.3%), `Messaging 1/pattern` (-1.9%), `HTTP 512/map` (-1.4%),
+`WebSocket 512/pattern` (-1.2%) and `Messaging 32/map` (-0.9%). Each is inside
+its own run-to-run spread: `WebSocket DI` reads 85,126 to 87,826 before and
+79,410 to 88,662 after, and `HTTP 512/pattern` 69,379 to 72,989 before and
+67,556 to 72,592 after. `Messaging 1/pattern` is the one cell whose three
+after runs (340,151 to 342,337) all sit below the higher before run (356,101);
+they match the lower before run (341,495), and the two before runs differ by
+4.3% between themselves.
 
-`HTTP Bare` moved from +10.7% (before) to -6.9% (after run 1) and -4.2%
-(after run 2) while Efkit's own throughput stayed within +1.3% of before.
-The cell is the noisiest of the suite: each stack's three rounds span about
-15% (Efkit 68,463-75,350 before and 63,135-73,756 in run 1), so the leader
-of that cell is not a stable result.
+Against Nest/Fastify, Efkit leads in 27 of 36 cells after the change and led
+in 27 before; against Nest/Express it leads in 31 both times. The cells where
+it trails are the same kind as before: bare HTTP and bare gRPC, which are bound
+by the codec and the loopback transport rather than by the framework, the HTTP
+literal and pattern routing cells, which trail Nest/Fastify by 1% to 3% after
+(by up to 7.7% before), and the Messaging pattern cells, which trail
+Nest/Fastify by 3% to 9% before and 5% to 11% after.
 
 ## Component benchmarks
 
@@ -74,57 +83,82 @@ Interleaved pairs of the same command in the before and after trees, with the
 order alternated to cancel drift. Medians of the pairs; the gate is "no case
 more than 3% slower".
 
-`pnpm --filter @efkit/events bench:bus`, 20 pairs (ns/op unless noted):
+`pnpm --filter @efkit/events bench:bus`, 3 pairs (ns/op unless noted):
 
-| Case                              | Before | After | Change |
-| --------------------------------- | -----: | ----: | -----: |
-| pre-bound literal dispatch        |  2,772 | 2,819 |  +1.7% |
-| generic literal dispatch          |  2,111 | 2,099 |  -0.6% |
-| pattern tier dispatch             |  2,000 | 1,993 |  -0.4% |
-| selection miss (throws)           |  4,274 | 4,283 |  +0.2% |
-| registered plain dispatch         |  2,030 | 2,042 |  +0.5% |
-| registered serviceKey read        |  2,515 | 2,514 |  -0.0% |
-| synthetic startup + shutdown (us) |  1,605 | 1,718 |  +7.0% |
+| Case                              |    Before |     After | Change |
+| --------------------------------- | --------: | --------: | -----: |
+| pre-bound literal dispatch        |     2,530 |     2,615 |  +3.4% |
+| generic literal dispatch          |     1,923 |     1,996 |  +3.8% |
+| pattern tier dispatch             |     1,928 |     1,950 |  +1.1% |
+| selection miss (throws)           |     4,312 |     4,155 |  -3.6% |
+| registered plain dispatch         |     1,934 |     2,012 |  +4.0% |
+| registered serviceKey read        |     2,781 |     2,567 |  -7.7% |
+| synthetic startup + shutdown (us) | 1,503,650 | 1,519,638 |  +1.1% |
 
-`pnpm --filter @efkit/core bench:di`, 6 pairs:
+`pnpm --filter @efkit/core bench:di`, 3 pairs:
 
-| Case                                |  Before |   After | Change |
-| ----------------------------------- | ------: | ------: | -----: |
-| host committed get                  |      12 |      13 |  +8.3% |
-| owned getFor                        |     110 |     110 |  +0.0% |
-| container memoized resolve          |     273 |     214 | -21.4% |
-| replace registration + view rebuild | 211,583 | 217,654 |  +2.9% |
+| Case                                   |  Before |   After | Change |
+| -------------------------------------- | ------: | ------: | -----: |
+| baseline Effect.succeed(1)             |      12 |      12 |   0.0% |
+| host committed get                     |      13 |      13 |   0.0% |
+| owned getFor                           |     106 |     103 |  -2.8% |
+| baseline Effect.runPromise(succeed(1)) |     221 |     213 |  -3.6% |
+| container memoized resolve             |     216 |     280 |  29.6% |
+| replace registration + view rebuild    | 193,686 | 201,318 |   3.9% |
 
-Dispatch is at parity: every `bench:bus` dispatch case is within 1.7%, and the
-`bench:di` differences are within the run-to-run spread (the same cases read
--9% and +0.8% in earlier pairs). Two numbers need a note:
+Three `bench:bus` dispatch cases and one `bench:di` case read above the 3%
+gate, so the dispatch path was attributed before any conclusion was drawn.
+The dispatch code changed in two places: `EventBus` now reads an optional
+`timeout` on each dispatch, and it checks once whether the handler's owner
+sees Effect-key providers before projecting the owner's context. Four
+measurements locate the cost of those changes:
 
-- `host committed get` is `app.get` on a committed provider: 12 to 13 ns.
-  Synchronous reads now check one `Set` (`state.scoped`) so that a transient
-  or request value is rejected instead of leaking its binding object. An
-  `instanceof` on the imported class measured 19 ns under Vitest's module
-  wrappers, which is why the check uses the set.
-- `synthetic startup + shutdown` (128 class providers, 310 bootstraps in one
-  process) reads +7.0% in the bench. The same workload timed alone in a
-  fresh process, three interleaved rounds per tree, is faster after the
-  change: warmed medians 1,502/1,505/1,427 ms before and
-  1,416/1,403/1,386 ms after (-5% to -7%), and a CPU profile of 60
-  bootstraps totals 172 ms before and 168 ms after. The in-process bench
-  number is sensitive to the heap state left by the dispatch benches that run
-  before it; it is kept as a watch item, not treated as a regression.
+- Same checkout, `packages/events/src` at the before commit and at the after
+  commit, 9 interleaved pairs: every dispatch case within 1.6% (`pre-bound
+  literal dispatch` -1.2%, `generic literal dispatch` -1.6%, `registered plain
+  dispatch` +2.6%).
+- Same checkout, the whole tree at the before commit and at the after commit,
+  9 pairs: within 1% on the prepared cases and +1.9% on `registered plain
+  dispatch`.
+- The before worktree against the after checkout, 30 pairs of the dispatch
+  cases: `generic literal dispatch` 0.0%, `pattern tier dispatch` +0.9%,
+  `selection miss` -0.6%, `registered plain dispatch` +2.1%, `pre-bound literal
+  dispatch` +2.8%. The last two cases read 1,930 to 2,357 and 2,520 to 3,155
+  for identical code across processes, so their medians move by this much
+  between runs.
+- Both changes inside one process, alternating 400 blocks of the same
+  dispatch with and without the owner check, and 9 interleaved pairs with the
+  `timeout` code removed: the owner check costs 0.1% and the timeout code
+  0.4%, both within the block-to-block spread.
 
-The follow-up commits (symbol tokens in class methods, tRPC options read by a
-generator, pattern namespaces) ran eight more interleaved `bench:bus` pairs
-against the previous commit: every case stayed within 2% (`generic literal
-dispatch` +0.4%, `pre-bound literal dispatch` -1.9%).
+No dispatch change was made: the code the two items added to the hot path
+measures at about 1 ns per dispatch, and the gate readings above 3% are the
+process-to-process variance of the bench, not of the code. Two `bench:di`
+numbers need the same note. `container memoized resolve` is bimodal in both
+trees (201 to 290 ns after, 212 to 285 before); its median lands on a
+different mode in each set of three runs. `replace registration + view
+rebuild` (+3.9%, 193,686 to 201,318 ns) is a 100-iteration case whose three
+pairs read 191,203 to 193,769 before and 192,066 to 203,171 after: two of the
+three after pairs fall inside the before range. The registration path changed
+only by one more empty view that is cleared with the others, so the reading is
+kept as a watch item for the next gate, not treated as a regression.
 
-`pnpm benchmark:verify` passes after the change (all six Efkit and Nest cells
-verified).
+Each of the three after runs passed its per-cell audit (`pnpm benchmark` writes
+the report only after every Efkit and Nest cell is verified).
 
 ## What the numbers do and do not cover
 
 - `pnpm benchmark` does not exercise request or transient providers; its DI
-  profile times 128 singleton lookups per operation on both stacks.
+  profile times 128 singleton lookups per operation on both stacks. It also
+  does not exercise the new code paths directly: no benchmark dispatches with
+  a `timeout`, and none of the benchmark modules declares Effect-key
+  providers, so the owner projection takes its no-op branch. `pnpm
+  benchmark:verify` was not run separately after the change.
+- After runs 1 and 2 were taken while other processes were active on the
+  machine. The medians above use the middle of the three after runs;
+  `WebSocket DI` and `HTTP 512/map` differ from the other two after runs by
+  more than their before spread, and a second run with those processes
+  finished was not taken.
 - Startup and dependency acquisition are outside the transport measurement;
   the component benches above are the only startup evidence.
 - Run the transport suite at least twice before reading a single cell; the

@@ -277,15 +277,19 @@ generated project against each driver.
 (in use) formats commands for display; execute with structured arguments.
 
 ```ts
-const ModuleAdd = createChainHandler(ResolveModuleOptions, ResolveDatabaseOptions, ScaffoldModule);
-Command({ command: "module:add" })(ModuleAdd);
-Payload(moduleAddFields)(ModuleAdd);
+const ModuleAddHandler = createChainHandler(
+  ResolveModuleOptions,
+  ResolveDatabaseOptions,
+  ScaffoldModule,
+);
+Command({ command: "module:add" })(ModuleAddHandler);
+Payload(moduleAddFields)(ModuleAddHandler);
 
 @Module()
 @UseLayer(ResolveModuleOptions)
 @UseLayer(ResolveDatabaseOptions)
 @UseLayer(ScaffoldModule)
-@UseCli({ handlers: [ModuleAdd] })
+@UseCli({ handlers: [ModuleAddHandler] })
 class ModuleAddModule {}
 ```
 
