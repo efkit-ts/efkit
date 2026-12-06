@@ -116,11 +116,9 @@ export const httpOpenApiGenerator: SchemaGenerator = {
             );
       const path = route.path.replace(/:(\w+)/g, "{$1}");
       (paths[path] ??= {})[route.method.toLowerCase()] = {
-        operationId: route.handler.name,
-        ...(typeof operation?.summary === "string" ? { summary: operation.summary } : {}),
-        ...(typeof operation?.description === "string"
-          ? { description: operation.description }
-          : {}),
+        ...operation,
+        operationId:
+          typeof operation?.operationId === "string" ? operation.operationId : route.handler.name,
         ...(params.length ? { parameters: params } : {}),
         ...(plan.body === undefined
           ? {}

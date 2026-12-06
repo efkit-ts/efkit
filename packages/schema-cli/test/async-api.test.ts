@@ -7,6 +7,7 @@ import { Module, createToken } from "@efkit/core";
 import { metadata } from "@efkit/core/extension";
 import { inspectModuleGraph } from "@efkit/core/runtime";
 import { OnMessage, UseMessaging } from "@efkit/messaging";
+import { Operation } from "@efkit/schema";
 import { Payload } from "@efkit/schema/messaging";
 import { Effect, Schema } from "effect";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
@@ -21,6 +22,7 @@ it("filters AsyncAPI output by owner and writes YAML without acquiring an adapte
   let acquisitions = 0;
   const Orders = createToken<MessagingAdapter>("schema-orders");
   @OnMessage("created")
+  @Operation({ summary: "Order created", description: "A customer created an order." })
   @Payload(Schema.Struct({ name: Schema.String }))
   class Handler {
     handle() {}
@@ -51,7 +53,16 @@ it("filters AsyncAPI output by owner and writes YAML without acquiring an adapte
     {
       kind: "document",
       path: "asyncapi",
-      document: { channels: { "Root.orders": { address: "orders" } } },
+      document: {
+        channels: { "Root.orders": { address: "orders" } },
+        operations: {
+          "Root.orders.Handler": {
+            action: "receive",
+            summary: "Order created",
+            description: "A customer created an order.",
+          },
+        },
+      },
     },
   ]);
   const file = asyncApiGenerator.generate(graph, Root)[0];

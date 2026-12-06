@@ -89,6 +89,44 @@ it("emits declared routes, parameters, bodies and responses with their server pr
   expect(problems.filter((problem) => problem.severity === "error")).toEqual([]);
 });
 
+it("merges declared operation metadata and keeps a declared operationId", () => {
+  const User = Schema.Struct({ name: Schema.String });
+  @Get("/users")
+  @Operation({
+    operationId: "listUsers",
+    summary: "List users",
+    description: "Returns every known user.",
+    tags: ["users"],
+    deprecated: true,
+  })
+  @Response(200, User)
+  class List {
+    handle() {}
+  }
+  @Module()
+  @UseHttp({ handlers: [List] })
+  class Root {}
+  const graph = inspectModuleGraph(Root, metadata.fork());
+  expect(httpOpenApiGenerator.generate(graph, undefined)).toMatchObject([
+    {
+      kind: "document",
+      document: {
+        paths: {
+          "/users": {
+            get: {
+              operationId: "listUsers",
+              summary: "List users",
+              description: "Returns every known user.",
+              tags: ["users"],
+              deprecated: true,
+            },
+          },
+        },
+      },
+    },
+  ]);
+});
+
 it("skips HTTP registrations whose server options require DI", () => {
   const Port = createToken<string>("schema-http-port");
   @Get("/users")

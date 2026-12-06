@@ -62,14 +62,13 @@ describe("schema models and documentation", () => {
     });
   });
 
-  it("exposes operation overrides and response models through core metadata without bootstrapping", () => {
+  it("exposes operation documentation and response models through core metadata without bootstrapping", () => {
     class User extends Model<User>("DocumentedUser")({ name: Schema.String }) {}
     @Operation({
       operationId: "getUser",
       summary: "Find a user",
+      description: "Returns the user's public profile.",
       tags: ["users"],
-      security: [{ bearerAuth: [] }],
-      "x-owner": "users",
     })
     @BaseResponse(200, User)
     @BaseResponse(404, Schema.String)
@@ -77,10 +76,11 @@ describe("schema models and documentation", () => {
     class Handler {}
 
     const reader = metadata.snapshot();
-    expect(reader.get(schemaMetadata.operation, Handler)).toMatchObject({
+    expect(reader.get(schemaMetadata.operation, Handler)).toEqual({
       operationId: "getUser",
-      security: [{ bearerAuth: [] }],
-      "x-owner": "users",
+      summary: "Find a user",
+      description: "Returns the user's public profile.",
+      tags: ["users"],
     });
     expect(reader.get(schemaMetadata.responses, Handler)).toEqual([
       { status: 200, model: User },

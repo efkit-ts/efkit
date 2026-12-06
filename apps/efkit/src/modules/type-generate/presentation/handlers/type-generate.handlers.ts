@@ -1,6 +1,7 @@
 import type { CommandContext, CommandPayload } from "@efkit/cli";
-import { Command, Doc, Optional, Switch } from "@efkit/cli";
+import { Command, Optional, Switch } from "@efkit/cli";
 import { serviceKey } from "@efkit/core";
+import { Operation } from "@efkit/schema";
 import { Payload } from "@efkit/schema/cli";
 import { Effect, Schema } from "effect";
 import { TypeGenerator } from "../../../../contracts/abstracts/type-generator.abstract.js";
@@ -14,7 +15,7 @@ const fields = {
 };
 
 @Command({ command: "type:generate" })
-@Doc("Generate client types from an external schema.")
+@Operation({ description: "Generate client types from an external schema." })
 @Payload(fields)
 export class TypeGenerateHandler {
   handle(context: CommandContext<CommandPayload<typeof fields>>) {

@@ -1,8 +1,16 @@
+import type { HandlerClass } from "@efkit/events";
 import { trpcMethods } from "@efkit/rpc-trpc";
 import { toJsonSchemas } from "@efkit/schema";
 import { JsonSchema } from "effect";
 
-export function trpcOpenApi(methods: ReturnType<typeof trpcMethods>, basePath = "/") {
+/** The `@Operation` metadata of a handler, as core stores it. */
+type Operation = { readonly summary?: string } & Record<string, unknown>;
+
+export function trpcOpenApi(
+  methods: ReturnType<typeof trpcMethods>,
+  operations: ReadonlyMap<HandlerClass, Operation | undefined>,
+  basePath = "/",
+) {
   const [first, ...rest] = methods.flatMap((method) => [method.input, method.output]);
   const document = first
     ? JsonSchema.toMultiDocumentOpenApi3_1(toJsonSchemas([first, ...rest]))
@@ -11,11 +19,14 @@ export function trpcOpenApi(methods: ReturnType<typeof trpcMethods>, basePath = 
     methods.map((method, index) => {
       const input = document.schemas[index * 2]!;
       const query = method.type === "query";
+      const operation = operations.get(method.handler);
       return [
         `${basePath}${method.name}`,
         {
           [query ? "get" : "post"]: {
-            operationId: method.name,
+            ...operation,
+            operationId:
+              typeof operation?.operationId === "string" ? operation.operationId : method.name,
             ...(query
               ? {
                   parameters: [

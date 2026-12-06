@@ -359,12 +359,12 @@ Entrypoint: `.`.
 Key files:
 
 - `packages/cli/src/cli.module.ts` registers commands.
-- `packages/cli/src/decorators/command.ts`, `packages/cli/src/decorators/use-cli.ts`, and `packages/cli/src/decorators/doc.ts` declare commands.
+- `packages/cli/src/decorators/command.ts` and `packages/cli/src/decorators/use-cli.ts` declare commands.
 - `packages/cli/src/events/invocation-lifecycle.ts` and `packages/cli/src/events/command-lifecycle.ts` declare the two lifecycles.
 - `packages/cli/src/commands/bindings.ts`, `packages/cli/src/commands/flags.ts`, and `packages/cli/src/commands/run.ts` parse and run commands.
 - `packages/cli/src/middleware/payload.ts` and `packages/cli/src/middleware/ids.ts` own the payload attachment.
 
-Main exports: `CliModule`, `Command`, `Doc`, `CliMiddlewareId`, `CliPayloadMiddleware`, `commandFlags`, `declarations`, `UseCli`, `CommandLifecycle`, `CliInvocationLifecycle`, `CliInvocation`, and the CLI types.
+Main exports: `CliModule`, `Command`, `CliMiddlewareId`, `CliPayloadMiddleware`, `commandFlags`, `declarations`, `UseCli`, `CommandLifecycle`, `CliInvocationLifecycle`, `CliInvocation`, and the CLI types.
 
 Tests: `packages/cli/test`.
 
@@ -376,7 +376,7 @@ Entrypoints: `.`, `./http`, `./ws`, `./messaging`, `./cli`, `./grpc`, `./tasks`,
 
 Key files:
 
-- `packages/schema/src/decorators/operation.ts` declares OpenAPI operations.
+- `packages/schema/src/decorators/operation.ts` declares operation metadata.
 - `packages/schema/src/payload/base-payload.ts`, `packages/schema/src/payload/base-response.ts`, and `packages/schema/src/payload/parse-payload.ts` implement payload declaration and parsing.
 - `packages/schema/src/schemas/to-json-schema.ts` extracts JSON Schema.
 - `packages/schema/src/events/http/payload.ts` and `packages/schema/src/events/http/response.ts` implement HTTP payload and response decorators.

@@ -1,7 +1,23 @@
 import type { Schema } from "effect";
 import type { OpenAPIV3_1 } from "openapi-types";
 
-export type OperationOptions = Readonly<Partial<OpenAPIV3_1.OperationObject>> & {
+/**
+ * Documentation metadata: the OpenAPI operation fields that do not define the
+ * operation's type, which `@Payload` and `@Response` declare.
+ */
+export type OperationOptions = Readonly<
+  Pick<
+    OpenAPIV3_1.OperationObject,
+    | "tags"
+    | "summary"
+    | "description"
+    | "externalDocs"
+    | "operationId"
+    | "deprecated"
+    | "security"
+    | "servers"
+  >
+> & {
   readonly [key: `x-${string}`]: unknown;
 };
 
