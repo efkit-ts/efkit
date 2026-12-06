@@ -96,6 +96,10 @@ For HTTP response serialization, use `Response(status, model)` from
 that validates plain handler data and creates a JSON response with that status.
 Native `HttpServerResponse` results pass through unchanged.
 
+`@efkit/schema/trpc` declares a tRPC procedure's Effect schemas:
+`Payload(model)` is the input decoded into `context.payload`, and
+`Response(model)` encodes the handler's result.
+
 Documentation consumers read core's definition metadata, including a graph's
 revision snapshot, without constructing handlers:
 

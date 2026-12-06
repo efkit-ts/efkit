@@ -12,7 +12,7 @@ export interface RpcRegistration {
 /** What an adapter needs to serve. Handlers are dispatched through `bus`; `ready` gates the first call. */
 export interface RpcServeContext {
   readonly bus: EventBus;
-  /** Reads the handlers' declarations (`@Unary`, `@TrpcProcedure`, ...). */
+  /** Reads the handlers' declarations (`@Unary`, `@Procedure`, ...). */
   readonly metadata: MetadataReader;
   /** Every module that selected this adapter, so one adapter can serve them on one listener. */
   readonly registrations: readonly RpcRegistration[];

@@ -176,6 +176,7 @@
       "@efkit/schema/cli": ["./packages/schema/src/events/cli/index.ts"],
       "@efkit/schema/grpc": ["./packages/schema/src/events/grpc/index.ts"],
       "@efkit/schema/tasks": ["./packages/schema/src/events/tasks/index.ts"],
+      "@efkit/schema/trpc": ["./packages/schema/src/events/trpc/index.ts"],
       "@efkit/http": ["./packages/http/src/index.ts"],
       "@efkit/rpc-grpc": ["./packages/rpc-grpc/src/index.ts"],
       "@efkit/cli": ["./packages/cli/src/index.ts"],

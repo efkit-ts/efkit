@@ -1,5 +1,6 @@
 import type { GrpcEventContext, GrpcEventHandler } from "@efkit/rpc-grpc";
 import { Unary, defineMessage } from "@efkit/rpc-grpc";
+import { Operation } from "@efkit/schema";
 import { Payload, Response } from "@efkit/schema/grpc";
 
 const HelloRequest = defineMessage({
@@ -12,7 +13,8 @@ const HelloReply = defineMessage({
   fields: { greeting: { number: 1, type: "string" } },
 });
 
-@Unary({ service: "greeter.v1.Greeter", rpc: "SayHello", doc: "Return a greeting." })
+@Unary({ service: "greeter.v1.Greeter", rpc: "SayHello" })
+@Operation({ summary: "Return a greeting." })
 @Payload(HelloRequest)
 @Response(HelloReply)
 export class SayHelloHandler implements GrpcEventHandler<typeof HelloRequest, typeof HelloReply> {

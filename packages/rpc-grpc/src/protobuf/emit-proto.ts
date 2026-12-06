@@ -44,7 +44,7 @@ function comment(doc: string | undefined, indent = ""): string {
     : doc
         .replace(/\r\n?/g, "\n")
         .split("\n")
-        .map((line) => `${indent}// ${line}\n`)
+        .map((line) => `${indent}//${line ? ` ${line}` : ""}\n`)
         .join("");
 }
 
@@ -81,7 +81,7 @@ function serviceSource(name: string, rpcs: readonly GrpcBinding[], prefix: strin
   const methods = rpcs
     .map(
       (binding) =>
-        `${comment(binding.method.doc, "  ")}  rpc ${binding.method.rpc}(${typeRef(prefix, binding.request)}) returns (${typeRef(prefix, binding.response)});`,
+        `${comment(binding.doc, "  ")}  rpc ${binding.method.rpc}(${typeRef(prefix, binding.request)}) returns (${typeRef(prefix, binding.response)});`,
     )
     .join("\n");
   return `service ${name} {\n${methods}\n}`;

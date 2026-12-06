@@ -22,6 +22,7 @@ import {
   defineMessage,
   grpcServer,
 } from "@efkit/rpc-grpc";
+import { Operation } from "@efkit/schema";
 import { Payload, Response } from "@efkit/schema/grpc";
 import { Client, Metadata, ServerCredentials, credentials, status } from "@grpc/grpc-js";
 import { Deferred, Effect } from "effect";
@@ -44,7 +45,7 @@ const Reply = defineMessage({
   name: "SayReply",
   fields: { greeting: { number: 1, type: "string" } },
 });
-const Say = { service: "demo.v1.Greeter", rpc: "Say", doc: "Say hello." } as const;
+const Say = { service: "demo.v1.Greeter", rpc: "Say" } as const;
 const path = "/demo.v1.Greeter/Say";
 const echoPath = "/demo.v1.Greeter/Echo";
 const Echo = defineMessage({
@@ -313,6 +314,7 @@ describe("@efkit/rpc-grpc", () => {
     }
 
     @Unary(Say)
+    @Operation({ summary: "Say hello.", description: "Names the caller." })
     @Payload(Request)
     @Response(Reply)
     class Greeter implements GrpcEventHandler<typeof Request, typeof Reply> {
@@ -353,7 +355,7 @@ describe("@efkit/rpc-grpc", () => {
 
     const files = protoFilesFromGraph(Root);
     expect(files.map(({ name }) => name)).toEqual(["demo.v1.proto"]);
-    expect(files[0]!.content).toContain("// Say hello.");
+    expect(files[0]!.content).toContain("// Say hello.\n  //\n  // Names the caller.");
     const method = protoMethod(files, Say.service, Say.rpc);
     const request = method.requestSerialize({ user_name: "Ada" });
     const metadata = new Metadata();
@@ -527,6 +529,8 @@ describe("@efkit/rpc-grpc", () => {
   it("rejects streaming declarations and duplicate field numbers", () => {
     // @ts-expect-error Streaming is not part of the public decorator API.
     expect(() => Unary({ ...Say, unary: false })).toThrow("Invalid unary gRPC method");
+    // @ts-expect-error An RPC is documented with @Operation, not a method property.
+    expect(Unary({ ...Say, doc: "Removed." })).toBeTypeOf("function");
     expect(() =>
       defineMessage({
         name: "DuplicateFields",
@@ -548,7 +552,8 @@ describe("@efkit/rpc-grpc", () => {
         ratio: { number: 6, type: "double" },
       },
     });
-    @Unary({ service: "demo.v1.Greeter", rpc: "Echo", doc: "Echo the input." })
+    @Unary({ service: "demo.v1.Greeter", rpc: "Echo" })
+    @Operation({ summary: "Echo the input." })
     @Payload(Echo)
     @Response(Echo)
     class EchoHandler {

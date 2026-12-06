@@ -3,7 +3,8 @@ import { NodeHttpServer } from "@effect/platform-node";
 import { createModuleApplication } from "@efkit/app";
 import { Module } from "@efkit/core";
 import { RpcLifecycle } from "@efkit/rpc";
-import { TrpcProcedure, UseTrpc } from "@efkit/rpc-trpc";
+import { Procedure, UseTrpc } from "@efkit/rpc-trpc";
+import { Payload, Response } from "@efkit/schema/trpc";
 import { createTRPCUntypedClient, httpBatchLink } from "@trpc/client";
 import { Effect, Layer, Schema } from "effect";
 import { Server } from "node:http";
@@ -16,7 +17,9 @@ describe("tRPC rate limiting", () => {
     const input = Schema.Struct({ name: Schema.String });
     let keys = 0;
     let calls = 0;
-    @TrpcProcedure({ name: "echo", type: "query", input, output: input })
+    @Procedure("echo", "query")
+    @Payload(input)
+    @Response(input)
     @RateLimit({
       lifecycle: RpcLifecycle,
       namespace: "trpc",

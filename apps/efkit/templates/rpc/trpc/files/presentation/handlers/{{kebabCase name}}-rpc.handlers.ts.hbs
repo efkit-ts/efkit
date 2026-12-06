@@ -1,8 +1,11 @@
-import { TrpcProcedure } from "@efkit/rpc-trpc";
+import { Procedure } from "@efkit/rpc-trpc";
+import { Payload, Response } from "@efkit/schema/trpc";
 import { Schema } from "effect";
 
 const Input = Schema.Struct({ name: Schema.String });
-@TrpcProcedure({ name: "{{camelCase name}}", type: "query", input: Input, output: Input })
+@Procedure("{{camelCase name}}", "query")
+@Payload(Input)
+@Response(Input)
 export class {{pascalCase name}}RpcHandler {
   handle() { return { name: "{{kebabCase name}}" }; }
 }

@@ -727,6 +727,9 @@ importers:
       '@efkit/rpc-trpc':
         specifier: workspace:*
         version: link:../../packages/rpc-trpc
+      '@efkit/schema':
+        specifier: workspace:*
+        version: link:../../packages/schema
       '@efkit/schema-cli':
         specifier: workspace:*
         version: link:../../packages/schema-cli
@@ -1532,6 +1535,9 @@ importers:
       '@efkit/rpc-grpc':
         specifier: workspace:*
         version: link:../rpc-grpc
+      '@efkit/rpc-trpc':
+        specifier: workspace:*
+        version: link:../rpc-trpc
       '@efkit/tasks':
         specifier: workspace:*
         version: link:../tasks

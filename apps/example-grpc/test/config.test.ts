@@ -1,8 +1,9 @@
 import type { GrpcAdapterOptions } from "@efkit/rpc-grpc";
+import { documentation } from "@efkit/core";
 import { metadata } from "@efkit/core/extension";
 import { inspectModuleGraph } from "@efkit/core/runtime";
 import { rpcDeclarations } from "@efkit/rpc";
-import { GrpcAdapter, grpcDeclarations } from "@efkit/rpc-grpc";
+import { GrpcAdapter } from "@efkit/rpc-grpc";
 import { ConfigProvider, Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import { createAppModule } from "../src/app.js";
@@ -41,7 +42,9 @@ describe("gRPC server settings", () => {
     expect(graph.uses.filter((use) => use.owner === root).map((use) => use.module)).toEqual([
       greeter,
     ]);
-    expect(reader.get(grpcDeclarations.doc, SayHelloHandler)).toBe("Return a greeting.");
+    expect(reader.get(documentation.operation, SayHelloHandler)?.summary).toBe(
+      "Return a greeting.",
+    );
     expect(registration).toMatchObject({
       handlers: [SayHelloHandler],
       definition: { protocol: "grpc" },

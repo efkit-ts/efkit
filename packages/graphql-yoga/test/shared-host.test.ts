@@ -5,7 +5,8 @@ import { GraphqlOperation, UseGraphql } from "@efkit/graphql";
 import { apollo } from "@efkit/graphql-apollo";
 import { Get, UseHttp } from "@efkit/http";
 import { layer as uws } from "@efkit/http-uws";
-import { TrpcProcedure, UseTrpc } from "@efkit/rpc-trpc";
+import { Procedure, UseTrpc } from "@efkit/rpc-trpc";
+import { Payload, Response } from "@efkit/schema/trpc";
 import { createTRPCUntypedClient, httpBatchStreamLink } from "@trpc/client";
 import { Context, Deferred, Effect, Layer, Schema } from "effect";
 import { HttpServer, HttpServerResponse } from "effect/http";
@@ -35,7 +36,9 @@ it.each([
       return "apollo";
     }
   }
-  @TrpcProcedure({ name: "trpc", type: "query", input: Schema.String, output: Schema.String })
+  @Procedure("trpc", "query")
+  @Payload(Schema.String)
+  @Response(Schema.String)
   class TrpcHello {
     handle() {
       return Effect.sleep("30 millis").pipe(Effect.as("trpc"));
@@ -142,7 +145,9 @@ it.each([
       return "hello";
     }
   }
-  @TrpcProcedure({ name: "echo", type: "query", input: Schema.String, output: Schema.String })
+  @Procedure("echo", "query")
+  @Payload(Schema.String)
+  @Response(Schema.String)
   class Echo {
     handle() {
       return "echo";
@@ -193,7 +198,9 @@ it.each([
       Effect.acquireRelease(Deferred.succeed(entered, undefined), () =>
         Deferred.succeed(released, undefined),
       ).pipe(Effect.andThen(Effect.never));
-    @TrpcProcedure({ name: "wait", type: "query", input: Schema.String, output: Schema.String })
+    @Procedure("wait", "query")
+    @Payload(Schema.String)
+    @Response(Schema.String)
     class TrpcWait {
       handle() {
         return wait();

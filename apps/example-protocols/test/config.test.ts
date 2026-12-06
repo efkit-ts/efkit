@@ -7,7 +7,7 @@ import { HttpModule, registeredRoutes } from "@efkit/http";
 import { MessagingModule, messagingDeclarations } from "@efkit/messaging";
 import { SocketIoAdapter } from "@efkit/messaging-socketio";
 import { rpcDeclarations } from "@efkit/rpc";
-import { TrpcProcedure } from "@efkit/rpc-trpc";
+import { trpcDeclarations } from "@efkit/rpc-trpc";
 import { ConfigProvider, Effect } from "effect";
 import { Server } from "socket.io";
 import { describe, expect, it } from "vitest";
@@ -76,7 +76,7 @@ describe("tRPC and Socket.IO settings", () => {
     expect(greeter && reader.get(rpcDeclarations, greeter)).toMatchObject([
       { handlers: [TrpcHelloHandler], definition: { protocol: "trpc" } },
     ]);
-    expect(reader.get(TrpcProcedure.declaration, TrpcHelloHandler)).toMatchObject({
+    expect(reader.get(trpcDeclarations.procedure, TrpcHelloHandler)).toMatchObject({
       name: "hello",
       type: "query",
     });

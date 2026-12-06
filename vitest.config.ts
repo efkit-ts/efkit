@@ -102,7 +102,7 @@ export default defineConfig({
         replacement: fileURLToPath(new URL("./packages/events/src/index.ts", import.meta.url)),
       },
       {
-        find: /^@efkit\/schema\/(http|ws|messaging|cli|grpc|tasks)$/,
+        find: /^@efkit\/schema\/(http|ws|messaging|cli|grpc|tasks|trpc)$/,
         replacement: fileURLToPath(
           new URL("./packages/schema/src/events/$1/index.ts", import.meta.url),
         ),

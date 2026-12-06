@@ -1,13 +1,13 @@
 import type { EventContext } from "@efkit/events";
-import { TrpcProcedure } from "@efkit/rpc-trpc";
+import { Procedure } from "@efkit/rpc-trpc";
+import { Payload, Response } from "@efkit/schema/trpc";
 import { Schema } from "effect";
 
-@TrpcProcedure({
-  name: "hello",
-  type: "query",
-  input: Schema.Struct({ name: Schema.String }),
-  output: Schema.Struct({ greeting: Schema.String }),
-})
+const Input = Schema.Struct({ name: Schema.String });
+
+@Procedure("hello", "query")
+@Payload(Input)
+@Response(Schema.Struct({ greeting: Schema.String }))
 export class TrpcHelloHandler {
   handle(context: EventContext<unknown, { name: string }>) {
     return { greeting: `Hello ${context.payload!.name}` };

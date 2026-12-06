@@ -2,7 +2,7 @@
 
 The [handler](./src/modules/greeter/presentation/handlers/say-hello.handlers.ts)
 declares the RPC and its protobuf request and reply with `@Unary`, `@Payload`, and
-`@Response`. It reads the decoded message from `context.payload.data` and
+`@Response`, and documents it with `@Operation`. It reads the decoded message from `context.payload.data` and
 returns a reply. [main.ts](./src/main.ts) reads `GRPC_PORT` with `Config`, composes
 [AppModule](./src/app.ts) from the decoded port and starts it.
 [cli.ts](./src/cli.ts) registers the schema command with

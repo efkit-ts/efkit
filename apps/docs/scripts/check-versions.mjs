@@ -179,14 +179,8 @@ export const collections = {
   assert.match(reference, /data-pagefind-filter="version:v1"/);
   assert.match(reference, /\/v1\/api\/type-aliases\/class\//);
   assert.match(await page("v2/api/functions/servicekey"), /data-pagefind-filter="version:v2"/);
-  assert.match(
-    await page("v1/api-rpc"),
-    /href="\/v1\/api-rpc\/efkit\/namespaces\/trpcprocedure\/"/,
-  );
-  assert.match(
-    await page("v1/api-rpc/efkit/namespaces/trpcprocedure"),
-    /data-pagefind-filter="version:v1"/,
-  );
+  assert.match(await page("v1/api-rpc"), /href="\/v1\/api-rpc\/functions\/procedure\/"/);
+  assert.match(await page("v1/api-rpc/functions/procedure"), /data-pagefind-filter="version:v1"/);
   assert.match(await page("v1/reference/packages"), /href="\/v1\/api\/functions\/servicekey\/"/);
   const archivedIndex = await readFile(
     join(fixture, "src/content/docs/v1/reference/packages.md"),

@@ -5,6 +5,8 @@ import type { GrpcMessage } from "./message.js";
 
 export interface GrpcBinding {
   readonly method: GrpcMethod;
+  /** The `@Operation` summary and description, emitted as the RPC comment. */
+  readonly doc?: string;
   readonly event: symbol;
   readonly owner: ModuleClass;
   readonly request: GrpcMessage;

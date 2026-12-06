@@ -1,13 +1,17 @@
 import type { EventContext } from "@efkit/events";
 import { createModuleApplication } from "@efkit/app";
-import { Module, serviceKey, UseLayer, UseModule, createToken } from "@efkit/core";
+import { Module, serviceKey, SetMetadata, UseLayer, UseModule, createToken } from "@efkit/core";
 import { EventModule, EventPriority, Middleware, OnStage } from "@efkit/events";
 import { RpcLifecycle, UseRpc } from "@efkit/rpc";
 import { createTRPCUntypedClient, httpBatchLink, httpBatchStreamLink } from "@trpc/client";
 import { Effect, Layer, Schema } from "effect";
 import { Server } from "node:http";
 import { describe, expect, it, vi } from "vitest";
-import { TrpcAdapter, TrpcProcedure, UseTrpc, trpcServer } from "../src/index.js";
+import { Procedure, TrpcAdapter, UseTrpc, trpcDeclarations, trpcServer } from "../src/index.js";
+
+/** `@Payload` and `@Response` as `@efkit/schema/trpc` declares them, without a test-only dependency on it. */
+const Payload = (model: Schema.Constraint) => SetMetadata(trpcDeclarations.payload, model);
+const Response = (model: Schema.Constraint) => SetMetadata(trpcDeclarations.response, model);
 
 /** The rejection and every cause below it, so a wrapped startup failure can be matched. */
 async function failure(promise: Promise<unknown>): Promise<string> {
@@ -48,13 +52,17 @@ describe("live tRPC", () => {
         stages.push("audit");
       }
     }
-    @TrpcProcedure({ name: "hello", type: "query", input, output })
+    @Procedure("hello", "query")
+    @Payload(input)
+    @Response(output)
     class Hello {
       handle(context: EventContext<unknown, { name: string }>) {
         return Effect.succeed({ greeting: `Hello ${context.payload!.name}` });
       }
     }
-    @TrpcProcedure({ name: "save", type: "mutation", input, output })
+    @Procedure("save", "mutation")
+    @Payload(input)
+    @Response(output)
     class Save {
       async handle(context: EventContext<unknown, { name: string }>) {
         return { greeting: `Saved ${context.payload!.name}` };
@@ -104,13 +112,17 @@ describe("live tRPC", () => {
     const missing = createToken<TrpcAdapter>("missing-adapter");
     const listen = vi.spyOn(server, "listen");
     const input = Schema.Struct({ name: Schema.String });
-    @TrpcProcedure({ name: "one", type: "query", input, output: input })
+    @Procedure("one", "query")
+    @Payload(input)
+    @Response(input)
     class One {
       handle(context: EventContext<unknown, { name: string }>) {
         return context.payload;
       }
     }
-    @TrpcProcedure({ name: "two", type: "query", input, output: input })
+    @Procedure("two", "query")
+    @Payload(input)
+    @Response(input)
     class Two {
       handle(context: EventContext<unknown, { name: string }>) {
         return context.payload;
@@ -172,7 +184,9 @@ describe("live tRPC", () => {
   it("UseTrpc is UseRpc with the server options inline", async () => {
     const server = new Server();
     const input = Schema.Struct({ name: Schema.String });
-    @TrpcProcedure({ name: "echo", type: "query", input, output: input })
+    @Procedure("echo", "query")
+    @Payload(input)
+    @Response(input)
     class Echo {
       handle(context: EventContext<unknown, { name: string }>) {
         return context.payload;
@@ -204,7 +218,9 @@ describe("live tRPC", () => {
   it("serves procedures under the configured base path", async () => {
     const server = new Server();
     const input = Schema.Struct({ name: Schema.String });
-    @TrpcProcedure({ name: "echo", type: "query", input, output: input })
+    @Procedure("echo", "query")
+    @Payload(input)
+    @Response(input)
     class Echo {
       handle(context: EventContext<unknown, { name: string }>) {
         return context.payload;
@@ -244,7 +260,9 @@ describe("live tRPC", () => {
     const server = new Server();
     const Prefix = createToken<{ readonly path: string }>("trpc-prefix");
     const input = Schema.Struct({ name: Schema.String });
-    @TrpcProcedure({ name: "echo", type: "query", input, output: input })
+    @Procedure("echo", "query")
+    @Payload(input)
+    @Response(input)
     class Echo {
       handle(context: EventContext<unknown, { name: string }>) {
         return context.payload;
@@ -285,7 +303,9 @@ describe("live tRPC", () => {
   it("a generator that reads nothing mounts the exact route and describes the document", async () => {
     const server = new Server();
     const input = Schema.Struct({ name: Schema.String });
-    @TrpcProcedure({ name: "echo", type: "query", input, output: input })
+    @Procedure("echo", "query")
+    @Payload(input)
+    @Response(input)
     class Echo {
       handle(context: EventContext<unknown, { name: string }>) {
         return context.payload;
@@ -329,7 +349,9 @@ describe("live tRPC", () => {
     });
     expect(lazy.settings).toBeUndefined();
     const input = Schema.Struct({ name: Schema.String });
-    @TrpcProcedure({ name: "echo", type: "query", input, output: input })
+    @Procedure("echo", "query")
+    @Payload(input)
+    @Response(input)
     class Echo {
       handle(context: EventContext<unknown, { name: string }>) {
         return context.payload;
@@ -367,7 +389,9 @@ describe("live tRPC", () => {
 
   it("keeps streamed batches alive until their responses are consumed", async () => {
     const server = new Server();
-    @TrpcProcedure({ name: "slow", type: "query", input: Schema.String, output: Schema.String })
+    @Procedure("slow", "query")
+    @Payload(Schema.String)
+    @Response(Schema.String)
     class Slow {
       handle(context: EventContext<unknown, string>) {
         return Effect.sleep("30 millis").pipe(Effect.as(context.payload!));
@@ -417,7 +441,9 @@ describe("live tRPC", () => {
         stages.push("result");
       }
     }
-    @TrpcProcedure({ name: "convert", type: "query", input: model, output: model })
+    @Procedure("convert", "query")
+    @Payload(model)
+    @Response(model)
     class Convert {
       handle(context: EventContext<unknown, { count: number }>) {
         return context.payload;

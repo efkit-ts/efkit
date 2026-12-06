@@ -287,7 +287,7 @@ Key files:
 - `packages/rpc-grpc/src/decorators/unary.ts` and `packages/rpc-grpc/src/decorators/use-grpc.ts` declare methods and the shorthand.
 - `packages/rpc-grpc/src/services/grpc-server.ts` builds the adapter definition and `packages/rpc-grpc/src/services/grpc-adapter.ts` is the adapter.
 - `packages/rpc-grpc/src/services/serve.ts` and `packages/rpc-grpc/src/services/unary-call.ts` own the listener, with `packages/rpc-grpc/src/protobuf/encode-response.ts` encoding replies.
-- `packages/rpc-grpc/src/protobuf/compile-plan.ts` resolves the plan, `packages/rpc-grpc/src/protobuf/emit-proto.ts` emits each package's text and `FileDescriptorProto` from the same declarations, and `packages/rpc-grpc/src/protobuf/define-message.ts` validates message declarations.
+- `packages/rpc-grpc/src/protobuf/compile-plan.ts` resolves the plan and reads each RPC's `@Operation` documentation, `packages/rpc-grpc/src/protobuf/emit-proto.ts` emits each package's text and `FileDescriptorProto` from the same declarations, and `packages/rpc-grpc/src/protobuf/define-message.ts` validates message declarations.
 
 Main exports: `GrpcAdapter`, `grpcServer`, `UseGrpc`, `compilePlan`, `Unary`, `GrpcMiddlewareId`, `GrpcPayloadMiddleware`, `grpcDeclarations`, `defineMessage`, and the gRPC types.
 
@@ -342,11 +342,11 @@ Entrypoint: `.`.
 
 Key files:
 
-- `packages/rpc-trpc/src/decorators/procedure.ts` declares `TrpcProcedure`, and `packages/rpc-trpc/src/decorators/use-trpc.ts` is the shorthand for `UseRpc` with `trpcServer`.
+- `packages/rpc-trpc/src/decorators/procedure.ts` declares `Procedure`, `packages/rpc-trpc/src/metadata/declarations.ts` holds the procedure, payload and response declaration tokens, and `packages/rpc-trpc/src/decorators/use-trpc.ts` is the shorthand for `UseRpc` with `trpcServer`.
 - `packages/rpc-trpc/src/services/trpc-server.ts` builds the adapter definition and `packages/rpc-trpc/src/services/trpc-adapter.ts` is the adapter.
 - `packages/rpc-trpc/src/services/trpc-methods.ts` lists the declared procedures, `packages/rpc-trpc/src/services/trpc-call.ts` builds one method's dispatch, and `packages/rpc-trpc/src/services/trpc-http-handlers.ts` builds the HTTP handlers that route requests to the adapter.
 
-Main exports: `UseTrpc`, `TrpcProcedure`, `TrpcAdapter`, `trpcServer`, `trpcMethods`, and the tRPC types.
+Main exports: `UseTrpc`, `Procedure`, `TrpcAdapter`, `trpcServer`, `trpcMethods`, `trpcDeclarations`, and the tRPC types.
 
 Tests: `packages/rpc-trpc/test`.
 
@@ -372,7 +372,7 @@ Tests: `packages/cli/test`.
 
 Purpose: native Effect models, JSON Schema extraction, OpenAPI metadata, and per-transport payload and response decorators.
 
-Entrypoints: `.`, `./http`, `./ws`, `./messaging`, `./cli`, `./grpc`, `./tasks`.
+Entrypoints: `.`, `./http`, `./ws`, `./messaging`, `./cli`, `./grpc`, `./tasks`, `./trpc`.
 
 Key files:
 
@@ -381,6 +381,7 @@ Key files:
 - `packages/schema/src/schemas/to-json-schema.ts` extracts JSON Schema.
 - `packages/schema/src/events/http/payload.ts` and `packages/schema/src/events/http/response.ts` implement HTTP payload and response decorators.
 - `packages/schema/src/events/grpc/payload.ts`, `packages/schema/src/events/grpc/response.ts`, and `packages/schema/src/events/grpc/schema-to-protobuf.ts` implement gRPC metadata.
+- `packages/schema/src/events/trpc/payload.ts` and `packages/schema/src/events/trpc/response.ts` implement the tRPC payload and response declarations.
 - `packages/schema/src/events/cli/payload.ts`, `packages/schema/src/events/ws/payload.ts`, `packages/schema/src/events/messaging/payload.ts`, and `packages/schema/src/events/tasks/payload.ts` implement the remaining transport payloads.
 
 Main exports: `Model` (`Class`), `decode`, `Operation`, `BasePayload`, `BaseResponse`, `parsePayload`, `schemaMetadata`, `toJsonSchema`, and the per-transport `Payload` and `Response` decorators and middleware.

@@ -1,13 +1,25 @@
 import type { MetadataReader, ModuleClass } from "@efkit/core/contracts";
 import type { HandlerClass } from "@efkit/events";
 import type { RpcRegistration } from "@efkit/rpc";
+import { documentation } from "@efkit/core";
 import { EventModule, eventName } from "@efkit/events";
-import { Result } from "effect";
+import { Predicate, Result } from "effect";
 import { ProtobufDescriptor, ProtobufMessage } from "effect/protobuf";
 import type { GrpcBinding, GrpcPlan, GrpcRpc } from "../types/plan.js";
 import { grpcDeclarations } from "../metadata/declarations.js";
 import { emitProto } from "./emit-proto.js";
 import { isProtoIdentifier } from "./identifier.js";
+
+/** The RPC comment: the operation's summary, then its description. */
+function operationDoc(
+  operation: ({ readonly summary?: string } & Record<string, unknown>) | undefined,
+) {
+  if (operation === undefined) {
+    return undefined;
+  }
+  const parts = [operation.summary, operation.description].filter(Predicate.isString);
+  return parts.length > 0 ? parts.join("\n\n") : undefined;
+}
 
 function compileHandler(
   metadata: MetadataReader,
@@ -37,9 +49,10 @@ function compileHandler(
   ) {
     throw new Error(`Invalid gRPC method ${pkg}:${svc}.${rpc}`);
   }
-  const doc = metadata.get(grpcDeclarations.doc, handler);
+  const doc = operationDoc(metadata.get(documentation.operation, handler));
   return {
-    method: { service: pkg === "" ? svc : `${pkg}.${svc}`, rpc, ...(doc !== undefined && { doc }) },
+    method: { service: pkg === "" ? svc : `${pkg}.${svc}`, rpc },
+    ...(doc !== undefined && { doc }),
     event: declared as symbol,
     owner,
     request,

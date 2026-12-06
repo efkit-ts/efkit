@@ -29,6 +29,7 @@ Define the protobuf messages and handler, then register it with `UseGrpc`:
 ```ts
 import { Module } from "@efkit/core";
 import { Unary, UseGrpc, defineMessage, type GrpcEventContext } from "@efkit/rpc-grpc";
+import { Operation } from "@efkit/schema";
 import { Payload, Response } from "@efkit/schema/grpc";
 import { ServerCredentials } from "@grpc/grpc-js";
 
@@ -42,6 +43,7 @@ const HelloReply = defineMessage({
 });
 
 @Unary({ service: "greeter.v1.Greeter", rpc: "SayHello" })
+@Operation({ summary: "Return a greeting." })
 @Payload(HelloRequest)
 @Response(HelloReply)
 class SayHelloHandler {
@@ -58,29 +60,30 @@ class SayHelloHandler {
 class GreeterModule {}
 ```
 
+Document an RPC with `@Operation` from `@efkit/schema`: the exported proto
+comments the RPC with the operation's `summary`, then its `description`.
+
 The [gRPC greeter](https://github.com/efkit-ts/efkit/tree/main/apps/example-grpc)
 shows the complete host and generates a `.proto` document for a client.
 
 ## tRPC
 
 `@efkit/rpc-trpc` serves queries and mutations through the official tRPC
-server. Register `TrpcProcedure` handlers with `UseTrpc`. The host supplies
+server. Register `Procedure` handlers with `UseTrpc`. The host supplies
 an Effect HTTP server; the adapter mounts routes on it.
 
 ```ts
 import type { EventContext } from "@efkit/events";
 import { Module } from "@efkit/core";
-import { TrpcProcedure, UseTrpc } from "@efkit/rpc-trpc";
+import { Procedure, UseTrpc } from "@efkit/rpc-trpc";
+import { Payload, Response } from "@efkit/schema/trpc";
 import { Schema } from "effect";
 
 const GreetingInput = Schema.Struct({ name: Schema.String });
 
-@TrpcProcedure({
-  name: "hello",
-  type: "query",
-  input: GreetingInput,
-  output: Schema.String,
-})
+@Procedure("hello", "query")
+@Payload(GreetingInput)
+@Response(Schema.String)
 class Hello {
   handle(context: EventContext<unknown, typeof GreetingInput.Type>) {
     return `Hello, ${context.payload!.name}!`;
@@ -92,8 +95,10 @@ class Hello {
 class GreeterModule {}
 ```
 
-`TrpcProcedure` records the `input` and `output` schemas. The tRPC adapter
-decodes the input before the handler and encodes the result afterward.
+`Procedure(name, "query" | "mutation")` declares the procedure. `@Payload` and
+`@Response` from `@efkit/schema/trpc` declare its Effect schemas, as they do for
+a gRPC method. The tRPC adapter decodes the input before the handler and encodes
+the result afterward.
 
 The [tRPC and Socket.IO example](https://github.com/efkit-ts/efkit/tree/main/apps/example-protocols)
 contains a runnable host. A `basePath` read from an injected provider is

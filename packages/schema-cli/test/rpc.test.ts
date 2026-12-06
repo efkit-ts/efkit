@@ -3,8 +3,9 @@ import { metadata } from "@efkit/core/extension";
 import { inspectModuleGraph } from "@efkit/core/runtime";
 import { UseRpc } from "@efkit/rpc";
 import { Unary, defineMessage, grpcServer } from "@efkit/rpc-grpc";
-import { TrpcProcedure, trpcServer } from "@efkit/rpc-trpc";
+import { Procedure, trpcServer } from "@efkit/rpc-trpc";
 import { Payload, Response } from "@efkit/schema/grpc";
+import { Payload as TrpcPayload, Response as TrpcResponse } from "@efkit/schema/trpc";
 import { ServerCredentials } from "@grpc/grpc-js";
 import { Schema } from "effect";
 import { expect, it } from "vitest";
@@ -42,11 +43,15 @@ it("preserves gRPC proto output from declared handlers", () => {
 
 it("preserves tRPC documents and groups a shared adapter before filtering by owner", () => {
   const input = Schema.Struct({ name: Schema.String });
-  @TrpcProcedure({ name: "one", type: "query", input, output: input })
+  @Procedure("one", "query")
+  @TrpcPayload(input)
+  @TrpcResponse(input)
   class One {
     handle() {}
   }
-  @TrpcProcedure({ name: "two", type: "mutation", input, output: input })
+  @Procedure("two", "mutation")
+  @TrpcPayload(input)
+  @TrpcResponse(input)
   class Two {
     handle() {}
   }
@@ -86,13 +91,17 @@ it("preserves tRPC documents and groups a shared adapter before filtering by own
 
 it("names separate tRPC adapter documents in registration order", () => {
   const input = Schema.String;
-  @TrpcProcedure({ name: "one", type: "query", input, output: input })
+  @Procedure("one", "query")
+  @TrpcPayload(input)
+  @TrpcResponse(input)
   class One {
     handle() {
       return "one";
     }
   }
-  @TrpcProcedure({ name: "two", type: "query", input, output: input })
+  @Procedure("two", "query")
+  @TrpcPayload(input)
+  @TrpcResponse(input)
   class Two {
     handle() {
       return "two";
@@ -110,7 +119,9 @@ it("names separate tRPC adapter documents in registration order", () => {
 });
 
 it("describes a document whose base path a generator returns without reading anything", () => {
-  @TrpcProcedure({ name: "one", type: "query", input: Schema.String, output: Schema.String })
+  @Procedure("one", "query")
+  @TrpcPayload(Schema.String)
+  @TrpcResponse(Schema.String)
   class One {
     handle() {}
   }

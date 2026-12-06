@@ -95,6 +95,7 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
       cli: "packages/schema/src/events/cli/index.ts",
       grpc: "packages/schema/src/events/grpc/index.ts",
       tasks: "packages/schema/src/events/tasks/index.ts",
+      trpc: "packages/schema/src/events/trpc/index.ts",
     },
     outDir: "packages/schema/dist",
   },

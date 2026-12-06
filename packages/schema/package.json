@@ -30,6 +30,10 @@
       "types": "./dist/events/grpc/index.d.ts",
       "import": "./dist/grpc.js"
     },
+    "./trpc": {
+      "types": "./dist/events/trpc/index.d.ts",
+      "import": "./dist/trpc.js"
+    },
     "./tasks": {
       "types": "./dist/events/tasks/index.d.ts",
       "import": "./dist/tasks.js"
@@ -49,6 +53,7 @@
     "@efkit/messaging": "workspace:*",
     "@efkit/messaging-ws": "workspace:*",
     "@efkit/rpc-grpc": "workspace:*",
+    "@efkit/rpc-trpc": "workspace:*",
     "@efkit/tasks": "workspace:*",
     "effect": "4.2.0"
   },
@@ -60,6 +65,7 @@
     "@efkit/messaging": "workspace:^",
     "@efkit/messaging-ws": "workspace:^",
     "@efkit/rpc-grpc": "workspace:^",
+    "@efkit/rpc-trpc": "workspace:^",
     "@efkit/tasks": "workspace:^",
     "effect": "^4.2.0"
   },
@@ -68,6 +74,9 @@
       "optional": true
     },
     "@efkit/rpc-grpc": {
+      "optional": true
+    },
+    "@efkit/rpc-trpc": {
       "optional": true
     },
     "@efkit/http": {

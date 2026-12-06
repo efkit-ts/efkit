@@ -12,13 +12,13 @@ server, `.proto` export, and a `grpcurl` call.
 import type { GrpcEventContext, GrpcEventHandler, GrpcMethod } from "@efkit/rpc-grpc";
 import { Module } from "@efkit/core";
 import { Unary, UseGrpc, defineMessage } from "@efkit/rpc-grpc";
+import { Operation } from "@efkit/schema";
 import { Payload, Response } from "@efkit/schema/grpc";
 import { ServerCredentials } from "@grpc/grpc-js";
 
 const SayHello = {
   service: "greeter.v1.Greeter",
   rpc: "SayHello",
-  doc: "Return a greeting.",
 } satisfies GrpcMethod;
 
 const HelloRequest = defineMessage({
@@ -31,6 +31,7 @@ const HelloReply = defineMessage({
 });
 
 @Unary(SayHello)
+@Operation({ summary: "Return a greeting." })
 @Payload(HelloRequest)
 @Response(HelloReply)
 class SayHelloHandler implements GrpcEventHandler<typeof HelloRequest, typeof HelloReply> {
@@ -87,8 +88,10 @@ middleware, as everywhere else: `UseGrpc({middleware: [Audit]}, {...})`, or the 
 `middleware` option for a module or the whole app, with `@OnStage(RpcLifecycle, "guard")`.
 
 `service` can include a protobuf package; `rpc` is the case-sensitive wire
-name. `unary` defaults to `true`; streaming is not supported. The decorators
-check an explicitly typed handler's request context and response type in
+name. `unary` defaults to `true`; streaming is not supported. Document an RPC
+with [`@Operation`](../schema/README.md#operation-and-response-metadata): the
+exported proto comments the RPC with its `summary`, then its `description`.
+The decorators check an explicitly typed handler's request context and response type in
 TypeScript, so VS Code displays mismatches without generating client code.
 Incomplete declarations and duplicate RPC paths fail during module composition.
 

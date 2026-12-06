@@ -1,7 +1,5 @@
-import { SetMetadata, applyDecorators } from "@efkit/core/extension";
 import { On } from "@efkit/events";
 import type { GrpcMethod } from "../types/grpc.js";
-import { grpcDeclarations } from "../metadata/declarations.js";
 import { isProtoIdentifier } from "../protobuf/identifier.js";
 
 /** Declare the `<package>:<service>.<rpc>` event; the adapter derives the proto path from it. */
@@ -10,8 +8,7 @@ export function Unary(method: GrpcMethod) {
     typeof method.service !== "string" ||
     !method.service.split(".").every(isProtoIdentifier) ||
     !isProtoIdentifier(method.rpc) ||
-    (method.unary !== undefined && method.unary !== true) ||
-    (method.doc !== undefined && typeof method.doc !== "string")
+    (method.unary !== undefined && method.unary !== true)
   ) {
     throw new TypeError("Invalid unary gRPC method: expected a protobuf service and RPC name");
   }
@@ -19,8 +16,5 @@ export function Unary(method: GrpcMethod) {
   const separator = method.service.lastIndexOf(".");
   const pkg = separator === -1 ? "" : `${method.service.slice(0, separator)}:`;
   const svc = separator === -1 ? method.service : method.service.slice(separator + 1);
-  return applyDecorators(
-    On(`${pkg}${svc}.${method.rpc}`),
-    ...(method.doc === undefined ? [] : [SetMetadata(grpcDeclarations.doc, method.doc)]),
-  );
+  return On(`${pkg}${svc}.${method.rpc}`);
 }

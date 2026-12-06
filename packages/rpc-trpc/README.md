@@ -3,9 +3,11 @@
 The official tRPC server serves query/mutation and batch protocols through
 `UseRpc({ adapter: trpcServer(options), handlers })`, or the shorthand
 `UseTrpc({ handlers }, options)`, where `options` is `{ basePath? }` or a
-generator that reads what it needs and returns it. Declare handlers with
-`TrpcProcedure({ name, type: "query" | "mutation", input, output })`; input and
-output are Effect schemas. The handler receives decoded `context.payload`.
+generator that reads what it needs and returns it. Each served handler requires
+`Procedure(name, "query" | "mutation")` and `@Payload` and `@Response` from
+`@efkit/schema/trpc`, which declare its Effect schemas. The handler receives the
+decoded `context.payload`, and the adapter encodes its result with the response
+schema.
 
 `trpcServer(options?, token?)` returns an adapter definition for a `TrpcAdapter`.
 It registers HTTP handlers on the shared `HttpModule`; the host must provide an

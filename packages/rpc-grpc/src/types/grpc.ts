@@ -6,7 +6,6 @@ export interface GrpcMethod {
   readonly service: string;
   readonly rpc: string;
   readonly unary?: true;
-  readonly doc?: string;
 }
 
 export interface GrpcRequest {

@@ -1,29 +1,19 @@
-import { SetMetadata, applyDecorators, createToken } from "@efkit/core/extension";
+import { SetMetadata, applyDecorators } from "@efkit/core/extension";
 import { On } from "@efkit/events";
-import { Schema } from "effect";
+import type { TrpcMethod } from "../types/trpc.js";
+import { trpcDeclarations } from "../metadata/declarations.js";
 
-export interface TrpcProcedureOptions {
-  readonly name: string;
-  readonly type: "query" | "mutation";
-  readonly input: Schema.Constraint;
-  readonly output: Schema.Constraint;
-}
-
-const declaration = createToken<TrpcProcedureOptions>("trpc/procedure");
-
-export function TrpcProcedure(options: TrpcProcedureOptions) {
+/** Declare the `trpc:<name>` event as a query or mutation; `@Payload` and `@Response` declare its schemas. */
+export function Procedure(name: string, type: TrpcMethod["type"]) {
   if (
-    !/^[A-Za-z_][A-Za-z0-9_]*$/.test(options.name) ||
-    (options.type !== "query" && options.type !== "mutation") ||
-    !Schema.isSchema(options.input) ||
-    !Schema.isSchema(options.output)
+    typeof name !== "string" ||
+    !/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) ||
+    (type !== "query" && type !== "mutation")
   ) {
-    throw new TypeError("Invalid tRPC procedure declaration");
+    throw new TypeError("Invalid tRPC procedure: expected a name and a query or mutation type");
   }
   return applyDecorators(
-    On(`trpc:${options.name}`),
-    SetMetadata(declaration, Object.freeze({ ...options })),
+    On(`trpc:${name}`),
+    SetMetadata(trpcDeclarations.procedure, Object.freeze({ name, type })),
   );
 }
-
-TrpcProcedure.declaration = declaration;
