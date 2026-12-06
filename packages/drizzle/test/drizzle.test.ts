@@ -132,6 +132,9 @@ async function started() {
   return app;
 }
 
+// Each test starts two PGlite instances, which compile WebAssembly: slow on a loaded runner.
+vi.setConfig({ testTimeout: 30_000 });
+
 describe("named Drizzle connections", () => {
   it("registers one database per name and keeps their data separate", async () => {
     const app = await started();

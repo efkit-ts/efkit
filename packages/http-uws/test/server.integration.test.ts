@@ -8,8 +8,19 @@ import {
   HttpServerRequest,
   HttpServerResponse,
 } from "effect/http";
+import { connect } from "node:net";
 import { describe, expect, it } from "vitest";
 import { layer } from "../src/index.js";
+
+const connectionResult = (port: number) =>
+  new Promise<string>((resolve) => {
+    const socket = connect(port, "127.0.0.1");
+    socket.once("connect", () => {
+      socket.destroy();
+      resolve("connected");
+    });
+    socket.once("error", (error: NodeJS.ErrnoException) => resolve(error.code ?? error.message));
+  });
 
 type App = Effect.Effect<
   HttpServerResponse.HttpServerResponse,
@@ -470,9 +481,9 @@ describe("uWebSockets.js HTTP platform", () => {
     expect(released).toBe(true);
     expect(await pending).toBe(true);
     await expect(fetch(address)).rejects.toThrow();
-    await Effect.runPromise(
-      Effect.scoped(Layer.build(layer({ port: Number(new URL(address).port) }))),
-    );
+    // Whether a freed port can be bound again depends on the OS. The server's contract is
+    // that its listen socket is closed, so a new connection must be refused.
+    expect(await connectionResult(Number(new URL(address).port))).toBe("ECONNREFUSED");
   });
 
   it("reports listen failures and rejects invalid addresses", async () => {

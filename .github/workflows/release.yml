@@ -1,0 +1,84 @@
+name: Release
+
+# Publishes a release when a version tag is pushed: `v1.2.3-alpha.N`, `v1.2.3-rc.N` or
+# `v1.2.3`. The build job resolves the channel from the repository's Changesets prerelease
+# state and refuses a tag that does not belong to it, so a tag alone can never move a
+# release to another channel. Both publish jobs wait for approval of their protected
+# environment: `npm` for prereleases and `npm-latest` for stable releases.
+# Packages go first; the docs site is deployed only after they are published.
+
+on:
+  push:
+    tags: ["v[0-9]*.[0-9]*.[0-9]*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    uses: ./.github/workflows/release-build.yml
+    with:
+      tag: ${{ github.ref_name }}
+
+  publish-packages:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: ${{ needs.build.outputs.channel == 'latest' && 'npm-latest' || 'npm' }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.11.0
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+      - run: pnpm install --frozen-lockfile
+      - name: Download the verified release
+        uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: release-out
+      - name: Publish the verified tarballs
+        run: pnpm changeset publish --from-pack-dir release-out
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_CONFIG_PROVENANCE: "true"
+
+  publish-docs:
+    needs: publish-packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    env:
+      ASTRO_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.11.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm --filter @efkit/docs build
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: apps/docs/dist
+      - id: deployment
+        uses: actions/deploy-pages@v5

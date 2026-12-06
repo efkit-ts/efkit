@@ -17,7 +17,7 @@
     "check:references": "node scripts/check-references.mjs",
     "check:scaffolder": "pnpm --dir ../.. --filter @efkit/create build && node scripts/check-scaffolder.mjs",
     "check:snapshot-manifest": "node scripts/check-snapshot-manifest.mjs",
-    "check:transports": "pnpm --dir ../.. exec vitest run packages/messaging-ws/test/socket-server.test.ts packages/messaging-ws/test/ws.test.ts",
+    "check:transports": "pnpm --dir ../.. test:integration packages/messaging-ws/test/socket-server.integration.test.ts && pnpm --dir ../.. exec vitest run packages/messaging-ws/test/ws.test.ts",
     "check:versions": "node scripts/check-versions.mjs",
     "dev": "node scripts/reference-index.mjs && astro dev --force",
     "preview": "astro preview"

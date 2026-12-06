@@ -1,0 +1,66 @@
+name: Release build
+
+# Builds and verifies exactly what a release would publish: resolve the channel (alpha, rc
+# or latest), pack every package, check the plan belongs to that channel, and install every
+# tarball into a fresh project.
+# It never publishes. CI runs it as a simulation (it applies pending changesets itself and
+# keeps no artifact); the release workflow runs it on a tag, where the version commit is
+# already merged, and passes the verified tarballs on to the publish job.
+
+on:
+  workflow_call:
+    inputs:
+      simulate:
+        type: boolean
+        default: false
+      tag:
+        type: string
+        default: ""
+    outputs:
+      channel:
+        description: alpha, rc or latest
+        value: ${{ jobs.build.outputs.channel }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      channel: ${{ steps.channel.outputs.channel }}
+    env:
+      RELEASE_TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.11.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Resolve the release channel
+        id: channel
+        run: node scripts/release-channel.mjs "$RELEASE_TAG" | tee -a "$GITHUB_OUTPUT"
+      - name: Apply pending changesets
+        if: inputs.simulate
+        run: pnpm changeset version
+      - run: pnpm build
+      - name: Plan the release
+        run: pnpm changeset publish-plan -o release-out/publish-plan.json
+      - name: Pack the release
+        run: pnpm changeset pack --out-dir release-out
+      - name: Check the plan matches the channel
+        env:
+          CHANNEL: ${{ steps.channel.outputs.channel }}
+        run: node scripts/check-release-plan.mjs release-out/publish-plan.json "$CHANNEL" "$RELEASE_TAG"
+      - name: Install every packed tarball into a fresh project
+        run: node scripts/smoke-publish.mjs release-out/publish-plan.json
+      - name: Upload the packed release
+        if: ${{ !inputs.simulate }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: release-out
+          retention-days: 7

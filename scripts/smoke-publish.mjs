@@ -2,9 +2,9 @@
 // through a throwaway local registry, then checks that each planned package is installed.
 // A package's own dependencies resolve through the registry, so internal `@efkit` ranges
 // must be answered from this build rather than from npm.
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -65,6 +65,7 @@ function serve() {
     if (!pkg) {
       return send(res, 404, '{"error":"not found"}');
     }
+    console.log(`smoke-publish: registry served ${name}`);
     send(
       res,
       200,
@@ -85,6 +86,8 @@ function serve() {
   });
   return new Promise((resolve) => {
     server.listen(0, "127.0.0.1", () => {
+      // The registry must not keep the process alive after the install has finished.
+      server.unref();
       base = `127.0.0.1:${server.address().port}`;
       resolve(base);
     });
@@ -99,13 +102,20 @@ function send(res, status, body) {
   res.end(body);
 }
 
+const annotate = (text) => text.replaceAll("%", "%25").replaceAll("\n", "%0A");
+
+let project;
+
 function fail(message) {
   console.error(`smoke-publish: ${message}`);
+  if (project) {
+    rmSync(project, { recursive: true, force: true });
+  }
   process.exit(1);
 }
 
 const base = await serve();
-const project = await mkdtemp(path.join(tmpdir(), "efkit-smoke-"));
+project = await mkdtemp(path.join(tmpdir(), "efkit-smoke-"));
 try {
   const dependencies = Object.fromEntries(
     packages.map((pkg) => [pkg.manifest.name, pkg.manifest.version]),
@@ -123,18 +133,52 @@ try {
         "install",
         "--ignore-workspace",
         "--ignore-scripts",
+        "--reporter=append-only",
         "--config.blockExoticSubdeps=false",
         `--config.@efkit:registry=http://${base}`,
       ],
-      { cwd: project, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, CI: "true" } },
+      {
+        cwd: project,
+        detached: true,
+        stdio: ["ignore", "pipe", "pipe"],
+        env: { ...process.env, CI: "true" },
+      },
     );
+    // The install can run for many minutes on a cold cache. Stream it so the log shows
+    // progress instead of silence, and keep a copy to report with a failure.
     let output = "";
-    child.stdout.on("data", (chunk) => (output += chunk));
-    child.stderr.on("data", (chunk) => (output += chunk));
-    child.on("close", (code) => resolve({ status: code, stdout: output, stderr: "" }));
+    const take = (stream, target) =>
+      stream.on("data", (chunk) => {
+        output += chunk;
+        target.write(chunk);
+      });
+    take(child.stdout, process.stdout);
+    take(child.stderr, process.stderr);
+    // A stalled install must fail with its last output, not run into the job timeout.
+    // pnpm's own children can hold the pipes open, so the whole process group is killed
+    // and the result is settled without waiting for `close`.
+    const limit = Number(process.env.SMOKE_INSTALL_TIMEOUT_MS ?? 600_000);
+    const timer = setTimeout(() => {
+      const processes = spawnSync("ps", ["-eo", "pid,ppid,etime,args"], { encoding: "utf8" })
+        .stdout.split("\n")
+        .filter((line) => /git|ssh|pnpm|node/.test(line))
+        .slice(0, 12)
+        .join("\n");
+      const tail = output.trim().split("\n").slice(-8).join("\n");
+      console.log(
+        `::error::pnpm install exceeded ${limit / 1000}s.%0A${annotate(`${tail}\n--\n${processes}`)}`,
+      );
+      if (child.pid) {
+        process.kill(-child.pid, "SIGKILL");
+      }
+      resolve({ status: 1, stdout: output, stderr: "" });
+    }, limit);
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      resolve({ status: code, stdout: output, stderr: "" });
+    });
   });
   if (result.status !== 0) {
-    process.stderr.write(result.stdout + result.stderr);
     fail("installing the packed tarballs failed");
   }
 

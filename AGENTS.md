@@ -131,9 +131,10 @@ bloat; do not copy their structure or add concepts to match it.
 - Start with affected tests and type-checking; run `pnpm check` for changes
   spanning runtime, compiler or policy boundaries.
 - Declare the release notes of a change to a publishable package in a
-  changeset: run `pnpm changeset` in the pull request's branch.
+  changeset: run `pnpm changeset` in the pull request's branch. Releases follow
+  [releasing](./docs/RELEASING.md).
 - Never use the GitHub CLI (`gh`).
-- `pnpm check` runs typecheck, lint, knip, dependency-cruiser, tests, build and
+- `pnpm check` runs build, typecheck, lint, knip, dependency-cruiser, tests and
   formatting. `pnpm lint` builds the workspace plugin before loading profiles.
 - `pnpm knip` reports unused files, exports and dependencies. Its configuration
   skips build output and the dependencies the scaffolder's templates generate.
@@ -161,6 +162,9 @@ bloat; do not copy their structure or add concepts to match it.
 
 ## Test coverage
 
+- Unit tests do not bind real sockets. A test that listens on or connects to a
+  port is named `*.integration.test.ts`; `pnpm test` skips it and
+  `pnpm test:integration` runs it, as the CI integrations job does.
 - Preserve behavioral coverage before reducing test size. Passing remaining
   tests does not prove coverage equivalence.
 - Review test files over 400 lines for overlap, but do not remove distinct
