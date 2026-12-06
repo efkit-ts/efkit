@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { appendFile, copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { createServer } from "node:net";
+import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -95,11 +95,17 @@ async function verifyHttpServer(use) {
     const port = Number(address[1]);
     await use(port);
     await stop();
-    const listener = createServer();
-    listener.listen(port, "127.0.0.1");
-    await once(listener, "listening");
-    listener.close();
-    await once(listener, "close");
+    // Whether a freed port can be bound again depends on the OS. The application's
+    // contract is that it stops listening, so a new connection must be refused.
+    const code = await new Promise((resolve) => {
+      const socket = connect(port, "127.0.0.1");
+      socket.once("connect", () => {
+        socket.destroy();
+        resolve("connected");
+      });
+      socket.once("error", (error) => resolve(error.code ?? error.message));
+    });
+    assert.equal(code, "ECONNREFUSED", `port ${port} still accepts connections`);
   } finally {
     if (child.exitCode === null && child.signalCode === null) {
       await stop();
