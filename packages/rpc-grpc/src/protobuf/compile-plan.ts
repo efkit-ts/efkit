@@ -36,7 +36,7 @@ function compileHandler(
   const response = metadata.get(grpcDeclarations.response, handler);
   if (declared === undefined || separator === -1 || rpcSeparator === -1 || !request || !response) {
     throw new Error(
-      `${handler.name} must be a registered gRPC handler with @Unary, @Payload and @Response`,
+      `${handler.name} must be a registered gRPC handler with @Unary or @Stream, @Payload and @Response`,
     );
   }
   const pkg = identity!.slice(0, separator);
@@ -51,7 +51,11 @@ function compileHandler(
   }
   const doc = operationDoc(metadata.get(documentation.operation, handler));
   return {
-    method: { service: pkg === "" ? svc : `${pkg}.${svc}`, rpc },
+    method: {
+      service: pkg === "" ? svc : `${pkg}.${svc}`,
+      rpc,
+      ...(metadata.get(grpcDeclarations.stream, handler) === true && { stream: true }),
+    },
     ...(doc !== undefined && { doc }),
     event: declared as symbol,
     owner,
@@ -101,8 +105,10 @@ export function compilePlan(
       rpcs.map((rpc) => {
         const method = methods.get(rpc.method.rpc)!;
         const decode = ProtobufMessage.decode(method.input, { readUnknownFields: false });
+        const stream = method.clientStreaming;
         return {
           ...rpc,
+          stream,
           decode: (bytes) => Result.getOrThrow(decode(bytes)),
           output: method.output,
         };

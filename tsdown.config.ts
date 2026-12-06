@@ -59,6 +59,10 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
     outDir: "packages/rate-limit/dist",
   },
   {
+    entry: { index: "packages/file-storage/src/index.ts" },
+    outDir: "packages/file-storage/dist",
+  },
+  {
     entry: { index: "packages/cache/src/index.ts" },
     outDir: "packages/cache/dist",
   },

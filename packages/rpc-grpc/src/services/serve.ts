@@ -1,11 +1,18 @@
 import type { EventBus } from "@efkit/events";
-import type { handleUnaryCall, MethodDefinition, ServerCredentials } from "@grpc/grpc-js";
+import type {
+  handleClientStreamingCall,
+  handleUnaryCall,
+  MethodDefinition,
+  ServerCredentials,
+} from "@grpc/grpc-js";
 import type { Buffer } from "node:buffer";
 import { Server } from "@grpc/grpc-js";
 import { Effect } from "effect";
 import type { GrpcPlan } from "../types/plan.js";
+import { dispatchStream } from "../events/dispatch-stream.js";
 import { dispatchRpc } from "../events/dispatch.js";
 import { responseEncoder } from "../protobuf/encode-response.js";
+import { streamCall } from "./stream-call.js";
 import { unaryCall } from "./unary-call.js";
 
 function bind(server: Server, address: string, credentials: ServerCredentials) {
@@ -38,29 +45,37 @@ export const serve = Effect.fnUntraced(function* (
   );
   for (const [service, rpcs] of plan.services) {
     const definition = Object.create(null) as Record<string, MethodDefinition<Buffer, Buffer>>;
-    const handlers = Object.create(null) as Record<string, handleUnaryCall<Buffer, Buffer>>;
+    const handlers = Object.create(null) as Record<
+      string,
+      handleUnaryCall<Buffer, Buffer> | handleClientStreamingCall<Buffer, Buffer>
+    >;
     for (const rpc of rpcs) {
       const method = rpc.method.rpc;
-      const dispatch = dispatchRpc(bus, rpc);
       const encode = responseEncoder(rpc.output);
       definition[method] = {
         path: `/${service}/${method}`,
-        requestStream: false,
+        requestStream: rpc.stream,
         responseStream: false,
         requestDeserialize: bytes,
         requestSerialize: bytes,
         responseDeserialize: bytes,
         responseSerialize: bytes,
       };
-      handlers[method] = unaryCall(environment, ready, rpc.method, (request, requestBytes) =>
-        Effect.flatMap(dispatch(request, requestBytes), (result) =>
-          encode(result).pipe(
-            Effect.catchCause((cause) =>
-              bus.reportError(cause, { source: "grpc", module: rpc.owner, step: "grpc.encode" }),
-            ),
+      const respond = (result: unknown) =>
+        encode(result).pipe(
+          Effect.catchCause((cause) =>
+            bus.reportError(cause, { source: "grpc", module: rpc.owner, step: "grpc.encode" }),
           ),
-        ),
-      );
+        );
+      if (rpc.stream) {
+        handlers[method] = streamCall(environment, ready, rpc.method, (request, messages) =>
+          Effect.flatMap(dispatchStream(bus, rpc)(request, messages), respond),
+        );
+      } else {
+        handlers[method] = unaryCall(environment, ready, rpc.method, (request, requestBytes) =>
+          Effect.flatMap(dispatchRpc(bus, rpc)(request, requestBytes), respond),
+        );
+      }
     }
     server.addService(definition, handlers);
   }

@@ -25,6 +25,7 @@
     "@efkit/client-fetch": "workspace:*",
     "@efkit/core": "workspace:*",
     "@efkit/events": "workspace:*",
+    "@efkit/file-storage": "workspace:*",
     "@efkit/graphql": "workspace:*",
     "@efkit/graphql-yoga": "workspace:*",
     "@efkit/http": "workspace:*",

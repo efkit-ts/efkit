@@ -1,12 +1,12 @@
 import { NodeServices } from "@effect/platform-node";
+import * as storage from "@efkit/file-storage";
 import { Cause, Deferred, Effect, Exit, Fiber, Stream } from "effect";
 import { HttpServerRequest } from "effect/http";
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import type { UploadLimits } from "../src/index.js";
-import { FileStorage, MultipartUploads } from "../src/index.js";
+import { FileStorage, MultipartUploads, type UploadLimits } from "../src/index.js";
 
 const directories: string[] = [];
 const png = Uint8Array.from(
@@ -60,6 +60,34 @@ async function request(form: FormData, chunkSize?: number) {
 }
 
 describe("multipart uploads", () => {
+  it("re-exports the same storage classes as the file-storage package", () => {
+    expect(FileStorage).toBe(storage.FileStorage);
+    expect(new FileStorage(".")).toBeInstanceOf(storage.UploadStorage);
+  });
+
+  it("streams a multipart file through a custom storage implementation", async () => {
+    const chunks: Uint8Array[] = [];
+    class CustomStorage extends storage.UploadStorage {
+      save(stream: Stream.Stream<Uint8Array, unknown>) {
+        return Stream.runForEach(stream, (chunk) =>
+          Effect.sync(() => {
+            chunks.push(chunk);
+          }),
+        ).pipe(Effect.as("custom-key"));
+      }
+    }
+    const form = new FormData();
+    form.append("file", new Blob([png]), "picture.png");
+    const incoming = await request(form, 3);
+    const result = await Effect.runPromise(
+      new MultipartUploads().process({
+        parts: incoming.multipartStream,
+        storage: new CustomStorage(),
+      }),
+    );
+    expect(result.files[0]?.key).toBe("custom-key");
+    expect(Buffer.concat(chunks)).toEqual(Buffer.from(png));
+  });
   it("rolls back local storage when its enclosing scope fails", async () => {
     const { directory, storage } = await setup();
     const exits: string[] = [];

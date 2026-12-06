@@ -16,6 +16,7 @@ import { RpcLifecycle, UseRpc } from "@efkit/rpc";
 import {
   GrpcMiddlewareId,
   GrpcPayloadMiddleware,
+  Stream,
   Unary,
   UseGrpc,
   compilePlan,
@@ -502,7 +503,9 @@ describe("@efkit/rpc-grpc", () => {
     @Module()
     @UseRpc({ adapter: server, handlers: [MissingResponse] })
     class Incomplete {}
-    expect(() => protoFilesFromGraph(Incomplete)).toThrow("@Unary, @Payload and @Response");
+    expect(() => protoFilesFromGraph(Incomplete)).toThrow(
+      "@Unary or @Stream, @Payload and @Response",
+    );
 
     @Unary(Say)
     @Payload(Request)
@@ -526,9 +529,9 @@ describe("@efkit/rpc-grpc", () => {
     expect(() => protoFilesFromGraph(Duplicate)).toThrow(`Multiple gRPC handlers for ${path}`);
   });
 
-  it("rejects streaming declarations and duplicate field numbers", () => {
-    // @ts-expect-error Streaming is not part of the public decorator API.
-    expect(() => Unary({ ...Say, unary: false })).toThrow("Invalid unary gRPC method");
+  it("rejects mismatched method kinds and duplicate field numbers", () => {
+    expect(() => Unary({ ...Say, stream: true })).toThrow("Invalid unary gRPC method");
+    expect(() => Stream({ ...Say, stream: false })).toThrow("Invalid client-streaming gRPC method");
     // @ts-expect-error An RPC is documented with @Operation, not a method property.
     expect(Unary({ ...Say, doc: "Removed." })).toBeTypeOf("function");
     expect(() =>

@@ -33,8 +33,9 @@ the generated [API reference](https://efkit-ts.github.io/efkit/reference/package
 | [`@efkit/drizzle`](./packages/drizzle/README.md)                       | Named Drizzle connections: the host builds each database and Efkit injects it as-is     |
 | [`@efkit/schema`](./packages/schema/README.md)                         | Native Effect models, JSON Schema extraction and OpenAPI operation/response metadata    |
 | [`@efkit/http`](./packages/http/README.md)                             | Transport-independent HTTP module and class route decorators using event dispatch       |
+| [`@efkit/file-storage`](./packages/file-storage/README.md)             | Scoped streaming file storage with a local filesystem implementation                    |
 | [`@efkit/health`](./packages/health/README.md)                         | Named service health, liveness, and readiness with one registry per application         |
-| [`@efkit/rpc-grpc`](./packages/rpc-grpc/README.md)                     | Code-first unary gRPC handlers and protobuf export                                      |
+| [`@efkit/rpc-grpc`](./packages/rpc-grpc/README.md)                     | Code-first unary and client-streaming gRPC handlers and protobuf export                 |
 | [`@efkit/cli`](./packages/cli/README.md)                               | Decorated commands with schema-backed flags and scoped event dispatch                   |
 | [`@efkit/messaging-ws`](./packages/messaging-ws/README.md)             | Native WebSocket connection handlers over Effect HTTP and sockets                       |
 | [`@efkit/client`](./packages/client/README.md)                         | Explicit injectable outbound facades                                                    |

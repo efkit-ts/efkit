@@ -13,7 +13,7 @@ API status. Each item distinguishes APIs already in use from
 1. **Foundation, tooling, and first publish (01, 08).** Finish the
    remaining tooling work, then publish the Efkit packages and CLI.
    The documentation site must be live before the first publish (08).
-2. **Packages and examples (09-15, 18-19).** Release each capability or
+2. **Packages and examples (09-15).** Release each capability or
    prebuilt module when it and its dependencies are ready. Ship the CRUD
    example (15) once its packages are available.
 3. **Gateway and file modules (17, 21).** Release the GraphQL gateway and the
@@ -39,8 +39,6 @@ flowchart LR
         n12["12 GraphQL subscriptions"]
         n13["13 REST decorators"] --> n15["15 Named-database CRUD"]
         n14["14 Dynamic OpenAPI endpoint"] --> n15
-        n18["18 Confluent Kafka"]
-        n19["19 File storage adapter and upload module"]
     end
 
     subgraph gateway["M3: Gateway and file modules"]
@@ -355,38 +353,6 @@ curl -X POST http://localhost:3000/people --json '{"name":"Ada"}'
 curl http://localhost:3000/people
 curl http://localhost:3000/openapi.json
 ```
-
-### 18. Confluent Kafka
-
-**Concept.** Replace KafkaJS with Confluent's Kafka JavaScript client for
-Kafka publishing and consumption.
-
-**Build.** Migrate both the client and messaging adapters, their connection
-configuration, tests, and Kafka example. Preserve publishing, message metadata,
-commit-after-processing, error propagation, and connection cleanup; document
-any required configuration or API migration. Verify against a Kafka broker.
-
-**Effect adoption.** Reuse `Effect` and `Scope` (in use) for driver operations
-and resource cleanup.
-
-### 19. File storage adapter and upload module
-
-**Concept.** Make file storage adapter-backed so applications can select a
-storage implementation instead of depending on local filesystem storage. A
-prebuilt upload module streams uploaded files directly to the
-application-selected storage adapter.
-
-**Build.** Evolve the existing HTTP `UploadStorage` and `FileStorage` into an
-adapter-based file service. Decide whether the shared contract and storage
-implementations need separate modules. Preserve streaming and the existing
-cleanup behavior on failure or interruption, and provide a migration path
-for existing upload users. Build the prebuilt upload module on the HTTP
-multipart upload processing and the storage adapter. Apply configured upload
-limits and validation while streaming, and clean up partial uploads on
-failure or interruption.
-
-**Effect adoption.** Reuse `Stream`, `Scope`, `FileSystem`, and `Path` (in use)
-for streamed writes, cleanup, and local storage.
 
 ## Milestone 3: Gateway and file modules
 

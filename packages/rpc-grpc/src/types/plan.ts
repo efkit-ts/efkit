@@ -14,6 +14,8 @@ export interface GrpcBinding {
 }
 
 export interface GrpcRpc extends GrpcBinding {
+  /** True for a client-streaming request: several messages, one response. */
+  readonly stream: boolean;
   readonly decode: (bytes: Uint8Array) => Readonly<Record<string, unknown>>;
   readonly output: ProtobufDescriptor.MessageDescriptor;
 }

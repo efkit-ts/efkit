@@ -16,6 +16,7 @@ const baseNames = [
   "core",
   "create",
   "events",
+  "file-storage",
   "http",
   "http-uws",
   "oxlint-plugin",
@@ -207,7 +208,7 @@ try {
   run(process.execPath, ["--test", "test/greeting.test.mjs"], consumer);
 
   run("pnpm", ["config", "set", "blockExoticSubdeps", "false", "--location", "project"], consumer);
-  run("pnpm", ["add", "@efkit/http", "@efkit/http-uws"], consumer);
+  run("pnpm", ["add", "@efkit/file-storage", "@efkit/http", "@efkit/http-uws"], consumer);
   for (const [source, target] of [
     ["greeting-http-handler.mts", "presentation/handlers/greeting-http.handlers.ts"],
     ["hello-http-module.mts", "hello.module.ts"],
