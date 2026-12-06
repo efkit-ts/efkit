@@ -10,9 +10,9 @@ API status. Each item distinguishes APIs already in use from
 
 ## Release milestones
 
-1. **Foundation, tooling, and first publish (01, 08, 16).** Finish the
+1. **Foundation, tooling, and first publish (01, 08).** Finish the
    remaining tooling work, then publish the Efkit packages and CLI.
-   The Starlight site (16) must be live before the first publish (08).
+   The documentation site must be live before the first publish (08).
 2. **Packages and examples (09-15, 18-19).** Release each capability or
    prebuilt module when it and its dependencies are ready. Ship the CRUD
    example (15) once its packages are available.
@@ -31,7 +31,6 @@ dependencies between roadmap items are shown.
 flowchart LR
     subgraph foundation["M1: Foundation and first publish"]
         n01["01 CI and version policy"] --> n08["08 First public release"]
-        n16["16 Starlight site"] --> n08
     end
 
     subgraph packages["M2: Individual package releases"]
@@ -95,28 +94,6 @@ individual milestone 2 packages.
 
 ```text
 Approved release tag -> pack -> install smoke test -> deploy and verify docs -> publish
-```
-
-### 16. Starlight documentation site
-
-**Concept.** A searchable docs app pairs versioned guides and runnable
-examples with generated API references. Its Modular Precision identity uses
-connected geometric forms, restrained teal accents, and readable code.
-
-**Build.** Start with existing guides and examples. Use
-[Starlight](https://starlight.astro.build/) with Pagefind search,
-`starlight-versions` for versioning, and `starlight-typedoc` for TypeScript
-package references. Verify TypeDoc compatibility with the workspace compiler
-and declarations. Generate application protocol artifacts in CI with
-`@efkit/schema-cli`. Add guides and artifacts for individual packages as they
-are released.
-
-**Effect adoption.** Reuse `Yaml` (in use) when generating YAML artifacts.
-The site needs no new Effect API.
-
-```text
-Guides (Markdown/MDX) + examples + TypeDoc + schema:generate output
-  -> Starlight build -> versioned docs
 ```
 
 ## Milestone 2: Packages and examples
