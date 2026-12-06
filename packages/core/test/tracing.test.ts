@@ -1,6 +1,9 @@
 import { Cause, Context, Deferred, Effect, Exit, Fiber, References, Tracer } from "effect";
 import { describe, expect, it } from "vitest";
-import { prepareTrace, traceEffect } from "../src/runtime.js";
+import { prepareTrace } from "../src/runtime.js";
+
+const traceEffect = <A, E, R>(effect: Effect.Effect<A, E, R>, name: string) =>
+  prepareTrace(name, () => Context.empty())(effect);
 
 describe("compiled execution tracing", () => {
   it("overlays provided services without enumerating the caller's unrelated service map", async () => {

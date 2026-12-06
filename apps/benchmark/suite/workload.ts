@@ -10,19 +10,7 @@ const input = { value: "benchmark-input" };
 const reply = { value: "ok" };
 const frame = JSON.stringify({ event, data: input });
 
-export type {
-  Application,
-  Cell,
-  DiBatch,
-  EventBatch,
-  EventMix,
-  Input,
-  Profile,
-  RecordBytes,
-  Stack,
-  Stage,
-  Transport,
-} from "./types.js";
+export type { Application, Cell, Input, RecordBytes } from "./types.js";
 
 const decoder = new TextDecoder("utf-8", { fatal: true });
 

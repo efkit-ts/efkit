@@ -25,7 +25,7 @@ type CheckedRegistration<Registration extends CacheRegistration> =
       }
     : never;
 
-export type CheckedRegistrations<Registrations extends readonly CacheRegistration[]> = {
+type CheckedRegistrations<Registrations extends readonly CacheRegistration[]> = {
   readonly [Index in keyof Registrations]: Registrations[Index] extends CacheRegistration
     ? CheckedRegistration<Registrations[Index]>
     : never;

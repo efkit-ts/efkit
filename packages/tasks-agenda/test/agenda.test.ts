@@ -15,8 +15,8 @@ import {
 } from "@efkit/tasks";
 import { Effect, Schema } from "effect";
 import { describe, expect, it } from "vitest";
-import { payload } from "../../tasks/test/support/payload.js";
 import { agendaTasks } from "../src/services/agenda.js";
+import { payload } from "./support/payload.js";
 
 const Order = Schema.Struct({ orderId: Schema.Number });
 const schemas = { order: Order } as const;

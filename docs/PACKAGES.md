@@ -265,9 +265,9 @@ Key files:
 - `packages/rpc/src/decorators/use-rpc.ts` declares `UseRpc`.
 - `packages/rpc/src/rpc.module.ts` groups registrations by adapter and starts each adapter's `serve`.
 - `packages/rpc/src/events/lifecycle.ts` declares `RpcLifecycle`.
-- `packages/rpc/src/services/server-provider.ts` builds a server adapter's provider, `packages/rpc/src/services/host-calls.ts` runs calls that arrive from host callbacks, `packages/rpc/src/services/listen-http.ts` listens on a port, and `packages/rpc/src/services/schema-call.ts` dispatches one schema-typed method.
+- `packages/rpc/src/services/server-provider.ts` builds a server adapter's provider, and `packages/rpc/src/services/host-calls.ts` runs calls that arrive from host callbacks.
 
-Main exports: `UseRpc`, `RpcModule`, `RpcLifecycle`, `rpcDeclarations`, `HostCalls`, `listenHttp`, `serverProvider`, `schemaCall`, and the RPC types.
+Main exports: `UseRpc`, `RpcModule`, `RpcLifecycle`, `rpcDeclarations`, `HostCalls`, `serverProvider`, and the RPC types.
 
 Tests: `packages/rpc/test`.
 
@@ -377,14 +377,14 @@ Entrypoints: `.`, `./http`, `./ws`, `./messaging`, `./cli`, `./grpc`, `./tasks`,
 Key files:
 
 - `packages/schema/src/decorators/operation.ts` declares operation metadata.
-- `packages/schema/src/payload/base-payload.ts`, `packages/schema/src/payload/base-response.ts`, and `packages/schema/src/payload/parse-payload.ts` implement payload declaration and parsing.
+- `packages/schema/src/payload/base-payload.ts` and `packages/schema/src/payload/base-response.ts` implement payload and response declaration.
 - `packages/schema/src/schemas/to-json-schema.ts` extracts JSON Schema.
 - `packages/schema/src/events/http/payload.ts` and `packages/schema/src/events/http/response.ts` implement HTTP payload and response decorators.
 - `packages/schema/src/events/grpc/payload.ts`, `packages/schema/src/events/grpc/response.ts`, and `packages/schema/src/events/grpc/schema-to-protobuf.ts` implement gRPC metadata.
 - `packages/schema/src/events/trpc/payload.ts` and `packages/schema/src/events/trpc/response.ts` implement the tRPC payload and response declarations.
 - `packages/schema/src/events/cli/payload.ts`, `packages/schema/src/events/ws/payload.ts`, `packages/schema/src/events/messaging/payload.ts`, and `packages/schema/src/events/tasks/payload.ts` implement the remaining transport payloads.
 
-Main exports: `Model` (`Class`), `decode`, `Operation`, `BasePayload`, `BaseResponse`, `parsePayload`, `schemaMetadata`, `toJsonSchema`, and the per-transport `Payload` and `Response` decorators and middleware.
+Main exports: `Model` (`Class`), `decode`, `Operation`, `BasePayload`, `BaseResponse`, `schemaMetadata`, `toJsonSchema`, and the per-transport `Payload` and `Response` decorators and middleware.
 
 Tests: `packages/schema/test`.
 
@@ -614,7 +614,7 @@ Key files:
 - `packages/schema-cli/src/decorators/use-schema-cli.ts` registers the command.
 - `packages/schema-cli/src/generators/` contains declaration-based generators.
 
-Main exports: `UseSchemaCli` and generator types.
+Main exports: `UseSchemaCli` and the `UseSchemaCliOptions` type.
 
 Tests: `packages/schema-cli/test`.
 

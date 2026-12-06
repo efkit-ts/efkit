@@ -14,10 +14,14 @@ This guide orients an agent that must read or change the source. It assumes you 
 ## Commands
 
 - `pnpm install` installs dependencies.
-- `pnpm check` runs typecheck, lint, tests, build, and format check.
+- `pnpm check` runs typecheck, lint, knip, dependency-cruiser, tests, build, and
+  format check.
 - `pnpm changeset` records the release notes a pull request declares for the packages it changes.
 - `pnpm typecheck` runs the Effect-aware TypeScript compiler.
 - `pnpm lint` builds the workspace plugin and runs type-aware Oxlint with fixes applied.
+- `pnpm knip` reports unused files, exports and dependencies (`knip.jsonc`).
+- `pnpm deps` reports imports that break the package layering
+  (`.dependency-cruiser.mjs`).
 - `pnpm test` runs Vitest once.
 - `pnpm build` builds the packages.
 - `pnpm format:check` checks formatting.

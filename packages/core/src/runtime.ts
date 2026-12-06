@@ -3,7 +3,6 @@ export {
   createModuleRuntime as createModuleCoordinator,
 } from "./runtime/create-module-runtime.js";
 export { snapshotConfig } from "./configuration/snapshot-config.js";
-export { snapshotModuleOptions } from "./composition/snapshot-module-options.js";
 export { moduleLayer } from "./runtime/module-layer.js";
 export { runLifecycle } from "./runtime/run-lifecycle.js";
 export { invoke } from "./runtime/invoke.js";
@@ -35,6 +34,5 @@ export type {
   RuntimeResources,
   RuntimeServices,
 } from "./types/core.js";
-export { traceEffect } from "./tracing/trace-effect.js";
 export { prepareTrace } from "./tracing/prepare.js";
 export { CurrentLifecycleContext } from "./services/current-lifecycle-context.js";

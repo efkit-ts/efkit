@@ -112,8 +112,8 @@ stage, `validate`, and no after stages. `@OnCqrs` composes `@On`,
 Dispatch through `EventBus`; the concrete `handle` method receives the decoded
 payload and supplies the typed result.
 
-**Effect adoption.** Reuse `Schema` (in use) through `parsePayload` to decode
-input before invoking the handler.
+**Effect adoption.** Reuse `Schema` (in use) through `decode` from `@efkit/schema` to
+decode input before invoking the handler.
 
 ```ts
 abstract class CqrsHandler<S extends Schema.Constraint, R = unknown> {

@@ -33,7 +33,6 @@ export type {
   HandlerClass,
   EventLifecycle,
   EventMetadata,
-  EventMiddleware,
   MiddlewareOptions,
   MiddlewareParameters,
   MiddlewareRegistration,

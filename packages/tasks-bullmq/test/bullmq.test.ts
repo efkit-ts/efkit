@@ -15,9 +15,9 @@ import { Deferred, Effect } from "effect";
 import { Schema } from "effect";
 import { createServer, type Server } from "node:net";
 import { describe, expect, it } from "vitest";
-import { payload } from "../../tasks/test/support/payload.js";
 import { BullMqTasks } from "../src/services/bullmq-tasks.js";
 import { bullMqTasks } from "../src/services/bullmq.js";
+import { payload } from "./support/payload.js";
 
 const Order = Schema.Struct({ orderId: Schema.Number });
 const schemas = { order: Order } as const;

@@ -17,8 +17,8 @@ import { Schema } from "effect";
 import { Redis } from "ioredis";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { payload } from "../../tasks/test/support/payload.js";
 import { bullMqTasks } from "../src/services/bullmq.js";
+import { payload } from "./support/payload.js";
 
 const url = process.env.EFKIT_TEST_REDIS_URL;
 const Order = Schema.Struct({ orderId: Schema.Number });

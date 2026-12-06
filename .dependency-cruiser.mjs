@@ -1,0 +1,166 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+
+// Cross-unit rules over the resolved import graph (workspace imports resolve to source through
+// the root tsconfig paths). Layering inside one app is the oxlint `efkit/architecture` preset's job.
+
+const workspace = (kind) =>
+  readdirSync(kind, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && existsSync(`${kind}/${entry.name}/package.json`))
+    .map((entry) => entry.name);
+
+const packages = workspace("packages");
+const apps = workspace("apps");
+
+/** A `types` target `dist/x.d.ts` in a manifest's `exports` is emitted from `src/x.ts`. */
+const publicEntries = (name) => {
+  const { exports } = JSON.parse(readFileSync(`packages/${name}/package.json`, "utf8"));
+  return Object.values(exports)
+    .map((entry) => (typeof entry === "object" ? entry.types : undefined))
+    .filter((target) => typeof target === "string" && target.startsWith("./dist/"))
+    .map(
+      (target) =>
+        `packages/${name}/${target.replace(/^\.\/dist\//, "src/").replace(/\.d\.ts$/, ".ts")}`,
+    );
+};
+
+const forbidden = [
+  {
+    name: "no-circular",
+    severity: "error",
+    comment: "Runtime imports must not form a cycle, within a package or across packages.",
+    from: {},
+    to: {
+      circular: true,
+      preCompilationOnly: false,
+      viaOnly: { dependencyTypesNot: ["pre-compilation-only"] },
+    },
+  },
+  {
+    name: "not-to-unresolvable",
+    severity: "error",
+    comment: "The docs app imports Astro's virtual modules and keeps illustrative snippets.",
+    from: { pathNot: "^apps/docs/" },
+    to: { couldNotResolve: true },
+  },
+  {
+    name: "utils-is-self-contained",
+    severity: "error",
+    comment: "Core depends on utils, so utils has no Efkit, Effect or Node runtime dependency.",
+    from: { path: "^packages/utils/src/" },
+    to: { pathNot: "^packages/utils/" },
+  },
+  {
+    name: "core-imports-only-utils",
+    severity: "error",
+    comment: "Core depends on utils; capabilities depend on core.",
+    from: { path: "^packages/core/src/" },
+    to: { path: "^packages/(?!core/|utils/)" },
+  },
+  {
+    name: "capabilities-never-import-app",
+    severity: "error",
+    comment: "Capability modules depend on core and other capabilities, never on app.",
+    from: { path: "^packages/(?!app/)[^/]+/src/" },
+    to: { path: "^packages/app/" },
+  },
+  {
+    name: "config-is-development-only",
+    severity: "error",
+    comment: "@efkit/config is outside the runtime dependency graph.",
+    from: { path: "^(packages|apps)/[^/]+/src/" },
+    to: { path: "^packages/config/" },
+  },
+  {
+    name: "schema-generation-stays-in-schema-cli",
+    severity: "error",
+    comment: "Schema generation lives in @efkit/schema-cli, not in the modules declaring metadata.",
+    from: { path: "^packages/(?!schema-cli/)[^/]+/src/" },
+    to: { path: "^packages/schema-cli/" },
+  },
+  {
+    name: "clients-never-import-messaging",
+    severity: "error",
+    comment: "@efkit/messaging is consume-only, so a publish-only app never installs it.",
+    from: { path: "^packages/client[^/]*/src/" },
+    to: { path: "^packages/messaging(-|/)" },
+  },
+  {
+    name: "types-and-contracts-are-type-only",
+    severity: "error",
+    comment: "Declarations import types only.",
+    from: { path: "^packages/[^/]+/src/(types|contracts)/" },
+    to: { preCompilationOnly: false },
+  },
+];
+
+for (const name of packages) {
+  const entries = publicEntries(name);
+  const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  forbidden.push({
+    name: `no-private-import-of-${name}`,
+    severity: "error",
+    comment: "Across package boundaries, import the public entrypoints only.",
+    from: { pathNot: `^packages/${name}/` },
+    to: {
+      path: `^packages/${name}/`,
+      pathNot:
+        entries.length === 0 ? `^packages/${name}/$` : entries.map((entry) => `^${escape(entry)}$`),
+    },
+  });
+  forbidden.push({
+    name: `no-self-import-of-${name}`,
+    severity: "error",
+    comment: "A package reaches its own modules through relative imports.",
+    from: { path: `^packages/${name}/src/` },
+    to: {
+      path: entries.map((entry) => `^${escape(entry)}$`),
+      dependencyTypes: ["aliased-tsconfig"],
+    },
+  });
+  forbidden.push({
+    name: `lib-of-${name}-stays-local`,
+    severity: "error",
+    comment: "lib is general-purpose code and must not run the rest of the package.",
+    from: { path: `^packages/${name}/src/lib/` },
+    to: { path: "^packages/", pathNot: `^packages/${name}/src/lib/`, preCompilationOnly: false },
+  });
+}
+
+for (const name of apps) {
+  forbidden.push({
+    name: `app-${name}-is-private`,
+    severity: "error",
+    comment: "An application is a composition root; nothing imports it.",
+    from: { pathNot: `^apps/${name}/` },
+    to: { path: `^apps/${name}/` },
+  });
+}
+
+/** @type {import("dependency-cruiser").IConfiguration} */
+const config = {
+  forbidden,
+  options: {
+    doNotFollow: { path: "node_modules" },
+    exclude: {
+      path: [
+        "\\.d\\.ts$",
+        "^(packages|apps)/[^/]+/dist/",
+        "(^|/)\\.astro/",
+        "/test/(fixtures|generated)/",
+        "/\\.generated-[^/]*/",
+        "^apps/docs/src/content/docs/api/",
+        "^apps/docs/examples/",
+      ],
+    },
+    tsConfig: { fileName: "tsconfig.json" },
+    tsPreCompilationDeps: "specify",
+    enhancedResolveOptions: {
+      exportsFields: ["exports"],
+      conditionNames: ["import", "require", "node", "default"],
+      extensions: [".js", ".cjs", ".mjs", ".ts", ".cts", ".mts", ".json", ".node"],
+    },
+    progress: { type: "none" },
+  },
+};
+
+export default config;

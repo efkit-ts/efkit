@@ -16,13 +16,7 @@ import type {
 import { LifecycleRunner, LifecycleStore } from "../src/contracts.js";
 import { metadata, MetadataRegistry } from "../src/extension.js";
 import { Module } from "../src/index.js";
-import {
-  UseLayer,
-  UseModule,
-  createModuleRuntime,
-  createToken,
-  isConfigurable,
-} from "../src/index.js";
+import { UseLayer, UseModule, createModuleRuntime, createToken } from "../src/index.js";
 
 describe("core without an application host", () => {
   it("compiles hook definitions once without caching invocation contexts or results", async () => {
@@ -73,34 +67,6 @@ describe("core without an application host", () => {
     expect(await Effect.runPromise(program)).toBe(42);
     expect(await Effect.runPromise(program)).toBe(42);
     expect(runner.calls).toBe(2);
-  });
-
-  it("detects and narrows modules with a callable static configure method", () => {
-    class Configured {
-      static configure() {
-        return { module: Configured, factory: () => ({}) };
-      }
-    }
-    class Inherited extends Configured {}
-    class Unconfigured {}
-    class NonCallable {}
-    Object.defineProperty(NonCallable, "configure", { value: "invalid" });
-
-    const modules: ModuleClass[] = [Configured, Inherited, Unconfigured, NonCallable];
-    expect(modules.map(isConfigurable)).toEqual([true, true, false, false]);
-    const module = modules[0]!;
-    if (isConfigurable(module)) {
-      expectTypeOf(module).toExtend<ConfigurableModule>();
-      expect(module).toBe(Configured);
-    }
-  });
-
-  it("does not treat a non-callable static configure as configurable", () => {
-    @Module()
-    class Invalid {}
-    Object.defineProperty(Invalid, "configure", { value: "invalid" });
-
-    expect(isConfigurable(Invalid)).toBe(false);
   });
 
   it("checks static configuration while preserving module option inference", () => {

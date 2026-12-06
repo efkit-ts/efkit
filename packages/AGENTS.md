@@ -13,6 +13,9 @@ AGENTS.md adds ownership and implementation constraints.
   `provider.module.ts` exporting `ProviderModule`.
 - Keep public entrypoint barrels at the source root. Preserve exported names
   instead of changing APIs to satisfy a filename label.
+- A barrel exports what an application, adapter or sibling package imports, the
+  types those exports name and the option types of its public APIs. A helper
+  only its own package calls stays unexported.
 - `types/` contains type declarations and service interfaces, with type-only
   imports and re-exports.
 - Place contracts, when present, in `contracts/dtos/`, `contracts/consts/` and

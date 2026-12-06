@@ -1,0 +1,155 @@
+// Installs every publishable tarball from a Changesets publish plan into a fresh project
+// through a throwaway local registry, then checks that each planned package is installed.
+// A package's own dependencies resolve through the registry, so internal `@efkit` ranges
+// must be answered from this build rather than from npm.
+import { execFileSync, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
+const planFile = process.argv[2];
+if (!planFile) {
+  console.error("usage: node scripts/smoke-publish.mjs <publish-plan.json>");
+  process.exit(2);
+}
+
+const planDir = path.dirname(path.resolve(planFile));
+const plan = JSON.parse(await readFile(planFile, "utf8"));
+const entries = plan.plan.flat().filter((entry) => entry.kind === "publish");
+if (entries.length === 0) {
+  fail("publish plan has no publish entries");
+}
+
+const integrity = (algorithm, body) =>
+  `${algorithm}-${createHash(algorithm).update(body).digest("base64")}`;
+
+const packages = [];
+for (const entry of entries) {
+  const file = path.resolve(planDir, entry.tarball.path);
+  const body = await readFile(file).catch(() =>
+    fail(`tarball ${entry.tarball.path} listed for ${entry.name} is missing next to the plan`),
+  );
+  const manifest = JSON.parse(
+    execFileSync("tar", ["-xzOf", file, "package/package.json"], { maxBuffer: 16 * 1024 * 1024 }),
+  );
+  if (manifest.name !== entry.name || manifest.version !== entry.version) {
+    fail(`tarball ${path.basename(file)} does not match its plan entry`);
+  }
+  const [algorithm, digest] = String(entry.tarball.integrity ?? "").split("-");
+  if (!algorithm || !digest) {
+    fail(`plan entry for ${entry.name} has no tarball integrity`);
+  }
+  if (integrity(algorithm, body) !== entry.tarball.integrity) {
+    fail(`tarball ${path.basename(file)} does not match its planned integrity`);
+  }
+  packages.push({ entry, file, body, manifest });
+}
+
+function serve() {
+  let base = "";
+  const server = createServer((req, res) => {
+    const pathname = new URL(req.url, "http://localhost").pathname;
+    if (pathname.startsWith("/tarballs/")) {
+      const pkg = packages.find((p) => path.basename(p.file) === pathname.slice(10));
+      if (!pkg) {
+        return send(res, 404, "{}");
+      }
+      res.writeHead(200, { "content-type": "application/octet-stream" });
+      return res.end(pkg.body);
+    }
+    const name = decodeURIComponent(pathname.slice(1));
+    const pkg = packages.find((p) => p.manifest.name === name);
+    if (!pkg) {
+      return send(res, 404, '{"error":"not found"}');
+    }
+    send(
+      res,
+      200,
+      JSON.stringify({
+        name: pkg.manifest.name,
+        "dist-tags": { [pkg.entry.tag]: pkg.manifest.version },
+        versions: {
+          [pkg.manifest.version]: {
+            ...pkg.manifest,
+            dist: {
+              tarball: `http://${base}/tarballs/${path.basename(pkg.file)}`,
+              integrity: integrity("sha512", pkg.body),
+            },
+          },
+        },
+      }),
+    );
+  });
+  return new Promise((resolve) => {
+    server.listen(0, "127.0.0.1", () => {
+      base = `127.0.0.1:${server.address().port}`;
+      resolve(base);
+    });
+  });
+}
+
+// External dependencies are not in this build; they come from npm. Only the `@efkit` scope
+// is routed to the local registry and every request is answered, never left open.
+
+function send(res, status, body) {
+  res.writeHead(status, { "content-type": "application/json" });
+  res.end(body);
+}
+
+function fail(message) {
+  console.error(`smoke-publish: ${message}`);
+  process.exit(1);
+}
+
+const base = await serve();
+const project = await mkdtemp(path.join(tmpdir(), "efkit-smoke-"));
+try {
+  const dependencies = Object.fromEntries(
+    packages.map((pkg) => [pkg.manifest.name, pkg.manifest.version]),
+  );
+  await writeFile(
+    path.join(project, "package.json"),
+    JSON.stringify({ name: "efkit-smoke", private: true, dependencies }, null, 2),
+  );
+  // `spawnSync` would freeze this process and with it the registry the child installs from,
+  // so the install runs detached from the event loop and is awaited instead.
+  const result = await new Promise((resolve) => {
+    const child = spawn(
+      "pnpm",
+      [
+        "install",
+        "--ignore-workspace",
+        "--ignore-scripts",
+        "--config.blockExoticSubdeps=false",
+        `--config.@efkit:registry=http://${base}`,
+      ],
+      { cwd: project, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, CI: "true" } },
+    );
+    let output = "";
+    child.stdout.on("data", (chunk) => (output += chunk));
+    child.stderr.on("data", (chunk) => (output += chunk));
+    child.on("close", (code) => resolve({ status: code, stdout: output, stderr: "" }));
+  });
+  if (result.status !== 0) {
+    process.stderr.write(result.stdout + result.stderr);
+    fail("installing the packed tarballs failed");
+  }
+
+  const installed = packages.filter((pkg) =>
+    existsSync(path.join(project, "node_modules", pkg.manifest.name, "package.json")),
+  );
+  const missing = packages
+    .filter((pkg) => !installed.includes(pkg))
+    .map((pkg) => pkg.manifest.name);
+  if (missing.length > 0) {
+    fail(`not installed: ${missing.join(", ")}`);
+  }
+  console.log(
+    `smoke-publish: ${installed.length} of ${packages.length} planned packages installed from tarballs`,
+  );
+} finally {
+  await rm(project, { recursive: true, force: true });
+}

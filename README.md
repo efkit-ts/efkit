@@ -102,6 +102,8 @@ constructs a real Effect service Layer from the settings the module owns. The
 [entrypoint](./apps/example-cli/src/main.ts) composes and runs the scoped application.
 
 Tools: Effect tsgo, tsrs, Rolldown, type-aware Oxlint, Oxfmt and Vitest.
+`pnpm knip` reports unused files, exports and dependencies, and `pnpm deps`
+checks that imports keep the package layering. Both run in `pnpm check`.
 Effect is pinned to 4.2.0.
 Efkit libraries use standard decorators lowered by tsrs and do not require
 `reflect-metadata`. A host using an important third-party library may need to

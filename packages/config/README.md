@@ -19,7 +19,8 @@ Maintainer rules and profile restrictions are in [AGENTS.md](./AGENTS.md).
 }
 ```
 
-- `@efkit/config/ts-config.json`: strict, environment-neutral base.
+- `@efkit/config/ts-config.json`: strict, environment-neutral base. It reports unreachable
+  code as errors (`allowUnreachableCode: false`).
 - `@efkit/config/ts-config.module.json`: portable library/module profile, no ambient Node globals.
 - `@efkit/config/ts-config.app.json`: application/CLI profile with Node types.
 - `@efkit/config/ts-config.tooling.json`: separate Node tooling profile for compilers and linters.
