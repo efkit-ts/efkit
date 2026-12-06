@@ -6,10 +6,7 @@ name: CD
 on:
   pull_request:
   push:
-    branches:
-      - main
-      # TEMPORARY: branch trigger for the first pipeline test. Remove after it passes.
-      - cd/dry-run-release
+    branches: [main]
   workflow_dispatch:
 
 permissions:
