@@ -86,6 +86,8 @@ function serve() {
   });
   return new Promise((resolve) => {
     server.listen(0, "127.0.0.1", () => {
+      // The registry must not keep the process alive after the install has finished.
+      server.unref();
       base = `127.0.0.1:${server.address().port}`;
       resolve(base);
     });
