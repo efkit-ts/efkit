@@ -152,6 +152,16 @@ Main exports: `HttpModule`, `HttpRequestLifecycle` (`RequestLifecycle`), `UseHtt
 
 Tests: `packages/http/test`.
 
+## @efkit/file-storage
+
+Purpose: scoped streaming storage and a local filesystem implementation.
+
+Entrypoint: `.`.
+
+Main exports: `UploadStorage` and `FileStorage`. HTTP re-exports both.
+
+Tests: `packages/file-storage/test` and `packages/http/test/upload.test.ts`.
+
 ## @efkit/health
 
 Purpose: named service health reports, HTTP liveness, and readiness with an application-local registry.
@@ -278,15 +288,15 @@ Descriptors and wire codecs come from Effect's `effect/protobuf` (`ProtobufDescr
 `ProtobufDescriptorProto`, `ProtobufMessage`). `compilePlan` returns each RPC's `output`
 as a `ProtobufDescriptor.MessageDescriptor`.
 
-Purpose: code-first unary gRPC handlers and protobuf export.
+Purpose: code-first unary and client-streaming gRPC handlers and protobuf export.
 
 Entrypoint: `.`.
 
 Key files:
 
-- `packages/rpc-grpc/src/decorators/unary.ts` and `packages/rpc-grpc/src/decorators/use-grpc.ts` declare methods and the shorthand.
+- `packages/rpc-grpc/src/decorators/unary.ts`, `packages/rpc-grpc/src/decorators/stream.ts`, and `packages/rpc-grpc/src/decorators/use-grpc.ts` declare methods and the shorthand.
 - `packages/rpc-grpc/src/services/grpc-server.ts` builds the adapter definition and `packages/rpc-grpc/src/services/grpc-adapter.ts` is the adapter.
-- `packages/rpc-grpc/src/services/serve.ts` and `packages/rpc-grpc/src/services/unary-call.ts` own the listener, with `packages/rpc-grpc/src/protobuf/encode-response.ts` encoding replies.
+- `packages/rpc-grpc/src/services/serve.ts`, `packages/rpc-grpc/src/services/unary-call.ts`, and `packages/rpc-grpc/src/services/stream-call.ts` own the listener and calls, with `packages/rpc-grpc/src/protobuf/encode-response.ts` encoding replies.
 - `packages/rpc-grpc/src/protobuf/compile-plan.ts` resolves the plan and reads each RPC's `@Operation` documentation, `packages/rpc-grpc/src/protobuf/emit-proto.ts` emits each package's text and `FileDescriptorProto` from the same declarations, and `packages/rpc-grpc/src/protobuf/define-message.ts` validates message declarations.
 
 Main exports: `GrpcAdapter`, `grpcServer`, `UseGrpc`, `compilePlan`, `Unary`, `GrpcMiddlewareId`, `GrpcPayloadMiddleware`, `grpcDeclarations`, `defineMessage`, and the gRPC types.

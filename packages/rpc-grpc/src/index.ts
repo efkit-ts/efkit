@@ -2,6 +2,7 @@ export { GrpcAdapter } from "./services/grpc-adapter.js";
 export { grpcServer } from "./services/grpc-server.js";
 export { UseGrpc } from "./decorators/use-grpc.js";
 export { Unary } from "./decorators/unary.js";
+export { Stream } from "./decorators/stream.js";
 export { GrpcMiddlewareId } from "./middleware/ids.js";
 export { GrpcPayloadMiddleware } from "./middleware/payload.js";
 export { grpcDeclarations } from "./metadata/declarations.js";
@@ -18,4 +19,7 @@ export type {
   GrpcProtoFile,
   GrpcRequest,
   GrpcRequestContext,
+  GrpcStreamContext,
+  GrpcStreamEventHandler,
+  GrpcStreamPayload,
 } from "./types/grpc.js";

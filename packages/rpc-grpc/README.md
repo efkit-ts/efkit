@@ -1,9 +1,10 @@
 # @efkit/rpc-grpc
 
-Code-first unary gRPC for Node.js, using the same event machinery as
+Code-first gRPC for Node.js, using the same event machinery as
 [`@efkit/http`](../http/README.md). Each RPC uses one Efkit lifecycle after
 `grpc-js` selects the method. Add `@efkit/rpc-grpc` and `@grpc/grpc-js` to the
-application. Each served handler requires `@Unary`, `@Payload` and `@Response`.
+application. Each served handler requires `@Unary` or `@Stream`, `@Payload` and
+`@Response`.
 
 See the [runnable gRPC greeter](../../apps/example-grpc/README.md) for a complete
 server, `.proto` export, and a `grpcurl` call.
@@ -88,7 +89,7 @@ middleware, as everywhere else: `UseGrpc({middleware: [Audit]}, {...})`, or the 
 `middleware` option for a module or the whole app, with `@OnStage(RpcLifecycle, "guard")`.
 
 `service` can include a protobuf package; `rpc` is the case-sensitive wire
-name. `unary` defaults to `true`; streaming is not supported. Document an RPC
+name. `stream` defaults to `false`. Document an RPC
 with [`@Operation`](../schema/README.md#operation-and-response-metadata): the
 exported proto comments the RPC with its `summary`, then its `description`.
 The decorators check an explicitly typed handler's request context and response type in
@@ -101,6 +102,53 @@ Efkit decodes the wire request in `validate` with `ProtobufMessage.decode` and p
 metadata, not a protobuf field or Efkit's `context.metadata`. Handling may be
 synchronous, asynchronous, or Effect-based. See the [request lifecycle
 guide](../../docs/request-lifecycles.md) for middleware scoping.
+
+## Client streaming
+
+`@Stream` declares a client-streaming method: the client sends several
+messages and receives one response. Its `GrpcMethod` declares `stream: true`.
+`@Payload` types each message; `context.payload.data` is the lazy Effect stream
+of decoded messages.
+
+```ts
+import type { GrpcStreamContext, GrpcStreamEventHandler } from "@efkit/rpc-grpc";
+import { serviceKey } from "@efkit/core";
+import { FileStorage } from "@efkit/file-storage";
+import { Stream, defineMessage } from "@efkit/rpc-grpc";
+import { Payload, Response } from "@efkit/schema/grpc";
+import { Effect, Stream as EffectStream } from "effect";
+
+const UploadChunk = defineMessage({
+  name: "UploadChunk",
+  fields: { data: { number: 1, type: "bytes" } },
+});
+const UploadReply = defineMessage({
+  name: "UploadReply",
+  fields: { key: { number: 1, type: "string" } },
+});
+
+@Stream({ service: "files.v1.Uploader", rpc: "Upload", stream: true })
+@Payload(UploadChunk)
+@Response(UploadReply)
+class Upload implements GrpcStreamEventHandler<typeof UploadChunk, typeof UploadReply> {
+  *handle(context: GrpcStreamContext<typeof UploadChunk>) {
+    const storage = yield* serviceKey(FileStorage);
+    const bytes = context.payload.data.pipe(EffectStream.map((chunk) => chunk.data));
+    const key = yield* Effect.scoped(storage.save(bytes));
+    return { key };
+  }
+}
+```
+
+The stream is pull-driven: the transport is paused while the handler is not
+reading and resumed as it consumes. Messages are decoded one at a time, so a
+malformed message fails the call with `INVALID_ARGUMENT` only when it is read.
+A handler that returns before the request ends completes the call, and the
+remaining request is released. Cancellation interrupts the handler and runs its
+finalizers. The host supplies the services a handler reads, such as
+`NodeServices.layer` for local file storage.
+The local storage key is an internal filesystem path; do not expose it to
+untrusted clients.
 
 ## Export the contract
 
