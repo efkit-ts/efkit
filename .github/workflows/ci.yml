@@ -1,12 +1,16 @@
 name: CI
 
-# Check, the integration tests and the docs site checks run in parallel. The docs checks
-# are skipped when nothing they depend on changed. CD calls this workflow before it
-# publishes, so a push to main is checked exactly once.
+# What a pull request must pass before it merges. Check and the integration tests always
+# run; the docs site checks and the release check run only when something they depend on
+# changed (a job skipped by `if` still counts as passed for required checks).
+#
+# Required status checks for `main`: check, integrations, docs, release-check / build.
 
 on:
   pull_request:
-  workflow_call:
+  merge_group:
+  push:
+    branches: [main, ci/release-pipeline] # TEMPORARY
   workflow_dispatch:
 
 permissions:
@@ -22,13 +26,14 @@ jobs:
     timeout-minutes: 5
     outputs:
       docs: ${{ steps.areas.outputs.docs }}
+      release: ${{ steps.areas.outputs.release }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - id: areas
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
         run: node scripts/changed-areas.mjs "$BASE" | tee -a "$GITHUB_OUTPUT"
 
   check:
@@ -42,7 +47,8 @@ jobs:
           node-version: 24.11.0
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm check
+      - run: node scripts/run-annotated.mjs pnpm check
+      - run: node scripts/check-alpha.mjs
       - run: pnpm docs:check
 
   integrations:
@@ -104,19 +110,19 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - name: Run integration tests
-        run: pnpm test:integration
+        run: node scripts/run-annotated.mjs pnpm test:integration
       - name: Run dedicated-service tests
         # The `job` context is not available in job-level `env`, only in steps.
         env:
           EFKIT_TEST_REDIS_URL: "redis://127.0.0.1:${{ job.services.redis.ports[6379] }}"
           EFKIT_TEST_MONGODB_URI: "mongodb://127.0.0.1:${{ job.services.mongo.ports[27017] }}/"
         run: >-
-          pnpm exec vitest run
+          node scripts/run-annotated.mjs pnpm exec vitest run
           packages/cache-redis/test
           packages/tasks-bullmq/test/live.test.ts
           packages/tasks-agenda/test/live.test.ts
           packages/messaging-kafka/test/broker.test.ts
-      - run: pnpm --filter @efkit/docs check:kafka-example
+      - run: node scripts/run-annotated.mjs pnpm --filter @efkit/docs check:kafka-example
 
   docs:
     needs: changes
@@ -157,10 +163,14 @@ jobs:
             for (const [, name] of script.matchAll(/--filter @efkit\/docs (check:[\w-]+)/g)) console.log(name);
           '); do
             echo "::group::$check"
-            if ! pnpm --filter @efkit/docs "$check"; then
-              echo "::error title=Docs check failed::$check"
-              status=1
-            fi
+            node scripts/run-annotated.mjs pnpm --filter @efkit/docs "$check" || status=1
             echo "::endgroup::"
           done
           exit $status
+
+  release-check:
+    needs: changes
+    if: needs.changes.outputs.release == 'true'
+    uses: ./.github/workflows/release-build.yml
+    with:
+      simulate: true

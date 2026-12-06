@@ -131,8 +131,9 @@ bloat; do not copy their structure or add concepts to match it.
 - Start with affected tests and type-checking; run `pnpm check` for changes
   spanning runtime, compiler or policy boundaries.
 - Declare the release notes of a change to a publishable package in a
-  changeset: run `pnpm changeset` in the pull request's branch.
-- `pnpm check` runs typecheck, lint, tests, build and formatting. `pnpm lint`
+  changeset: run `pnpm changeset` in the pull request's branch. Releases follow
+  [releasing](./docs/RELEASING.md).
+- `pnpm check` runs build, typecheck, lint, tests and formatting. `pnpm lint`
   builds the workspace plugin before loading profiles.
 - For documentation-only changes, check formatting and links; runtime suites
   are unnecessary unless apps or executable content change.

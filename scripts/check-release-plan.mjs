@@ -4,9 +4,11 @@
 // would override the stable release.
 import { readFile } from "node:fs/promises";
 
-const [planFile, expectedTag] = process.argv.slice(2);
+const [planFile, expectedTag, releaseTag] = process.argv.slice(2);
 if (!planFile || !expectedTag) {
-  console.error("usage: node scripts/check-release-plan.mjs <publish-plan.json> <tag>");
+  console.error(
+    "usage: node scripts/check-release-plan.mjs <publish-plan.json> <tag> [release-tag]",
+  );
   process.exit(2);
 }
 
@@ -22,6 +24,11 @@ if (entries.length === 0) {
 }
 
 const versions = new Set(entries.map((entry) => entry.version));
+if (releaseTag && (versions.size !== 1 || !versions.has(releaseTag.replace(/^v/, "")))) {
+  problems.push(
+    `the git tag ${releaseTag} does not match the planned version ${[...versions].join(", ")}`,
+  );
+}
 if (versions.size > 1) {
   problems.push(
     `the fixed version group split across ${versions.size} versions: ${[...versions].join(", ")}`,

@@ -1,0 +1,54 @@
+name: Release build
+
+# Builds and verifies exactly what a release would publish: pack every package, check the
+# plan is a public alpha prerelease, and install every tarball into a fresh project.
+# It never publishes. CI runs it as a simulation (it applies pending changesets itself);
+# the release workflow runs it on a tag, where the version commit is already merged.
+
+on:
+  workflow_call:
+    inputs:
+      simulate:
+        type: boolean
+        default: false
+      tag:
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RELEASE_TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.11.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Require alpha prerelease mode
+        run: node scripts/check-alpha.mjs
+      - name: Apply pending changesets
+        if: inputs.simulate
+        run: pnpm changeset version
+      - run: pnpm build
+      - name: Plan the release
+        run: pnpm changeset publish-plan -o release-out/publish-plan.json
+      - name: Pack the release
+        run: pnpm changeset pack --out-dir release-out
+      - name: Check the plan is an alpha prerelease
+        run: node scripts/check-release-plan.mjs release-out/publish-plan.json alpha "$RELEASE_TAG"
+      - name: Install every packed tarball into a fresh project
+        run: node scripts/smoke-publish.mjs release-out/publish-plan.json
+      - name: Upload the packed release
+        uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: release-out
+          retention-days: 7

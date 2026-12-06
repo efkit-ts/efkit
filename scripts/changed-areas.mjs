@@ -1,6 +1,7 @@
 // Prints which optional pipeline stages the change set requires, as `name=true|false`
-// lines for $GITHUB_OUTPUT. Check always runs; docs and the release dry run are skipped
-// when nothing they depend on changed. An unknown base compares as "everything changed".
+// lines for $GITHUB_OUTPUT. Check always runs; the docs checks and the release check are
+// skipped when nothing they depend on changed. An unknown base compares as "everything
+// changed".
 import { execFileSync } from "node:child_process";
 
 const areas = {
@@ -9,13 +10,13 @@ const areas = {
     /^(README|AGENTS)\.md$/,
     /^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml)$/,
     /^scripts\/check-docs\.mjs$/,
-    /^\.github\/workflows\/(ci|cd)\.yml$/,
+    /^\.github\/workflows\/ci\.yml$/,
   ],
   release: [
     /^(packages|apps\/efkit|\.changeset)\//,
     /^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml)$/,
-    /^scripts\/(smoke-publish|check-release-plan)\.mjs$/,
-    /^\.github\/workflows\/cd\.yml$/,
+    /^scripts\/(smoke-publish|check-release-plan|check-alpha)\.mjs$/,
+    /^\.github\/workflows\/(ci|release-build)\.yml$/,
   ],
 };
 
