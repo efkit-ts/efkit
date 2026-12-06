@@ -1,0 +1,119 @@
+name: CD
+
+# Check -> Docs and Check -> Release. Docs and the release dry run are skipped when
+# nothing they depend on changed. Nothing here publishes: no job holds a registry token.
+
+on:
+  push:
+    branches: [main, cd/dry-run-release] # TEMPORARY
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cd-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # npm refuses prerelease versions as `latest`; the prerelease tag comes from pre mode.
+  RELEASE_TAG: alpha
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs: ${{ steps.areas.outputs.docs }}
+      release: ${{ steps.areas.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: areas
+        env:
+          BASE: ${{ github.event.before }}
+        run: node scripts/changed-areas.mjs "$BASE" | tee -a "$GITHUB_OUTPUT"
+
+  docs:
+    needs: [ci, changes]
+    if: needs.changes.outputs.docs == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ASTRO_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.11.0
+          cache: pnpm
+      - name: Find a browser
+        run: |
+          if command -v google-chrome >/dev/null; then
+            echo "CHROME_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          elif command -v chromium >/dev/null; then
+            echo "CHROME_PATH=$(command -v chromium)" >> "$GITHUB_ENV"
+          else
+            echo "Chrome or Chromium is required" >&2
+            exit 1
+          fi
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Docs site checks
+        # Same checks as `pnpm docs:site:check`, run one by one so every failure is
+        # named in an annotation instead of the first one hiding the rest.
+        run: |
+          pnpm --filter @efkit/docs build
+          status=0
+          for check in $(node -e '
+            const script = require("./package.json").scripts["docs:site:check"];
+            for (const [, name] of script.matchAll(/--filter @efkit\/docs (check:[\w-]+)/g)) console.log(name);
+          '); do
+            echo "::group::$check"
+            if ! pnpm --filter @efkit/docs "$check"; then
+              echo "::error title=Docs check failed::$check"
+              status=1
+            fi
+            echo "::endgroup::"
+          done
+          exit $status
+
+  release-dry-run:
+    needs: [ci, changes]
+    if: needs.changes.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.11.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Enter prerelease mode
+        run: pnpm changeset pre enter "$RELEASE_TAG"
+      - name: Apply pending changesets
+        run: pnpm changeset version
+      - run: pnpm build
+      - name: Plan the release
+        run: pnpm changeset publish-plan -o cd-out/publish-plan.json
+      - name: Pack the release
+        run: pnpm changeset pack --out-dir cd-out
+      - name: Check versions and dist-tag against semantic versioning
+        run: node scripts/check-release-plan.mjs cd-out/publish-plan.json "$RELEASE_TAG"
+      - name: Install every packed tarball into a fresh project
+        run: node scripts/smoke-publish.mjs cd-out/publish-plan.json
+      - name: Upload the dry-run artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dry-run-release
+          path: cd-out
+          retention-days: 7
