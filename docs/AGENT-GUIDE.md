@@ -19,7 +19,7 @@ This guide orients an agent that must read or change the source. It assumes you 
 - `pnpm lint` builds the workspace plugin and runs type-aware Oxlint with fixes applied.
 - `pnpm test` runs Vitest once.
 - `pnpm build` builds the packages.
-- `pnpm format:check` checks formatting and skips `.agents/`.
+- `pnpm format:check` checks formatting.
 - `pnpm example:cli Ada` runs the CLI example.
 - `pnpm example:grpc` and `pnpm example:uws` run the gRPC and uWebSockets
   examples. The Kafka and protocols examples document their own commands in

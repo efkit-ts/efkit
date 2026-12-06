@@ -15,9 +15,8 @@ solution or adding a third-party dependency.
   may give them a purpose.
 - **Unlikely to be used** section: skip it for lookups and re-evaluations
   unless the user asks.
-- Update the table with the `effect-api-table` skill
-  ([.agents/skills/effect-api-table](../.agents/skills/effect-api-table/SKILL.md))
-  after an Effect upgrade, a new package, or an adoption decision.
+- Update the table with the `effect-api-table` skill after an Effect upgrade,
+  a new package, or an adoption decision.
 
 ## Columns
 

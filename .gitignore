@@ -6,3 +6,6 @@ coverage/
 __ref__
 .references
 results
+/.agents/
+/.commandcode/
+/.vscode/

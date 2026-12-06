@@ -183,5 +183,4 @@ Before writing any Effect code, first read `node_modules/effect/AGENTS.md`
 completely, and follow the links in the file when required.
 
 If the guide does not cover a particular Effect API or concept, search the
-source code in `node_modules/effect/src`. The repository-local `effect-ts`
-skill is installed in `.agents/skills/effect-ts`.
+source code in `node_modules/effect/src`.

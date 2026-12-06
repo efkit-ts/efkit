@@ -130,18 +130,12 @@ combination. The wrappers run packaged Effect binaries without rewriting
 `node_modules` or the shared pnpm store. The plugin configuration key is
 `@effect/language-service`.
 
-VS Code's workspace settings select the native SDK in
-[.vscode/tsdk](./.vscode/tsdk). Its cross-platform launcher resolves the matching
-Effect compiler from the installed packages rather than hard-coding a platform
-binary path. Select the workspace TypeScript version when prompted, and restart
-the TypeScript server or reload the window if an old server is still running.
-
-The official [Effect skill](./.agents/skills/effect-ts/SKILL.md) is installed
-repository-locally, with its source recorded in [skills-lock.json](./skills-lock.json).
 Root `effect` is installed at the same 4.2.0 pin as the runtime packages so agents
 can read `node_modules/effect/AGENTS.md` and the matching source. Follow the
 [repository guidance](./AGENTS.md#learning-more-about-effect) before writing
-Effect code. To restore the local skill from its lockfile:
+Effect code. To use the official [Effect skill](https://github.com/Effect-TS/skills)
+and the other agent skills locally, install them from
+[skills-lock.json](./skills-lock.json):
 
 ```sh
 DISABLE_TELEMETRY=1 DO_NOT_TRACK=1 pnpm dlx skills experimental_install \
