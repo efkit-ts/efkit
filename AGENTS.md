@@ -130,6 +130,8 @@ bloat; do not copy their structure or add concepts to match it.
 - Keep package builds independent of workspace source aliases.
 - Start with affected tests and type-checking; run `pnpm check` for changes
   spanning runtime, compiler or policy boundaries.
+- Declare the release notes of a change to a publishable package in a
+  changeset: run `pnpm changeset` in the pull request's branch.
 - `pnpm check` runs typecheck, lint, tests, build and formatting. `pnpm lint`
   builds the workspace plugin before loading profiles.
 - For documentation-only changes, check formatting and links; runtime suites

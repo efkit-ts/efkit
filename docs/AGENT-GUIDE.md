@@ -15,6 +15,7 @@ This guide orients an agent that must read or change the source. It assumes you 
 
 - `pnpm install` installs dependencies.
 - `pnpm check` runs typecheck, lint, tests, build, and format check.
+- `pnpm changeset` records the release notes a pull request declares for the packages it changes.
 - `pnpm typecheck` runs the Effect-aware TypeScript compiler.
 - `pnpm lint` builds the workspace plugin and runs type-aware Oxlint with fixes applied.
 - `pnpm test` runs Vitest once.

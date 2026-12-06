@@ -6,6 +6,7 @@
     "benchmark": "pnpm build && pnpm --filter @efkit/benchmark build && pnpm --filter @efkit/benchmark start && oxfmt apps/benchmark/REPORT.md",
     "benchmark:verify": "pnpm build && pnpm --filter @efkit/benchmark test",
     "build": "tsdown --config-loader unrun && pnpm -r build:types",
+    "changeset": "changeset",
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm format:check",
     "docs:check": "node scripts/check-docs.mjs",
     "docs:site:check": "pnpm --filter @efkit/docs build && pnpm --filter @efkit/docs check:links && pnpm --filter @efkit/docs check:references && pnpm --filter @efkit/docs check:versions && pnpm --filter @efkit/docs check:snapshot-manifest && pnpm --filter @efkit/docs check:first-run && pnpm --filter @efkit/docs check:nest-example && pnpm --filter @efkit/docs check:core && pnpm --filter @efkit/docs check:scaffolder && pnpm --filter @efkit/docs check:artifacts && pnpm --filter @efkit/docs check:example-hosts && pnpm --filter @efkit/docs check:transports && pnpm --filter @efkit/docs check:browser",
@@ -20,6 +21,7 @@
     "typecheck": "effect-tsgo tsc --noEmit"
   },
   "devDependencies": {
+    "@changesets/cli": "3.1.0",
     "@effect/tsgo": "0.69.0",
     "@effect/vitest": "4.2.0",
     "@efkit/config": "workspace:*",
