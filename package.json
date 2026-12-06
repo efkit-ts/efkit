@@ -18,6 +18,7 @@
     "lint": "pnpm --filter @efkit/oxlint-plugin build && effect-tsgo oxlint --type-aware --fix",
     "lint:fix": "pnpm --filter @efkit/oxlint-plugin build && effect-tsgo oxlint --type-aware --fix-suggestions",
     "test": "vitest run",
+    "test:integration": "EFKIT_TEST_INTEGRATION=1 vitest run",
     "typecheck": "effect-tsgo tsc --noEmit"
   },
   "devDependencies": {

@@ -1,6 +1,8 @@
 import { fileURLToPath } from "node:url";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 import { tsrsTransform } from "./packages/compiler/src/compiler/tsrs-transform.js";
+
+const integration = process.env.EFKIT_TEST_INTEGRATION === "1";
 
 export default defineConfig({
   plugins: [tsrsTransform()],
@@ -166,10 +168,17 @@ export default defineConfig({
     ],
   },
   test: {
-    include: [
-      "packages/**/*.test.ts",
-      "apps/efkit/test/**/*.test.ts",
-      "apps/example-*/test/**/*.test.ts",
-    ],
+    // Tests that bind real sockets are `*.integration.test.ts`; `pnpm test:integration`
+    // runs only those, `pnpm test` runs everything else.
+    include: integration
+      ? ["packages/**/*.integration.test.ts"]
+      : [
+          "packages/**/*.test.ts",
+          "apps/efkit/test/**/*.test.ts",
+          "apps/example-*/test/**/*.test.ts",
+        ],
+    exclude: integration
+      ? configDefaults.exclude
+      : [...configDefaults.exclude, "**/*.integration.test.ts"],
   },
 });

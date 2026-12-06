@@ -155,6 +155,9 @@ bloat; do not copy their structure or add concepts to match it.
 
 ## Test coverage
 
+- Unit tests do not bind real sockets. A test that listens on or connects to a
+  port is named `*.integration.test.ts`; `pnpm test` skips it and
+  `pnpm test:integration` runs it, as the CI integrations job does.
 - Preserve behavioral coverage before reducing test size. Passing remaining
   tests does not prove coverage equivalence.
 - Review test files over 400 lines for overlap, but do not remove distinct

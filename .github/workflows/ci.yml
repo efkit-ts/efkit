@@ -108,6 +108,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      - name: Run integration tests
+        run: pnpm test:integration
       - name: Run dedicated-service tests
         # The `job` context is not available in job-level `env`, only in steps.
         env:
