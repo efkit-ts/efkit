@@ -5,6 +5,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "check:artifacts": "pnpm --dir ../.. --filter @efkit/example-grpc --filter @efkit/example-protocols -r build && node scripts/check-artifacts.mjs && pnpm --dir ../.. exec vitest run packages/schema-cli/test/schema-generate.test.ts packages/schema-cli/test/http-open-api.test.ts packages/schema-cli/test/rpc.test.ts",
+    "check:base": "node scripts/check-base.mjs dist \"$EFKIT_DOCS_BASE\"",
     "check:browser": "node scripts/check-browser.mjs",
     "check:core": "pnpm --dir ../.. exec vitest run packages/core/test/di-session.test.ts packages/app/test/provider-lifetime.test.ts packages/app/test/lifecycle.test.ts packages/events/test/ordering.test.ts packages/events/test/events.test.ts packages/http/test/http.test.ts packages/compiler/test/semantic.test.ts packages/compiler/test/compiler.test.ts",
     "check:example-hosts": "node scripts/check-example-hosts.mjs",

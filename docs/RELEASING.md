@@ -24,6 +24,21 @@ supported by the pipeline but not in use.
 - A tag alone cannot change the channel. Changing it means changing `pre.json` in a
   reviewed pull request.
 
+## What runs when
+
+| Event                            | Workflow | What happens                                                      |
+| -------------------------------- | -------- | ----------------------------------------------------------------- |
+| Pull request to `main`           | CI       | `check`, `integrations`, and `docs` and `release-check` if needed |
+| Push to `main` (a merge)         | CI       | the same jobs again on the merged commit                          |
+| Merge that changes `apps/docs`   | Docs     | build the site under its base path, check it, deploy to Pages     |
+| Push of a version tag `v<x.y.z>` | Release  | verify the tarballs, then publish the packages after approval     |
+
+Merging a pull request never publishes packages. The Release workflow starts only when a
+version tag is pushed, so there is no Release run until you push one. The documentation
+site is deployed by the Docs workflow alone, never by a release, so a docs-only change
+ships without a package release. Run Docs by hand from Actions → Docs → Run workflow, for
+example to refresh the API reference after a package change.
+
 ## Pull requests
 
 A pull request to `main` must pass CI before it merges.
@@ -40,32 +55,98 @@ A pull request that changes a published package adds a changeset with `pnpm chan
 
 ## Releasing
 
-1. Create a branch from `main` and run `pnpm changeset version`. It consumes the pending
-   changesets, bumps all 41 packages to the next version of the current channel, and
-   writes the changelogs.
-2. Open a pull request named for the version, for example `Release 0.1.0-alpha.0`, and
-   merge it once CI passes.
-3. Tag the merge commit and push the tag:
+Releasing is two reviewed actions: merge a version pull request, then push a tag.
 
-   ```sh
-   git switch main && git pull
-   git tag v0.1.0-alpha.0
-   git push origin v0.1.0-alpha.0
-   ```
+### 1. Check that `main` is ready
 
-4. The Release workflow resolves the channel, verifies the tarballs, then waits for you to
-   approve its environment: `npm` for alpha and rc, `npm-latest` for latest. Approving
-   publishes exactly the verified tarballs.
-5. After the packages are published, it waits for approval of `github-pages`, then
-   deploys the documentation site.
-6. Check the result, using the channel's dist-tag:
+- The latest CI run on `main` is green (Actions → CI).
+- The one-time setup below is done: the `npm` environment and its `NPM_TOKEN` secret.
+- Every change since the last release has a changeset in `.changeset/`.
 
-   ```sh
-   npm view @efkit/core dist-tags
-   pnpm add @efkit/core@alpha
-   ```
+### 2. Version the packages
 
-The first release is `0.1.0-alpha.0`; Changesets cannot start a prerelease at `.1`.
+```sh
+git switch main && git pull
+git switch -c release/next
+pnpm install --frozen-lockfile
+pnpm changeset version
+```
+
+`changeset version` consumes the pending changesets, writes each package's changelog, and
+gives every published package the same new version. The version comes from the changesets,
+not from you: the fixed group takes the highest bump any pending changeset asks for. A
+breaking (`major`) changeset moves every package to the next major, so the first alpha is
+`1.0.0-alpha.0` when one is pending, and `0.1.0-alpha.0` when the largest is `minor`.
+Within a channel the counter then increases: `-alpha.0`, `-alpha.1`, and so on.
+
+Read the version you got:
+
+```sh
+node -p 'require("./packages/core/package.json").version'
+```
+
+Review the diff, then commit and push:
+
+```sh
+git add -A
+git commit -m "Release $(node -p 'require("./packages/core/package.json").version')"
+git push -u origin release/next
+```
+
+### 3. Merge the version pull request
+
+Open a pull request titled `Release <version>`. CI must pass; its `release-check / build`
+job packs every package and installs the tarballs into a fresh project. Merge it.
+
+### 4. Tag the merge commit
+
+```sh
+git switch main && git pull
+VERSION=$(node -p 'require("./packages/core/package.json").version')
+git tag "v$VERSION"
+git push origin "v$VERSION"
+```
+
+The tag must be `v` plus the exact version, such as `v1.0.0-alpha.0`. The Release
+workflow refuses a tag that does not match the packed version or the channel, so a typo
+stops the run before anything is published.
+
+### 5. Watch and approve the Release run
+
+1. Open Actions → Release. The run for your tag appears within a minute. Its name shows
+   the tag.
+2. `build` runs first: it resolves the channel, packs every package, checks the plan and
+   installs the tarballs into a fresh project. If it fails, nothing was published.
+3. `publish-packages` then pauses with "Waiting for review". Open the run, press Review
+   deployments, select `npm` (or `npm-latest` for a stable release), and Approve and
+   deploy. This publishes exactly the verified tarballs to npm. The run has no other
+   approval: the documentation site is not part of a release.
+
+### 6. Verify
+
+```sh
+npm view @efkit/core dist-tags
+pnpm add @efkit/core@alpha
+```
+
+`alpha` must point at the new version. For an alpha release, `latest` must be absent or
+unchanged.
+
+### If something fails
+
+- **`build` fails:** nothing is published. Fix the cause on `main` through a pull request,
+  delete the tag, and push it again on the new commit:
+
+  ```sh
+  git push --delete origin "v$VERSION"
+  git tag -d "v$VERSION"
+  ```
+
+- **`publish-packages` fails partway:** some packages may already be on npm, and npm never
+  accepts the same version twice. Do not re-run blindly: look at which packages the log
+  shows as published, and decide with the maintainers whether to release the next
+  prerelease number.
+
 `@efkit/http-uws` depends on a GitHub-hosted `uWebSockets.js`, so pnpm 12 consumers
 install it with `pnpm install --config.blockExoticSubdeps=false`.
 
@@ -113,8 +194,11 @@ These are repository settings that only an administrator can change.
    stricter required reviewers, and the tag pattern `v*`. Environment tag patterns cannot
    exclude prereleases, so the channel guard is what keeps an alpha tag out of `latest`.
 5. **Documentation site.** Settings → Pages: set the source to GitHub Actions. In
-   Settings → Environments → `github-pages`, add required reviewers and allow the tag
-   pattern `v*`, because the default rule only allows branches.
+   Settings → Environments → `github-pages`, allow deployment from the `main` branch, which
+   is where the Docs workflow runs, and remove the tag rule if it is there. Leave required
+   reviewers off, or every docs change waits for approval. The site is served from
+   `https://<owner>.github.io/<repository>/`; the Docs workflow derives that base from the
+   repository name.
 
-Until steps 3 to 5 are done, the Release workflow stops at its approval gates and
+Until steps 3 and 4 are done, the Release workflow stops at its approval gate and
 publishes nothing.
