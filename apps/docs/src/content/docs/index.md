@@ -20,7 +20,9 @@ analyze service-key reads.
 
 The Efkit workspace uses [Oxlint](https://oxc.rs/docs/guide/usage/linter.html)
 and [Oxfmt](https://oxc.rs/docs/guide/usage/formatter.html) for linting and
-formatting, `@effect/tsgo` for type-checking, and Vitest for tests.
+formatting, `@effect/tsgo` for type-checking, and Vitest for tests. Knip reports
+unused files, exports and dependencies; dependency-cruiser checks that imports
+keep the package layering.
 
 ## Get started
 

@@ -1,6 +1,7 @@
 import type { CommandContext, CommandPayload } from "@efkit/cli";
-import { Command, Doc, Optional, Switch } from "@efkit/cli";
+import { Command, Optional, Switch } from "@efkit/cli";
 import { serviceKey } from "@efkit/core";
+import { Operation } from "@efkit/schema";
 import { Payload } from "@efkit/schema/cli";
 import { Effect, Schema } from "effect";
 import { CapabilitySelector } from "../../../../contracts/abstracts/capability-selector.abstract.js";
@@ -15,7 +16,7 @@ const fields = {
 };
 
 @Command({ command: "feature:add" })
-@Doc("Add a capability to an existing module.")
+@Operation({ description: "Add a capability to an existing module." })
 @Payload(fields)
 export class FeatureAddHandler {
   handle(context: CommandContext<CommandPayload<typeof fields>>) {

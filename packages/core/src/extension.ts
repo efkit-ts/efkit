@@ -1,5 +1,4 @@
 export { methodDependency } from "./decorators/method-dependency.js";
-export { isConfigurable } from "./composition/is-configurable.js";
 export { isModule } from "./composition/is-module.js";
 export { metadata } from "./metadata/metadata.js";
 export { MetadataRegistry } from "./services/metadata-registry.js";

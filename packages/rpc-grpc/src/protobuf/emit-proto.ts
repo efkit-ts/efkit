@@ -77,11 +77,13 @@ function messageDescriptor(message: GrpcMessage): ProtobufDescriptorProto.Descri
 // `.{package}.{Message}`: the reference protoc writes into text and descriptors alike.
 const typeRef = (prefix: string, message: GrpcMessage): string => `.${prefix}${message.name}`;
 
+const stream = (binding: GrpcBinding) => (binding.method.stream === true ? "stream " : "");
+
 function serviceSource(name: string, rpcs: readonly GrpcBinding[], prefix: string) {
   const methods = rpcs
     .map(
       (binding) =>
-        `${comment(binding.doc, "  ")}  rpc ${binding.method.rpc}(${typeRef(prefix, binding.request)}) returns (${typeRef(prefix, binding.response)});`,
+        `${comment(binding.doc, "  ")}  rpc ${binding.method.rpc}(${stream(binding)}${typeRef(prefix, binding.request)}) returns (${typeRef(prefix, binding.response)});`,
     )
     .join("\n");
   return `service ${name} {\n${methods}\n}`;
@@ -98,6 +100,7 @@ function serviceDescriptor(
       name: binding.method.rpc,
       input_type: typeRef(prefix, binding.request),
       output_type: typeRef(prefix, binding.response),
+      ...(binding.method.stream === true ? { client_streaming: true } : {}),
     })),
   };
 }

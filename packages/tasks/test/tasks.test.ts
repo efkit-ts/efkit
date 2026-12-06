@@ -38,8 +38,8 @@ import {
 import { Cause, Deferred, Effect, Fiber } from "effect";
 import { Schema } from "effect";
 import * as Cron from "effect/Cron";
-import { serviceFacts } from "../../app/test/support/service-facts.js";
 import { payload } from "./support/payload.js";
+import { serviceFacts } from "./support/service-facts.js";
 
 const Order = Schema.Struct({ orderId: Schema.Number });
 const schemas = { order: Order } as const;

@@ -713,7 +713,8 @@ class UploadHandler implements HttpEventHandler {
 class UploadModule {}
 ```
 
-The host provides Effect's `FileSystem` and `Path` services, for example via
+`FileStorage` and `UploadStorage` are also available directly from
+`@efkit/file-storage`. The host provides Effect's `FileSystem` and `Path` services, for example via
 `NodeServices.layer`. The configured directory must already exist and must be
 trusted: `FileStorage` creates a uniquely named subdirectory and writes its
 file there, without using the client filename as a path. Its returned key is a

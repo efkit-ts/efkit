@@ -10,8 +10,9 @@ input and output.
 import type { CommandContext, CommandPayload } from "@efkit/cli";
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import { createApplication } from "@efkit/app";
-import { CliInvocation, Command, Doc, UseCli } from "@efkit/cli";
+import { CliInvocation, Command, UseCli } from "@efkit/cli";
 import { Module } from "@efkit/core";
+import { Operation } from "@efkit/schema";
 import { Payload } from "@efkit/schema/cli";
 import { Effect, Schema, Terminal } from "effect";
 
@@ -19,7 +20,7 @@ const name = Schema.NonEmptyString;
 const fields = { user: { name } };
 
 @Command({ command: "cmd" })
-@Doc("Greet a user.")
+@Operation({ description: "Greet a user." })
 @Payload(fields)
 class CmdCommandHandler {
   handle(ctx: CommandContext<CommandPayload<typeof fields>>) {
@@ -55,6 +56,11 @@ group flags; schema leaves decode and validate their text values. The first
 version supports single text values. Omit `@Payload` for a
 command with no flags. Unknown flags and missing required flags fail before
 dispatch. Invalid values fail in the selected command's `validate` stage.
+
+`@Operation({ description })` from
+[`@efkit/schema`](../schema/README.md#operation-and-response-metadata) is the
+text `--help` shows for a command. A command without a description shows its
+`summary` instead.
 
 ## Optional and boolean flags
 

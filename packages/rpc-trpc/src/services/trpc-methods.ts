@@ -3,7 +3,7 @@ import type { RpcRegistration } from "@efkit/rpc";
 import { EventModule } from "@efkit/events";
 import { trpcDeclarations } from "../metadata/declarations.js";
 
-/** The procedures the registrations declare, each with its schemas, event and owner. */
+/** The procedures the registrations declare, each with its schemas, event, handler class and owner. */
 export function trpcMethods(registrations: readonly RpcRegistration[], metadata: MetadataReader) {
   const names = new Set<string>();
   return registrations.flatMap(({ owner, handlers }) =>
@@ -24,6 +24,7 @@ export function trpcMethods(registrations: readonly RpcRegistration[], metadata:
         ...procedure,
         owner,
         event: EventModule.getEvent(handler, metadata)!,
+        handler,
         input,
         output,
       };

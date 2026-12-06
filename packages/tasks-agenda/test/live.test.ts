@@ -18,8 +18,8 @@ import { Schema } from "effect";
 import { type Db, MongoClient } from "mongodb";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { payload } from "../../tasks/test/support/payload.js";
 import { agendaTasks } from "../src/services/agenda.js";
+import { payload } from "./support/payload.js";
 
 const uri = process.env.EFKIT_TEST_MONGODB_URI;
 const Order = Schema.Struct({ orderId: Schema.Number });

@@ -2,7 +2,6 @@ import { bootstrap } from "@efkit/app/host";
 import { Module, ModuleInfo, UseLayer, UseModule, serviceKey } from "@efkit/core";
 import { describe, expect, it } from "vitest";
 import type { EventErrorContext, EventLifecycle } from "../src/index.js";
-import { serviceFacts } from "../../app/test/support/service-facts.js";
 import {
   EventBus,
   EventModule,
@@ -12,6 +11,7 @@ import {
   OnStage,
   UseMiddleware,
 } from "../src/index.js";
+import { serviceFacts } from "./support/service-facts.js";
 
 const Lifecycle = { before: ["guard"], after: [] } as const satisfies EventLifecycle;
 

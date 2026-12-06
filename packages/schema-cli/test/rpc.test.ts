@@ -4,6 +4,7 @@ import { inspectModuleGraph } from "@efkit/core/runtime";
 import { UseRpc } from "@efkit/rpc";
 import { Unary, defineMessage, grpcServer } from "@efkit/rpc-grpc";
 import { Procedure, trpcServer } from "@efkit/rpc-trpc";
+import { Operation } from "@efkit/schema";
 import { Payload, Response } from "@efkit/schema/grpc";
 import { Payload as TrpcPayload, Response as TrpcResponse } from "@efkit/schema/trpc";
 import { ServerCredentials } from "@grpc/grpc-js";
@@ -38,6 +39,34 @@ it("preserves gRPC proto output from declared handlers", () => {
   const files = grpcProtoGenerator.generate(graph, undefined);
   expect(files).toMatchObject([
     { kind: "text", path: "test.proto", content: expect.stringContaining("rpc Hello") },
+  ]);
+});
+
+it("documents tRPC procedures with their operation metadata", () => {
+  @Procedure("one", "query")
+  @Operation({ summary: "Say one", description: "Returns the input." })
+  @TrpcPayload(Schema.String)
+  @TrpcResponse(Schema.String)
+  class One {
+    handle() {
+      return "one";
+    }
+  }
+  @Module()
+  @UseRpc({ adapter: trpcServer(), handlers: [One] })
+  class Root {}
+  const graph = inspectModuleGraph(Root, metadata.fork());
+  expect(trpcOpenApiGenerator.generate(graph, undefined)).toMatchObject([
+    {
+      kind: "document",
+      document: {
+        paths: {
+          "/one": {
+            get: { operationId: "one", summary: "Say one", description: "Returns the input." },
+          },
+        },
+      },
+    },
   ]);
 });
 

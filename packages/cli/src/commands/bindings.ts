@@ -19,7 +19,9 @@ function commandBinding(
     throw new Error(`${handler.name} must be a registered CLI handler with @Command`);
   }
   const flags = graph.metadata.get(declarations.payload, handler) ?? {};
-  const doc = graph.metadata.get(documentation.operation, handler)?.summary;
+  const operation = graph.metadata.get(documentation.operation, handler);
+  const description = operation?.description;
+  const doc = typeof description === "string" ? description : operation?.summary;
   return {
     model: { command: name, ...(doc !== undefined && { doc }) },
     event: declared as symbol,

@@ -9,13 +9,9 @@ import {
   UseLayer,
   UseModule,
 } from "@efkit/core";
-import { LifecycleStore } from "@efkit/core/contracts";
 import { BackgroundWork } from "@efkit/core/extension";
 import { Context, Deferred, Effect, Exit, Fiber, Logger } from "effect";
 import { describe, expect, it, vi } from "vitest";
-import { CliModule } from "../../../apps/example-cli/src/infrastructure/cli/cli.module.js";
-import { Greet } from "../../../apps/example-cli/src/modules/greeting/domain/events/greet.events.js";
-import { GreetingMiddleware } from "../../../apps/example-cli/src/modules/greeting/presentation/middleware/greeting.middleware.js";
 import { bootstrap } from "../src/host.js";
 import { createApplication } from "../src/index.js";
 
@@ -38,57 +34,6 @@ describe("complete decorated application programs", () => {
     } finally {
       log.mockRestore();
     }
-  });
-
-  it("rejects a non-string greeting result as a type error", () => {
-    const context = {
-      input: new Greet("Ada"),
-      result: 42,
-      store: new LifecycleStore(),
-      metadata: {
-        invocationId: "test",
-        timestamp: 0,
-        source: undefined,
-        eventName: "greet",
-        module: undefined,
-      },
-    };
-    expect(() => new GreetingMiddleware().validateResult(context)).toThrow(TypeError);
-  });
-
-  it("logs the CLI command count across registrations and executes each command", async () => {
-    const records: ReturnType<typeof Logger.formatStructured.log>[] = [];
-    const logger = Logger.layer([
-      Logger.make((options) => records.push(Logger.formatStructured.log(options))),
-    ]);
-    const calls: string[] = [];
-    class First {
-      execute() {
-        calls.push("first");
-      }
-    }
-    class Second {
-      execute() {
-        calls.push("second");
-      }
-    }
-    @Module({ visibility: "global" })
-    @UseLayer(First, new First())
-    @UseLayer(Second, new Second())
-    @UseModule(CliModule.configure({ commands: [First] }))
-    @UseModule(CliModule.configure({ commands: [Second] }))
-    class Root {}
-    await Effect.runPromise(
-      createApplication(Root, { app: { logger: { level: "Debug" } } }).pipe(Effect.provide(logger)),
-    );
-    expect(records).toContainEqual(
-      expect.objectContaining({
-        level: "DEBUG",
-        message: "CLI commands registered",
-        annotations: expect.objectContaining({ commands: 2 }),
-      }),
-    );
-    expect(calls).toEqual(["first", "second"]);
   });
 
   it("reports initialization and identifies failed module hooks without logging errors or settings", async () => {

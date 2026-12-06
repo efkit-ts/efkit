@@ -1,6 +1,6 @@
 import type { Token } from "@efkit/core/contracts";
 import type { TypedToken } from "@efkit/core/extension";
-import type { JsonRegistry, TaskAdapter, TaskAdapterDefinition, TaskSchemas } from "@efkit/tasks";
+import type { TaskAdapterDefinition, TaskSchemas } from "@efkit/tasks";
 import type { JobsOptions, Queue } from "bullmq";
 import type { Cluster, Redis, RedisOptions } from "ioredis";
 
@@ -27,5 +27,3 @@ export interface BullMqTasksDefinition<S extends TaskSchemas> extends TaskAdapte
   /** The queue the adapter submits to, for jobs of your own through the same connection. */
   readonly queue: TypedToken<Queue>;
 }
-
-export type { JsonRegistry, TaskAdapter };

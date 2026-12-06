@@ -78,7 +78,6 @@ export interface ErrorHandlerOptions {
   readonly errorHandlers?: readonly HandlerClass[];
 }
 
-export type EventMiddleware = object;
 export type HandlerClass = ServiceClass<EventHandler<never>>;
 export type MiddlewareClass = ServiceClass<object>;
 

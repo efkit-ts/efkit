@@ -72,8 +72,8 @@ import { BaseResponse, Operation } from "@efkit/schema";
 @Operation({
   operationId: "getUser",
   summary: "Find a user",
+  description: "Returns the user's public profile.",
   tags: ["users"],
-  security: [{ bearerAuth: [] }],
 })
 @BaseResponse(200, User)
 class GetUserHandler {
@@ -81,9 +81,17 @@ class GetUserHandler {
 }
 ```
 
-`Operation` stores partial OpenAPI 3.1 operation values and `x-*` extensions.
-The [`@efkit/schema-cli`](../schema-cli/README.md) OpenAPI generator reads the
-summary and description. `BaseResponse(status, model)` declares an integer HTTP
+`Operation` documents a handler for every transport. Its metadata holds the
+OpenAPI operation fields that do not define the operation's type: `tags`,
+`summary`, `description`, `externalDocs`, `operationId`, `deprecated`,
+`security`, `servers` and `x-*` extensions. `@Payload` and `@Response` supply the
+type, so `parameters`, `requestBody`, `responses` and `callbacks` are not
+accepted. The [`@efkit/schema-cli`](../schema-cli/README.md) generators merge the
+metadata into OpenAPI operations, copy `summary` and `description` into AsyncAPI
+operations, and keep `operationId` when one is declared. The gRPC proto export
+writes `summary` and `description` as the RPC comment, and the
+[`@efkit/cli`](../cli/README.md) help shows `description` or, when absent,
+`summary`. `BaseResponse(status, model)` declares an integer HTTP
 status from 100 through 599 and an Effect schema. The generator describes these
 responses as `application/json`. Duplicate operation declarations or response
 statuses fail explicitly.

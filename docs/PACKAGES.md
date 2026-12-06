@@ -152,6 +152,16 @@ Main exports: `HttpModule`, `HttpRequestLifecycle` (`RequestLifecycle`), `UseHtt
 
 Tests: `packages/http/test`.
 
+## @efkit/file-storage
+
+Purpose: scoped streaming storage and a local filesystem implementation.
+
+Entrypoint: `.`.
+
+Main exports: `UploadStorage` and `FileStorage`. HTTP re-exports both.
+
+Tests: `packages/file-storage/test` and `packages/http/test/upload.test.ts`.
+
 ## @efkit/health
 
 Purpose: named service health reports, HTTP liveness, and readiness with an application-local registry.
@@ -265,9 +275,9 @@ Key files:
 - `packages/rpc/src/decorators/use-rpc.ts` declares `UseRpc`.
 - `packages/rpc/src/rpc.module.ts` groups registrations by adapter and starts each adapter's `serve`.
 - `packages/rpc/src/events/lifecycle.ts` declares `RpcLifecycle`.
-- `packages/rpc/src/services/server-provider.ts` builds a server adapter's provider, `packages/rpc/src/services/host-calls.ts` runs calls that arrive from host callbacks, `packages/rpc/src/services/listen-http.ts` listens on a port, and `packages/rpc/src/services/schema-call.ts` dispatches one schema-typed method.
+- `packages/rpc/src/services/server-provider.ts` builds a server adapter's provider, and `packages/rpc/src/services/host-calls.ts` runs calls that arrive from host callbacks.
 
-Main exports: `UseRpc`, `RpcModule`, `RpcLifecycle`, `rpcDeclarations`, `HostCalls`, `listenHttp`, `serverProvider`, `schemaCall`, and the RPC types.
+Main exports: `UseRpc`, `RpcModule`, `RpcLifecycle`, `rpcDeclarations`, `HostCalls`, `serverProvider`, and the RPC types.
 
 Tests: `packages/rpc/test`.
 
@@ -278,15 +288,15 @@ Descriptors and wire codecs come from Effect's `effect/protobuf` (`ProtobufDescr
 `ProtobufDescriptorProto`, `ProtobufMessage`). `compilePlan` returns each RPC's `output`
 as a `ProtobufDescriptor.MessageDescriptor`.
 
-Purpose: code-first unary gRPC handlers and protobuf export.
+Purpose: code-first unary and client-streaming gRPC handlers and protobuf export.
 
 Entrypoint: `.`.
 
 Key files:
 
-- `packages/rpc-grpc/src/decorators/unary.ts` and `packages/rpc-grpc/src/decorators/use-grpc.ts` declare methods and the shorthand.
+- `packages/rpc-grpc/src/decorators/unary.ts`, `packages/rpc-grpc/src/decorators/stream.ts`, and `packages/rpc-grpc/src/decorators/use-grpc.ts` declare methods and the shorthand.
 - `packages/rpc-grpc/src/services/grpc-server.ts` builds the adapter definition and `packages/rpc-grpc/src/services/grpc-adapter.ts` is the adapter.
-- `packages/rpc-grpc/src/services/serve.ts` and `packages/rpc-grpc/src/services/unary-call.ts` own the listener, with `packages/rpc-grpc/src/protobuf/encode-response.ts` encoding replies.
+- `packages/rpc-grpc/src/services/serve.ts`, `packages/rpc-grpc/src/services/unary-call.ts`, and `packages/rpc-grpc/src/services/stream-call.ts` own the listener and calls, with `packages/rpc-grpc/src/protobuf/encode-response.ts` encoding replies.
 - `packages/rpc-grpc/src/protobuf/compile-plan.ts` resolves the plan and reads each RPC's `@Operation` documentation, `packages/rpc-grpc/src/protobuf/emit-proto.ts` emits each package's text and `FileDescriptorProto` from the same declarations, and `packages/rpc-grpc/src/protobuf/define-message.ts` validates message declarations.
 
 Main exports: `GrpcAdapter`, `grpcServer`, `UseGrpc`, `compilePlan`, `Unary`, `GrpcMiddlewareId`, `GrpcPayloadMiddleware`, `grpcDeclarations`, `defineMessage`, and the gRPC types.
@@ -359,12 +369,12 @@ Entrypoint: `.`.
 Key files:
 
 - `packages/cli/src/cli.module.ts` registers commands.
-- `packages/cli/src/decorators/command.ts`, `packages/cli/src/decorators/use-cli.ts`, and `packages/cli/src/decorators/doc.ts` declare commands.
+- `packages/cli/src/decorators/command.ts` and `packages/cli/src/decorators/use-cli.ts` declare commands.
 - `packages/cli/src/events/invocation-lifecycle.ts` and `packages/cli/src/events/command-lifecycle.ts` declare the two lifecycles.
 - `packages/cli/src/commands/bindings.ts`, `packages/cli/src/commands/flags.ts`, and `packages/cli/src/commands/run.ts` parse and run commands.
 - `packages/cli/src/middleware/payload.ts` and `packages/cli/src/middleware/ids.ts` own the payload attachment.
 
-Main exports: `CliModule`, `Command`, `Doc`, `CliMiddlewareId`, `CliPayloadMiddleware`, `commandFlags`, `declarations`, `UseCli`, `CommandLifecycle`, `CliInvocationLifecycle`, `CliInvocation`, and the CLI types.
+Main exports: `CliModule`, `Command`, `CliMiddlewareId`, `CliPayloadMiddleware`, `commandFlags`, `declarations`, `UseCli`, `CommandLifecycle`, `CliInvocationLifecycle`, `CliInvocation`, and the CLI types.
 
 Tests: `packages/cli/test`.
 
@@ -376,15 +386,15 @@ Entrypoints: `.`, `./http`, `./ws`, `./messaging`, `./cli`, `./grpc`, `./tasks`,
 
 Key files:
 
-- `packages/schema/src/decorators/operation.ts` declares OpenAPI operations.
-- `packages/schema/src/payload/base-payload.ts`, `packages/schema/src/payload/base-response.ts`, and `packages/schema/src/payload/parse-payload.ts` implement payload declaration and parsing.
+- `packages/schema/src/decorators/operation.ts` declares operation metadata.
+- `packages/schema/src/payload/base-payload.ts` and `packages/schema/src/payload/base-response.ts` implement payload and response declaration.
 - `packages/schema/src/schemas/to-json-schema.ts` extracts JSON Schema.
 - `packages/schema/src/events/http/payload.ts` and `packages/schema/src/events/http/response.ts` implement HTTP payload and response decorators.
 - `packages/schema/src/events/grpc/payload.ts`, `packages/schema/src/events/grpc/response.ts`, and `packages/schema/src/events/grpc/schema-to-protobuf.ts` implement gRPC metadata.
 - `packages/schema/src/events/trpc/payload.ts` and `packages/schema/src/events/trpc/response.ts` implement the tRPC payload and response declarations.
 - `packages/schema/src/events/cli/payload.ts`, `packages/schema/src/events/ws/payload.ts`, `packages/schema/src/events/messaging/payload.ts`, and `packages/schema/src/events/tasks/payload.ts` implement the remaining transport payloads.
 
-Main exports: `Model` (`Class`), `decode`, `Operation`, `BasePayload`, `BaseResponse`, `parsePayload`, `schemaMetadata`, `toJsonSchema`, and the per-transport `Payload` and `Response` decorators and middleware.
+Main exports: `Model` (`Class`), `decode`, `Operation`, `BasePayload`, `BaseResponse`, `schemaMetadata`, `toJsonSchema`, and the per-transport `Payload` and `Response` decorators and middleware.
 
 Tests: `packages/schema/test`.
 
@@ -614,7 +624,7 @@ Key files:
 - `packages/schema-cli/src/decorators/use-schema-cli.ts` registers the command.
 - `packages/schema-cli/src/generators/` contains declaration-based generators.
 
-Main exports: `UseSchemaCli` and generator types.
+Main exports: `UseSchemaCli` and the `UseSchemaCliOptions` type.
 
 Tests: `packages/schema-cli/test`.
 

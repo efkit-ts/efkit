@@ -79,7 +79,8 @@ than decoded as an `@Payload` body:
 
 ```ts
 import { Module, serviceKey, UseLayer } from "@efkit/core";
-import { FileStorage, MultipartUploads, Post, UseHttp, type HttpEventContext } from "@efkit/http";
+import { FileStorage } from "@efkit/file-storage";
+import { MultipartUploads, Post, UseHttp, type HttpEventContext } from "@efkit/http";
 import { Effect } from "effect";
 import { HttpServerResponse } from "effect/http";
 
@@ -124,6 +125,7 @@ For example, `curl -F 'file=@photo.png' http://127.0.0.1:3000/upload` sends
 a file. Keep the directory trusted, enforce appropriate limits, and do not
 expose storage keys to clients. `FileStorage` cleans up if processing fails;
 custom `UploadStorage` implementations must do the same.
+`@efkit/http` also re-exports `FileStorage` and `UploadStorage`.
 
 ## Static files and CORS
 

@@ -12,6 +12,7 @@ import { createApplication } from "@efkit/app";
 import {
   CliInvocation,
   CliMiddlewareId,
+  CliModule,
   CliPayloadMiddleware,
   Command,
   CommandLifecycle,
@@ -22,11 +23,13 @@ import {
   UseCli,
 } from "@efkit/cli";
 import { CliInvocationLifecycle } from "@efkit/cli";
-import { Module, serviceKey, UseLayer, UseModule, createToken } from "@efkit/core";
-import { applyDecorators, metadata } from "@efkit/core/extension";
+import { Module, documentation, serviceKey, UseLayer, UseModule, createToken } from "@efkit/core";
+import { applyDecorators, metadata, SetMetadata } from "@efkit/core/extension";
+import { inspectModuleGraph } from "@efkit/core/runtime";
 import { EventModule, Middleware, OnError, OnStage, UseMiddleware } from "@efkit/events";
 import { Effect, Schema } from "effect";
 import { describe, expect, expectTypeOf, it } from "vitest";
+import { commandBindings } from "../src/commands/bindings.js";
 
 function run(root: ModuleClass, args: readonly string[]) {
   return Effect.runPromise(
@@ -146,6 +149,32 @@ describe("@efkit/cli", () => {
     class Root {}
     await run(Root, ["custom", "--count=2"]);
     expect(calls).toEqual([{ count: 99 }]);
+  });
+
+  it("shows the Operation description, or its summary, as a command's help text", () => {
+    @Command({ command: "described" })
+    @SetMetadata(documentation.operation, { description: "Greet a user." })
+    class Described {
+      handle() {}
+    }
+    @Command({ command: "summarized" })
+    @SetMetadata(documentation.operation, { summary: "Greet briefly." })
+    class Summarized {
+      handle() {}
+    }
+    @Command({ command: "plain" })
+    class Plain {
+      handle() {}
+    }
+    @Module()
+    @UseCli({ handlers: [Described, Summarized, Plain] })
+    class Root {}
+    const graph = inspectModuleGraph(Root, metadata.fork());
+    expect(commandBindings(graph, CliModule).map(({ model }) => model)).toEqual([
+      { command: "described", doc: "Greet a user." },
+      { command: "summarized", doc: "Greet briefly." },
+      { command: "plain" },
+    ]);
   });
 
   it("dispatches a named command with a decoded nested payload and closes its scope", async () => {

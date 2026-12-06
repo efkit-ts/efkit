@@ -43,9 +43,8 @@ class MyAdapter implements RpcAdapter {
 }
 ```
 
-`@efkit/rpc` also exports what the schema-based protocols share: `schemaCall` (decode with an
-Effect schema, dispatch, encode, report failures to the owner) and `HostCalls` (run host callbacks
-outside the lifecycle fiber and abort them on close). Return an `RpcAdapterDefinition` (`{ token, provider, protocol }`) from a
+`@efkit/rpc` also exports `HostCalls`, which the protocols share: it runs host callbacks
+outside the lifecycle fiber and abort them on close. Return an `RpcAdapterDefinition` (`{ token, provider, protocol }`) from a
 factory, like `grpcServer`.
 
 A protocol's runtime options are a value or a generator that reads what it needs,

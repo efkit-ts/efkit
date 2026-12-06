@@ -1,6 +1,6 @@
 import type { Token } from "@efkit/core/contracts";
 import type { TypedToken } from "@efkit/core/extension";
-import type { JsonRegistry, TaskAdapter, TaskAdapterDefinition, TaskSchemas } from "@efkit/tasks";
+import type { TaskAdapterDefinition, TaskSchemas } from "@efkit/tasks";
 import type { Agenda, AgendaBackend, JobDefinition } from "agenda";
 
 /** Agenda job options for every job the adapter defines. No retries by default. */
@@ -24,5 +24,3 @@ export interface AgendaTasksDefinition<S extends TaskSchemas> extends TaskAdapte
   /** The adapter's Agenda instance, for jobs of your own through the same backend. */
   readonly agenda: TypedToken<Agenda>;
 }
-
-export type { JsonRegistry, TaskAdapter };

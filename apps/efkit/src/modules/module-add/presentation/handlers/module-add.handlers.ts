@@ -1,5 +1,6 @@
-import { Command, Doc } from "@efkit/cli";
+import { Command } from "@efkit/cli";
 import { createChainHandler } from "@efkit/events/chain";
+import { Operation } from "@efkit/schema";
 import { Payload } from "@efkit/schema/cli";
 import { moduleAddFields } from "../consts/module-add-fields.consts.js";
 import { ResolveDatabaseOptions } from "./resolve-database-options.handlers.js";
@@ -12,5 +13,5 @@ export const ModuleAddHandler = createChainHandler(
   ScaffoldModule,
 );
 Command({ command: "module:add" })(ModuleAddHandler);
-Doc("Add a module to an Efkit application.")(ModuleAddHandler);
+Operation({ description: "Add a module to an Efkit application." })(ModuleAddHandler);
 Payload(moduleAddFields)(ModuleAddHandler);

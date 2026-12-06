@@ -9,7 +9,7 @@ adapter requires.
 
 ## Supported server adapters
 
-- **Unary gRPC:** `grpcServer` from [`@efkit/rpc-grpc`](/api/rpc-grpc/), or
+- **Unary and client-streaming gRPC:** `grpcServer` from [`@efkit/rpc-grpc`](/api/rpc-grpc/), or
   its `UseGrpc` shorthand.
 - **tRPC:** `trpcServer` from [`@efkit/rpc-trpc`](/api/rpc-trpc/), or its
   `UseTrpc` shorthand.
@@ -19,7 +19,7 @@ adapter requires.
 ## gRPC
 
 The gRPC adapter is **code-first** and uses `@grpc/grpc-js`. Define messages in
-TypeScript and declare each method with `@Unary`,
+TypeScript and declare each method with `@Unary` or `@Stream`,
 `@Payload`, and `@Response`. The adapter owns its listener and closes it
 with the application. If you supply a native server, its listener lifetime
 transfers to the adapter.
@@ -65,6 +65,45 @@ comments the RPC with the operation's `summary`, then its `description`.
 
 The [gRPC greeter](https://github.com/efkit-ts/efkit/tree/main/apps/example-grpc)
 shows the complete host and generates a `.proto` document for a client.
+
+### Client-streaming requests
+
+Declare a streaming request with `@Stream` and `stream: true`. `@Payload`
+describes each protobuf message; `context.payload.data` emits them as an
+Effect stream. The handler returns one response.
+
+```ts
+import { Stream, defineMessage, type GrpcStreamContext } from "@efkit/rpc-grpc";
+import { Payload, Response } from "@efkit/schema/grpc";
+import { Effect, Stream as EffectStream } from "effect";
+
+const Chunk = defineMessage({
+  name: "Chunk",
+  fields: { data: { number: 1, type: "bytes" } },
+});
+const Result = defineMessage({
+  name: "Result",
+  fields: { size: { number: 1, type: "uint32" } },
+});
+
+@Stream({ service: "files.v1.Files", rpc: "Upload", stream: true })
+@Payload(Chunk)
+@Response(Result)
+class Upload {
+  handle(context: GrpcStreamContext<typeof Chunk>) {
+    return EffectStream.runFold(
+      context.payload.data,
+      () => 0,
+      (size, chunk) => size + chunk.data.length,
+    ).pipe(Effect.map((size) => ({ size })));
+  }
+}
+```
+
+Register `Upload` in `UseGrpc` as with a unary handler. The generated proto
+marks the request as `stream`; cancellation interrupts the handler. For file
+storage, pipe the chunks to `FileStorage.save` from
+[`@efkit/file-storage`](/api/file-storage/) within an Effect scope.
 
 ## tRPC
 

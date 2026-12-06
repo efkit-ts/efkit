@@ -1,0 +1,75 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  // A system binary that the http-uws TLS test shells out to.
+  "ignoreBinaries": ["openssl"],
+  // Resolve nothing through build output: a stale dist would report its own stale imports.
+  "ignore": ["**/dist/**"],
+  // The name of the plugin options block that effect-tsgo reads from tsconfig; nothing installs it.
+  "ignoreDependencies": ["@effect/language-service"],
+  "workspaces": {
+    ".": {
+      // Root scripts are run directly, so each one is an entry.
+      "entry": ["{tsdown,vitest,oxlint}.config.ts", "scripts/*.{mjs,js,ts}"],
+      "project": ["*.{ts,mjs,js}", "scripts/**/*.{mjs,js,ts}"],
+      // `bun-types` is the workspace pin that the scaffolder copies into generated Bun projects.
+      // `graphql` is the dependency of packages/graphql that vitest.config.ts aliases by path.
+      "ignoreDependencies": ["bun-types", "graphql"],
+    },
+    "packages/*": {
+      "entry": [
+        "src/index.ts",
+        "src/{chain,contracts,effect,extension,host,runtime}.ts",
+        "src/events/*/index.ts",
+        "test/**/*.test.ts",
+        "{architecture,oxlint,oxlint.app,oxlint.module,oxlint.tooling}.js",
+      ],
+      "project": ["src/**/*.ts", "test/**/*.{ts,mjs,js}", "!test/{fixtures,generated}/**", "*.js"],
+    },
+    "apps/benchmark": {
+      "entry": ["bench/{profile,selector,stage,temps}.ts", "suite/{run,worker}.ts"],
+      "project": ["{bench,suite}/**/*.ts"],
+    },
+    "apps/docs": {
+      // Starlight picks src/components up by file name, so they have no import site.
+      "entry": ["{astro,ec}.config.mjs", "src/components/*.astro", "src/content/docs/**/*.mdx"],
+      "project": ["src/**/*.{mjs,ts,astro,mdx,css}", "scripts/**/*.mjs"],
+    },
+    "apps/efkit": {
+      "entry": ["src/{main,cli}.ts", "test/**/*.test.ts", "test/fixtures/**/*.{ts,mjs}"],
+      "project": ["src/**/*.ts", "test/**/*.{ts,mjs}", "!test/fixtures/generated/**"],
+      // Dependencies of the projects that templates/**/*.hbs generate. The compile tests type-check
+      // generated projects from this workspace's node_modules, so no source file imports them.
+      "ignoreDependencies": [
+        "@agendajs/mongo-backend",
+        "@efkit/client-grpc",
+        "@efkit/drizzle",
+        "@efkit/graphql-apollo",
+        "@efkit/health",
+        "@efkit/messaging-kafka",
+        "@efkit/messaging-socketio",
+        "@efkit/mikro-orm",
+        "@efkit/tasks-agenda",
+        "@efkit/tasks-bullmq",
+        "@efkit/typeorm",
+        "@electric-sql/pglite",
+        "@grpc/proto-loader",
+        "@mikro-orm/core",
+        "@mikro-orm/sqlite",
+        "agenda",
+        "bullmq",
+        "drizzle-orm",
+        "ioredis",
+        "kafkajs",
+        "mongodb",
+        "reflect-metadata",
+        "socket.io",
+        "sql.js",
+        "typeorm",
+      ],
+    },
+    "apps/example-*": {
+      "entry": ["src/{main,cli}.ts", "test/**/*.test.ts"],
+      "project": ["src/**/*.ts", "test/**/*.{ts,mjs}"],
+    },
+  },
+}

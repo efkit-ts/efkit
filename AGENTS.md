@@ -114,7 +114,7 @@ bloat; do not copy their structure or add concepts to match it.
 ## Development and validation
 
 - Use Node.js 24.11+ (24.x) or 26+ and pnpm 12.23.0. Reuse tsdown,
-  tsrs, Rolldown, Oxlint, Oxfmt and Vitest.
+  tsrs, Rolldown, Oxlint, Oxfmt, Vitest, Knip and dependency-cruiser.
 - Use `@effect/tsgo` for workspace type-checking and the TypeScript language
   server, and `oxlint-tsgolint` for type-aware linting. Keep tsrs for service-key
   analysis, decorator lowering and declaration emission.
@@ -133,8 +133,14 @@ bloat; do not copy their structure or add concepts to match it.
 - Declare the release notes of a change to a publishable package in a
   changeset: run `pnpm changeset` in the pull request's branch. Releases follow
   [releasing](./docs/RELEASING.md).
-- `pnpm check` runs build, typecheck, lint, tests and formatting. `pnpm lint`
-  builds the workspace plugin before loading profiles.
+- Never use the GitHub CLI (`gh`).
+- `pnpm check` runs build, typecheck, lint, knip, dependency-cruiser, tests and
+  formatting. `pnpm lint` builds the workspace plugin before loading profiles.
+- `pnpm knip` reports unused files, exports and dependencies. Its configuration
+  skips build output and the dependencies the scaffolder's templates generate.
+- `pnpm deps` checks the package layering above over resolved imports, type-only
+  ones included. `.dependency-cruiser.mjs` derives public entrypoints from each
+  package manifest. Layering inside an application stays with the Oxlint preset.
 - For documentation-only changes, check formatting and links; runtime suites
   are unnecessary unless apps or executable content change.
 

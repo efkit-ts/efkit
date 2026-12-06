@@ -2,9 +2,7 @@ import { SetMetadata } from "@efkit/core/extension";
 import type { OperationOptions } from "../types/schema.js";
 import { schemaMetadata } from "../metadata/metadata-keys.js";
 
-export function Operation(options: OperationOptions) {
-  if (typeof options !== "object" || options === null || Array.isArray(options)) {
-    throw new TypeError("Operation options must be an object");
-  }
-  return SetMetadata(schemaMetadata.operation, Object.freeze({ ...options }));
+/** `@Operation(metadata)` — documents a handler with fields that do not define its type. */
+export function Operation(metadata: OperationOptions) {
+  return SetMetadata(schemaMetadata.operation, Object.freeze({ ...metadata }));
 }

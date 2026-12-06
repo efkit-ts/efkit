@@ -1,8 +1,8 @@
 import type { EventBus } from "@efkit/events";
-import { Effect } from "effect";
 import type { GrpcDispatchContext } from "../types/dispatch.js";
 import type { GrpcRequest } from "../types/grpc.js";
 import type { GrpcRpc } from "../types/plan.js";
+import { reportErrors } from "./report-errors.js";
 
 export function dispatchRpc(bus: EventBus, rpc: GrpcRpc) {
   const dispatch = bus.prepareContextDispatch<GrpcDispatchContext>(rpc.event, {
@@ -17,9 +17,5 @@ export function dispatchRpc(bus: EventBus, rpc: GrpcRpc) {
       decode: rpc.decode,
       store,
       result: undefined,
-    })).pipe(
-      Effect.catchCause((cause) =>
-        bus.reportError(cause, { source: "grpc", module: rpc.owner, step: "grpc.request" }),
-      ),
-    );
+    })).pipe(reportErrors(bus, rpc));
 }

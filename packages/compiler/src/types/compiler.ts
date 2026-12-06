@@ -3,7 +3,7 @@ export interface CompilerOptions {
 }
 
 /** A `serviceKey(Token)` call in a covered position: the receiver argument goes before `position`. */
-export interface ServiceCall {
+interface ServiceCall {
   /** Offset of the call's closing parenthesis in the module source. */
   readonly position: number;
   /** The call sits in a nested non-arrow function and reads the method's hoisted receiver. */

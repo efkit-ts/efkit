@@ -1,3 +1,4 @@
+import { documentation } from "@efkit/core";
 import { EventModule, eventName } from "@efkit/events";
 import { messagingDeclarations } from "@efkit/messaging";
 import { schemaMetadata, toJsonSchemas } from "@efkit/schema";
@@ -22,6 +23,7 @@ export const asyncApiGenerator: SchemaGenerator = {
             }
             const name = eventName(event);
             const model = graph.metadata.get(schemaMetadata.payload, handler);
+            const operation = graph.metadata.get(documentation.operation, handler);
             return [
               {
                 owner,
@@ -29,6 +31,9 @@ export const asyncApiGenerator: SchemaGenerator = {
                 name,
                 addresses: options.channels ?? [name],
                 model: Schema.isSchema(model) ? model : Schema.Unknown,
+                summary: typeof operation?.summary === "string" ? operation.summary : undefined,
+                description:
+                  typeof operation?.description === "string" ? operation.description : undefined,
               },
             ];
           }),
@@ -41,7 +46,10 @@ export const asyncApiGenerator: SchemaGenerator = {
     const document = JsonSchema.toMultiDocumentOpenApi3_1(toJsonSchemas([first!, ...rest]));
     const channels: Record<string, { address: string; messages: Record<string, unknown> }> = {};
     const operations: Record<string, unknown> = {};
-    for (const [index, { owner, handler, name, addresses }] of declarations.entries()) {
+    for (const [
+      index,
+      { owner, handler, name, addresses, summary, description },
+    ] of declarations.entries()) {
       for (const address of addresses) {
         const id = `${owner.name}.${address}`;
         const channel = (channels[id] ??= { address, messages: {} });
@@ -50,6 +58,8 @@ export const asyncApiGenerator: SchemaGenerator = {
           action: "receive",
           channel: { $ref: `#/channels/${pointer(id)}` },
           messages: [{ $ref: `#/channels/${pointer(id)}/messages/${pointer(name)}` }],
+          ...(summary !== undefined && { summary }),
+          ...(description !== undefined && { description }),
         };
       }
     }

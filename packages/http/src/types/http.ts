@@ -21,7 +21,7 @@ export interface HttpRoute {
   readonly path: HttpRouter.PathInput;
 }
 
-export interface HttpRouteDefinition extends HttpRoute {
+interface HttpRouteDefinition extends HttpRoute {
   readonly event: symbol;
 }
 

@@ -1,7 +1,8 @@
 import type { CommandContext } from "@efkit/cli";
-import { Command, Doc, Optional } from "@efkit/cli";
+import { Command, Optional } from "@efkit/cli";
 import { metadata } from "@efkit/core/extension";
 import { inspectModuleGraph } from "@efkit/core/runtime";
+import { Operation } from "@efkit/schema";
 import { Payload } from "@efkit/schema/cli";
 import { Schema } from "effect";
 import { resolve } from "node:path";
@@ -28,7 +29,7 @@ async function installedGenerators() {
 
 export function schemaGenerateCommand(options: UseSchemaCliOptions) {
   @Command({ command: "schema:generate" })
-  @Doc("Generate a schema from the declarations of a module.")
+  @Operation({ description: "Generate a schema from the declarations of a module." })
   @Payload({
     type: Schema.String,
     module: Optional(Schema.String),

@@ -17,14 +17,6 @@ export type { Awaitable, Class, ServiceClass } from "@efkit/utils";
 
 export type InjectionToken<T> = TypedToken<T>;
 export type Token<T = unknown> = Class<T> | InjectionToken<T> | Context.Key<unknown, T>;
-export type Injected<T> =
-  T extends Context.Key<unknown, infer S>
-    ? S
-    : T extends Class<infer S>
-      ? S
-      : T extends InjectionToken<infer S>
-        ? S
-        : never;
 
 interface ProviderLifecycle<T> {
   dispose?(value: T): InvocationResult<void>;
@@ -304,4 +296,3 @@ export interface ModuleRuntime {
 }
 
 export type ModuleCoordinator = ModuleRuntime;
-export type { MetadataReader, MetadataRegistry } from "../services/metadata-registry.js";
