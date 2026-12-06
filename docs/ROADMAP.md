@@ -16,9 +16,9 @@ API status. Each item distinguishes APIs already in use from
 2. **Packages and examples (09-15, 18-19).** Release each capability or
    prebuilt module when it and its dependencies are ready. Ship the CRUD
    example (15) once its packages are available.
-3. **Gateway and file modules (17, 20-21).** Release the GraphQL gateway and
-   prebuilt upload and thumbnail modules as they become ready. Validate HTTP,
-   gRPC, and GraphQL upstreams using an existing identity provider.
+3. **Gateway and file modules (17, 21).** Release the GraphQL gateway and the
+   prebuilt thumbnail module as they become ready. Validate HTTP, gRPC, and
+   GraphQL upstreams using an existing identity provider.
 4. **Document generation and downloads (22-24).** Release prebuilt PDF and
    Markdown generators and a resumable download-request module.
 
@@ -41,15 +41,13 @@ flowchart LR
         n13["13 REST decorators"] --> n15["15 Named-database CRUD"]
         n14["14 Dynamic OpenAPI endpoint"] --> n15
         n18["18 Confluent Kafka"]
-        n19["19 File storage adapter"]
+        n19["19 File storage adapter and upload module"]
     end
 
     subgraph gateway["M3: Gateway and file modules"]
         n17["17 GraphQL gateway"]
-        n20["20 File upload"]
         n21["21 Thumbnail generator"]
     end
-    n19 --> n20
 
     subgraph documents["M4: Documents and downloads"]
         n22["22 PDF generator"]
@@ -394,16 +392,21 @@ any required configuration or API migration. Verify against a Kafka broker.
 **Effect adoption.** Reuse `Effect` and `Scope` (in use) for driver operations
 and resource cleanup.
 
-### 19. File storage adapter
+### 19. File storage adapter and upload module
 
 **Concept.** Make file storage adapter-backed so applications can select a
-storage implementation instead of depending on local filesystem storage.
+storage implementation instead of depending on local filesystem storage. A
+prebuilt upload module streams uploaded files directly to the
+application-selected storage adapter.
 
 **Build.** Evolve the existing HTTP `UploadStorage` and `FileStorage` into an
 adapter-based file service. Decide whether the shared contract and storage
 implementations need separate modules. Preserve streaming and the existing
 cleanup behavior on failure or interruption, and provide a migration path
-for existing upload users.
+for existing upload users. Build the prebuilt upload module on the HTTP
+multipart upload processing and the storage adapter. Apply configured upload
+limits and validation while streaming, and clean up partial uploads on
+failure or interruption.
 
 **Effect adoption.** Reuse `Stream`, `Scope`, `FileSystem`, and `Path` (in use)
 for streamed writes, cleanup, and local storage.
@@ -568,18 +571,6 @@ const catalogHandlers = [ListProducts];
 )
 class CatalogModule {}
 ```
-
-### 20. File upload module
-
-**Concept.** A prebuilt module streams uploaded files directly to an
-application-selected storage adapter.
-
-**Build.** Reuse the HTTP multipart upload processing and the file storage
-adapter from item 19. Apply configured upload limits and validation while
-streaming, and clean up partial uploads on failure or interruption.
-
-**Effect adoption.** Reuse `Stream` and `Scope` (in use) for streaming and
-cleanup.
 
 ### 21. Thumbnail generator module
 
