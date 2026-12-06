@@ -3,7 +3,7 @@ name: Documentation
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, cd/dry-run-release] # TEMPORARY
   workflow_dispatch:
 
 permissions:
@@ -86,8 +86,6 @@ jobs:
           --health-timeout 10s
           --health-retries 20
     env:
-      EFKIT_TEST_REDIS_URL: "redis://127.0.0.1:${{ job.services.redis.ports[6379] }}"
-      EFKIT_TEST_MONGODB_URI: "mongodb://127.0.0.1:${{ job.services.mongo.ports[27017] }}/"
       EFKIT_TEST_KAFKA_BROKER: "127.0.0.1:19092"
       EFKIT_TEST_KAFKA_DISPOSABLE: "1"
     steps:
@@ -100,6 +98,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - name: Run dedicated-service tests
+        # The `job` context is not available in job-level `env`, only in steps.
+        env:
+          EFKIT_TEST_REDIS_URL: "redis://127.0.0.1:${{ job.services.redis.ports[6379] }}"
+          EFKIT_TEST_MONGODB_URI: "mongodb://127.0.0.1:${{ job.services.mongo.ports[27017] }}/"
         run: >-
           pnpm exec vitest run
           packages/cache-redis/test
