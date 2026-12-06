@@ -1,0 +1,9 @@
+---
+import Default from "@astrojs/starlight/components/PageTitle.astro";
+import VersionNotice from "starlight-versions/components/VersionNotice.astro";
+import PageUnavailable from "./VersionNotice.astro";
+---
+
+<Default><slot /></Default>
+<VersionNotice />
+<PageUnavailable />

@@ -7,11 +7,12 @@ import { Persistence, Redis } from "effect/persistence";
 import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
 import { redis } from "../src/index.js";
+import { redisOptions } from "./support/redis-options.js";
 
-const socket = process.env.EFKIT_CACHE_REDIS_SOCKET;
+const connection = process.env.EFKIT_CACHE_REDIS_SOCKET || process.env.EFKIT_TEST_REDIS_URL;
 const schema = Schema.Struct({ id: Schema.String, value: Schema.Number });
 
-it.skipIf(!socket)(
+it.skipIf(!connection)(
   "shares cache entries across apps, expires and invalidates with L1 disabled",
   async () => {
     const namespace = `efkit-cache-test-${randomUUID()}`;
@@ -20,9 +21,7 @@ it.skipIf(!socket)(
     await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {
-          const services = yield* Layer.build(
-            NodeRedis.layer({ socket: { path: socket!, tls: false } }),
-          );
+          const services = yield* Layer.build(NodeRedis.layer(redisOptions()));
           const connection = Context.get(services, Redis.Redis);
           const definition = redis(connection);
           @Module()

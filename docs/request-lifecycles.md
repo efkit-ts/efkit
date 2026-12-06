@@ -36,9 +36,10 @@ or `*` (`orders.{region}.created`). Transport decorators declare through it —
 HTTP `GET:/users/:user_id`, CLI `cmd:greet`, gRPC `greeter.v1:Greeter.SayHello`.
 Pattern matches expose their captures once as a frozen `context.params`
 (`{ roomId: "5" }`); hooks never re-parse the event name. A `payload` property
-carries application data with one semantic on every transport: the
-schema-parsed output when a payload schema is configured, else the decoded
-application value.
+carries application data with one semantic: the schema-parsed output when a
+payload schema is configured, else the decoded application value on transports
+that decode one (WebSocket, messaging, CLI). HTTP and task contexts start
+without a payload until `@Payload` validates.
 
 A child event inherits its parent's context through its prototype, not by
 copying the whole context or consulting a global registry. Fields produced on
@@ -59,9 +60,10 @@ route at startup. [UseHttp](../packages/http/src/decorators/use-http.ts)
 registers route handlers under the single
 [HttpRequestLifecycle](../packages/http/src/events/request-lifecycle.ts):
 `request → guard → validate → handle → result → response`. Request-wide
-policies (authorization, body parsing, response validation) attach as **global
-scope** middleware; feature-local hooks attach to the feature's own module and
-run only on its routes.
+policies attach through the app-wide `events.middleware` list and run on every
+route; feature-local hooks attach to the feature's own module and run only on
+its routes. The built-in payload decoding and response validation attach per
+handler.
 
 `HttpModule` serves one Effect HTTP application through Effect's `HttpRouter`.
 Any `HttpServer` implementation can host it, including `NodeHttpServer` and

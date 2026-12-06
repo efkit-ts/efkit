@@ -1,8 +1,8 @@
 # tRPC and Socket.IO
 
 The example provides a Node Effect HTTP server for tRPC and a separate
-Socket.IO server. Handlers demonstrate sync and Promise APIs. Protocol packages
-use real tRPC and Socket.IO implementations.
+Socket.IO server. Protocol packages use real tRPC and Socket.IO
+implementations.
 
 ```sh
 pnpm build
@@ -35,4 +35,5 @@ all listeners. Generate declarations without listening or mounting documentation
 pnpm --filter @efkit/example-protocols schema
 ```
 
-The document is written to `schemas/all/trpc.openapi.json`.
+The tRPC document is written to `schemas/all/trpc.openapi.json`; the mounted
+`/{procedure}` routes are also written to `schemas/all/http.openapi.json`.

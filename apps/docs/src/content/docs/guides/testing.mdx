@@ -1,0 +1,36 @@
+---
+title: Test an application
+description: Test the compiled first application with Node's test runner.
+---
+
+import { Code } from "@astrojs/starlight/components";
+import source from "../../../../examples/greeting.test.mjs?raw";
+
+This test runs the compiled command and checks its output and exit status.
+Complete the [first application](/get-started/first-application/) before
+running it.
+
+Create the test directory:
+
+```sh
+mkdir -p test
+```
+
+Create `test/greeting.test.mjs`:
+
+<Code code={source} lang="js" title="test/greeting.test.mjs" />
+
+From the consumer project directory, run:
+
+```sh
+pnpm build
+node --test test/greeting.test.mjs
+```
+
+The test passes when the command prints `Hello, Ada!` and exits successfully.
+Building first runs the same `efkitCompiler()` configuration as the
+application. The test does not require a separate service.
+
+The Efkit workspace also tests module lifetimes and shutdown directly. See
+the [provider lifetime tests](https://github.com/efkit-ts/efkit/blob/main/packages/app/test/provider-lifetime.test.ts)
+and [application lifecycle tests](https://github.com/efkit-ts/efkit/blob/main/packages/app/test/lifecycle.test.ts).

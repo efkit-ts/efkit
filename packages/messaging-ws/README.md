@@ -23,14 +23,16 @@ A dedicated module keeps either mode tidy:
 class WsModule {}
 ```
 
-`UseWS` is its shorthand. Both share the HTTP
-listener, EventBus admission/drain and existing connection/frame scoped cleanup.
-See [the two-path example](../../apps/example-uws/README.md).
+`UseWS` is its shorthand. Both forms use the same EventBus admission and
+drain and the same connection and frame cleanup. The
+[uWebSockets example](../../apps/example-uws/README.md) uses the HTTP-hosted
+mode.
 
-WebSocket endpoints use `@efkit/messaging` message handlers and share
-`@efkit/http` routing and its host-provided Effect `HttpServer`. The server
-must support `HttpServerRequest.upgrade`, such as `@efkit/http-uws`.
-This package does not start a listener.
+The following example uses HTTP-hosted WebSocket endpoints. They use
+`@efkit/messaging` message handlers and share `@efkit/http` routing and the
+host-provided Effect `HttpServer`. The server must support
+`HttpServerRequest.upgrade`, such as `@efkit/http-uws`. This mode does not
+start a separate listener.
 
 ```ts
 import type { WsEventContext, WsEventHandler } from "@efkit/messaging-ws";
@@ -72,10 +74,10 @@ class Subscribe implements WsEventHandler<typeof Envelope.Type> {
 class AppModule {}
 ```
 
-Provide an Effect HTTP server Layer to the application, as described in
-[`@efkit/http`](../http/README.md). `server.url` is the complete WebSocket
-endpoint path, not an HTTP route prefix. HTTP and WebSocket endpoints share the
-server and route collision checks.
+For HTTP-hosted endpoints, provide an Effect HTTP server Layer to the
+application, as described in [`@efkit/http`](../http/README.md). `server.url`
+is the complete WebSocket endpoint path, not an HTTP route prefix. HTTP and
+WebSocket endpoints share the server and route collision checks.
 
 The default `PlaintextCodec` leaves text frames as strings and binary frames as
 `Uint8Array`; it does not parse JSON. It encodes text and byte replies unchanged

@@ -1,0 +1,144 @@
+---
+const phases = [
+  {
+    title: "Startup",
+    stages: [
+      ["configure", "Prepare settings and the module graph."],
+      ["moduleInit", "Run init hooks and commit providers."],
+      ["moduleStart", "Run module start hooks."],
+      ["moduleReady", "Complete readiness hooks."],
+    ],
+  },
+  {
+    title: "Execution",
+    stages: [["execute", "Run application hooks and supervise background work."]],
+  },
+  {
+    title: "Shutdown",
+    stages: [
+      ["moduleStop", "Stop background work and run stop hooks."],
+      ["moduleDrain", "Run drain hooks."],
+      ["moduleDispose", "Release scoped resources."],
+      ["closed", "Set the final state."],
+    ],
+  },
+];
+---
+
+<figure class="lifecycle">
+  <ol class="phases" role="list">
+    {
+      phases.map(({ title, stages }, index) => (
+        <li class="phase">
+          <div class="phase-heading">
+            <span class="number" aria-hidden="true">0{index + 1}</span>
+            <strong>{title}</strong>
+          </div>
+          <ol class="stages" role="list">
+            {stages.map(([stage, description]) => (
+              <li>
+                <code>{stage}</code>
+                <span>{description}</span>
+              </li>
+            ))}
+          </ol>
+        </li>
+      ))
+    }
+  </ol>
+  <figcaption>
+    A startup failure or interruption skips execution and runs cleanup.
+    Once execution starts, completion, failure, or interruption leads to shutdown.
+  </figcaption>
+</figure>
+
+<style>
+  .lifecycle {
+    container-type: inline-size;
+    margin-inline: 0;
+  }
+
+  .phases,
+  .stages {
+    display: grid;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+
+  .phases {
+    gap: 1.5rem;
+  }
+
+  .phase {
+    position: relative;
+    margin: 0;
+    padding: 1rem;
+    border: 1px solid var(--sl-color-hairline);
+    background: var(--sl-color-bg-nav);
+  }
+
+  .phase:not(:last-child)::after {
+    position: absolute;
+    inset-block-end: -1rem;
+    inset-inline-start: calc(50% - 0.25rem);
+    width: 0.5rem;
+    height: 0.5rem;
+    border: solid var(--sl-color-accent);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+    content: "";
+  }
+
+  .phase-heading {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    color: var(--sl-color-white);
+  }
+
+  .number {
+    padding: 0.15rem 0.4rem;
+    background: var(--sl-color-accent-low);
+    color: var(--sl-color-accent-high);
+    font: 700 0.75rem var(--sl-font-mono);
+  }
+
+  .stages {
+    gap: 0.7rem;
+    margin-block-start: 0.8rem;
+  }
+
+  .stages li {
+    display: grid;
+    gap: 0.2rem;
+    margin: 0;
+  }
+
+  .stages code {
+    justify-self: start;
+    color: var(--sl-color-accent-high);
+  }
+
+  .stages span,
+  figcaption {
+    color: var(--sl-color-gray-2);
+    font-size: var(--sl-text-sm);
+  }
+
+  figcaption {
+    margin-block-start: 0.85rem;
+  }
+
+  @container (min-width: 36rem) {
+    .phases {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .phase:not(:last-child)::after {
+      inset-block-start: calc(50% - 0.25rem);
+      inset-inline: auto -1rem;
+      transform: rotate(-45deg);
+    }
+  }
+</style>

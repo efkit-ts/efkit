@@ -1,0 +1,76 @@
+---
+title: First application
+description: Run a finite command with an injected service.
+---
+
+import { Code } from "@astrojs/starlight/components";
+import service from "../../../../examples/greeting-service.mts?raw";
+import handler from "../../../../examples/hello-handler.mts?raw";
+import module from "../../../../examples/hello-module.mts?raw";
+import host from "../../../../examples/first-application.mts?raw";
+
+Build a command that prints a greeting and exits. You need the consumer
+project from [Installation](/get-started/installation/). The command does
+not require a network service or database.
+
+## Add a command module
+
+From the project directory, create a CLI module:
+
+```sh
+pnpm exec efkit module:add --name hello --capability cli --database none
+```
+
+The CLI creates `HelloModule` and `HelloCommand`, then registers the module in
+`src/app.ts`. If you are using a local Efkit checkout, append
+`--efkit-source <path-to-efkit>` to this command.
+
+## Add the service
+
+Create a directory for the service:
+
+```sh
+mkdir -p src/modules/hello/application/services
+```
+
+Add `src/modules/hello/application/services/greeting.service.ts`:
+
+<Code code={service} lang="ts" title="greeting.service.ts" />
+
+Replace `src/modules/hello/presentation/handlers/hello.handlers.ts` with:
+
+<Code code={handler} lang="ts" title="hello.handlers.ts" />
+
+Replace `src/modules/hello/hello.module.ts` with:
+
+<Code code={module} lang="ts" title="hello.module.ts" />
+
+`@UseLayer` registers the service. `@UseCli` registers the handler.
+Efkit constructs `HelloCommand` and supplies `GreetingService` when the
+handler reads `yield* serviceKey(GreetingService)`. The service itself is an
+ordinary TypeScript class.
+
+## Run the application
+
+Replace `src/main.ts` with this CLI host:
+
+<Code code={host} lang="ts" title="src/main.ts" />
+
+`createApplication` returns an Effect. `NodeRuntime.runMain` runs it.
+The CLI capability executes the selected command. When the command completes,
+the application closes its scope and the process exits.
+
+From the consumer project directory, run:
+
+```sh
+pnpm build
+node dist/index.js hello
+```
+
+The output includes:
+
+```text
+Hello, Ada!
+```
+
+Next, replace the command with a [first HTTP route](/get-started/first-http/).

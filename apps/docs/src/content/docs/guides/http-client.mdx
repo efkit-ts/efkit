@@ -1,0 +1,43 @@
+---
+title: Call an HTTP client
+description: Register an outbound HTTP client and make a request.
+---
+
+import { Code } from "@astrojs/starlight/components";
+import source from "../../../../examples/outbound-client.mts?raw";
+
+This example registers a client with a fake `fetch` implementation, so it
+does not contact an external server. You need the consumer project from
+[Installation](/get-started/installation/).
+
+In your project, install the client packages:
+
+```sh
+pnpm add @efkit/client @efkit/client-fetch
+```
+
+Replace `src/main.ts` with:
+
+<Code code={source} lang="ts" title="src/main.ts" />
+
+Build and run:
+
+```sh
+pnpm build
+node dist/index.js
+```
+
+The output includes:
+
+```text
+Reply from https://example.test/greeting
+```
+
+`UseClient` registers the facade under `Api`. The request uses the configured
+base URL. At the application boundary, `Effect.runPromise` runs the request
+and reads the response body. Omit the `fetch` option to use the host's real
+`fetch` implementation.
+
+See the [`@efkit/client-fetch` reference](/api/client-fetch/) and
+[Generate types from OpenAPI](/capabilities/clients/#generate-types-from-openapi)
+to use a typed `fetchApi` client.

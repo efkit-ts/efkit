@@ -1,0 +1,33 @@
+---
+title: Try middleware and errors
+description: Observe middleware stage order and error reporting.
+---
+
+import { Code } from "@astrojs/starlight/components";
+import source from "../../../../examples/middleware-errors.mts?raw";
+
+This example dispatches one successful event and one failing event. You need
+the consumer project from [Installation](/get-started/installation/).
+
+Replace `src/main.ts` with:
+
+<Code code={source} lang="ts" title="src/main.ts" />
+
+Build and run the example:
+
+```sh
+pnpm build
+node dist/index.js
+```
+
+The output includes:
+
+```text
+result: hello!
+stages: first > second > handle > result > first > second > reported: failed work > caught: failed work
+```
+
+The higher-priority `validate` hook runs first. On success, the `result`
+hook changes the handler's result. The failed event stops before `result`.
+Its matching error handler reports the failure, and the original error still
+reaches the caller.

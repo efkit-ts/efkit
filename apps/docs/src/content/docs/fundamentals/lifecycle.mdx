@@ -1,0 +1,28 @@
+---
+title: Application lifecycle
+description: Run an application and release its resources.
+---
+
+import ApplicationLifecycle from "../../../components/ApplicationLifecycle.astro";
+
+Efkit turns module and decorator declarations into scoped Effect execution.
+Services can be ordinary synchronous or Promise-returning classes. See
+[Effect in Efkit](/fundamentals/effect/) for the execution model.
+
+`createApplication` returns an Effect. The host decides when and how to run
+it. The [first application](/get-started/first-application/) uses
+`NodeRuntime.runMain`. The [HTTP tutorial](/get-started/first-http/) also
+provides a server layer. A module graph without execution work starts and then
+shuts down.
+
+## From startup to shutdown
+
+<ApplicationLifecycle />
+
+Module startup hooks run dependency-first. Stop and drain hooks run in
+reverse dependency order. The application stays alive while supervised work
+runs. `app.shutdown.timeout` limits stop and drain hooks, not resource
+finalizers. The host receives failures.
+
+See the [`createApplication` reference](/api/app/functions/createapplication/)
+and the [application lifecycle tests](https://github.com/efkit-ts/efkit/blob/main/packages/app/test/lifecycle.test.ts).

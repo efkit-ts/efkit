@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="currentColor" color="#111111">
+  <style>
+    @media (prefers-color-scheme: dark) {
+      svg { color: #ffffff; }
+    }
+  </style>
+  <path d="M16 16h64v64H16ZM96 16h64v64H96ZM176 16h64v64h-64ZM16 96h64v64H16ZM96 96h64v64H96ZM16 176h64v64H16ZM96 176h64v64H96ZM176 176h64v64h-64Z"/>
+  <path d="M176 96h24v24h-24ZM216 96h24v24h-24ZM176 136h24v24h-24ZM216 136h24v24h-24Z"/>
+</svg>

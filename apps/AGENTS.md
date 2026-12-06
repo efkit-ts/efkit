@@ -31,7 +31,8 @@ stricter than the suffix-free library conventions in packages.
 - Shared infrastructure lives in `src/infrastructure/<name>/`, using code-kind
   folders without inner Clean Architecture direction.
 - Shared infrastructure modules may use one another but cannot import features.
-  Only feature composition and infrastructure may import shared infrastructure.
+  Only feature composition, infrastructure and the host files (`app.ts`,
+  `main.ts`, `cli.ts`) may import shared infrastructure.
 - Global middleware uses shared contracts, not private feature imports.
 - Boundaries apply to type-only imports, re-exports, aliases, literal dynamic
   imports and `require`; computed imports cannot evade them.

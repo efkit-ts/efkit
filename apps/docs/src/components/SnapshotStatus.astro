@@ -1,0 +1,33 @@
+---
+import { versions } from "../versions.mjs";
+
+const id = Astro.locals.starlightRoute.entry.id;
+const snapshot = versions.find(
+  (version) => id === version.slug || id.startsWith(`${version.slug}/`),
+);
+const status = snapshot?.slug === process.env.EFKIT_DOCS_PROMOTE ? "stable" : snapshot?.status;
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+---
+
+{snapshot && (
+  <div class="snapshot-status" data-pagefind-ignore>
+    Snapshot {snapshot.label ?? snapshot.slug} from tag <code>{snapshot.sourceTag}</code>.
+    {status === "pending" ? "Pending publication." : "Published."}
+    <a href={`${base}/${snapshot.slug}/reference/packages/`}>View package versions</a>.
+  </div>
+)}
+
+<style>
+  .snapshot-status {
+    padding: 0.6rem 1rem;
+    background: var(--sl-color-accent-low);
+    color: var(--sl-color-text);
+    text-align: center;
+  }
+
+  .snapshot-status a {
+    color: inherit;
+    font-weight: 700;
+    text-decoration: underline;
+  }
+</style>

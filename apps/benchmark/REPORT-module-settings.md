@@ -114,10 +114,10 @@ root. The small graph is a temporary fixture, listed under
   `app.get(Shared)` before timing.
 - Candidate: `@Module({ visibility: "global" })` on `SharedModule` and
   `@UseModule(SharedModule)` on the importing feature.
-- Baseline: a class-marked global module did not exist. `SharedModule` carries
-  `@Module()` and the root imports it with
-  `@UseModule(SharedModule, { global: true })`, which the baseline requires of
-  a global module. The module set and every other edge are identical.
+- Baseline: `SharedModule` carries `@Module()` and the root imports it with
+  `@UseModule(SharedModule, { global: true })`, the import flag the baseline
+  accepts only on the root and that MS.7 removes. The module set and every
+  other edge are identical.
 
 Flags in the six pairs and their finer reruns:
 
@@ -185,7 +185,7 @@ per operation 22.5 and 22.3 µs, so the gap sits in the tail (p99 0.297 ->
 0.401 ms). A permutation test on the ten values gives p = 0.10, `HTTP
 Middleware` runs the same Efkit middleware machinery at -1.1%, and no
 per-dispatch code on the messaging path changed between the two SHAs. The
-cell's run-to-run spread is about 25% on each side.
+cell's run-to-run spread is about 20% on each side.
 
 The cell was then measured on its own, in the same built worktrees, with the
 suite's worker, client, audits, lanes, warm-up and window: one cell per

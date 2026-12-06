@@ -1,0 +1,5 @@
+.astro/
+.version-test-*/
+src/content/docs/api/
+src/content/docs/artifacts/
+src/content/docs/reference/packages.md

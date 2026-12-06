@@ -16,16 +16,16 @@ run takes a few minutes and writes [REPORT.md](./REPORT.md) only after all cells
 pass. Both commands build the workspace packages so the Efkit cases use current
 code. Run timings on an otherwise idle machine.
 
-[REPORT-before-after.md](./REPORT-before-after.md) compares one release
-against the one before it, against NestJS in the same runs.
+[REPORT-before-after.md](./REPORT-before-after.md) compares two workspace
+revisions, with NestJS measured in the same runs.
 [REPORT-module-settings.md](./REPORT-module-settings.md) records the module
 settings plan against its baseline: component gates, the opt-in cost of
 `events.timeout` and transport throughput.
-Measurement history lives in [REPORT.md](./REPORT.md): the uWS routing
-experiment, the DI-only resolution batches and the per-cell server-CPU
-columns, with decisions recorded in the repository history. Select-once
-dispatch, dynamic event patterns, the common payload contract
-and the flat WS/messaging topology are all shipped and measured here.
+Measurement history lives in [REPORT.md](./REPORT.md): the DI-only resolution
+batches and the per-cell server-CPU columns, with decisions recorded in the
+repository history. Select-once dispatch, dynamic event patterns, the common
+payload contract and the flat WS/messaging topology are all shipped and
+measured here.
 
 Fixtures register actual framework endpoints, not local functions pretending to
 be handlers. [workload.ts](./suite/workload.ts) defines the common payload, hook

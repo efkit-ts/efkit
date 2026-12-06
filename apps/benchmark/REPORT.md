@@ -42,9 +42,10 @@ Throughput uses each round's actual elapsed time, including in-flight completion
 p50 and p99 are medians of the per-round latency percentiles, not pooled percentiles.
 Latency includes the client/transport where applicable. Open-loop queueing,
 startup, and dependency acquisition are not measured. Server CPU per operation
-is the worker process's busy CPU (user + system) divided by completed
-operations in the measured window; it separates server cost from client and
-loopback load but still includes idle-time bookkeeping between requests.
+is the worker process's busy CPU (user + system) from the start of warm-up to
+the end of the measured window, divided by the operations completed in the
+measured window; it separates server cost from client and loopback load but
+still includes idle-time bookkeeping between requests.
 The rate range is min-max over three rounds, not a confidence interval. Don't treat small or overlapping differences as wins.
 HTTP Bare omits parsing; subtracting it from a loaded HTTP result does not isolate middleware or DI.
 The middleware and DI profiles also differ in hook count, so they do not isolate the cost of a token lookup.

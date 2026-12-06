@@ -1,0 +1,51 @@
+{
+  "name": "@efkit/docs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check:artifacts": "pnpm --dir ../.. --filter @efkit/example-grpc --filter @efkit/example-protocols -r build && node scripts/check-artifacts.mjs && pnpm --dir ../.. exec vitest run packages/schema-cli/test/schema-generate.test.ts packages/schema-cli/test/http-open-api.test.ts packages/schema-cli/test/rpc.test.ts",
+    "check:browser": "node scripts/check-browser.mjs",
+    "check:core": "pnpm --dir ../.. exec vitest run packages/core/test/di-session.test.ts packages/app/test/provider-lifetime.test.ts packages/app/test/lifecycle.test.ts packages/events/test/ordering.test.ts packages/events/test/events.test.ts packages/http/test/http.test.ts packages/compiler/test/semantic.test.ts packages/compiler/test/compiler.test.ts",
+    "check:example-hosts": "node scripts/check-example-hosts.mjs",
+    "check:first-run": "node scripts/check-first-run.mjs",
+    "check:kafka-example": "pnpm --dir ../.. --filter @efkit/example-kafka build && node scripts/check-kafka-example.mjs",
+    "check:links": "node scripts/check-links.mjs",
+    "check:nest-example": "node scripts/check-nest-example.mjs",
+    "check:packed": "node scripts/check-packed.mjs",
+    "check:publication": "node scripts/check-publication.mjs",
+    "check:references": "node scripts/check-references.mjs",
+    "check:scaffolder": "pnpm --dir ../.. --filter @efkit/create build && node scripts/check-scaffolder.mjs",
+    "check:snapshot-manifest": "node scripts/check-snapshot-manifest.mjs",
+    "check:transports": "pnpm --dir ../.. exec vitest run packages/messaging-ws/test/socket-server.test.ts packages/messaging-ws/test/ws.test.ts",
+    "check:versions": "node scripts/check-versions.mjs",
+    "dev": "node scripts/reference-index.mjs && astro dev --force",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@astrojs/markdown-satteri": "0.2.2",
+    "@astrojs/starlight": "0.40.0",
+    "@astrojs/starlight-tailwind": "5.0.0",
+    "@fontsource-variable/inter": "5.3.0",
+    "@fontsource/ibm-plex-mono": "5.2.7",
+    "@tailwindcss/vite": "4.3.5",
+    "astro": "6.4.8",
+    "semver": "7.8.6",
+    "sharp": "0.34.5",
+    "starlight-typedoc": "0.23.3",
+    "starlight-versions": "0.10.2",
+    "tailwindcss": "4.3.5",
+    "typedoc": "0.28.20",
+    "typedoc-plugin-markdown": "4.14.1",
+    "typescript": "6.0.3",
+    "unist-util-visit": "5.2.0"
+  },
+  "devDependencies": {
+    "@grpc/grpc-js": "1.14.7",
+    "@grpc/proto-loader": "0.8.1",
+    "axe-core": "4.14.1",
+    "kafkajs": "2.2.4",
+    "playwright-core": "1.65.2",
+    "socket.io-client": "4.8.1"
+  }
+}

@@ -1,0 +1,30 @@
+---
+import { versions } from "../versions.mjs";
+
+const id = Astro.locals.starlightRoute.entry.id;
+const archived = versions.some(
+  (version) => id === version.slug || id.startsWith(`${version.slug}/`),
+);
+---
+
+{!archived && (
+  <div class="development-status" data-pagefind-ignore>
+    Development documentation. Efkit packages are not published.
+    <a href={`${import.meta.env.BASE_URL}reference/packages/`}>View workspace versions</a>.
+  </div>
+)}
+
+<style>
+  .development-status {
+    padding: 0.6rem 1rem;
+    background: var(--sl-color-accent-low);
+    color: var(--sl-color-text);
+    text-align: center;
+  }
+
+  .development-status a {
+    color: inherit;
+    font-weight: 700;
+    text-decoration: underline;
+  }
+</style>

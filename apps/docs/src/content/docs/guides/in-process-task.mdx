@@ -1,0 +1,35 @@
+---
+title: Run an in-process task
+description: Submit a task and wait for its handler.
+---
+
+import { Code } from "@astrojs/starlight/components";
+import source from "../../../../examples/tasks.mts?raw";
+
+This example submits a task to an in-process worker. It needs no broker or
+database. You need the consumer project from
+[Installation](/get-started/installation/).
+
+In your project, install `@efkit/tasks`:
+
+```sh
+pnpm add @efkit/tasks
+```
+
+Replace `src/main.ts` with:
+
+<Code code={source} lang="ts" title="src/main.ts" />
+
+Build and run:
+
+```sh
+pnpm build
+node dist/index.js
+```
+
+The host prints `task accepted` when `trigger` resolves. The handler prints
+`handled: Hello, Ada!` and signals completion. The host waits for that signal
+before printing `task complete` and shutting down.
+
+The in-process adapter does not provide persistent storage. For Redis or
+MongoDB-backed tasks, see [background tasks](/capabilities/tasks/).

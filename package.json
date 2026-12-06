@@ -8,6 +8,7 @@
     "build": "tsdown --config-loader unrun && pnpm -r build:types",
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm format:check",
     "docs:check": "node scripts/check-docs.mjs",
+    "docs:site:check": "pnpm --filter @efkit/docs build && pnpm --filter @efkit/docs check:links && pnpm --filter @efkit/docs check:references && pnpm --filter @efkit/docs check:versions && pnpm --filter @efkit/docs check:snapshot-manifest && pnpm --filter @efkit/docs check:first-run && pnpm --filter @efkit/docs check:nest-example && pnpm --filter @efkit/docs check:core && pnpm --filter @efkit/docs check:scaffolder && pnpm --filter @efkit/docs check:artifacts && pnpm --filter @efkit/docs check:example-hosts && pnpm --filter @efkit/docs check:transports && pnpm --filter @efkit/docs check:browser",
     "example:cli": "pnpm build && pnpm --filter @efkit/example-cli build && pnpm --filter @efkit/example-cli start",
     "example:grpc": "pnpm build && pnpm --filter @efkit/example-grpc build && pnpm --filter @efkit/example-grpc start",
     "example:uws": "pnpm build && pnpm --filter @efkit/example-uws build && pnpm --filter @efkit/example-uws start",
@@ -34,6 +35,7 @@
     "tsrs": "0.25.0-ts7.1.0-beta",
     "typescript": "7.1.0-beta",
     "unrun": "0.3.1",
+    "vite": "8.3.8",
     "vitest": "5.1.0"
   },
   "engines": {

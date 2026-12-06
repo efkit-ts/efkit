@@ -1,0 +1,33 @@
+---
+title: Try module visibility
+description: Observe how imports control access to providers.
+---
+
+import { Code } from "@astrojs/starlight/components";
+import source from "../../../../examples/module-visibility.mts?raw";
+
+This example first puts a provider and a consumer in sibling modules. It then
+imports the provider's module directly into a consumer. You need the consumer
+project from [Installation](/get-started/installation/).
+
+Replace `src/main.ts` with:
+
+<Code code={source} lang="ts" title="src/main.ts" />
+
+Build and run the example:
+
+```sh
+pnpm build
+node dist/index.js
+```
+
+The output includes:
+
+```text
+sibling access rejected
+direct import: available
+```
+
+Importing `MessageModule` into the application root does not give a sibling
+module access to its providers. Importing `MessageModule` directly into
+`ConsumerModule` makes `SharedMessage` visible to that consumer.

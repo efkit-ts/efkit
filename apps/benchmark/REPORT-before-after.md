@@ -64,10 +64,10 @@ The six cells below the before median are `WebSocket DI` (-2.6%), `HTTP
 `WebSocket 512/pattern` (-1.2%) and `Messaging 32/map` (-0.9%). Each is inside
 its own run-to-run spread: `WebSocket DI` reads 85,126 to 87,826 before and
 79,410 to 88,662 after, and `HTTP 512/pattern` 69,379 to 72,989 before and
-67,556 to 72,592 after. `Messaging 1/pattern` is the one cell whose three
-after runs (340,151 to 342,337) all sit below the higher before run (356,101);
-they match the lower before run (341,495), and the two before runs differ by
-4.3% between themselves.
+67,556 to 72,592 after. For `Messaging 1/pattern` the three after runs
+(340,151 to 342,337) all sit below the higher before run (356,101) and match
+the lower before run (341,495); the two before runs differ by 4.3% between
+themselves.
 
 Against Nest/Fastify, Efkit leads in 27 of 36 cells after the change and led
 in 27 before; against Nest/Express it leads in 31 both times. The cells where
@@ -85,15 +85,15 @@ more than 3% slower".
 
 `pnpm --filter @efkit/events bench:bus`, 3 pairs (ns/op unless noted):
 
-| Case                              |    Before |     After | Change |
-| --------------------------------- | --------: | --------: | -----: |
-| pre-bound literal dispatch        |     2,530 |     2,615 |  +3.4% |
-| generic literal dispatch          |     1,923 |     1,996 |  +3.8% |
-| pattern tier dispatch             |     1,928 |     1,950 |  +1.1% |
-| selection miss (throws)           |     4,312 |     4,155 |  -3.6% |
-| registered plain dispatch         |     1,934 |     2,012 |  +4.0% |
-| registered serviceKey read        |     2,781 |     2,567 |  -7.7% |
-| synthetic startup + shutdown (us) | 1,503,650 | 1,519,638 |  +1.1% |
+| Case                         |    Before |     After | Change |
+| ---------------------------- | --------: | --------: | -----: |
+| pre-bound literal dispatch   |     2,530 |     2,615 |  +3.4% |
+| generic literal dispatch     |     1,923 |     1,996 |  +3.8% |
+| pattern tier dispatch        |     1,928 |     1,950 |  +1.1% |
+| selection miss (throws)      |     4,312 |     4,155 |  -3.6% |
+| registered plain dispatch    |     1,934 |     2,012 |  +4.0% |
+| registered serviceKey read   |     2,781 |     2,567 |  -7.7% |
+| synthetic startup + shutdown | 1,503,650 | 1,519,638 |  +1.1% |
 
 `pnpm --filter @efkit/core bench:di`, 3 pairs:
 

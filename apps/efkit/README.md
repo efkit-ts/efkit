@@ -39,6 +39,8 @@ efkit create --name demo --runtime node --package-manager pnpm
 - `--install` runs the selected package manager; `--force` permits overwrites.
 
 Projects use tsdown, Oxlint, Oxfmt, Vitest and the shared Efkit config profiles.
+pnpm projects also include a `pnpm-workspace.yaml` that skips unnecessary
+cleanup and analytics scripts from dependencies of the scaffolder.
 Their separate `src/cli.ts` wires `UseSchemaCli` for headless schema generation.
 Bun projects bundle Efkit packages so Bun does not resolve a linked workspace's
 source aliases instead of its built public entrypoints.

@@ -1,0 +1,36 @@
+---
+import { sectionBase, siteSection } from "../site-sections.mjs";
+
+interface Props {
+  class?: string;
+}
+
+const id = Astro.locals.starlightRoute.entry.id;
+const section = siteSection(id);
+const base = sectionBase(id, import.meta.env.BASE_URL);
+---
+
+<nav class:list={["section-navigation", Astro.props.class]} aria-label="Site sections">
+  <a href={base} aria-current={section === "documentation" ? "true" : undefined}>Documentation</a>
+  <a href={`${base}reference/packages/`} aria-current={section === "api" ? "true" : undefined}>API References</a>
+</nav>
+
+<style>
+  .section-navigation {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+  a {
+    color: var(--sl-color-gray-2);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  a:hover,
+  a[aria-current] {
+    color: var(--sl-color-white);
+  }
+  a[aria-current] {
+    font-weight: 700;
+  }
+</style>

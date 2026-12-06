@@ -1,0 +1,363 @@
+---
+title: Dependency injection and layers
+description: Register providers and use native Effect layers.
+---
+
+import { Code } from "@astrojs/starlight/components";
+import source from "../../../../examples/dependency-injection.mts?raw";
+
+Efkit resolves providers within a module's visibility. `UseLayer` registers a
+class, a token with a value, a provider factory, or a native Effect `Layer`.
+An Efkit-constructed handler reads a provider using `yield* serviceKey(Token)`.
+The [compiler](/tooling/compiler/) records supported method reads and binds
+them to the instance after construction.
+
+## Registering providers
+
+### A class under its own token
+
+Register a class directly. Efkit constructs it without arguments and makes
+the instance available under that class:
+
+```ts
+import { Module, UseLayer } from "@efkit/core";
+
+class Greeter {
+  greet(name: string) {
+    return `Hello, ${name}!`;
+  }
+}
+
+@Module()
+@UseLayer(Greeter)
+class GreetingModule {}
+```
+
+Use a factory when construction needs arguments. The equivalent descriptor
+is `@UseLayer({ token: Greeter, use: Greeter })`.
+
+### A class under a different token
+
+Use a typed symbol or an abstract class when consumers should depend on a
+contract instead of the implementation:
+
+```ts
+import { createToken, Module, UseLayer } from "@efkit/core";
+
+interface Greetings {
+  greet(name: string): string;
+}
+const Greetings = createToken<Greetings>("greetings");
+
+class EnglishGreetings implements Greetings {
+  greet(name: string) {
+    return `Hello, ${name}!`;
+  }
+}
+
+@Module()
+@UseLayer({ token: Greetings, use: EnglishGreetings })
+class GreetingModule {}
+```
+
+`EnglishGreetings` is constructed without arguments and is read with
+`yield* serviceKey(Greetings)`.
+
+### A value
+
+Bind a value to a class, typed symbol, or Effect service key:
+
+```ts
+import { createToken, Module, UseLayer } from "@efkit/core";
+
+const Prefix = createToken<string>("prefix");
+const Format = createToken<(name: string) => string>("format");
+
+@Module()
+@UseLayer(Prefix, "Hello")
+@UseLayer(Format, (name) => name.toUpperCase())
+class GreetingModule {}
+```
+
+The second argument is the value itself, including when it is a function,
+class, generator function, or Effect. It can be `undefined` when the token's
+type permits it. A descriptor can also bind a value:
+`@UseLayer({ token: Prefix, use: "Hello" })`. Values are singletons; to
+execute an Effect during acquisition, yield it from a factory.
+
+### A generator factory
+
+Use a generator to read dependencies and construct a value. The factory can
+yield Effects as well as `serviceKey` reads:
+
+```ts
+import { createToken, Module, serviceKey, UseLayer } from "@efkit/core";
+
+const Prefix = createToken<string>("prefix");
+
+class Greeter {
+  constructor(private readonly prefix: string) {}
+
+  greet(name: string) {
+    return `${this.prefix}, ${name}!`;
+  }
+}
+
+@Module()
+@UseLayer(Prefix, "Hello")
+@UseLayer({
+  token: Greeter,
+  *use() {
+    return new Greeter(yield* serviceKey(Prefix));
+  },
+})
+class GreetingModule {}
+```
+
+Sync and async generator functions are factories. A factory's returned value
+is bound as-is; it is not interpreted again. An ordinary function in `use` is
+a value, not a factory. Instances returned by factories receive constructor
+dependencies explicitly; their methods do not receive compiler-bound reads.
+
+For Promise-based acquisition, use an async generator:
+
+```ts
+import { createToken, Module, UseLayer } from "@efkit/core";
+
+const Prefix = createToken<string>("prefix");
+
+@Module()
+@UseLayer({
+  token: Prefix,
+  async *use() {
+    return await Promise.resolve("Hello");
+  },
+})
+class GreetingModule {}
+```
+
+### Disposal
+
+For a resource the application owns, a descriptor can provide `dispose`:
+
+```ts
+import { Module, UseLayer } from "@efkit/core";
+
+class Connection {
+  close() {
+    console.log("Connection closed");
+  }
+}
+
+@Module()
+@UseLayer({
+  token: Connection,
+  *use() {
+    return new Connection();
+  },
+  dispose(connection) {
+    connection.close();
+  },
+})
+class ConnectionModule {}
+```
+
+The disposer runs when the provider's scope closes. It can return a Promise,
+Effect, or supported generator. A value supplied by the host is not
+automatically disposed; specify `dispose` only when Efkit owns that cleanup.
+Factories can also acquire resources with `Effect.acquireRelease`.
+
+### A native Effect layer
+
+For an existing Effect service, register its layer and read the key inside a
+provider factory:
+
+```ts
+import { Module, serviceKey, UseLayer } from "@efkit/core";
+import { Context, Layer } from "effect";
+
+class Prefix extends Context.Service<Prefix, { readonly text: string }>()("example/prefix") {}
+
+class GreetingService {
+  constructor(private readonly prefix: string) {}
+
+  greet(name: string) {
+    return `${this.prefix}, ${name}!`;
+  }
+}
+
+@Module()
+@UseLayer(Layer.succeed(Prefix)({ text: "Hello" }))
+@UseLayer({
+  token: GreetingService,
+  *use() {
+    const prefix = yield* serviceKey(Prefix);
+    return new GreetingService(prefix.text);
+  },
+})
+class GreetingModule {}
+```
+
+`@UseLayer(layer)` registers the layer's Effect services. A layer descriptor
+is also supported when the registration itself needs a token:
+
+```ts
+import { createToken, Module, UseLayer } from "@efkit/core";
+import { Context, Layer } from "effect";
+
+class Prefix extends Context.Service<Prefix, { readonly text: string }>()("example/prefix") {}
+const LayerBinding = createToken<Context.Context<never>>("prefix-layer");
+const prefixLayer = Layer.succeed(Prefix)({ text: "Hello" });
+
+@Module()
+@UseLayer({ token: LayerBinding, useLayer: prefixLayer })
+class GreetingModule {}
+```
+
+The layer's output is the `Prefix` service; `LayerBinding` identifies the
+provider registration. Native layers use the application scope and shared
+layer memoization. Scoped acquisitions release on shutdown or bootstrap
+rollback.
+
+### During module initialization
+
+A module can declare the same provider forms during its init hook:
+
+```ts
+import { Module, type ModuleContext } from "@efkit/core";
+
+class Greeter {}
+
+@Module()
+class GreetingModule {
+  onStartupInit(module: ModuleContext) {
+    module.useLayer(Greeter);
+  }
+}
+```
+
+`module.useLayer` is available only while that module's init hook is active.
+The module declares its own providers; capabilities can hand a provider to
+the owner of one of their registrations.
+
+### Replacing a registration
+
+Provider descriptors accept `replace: true`. Without it, registering the same
+token twice fails. Module-init and dynamic replacements must be able to access
+the existing provider. Fixed application-service bindings and bootstrap
+providers already acquired cannot be replaced.
+
+## Provider lifetimes
+
+The `lifetime` option controls **when a provider is acquired**, independently
+of which modules can see it:
+
+### Singleton
+
+`"singleton"` is the default. Efkit acquires one instance per application
+during startup and releases its owned resources when the application closes.
+Read it in a handler with `yield* serviceKey(Token)`, or synchronously at the
+host boundary with `app.get(Token)`.
+
+### Request
+
+`"request"` acquires one value per operation. Reads in the same operation,
+including concurrent reads and nested dispatches, share it; another operation
+gets a new value. The operation closes its resources on success, failure, or
+interruption. Event dispatch creates the operation; outside dispatch, use
+`OperationScope.run` to start one.
+
+### Transient
+
+`"transient"` acquires a new value on every read. A disposable transient needs
+an active Effect scope and is released when that scope closes. A factory that
+uses `Effect.acquireRelease` also needs a scope for its resource.
+
+The following module demonstrates request and transient reads:
+
+```ts
+import { bootstrap } from "@efkit/app/host";
+import { Module, serviceKey, UseLayer } from "@efkit/core";
+import { EventBus, On, UseEvents } from "@efkit/events";
+
+class RequestWork {}
+class Draft {}
+
+@On("work")
+class WorkHandler {
+  *handle() {
+    const first = yield* serviceKey(RequestWork);
+    const again = yield* serviceKey(RequestWork);
+    const draft = yield* serviceKey(Draft);
+    const another = yield* serviceKey(Draft);
+    return { sameRequest: first === again, differentDrafts: draft !== another };
+  }
+}
+
+@Module()
+@UseLayer({ token: RequestWork, use: RequestWork, lifetime: "request" })
+@UseLayer({ token: Draft, use: Draft, lifetime: "transient" })
+@UseEvents({ handlers: [WorkHandler] })
+class AppModule {}
+
+const app = await bootstrap(AppModule);
+try {
+  console.log(await app.get(EventBus).dispatch("work"));
+} finally {
+  await app.shutdown();
+}
+```
+
+The result is `{ sameRequest: true, differentDrafts: true }`. Class and
+generator providers support all three lifetimes; values, native layers,
+Effect-key providers, and module classes are singletons. `app.get` cannot
+synchronously read request or transient providers: use `serviceKey` in an
+operation or `DIContainer.resolve` in an appropriate scope.
+
+A singleton factory cannot capture a request or transient value at startup.
+A singleton class can read one later from a method while the required
+operation or Effect scope is active. See the runnable
+[provider lifetime example](/guides/provider-lifetimes/) for cleanup.
+
+## Module visibility
+
+Visibility controls **which module can read a provider**; it does not change
+the provider's lifetime.
+
+### Own and direct imports
+
+A module sees its own providers and those in modules it directly imports with
+`UseModule`. Imports are not automatically transitive or visible to sibling
+modules.
+
+### Shared imports
+
+`@UseModule(Services, { shared: true })` makes the imported module visible to
+the importer and to descendants when every path to them shares the import.
+The imported module cannot itself be an ancestor of that descendant.
+
+### Global modules
+
+`@Module({ visibility: "global" })` makes an imported module visible across
+the application. The declaration alone does not import it. Host `app.get`
+reads are application-wide; module and injected reads enforce visibility.
+
+See [module visibility](/fundamentals/modules/#visibility) for complete
+direct, shared, and global examples.
+
+## Complete example
+
+This runnable example registers a typed value and constructs a service from
+it. The handler injects the service and the host dispatches an event:
+
+<Code code={source} lang="ts" title="src/main.ts" />
+
+In the consumer project from [Installation](/get-started/installation/),
+replace `src/main.ts`, then run:
+
+```sh
+pnpm build
+node dist/index.js
+```
+
+The output includes `Hello, Ada!`.

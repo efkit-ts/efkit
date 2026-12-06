@@ -7,8 +7,9 @@ import { Persistable, Persistence, Redis } from "effect/persistence";
 import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
 import { redis } from "../src/index.js";
+import { redisOptions } from "./support/redis-options.js";
 
-const socket = process.env.EFKIT_CACHE_REDIS_SOCKET;
+const connection = process.env.EFKIT_CACHE_REDIS_SOCKET || process.env.EFKIT_TEST_REDIS_URL;
 
 it("rejects malformed Redis services", () => {
   expect(() => redis(null as never)).toThrow(
@@ -61,7 +62,7 @@ it("surfaces Redis store errors without a success-shaped fallback", async () => 
   expect(error.cause).toBe(cause);
 });
 
-it.skipIf(!socket)(
+it.skipIf(!connection)(
   "shares Redis entries across adapters without closing the host service",
   async () => {
     let client: NodeRedis.NodeRedis["Service"]["client"] | undefined;
@@ -69,9 +70,7 @@ it.skipIf(!socket)(
     await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {
-          const services = yield* Layer.build(
-            NodeRedis.layer({ socket: { path: socket!, tls: false } }),
-          );
+          const services = yield* Layer.build(NodeRedis.layer(redisOptions()));
           const connection = Context.get(services, Redis.Redis);
           client = Context.get(services, NodeRedis.NodeRedis).client;
           const direct = redis(connection);

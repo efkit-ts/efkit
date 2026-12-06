@@ -20,3 +20,13 @@ it. A service acquired by a scoped Efkit provider is released after dependent
 cache policies. The adapter uses Effect's unstable `Persistence.layerRedis`;
 the [cache guide](../cache/README.md) describes TTL, invalidation and
 cross-process consistency.
+
+## Integration tests
+
+Set `EFKIT_TEST_REDIS_URL` to a dedicated test Redis, or set
+`EFKIT_CACHE_REDIS_SOCKET` to a Unix socket. The socket takes precedence when
+both are set. Without either value, the live Redis cases are skipped.
+
+```sh
+EFKIT_TEST_REDIS_URL=redis://127.0.0.1:6379 pnpm exec vitest run packages/cache-redis/test
+```

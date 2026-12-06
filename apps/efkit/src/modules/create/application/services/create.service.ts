@@ -83,6 +83,9 @@ export class CreateService {
       bun: input.runtime === "bun",
     });
     for (const file of generated) {
+      if (file.path === "pnpm-workspace.yaml" && input.packageManager !== "pnpm") {
+        continue;
+      }
       if (!input.cli && file.path.replaceAll("\\", "/").startsWith("src/infrastructure/logging/")) {
         continue;
       }

@@ -1,0 +1,11 @@
+---
+import Default from "@astrojs/starlight/components/Banner.astro";
+import VersionBanner from "starlight-versions/components/VersionBanner.astro";
+import DevelopmentStatus from "./DevelopmentStatus.astro";
+import SnapshotStatus from "./SnapshotStatus.astro";
+---
+
+<DevelopmentStatus />
+<SnapshotStatus />
+<VersionBanner />
+<Default><slot /></Default>

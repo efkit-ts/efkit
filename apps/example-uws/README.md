@@ -95,8 +95,8 @@ failures.
 
 ## Composition
 
-- [AppModule](./src/app.ts) composes the greeting feature and the people
-  record routes.
+- [AppModule](./src/app.ts) composes the greeting feature, the people
+  record routes and the socket module.
 - [PeopleModule](./src/modules/people/people.module.ts) registers
   [ImportPeople](./src/modules/people/presentation/handlers/import-people.handlers.ts) and
   [ExportPeople](./src/modules/people/presentation/handlers/export-people.handlers.ts) with
@@ -110,8 +110,8 @@ failures.
 - [GetGreetingHandler](./src/modules/greeting/presentation/handlers/get-greeting.handlers.ts)
   reads the service with `yield* serviceKey(GreetingService)`. The compiler binds it
   when Efkit constructs the handler, so the class declares no constructor. Its
-  `@Get("/")` route is explicitly registered with `EventModule`, reusing event dispatch
-  and middleware.
+  `@Get("/")` route is registered with `EventModule` by `@UseHttp({ handlers })`,
+  reusing event dispatch and middleware.
   `@Payload` decodes its query through
   [GreetingQuery](./src/modules/greeting/presentation/models/greeting-query.models.ts).
   `Schema.ArrayEnsure` accepts single/repeated names while preserving the original

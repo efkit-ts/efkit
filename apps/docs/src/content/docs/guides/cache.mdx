@@ -1,0 +1,43 @@
+---
+title: Cache a read
+description: Cache and invalidate a Promise-returning service method.
+---
+
+import { Code } from "@astrojs/starlight/components";
+import source from "../../../../examples/cache.mts?raw";
+
+This example caches a service read in memory, then invalidates it. You need
+the consumer project from [Installation](/get-started/installation/).
+
+In your project, install `@efkit/cache`:
+
+```sh
+pnpm add @efkit/cache
+```
+
+Replace `src/main.ts` with:
+
+<Code code={source} lang="ts" title="src/main.ts" />
+
+Build and run:
+
+```sh
+pnpm build
+node dist/index.js
+```
+
+The output includes:
+
+```text
+first: 1
+cached: 1
+after invalidation: 2
+```
+
+The custom policy gets its TTL from the `CacheTtl` provider and keys entries by
+both tenant and user. The second call uses the cached value. Invalidating
+that pair makes the next call load it again. Include every input that changes
+the result in the key; do not put secrets in keys. The in-memory adapter is
+scoped to the application and does not provide shared persistence.
+
+See the [`@efkit/cache` reference](/api/cache/).

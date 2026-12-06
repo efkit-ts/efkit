@@ -1,0 +1,42 @@
+---
+title: Try provider lifetimes
+description: Observe request and transient provider values and cleanup.
+---
+
+import { Code } from "@astrojs/starlight/components";
+import source from "../../../../examples/provider-lifetimes.mts?raw";
+
+This example reads request and transient providers and reports cleanup. You
+need the consumer project from [Installation](/get-started/installation/).
+
+Replace `src/main.ts` with:
+
+<Code code={source} lang="ts" title="src/main.ts" />
+
+Build and run the example:
+
+```sh
+pnpm build
+node dist/index.js
+```
+
+The output includes:
+
+```text
+released request 1
+released request 2
+same request value: true
+next request id: 2
+distinct transient values: true
+released application
+```
+
+The two reads in the first operation share one request value. The next
+operation acquires a new value. The request values are released as their
+operations end. Each transient read creates a separate value. The
+application-scoped resource is released when `app.shutdown()` closes the
+application.
+
+The example uses the Promise-facing `bootstrap` host at the application
+boundary. Its operation reads are Effects, run at that boundary with
+`Effect.runPromise`.

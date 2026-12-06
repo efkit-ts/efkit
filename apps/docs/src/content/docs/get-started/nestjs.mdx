@@ -1,0 +1,192 @@
+---
+title: Coming from NestJS
+description: Map familiar NestJS concepts to Efkit.
+---
+
+NestJS concepts can help you orient yourself, but the APIs and lifetimes are
+not interchangeable. Start with the [first application](/get-started/first-application/)
+and [first HTTP route](/get-started/first-http/) if you are new to Efkit.
+
+## A route and a service
+
+Both examples handle `POST /greeting`. Send `{"name":"Ada"}` and each returns
+`200` with `{"message":"Hello, Ada!"}`. A missing, empty, or non-string `name`
+returns `400`.
+
+### NestJS
+
+`greeting.module.ts`:
+
+```ts
+import {
+  Body,
+  Controller,
+  HttpCode,
+  Injectable,
+  Module,
+  Post,
+  ValidationPipe,
+} from "@nestjs/common";
+import { IsString, MinLength } from "class-validator";
+
+@Injectable()
+class GreetingService {
+  greet(name: string) {
+    return `Hello, ${name}!`;
+  }
+}
+
+class GreetingBody {
+  @IsString()
+  @MinLength(1)
+  name!: string;
+}
+
+@Controller()
+class GreetingController {
+  constructor(private readonly greetings: GreetingService) {}
+
+  @Post("greeting")
+  @HttpCode(200)
+  greet(@Body(new ValidationPipe()) body: GreetingBody) {
+    return { message: this.greetings.greet(body.name) };
+  }
+}
+
+@Module({ controllers: [GreetingController], providers: [GreetingService] })
+export class GreetingModule {}
+```
+
+`app.module.ts`:
+
+```ts
+import { Module } from "@nestjs/common";
+import { GreetingModule } from "./greeting.module.js";
+
+@Module({ imports: [GreetingModule] })
+export class AppModule {}
+```
+
+`main.ts`:
+
+```ts
+import "reflect-metadata";
+import { NestFactory } from "@nestjs/core";
+import { AppModule } from "./app.module.js";
+
+const app = await NestFactory.create(AppModule);
+await app.listen(3000, "127.0.0.1");
+```
+
+NestJS's `ValidationPipe` uses `class-transformer` and `class-validator`.
+`@HttpCode(200)` overrides the default `201` for POST routes.
+
+### Efkit
+
+`greeting.module.ts`:
+
+```ts
+import { Module, serviceKey, UseLayer } from "@efkit/core";
+import { Post, UseHttp, type HttpPayloadContext } from "@efkit/http";
+import { Model } from "@efkit/schema";
+import { Payload } from "@efkit/schema/http";
+import { Schema } from "effect";
+import { HttpServerResponse } from "effect/http";
+
+class GreetingService {
+  greet(name: string) {
+    return `Hello, ${name}!`;
+  }
+}
+
+class GreetingBody extends Model<GreetingBody>("GreetingBody")({
+  name: Schema.String.check(Schema.isMinLength(1)),
+}) {}
+
+const input = { body: { model: GreetingBody, contentType: "application/json" } };
+
+@Post("/greeting")
+@Payload(input)
+class GreetingHandler {
+  *handle(context: HttpPayloadContext<typeof input>) {
+    const greetings = yield* serviceKey(GreetingService);
+    return HttpServerResponse.jsonUnsafe({ message: greetings.greet(context.payload.body.name) });
+  }
+}
+
+@Module()
+@UseLayer(GreetingService)
+@UseHttp({ handlers: [GreetingHandler] })
+export class GreetingModule {}
+```
+
+`app.module.ts`:
+
+```ts
+import { Module, UseModule } from "@efkit/core";
+import { GreetingModule } from "./greeting.module.js";
+
+@Module()
+@UseModule(GreetingModule)
+export class AppModule {}
+```
+
+`main.ts`:
+
+```ts
+import { NodeRuntime, NodeServices } from "@effect/platform-node";
+import { createApplication } from "@efkit/app";
+import * as UwsHttpServer from "@efkit/http-uws";
+import { Effect } from "effect";
+import { AppModule } from "./app.module.js";
+
+NodeRuntime.runMain(
+  createApplication(AppModule).pipe(
+    Effect.provide([NodeServices.layer, UwsHttpServer.layer({ host: "127.0.0.1", port: 3000 })]),
+  ),
+);
+```
+
+The Efkit module registers the service with `@UseLayer` and the route handler
+with `@UseHttp`. `@Payload` validates the body against the `GreetingBody`
+schema before the handler runs. The handler reads the service with
+`yield* serviceKey(GreetingService)`. See [First HTTP route](/get-started/first-http/)
+for uWebSockets.js installation.
+
+## Modules and injection
+
+Nest modules list providers and controllers. Efkit modules register
+providers and explicitly register capability handlers. Direct imports,
+shared imports, and global modules control what an Efkit module can read.
+See [modules and providers](/fundamentals/modules/).
+
+Nest commonly uses constructor injection. Efkit-created class methods can
+read providers through `serviceKey`. For a class that needs constructor
+arguments, use a provider factory that constructs the class.
+
+## Request processing
+
+Nest has middleware, guards, pipes, interceptors, and exception filters.
+Efkit uses middleware methods attached to capability lifecycle stages,
+schema validation, and registered error handlers. These are analogies, not
+drop-in replacements. HTTP authentication and authorization have distinct
+`request` and `guard` stages; validation runs at `validate`. See
+[events and middleware](/fundamentals/events/) and
+[errors and troubleshooting](/fundamentals/errors/).
+
+## Scope and application ownership
+
+Both systems offer singleton, request, and transient concepts, but the details
+differ. Efkit request providers are scoped to an operation. Efkit transient
+providers create a new value on every read, rather than one per consumer.
+See [provider lifetimes](/fundamentals/modules/#lifetimes).
+
+Nest's application host initializes and closes its application. Efkit returns
+an Effect that a host runs, and the host supplies any HTTP server. The
+[application lifecycle](/fundamentals/lifecycle/) explains readiness and
+cleanup. See [configuration](/guides/configuration/) and
+[testing](/guides/testing/) for application-specific steps.
+
+For Nest's terminology, see its guides to
+[controllers](https://docs.nestjs.com/controllers) and
+[injection scopes](https://docs.nestjs.com/fundamentals/injection-scopes).

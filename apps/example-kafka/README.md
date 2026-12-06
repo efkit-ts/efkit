@@ -1,7 +1,8 @@
-# Kafka clients and consumer
+# Kafka client and consumer
 
-Two explicit clients are injected into `PublisherService`. Both producers and
-the consumer share the exact KafkaJS factory, but own separate children.
+One explicit `MessagingClient` is injected into `PublisherService`. It publishes
+the order and the audit record through one producer. The producer and the
+consumer share the exact KafkaJS factory, but own separate children.
 The Kafka instance itself is externally owned and is never closed by Efkit.
 
 With a local broker, create the two topics before starting the app:

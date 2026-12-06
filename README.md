@@ -15,7 +15,7 @@ owns process exit or starts a default server.
 | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | `@efkit/utils`                                                         | Framework-free typed tokens, decorator composition/reflection and shared types          |
 | `@efkit/core`                                                          | Module composition, fixed DI infrastructure, resource/lifecycle mechanisms and metadata |
-| `@efkit/app`                                                           | Scoped Effect application creation, startup/shutdown and platform layer composition     |
+| `@efkit/app`                                                           | Scoped Effect application creation, startup/shutdown and the Promise host boundary      |
 | `@efkit/events`                                                        | Event handlers, method-stage middleware and event lifecycle definitions                 |
 | [`@efkit/retry`](./packages/retry/README.md)                           | Named retry policies for Promise and Effect methods and standalone functions            |
 | [`@efkit/rate-limit`](./packages/rate-limit/README.md)                 | Handler-level rate limits backed by Effect's rate limiter                               |
@@ -23,7 +23,7 @@ owns process exit or starts a default server.
 | [`@efkit/cache-redis`](./packages/cache-redis/README.md)               | Redis-backed persistence adapter for cache policies                                     |
 | [`@efkit/mikro-orm`](./packages/mikro-orm/README.md)                   | Named MikroORM connections, isolated units of work and repository shorthands            |
 | [`@efkit/typeorm`](./packages/typeorm/README.md)                       | Named TypeORM data sources with owned shutdown and a repository shorthand               |
-| [`@efkit/drizzle`](./packages/drizzle/README.md)                       | Named Drizzle connections: Efkit owns each database's lifetime and injects it as-is     |
+| [`@efkit/drizzle`](./packages/drizzle/README.md)                       | Named Drizzle connections: the host builds each database and Efkit injects it as-is     |
 | `@efkit/schema`                                                        | Native Effect models, JSON Schema extraction and OpenAPI operation/response metadata    |
 | `@efkit/http`                                                          | Transport-independent HTTP module and class route decorators using event dispatch       |
 | `@efkit/health`                                                        | Named service health, liveness, and readiness with one registry per application         |
@@ -42,6 +42,9 @@ owns process exit or starts a default server.
 | [`@efkit/messaging-socketio`](./packages/messaging-socketio/README.md) | Socket.IO consumers                                                                     |
 | `@efkit/messaging`                                                     | Transport-neutral messaging clients and EventModule dispatch                            |
 | `@efkit/messaging-kafka`                                               | KafkaJS producer and consumer adapter for messaging                                     |
+| [`@efkit/tasks`](./packages/tasks/README.md)                           | Typed background tasks and cron schedules on the event lifecycle                        |
+| [`@efkit/tasks-bullmq`](./packages/tasks-bullmq/README.md)             | BullMQ adapter that persists tasks and schedules in Redis                               |
+| [`@efkit/tasks-agenda`](./packages/tasks-agenda/README.md)             | Agenda adapter that persists tasks and schedules in an application-supplied backend     |
 | `@efkit/logger`                                                        | Backend-independent Effect logger Layers and module/decorator composition               |
 | `@efkit/logger-pino`                                                   | Pino adapter for Effect logging                                                         |
 | `@efkit/logger-consola`                                                | Consola adapter for Effect logging                                                      |
@@ -389,9 +392,10 @@ Rules:
   gives the instance type and adds no Effect requirement.
 - The compiler covers instance-method bodies at any depth, including arrow functions,
   nested functions and `Effect.gen(function* () {...})` callbacks. Static methods,
-  constructors, accessors, field and parameter initializers, class expressions,
-  object-literal methods and module-level functions are not rewritten; their calls read
-  the Effect context.
+  constructors, accessors, field and parameter initializers, class expressions and
+  module-level functions are not rewritten; their calls read the Effect context. A provider
+  literal's `use` factory and a generator argument typed `LazyGenerator` or `LazyOptions`
+  are left alone; their reads are resolved when the generator runs.
 - A token must be a module-level class or symbol token of the same file, or an import of
   it. Anything else, such as a method-local class or a shadowed name, is reported when the
   class is planned as a provider.

@@ -1,0 +1,100 @@
+---
+title: First HTTP route
+description: Run a validated route on uWebSockets.js.
+---
+
+import { Code } from "@astrojs/starlight/components";
+import handler from "../../../../examples/greeting-http-handler.mts?raw";
+import module from "../../../../examples/hello-http-module.mts?raw";
+import host from "../../../../examples/first-http.mts?raw";
+
+Build a route that accepts a name and returns a greeting. You need the project
+and build configuration from [your first application](/get-started/first-application/).
+
+## Add the route
+
+This tutorial uses the experimental uWebSockets.js server. Its native addon
+must support your platform and Node.js version, and it is pinned to a GitHub
+tag. pnpm 12 blocks Git-sourced transitive dependencies by default.
+
+If your dependency policy permits this, disable the check **for this
+tutorial project only**, then install the HTTP capability and transport:
+
+```sh
+pnpm config set blockExoticSubdeps false --location project
+pnpm add @efkit/http @efkit/http-uws
+```
+
+This permits other exotic transitive dependencies in the project as well.
+To keep the check enabled or use a platform without a supported native addon,
+[use Node HTTP instead](#use-node-http-instead).
+
+Keep `GreetingService` and the `HelloModule` registration in `src/app.ts` from
+the first application. Create
+`src/modules/hello/presentation/handlers/greeting-http.handlers.ts`:
+
+<Code code={handler} lang="ts" title="greeting-http.handlers.ts" />
+
+`@Payload` validates the JSON body before the handler runs. The handler
+uses the existing `GreetingService` and returns an Effect HTTP response.
+
+Replace `src/modules/hello/hello.module.ts` with:
+
+<Code code={module} lang="ts" title="hello.module.ts" />
+
+`@UseHttp` registers the new handler. This replaces the CLI registration for
+this server tutorial; the earlier `HelloCommand` file remains in the project
+but is no longer registered.
+
+## Run the HTTP host
+
+Replace `src/main.ts` with:
+
+<Code code={host} lang="ts" title="src/main.ts" />
+
+The host provides `UwsHttpServer.layer` explicitly. Efkit does not choose or
+open a default listener. The example listens on `127.0.0.1:3000`; set `PORT`
+to select another port.
+
+From the consumer project directory, run:
+
+```sh
+pnpm build
+node dist/index.js
+```
+
+In another terminal, send a valid request:
+
+```sh
+curl -i http://127.0.0.1:3000/greeting \
+  -H 'content-type: application/json' \
+  -d '{"name":"Ada"}'
+```
+
+The response has status `200` and body `{"message":"Hello, Ada!"}`.
+
+Send an invalid request:
+
+```sh
+curl -i http://127.0.0.1:3000/greeting \
+  -H 'content-type: application/json' \
+  -d '{"name":42}'
+```
+
+The response has status `400`. Press Ctrl+C in the server terminal to stop
+the application and release the listener.
+
+For a larger HTTP and WebSocket application, see the
+[uWebSockets example](https://github.com/efkit-ts/efkit/tree/main/apps/example-uws).
+
+## Use Node HTTP instead
+
+Run `pnpm add @efkit/http` and leave the pnpm setting unchanged. Keep the
+same greeting handler and module. Remove the `@efkit/http-uws` import, add
+`NodeHttpServer` to the `@effect/platform-node` import, and import
+`createServer` from `node:http`.
+In `Effect.provide`, use this layer in place of `UwsHttpServer.layer(...)`:
+
+```ts
+NodeHttpServer.layer(createServer, { host: "127.0.0.1", port: value });
+```

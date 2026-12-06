@@ -1,0 +1,114 @@
+---
+title: Events and middleware
+description: Register handlers and attach middleware to lifecycle stages.
+---
+
+An event handler processes an event registered with a capability module.
+Registration is explicit. A route decorator alone does not make an HTTP
+handler available. The [HTTP tutorial](/get-started/first-http/) registers a
+route with `@UseHttp({ handlers: [GreetingHandler] })`.
+
+## Handler methods
+
+`handle` can return a plain value, a Promise, an Effect, or a generator.
+Efkit runs each form in the same event lifecycle. The value it completes
+with becomes the handler's result.
+
+### When the handler needs a provider
+
+Prefer `*handle()` and read the provider with `yield* serviceKey(Token)`.
+The service itself can be an ordinary TypeScript class:
+
+```ts
+import { Module, serviceKey, UseLayer } from "@efkit/core";
+import { On, UseEvents } from "@efkit/events";
+
+class GreetingService {
+  greet(name: string) {
+    return `Hello, ${name}!`;
+  }
+}
+
+@On("greet")
+class Greet {
+  *handle() {
+    const greetings = yield* serviceKey(GreetingService);
+    return greetings.greet("Ada");
+  }
+}
+
+@Module()
+@UseLayer(GreetingService)
+@UseEvents({ handlers: [Greet] })
+class GreetingModule {}
+```
+
+You can also `yield*` Effects in a generator. Use `async *handle()` when
+you need both `yield*` and `await`. For example, import `readFile` from
+`node:fs/promises`, put a name in `name.txt`, and replace the method:
+
+```ts
+async *handle() {
+  const greetings = yield* serviceKey(GreetingService);
+  const name = await readFile("name.txt", "utf8");
+  return greetings.greet(name.trim());
+}
+```
+
+### When the handler does not need a provider
+
+Use `handle()` for synchronous work, `async handle()` for Promise-based
+work, or return an Effect directly and let Efkit run it in the current
+scope. These are three alternatives to `Greet`; register just one in the
+module's `handlers` list:
+
+```ts
+import { On } from "@efkit/events";
+import { Effect } from "effect";
+import { readFile } from "node:fs/promises";
+
+@On("greet")
+class SyncGreet {
+  handle() {
+    return "Hello, Ada!";
+  }
+}
+
+@On("greet")
+class PromiseGreet {
+  async handle() {
+    const name = await readFile("name.txt", "utf8");
+    return `Hello, ${name.trim()}!`;
+  }
+}
+
+@On("greet")
+class EffectGreet {
+  handle() {
+    return Effect.succeed("Hello, Ada!");
+  }
+}
+```
+
+## Lifecycle and middleware
+
+Each capability supplies an event lifecycle. HTTP runs `request`, `guard`,
+`validate`, the handler, `result`, and `response` in that order. Validation
+from `@Payload` runs before the handler.
+
+Middleware is a class marked with `@Middleware()`. Its methods use
+`@OnStage(Lifecycle, stage)` to participate in a specific lifecycle. Register
+app-wide middleware in `events.middleware` in the application settings. A
+capability's `middleware` option applies to its module's registrations;
+`@UseMiddleware` attaches middleware to a single handler.
+
+Within a stage, higher `priority` values run first. `prepend: true` places a
+hook before other registrations at the same priority. Priority does not change
+the order of stages. Use the same lifecycle object in registration and in
+`@OnStage`; matching uses object identity.
+
+See the [HTTP lifecycle implementation](https://github.com/efkit-ts/efkit/blob/main/packages/http/src/events/request-lifecycle.ts)
+and [middleware ordering tests](https://github.com/efkit-ts/efkit/tree/main/packages/events/test).
+The [`OnStage` reference](/api/events/functions/onstage/) lists its options.
+Run the [middleware example](/guides/middleware-errors/) to observe stage
+order and error reporting.
