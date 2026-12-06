@@ -22,7 +22,6 @@ const rootFiles = new Set([
   "oxlint.config.ts",
   "pnpm-workspace.yaml",
   "skills-lock.json",
-  "performance-philosophy.md",
 ]);
 
 const linkPattern = /\[[^\]]*\]\(([^)]+)\)/g;

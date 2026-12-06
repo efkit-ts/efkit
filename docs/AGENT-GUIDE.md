@@ -74,5 +74,5 @@ Node 24.11+ (24.x) or 26+ is required. The `package.json` `packageManager` field
 - `docs/PACKAGES.md` is the package reference.
 - `docs/request-lifecycles.md` has the per-transport stage tables.
 - `docs/ROADMAP.md` is the ordered future feature work. It is planning only.
-- `performance-philosophy.md` at the repo root has the performance mission rules.
+- `docs/performance-philosophy.md` has the performance mission rules.
 - A package's README, when it has one, covers package usage.
