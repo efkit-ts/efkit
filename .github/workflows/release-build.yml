@@ -2,8 +2,9 @@ name: Release build
 
 # Builds and verifies exactly what a release would publish: pack every package, check the
 # plan is a public alpha prerelease, and install every tarball into a fresh project.
-# It never publishes. CI runs it as a simulation (it applies pending changesets itself);
-# the release workflow runs it on a tag, where the version commit is already merged.
+# It never publishes. CI runs it as a simulation (it applies pending changesets itself and
+# keeps no artifact); the release workflow runs it on a tag, where the version commit is
+# already merged, and passes the verified tarballs on to the publish job.
 
 on:
   workflow_call:
@@ -47,6 +48,7 @@ jobs:
       - name: Install every packed tarball into a fresh project
         run: node scripts/smoke-publish.mjs release-out/publish-plan.json
       - name: Upload the packed release
+        if: ${{ !inputs.simulate }}
         uses: actions/upload-artifact@v7
         with:
           name: release
