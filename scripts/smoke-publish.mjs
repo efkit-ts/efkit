@@ -65,6 +65,7 @@ function serve() {
     if (!pkg) {
       return send(res, 404, '{"error":"not found"}');
     }
+    console.log(`smoke-publish: registry served ${name}`);
     send(
       res,
       200,
@@ -128,9 +129,16 @@ try {
       ],
       { cwd: project, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, CI: "true" } },
     );
+    // The install can run for many minutes on a cold cache. Stream it so the log shows
+    // progress instead of silence, and keep a copy to report with a failure.
     let output = "";
-    child.stdout.on("data", (chunk) => (output += chunk));
-    child.stderr.on("data", (chunk) => (output += chunk));
+    const take = (stream, target) =>
+      stream.on("data", (chunk) => {
+        output += chunk;
+        target.write(chunk);
+      });
+    take(child.stdout, process.stdout);
+    take(child.stderr, process.stderr);
     child.on("close", (code) => resolve({ status: code, stdout: output, stderr: "" }));
   });
   if (result.status !== 0) {
