@@ -2,7 +2,7 @@
 // through a throwaway local registry, then checks that each planned package is installed.
 // A package's own dependencies resolve through the registry, so internal `@efkit` ranges
 // must be answered from this build rather than from npm.
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, rmSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -100,6 +100,8 @@ function send(res, status, body) {
   res.end(body);
 }
 
+const annotate = (text) => text.replaceAll("%", "%25").replaceAll("\n", "%0A");
+
 let project;
 
 function fail(message) {
@@ -133,7 +135,12 @@ try {
         "--config.blockExoticSubdeps=false",
         `--config.@efkit:registry=http://${base}`,
       ],
-      { cwd: project, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, CI: "true" } },
+      {
+        cwd: project,
+        detached: true,
+        stdio: ["ignore", "pipe", "pipe"],
+        env: { ...process.env, CI: "true" },
+      },
     );
     // The install can run for many minutes on a cold cache. Stream it so the log shows
     // progress instead of silence, and keep a copy to report with a failure.
@@ -146,11 +153,21 @@ try {
     take(child.stdout, process.stdout);
     take(child.stderr, process.stderr);
     // A stalled install must fail with its last output, not run into the job timeout.
+    // pnpm's own children can hold the pipes open, so the whole process group is killed
+    // and the result is settled without waiting for `close`.
     const limit = Number(process.env.SMOKE_INSTALL_TIMEOUT_MS ?? 600_000);
     const timer = setTimeout(() => {
-      child.kill("SIGKILL");
-      const tail = output.trim().split("\n").slice(-12).join("%0A");
-      console.log(`::error::pnpm install exceeded ${limit / 1000}s. Last output:%0A${tail}`);
+      const processes = spawnSync("ps", ["-eo", "pid,ppid,etime,args"], { encoding: "utf8" })
+        .stdout.split("\n")
+        .filter((line) => /git|ssh|pnpm|node/.test(line))
+        .slice(0, 12)
+        .join("\n");
+      const tail = output.trim().split("\n").slice(-8).join("\n");
+      console.log(
+        `::error::pnpm install exceeded ${limit / 1000}s.%0A${annotate(`${tail}\n--\n${processes}`)}`,
+      );
+      process.kill(-child.pid, "SIGKILL");
+      resolve({ status: 1, stdout: output, stderr: "" });
     }, limit);
     child.on("close", (code) => {
       clearTimeout(timer);
