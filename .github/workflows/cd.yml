@@ -15,6 +15,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: cd-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   # npm refuses prerelease versions as `latest`; the prerelease tag comes from pre mode.
   RELEASE_TAG: alpha
@@ -43,6 +47,8 @@ jobs:
       - name: Check versions and dist-tag against semantic versioning
         run: node scripts/check-release-plan.mjs cd-out/publish-plan.json "$RELEASE_TAG"
       - name: Install every packed tarball into a fresh project
+        env:
+          SMOKE_INSTALL_TIMEOUT_MS: "240000"
         run: node scripts/smoke-publish.mjs cd-out/publish-plan.json
       - name: Upload the dry-run artifacts
         uses: actions/upload-artifact@v4

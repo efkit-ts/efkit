@@ -75,7 +75,9 @@ scheme.
 Requires Node.js 24+ and a platform supported by uWebSockets.js's native addon.
 The package opts into Node types because it is a native Node transport, not a
 portable runtime library. uWebSockets.js is pinned to GitHub tag `v20.70.0`;
-`v20.71.0` has a broken ESM entrypoint and is not used.
+`v20.71.0` has a broken ESM entrypoint and is not used. Because that pin is a git
+dependency, pnpm 12 stops with `ERR_PNPM_EXOTIC_SUBDEP` when this package is a
+transitive dependency; install with `pnpm install --config.blockExoticSubdeps=false`.
 
 ## Supported behavior
 
