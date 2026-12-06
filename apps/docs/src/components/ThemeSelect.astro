@@ -35,9 +35,6 @@ const options = [{ label: "Development", slug: "" }, ...versions].map((version) 
   </label>
 )}
 <starlight-theme-select>
-  <button type="button" class="system-theme" data-theme-system aria-label="Use system theme" aria-pressed="true">
-    System
-  </button>
   <button type="button" class="theme-switch" role="switch" aria-label="Dark mode" aria-checked="false">
     <span class="switch-track" aria-hidden="true">
       <span class="switch-thumb">
@@ -66,25 +63,10 @@ const options = [{ label: "Development", slug: "" }, ...versions].map((version) 
     font-size: var(--sl-text-sm);
   }
 
-  .system-theme,
   .theme-switch {
     cursor: pointer;
     color: var(--sl-color-text);
     font: inherit;
-  }
-
-  .system-theme {
-    padding: 0.3rem 0.4rem;
-    border: 1px solid var(--sl-color-gray-5);
-    background: transparent;
-  }
-
-  .system-theme[aria-pressed="true"] {
-    color: var(--sl-color-white);
-    background: var(--sl-color-gray-6);
-  }
-
-  .theme-switch {
     display: inline-flex;
     align-items: center;
     padding: 0;
@@ -150,7 +132,7 @@ const options = [{ label: "Development", slug: "" }, ...versions].map((version) 
   const update = (theme: Theme) => {
     document.documentElement.dataset.theme =
       theme === "auto" ? (media?.matches ? "dark" : "light") : theme;
-    StarlightThemeProvider.updatePickers(theme);
+    StarlightThemeProvider.updatePickers();
   };
   media?.addEventListener("change", () => {
     if (preference() === "auto") update("auto");
@@ -160,12 +142,6 @@ const options = [{ label: "Development", slug: "" }, ...versions].map((version) 
       const theme: Theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
       localStorage.setItem("starlight-theme", theme);
       update(theme);
-    });
-  });
-  document.querySelectorAll<HTMLButtonElement>("starlight-theme-select [data-theme-system]").forEach((button) => {
-    button.addEventListener("click", () => {
-      localStorage.setItem("starlight-theme", "");
-      update("auto");
     });
   });
   update(preference());

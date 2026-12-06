@@ -30,11 +30,11 @@ async function assertSquare(locator) {
 
 async function setTheme(page, theme) {
   await page.waitForFunction(() => {
-    const system = document.querySelector("starlight-theme-select [data-theme-system]");
+    const stored = localStorage.getItem("starlight-theme");
+    if (stored === "light" || stored === "dark") return true;
     return (
-      system?.getAttribute("aria-pressed") !== "true" ||
       document.documentElement.dataset.theme ===
-        (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+      (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
     );
   });
   if ((await page.locator("html").getAttribute("data-theme")) !== theme) {
@@ -108,20 +108,11 @@ try {
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto(server.url);
   assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
-  assert.equal(
-    await page
-      .getByRole("button", { name: "Use system theme" })
-      .first()
-      .getAttribute("aria-pressed"),
-    "true",
-  );
-  assert.equal(
-    await page.getByRole("switch", { name: "Dark mode" }).first().getAttribute("aria-checked"),
-    "true",
-  );
+  const themeSwitch = page.getByRole("switch", { name: "Dark mode" }).first();
+  assert.equal(await themeSwitch.getAttribute("aria-checked"), "true");
+  assert.equal(await page.getByRole("button", { name: "Use system theme" }).count(), 0);
   await page.emulateMedia({ colorScheme: "light" });
   await page.waitForFunction(() => document.documentElement.dataset.theme === "light");
-  const themeSwitch = page.getByRole("switch", { name: "Dark mode" }).first();
   assert.equal(await themeSwitch.getAttribute("aria-checked"), "false");
   await themeSwitch.focus();
   await page.keyboard.press("Space");
@@ -134,15 +125,7 @@ try {
   );
   await page.reload();
   assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
-  assert.equal(
-    await page
-      .getByRole("button", { name: "Use system theme" })
-      .first()
-      .getAttribute("aria-pressed"),
-    "false",
-  );
-  await page.getByRole("button", { name: "Use system theme" }).first().click();
-  assert.equal(await page.locator("html").getAttribute("data-theme"), "light");
+  assert.equal(await themeSwitch.getAttribute("aria-checked"), "true");
 
   const fallback = await browser.newPage();
   await fallback.addInitScript(() => {
