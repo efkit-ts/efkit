@@ -9,7 +9,7 @@ const areas = {
     /^(README|AGENTS)\.md$/,
     /^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml)$/,
     /^scripts\/check-docs\.mjs$/,
-    /^\.github\/workflows\/cd\.yml$/,
+    /^\.github\/workflows\/(ci|cd)\.yml$/,
   ],
   release: [
     /^(packages|apps\/efkit|\.changeset)\//,

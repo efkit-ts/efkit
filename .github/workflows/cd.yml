@@ -1,7 +1,8 @@
 name: CD
 
-# Check -> Docs and Check -> Release. Docs and the release dry run are skipped when
-# nothing they depend on changed. Nothing here publishes: no job holds a registry token.
+# CI -> docs publish and CI -> release. Each is skipped when nothing it depends on
+# changed. Both are dry runs: they build and pack what would be published, and no job
+# deploys, publishes or holds a registry token.
 
 on:
   push:
@@ -38,7 +39,7 @@ jobs:
           BASE: ${{ github.event.before }}
         run: node scripts/changed-areas.mjs "$BASE" | tee -a "$GITHUB_OUTPUT"
 
-  docs:
+  docs-publish:
     needs: [ci, changes]
     if: needs.changes.outputs.docs == 'true'
     runs-on: ubuntu-latest
@@ -54,36 +55,16 @@ jobs:
         with:
           node-version: 24.11.0
           cache: pnpm
-      - name: Find a browser
-        run: |
-          if command -v google-chrome >/dev/null; then
-            echo "CHROME_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
-          elif command -v chromium >/dev/null; then
-            echo "CHROME_PATH=$(command -v chromium)" >> "$GITHUB_ENV"
-          else
-            echo "Chrome or Chromium is required" >&2
-            exit 1
-          fi
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - name: Docs site checks
-        # Same checks as `pnpm docs:site:check`, run one by one so every failure is
-        # named in an annotation instead of the first one hiding the rest.
-        run: |
-          pnpm --filter @efkit/docs build
-          status=0
-          for check in $(node -e '
-            const script = require("./package.json").scripts["docs:site:check"];
-            for (const [, name] of script.matchAll(/--filter @efkit\/docs (check:[\w-]+)/g)) console.log(name);
-          '); do
-            echo "::group::$check"
-            if ! pnpm --filter @efkit/docs "$check"; then
-              echo "::error title=Docs check failed::$check"
-              status=1
-            fi
-            echo "::endgroup::"
-          done
-          exit $status
+      - name: Build the documentation site
+        run: pnpm --filter @efkit/docs build
+      - name: Upload the site that would be published
+        uses: actions/upload-artifact@v4
+        with:
+          name: docs-site
+          path: apps/docs/dist
+          retention-days: 7
 
   release-dry-run:
     needs: [ci, changes]

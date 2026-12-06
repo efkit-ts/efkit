@@ -1,7 +1,8 @@
 name: CI
 
-# Check and the integration tests run in parallel. CD calls this workflow before it
-# builds docs or the release, so a push to main is checked exactly once.
+# Check, the integration tests and the docs site checks run in parallel. The docs checks
+# are skipped when nothing they depend on changed. CD calls this workflow before it
+# publishes, so a push to main is checked exactly once.
 
 on:
   pull_request:
@@ -16,6 +17,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs: ${{ steps.areas.outputs.docs }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: areas
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: node scripts/changed-areas.mjs "$BASE" | tee -a "$GITHUB_OUTPUT"
+
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -102,3 +117,50 @@ jobs:
           packages/tasks-agenda/test/live.test.ts
           packages/messaging-kafka/test/broker.test.ts
       - run: pnpm --filter @efkit/docs check:kafka-example
+
+  docs:
+    needs: changes
+    if: needs.changes.outputs.docs == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ASTRO_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.11.0
+          cache: pnpm
+      - name: Find a browser
+        run: |
+          if command -v google-chrome >/dev/null; then
+            echo "CHROME_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          elif command -v chromium >/dev/null; then
+            echo "CHROME_PATH=$(command -v chromium)" >> "$GITHUB_ENV"
+          else
+            echo "Chrome or Chromium is required" >&2
+            exit 1
+          fi
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Docs site checks
+        # Same checks as `pnpm docs:site:check`, run one by one so every failure is
+        # named in an annotation instead of the first one hiding the rest.
+        run: |
+          pnpm --filter @efkit/docs build
+          status=0
+          for check in $(node -e '
+            const script = require("./package.json").scripts["docs:site:check"];
+            for (const [, name] of script.matchAll(/--filter @efkit\/docs (check:[\w-]+)/g)) console.log(name);
+          '); do
+            echo "::group::$check"
+            if ! pnpm --filter @efkit/docs "$check"; then
+              echo "::error title=Docs check failed::$check"
+              status=1
+            fi
+            echo "::endgroup::"
+          done
+          exit $status
