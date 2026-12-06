@@ -168,7 +168,9 @@ try {
       console.log(
         `::error::pnpm install exceeded ${limit / 1000}s.%0A${annotate(`${tail}\n--\n${processes}`)}`,
       );
-      process.kill(-child.pid, "SIGKILL");
+      if (child.pid) {
+        process.kill(-child.pid, "SIGKILL");
+      }
       resolve({ status: 1, stdout: output, stderr: "" });
     }, limit);
     child.on("close", (code) => {
