@@ -56,20 +56,28 @@ for (const [file, html] of pages) {
     for (const [tag] of html.matchAll(/<link\b[^>]*>/g)) {
       const rel = /\brel="([^"]+)"/.exec(tag)?.[1];
       const href = /\bhref="([^"]+)"/.exec(tag)?.[1];
-      if (!rel?.split(/\s+/).includes("stylesheet") || !href) continue;
+      if (!rel?.split(/\s+/).includes("stylesheet") || !href) {
+        continue;
+      }
       const target = new URL(href.replaceAll("&amp;", "&"), pageUrl);
-      if (target.origin !== origin || !["http:", "https:"].includes(target.protocol)) continue;
+      if (target.origin !== origin || !["http:", "https:"].includes(target.protocol)) {
+        continue;
+      }
       const path = resolve(root, `.${decodeURIComponent(target.pathname)}`);
-      if (pageStylesheets.has(path)) continue;
+      if (pageStylesheets.has(path)) {
+        continue;
+      }
       pageStylesheets.add(path);
       if (!path.startsWith(`${root}/`)) {
         errors.push(`${relative(root, file)}: ${href} escapes the output directory`);
         continue;
       }
-      if (!stylesheets.has(path))
+      if (!stylesheets.has(path)) {
         stylesheets.set(path, existsSync(path) && statSync(path).isFile());
-      if (!stylesheets.get(path))
+      }
+      if (!stylesheets.get(path)) {
         errors.push(`${relative(root, file)}: missing stylesheet ${href}`);
+      }
     }
   }
 }

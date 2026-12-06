@@ -31,7 +31,9 @@ async function assertSquare(locator) {
 async function setTheme(page, theme) {
   await page.waitForFunction(() => {
     const stored = localStorage.getItem("starlight-theme");
-    if (stored === "light" || stored === "dark") return true;
+    if (stored === "light" || stored === "dark") {
+      return true;
+    }
     return (
       document.documentElement.dataset.theme ===
       (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
@@ -52,10 +54,14 @@ async function assertSurfaceColors(page, theme) {
     }
     const surfaces = selectors.map((selector) => {
       let element = document.querySelector(selector);
-      if (!element) throw new Error(`Missing surface: ${selector}`);
+      if (!element) {
+        throw new Error(`Missing surface: ${selector}`);
+      }
       while (element) {
         const color = getComputedStyle(element).backgroundColor;
-        if (color !== "rgba(0, 0, 0, 0)") return { selector, color };
+        if (color !== "rgba(0, 0, 0, 0)") {
+          return { selector, color };
+        }
         element = element.parentElement;
       }
       throw new Error(`No opaque background: ${selector}`);
@@ -74,7 +80,9 @@ async function assertHighlightedCode(page, theme) {
     const blocks = [...document.querySelectorAll("pre[data-language]")].filter(
       (block) => block.dataset.language !== "text",
     );
-    if (blocks.length === 0) return false;
+    if (blocks.length === 0) {
+      return false;
+    }
     const probe = document.createElement("span");
     probe.style.transitionProperty = "none";
     const colors = new Map();
@@ -82,15 +90,21 @@ async function assertHighlightedCode(page, theme) {
     try {
       for (const block of blocks) {
         const tokens = block.querySelectorAll('span[style^="--0:"]');
-        if (tokens.length === 0) return false;
+        if (tokens.length === 0) {
+          return false;
+        }
         for (const token of tokens) {
           const value = token.style.getPropertyValue(selected === "dark" ? "--0" : "--1").trim();
-          if (!value) continue;
+          if (!value) {
+            continue;
+          }
           if (!colors.has(value)) {
             probe.style.color = value;
             colors.set(value, getComputedStyle(probe).color);
           }
-          if (getComputedStyle(token).color !== colors.get(value)) return false;
+          if (getComputedStyle(token).color !== colors.get(value)) {
+            return false;
+          }
         }
       }
       return blocks.length;
@@ -390,7 +404,9 @@ try {
         const marks = [getComputedStyle(document.querySelector(".site-title"), "::before")];
         const masks = marks.map((style) => {
           const match = /^url\("(.+)"\)$/.exec(style.maskImage);
-          if (!match) throw new Error("The Pieces logo mask is missing");
+          if (!match) {
+            throw new Error("The Pieces logo mask is missing");
+          }
           return {
             src: match[1],
             color: style.backgroundColor,
@@ -412,7 +428,9 @@ try {
             const canvas = document.createElement("canvas");
             canvas.width = canvas.height = size;
             const context = canvas.getContext("2d");
-            if (!context) throw new Error("Cannot render logo for verification");
+            if (!context) {
+              throw new Error("Cannot render logo for verification");
+            }
             context.drawImage(image, 0, 0, size, size);
             return context.getImageData(0, 0, size, size).data;
           }
@@ -527,7 +545,9 @@ try {
     await assertSurfaceColors(page, theme);
     await page.waitForFunction((selected) => {
       const span = document.querySelector('pre[data-language="ts"] span[style*="--1:"]');
-      if (!(span instanceof HTMLElement)) return false;
+      if (!(span instanceof HTMLElement)) {
+        return false;
+      }
       const probe = document.createElement("span");
       probe.style.color = span.style.getPropertyValue(selected === "dark" ? "--0" : "--1");
       document.body.append(probe);

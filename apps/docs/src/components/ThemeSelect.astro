@@ -135,7 +135,9 @@ const options = [{ label: "Development", slug: "" }, ...versions].map((version) 
     StarlightThemeProvider.updatePickers();
   };
   media?.addEventListener("change", () => {
-    if (preference() === "auto") update("auto");
+    if (preference() === "auto") {
+      update("auto");
+    }
   });
   document.querySelectorAll<HTMLButtonElement>('starlight-theme-select [role="switch"]').forEach((button) => {
     button.addEventListener("click", () => {

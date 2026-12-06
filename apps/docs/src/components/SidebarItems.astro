@@ -22,10 +22,14 @@ function packageHref(group: SidebarGroup) {
   for (const entry of group.entries) {
     if (entry.type === "link") {
       const match = entry.href.match(/^(.*\/api\/[^/]+)\//);
-      if (match) return `${match[1]}/`;
+      if (match) {
+        return `${match[1]}/`;
+      }
     }
   }
-  if (!group.label.startsWith("@efkit/")) throw new Error(`Invalid API entrypoint: ${group.label}`);
+  if (!group.label.startsWith("@efkit/")) {
+    throw new Error(`Invalid API entrypoint: ${group.label}`);
+  }
   const output = group.label.slice("@efkit/".length).replaceAll("/", "--");
   const version = versions.find((item) => Astro.locals.starlightRoute.entry.id.startsWith(`${item.slug}/`));
   return `${import.meta.env.BASE_URL}${version ? `${version.slug}/` : ""}api/${output}/`;

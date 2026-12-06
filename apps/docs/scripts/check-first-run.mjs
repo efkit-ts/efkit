@@ -83,8 +83,12 @@ async function verifyHttpServer(use) {
     let address;
     for (let attempt = 0; attempt < 100; attempt++) {
       address = logs.match(/127\.0\.0\.1:(\d+)/);
-      if (address) break;
-      if (child.exitCode !== null) throw new Error(`HTTP application exited: ${logs}`);
+      if (address) {
+        break;
+      }
+      if (child.exitCode !== null) {
+        throw new Error(`HTTP application exited: ${logs}`);
+      }
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
     assert.ok(address, `HTTP application did not report its port: ${logs}`);
@@ -97,7 +101,9 @@ async function verifyHttpServer(use) {
     listener.close();
     await once(listener, "close");
   } finally {
-    if (child.exitCode === null && child.signalCode === null) await stop();
+    if (child.exitCode === null && child.signalCode === null) {
+      await stop();
+    }
   }
 }
 
