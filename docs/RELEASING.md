@@ -115,8 +115,6 @@ These are repository settings that only an administrator can change.
 5. **Documentation site.** Settings → Pages: set the source to GitHub Actions. In
    Settings → Environments → `github-pages`, add required reviewers and allow the tag
    pattern `v*`, because the default rule only allows branches.
-6. **Remove the temporary branch trigger** in `.github/workflows/ci.yml` if it is still
-   present, so CI runs only for pull requests, merge queues and `main`.
 
 Until steps 3 to 5 are done, the Release workflow stops at its approval gates and
 publishes nothing.
