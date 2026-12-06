@@ -15,7 +15,7 @@ const areas = {
   release: [
     /^(packages|apps\/efkit|\.changeset)\//,
     /^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml)$/,
-    /^scripts\/(smoke-publish|check-release-plan|check-alpha)\.mjs$/,
+    /^scripts\/(smoke-publish|check-release-plan|release-channel)\.mjs$/,
     /^\.github\/workflows\/(ci|release-build)\.yml$/,
   ],
 };

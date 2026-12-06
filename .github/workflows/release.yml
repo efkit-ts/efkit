@@ -1,13 +1,15 @@
 name: Release
 
-# Publishes an alpha release when a `v*-alpha.*` tag is pushed. Only alpha tags trigger it,
-# and the build job refuses a tag that does not match the packed version. Both publish jobs
-# wait for approval of their protected environment, so nothing is published unreviewed.
+# Publishes a release when a version tag is pushed: `v1.2.3-alpha.N`, `v1.2.3-rc.N` or
+# `v1.2.3`. The build job resolves the channel from the repository's Changesets prerelease
+# state and refuses a tag that does not belong to it, so a tag alone can never move a
+# release to another channel. Both publish jobs wait for approval of their protected
+# environment: `npm` for prereleases and `npm-latest` for stable releases.
 # Packages go first; the docs site is deployed only after they are published.
 
 on:
   push:
-    tags: ["v*-alpha.*"]
+    tags: ["v[0-9]*.[0-9]*.[0-9]*"]
 
 permissions:
   contents: read
@@ -26,7 +28,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    environment: npm
+    environment: ${{ needs.build.outputs.channel == 'latest' && 'npm-latest' || 'npm' }}
     permissions:
       contents: read
       id-token: write
