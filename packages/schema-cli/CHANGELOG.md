@@ -1,0 +1,41 @@
+# @efkit/schema-cli
+
+## 1.0.0-alpha.0
+
+### Minor Changes
+
+- 579e851: BREAKING: `@efkit/cli` removes the `Doc` decorator. Document a command with `Operation` from `@efkit/schema`; its help shows the operation's `description` or, when absent, its `summary`.
+
+  BREAKING: `Operation` in `@efkit/schema` accepts only the OpenAPI operation fields that do not define the operation's type: `tags`, `summary`, `description`, `externalDocs`, `operationId`, `deprecated`, `security`, `servers` and `x-*` extensions. `parameters`, `requestBody`, `responses` and `callbacks` are no longer accepted.
+
+  `@efkit/schema-cli` merges the declared operation metadata into HTTP and tRPC OpenAPI operations and keeps a declared `operationId`. tRPC OpenAPI operations and AsyncAPI operations now carry the declared `summary` and `description`.
+
+- e24052f: BREAKING: entrypoints export only what an application, adapter or sibling package uses.
+
+  - `@efkit/app` no longer re-exports `ConfigService`, `LoggingService`, `SettingsService`, `ModuleInfo`, `ModuleContext` and `ApplicationSettings`. Import them from `@efkit/core`.
+  - `@efkit/core` removes `isConfigurable` and the `Injected` type. `@efkit/core/runtime` removes `snapshotModuleOptions` and `traceEffect`.
+  - `@efkit/events` removes the unused `EventMiddleware` type.
+  - `@efkit/http` removes `HttpSseMiddleware`, which `@Sse` attaches itself.
+  - `@efkit/rpc` removes `listenHttp`, `schemaCall` and the `RpcSchema` type.
+  - `@efkit/schema` removes `parsePayload`; `decode` is the public decoder.
+  - `@efkit/schema-cli` removes `GeneratedFile`, `SchemaGenerator` and `SchemaType`.
+  - `@efkit/cache` and `@efkit/compiler` stop exporting one internal type each. `@efkit/tasks-agenda` and `@efkit/tasks-bullmq` stop re-exporting `JsonRegistry` and `TaskAdapter`.
+
+  `@efkit/config/ts-config.json` now reports unreachable code as errors (`allowUnreachableCode: false`).
+
+### Patch Changes
+
+- Updated dependencies [6b27daf]
+- Updated dependencies [70260c0]
+- Updated dependencies [579e851]
+- Updated dependencies [e24052f]
+  - @efkit/rpc-grpc@1.0.0-alpha.0
+  - @efkit/rpc-trpc@1.0.0-alpha.0
+  - @efkit/schema@1.0.0-alpha.0
+  - @efkit/http@1.0.0-alpha.0
+  - @efkit/cli@1.0.0-alpha.0
+  - @efkit/core@1.0.0-alpha.0
+  - @efkit/events@1.0.0-alpha.0
+  - @efkit/rpc@1.0.0-alpha.0
+  - @efkit/graphql@1.0.0-alpha.0
+  - @efkit/messaging@1.0.0-alpha.0
