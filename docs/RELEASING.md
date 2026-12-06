@@ -26,15 +26,18 @@ supported by the pipeline but not in use.
 
 ## What runs when
 
-| Event                            | Workflow | What happens                                                       |
-| -------------------------------- | -------- | ------------------------------------------------------------------ |
-| Pull request to `main`           | CI       | `check`, `integrations`, and `docs` and `release-check` if needed  |
-| Push to `main` (a merge)         | CI       | the same jobs again on the merged commit                           |
-| Push of a version tag `v<x.y.z>` | Release  | verify the tarballs, publish packages, deploy docs, with approvals |
+| Event                            | Workflow | What happens                                                      |
+| -------------------------------- | -------- | ----------------------------------------------------------------- |
+| Pull request to `main`           | CI       | `check`, `integrations`, and `docs` and `release-check` if needed |
+| Push to `main` (a merge)         | CI       | the same jobs again on the merged commit                          |
+| Merge that changes `apps/docs`   | Docs     | build the site under its base path, check it, deploy to Pages     |
+| Push of a version tag `v<x.y.z>` | Release  | verify the tarballs, then publish the packages after approval     |
 
-Merging a pull request never publishes. The Release workflow starts only when a version
-tag is pushed, so there is no Release run until you push one. After a merge, the only run
-on `main` is CI.
+Merging a pull request never publishes packages. The Release workflow starts only when a
+version tag is pushed, so there is no Release run until you push one. The documentation
+site is deployed by the Docs workflow alone, never by a release, so a docs-only change
+ships without a package release. Run Docs by hand from Actions → Docs → Run workflow, for
+example to refresh the API reference after a package change.
 
 ## Pull requests
 
@@ -57,8 +60,7 @@ Releasing is two reviewed actions: merge a version pull request, then push a tag
 ### 1. Check that `main` is ready
 
 - The latest CI run on `main` is green (Actions → CI).
-- The one-time setup below is done: the `npm` and `github-pages` environments, the
-  `NPM_TOKEN` secret and Pages.
+- The one-time setup below is done: the `npm` environment and its `NPM_TOKEN` secret.
 - Every change since the last release has a changeset in `.changeset/`.
 
 ### 2. Version the packages
@@ -117,8 +119,8 @@ stops the run before anything is published.
    installs the tarballs into a fresh project. If it fails, nothing was published.
 3. `publish-packages` then pauses with "Waiting for review". Open the run, press Review
    deployments, select `npm` (or `npm-latest` for a stable release), and Approve and
-   deploy. This publishes exactly the verified tarballs to npm.
-4. `publish-docs` pauses the same way for `github-pages`. Approve to deploy the site.
+   deploy. This publishes exactly the verified tarballs to npm. The run has no other
+   approval: the documentation site is not part of a release.
 
 ### 6. Verify
 
@@ -192,8 +194,11 @@ These are repository settings that only an administrator can change.
    stricter required reviewers, and the tag pattern `v*`. Environment tag patterns cannot
    exclude prereleases, so the channel guard is what keeps an alpha tag out of `latest`.
 5. **Documentation site.** Settings → Pages: set the source to GitHub Actions. In
-   Settings → Environments → `github-pages`, add required reviewers and allow the tag
-   pattern `v*`, because the default rule only allows branches.
+   Settings → Environments → `github-pages`, allow deployment from the `main` branch, which
+   is where the Docs workflow runs, and remove the tag rule if it is there. Leave required
+   reviewers off, or every docs change waits for approval. The site is served from
+   `https://<owner>.github.io/<repository>/`; the Docs workflow derives that base from the
+   repository name.
 
-Until steps 3 to 5 are done, the Release workflow stops at its approval gates and
+Until steps 3 and 4 are done, the Release workflow stops at its approval gate and
 publishes nothing.
