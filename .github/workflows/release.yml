@@ -3,9 +3,9 @@ name: Release
 # Publishes a release when a version tag is pushed: `v1.2.3-alpha.N`, `v1.2.3-rc.N` or
 # `v1.2.3`. The build job resolves the channel from the repository's Changesets prerelease
 # state and refuses a tag that does not belong to it, so a tag alone can never move a
-# release to another channel. Both publish jobs wait for approval of their protected
+# release to another channel. The publish job waits for approval of its protected
 # environment: `npm` for prereleases and `npm-latest` for stable releases.
-# Packages go first; the docs site is deployed only after they are published.
+# The documentation site is deployed by its own workflow, not by a release.
 
 on:
   push:
@@ -51,34 +51,3 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           NPM_CONFIG_PROVENANCE: "true"
-
-  publish-docs:
-    needs: publish-packages
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    env:
-      ASTRO_TELEMETRY_DISABLED: "1"
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24.11.0
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build
-      - run: pnpm --filter @efkit/docs build
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: apps/docs/dist
-      - id: deployment
-        uses: actions/deploy-pages@v5

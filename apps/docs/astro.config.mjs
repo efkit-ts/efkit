@@ -10,7 +10,15 @@ import { validatePromotion } from "./scripts/validate-promotion.mjs";
 import { validateSnapshots } from "./scripts/validate-snapshots.mjs";
 import { verifyPublication } from "./scripts/verify-publication.mjs";
 import { referencePackages } from "./src/reference-packages.mjs";
+import { rehypeBase } from "./src/rehype-base.mjs";
 import { versions } from "./src/versions.mjs";
+
+// The deployed site lives under a sub-path (GitHub project pages), so the deploy sets
+// these. Every other build, including the CI checks, serves the site from `/`. Components
+// build links as `${import.meta.env.BASE_URL}path/`, so the base ends with a slash.
+const configuredBase = process.env.EFKIT_DOCS_BASE?.replace(/\/+$/, "");
+const base = configuredBase ? `${configuredBase}/` : undefined;
+const site = process.env.EFKIT_DOCS_SITE || undefined;
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 requireReleaseReadiness(versions);
@@ -52,6 +60,9 @@ for (const { group, sidebar } of references) {
 }
 
 export default defineConfig({
+  site,
+  base,
+  markdown: { rehypePlugins: [[rehypeBase, { base }]] },
   vite: { plugins: [tailwindcss()], resolve: { tsconfigPaths: false } },
   integrations: [
     starlight({
