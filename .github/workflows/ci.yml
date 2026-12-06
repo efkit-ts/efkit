@@ -149,7 +149,24 @@ jobs:
           fi
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - run: pnpm docs:site:check
+      - name: Docs site checks
+        # Same checks as `pnpm docs:site:check`, run one by one so every failure is
+        # named in an annotation instead of the first one hiding the rest.
+        run: |
+          pnpm --filter @efkit/docs build
+          status=0
+          for check in $(node -e '
+            const script = require("./package.json").scripts["docs:site:check"];
+            for (const [, name] of script.matchAll(/--filter @efkit\/docs (check:[\w-]+)/g)) console.log(name);
+          '); do
+            echo "::group::$check"
+            if ! pnpm --filter @efkit/docs "$check"; then
+              echo "::error title=Docs check failed::$check"
+              status=1
+            fi
+            echo "::endgroup::"
+          done
+          exit $status
 
   release-dry-run:
     needs: [changes, check, integrations]

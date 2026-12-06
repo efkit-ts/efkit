@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
-import { createServer } from "node:net";
+import { connect, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { io } from "socket.io-client";
@@ -12,23 +12,37 @@ import { io } from "socket.io-client";
 const root = resolve("../..");
 const directory = await mkdtemp(join(tmpdir(), "efkit-docs-hosts-"));
 
+// Ports below the OS ephemeral range (Linux 32768+, macOS 49152+) cannot be handed to an
+// outgoing connection between this check and the host binding the port.
 async function freePort() {
-  const server = createServer();
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const address = server.address();
-  assert.ok(address && typeof address !== "string");
-  server.close();
-  await once(server, "close");
-  return address.port;
+  for (let attempt = 0; attempt < 50; attempt++) {
+    const port = 20000 + Math.floor(Math.random() * 10000);
+    const server = createServer();
+    server.listen(port, "127.0.0.1");
+    try {
+      await once(server, "listening");
+    } catch {
+      continue;
+    }
+    server.close();
+    await once(server, "close");
+    return port;
+  }
+  throw new Error("No free port found");
 }
 
+// Whether a freed port can be bound again depends on the OS. The host's contract is that
+// it stops listening, so a new connection must be refused.
 async function checkReleased(port) {
-  const server = createServer();
-  server.listen(port, "127.0.0.1");
-  await once(server, "listening");
-  server.close();
-  await once(server, "close");
+  const code = await new Promise((resolve) => {
+    const socket = connect(port, "127.0.0.1");
+    socket.once("connect", () => {
+      socket.destroy();
+      resolve("connected");
+    });
+    socket.once("error", (error) => resolve(error.code ?? error.message));
+  });
+  assert.equal(code, "ECONNREFUSED", `port ${port} still accepts connections`);
 }
 
 async function runHost(example, options, use) {
