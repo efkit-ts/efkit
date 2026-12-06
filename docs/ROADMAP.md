@@ -10,9 +10,6 @@ API status. Each item distinguishes APIs already in use from
 
 ## Release milestones
 
-1. **Foundation, tooling, and first publish (01, 08).** Finish the
-   remaining tooling work, then publish the Efkit packages and CLI.
-   The documentation site must be live before the first publish (08).
 2. **Packages and examples (09-15, 18-19).** Release each capability or
    prebuilt module when it and its dependencies are ready. Ship the CRUD
    example (15) once its packages are available.
@@ -29,10 +26,6 @@ dependencies between roadmap items are shown.
 
 ```mermaid
 flowchart LR
-    subgraph foundation["M1: Foundation and first publish"]
-        n01["01 CI and version policy"] --> n08["08 First public release"]
-    end
-
     subgraph packages["M2: Individual package releases"]
         n09["09 CQRS"]
         n10["10 React renderer"] --> n11["11 Client mailer"]
@@ -53,47 +46,6 @@ flowchart LR
         n23["23 Markdown generator"]
         n24["24 Download requests"]
     end
-```
-
-## Milestone 1: Foundation and tooling
-
-### 01. CI and version policy
-
-**Concept.** A pull request proves the workspace builds and runs; a release
-tag identifies the exact revision and versions to ship.
-
-**Build.** Pin the workspace toolchain in CI, protect the main branch with
-required checks, and use [Changesets](https://changesets.dev/) for
-PR-declared release notes, version bumps, and changelogs. Keep the M1
-publishable packages and scaffolder in one fixed version group; version M2
-packages independently. Review version changes in a Changesets release PR,
-then publish from the approved release tag using the protected CI workflow
-described in item 08.
-
-**Effect adoption.** None; these are repository and CI policies.
-
-```sh
-pnpm install --frozen-lockfile
-pnpm check
-pnpm docs:check
-```
-
-### 08. First public release
-
-**Concept.** Publish the Efkit foundation packages and CLI from one versioned
-revision when the foundation and tooling items are complete and the docs site
-is live.
-
-**Build.** Pack and smoke-test packages in a fresh project under the new name.
-Build, deploy, and verify the docs site from the same tag before publishing
-public packages in dependency order through a protected registry job. Record
-the versions and changelog in the tagged revision. Reuse this pipeline for
-individual milestone 2 packages.
-
-**Effect adoption.** None; publication and deployment are CI responsibilities.
-
-```text
-Approved release tag -> pack -> install smoke test -> deploy and verify docs -> publish
 ```
 
 ## Milestone 2: Packages and examples
