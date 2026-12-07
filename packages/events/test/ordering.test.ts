@@ -1,5 +1,7 @@
-import { bootstrap } from "@efkit/app/host";
+import type { ModuleContext } from "@efkit/core";
+import { createApplication } from "@efkit/app";
 import { Module, UseModule } from "@efkit/core";
+import { Effect } from "effect";
 import { expect, it } from "vitest";
 import type { EventContext, EventLifecycle } from "../src/index.js";
 import {
@@ -36,14 +38,13 @@ it("evaluates higher-priority events first, prepends within a priority, and pres
   }
   @Module()
   @UseModule(EventModule.configure({ handlers: [Low, Mid, High] }))
-  class Root {}
-  const app = await bootstrap(Root);
-  try {
-    expect(await app.get(EventBus).dispatch("input")).toBe("high");
-    expect(seen).toEqual(["high"]);
-  } finally {
-    await app.shutdown();
+  class Root {
+    async onApplicationExecute(module: ModuleContext) {
+      expect(await module.get(EventBus).dispatch("input")).toBe("high");
+      expect(seen).toEqual(["high"]);
+    }
   }
+  await Effect.runPromise(createApplication(Root));
 
   @On("equal", { prepend: true })
   class First {
@@ -55,13 +56,14 @@ it("evaluates higher-priority events first, prepends within a priority, and pres
   }
   @Module()
   @UseModule(EventModule.configure({ handlers: [First, Second] }))
-  class Ambiguous {}
-  const other = await bootstrap(Ambiguous);
-  try {
-    await expect(other.get(EventBus).dispatch("equal")).rejects.toThrow("Multiple handlers match");
-  } finally {
-    await other.shutdown();
+  class Ambiguous {
+    async onApplicationExecute(module: ModuleContext) {
+      await expect(module.get(EventBus).dispatch("equal")).rejects.toThrow(
+        "Multiple handlers match",
+      );
+    }
   }
+  await Effect.runPromise(createApplication(Ambiguous));
 });
 
 it("orders hooks within a stage across scopes without changing the stage order or result", async () => {
@@ -113,21 +115,20 @@ it("orders hooks within a stage across scopes without changing the stage order o
       lifecycle: Lifecycle,
     }),
   )
-  class Root {}
-  const app = await bootstrap(Root, { events: { middleware: [Global] } });
-  try {
-    expect(await app.get(EventBus).dispatch("message")).toBe("ok!");
-    expect(seen).toEqual([
-      "validate:begin",
-      "validate:end",
-      "validate:late",
-      "handle",
-      "result",
-      "response:last",
-    ]);
-  } finally {
-    await app.shutdown();
+  class Root {
+    async onApplicationExecute(module: ModuleContext) {
+      expect(await module.get(EventBus).dispatch("message")).toBe("ok!");
+      expect(seen).toEqual([
+        "validate:begin",
+        "validate:end",
+        "validate:late",
+        "handle",
+        "result",
+        "response:last",
+      ]);
+    }
   }
+  await Effect.runPromise(createApplication(Root, { events: { middleware: [Global] } }));
 });
 
 it("selects hooks by lifecycle identity even when lifecycles have identical stage names", async () => {
@@ -173,26 +174,24 @@ it("selects hooks by lifecycle identity even when lifecycles have identical stag
   @Module()
   @UseModule(EventModule.configure({ handlers: [First], lifecycle: FirstLifecycle }))
   @UseModule(EventModule.configure({ handlers: [Second], lifecycle: SecondLifecycle }))
-  class Root {}
+  class Root {
+    async onApplicationExecute(module: ModuleContext) {
+      expect(await module.get(EventBus).dispatch("first")).toBe("first!");
+      expect(await module.get(EventBus).dispatch("second")).toBe("second!");
+      expect(seen).toEqual(["first", "second"]);
+    }
+  }
   @Module()
   @UseModule(EventModule.configure({ handlers: [First], lifecycle: FirstLifecycle }))
-  class FirstOnly {}
-  const firstOnly = await bootstrap(FirstOnly);
-  try {
-    expect(await firstOnly.get(EventBus).dispatch("first")).toBe("first!");
-    expect(seen).toEqual(["first"]);
-  } finally {
-    await firstOnly.shutdown();
+  class FirstOnly {
+    async onApplicationExecute(module: ModuleContext) {
+      expect(await module.get(EventBus).dispatch("first")).toBe("first!");
+      expect(seen).toEqual(["first"]);
+    }
   }
+  await Effect.runPromise(createApplication(FirstOnly));
   seen.length = 0;
-  const app = await bootstrap(Root);
-  try {
-    expect(await app.get(EventBus).dispatch("first")).toBe("first!");
-    expect(await app.get(EventBus).dispatch("second")).toBe("second!");
-    expect(seen).toEqual(["first", "second"]);
-  } finally {
-    await app.shutdown();
-  }
+  await Effect.runPromise(createApplication(Root));
 });
 
 it("rejects stage bindings to an unregistered copy of a lifecycle", async () => {
@@ -211,7 +210,9 @@ it("rejects stage bindings to an unregistered copy of a lifecycle", async () => 
   @Module()
   @UseModule(EventModule.configure({ handlers: [Handler], lifecycle: Lifecycle }))
   class Root {}
-  await expect(bootstrap(Root)).rejects.toThrow("Unknown middleware stage");
+  await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
+    "Unknown middleware stage",
+  );
 });
 
 it("requires a lifecycle and restricts stages to its literal before and after tuples", () => {

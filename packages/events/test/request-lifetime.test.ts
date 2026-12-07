@@ -1,5 +1,6 @@
+import type { ModuleContext } from "@efkit/core";
 import type { Token } from "@efkit/core/contracts";
-import { bootstrap } from "@efkit/app/host";
+import { createApplication } from "@efkit/app";
 import { invoke, Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
 import { Deferred, Effect, Exit, Fiber } from "effect";
 import { describe, expect, it } from "vitest";
@@ -49,6 +50,7 @@ function read(reader: Reader) {
 function application(
   handlers: readonly HandlerClass[],
   use: () => Work,
+  body: (bus: EventBus) => Effect.Effect<void, unknown>,
   dispose?: (value: Work) => void,
 ) {
   @Module()
@@ -62,7 +64,11 @@ function application(
   })
   @UseLayer(Reader)
   @UseModule(EventModule.configure({ handlers }))
-  class Root {}
+  class Root {
+    onApplicationExecute(module: ModuleContext) {
+      return body(module.get(EventBus));
+    }
+  }
   return Root;
 }
 
@@ -81,38 +87,47 @@ describe("request lifetime through the EventBus", () => {
       }
     }
     facts(Place, Reader);
-    const app = await bootstrap(application([Place, Reserve], () => new Work()));
-    try {
-      bus = app.get(EventBus);
-      await Effect.runPromise(bus.dispatchEffect("place"));
-      expect(seen).toHaveLength(3);
-      expect(seen[1]).toBe(seen[0]);
-      expect(seen[2]).toBe(seen[0]);
-      await Effect.runPromise(bus.dispatchEffect("reserve"));
-      expect(seen[3]).not.toBe(seen[0]);
-    } finally {
-      await app.shutdown();
-    }
+    await Effect.runPromise(
+      createApplication(
+        application(
+          [Place, Reserve],
+          () => new Work(),
+          (running) =>
+            Effect.gen(function* () {
+              bus = running;
+              yield* bus.dispatchEffect("place");
+              expect(seen).toHaveLength(3);
+              expect(seen[1]).toBe(seen[0]);
+              expect(seen[2]).toBe(seen[0]);
+              yield* bus.dispatchEffect("reserve");
+              expect(seen[3]).not.toBe(seen[0]);
+            }),
+        ),
+      ),
+    );
   });
 
   it("gives sequential and concurrent dispatches their own request values", async () => {
     const seen: unknown[] = [];
     const Reserve = reading("reserve", seen);
-    const app = await bootstrap(application([Reserve], () => new Work()));
-    try {
-      const bus = app.get(EventBus);
-      await Effect.runPromise(bus.dispatchEffect("reserve"));
-      await Effect.runPromise(bus.dispatchEffect("reserve"));
-      expect(seen[0]).not.toBe(seen[1]);
-      await Effect.runPromise(
-        Effect.all([bus.dispatchEffect("reserve"), bus.dispatchEffect("reserve")], {
-          concurrency: "unbounded",
-        }),
-      );
-      expect(seen[2]).not.toBe(seen[3]);
-    } finally {
-      await app.shutdown();
-    }
+    await Effect.runPromise(
+      createApplication(
+        application(
+          [Reserve],
+          () => new Work(),
+          (bus) =>
+            Effect.gen(function* () {
+              yield* bus.dispatchEffect("reserve");
+              yield* bus.dispatchEffect("reserve");
+              expect(seen[0]).not.toBe(seen[1]);
+              yield* Effect.all([bus.dispatchEffect("reserve"), bus.dispatchEffect("reserve")], {
+                concurrency: "unbounded",
+              });
+              expect(seen[2]).not.toBe(seen[3]);
+            }),
+        ),
+      ),
+    );
   });
 
   it("disposes the request value before the dispatch resolves, after success and after a failure", async () => {
@@ -127,25 +142,25 @@ describe("request lifetime through the EventBus", () => {
       }
     }
     facts(Failing, Reader);
-    const app = await bootstrap(
-      application(
-        [Reserve, Failing],
-        () => new Work(),
-        (value) => {
-          disposed.push(value);
-        },
+    await Effect.runPromise(
+      createApplication(
+        application(
+          [Reserve, Failing],
+          () => new Work(),
+          (bus) =>
+            Effect.gen(function* () {
+              yield* bus.dispatchEffect("reserve");
+              expect(disposed).toEqual([seen[0]]);
+              const failed = yield* Effect.exit(bus.dispatchEffect("failing"));
+              expect(Exit.isFailure(failed)).toBe(true);
+              expect(disposed).toEqual([seen[0], seen[1]]);
+            }),
+          (value) => {
+            disposed.push(value);
+          },
+        ),
       ),
     );
-    try {
-      const bus = app.get(EventBus);
-      await Effect.runPromise(bus.dispatchEffect("reserve"));
-      expect(disposed).toEqual([seen[0]]);
-      const failed = await Effect.runPromiseExit(bus.dispatchEffect("failing"));
-      expect(Exit.isFailure(failed)).toBe(true);
-      expect(disposed).toEqual([seen[0], seen[1]]);
-    } finally {
-      await app.shutdown();
-    }
   });
 
   it("disposes the request value when a running dispatch is interrupted", async () => {
@@ -155,24 +170,26 @@ describe("request lifetime through the EventBus", () => {
     const Waiting = reading("waiting", seen, () =>
       Effect.andThen(Deferred.succeed(entered, undefined), Effect.never),
     );
-    const app = await bootstrap(
-      application(
-        [Waiting],
-        () => new Work(),
-        (value) => {
-          disposed.push(value);
-        },
+    await Effect.runPromise(
+      createApplication(
+        application(
+          [Waiting],
+          () => new Work(),
+          (bus) =>
+            Effect.scoped(
+              Effect.gen(function* () {
+                const fiber = yield* Effect.forkScoped(bus.dispatchEffect("waiting"));
+                yield* Deferred.await(entered);
+                yield* Fiber.interrupt(fiber);
+                expect(disposed).toEqual([seen[0]]);
+              }),
+            ),
+          (value) => {
+            disposed.push(value);
+          },
+        ),
       ),
     );
-    try {
-      const bus = app.get(EventBus);
-      const fiber = Effect.runFork(bus.dispatchEffect("waiting"));
-      await Effect.runPromise(Deferred.await(entered));
-      await Effect.runPromise(Fiber.interrupt(fiber));
-      expect(disposed).toEqual([seen[0]]);
-    } finally {
-      await app.shutdown();
-    }
   });
 
   it("lets drain resolve only after the request cleanup of an in-flight dispatch", async () => {
@@ -186,32 +203,34 @@ describe("request lifetime through the EventBus", () => {
         Effect.andThen(Deferred.await(release), Effect.void),
       ),
     );
-    const app = await bootstrap(
-      application(
-        [Waiting],
-        () => new Work(),
-        () => {
-          events.push("disposed");
-        },
+    await Effect.runPromise(
+      createApplication(
+        application(
+          [Waiting],
+          () => new Work(),
+          (bus) =>
+            Effect.scoped(
+              Effect.gen(function* () {
+                const fiber = yield* Effect.forkScoped(bus.dispatchEffect("waiting"));
+                yield* Deferred.await(entered);
+                let drained = false;
+                const drained_ = bus.drain().then(() => {
+                  drained = true;
+                });
+                yield* Effect.sleep("20 millis");
+                expect(drained).toBe(false);
+                Deferred.doneUnsafe(release, Effect.void);
+                yield* Effect.promise(() => drained_);
+                expect(events).toEqual(["disposed"]);
+                yield* Fiber.await(fiber);
+              }),
+            ),
+          () => {
+            events.push("disposed");
+          },
+        ),
       ),
     );
-    try {
-      const bus = app.get(EventBus);
-      const fiber = Effect.runFork(bus.dispatchEffect("waiting"));
-      await Effect.runPromise(Deferred.await(entered));
-      let drained = false;
-      const drained_ = bus.drain().then(() => {
-        drained = true;
-      });
-      await Effect.runPromise(Effect.sleep("20 millis"));
-      expect(drained).toBe(false);
-      Deferred.doneUnsafe(release, Effect.void);
-      await drained_;
-      expect(events).toEqual(["disposed"]);
-      await Effect.runPromise(Fiber.await(fiber));
-    } finally {
-      await app.shutdown();
-    }
   });
 
   it("keeps a transient read by a request value until the top-level dispatch ends", async () => {
@@ -255,15 +274,14 @@ describe("request lifetime through the EventBus", () => {
     })
     @UseLayer(Reader)
     @UseModule(EventModule.configure({ handlers: [Place, Reserve] }))
-    class Root {}
-    const app = await bootstrap(Root);
-    try {
-      bus = app.get(EventBus);
-      await Effect.runPromise(bus.dispatchEffect("place"));
-      expect(seen[1]).toBe(seen[0]);
-      expect(resources).toEqual(["acquired", "released"]);
-    } finally {
-      await app.shutdown();
+    class Root {
+      *onApplicationExecute(module: ModuleContext) {
+        bus = module.get(EventBus);
+        yield* bus.dispatchEffect("place");
+        expect(seen[1]).toBe(seen[0]);
+        expect(resources).toEqual(["acquired", "released"]);
+      }
     }
+    await Effect.runPromise(createApplication(Root));
   });
 });

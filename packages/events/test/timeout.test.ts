@@ -1,6 +1,7 @@
+import type { ModuleContext } from "@efkit/core";
 import type { LifecycleStore, Token } from "@efkit/core/contracts";
 import type { Duration } from "effect";
-import { bootstrap } from "@efkit/app/host";
+import { createApplication } from "@efkit/app";
 import { invoke, Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
 import { Cause, Effect, Fiber } from "effect";
 import { describe, expect, it } from "vitest";
@@ -41,13 +42,12 @@ async function withBus(
 ): Promise<void> {
   @Module()
   @UseEvents({ ...options, handlers })
-  class Root {}
-  const app = await bootstrap(Root);
-  try {
-    await body(app.get(EventBus));
-  } finally {
-    await app.shutdown();
+  class Root {
+    onApplicationExecute(module: ModuleContext) {
+      return body(module.get(EventBus));
+    }
   }
+  await Effect.runPromise(createApplication(Root));
 }
 
 /** Boots one module with these options under an application-wide `events.timeout` and runs `body` with its bus. */
@@ -58,13 +58,12 @@ async function withAppTimeout(
 ): Promise<void> {
   @Module()
   @UseEvents(options as EventModuleOptions)
-  class Root {}
-  const app = await bootstrap(Root, { events: { timeout } });
-  try {
-    await body(app.get(EventBus));
-  } finally {
-    await app.shutdown();
+  class Root {
+    onApplicationExecute(module: ModuleContext) {
+      return body(module.get(EventBus));
+    }
   }
+  await Effect.runPromise(createApplication(Root, { events: { timeout } }));
 }
 
 describe("application-wide timeout", () => {
@@ -160,11 +159,11 @@ describe("application-wide timeout", () => {
     @Module()
     @UseEvents({ handlers: [] })
     class Root {}
-    await expect(bootstrap(Root, { events: { timeout: "-1 millis" } })).rejects.toThrow(
-      "events.timeout must be a non-negative duration",
-    );
+    await expect(
+      Effect.runPromise(createApplication(Root, { events: { timeout: "-1 millis" } })),
+    ).rejects.toThrow("events.timeout must be a non-negative duration");
     // @ts-expect-error events.timeout takes a Duration input
-    void (() => bootstrap(Root, { events: { timeout: true } }));
+    void (() => createApplication(Root, { events: { timeout: true } }));
   });
 });
 
@@ -465,21 +464,20 @@ describe("execution budgets", () => {
     })
     @UseLayer(Reader)
     @UseModule(EventModule.configure({ handlers: [Slow, Child], errorHandlers: [Report] }))
-    class Root {}
-    const app = await bootstrap(Root);
-    bus = app.get(EventBus);
-    try {
-      await expect(bus.dispatch("slow", { timeout: "20 millis" })).rejects.toMatchObject({
-        _tag: "EventTimeoutError",
-        event: "slow",
-      });
-      expect(seen).toHaveLength(2);
-      expect(seen[1]).toBe(seen[0]);
-      expect(reports).toEqual([1]);
-      expect(disposed).toEqual([seen[0]]);
-    } finally {
-      await app.shutdown();
+    class Root {
+      async onApplicationExecute(module: ModuleContext) {
+        bus = module.get(EventBus);
+        await expect(bus.dispatch("slow", { timeout: "20 millis" })).rejects.toMatchObject({
+          _tag: "EventTimeoutError",
+          event: "slow",
+        });
+        expect(seen).toHaveLength(2);
+        expect(seen[1]).toBe(seen[0]);
+        expect(reports).toEqual([1]);
+        expect(disposed).toEqual([seen[0]]);
+      }
     }
+    await Effect.runPromise(createApplication(Root));
   });
 });
 
