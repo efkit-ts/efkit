@@ -1541,8 +1541,8 @@ introduces the class.
 
 Bootstrap validation covers a dependency when its class is planned as a provider,
 and the compiler rewrites only the positions listed above. Before deploying,
-run **the compiled** application once for every supported production configuration,
-with isolated external resources and CLI mode enabled:
+run **the compiled** application with isolated external resources and CLI mode
+enabled. Supply each supported production configuration as needed:
 
 ```ts
 import { createApplication } from "@efkit/app";

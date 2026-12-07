@@ -2,6 +2,7 @@ node_modules/
 dist/
 coverage/
 /apps/benchmark/results/
+/apps/efkit/.generated-*/
 *.tsbuildinfo
 .references
 results

@@ -221,8 +221,13 @@ class StartupRoot {
     expect(key).toBe(app.get(KeyToken));
   }
 }
+@Module()
+@UseLayer(MethodToken)
+@UseLayer(KeyToken)
+class MeasuredStartupRoot {}
 for (const provider of startupProviders) {
   UseLayer(provider)(StartupRoot);
+  UseLayer(provider)(MeasuredStartupRoot);
 }
 
 describe.skipIf(!enabled)("synthetic startup and shutdown bench", () => {
@@ -231,7 +236,7 @@ describe.skipIf(!enabled)("synthetic startup and shutdown bench", () => {
     await reportMedianAsyncNs(
       "synthetic startup + shutdown",
       async () => {
-        await Effect.runPromise(createApplication(StartupRoot));
+        await Effect.runPromise(createApplication(MeasuredStartupRoot));
       },
       10,
       30,
