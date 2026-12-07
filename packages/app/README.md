@@ -107,7 +107,6 @@ declares it.
 
 ```ts
 import { createApplication } from "@efkit/app";
-import { bootstrap } from "@efkit/app/host";
 
 const settings = {
   app: {
@@ -121,7 +120,6 @@ const settings = {
 };
 
 const program = createApplication(AppModule, settings); // an Effect
-const app = await bootstrap(AppModule, settings); // a Promise host
 ```
 
 | Setting                       | Declared in   | Effect                                                                                                                                                                                                                                                      |
@@ -145,8 +143,7 @@ hook cannot be interrupted, so the deadline is checked again before the next
 hook starts. Without the setting, or with `Infinity`, shutdown is unbounded. A
 value that is not a non-negative duration fails bootstrap.
 
-`createModuleApplication`, `applicationLayer` and `createApplicationHost` take
-the same object. Omitted settings inherit the ambient Effect `ApplicationConfig`
+Omitted settings inherit the ambient Effect `ApplicationConfig`
 snapshot; a supplied object, even `{}`, replaces it, and nothing is merged:
 
 ```ts
@@ -240,9 +237,7 @@ argument of a lifecycle hook.
 Host settings are shared; module settings are not. In a lifecycle hook,
 `app.config`, `SettingsService.app`, `snapshot`, `getAppConfig()` and the
 `ApplicationConfig` reference expose host settings only, as `{ app: ... }`.
-Native application code at the host boundary keeps the complete settings:
-`app.get(ApplicationConfig)` and a program run through `app.provide` or
-`createProgram` read every key.
+The host can supply the complete settings through `ApplicationConfig`.
 
 SettingsService is injectable by class for ordinary code, and by
 SettingsService.key for optional native Effects. Its ordinary getters/methods
@@ -378,10 +373,3 @@ The application returns a real Effect without calling an internal host runner.
 Use a platform runMain to obtain signal handling/error reporting, or runPromise
 for a bounded host. runSync works only when acquisition, work and cleanup are
 fully synchronous.
-
-`createModuleApplication` remains explicit advanced scoped acquisition for custom
-hosts that need an Application object. `applicationLayer` exposes that acquisition
-as an Effect Layer. These are not required for normal bootstrap. `createProgram`
-composes already-native programs and Layers. Promise adapters remain available
-from @efkit/app/host; they share concurrent start/shutdown results and cannot
-restart after shutdown.

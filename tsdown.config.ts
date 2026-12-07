@@ -33,8 +33,6 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
   {
     entry: {
       index: "packages/app/src/index.ts",
-      effect: "packages/app/src/effect.ts",
-      host: "packages/app/src/host.ts",
     },
     outDir: "packages/app/dist",
   },

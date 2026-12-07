@@ -1,5 +1,5 @@
 import type { ApplicationOptions } from "@efkit/app";
-import type { ModuleContext } from "@efkit/core";
+import type { ModuleClass, ModuleContext } from "@efkit/core";
 import type { TaskContext, TaskService } from "@efkit/tasks";
 import type { AgendaBackend } from "agenda";
 import { createApplication } from "@efkit/app";
@@ -89,7 +89,10 @@ function application(
   return { Root, completed: completed.promise };
 }
 
-async function run(fixture: ReturnType<typeof application>, options?: ApplicationOptions) {
+async function run(
+  fixture: { Root: ModuleClass; completed: Promise<void> },
+  options?: ApplicationOptions,
+) {
   const fiber = Effect.runFork(createApplication(fixture.Root, options));
   const finished = Effect.runPromise(Fiber.join(fiber));
   try {

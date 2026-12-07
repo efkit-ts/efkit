@@ -1,4 +1,4 @@
-import type { ModuleContext } from "@efkit/core/contracts";
+import type { ApplicationContext, ModuleContext } from "@efkit/core/contracts";
 import type { EventContext, EventErrorContext } from "@efkit/events";
 import type { HandlerClass } from "@efkit/events";
 import type {
@@ -12,7 +12,6 @@ import type {
 import type { Scope } from "effect";
 import { describe, expect, it } from "@effect/vitest";
 import { createApplication } from "@efkit/app";
-import { bootstrap } from "@efkit/app/host";
 import { createToken, Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
 import {
   EventBus,
@@ -854,27 +853,23 @@ describe("a failed task worker", () => {
       schemas,
       errorHandlers: [Report],
     })
-    class Root {}
-    const app = await bootstrap(Root);
-    try {
-      for (let attempt = 0; adapter.gate.status !== "closed" && attempt < 200; attempt++) {
-        await new Promise((resolve) => setTimeout(resolve, 5));
+    class Root {
+      onStartupStart(_module: unknown, app: ApplicationContext) {
+        tasks = app.get(Tasks);
       }
-      expect(adapter.gate.status).toBe("closed");
-      await expect(app.get(Adapter).trigger("order", { orderId: 1 })).rejects.toThrow(
-        "worker exploded",
-      );
-      await expect(
-        app.get(Tasks).scheduleTask("order", { id: "x", at: new Date() }, { orderId: 1 }),
-      ).rejects.toThrow("worker exploded");
-      expect(reports).toEqual(["worker exploded:task.worker:tasks"]);
-    } finally {
-      const failure = await app.shutdown().then(
-        () => undefined,
-        (error: unknown) => error,
-      );
-      expect(messages(failure)).toContain("worker exploded");
     }
+    let tasks!: TaskService<Schemas>;
+    const failure = await Effect.runPromise(createApplication(Root)).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    expect(messages(failure)).toContain("worker exploded");
+    expect(adapter.gate.status).toBe("closed");
+    await expect(adapter.trigger()).rejects.toThrow("worker exploded");
+    await expect(
+      tasks.scheduleTask("order", { id: "x", at: new Date() }, { orderId: 1 }),
+    ).rejects.toThrow("worker exploded");
+    expect(reports).toEqual(["worker exploded:task.worker:tasks"]);
   });
 });
 

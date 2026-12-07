@@ -7,14 +7,12 @@ Inherit [package guidelines](../AGENTS.md) and
 
 - createApplication(@Module class, config/options) returns a complete runnable
   Effect. It owns scope, startup, capability execution and cleanup internally.
-- No outer Effect.gen/scoped or manual app.get/provide is required for bootstrap.
+- No outer Effect.gen/scoped is required for bootstrap.
   Modules declare imports/providers/handlers; never make a module an application
   by invoking business logic from hooks or adding a mandatory run method.
 - A module may define `onApplicationExecute`. The app runs it once per module,
   in module order, after readiness, under the `application` lifecycle's
   `execute` stage. Its completion/interruption determines application lifetime.
-- createModuleApplication is explicit advanced scoped acquisition. Promise host
-  adapters remain in @efkit/app/host. createProgram composes direct Effect code.
 - No default server, process-exit policy or keepAlive switch.
 - Core owns module definitions, DI, metadata and generic resource/lifecycle
   mechanisms.
@@ -46,5 +44,3 @@ Inherit [package guidelines](../AGENTS.md) and
   generator results. Keep normalization in core's `invoke`; a `use` provider that
   returns an Effect or generator binds it as a value.
   Native execution remains in the caller fiber; no runners inside lifecycle work.
-- Advanced get/provide require running state. Promise adapters share concurrent
-  starts and shutdown results; stopped applications cannot restart.

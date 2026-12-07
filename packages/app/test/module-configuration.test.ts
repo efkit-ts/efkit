@@ -21,7 +21,6 @@ import { LifecycleRunner } from "@efkit/core/contracts";
 import { metadata } from "@efkit/core/extension";
 import { Effect, Logger, References } from "effect";
 import { describe, expect, it } from "vitest";
-import { bootstrap } from "../src/host.js";
 import { createApplication } from "../src/index.js";
 
 declare module "@efkit/core" {
@@ -236,8 +235,9 @@ describe("module registration and fixed app services", () => {
           },
         });
       }
-      onStartupStart() {
+      onStartupStart(_module: unknown, app: ApplicationHookContext) {
         calls.push("start");
+        expect(app.get(Handler).cache.warm).toBe(true);
       }
       onStartupReady() {
         calls.push("ready");
@@ -267,15 +267,16 @@ describe("module registration and fixed app services", () => {
     @UseModule(First)
     @UseModule(Second)
     @UseModule(Bare)
-    class Root {}
-    const app = await bootstrap(Root);
-    expect(constructed).toBe(1);
-    expect(warmups).toBe(1);
-    expect(registrations).toEqual([First, First, Second]);
-    expect(app.get(Handler).cache.warm).toBe(true);
-    expect(calls.filter((call) => call === "config")).toHaveLength(2);
-    expect(calls).toEqual(["config", "config", "init", "acquire", "start", "bare", "ready"]);
-    await app.shutdown();
+    class Root {
+      onApplicationExecute() {
+        expect(constructed).toBe(1);
+        expect(warmups).toBe(1);
+        expect(registrations).toEqual([First, First, Second]);
+        expect(calls.filter((call) => call === "config")).toHaveLength(2);
+        expect(calls).toEqual(["config", "config", "init", "acquire", "start", "bare", "ready"]);
+      }
+    }
+    await Effect.runPromise(createApplication(Root));
     expect(calls.slice(-2)).toEqual(["stop", "dispose"]);
   });
 
