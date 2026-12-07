@@ -1,5 +1,7 @@
-import { bootstrap } from "@efkit/app/host";
+import type { ModuleContext } from "@efkit/core";
+import { createApplication } from "@efkit/app";
 import { Module, ModuleInfo, UseLayer, UseModule, serviceKey } from "@efkit/core";
+import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import type { EventErrorContext, EventLifecycle } from "../src/index.js";
 import {
@@ -114,7 +116,25 @@ describe("class services in event capabilities", () => {
         errorHandlers: [Report],
       }),
     )
-    class Orders {}
+    class Orders {
+      async onApplicationExecute(module: ModuleContext) {
+        const bus = module.get(EventBus);
+        expect(await bus.dispatch("order.place", { module: Billing })).toBe("orders");
+        expect(await bus.dispatch("order.place")).toBe("orders");
+        expect(await bus.dispatch("invoice.create", { module: Orders })).toBe("billing");
+        expect(events).toEqual([
+          "middleware:orders",
+          "handler:orders:Orders",
+          "middleware:orders",
+          "handler:orders:Orders",
+        ]);
+        fail = true;
+        await expect(bus.dispatch("order.place", { module: Root })).rejects.toBeInstanceOf(
+          OrderFailure,
+        );
+        expect(reports).toEqual(["orders"]);
+      }
+    }
     @Module()
     @UseLayer(BillingCounter)
     @UseModule(EventModule.configure({ handlers: [CreateInvoice] }))
@@ -123,27 +143,7 @@ describe("class services in event capabilities", () => {
     @UseModule(Orders)
     @UseModule(Billing)
     class Root {}
-    const app = await bootstrap(Root);
-    try {
-      const bus = app.get(EventBus);
-      // A sibling module and the host both dispatch: the handler's owner decides.
-      expect(await bus.dispatch("order.place", { module: Billing })).toBe("orders");
-      expect(await bus.dispatch("order.place")).toBe("orders");
-      expect(await bus.dispatch("invoice.create", { module: Orders })).toBe("billing");
-      expect(events).toEqual([
-        "middleware:orders",
-        "handler:orders:Orders",
-        "middleware:orders",
-        "handler:orders:Orders",
-      ]);
-      fail = true;
-      await expect(bus.dispatch("order.place", { module: Root })).rejects.toBeInstanceOf(
-        OrderFailure,
-      );
-      expect(reports).toEqual(["orders"]);
-    } finally {
-      await app.shutdown();
-    }
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("shares one PaymentService and GatewayService between the order and accounting paths", async () => {
@@ -166,16 +166,30 @@ describe("class services in event capabilities", () => {
     serviceFacts(RefundOrder, RefundService);
     @Module()
     @UseLayer(GatewayService)
-    class GatewayModule {}
+    class GatewayModule {
+      onApplicationExecute(module: ModuleContext) {
+        gateway = module.get(GatewayService);
+      }
+    }
     @Module()
     @UseModule(GatewayModule)
     @UseLayer(PaymentService)
-    class PaymentModule {}
+    class PaymentModule {
+      onApplicationExecute(module: ModuleContext) {
+        payment = module.get(PaymentService);
+      }
+    }
     @Module()
     @UseModule(PaymentModule)
     @UseLayer(OrderService)
     @UseModule(EventModule.configure({ handlers: [PlaceOrder] }))
-    class OrderModule {}
+    class OrderModule {
+      async onApplicationExecute(module: ModuleContext) {
+        const bus = module.get(EventBus);
+        expect(await bus.dispatch("order.place")).toBe("sent 42");
+        expect(await bus.dispatch("order.refund")).toBe("sent refund 7");
+      }
+    }
     @Module()
     @UseModule(PaymentModule)
     @UseLayer(RefundService)
@@ -188,20 +202,15 @@ describe("class services in event capabilities", () => {
     @UseModule(OrderModule)
     @UseModule(AccountingModule)
     class Root {}
-    const app = await bootstrap(Root);
-    try {
-      const bus = app.get(EventBus);
-      expect(await bus.dispatch("order.place")).toBe("sent 42");
-      expect(await bus.dispatch("order.refund")).toBe("sent refund 7");
-      expect(seen[0]).toBeInstanceOf(PaymentService);
-      expect(seen[1]).toBeInstanceOf(GatewayService);
-      expect(seen[2]).toBe(seen[0]);
-      expect(seen[3]).toBe(seen[1]);
-      expect(seen[0]).toBe(app.get(PaymentService));
-      expect(seen[1]).toBe(app.get(GatewayService));
-    } finally {
-      await app.shutdown();
-    }
+    let payment: PaymentService;
+    let gateway: GatewayService;
+    await Effect.runPromise(createApplication(Root));
+    expect(seen[0]).toBeInstanceOf(PaymentService);
+    expect(seen[1]).toBeInstanceOf(GatewayService);
+    expect(seen[2]).toBe(seen[0]);
+    expect(seen[3]).toBe(seen[1]);
+    expect(seen[0]).toBe(payment!);
+    expect(seen[1]).toBe(gateway!);
   });
 
   it("rejects a handler with a missing dependency before any handler runs", async () => {
@@ -218,7 +227,9 @@ describe("class services in event capabilities", () => {
     @Module()
     @UseModule(EventModule.configure({ handlers: [Broken] }))
     class Root {}
-    await expect(bootstrap(Root)).rejects.toThrow("Missing provider: GatewayService");
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
+      "Missing provider: GatewayService",
+    );
     expect(calls).toBe(0);
   });
 
@@ -234,7 +245,7 @@ describe("class services in event capabilities", () => {
     @Module()
     @UseModule(EventModule.configure({ handlers: [Selfish] }))
     class Root {}
-    await expect(bootstrap(Root)).rejects.toThrow(
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
       "Provider cycle: EventBus -> Selfish -> EventBus",
     );
   });
