@@ -1,9 +1,11 @@
+import type { ModuleContext } from "@efkit/core";
 import type { EventContext, HandlerClass } from "@efkit/events";
 import type { HttpEventContext } from "@efkit/http";
 import type { MessagingAdapter, MessagingEventContext, MessagingRecord } from "@efkit/messaging";
 import type { WsCodec, WsEventContext } from "@efkit/messaging-ws";
 import type { GrpcEventContext } from "@efkit/rpc-grpc";
-import { createModuleApplication } from "@efkit/app";
+import type { Context } from "effect";
+import { createApplication } from "@efkit/app";
 import { Module, UseLayer } from "@efkit/core";
 import { CurrentLifecycleContext } from "@efkit/core/runtime";
 import { EventBus, MessageLifecycle, Middleware, OnStage, UseEvents } from "@efkit/events";
@@ -16,7 +18,7 @@ import { Unary as OnRpc, defineMessage, grpcServer } from "@efkit/rpc-grpc";
 import { Response, Payload as RpcPayload } from "@efkit/schema/grpc";
 import { Payload } from "@efkit/schema/http";
 import { ServerCredentials } from "@grpc/grpc-js";
-import { ByteSize, Effect, Exit, Layer, Logger, Option, Schema, Scope } from "effect";
+import { ByteSize, Effect, Layer, Logger, Option, Schema } from "effect";
 import {
   HttpIncomingMessage,
   HttpRouter,
@@ -27,6 +29,7 @@ import {
 import assert from "node:assert/strict";
 import type { Application, Cell, Input, RecordBytes, Work } from "./workload.js";
 import { eventBatches } from "./event-batch.js";
+import { runEfkit } from "./run-efkit.js";
 import { workload } from "./workload.js";
 
 type Frame = { event: string; data: Input };
@@ -250,8 +253,36 @@ export async function startEfkit(
         return Effect.never;
       }),
   };
+  const network = cell.transport === "HTTP" || cell.transport === "WebSocket";
+  const ready = Promise.withResolvers<{
+    bus: EventBus;
+    port: number;
+    context: Context.Context<never>;
+  }>();
+  let bus: EventBus;
+  let port = rpcPort as number;
   @Module()
-  class Root {}
+  class Root {
+    onStartupReady(module: ModuleContext) {
+      bus = module.get(EventBus);
+      return Effect.gen(function* () {
+        if (network) {
+          const { address } = Option.getOrThrow(yield* Effect.serviceOption(HttpServer.HttpServer));
+          assert(address._tag !== "UnixPathAddress");
+          port = address.port;
+        }
+      });
+    }
+
+    onApplicationExecute(module: ModuleContext) {
+      return Effect.gen(function* () {
+        work.bind((token) => module.get(token));
+        const context = yield* Effect.context<never>();
+        ready.resolve({ bus, port, context });
+        return yield* Effect.never;
+      });
+    }
+  }
   if (cell.events) {
     const handlers = batchHandlers(cell, work);
     switch (cell.transport) {
@@ -294,50 +325,33 @@ export async function startEfkit(
     UseLayer(token, value)(Root);
   }
 
-  const network = cell.transport === "HTTP" || cell.transport === "WebSocket";
   const platform = network ? uws({ host: workload.host, port: 0 }) : Layer.empty;
-  const scope = Scope.makeUnsafe();
-  const close = () => Effect.runPromise(Scope.close(scope, Exit.void));
-  const start = Effect.gen(function* () {
-    const app = yield* createModuleApplication(Root);
-    work.bind((token) => app.get(token));
-    if (!network) {
-      return { app, port: rpcPort as number };
-    }
-    const { address } = Option.getOrThrow(yield* Effect.serviceOption(HttpServer.HttpServer));
-    assert(address._tag !== "UnixPathAddress");
-    return { app, port: address.port };
-  });
-  try {
-    const { app, port } = await Effect.runPromise(
-      Effect.gen(function* () {
-        const services = yield* Layer.build(Layer.merge(Logger.layer([]), platform));
-        return yield* start.pipe(Effect.provideContext(services));
-      }).pipe(
-        Scope.provide(scope),
-        Effect.provideService(HttpRouter.RouterConfig, {
-          caseSensitive: true,
-          ignoreTrailingSlash: false,
-        }),
-        Effect.provideService(
-          HttpIncomingMessage.MaxBodySize,
-          ByteSize.bytes(workload.httpBodyLimit),
-        ),
+  const { value, close } = await runEfkit(
+    createApplication(Root).pipe(
+      Effect.provide(Layer.merge(Logger.layer([]), platform)),
+      Effect.provideService(HttpRouter.RouterConfig, {
+        caseSensitive: true,
+        ignoreTrailingSlash: false,
+      }),
+      Effect.provideService(
+        HttpIncomingMessage.MaxBodySize,
+        ByteSize.bytes(workload.httpBodyLimit),
       ),
-    );
+    ),
+    ready.promise,
+  );
+  try {
+    const { bus, port, context } = value;
     // Direct invocation (experiment only): the fixture's handler classes,
     // pre-bound through the bus's prepared dispatch, callable straight from a
     // transport callback — the `uwsApp.invokeHandler(path, data)` shape with
     // no loopback fetch. Literal selection is one keyed map hit per frame.
-    // The application context is snapshotted once: app.provide rebuilds it
-    // per call (O(services)), which would dominate at high handler counts.
+    // The owner context is snapshotted once to avoid per-call rebuilding.
     const decode = wsCodec.decode.bind(wsCodec);
-    const bus = app.get(EventBus);
     const dispatchDirect = bus.prepareMessageDispatch(directHandlers, {
       source: cell.transport === "Messaging" ? "messaging" : "ws",
       module: Root,
     });
-    const context = Effect.runSync(app.provide(Effect.context<never>()));
     const invoke = (data: string | Uint8Array): Promise<unknown> => {
       const message = decode(data) as { eventName?: unknown };
       const eventName = message.eventName;

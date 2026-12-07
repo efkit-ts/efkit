@@ -1,6 +1,6 @@
-import type { ModuleClass } from "@efkit/core/contracts";
+import type { ModuleContext } from "@efkit/core";
 import type { EventContext } from "@efkit/events";
-import { bootstrap } from "@efkit/app/host";
+import { createApplication } from "@efkit/app";
 import { Module, UseModule } from "@efkit/core";
 import { EventBus, EventModule, On } from "@efkit/events";
 import { Effect } from "effect";
@@ -24,7 +24,7 @@ const keyFor = (index: number, mix: Mix) => (mix === "map" ? literalFor(index) :
 
 type Mix = "map" | "pattern";
 
-function buildRoot(count: number, mix: Mix): ModuleClass {
+function buildRoot(count: number, mix: Mix, execute: (module: ModuleContext) => Promise<void>) {
   const handlers = Array.from({ length: count }, (_, index) => {
     const name = mix === "map" ? literalFor(index) : patternFor(index);
     class Handler {
@@ -36,21 +36,28 @@ function buildRoot(count: number, mix: Mix): ModuleClass {
     Object.defineProperty(Handler, "name", { value: `Bench${index}` });
     return Handler;
   });
-  class Root {}
+  class Root {
+    onApplicationExecute(module: ModuleContext) {
+      return execute(module);
+    }
+  }
   Module()(Root);
   UseModule(EventModule.configure({ handlers }))(Root);
   return Root;
 }
 
 async function measure(count: number, mix: Mix) {
-  // Startup: composition + bootstrap (metadata, ambiguity checks, trie
-  // construction, prepareGroup). Lazy compilation must keep route compile
-  // out of this number.
-  const startupStarted = performance.now();
-  const app = await bootstrap(buildRoot(count, mix), { app: { logger: { level: "None" } } });
-  const startupMs = performance.now() - startupStarted;
-  const bus = app.get(EventBus);
-  try {
+  let startupStarted = 0;
+  let result!: {
+    startupMs: number;
+    coldP50: number;
+    coldP99: number;
+    coldMax: number;
+    warmMedian: number;
+  };
+  const Root = buildRoot(count, mix, async (module) => {
+    const startupMs = performance.now() - startupStarted;
+    const bus = module.get(EventBus);
     // Cold start: first dispatch per event — route compilation plus the
     // first trie walk. Reported as a distribution across all N events.
     const cold: number[] = [];
@@ -75,16 +82,17 @@ async function measure(count: number, mix: Mix) {
     warm.sort((a, b) => a - b);
     const warmMedian = warm[Math.floor(warm.length / 2)]!;
     void warmRepeats;
-    return {
+    result = {
       startupMs,
       coldP50: coldP(0.5),
       coldP99: coldP(0.99),
       coldMax: cold.at(-1)!,
       warmMedian,
     };
-  } finally {
-    await app.shutdown();
-  }
+  });
+  startupStarted = performance.now();
+  await Effect.runPromise(createApplication(Root, { app: { logger: { level: "None" } } }));
+  return result;
 }
 
 const pad = (value: string, width: number) => value.padEnd(width);
@@ -102,7 +110,7 @@ console.log(
 );
 for (const mix of ["map", "pattern"] as const) {
   for (const count of counts) {
-    const r = await Effect.runPromise(Effect.promise(() => measure(count, mix)));
+    const r = await measure(count, mix);
     console.log(
       pad(String(count), 8) +
         pad(mix, 9) +
