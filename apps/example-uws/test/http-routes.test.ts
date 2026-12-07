@@ -1,6 +1,4 @@
-import type { AppMiddlewareEntry } from "@efkit/events";
 import type { HttpEventContext } from "@efkit/http";
-import { createModuleApplication } from "@efkit/app";
 import { Module, serviceKey, UseModule } from "@efkit/core";
 import {
   Get,
@@ -12,29 +10,12 @@ import {
   Sse,
   UseHttp,
 } from "@efkit/http";
-import { layer } from "@efkit/http-uws";
 import { Payload } from "@efkit/schema/http";
-import { Context, Effect, Layer, Schema } from "effect";
-import { HttpServer, HttpServerResponse } from "effect/http";
+import { Context, Schema } from "effect";
+import { HttpServerResponse } from "effect/http";
 import { describe, expect, it } from "vitest";
 import { PeopleModule } from "../src/modules/people/people.module.js";
-
-async function withServer(
-  root: new () => object,
-  test: (url: string) => Promise<void>,
-  middleware: readonly AppMiddlewareEntry[] = [],
-): Promise<void> {
-  await Effect.runPromise(
-    Effect.gen(function* () {
-      const services = yield* Layer.build(layer({ port: 0 }));
-      const server = Context.get(services, HttpServer.HttpServer);
-      yield* createModuleApplication(root as never, { events: { middleware } }).pipe(
-        Effect.provideService(HttpServer.HttpServer, server),
-      );
-      yield* Effect.promise(() => test(HttpServer.formatAddress(server.address)));
-    }).pipe(Effect.scoped),
-  );
-}
+import { ServerTest } from "./server.test-helper.js";
 
 describe("Efkit HTTP routes on uWS", () => {
   it("sends a CSRF cookie on GET and requires the matching header on POST", async () => {
@@ -52,9 +33,9 @@ describe("Efkit HTTP routes on uWS", () => {
     }
     @Module()
     @UseHttp({ handlers: [Form, Submit] })
-    class Root {}
+    class Root extends ServerTest {}
 
-    await withServer(
+    await ServerTest.withServer(
       Root,
       async (url) => {
         const form = await fetch(`${url}/form`);
@@ -114,9 +95,9 @@ describe("Efkit HTTP routes on uWS", () => {
 
     @Module()
     @UseHttp({ handlers: [Feed] })
-    class Root {}
+    class Root extends ServerTest {}
 
-    await withServer(Root, async (url) => {
+    await ServerTest.withServer(Root, async (url) => {
       const controller = new AbortController();
       try {
         const res = await fetch(`${url}/feed`, { signal: controller.signal });
@@ -163,8 +144,8 @@ describe("Efkit HTTP routes on uWS", () => {
     }
     @Module()
     @UseHttp({ handlers: [Show, Create] })
-    class Root {}
-    await withServer(Root, async (url) => {
+    class Root extends ServerTest {}
+    await ServerTest.withServer(Root, async (url) => {
       const shown = await fetch(`${url}/users/7?role=admin`, {
         headers: { "user-agent": "native-test" },
       });
@@ -193,8 +174,8 @@ describe("Efkit HTTP routes on uWS", () => {
     }
     @Module()
     @UseHttp({ handlers: [File] })
-    class Root {}
-    await withServer(Root, async (url) => {
+    class Root extends ServerTest {}
+    await ServerTest.withServer(Root, async (url) => {
       const response = await fetch(`${url}/files/a%20b.txt`);
       expect(response.status).toBe(200);
       expect(await response.text()).toBe("a b.txt");
@@ -204,23 +185,19 @@ describe("Efkit HTTP routes on uWS", () => {
 
 /** The example source is not compiled under Vitest, so class reads stay unbound and take the Effect context. */
 async function withPeople(test: (url: string) => Promise<void>) {
-  await Effect.runPromise(
-    Effect.gen(function* () {
-      const services = yield* Layer.build(layer({ port: 0 }));
-      const server = Context.get(services, HttpServer.HttpServer);
-      yield* createModuleApplication(PeopleRoot).pipe(
-        Effect.provideService(HttpServer.HttpServer, server),
-        Effect.provideService(serviceKey(RecordImports), new RecordImports()),
-        Effect.provideService(serviceKey(RecordExports), new RecordExports()),
-      );
-      yield* Effect.promise(() => test(HttpServer.formatAddress(server.address)));
-    }).pipe(Effect.scoped),
+  await ServerTest.withServer(
+    PeopleRoot,
+    test,
+    [],
+    Context.make(serviceKey(RecordImports), new RecordImports()).pipe(
+      Context.add(serviceKey(RecordExports), new RecordExports()),
+    ),
   );
 }
 
 @Module()
 @UseModule(PeopleModule)
-class PeopleRoot {}
+class PeopleRoot extends ServerTest {}
 
 describe("people record routes on uWS", () => {
   it("imports a CSV body row by row and exports the sample people as CSV", async () => {

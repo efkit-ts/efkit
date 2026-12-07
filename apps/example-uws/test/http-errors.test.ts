@@ -1,43 +1,69 @@
-import type { ModuleClass } from "@efkit/core/contracts";
-import type { AppMiddlewareEntry, EventErrorContext } from "@efkit/events";
+import type { EventErrorContext } from "@efkit/events";
 import type { HttpEventContext } from "@efkit/http";
-import { createModuleApplication } from "@efkit/app";
 import { Module, UseModule } from "@efkit/core";
 import { Middleware, OnStage } from "@efkit/events";
 import { Get, HttpRequestLifecycle, OnHttpError, Post, UseHttp } from "@efkit/http";
-import * as UwsHttpServer from "@efkit/http-uws";
 import { Payload } from "@efkit/schema/http";
-import { Context, Effect, Layer, Schema, Stream } from "effect";
+import { Effect, Schema, Stream } from "effect";
 import {
   HttpClientError,
   HttpClientRequest,
   HttpClientResponse,
-  HttpServer,
   HttpServerError,
   HttpServerResponse,
 } from "effect/http";
 import { describe, expect, it } from "vitest";
-
-function withServer(
-  root: ModuleClass,
-  test: (url: string) => Promise<void>,
-  middleware: readonly AppMiddlewareEntry[] = [],
-) {
-  return Effect.runPromise(
-    Effect.scoped(
-      Effect.gen(function* () {
-        const services = yield* Layer.build(UwsHttpServer.layer({ port: 0 }));
-        const server = Context.get(services, HttpServer.HttpServer);
-        yield* createModuleApplication(root, { events: { middleware } }).pipe(
-          Effect.provideService(HttpServer.HttpServer, server),
-        );
-        yield* Effect.promise(() => test(HttpServer.formatAddress(server.address)));
-      }),
-    ),
-  );
-}
+import { ServerTest } from "./server.test-helper.js";
 
 describe("HTTP request errors", () => {
+  it.each(["startup", "body", "shutdown", "dispose"] as const)(
+    "fails on a %s error and releases the root module",
+    async (phase) => {
+      const failure = new Error(phase);
+      let disposed = 0;
+      @Module()
+      class Root extends ServerTest {
+        onStartupStart() {
+          if (phase === "startup") {
+            throw failure;
+          }
+        }
+        onShutdownStop() {
+          if (phase === "shutdown") {
+            return Effect.fail(failure);
+          }
+        }
+        onShutdownDispose() {
+          disposed++;
+          if (phase === "dispose") {
+            throw failure;
+          }
+        }
+      }
+      await expect(
+        ServerTest.withServer(Root, async (_url, module) => {
+          expect(module.module).toBe(Root);
+          if (phase === "body") {
+            throw failure;
+          }
+        }),
+      ).rejects.toBe(failure);
+      expect(disposed).toBe(1);
+    },
+  );
+
+  it("fails when a root never executes the test body", async () => {
+    @Module()
+    class Root {}
+    let executed = false;
+    await expect(
+      ServerTest.withServer(Root, async () => {
+        executed = true;
+      }),
+    ).rejects.toThrow("Application stopped before the test completed");
+    expect(executed).toBe(false);
+  });
+
   it("uses the matched feature, or the root for a miss; never reports successful statuses", async () => {
     const calls: string[] = [];
     @OnHttpError(404)
@@ -127,9 +153,9 @@ describe("HTTP request errors", () => {
     @Module()
     @UseModule(Feature)
     @UseHttp({ handlers: [], errorHandlers: [RootMissing] })
-    class Root {}
+    class Root extends ServerTest {}
     // Combined lifecycle: request-wide policies are app-wide.
-    await withServer(
+    await ServerTest.withServer(
       Root,
       async (url) => {
         const missing = await fetch(`${url}/missing`);
@@ -201,8 +227,8 @@ describe("HTTP request errors", () => {
     @Module()
     @UseModule(Feature)
     @UseHttp({ handlers: [NotFound], errorHandlers: [Broken] })
-    class Root {}
-    await withServer(Root, async (url) => {
+    class Root extends ServerTest {}
+    await ServerTest.withServer(Root, async (url) => {
       for (const path of ["/throw", "/notfound", "/throw"]) {
         const response = await fetch(url + path);
         expect(response.status).toBe(500);
@@ -269,8 +295,8 @@ describe("HTTP request errors", () => {
     class Feature {}
     @Module()
     @UseModule(Feature)
-    class Root {}
-    await withServer(Root, async (url) => {
+    class Root extends ServerTest {}
+    await ServerTest.withServer(Root, async (url) => {
       expect((await fetch(`${url}/unowned`)).status).toBe(404);
       for (const path of ["/invalid-result", "/event-cleanup"]) {
         const response = await fetch(url + path);
