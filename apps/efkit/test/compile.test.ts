@@ -285,14 +285,10 @@ describe("generated capability matrix", () => {
             cwd: process.cwd(),
             stdio: "pipe",
           });
-          execFileSync(
-            "pnpm",
-            ["exec", "oxlint", "-c", "oxlint.config.ts", "src"],
-            {
+          execFileSync("pnpm", ["exec", "oxlint", "-c", "oxlint.config.ts", "src"], {
             cwd: process.cwd(),
             stdio: "pipe",
-            },
-          );
+          });
           if (mode === "module" && spec.capability === "messaging" && adapter === "custom") {
             execFileSync("pnpm", ["exec", "tsdown"], { cwd: process.cwd(), stdio: "pipe" });
             expect(() =>
@@ -408,11 +404,7 @@ describe("generated capability matrix", () => {
       execFileSync("pnpm", ["exec", "effect-tsgo", "tsc", "--noEmit", "-p", "tsconfig.json"], {
         stdio: "inherit",
       });
-      execFileSync(
-        "pnpm",
-        ["exec", "oxlint", "-c", "oxlint.config.ts", "src"],
-        { stdio: "pipe" },
-      );
+      execFileSync("pnpm", ["exec", "oxlint", "-c", "oxlint.config.ts", "src"], { stdio: "pipe" });
     } finally {
       process.chdir(previous);
       log.mockRestore();
