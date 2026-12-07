@@ -1,7 +1,6 @@
-import type { ApplicationHost } from "@efkit/app/host";
-import type { Token } from "@efkit/core/contracts";
+import type { ModuleClass, ModuleContext, Token } from "@efkit/core/contracts";
 import type { Mock } from "vitest";
-import { bootstrap } from "@efkit/app/host";
+import { createApplication } from "@efkit/app";
 import { createToken, invoke, Module, serviceKey, UseLayer } from "@efkit/core";
 import { EventBus, On, UseEvents } from "@efkit/events";
 import { PGlite } from "@electric-sql/pglite";
@@ -50,9 +49,17 @@ function facts(target: object, ...tokens: readonly Token[]) {
   });
 }
 
-/** Runs a generator method with the application's context, where the connection keys are provided. */
-function run<T>(app: ApplicationHost, work: () => Generator<unknown, T, unknown>) {
-  return Effect.runPromise(app.provide(invoke(work)));
+let execute: (module: ModuleContext) => Effect.Effect<void, unknown>;
+
+class TestExecution {
+  onApplicationExecute(module: ModuleContext) {
+    return execute(module);
+  }
+}
+
+function runApplication(root: ModuleClass, work: typeof execute) {
+  execute = work;
+  return Effect.runPromise(createApplication(root));
 }
 
 async function names(database: PgliteDatabase) {
@@ -120,16 +127,21 @@ class ListPeople {
 @UseLayer(peopleDatabase)
 @UseLayer(People)
 @UseEvents({ handlers: [CreatePerson, ListPeople] })
-class Connections {}
+class Connections extends TestExecution {}
 
-async function started() {
-  const app = await bootstrap(Connections);
-  for (const name of ["people", "audit"]) {
-    await app
-      .get(drizzleDatabase<PgliteDatabase>(name))
-      .execute(sql`create table person (id serial primary key, name text not null)`);
-  }
-  return app;
+function started(work: typeof execute) {
+  return runApplication(Connections, (module) =>
+    Effect.gen(function* () {
+      for (const name of ["people", "audit"]) {
+        yield* Effect.promise(() =>
+          module
+            .get(drizzleDatabase<PgliteDatabase>(name))
+            .execute(sql`create table person (id serial primary key, name text not null)`),
+        );
+      }
+      yield* work(module);
+    }),
+  );
 }
 
 // Each test starts two PGlite instances, which compile WebAssembly: slow on a loaded runner.
@@ -137,54 +149,48 @@ vi.setConfig({ testTimeout: 30_000 });
 
 describe("named Drizzle connections", () => {
   it("registers one database per name and keeps their data separate", async () => {
-    const app = await started();
-    try {
-      const people = app.get(drizzleDatabase<PgliteDatabase>("people"));
-      const audit = app.get(drizzleDatabase<PgliteDatabase>("audit"));
-      expect(people).toBe(opened.get("people")?.database);
-      expect(audit).toBe(opened.get("audit")?.database);
-      expect(people).not.toBe(audit);
-      await people.insert(persons).values({ name: "Ada" });
-      expect(await names(audit)).toEqual([]);
-      expect(await names(people)).toEqual(["Ada"]);
-    } finally {
-      await app.shutdown();
-    }
+    await started((module) =>
+      Effect.gen(function* () {
+        const people = module.get(drizzleDatabase<PgliteDatabase>("people"));
+        const audit = module.get(drizzleDatabase<PgliteDatabase>("audit"));
+        expect(people).toBe(opened.get("people")?.database);
+        expect(audit).toBe(opened.get("audit")?.database);
+        expect(people).not.toBe(audit);
+        yield* Effect.promise(async () => {
+          await people.insert(persons).values({ name: "Ada" });
+        });
+        expect(yield* Effect.promise(() => names(audit))).toEqual([]);
+        expect(yield* Effect.promise(() => names(people))).toEqual(["Ada"]);
+      }),
+    );
   });
 
   it("gives a factory provider and a service method the database the factory returned", async () => {
-    const app = await started();
-    try {
-      const database = app.get(PeopleDb);
-      expectTypeOf(database).toEqualTypeOf<PgliteDatabase>();
-      expect(database).toBe(opened.get("people")?.database);
-      expect(app.get(PeopleDatabase)).toBe(database);
-      await run(app, () => app.get(People).create("Grace"));
-      expect(await run(app, () => app.get(People).list())).toEqual(["Grace"]);
-    } finally {
-      await app.shutdown();
-    }
+    await started((module) =>
+      Effect.gen(function* () {
+        const database = module.get(PeopleDb);
+        expectTypeOf(database).toEqualTypeOf<PgliteDatabase>();
+        expect(database).toBe(opened.get("people")?.database);
+        expect(module.get(PeopleDatabase)).toBe(database);
+        yield* invoke(() => module.get(People).create("Grace"));
+        expect(yield* invoke(() => module.get(People).list())).toEqual(["Grace"]);
+      }),
+    );
   });
 
   it("reads a named database inside handler dispatch", async () => {
-    const app = await started();
-    try {
-      const bus = app.get(EventBus);
-      await Effect.runPromise(bus.dispatchEffect("people:create"));
-      await Effect.runPromise(bus.dispatchEffect("people:create"));
-      await expect(Effect.runPromise(bus.dispatchEffect("people:list"))).resolves.toEqual([
-        "Ada",
-        "Ada",
-      ]);
-    } finally {
-      await app.shutdown();
-    }
+    await started((module) =>
+      Effect.gen(function* () {
+        const bus = module.get(EventBus);
+        yield* bus.dispatchEffect("people:create");
+        yield* bus.dispatchEffect("people:create");
+        expect(yield* bus.dispatchEffect("people:list")).toEqual(["Ada", "Ada"]);
+      }),
+    );
   });
 
   it("closes each client once at shutdown", async () => {
-    const app = await started();
-    await app.shutdown();
-    await app.shutdown();
+    await started(() => Effect.void);
     for (const name of ["people", "audit"]) {
       const { client, close } = opened.get(name)!;
       expect(close).toHaveBeenCalledTimes(1);
@@ -192,13 +198,23 @@ describe("named Drizzle connections", () => {
     }
   });
 
+  it("disposes the client before propagating an execute failure", async () => {
+    const failure = new Error("execute failed");
+    @Module()
+    @UseDrizzle(connection("execute-failure"))
+    class Failed extends TestExecution {}
+    await expect(runApplication(Failed, () => Effect.fail(failure))).rejects.toBe(failure);
+    const { client, close } = opened.get("execute-failure")!;
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(client.closed).toBe(true);
+  });
+
   it("fails shutdown with the error a close rejects with", async () => {
     const failure = new Error("close failed");
     @Module()
     @UseDrizzle({ database: {}, close: () => Promise.reject(failure) })
     class Rejected {}
-    const app = await bootstrap(Rejected);
-    await expect(app.shutdown()).rejects.toBe(failure);
+    await expect(Effect.runPromise(createApplication(Rejected))).rejects.toBe(failure);
   });
 
   it("closes the first connection when a later one fails to initialize", async () => {
@@ -212,7 +228,7 @@ describe("named Drizzle connections", () => {
       { name: "second" },
     )
     class Broken {}
-    await expect(bootstrap(Broken)).rejects.toBe(failure);
+    await expect(Effect.runPromise(createApplication(Broken))).rejects.toBe(failure);
     expect(opened.get("first")?.close).toHaveBeenCalledTimes(1);
   });
 
@@ -221,13 +237,12 @@ describe("named Drizzle connections", () => {
     const database = drizzle(client);
     @Module()
     @UseDrizzle({ database })
-    class HostOwned {}
-    const app = await bootstrap(HostOwned);
-    try {
-      expect(app.get(drizzleDatabase<PgliteDatabase>())).toBe(database);
-    } finally {
-      await app.shutdown();
-    }
+    class HostOwned extends TestExecution {}
+    await runApplication(HostOwned, (module) =>
+      Effect.sync(() => {
+        expect(module.get(drizzleDatabase<PgliteDatabase>())).toBe(database);
+      }),
+    );
     expect(client.closed).toBe(false);
     await expect(database.execute(sql`select 1`)).resolves.toBeDefined();
     await client.close();
@@ -239,7 +254,7 @@ describe("named Drizzle connections", () => {
     @UseDrizzle(options, { name: "people" })
     @UseDrizzle(options, { name: "people" })
     class Duplicate {}
-    await expect(bootstrap(Duplicate)).rejects.toThrow(
+    await expect(Effect.runPromise(createApplication(Duplicate))).rejects.toThrow(
       "Duplicate provider: efkit/drizzle/connection/people",
     );
 
@@ -252,7 +267,7 @@ describe("named Drizzle connections", () => {
       },
     })
     class Unregistered {}
-    await expect(bootstrap(Unregistered)).rejects.toThrow(
+    await expect(Effect.runPromise(createApplication(Unregistered))).rejects.toThrow(
       "Missing provider: efkit/drizzle/connection/nope",
     );
 

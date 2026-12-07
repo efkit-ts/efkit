@@ -1,4 +1,5 @@
-import { bootstrap } from "@efkit/app/host";
+import type { ModuleClass, ModuleContext } from "@efkit/core/contracts";
+import { createApplication } from "@efkit/app";
 import { createToken, invoke, Module, serviceKey, UseLayer } from "@efkit/core";
 import {
   EntityManager,
@@ -9,7 +10,7 @@ import {
   p,
 } from "@mikro-orm/core";
 import { SqliteDriver } from "@mikro-orm/sqlite";
-import { Effect, Exit } from "effect";
+import { Cause, Effect, Exit, Fiber } from "effect";
 import { expect, it, vi } from "vitest";
 import { MikroOrmDatabase, UseMikroOrm, UseRepository } from "../src/index.js";
 
@@ -37,6 +38,19 @@ UseRepository(User, NoteRepository);
 
 class Settings {
   readonly database = ":memory:";
+}
+
+let execute: (module: ModuleContext) => Effect.Effect<void, unknown>;
+
+class TestExecution {
+  onApplicationExecute(module: ModuleContext) {
+    return execute(module);
+  }
+}
+
+function runApplication(root: ModuleClass, work: typeof execute) {
+  execute = work;
+  return Effect.runPromise(createApplication(root));
 }
 
 class Users {
@@ -68,129 +82,128 @@ let configurations = 0;
 @UseRepository(User, UserRepository)
 @UseRepository(Note, NoteRepository)
 @UseLayer(Users)
-class Root {}
+class Root extends TestExecution {}
 
 it("lazily configures SQLite and injects manager and entity-specific repository by serviceKey", async () => {
   expect(configurations).toBe(0);
-  const app = await bootstrap(Root);
-  try {
-    expect(configurations).toBe(1);
-    const orm = app.get(MikroORM);
-    await orm.schema.create();
-    expect(app.get(EntityManager)).toBe(orm.em);
-    expect(app.get(UserRepository)).toBeInstanceOf(UserRepository);
-    expect(app.get(NoteRepository)).toBeInstanceOf(NoteRepository);
-    expect(app.get(UserRepository)).not.toBe(app.get(NoteRepository));
-    await expect(orm.em.findAll(User)).rejects.toThrow(/global EntityManager/i);
-    expect(await Effect.runPromise(invoke(() => app.get(Users).create("Ada")))).toBe("Ada");
-    const names = await Effect.runPromise(
-      app
+  await runApplication(Root, (module) =>
+    Effect.gen(function* () {
+      expect(configurations).toBe(1);
+      const orm = module.get(MikroORM);
+      yield* Effect.promise(() => orm.schema.create());
+      expect(module.get(EntityManager)).toBe(orm.em);
+      expect(module.get(UserRepository)).toBeInstanceOf(UserRepository);
+      expect(module.get(NoteRepository)).toBeInstanceOf(NoteRepository);
+      expect(module.get(UserRepository)).not.toBe(module.get(NoteRepository));
+      yield* Effect.promise(() =>
+        expect(orm.em.findAll(User)).rejects.toThrow(/global EntityManager/i),
+      );
+      expect(yield* invoke(() => module.get(Users).create("Ada"))).toBe("Ada");
+      const names = yield* module
         .get(MikroOrmDatabase)
-        .fork(async () => (await app.get(UserRepository).findAll()).map((user) => user.name)),
-    );
-    expect(names).toEqual(["Ada"]);
-  } finally {
-    await app.shutdown();
-  }
+        .fork(async () => (await module.get(UserRepository).findAll()).map((user) => user.name));
+      expect(names).toEqual(["Ada"]);
+    }),
+  );
 });
 
 it("isolates concurrent fork identity maps and discards unflushed changes", async () => {
-  const app = await bootstrap(Root);
-  try {
-    await app.get(MikroORM).schema.create();
-    await Effect.runPromise(invoke(() => app.get(Users).create("original")));
-    const database = app.get(MikroOrmDatabase);
-    const repository = app.get(UserRepository);
-    const firstLoaded = Promise.withResolvers<void>();
-    const secondLoaded = Promise.withResolvers<void>();
-    const first = Effect.runPromise(
-      database.fork(async () => {
-        const user = await repository.findOneOrFail({ name: "original" });
-        user.name = "changed";
-        firstLoaded.resolve();
-        await secondLoaded.promise;
-        return user;
-      }),
-    );
-    const second = Effect.runPromise(
-      database.fork(async () => {
-        await firstLoaded.promise;
-        const user = await repository.findOneOrFail({ name: "original" });
-        expect(user.name).toBe("original");
-        secondLoaded.resolve();
-        return user;
-      }),
-    );
-    const [a, b] = await Promise.all([first, second]);
-    expect(a).not.toBe(b);
-    expect(a.name).toBe("changed");
-    expect(b.name).toBe("original");
-    expect(
-      await Effect.runPromise(database.fork(() => repository.findOneOrFail({ name: "original" }))),
-    ).toMatchObject({ name: "original" });
-  } finally {
-    await app.shutdown();
-  }
+  await runApplication(Root, (module) =>
+    Effect.gen(function* () {
+      yield* Effect.promise(() => module.get(MikroORM).schema.create());
+      yield* invoke(() => module.get(Users).create("original"));
+      const database = module.get(MikroOrmDatabase);
+      const repository = module.get(UserRepository);
+      const firstLoaded = Promise.withResolvers<void>();
+      const secondLoaded = Promise.withResolvers<void>();
+      const first = yield* Effect.forkChild(
+        database.fork(async () => {
+          const user = await repository.findOneOrFail({ name: "original" });
+          user.name = "changed";
+          firstLoaded.resolve();
+          await secondLoaded.promise;
+          return user;
+        }),
+      );
+      const second = yield* Effect.forkChild(
+        database.fork(async () => {
+          await firstLoaded.promise;
+          const user = await repository.findOneOrFail({ name: "original" });
+          expect(user.name).toBe("original");
+          secondLoaded.resolve();
+          return user;
+        }),
+      );
+      const [a, b] = yield* Effect.all([Fiber.join(first), Fiber.join(second)]);
+      expect(a).not.toBe(b);
+      expect(a.name).toBe("changed");
+      expect(b.name).toBe("original");
+      expect(
+        yield* database.fork(() => repository.findOneOrFail({ name: "original" })),
+      ).toMatchObject({ name: "original" });
+    }),
+  );
 });
 
 it("commits successful work and rolls back flushed changes on failure", async () => {
-  const app = await bootstrap(Root);
-  try {
-    await app.get(MikroORM).schema.create();
-    const database = app.get(MikroOrmDatabase);
-    const repository = app.get(UserRepository);
-    const failure = new Error("rollback");
-    await Effect.runPromise(database.transaction((em) => em.create(User, { name: "committed" })));
-    await expect(
-      Effect.runPromise(
+  await runApplication(Root, (module) =>
+    Effect.gen(function* () {
+      yield* Effect.promise(() => module.get(MikroORM).schema.create());
+      const database = module.get(MikroOrmDatabase);
+      const repository = module.get(UserRepository);
+      const failure = new Error("rollback");
+      yield* database.transaction((em) => em.create(User, { name: "committed" }));
+      const exit = yield* Effect.exit(
         database.transaction(async (em) => {
           em.create(User, { name: "rolled-back" });
           await em.flush();
           throw failure;
         }),
-      ),
-    ).rejects.toBe(failure);
-    expect(
-      await Effect.runPromise(
-        database.fork(async () => (await repository.findAll()).map((user) => user.name)),
-      ),
-    ).toEqual(["committed"]);
-  } finally {
-    await app.shutdown();
-  }
+      );
+      expect(Exit.isFailure(exit) && Cause.squash(exit.cause)).toBe(failure);
+      expect(
+        yield* database.fork(async () => (await repository.findAll()).map((user) => user.name)),
+      ).toEqual(["committed"]);
+    }),
+  );
 });
 
 it("keeps a transaction independent of an enclosing MikroORM request context", async () => {
-  const app = await bootstrap(Root);
-  try {
-    const orm = app.get(MikroORM);
-    await orm.schema.create();
-    const database = app.get(MikroOrmDatabase);
-    const repository = app.get(UserRepository);
-    await RequestContext.create(orm.em, () =>
-      Effect.runPromise(
-        database.transaction((em) => {
-          expect(orm.em.getContext()).toBe(em);
-          repository.create({ name: "independent" });
+  await runApplication(Root, (module) =>
+    Effect.gen(function* () {
+      const orm = module.get(MikroORM);
+      yield* Effect.promise(() => orm.schema.create());
+      const database = module.get(MikroOrmDatabase);
+      const repository = module.get(UserRepository);
+      const context = yield* Effect.context<never>();
+      yield* Effect.promise(() =>
+        RequestContext.create(orm.em, () => {
+          expect(RequestContext.getEntityManager()).toBeDefined();
+          return Effect.runPromise(
+            Effect.provide(
+              database.transaction((em) => {
+                expect(orm.em.getContext()).toBe(em);
+                repository.create({ name: "independent" });
+              }),
+              context,
+            ),
+          );
         }),
-      ),
-    );
-    expect(await Effect.runPromise(database.fork((em) => em.findAll(User)))).toMatchObject([
-      { name: "independent" },
-    ]);
-  } finally {
-    await app.shutdown();
-  }
+      );
+      expect(yield* database.fork((em) => em.findAll(User))).toMatchObject([
+        { name: "independent" },
+      ]);
+    }),
+  );
 });
 
 it("preserves MikroORM nested transaction savepoints", async () => {
-  const app = await bootstrap(Root);
-  try {
-    await app.get(MikroORM).schema.create();
-    const database = app.get(MikroOrmDatabase);
-    const repository = app.get(UserRepository);
-    await Effect.runPromise(
-      database.transaction(async (em) => {
+  await runApplication(Root, (module) =>
+    Effect.gen(function* () {
+      yield* Effect.promise(() => module.get(MikroORM).schema.create());
+      const database = module.get(MikroOrmDatabase);
+      const repository = module.get(UserRepository);
+      yield* database.transaction(async (em) => {
         repository.create({ name: "outer" });
         await em.flush();
         await expect(
@@ -200,36 +213,33 @@ it("preserves MikroORM nested transaction savepoints", async () => {
             throw new Error("inner rollback");
           }),
         ).rejects.toThrow("inner rollback");
-      }),
-    );
-    expect(
-      await Effect.runPromise(
-        database.fork(async () => (await repository.findAll()).map((user) => user.name)),
-      ),
-    ).toEqual(["outer"]);
-  } finally {
-    await app.shutdown();
-  }
+      });
+      expect(
+        yield* database.fork(async () => (await repository.findAll()).map((user) => user.name)),
+      ).toEqual(["outer"]);
+    }),
+  );
 });
 
 it("rejects Effect and generator callbacks instead of letting work escape its context", async () => {
-  const app = await bootstrap(Root);
-  try {
-    await app.get(MikroORM).schema.create();
-    const database = app.get(MikroOrmDatabase);
-    await expect(Effect.runPromise(database.fork(() => Effect.succeed(1)))).rejects.toThrow(
-      "not an Effect or generator",
-    );
-    await expect(
-      Effect.runPromise(
+  await runApplication(Root, (module) =>
+    Effect.gen(function* () {
+      yield* Effect.promise(() => module.get(MikroORM).schema.create());
+      const database = module.get(MikroOrmDatabase);
+      const forkExit = yield* Effect.exit(database.fork(() => Effect.succeed(1)));
+      expect(Exit.isFailure(forkExit) && String(Cause.squash(forkExit.cause))).toContain(
+        "not an Effect or generator",
+      );
+      const transactionExit = yield* Effect.exit(
         database.transaction(function* () {
           yield 1;
         }),
-      ),
-    ).rejects.toThrow("not an Effect or generator");
-  } finally {
-    await app.shutdown();
-  }
+      );
+      expect(
+        Exit.isFailure(transactionExit) && String(Cause.squash(transactionExit.cause)),
+      ).toContain("not an Effect or generator");
+    }),
+  );
 });
 
 it("preserves configuration failures and rejects shared global identity maps", async () => {
@@ -239,7 +249,7 @@ it("preserves configuration failures and rejects shared global identity maps", a
     throw failure;
   })
   class Broken {}
-  await expect(bootstrap(Broken)).rejects.toBe(failure);
+  await expect(Effect.runPromise(createApplication(Broken))).rejects.toBe(failure);
 
   @Module()
   @UseMikroOrm({
@@ -249,7 +259,7 @@ it("preserves configuration failures and rejects shared global identity maps", a
     allowGlobalContext: true,
   })
   class Unsafe {}
-  await expect(bootstrap(Unsafe)).rejects.toThrow("no global context");
+  await expect(Effect.runPromise(createApplication(Unsafe))).rejects.toThrow("no global context");
 });
 
 it("accepts frozen lazy options without mutating MikroORM configuration objects", async () => {
@@ -266,16 +276,13 @@ it("accepts frozen lazy options without mutating MikroORM configuration objects"
   });
   @Module()
   @UseMikroOrm(options)
-  class Frozen {}
-  const app = await bootstrap(Frozen);
-  try {
-    await app.get(MikroORM).schema.create();
-    expect(
-      await Effect.runPromise(app.get(MikroOrmDatabase).fork((em) => em.findAll(User))),
-    ).toEqual([]);
-  } finally {
-    await app.shutdown();
-  }
+  class Frozen extends TestExecution {}
+  await runApplication(Frozen, (module) =>
+    Effect.gen(function* () {
+      yield* Effect.promise(() => module.get(MikroORM).schema.create());
+      expect(yield* module.get(MikroOrmDatabase).fork((em) => em.findAll(User))).toEqual([]);
+    }),
+  );
 });
 
 it("rejects a repository class token that does not match the entity repository", async () => {
@@ -286,7 +293,9 @@ it("rejects a repository class token that does not match the entity repository",
   @UseRepository(User, WrongRepository)
   class Broken {}
   try {
-    await expect(bootstrap(Broken)).rejects.toThrow("does not match its service token");
+    await expect(Effect.runPromise(createApplication(Broken))).rejects.toThrow(
+      "does not match its service token",
+    );
     expect(close).toHaveBeenCalledTimes(1);
   } finally {
     close.mockRestore();
@@ -306,80 +315,108 @@ it("supports typed symbol repository injection in factory providers", async () =
       return async () => (await repository.findAll()).map((user) => user.name);
     },
   })
-  class SymbolRoot {}
-  const app = await bootstrap(SymbolRoot);
-  try {
-    await app.get(MikroORM).schema.create();
-    const database = app.get(MikroOrmDatabase);
-    await Effect.runPromise(database.transaction((em) => em.create(User, { name: "symbol" })));
-    expect(await Effect.runPromise(database.fork(() => app.get(read)()))).toEqual(["symbol"]);
-  } finally {
-    await app.shutdown();
-  }
+  class SymbolRoot extends TestExecution {}
+  await runApplication(SymbolRoot, (module) =>
+    Effect.gen(function* () {
+      yield* Effect.promise(() => module.get(MikroORM).schema.create());
+      const database = module.get(MikroOrmDatabase);
+      yield* database.transaction((em) => em.create(User, { name: "symbol" }));
+      expect(yield* database.fork(() => module.get(read)())).toEqual(["symbol"]);
+    }),
+  );
 });
 
 it("waits for interrupted transaction work before rolling back", async () => {
-  const app = await bootstrap(Root);
   const started = Promise.withResolvers<void>();
   const finish = Promise.withResolvers<void>();
   try {
-    await app.get(MikroORM).schema.create();
-    const database = app.get(MikroOrmDatabase);
-    const controller = new AbortController();
-    let settled = false;
-    const running = Effect.runPromiseExit(
-      database.transaction(async (em) => {
-        em.create(User, { name: "cancelled" });
-        await em.flush();
-        started.resolve();
-        await finish.promise;
-      }),
-      { signal: controller.signal },
-    ).then((exit) => {
-      settled = true;
-      return exit;
-    });
-    await started.promise;
-    controller.abort();
-    await new Promise<void>((resolve) => setImmediate(resolve));
-    expect(settled).toBe(false);
-    finish.resolve();
-    expect(Exit.isFailure(await running)).toBe(true);
-    expect(await Effect.runPromise(database.fork((em) => em.findAll(User)))).toEqual([]);
+    await runApplication(Root, (module) =>
+      Effect.gen(function* () {
+        yield* Effect.promise(() => module.get(MikroORM).schema.create());
+        const database = module.get(MikroOrmDatabase);
+        let settled = false;
+        const running = yield* Effect.forkChild(
+          database.transaction(async (em) => {
+            em.create(User, { name: "cancelled" });
+            await em.flush();
+            started.resolve();
+            await finish.promise;
+          }),
+        );
+        yield* Effect.promise(() => started.promise);
+        const interrupt = yield* Effect.forkChild(
+          Fiber.interrupt(running).pipe(
+            Effect.tap(() =>
+              Effect.sync(() => {
+                settled = true;
+              }),
+            ),
+          ),
+        );
+        yield* Effect.promise(() => new Promise<void>((resolve) => setImmediate(resolve)));
+        const settledBeforeRelease = settled;
+        finish.resolve();
+        yield* Fiber.join(interrupt);
+        expect(settledBeforeRelease).toBe(false);
+        expect(Exit.isFailure(yield* Fiber.await(running))).toBe(true);
+        expect(yield* database.fork((em) => em.findAll(User))).toEqual([]);
+      }).pipe(Effect.ensuring(Effect.sync(() => finish.resolve()))),
+    );
   } finally {
     finish.resolve();
-    await app.shutdown();
   }
 });
 
 it("drains active work and closes the ORM exactly once during shutdown", async () => {
-  const app = await bootstrap(Root);
-  const orm = app.get(MikroORM);
-  const close = vi.spyOn(orm, "close");
   const started = Promise.withResolvers<void>();
   const finish = Promise.withResolvers<void>();
-  const database = app.get(MikroOrmDatabase);
+  const releaseExecute = Promise.withResolvers<void>();
+  const ready = Promise.withResolvers<{
+    database: MikroOrmDatabase;
+    close: ReturnType<typeof vi.fn>;
+  }>();
+  const application = runApplication(Root, (module) =>
+    Effect.gen(function* () {
+      const orm = module.get(MikroORM);
+      const close = vi.spyOn(orm, "close");
+      const database = module.get(MikroOrmDatabase);
+      yield* Effect.promise(() => orm.schema.create());
+      ready.resolve({ database, close });
+      yield* Effect.promise(() => releaseExecute.promise);
+    }),
+  );
+  let running: Promise<User[]> | undefined;
   try {
-    await orm.schema.create();
-    const running = Effect.runPromise(
+    const { database, close } = await Promise.race([
+      ready.promise,
+      application.then(() => {
+        throw new Error("Application completed before execute");
+      }),
+    ]);
+    running = Effect.runPromise(
       database.fork(async (em) => {
         started.resolve();
         await finish.promise;
         return em.findAll(User);
       }),
     );
-    await started.promise;
-    const shutdown = app.shutdown();
+    await Promise.race([
+      started.promise,
+      running.then(() => {
+        throw new Error("Work completed before starting");
+      }),
+    ]);
+    releaseExecute.resolve();
     await new Promise<void>((resolve) => setImmediate(resolve));
     expect(close).not.toHaveBeenCalled();
     await expect(Effect.runPromise(database.fork(() => 1))).rejects.toThrow("shutting down");
     finish.resolve();
     await expect(running).resolves.toEqual([]);
-    await shutdown;
-    await app.shutdown();
+    await application;
     expect(close).toHaveBeenCalledTimes(1);
   } finally {
     finish.resolve();
-    await app.shutdown();
+    releaseExecute.resolve();
+    await Promise.allSettled(running ? [running, application] : [application]);
   }
 });
