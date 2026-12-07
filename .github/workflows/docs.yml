@@ -1,0 +1,56 @@
+name: Docs
+
+# Deploys the documentation site to GitHub Pages when a merge to `main` changes `apps/docs`,
+# and on demand, so a docs-only change ships without a package release. The site is served
+# from a sub-path (`/<repository>/`), so the build is given that base and `check-base`
+# fails the deploy if any link or asset would leave it.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/docs/**
+      - .github/workflows/docs.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    env:
+      ASTRO_TELEMETRY_DISABLED: "1"
+      EFKIT_DOCS_SITE: https://${{ github.repository_owner }}.github.io
+      EFKIT_DOCS_BASE: /${{ github.event.repository.name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.11.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: node scripts/run-annotated.mjs pnpm --filter @efkit/docs build
+      - name: Check the site works under its base path
+        run: node scripts/run-annotated.mjs pnpm --filter @efkit/docs check:base
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: apps/docs/dist
+      - id: deployment
+        uses: actions/deploy-pages@v5
