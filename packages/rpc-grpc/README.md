@@ -100,8 +100,8 @@ Incomplete declarations and duplicate RPC paths fail during module composition.
 Efkit decodes the wire request in `validate` with `ProtobufMessage.decode` and populates
 `context.payload` with `{ metadata, data }`. `metadata` is gRPC call
 metadata, not a protobuf field or Efkit's `context.metadata`. Handling may be
-synchronous, asynchronous, or Effect-based. See the [request lifecycle
-guide](../../docs/request-lifecycles.md) for middleware scoping.
+synchronous, asynchronous, or Effect-based. See
+[Lifecycles](../../docs/lifecycles.md) for middleware scoping.
 
 ## Client streaming
 

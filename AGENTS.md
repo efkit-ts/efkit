@@ -10,8 +10,15 @@ READMEs document installation, public APIs and runtime behavior.
 - Do not add discussion residue, rejected alternatives, or lists of features
   we do not implement. Do not name an absent API or unused idea just to say
   we do not use it; retain only explicit prohibitions.
-- Keep proposed APIs in clearly labeled plans, not current API documentation.
-  Preserve explicit prohibitions; do not invent new ones from unused ideas.
+- Keep proposed APIs in the roadmap or in a spec, not in current API
+  documentation. Preserve explicit prohibitions; do not invent new ones from
+  unused ideas.
+- Rules live only in AGENTS.md files. Guides and reference material live in
+  `docs/` and are reached by pointers.
+- A document under `docs/` has a lowercase kebab-case name, states its reader
+  and kind in line 3, and is listed in `docs/README.md`, which `pnpm docs:check`
+  enforces together with links, paths and anchors.
+- Naming or reading a term: see [GLOSSARY.md](./GLOSSARY.md).
 
 ## Architecture and ownership
 
@@ -45,6 +52,9 @@ READMEs document installation, public APIs and runtime behavior.
   registry or lifecycle-store implementations.
 - Schema generation lives in `@efkit/schema-cli`, not in the modules that
   declare the metadata.
+- Outbound abstractions (`MessagingAdapter`, `MessagingClient`, `MessagingCodec`,
+  `JsonMessageCodec`, `messagingClient`) live in `@efkit/client`. `@efkit/messaging`
+  is consume-only: a publish-only application never installs it.
 - Preserve public entrypoints and exported names. Do not rename APIs just to
   satisfy filename conventions.
 
@@ -66,52 +76,40 @@ READMEs document installation, public APIs and runtime behavior.
 
 ## Module authoring
 
+Authoring or changing a module, capability, decorator or adapter: read
+[Module authoring](./docs/module-authoring.md) first.
+
 Goal: effective modules, not clever ones. Learn from simpler frameworks; remove
 bloat; do not copy their structure or add concepts to match it.
 
-- A hook is `(module, app)`. A module reads only its own `module.uses`,
-  `module.get`, `module.useLayer`, `module.logger` and the app's `metadata`,
-  `config` and `root`. It never reads the module graph or filters other modules.
-- Init declares what the module adds (`useLayer`, handing off with a `use`) and
-  computes a plan. Start runs what must keep running. Pass the plan from init to
-  start in a private field on the module instance, not a DI token made only for
+- In hooks, use `module` for its own identity, registrations, provider lookup
+  and declarations, settings and logging. Use `app` only for `metadata`,
+  `config` and `root`. A module never reads the module graph or filters other
+  modules.
+- The plan handed from init to start never travels in a DI token made only for
   that handoff.
+- Every capability has a lifecycle and takes the same options shape: `handlers`
+  for the inbound side and `middleware` for any side.
 - Isolate each feature in a small helper. Private helpers may sit beside their
   only caller; share a helper only when a second caller exists.
-- Modules that drive an external client take an `adapter` token option
-  (`Adapter` in `@efkit/core/extension`) and resolve it with `resolveAdapter`.
-  A transport's shorthand returns an `AdapterDefinition` (token plus provider).
-  One adapter class implements the capability interfaces it supports
-  (`MessagingAdapter`, `ClientAdapter`) over one shared connection; pass the
-  definition to one decorator and its token to the other. Outbound abstractions
-  (`MessagingClient`, `MessagingCodec`, `JsonMessageCodec`, `messagingClient`) live in
-  `@efkit/client`; `@efkit/messaging` is consume-only and a publish-only app never installs it.
-- Every capability has a lifecycle and takes the same options shape: `handlers`
-  for the inbound side (`UseHttp`, `UseMessaging`) and `middleware` for any side
-  (`UseClient` has middleware only). Middleware is one concept everywhere: a
-  `@Middleware()` class whose `@OnStage(Lifecycle, stage)` methods hook the
-  lifecycle's stages. Do not add a second interceptor or hook mechanism.
-- Module shorthands (`UseEvents`, `UseHttp`, `UseHealth`, `UseHealthService`, `UseCli`) take
-  `LazyOptions` (a value or a generator) and are built with `createDecorator`. Options the
-  decorator reads at decoration time (`handlers`, `middleware`, `errorHandlers`, routes, an
-  adapter definition) are its separate static argument; supply DI-driven transport
-  configuration through the generator. RPC servers (`grpcServer`, `trpcServer`, `UseGrpc`,
-  `UseTrpc`) take their runtime options as `LazyOptions`; options
-  that shape the described document (`basePath`) are read at declaration: a value,
-  or a generator that reads nothing. A generator that reads a provider mounts a
-  wildcard route instead and leaves the described document without that prefix.
-- Error handlers register only in `errorHandlers`. A failure tries the failing
-  module's list, then the root module's; within a list the first match in array
-  order wins and an unmarked handler is the catch-all. Do not add a default
-  handler, an ordering option or error handlers in `ApplicationOptions`.
+- Middleware is one concept everywhere: a `@Middleware()` class whose
+  `@OnStage(Lifecycle, stage)` methods hook the lifecycle's stages. Do not add a
+  second interceptor or hook mechanism.
+- Before touching transport, lifecycle or middleware code, read
+  [Lifecycles](./docs/lifecycles.md), which also gives the matching order of
+  error handlers.
+- Error handlers register only in `errorHandlers`. Do not add a default handler,
+  an ordering option or error handlers in `ApplicationOptions`.
 - Reuse existing names. Do not add public functions, names or module-level
   metadata keys to simplify an implementation.
 - Delete before adding. Report line counts without blank lines or comments and
   count only what the reference supports. Say so when size did not shrink.
 - Leave the compiled event dispatch path untouched unless the task is about it,
-  and rerun the gate benchmark when startup or dispatch code changes.
+  and rerun `pnpm benchmark` when startup or dispatch code changes.
 
 ## Development and validation
+
+Commands and tooling: see [Development](./docs/development.md).
 
 - Use Node.js 24.11+ (24.x) or 26+ and pnpm 12.23.0. Reuse tsdown,
   tsrs, Rolldown, Oxlint, Oxfmt, Vitest, Knip and dependency-cruiser.
@@ -132,19 +130,19 @@ bloat; do not copy their structure or add concepts to match it.
   spanning runtime, compiler or policy boundaries.
 - Declare the release notes of a change to a publishable package in a
   changeset: run `pnpm changeset` in the pull request's branch. Releases follow
-  [releasing](./docs/RELEASING.md).
+  [releasing](./docs/releasing.md).
 - Never use the GitHub CLI (`gh`).
-- `pnpm check` runs build, typecheck, lint, knip, dependency-cruiser, tests and
-  formatting. `pnpm lint` builds the workspace plugin before loading profiles.
-- `pnpm knip` reports unused files, exports and dependencies. Its configuration
-  skips build output and the dependencies the scaffolder's templates generate.
-- `pnpm deps` checks the package layering above over resolved imports, type-only
-  ones included. `.dependency-cruiser.mjs` derives public entrypoints from each
-  package manifest. Layering inside an application stays with the Oxlint preset.
+- `pnpm lint` builds the workspace plugin before loading profiles.
+- The `pnpm knip` configuration skips build output and the dependencies the
+  scaffolder's templates generate.
+- `.dependency-cruiser.mjs` derives public entrypoints from each package
+  manifest. Layering inside an application stays with the Oxlint preset.
 - For documentation-only changes, check formatting and links; runtime suites
   are unnecessary unless apps or executable content change.
 
 ## Performance and maintainability
+
+A runtime performance change: read [Performance](./docs/performance.md) first.
 
 - Prefer indexed lookups, smaller-set intersections, early exits and reused
   immutable plans over repeated nested scans.
@@ -154,11 +152,11 @@ bloat; do not copy their structure or add concepts to match it.
   when reducing wrappers or Promise scheduling.
 - Treat functions over 30 lines as review signals, not automatic defects.
   Extract meaningful responsibilities rather than arbitrary helper chains.
-- Keep cognitive complexity within the configured Sonar limit. Fix legitimate
-  findings rather than excluding files or suppressing them to pass a gate.
 - Benchmark identical workloads before and after changes, with warmups and
   repeated/interleaved samples. Report operation counts and label synthetic
   results; do not present them as whole-application speedups.
+- A change to shared runtime, middleware or lifecycle code stays only after
+  correctness and performance checks pass across HTTP, WebSocket and messaging.
 
 ## Test coverage
 
@@ -176,8 +174,9 @@ bloat; do not copy their structure or add concepts to match it.
 
 ## Scoped guidance
 
-Source orientation for agents: [ARCHITECTURE](./docs/ARCHITECTURE.md),
-[PACKAGES](./docs/PACKAGES.md) and [AGENT-GUIDE](./docs/AGENT-GUIDE.md).
+Source orientation for agents: [architecture](./docs/architecture.md),
+[packages](./docs/packages.md) and the [documentation index](./docs/README.md),
+which carries the where-to-look table.
 
 - [Core](./packages/core/AGENTS.md)
 - [Application host](./packages/app/AGENTS.md)
@@ -196,3 +195,17 @@ completely, and follow the links in the file when required.
 
 If the guide does not cover a particular Effect API or concept, search the
 source code in `node_modules/effect/src`.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live in this repository's GitHub Issues; use the GitHub REST API, not `gh`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Use the canonical labels `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, and `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+This is a single-context repo; consult the root glossary and relevant ADRs when present. See `docs/agents/domain.md`.

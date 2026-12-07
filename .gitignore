@@ -3,10 +3,11 @@ dist/
 coverage/
 /apps/benchmark/results/
 *.tsbuildinfo
-__ref__
 .references
 results
 .env
 /.agents/
 /.commandcode/
 /.vscode/
+
+skills-lock.json

@@ -3,9 +3,8 @@
 A toolkit for constructing Effect applications, not a separate application
 runtime or HTTP platform.
 
-Modules and ordinary classes are composed through decorators and DI. Internally,
-services are acquired through Effect Layers and the application is a runnable
-Effect. Core supplies module mechanisms and definition metadata. CLI applications, workers and platform
+Modules and ordinary classes are composed through decorators and DI, and the
+application is a runnable Effect. CLI applications, workers and platform
 adapters share Effect's dependency, resource and execution model. Core never
 owns process exit or starts a default server.
 
@@ -64,93 +63,28 @@ the generated [API reference](https://efkit-ts.github.io/efkit/reference/package
 | [`@efkit/config`](./packages/config/README.md)                         | Dev-only shared TypeScript and Oxlint app/module/tooling profiles                       |
 | [`@efkit/benchmark`](./apps/benchmark/README.md)                       | Private development benchmarks for framework and transport critical paths               |
 
-Repository architecture, dependency restrictions and contribution rules live in
-[AGENTS.md](./AGENTS.md), with scoped [package guidelines](./packages/AGENTS.md)
-and [application example guidelines](./apps/AGENTS.md).
+The repository [AGENTS.md](./AGENTS.md) holds the rules:
+[architecture and ownership](./AGENTS.md#architecture-and-ownership) for the
+dependency restrictions and
+[development and validation](./AGENTS.md#development-and-validation) for
+contributions, with scoped [package guidelines](./packages/AGENTS.md) and
+[application example guidelines](./apps/AGENTS.md).
 
-For source orientation, start with the [architecture](./docs/ARCHITECTURE.md),
-the [package reference](./docs/PACKAGES.md) and the
-[agent guide](./docs/AGENT-GUIDE.md). Planned feature work is in the
-[roadmap](./docs/ROADMAP.md).
+For source orientation, start with the [architecture](./docs/architecture.md),
+the [package reference](./docs/packages.md) and the
+[documentation index](./docs/README.md). Planned feature work is in the
+[roadmap](./docs/roadmap.md).
 
-For the function calls and middleware stages behind each transport, see the
-[HTTP, WebSocket, and messaging lifecycle diagrams](./docs/request-lifecycles.md).
+For the stages, middleware and error handlers behind each transport, see
+[Lifecycles](./docs/lifecycles.md).
 
 See [the plugin policy](./packages/oxlint-plugin/README.md) and
 [shared configuration](./packages/config/README.md).
 
 ## Development
 
-Workspace builds require Node.js 24.11+ (24.x) or 26+ and pnpm 12.23.0.
-
-```sh
-pnpm install
-pnpm check
-pnpm benchmark
-pnpm example:cli Ada
-```
-
-See the [benchmark guide](./apps/benchmark/README.md) for the dispatch workloads
-and the [benchmark report](./apps/benchmark/REPORT.md) for measured results.
-
-For an HTTP application with service keys and signal-aware shutdown, run
-`pnpm example:uws` and see the [uWebSockets.js example](./apps/example-uws/README.md).
-
-The CLI logs `Hello, Ada!` through Pino with pretty output, then shuts down. Its
-[greeting module](./apps/example-cli/src/modules/greeting/greeting.module.ts)
-constructs a real Effect service Layer from the settings the module owns. The
-[app module](./apps/example-cli/src/app.ts) imports the greeting module, and the
-[entrypoint](./apps/example-cli/src/main.ts) composes and runs the scoped application.
-
-Tools: Effect tsgo, tsrs, Rolldown, type-aware Oxlint, Oxfmt and Vitest.
-`pnpm knip` reports unused files, exports and dependencies, and `pnpm deps`
-checks that imports keep the package layering. Both run in `pnpm check`.
-Effect is pinned to 4.2.0.
-Efkit libraries use standard decorators lowered by tsrs and do not require
-`reflect-metadata`. A host using an important third-party library may need to
-initialize that library's own reflection dependency separately.
-
-TypeScript consumers can extend `@efkit/config/ts-config.json`,
-`@efkit/config/ts-config.module.json` or `@efkit/config/ts-config.app.json`.
-Compiler/linter packages use `@efkit/config/ts-config.tooling.json`.
-Oxlint exports include `@efkit/config/oxlint` and `/oxlint/app`, `/oxlint/module`,
-`/oxlint/tooling`. JSON/config assets require no build.
-
-### Effect tooling and local skill
-
-- `pnpm typecheck` runs the Effect-aware native TypeScript 7.1 compiler through
-  `effect-tsgo tsc --noEmit`. TypeScript and Effect errors block the check;
-  Effect warnings remain visible but advisory. Suggestion-level diagnostics
-  remain available in the editor rather than flooding CLI output.
-  The workspace allowlists specific unstable Effect modules and exports it
-  relies on; other unstable APIs continue to produce warnings. Local diagnostic
-  directives retain existing untagged errors and arbitrary thrown values at
-  interop boundaries rather than changing failure types or identity.
-- `pnpm lint` retains the Efkit architecture plugin and enables Oxlint's
-  type-aware engine through `oxlint-tsgolint`.
-- tsrs still owns service-key analysis, standard decorator lowering and
-  declaration emission. Rolldown/Vitest continue using the existing compiler
-  plugins.
-- `@effect/vitest` provides scoped Effect tests and a virtual clock for native
-  Effect behavior. Use `it.live` or ordinary Vitest tests when real time, host
-  boundaries or Promise behavior are part of the test.
-
-`@effect/tsgo`, TypeScript, Oxlint and `oxlint-tsgolint` are pinned to a supported
-combination. The wrappers run packaged Effect binaries without rewriting
-`node_modules` or the shared pnpm store. The plugin configuration key is
-`@effect/language-service`.
-
-Root `effect` is installed at the same 4.2.0 pin as the runtime packages so agents
-can read `node_modules/effect/AGENTS.md` and the matching source. Follow the
-[repository guidance](./AGENTS.md#learning-more-about-effect) before writing
-Effect code. To use the official [Effect skill](https://github.com/Effect-TS/skills)
-and the other agent skills locally, install them from
-[skills-lock.json](./skills-lock.json):
-
-```sh
-DISABLE_TELEMETRY=1 DO_NOT_TRACK=1 pnpm dlx skills experimental_install \
-  --agent github-copilot --frozen-lockfile
-```
+[Development](./docs/development.md) covers the prerequisites, the install, the
+workspace commands, the example applications, the tooling and the release procedure.
 
 ## Decorated Effect applications
 
@@ -172,7 +106,10 @@ Every module requires `@Module()`. Use `@UseModule` for imports, providers for
 services, and handlers/commands for business work. Module lifecycle hooks manage
 definitions, resource acquisition, readiness and cleanup—not application tasks.
 
-A module may define `onApplicationExecute(config, context)`. The app calls it
+Efkit libraries use standard decorators and do not require `reflect-metadata`. A host that
+uses a third-party library needing it initializes that dependency at its own boundary.
+
+A module may define `onApplicationExecute(module, app)`. The app calls it
 once per module after every module is ready, in module order, under the
 `application` lifecycle's `execute` stage. Capabilities can start supervised,
 scoped background work without blocking later hooks. Their work determines
@@ -187,17 +124,22 @@ and valid shared imports. It never sees its importers, including its direct
 parent:
 
 ```ts
+import type { ModuleContext } from "@efkit/core";
+import { Module, UseLayer, UseModule } from "@efkit/core";
+
+class OrderRepo {}
+
+@Module()
+class Child {
+  onStartupStart(module: ModuleContext) {
+    module.get(OrderRepo); // throws: Child cannot access provider
+  }
+}
+
 @Module()
 @UseLayer(OrderRepo) // private to Orders
 @UseModule(Child)
 class Orders {}
-
-@Module()
-class Child {
-  onStartupStart(_config: unknown, context: ApplicationContext) {
-    context.get(OrderRepo); // throws: Child cannot access provider
-  }
-}
 ```
 
 Mark `Orders` itself with `@Module({ visibility: "global" })` to share it
@@ -208,14 +150,17 @@ it through that module's registration. `EventModule.configure({ handlers:
 `Orders`. In a capability's init hook:
 
 ```ts
-for (const registration of config.registrations) {
-  for (const handler of registration.options?.handlers ?? []) {
-    context.useLayer(handler, registration); // owned by registration.owner
+onStartupInit(module: ModuleContext<EventModuleOptions>) {
+  for (const use of module.uses) {
+    for (const handler of use.options?.handlers ?? []) {
+      module.useLayer(handler, use); // owned by use.owner
+    }
   }
 }
 ```
 
-`registration` must be one of the calling module's own `config.registrations`.
+The second argument to `module.useLayer` must be an entry from that module's own
+`module.uses`.
 Module-level middleware is declared in the same options, for example
 `EventModule.configure({ handlers, middleware: [Auth] })`, or with the
 `UseEvents({ handlers, lifecycle, middleware })` shorthand. Middleware for the
@@ -284,20 +229,14 @@ ModuleInfo exposes registrations across
 the application and grouped by importer so each module can optionally reject
 duplicates in its own scope or across all scopes.
 
-`@Module({ visibility: "global" })` grants app-wide visibility. A global module
-keeps its own registration options and application settings like any other module.
-
-All built-in app-service bindings are fixed, including SettingsService, logging,
-DIContainer, ModuleInfo, lifecycle and metadata. LoggingService alone exposes
-`swapProvider` for controlled sink changes behind Effect logging. The logger
-module and shorthand decorator reuse this operation.
+`LoggingService` exposes `swapProvider` for controlled sink changes behind
+Effect logging.
 
 Startup is configure/moduleInit/moduleStart/moduleReady; shutdown is
-moduleStop/moduleDrain/moduleDispose/closed. Modules can implement the matching
-`ModuleLifecycle` hooks receive `(config, context)`; disposal takes no arguments.
-Dependencies initialize first; stop/drain reverse module order. Cleanup attempts
-all hooks/finalizers and preserves startup/cleanup failures. Resource lifetime
-and interruption are owned by Effect.
+moduleStop/moduleDrain/moduleDispose/closed. Modules implement the matching
+`ModuleLifecycle` hooks; each receives `(module, app)`, and disposal takes no
+arguments. Dependencies initialize first; stop/drain reverse module order.
+Cleanup attempts all hooks/finalizers and preserves startup/cleanup failures.
 
 Capability startup logs report useful configuration summaries without raw
 settings: HTTP route counts and enabled features, event handler and CLI command
@@ -305,8 +244,10 @@ counts at debug level, and the number of messaging consumers at info level.
 
 Advanced hosts can still use `createModuleApplication` for explicitly scoped
 acquisition, `applicationLayer` for Layer composition, and `createProgram` for
-direct Effect programs. Promise adapters remain at `@efkit/app/host`.
-The runner stays at the platform/host boundary; core owns no server or exit policy.
+direct Effect programs. Promise adapters remain at `@efkit/app/host`; core owns
+no server or exit policy.
+[Application lifetime](./docs/architecture.md#application-lifetime) has the
+work each startup and shutdown stage performs.
 
 See [application contracts](./packages/app/README.md) and
 [custom logger composition](./packages/logger/README.md). The optional
@@ -371,19 +312,8 @@ class OrderModule {}
 ```
 
 Each class names only what it uses directly. The handler never learns that
-`GatewayService` exists.
-
-Resolution happens in three steps:
-
-1. **Compile time.** `@efkit/compiler` records each class's direct `serviceKey` tokens as
-   an immutable class fact and rewrites each call to `serviceKey(Token, this)`.
-2. **Bootstrap.** When Efkit constructs the class, it adds those tokens to the provider's
-   dependencies. The provider planner validates them in the owning module (missing,
-   inaccessible, cyclic) before readiness, orders acquisition and binds each value to the
-   new instance once.
-3. **Runtime.** `yield*` returns the bound value synchronously. Nothing reaches the
-   Effect driver and nothing is allocated per call. Handlers that do not use
-   `serviceKey` cost what they cost today.
+`GatewayService` exists. [Dependency injection](./docs/architecture.md#dependency-injection)
+describes how the compiler and bootstrap bind each dependency.
 
 Shared modules are visited once, so every consumer of `PaymentService` receives the
 same singleton. Imports stay one-way and are not transitive: a class reads only
@@ -512,7 +442,7 @@ does not disable HTTP boundary or transport response validation.
 Decorators attach typed declarations to their class or method targets through
 core's metadata helpers. Importing a class does not enroll it in a global
 registry or make it a service. Capabilities define and interpret their own
-metadata categories during the application's configure stage.
+metadata categories in their init hook.
 
 ```ts
 import type { MetadataKey } from "@efkit/core/extension";
@@ -555,6 +485,13 @@ method names are rejected rather than being treated as class metadata.
 forwards class/method replacements to subsequent decorators and preserves thrown
 errors. Put a setter after a replacement decorator when the replacement itself
 should receive that metadata.
+
+`metadata.set` rejects duplicate declarations; `metadata.add` appends repeatable
+declarations. At application creation Efkit takes a read-only snapshot. Hooks
+read declarations from that snapshot, for example
+`app.metadata.get(Description, MyModule)`. Later decorator calls do not change
+the snapshot, and composition follows only the modules reachable from the root.
+See [Declarations and metadata](./docs/architecture.md#declarations-and-metadata).
 
 ### Adapters
 
@@ -606,10 +543,8 @@ onStartupStart(module: ModuleContext<SomeModuleOptions>) {
 `resolveAdapter` throws if a use selects no adapter. An adapter token the importer does not provide
 fails like any missing provider.
 
-The implementation of generic decorator composition and target resolution lives
-in `@efkit/utils`; core re-exports module-facing conveniences. Set/GetMetadata
-stay in core because they operate on its declaration storage. Symbol-backed injection and
-metadata keys share `createToken<T>` from utils, also re-exported by core:
+Symbol-backed injection and metadata keys share `createToken<T>` from utils,
+also re-exported by core:
 
 ```ts
 import { createToken } from "@efkit/utils";
@@ -620,65 +555,30 @@ const GreetingName = createToken<string>("GreetingName");
 Module authors can instead import `createToken` from core/contracts without
 adding an app or direct utils dependency.
 
-`set` rejects duplicate definitions. `add` records repeatable declarations in
-order. `snapshot` gives an application a read-only view of the registrations present
-at creation. Later registrations do not change that view. Payloads are treated as
-immutable declarations, not deep-cloned; externally owned resource values retain
-their identity.
-Forks and snapshots share registration records. A write copies a shared record
-before changing it; subsequent writes reuse the registry's private copy.
-Repeatable additions are recorded incrementally. Their ordered, frozen arrays
-are materialized on reading and reused until the next addition.
-Module configuration receives that view as `graph.metadata`.
-
-`@efkit/app` also provides an injectable `MetadataRegistry` per application.
-It reads class-local declarations through a revision snapshot captured at
-application creation, without enumerating imported classes. Writes to that
-registry remain application-local. Class declarations retain their own revision
-history, so later decorator calls do not change an earlier application's view.
-Payloads themselves are not deep-copied. The composition graph uses its own
-snapshot, so later registry changes do not reconfigure modules, providers,
-middleware or events.
-
-The compiler emits immutable service-dependency facts on classes, not service
-registrations. Runtime module contributions decide which classes become services.
-
-The registry stores declarations and factories, never resolved application service
-instances. Scoped Effect acquisition resolves services once, and the runtime
-retains committed bindings within one application.
-Only modules reachable from the selected root's declarations participate.
-The registry does not implicitly include every loaded class.
-
 ### Capability decorators
 
 `createDecorator` from `@efkit/core/extension` builds a module decorator from a static part and
 options. The static part (`handlers`, routes, a name) is read at decoration. The options are a
 value or a generator and resolve when the provider acquires; `decorate` receives them as a `Lazy`,
-and `yield* options` inside a provider factory gives the checked value.
+and `yield* options` inside a provider factory gives the checked value. For example, `UseRetry`
+takes the policy name first, then the policy options:
 
 ```ts
-import { UseLayer, serviceKey } from "@efkit/core";
-import { createDecorator } from "@efkit/core/extension";
+import { createToken, Module, serviceKey, UseLayer } from "@efkit/core";
+import { UseRetry } from "@efkit/retry";
 
-export const UseRetry = createDecorator<RetryOptions, { readonly name: string | symbol }>({
-  name: "UseRetry",
-  input: "statics-first",
-  check: validateOptions,
-  decorate: (options, { name }) => [
-    UseLayer({
-      token: policyToken(name),
-      *use() {
-        return yield* options;
-      },
-    }),
-  ],
-});
+const SearchAttempts = createToken<number>("search-attempts");
 
-@UseRetry({ name: "payments" }, { times: 3 })
+@Module()
+@UseLayer(SearchAttempts, 2)
+@UseRetry({ name: "payments" }, { attempts: 3 })
 @UseRetry({ name: "search" }, function* () {
-  return { times: (yield* serviceKey(Settings)).retry };
+  return { attempts: yield* serviceKey(SearchAttempts) };
 })
+class RetryPolicies {}
 ```
+
+`attempts` includes the initial call. See [retry policies](./packages/retry/README.md).
 
 `input` selects the argument order: `"statics-first"` is called `(statics, options?)` and
 `"options-first"` `(options?, statics?)`. `check` runs at decoration for a value and at bootstrap
@@ -763,19 +663,20 @@ class PersistenceModule {
 
 Native outputs are available to visible module Effects, to `use` generators that
 read them, to handlers during dispatch, and to privileged host lookups. Module
-visibility applies to native services as well as class bindings. Native Layers acquire before
-ordinary providers, share one application memo map, and own resources through
-Effect scopes. Reusing the same Layer shares its acquisition; competing Layer
-definitions for the same service fail explicitly. Fixed infrastructure cannot
-be replaced through a native Layer.
+visibility applies to native services as well as class bindings. Native Layers
+acquire before ordinary providers and own resources through Effect scopes.
+Reusing the same Layer shares its acquisition; competing Layer definitions for
+the same service fail explicitly. Built-in app services are read-only: a native
+Layer cannot replace one.
 
 A handler or middleware method reads an Effect-key provider or a native Layer
 service with `yield* Key`. Each dispatch runs in the Effect context of the
-module that owns the handler: the context gains the Effect-key providers and
-native Layer services that module can see and loses the managed keys it cannot,
-so one module's private service never reaches another module's handler through a
-nested dispatch. A value the caller provided for a key the owner can read wins
-over the owner's. Modules that see no such service dispatch without projection.
+module that owns the handler, so one module's private service never reaches
+another module's handler through a nested dispatch. A value the caller provided
+for a key the owner can read wins over the owner's. Modules that see no such
+service dispatch without projection.
+[Dependency injection](./docs/architecture.md#dependency-injection) describes
+how each dispatch's Effect context is built.
 
 Compose a native Layer's own dependencies using Effect's `Layer.provide` or
 provide them at the host boundary. Output service keys are checked after native
@@ -788,20 +689,9 @@ are optional boundary adapters, not mandatory replacements for Effect APIs.
 
 ### Compatibility and vocabulary
 
-The preferred and compatibility names are available together:
-
-| Preferred API                                   | Compatibility name                      |
-| ----------------------------------------------- | --------------------------------------- |
-| `SettingsService`                               | `ConfigService`                         |
-| `ModuleInfo`                                    | `ModuleContext`                         |
-| `ApplicationHookContext`                        | `ApplicationContext`                    |
-| `LifecycleState`                                | `LifecycleStore`                        |
-| `EventDispatcher`                               | `EventBus`                              |
-| `DispatchState`                                 | `EventStore`                            |
-| `createModuleCoordinator` / `ModuleCoordinator` | `createModuleRuntime` / `ModuleRuntime` |
-
-`SettingsService` reads caller-supplied settings. `EventDispatcher` dispatches
-to one handler. Lifecycle stages are ordered application policies.
+Some names are available under an alias as well as their source name: an alias
+resolves to the same binding as its source name. [Alias names](./docs/architecture.md#alias-names)
+lists each alias with its source binding and entrypoints.
 
 ### Module visibility and requirements
 
@@ -1043,23 +933,24 @@ const settings = await Effect.runPromise(
 
 `DIContainer` is a fixed app service available by default. `ProviderModule`
 collects grouped declarations; `@UseLayer` records providers directly.
-Dynamic providers are singletons.
-The container can be injected into modules and services:
+Dynamic providers are singletons. A hook can resolve the container from its
+module context:
 
 ```ts
-import { DIContainer, MetadataRegistry, ProviderModule, UseModule, serviceKey } from "@efkit/core";
+import type { ModuleContext } from "@efkit/core";
+import { createToken, DIContainer, Module } from "@efkit/core";
 import { Effect } from "effect";
 
-@UseModule(ProviderModule)
+const Region = createToken<string>("region");
+
 @Module()
 class AppModule {
-  onStartupStart() {
+  onStartupStart(module: ModuleContext) {
+    const container = module.get(DIContainer);
     return Effect.gen(function* () {
-      const container = yield* serviceKey(DIContainer);
-      const registry = yield* serviceKey(MetadataRegistry);
-      yield* container.register({ token: Settings, use: settings });
-      const value = yield* container.resolve(Settings);
-      // Use value or the application-local registry.
+      yield* container.register({ token: Region, use: "local" });
+      const region = yield* container.resolve(Region);
+      yield* Effect.logInfo(`Region: ${region}`);
     });
   }
 }
@@ -1165,19 +1056,13 @@ Effect fiber and context. Custom runners implementing only `run` retain a
 Promise-backed `runEffect` adapter.
 
 `runner.compile({ name, stages })` prepares a reusable execution that accepts a
-context factory. The native runner wires hook order, result capture, lifecycle
-services, logging and tracing definitions once. Bound functions pass the invocation
-context directly, without resolving an invocation service for each hook. Each
-nonempty or observed stage enters one combined lifecycle/logging/span/stack-frame
-context and restores the caller afterward. Empty stages are elided only when
-debug logs are filtered and no tracing backend observes them; enabling either
-retains the declared diagnostics. These settings are checked for each execution.
-Span bindings overlay only the supplied keys onto the inherited context rather
-than bulk-merging its entire service map for each span. Caller services and
-acquisition-time finalizer contexts remain intact.
-Executing the prepared program still creates a fresh
-context, store and scope in the caller's fiber. Returned handler Effects and
-generators are evaluated anew, never cached.
+context factory. Span bindings overlay only the supplied keys onto the inherited
+context rather than bulk-merging its entire service map for each span. Caller
+services and acquisition-time finalizer contexts remain intact. Executing the
+prepared program still creates a fresh context, store and scope in the caller's
+fiber. Returned handler Effects and generators are evaluated anew, never cached.
+[Scoped execution](./docs/architecture.md#scoped-execution) describes what a
+compiled execution prepares for each stage.
 
 Startup and shutdown have distinct stores, while sharing application services.
 Events receive the same core isolation mechanism. `EventContext<T>` adds the
@@ -1202,10 +1087,6 @@ function handle(context: EventContext) {
 `get` throws for an absent key; `has` checks presence. Explicitly stored `undefined`
 is valid. Stored objects are not deep-cloned. Application singleton fields are
 not event-local state.
-
-Effect Context is fiber-local, not automatically ambient in arbitrary JavaScript
-Promise continuations. Async application helpers receive the context or store
-explicitly.
 
 ## Event chains
 
@@ -1261,18 +1142,19 @@ const UserLifecycle = {
 @Middleware()
 class Authorization {
   @OnStage(UserLifecycle, "guard")
-  authorize(context: EventContext<GetUser>) {
+  authorize(context: EventContext<string>) {
     context.store.set(CurrentUser, authorize(context.input));
   }
 
   @OnStage(UserLifecycle, "filter")
-  filter(context: EventContext<GetUser>) {
+  filter(context: EventContext<string>) {
     context.result = filterPersonalInfo(context.result);
   }
 }
 ```
 
-Handlers use `@On(Event)` and `handle(context)`. `@UseMiddleware` applies to
+Handlers declare an event name or pattern with `@On(name)` and implement
+`handle(context)`. `@UseMiddleware` applies to
 handler classes only. A module declares its own middleware in the `middleware`
 option of `EventModule.configure` (or `UseEvents`). Module middleware applies to
 the handlers that module registered, not to imported modules. App-wide
@@ -1293,17 +1175,29 @@ createApplication(AppModule, {
 visible to `EventModule`: a module imported with
 `@UseModule(AuditServices, { shared: true })` on the root is, while a private
 `@UseLayer` on the root is not. The root need not register events. A module
-class that carries `@UseMiddleware` fails at bootstrap:
+class that carries `@UseMiddleware` fails at bootstrap.
 
-In addition to event classes and symbols, `@On("text")` matches a string,
-`@On({ eventName: "name" })` matches an object property, and
-`@On((value) => ...)` accepts a synchronous boolean predicate over `unknown`.
-Use `@On({ filter: predicate })` for regular functions. `EventBus.dispatch`
-and `dispatchEffect` fail if no handler or multiple handlers match. They do not
-decode input; capabilities such as [`@efkit/messaging-ws`](./packages/messaging-ws/README.md)
-decode messages before matching.
+Pass the event name as a string to `EventBus.dispatch` or `dispatchEffect`.
+They fail if there is no match or the match is ambiguous. A pattern captures
+named segments in `context.params`; `context.input` is still the dispatched
+string. Transport adapters can decode a payload and select a handler separately.
 
 ```ts
+import { Module } from "@efkit/core";
+import { On, UseEvents, UseMiddleware } from "@efkit/events";
+
+@On("users:get.{id}")
+@UseMiddleware(HandlerMiddleware)
+class GetUserHandler implements EventHandler<string, User> {
+  handle(context: EventContext<string>) {
+    const id = context.params?.id;
+    if (id === undefined) {
+      throw new Error("Missing user id");
+    }
+    return findUser(id);
+  }
+}
+
 @Module()
 @UseEvents({
   lifecycle: UserLifecycle,
@@ -1311,15 +1205,10 @@ decode messages before matching.
   middleware: [Authorization],
 })
 class UsersModule {}
-
-@On(GetUser)
-@UseMiddleware(HandlerMiddleware)
-class GetUserHandler implements EventHandler<GetUser, User> {
-  handle(context: EventContext<GetUser>) {
-    return findUser(context.input);
-  }
-}
 ```
+
+`bus.dispatch("users:get.42")` calls `GetUserHandler` with `context.params?.id`
+set to `"42"`.
 
 `EventHandler<Event, Result>` checks the handler's result type. Handlers may
 return values, Promises, Effects or supported generators; the result type
@@ -1339,19 +1228,21 @@ The runner executes `before → handle → after`. A failure stops that sequence
 and propagates to the caller's error path; a stage named `result` processes
 successful output and is not an error handler.
 
-Events can nest. WebSocket frames and message deliveries dispatch child events
-using the same scoped runner. Child contexts inherit parent data but have fresh
-input, result, metadata, and stores. HTTP instead matches a route and runs one
-lifecycle from `request` through `response`. Native writes and acknowledgement
-remain protected operations after successful processing cleanup.
+A dispatch Effect run inside a handler or middleware stage, such as a CLI
+command inside its invocation, runs as a child event. Its context inherits
+parent data but has its own input, result, metadata and store. WebSocket frames
+and message deliveries each run one flat event with no parent context. HTTP
+instead matches a route and runs one lifecycle from `request` through `response`.
+Native writes and acknowledgement remain protected operations after successful
+processing cleanup.
 
-`@On(eventOrFilter, { priority, prepend })` controls filter order; larger priority
-values run first. `prepend: true` inserts at the beginning of that priority's
-registrations. One handler wins at the highest matching priority; ties that both
-match remain errors. Class-key direct dispatch remains an exact event binding.
-`@OnStage(Lifecycle, stage, { priority, prepend })` provides the same ordering for
-middleware hooks within that lifecycle and stage, across attachment scopes, without
-changing stage order. Use literal arrays (`as const satisfies EventLifecycle`) so stage names
+`@On(name, { priority })` selects the highest matching priority. At equal
+priority, exact names take precedence over patterns, and more specific patterns
+win. `prepend` does not resolve ambiguous routes.
+`@OnStage(Lifecycle, stage, { priority, prepend })` orders middleware hooks
+within that stage, across attachment scopes: larger priorities run first, and
+`prepend: true` inserts at the front of its priority group. Use literal arrays
+(`as const satisfies EventLifecycle`) so stage names
 are checked strictly. Bootstrap matches the lifecycle object by identity, not its
 shape or a stage-name string; reuse the same constant in `EventModule` registration.
 With default options the existing scope/declaration order is preserved. Use
@@ -1365,7 +1256,11 @@ ordinary DI service with `handle(context)`; `context.input` is the original erro
 operation. For example:
 
 ```ts
-@On((error) => error instanceof OrderRejected)
+import type { EventErrorContext } from "@efkit/events";
+import { Module, UseModule } from "@efkit/core";
+import { EventModule, OnError } from "@efkit/events";
+
+@OnError(OrderRejected)
 class ReportOrderFailure {
   handle(context: EventErrorContext<OrderRejected>) {
     return reportRejection(context.input, context.metadata);
@@ -1377,14 +1272,14 @@ class ReportOrderFailure {
 class Orders {}
 ```
 
-A returned error response is a controlled outcome: it does not dispatch an error event.
-For an escaped failure, the boundary runs the first handler in the owning module's
-`errorHandlers` whose matcher accepts it, then in the root module's. Order is priority,
-left to right:
+A returned HTTP response, including a 404, is a normal result and does not
+dispatch an error event. For an escaped failure, the boundary tries the owning
+module's `errorHandlers` first, then the root module's if nothing matched.
+The first match in each list wins:
 
-- `@On(predicate)`, `@OnHttpError(404)`, `@OnHttpError()` (any Effect HTTP error) and
-  `@OnError(Class)` (an `instanceof` or `_tag` match) are matchers. A string or an object with
-  just a `message` property does **not** match `@OnError`.
+- `@OnError(Class)` matches an instance of the class or a failure with that class
+  name in `_tag`. `@OnHttpError(404)` matches an HTTP protocol failure with that
+  status; `@OnHttpError()` matches any Effect HTTP protocol failure.
 - A handler without a matcher matches everything, including thrown strings. List it last.
 
 The root list is the place for app-wide reporting; read `context.metadata.source` to tell
@@ -1394,30 +1289,27 @@ Error handlers register only in `errorHandlers`; a class that declares `@OnError
 rejected in `handlers`. Reporting does not recurse if the error handler fails. Generic dispatch,
 WebSocket and messaging propagate the original failure; a failed report retains both
 causes. HTTP can instead use a returned `HttpServerResponse` before writing starts.
-**An uncaught unexpected HTTP error returns 500** without exposing the exception to the
-client. Pure interruptions do not run error handlers.
+An unexpected HTTP error before the response starts returns 500 if no error
+handler supplies a response. Pure interruptions do not run error handlers.
 
 Every dispatch adds immutable `metadata` to its shared `EventContext`:
 `invocationId` is a unique UUID, `timestamp` is the Effect clock's Unix time in
-milliseconds, and `eventName` identifies the registered event (symbols use their
-string representation). Optional `correlationId` links a workflow and optional
-`causationId` identifies the invocation that directly triggered this one. Like
-`source`, they are `undefined` unless supplied as dispatch options:
+milliseconds, and `eventName` identifies the registered event. Set `correlationId`
+to link a top-level dispatch to an existing workflow. A child dispatch in the
+same Effect context inherits the parent's correlation (or its invocation ID if
+unset) and defaults `causationId` to the parent's invocation ID:
 
 ```ts
-import type { EventBus, EventContext } from "@efkit/events";
+import type { EventBus } from "@efkit/events";
 
-function sendEmail(bus: EventBus, context: EventContext) {
-  return bus.dispatchEffect(new SendEmail(), {
-    correlationId: context.metadata.correlationId,
-    causationId: context.metadata.invocationId,
-  });
+function sendWelcomeEmail(bus: EventBus, correlationId: string) {
+  return bus.dispatchEffect("email:welcome", { correlationId });
 }
 ```
 
 Pass options as the second argument to `dispatch` or `dispatchEffect`, or the
-third argument to `dispatchContextEffect`. IDs are not automatically propagated
-or inferred from HTTP headers. `metadata.module` identifies the module that
+third argument to `dispatchContextEffect`. IDs are not inferred from HTTP
+headers. `metadata.module` identifies the module that
 initializes the context: ordinary dispatch defaults to `EventModule`, HTTP
 dispatch uses `HttpModule`, and custom dispatches can provide their module in
 the options. A custom dispatch without one has an undefined module; it is not
@@ -1425,29 +1317,37 @@ inferred from the handler owner. HTTP dispatches set `source` to `"http"`.
 A new invocation ID and timestamp are created each time an Effect is run,
 including repeated or concurrent dispatches.
 
-Capabilities can extend the context and dispatch with a context factory:
+Capabilities can extend the context and dispatch with a context factory.
+Register the handler without `@On` and pass its class as the direct route key:
 
 ```ts
 import type { ModuleClass } from "@efkit/core/contracts";
 import type { EventBus, EventContext, EventHandler } from "@efkit/events";
-import { On } from "@efkit/events";
 
-interface TenantContext extends EventContext<GetUser> {
+interface GetUserInput {
+  readonly id: string;
+}
+
+interface TenantContext extends EventContext<GetUserInput> {
   readonly tenantId: string;
 }
 
-@On(GetUser)
 class TenantHandler implements EventHandler<TenantContext, User> {
   handle(context: TenantContext) {
     return findTenantUser(context.tenantId, context.input);
   }
 }
 
-function dispatchForTenant(bus: EventBus, event: GetUser, tenantId: string, module: ModuleClass) {
+function dispatchForTenant(
+  bus: EventBus,
+  input: GetUserInput,
+  tenantId: string,
+  module: ModuleClass,
+) {
   return bus.dispatchContextEffect<TenantContext>(
-    GetUser,
+    TenantHandler,
     (store) => ({
-      input: event,
+      input,
       store,
       result: undefined,
       tenantId,
@@ -1491,19 +1391,15 @@ grouped `@UseMiddleware(First, Second)` declarations remain supported on
 handlers.
 
 Middleware and routes are validated and constructed during bootstrap, not per
-event. App-wide and module stage selections are reused across handlers. Bound hook
-wrappers are shared only for the same instance and function; attachment scope
-does not create a new middleware instance per dispatch.
-Handler methods are also bound to their service instances at bootstrap. Each
-route holds a compiled lifecycle execution, so dispatch does not resolve handler
-methods or rebuild stage/hook orchestration. Replacing a handler or middleware
-method after bootstrap does not rewire the running application.
-Message matcher functions are prepared once; predicate results are still
-evaluated for every event, so changing application state is not cached.
+event, and attachment scope does not create a new middleware instance per
+dispatch. Replacing a handler or middleware method after bootstrap does not
+rewire the running application.
 Non-callable middleware stage implementations fail bootstrap with `TypeError`.
 A middleware class cannot be declared both in `events.middleware` and on a
 module, or in multiple scopes for a handler. Repeated handler-level
 registrations retain their existing behavior.
+[Middleware scopes and order](./docs/lifecycles.md#middleware-scopes-and-order)
+describes how middleware and routes are built and bound.
 
 Handlers may return a direct value, a Promise or an Effect, including a Promise
 that resolves to an Effect. Core evaluates returned Effects in the current
@@ -1515,12 +1411,12 @@ failure. Resources acquired in the lifecycle scope stay alive through the after 
 Effect remains optional for application authors:
 
 ```ts
-handle(context: EventContext<GetUser>) {
+handle(context: TenantContext) {
   return this.users.find(context.input.id);
 }
 
 // Or, in an Effect-using interface adapter:
-handle(context: EventContext<GetUser>) {
+handle(context: TenantContext) {
   return Effect.tryPromise(() => this.users.find(context.input.id));
 }
 ```
@@ -1629,20 +1525,22 @@ export default defineConfig({
 The compiler also works with Rolldown directly. The workspace uses tsdown for
 JavaScript builds and retains tsrs for declaration generation.
 
-The compiler analyzes project class declarations independently of decorators,
-module imports and provider configuration. It recognizes the canonical `serviceKey` export of `@efkit/core` by
-symbol, through import aliases, local re-exports and namespace imports, and records
-the direct tokens of each class's instance methods as an immutable class fact while
-rewriting covered calls to pass their receiver. See
+The compiler recognizes the canonical `serviceKey` export of `@efkit/core`
+through import aliases, local re-exports and namespace imports. The plugin must
+run before transforms erase types. See
 [Class services with `serviceKey`](#class-services-with-servicekey) for the covered
-positions and token rules. tsrs then lowers TypeScript/decorators; the plugin
-must run before transforms erase types.
+positions and token rules. [Compile-time wiring](./docs/architecture.md#compile-time-wiring)
+describes what the analysis covers and emits.
 
 `tsrsTransform()` is available for library tests without service-key analysis.
-Published packages ship generated wiring; consumers do not analyze `node_modules`.
-Runtime-selected classes work when their defining source has been compiled.
-New capability modules, decorator wrappers and registration helpers require no
-compiler changes.
+The packages under `packages/` ship no generated wiring; `@efkit/create` builds
+with `efkitCompiler()` and ships it. Consumers do not analyze `node_modules`.
+
+You can select an implementation class from module options at startup and
+register it with `module.useLayer({ token, use: implementation })`. Compile
+that class with `efkitCompiler()` so its eligible `serviceKey` calls are wired.
+The analysis does not depend on which module decorator or registration helper
+introduces the class.
 
 ### Validate before deployment
 
@@ -1656,12 +1554,12 @@ import { bootstrap } from "@efkit/app/host";
 import { AppModule } from "./app.js";
 import { config } from "./config/production.js";
 
-const app = await bootstrap(AppModule, { config });
+const app = await bootstrap(AppModule, config);
 await app.shutdown();
 ```
 
-`bootstrap` runs startup and stops before `onApplicationExecute`, so no business
-dispatch or server work runs. A missing, inaccessible or cyclic `serviceKey`
+`bootstrap` runs the init, start and ready hooks, including resources they start,
+but does not call `onApplicationExecute`. A missing, inaccessible or cyclic `serviceKey`
 dependency, or an unsupported token, fails this check before any start, ready or
 execute hook. Calls in positions the compiler does not cover can still fail on
 first use.
@@ -1671,9 +1569,9 @@ first use.
 `@efkit/app/effect` provides `application(root, options)` as an alias of the
 complete `createApplication` Effect program.
 Host completion, failure or interruption triggers application shutdown.
-`createApplication` is the complete Effect program; `createModuleApplication`
-is the advanced scoped acquisition API. Ordinary module/service code may stay
-synchronous or Promise-based.
+[Application lifetime](./docs/architecture.md#application-lifetime) lists what
+`createApplication`, `createModuleApplication`, `applicationLayer`,
+`createProgram` and `bootstrap` return.
 
 [`@efkit/http`](./packages/http/README.md) supplies HTTP contexts and route
 decorators over the same event lifecycle. The host chooses a transport such as

@@ -34,8 +34,6 @@ stricter than the suffix-free library conventions in packages.
   Only feature composition, infrastructure and the host files (`app.ts`,
   `main.ts`, `cli.ts`) may import shared infrastructure.
 - Global middleware uses shared contracts, not private feature imports.
-- Boundaries apply to type-only imports, re-exports, aliases, literal dynamic
-  imports and `require`; computed imports cannot evade them.
 
 ## Hosting
 

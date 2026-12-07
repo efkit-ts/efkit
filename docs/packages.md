@@ -1,10 +1,14 @@
 # Packages
 
-Reference for the workspace packages and example applications. Each entry lists the responsibility, the public entrypoints, the key source files, the main exports, and the test location.
+> For contributors looking for the package or file that owns something. Kind: reference.
+
+One entry per workspace package and application. Each entry has the same fields: `Purpose`, `Band`, `Entrypoints`, `Key files`, `Exports` and `Tests`. Packages are titled by name and applications by directory. `Exports` names what an application imports from each entrypoint; the full list is in the entrypoint's own file. The bands are described in [architecture.md](./architecture.md#package-layers). Terms follow [GLOSSARY.md](../GLOSSARY.md).
 
 ## @efkit/utils
 
 Purpose: framework-free typed tokens, decorator composition and target resolution, and shared types. It has no Efkit, Effect, or Node runtime dependency.
+
+Band: Foundations
 
 Entrypoints: `.`.
 
@@ -15,13 +19,15 @@ Key files:
 - `packages/utils/src/lib/apply-decorators.ts` applies decorators left to right.
 - `packages/utils/src/lib/resolve-decorator-target.ts` resolves class and method targets.
 
-Main exports: `applyDecorators`, `createToken`, `resolveDecoratorTarget`, and the decorator and token types.
+Exports: `applyDecorators`, `createToken`, `resolveDecoratorTarget`, and the decorator and token types.
 
-Tests: no dedicated test directory.
+Tests: no test files.
 
 ## @efkit/core
 
 Purpose: module composition, DI, metadata, resource scopes, and isolated lifecycles. Core is the mechanism layer that capability packages build on.
+
+Band: Foundations
 
 Entrypoints: `.`, `./contracts`, `./extension`, `./runtime`.
 
@@ -31,6 +37,7 @@ Key files:
 - `packages/core/src/decorators/use-module.ts` and `packages/core/src/decorators/use-layer.ts` declare composition and providers.
 - `packages/core/src/metadata/declarations.ts` owns declaration storage and revision snapshots, and `packages/core/src/services/metadata-registry.ts` is the per-application registry.
 - `packages/core/src/services/effect-di-container.ts` is the `DIContainer` the runtime attaches, and `packages/core/src/services/effect-runtime-session.ts` holds and resolves its bindings.
+- `packages/core/src/services/effect-runtime-resources.ts` plans and acquires providers in the application scope.
 - `packages/core/src/services/effect-operation-scope.ts` is the default `OperationScope`, the boundary of a request-provider operation.
 - `packages/core/src/services/effect-lifecycle-runner.ts` and `packages/core/src/services/lifecycle-store.ts` own isolated execution.
 - `packages/core/src/runtime/create-module-runtime.ts`, `packages/core/src/runtime/compile-lifecycle.ts`, and `packages/core/src/runtime/run-lifecycle.ts` own composition and execution.
@@ -39,7 +46,7 @@ Key files:
 - `packages/core/src/providers/create-provider-plan.ts` reads method bindings and `serviceKey` facts and binds their values when a class is constructed.
 - `packages/core/src/provider.module.ts` collects provider declarations.
 
-Main exports: `Module`, `UseModule`, `UseLayer`, `ProviderModule`, `ModuleInfo`, `ConfigService` (`SettingsService`), `DIContainer`, `MetadataRegistry`, `SetMetadata`, `GetMetadata`, `invoke`, `serviceKey`, `createModuleRuntime` (`createModuleCoordinator`), `runLifecycle`, `moduleLayer`, `CurrentLifecycle`, `LoggingService`, `ApplicationConfig`, and the core types.
+Exports: from `.`: `Module`, `UseModule`, `UseLayer`, `ProviderModule`, `ModuleInfo`, `ConfigService` (`SettingsService`), `DIContainer`, `OperationScope`, `ModuleEffectContext`, `MetadataRegistry`, `SetMetadata`, `GetMetadata`, `invoke`, `serviceKey`, `createModuleRuntime` (`createModuleCoordinator`), `runLifecycle`, `moduleLayer`, `CurrentLifecycle`, `LoggingService`, `ApplicationConfig`, and the core types. `./extension` adds `metadata`, `createDecorator`, `lazy`, `resolveAdapter`, `BackgroundWork`, `ApplicationReadiness` and the adapter types. `./runtime` adds `snapshotConfig`, `inspectModuleGraph`, `prepareTrace` and `CurrentLifecycleContext`. `./contracts` holds the abstract contracts and their types.
 
 Tests: `packages/core/test`.
 
@@ -47,24 +54,29 @@ Tests: `packages/core/test`.
 
 Purpose: scoped Effect application creation, startup and shutdown policy, and the Promise-facing host boundary.
 
+Band: Host
+
 Entrypoints: `.`, `./effect`, `./host`.
 
 Key files:
 
+- `packages/app/src/bootstrap/prepare-application.ts` snapshots the declarations and settings and creates the runtime.
 - `packages/app/src/bootstrap/create-application.ts` builds the complete application program.
 - `packages/app/src/bootstrap/create-module-application.ts` is the advanced scoped acquisition API.
 - `packages/app/src/bootstrap/application-layer.ts` returns the application Layer.
 - `packages/app/src/bootstrap/create-program.ts` composes direct Effect programs.
-- `packages/app/src/bootstrap/create-application-host.ts` and `packages/app/src/bootstrap/bootstrap.ts` host the Promise boundary.
+- `packages/app/src/bootstrap/create-application-host.ts` and `packages/app/src/bootstrap/bootstrap.ts` create the host and run its startup.
 - `packages/app/src/services/application.ts`, `packages/app/src/services/application-runtime.ts`, and `packages/app/src/services/application-host.ts` own application state and hosting.
 
-Main exports from `.`: `createApplication`, `createProgram`, `createModuleApplication`, `ApplicationConfig`, `Application`, and `applicationLayer`. The `./effect` entrypoint adds the `application` alias. The `./host` entrypoint adds `createApplicationHost` and `bootstrap`.
+Exports: from `.`: `createApplication`, `createProgram`, `createModuleApplication`, `ApplicationConfig`, `Application`, and `applicationLayer`. `./effect` adds `application`, an alias of `createApplication`. `./host` adds `createApplicationHost` and `bootstrap`.
 
 Tests: `packages/app/test`.
 
 ## @efkit/events
 
 Purpose: event handlers, method-stage middleware, and event lifecycle definitions. It is the dispatch engine that transports share.
+
+Band: Capabilities
 
 Entrypoints: `.`, `./chain`.
 
@@ -73,11 +85,12 @@ Key files:
 - `packages/events/src/services/event-bus.ts` owns dispatch.
 - `packages/events/src/event.module.ts` registers handlers and lifecycles.
 - `packages/events/src/events/configure-events.ts` builds the bus plan.
+- `packages/events/src/events/route-descriptors.ts` selects the middleware hooks of each handler's stages.
 - `packages/events/src/events/prepare-event-bus.ts` is the parameterized seam for isolated tests.
 - `packages/events/src/events/message-lifecycle.ts` is the generic message lifecycle.
 - `packages/events/src/decorators/on.ts`, `packages/events/src/decorators/on-stage.ts`, `packages/events/src/decorators/use-middleware.ts`, and `packages/events/src/decorators/on-error.ts` declare dispatch and middleware.
 
-Main exports: `EventBus` (`EventDispatcher`), `EventModule`, `MessageLifecycle`, `On`, `OnError`, `OnStage`, `Middleware`, `UseEvents`, `UseMiddleware`, `EventPriority`, `EventTimeoutError`, `eventMetadata`, `eventName`, `eventRoutingKey`, `patternGroup`, `parseEventPattern`, the `EventStore` and `DispatchState` type aliases, and the event types. `./chain` exports `createChainHandler`.
+Exports: `EventBus` (`EventDispatcher`), `EventModule`, `MessageLifecycle`, `On`, `OnError`, `OnStage`, `Middleware`, `UseEvents`, `UseMiddleware`, `EventPriority`, `EventTimeoutError`, `eventMetadata`, `eventName`, `eventRoutingKey`, `patternGroup`, `parseEventPattern`, the `EventStore` and `DispatchState` type aliases, and the event types. `./chain` exports `createChainHandler`.
 
 Tests: `packages/events/test`.
 
@@ -85,7 +98,9 @@ Tests: `packages/events/test`.
 
 Purpose: tsrs `serviceKey` analysis, generated class facts, and TypeScript emission through a tsdown or Rolldown plugin.
 
-Entrypoint: `.`.
+Band: Tooling
+
+Entrypoints: `.`.
 
 Key files:
 
@@ -93,9 +108,9 @@ Key files:
 - `packages/compiler/src/compiler/tsrs-analyzer.ts` resolves the canonical `serviceKey` export of `@efkit/core` and analyzes class methods.
 - `packages/compiler/src/compiler/service-access.ts` finds the `serviceKey` calls, tokens and receiver edits of each class's instance methods.
 - `packages/compiler/src/compiler/injection-plugin.ts` and `packages/compiler/src/compiler/injection-edits.ts` generate wiring.
-- `packages/compiler/src/compiler/tsrs-transform.ts` supports tests without service-key analysis.
+- `packages/compiler/src/compiler/tsrs-transform.ts` lowers TypeScript and decorators without service-key analysis; `tsdown.config.ts` and `vitest.config.ts` use it alone.
 
-Main exports: `efkitCompiler`, `tsrsTransform`, and the `CompilerOptions` type.
+Exports: `efkitCompiler`, `tsrsTransform`, and the `CompilerOptions` type.
 
 Tests: `packages/compiler/test`.
 
@@ -103,7 +118,9 @@ Tests: `packages/compiler/test`.
 
 Purpose: export structure and clean-architecture boundary enforcement.
 
-Entrypoint: `.`.
+Band: Tooling
+
+Entrypoints: `.`.
 
 Key files:
 
@@ -112,13 +129,15 @@ Key files:
 - `packages/oxlint-plugin/src/architecture/define-architecture.ts`, `packages/oxlint-plugin/src/architecture/check-dependency.ts`, and `packages/oxlint-plugin/src/architecture/resolve-import.ts` implement the policy engine.
 - `packages/oxlint-plugin/src/contracts/consts/policy-schema.ts` declares the policy schema.
 
-Main exports: the default plugin, `defineArchitecture`, and the policy types.
+Exports: the default plugin, `defineArchitecture`, and the policy types.
 
 Tests: `packages/oxlint-plugin/test`.
 
 ## @efkit/config
 
 Purpose: development-only TypeScript and Oxlint profiles for packages, applications, and tooling.
+
+Band: Tooling
 
 Entrypoints: `./architecture`, `./ts-config.json`, `./ts-config.module.json`, `./ts-config.app.json`, `./ts-config.tooling.json`, `./oxlint`, `./oxlint/base`, `./oxlint/module`, `./oxlint/package`, `./oxlint/app`, `./oxlint/tooling`.
 
@@ -127,9 +146,9 @@ Key files:
 - `packages/config/package.json` declares the exports.
 - `packages/config/ts-config.json`, `packages/config/ts-config.module.json`, `packages/config/ts-config.app.json`, and `packages/config/ts-config.tooling.json` are the TypeScript profiles.
 - `packages/config/oxlint.js`, `packages/config/oxlint.module.js`, `packages/config/oxlint.app.js`, and `packages/config/oxlint.tooling.js` are the Oxlint presets.
-- `packages/config/architecture.js` and the `architecture-*.js` files hold Efkit architecture presets.
+- `packages/config/architecture.js` and `packages/config/architecture-package.js`, `packages/config/architecture-boundaries.js`, `packages/config/architecture-modules.js`, `packages/config/architecture-app.js` hold Efkit architecture presets.
 
-Main exports: configuration assets only, no runtime API.
+Exports: `./architecture` exports the functions `packageArchitecture`, `appBoundaries`, `cleanModules` and `appArchitecture`. Each `./oxlint` entrypoint has a default export, the Oxlint config. The `./ts-config*.json` entrypoints are JSON profiles.
 
 Tests: `packages/config/test`.
 
@@ -137,18 +156,21 @@ Tests: `packages/config/test`.
 
 Purpose: transport-independent HTTP module and class route decorators over event dispatch.
 
-Entrypoint: `.`.
+Band: Capabilities
+
+Entrypoints: `.`.
 
 Key files:
 
 - `packages/http/src/http.module.ts` registers HTTP handlers.
+- `packages/http/src/features/plan-http.ts` and `packages/http/src/features/serve-http.ts` plan the routes in init and serve them in start.
 - `packages/http/src/events/request-lifecycle.ts` declares `HttpRequestLifecycle`.
 - `packages/http/src/events/request.module.ts` and `packages/http/src/events/dispatch-request.ts` prepare and run route dispatches.
 - `packages/http/src/decorators/use-http.ts`, `packages/http/src/decorators/get.ts`, and the other method decorators declare routes.
 - `packages/http/src/routing/register-handlers.ts` registers declared routes on Effect's `HttpRouter`.
 - `packages/http/src/middleware/payload.ts` and `packages/http/src/middleware/response.ts` implement boundary middleware.
 
-Main exports: `HttpModule`, `HttpRequestLifecycle` (`RequestLifecycle`), `UseHttp`, `OnHttpError`, the HTTP method decorators (`Get`, `Post`, `Put`, `Patch`, `Delete`, `Head`, `Options`, `Trace`), `Query`, `Sse`, `HttpCsrfMiddleware`, `HttpPayloadMiddleware`, `HttpResponseMiddleware`, `HttpMiddlewareId`, body parsers, upload contracts, and the HTTP types.
+Exports: `HttpModule`, `HttpRequestLifecycle` (`RequestLifecycle`), `UseHttp`, `OnHttpError`, the HTTP method decorators (`Get`, `Post`, `Put`, `Patch`, `Delete`, `Head`, `Options`, `Trace`), `Query`, `Sse`, `FetchHandler`, `registeredRoutes`, `HttpCsrfMiddleware`, `HttpJwtBearerMiddleware`, `HttpPayloadMiddleware`, `HttpResponseMiddleware`, `HttpMiddlewareId`, `MultipartUploads`, `RecordExports`, `RecordImports`, `RecordImportRejected`, body parsers, upload contracts, `FileStorage` and `UploadStorage` re-exported from `@efkit/file-storage`, and the HTTP types.
 
 Tests: `packages/http/test`.
 
@@ -156,9 +178,16 @@ Tests: `packages/http/test`.
 
 Purpose: scoped streaming storage and a local filesystem implementation.
 
-Entrypoint: `.`.
+Band: Capabilities
 
-Main exports: `UploadStorage` and `FileStorage`. HTTP re-exports both.
+Entrypoints: `.`.
+
+Key files:
+
+- `packages/file-storage/src/contracts/abstracts/upload-storage.ts` declares the `UploadStorage` contract.
+- `packages/file-storage/src/services/file-storage.ts` implements it for a local directory.
+
+Exports: `UploadStorage` and `FileStorage`. HTTP re-exports both.
 
 Tests: `packages/file-storage/test` and `packages/http/test/upload.test.ts`.
 
@@ -166,11 +195,18 @@ Tests: `packages/file-storage/test` and `packages/http/test/upload.test.ts`.
 
 Purpose: named service health reports, HTTP liveness, and readiness with an application-local registry.
 
-Entrypoint: `.`. See the [health README](../packages/health/README.md).
+Band: Capabilities
 
-Main exports: `UseHealth`, `UseHealthService`, `HealthService`, `HealthController`,
-`HealthModule`, `HealthRegistry`, `HealthOptions`, `HealthProbes`, and the health
-report, probe, and options types.
+Entrypoints: `.`. See the [health README](../packages/health/README.md).
+
+Key files:
+
+- `packages/health/src/health.module.ts` merges the registrations and provides the registry, probes and controller.
+- `packages/health/src/decorators/use-health.ts` and `packages/health/src/decorators/use-health-service.ts` declare the shorthands.
+- `packages/health/src/planning/service-checks.ts` plans one check per registered service.
+- `packages/health/src/services/health-registry.ts`, `packages/health/src/services/health-controller.ts`, and `packages/health/src/services/health-report.ts` hold the registry, the controller and the report.
+
+Exports: `UseHealth`, `UseHealthService`, `HealthService`, `HealthController`, `HealthModule`, `HealthRegistry`, `HealthOptions`, `HealthProbes`, and the health report, probe, and options types.
 
 Tests: `packages/health/test`.
 
@@ -178,7 +214,9 @@ Tests: `packages/health/test`.
 
 Purpose: experimental uWebSockets.js replacement for `NodeHttpServer`; it provides Effect's `HttpServer` without Efkit packages.
 
-Entrypoint: `.`.
+Band: Capabilities
+
+Entrypoints: `.`.
 
 Key files:
 
@@ -187,7 +225,7 @@ Key files:
 - `packages/http-uws/src/server/server-request.ts`, `packages/http-uws/src/server/request-body.ts`, `packages/http-uws/src/server/response-head.ts`, and `packages/http-uws/src/server/write-response.ts` own the request and response boundary.
 - `packages/http-uws/src/server/websocket.ts` owns WebSocket upgrades.
 
-Main exports: `layer` and the `ServerOptions` type.
+Exports: `layer` and the `ServerOptions` type.
 
 Tests: `packages/http-uws/test` (standalone transport) and `apps/example-uws/test` (Efkit integration).
 
@@ -195,7 +233,9 @@ Tests: `packages/http-uws/test` (standalone transport) and `apps/example-uws/tes
 
 Purpose: injectable outbound facades. `UseClient` registers a client definition or an adapter under a token and, with `middleware`, runs each call through `ClientLifecycle`. The messaging publishing abstractions live here.
 
-Entrypoint: `.`.
+Band: Capabilities
+
+Entrypoints: `.`.
 
 Key files:
 
@@ -203,7 +243,7 @@ Key files:
 - `packages/client/src/events/client-lifecycle.ts` declares `ClientLifecycle`, and `packages/client/src/events/client-call-handler.ts` is the call handler each registration subclasses.
 - `packages/client/src/services/client-call.ts` binds a registration's calls to its handler, `packages/client/src/services/messaging-client.ts` builds the standard outbound facade, and `packages/client/src/services/intercept-messaging-client.ts` routes publications through the call lifecycle.
 
-Main exports: `UseClient`, `ClientLifecycle`, `JsonMessageCodec`, `messagingClient`, `interceptMessagingClient`, and the client and messaging types.
+Exports: `UseClient`, `ClientLifecycle`, `JsonMessageCodec`, `messagingClient`, `interceptMessagingClient`, and the client and messaging types.
 
 Tests: `packages/client/test`.
 
@@ -211,7 +251,9 @@ Tests: `packages/client/test`.
 
 Purpose: outbound HTTP client: Effect's `HttpClient` over `fetch`, and a `fetchApi` client typed by an OpenAPI `Paths` type.
 
-Entrypoint: `.`.
+Band: Capabilities
+
+Entrypoints: `.`.
 
 Key files:
 
@@ -219,7 +261,7 @@ Key files:
 - `packages/client-fetch/src/codegen/generate-api-paths.ts` writes the `Paths` TypeScript of an OpenAPI document.
 - `packages/client-fetch/src/middleware/oidc-auth.ts`, `packages/client-fetch/src/middleware/static-auth.ts`, and `packages/client-fetch/src/middleware/token-endpoint-auth.ts` are the auth middleware; `packages/client-fetch/src/auth/` holds their token handling.
 
-Main exports: `fetchClient`, `fetchApi`, `generateApiPaths`, `ApiError`, `OidcAuthMiddleware`, `StaticAuthMiddleware`, `TokenEndpointAuthMiddleware`, and the API and auth types.
+Exports: `fetchClient`, `fetchApi`, `generateApiPaths`, `ApiError`, `OidcAuthMiddleware`, `StaticAuthMiddleware`, `TokenEndpointAuthMiddleware`, and the API and auth types.
 
 Tests: `packages/client-fetch/test`.
 
@@ -227,11 +269,16 @@ Tests: `packages/client-fetch/test`.
 
 Purpose: outbound unary gRPC client over `@grpc/grpc-js`, built on a generated client class.
 
-Entrypoint: `.`.
+Band: Capabilities
 
-Key files: `packages/client-grpc/src/services/grpc-client.ts` builds the client definition and `packages/client-grpc/src/types/grpc.ts` declares the types.
+Entrypoints: `.`.
 
-Main exports: `grpcClient` and the gRPC client types.
+Key files:
+
+- `packages/client-grpc/src/services/grpc-client.ts` builds the client definition.
+- `packages/client-grpc/src/types/grpc.ts` declares the types.
+
+Exports: `grpcClient` and the gRPC client types.
 
 Tests: `packages/client-grpc/test`.
 
@@ -239,11 +286,16 @@ Tests: `packages/client-grpc/test`.
 
 Purpose: the publishing side of Kafka. It never opens a consumer.
 
-Entrypoint: `.`.
+Band: Capabilities
 
-Key files: `packages/client-kafka/src/services/kafka-client.ts` builds the publish-only adapter definition and `packages/client-kafka/src/services/kafka-client-adapter.ts` is the adapter that `@efkit/messaging-kafka` builds on.
+Entrypoints: `.`.
 
-Main exports: `kafkaClient`, `KafkaClientAdapter`, and the Kafka client types.
+Key files:
+
+- `packages/client-kafka/src/services/kafka-client.ts` builds the publish-only adapter definition.
+- `packages/client-kafka/src/services/kafka-client-adapter.ts` is the adapter that `@efkit/messaging-kafka` builds on.
+
+Exports: `kafkaClient`, `KafkaClientAdapter`, and the Kafka client types.
 
 Tests: `packages/client-kafka/test`.
 
@@ -251,7 +303,9 @@ Tests: `packages/client-kafka/test`.
 
 Purpose: native WebSocket connection handlers over Effect HTTP and sockets.
 
-Entrypoint: `.`.
+Band: Capabilities
+
+Entrypoints: `.`.
 
 Key files:
 
@@ -260,7 +314,7 @@ Key files:
 - `packages/messaging-ws/src/codecs/json.ts` and `packages/messaging-ws/src/codecs/plaintext.ts` decode and encode frames.
 - `packages/messaging-ws/src/middleware/envelope.ts` and `packages/messaging-ws/src/middleware/ids.ts` own the envelope attachment.
 
-Main exports: `UseWS`, `ws`, `WsAdapter`, `WsMiddlewareId`, `PlaintextCodec`, `JsonCodec`, an `On` re-export, and the WebSocket types.
+Exports: `UseWS`, `ws`, `WsAdapter`, `WsMiddlewareId`, `PlaintextCodec`, `JsonCodec`, `On` re-exported from `@efkit/events`, `OnMessage` re-exported from `@efkit/messaging`, and the WebSocket types.
 
 Tests: `packages/messaging-ws/test`.
 
@@ -268,7 +322,9 @@ Tests: `packages/messaging-ws/test`.
 
 Purpose: protocol-neutral RPC registration. `UseRpc` serves handlers through an `RpcAdapter`; registrations that select the same adapter token share one adapter and listener.
 
-Entrypoint: `.`.
+Band: Capabilities
+
+Entrypoints: `.`.
 
 Key files:
 
@@ -277,20 +333,17 @@ Key files:
 - `packages/rpc/src/events/lifecycle.ts` declares `RpcLifecycle`.
 - `packages/rpc/src/services/server-provider.ts` builds a server adapter's provider, and `packages/rpc/src/services/host-calls.ts` runs calls that arrive from host callbacks.
 
-Main exports: `UseRpc`, `RpcModule`, `RpcLifecycle`, `rpcDeclarations`, `HostCalls`, `serverProvider`, and the RPC types.
+Exports: `UseRpc`, `RpcModule`, `RpcLifecycle`, `rpcDeclarations`, `HostCalls`, `serverProvider`, and the RPC types.
 
 Tests: `packages/rpc/test`.
 
 ## @efkit/rpc-grpc
 
-`grpcServer()` returns an `RpcAdapterDefinition` for `UseRpc`; `UseGrpc` is the shorthand.
-Descriptors and wire codecs come from Effect's `effect/protobuf` (`ProtobufDescriptor`,
-`ProtobufDescriptorProto`, `ProtobufMessage`). `compilePlan` returns each RPC's `output`
-as a `ProtobufDescriptor.MessageDescriptor`.
+Purpose: code-first unary and client-streaming gRPC handlers and protobuf export. `grpcServer()` returns an `RpcAdapterDefinition` for `UseRpc`; `UseGrpc` is the shorthand. Descriptors and wire codecs come from Effect's `effect/protobuf` (`ProtobufDescriptor`, `ProtobufDescriptorProto`, `ProtobufMessage`). `compilePlan` returns each RPC's `output` as a `ProtobufDescriptor.MessageDescriptor`.
 
-Purpose: code-first unary and client-streaming gRPC handlers and protobuf export.
+Band: Capabilities
 
-Entrypoint: `.`.
+Entrypoints: `.`.
 
 Key files:
 
@@ -299,7 +352,7 @@ Key files:
 - `packages/rpc-grpc/src/services/serve.ts`, `packages/rpc-grpc/src/services/unary-call.ts`, and `packages/rpc-grpc/src/services/stream-call.ts` own the listener and calls, with `packages/rpc-grpc/src/protobuf/encode-response.ts` encoding replies.
 - `packages/rpc-grpc/src/protobuf/compile-plan.ts` resolves the plan and reads each RPC's `@Operation` documentation, `packages/rpc-grpc/src/protobuf/emit-proto.ts` emits each package's text and `FileDescriptorProto` from the same declarations, and `packages/rpc-grpc/src/protobuf/define-message.ts` validates message declarations.
 
-Main exports: `GrpcAdapter`, `grpcServer`, `UseGrpc`, `compilePlan`, `Unary`, `GrpcMiddlewareId`, `GrpcPayloadMiddleware`, `grpcDeclarations`, `defineMessage`, and the gRPC types.
+Exports: `GrpcAdapter`, `grpcServer`, `UseGrpc`, `compilePlan`, `Unary`, `Stream`, `GrpcMiddlewareId`, `GrpcPayloadMiddleware`, `grpcDeclarations`, `defineMessage`, and the gRPC types.
 
 Tests: no dedicated test directory.
 
@@ -307,7 +360,9 @@ Tests: no dedicated test directory.
 
 Purpose: GraphQL operation declarations, schema compilation from those declarations, and RPC lifecycle dispatch against a prebuilt schema.
 
-Entrypoint: `.`.
+Band: Capabilities
+
+Entrypoints: `.`.
 
 Key files:
 
@@ -316,7 +371,7 @@ Key files:
 - `packages/graphql/src/services/compile-schema.ts` compiles the declared schemas into a GraphQL document.
 - `packages/graphql/src/services/bind-schema.ts` binds schema fields to event dispatch.
 
-Main exports: `GraphqlOperation`, `Query`, `Payload`, `Response`, `UseGraphql`, `compileGraphqlSchema`, and GraphQL context types.
+Exports: `GraphqlOperation`, `Query`, `Payload`, `Response`, `UseGraphql`, `compileGraphqlSchema`, and GraphQL context types.
 
 Tests: `packages/graphql/test`.
 
@@ -324,11 +379,16 @@ Tests: `packages/graphql/test`.
 
 Purpose: scoped GraphQL Yoga RPC adapter.
 
-Entrypoint: `.`.
+Band: Capabilities
 
-Key files: `packages/graphql-yoga/src/services/yoga.ts` and `packages/graphql-yoga/src/services/yoga-adapter.ts`.
+Entrypoints: `.`.
 
-Main exports: `yoga`, `YogaAdapter`, and `YogaOptions`.
+Key files:
+
+- `packages/graphql-yoga/src/services/yoga.ts` builds the adapter definition.
+- `packages/graphql-yoga/src/services/yoga-adapter.ts` is the adapter.
+
+Exports: `yoga`, `YogaAdapter`, and `YogaOptions`.
 
 Tests: `packages/graphql-yoga/test`.
 
@@ -336,11 +396,16 @@ Tests: `packages/graphql-yoga/test`.
 
 Purpose: scoped Apollo Server RPC adapter.
 
-Entrypoint: `.`.
+Band: Capabilities
 
-Key files: `packages/graphql-apollo/src/services/apollo.ts` and `packages/graphql-apollo/src/services/apollo-adapter.ts`.
+Entrypoints: `.`.
 
-Main exports: `apollo`, `ApolloAdapter`, and `ApolloOptions`.
+Key files:
+
+- `packages/graphql-apollo/src/services/apollo.ts` builds the adapter definition.
+- `packages/graphql-apollo/src/services/apollo-adapter.ts` is the adapter.
+
+Exports: `apollo`, `ApolloAdapter`, and `ApolloOptions`.
 
 Tests: `packages/graphql-yoga/test`.
 
@@ -348,7 +413,9 @@ Tests: `packages/graphql-yoga/test`.
 
 Purpose: tRPC query and mutation handlers served through an Effect HTTP server.
 
-Entrypoint: `.`.
+Band: Capabilities
+
+Entrypoints: `.`.
 
 Key files:
 
@@ -356,7 +423,7 @@ Key files:
 - `packages/rpc-trpc/src/services/trpc-server.ts` builds the adapter definition and `packages/rpc-trpc/src/services/trpc-adapter.ts` is the adapter.
 - `packages/rpc-trpc/src/services/trpc-methods.ts` lists the declared procedures, `packages/rpc-trpc/src/services/trpc-call.ts` builds one method's dispatch, and `packages/rpc-trpc/src/services/trpc-http-handlers.ts` builds the HTTP handlers that route requests to the adapter.
 
-Main exports: `UseTrpc`, `Procedure`, `TrpcAdapter`, `trpcServer`, `trpcMethods`, `trpcDeclarations`, and the tRPC types.
+Exports: `UseTrpc`, `Procedure`, `TrpcAdapter`, `trpcServer`, `trpcMethods`, `trpcDeclarations`, and the tRPC types.
 
 Tests: `packages/rpc-trpc/test`.
 
@@ -364,7 +431,9 @@ Tests: `packages/rpc-trpc/test`.
 
 Purpose: decorated commands with schema-backed flags and scoped event dispatch.
 
-Entrypoint: `.`.
+Band: Capabilities
+
+Entrypoints: `.`.
 
 Key files:
 
@@ -374,13 +443,15 @@ Key files:
 - `packages/cli/src/commands/bindings.ts`, `packages/cli/src/commands/flags.ts`, and `packages/cli/src/commands/run.ts` parse and run commands.
 - `packages/cli/src/middleware/payload.ts` and `packages/cli/src/middleware/ids.ts` own the payload attachment.
 
-Main exports: `CliModule`, `Command`, `CliMiddlewareId`, `CliPayloadMiddleware`, `commandFlags`, `declarations`, `UseCli`, `CommandLifecycle`, `CliInvocationLifecycle`, `CliInvocation`, and the CLI types.
+Exports: `CliModule`, `Command`, `CliMiddlewareId`, `CliPayloadMiddleware`, `commandFlags`, `declarations`, `UseCli`, `CommandLifecycle`, `CliInvocationLifecycle`, `CliInvocation`, and the CLI types.
 
 Tests: `packages/cli/test`.
 
 ## @efkit/schema
 
 Purpose: native Effect models, JSON Schema extraction, OpenAPI metadata, and per-transport payload and response decorators.
+
+Band: Capabilities
 
 Entrypoints: `.`, `./http`, `./ws`, `./messaging`, `./cli`, `./grpc`, `./tasks`, `./trpc`.
 
@@ -394,7 +465,7 @@ Key files:
 - `packages/schema/src/events/trpc/payload.ts` and `packages/schema/src/events/trpc/response.ts` implement the tRPC payload and response declarations.
 - `packages/schema/src/events/cli/payload.ts`, `packages/schema/src/events/ws/payload.ts`, `packages/schema/src/events/messaging/payload.ts`, and `packages/schema/src/events/tasks/payload.ts` implement the remaining transport payloads.
 
-Main exports: `Model` (`Class`), `decode`, `Operation`, `BasePayload`, `BaseResponse`, `schemaMetadata`, `toJsonSchema`, and the per-transport `Payload` and `Response` decorators and middleware.
+Exports: from `.`: `Model` and `decode`, re-exported from `effect/Schema` as `Class` and `decodeUnknownEffect`; `Operation`, `BasePayload`, `BaseResponse`, `schemaMetadata`, `toJsonSchema`, `toJsonSchemas`, and the declaration types. `./http` exports `Payload`, `Response` and `HttpResponseSerializationMiddleware`; `./ws` exports `Payload` and `WsPayloadMiddleware`; `./messaging` exports `Payload` and `MessagingPayloadMiddleware`; `./grpc` exports `Payload`, `Response` and `schemaToProtobuf`; `./trpc` exports `Payload` and `Response`; `./cli` and `./tasks` export `Payload`.
 
 Tests: `packages/schema/test`.
 
@@ -402,7 +473,9 @@ Tests: `packages/schema/test`.
 
 Purpose: named retry policies for Promise and Effect methods and standalone functions.
 
-Entrypoint: `.`.
+Band: Capabilities
+
+Entrypoints: `.`.
 
 Key files:
 
@@ -411,7 +484,7 @@ Key files:
 - `packages/retry/src/runtime/retry.ts` runs the retry.
 - `packages/retry/src/lib/validate-options.ts` validates options.
 
-Main exports: `RetryPolicy`, `UseRetry`, `Retry`, `retry`, and the retry types.
+Exports: `RetryPolicy`, `UseRetry`, `Retry`, `retry`, and the retry types.
 
 Tests: `packages/retry/test`.
 
@@ -419,7 +492,9 @@ Tests: `packages/retry/test`.
 
 Purpose: handler-level rate limiting with Effect's `RateLimiter`.
 
-Entrypoint: `.`.
+Band: Capabilities
+
+Entrypoints: `.`.
 
 Key files:
 
@@ -428,8 +503,7 @@ Key files:
 - `packages/rate-limit/src/decorators/use-rate-limit.ts` registers quotas.
 - `packages/rate-limit/src/decorators/use-rate-limiter.ts` provides the limiter.
 
-Main exports: `RateLimit`, `rateLimitPolicy`, `UseRateLimit`, `UseRateLimiter`,
-and the rate-limit types.
+Exports: `RateLimit`, `rateLimitPolicy`, `UseRateLimit`, `UseRateLimiter`, and the rate-limit types.
 
 Tests: `packages/rate-limit/test`.
 
@@ -437,7 +511,9 @@ Tests: `packages/rate-limit/test`.
 
 Purpose: scoped named cache-aside policies and a bounded memory adapter.
 
-Entrypoint: `.`.
+Band: Capabilities
+
+Entrypoints: `.`.
 
 Key files:
 
@@ -446,8 +522,7 @@ Key files:
 - `packages/cache/src/runtime/policy-handle.ts` manages scoped cache operations.
 - `packages/cache/src/adapters/memory-backing.ts` provides bounded backing storage.
 
-Main exports: `UseCache`, `Cacheable`, `cache`, `memory`, `CacheError`, and the
-cache types.
+Exports: `UseCache`, `Cacheable`, `cache`, `memory`, `CacheError`, and the cache types.
 
 Tests: `packages/cache/test`.
 
@@ -455,20 +530,25 @@ Tests: `packages/cache/test`.
 
 Purpose: adapt a host-supplied Effect Redis service to cache persistence.
 
-Entrypoint: `.`.
+Band: Capabilities
 
-Key file: `packages/cache-redis/src/adapters/redis.ts`.
+Entrypoints: `.`.
 
-Main export: `redis`.
+Key files:
+
+- `packages/cache-redis/src/adapters/redis.ts` builds the Redis-backed cache adapter definition.
+
+Exports: `redis`.
 
 Tests: `packages/cache-redis/test`.
 
 ## @efkit/mikro-orm
 
-Purpose: scoped MikroORM acquisition, named connections, forked units of work,
-transactions and repository shorthands.
+Purpose: scoped MikroORM acquisition, named connections, forked units of work, transactions and repository shorthands.
 
-Entrypoint: `.`.
+Band: Capabilities
+
+Entrypoints: `.`.
 
 Key files:
 
@@ -479,16 +559,17 @@ Key files:
 - `packages/mikro-orm/src/runtime/entity-manager.ts` reads a connection's context-aware manager.
 - `packages/mikro-orm/src/runtime/repository.ts` reads an entity's repository from a manager.
 
-Main exports: `UseMikroOrm`, `UseRepository`, `MikroOrmDatabase`, `entityManager`, and `repository`.
+Exports: `UseMikroOrm`, `UseRepository`, `MikroOrmDatabase`, `entityManager`, and `repository`.
 
 Tests: `packages/mikro-orm/test`.
 
 ## @efkit/typeorm
 
-Purpose: named TypeORM data sources whose lifetime Efkit owns when it initializes them, and a
-repository shorthand over TypeORM's own `getRepository`.
+Purpose: named TypeORM data sources whose lifetime Efkit owns when it initializes them, and a repository shorthand over TypeORM's own `getRepository`.
 
-Entrypoint: `.`.
+Band: Capabilities
+
+Entrypoints: `.`.
 
 Key files:
 
@@ -497,17 +578,17 @@ Key files:
 - `packages/typeorm/src/runtime/repository.ts` reads an entity's repository from a manager.
 - `packages/typeorm/src/runtime/connection-key.ts` mints one Effect key per connection name.
 
-Main exports: `UseTypeOrm`, `dataSource`, and `repository`.
+Exports: `UseTypeOrm`, `dataSource`, and `repository`.
 
 Tests: `packages/typeorm/test`.
 
 ## @efkit/drizzle
 
-Purpose: named Drizzle connections. The host builds the database; Efkit acquires
-it at bootstrap, injects it as-is and closes the driver client at shutdown when
-the options supply `close`.
+Purpose: named Drizzle connections. The host builds the database; Efkit acquires it at bootstrap, injects it as-is and closes the driver client at shutdown when the options supply `close`.
 
-Entrypoint: `.`.
+Band: Capabilities
+
+Entrypoints: `.`.
 
 Key files:
 
@@ -516,7 +597,7 @@ Key files:
 - `packages/drizzle/src/runtime/connection-key.ts` mints one Effect key per connection name.
 - `packages/drizzle/src/types/drizzle.ts` declares the database and `close` options.
 
-Main exports: `UseDrizzle`, `drizzleDatabase`, and the `DrizzleOptions` type.
+Exports: `UseDrizzle`, `drizzleDatabase`, and the `DrizzleOptions` type.
 
 Tests: `packages/drizzle/test`.
 
@@ -524,7 +605,9 @@ Tests: `packages/drizzle/test`.
 
 Purpose: transport-neutral message consumption and EventModule dispatch. Publishing lives in `@efkit/client`.
 
-Entrypoint: `.`.
+Band: Capabilities
+
+Entrypoints: `.`.
 
 Key files:
 
@@ -533,7 +616,7 @@ Key files:
 - `packages/messaging/src/events/dispatch-message.ts` admits one operation per record.
 - `packages/messaging/src/middleware/envelope.ts` and `packages/messaging/src/middleware/ids.ts` own the envelope attachment.
 
-Main exports: `MessagingModule`, `UseMessaging`, `MessagingAdapterDefinition`, `MessagingMiddlewareId`, an `On` re-export, and the messaging types.
+Exports: `MessagingModule`, `UseMessaging`, `OnMessage`, `MessagingMiddlewareId`, `prepareMessageRouting`, `messagingDeclarations`, `On` re-exported from `@efkit/events`, the `MessagingAdapterDefinition` type, and the messaging types.
 
 Tests: `packages/messaging/test`.
 
@@ -541,14 +624,17 @@ Tests: `packages/messaging/test`.
 
 Purpose: KafkaJS producer and consumer adapter for messaging.
 
-Entrypoint: `.`.
+Band: Capabilities
+
+Entrypoints: `.`.
 
 Key files:
 
 - `packages/messaging-kafka/src/services/kafka-adapter.ts` implements the adapter.
+- `packages/messaging-kafka/src/services/kafka.ts` builds the adapter definition.
 - `packages/messaging-kafka/src/types/kafka.ts` declares the Kafka types.
 
-Main exports: `KafkaAdapter`, `kafka` and the Kafka types. `KafkaAdapter` is both a `MessagingAdapter` and a `ClientAdapter`; its publishing side is `KafkaClientAdapter` from `@efkit/client-kafka`.
+Exports: `KafkaAdapter`, `kafka` and the Kafka types. `KafkaAdapter` is both a `MessagingAdapter` and a `ClientAdapter`; its publishing side is `KafkaClientAdapter` from `@efkit/client-kafka`.
 
 Tests: `packages/messaging-kafka/test`.
 
@@ -556,11 +642,16 @@ Tests: `packages/messaging-kafka/test`.
 
 Purpose: Socket.IO consumer adapter for messaging.
 
-Entrypoint: `.`.
+Band: Capabilities
 
-Key files: `packages/messaging-socketio/src/services/socketio.ts` builds the adapter definition and `packages/messaging-socketio/src/services/socket-io-adapter.ts` is the adapter.
+Entrypoints: `.`.
 
-Main exports: `socketio`, `SocketIoAdapter`, and the `SocketIoOptions` type.
+Key files:
+
+- `packages/messaging-socketio/src/services/socketio.ts` builds the adapter definition.
+- `packages/messaging-socketio/src/services/socket-io-adapter.ts` is the adapter.
+
+Exports: `socketio`, `SocketIoAdapter`, and the `SocketIoOptions` type.
 
 Tests: `packages/messaging-socketio/test`.
 
@@ -568,7 +659,9 @@ Tests: `packages/messaging-socketio/test`.
 
 Purpose: typed tasks and cron schedules dispatched through `TaskLifecycle`, with the in-process adapter and the contract persistent adapters implement.
 
-Entrypoint: `.`.
+Band: Capabilities
+
+Entrypoints: `.`.
 
 Key files:
 
@@ -579,7 +672,7 @@ Key files:
 - `packages/tasks/src/lib/every.ts` builds Effect `Cron` values; `packages/tasks/src/schedules/` normalizes and prepares schedules.
 - `packages/tasks/src/lib/backend-keys.ts`, `packages/tasks/src/services/backend-submission.ts`, and `packages/tasks/src/services/backend-dispatch.ts` are shared by persistent adapters.
 
-Main exports: `TaskModule`, `UseTasks`, `OnTask`, `OnSchedule`, `TaskLifecycle`, `every`, `inProcessTasks`, `InProcessTasks`, the task errors, the adapter helpers, and the task types.
+Exports: `TaskModule`, `UseTasks`, `OnTask`, `OnSchedule`, `TaskLifecycle`, `every`, `inProcessTasks`, `InProcessTasks`, the task errors, the adapter helpers, and the task types.
 
 Tests: `packages/tasks/test`.
 
@@ -587,14 +680,16 @@ Tests: `packages/tasks/test`.
 
 Purpose: BullMQ adapter for tasks, with schedules as BullMQ job schedulers in Redis.
 
-Entrypoint: `.`.
+Band: Capabilities
+
+Entrypoints: `.`.
 
 Key files:
 
 - `packages/tasks-bullmq/src/services/bullmq.ts` builds the adapter definition and its `queue` token.
 - `packages/tasks-bullmq/src/services/bullmq-tasks.ts` implements the adapter.
 
-Main exports: `bullMqTasks`, `BullMqTasks`, and the BullMQ adapter types.
+Exports: `bullMqTasks`, `BullMqTasks`, and the BullMQ adapter types.
 
 Tests: `packages/tasks-bullmq/test`; the live tests need `EFKIT_TEST_REDIS_URL`.
 
@@ -602,14 +697,16 @@ Tests: `packages/tasks-bullmq/test`; the live tests need `EFKIT_TEST_REDIS_URL`.
 
 Purpose: Agenda adapter for tasks over an application-supplied Agenda backend.
 
-Entrypoint: `.`.
+Band: Capabilities
+
+Entrypoints: `.`.
 
 Key files:
 
 - `packages/tasks-agenda/src/services/agenda.ts` builds the adapter definition and its `agenda` token.
 - `packages/tasks-agenda/src/services/agenda-tasks.ts` implements the adapter.
 
-Main exports: `agendaTasks`, `AgendaTasks`, and the Agenda adapter types.
+Exports: `agendaTasks`, `AgendaTasks`, and the Agenda adapter types.
 
 Tests: `packages/tasks-agenda/test`; the live tests need `EFKIT_TEST_MONGODB_URI`.
 
@@ -617,14 +714,17 @@ Tests: `packages/tasks-agenda/test`; the live tests need `EFKIT_TEST_MONGODB_URI
 
 Purpose: headless CLI generation of HTTP and tRPC OpenAPI, gRPC proto, messaging AsyncAPI and GraphQL SDL.
 
-Entrypoint: `.`.
+Band: Tooling
+
+Entrypoints: `.`.
 
 Key files:
 
 - `packages/schema-cli/src/decorators/use-schema-cli.ts` registers the command.
+- `packages/schema-cli/src/commands/schema-generate.ts` declares the command handler.
 - `packages/schema-cli/src/generators/` contains declaration-based generators.
 
-Main exports: `UseSchemaCli` and the `UseSchemaCliOptions` type.
+Exports: `UseSchemaCli` and the `UseSchemaCliOptions` type.
 
 Tests: `packages/schema-cli/test`.
 
@@ -632,7 +732,9 @@ Tests: `packages/schema-cli/test`.
 
 Purpose: backend-independent Effect logger adapters, Layers and module/decorator composition.
 
-Entrypoint: `.`.
+Band: Capabilities
+
+Entrypoints: `.`.
 
 Key files:
 
@@ -640,7 +742,7 @@ Key files:
 - `packages/logger/src/decorators/use-logger.ts` attaches logging.
 - `packages/logger/src/lib/is-layer.ts` distinguishes Layer bindings.
 
-Main exports: `LoggerModule`, `UseLogger`, `LoggerAdapter`, `LoggerAdapterDefinition`, and the logger types.
+Exports: `LoggerModule`, `UseLogger`, and the logger types, including `LoggerAdapter` and `LoggerAdapterDefinition`.
 
 Tests: `packages/logger/test`.
 
@@ -648,14 +750,16 @@ Tests: `packages/logger/test`.
 
 Purpose: Pino adapter for Effect logging.
 
-Entrypoint: `.`.
+Band: Capabilities
+
+Entrypoints: `.`.
 
 Key files:
 
 - `packages/logger-pino/src/services/pino-logger.ts` builds the Pino logger.
 - `packages/logger-pino/src/services/pino-adapter.ts` provides the adapter definition.
 
-Main exports: `pinoAdapter`, `makePinoLogger`.
+Exports: `pinoAdapter`, `makePinoLogger`, and the `PinoAdapterOptions` type.
 
 Tests: `packages/logger-pino/test`.
 
@@ -663,27 +767,46 @@ Tests: `packages/logger-pino/test`.
 
 Purpose: Consola adapter for Effect logging.
 
-Entrypoint: `.`.
+Band: Capabilities
+
+Entrypoints: `.`.
 
 Key files:
 
 - `packages/logger-consola/src/services/consola-logger.ts` builds the Consola logger.
 - `packages/logger-consola/src/services/consola-adapter.ts` provides the adapter definition.
 
-Main exports: `consolaAdapter`, `makeConsolaLogger`.
+Exports: `consolaAdapter`, `makeConsolaLogger`, and the `ConsolaAdapterOptions` type.
 
 Tests: `packages/logger-consola/test`.
 
 ## apps/efkit
 
-Purpose: the `@efkit/create` scaffolding application and client type generator.
-See `apps/efkit/README.md` for local binaries, templates and commands.
+Purpose: the `@efkit/create` scaffolding application and client type generator: an Efkit CLI application with the commands `create`, `module:add`, `feature:add` and `type:generate`. See `apps/efkit/README.md` for local binaries, templates and commands.
+
+Band: Application
+
+Entrypoints: no `exports`. The binaries are `create` (`dist/create.js`) and `efkit` (`dist/index.js`).
+
+Key files:
+
+- `apps/efkit/src/main.ts` and `apps/efkit/src/cli.ts` are the entrypoints of the two executables.
+- `apps/efkit/src/app.ts` is the composition root.
+- `apps/efkit/src/modules/create/create.module.ts`, `apps/efkit/src/modules/module-add/module-add.module.ts`, `apps/efkit/src/modules/feature-add/feature-add.module.ts`, and `apps/efkit/src/modules/type-generate/type-generate.module.ts` implement the four commands.
+- `apps/efkit/templates/` holds the project, capability and feature templates.
+- `apps/efkit/tsdown.config.ts` builds both entrypoints with `efkitCompiler()`.
+
+Exports: none.
 
 Tests: `apps/efkit/test`.
 
 ## apps/benchmark
 
 Purpose: private development benchmarks for framework and transport critical paths.
+
+Band: Application
+
+Entrypoints: none.
 
 Key files:
 
@@ -692,11 +815,37 @@ Key files:
 - `apps/benchmark/REPORT.md` records measured results.
 - `apps/benchmark/README.md` documents the workloads.
 
+Exports: none.
+
 Tests: no test files. The `package.json` `test` script runs the suite in verify mode, and the root `benchmark:verify` command runs it.
+
+## apps/docs
+
+Purpose: the `@efkit/docs` documentation site, an Astro Starlight application. Its build generates the API reference with TypeDoc from the built declaration entrypoints, and its `check:*` scripts verify the site's links, references, versions and examples.
+
+Band: Application
+
+Entrypoints: none.
+
+Key files:
+
+- `apps/docs/astro.config.mjs` configures Starlight, the TypeDoc reference plugins and the version checks.
+- `apps/docs/src/content/docs/` holds the site's pages.
+- `apps/docs/examples/` holds the runnable examples the pages include.
+- `apps/docs/scripts/build.mjs` builds the site; the `check-*.mjs` scripts beside it run the documentation checks.
+- `apps/docs/src/versions.mjs` lists the documented release snapshots.
+
+Exports: none.
+
+Tests: no test directory. The `check:*` scripts of `apps/docs/package.json` run the site's checks, and the root `docs:site:check` script runs them together.
 
 ## apps/example-cli
 
-Purpose: the canonical small application. It composes a real service Layer with validated configuration and a greeting command that its own `CliModule` runs after readiness.
+Purpose: the canonical small application. Its greeting module declares the `@app/greeting` settings and provides an in-memory repository, a greeting service and a greeting command through generator providers; the application's own `CliModule` runs the command after readiness.
+
+Band: Application
+
+Entrypoints: none.
 
 Key files:
 
@@ -706,11 +855,17 @@ Key files:
 - `apps/example-cli/src/modules/greeting/greeting.module.ts` composes the feature.
 - `apps/example-cli/src/modules/greeting/presentation/commands/greet.commands.ts` declares the command.
 
+Exports: none.
+
 Tests: `apps/example-cli/test`.
 
 ## apps/example-grpc
 
 Purpose: a small gRPC example.
+
+Band: Application
+
+Entrypoints: none.
 
 Key files:
 
@@ -718,11 +873,17 @@ Key files:
 - `apps/example-grpc/src/modules/greeter/greeter.module.ts` composes the feature.
 - `apps/example-grpc/src/modules/greeter/presentation/handlers/say-hello.handlers.ts` declares the handler.
 
+Exports: none.
+
 Tests: `apps/example-grpc/test`.
 
 ## apps/example-kafka
 
 Purpose: a Kafka consumer and publisher that share one `kafka()` adapter through `UseMessaging` and `UseClient`.
+
+Band: Application
+
+Entrypoints: none.
 
 Key files:
 
@@ -732,11 +893,17 @@ Key files:
 - `apps/example-kafka/src/modules/orders/presentation/handlers/order-created.handlers.ts` declares the handler.
 - `apps/example-kafka/src/modules/orders/infrastructure/services/publisher.service.ts` publishes through the injected client.
 
+Exports: none.
+
 Tests: `apps/example-kafka/test`.
 
 ## apps/example-protocols
 
 Purpose: a tRPC server and a Socket.IO server in one application.
+
+Band: Application
+
+Entrypoints: none.
 
 Key files:
 
@@ -745,11 +912,17 @@ Key files:
 - `apps/example-protocols/src/modules/greeter/greeter.module.ts` composes the feature.
 - `apps/example-protocols/src/modules/greeter/presentation/handlers/trpc-hello.handlers.ts` and `apps/example-protocols/src/modules/greeter/presentation/handlers/socket-hello.handlers.ts` declare the handlers.
 
+Exports: none.
+
 Tests: `apps/example-protocols/test`.
 
 ## apps/example-uws
 
 Purpose: an HTTP application with service keys and signal-aware shutdown over uWebSockets.js.
+
+Band: Application
+
+Entrypoints: none.
 
 Key files:
 
@@ -757,5 +930,7 @@ Key files:
 - `apps/example-uws/src/config/http.ts` supplies HTTP settings.
 - `apps/example-uws/src/modules/greeting/greeting.module.ts` composes the feature.
 - `apps/example-uws/src/modules/greeting/presentation/handlers/get-greeting.handlers.ts` and `apps/example-uws/src/modules/greeting/presentation/handlers/post-greeting.handlers.ts` declare the routes.
+
+Exports: none.
 
 Tests: `apps/example-uws/test`.

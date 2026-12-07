@@ -165,7 +165,7 @@ An adapter can accept a second `consume(dispatch, reportError?)` argument:
 `reportError(cause, step)` returns an Effect that reports the adapter's own
 record failure and re-fails. Apply it only to adapter-owned work such as
 acknowledgement—not to `dispatch(record)`, which already owns its error boundary.
-See the [request lifecycle guide](../../docs/request-lifecycles.md) for the full dispatch path.
+See [Lifecycles](../../docs/lifecycles.md) for the full dispatch path.
 
 ## Middleware replacement
 

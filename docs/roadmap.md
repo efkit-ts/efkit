@@ -1,9 +1,11 @@
 # Roadmap
 
+> For maintainers and agents. Kind: roadmap.
+
 Milestones set the release order. Item numbers are references, and unblocked
-work can run in parallel.
+work can run in parallel. An item is removed when it ships.
 The examples are API sketches; imports and unrelated wiring are omitted.
-Read [Architecture](./ARCHITECTURE.md) for current behavior and the
+Read [Architecture](./architecture.md) for current behavior and the
 [Effect API adoption tracker](./effect-adoption.md#effect-api-table) for
 API status. Each item distinguishes APIs already in use from
 [approved APIs](./effect-adoption.md#approved) it would adopt.

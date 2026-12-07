@@ -1,22 +1,12 @@
 # Effect API adoption tracker
 
-This is an inventory and decision log. Follow the linked plans for implementation.
+> For agents and maintainers. Kind: decision log.
+
+This is an inventory and decision log. Follow the linked specs for implementation.
 
 ## Rule
 
-Before designing a new feature or package, look up the Effect modules that cover
-its needs in the [table](#effect-api-table) and use them before writing your own
-solution or adding a third-party dependency.
-
-- **Rejected** modules: do not use them. Revisit only when requirements
-  change, and get a new adoption decision before using one.
-- **Unhelpful** modules: don't use them for current work. Re-evaluate every
-  **unhelpful** row whenever a new package is created, because a new package
-  may give them a purpose.
-- **Unlikely to be used** section: skip it for lookups and re-evaluations
-  unless the user asks.
-- Update the table with the `effect-api-table` skill after an Effect upgrade,
-  a new package, or an adoption decision.
+[AGENTS.md](../AGENTS.md#architecture-and-ownership) states the adoption rule: which rows may be used, when to re-evaluate a row, and how to maintain this table.
 
 ## Columns
 
@@ -45,8 +35,8 @@ a decimal feature, wrapper, or re-export to support that.
 **Adopt:**
 
 - `in use`: already imported by Efkit source code. The refresh script detects this.
-- `planned`: approved and covered by a plan in `docs/plans`.
-- `approved`: will be used, but not planned yet.
+- `planned`: approved and covered by a spec on the issue tracker.
+- `approved`: will be used, but has no spec yet.
 - `rejected`: Efkit has decided not to use it. A changed requirement can
   justify reconsideration, not silent adoption.
 - `user-side`: helpful in application code through existing Effect APIs; no
@@ -59,8 +49,8 @@ The main section groups modules by the next useful action, not by namespace.
 
 | Category                          | Use status and adoption                     | Next action                                        |
 | --------------------------------- | ------------------------------------------- | -------------------------------------------------- |
-| Planned                           | `planned`                                   | Follow the linked plan when its gates are ready.   |
-| Approved                          | `approved`                                  | Turn the decision into an implementation plan.     |
+| Planned                           | `planned`                                   | Follow the linked spec when its gates are ready.   |
+| Approved                          | `approved`                                  | Turn the decision into a spec.                     |
 | Helpful, undecided                | `helpful` + `—`                             | Decide if Efkit should adopt it.                   |
 | Needs evaluation                  | `unsure` + `—`                              | Check fit against an actual need.                  |
 | Rejected: revisit if needs change | `rejected`                                  | Reopen only when the original reason may not hold. |
@@ -70,6 +60,9 @@ The refresh script collects descriptions and evidence of imports. A
 maintainer evaluates **Supports**, **Use status**, and adoption decisions.
 The script records observed imports as `in use` and sorts the resulting rows;
 it does not decide which capabilities Efkit should build.
+
+For a module listed upstream but absent from the workspace pin, **Supports**
+describes its upstream purpose, not availability in Efkit.
 
 ## Decision notes
 
@@ -185,7 +178,7 @@ Efkit pins Effect 4.2.0 across the workspace.
 
 <!-- effect-api-table:start -->
 
-Generated from the API indexes and module sources for effect 4.2.0, @effect/platform-node 4.2.0, @effect/openapi-generator 4.2.0. 393 modules.
+Generated from the API indexes and module sources for effect 4.2.0, @effect/platform-node 4.2.0, @effect/openapi-generator 4.2.0. 395 modules.
 
 ### Approved
 
@@ -370,6 +363,7 @@ Generated from the API indexes and module sources for effect 4.2.0, @effect/plat
 | [effect/eventlog/SqlEventJournal](https://effect.website/docs/v4/api/effect/eventlog/SqlEventJournal)                           | SQL-backed event journal with per-remote upload checkpoints. _(unstable)_                                                                                                                                                        | Framework: Event sourcing and replicated event logs                        | unsure     | —     |
 | [effect/eventlog/SqlEventLogServerEncrypted](https://effect.website/docs/v4/api/effect/eventlog/SqlEventLogServerEncrypted)     | Stores encrypted event-log server state in SQL. _(unstable)_                                                                                                                                                                     | Framework: Event sourcing and replicated event logs                        | unsure     | —     |
 | [effect/eventlog/SqlEventLogServerUnencrypted](https://effect.website/docs/v4/api/effect/eventlog/SqlEventLogServerUnencrypted) | SQL-backed storage for unencrypted event-log servers. _(unstable)_                                                                                                                                                               | Framework: Event sourcing and replicated event logs                        | unsure     | —     |
+| [effect/FiberDiagnostics](https://effect.website/docs/v4/api/effect/FiberDiagnostics)                                           | Not in effect@4.2.0.                                                                                                                                                                                                             | Applications: Inspect live fiber waits and unobserved defects              | unsure     | —     |
 | [effect/Graph](https://effect.website/docs/v4/api/effect/Graph)                                                                 | Models relationships between indexed nodes and edges. _(unstable)_                                                                                                                                                               | Framework: Module and provider graph ordering                              | unsure     | —     |
 | [effect/graphql/GraphQL](https://effect.website/docs/v4/api/effect/graphql/GraphQL)                                             | Typed GraphQL operations for `GraphQLGroup` and `GraphQLClient.make`, written by hand or generated by `@effect/graphql-generator`.                                                                                               | Framework: GraphQL client adapter                                          | unsure     | —     |
 | [effect/graphql/GraphQLClient](https://effect.website/docs/v4/api/effect/graphql/GraphQLClient)                                 | A typed client with one method per operation in a `GraphQLGroup`.                                                                                                                                                                | Framework: GraphQL client adapter                                          | unsure     | —     |
@@ -380,6 +374,7 @@ Generated from the API indexes and module sources for effect 4.2.0, @effect/plat
 | [effect/graphql/GraphQLResolver](https://effect.website/docs/v4/api/effect/graphql/GraphQLResolver)                             | Batch lookups through a GraphQL client method with `RequestResolver`.                                                                                                                                                            | Framework: GraphQL client adapter                                          | unsure     | —     |
 | [effect/HashRing](https://effect.website/docs/v4/api/effect/HashRing)                                                           | Assigns string inputs to nodes with weighted consistent hashing. _(unstable)_                                                                                                                                                    | Framework: Consistent hashing for sharding                                 | unsure     | —     |
 | [effect/HKT](https://effect.website/docs/v4/api/effect/HKT)                                                                     | Provides type-level helpers for generic code over container-like types.                                                                                                                                                          | Framework: Higher-kinded type plumbing for library authors                 | unsure     | —     |
+| [effect/http-api/HttpApiClientError](https://effect.website/docs/v4/api/effect/http-api/HttpApiClientError)                     | Not in effect@4.2.0.                                                                                                                                                                                                             | Applications: Serialize transport/decode errors without wire details       | unsure     | —     |
 | [effect/IgnoreFile](https://effect.website/docs/v4/api/effect/IgnoreFile)                                                       | Parses `.gitignore` and `.dockerignore` files into a `PathFilter`, which matches root-relative paths without accessing the file system.                                                                                          | Framework: Ignore-file matching (scaffolding)                              | unsure     | —     |
 | [effect/JsonPatch](https://effect.website/docs/v4/api/effect/JsonPatch)                                                         | The `JsonPatch` module computes and applies deterministic patch documents for JSON values.                                                                                                                                       | Framework: JSON patch documents                                            | unsure     | —     |
 | [effect/JsonPointer](https://effect.website/docs/v4/api/effect/JsonPointer)                                                     | Helpers for escaping JSON Pointer path segments and converting JSON Pointer URI fragments.                                                                                                                                       | Framework: JSON pointers (OpenAPI references)                              | unsure     | —     |
@@ -612,7 +607,7 @@ Generated from the API indexes and module sources for effect 4.2.0, @effect/plat
 These groups are unlikely to fit Efkit: `ai`, `chat`, `crypto`, `reactivity`,
 `sql`, `testing` and `ui`. Feature lookups and **unhelpful** re-evaluations skip
 this section. Scan or refresh it only when the user asks, with
-`refresh.mjs --unlikely`.
+`node scripts/refresh-effect-adoption.mjs --unlikely`.
 
 <!-- effect-api-unlikely:start -->
 
