@@ -1,10 +1,9 @@
-import type { InjectionToken } from "@efkit/core";
+import type { InjectionToken, ModuleContext } from "@efkit/core";
 import { createApplication } from "@efkit/app";
-import { bootstrap } from "@efkit/app/host";
 import { Module, UseLayer, createToken, serviceKey } from "@efkit/core";
 import { ProviderModule, UseModule } from "@efkit/core";
 import { methodDependency } from "@efkit/core/extension";
-import { Cause, Clock, Context, Effect, Exit, Logger, Tracer } from "effect";
+import { Cause, Clock, Context, Deferred, Effect, Exit, Fiber, Logger, Tracer } from "effect";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import type {
   EventContext,
@@ -42,7 +41,13 @@ describe("event execution", () => {
     }
     @Module()
     @UseEvents({ handlers: [Plain] })
-    class PlainFeature {}
+    class PlainFeature {
+      onApplicationExecute(module: ModuleContext) {
+        const bus = module.get(EventBus);
+        expect(bus.ownerOf(Plain)).toBe(PlainFeature);
+        expect(bus.ownerOf(Injected)).toBe(InjectedFeature);
+      }
+    }
     @Module()
     @UseLayer({
       token: Names,
@@ -59,11 +64,7 @@ describe("event execution", () => {
     @UseModule(PlainFeature)
     @UseModule(InjectedFeature)
     class Root {}
-    const app = await bootstrap(Root);
-    const bus = app.get(EventBus);
-    expect(bus.ownerOf(Plain)).toBe(PlainFeature);
-    expect(bus.ownerOf(Injected)).toBe(InjectedFeature);
-    await app.shutdown();
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("keeps same-shaped patterns apart by namespace and rejects them within one", async () => {
@@ -82,16 +83,15 @@ describe("event execution", () => {
     }
     @Module()
     @UseEvents({ handlers: [Get, Post] })
-    class Root {}
-    const app = await bootstrap(Root);
-    try {
-      const bus = app.get(EventBus);
-      await Effect.runPromise(bus.dispatchEffect("GET:/anything"));
-      await Effect.runPromise(bus.dispatchEffect("POST:/anything"));
-      expect(calls).toEqual(["get", "post"]);
-    } finally {
-      await app.shutdown();
+    class Root {
+      *onApplicationExecute(module: ModuleContext) {
+        const bus = module.get(EventBus);
+        yield* bus.dispatchEffect("GET:/anything");
+        yield* bus.dispatchEffect("POST:/anything");
+        expect(calls).toEqual(["get", "post"]);
+      }
     }
+    await Effect.runPromise(createApplication(Root));
     @On("GET:{id}")
     class First {
       handle() {}
@@ -103,7 +103,9 @@ describe("event execution", () => {
     @Module()
     @UseEvents({ handlers: [First, Second] })
     class Ambiguous {}
-    await expect(bootstrap(Ambiguous)).rejects.toThrow("Ambiguous event patterns");
+    await expect(Effect.runPromise(createApplication(Ambiguous))).rejects.toThrow(
+      "Ambiguous event patterns",
+    );
   });
 
   it("reports the module that registered a handler, and none for an unregistered one", async () => {
@@ -116,15 +118,17 @@ describe("event execution", () => {
     }
     @Module()
     @UseModule(EventModule.configure({ handlers: [Owned] }))
-    class Feature {}
+    class Feature {
+      onApplicationExecute(module: ModuleContext) {
+        const bus = module.get(EventBus);
+        expect(bus.ownerOf(Owned)).toBe(Feature);
+        expect(bus.ownerOf(Unregistered)).toBeUndefined();
+      }
+    }
     @Module()
     @UseModule(Feature)
     class Root {}
-    const app = await bootstrap(Root);
-    const bus = app.get(EventBus);
-    expect(bus.ownerOf(Owned)).toBe(Feature);
-    expect(bus.ownerOf(Unregistered)).toBeUndefined();
-    await app.shutdown();
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("builds each registered handler in its owner's scope and never in another importer's", async () => {
@@ -142,16 +146,15 @@ describe("event execution", () => {
     @Module()
     @UseLayer(OrderRepo, "orders")
     @UseModule(EventModule.configure({ handlers: [CreateOrder] }))
-    class Orders {}
+    class Orders {
+      async onApplicationExecute(module: ModuleContext) {
+        await expect(module.get(EventBus).dispatch("order.create")).resolves.toBe("orders");
+      }
+    }
     @Module()
     @UseModule(Orders)
     class Root {}
-    const app = await bootstrap(Root);
-    try {
-      await expect(app.get(EventBus).dispatch("order.create")).resolves.toBe("orders");
-    } finally {
-      await app.shutdown();
-    }
+    await Effect.runPromise(createApplication(Root));
 
     @On("customer.create")
     class CreateCustomer {
@@ -168,7 +171,9 @@ describe("event execution", () => {
     @UseModule(Orders)
     @UseModule(Customers)
     class Shared {}
-    await expect(bootstrap(Shared)).rejects.toThrow("Customers cannot access provider");
+    await expect(Effect.runPromise(createApplication(Shared))).rejects.toThrow(
+      "Customers cannot access provider",
+    );
   });
 
   it("reads typed class, symbol and Effect-key values inside event configuration", async () => {
@@ -201,13 +206,15 @@ describe("event execution", () => {
         return { handlers: [Handler] };
       }),
     )
-    class Root {}
+    class Root {
+      async onApplicationExecute(module: ModuleContext) {
+        expect(await module.get(EventBus).dispatch("configured")).toBe("handled");
+        expect(evaluations).toBe(1);
+      }
+    }
     // @ts-expect-error A plain function is a value here, not an options generator.
     EventModule.configure((_name: string) => ({ handlers: [] }));
-    const app = await bootstrap(Root);
-    expect(await app.get(EventBus).dispatch("configured")).toBe("handled");
-    expect(evaluations).toBe(1);
-    await app.shutdown();
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("reports escaped failures to the selected event's handler without changing its outcome", async () => {
@@ -248,31 +255,38 @@ describe("event execution", () => {
     }
     @Module()
     @UseModule(EventModule.configure({ handlers: [Order, Other], errorHandlers: [Report] }))
-    class Orders {}
-    const app = await bootstrap(Orders);
-    try {
-      const bus = app.get(EventBus);
-      await expect(bus.dispatch("order")).resolves.toEqual({ status: 403 });
-      await expect(bus.dispatch("another-event")).rejects.toBe("another failure");
-      await expect(bus.dispatch("unmatched")).rejects.toThrow("No handler registered");
-      mode = "interrupt";
-      const interrupted = await Effect.runPromiseExit(bus.dispatchEffect("order"));
-      expect(Exit.isFailure(interrupted) && Cause.hasInterruptsOnly(interrupted.cause)).toBe(true);
-      expect(reports).toEqual([]);
-      mode = "fail";
-      await expect(bus.dispatch("order", { correlationId: "test-order" })).rejects.toBe(failure);
-      expect(reports).toHaveLength(1);
-      expect(reports[0]?.correlationId).toBe("test-order");
-      breakReporter = true;
-      const failed = await Effect.runPromiseExit(bus.dispatchEffect("order"));
-      expect(
-        Exit.isFailure(failed) &&
-          failed.cause.reasons.filter(Cause.isFailReason).map((r) => r.error),
-      ).toEqual([failure, reportFailure]);
-      expect(reports).toHaveLength(2);
-    } finally {
-      await app.shutdown();
+    class Orders {
+      *onApplicationExecute(module: ModuleContext) {
+        const bus = module.get(EventBus);
+        yield* Effect.promise(async () => {
+          await expect(bus.dispatch("order")).resolves.toEqual({ status: 403 });
+          await expect(bus.dispatch("another-event")).rejects.toBe("another failure");
+          await expect(bus.dispatch("unmatched")).rejects.toThrow("No handler registered");
+        });
+        mode = "interrupt";
+        const interrupted = yield* Effect.exit(bus.dispatchEffect("order"));
+        expect(Exit.isFailure(interrupted) && Cause.hasInterruptsOnly(interrupted.cause)).toBe(
+          true,
+        );
+        expect(reports).toEqual([]);
+        mode = "fail";
+        yield* Effect.promise(async () => {
+          await expect(bus.dispatch("order", { correlationId: "test-order" })).rejects.toBe(
+            failure,
+          );
+        });
+        expect(reports).toHaveLength(1);
+        expect(reports[0]?.correlationId).toBe("test-order");
+        breakReporter = true;
+        const failed = yield* Effect.exit(bus.dispatchEffect("order"));
+        expect(
+          Exit.isFailure(failed) &&
+            failed.cause.reasons.filter(Cause.isFailReason).map((r) => r.error),
+        ).toEqual([failure, reportFailure]);
+        expect(reports).toHaveLength(2);
+      }
     }
+    await Effect.runPromise(createApplication(Orders));
   });
 
   it("routes error reports through the error: namespace and per-module owners", async () => {
@@ -319,25 +333,26 @@ describe("event execution", () => {
     @Module()
     @UseModule(Owner)
     @UseModule(EventModule.configure({ errorHandlers: [Sibling] }))
-    class Other {}
-    const app = await bootstrap(Other);
-    try {
-      const bus = app.get(EventBus);
-      await expect(bus.dispatch("order")).rejects.toBeInstanceOf(Specific);
-      const options = { module: Owner, source: "test", step: "decode" };
-      await Effect.runPromise(bus.dispatchError(Cause.fail(new Error("other")), options));
-      await Effect.runPromise(bus.dispatchError(Cause.fail("text failure"), options));
-      await Effect.runPromise(
-        bus.dispatchError(Cause.fail("text failure"), { ...options, module: Other }),
-      );
-      // Class-based routing: `OnError(Specific)` beats `OnError(Error)`;
-      // non-Error failures match no class handler and fall to the module's
-      // default (nothing on the sibling, which has none).
-      expect(seen).toEqual(["specific", "error", "default"]);
-      await expect(bus.dispatch("Specific")).rejects.toThrow("No handler registered");
-    } finally {
-      await app.shutdown();
+    class Other {
+      *onApplicationExecute(module: ModuleContext) {
+        const bus = module.get(EventBus);
+        yield* Effect.promise(async () => {
+          await expect(bus.dispatch("order")).rejects.toBeInstanceOf(Specific);
+        });
+        const options = { module: Owner, source: "test", step: "decode" };
+        yield* bus.dispatchError(Cause.fail(new Error("other")), options);
+        yield* bus.dispatchError(Cause.fail("text failure"), options);
+        yield* bus.dispatchError(Cause.fail("text failure"), { ...options, module: Other });
+        // Class-based routing: `OnError(Specific)` beats `OnError(Error)`;
+        // non-Error failures match no class handler and fall to the module's
+        // default (nothing on the sibling, which has none).
+        expect(seen).toEqual(["specific", "error", "default"]);
+        yield* Effect.promise(async () => {
+          await expect(bus.dispatch("Specific")).rejects.toThrow("No handler registered");
+        });
+      }
     }
+    await Effect.runPromise(createApplication(Other));
   });
 
   it("falls back to the root module's error handlers when the failing module has no match", async () => {
@@ -388,39 +403,37 @@ describe("event execution", () => {
     @UseModule(A)
     @UseModule(B)
     @UseModule(EventModule.configure({ handlers: [RootFail], errorHandlers: [AppHandler] }))
-    class Root {}
-    const app = await bootstrap(Root);
-    try {
-      const bus = app.get(EventBus);
-      await expect(bus.dispatch("a.type")).rejects.toBe(failures.type);
-      await expect(bus.dispatch("a.range")).rejects.toBe(failures.range);
-      const b = await bus.dispatch("b.fail").catch((error: unknown) => error);
-      const root = await bus.dispatch("root.fail").catch((error: unknown) => error);
-      expect(b).toBeInstanceOf(Error);
-      expect(root).toBeInstanceOf(Error);
-      expect(seen).toEqual([
-        "local:A",
-        `app:A:${failures.range}`,
-        `app:B:${String(b)}`,
-        `app:Root:${String(root)}`,
-      ]);
-    } finally {
-      await app.shutdown();
+    class Root {
+      async onApplicationExecute(module: ModuleContext) {
+        const bus = module.get(EventBus);
+        await expect(bus.dispatch("a.type")).rejects.toBe(failures.type);
+        await expect(bus.dispatch("a.range")).rejects.toBe(failures.range);
+        const b = await bus.dispatch("b.fail").catch((error: unknown) => error);
+        const root = await bus.dispatch("root.fail").catch((error: unknown) => error);
+        expect(b).toBeInstanceOf(Error);
+        expect(root).toBeInstanceOf(Error);
+        expect(seen).toEqual([
+          "local:A",
+          `app:A:${failures.range}`,
+          `app:B:${String(b)}`,
+          `app:Root:${String(root)}`,
+        ]);
+      }
     }
+    await Effect.runPromise(createApplication(Root));
     // Without root handlers, a failure the owning module does not match reaches nobody.
     @Module()
     @UseModule(EventModule.configure({ handlers: [ARange], errorHandlers: [Local] }))
-    class LoneA {}
+    class LoneA {
+      async onApplicationExecute(module: ModuleContext) {
+        await expect(module.get(EventBus).dispatch("a.range")).rejects.toBe(failures.range);
+        expect(seen).toHaveLength(4);
+      }
+    }
     @Module()
     @UseModule(LoneA)
     class LoneRoot {}
-    const lone = await bootstrap(LoneRoot);
-    try {
-      await expect(lone.get(EventBus).dispatch("a.range")).rejects.toBe(failures.range);
-      expect(seen).toHaveLength(4);
-    } finally {
-      await lone.shutdown();
-    }
+    await Effect.runPromise(createApplication(LoneRoot));
   });
 
   it("uses registered candidate groups without walking handler declarations after startup", async () => {
@@ -447,25 +460,22 @@ describe("event execution", () => {
     });
     @Module()
     @UseModule(EventModule.configure({ handlers }))
-    class Root {}
-    const app = await bootstrap(Root);
-    try {
-      const bus = app.get(EventBus);
-      enumerations = 0;
-      const send = (input: string) =>
-        Effect.runPromise(
+    class Root {
+      *onApplicationExecute(module: ModuleContext) {
+        const bus = module.get(EventBus);
+        enumerations = 0;
+        const send = (input: string) =>
           bus.dispatchMessageContextEffect(input, handlers, (store) => ({
             input,
             store,
             result: undefined,
-          })),
-        );
-      expect(await send("ping")).toBe("pong");
-      expect(await send("other")).toBe("other");
-      expect(enumerations).toBe(0);
-    } finally {
-      await app.shutdown();
+          }));
+        expect(yield* send("ping")).toBe("pong");
+        expect(yield* send("other")).toBe("other");
+        expect(enumerations).toBe(0);
+      }
     }
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("binds handler methods to their instances during bootstrap rather than dispatch", async () => {
@@ -479,20 +489,19 @@ describe("event execution", () => {
     }
     @Module()
     @UseModule(EventModule.configure({ handlers: [Handler] }))
-    class Root {}
-    const app = await bootstrap(Root);
-    try {
-      const handler = app.get(Handler);
-      handler.handle = () => {
-        throw new Error("Handler was resolved again after bootstrap");
-      };
-      const bus = app.get(EventBus);
-      expect(await bus.dispatch("bound")).toBe(1);
-      expect(await Effect.runPromise(bus.dispatchEffect("bound"))).toBe(2);
-      expect(handler.calls).toBe(2);
-    } finally {
-      await app.shutdown();
+    class Root {
+      *onApplicationExecute(module: ModuleContext) {
+        const handler = module.get(Handler);
+        handler.handle = () => {
+          throw new Error("Handler was resolved again after bootstrap");
+        };
+        const bus = module.get(EventBus);
+        expect(yield* Effect.promise(() => bus.dispatch("bound"))).toBe(1);
+        expect(yield* bus.dispatchEffect("bound")).toBe(2);
+        expect(handler.calls).toBe(2);
+      }
     }
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("logs the number of unique registered handlers", async () => {
@@ -555,18 +564,17 @@ describe("event execution", () => {
         handlers: [QueryHandler, TextHandler, NamedHandler, NumberHandler],
       }),
     )
-    class Root {}
-    const app = await bootstrap(Root);
-    try {
-      const bus = app.get(EventBus);
-      expect(await bus.dispatch("Query")).toBe("class");
-      expect(await bus.dispatch("ping")).toBe("ping");
-      expect(await bus.dispatch("subscribe")).toBe("named");
-      expect(await bus.dispatch("number")).toBe("number");
-      await expect(bus.dispatch("missing")).rejects.toThrow("No handler registered");
-    } finally {
-      await app.shutdown();
+    class Root {
+      async onApplicationExecute(module: ModuleContext) {
+        const bus = module.get(EventBus);
+        expect(await bus.dispatch("Query")).toBe("class");
+        expect(await bus.dispatch("ping")).toBe("ping");
+        expect(await bus.dispatch("subscribe")).toBe("named");
+        expect(await bus.dispatch("number")).toBe("number");
+        await expect(bus.dispatch("missing")).rejects.toThrow("No handler registered");
+      }
     }
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("matches trie patterns with specificity precedence and rejects pattern namespaces", async () => {
@@ -591,21 +599,20 @@ describe("event execution", () => {
     }
     @Module()
     @UseModule(EventModule.configure({ handlers: [Regional, AnyRegion, EuEvent] }))
-    class Root {}
-    const app = await bootstrap(Root);
-    try {
-      const bus = app.get(EventBus);
-      await bus.dispatch("orders.eu.created");
-      await bus.dispatch("orders.us.created");
-      await bus.dispatch("orders.eu.deleted");
-      // Router precedence at the first differing position: the static `eu`
-      // edge beats `{region}` even though both patterns carry two statics.
-      expect(seen).toEqual(["eu", 'regional:{"region":"us"}', "eu"]);
-      expect(() => On("chat.*:room" as never)).toThrow("Invalid event namespace");
-      expect(() => On("{ns}:event" as never)).toThrow("Invalid event namespace");
-    } finally {
-      await app.shutdown();
+    class Root {
+      async onApplicationExecute(module: ModuleContext) {
+        const bus = module.get(EventBus);
+        await bus.dispatch("orders.eu.created");
+        await bus.dispatch("orders.us.created");
+        await bus.dispatch("orders.eu.deleted");
+        // Router precedence at the first differing position: the static `eu`
+        // edge beats `{region}` even though both patterns carry two statics.
+        expect(seen).toEqual(["eu", 'regional:{"region":"us"}', "eu"]);
+        expect(() => On("chat.*:room" as never)).toThrow("Invalid event namespace");
+        expect(() => On("{ns}:event" as never)).toThrow("Invalid event namespace");
+      }
     }
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("captures namespaced pattern params against the full key", async () => {
@@ -618,15 +625,14 @@ describe("event execution", () => {
     }
     @Module()
     @UseModule(EventModule.configure({ handlers: [Join] }))
-    class Root {}
-    const app = await bootstrap(Root);
-    try {
-      const bus = app.get(EventBus);
-      await bus.dispatch("chat:room.5.join");
-      expect(seen).toEqual(['{"roomId":"5"}']);
-    } finally {
-      await app.shutdown();
+    class Root {
+      async onApplicationExecute(module: ModuleContext) {
+        const bus = module.get(EventBus);
+        await bus.dispatch("chat:room.5.join");
+        expect(seen).toEqual(['{"roomId":"5"}']);
+      }
     }
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("routes error reports to the first registered class match", async () => {
@@ -655,20 +661,19 @@ describe("event execution", () => {
     }
     @Module()
     @UseModule(EventModule.configure({ handlers: [], errorHandlers: [BySubclass, ByBase] }))
-    class Root {}
-    const app = await bootstrap(Root);
-    try {
-      const bus = app.get(EventBus);
-      const report = (error: unknown) =>
-        bus.dispatchError(Cause.fail(error), { module: Root, source: "test", step: "handle" });
-      await Effect.runPromise(report(new AuthExpired()));
-      await Effect.runPromise(report(new Coded("other")));
-      // First registered match wins; the subclass match never preempts the
-      // earlier registration when only the base class matches.
-      expect(seen).toEqual(["subclass", "base"]);
-    } finally {
-      await app.shutdown();
+    class Root {
+      *onApplicationExecute(module: ModuleContext) {
+        const bus = module.get(EventBus);
+        const report = (error: unknown) =>
+          bus.dispatchError(Cause.fail(error), { module: Root, source: "test", step: "handle" });
+        yield* report(new AuthExpired());
+        yield* report(new Coded("other"));
+        // First registered match wins; the subclass match never preempts the
+        // earlier registration when only the base class matches.
+        expect(seen).toEqual(["subclass", "base"]);
+      }
     }
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("rejects overlapping literal declarations while unmatched inputs stay failures", async () => {
@@ -682,15 +687,14 @@ describe("event execution", () => {
     }
     @Module()
     @UseModule(EventModule.configure({ handlers: [First, Second] }))
-    class Root {}
-    const app = await bootstrap(Root);
-    try {
-      const bus = app.get(EventBus);
-      await expect(bus.dispatch("ping")).rejects.toThrow("Multiple handlers match");
-      await expect(bus.dispatch(42)).rejects.toThrow("No handler registered");
-    } finally {
-      await app.shutdown();
+    class Root {
+      async onApplicationExecute(module: ModuleContext) {
+        const bus = module.get(EventBus);
+        await expect(bus.dispatch("ping")).rejects.toThrow("Multiple handlers match");
+        await expect(bus.dispatch(42)).rejects.toThrow("No handler registered");
+      }
     }
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("reports literal collisions only in groups containing both handlers", async () => {
@@ -709,32 +713,31 @@ describe("event execution", () => {
     const both = Object.freeze([First, Second]);
     @Module()
     @UseModule(EventModule.configure({ handlers: both }))
-    class Root {}
-    const app = await bootstrap(Root);
-    try {
-      const bus = app.get(EventBus);
-      const send = (handlers: readonly (typeof First)[], input = "ping") =>
-        Effect.runPromise(
-          bus.dispatchMessageContextEffect(input, handlers, (store) => ({
-            input,
-            store,
-            result: undefined,
-          })),
-        );
-      await expect(send(both)).rejects.toThrow("Multiple handlers match");
-      await expect(send(both, "miss")).rejects.toThrow("No handler registered");
-      const dynamic = [First];
-      const prepared = bus.prepareMessageDispatch(dynamic);
-      const program = prepared("ping", (store) => ({ input: "ping", store, result: undefined }));
-      expect(await send(dynamic)).toBe("first");
-      dynamic[0] = Second;
-      expect(await send(dynamic)).toBe("second");
-      expect(await Effect.runPromise(program)).toBe("first");
-      bus.stop();
-      await expect(Effect.runPromise(program)).rejects.toThrow("EventBus is shut down");
-    } finally {
-      await app.shutdown();
+    class Root {
+      async onApplicationExecute(module: ModuleContext) {
+        const bus = module.get(EventBus);
+        const send = (handlers: readonly (typeof First)[], input = "ping") =>
+          Effect.runPromise(
+            bus.dispatchMessageContextEffect(input, handlers, (store) => ({
+              input,
+              store,
+              result: undefined,
+            })),
+          );
+        await expect(send(both)).rejects.toThrow("Multiple handlers match");
+        await expect(send(both, "miss")).rejects.toThrow("No handler registered");
+        const dynamic = [First];
+        const prepared = bus.prepareMessageDispatch(dynamic);
+        const program = prepared("ping", (store) => ({ input: "ping", store, result: undefined }));
+        expect(await send(dynamic)).toBe("first");
+        dynamic[0] = Second;
+        expect(await send(dynamic)).toBe("second");
+        expect(await Effect.runPromise(program)).toBe("first");
+        bus.stop();
+        await expect(Effect.runPromise(program)).rejects.toThrow("EventBus is shut down");
+      }
     }
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("types handler results for ordinary and extended event contexts", () => {
@@ -799,79 +802,82 @@ describe("event execution", () => {
         middleware: [Observe],
       }),
     )
-    class Root {}
-    const app = await bootstrap(Root);
-    try {
-      const clock: Clock.Clock = {
-        currentTimeMillisUnsafe: () => 123456,
-        currentTimeMillis: Effect.succeed(123456),
-        currentTimeNanosUnsafe: () => 123456000000n,
-        currentTimeNanos: Effect.succeed(123456000000n),
-        monotonicTimeNanosUnsafe: () => 0n,
-        monotonicTimeNanos: Effect.succeed(0n),
-        sleep: () => Effect.void,
-      };
-      const bus = app.get(EventBus);
-      const input = "Query";
-      const dispatch = bus
-        .dispatchEffect(input, {
+    class Root {
+      *onApplicationExecute(module: ModuleContext) {
+        const clock: Clock.Clock = {
+          currentTimeMillisUnsafe: () => 123456,
+          currentTimeMillis: Effect.succeed(123456),
+          currentTimeNanosUnsafe: () => 123456000000n,
+          currentTimeNanos: Effect.succeed(123456000000n),
+          monotonicTimeNanosUnsafe: () => 0n,
+          monotonicTimeNanos: Effect.succeed(0n),
+          sleep: () => Effect.void,
+        };
+        const bus = module.get(EventBus);
+        const input = "Query";
+        const dispatch = bus
+          .dispatchEffect(input, {
+            source: "test",
+            correlationId: "workflow-1",
+            causationId: "parent-1",
+          })
+          .pipe(Effect.provideService(Clock.Clock, clock));
+        expect(observed).toHaveLength(0);
+        const first = yield* dispatch;
+        const second = yield* dispatch;
+        const third = yield* Effect.promise(() => bus.dispatch("Query"));
+        if (typeof first !== "string") {
+          throw new Error("Missing parent invocation ID");
+        }
+        const fourth = yield* Effect.promise(() =>
+          bus.dispatch("Query", {
+            correlationId: observed[0]?.metadata.correlationId,
+            causationId: first,
+            module: Root,
+          }),
+        );
+
+        expect(new Set([first, second, third, fourth]).size).toBe(4);
+        for (const id of [first, second, third, fourth]) {
+          expect(id).toMatch(
+            /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+          );
+        }
+        expect(observed.map((context) => context.metadata.invocationId)).toEqual([
+          first,
+          second,
+          third,
+          fourth,
+        ]);
+        expect(observed[0]?.metadata).toMatchObject({
+          timestamp: 123456,
+          source: "test",
+          eventName: "Query",
+          correlationId: "workflow-1",
+          causationId: "parent-1",
+          module: EventModule,
+        });
+        expect(observed[0]?.input).toBe(input);
+        expect(observed[0]?.payload).toBeUndefined();
+        expect(observed[1]?.metadata).toMatchObject({
+          timestamp: 123456,
           source: "test",
           correlationId: "workflow-1",
           causationId: "parent-1",
-        })
-        .pipe(Effect.provideService(Clock.Clock, clock));
-      expect(observed).toHaveLength(0);
-      const first = await Effect.runPromise(dispatch);
-      const second = await Effect.runPromise(dispatch);
-      const third = await bus.dispatch("Query");
-      if (typeof first !== "string") {
-        throw new Error("Missing parent invocation ID");
+        });
+        expect(observed[2]?.metadata.source).toBeUndefined();
+        expect(observed[2]?.metadata.correlationId).toBeUndefined();
+        expect(observed[2]?.metadata.causationId).toBeUndefined();
+        expect(observed[3]?.metadata).toMatchObject({
+          correlationId: "workflow-1",
+          causationId: first,
+          module: Root,
+        });
+        expect(Object.getOwnPropertyDescriptor(observed[0], "metadata")?.writable).toBe(false);
+        expect(Object.isFrozen(observed[0]?.metadata)).toBe(true);
       }
-      const fourth = await bus.dispatch("Query", {
-        correlationId: observed[0]?.metadata.correlationId,
-        causationId: first,
-        module: Root,
-      });
-
-      expect(new Set([first, second, third, fourth]).size).toBe(4);
-      for (const id of [first, second, third, fourth]) {
-        expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
-      }
-      expect(observed.map((context) => context.metadata.invocationId)).toEqual([
-        first,
-        second,
-        third,
-        fourth,
-      ]);
-      expect(observed[0]?.metadata).toMatchObject({
-        timestamp: 123456,
-        source: "test",
-        eventName: "Query",
-        correlationId: "workflow-1",
-        causationId: "parent-1",
-        module: EventModule,
-      });
-      expect(observed[0]?.input).toBe(input);
-      expect(observed[0]?.payload).toBeUndefined();
-      expect(observed[1]?.metadata).toMatchObject({
-        timestamp: 123456,
-        source: "test",
-        correlationId: "workflow-1",
-        causationId: "parent-1",
-      });
-      expect(observed[2]?.metadata.source).toBeUndefined();
-      expect(observed[2]?.metadata.correlationId).toBeUndefined();
-      expect(observed[2]?.metadata.causationId).toBeUndefined();
-      expect(observed[3]?.metadata).toMatchObject({
-        correlationId: "workflow-1",
-        causationId: first,
-        module: Root,
-      });
-      expect(Object.getOwnPropertyDescriptor(observed[0], "metadata")?.writable).toBe(false);
-      expect(Object.isFrozen(observed[0]?.metadata)).toBe(true);
-    } finally {
-      await app.shutdown();
     }
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("retains secure invocation IDs when native randomUUID is unavailable", async () => {
@@ -883,22 +889,24 @@ describe("event execution", () => {
     }
     @Module()
     @UseModule(EventModule.configure({ handlers: [Handler] }))
-    class Root {}
-    const app = await bootstrap(Root);
-    const crypto = globalThis.crypto;
-    vi.stubGlobal("crypto", { getRandomValues: crypto.getRandomValues.bind(crypto) });
-    try {
-      const bus = app.get(EventBus);
-      const first = await bus.dispatch("fallback");
-      const second = await bus.dispatch("fallback");
-      expect(first).toMatch(
-        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
-      );
-      expect(first).not.toBe(second);
-    } finally {
-      vi.unstubAllGlobals();
-      await app.shutdown();
+    class Root {
+      async onApplicationExecute(module: ModuleContext) {
+        const crypto = globalThis.crypto;
+        vi.stubGlobal("crypto", { getRandomValues: crypto.getRandomValues.bind(crypto) });
+        try {
+          const bus = module.get(EventBus);
+          const first = await bus.dispatch("fallback");
+          const second = await bus.dispatch("fallback");
+          expect(first).toMatch(
+            /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+          );
+          expect(first).not.toBe(second);
+        } finally {
+          vi.unstubAllGlobals();
+        }
+      }
     }
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("shares extended contexts across middleware and isolates concurrent context dispatches", async () => {
@@ -939,12 +947,10 @@ describe("event execution", () => {
         lifecycle: Lifecycle,
       }),
     )
-    class Root {}
-    const app = await bootstrap(Root);
-    try {
-      const bus = app.get(EventBus);
-      const results = await Effect.runPromise(
-        Effect.all(
+    class Root {
+      *onApplicationExecute(module: ModuleContext) {
+        const bus = module.get(EventBus);
+        const results = yield* Effect.all(
           ["first", "second"].map((label) =>
             bus.dispatchContextEffect<CustomContext>(
               Handler,
@@ -962,24 +968,23 @@ describe("event execution", () => {
             ),
           ),
           { concurrency: "unbounded" },
-        ),
-      );
-      expect(results).toEqual(["first!", "second!"]);
-      expect(contexts.get("first")?.store).not.toBe(contexts.get("second")?.store);
-      expect(contexts.get("first")?.metadata.invocationId).not.toBe(
-        contexts.get("second")?.metadata.invocationId,
-      );
-      expect(contexts.get("first")?.metadata.eventName).toBe("Handler");
-      expect(contexts.get("first")?.metadata.source).toBeUndefined();
-      expect(contexts.get("first")?.metadata.correlationId).toBe("shared-workflow");
-      expect(contexts.get("second")?.metadata.correlationId).toBe("shared-workflow");
-      expect(contexts.get("first")?.metadata.causationId).toBe("first");
-      expect(contexts.get("second")?.metadata.causationId).toBe("second");
-      expect(contexts.get("first")?.metadata.module).toBe(Root);
-      expect(contexts.get("second")?.metadata.module).toBeUndefined();
-    } finally {
-      await app.shutdown();
+        );
+        expect(results).toEqual(["first!", "second!"]);
+        expect(contexts.get("first")?.store).not.toBe(contexts.get("second")?.store);
+        expect(contexts.get("first")?.metadata.invocationId).not.toBe(
+          contexts.get("second")?.metadata.invocationId,
+        );
+        expect(contexts.get("first")?.metadata.eventName).toBe("Handler");
+        expect(contexts.get("first")?.metadata.source).toBeUndefined();
+        expect(contexts.get("first")?.metadata.correlationId).toBe("shared-workflow");
+        expect(contexts.get("second")?.metadata.correlationId).toBe("shared-workflow");
+        expect(contexts.get("first")?.metadata.causationId).toBe("first");
+        expect(contexts.get("second")?.metadata.causationId).toBe("second");
+        expect(contexts.get("first")?.metadata.module).toBe(Root);
+        expect(contexts.get("second")?.metadata.module).toBeUndefined();
+      }
     }
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("rejects middleware attached to a module class with a pointer to EventModule options", () => {
@@ -1027,7 +1032,16 @@ describe("event execution", () => {
         middleware: [LocalAudit],
       }),
     )
-    class ModuleA {}
+    class ModuleA {
+      async onApplicationExecute(module: ModuleContext) {
+        const bus = module.get(EventBus);
+        await bus.dispatch("AQuery");
+        expect(calls).toEqual(['global:"AQuery"', 'local:"AQuery"']);
+        calls.length = 0;
+        await bus.dispatch("BQuery");
+        expect(calls).toEqual(['global:"BQuery"']);
+      }
+    }
     @Module()
     @UseModule(EventModule.configure({ handlers: [BHandler], lifecycle: Lifecycle }))
     class ModuleB {}
@@ -1035,17 +1049,7 @@ describe("event execution", () => {
     @UseModule(ModuleA)
     @UseModule(ModuleB)
     class Root {}
-    const app = await bootstrap(Root, { events: { middleware: [GlobalAudit] } });
-    try {
-      const bus = app.get(EventBus);
-      await bus.dispatch("AQuery");
-      expect(calls).toEqual(['global:"AQuery"', 'local:"AQuery"']);
-      calls.length = 0;
-      await bus.dispatch("BQuery");
-      expect(calls).toEqual(['global:"BQuery"']);
-    } finally {
-      await app.shutdown();
-    }
+    await Effect.runPromise(createApplication(Root, { events: { middleware: [GlobalAudit] } }));
   });
 
   it("runs the app-wide list around each feature's own middleware while the root registers no events", async () => {
@@ -1104,7 +1108,31 @@ describe("event execution", () => {
         middleware: [FeatureAudit],
       }),
     )
-    class FeatureA {}
+    class FeatureA {
+      async onApplicationExecute(module: ModuleContext) {
+        const bus = module.get(EventBus);
+        await bus.dispatch("a.query");
+        expect(calls).toEqual([
+          "app:before",
+          "orders:before",
+          "feature-a:before",
+          "a:handle",
+          "feature-a:after",
+          "app:after",
+          "orders:after",
+        ]);
+        calls.length = 0;
+        await bus.dispatch("b.query");
+        // Groups reverse for the after stages; entries keep their list order inside a group.
+        expect(calls).toEqual([
+          "app:before",
+          "orders:before",
+          "b:handle",
+          "app:after",
+          "orders:after",
+        ]);
+      }
+    }
     @Module()
     @UseModule(EventModule.configure({ handlers: [BHandler], lifecycle: Lifecycle }))
     class FeatureB {}
@@ -1112,34 +1140,11 @@ describe("event execution", () => {
     @UseModule(FeatureA)
     @UseModule(FeatureB)
     class Root {}
-    const app = await bootstrap(Root, {
-      events: { middleware: [Audit, { middleware: Log, parameters: { prefix: "orders" } }] },
-    });
-    try {
-      const bus = app.get(EventBus);
-      await bus.dispatch("a.query");
-      expect(calls).toEqual([
-        "app:before",
-        "orders:before",
-        "feature-a:before",
-        "a:handle",
-        "feature-a:after",
-        "app:after",
-        "orders:after",
-      ]);
-      calls.length = 0;
-      await bus.dispatch("b.query");
-      // Groups reverse for the after stages; entries keep their list order inside a group.
-      expect(calls).toEqual([
-        "app:before",
-        "orders:before",
-        "b:handle",
-        "app:after",
-        "orders:after",
-      ]);
-    } finally {
-      await app.shutdown();
-    }
+    await Effect.runPromise(
+      createApplication(Root, {
+        events: { middleware: [Audit, { middleware: Log, parameters: { prefix: "orders" } }] },
+      }),
+    );
   });
 
   it("builds app-wide middleware in EventModule's scope with the dependencies it can see", async () => {
@@ -1166,7 +1171,12 @@ describe("event execution", () => {
     }
     @Module()
     @UseModule(EventModule.configure({ handlers: [Handler], lifecycle: Lifecycle }))
-    class Feature {}
+    class Feature {
+      async onApplicationExecute(module: ModuleContext) {
+        await module.get(EventBus).dispatch("query");
+        expect(calls).toEqual(["shared"]);
+      }
+    }
     @Module()
     @UseLayer({ token: Sink, use: "shared" })
     class AuditServices {}
@@ -1175,20 +1185,14 @@ describe("event execution", () => {
     @UseModule(Feature)
     @UseModule(AuditServices, { shared: true })
     class Shared {}
-    const app = await bootstrap(Shared, { events: { middleware } });
-    try {
-      await app.get(EventBus).dispatch("query");
-      expect(calls).toEqual(["shared"]);
-    } finally {
-      await app.shutdown();
-    }
+    await Effect.runPromise(createApplication(Shared, { events: { middleware } }));
     @Module()
     @UseLayer({ token: Sink, use: "private" })
     @UseModule(Feature)
     class Private {}
-    await expect(bootstrap(Private, { events: { middleware } })).rejects.toThrow(
-      "EventModule cannot access provider",
-    );
+    await expect(
+      Effect.runPromise(createApplication(Private, { events: { middleware } })),
+    ).rejects.toThrow("EventModule cannot access provider");
   });
 
   it("rejects attached middleware that is not explicitly marked", async () => {
@@ -1209,7 +1213,7 @@ describe("event execution", () => {
       }),
     )
     class Root {}
-    await expect(bootstrap(Root)).rejects.toThrow("@Middleware()");
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow("@Middleware()");
   });
 
   it("does not interpret stage annotations declared on an unmarked base class", async () => {
@@ -1247,10 +1251,12 @@ describe("event execution", () => {
         middleware: [Audit],
       }),
     )
-    class Root {}
-    const app = await bootstrap(Root);
-    await app.get(EventBus).dispatch("Query");
-    await app.shutdown();
+    class Root {
+      async onApplicationExecute(module: ModuleContext) {
+        await module.get(EventBus).dispatch("Query");
+      }
+    }
+    await Effect.runPromise(createApplication(Root));
     expect(calls).toEqual(["guard", "handler"]);
   });
   it("reports non-callable middleware implementations as TypeError at bootstrap", async () => {
@@ -1276,7 +1282,7 @@ describe("event execution", () => {
       }),
     )
     class Root {}
-    await expect(bootstrap(Root)).rejects.toBeInstanceOf(TypeError);
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toBeInstanceOf(TypeError);
   });
 
   it("keeps inherited middleware methods bound to each instance across all attachment scopes", async () => {
@@ -1322,21 +1328,23 @@ describe("event execution", () => {
         middleware: [Local],
       }),
     )
-    class Feature {}
+    class Feature {
+      async onApplicationExecute(module: ModuleContext) {
+        await module.get(EventBus).dispatch("FirstQuery");
+        await module.get(EventBus).dispatch("SecondQuery");
+        expect(calls).toEqual([
+          "global:FirstQuery",
+          "module:FirstQuery",
+          "handler:FirstQuery",
+          "global:SecondQuery",
+          "module:SecondQuery",
+        ]);
+      }
+    }
     @Module()
     @UseModule(Feature)
     class Root {}
-    const app = await bootstrap(Root, { events: { middleware: [Global] } });
-    await app.get(EventBus).dispatch("FirstQuery");
-    await app.get(EventBus).dispatch("SecondQuery");
-    expect(calls).toEqual([
-      "global:FirstQuery",
-      "module:FirstQuery",
-      "handler:FirstQuery",
-      "global:SecondQuery",
-      "module:SecondQuery",
-    ]);
-    await app.shutdown();
+    await Effect.runPromise(createApplication(Root, { events: { middleware: [Global] } }));
   });
 
   it("shares in-flight completion across concurrent drains without retaining completed failures", async () => {
@@ -1359,22 +1367,24 @@ describe("event execution", () => {
     }
     @Module()
     @UseModule(EventModule.configure({ handlers: [Handler] }))
-    class Root {}
-    const app = await bootstrap(Root);
-    const bus = app.get(EventBus);
-    const dispatch = bus.dispatch("Query").catch((error: unknown) => error);
-    await entered;
-    bus.stop();
-    const first = bus.drain().catch((error: unknown) => error);
-    const second = bus.drain().catch((error: unknown) => error);
-    finish();
-    expect(await dispatch).toBe(failure);
-    for (const error of await Promise.all([first, second])) {
-      expect(error).toBeInstanceOf(AggregateError);
-      expect((error as AggregateError).errors).toEqual([failure]);
+    class Root {
+      async onApplicationExecute(module: ModuleContext) {
+        const bus = module.get(EventBus);
+        const dispatch = bus.dispatch("Query").catch((error: unknown) => error);
+        await entered;
+        bus.stop();
+        const first = bus.drain().catch((error: unknown) => error);
+        const second = bus.drain().catch((error: unknown) => error);
+        finish();
+        expect(await dispatch).toBe(failure);
+        for (const error of await Promise.all([first, second])) {
+          expect(error).toBeInstanceOf(AggregateError);
+          expect((error as AggregateError).errors).toEqual([failure]);
+        }
+        await bus.drain();
+      }
     }
-    await bus.drain();
-    await app.shutdown();
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("applies app-wide, owning-module and handler middleware in phase order without inheritance", async () => {
@@ -1468,44 +1478,43 @@ describe("event execution", () => {
     @UseModule(EventModule.configure({ lifecycle: Lifecycle }))
     @UseModule(Parent)
     @UseModule(Other)
-    class Root {}
-    const app = await bootstrap(Root, { events: { middleware: [Global] } });
-    try {
-      expect(constructed).toEqual(["global", "module-first"]);
-      const bus = app.get(EventBus);
-      await bus.dispatch("ParentQuery");
-      expect(calls).toEqual([
-        "global:before",
-        "module-first:before",
-        "module-second:before",
-        "handler:before",
-        "parent:handle",
-        "handler:after",
-        "module-first:after",
-        "module-second:after",
-        "global:after",
-      ]);
-      calls.length = 0;
-      await bus.dispatch("AnotherParentQuery");
-      expect(calls).toEqual([
-        "global:before",
-        "module-first:before",
-        "module-second:before",
-        "another-parent:handle",
-        "module-first:after",
-        "module-second:after",
-        "global:after",
-      ]);
-      calls.length = 0;
-      await bus.dispatch("ChildQuery");
-      expect(calls).toEqual(["global:before", "child:handle", "global:after"]);
-      calls.length = 0;
-      await bus.dispatch("OtherQuery");
-      expect(calls).toEqual(["global:before", "other:handle", "global:after"]);
-      expect(constructed).toEqual(["global", "module-first"]);
-    } finally {
-      await app.shutdown();
+    class Root {
+      async onApplicationExecute(module: ModuleContext) {
+        expect(constructed).toEqual(["global", "module-first"]);
+        const bus = module.get(EventBus);
+        await bus.dispatch("ParentQuery");
+        expect(calls).toEqual([
+          "global:before",
+          "module-first:before",
+          "module-second:before",
+          "handler:before",
+          "parent:handle",
+          "handler:after",
+          "module-first:after",
+          "module-second:after",
+          "global:after",
+        ]);
+        calls.length = 0;
+        await bus.dispatch("AnotherParentQuery");
+        expect(calls).toEqual([
+          "global:before",
+          "module-first:before",
+          "module-second:before",
+          "another-parent:handle",
+          "module-first:after",
+          "module-second:after",
+          "global:after",
+        ]);
+        calls.length = 0;
+        await bus.dispatch("ChildQuery");
+        expect(calls).toEqual(["global:before", "child:handle", "global:after"]);
+        calls.length = 0;
+        await bus.dispatch("OtherQuery");
+        expect(calls).toEqual(["global:before", "other:handle", "global:after"]);
+        expect(constructed).toEqual(["global", "module-first"]);
+      }
     }
+    await Effect.runPromise(createApplication(Root, { events: { middleware: [Global] } }));
   });
 
   it("rejects ambiguous ownership and middleware scopes before serving events", async () => {
@@ -1530,7 +1539,9 @@ describe("event execution", () => {
     @UseModule(First)
     @UseModule(Second)
     class Ambiguous {}
-    await expect(bootstrap(Ambiguous)).rejects.toThrow("registered by multiple modules");
+    await expect(Effect.runPromise(createApplication(Ambiguous))).rejects.toThrow(
+      "registered by multiple modules",
+    );
 
     @Module()
     @UseModule(
@@ -1544,9 +1555,9 @@ describe("event execution", () => {
     @Module()
     @UseModule(WithLocal)
     class Conflicting {}
-    await expect(bootstrap(Conflicting, { events: { middleware: [Audit] } })).rejects.toThrow(
-      "is declared in events.middleware and also on WithLocal",
-    );
+    await expect(
+      Effect.runPromise(createApplication(Conflicting, { events: { middleware: [Audit] } })),
+    ).rejects.toThrow("is declared in events.middleware and also on WithLocal");
 
     @On("OtherQuery")
     class InvalidHandler {
@@ -1560,30 +1571,42 @@ describe("event execution", () => {
     @Module()
     @UseModule(EventModule.configure(legacy as EventModuleOptions))
     class InvalidModule {}
-    await expect(bootstrap(InvalidModule)).rejects.toThrow(
+    await expect(Effect.runPromise(createApplication(InvalidModule))).rejects.toThrow(
       'App-wide middleware is declared in events.middleware; "global" is not a middleware option here',
     );
     await expect(
-      bootstrap(InvalidModule, {
-        events: { middleware: [{ middleware: Audit, scope: "global" } as never] },
-      }),
+      Effect.runPromise(
+        createApplication(InvalidModule, {
+          events: { middleware: [{ middleware: Audit, scope: "global" } as never] },
+        }),
+      ),
     ).rejects.toThrow(
       'events.middleware entries take middleware, parameters and id only; "scope" is a module or handler option',
     );
     await expect(
-      bootstrap(InvalidModule, { events: { middleware: "Audit" as never } }),
+      Effect.runPromise(
+        createApplication(InvalidModule, { events: { middleware: "Audit" as never } }),
+      ),
     ).rejects.toThrow("events.middleware must be an array");
     await expect(
-      bootstrap(InvalidModule, { events: { middleware: [{ middleware: Lifecycle } as never] } }),
+      Effect.runPromise(
+        createApplication(InvalidModule, {
+          events: { middleware: [{ middleware: Lifecycle } as never] },
+        }),
+      ),
     ).rejects.toThrow("events.middleware entries must be classes or { middleware } objects");
 
     @Module()
     @UseModule(EventModule.configure({ middleware: [Audit] }))
     class InvalidPhase {}
-    await expect(bootstrap(InvalidPhase)).rejects.toThrow("Unknown middleware stage");
+    await expect(Effect.runPromise(createApplication(InvalidPhase))).rejects.toThrow(
+      "Unknown middleware stage",
+    );
   });
 
   it("allows repeat handler registration by one owner and boots through a composition root", async () => {
+    const rootReady = Effect.runSync(Deferred.make<void>());
+    const directReady = Effect.runSync(Deferred.make<void>());
     @On("Query")
     class Handler {
       handle() {
@@ -1593,18 +1616,35 @@ describe("event execution", () => {
     @Module()
     @UseModule(EventModule.configure({ handlers: [Handler] }))
     @UseModule(EventModule.configure({ handlers: [Handler] }))
-    class Root {}
-    const app = await bootstrap(Root);
+    class Root {
+      *onApplicationExecute(module: ModuleContext) {
+        yield* Deferred.succeed(rootReady, undefined);
+        yield* Deferred.await(directReady);
+        yield* Effect.promise(async () => {
+          await expect(module.get(EventBus).dispatch("Query")).resolves.toBe("handled");
+        });
+      }
+    }
     @Module()
     @UseModule(EventModule.configure({ handlers: [Handler] }))
-    class DirectRoot {}
-    const direct = await bootstrap(DirectRoot);
-    try {
-      await expect(app.get(EventBus).dispatch("Query")).resolves.toBe("handled");
-      await expect(direct.get(EventBus).dispatch("Query")).resolves.toBe("handled");
-    } finally {
-      await Promise.all([app.shutdown(), direct.shutdown()]);
+    class DirectRoot {
+      *onApplicationExecute(module: ModuleContext) {
+        yield* Deferred.succeed(directReady, undefined);
+        yield* Deferred.await(rootReady);
+        yield* Effect.promise(async () => {
+          await expect(module.get(EventBus).dispatch("Query")).resolves.toBe("handled");
+        });
+      }
     }
+    await Effect.runPromise(
+      Effect.all(
+        [
+          createApplication<typeof Root, never>(Root),
+          createApplication<typeof DirectRoot, never>(DirectRoot),
+        ],
+        { concurrency: "unbounded" },
+      ),
+    );
   });
 
   it("completes setup during bootstrap and reuses it across Promise and Effect dispatches", async () => {
@@ -1619,6 +1659,7 @@ describe("event execution", () => {
     const ready = new Promise<void>((resolve) => {
       finishReady = resolve;
     });
+    let executed = false;
     const Resource = Symbol("resource");
     @Middleware()
     class Observe {
@@ -1680,14 +1721,21 @@ describe("event execution", () => {
         readyEntered();
         await ready;
       }
+      *onApplicationExecute(module: ModuleContext) {
+        executed = true;
+        const beforeDispatch = [...setup];
+        const bus = module.get(EventBus);
+        yield* Effect.promise(async () => {
+          await expect(bus.dispatch("Query")).resolves.toBe("result");
+        });
+        expect(yield* bus.dispatchEffect("Query")).toBe("result");
+        expect(setup).toEqual(beforeDispatch);
+        expect(execution).toEqual(["before", "handle", "after", "before", "handle", "after"]);
+      }
     }
-    let bootstrapped = false;
-    const starting = bootstrap(Root).then((app) => {
-      bootstrapped = true;
-      return app;
-    });
+    const starting = Effect.runPromise(createApplication(Root));
     await entered;
-    expect(bootstrapped).toBe(false);
+    expect(executed).toBe(false);
     expect(setup).toEqual(
       expect.arrayContaining([
         "provider",
@@ -1701,17 +1749,7 @@ describe("event execution", () => {
     );
     expect(setup).toHaveLength(7);
     finishReady();
-    const app = await starting;
-    try {
-      const beforeDispatch = [...setup];
-      const bus = app.get(EventBus);
-      await expect(bus.dispatch("Query")).resolves.toBe("result");
-      await expect(Effect.runPromise(bus.dispatchEffect("Query"))).resolves.toBe("result");
-      expect(setup).toEqual(beforeDispatch);
-      expect(execution).toEqual(["before", "handle", "after", "before", "handle", "after"]);
-    } finally {
-      await app.shutdown();
-    }
+    await starting;
   });
 
   it.each([
@@ -1778,13 +1816,12 @@ describe("event execution", () => {
         handlers: [Handler],
       }),
     )
-    class Root {}
-    const app = await bootstrap(Root);
-    try {
-      await expect(app.get(EventBus).dispatch("Query")).resolves.toBe("value");
-    } finally {
-      await app.shutdown();
+    class Root {
+      async onApplicationExecute(module: ModuleContext) {
+        await expect(module.get(EventBus).dispatch("Query")).resolves.toBe("value");
+      }
     }
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("runs bound generator middleware around generator handlers in one event scope", async () => {
@@ -1836,26 +1873,24 @@ describe("event execution", () => {
         handlers: [Handler],
       }),
     )
-    class Root {}
-    const app = await bootstrap(Root);
-    try {
-      expect(await app.get(EventBus).dispatch("Query")).toBe("transformed");
-      expect(await Effect.runPromise(app.get(EventBus).dispatchEffect("Query"))).toBe(
-        "transformed",
-      );
-      expect(calls).toEqual([
-        "audit:before",
-        "acquire",
-        "audit:after",
-        "release",
-        "audit:before",
-        "acquire",
-        "audit:after",
-        "release",
-      ]);
-    } finally {
-      await app.shutdown();
+    class Root {
+      *onApplicationExecute(module: ModuleContext) {
+        const bus = module.get(EventBus);
+        expect(yield* Effect.promise(() => bus.dispatch("Query"))).toBe("transformed");
+        expect(yield* bus.dispatchEffect("Query")).toBe("transformed");
+        expect(calls).toEqual([
+          "audit:before",
+          "acquire",
+          "audit:after",
+          "release",
+          "audit:before",
+          "acquire",
+          "audit:after",
+          "release",
+        ]);
+      }
     }
+    await Effect.runPromise(createApplication(Root));
   });
 
   it.each([false, true])(
@@ -1909,21 +1944,20 @@ describe("event execution", () => {
           handlers: [Handler],
         }),
       )
-      class Root {}
-      const app = await bootstrap(Root);
-      try {
-        const dispatch = app.get(EventBus).dispatch("Query");
-        if (fail) {
-          await expect(dispatch).rejects.toBe(failure);
-          expect(calls).toEqual(["acquire", "release"]);
-        } else {
-          await expect(dispatch).resolves.toBe("effect result");
-          expect(calls).toEqual(["acquire", "after", "release"]);
+      class Root {
+        async onApplicationExecute(module: ModuleContext) {
+          const dispatch = module.get(EventBus).dispatch("Query");
+          if (fail) {
+            await expect(dispatch).rejects.toBe(failure);
+            expect(calls).toEqual(["acquire", "release"]);
+          } else {
+            await expect(dispatch).resolves.toBe("effect result");
+            expect(calls).toEqual(["acquire", "after", "release"]);
+          }
+          expect(active).toBe(false);
         }
-        expect(active).toBe(false);
-      } finally {
-        await app.shutdown();
       }
+      await Effect.runPromise(createApplication(Root));
     },
   );
 
@@ -1958,13 +1992,12 @@ describe("event execution", () => {
         handlers: [Handler],
       }),
     )
-    class Root {}
-    const app = await bootstrap(Root);
-    try {
-      expect(await app.get(EventBus).dispatch("Query")).toBe("authorized:authorized:filtered");
-    } finally {
-      await app.shutdown();
+    class Root {
+      async onApplicationExecute(module: ModuleContext) {
+        expect(await module.get(EventBus).dispatch("Query")).toBe("authorized:authorized:filtered");
+      }
     }
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("rejects static stage methods instead of treating them as instance middleware", () => {
@@ -2050,12 +2083,14 @@ describe("event execution", () => {
         handlers: [Handler],
       }),
     )
-    class Root {}
-    const app = await bootstrap(Root);
-    expect(await app.get(EventBus).dispatch("Query")).toBe("transformed");
-    expect(calls).toEqual(["first", "second", "guard", "handler", "after", "response"]);
-    expect(new Set(contexts).size).toBe(1);
-    await app.shutdown();
+    class Root {
+      async onApplicationExecute(module: ModuleContext) {
+        expect(await module.get(EventBus).dispatch("Query")).toBe("transformed");
+        expect(calls).toEqual(["first", "second", "guard", "handler", "after", "response"]);
+        expect(new Set(contexts).size).toBe(1);
+      }
+    }
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("rejects dispatch and skips later stages when middleware or a handler fails", async () => {
@@ -2087,6 +2122,7 @@ describe("event execution", () => {
         throw failure;
       }
     }
+    let bus!: EventBus;
     @Module()
     @UseModule(
       EventModule.configure({
@@ -2094,15 +2130,17 @@ describe("event execution", () => {
         handlers: [Handler],
       }),
     )
-    class Root {}
-    const app = await bootstrap(Root);
-    const bus = app.get(EventBus);
-    await expect(bus.dispatch("Query")).rejects.toBe(failure);
-    expect(calls).toEqual([]);
-    deny = false;
-    await expect(bus.dispatch("Query")).rejects.toBe(failure);
-    expect(calls).toEqual(["handler"]);
-    await app.shutdown();
+    class Root {
+      async onApplicationExecute(module: ModuleContext) {
+        bus = module.get(EventBus);
+        await expect(bus.dispatch("Query")).rejects.toBe(failure);
+        expect(calls).toEqual([]);
+        deny = false;
+        await expect(bus.dispatch("Query")).rejects.toBe(failure);
+        expect(calls).toEqual(["handler"]);
+      }
+    }
+    await Effect.runPromise(createApplication(Root));
     await expect(bus.dispatch("Query")).rejects.toThrow("shut down");
   });
 
@@ -2134,13 +2172,13 @@ describe("event execution", () => {
       @Module()
       @UseModule(EventModule.configure(options))
       class Root {}
-      await expect(bootstrap(Root)).rejects.toThrow(message);
+      await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(message);
     }
     @Module()
     @UseModule(EventModule.configure({ lifecycle: { before: ["one"], after: [] } }))
     @UseModule(EventModule.configure({ lifecycle: { before: ["two"], after: [] } }))
     class Conflicting {}
-    await expect(bootstrap(Conflicting)).rejects.toThrow("Conflicting");
+    await expect(Effect.runPromise(createApplication(Conflicting))).rejects.toThrow("Conflicting");
   });
 
   it("rejects incompatible lifecycle registrations for the same handler", async () => {
@@ -2162,10 +2200,51 @@ describe("event execution", () => {
       }),
     )
     class Root {}
-    await expect(bootstrap(Root)).rejects.toThrow("Conflicting event lifecycles for Handler");
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
+      "Conflicting event lifecycles for Handler",
+    );
+  });
+
+  it("propagates startup failure while waiting for the application to become ready", async () => {
+    const failure = new Error("startup failed");
+    const ready = Effect.runSync(Deferred.make<void>());
+    @Module()
+    class Root {
+      onStartupInit() {
+        throw failure;
+      }
+      *onApplicationExecute() {
+        yield* Deferred.succeed(ready, undefined);
+        yield* Effect.never;
+      }
+    }
+    await expect(
+      Effect.runPromise(
+        Effect.scoped(
+          Effect.gen(function* () {
+            const application = yield* Effect.forkScoped(
+              createApplication<typeof Root, never>(Root),
+            );
+            const ended = Fiber.await(application).pipe(
+              Effect.flatMap((exit) =>
+                Exit.isFailure(exit)
+                  ? Effect.failCause(exit.cause)
+                  : Effect.die(new Error("Application exited before shutdown")),
+              ),
+            );
+            yield* Effect.raceFirst(Deferred.await(ready), ended);
+          }),
+        ),
+      ),
+    ).rejects.toBe(failure);
   });
 
   it("drains in-flight events before releasing handler dependencies", async () => {
+    const ready = Effect.runSync(Deferred.make<EventBus>());
+    let draining!: () => void;
+    const drainStarted = new Promise<void>((resolve) => {
+      draining = resolve;
+    });
     let finish!: () => void;
     const pending = new Promise<void>((resolve) => {
       finish = resolve;
@@ -2195,19 +2274,58 @@ describe("event execution", () => {
       }),
     )
     @UseModule(EventModule.configure({ handlers: [Handler] }))
-    class Root {}
-    const app = await bootstrap(Root);
-    const bus = app.get(EventBus);
-    const dispatch = bus.dispatch("Query");
-    const shutdown = app.shutdown();
-    await expect(bus.dispatch("Query")).rejects.toThrow("shut down");
-    expect(calls).toEqual([]);
-    finish();
-    await Promise.all([dispatch, shutdown]);
+    class Root {
+      *onApplicationExecute(module: ModuleContext) {
+        yield* Deferred.succeed(ready, module.get(EventBus));
+        yield* Effect.never;
+      }
+    }
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const application = yield* Effect.forkScoped(createApplication<typeof Root, never>(Root));
+          const ended = Fiber.await(application).pipe(
+            Effect.flatMap((exit) =>
+              Exit.isFailure(exit)
+                ? Effect.failCause(exit.cause)
+                : Effect.die(new Error("Application exited before shutdown")),
+            ),
+          );
+          const bus = yield* Effect.raceFirst(Deferred.await(ready), ended);
+          const drain = bus.drain.bind(bus);
+          const spy = vi.spyOn(bus, "drain").mockImplementation(() => {
+            const result = drain();
+            draining();
+            return result;
+          });
+          yield* Effect.gen(function* () {
+            const dispatch = bus.dispatch("Query");
+            yield* Effect.forkScoped(Fiber.interrupt(application));
+            yield* Effect.raceFirst(
+              Effect.promise(() => drainStarted),
+              ended,
+            );
+            yield* Effect.promise(async () => {
+              await expect(bus.dispatch("Query")).rejects.toThrow("shut down");
+              expect(calls).toEqual([]);
+            });
+            finish();
+            yield* Effect.promise(() => dispatch);
+            const exit = yield* Fiber.await(application);
+            expect(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)).toBe(true);
+          }).pipe(Effect.ensuring(Effect.sync(() => spy.mockRestore())));
+        }).pipe(Effect.ensuring(Effect.sync(() => finish()))),
+      ),
+    );
     expect(calls).toEqual(["handled", "released"]);
   });
 
   it("runs native dispatch in the caller's context and drains it before shutdown", async () => {
+    const ready = Effect.runSync(Deferred.make<EventBus>());
+    let draining!: () => void;
+    const drainStarted = new Promise<void>((resolve) => {
+      draining = resolve;
+    });
     const Current = Context.Service<string>("test/event-current");
     const spans: Tracer.NativeSpan[] = [];
     const tracer = Tracer.make({
@@ -2260,21 +2378,61 @@ describe("event execution", () => {
       }),
     )
     @UseModule(EventModule.configure({ handlers: [Handler] }))
-    class Root {}
-    const app = await bootstrap(Root);
-    const bus = app.get(EventBus);
-    const dispatch = Effect.runPromise(
-      bus
-        .dispatchEffect("Query")
-        .pipe(Effect.provideService(Current, "caller"), Effect.withTracer(tracer)),
+    class Root {
+      *onApplicationExecute(module: ModuleContext) {
+        yield* Deferred.succeed(ready, module.get(EventBus));
+        yield* Effect.never;
+      }
+    }
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const application = yield* Effect.forkScoped(createApplication<typeof Root, never>(Root));
+          const ended = Fiber.await(application).pipe(
+            Effect.flatMap((exit) =>
+              Exit.isFailure(exit)
+                ? Effect.failCause(exit.cause)
+                : Effect.die(new Error("Application exited before shutdown")),
+            ),
+          );
+          const bus = yield* Effect.raceFirst(Deferred.await(ready), ended);
+          const drain = bus.drain.bind(bus);
+          const spy = vi.spyOn(bus, "drain").mockImplementation(() => {
+            const result = drain();
+            draining();
+            return result;
+          });
+          yield* Effect.gen(function* () {
+            const dispatch = Effect.runPromise(
+              bus
+                .dispatchEffect("Query")
+                .pipe(Effect.provideService(Current, "caller"), Effect.withTracer(tracer)),
+            );
+            yield* Effect.raceFirst(
+              Effect.promise(() => started),
+              ended,
+            );
+            yield* Effect.forkScoped(Fiber.interrupt(application));
+            yield* Effect.raceFirst(
+              Effect.promise(() => drainStarted),
+              ended,
+            );
+            yield* Effect.promise(async () => {
+              await expect(Effect.runPromise(bus.dispatchEffect("Query"))).rejects.toThrow(
+                "shut down",
+              );
+              expect(calls).toEqual([]);
+            });
+            finish();
+            yield* Effect.promise(async () => {
+              await expect(dispatch).resolves.toBe("caller:Query");
+            });
+            const exit = yield* Fiber.await(application);
+            expect(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)).toBe(true);
+          }).pipe(Effect.ensuring(Effect.sync(() => spy.mockRestore())));
+        }).pipe(Effect.ensuring(Effect.sync(() => finish()))),
+      ),
     );
-    await started;
-    const shutdown = app.shutdown();
-    await expect(Effect.runPromise(bus.dispatchEffect("Query"))).rejects.toThrow("shut down");
-    expect(calls).toEqual([]);
-    finish();
-    await expect(dispatch).resolves.toBe("caller:Query");
-    await shutdown;
     expect(calls).toEqual(["handled", "released"]);
     expect(spans.map((span) => span.name)).toEqual([
       "efkit.event.dispatch",
@@ -2311,12 +2469,18 @@ describe("event execution", () => {
     }
     @Module()
     @UseModule(EventModule.configure({ handlers: [Handler] }))
-    class Root {}
-    const app = await bootstrap(Root);
-    await expect(
-      Effect.runPromise(app.get(EventBus).dispatchEffect("Query").pipe(Effect.withTracer(tracer))),
-    ).rejects.toBe(failure);
-    await app.shutdown();
+    class Root {
+      *onApplicationExecute(module: ModuleContext) {
+        const exit = yield* Effect.exit(
+          module.get(EventBus).dispatchEffect("Query").pipe(Effect.withTracer(tracer)),
+        );
+        expect(Exit.isFailure(exit)).toBe(true);
+        if (Exit.isFailure(exit)) {
+          expect(Cause.squash(exit.cause)).toBe(failure);
+        }
+      }
+    }
+    await Effect.runPromise(createApplication(Root));
     expect(spans).toHaveLength(3);
     for (const span of spans) {
       expect(span.status._tag).toBe("Ended");
@@ -2329,6 +2493,11 @@ describe("event execution", () => {
   });
 
   it("interrupts a native dispatch, releases its scope and reports it to a pending drain", async () => {
+    const ready = Effect.runSync(Deferred.make<EventBus>());
+    let draining!: () => void;
+    const drainStarted = new Promise<void>((resolve) => {
+      draining = resolve;
+    });
     let entered!: () => void;
     const started = new Promise<void>((resolve) => {
       entered = resolve;
@@ -2354,22 +2523,84 @@ describe("event execution", () => {
     }
     @Module()
     @UseModule(EventModule.configure({ handlers: [Handler] }))
-    class Root {}
-    const app = await bootstrap(Root);
+    class Root {
+      *onApplicationExecute(module: ModuleContext) {
+        yield* Deferred.succeed(ready, module.get(EventBus));
+        yield* Effect.never;
+      }
+    }
     const controller = new AbortController();
-    const dispatch = Effect.runPromise(app.get(EventBus).dispatchEffect("Query"), {
-      signal: controller.signal,
-    });
-    await started;
-    const shutdown = app.shutdown();
-    controller.abort();
-    await expect(dispatch).rejects.toThrow();
-    await expect(shutdown).rejects.toThrow("Event dispatch failed during shutdown");
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const application = yield* Effect.forkScoped(createApplication<typeof Root, never>(Root));
+          const ended = Fiber.await(application).pipe(
+            Effect.flatMap((exit) =>
+              Exit.isFailure(exit)
+                ? Effect.failCause(exit.cause)
+                : Effect.die(new Error("Application exited before shutdown")),
+            ),
+          );
+          const bus = yield* Effect.raceFirst(Deferred.await(ready), ended);
+          const drain = bus.drain.bind(bus);
+          const spy = vi.spyOn(bus, "drain").mockImplementation(() => {
+            const result = drain();
+            draining();
+            return result;
+          });
+          yield* Effect.gen(function* () {
+            const dispatch = Effect.runPromise(bus.dispatchEffect("Query"), {
+              signal: controller.signal,
+            });
+            yield* Effect.raceFirst(
+              Effect.promise(() => started),
+              ended,
+            );
+            yield* Effect.forkScoped(Fiber.interrupt(application));
+            yield* Effect.raceFirst(
+              Effect.promise(() => drainStarted),
+              ended,
+            );
+            controller.abort();
+            yield* Effect.promise(async () => {
+              await expect(dispatch).rejects.toThrow();
+            });
+            const exit = yield* Fiber.await(application);
+            expect(Exit.isFailure(exit)).toBe(true);
+            if (Exit.isFailure(exit)) {
+              expect(exit.cause.reasons.some(Cause.isInterruptReason)).toBe(true);
+              const failures = exit.cause.reasons.filter(
+                (reason) => !Cause.isInterruptReason(reason),
+              );
+              expect(failures).toHaveLength(1);
+              expect(Cause.isDieReason(failures[0]!)).toBe(true);
+              if (Cause.isDieReason(failures[0]!)) {
+                expect(failures[0].defect).toBeInstanceOf(AggregateError);
+                expect((failures[0].defect as AggregateError).message).toContain(
+                  "Event dispatch failed during shutdown",
+                );
+              }
+            }
+          }).pipe(
+            Effect.ensuring(
+              Effect.sync(() => {
+                controller.abort();
+                spy.mockRestore();
+              }),
+            ),
+          );
+        }),
+      ),
+    );
     expect(calls).toEqual(["acquire", "release"]);
-    expect(app.state).toBe("stopped");
   });
 
   it("aggregates failures from concurrent Promise and Effect dispatches during shutdown", async () => {
+    const ready = Effect.runSync(Deferred.make<EventBus>());
+    let draining!: () => void;
+    const drainStarted = new Promise<void>((resolve) => {
+      draining = resolve;
+    });
     let release!: () => void;
     let entered!: () => void;
     let count = 0;
@@ -2394,25 +2625,84 @@ describe("event execution", () => {
     }
     @Module()
     @UseModule(EventModule.configure({ handlers: [Handler] }))
-    class Root {}
-    const app = await bootstrap(Root);
-    const bus = app.get(EventBus);
-    const first = bus.dispatch("failure.0").catch((error: unknown) => error);
-    const second = Effect.runPromise(bus.dispatchEffect("failure.1")).catch(
-      (error: unknown) => error,
+    class Root {
+      *onApplicationExecute(module: ModuleContext) {
+        yield* Deferred.succeed(ready, module.get(EventBus));
+        yield* Effect.never;
+      }
+    }
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const application = yield* Effect.forkScoped(createApplication<typeof Root, never>(Root));
+          const ended = Fiber.await(application).pipe(
+            Effect.flatMap((exit) =>
+              Exit.isFailure(exit)
+                ? Effect.failCause(exit.cause)
+                : Effect.die(new Error("Application exited before shutdown")),
+            ),
+          );
+          const bus = yield* Effect.raceFirst(Deferred.await(ready), ended);
+          const drain = bus.drain.bind(bus);
+          const spy = vi.spyOn(bus, "drain").mockImplementation(() => {
+            const result = drain();
+            draining();
+            return result;
+          });
+          yield* Effect.gen(function* () {
+            const first = bus.dispatch("failure.0").catch((error: unknown) => error);
+            const second = Effect.runPromise(bus.dispatchEffect("failure.1")).catch(
+              (error: unknown) => error,
+            );
+            yield* Effect.raceFirst(
+              Effect.promise(() => started),
+              ended,
+            );
+            yield* Effect.forkScoped(Fiber.interrupt(application));
+            yield* Effect.raceFirst(
+              Effect.promise(() => drainStarted),
+              ended,
+            );
+            release();
+            const dispatched = yield* Effect.promise(() => Promise.all([first, second]));
+            expect(dispatched).toEqual(failures);
+            expect(dispatched[0]).toBe(failures[0]);
+            expect(dispatched[1]).toBe(failures[1]);
+            const exit = yield* Fiber.await(application);
+            expect(Exit.isFailure(exit)).toBe(true);
+            if (Exit.isFailure(exit)) {
+              expect(exit.cause.reasons.some(Cause.isInterruptReason)).toBe(true);
+              const reasons = exit.cause.reasons.filter(
+                (reason) => !Cause.isInterruptReason(reason),
+              );
+              expect(reasons).toHaveLength(1);
+              expect(Cause.isDieReason(reasons[0]!)).toBe(true);
+              if (Cause.isDieReason(reasons[0]!)) {
+                const error = reasons[0].defect;
+                expect(error).toBeInstanceOf(AggregateError);
+                expect((error as AggregateError).errors).toEqual(failures);
+                expect((error as AggregateError).errors[0]).toBe(failures[0]);
+                expect((error as AggregateError).errors[1]).toBe(failures[1]);
+              }
+            }
+          }).pipe(
+            Effect.ensuring(
+              Effect.sync(() => {
+                release();
+                spy.mockRestore();
+              }),
+            ),
+          );
+        }),
+      ),
     );
-    await started;
-    const shutdown = app.shutdown().catch((error: unknown) => error);
-    release();
-    expect(await Promise.all([first, second])).toEqual(failures);
-    const error = await shutdown;
-    expect(error).toBeInstanceOf(AggregateError);
-    expect((error as AggregateError).errors).toEqual(failures);
-    expect(app.state).toBe("stopped");
   });
 
   it("keeps contexts and registrations isolated across dispatches and applications", async () => {
     const contexts: EventContext[] = [];
+    const emptyReady = Effect.runSync(Deferred.make<void>());
+    const rootDone = Effect.runSync(Deferred.make<void>());
+    const emptyDone = Effect.runSync(Deferred.make<void>());
     @On("Query")
     class Handler {
       async handle(context: EventContext) {
@@ -2423,18 +2713,39 @@ describe("event execution", () => {
     }
     @Module()
     @UseModule(EventModule.configure({ handlers: [Handler] }))
-    class Root {}
+    class Root {
+      *onApplicationExecute(module: ModuleContext) {
+        yield* Deferred.await(emptyReady);
+        const bus = module.get(EventBus);
+        yield* Effect.promise(async () => {
+          expect(await Promise.all([bus.dispatch("Query"), bus.dispatch("Query")])).toEqual([0, 1]);
+          expect(new Set(contexts).size).toBe(2);
+        });
+        yield* Deferred.succeed(rootDone, undefined);
+        yield* Deferred.await(emptyDone);
+      }
+    }
     @Module()
     @UseModule(EventModule.configure({}))
-    class Empty {}
-    const app = await bootstrap(Root);
-    const empty = await bootstrap(Empty);
-    expect(
-      await Promise.all([app.get(EventBus).dispatch("Query"), app.get(EventBus).dispatch("Query")]),
-    ).toEqual([0, 1]);
-    expect(new Set(contexts).size).toBe(2);
-    await expect(empty.get(EventBus).dispatch("Query")).rejects.toThrow("No handler");
-    await Promise.all([app.shutdown(), empty.shutdown()]);
+    class Empty {
+      *onApplicationExecute(module: ModuleContext) {
+        yield* Deferred.succeed(emptyReady, undefined);
+        yield* Deferred.await(rootDone);
+        yield* Effect.promise(async () => {
+          await expect(module.get(EventBus).dispatch("Query")).rejects.toThrow("No handler");
+        });
+        yield* Deferred.succeed(emptyDone, undefined);
+      }
+    }
+    await Effect.runPromise(
+      Effect.all(
+        [
+          createApplication<typeof Root, never>(Root),
+          createApplication<typeof Empty, never>(Empty),
+        ],
+        { concurrency: "unbounded" },
+      ),
+    );
   });
 
   it("isolates stores across overlapping events while sharing them through all stages", async () => {
@@ -2483,19 +2794,18 @@ describe("event execution", () => {
         handlers: [Handler],
       }),
     )
-    class Root {}
-    const app = await bootstrap(Root);
-    try {
-      const bus = app.get(EventBus);
-      expect(await Promise.all([bus.dispatch("first"), bus.dispatch("second")])).toEqual([
-        { stored: "first", handled: "first" },
-        { stored: "second", handled: "second" },
-      ]);
-      expect(initiallyPresent).toEqual([false, false]);
-      expect(new Set(contexts.map((context) => context.store)).size).toBe(2);
-    } finally {
-      await app.shutdown();
+    class Root {
+      async onApplicationExecute(module: ModuleContext) {
+        const bus = module.get(EventBus);
+        expect(await Promise.all([bus.dispatch("first"), bus.dispatch("second")])).toEqual([
+          { stored: "first", handled: "first" },
+          { stored: "second", handled: "second" },
+        ]);
+        expect(initiallyPresent).toEqual([false, false]);
+        expect(new Set(contexts.map((context) => context.store)).size).toBe(2);
+      }
     }
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("gives nested dispatches fresh stores and preserves the parent store after awaiting them", async () => {
@@ -2518,15 +2828,14 @@ describe("event execution", () => {
     }
     @Module()
     @UseModule(EventModule.configure({ handlers: [Handler] }))
-    class Root {}
-    const app = await bootstrap(Root);
-    try {
-      bus = app.get(EventBus);
-      expect(await bus.dispatch("parent")).toEqual(["parent", "child"]);
-      expect(new Set(contexts.map((context) => context.store)).size).toBe(2);
-    } finally {
-      await app.shutdown();
+    class Root {
+      async onApplicationExecute(module: ModuleContext) {
+        bus = module.get(EventBus);
+        expect(await bus.dispatch("parent")).toEqual(["parent", "child"]);
+        expect(new Set(contexts.map((context) => context.store)).size).toBe(2);
+      }
     }
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("does not reuse a failed event's store, even when dispatching the same event object again", async () => {
@@ -2555,16 +2864,15 @@ describe("event execution", () => {
     }
     @Module()
     @UseModule(EventModule.configure({ handlers: [Handler] }))
-    class Root {}
-    const app = await bootstrap(Root);
-    try {
-      const bus = app.get(EventBus);
-      await expect(bus.dispatch("Query")).rejects.toBe(failure);
-      fail = false;
-      expect(await bus.dispatch("Query")).toBeUndefined();
-      expect(new Set(contexts.map((context) => context.store)).size).toBe(2);
-    } finally {
-      await app.shutdown();
+    class Root {
+      async onApplicationExecute(module: ModuleContext) {
+        const bus = module.get(EventBus);
+        await expect(bus.dispatch("Query")).rejects.toBe(failure);
+        fail = false;
+        expect(await bus.dispatch("Query")).toBeUndefined();
+        expect(new Set(contexts.map((context) => context.store)).size).toBe(2);
+      }
     }
+    await Effect.runPromise(createApplication(Root));
   });
 });
