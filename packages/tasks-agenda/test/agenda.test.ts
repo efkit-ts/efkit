@@ -1,7 +1,8 @@
+import type { ApplicationOptions } from "@efkit/app";
+import type { ModuleContext } from "@efkit/core";
 import type { TaskContext, TaskService } from "@efkit/tasks";
 import type { AgendaBackend } from "agenda";
-import { createModuleApplication } from "@efkit/app";
-import { bootstrap } from "@efkit/app/host";
+import { createApplication } from "@efkit/app";
 import { createToken, Module } from "@efkit/core";
 import {
   every,
@@ -13,7 +14,7 @@ import {
   TaskUnavailable,
   UseTasks,
 } from "@efkit/tasks";
-import { Effect, Schema } from "effect";
+import { Cause, Effect, Exit, Fiber, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import { agendaTasks } from "../src/services/agenda.js";
 import { payload } from "./support/payload.js";
@@ -51,7 +52,16 @@ function fakeBackend(
   return { backend, calls };
 }
 
-function application(backend: AgendaBackend, scheduled = false) {
+function application(
+  backend: AgendaBackend,
+  scheduled = false,
+  execute?: (
+    module: ModuleContext,
+    tasks: ReturnType<typeof agendaTasks<typeof schemas>>,
+    token: ReturnType<typeof createToken<TaskService<typeof schemas>>>,
+  ) => Promise<void>,
+) {
+  const completed = Promise.withResolvers<void>();
   @OnTask("order")
   @payload(Order)
   class HandleOrder {
@@ -70,11 +80,47 @@ function application(backend: AgendaBackend, scheduled = false) {
     handlers: scheduled ? [HandleOrder, Tick] : [HandleOrder],
     schemas,
   })
-  class Root {}
-  return { Root, tasks, Tasks };
+  class Root {
+    async onApplicationExecute(module: ModuleContext) {
+      await execute?.(module, tasks, Tasks);
+      completed.resolve();
+    }
+  }
+  return { Root, completed: completed.promise };
+}
+
+async function run(fixture: ReturnType<typeof application>, options?: ApplicationOptions) {
+  const fiber = Effect.runFork(createApplication(fixture.Root, options));
+  const finished = Effect.runPromise(Fiber.join(fiber));
+  try {
+    await Promise.race([fixture.completed, finished]);
+  } finally {
+    const exit = await Effect.runPromise(
+      Effect.andThen(Fiber.interrupt(fiber), Fiber.await(fiber)),
+    );
+    if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause)) {
+      throw Cause.squash(exit.cause);
+    }
+  }
 }
 
 describe("agendaTasks", () => {
+  it("reports shutdown failures while interrupting an application", async () => {
+    const completed = Promise.withResolvers<void>();
+    @Module()
+    class Root {
+      async onApplicationExecute(_module: ModuleContext) {
+        completed.resolve();
+      }
+
+      onShutdownDispose() {
+        throw new Error("shutdown failed");
+      }
+    }
+
+    await expect(run({ Root, completed: completed.promise })).rejects.toThrow("shutdown failed");
+  });
+
   it("validates the namespace and the backend when it is called", () => {
     const { backend } = fakeBackend();
     expect(() => agendaTasks({ backend, namespace: "bad:name" })).toThrow(TypeError);
@@ -88,39 +134,27 @@ describe("agendaTasks", () => {
 
   it("rejects input that is not JSON before anything reaches the backend", async () => {
     const { backend, calls } = fakeBackend();
-    const { Root, tasks } = application(backend);
-    const app = await bootstrap(Root);
-    try {
+    const app = application(backend, false, async (module, tasks) => {
       await expect(
-        app.get(tasks.token).trigger("order", { orderId: 1n } as never),
+        module.get(tasks.token).trigger("order", { orderId: 1n } as never),
       ).rejects.toBeInstanceOf(InvalidTaskInput);
-    } finally {
-      await app.shutdown();
-    }
+    });
+    await run(app);
     // Connected once for the adapter and its Agenda instance; the application's backend stays open.
     expect(calls).toEqual({ connect: 1, disconnect: 0 });
   });
 
   it("does not connect and rejects work while the process runs commands only", async () => {
     const { backend, calls } = fakeBackend();
-    const { Root, tasks, Tasks } = application(backend);
-    await Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          const app = yield* createModuleApplication(Root, { app: { cli: { enable: true } } });
-          yield* Effect.promise(() =>
-            expect(app.get(tasks.token).trigger("order", { orderId: 1 })).rejects.toBeInstanceOf(
-              TaskUnavailable,
-            ),
-          );
-          yield* Effect.promise(() =>
-            expect(
-              app.get(Tasks).scheduleTask("order", { id: "x", at: new Date() }, { orderId: 1 }),
-            ).rejects.toBeInstanceOf(TaskUnavailable),
-          );
-        }),
-      ),
-    );
+    const app = application(backend, false, async (module, tasks, Tasks) => {
+      await expect(module.get(tasks.token).trigger("order", { orderId: 1 })).rejects.toBeInstanceOf(
+        TaskUnavailable,
+      );
+      await expect(
+        module.get(Tasks).scheduleTask("order", { id: "x", at: new Date() }, { orderId: 1 }),
+      ).rejects.toBeInstanceOf(TaskUnavailable);
+    });
+    await run(app, { app: { cli: { enable: true } } });
     expect(calls.connect).toBe(0);
   });
 
@@ -129,7 +163,9 @@ describe("agendaTasks", () => {
       Promise.reject(new Error("the database is unreachable")),
     );
     const { Root } = application(backend, true);
-    await expect(bootstrap(Root)).rejects.toThrow("the database is unreachable");
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
+      "the database is unreachable",
+    );
   });
 
   it("accepts a duplicate-key error when the stored schedule matches, and fails on another one", async () => {
@@ -146,12 +182,11 @@ describe("agendaTasks", () => {
     const minute = normalizeCron(every(1, "minutes")).text;
 
     const same = fakeBackend({ saveJob: duplicate, queryJobs: stored(minute) });
-    const app = await bootstrap(application(same.backend, true).Root);
-    await app.shutdown();
+    await run(application(same.backend, true));
 
     const other = fakeBackend({ saveJob: duplicate, queryJobs: stored("0 0 * * * *") });
-    await expect(bootstrap(application(other.backend, true).Root)).rejects.toBeInstanceOf(
-      InvalidTaskSchedule,
-    );
+    await expect(
+      Effect.runPromise(createApplication(application(other.backend, true).Root)),
+    ).rejects.toBeInstanceOf(InvalidTaskSchedule);
   });
 });
