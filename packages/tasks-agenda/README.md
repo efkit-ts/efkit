@@ -76,12 +76,20 @@ fails startup with `InvalidTaskSchedule`.
 ## Removing a schedule
 
 Ordinary shutdown keeps schedules. Before removing or renaming an
-`@OnSchedule`, cancel its job by its exact name:
+`@OnSchedule`, cancel its job by its exact name from the declaring module's
+execute hook:
 
 ```ts
+import type { ModuleContext } from "@efkit/core";
 import { taskBackendKeys } from "@efkit/tasks";
 
-await app.get(tasks.agenda).cancel({ name: taskBackendKeys.schedule("billing", "daily-report") });
+class BillingModule {
+  async onApplicationExecute(module: ModuleContext) {
+    await module.get(tasks.agenda).cancel({
+      name: taskBackendKeys.schedule("billing", "daily-report"),
+    });
+  }
+}
 ```
 
 ## Integration tests

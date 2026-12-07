@@ -58,12 +58,20 @@ for jobs of your own under your own names. Do not close it.
 ## Removing a schedule
 
 Ordinary shutdown keeps schedulers. Before removing or renaming an
-`@OnSchedule`, remove its scheduler by its exact id:
+`@OnSchedule`, remove its scheduler by its exact id from the declaring module's
+execute hook:
 
 ```ts
+import type { ModuleContext } from "@efkit/core";
 import { taskBackendKeys } from "@efkit/tasks";
 
-await app.get(tasks.queue).removeJobScheduler(taskBackendKeys.schedule("billing", "daily-report"));
+class BillingModule {
+  async onApplicationExecute(module: ModuleContext) {
+    await module
+      .get(tasks.queue)
+      .removeJobScheduler(taskBackendKeys.schedule("billing", "daily-report"));
+  }
+}
 ```
 
 ## Integration tests
