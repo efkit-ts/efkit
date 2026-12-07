@@ -1613,16 +1613,18 @@ describe("task handlers compiled with serviceKey", () => {
       import { createApplication } from "@efkit/app";
       import { Payload } from "@efkit/schema/tasks";
       import { inProcessTasks, OnTask, UseTasks } from "@efkit/tasks";
-      import { Deferred, Effect, Schema } from "effect";
+      import { Cause, Deferred, Effect, Exit, Fiber, Schema } from "effect";
 
       const Order = Schema.Struct({ orderId: Schema.Number });
       const schemas = { order: Order } as const;
       const calls: string[] = [];
       `;
 
-  it("binds an owner-visible dependency of a task handler and runs it through trigger", async () => {
-    await build(
-      `${taskSource}
+  it.each(["success", "startup failure", "shutdown failure"] as const)(
+    "binds an owner-visible dependency of a task handler and runs it through trigger: %s",
+    async (scenario) => {
+      await build(
+        `${taskSource}
       class OrdersService {
         name() { return "orders"; }
       }
@@ -1636,10 +1638,15 @@ describe("task handlers compiled with serviceKey", () => {
       }
       const tasks = inProcessTasks<typeof schemas>();
       const done = Effect.runSync(Deferred.make<void>());
+      export const failure = new Error("fixture ${scenario}");
+      let disposed = false;
       @Module()
       @UseLayer(OrdersService)
       @UseTasks({ adapter: tasks, token: createToken("tasks"), handlers: [PlaceOrder], schemas })
       class Root {
+        onStartupInit() {
+          if (${scenario === "startup failure"}) throw failure;
+        }
         onApplicationExecute(module: import("@efkit/core").ModuleContext) {
           return Effect.gen(function* () {
             yield* Effect.tryPromise({ try: () => module.get(tasks.token).trigger("order", { orderId: 42 }), catch: error => error });
@@ -1651,20 +1658,42 @@ describe("task handlers compiled with serviceKey", () => {
             yield* Deferred.succeed(done, undefined);
           });
         }
+        onShutdownStop() {
+          if (${scenario === "shutdown failure"}) throw failure;
+        }
+        onShutdownDispose() { disposed = true; }
       }
+      export function wasDisposed() { return disposed; }
       export async function run() {
-        await Effect.runPromise(Effect.raceFirst(createApplication(Root), Deferred.await(done)));
+        await Effect.runPromise(Effect.scoped(Effect.gen(function* () {
+          const fiber = yield* Effect.forkScoped(createApplication(Root));
+          yield* Effect.raceFirst(Deferred.await(done), Fiber.await(fiber));
+          yield* Fiber.interrupt(fiber);
+          const exit = yield* Fiber.await(fiber);
+          if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause)) {
+            return yield* Effect.failCause(exit.cause);
+          }
+        })));
         return calls;
       }
       `,
-      async (exports) => {
-        if (typeof exports.run !== "function") {
-          throw new Error("Missing compiled entry");
-        }
-        expect(await exports.run()).toEqual(["orders:42"]);
-      },
-    );
-  });
+        async (exports) => {
+          if (typeof exports.run !== "function") {
+            throw new Error("Missing compiled entry");
+          }
+          if (typeof exports.wasDisposed !== "function") {
+            throw new Error("Missing disposal check");
+          }
+          if (scenario === "success") {
+            expect(await exports.run()).toEqual(["orders:42"]);
+          } else {
+            await expect(exports.run()).rejects.toBe(exports.failure);
+          }
+          expect(exports.wasDisposed()).toBe(true);
+        },
+      );
+    },
+  );
 
   it("rejects a task handler that reads a sibling-private dependency before any handler call", async () => {
     await build(
