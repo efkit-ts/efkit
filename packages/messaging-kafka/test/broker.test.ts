@@ -1,5 +1,6 @@
 import type { MessagingClient } from "@efkit/client";
-import { createApplication, createModuleApplication } from "@efkit/app";
+import type { ModuleContext } from "@efkit/core";
+import { createApplication } from "@efkit/app";
 import { JsonMessageCodec, UseClient } from "@efkit/client";
 import { Module, UseLayer, createToken } from "@efkit/core";
 import { On } from "@efkit/events";
@@ -10,6 +11,7 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import type { KafkaMessagingEventContext } from "../src/index.js";
 import { KafkaAdapter } from "../src/index.js";
+import { runUntilDone } from "./run-until-done.js";
 
 const broker = process.env.EFKIT_TEST_KAFKA_BROKER;
 
@@ -26,6 +28,7 @@ describe.skipIf(!broker)("Kafka broker integration", () => {
     try {
       await admin.createTopics({ topics: [{ topic, numPartitions: 1, replicationFactor: 1 }] });
       const received = Deferred.makeUnsafe<KafkaMessagingEventContext>();
+      const done = Deferred.makeUnsafe<void>();
       const Adapter = createToken<KafkaAdapter>("kafka-adapter");
       const Client = createToken<MessagingClient>("orders-client");
       @On("order")
@@ -51,12 +54,12 @@ describe.skipIf(!broker)("Kafka broker integration", () => {
         codec: JsonMessageCodec,
       })
       @UseClient({ token: Client, adapter: Adapter })
-      class Root {}
-      await Effect.runPromise(
-        Effect.scoped(
-          Effect.gen(function* () {
-            const app = yield* createModuleApplication(Root);
-            yield* app.get(Client).publish({ destination: topic, payload: { eventName: "order" } });
+      class Root {
+        onApplicationExecute(module: ModuleContext) {
+          return Effect.gen(function* () {
+            yield* module
+              .get(Client)
+              .publish({ destination: topic, payload: { eventName: "order" } });
             const context = yield* Deferred.await(received).pipe(Effect.timeout("20 seconds"));
             expect(context.record.topic).toBe(topic);
             expect(context.record.partition).toBe(0);
@@ -72,9 +75,11 @@ describe.skipIf(!broker)("Kafka broker integration", () => {
               }),
               { times: 50, schedule: Schedule.spaced("100 millis") },
             );
-          }),
-        ),
-      );
+            yield* Deferred.succeed(done, undefined);
+          });
+        }
+      }
+      await Effect.runPromise(runUntilDone(createApplication(Root), done));
     } finally {
       await admin.deleteTopics({ topics: [topic] });
       await admin.disconnect();

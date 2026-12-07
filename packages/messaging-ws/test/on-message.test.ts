@@ -1,15 +1,18 @@
-import { createModuleApplication } from "@efkit/app";
+import { createApplication } from "@efkit/app";
 import { Module, UseModule, createToken } from "@efkit/core";
 import { layer } from "@efkit/http-uws";
 import { OnMessage, UseMessaging } from "@efkit/messaging";
-import { Context, Effect, Layer } from "effect";
+import { Context, Deferred, Effect, Layer } from "effect";
 import { HttpServer } from "effect/http";
 import { expect, it } from "vitest";
 import type { WsEventContext } from "../src/index.js";
 import { JsonCodec, UseWS, WsAdapter, ws } from "../src/index.js";
+import { runUntilDone } from "./run-until-done.js";
 
 it("keeps the messaging namespace shared while selecting WebSocket handlers by their registration", async () => {
   const seen: string[] = [];
+  const done = Deferred.makeUnsafe<void>();
+  let address = "";
   @OnMessage("ping")
   class First {
     handle(context: WsEventContext) {
@@ -34,17 +37,9 @@ it("keeps the messaging namespace shared while selecting WebSocket handlers by t
   @Module()
   @UseModule(FirstModule)
   @UseModule(SecondModule)
-  class Root {}
-
-  await Effect.runPromise(
-    Effect.scoped(
-      Effect.gen(function* () {
-        const services = yield* Layer.build(layer({ port: 0 }));
-        const server = Context.get(services, HttpServer.HttpServer);
-        yield* createModuleApplication(Root).pipe(
-          Effect.provideService(HttpServer.HttpServer, server),
-        );
-        const address = HttpServer.formatAddress(server.address).replace("http:", "ws:");
+  class Root {
+    onApplicationExecute() {
+      return Effect.gen(function* () {
         yield* Effect.promise(async () => {
           for (const [path, expected] of [
             ["/first", "first"],
@@ -70,6 +65,21 @@ it("keeps the messaging namespace shared while selecting WebSocket handlers by t
             }
           }
         });
+        yield* Deferred.succeed(done, undefined);
+      });
+    }
+  }
+
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const services = yield* Layer.build(layer({ port: 0 }));
+        const server = Context.get(services, HttpServer.HttpServer);
+        address = HttpServer.formatAddress(server.address).replace("http:", "ws:");
+        yield* runUntilDone(
+          createApplication(Root).pipe(Effect.provideService(HttpServer.HttpServer, server)),
+          done,
+        );
       }),
     ),
   );

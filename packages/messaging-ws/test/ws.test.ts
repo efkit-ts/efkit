@@ -1,7 +1,6 @@
 import type { EventErrorContext } from "@efkit/events";
 import type { HttpEventHandler } from "@efkit/http";
 import { createApplication } from "@efkit/app";
-import { bootstrap } from "@efkit/app/host";
 import { Module, UseModule } from "@efkit/core";
 import {
   EventModule,
@@ -256,7 +255,7 @@ describe("@efkit/messaging-ws", () => {
     expect(() => JsonCodec.encode(1n)).toThrow();
   });
 
-  it("rejects HTTP payload middleware on a WebSocket handler at bootstrap", async () => {
+  it("rejects HTTP payload middleware on a WebSocket handler at startup", async () => {
     @On("invalid")
     @UseMiddleware(
       HttpPayloadMiddleware,
@@ -271,7 +270,9 @@ describe("@efkit/messaging-ws", () => {
     @UseWS({ server: { url: "/invalid" }, handlers: [Invalid] })
     class InvalidApp {}
 
-    await expect(bootstrap(InvalidApp)).rejects.toThrow("Unknown middleware stage: validate");
+    await expect(Effect.runPromise(createApplication(InvalidApp))).rejects.toThrow(
+      "Unknown middleware stage: validate",
+    );
   });
 
   it("rejects an endpoint that conflicts with an HTTP route", async () => {
@@ -287,7 +288,9 @@ describe("@efkit/messaging-ws", () => {
     @UseHttp({ handlers: [HttpHandler] })
     class Collision {}
 
-    await expect(bootstrap(Collision)).rejects.toThrow("Multiple HTTP handlers for GET /collision");
+    await expect(Effect.runPromise(createApplication(Collision))).rejects.toThrow(
+      "Multiple HTTP handlers for GET /collision",
+    );
   });
 
   it("routes messages on the shared HTTP server and rejects missing or overlapping matches", async () => {

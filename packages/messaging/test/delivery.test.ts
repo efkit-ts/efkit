@@ -1,5 +1,6 @@
+import type { ModuleContext } from "@efkit/core";
 import type { EventErrorContext } from "@efkit/events";
-import { createModuleApplication } from "@efkit/app";
+import { createApplication } from "@efkit/app";
 import { JsonMessageCodec } from "@efkit/client";
 import { Module, UseModule, createToken } from "@efkit/core";
 import { CurrentLifecycleContext } from "@efkit/core/runtime";
@@ -79,16 +80,14 @@ it.each([false, true])(
         errorHandlers: [Report],
       }),
     )
-    class Owner {}
-    await Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          const app = yield* createModuleApplication(Owner);
+    class Owner {
+      onApplicationExecute(module: ModuleContext) {
+        return Effect.gen(function* () {
           const decode = vi.fn((value: Uint8Array | null) => {
             calls.push("decode");
             return JsonMessageCodec.decode(value);
           });
-          const dispatch = dispatchMessage(app.get(EventBus), Owner, {
+          const dispatch = dispatchMessage(module.get(EventBus), Owner, {
             handlers: [Handler],
             codec: { encode: (value) => JsonMessageCodec.encode(value), decode },
           });
@@ -113,9 +112,10 @@ it.each([false, true])(
           expect(children).toHaveLength(1);
           expect(children[0]!.record).toBe(record);
           expect(attempts).toBe(1);
-        }),
-      ),
-    );
+        });
+      }
+    }
+    await Effect.runPromise(createApplication(Owner));
     expect(calls).toEqual([
       "decode",
       "validate",

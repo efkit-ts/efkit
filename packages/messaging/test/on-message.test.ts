@@ -1,10 +1,10 @@
-import type { LazyOptions } from "@efkit/core";
+import type { LazyOptions, ModuleContext } from "@efkit/core";
 import type { EventModuleOptions, HandlerClass } from "@efkit/events";
-import { createModuleApplication } from "@efkit/app";
+import { createApplication } from "@efkit/app";
 import { JsonMessageCodec } from "@efkit/client";
 import { Module, serviceKey, UseLayer, UseModule, createToken } from "@efkit/core";
 import { EventBus, EventModule, MessageLifecycle, On, UseEvents } from "@efkit/events";
-import { Effect } from "effect";
+import { Deferred, Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import type {
   MessagingAdapter,
@@ -13,10 +13,12 @@ import type {
   MessagingRecord,
 } from "../src/index.js";
 import { OnMessage, UseMessaging } from "../src/index.js";
+import { runApplication } from "./run-application.js";
 
 describe("message handler groups", () => {
   it("routes identical messaging names only through the configured group without rewriting payloads", async () => {
     const deliveries = new Map<string, (record: MessagingRecord) => Effect.Effect<void, unknown>>();
+    const done = Deferred.makeUnsafe<void>();
     const seen: [string, string, unknown][] = [];
     const server = (name: string): MessagingAdapterDefinition => {
       const token = createToken<MessagingAdapter>(`adapter:${name}`);
@@ -64,12 +66,9 @@ describe("message handler groups", () => {
     @Module()
     @UseModule(FirstModule)
     @UseModule(SecondModule)
-    class Root {}
-
-    await Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          yield* createModuleApplication(Root);
+    class Root {
+      onApplicationExecute() {
+        return Effect.gen(function* () {
           for (const name of ["first", "second"]) {
             const dispatch = deliveries.get(name);
             if (!dispatch) {
@@ -86,9 +85,11 @@ describe("message handler groups", () => {
               });
             }
           }
-        }),
-      ),
-    );
+          yield* Deferred.succeed(done, undefined);
+        });
+      }
+    }
+    await Effect.runPromise(runApplication(createApplication(Root), done));
     expect(seen).toEqual([
       ["first", "messaging:created", { eventName: "created" }],
       ["first", "messaging:created", { eventName: "messaging:created" }],
@@ -113,12 +114,10 @@ describe("message handler groups", () => {
     }
     @Module()
     @UseModule(EventModule.configure({ handlers: [Selected, Lower], lifecycle: MessageLifecycle }))
-    class Root {}
-    await Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          const app = yield* createModuleApplication(Root);
-          const result = yield* app
+    class Root {
+      onApplicationExecute(module: ModuleContext) {
+        return Effect.gen(function* () {
+          const result = yield* module
             .get(EventBus)
             .dispatchMessageContextEffect<MessagingEventContext>(
               "messaging:order.42",
@@ -134,9 +133,10 @@ describe("message handler groups", () => {
               { source: "messaging", module: Root },
             );
           expect(result).toBe("42");
-        }),
-      ),
-    );
+        });
+      }
+    }
+    await Effect.runPromise(createApplication(Root));
   });
 
   it.each(["", null, undefined])(
@@ -170,15 +170,12 @@ describe("lazy event options", () => {
     @decorate(function* () {
       return { handlers: yield* serviceKey(Handlers), lifecycle: MessageLifecycle };
     })
-    class Root {}
-    await Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          const app = yield* createModuleApplication(Root);
-          yield* app.get(EventBus).dispatchEffect("lazy");
-        }),
-      ),
-    );
+    class Root {
+      onApplicationExecute(module: ModuleContext) {
+        return module.get(EventBus).dispatchEffect("lazy");
+      }
+    }
+    await Effect.runPromise(createApplication(Root));
     expect(seen).toEqual(["handler"]);
   });
 });
