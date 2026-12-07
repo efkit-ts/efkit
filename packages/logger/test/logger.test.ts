@@ -1,5 +1,5 @@
-import type { ApplicationContext } from "@efkit/core";
-import { createProgram as createApplication, createModuleApplication } from "@efkit/app";
+import type { ApplicationContext, ModuleContext } from "@efkit/core";
+import { createApplication } from "@efkit/app";
 import {
   ApplicationConfig,
   Module,
@@ -33,12 +33,17 @@ describe("generic Effect logger modules", () => {
       { name: "resource" },
     );
     await Effect.runPromise(
-      createApplication(Effect.logInfo("work"), resources).pipe(
+      Effect.logInfo("work").pipe(
         Effect.provide(
-          LoggerModule.layer({ logger }).pipe(
-            Layer.provide(Logger.layer([Logger.make(({ message }) => prior.push(message))])),
+          resources.pipe(
+            Layer.provideMerge(
+              LoggerModule.layer({ logger }).pipe(
+                Layer.provide(Logger.layer([Logger.make(({ message }) => prior.push(message))])),
+              ),
+            ),
           ),
         ),
+        Effect.provideService(ApplicationConfig, {}),
       ),
     );
     expect(messages).toEqual([["work"], ["release"]]);
@@ -75,7 +80,7 @@ describe("generic Effect logger modules", () => {
         return Effect.logInfo("dispose");
       }
     }
-    await Effect.runPromise(Effect.scoped(createModuleApplication(Root)));
+    await Effect.runPromise(createApplication(Root));
     expect(messages).toEqual([
       ["acquire"],
       ["init"],
@@ -100,9 +105,7 @@ describe("generic Effect logger modules", () => {
         });
       }
     }
-    await Effect.runPromise(
-      Effect.scoped(createModuleApplication(Root, { app: { logger: { level: "Error" } } })),
-    );
+    await Effect.runPromise(createApplication(Root, { app: { logger: { level: "Error" } } }));
     expect(messages).toEqual([["error"]]);
   });
 
@@ -113,9 +116,7 @@ describe("generic Effect logger modules", () => {
     @UseLogger(Logger.make(({ message }) => messages.push(message)))
     @UseLayer(Resource, "ready")
     class Root {}
-    await Effect.runPromise(
-      Effect.scoped(createModuleApplication(Root, { app: { logger: { level: "Debug" } } })),
-    );
+    await Effect.runPromise(createApplication(Root, { app: { logger: { level: "Debug" } } }));
     expect(messages).toContainEqual(["Logger provider installed"]);
     expect(messages).toContainEqual(["Provider bindings initialized"]);
   });
@@ -143,9 +144,7 @@ describe("generic Effect logger modules", () => {
         return Effect.logInfo("ready");
       }
     }
-    await Effect.runPromise(
-      Effect.scoped(createModuleApplication(Root, { app: { name: "host" } })),
-    );
+    await Effect.runPromise(createApplication(Root, { app: { name: "host" } }));
     expect(messages).toEqual(["host:ready", "host:Application initialized"]);
 
     // A module below the root cannot install a logger, in either form.
@@ -156,9 +155,7 @@ describe("generic Effect logger modules", () => {
     @Module()
     @UseModule(Feature)
     class AppModule {}
-    await expect(
-      Effect.runPromise(Effect.scoped(createModuleApplication(AppModule))),
-    ).rejects.toThrow(
+    await expect(Effect.runPromise(createApplication(AppModule))).rejects.toThrow(
       "LoggerModule is root-only: import it from the application root, not from Feature",
     );
     @Module()
@@ -167,9 +164,7 @@ describe("generic Effect logger modules", () => {
     @Module()
     @UseModule(Explicit)
     class ExplicitRoot {}
-    await expect(
-      Effect.runPromise(Effect.scoped(createModuleApplication(ExplicitRoot))),
-    ).rejects.toThrow(
+    await expect(Effect.runPromise(createApplication(ExplicitRoot))).rejects.toThrow(
       "LoggerModule is root-only: import it from the application root, not from Explicit",
     );
   });
@@ -179,17 +174,19 @@ describe("generic Effect logger modules", () => {
     const prior: unknown[] = [];
     const logger = Logger.make(({ message }) => messages.push(message));
     await Effect.runPromise(
-      createApplication(Effect.logInfo("layer")).pipe(
+      Effect.logInfo("layer").pipe(
         Effect.provide(LoggerModule.layer({ layer: Logger.layer([logger]) })),
+        Effect.provideService(ApplicationConfig, {}),
       ),
     );
     await Effect.runPromise(
-      createApplication(Effect.logInfo("merged")).pipe(
+      Effect.logInfo("merged").pipe(
         Effect.provide(
           LoggerModule.layer({ logger, mergeWithExisting: true }).pipe(
             Layer.provide(Logger.layer([Logger.make(({ message }) => prior.push(message))])),
           ),
         ),
+        Effect.provideService(ApplicationConfig, {}),
       ),
     );
     expect(messages).toEqual([["layer"], ["merged"]]);
@@ -198,21 +195,23 @@ describe("generic Effect logger modules", () => {
 
   it("keeps caller settings isolated through a shared outer logger Layer", async () => {
     const logger = LoggerModule.layer({ logger: Logger.make(() => {}) });
+    const results: (string | undefined)[] = [];
     @Module()
-    class Root {}
-    const run = (name: string) =>
-      Effect.scoped(
-        Effect.map(
-          createModuleApplication(Root, { app: { name } }),
-          (app) => app.get(ApplicationConfig).app?.name,
-        ),
-      );
-    const results = await Effect.runPromise(
-      Effect.all([run("first"), run("second")], {
-        concurrency: "unbounded",
-      }).pipe(Effect.provide(logger)),
+    class Root {
+      onApplicationExecute(module: ModuleContext) {
+        results.push(module.get(ApplicationConfig).app?.name);
+      }
+    }
+    await Effect.runPromise(
+      Effect.all(
+        ["first", "second"].map((name) => createApplication(Root, { app: { name } })),
+        {
+          concurrency: "unbounded",
+        },
+      ).pipe(Effect.provide(logger)),
     );
-    expect(results).toEqual(["first", "second"]);
+    expect(results).toHaveLength(2);
+    expect(results).toEqual(expect.arrayContaining(["first", "second"]));
   });
 
   it("checks configuration generator dependencies before acquiring unrelated resources", async () => {
@@ -232,9 +231,9 @@ describe("generic Effect logger modules", () => {
       return { logger: Logger.make(() => {}) };
     })
     class MissingRoot {}
-    await expect(
-      Effect.runPromise(Effect.scoped(createModuleApplication(MissingRoot))),
-    ).rejects.toThrow("requires pre-init provider");
+    await expect(Effect.runPromise(createApplication(MissingRoot))).rejects.toThrow(
+      "requires pre-init provider",
+    );
     expect(acquired).toBe(false);
   });
 
@@ -276,7 +275,7 @@ describe("generic Effect logger modules", () => {
       }
     }
     await Effect.runPromise(
-      Effect.scoped(createModuleApplication(Root)).pipe(
+      createApplication(Root).pipe(
         Effect.provide(Logger.layer([Logger.make(({ message }) => prior.push(message))])),
       ),
     );
@@ -317,7 +316,7 @@ describe("generic Effect logger modules", () => {
       }
     }
     await Effect.runPromise(
-      Effect.scoped(createModuleApplication(Root)).pipe(
+      createApplication(Root).pipe(
         Effect.provide(Logger.layer([Logger.make(({ message }) => prior.push(message))])),
       ),
     );
@@ -339,9 +338,7 @@ describe("generic Effect logger modules", () => {
       },
     })
     class Root {}
-    await expect(Effect.runPromise(Effect.scoped(createModuleApplication(Root)))).rejects.toThrow(
-      "Missing provider",
-    );
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow("Missing provider");
     expect(acquired).toBe(false);
   });
 
@@ -351,7 +348,7 @@ describe("generic Effect logger modules", () => {
     @UseLayer(Bad, "not a logger")
     @Reflect.apply(UseLogger, undefined, [{ adapter: Bad }])
     class Root {}
-    await expect(Effect.runPromise(Effect.scoped(createModuleApplication(Root)))).rejects.toThrow(
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
       "LoggerModule requires an Effect Logger adapter",
     );
   });
@@ -362,7 +359,7 @@ describe("generic Effect logger modules", () => {
     @Module()
     @UseLogger(options)
     class Root {}
-    await expect(Effect.runPromise(Effect.scoped(createModuleApplication(Root)))).rejects.toThrow(
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
       "requires exactly one logger, layer or adapter",
     );
   });
@@ -377,7 +374,7 @@ describe("generic Effect logger modules", () => {
     @UseLogger(options)
     @UseModule(LoggerModule.configure(options))
     class Root {}
-    await expect(Effect.runPromise(Effect.scoped(createModuleApplication(Root)))).rejects.toThrow(
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
       "LoggerModule requires exactly one registration per application",
     );
     expect(acquired).toBe(2);
@@ -389,7 +386,7 @@ describe("generic Effect logger modules", () => {
     @UseLogger(logger)
     @UseLogger(logger)
     class Root {}
-    await expect(Effect.runPromise(Effect.scoped(createModuleApplication(Root)))).rejects.toThrow(
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
       "LoggerModule requires exactly one registration per application",
     );
   });
@@ -415,7 +412,7 @@ describe("generic Effect logger modules", () => {
         logger.info("root");
       }
     }
-    await Effect.runPromise(Effect.scoped(createModuleApplication(Root)));
+    await Effect.runPromise(createApplication(Root));
     expect(instances).toHaveLength(2);
     expect(instances[0]).toBe(instances[1]);
     expect(messages).toEqual([["feature"], ["root"], ["Application initialized"]]);
@@ -438,9 +435,7 @@ describe("generic Effect logger modules", () => {
     }
     await Effect.runPromise(
       Effect.all(
-        ["first", "second"].map((name) =>
-          Effect.scoped(createModuleApplication(Root, { app: { name } })),
-        ),
+        ["first", "second"].map((name) => createApplication(Root, { app: { name } })),
         { concurrency: "unbounded" },
       ),
     );
