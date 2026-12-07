@@ -93,7 +93,12 @@ async function run(fixture: ReturnType<typeof application>, options?: Applicatio
   const fiber = Effect.runFork(createApplication(fixture.Root, options));
   const finished = Effect.runPromise(Fiber.join(fiber));
   try {
-    await Promise.race([fixture.completed, finished]);
+    await Promise.race([
+      fixture.completed,
+      finished.then(() => {
+        throw new Error("Application completed before execute finished");
+      }),
+    ]);
   } finally {
     const exit = await Effect.runPromise(
       Effect.andThen(Fiber.interrupt(fiber), Fiber.await(fiber)),
@@ -105,6 +110,15 @@ async function run(fixture: ReturnType<typeof application>, options?: Applicatio
 }
 
 describe("agendaTasks", () => {
+  it("rejects completion before the execute hook runs", async () => {
+    @Module()
+    class Root {}
+
+    await expect(run({ Root, completed: new Promise<void>(() => {}) })).rejects.toThrow(
+      "Application completed before execute finished",
+    );
+  });
+
   it("reports shutdown failures while interrupting an application", async () => {
     const completed = Promise.withResolvers<void>();
     @Module()
