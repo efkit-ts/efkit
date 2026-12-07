@@ -56,8 +56,8 @@ Register a named service check and an additional readiness probe. Replace
 the sample database check with a check of your existing connection:
 
 ```ts
-import { Module, serviceKey, UseLayer } from "@efkit/core";
-import { UseHealth, UseHealthService, type HealthService } from "@efkit/health";
+import { Module, serviceKey, UseLayer, type ModuleContext } from "@efkit/core";
+import { HealthProbes, UseHealth, UseHealthService, type HealthService } from "@efkit/health";
 
 class Database {
   async ping() {
@@ -84,17 +84,14 @@ class DatabaseCheck implements HealthService {
   },
 })
 @UseHealthService({ service: DatabaseCheck })
-@UseHealth(
-  {
-    probes: [
-      () => {
-        if (process.env.MAINTENANCE_MODE === "true") throw new Error("Maintenance mode");
-      },
-    ],
-  },
-  { path: "/health", livePath: "/live", readyPath: "/ready" },
-)
-class AppModule {}
+@UseHealth(undefined, { path: "/health", livePath: "/live", readyPath: "/ready" })
+class AppModule {
+  onStartupStart(module: ModuleContext) {
+    module.get(HealthProbes).add(() => {
+      if (process.env.MAINTENANCE_MODE === "true") throw new Error("Maintenance mode");
+    });
+  }
+}
 ```
 
 Provide an HTTP server layer in the host, as in
@@ -111,9 +108,9 @@ Services may return a boolean, a Promise or an Effect; probes return void, a
 Promise or an Effect and signal failure by throwing or failing. Probes affect
 the aggregate status without adding a named service result.
 
-After bootstrap, `app.get(HealthProbes).add(probe)` registers a probe for that
-application, and `app.get(HealthProbes).check()` returns an Effect of the
-aggregate report. Import `HealthProbes` from `@efkit/health`.
+In a start or execute hook, `module.get(HealthProbes).add(probe)` registers a
+probe for that application, and `module.get(HealthProbes).check()` returns an
+Effect of the aggregate report.
 
 The [health guide](https://github.com/efkit-ts/efkit/tree/main/packages/health)
 shows service and route registration. See the

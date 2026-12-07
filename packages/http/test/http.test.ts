@@ -1,4 +1,4 @@
-import type { ApplicationContext, ModuleClass } from "@efkit/core/contracts";
+import type { ModuleClass, ModuleContext } from "@efkit/core/contracts";
 import type {
   AppMiddlewareEntry,
   EventContext,
@@ -8,8 +8,7 @@ import type {
 } from "@efkit/events";
 import type { Scope } from "effect";
 import { NodeServices } from "@effect/platform-node";
-import { createApplication, createModuleApplication } from "@efkit/app";
-import { bootstrap } from "@efkit/app/host";
+import { createApplication } from "@efkit/app";
 import {
   applyDecorators,
   createToken,
@@ -104,6 +103,20 @@ type HttpApp = Effect.Effect<
   HttpServerRequest.HttpServerRequest | Scope.Scope
 >;
 
+const runUntil = Effect.fnUntraced(function* (
+  application: Effect.Effect<void, unknown>,
+  done: Effect.Effect<void, unknown, Scope.Scope>,
+) {
+  const fiber = yield* Effect.forkScoped(application);
+  const result = yield* Effect.exit(Effect.raceFirst(done, Fiber.await(fiber)));
+  yield* Fiber.interrupt(fiber);
+  const exit = yield* Fiber.await(fiber);
+  if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause)) {
+    return yield* Effect.failCause(exit.cause);
+  }
+  return yield* result;
+}, Effect.scoped);
+
 function withHttp(
   root: ModuleClass,
   test: (app: HttpApp) => Effect.Effect<void, unknown, Scope.Scope>,
@@ -128,8 +141,10 @@ function withHttp(
             Exit.isFailure(exit) ? Deferred.failCause(served, exit.cause) : Effect.void,
           ),
         );
-        yield* (provide ? provide(application) : application).pipe(Effect.forkScoped);
-        yield* test(yield* Deferred.await(served));
+        yield* runUntil(
+          provide ? provide(application) : application,
+          Deferred.await(served).pipe(Effect.flatMap(test)),
+        );
       }),
     ).pipe(Effect.provideService(References.MinimumLogLevel, "None")),
   );
@@ -787,17 +802,23 @@ describe("HTTP event handlers", () => {
     }
     @Module()
     @UseHttp({ handlers: [Hello] }, { cors: { allowedOrigins: ["https://private.example"] } })
-    class Root {}
+    class Root {
+      onApplicationExecute() {
+        return Deferred.succeed(done, undefined);
+      }
+    }
+    const done = Deferred.makeUnsafe<void>();
     const server = HttpServer.make({
       address: NetAddress.inetAddressFromIpStringUnsafe("127.0.0.1", 3000),
       serve: () => Effect.void,
     });
     await Effect.runPromise(
-      Effect.scoped(
-        createModuleApplication(Root, { app: { logger: { level: "Debug" } } }).pipe(
+      runUntil(
+        createApplication(Root, { app: { logger: { level: "Debug" } } }).pipe(
           Effect.provideService(HttpServer.HttpServer, server),
           Effect.provide(logger),
         ),
+        Deferred.await(done),
       ),
     );
     expect(records).toContainEqual(
@@ -830,17 +851,23 @@ describe("HTTP event handlers", () => {
         rateLimit: { limit: 3, windowMs: 1000 },
       },
     )
-    class WithFeatures {}
+    class WithFeatures {
+      onApplicationExecute() {
+        return Deferred.succeed(featuresDone, undefined);
+      }
+    }
+    const featuresDone = Deferred.makeUnsafe<void>();
     const filesystem = FileSystem.layerNoop({});
     const platform = HttpPlatform.layer.pipe(Layer.provide([filesystem, Etag.layerWeak]));
     const limiter = RateLimiter.layer.pipe(Layer.provide(RateLimiter.layerStoreMemory));
     const services = Layer.mergeAll(filesystem, Path.layer, platform, limiter);
     await Effect.runPromise(
-      Effect.scoped(
-        createModuleApplication(WithFeatures, { app: { logger: { level: "Debug" } } }).pipe(
+      runUntil(
+        createApplication(WithFeatures, { app: { logger: { level: "Debug" } } }).pipe(
           Effect.provideService(HttpServer.HttpServer, server),
           Effect.provide(Layer.mergeAll(services, logger)),
         ),
+        Deferred.await(featuresDone),
       ),
     );
     expect(records).toContainEqual(
@@ -870,11 +897,14 @@ describe("HTTP event handlers", () => {
     @Module({ deps: [HttpFeature] })
     @UseModule(HttpFeature)
     class Root {
-      onApplicationExecute(_config: unknown, _context: ApplicationContext) {
+      onApplicationExecute(_module: ModuleContext) {
         return Effect.sync(() => {
           calls.push("later execution");
           Deferred.doneUnsafe(ran, Effect.void);
-        });
+        }).pipe(
+          Effect.andThen(Effect.never),
+          Effect.onInterrupt(() => Effect.sync(() => calls.push("execution interrupted"))),
+        );
       }
       onStartupReady() {
         calls.push("ready");
@@ -893,20 +923,29 @@ describe("HTTP event handlers", () => {
             }),
         ),
     });
-    const controller = new AbortController();
-    const running = Effect.runPromiseExit(
-      createApplication(Root).pipe(Effect.provideService(HttpServer.HttpServer, server)),
-      { signal: controller.signal },
+    await Effect.runPromise(
+      runUntil(
+        createApplication(Root).pipe(Effect.provideService(HttpServer.HttpServer, server)),
+        Deferred.await(ran).pipe(
+          Effect.tap(() =>
+            Effect.sync(() =>
+              expect(calls).toEqual([
+                "server started",
+                "dependency ready",
+                "ready",
+                "later execution",
+              ]),
+            ),
+          ),
+        ),
+      ),
     );
-    await Effect.runPromise(Deferred.await(ran));
-    expect(calls).toEqual(["server started", "dependency ready", "ready", "later execution"]);
-    controller.abort();
-    await running;
     expect(calls).toEqual([
       "server started",
       "dependency ready",
       "ready",
       "later execution",
+      "execution interrupted",
       "server stopped",
     ]);
   });
@@ -967,7 +1006,7 @@ describe("HTTP event handlers", () => {
     expect(calls).toEqual(["start", "stop"]);
   });
 
-  it("starts and stops HTTP through the Promise host", async () => {
+  it("starts and stops HTTP through scoped application execution", async () => {
     const calls: string[] = [];
     const server = HttpServer.make({
       address: NetAddress.inetAddressFromIpStringUnsafe("127.0.0.1", 3000),
@@ -987,12 +1026,65 @@ describe("HTTP event handlers", () => {
       onStartupReady() {
         calls.push("ready");
       }
+      onApplicationExecute(_module: ModuleContext) {
+        expect(calls).toEqual(["start", "ready"]);
+        return Deferred.succeed(done, undefined);
+      }
     }
-    const app = await bootstrap(Root);
-    expect(calls).toEqual(["start", "ready"]);
-    await app.shutdown();
+    const done = Deferred.makeUnsafe<void>();
+    await Effect.runPromise(runUntil(createApplication(Root), Deferred.await(done)));
     expect(calls).toEqual(["start", "ready", "stop"]);
   });
+
+  it.each(["startup", "execute", "callback", "dispose"] as const)(
+    "preserves %s failures and disposes HTTP application resources",
+    async (stage) => {
+      const failure = new Error(`${stage} failed`);
+      const calls: string[] = [];
+      @Module()
+      @UseHttp({ handlers: [] })
+      class Root {
+        onStartupReady() {
+          if (stage === "startup") {
+            throw failure;
+          }
+        }
+        onApplicationExecute(module: ModuleContext) {
+          expect(module.module).toBe(Root);
+          if (stage === "execute") {
+            throw failure;
+          }
+          return Deferred.succeed(executed, undefined);
+        }
+        onShutdownDispose() {
+          calls.push("dispose");
+          if (stage === "dispose") {
+            throw failure;
+          }
+        }
+      }
+      const executed = Deferred.makeUnsafe<void>();
+      const server = HttpServer.make({
+        address: NetAddress.inetAddressFromIpStringUnsafe("127.0.0.1", 3000),
+        serve: () =>
+          Effect.acquireRelease(
+            Effect.sync(() => calls.push("start")),
+            () => Effect.sync(() => calls.push("stop")),
+          ),
+      });
+      await expect(
+        Effect.runPromise(
+          runUntil(
+            createApplication(Root).pipe(Effect.provideService(HttpServer.HttpServer, server)),
+            Deferred.await(executed).pipe(
+              Effect.flatMap(() => (stage === "callback" ? Effect.fail(failure) : Effect.void)),
+            ),
+          ),
+        ),
+      ).rejects.toBe(failure);
+      expect(calls).toEqual(["start", "stop", "dispose"]);
+    },
+  );
 
   it("applies CORS to preflight, routed responses and router failures", async () => {
     @Get("/hello")
@@ -1217,7 +1309,7 @@ describe("HTTP event handlers", () => {
     );
   });
 
-  it("rejects unsafe and conflicting HTTP feature configuration during bootstrap", async () => {
+  it("rejects unsafe and conflicting HTTP feature configuration during startup", async () => {
     @Module()
     @UseHttp({ handlers: [] }, { cors: { credentials: true } })
     class InvalidCors {}
@@ -1240,11 +1332,21 @@ describe("HTTP event handlers", () => {
     @UseModule(First)
     @UseModule(Second)
     class Duplicate {}
-    await expect(bootstrap(InvalidCors)).rejects.toThrow("require explicit allowed origins");
-    await expect(bootstrap(InvalidStatic)).rejects.toThrow("static prefix");
-    await expect(bootstrap(InvalidIndex)).rejects.toThrow("static index");
-    await expect(bootstrap(InvalidLimit)).rejects.toThrow("positive safe integer");
-    await expect(bootstrap(Duplicate)).rejects.toThrow("configured only once");
+    await expect(Effect.runPromise(createApplication(InvalidCors))).rejects.toThrow(
+      "require explicit allowed origins",
+    );
+    await expect(Effect.runPromise(createApplication(InvalidStatic))).rejects.toThrow(
+      "static prefix",
+    );
+    await expect(Effect.runPromise(createApplication(InvalidIndex))).rejects.toThrow(
+      "static index",
+    );
+    await expect(Effect.runPromise(createApplication(InvalidLimit))).rejects.toThrow(
+      "positive safe integer",
+    );
+    await expect(Effect.runPromise(createApplication(Duplicate))).rejects.toThrow(
+      "configured only once",
+    );
   });
 
   it("propagates limiter storage failures instead of treating them as rate-limit rejections", async () => {
@@ -1429,8 +1531,8 @@ describe("HTTP event handlers", () => {
     @UseModule(LongFeature)
     @UseHttp({ handlers: [] })
     class Root {
-      onStartupReady(_config: unknown, context: ApplicationContext) {
-        bus = context.get(EventBus);
+      onStartupReady(module: ModuleContext) {
+        bus = module.get(EventBus);
       }
     }
     await withHttp(
@@ -1530,7 +1632,9 @@ describe("HTTP event handlers", () => {
     @UseHttp({ handlers: [Handler] })
     @UseModule(EventModule.configure({ lifecycle: ProcessLifecycle }))
     class Root {}
-    await expect(bootstrap(Root)).rejects.toThrow("Unknown middleware stage: process");
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
+      "Unknown middleware stage: process",
+    );
   });
 
   it("rejects module middleware stages unavailable to the module's handlers", async () => {
@@ -1550,7 +1654,9 @@ describe("HTTP event handlers", () => {
     @UseHttp({ handlers: [Handler] })
     @UseModule(EventModule.configure({ lifecycle: ProcessLifecycle, middleware: [WrongStage] }))
     class Root {}
-    await expect(bootstrap(Root)).rejects.toThrow("Unknown middleware stage: process");
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
+      "Unknown middleware stage: process",
+    );
   });
 
   it("types stage-independent payloads without assuming validation", () => {
@@ -1597,6 +1703,7 @@ describe("HTTP event handlers", () => {
   });
 
   it("decodes location-specific models and exposes the declaration through getPayload", async () => {
+    const inspected = Deferred.makeUnsafe<void>();
     class Identity extends Schema.Class<Identity>("Identity")({ id: Schema.FiniteFromString }) {}
     class Search extends Schema.Class<Search>("Search")({
       tag: Schema.Array(Schema.String),
@@ -1631,17 +1738,19 @@ describe("HTTP event handlers", () => {
     )
     @UseModule(HttpModule.configure({ handlers: [Handler] }))
     class Root {
-      onStartupInit(_config: unknown, context: ApplicationContext) {
-        const graph = context.get(ModuleInfo).graph;
+      onApplicationExecute(module: ModuleContext) {
+        const graph = module.get(ModuleInfo).graph;
         const [route] = HttpModule.getRoutes(graph);
         expect(route).toMatchObject({ method: "PUT", path: "/users/:id", handler: Handler });
         const declared = HttpModule.getPayload(Handler, graph.metadata);
         expect(declared).toBe(input);
         expect(declared?.body && "model" in declared.body && declared.body.model).toBe(Identity);
+        return Deferred.succeed(inspected, undefined);
       }
     }
     await withHttp(Root, (app) =>
       Effect.gen(function* () {
+        yield* Deferred.await(inspected);
         const response = yield* send(app, "/users/7?tag=one&tag=two", "PUT", '{"id":"8"}', {
           "content-type": "application/json",
           "x-tenant": "acme",
@@ -1966,7 +2075,7 @@ describe("HTTP event handlers", () => {
     @Module()
     @UseHttp({ handlers: [Handler] }, { bodyParser: { "application/example": parser } })
     class Root {}
-    await expect(bootstrap(Root)).rejects.toThrow();
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow();
   });
 
   it("uses the body parser configured by each handler's owner module", async () => {
@@ -2217,7 +2326,9 @@ describe("HTTP event handlers", () => {
     @UseModule(EventModule.configure({ handlers: [Handler] }), { shared: true })
     @UseModule(HttpModule.configure({ handlers: [Handler] }))
     class MissingStage {}
-    await expect(bootstrap(MissingStage)).rejects.toThrow("Unknown middleware stage: validate");
+    await expect(Effect.runPromise(createApplication(MissingStage))).rejects.toThrow(
+      "Unknown middleware stage: validate",
+    );
     UseMiddleware(HttpPayloadMiddleware, input)(Handler);
     expect(() => HttpModule.getPayload(Handler)).toThrow("multiple HTTP payload declarations");
     @Post("/unsupported")
@@ -2237,7 +2348,9 @@ describe("HTTP event handlers", () => {
     )
     @UseModule(HttpModule.configure({ handlers: [Unsupported] }))
     class InvalidBody {}
-    await expect(bootstrap(InvalidBody)).rejects.toThrow("HTTP body contentType");
+    await expect(Effect.runPromise(createApplication(InvalidBody))).rejects.toThrow(
+      "HTTP body contentType",
+    );
   });
 
   it.each([
@@ -2284,12 +2397,16 @@ describe("HTTP event handlers", () => {
     @Module()
     @UseModule(HttpModule)
     class Missing {}
-    await expect(bootstrap(Missing)).rejects.toThrow("requires inaccessible module: EventModule");
+    await expect(Effect.runPromise(createApplication(Missing))).rejects.toThrow(
+      "requires inaccessible module: EventModule",
+    );
     @Module()
     @UseModule(EventModule.configure({}))
     @UseModule(HttpModule)
     class Sibling {}
-    await expect(bootstrap(Sibling)).rejects.toThrow("requires inaccessible module: EventModule");
+    await expect(Effect.runPromise(createApplication(Sibling))).rejects.toThrow(
+      "requires inaccessible module: EventModule",
+    );
   });
 
   it("does not decode non-JSON bodies unless a handler asks for decoding", async () => {
@@ -2495,8 +2612,8 @@ describe("HTTP event handlers", () => {
     @UseModule(EventModule.configure({ handlers: [PingHandler] }), { shared: true })
     @UseModule(HttpModule.configure({ handlers: [PingHandler] }))
     class Root {
-      onStartupReady(_config: unknown, context: ApplicationContext) {
-        dispatcher = context.get(EventBus);
+      onStartupReady(module: ModuleContext) {
+        dispatcher = module.get(EventBus);
       }
     }
     await withHttp(Root, (app) =>
@@ -2647,6 +2764,7 @@ describe("HTTP event handlers", () => {
   });
 
   it("mounts each module's handlers under its server URL on one router", async () => {
+    const inspected = Deferred.makeUnsafe<void>();
     @Get("/")
     class First {
       handle() {
@@ -2699,8 +2817,8 @@ describe("HTTP event handlers", () => {
     @UseModule(WildcardFeature)
     @UseModule(OtherFeature)
     class Root {
-      onStartupInit(_config: unknown, context: ApplicationContext) {
-        const graph = context.get(ModuleInfo).graph;
+      onApplicationExecute(module: ModuleContext) {
+        const graph = module.get(ModuleInfo).graph;
         expect(HttpModule.getRoutes(graph).map(({ path }) => path)).toEqual(
           expect.arrayContaining([
             "/first/",
@@ -2710,10 +2828,12 @@ describe("HTTP event handlers", () => {
             "/unprefixed",
           ]),
         );
+        return Deferred.succeed(inspected, undefined);
       }
     }
     await withHttp(Root, (app) =>
       Effect.gen(function* () {
+        yield* Deferred.await(inspected);
         for (const [path, expected] of [
           ["/first/", "first"],
           ["/second/", "second"],
@@ -2753,7 +2873,9 @@ describe("HTTP event handlers", () => {
     @UseModule(EventModule.configure({ handlers: [Second] }), { shared: true })
     @UseModule(HttpModule.configure({ handlers: [Second] }))
     class Root {}
-    await expect(bootstrap(Root)).rejects.toThrow("Multiple HTTP handlers for GET /v1/users");
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
+      "Multiple HTTP handlers for GET /v1/users",
+    );
   });
 
   it("routes percent-encoded server URLs using their decoded path", async () => {
@@ -2791,7 +2913,9 @@ describe("HTTP event handlers", () => {
     @UseModule(EventModule.configure({}), { shared: true })
     @UseModule(HttpModule.configure({ server: { url } }))
     class Root {}
-    await expect(bootstrap(Root)).rejects.toThrow("HttpModule server URL");
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
+      "HttpModule server URL",
+    );
   });
 
   it("rejects conflicting server URLs on the same module", async () => {
@@ -2800,7 +2924,9 @@ describe("HTTP event handlers", () => {
     @UseModule(HttpModule.configure({ server: { url: "/one" } }))
     @UseModule(HttpModule.configure({ server: { url: "/two" } }))
     class Root {}
-    await expect(bootstrap(Root)).rejects.toThrow("Conflicting HTTP server URLs for Root");
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
+      "Conflicting HTTP server URLs for Root",
+    );
   });
 
   it.each([false, true])(
@@ -2820,11 +2946,13 @@ describe("HTTP event handlers", () => {
       @UseModule(EventModule.configure({}), { shared: true })
       @UseModule(HttpModule.configure(options))
       class Root {}
-      await expect(bootstrap(Root)).rejects.toThrow("servers was replaced by server");
+      await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
+        "servers was replaced by server",
+      );
     },
   );
 
-  it("rejects duplicate routes during bootstrap and allows repeated registration of the same handler", async () => {
+  it("rejects duplicate routes during startup and allows repeated registration of the same handler", async () => {
     @Get("/duplicate")
     class First {
       handle() {
@@ -2841,7 +2969,9 @@ describe("HTTP event handlers", () => {
     @UseModule(EventModule.configure({ handlers: [First, Second] }), { shared: true })
     @UseModule(HttpModule.configure({ handlers: [First, Second] }))
     class Duplicate {}
-    await expect(bootstrap(Duplicate)).rejects.toThrow("Multiple HTTP handlers for GET /duplicate");
+    await expect(Effect.runPromise(createApplication(Duplicate))).rejects.toThrow(
+      "Multiple HTTP handlers for GET /duplicate",
+    );
 
     @Module()
     @UseModule(EventModule.configure({ handlers: [First, First] }), { shared: true })

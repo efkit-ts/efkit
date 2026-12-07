@@ -1,16 +1,15 @@
-import type { LazyOptions } from "@efkit/core";
-import type { ModuleLifecycle } from "@efkit/core/contracts";
+import type { LazyOptions, ModuleLifecycle } from "@efkit/core";
 import type { Scope } from "effect";
-import { createModuleApplication } from "@efkit/app";
+import { createApplication } from "@efkit/app";
 import { ConfigService, Module, serviceKey, UseLayer, UseModule, createToken } from "@efkit/core";
 import { ApplicationReadiness } from "@efkit/core/extension";
-import { Deferred, Effect } from "effect";
+import { Cause, Deferred, Effect, Exit, Fiber } from "effect";
 import { HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
 import { describe, expect, it } from "vitest";
 import type { HealthService } from "../src/index.js";
 import { HealthProbes, UseHealth, UseHealthService } from "../src/index.js";
-import { withServer } from "./server.test-helper.js";
+import { ServerTest } from "./server.test-helper.js";
 
 describe("health routes", () => {
   it("checks explicitly registered services with existing dependencies after module startup", async () => {
@@ -55,13 +54,13 @@ describe("health routes", () => {
     @UseHealth(undefined, { path: "/status" })
     @UseModule(Nested)
     @UseModule(SomeModule)
-    class Root {
+    class Root extends ServerTest {
       health() {
         throw new Error("Module methods must not be discovered");
       }
     }
 
-    await withServer(Root, async (url) => {
+    await ServerTest.withServer(Root, async (url) => {
       expect(checks).toBe(0);
       const live = await fetch(`${url}/health/live`);
       expect(live.status).toBe(200);
@@ -124,9 +123,9 @@ describe("health routes", () => {
     @UseHealthService({ service: EffectService })
     @UseHealthService({ service: ThrowingService })
     @UseHealthService({ service: HealthyService })
-    class Root {}
+    class Root extends ServerTest {}
 
-    await withServer(Root, async (url) => {
+    await ServerTest.withServer(Root, async (url) => {
       const failed = await fetch(`${url}/health`);
       expect(failed.status).toBe(503);
       expect(await failed.json()).toEqual({
@@ -180,8 +179,8 @@ describe("health routes", () => {
     @Module()
     @UseHealth()
     @UseModule(SettingsModule.configure({ label: "owned" }))
-    class Root {}
-    await withServer(Root, async (url) => {
+    class Root extends ServerTest {}
+    await ServerTest.withServer(Root, async (url) => {
       const response = await fetch(`${url}/health`);
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({
@@ -213,9 +212,9 @@ describe("health routes", () => {
     @Module()
     @UseHealthService({ service: PendingHealthService })
     @UseHealth()
-    class Root {}
+    class Root extends ServerTest {}
 
-    await withServer(Root, async (url) => {
+    await ServerTest.withServer(Root, async (url) => {
       const controller = new AbortController();
       const request = fetch(`${url}/health`, { signal: controller.signal });
       const rejected = expect(request).rejects.toMatchObject({ name: "AbortError" });
@@ -246,11 +245,11 @@ describe("health routes", () => {
         return { status: () => state };
       },
     })
-    class Root {}
+    class Root extends ServerTest {}
 
-    await withServer(Root, async (url, app) => {
-      const resource = app.get(Resource);
-      app.get(HealthProbes).add(() => {
+    await ServerTest.withServer(Root, async (url, module) => {
+      const resource = module.get(Resource);
+      module.get(HealthProbes).add(() => {
         checked++;
         switch (resource.status()) {
           case "typed":
@@ -294,8 +293,8 @@ describe("health routes", () => {
     @UseHealth(function* () {
       return { probes: [yield* serviceKey(Probe)] };
     })
-    class Root {}
-    await withServer(Root, async (url) => {
+    class Root extends ServerTest {}
+    await ServerTest.withServer(Root, async (url) => {
       const response = await fetch(`${url}/health/ready`);
       expect(response.status).toBe(200);
       await response.text();
@@ -316,15 +315,15 @@ describe("health routes", () => {
       },
       { readyPath: "/ready" },
     )
-    class Root {}
+    class Root extends ServerTest {}
 
-    await withServer(Root, async (url, app) => {
-      app.get(HealthProbes).add(() => Effect.fail("only this application"));
+    await ServerTest.withServer(Root, async (url, module) => {
+      module.get(HealthProbes).add(() => Effect.fail("only this application"));
       const response = await fetch(`${url}/ready`);
       expect(response.status).toBe(503);
       await response.text();
     });
-    await withServer(Root, async (url) => {
+    await ServerTest.withServer(Root, async (url) => {
       const response = await fetch(`${url}/ready`);
       expect(response.status).toBe(200);
       await response.text();
@@ -359,12 +358,21 @@ describe("health routes", () => {
             address: NetAddress.inetAddressFromIpStringUnsafe("127.0.0.1", 0),
             serve: (app) => Deferred.succeed(served, app).pipe(Effect.asVoid),
           });
-          yield* createModuleApplication(Root).pipe(
-            Effect.provideService(HttpServer.HttpServer, server),
+          const application = yield* Effect.forkScoped(
+            createApplication(Root).pipe(Effect.provideService(HttpServer.HttpServer, server)),
           );
-          const app = yield* Deferred.await(served);
+          const serving = yield* Effect.raceFirst(
+            Deferred.await(served),
+            Fiber.await(application).pipe(
+              Effect.flatMap((exit) =>
+                Exit.isFailure(exit)
+                  ? Effect.failCause(exit.cause)
+                  : Effect.die(new Error("Application stopped before serving")),
+              ),
+            ),
+          );
           const request = HttpServerRequest.fromWeb(new Request("http://localhost/health/ready"));
-          const ready = app.pipe(
+          const ready = serving.pipe(
             Effect.provideService(HttpServerRequest.HttpServerRequest, request),
           );
           const failed = yield* ready.pipe(
@@ -374,6 +382,11 @@ describe("health routes", () => {
           expect(checked).toBe(0);
           expect((yield* ready).status).toBe(200);
           expect(checked).toBe(1);
+          yield* Fiber.interrupt(application);
+          const exit = yield* Fiber.await(application);
+          if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause)) {
+            return yield* Effect.failCause(exit.cause);
+          }
         }),
       ),
     );

@@ -1,4 +1,5 @@
-import { createModuleApplication } from "@efkit/app";
+import type { ModuleContext } from "@efkit/core";
+import { createApplication } from "@efkit/app";
 import { Module, UseModule } from "@efkit/core";
 import { UseHttp } from "@efkit/http";
 import { Effect } from "effect";
@@ -12,9 +13,60 @@ import {
   UseHealth,
   UseHealthService,
 } from "../src/index.js";
-import { withServer } from "./server.test-helper.js";
+import { ServerTest } from "./server.test-helper.js";
 
 describe("health service registrations", () => {
+  it.each(["startup", "body", "shutdown", "dispose"] as const)(
+    "preserves a %s failure and disposes the original root",
+    async (phase) => {
+      const failure = new Error(phase);
+      let disposed = 0;
+      let executed = false;
+      @Module()
+      class Root extends ServerTest {
+        onStartupStart() {
+          if (phase === "startup") {
+            return Effect.fail(failure);
+          }
+        }
+        onShutdownStop() {
+          if (phase === "shutdown") {
+            throw failure;
+          }
+        }
+        onShutdownDispose() {
+          disposed++;
+          if (phase === "dispose") {
+            return Effect.fail(failure);
+          }
+        }
+      }
+      await expect(
+        ServerTest.withServer(Root, async (_url, module) => {
+          executed = true;
+          expect(module.module).toBe(Root);
+          if (phase === "body") {
+            throw failure;
+          }
+        }),
+      ).rejects.toBe(failure);
+      expect(executed).toBe(phase !== "startup");
+      expect(disposed).toBe(1);
+    },
+  );
+
+  it("fails when the application exits without executing its test body", async () => {
+    @Module()
+    class Root {}
+    let executed = false;
+    await expect(
+      ServerTest.withServer(Root, async () => {
+        executed = true;
+      }),
+    ).rejects.toThrow("Application stopped before the test completed");
+    expect(executed).toBe(false);
+  });
+
   it("shares named checks across longhand and shorthand routes without duplicating repeated imports", async () => {
     let instances = 0;
     let checks = 0;
@@ -50,10 +102,10 @@ describe("health service registrations", () => {
     @UseModule(JobModule)
     @UseHttp({ handlers: [HealthController] }, { server: { url: "/manual" } })
     @UseHealth(undefined, { path: "/short" })
-    class Root {}
+    class Root extends ServerTest {}
 
-    await withServer(Root, async (url, app) => {
-      expect(app.get(HealthRegistry)).toBe(app.get(HealthProbes));
+    await ServerTest.withServer(Root, async (url, module) => {
+      expect(module.get(HealthRegistry)).toBe(module.get(HealthProbes));
       expect(instances).toBe(1);
       expect(checks).toBe(0);
       for (const path of ["/manual/", "/short"]) {
@@ -77,18 +129,17 @@ describe("health service registrations", () => {
     }
     @Module()
     @UseHealthService({ service: Check })
-    class Services {}
-    await Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          const app = yield* createModuleApplication(Services);
-          expect(yield* app.get(HealthRegistry).check()).toEqual({
+    class Services {
+      onApplicationExecute(module: ModuleContext) {
+        return Effect.gen(function* () {
+          expect(yield* module.get(HealthRegistry).check()).toEqual({
             status: "healthy",
             services: { check: { status: "healthy" } },
           });
-        }),
-      ),
-    );
+        });
+      }
+    }
+    await Effect.runPromise(createApplication(Services));
 
     @Module()
     @UseHealth(undefined, { path: "/one", livePath: "/one/live", readyPath: "/one/ready" })
@@ -97,8 +148,8 @@ describe("health service registrations", () => {
     @UseModule(Services)
     @UseModule(First)
     @UseHealth(undefined, { path: "/two", livePath: "/two/live", readyPath: "/two/ready" })
-    class Root {}
-    await withServer(Root, async (url) => {
+    class Root extends ServerTest {}
+    await ServerTest.withServer(Root, async (url) => {
       for (const path of ["/one", "/two"]) {
         const response = await fetch(`${url}${path}`);
         expect(response.status).toBe(200);
@@ -124,7 +175,7 @@ describe("health service registrations", () => {
       @Module()
       @UseHealthService({ service: Check })
       class Root {}
-      await expect(Effect.runPromise(Effect.scoped(createModuleApplication(Root)))).rejects.toThrow(
+      await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
         "Health service name must be a nonempty string",
       );
       expect(checked).toBe(false);
@@ -148,7 +199,7 @@ describe("health service registrations", () => {
     @UseHealthService({ service: First })
     @UseHealthService({ service: Second })
     class Root {}
-    await expect(Effect.runPromise(Effect.scoped(createModuleApplication(Root)))).rejects.toThrow(
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
       "Duplicate health service name: database",
     );
   });
@@ -170,7 +221,7 @@ describe("health service registrations", () => {
     @UseModule(First)
     @UseModule(Second)
     class Root {}
-    await expect(Effect.runPromise(Effect.scoped(createModuleApplication(Root)))).rejects.toThrow(
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
       "Check is registered as a health service by multiple modules",
     );
   });
@@ -179,8 +230,8 @@ describe("health service registrations", () => {
     @Module()
     @UseModule(HealthModule)
     @UseHttp({ handlers: [HealthController] }, { server: { url: "/health" } })
-    class Root {}
-    await withServer(Root, async (url) => {
+    class Root extends ServerTest {}
+    await ServerTest.withServer(Root, async (url) => {
       const response = await fetch(`${url}/health/`);
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({ status: "healthy", services: {} });

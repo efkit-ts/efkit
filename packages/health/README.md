@@ -105,9 +105,24 @@ routes; the probes are an object or a generator that reads what it needs. A
 `HealthProbe` returns `void`, `Promise<void>`, or an `Effect<void, unknown>`.
 Resolve any probe dependencies during the normal application lifecycle and
 check the existing resources. Register probes that need acquired resources
-through the application-local `HealthRegistry` at `HealthProbes`. For example,
-after composition, `app.get(HealthProbes).add(probe)` adds a probe to the
-current application. Other instances of the same root module are unaffected.
+through the application-local `HealthRegistry` at `HealthProbes` in a lifecycle
+hook. Other instances of the same root module are unaffected.
+
+```ts
+import type { ModuleContext } from "@efkit/core";
+import { Module } from "@efkit/core";
+import { HealthProbes, UseHealth } from "@efkit/health";
+
+@Module()
+@UseHealth(undefined, { path: "/health" })
+class AppModule {
+  onStartupStart(module: ModuleContext) {
+    module.get(HealthProbes).add(() => {
+      if (process.env.MAINTENANCE_MODE === "true") throw new Error("Maintenance mode");
+    });
+  }
+}
+```
 
 Additional probes also affect the aggregate status but do not add service names
 to the report. `HealthRegistry.check()` returns the same aggregate report.
