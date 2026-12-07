@@ -1,6 +1,5 @@
 import type { GraphqlContext } from "@efkit/graphql";
 import { NodeHttpServer } from "@effect/platform-node";
-import { createModuleApplication } from "@efkit/app";
 import { Module } from "@efkit/core";
 import { EventPriority, Middleware, OnStage } from "@efkit/events";
 import { Payload, Query, UseGraphql } from "@efkit/graphql";
@@ -12,6 +11,7 @@ import { HttpServer } from "effect/http";
 import { createServer } from "node:http";
 import { expect, it } from "vitest";
 import { yoga } from "../src/index.js";
+import { runApplication } from "./run-application.js";
 
 it.each([
   ["Node Yoga", () => NodeHttpServer.layer(createServer, { port: 0 }), yoga],
@@ -58,23 +58,25 @@ it.each([
         Effect.gen(function* () {
           const services = yield* Layer.build(serverLayer());
           const server = Context.get(services, HttpServer.HttpServer);
-          yield* createModuleApplication(Root, { app: { logger: { level: "None" } } }).pipe(
-            Effect.provideContext(services),
-          );
-
-          const url = `${HttpServer.formatAddress(server.address)}/graphql`;
-          yield* Effect.promise(async () => {
-            const send = async (count: string) =>
-              fetch(url, {
-                method: "POST",
-                headers: { "content-type": "application/json" },
-                body: JSON.stringify({
-                  query: `query { GetCount(input: { count: "${count}" }) { count } }`,
-                }),
-              }).then((response) => response.json());
-            expect(await send("42")).toEqual({ data: { GetCount: { count: "43" } } });
-            expect(await send("invalid")).toHaveProperty("errors");
-          });
+          yield* runApplication(
+            Root,
+            Effect.gen(function* () {
+              const url = `${HttpServer.formatAddress(server.address)}/graphql`;
+              yield* Effect.promise(async () => {
+                const send = async (count: string) =>
+                  fetch(url, {
+                    method: "POST",
+                    headers: { "content-type": "application/json" },
+                    body: JSON.stringify({
+                      query: `query { GetCount(input: { count: "${count}" }) { count } }`,
+                    }),
+                  }).then((response) => response.json());
+                expect(await send("42")).toEqual({ data: { GetCount: { count: "43" } } });
+                expect(await send("invalid")).toHaveProperty("errors");
+              });
+            }),
+            { app: { logger: { level: "None" } } },
+          ).pipe(Effect.provideContext(services));
         }),
       ),
     );
@@ -115,24 +117,28 @@ it.each([
       Effect.gen(function* () {
         const services = yield* Layer.build(NodeHttpServer.layer(createServer, { port: 0 }));
         const server = Context.get(services, HttpServer.HttpServer);
-        yield* createModuleApplication(Root, { app: { logger: { level: "None" } } }).pipe(
-          Effect.provideContext(services),
-        );
-
-        const url = `${HttpServer.formatAddress(server.address)}/graphql`;
-        yield* Effect.promise(async () => {
-          const send = async (query: string) =>
-            fetch(url, {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({ query }),
-            }).then((response) => response.json());
-          expect(await send("{ valid { name } }")).toEqual({ data: { valid: { name: "Ada" } } });
-          expect(await send('{ echo(input: { name: "Lin" }) { name } }')).toEqual({
-            data: { echo: { name: "Lin" } },
-          });
-          expect(await send("{ invalid { name } }")).toHaveProperty("errors");
-        });
+        yield* runApplication(
+          Root,
+          Effect.gen(function* () {
+            const url = `${HttpServer.formatAddress(server.address)}/graphql`;
+            yield* Effect.promise(async () => {
+              const send = async (query: string) =>
+                fetch(url, {
+                  method: "POST",
+                  headers: { "content-type": "application/json" },
+                  body: JSON.stringify({ query }),
+                }).then((response) => response.json());
+              expect(await send("{ valid { name } }")).toEqual({
+                data: { valid: { name: "Ada" } },
+              });
+              expect(await send('{ echo(input: { name: "Lin" }) { name } }')).toEqual({
+                data: { echo: { name: "Lin" } },
+              });
+              expect(await send("{ invalid { name } }")).toHaveProperty("errors");
+            });
+          }),
+          { app: { logger: { level: "None" } } },
+        ).pipe(Effect.provideContext(services));
       }),
     ),
   );
@@ -164,23 +170,26 @@ it.each([
             Layer.merge(uws({ port: 0 }), NodeHttpServer.layerHttpServices),
           );
           const server = Context.get(services, HttpServer.HttpServer);
-          yield* createModuleApplication(Root, { app: { logger: { level: "None" } } }).pipe(
-            Effect.provideContext(services),
-          );
-          yield* Effect.promise(async () => {
-            const controller = new AbortController();
-            const request = fetch(`${HttpServer.formatAddress(server.address)}/graphql`, {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({ query: "{ Wait }" }),
-              signal: controller.signal,
-            });
-            const rejected = expect(request).rejects.toThrow();
-            await Effect.runPromise(Deferred.await(entered).pipe(Effect.timeout("3 seconds")));
-            controller.abort();
-            await rejected;
-            await Effect.runPromise(Deferred.await(released).pipe(Effect.timeout("3 seconds")));
-          });
+          yield* runApplication(
+            Root,
+            Effect.gen(function* () {
+              yield* Effect.promise(async () => {
+                const controller = new AbortController();
+                const request = fetch(`${HttpServer.formatAddress(server.address)}/graphql`, {
+                  method: "POST",
+                  headers: { "content-type": "application/json" },
+                  body: JSON.stringify({ query: "{ Wait }" }),
+                  signal: controller.signal,
+                });
+                const rejected = expect(request).rejects.toThrow();
+                await Effect.runPromise(Deferred.await(entered).pipe(Effect.timeout("3 seconds")));
+                controller.abort();
+                await rejected;
+                await Effect.runPromise(Deferred.await(released).pipe(Effect.timeout("3 seconds")));
+              });
+            }),
+            { app: { logger: { level: "None" } } },
+          ).pipe(Effect.provideContext(services));
         }),
       ),
     );

@@ -1,6 +1,6 @@
 import type { GraphqlContext } from "@efkit/graphql";
 import type { RpcAdapterDefinition } from "@efkit/rpc";
-import { createModuleApplication } from "@efkit/app";
+import { createApplication } from "@efkit/app";
 import { Module, UseModule } from "@efkit/core";
 import { EventModule, Middleware, OnStage } from "@efkit/events";
 import { GraphqlOperation, UseGraphql } from "@efkit/graphql";
@@ -18,6 +18,7 @@ import { Server } from "node:http";
 import { buildSchemaSync, getMetadataStorage } from "type-graphql";
 import { describe, expect, it, vi } from "vitest";
 import { yoga } from "../src/index.js";
+import { runApplication } from "./run-application.js";
 
 function typeGraphqlSchema() {
   class Greeting {
@@ -118,20 +119,26 @@ describe("GraphQL RPC adapters", () => {
       Effect.scoped(
         Effect.gen(function* () {
           const services = yield* Layer.build(NodeHttpServer.layer(() => server, { port: 0 }));
-          yield* createModuleApplication(Root).pipe(Effect.provideContext(services));
-          const address = server.address();
-          if (!address || typeof address === "string") {
-            throw new Error("Expected TCP address");
-          }
-          yield* Effect.promise(async () => {
-            const response = await fetch(`http://127.0.0.1:${address.port}/graphql`, {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({ query: '{ hello(name: "Efkit") { text } }' }),
-            });
-            expect(response.status).toBe(200);
-            expect(await response.json()).toEqual({ data: { hello: { text: "Hello, Efkit" } } });
-          });
+          yield* runApplication(
+            Root,
+            Effect.gen(function* () {
+              const address = server.address();
+              if (!address || typeof address === "string") {
+                throw new Error("Expected TCP address");
+              }
+              yield* Effect.promise(async () => {
+                const response = await fetch(`http://127.0.0.1:${address.port}/graphql`, {
+                  method: "POST",
+                  headers: { "content-type": "application/json" },
+                  body: JSON.stringify({ query: '{ hello(name: "Efkit") { text } }' }),
+                });
+                expect(response.status).toBe(200);
+                expect(await response.json()).toEqual({
+                  data: { hello: { text: "Hello, Efkit" } },
+                });
+              });
+            }),
+          ).pipe(Effect.provideContext(services));
         }),
       ),
     );
@@ -159,7 +166,7 @@ describe("GraphQL RPC adapters", () => {
     try {
       await Effect.runPromise(
         Effect.scoped(
-          createModuleApplication(Root, {
+          createApplication(Root, {
             app: { logger: { level: "None" } },
           }),
         ).pipe(Effect.provide(NodeHttpServer.layer(() => server, { port: 0 }))),
@@ -187,7 +194,7 @@ describe("GraphQL RPC adapters", () => {
     class Root {}
     return expect(
       Effect.runPromise(
-        Effect.scoped(createModuleApplication(Root)).pipe(
+        Effect.scoped(createApplication(Root)).pipe(
           Effect.provide(NodeHttpServer.layer(() => new Server(), { port: 0 })),
         ),
       ),
@@ -210,7 +217,7 @@ describe("GraphQL RPC adapters", () => {
     try {
       await Effect.runPromise(
         Effect.scoped(
-          createModuleApplication(Root, {
+          createApplication(Root, {
             app: { logger: { level: "None" } },
           }),
         ).pipe(Effect.provide(NodeHttpServer.layer(() => server, { port: 0 }))),
@@ -244,7 +251,7 @@ describe("GraphQL RPC adapters", () => {
     try {
       await Effect.runPromise(
         Effect.scoped(
-          createModuleApplication(Root, {
+          createApplication(Root, {
             app: { logger: { level: "None" } },
           }),
         ).pipe(Effect.provide(NodeHttpServer.layer(() => server, { port: 0 }))),
@@ -306,33 +313,36 @@ describe("GraphQL RPC adapters", () => {
         Effect.scoped(
           Effect.gen(function* () {
             const services = yield* Layer.build(NodeHttpServer.layer(() => server, { port: 0 }));
-            yield* createModuleApplication(Root, { app: { logger: { level: "None" } } }).pipe(
-              Effect.provideContext(services),
-            );
-            const address = server.address();
-            if (!address || typeof address === "string") {
-              throw new Error("Expected TCP address");
-            }
-            yield* Effect.promise(async () => {
-              const request = async (query: string) => {
-                const response = await fetch(`http://127.0.0.1:${address.port}/graphql`, {
-                  method: "POST",
-                  headers: { "content-type": "application/json" },
-                  body: JSON.stringify({ query }),
+            yield* runApplication(
+              Root,
+              Effect.gen(function* () {
+                const address = server.address();
+                if (!address || typeof address === "string") {
+                  throw new Error("Expected TCP address");
+                }
+                yield* Effect.promise(async () => {
+                  const request = async (query: string) => {
+                    const response = await fetch(`http://127.0.0.1:${address.port}/graphql`, {
+                      method: "POST",
+                      headers: { "content-type": "application/json" },
+                      body: JSON.stringify({ query }),
+                    });
+                    return response.json();
+                  };
+                  expect(
+                    await Promise.all([
+                      request('{ hello(name: "Ada") }'),
+                      request('{ hello(name: "Lin") }'),
+                    ]),
+                  ).toEqual([{ data: { hello: "Hello Ada" } }, { data: { hello: "Hello Lin" } }]);
+                  expect(await request('mutation { save(name: "Ada") }')).toEqual({
+                    data: { save: "Saved Ada" },
+                  });
+                  expect(await request("{ hello(name: 42) }")).toHaveProperty("errors");
                 });
-                return response.json();
-              };
-              expect(
-                await Promise.all([
-                  request('{ hello(name: "Ada") }'),
-                  request('{ hello(name: "Lin") }'),
-                ]),
-              ).toEqual([{ data: { hello: "Hello Ada" } }, { data: { hello: "Hello Lin" } }]);
-              expect(await request('mutation { save(name: "Ada") }')).toEqual({
-                data: { save: "Saved Ada" },
-              });
-              expect(await request("{ hello(name: 42) }")).toHaveProperty("errors");
-            });
+              }),
+              { app: { logger: { level: "None" } } },
+            ).pipe(Effect.provideContext(services));
           }),
         ),
       );
@@ -367,27 +377,34 @@ describe("GraphQL RPC adapters", () => {
         Effect.scoped(
           Effect.gen(function* () {
             const services = yield* Layer.build(NodeHttpServer.layer(() => server, { port: 0 }));
-            yield* createModuleApplication(Root, { app: { logger: { level: "None" } } }).pipe(
-              Effect.provideContext(services),
-            );
-            const address = server.address();
-            if (!address || typeof address === "string") {
-              throw new Error("Expected TCP address");
-            }
-            yield* Effect.promise(async () => {
-              const abort = new AbortController();
-              const request = fetch(`http://127.0.0.1:${address.port}/graphql`, {
-                method: "POST",
-                headers: { "content-type": "application/json" },
-                body: JSON.stringify({ query: "{ wait }" }),
-                signal: abort.signal,
-              });
-              const rejected = expect(request).rejects.toThrow();
-              await Effect.runPromise(Deferred.await(entered).pipe(Effect.timeout("3 seconds")));
-              abort.abort();
-              await rejected;
-              await Effect.runPromise(Deferred.await(released).pipe(Effect.timeout("3 seconds")));
-            });
+            yield* runApplication(
+              Root,
+              Effect.gen(function* () {
+                const address = server.address();
+                if (!address || typeof address === "string") {
+                  throw new Error("Expected TCP address");
+                }
+                yield* Effect.promise(async () => {
+                  const abort = new AbortController();
+                  const request = fetch(`http://127.0.0.1:${address.port}/graphql`, {
+                    method: "POST",
+                    headers: { "content-type": "application/json" },
+                    body: JSON.stringify({ query: "{ wait }" }),
+                    signal: abort.signal,
+                  });
+                  const rejected = expect(request).rejects.toThrow();
+                  await Effect.runPromise(
+                    Deferred.await(entered).pipe(Effect.timeout("3 seconds")),
+                  );
+                  abort.abort();
+                  await rejected;
+                  await Effect.runPromise(
+                    Deferred.await(released).pipe(Effect.timeout("3 seconds")),
+                  );
+                });
+              }),
+              { app: { logger: { level: "None" } } },
+            ).pipe(Effect.provideContext(services));
           }),
         ),
       );
@@ -414,7 +431,7 @@ describe("GraphQL RPC adapters", () => {
     class Root {}
     await Effect.runPromise(
       Effect.scoped(
-        createModuleApplication(Root, {
+        runApplication(Root, Effect.void, {
           app: { logger: { level: "None" } },
         }),
       ).pipe(Effect.provide(NodeHttpServer.layer(() => server, { port: 0 }))),
@@ -424,3 +441,69 @@ describe("GraphQL RPC adapters", () => {
   });
 });
 import { NodeHttpServer } from "@effect/platform-node";
+
+describe("scoped application test execution", () => {
+  it("propagates startup failure without running the body", async () => {
+    const failure = new Error("startup failed");
+    const body = vi.fn();
+    @Module()
+    class Root {
+      onStartupStart() {
+        throw failure;
+      }
+    }
+    await expect(
+      Effect.runPromise(
+        runApplication(Root, Effect.sync(body), { app: { logger: { level: "None" } } }),
+      ),
+    ).rejects.toBe(failure);
+    expect(body).not.toHaveBeenCalled();
+  });
+
+  it.each(["sync", "Promise", "Effect"] as const)(
+    "propagates the original %s body failure and disposes the application",
+    async (kind) => {
+      const failure = new Error("body failed");
+      const disposed = vi.fn();
+      @Module()
+      class Root {
+        onShutdownDispose() {
+          disposed();
+        }
+      }
+      const body =
+        kind === "Effect"
+          ? Effect.fail(failure)
+          : kind === "Promise"
+            ? Effect.promise(() => Promise.reject(failure))
+            : Effect.sync(() => {
+                throw failure;
+              });
+      await expect(
+        Effect.runPromise(runApplication(Root, body, { app: { logger: { level: "None" } } })),
+      ).rejects.toBe(failure);
+      expect(disposed).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("propagates shutdown failure after the body completes", async () => {
+    const failure = new Error("shutdown failed");
+    const body = vi.fn();
+    @Module()
+    class Root {
+      onShutdownDispose() {
+        throw failure;
+      }
+    }
+    let caught: unknown;
+    try {
+      await Effect.runPromise(
+        runApplication(Root, Effect.sync(body), { app: { logger: { level: "None" } } }),
+      );
+    } catch (error) {
+      caught = error;
+    }
+    expect(body).toHaveBeenCalledOnce();
+    expect(caught).toBe(failure);
+  });
+});

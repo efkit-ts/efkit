@@ -1,7 +1,6 @@
 import type { GrpcStreamContext, GrpcStreamEventHandler } from "@efkit/rpc-grpc";
 import type { ClientWritableStream, ServiceError } from "@grpc/grpc-js";
 import { NodeServices } from "@effect/platform-node";
-import { createModuleApplication } from "@efkit/app";
 import { Module, serviceKey, UseLayer } from "@efkit/core";
 import { FileStorage } from "@efkit/file-storage";
 import { UseRpc } from "@efkit/rpc";
@@ -16,6 +15,7 @@ import { join } from "node:path";
 import { afterEach, afterAll, describe, expect, it } from "vitest";
 import { protoFilesFromGraph } from "./proto-files.js";
 import { protoMethod } from "./proto-method.test-helper.js";
+import { runApplication } from "./run-application.test-helper.js";
 
 const Chunk = defineMessage({
   name: "Chunk",
@@ -85,9 +85,9 @@ async function serveWithClient(
   const method = protoMethod(protoFilesFromGraph(root), Upload.service, Upload.rpc);
   // The host supplies the platform services a handler may read, such as the local file system.
   await Effect.runPromise(
-    Effect.scoped(
+    runApplication(
+      root,
       Effect.gen(function* () {
-        yield* createModuleApplication(root);
         const client = yield* Effect.acquireRelease(
           Effect.sync(() => new Client(addresses.at(-1)!, credentials.createInsecure())),
           (native) => Effect.sync(() => native.close()),

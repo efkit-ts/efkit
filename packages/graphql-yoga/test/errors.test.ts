@@ -1,4 +1,3 @@
-import { createModuleApplication } from "@efkit/app";
 import { Module } from "@efkit/core";
 import { GraphqlOperation, UseGraphql } from "@efkit/graphql";
 import { apollo } from "@efkit/graphql-apollo";
@@ -7,6 +6,7 @@ import { GraphQLObjectType, GraphQLSchema, GraphQLString } from "graphql";
 import { Server } from "node:http";
 import { expect, it } from "vitest";
 import { yoga } from "../src/index.js";
+import { runApplication } from "./run-application.js";
 
 it.each([
   ["Yoga", (schema: GraphQLSchema) => yoga({ schema })],
@@ -29,23 +29,26 @@ it.each([
     Effect.scoped(
       Effect.gen(function* () {
         const services = yield* Layer.build(NodeHttpServer.layer(() => server, { port: 0 }));
-        yield* createModuleApplication(Root, { app: { logger: { level: "None" } } }).pipe(
-          Effect.provideContext(services),
-        );
-        const address = server.address();
-        if (!address || typeof address === "string") {
-          throw new Error("Expected TCP address");
-        }
-        yield* Effect.promise(async () => {
-          const response = await fetch(`http://127.0.0.1:${address.port}/graphql`, {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ query: "{ fail }" }),
-          });
-          const result: unknown = await response.json();
-          expect(result).toHaveProperty("errors");
-          expect(JSON.stringify(result)).not.toContain("private failure");
-        });
+        yield* runApplication(
+          Root,
+          Effect.gen(function* () {
+            const address = server.address();
+            if (!address || typeof address === "string") {
+              throw new Error("Expected TCP address");
+            }
+            yield* Effect.promise(async () => {
+              const response = await fetch(`http://127.0.0.1:${address.port}/graphql`, {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ query: "{ fail }" }),
+              });
+              const result: unknown = await response.json();
+              expect(result).toHaveProperty("errors");
+              expect(JSON.stringify(result)).not.toContain("private failure");
+            });
+          }),
+          { app: { logger: { level: "None" } } },
+        ).pipe(Effect.provideContext(services));
       }),
     ),
   );
