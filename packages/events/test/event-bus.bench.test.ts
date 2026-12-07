@@ -1,6 +1,6 @@
-import type { ModuleClass } from "@efkit/core/contracts";
+import type { ApplicationContext, ModuleClass } from "@efkit/core/contracts";
 import type { LifecycleStore } from "@efkit/core/contracts";
-import { bootstrap } from "@efkit/app/host";
+import { createApplication } from "@efkit/app";
 import { Module, UseLayer, UseModule, createModuleRuntime, serviceKey } from "@efkit/core";
 import { methodDependency } from "@efkit/core/extension";
 import { Effect } from "effect";
@@ -133,19 +133,27 @@ class PlainRoot {}
 @UseModule(EventModule.configure({ handlers: [ServiceKeyHandler] }))
 class ServiceKeyRoot {}
 
-/** Bootstraps `root` and checks one dispatch, so a measured dispatch is verified and bound. */
-async function registered(root: ModuleClass, event: string, expected: unknown) {
-  const app = await bootstrap(root);
-  const dispatch = app.get(EventBus).dispatchEffect(event);
-  if ((await Effect.runPromise(dispatch)) !== expected) {
-    await app.shutdown();
-    throw new Error(`${event} returned an unexpected result`);
+async function registered(
+  root: ModuleClass,
+  event: string,
+  expected: unknown,
+  body: (
+    measure: (name: string, blocks?: number, inner?: number) => Promise<number>,
+  ) => Promise<void>,
+) {
+  @Module()
+  @UseModule(root)
+  @UseModule(EventModule.configure({}))
+  class Harness {
+    async onApplicationExecute(_module: unknown, app: ApplicationContext) {
+      const dispatch = app.get(EventBus).dispatchEffect(event);
+      expect(await Effect.runPromise(dispatch)).toBe(expected);
+      await body((name, blocks = 30, inner = 200) =>
+        reportMedianAsyncNs(name, () => Effect.runPromise(dispatch), inner, blocks),
+      );
+    }
   }
-  return {
-    measure: (name: string, blocks = 30, inner = 200) =>
-      reportMedianAsyncNs(name, () => Effect.runPromise(dispatch), inner, blocks),
-    close: () => app.shutdown(),
-  };
+  await Effect.runPromise(createApplication(Harness));
 }
 
 async function measureRegistered(
@@ -154,12 +162,9 @@ async function measureRegistered(
   event: string,
   expected: unknown,
 ): Promise<void> {
-  const measured = await registered(root, event, expected);
-  try {
-    await measured.measure(name);
-  } finally {
-    await measured.close();
-  }
+  await registered(root, event, expected, async (measure) => {
+    await measure(name);
+  });
 }
 
 function median(values: number[]): number {
@@ -174,15 +179,12 @@ describe.skipIf(!enabled)("registered dispatch bench", () => {
 
 describe.skipIf(!enabled)("registered serviceKey read bench", () => {
   it("measures a bound serviceKey read", async () => {
-    const serviceKeyRead = await registered(ServiceKeyRoot, "bench.service-key", 7);
     const serviceKeyBlocks: number[] = [];
-    try {
+    await registered(ServiceKeyRoot, "bench.service-key", 7, async (measure) => {
       for (let round = 0; round < 5; round++) {
-        serviceKeyBlocks.push(await serviceKeyRead.measure("registered serviceKey read", 10, 1000));
+        serviceKeyBlocks.push(await measure("registered serviceKey read", 10, 1000));
       }
-    } finally {
-      await serviceKeyRead.close();
-    }
+    });
     process.stderr.write(
       `registered serviceKey read (median of blocks): ${median(serviceKeyBlocks).toFixed(0)} ns/op\n`,
     );
@@ -211,27 +213,30 @@ const startupProviders = Array.from({ length: 128 }, () => {
 @Module()
 @UseLayer(MethodToken)
 @UseLayer(KeyToken)
-class StartupRoot {}
+class StartupRoot {
+  async onApplicationExecute(_module: unknown, app: ApplicationContext) {
+    const instance = app.get(startupProviders[0]!);
+    const [method, key] = await Effect.runPromise(Effect.gen(() => instance.read()));
+    expect(method).toBe(app.get(MethodToken));
+    expect(key).toBe(app.get(KeyToken));
+  }
+}
+@Module()
+@UseLayer(MethodToken)
+@UseLayer(KeyToken)
+class MeasuredStartupRoot {}
 for (const provider of startupProviders) {
   UseLayer(provider)(StartupRoot);
+  UseLayer(provider)(MeasuredStartupRoot);
 }
 
 describe.skipIf(!enabled)("synthetic startup and shutdown bench", () => {
   it("measures planning and binding for 128 class providers", async () => {
-    const app = await bootstrap(StartupRoot);
-    try {
-      const instance = app.get(startupProviders[0]!);
-      const [method, key] = await Effect.runPromise(Effect.gen(() => instance.read()));
-      expect(method).toBe(app.get(MethodToken));
-      expect(key).toBe(app.get(KeyToken));
-    } finally {
-      await app.shutdown();
-    }
+    await Effect.runPromise(createApplication(StartupRoot));
     await reportMedianAsyncNs(
       "synthetic startup + shutdown",
       async () => {
-        const running = await bootstrap(StartupRoot);
-        await running.shutdown();
+        await Effect.runPromise(createApplication(MeasuredStartupRoot));
       },
       10,
       30,

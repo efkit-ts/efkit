@@ -1,5 +1,6 @@
 import type { ApplicationOptions } from "@efkit/app";
 import type { ModuleContext } from "@efkit/core";
+import type { ModuleClass } from "@efkit/core/contracts";
 import type { TaskContext, TaskService } from "@efkit/tasks";
 import type { AgendaBackend } from "agenda";
 import { createApplication } from "@efkit/app";
@@ -89,7 +90,10 @@ function application(
   return { Root, completed: completed.promise };
 }
 
-async function run(fixture: ReturnType<typeof application>, options?: ApplicationOptions) {
+async function run(
+  fixture: { Root: ModuleClass; completed: Promise<void> },
+  options?: ApplicationOptions,
+) {
   const fiber = Effect.runFork(createApplication(fixture.Root, options));
   const finished = Effect.runPromise(Fiber.join(fiber));
   try {
@@ -104,6 +108,7 @@ async function run(fixture: ReturnType<typeof application>, options?: Applicatio
       Effect.andThen(Fiber.interrupt(fiber), Fiber.await(fiber)),
     );
     if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause)) {
+      // oxlint-disable-next-line eslint/no-unsafe-finally -- A shutdown failure takes precedence.
       throw Cause.squash(exit.cause);
     }
   }

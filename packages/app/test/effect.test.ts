@@ -4,9 +4,14 @@ import { DIContainer, ProviderModule, UseModule, UseLayer, createToken } from "@
 import { methodDependency } from "@efkit/core/extension";
 import { Cause, Context, Deferred, Effect, Exit, Layer, Path } from "effect";
 import { describe, expect, expectTypeOf, it } from "vitest";
+import * as app from "../src/index.js";
 import { createApplication } from "../src/index.js";
 
 describe("class-root Effect compatibility", () => {
+  it("exports only the application program and configuration from the package root", () => {
+    expect(Object.keys(app).sort()).toEqual(["ApplicationConfig", "createApplication"]);
+  });
+
   it("creates a lazy, reusable Effect with isolated instances and a definition snapshot", async () => {
     const calls: string[] = [];
     const instances: Root[] = [];

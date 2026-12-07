@@ -95,18 +95,11 @@ The root tsdown.config.ts builds every entry under `packages/` with `tsrsTransfo
 
 `ApplicationRuntime` (packages/app/src/services/application-runtime.ts) owns the application's state and runs its two lifecycles.
 
-| Call                                      | Result                                | Work                                                                                 |
-| ----------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------ |
-| `createApplication(root, options?)`       | `Effect<void>`                        | Startup, then execute. Completion, failure or interruption releases the application. |
-| `createModuleApplication(root, options?)` | `Effect<Application, unknown, Scope>` | Startup only.                                                                        |
-| `applicationLayer(root, options?)`        | `Layer<Application>`                  | `createModuleApplication` as a Layer.                                                |
-| `createProgram(program, services?)`       | `Effect`                              | One Effect program as the `run` stage of a lifecycle named after the application.    |
-| `createApplicationHost(root, options?)`   | `ApplicationHost`                     | A `PromiseApplicationHost`.                                                          |
-| `bootstrap(root, options?)`               | `Promise<ApplicationHost>`            | `start()` and nothing else, so no execute hook, dispatch or server work runs.        |
+| Call                                | Result         | Work                                                                                 |
+| ----------------------------------- | -------------- | ------------------------------------------------------------------------------------ |
+| `createApplication(root, options?)` | `Effect<void>` | Startup, then execute. Completion, failure or interruption releases the application. |
 
 `createApplication` also accepts an Effect that resolves the options. `prepareApplication` snapshots the options once with `snapshotConfig` and rejects a `modules` option with `Declare module imports with @UseModule(), not application options` and each replaced option name with `Unknown application option`. An omitted settings object inherits the ambient `ApplicationConfig`.
-
-`ApplicationState` is `created`, `starting`, `running`, `stopping`, `stopped` or `failed`. An application cannot be restarted (`Application cannot be restarted`).
 
 Startup runs the `startup` lifecycle:
 
@@ -132,9 +125,8 @@ Shutdown runs the `shutdown` lifecycle:
 - **Shutdown budget.** `app.shutdown.timeout` is one deadline for the stop and drain hooks (packages/app/src/services/shutdown-budget.ts). A hook that overruns is cut and later stop and drain hooks are skipped. Disposal runs outside the window.
 - **Execute.** `executeEffect` requires the `running` state. For each module that defines `onApplicationExecute`, in module order, it runs the `application` lifecycle with one `execute` stage. `ApplicationBackgroundWork` (packages/app/src/services/background-work.ts) then joins the background fibers, so the application lives as long as the work the hooks started.
 - **Background work.** `BackgroundWork` (packages/core/src/services/background-work.ts) is the service a start hook uses for work that must keep running. `start(acquire)` forks the work in the application's background scope and returns once the work is acquired, not when it ends. A background failure fails the application. With `app.cli.enable` set to `true`, `start` returns without starting, so a command-line process runs no serving work.
-- **Native programs.** `createProgram` (packages/app/src/bootstrap/create-program.ts) uses an ambient `SettingsService` or makes one from `ApplicationConfig`, and logs `Application failed` unless the cause is interruption only. `moduleLayer` (packages/core/src/runtime/module-layer.ts) runs a native Layer through the `configure`, `acquire`, `init`, `start`, `ready`, `stop` and `drain` stages of its own lifecycle.
+- **Native Layers.** `moduleLayer` (packages/core/src/runtime/module-layer.ts) runs a native Layer through the `configure`, `acquire`, `init`, `start`, `ready`, `stop` and `drain` stages of its own lifecycle. It reads its settings root from an ambient `ConfigService` or from `ApplicationConfig` in the context.
 - **Logging.** `LoggingService` (packages/core/src/services/logging-service.ts) routes Effect logs through its providers. `swapProvider` replaces them and returns the previous set; `stageInstall` queues a logger Layer built in a registration owner's scope, which is then installed before ordinary providers acquire. `LoggerModule` (packages/logger/src/logger.module.ts) uses both.
-- **Promise adapters.** `PromiseApplicationHost` (packages/app/src/services/application-host.ts) implements `start` and `shutdown` with `Effect.runPromise`; `@efkit/app/host` exports `createApplicationHost` and `bootstrap`.
 
 **Settings.** `snapshotConfig` (packages/core/src/configuration/snapshot-config.ts) copies plain objects and arrays and freezes them; other values keep their identity. `ConfigService.make` (packages/core/src/services/config-service.ts) validates `app.logger.format` and `app.locale`, snapshots the settings and keeps only `app` as the host settings a module sees. In a hook, `app.config` and `SettingsService.app` hold those host settings, and `SettingsService.module` holds the module's own registration options. A module reads its own settings under its identity key with `hasModuleSetting` and `getModuleSetting`. Another module's key, a module without identity and an unsupplied key are each rejected. Module options are separate from settings.
 
@@ -188,7 +180,7 @@ async application helpers receive the context or the store explicitly.
 
 **Where the framework runs Effects.** Framework-invoked results are adapted in the caller's fiber; the framework starts a runner only at these boundaries:
 
-- Promise APIs: `EventBus.dispatch`, `LifecycleRunner.run`, `EffectRuntimeResources.open`, the `close` method of `RuntimeServices`, `PromiseApplicationHost.start` and `PromiseApplicationHost.shutdown`, and `retry` for Promise work (packages/retry/src/runtime/retry.ts) use `Effect.runPromise`.
+- Promise APIs: `EventBus.dispatch`, `LifecycleRunner.run`, `EffectRuntimeResources.open`, the `close` method of `RuntimeServices`, and `retry` for Promise work (packages/retry/src/runtime/retry.ts) use `Effect.runPromise`.
 - The synchronous log methods of `LoggingService` (`info`, `warn`, `error`, `debug`) write one log Effect with `Effect.runSync`.
 - Host callbacks outside the Effect runtime: the gRPC adapter uses `Effect.runCallbackWith`; `HostCalls` (packages/rpc/src/services/host-calls.ts), the Kafka and Socket.IO adapters, the persistent task adapters (`dispatchToBackend`) and their failure reports use `Effect.runPromise` with the captured context.
 
@@ -249,7 +241,6 @@ Each row is one binding exported under a second name. An alias resolves to the s
 | `EventDispatcher`         | `EventBus`                                                     | class                                                   | `@efkit/events`                                               |
 | `EventStore`              | `LifecycleStore`                                               | type                                                    | `@efkit/events`                                               |
 | `DispatchState`           | `LifecycleState`                                               | type                                                    | `@efkit/events`                                               |
-| `application`             | `createApplication`                                            | function                                                | `@efkit/app/effect`                                           |
 | `RequestLifecycle`        | `HttpRequestLifecycle`                                         | constant                                                | `@efkit/http`                                                 |
 | `Model`                   | `Class` from `effect/Schema`                                   | function                                                | `@efkit/schema`                                               |
 | `decode`                  | `decodeUnknownEffect` from `effect/Schema`                     | function                                                | `@efkit/schema`                                               |

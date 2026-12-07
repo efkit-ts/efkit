@@ -156,8 +156,6 @@
       "@efkit/core/extension": ["./packages/core/src/extension.ts"],
       "@efkit/core/runtime": ["./packages/core/src/runtime.ts"],
       "@efkit/app": ["./packages/app/src/index.ts"],
-      "@efkit/app/effect": ["./packages/app/src/effect.ts"],
-      "@efkit/app/host": ["./packages/app/src/host.ts"],
       "@efkit/events": ["./packages/events/src/index.ts"],
       "@efkit/events/chain": ["./packages/events/src/chain.ts"],
       "@efkit/retry": ["./packages/retry/src/index.ts"],

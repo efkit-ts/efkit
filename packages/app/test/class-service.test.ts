@@ -1,4 +1,4 @@
-import type { ApplicationHookContext } from "@efkit/core/contracts";
+import type { ApplicationContext, ApplicationHookContext } from "@efkit/core/contracts";
 import type { LazyOptions } from "@efkit/core/contracts";
 import {
   createModuleRuntime,
@@ -15,7 +15,6 @@ import {
 import { metadata, methodDependency } from "@efkit/core/extension";
 import { Effect, Exit } from "effect";
 import { describe, expect, it } from "vitest";
-import { bootstrap } from "../src/host.js";
 import { createApplication } from "../src/index.js";
 import { serviceFacts } from "./support/service-facts.js";
 
@@ -223,10 +222,15 @@ function counting(hooks: string[]) {
 }
 
 describe("class services", () => {
-  it("binds each dependency once, to the instance app.get returns, at three levels", async () => {
+  it("binds each dependency once, to the instance a hook reads, at three levels", async () => {
+    let gateway: GatewayService;
     @Module()
     @UseLayer(GatewayService)
-    class GatewayModule {}
+    class GatewayModule {
+      onApplicationExecute(_module: unknown, app: ApplicationContext) {
+        gateway = app.get(GatewayService);
+      }
+    }
     @Module()
     @UseModule(GatewayModule)
     @UseLayer(PaymentService)
@@ -234,18 +238,16 @@ describe("class services", () => {
     @Module()
     @UseModule(PaymentModule)
     @UseLayer(OrderService)
-    class OrderModule {}
-    const app = await bootstrap(OrderModule);
-    try {
-      const order = app.get(OrderService);
-      const payment = app.get(PaymentService);
-      const gateway = app.get(GatewayService);
-      expect(await run(() => order.payment())).toBe(payment);
-      expect(await run(() => payment.gateway())).toBe(gateway);
-      expect(await run(() => order.place("42"))).toBe("sent 42");
-    } finally {
-      await app.shutdown();
+    class OrderModule {
+      async onApplicationExecute(_module: unknown, app: ApplicationContext) {
+        const order = app.get(OrderService);
+        const payment = app.get(PaymentService);
+        expect(await run(() => order.payment())).toBe(payment);
+        expect(await run(() => payment.gateway())).toBe(gateway);
+        expect(await run(() => order.place("42"))).toBe("sent 42");
+      }
     }
+    await Effect.runPromise(createApplication(OrderModule));
   });
 
   it("rejects a missing dependency before any start, ready or execute hook runs", async () => {

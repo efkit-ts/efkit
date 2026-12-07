@@ -8,11 +8,10 @@ import type {
   Token,
 } from "@efkit/core/contracts";
 import type { PreparedRuntime, StagedModuleRuntime } from "@efkit/core/runtime";
-import { ApplicationConfig, CurrentLifecycle, ProviderModule } from "@efkit/core";
+import { CurrentLifecycle, ProviderModule } from "@efkit/core";
 import { ApplicationReadiness, BackgroundWork } from "@efkit/core/extension";
 import { invoke } from "@efkit/core/runtime";
 import { Cause, Context, Deferred, Duration, Effect, Exit, Scope } from "effect";
-import type { Application, ApplicationState } from "../types/application.js";
 import { ApplicationBackgroundWork } from "./background-work.js";
 import { shutdownBudget } from "./shutdown-budget.js";
 
@@ -53,8 +52,8 @@ const lifecycleHooks: Readonly<Record<Hook, string>> = {
   drain: "onShutdownDrain",
 };
 
-export class ApplicationRuntime implements Application {
-  #state: ApplicationState = "created";
+export class ApplicationRuntime {
+  #state: "created" | "starting" | "running" | "stopping" | "stopped" | "failed" = "created";
   #services: RuntimeServices | undefined;
   #definition: ModuleDefinition | undefined;
   #prepared: PreparedRuntime | undefined;
@@ -78,38 +77,6 @@ export class ApplicationRuntime implements Application {
     private readonly declarations: MetadataReader,
     private readonly runtime: StagedModuleRuntime,
   ) {}
-
-  get state(): ApplicationState {
-    return this.#state;
-  }
-
-  get<T>(token: Token<T>): T {
-    if (this.#state !== "running" || !this.#services) {
-      throw new Error(
-        this.#state === "stopping" || this.#state === "stopped"
-          ? "Application is shut down"
-          : "Application is not running",
-      );
-    }
-
-    return this.#services.get(token);
-  }
-
-  provide<A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> {
-    return Effect.suspend(() => {
-      if (this.#state !== "running" || !this.#services || !this.#config) {
-        return Effect.die(new Error("Application is not running"));
-      }
-      const context = this.#services.contextFor?.(this.root);
-      // The host boundary keeps the complete settings, which a module's context projects.
-      return context
-        ? effect.pipe(
-            Effect.provideService(ApplicationConfig, this.#config),
-            Effect.provideContext(context),
-          )
-        : effect;
-    });
-  }
 
   executeEffect(): Effect.Effect<void, unknown> {
     return Effect.gen({ self: this }, function* () {

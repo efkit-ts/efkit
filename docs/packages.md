@@ -52,23 +52,19 @@ Tests: `packages/core/test`.
 
 ## @efkit/app
 
-Purpose: scoped Effect application creation, startup and shutdown policy, and the Promise-facing host boundary.
+Purpose: scoped Effect application creation and startup and shutdown policy.
 
 Band: Host
 
-Entrypoints: `.`, `./effect`, `./host`.
+Entrypoints: `.`.
 
 Key files:
 
 - `packages/app/src/bootstrap/prepare-application.ts` snapshots the declarations and settings and creates the runtime.
 - `packages/app/src/bootstrap/create-application.ts` builds the complete application program.
-- `packages/app/src/bootstrap/create-module-application.ts` is the advanced scoped acquisition API.
-- `packages/app/src/bootstrap/application-layer.ts` returns the application Layer.
-- `packages/app/src/bootstrap/create-program.ts` composes direct Effect programs.
-- `packages/app/src/bootstrap/create-application-host.ts` and `packages/app/src/bootstrap/bootstrap.ts` create the host and run its startup.
-- `packages/app/src/services/application.ts`, `packages/app/src/services/application-runtime.ts`, and `packages/app/src/services/application-host.ts` own application state and hosting.
+- `packages/app/src/services/application-runtime.ts` owns application state and lifecycle execution.
 
-Exports: from `.`: `createApplication`, `createProgram`, `createModuleApplication`, `ApplicationConfig`, `Application`, and `applicationLayer`. `./effect` adds `application`, an alias of `createApplication`. `./host` adds `createApplicationHost` and `bootstrap`.
+Exports: from `.`: `createApplication`, `ApplicationConfig`, and the `ApplicationOptions` type.
 
 Tests: `packages/app/test`.
 

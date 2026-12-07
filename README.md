@@ -21,7 +21,7 @@ the generated [API reference](https://efkit-ts.github.io/efkit/reference/package
 | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | [`@efkit/utils`](./packages/utils/README.md)                           | Framework-free typed tokens, decorator composition/reflection and shared types          |
 | [`@efkit/core`](https://efkit-ts.github.io/efkit/api/core/)            | Module composition, fixed DI infrastructure, resource/lifecycle mechanisms and metadata |
-| [`@efkit/app`](./packages/app/README.md)                               | Scoped Effect application creation, startup/shutdown and the Promise host boundary      |
+| [`@efkit/app`](./packages/app/README.md)                               | Scoped Effect application creation, startup and shutdown                                |
 | [`@efkit/events`](https://efkit-ts.github.io/efkit/api/events/)        | Event handlers, method-stage middleware and event lifecycle definitions                 |
 | [`@efkit/retry`](./packages/retry/README.md)                           | Named retry policies for Promise and Effect methods and standalone functions            |
 | [`@efkit/rate-limit`](./packages/rate-limit/README.md)                 | Handler-level rate limits backed by Effect's rate limiter                               |
@@ -242,10 +242,6 @@ Capability startup logs report useful configuration summaries without raw
 settings: HTTP route counts and enabled features, event handler and CLI command
 counts at debug level, and the number of messaging consumers at info level.
 
-Advanced hosts can still use `createModuleApplication` for explicitly scoped
-acquisition, `applicationLayer` for Layer composition, and `createProgram` for
-direct Effect programs. Promise adapters remain at `@efkit/app/host`; core owns
-no server or exit policy.
 [Application lifetime](./docs/architecture.md#application-lifetime) has the
 work each startup and shutdown stage performs.
 
@@ -745,9 +741,8 @@ requirements first.
 Each module class is instantiated once per application, even when several modules
 import it or it is also global. Its hooks receive every registration and can
 reject conflicting options; imports do not create isolated instances.
-The host's `app.get` remains a privileged application-wide lookup; injected
-providers, lifecycle-hook lookups and `DIContainer` resolution are scoped to
-their owning modules.
+Injected providers, lifecycle-hook lookups through `app.get`, and `DIContainer`
+resolution are scoped to their owning modules.
 
 For Effect acquisition, the generator yields the Effect that owns the resource:
 
@@ -959,7 +954,7 @@ class AppModule {
 `register` and `resolve` return Effects. Dynamic providers use the same binding,
 dependency validation, singleton and disposal rules as bootstrap providers, and
 are owned by the registering module. Each module receives its own scoped
-container view; the host can also inspect registered services through `app.get`.
+container view; its lifecycle hooks can also read accessible services through `app.get`.
 Built-in app-service tokens cannot be re-registered. User-service replacement
 requires explicit `replace: true`; existing consumers keep acquired instances.
 Ordinary registration fails for duplicate tokens,
@@ -1001,7 +996,7 @@ application. `"transient"` builds a new value on every read. Read a transient
 the same way as any provider, with `yield* serviceKey(Token)` in a class
 method (a class or symbol token), in the `use` factory of another transient
 provider, or through
-`DIContainer.resolve(Token)`, which returns an Effect. `app.get(Token)` and
+`DIContainer.resolve(Token)`, which returns an Effect. A lifecycle hook's `app.get(Token)` and
 `module.get(Token)` reject it. A singleton cannot capture a transient at
 construction: a class method reads it lazily, a singleton factory that yields
 it fails bootstrap with `cannot inject transient provider`, and dynamic
@@ -1546,32 +1541,22 @@ introduces the class.
 
 Bootstrap validation covers a dependency when its class is planned as a provider,
 and the compiler rewrites only the positions listed above. Before deploying,
-bootstrap and shut down **the compiled** application once for every supported
-production configuration, with isolated external resources:
+run **the compiled** application with isolated external resources and CLI mode
+enabled. Supply each supported production configuration as needed:
 
 ```ts
-import { bootstrap } from "@efkit/app/host";
+import { createApplication } from "@efkit/app";
+import { Effect } from "effect";
 import { AppModule } from "./app.js";
-import { config } from "./config/production.js";
 
-const app = await bootstrap(AppModule, config);
-await app.shutdown();
+await Effect.runPromise(createApplication(AppModule, { app: { cli: { enable: true } } }));
 ```
 
-`bootstrap` runs the init, start and ready hooks, including resources they start,
-but does not call `onApplicationExecute`. A missing, inaccessible or cyclic `serviceKey`
-dependency, or an unsupported token, fails this check before any start, ready or
-execute hook. Calls in positions the compiler does not cover can still fail on
-first use.
-
-## Effect hosts
-
-`@efkit/app/effect` provides `application(root, options)` as an alias of the
-complete `createApplication` Effect program.
-Host completion, failure or interruption triggers application shutdown.
-[Application lifetime](./docs/architecture.md#application-lifetime) lists what
-`createApplication`, `createModuleApplication`, `applicationLayer`,
-`createProgram` and `bootstrap` return.
+CLI mode skips every `BackgroundWork.start`, so no server, consumer or job
+started through it runs. Modules that define `onApplicationExecute` still run
+their execute hooks. A missing, inaccessible or cyclic `serviceKey` dependency,
+or an unsupported token, fails this check before any start, ready or execute
+hook. Calls in positions the compiler does not cover can still fail on first use.
 
 [`@efkit/http`](./packages/http/README.md) supplies HTTP contexts and route
 decorators over the same event lifecycle. The host chooses a transport such as

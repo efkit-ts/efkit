@@ -17,7 +17,6 @@ import {
 } from "@efkit/core";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
-import { createApplicationHost } from "../src/host.js";
 import { createApplication } from "../src/index.js";
 import { serviceFacts } from "./support/service-facts.js";
 
@@ -117,27 +116,6 @@ describe("application settings", () => {
     class Root {}
     await Effect.runPromise(createApplication(Root, full("mine")));
     expect(seen).toEqual([host, host, host, { label: "mine" }, true, { count: 2 }]);
-  });
-
-  it("keeps the complete snapshot for native code at the host boundary", async () => {
-    @Module()
-    class Root {}
-    const app = createApplicationHost(Root, full("host"));
-    await app.start();
-    try {
-      expect(app.get(ApplicationConfig)).toEqual(full("host"));
-      expect(
-        await Effect.runPromise(
-          app.provide(
-            Effect.gen(function* () {
-              return yield* ApplicationConfig;
-            }),
-          ),
-        ),
-      ).toEqual(full("host"));
-    } finally {
-      await app.shutdown();
-    }
   });
 
   it("loads settings from an Effect inside the application", async () => {

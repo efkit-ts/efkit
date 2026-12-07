@@ -1,6 +1,7 @@
-import type { ApplicationHost } from "@efkit/app/host";
+import type { ApplicationOptions } from "@efkit/app";
+import type { ApplicationContext } from "@efkit/core";
 import type { Token } from "@efkit/core/contracts";
-import { bootstrap } from "@efkit/app/host";
+import { createApplication } from "@efkit/app";
 import {
   ConfigService,
   invoke,
@@ -29,16 +30,19 @@ function facts(target: object, ...tokens: readonly Token[]) {
 }
 
 async function withApp(
-  root: Parameters<typeof bootstrap>[0],
-  body: (app: ApplicationHost, bus: EventBus) => Promise<void>,
-  options?: Parameters<typeof bootstrap>[1],
+  root: Parameters<typeof createApplication>[0],
+  body: (app: ApplicationContext, bus: EventBus) => Promise<void>,
+  options?: ApplicationOptions,
 ): Promise<void> {
-  const app = await bootstrap(root, options);
-  try {
-    await body(app, app.get(EventBus));
-  } finally {
-    await app.shutdown();
+  @Module()
+  @UseModule(root)
+  @UseEvents()
+  class Harness {
+    onApplicationExecute(_module: unknown, app: ApplicationContext) {
+      return body(app, app.get(EventBus));
+    }
   }
+  await Effect.runPromise(createApplication(Harness, options));
 }
 
 describe("owner Effect context in dispatch", () => {

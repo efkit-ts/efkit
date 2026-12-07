@@ -13,7 +13,6 @@ import {
 import { methodDependency } from "@efkit/core/extension";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
-import { bootstrap } from "../src/host.js";
 import { createApplication } from "../src/index.js";
 import { serviceFacts } from "./support/service-facts.js";
 
@@ -176,7 +175,12 @@ describe("registration handoff", () => {
       read() {}
     }
     methodDependency(Object.getOwnPropertyDescriptor(OnlyOrders.prototype, "read")!.value, Private);
-    const Receiver = capability();
+    let instances: readonly unknown[] = [];
+    const Receiver = capability({
+      start: (context) => {
+        instances = context.get(Instances);
+      },
+    });
     @Module({ visibility: "global" })
     @UseLayer(Common, "common")
     class Database {}
@@ -192,11 +196,10 @@ describe("registration handoff", () => {
     @UseModule(Orders)
     @UseModule(Customers)
     class Root {}
-    const app = await bootstrap(Root);
-    const [first, second] = app.get(Instances);
+    await Effect.runPromise(createApplication(Root));
+    const [first, second] = instances;
     expect(first).toBe(second);
     expect((first as Shared).read()).toBe("common");
-    await app.shutdown();
 
     const Strict = capability();
     @Module()
