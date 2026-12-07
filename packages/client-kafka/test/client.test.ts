@@ -1,5 +1,6 @@
 import type { ClientCallContext, MessagingClient, MessagingPublication } from "@efkit/client";
-import { createModuleApplication } from "@efkit/app";
+import type { ModuleContext } from "@efkit/core";
+import { createApplication } from "@efkit/app";
 import { ClientLifecycle, UseClient } from "@efkit/client";
 import { Module, UseLayer, UseModule, createToken } from "@efkit/core";
 import { Middleware, OnStage } from "@efkit/events";
@@ -36,23 +37,22 @@ describe("Kafka client adapter", () => {
       @UseLayer(DriverKey, kafka)
       @UseLayer(Kafka, kafka)
       @UseClient({ token: Client, adapter: kafkaClient({ connection }) })
-      class Root {}
-      await Effect.runPromise(
-        Effect.scoped(
-          Effect.gen(function* () {
-            const app = yield* createModuleApplication(Root);
+      class Root {
+        onApplicationExecute(module: ModuleContext) {
+          return Effect.gen(function* () {
             expect(connect).not.toHaveBeenCalled();
-            yield* app.get(Client).publish(publication);
-            yield* app.get(Client).publish(publication);
+            yield* module.get(Client).publish(publication);
+            yield* module.get(Client).publish(publication);
             expect(produce.mock.contexts).toEqual([kafka]);
             expect(connect).toHaveBeenCalledOnce();
             expect(send).toHaveBeenCalledWith({
               topic: "orders",
               messages: [{ value: '{"eventName":"created"}' }],
             });
-          }),
-        ),
-      );
+          });
+        }
+      }
+      await Effect.runPromise(createApplication(Root));
       expect(disconnect).toHaveBeenCalledOnce();
       expect(consume).not.toHaveBeenCalled();
     },
@@ -141,7 +141,7 @@ describe("Kafka client adapter", () => {
     @UseModule(Sibling)
     @UseModule(Feature)
     class Root {}
-    await expect(Effect.runPromise(Effect.scoped(createModuleApplication(Root)))).rejects.toThrow();
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow();
     expect(produce).not.toHaveBeenCalled();
     // @ts-expect-error Not a Kafka instance or token.
     expect(() => kafkaClient({ connection: {} })).toThrow(TypeError);
@@ -170,15 +170,12 @@ describe("Kafka client adapter", () => {
       adapter: kafkaClient({ connection: kafka }),
       middleware: [Stamp],
     })
-    class Root {}
-    await Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          const app = yield* createModuleApplication(Root);
-          yield* app.get(Client).publish({ destination: "orders", payload: { id: 1 } });
-        }),
-      ),
-    );
+    class Root {
+      onApplicationExecute(module: ModuleContext) {
+        return module.get(Client).publish({ destination: "orders", payload: { id: 1 } });
+      }
+    }
+    await Effect.runPromise(createApplication(Root));
     expect(send).toHaveBeenCalledWith({
       topic: "orders",
       messages: [

@@ -1,7 +1,8 @@
+import type { ModuleContext } from "@efkit/core";
 import type { MiddlewareEntry } from "@efkit/events";
 import type { HttpClient } from "effect/http";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { createModuleApplication } from "@efkit/app";
+import { createApplication } from "@efkit/app";
 import { UseClient } from "@efkit/client";
 import { Module, createToken } from "@efkit/core";
 import { Duration, Effect, Redacted } from "effect";
@@ -57,11 +58,19 @@ const json = (response: ServerResponse, status: number, body: unknown, headers =
 
 const Api = createToken<HttpClient.HttpClient>("api");
 
-function clientOf(baseUrl: string, middleware: readonly MiddlewareEntry[]) {
+function clientOf(
+  baseUrl: string,
+  middleware: readonly MiddlewareEntry[],
+  execute: (client: HttpClient.HttpClient) => Effect.Effect<unknown, unknown>,
+) {
   @Module()
   @UseClient({ token: Api, client: fetchClient({ baseUrl }), middleware })
-  class Root {}
-  return Effect.map(createModuleApplication(Root), (application) => application.get(Api));
+  class Root {
+    onApplicationExecute(module: ModuleContext) {
+      return execute(module.get(Api));
+    }
+  }
+  return createApplication(Root);
 }
 
 const getJson = (client: HttpClient.HttpClient, path: string) =>
@@ -81,11 +90,18 @@ describe("static credentials", () => {
               url: request.url,
             }),
           );
-          const through = (parameters: object) =>
-            Effect.flatMap(
-              clientOf(server.url, [{ middleware: StaticAuthMiddleware, parameters }]),
-              (client) => getJson(client, "/me"),
+          const through = Effect.fnUntraced(function* (parameters: object) {
+            let result: readonly [number, unknown] | undefined;
+            yield* clientOf(
+              server.url,
+              [{ middleware: StaticAuthMiddleware, parameters }],
+              (client) =>
+                Effect.map(getJson(client, "/me"), (value) => {
+                  result = value;
+                }),
             );
+            return result!;
+          });
           expect((yield* through({ scheme: "bearer", token: "t1" }))[1]).toMatchObject({
             authorization: "Bearer t1",
           });
@@ -105,11 +121,21 @@ describe("static credentials", () => {
             (yield* through({ scheme: "api-key", name: "api_key", value: "k3", in: "query" }))[1],
           ).toMatchObject({ url: "/me?api_key=k3" });
           const before = server.hits.get("/me");
-          const failed = yield* Effect.flip(
-            through({ scheme: "bearer", token: Effect.fail("no token") }),
+          yield* clientOf(
+            server.url,
+            [
+              {
+                middleware: StaticAuthMiddleware,
+                parameters: { scheme: "bearer", token: Effect.fail("no token") },
+              },
+            ],
+            (client) =>
+              Effect.gen(function* () {
+                const failed = yield* Effect.flip(getJson(client, "/me"));
+                expect(failed).toBe("no token");
+                expect(server.hits.get("/me")).toBe(before);
+              }),
           );
-          expect(failed).toBe("no token");
-          expect(server.hits.get("/me")).toBe(before);
         }),
       ),
     );
@@ -157,28 +183,34 @@ describe("OAuth 2 and OpenID Connect", () => {
         Effect.gen(function* () {
           const { server: started, forms, authorizations } = identity();
           const server = yield* started;
-          const client = yield* clientOf(server.url, [
-            {
-              middleware: TokenEndpointAuthMiddleware,
-              parameters: {
-                ...credentials,
-                tokenUrl: `${server.url}/token`,
-                scope: ["read", "write"],
+          yield* clientOf(
+            server.url,
+            [
+              {
+                middleware: TokenEndpointAuthMiddleware,
+                parameters: {
+                  ...credentials,
+                  tokenUrl: `${server.url}/token`,
+                  scope: ["read", "write"],
+                },
               },
-            },
-          ]);
-          const results = yield* Effect.all(
-            Array.from({ length: 5 }, () => getJson(client, "/data")),
-            { concurrency: "unbounded" },
+            ],
+            (client) =>
+              Effect.gen(function* () {
+                const results = yield* Effect.all(
+                  Array.from({ length: 5 }, () => getJson(client, "/data")),
+                  { concurrency: "unbounded" },
+                );
+                expect(results.map(([status]) => status)).toEqual([200, 200, 200, 200, 200]);
+                yield* getJson(client, "/data");
+                expect(server.hits.get("/token")).toBe(1);
+                expect(Object.fromEntries(forms[0]!)).toEqual({
+                  grant_type: "client_credentials",
+                  scope: "read write",
+                });
+                expect(authorizations[0]).toBe(`Basic ${btoa("svc:s3cret")}`);
+              }),
           );
-          expect(results.map(([status]) => status)).toEqual([200, 200, 200, 200, 200]);
-          yield* getJson(client, "/data");
-          expect(server.hits.get("/token")).toBe(1);
-          expect(Object.fromEntries(forms[0]!)).toEqual({
-            grant_type: "client_credentials",
-            scope: "read write",
-          });
-          expect(authorizations[0]).toBe(`Basic ${btoa("svc:s3cret")}`);
         }),
       ),
     );
@@ -190,26 +222,32 @@ describe("OAuth 2 and OpenID Connect", () => {
         Effect.gen(function* () {
           const { server: started, forms, authorizations } = identity({ expiresIn: 2 });
           const server = yield* started;
-          const client = yield* clientOf(server.url, [
-            {
-              middleware: TokenEndpointAuthMiddleware,
-              parameters: {
-                ...credentials,
-                tokenUrl: `${server.url}/token`,
-                clientAuth: "post",
-                expirySkew: Duration.seconds(1),
+          yield* clientOf(
+            server.url,
+            [
+              {
+                middleware: TokenEndpointAuthMiddleware,
+                parameters: {
+                  ...credentials,
+                  tokenUrl: `${server.url}/token`,
+                  clientAuth: "post",
+                  expirySkew: Duration.seconds(1),
+                },
               },
-            },
-          ]);
-          expect((yield* getJson(client, "/data"))[1]).toEqual({ token: 1 });
-          expect(Object.fromEntries(forms[0]!)).toMatchObject({
-            client_id: "svc",
-            client_secret: "s3cret",
-          });
-          expect(authorizations[0]).toBeUndefined();
-          yield* Effect.sleep("1100 millis");
-          expect((yield* getJson(client, "/data"))[1]).toEqual({ token: 2 });
-          expect(server.hits.get("/token")).toBe(2);
+            ],
+            (client) =>
+              Effect.gen(function* () {
+                expect((yield* getJson(client, "/data"))[1]).toEqual({ token: 1 });
+                expect(Object.fromEntries(forms[0]!)).toMatchObject({
+                  client_id: "svc",
+                  client_secret: "s3cret",
+                });
+                expect(authorizations[0]).toBeUndefined();
+                yield* Effect.sleep("1100 millis");
+                expect((yield* getJson(client, "/data"))[1]).toEqual({ token: 2 });
+                expect(server.hits.get("/token")).toBe(2);
+              }),
+          );
         }),
       ),
     );
@@ -222,14 +260,18 @@ describe("OAuth 2 and OpenID Connect", () => {
           const { server: started } = identity();
           const server = yield* started;
           const parameters = { ...credentials, tokenUrl: `${server.url}/token` };
-          const client = yield* clientOf(server.url, [
-            { middleware: TokenEndpointAuthMiddleware, parameters },
-          ]);
-          expect((yield* getJson(client, "/data"))[0]).toBe(200);
-          // Another token is issued out of band, which revokes token-1 at the API.
-          yield* Effect.promise(() => fetch(`${server.url}/token`, { method: "POST" }));
-          expect((yield* getJson(client, "/data"))[0]).toBe(401);
-          expect(yield* getJson(client, "/data")).toEqual([200, { token: 3 }]);
+          yield* clientOf(
+            server.url,
+            [{ middleware: TokenEndpointAuthMiddleware, parameters }],
+            (client) =>
+              Effect.gen(function* () {
+                expect((yield* getJson(client, "/data"))[0]).toBe(200);
+                // Another token is issued out of band, which revokes token-1 at the API.
+                yield* Effect.promise(() => fetch(`${server.url}/token`, { method: "POST" }));
+                expect((yield* getJson(client, "/data"))[0]).toBe(401);
+                expect(yield* getJson(client, "/data")).toEqual([200, { token: 3 }]);
+              }),
+          );
         }),
       ),
     );
@@ -241,24 +283,30 @@ describe("OAuth 2 and OpenID Connect", () => {
         Effect.gen(function* () {
           const { server: started, forms } = identity({ expiresIn: 0 });
           const server = yield* started;
-          const client = yield* clientOf(server.url, [
-            {
-              middleware: TokenEndpointAuthMiddleware,
-              parameters: {
-                ...credentials,
-                tokenUrl: `${server.url}/token`,
-                grant: "refresh_token",
-                refreshToken: "refresh-0",
+          yield* clientOf(
+            server.url,
+            [
+              {
+                middleware: TokenEndpointAuthMiddleware,
+                parameters: {
+                  ...credentials,
+                  tokenUrl: `${server.url}/token`,
+                  grant: "refresh_token",
+                  refreshToken: "refresh-0",
+                },
               },
-            },
-          ]);
-          yield* getJson(client, "/data");
-          yield* getJson(client, "/data");
-          expect(forms.map((form) => form.get("refresh_token"))).toEqual([
-            "refresh-0",
-            "refresh-1",
-          ]);
-          expect(forms[0]!.get("grant_type")).toBe("refresh_token");
+            ],
+            (client) =>
+              Effect.gen(function* () {
+                yield* getJson(client, "/data");
+                yield* getJson(client, "/data");
+                expect(forms.map((form) => form.get("refresh_token"))).toEqual([
+                  "refresh-0",
+                  "refresh-1",
+                ]);
+                expect(forms[0]!.get("grant_type")).toBe("refresh_token");
+              }),
+          );
         }),
       ),
     );
@@ -270,15 +318,21 @@ describe("OAuth 2 and OpenID Connect", () => {
         Effect.gen(function* () {
           const { server: started } = identity();
           const server = yield* started;
-          const client = yield* clientOf(server.url, [
-            {
-              middleware: TokenEndpointAuthMiddleware,
-              parameters: { ...credentials, tokenUrl: `${server.url}/token`, grant: "password" },
-            },
-          ]);
-          const failure = yield* Effect.flip(client.get("/data"));
-          expect(String(failure)).toContain("deprecated");
-          expect(server.hits.get("/token")).toBeUndefined();
+          yield* clientOf(
+            server.url,
+            [
+              {
+                middleware: TokenEndpointAuthMiddleware,
+                parameters: { ...credentials, tokenUrl: `${server.url}/token`, grant: "password" },
+              },
+            ],
+            (client) =>
+              Effect.gen(function* () {
+                const failure = yield* Effect.flip(client.get("/data"));
+                expect(String(failure)).toContain("deprecated");
+                expect(server.hits.get("/token")).toBeUndefined();
+              }),
+          );
         }),
       ),
     );
@@ -290,14 +344,23 @@ describe("OAuth 2 and OpenID Connect", () => {
         Effect.gen(function* () {
           const { server: started, authorizations } = identity({ expiresIn: 0 });
           const server = yield* started;
-          const client = yield* clientOf(server.url, [
-            { middleware: OidcAuthMiddleware, parameters: { ...credentials, issuer: server.url } },
-          ]);
-          expect((yield* getJson(client, "/data"))[0]).toBe(200);
-          expect((yield* getJson(client, "/data"))[0]).toBe(200);
-          expect(server.hits.get("/.well-known/openid-configuration")).toBe(1);
-          expect(server.hits.get("/token")).toBe(2);
-          expect(authorizations[0]).toBe(`Basic ${btoa("svc:s3cret")}`);
+          yield* clientOf(
+            server.url,
+            [
+              {
+                middleware: OidcAuthMiddleware,
+                parameters: { ...credentials, issuer: server.url },
+              },
+            ],
+            (client) =>
+              Effect.gen(function* () {
+                expect((yield* getJson(client, "/data"))[0]).toBe(200);
+                expect((yield* getJson(client, "/data"))[0]).toBe(200);
+                expect(server.hits.get("/.well-known/openid-configuration")).toBe(1);
+                expect(server.hits.get("/token")).toBe(2);
+                expect(authorizations[0]).toBe(`Basic ${btoa("svc:s3cret")}`);
+              }),
+          );
         }),
       ),
     );
@@ -311,27 +374,45 @@ describe("OAuth 2 and OpenID Connect", () => {
             methods: ["client_secret_post"],
           });
           const post = yield* postOnly;
-          const client = yield* clientOf(post.url, [
-            { middleware: OidcAuthMiddleware, parameters: { ...credentials, issuer: post.url } },
-          ]);
-          yield* getJson(client, "/data");
-          expect(authorizations[0]).toBeUndefined();
+          yield* clientOf(
+            post.url,
+            [{ middleware: OidcAuthMiddleware, parameters: { ...credentials, issuer: post.url } }],
+            (client) =>
+              Effect.gen(function* () {
+                yield* getJson(client, "/data");
+                expect(authorizations[0]).toBeUndefined();
+              }),
+          );
           const { server: imposter } = identity({ issuer: "https://elsewhere.example" });
           const bad = yield* imposter;
-          const mismatched = yield* clientOf(bad.url, [
-            { middleware: OidcAuthMiddleware, parameters: { ...credentials, issuer: bad.url } },
-          ]);
-          expect(String(yield* Effect.flip(mismatched.get("/data")))).toContain("issuer mismatch");
+          yield* clientOf(
+            bad.url,
+            [{ middleware: OidcAuthMiddleware, parameters: { ...credentials, issuer: bad.url } }],
+            (mismatched) =>
+              Effect.gen(function* () {
+                expect(String(yield* Effect.flip(mismatched.get("/data")))).toContain(
+                  "issuer mismatch",
+                );
+              }),
+          );
           const { server: jwtOnly } = identity({ methods: ["private_key_jwt"] });
           const unsupported = yield* jwtOnly;
-          const jwt = yield* clientOf(unsupported.url, [
-            {
-              middleware: OidcAuthMiddleware,
-              parameters: { ...credentials, issuer: unsupported.url },
-            },
-          ]);
-          expect(String(yield* Effect.flip(jwt.get("/data")))).toContain("no supported client");
-          expect(unsupported.hits.get("/token")).toBeUndefined();
+          yield* clientOf(
+            unsupported.url,
+            [
+              {
+                middleware: OidcAuthMiddleware,
+                parameters: { ...credentials, issuer: unsupported.url },
+              },
+            ],
+            (jwt) =>
+              Effect.gen(function* () {
+                expect(String(yield* Effect.flip(jwt.get("/data")))).toContain(
+                  "no supported client",
+                );
+                expect(unsupported.hits.get("/token")).toBeUndefined();
+              }),
+          );
         }),
       ),
     );
