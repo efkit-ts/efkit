@@ -1,5 +1,5 @@
-import { bootstrap } from "@efkit/app/host";
-import { createToken, Module } from "@efkit/core";
+import { createApplication } from "@efkit/app";
+import { createToken, Module, type ModuleContext } from "@efkit/core";
 import { Payload } from "@efkit/schema/tasks";
 import { inProcessTasks, OnTask, UseTasks, type TaskContext, type TaskService } from "@efkit/tasks";
 import { Deferred, Effect, Schema } from "effect";
@@ -9,6 +9,7 @@ const schemas = { greet: Greeting } as const;
 const adapter = inProcessTasks<typeof schemas>();
 const Tasks = createToken<TaskService<typeof schemas>>("tasks");
 const completed = Deferred.makeUnsafe<void>();
+const done = Deferred.makeUnsafe<void>();
 
 @OnTask("greet")
 @Payload(Greeting)
@@ -21,14 +22,14 @@ class Greet {
 
 @Module()
 @UseTasks({ adapter, token: Tasks, handlers: [Greet], schemas })
-class AppModule {}
-
-const app = await bootstrap(AppModule);
-try {
-  await app.get(adapter.token).trigger("greet", { name: "Ada" });
-  console.log("task accepted");
-  await Effect.runPromise(Deferred.await(completed).pipe(Effect.timeout("5 seconds")));
-  console.log("task complete");
-} finally {
-  await app.shutdown();
+class AppModule {
+  *onApplicationExecute(module: ModuleContext) {
+    yield* Effect.promise(() => module.get(adapter.token).trigger("greet", { name: "Ada" }));
+    console.log("task accepted");
+    yield* Deferred.await(completed).pipe(Effect.timeout("5 seconds"));
+    console.log("task complete");
+    yield* Deferred.succeed(done, undefined);
+  }
 }
+
+await Effect.runPromise(Effect.raceFirst(createApplication(AppModule), Deferred.await(done)));

@@ -1,6 +1,7 @@
-import { bootstrap } from "@efkit/app/host";
-import { createToken, Module, serviceKey, UseLayer } from "@efkit/core";
+import { createApplication } from "@efkit/app";
+import { createToken, Module, serviceKey, UseLayer, type ModuleContext } from "@efkit/core";
 import { EventBus, On, UseEvents } from "@efkit/events";
+import { Effect } from "effect";
 
 const Prefix = createToken<string>("greeting-prefix");
 
@@ -29,11 +30,10 @@ class Greet {
   },
 })
 @UseEvents({ handlers: [Greet] })
-class AppModule {}
-
-const app = await bootstrap(AppModule);
-try {
-  console.log(await app.get(EventBus).dispatch("greet"));
-} finally {
-  await app.shutdown();
+class AppModule {
+  async onApplicationExecute(module: ModuleContext) {
+    console.log(await module.get(EventBus).dispatch("greet"));
+  }
 }
+
+await Effect.runPromise(createApplication(AppModule));

@@ -291,7 +291,7 @@ try {
     await buildExample("tasks.mts");
     const tasks = run(process.execPath, ["dist/index.js"], consumer);
     assert.match(tasks, /handled: Hello, Ada!/);
-    assert.match(tasks, /task accepted/);
+    assert.match(tasks, /task accepted[\s\S]*task complete/);
     assert.match(tasks, /handled: Hello, Ada![\s\S]*task complete/);
     run("pnpm", ["remove", "@efkit/tasks"], consumer);
     run("pnpm", ["add", "@efkit/client", "@efkit/client-fetch"], consumer);
