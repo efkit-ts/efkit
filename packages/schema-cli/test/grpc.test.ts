@@ -7,7 +7,6 @@ import type {
   GrpcRequestContext,
 } from "@efkit/rpc-grpc";
 import type { ClientUnaryCall, CallOptions, ServiceError } from "@grpc/grpc-js";
-import { createModuleApplication } from "@efkit/app";
 import { Module, serviceKey, UseLayer, UseModule, createToken } from "@efkit/core";
 import { metadata } from "@efkit/core/extension";
 import { inspectModuleGraph } from "@efkit/core/runtime";
@@ -34,6 +33,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { rpcRegistrations } from "../src/services/rpc-registrations.js";
 import { protoFilesFromGraph } from "./proto-files.js";
 import { protoMethod } from "./proto-method.test-helper.js";
+import { runApplication } from "./run-application.test-helper.js";
 
 const Request = defineMessage({
   name: "SayRequest",
@@ -161,15 +161,16 @@ async function serveWithClient(
   middleware: readonly AppMiddlewareEntry[] = [],
 ) {
   await Effect.runPromise(
-    Effect.scoped(
+    runApplication(
+      root,
       Effect.gen(function* () {
-        yield* createModuleApplication(root, { events: { middleware } });
         const client = yield* Effect.acquireRelease(
           Effect.sync(() => new Client(address, credentials.createInsecure())),
           (native) => Effect.sync(() => native.close()),
         );
         yield* Effect.promise(() => run(client));
       }),
+      { events: { middleware } },
     ),
   );
 }
@@ -214,7 +215,7 @@ describe("@efkit/rpc-grpc", () => {
     @Module()
     @UseRpc({ adapter: server, handlers: [] })
     class Empty {}
-    await Effect.runPromise(Effect.scoped(createModuleApplication(Empty)));
+    await Effect.runPromise(runApplication(Empty, Effect.void));
   });
 
   it("keeps modules that select one adapter on one listener while preserving handler owners", async () => {

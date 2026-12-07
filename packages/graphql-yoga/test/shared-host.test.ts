@@ -1,5 +1,4 @@
 import { NodeHttpServer } from "@effect/platform-node";
-import { createModuleApplication } from "@efkit/app";
 import { Module } from "@efkit/core";
 import { GraphqlOperation, UseGraphql } from "@efkit/graphql";
 import { apollo } from "@efkit/graphql-apollo";
@@ -15,6 +14,7 @@ import { createServer } from "node:http";
 import { brotliCompressSync, deflateSync, gzipSync } from "node:zlib";
 import { expect, it } from "vitest";
 import { yoga } from "../src/index.js";
+import { runApplication } from "./run-application.js";
 
 it.each([
   ["Node", () => NodeHttpServer.layer(createServer, { port: 0 })],
@@ -64,69 +64,72 @@ it.each([
       Effect.gen(function* () {
         const services = yield* Layer.build(serverLayer());
         const server = Context.get(services, HttpServer.HttpServer);
-        yield* createModuleApplication(Root, { app: { logger: { level: "None" } } }).pipe(
-          Effect.provideContext(services),
-        );
-        const url = HttpServer.formatAddress(server.address);
-        yield* Effect.promise(async () => {
-          expect((await fetch(`${url}/health`)).status).toBe(200);
-          for (const name of ["yoga", "apollo"]) {
-            const response = await fetch(`${url}/${name}`, {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({ query: `{ ${name} }` }),
+        yield* runApplication(
+          Root,
+          Effect.gen(function* () {
+            const url = HttpServer.formatAddress(server.address);
+            yield* Effect.promise(async () => {
+              expect((await fetch(`${url}/health`)).status).toBe(200);
+              for (const name of ["yoga", "apollo"]) {
+                const response = await fetch(`${url}/${name}`, {
+                  method: "POST",
+                  headers: { "content-type": "application/json" },
+                  body: JSON.stringify({ query: `{ ${name} }` }),
+                });
+                expect(await response.json()).toEqual({ data: { [name]: name } });
+              }
+              const response = await fetch(`${url}/trpc/trpc?input=%22hello%22`);
+              expect(await response.json()).toMatchObject({ result: { data: "trpc" } });
+              const batch = await fetch(
+                `${url}/trpc/trpc,trpc?batch=1&input=${encodeURIComponent(JSON.stringify({ 0: "a", 1: "b" }))}`,
+              );
+              expect(await batch.json()).toEqual([
+                { result: { data: "trpc" } },
+                { result: { data: "trpc" } },
+              ]);
+              const client = createTRPCUntypedClient({
+                links: [httpBatchStreamLink({ url: `${url}/trpc` })],
+              });
+              expect(
+                await Promise.all([client.query("trpc", "a"), client.query("trpc", "b")]),
+              ).toEqual(["trpc", "trpc"]);
+              for (const name of ["yoga", "apollo"]) {
+                const tooLarge = await fetch(`${url}/${name}`, {
+                  method: "POST",
+                  headers: { "content-type": "application/json" },
+                  body: JSON.stringify({ query: "x".repeat(1_048_576) }),
+                });
+                expect(tooLarge.status).toBe(413);
+              }
+              const json = Buffer.from(JSON.stringify({ query: "{ apollo }" }));
+              for (const [encoding, compress] of [
+                ["gzip", gzipSync],
+                ["deflate", deflateSync],
+                ["br", brotliCompressSync],
+              ] as const) {
+                const compressed = await fetch(`${url}/apollo`, {
+                  method: "POST",
+                  headers: { "content-type": "application/json", "content-encoding": encoding },
+                  body: new Uint8Array(compress(json)),
+                });
+                expect(await compressed.json()).toEqual({ data: { apollo: "apollo" } });
+              }
+              const invalid = await fetch(`${url}/apollo`, {
+                method: "POST",
+                headers: { "content-type": "application/json", "content-encoding": "gzip" },
+                body: "invalid gzip",
+              });
+              expect(invalid.status).toBe(400);
+              const oversized = await fetch(`${url}/apollo`, {
+                method: "POST",
+                headers: { "content-type": "application/json", "content-encoding": "gzip" },
+                body: new Uint8Array(gzipSync(JSON.stringify({ query: "x".repeat(1_048_576) }))),
+              });
+              expect(oversized.status).toBe(413);
             });
-            expect(await response.json()).toEqual({ data: { [name]: name } });
-          }
-          const response = await fetch(`${url}/trpc/trpc?input=%22hello%22`);
-          expect(await response.json()).toMatchObject({ result: { data: "trpc" } });
-          const batch = await fetch(
-            `${url}/trpc/trpc,trpc?batch=1&input=${encodeURIComponent(JSON.stringify({ 0: "a", 1: "b" }))}`,
-          );
-          expect(await batch.json()).toEqual([
-            { result: { data: "trpc" } },
-            { result: { data: "trpc" } },
-          ]);
-          const client = createTRPCUntypedClient({
-            links: [httpBatchStreamLink({ url: `${url}/trpc` })],
-          });
-          expect(await Promise.all([client.query("trpc", "a"), client.query("trpc", "b")])).toEqual(
-            ["trpc", "trpc"],
-          );
-          for (const name of ["yoga", "apollo"]) {
-            const tooLarge = await fetch(`${url}/${name}`, {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({ query: "x".repeat(1_048_576) }),
-            });
-            expect(tooLarge.status).toBe(413);
-          }
-          const json = Buffer.from(JSON.stringify({ query: "{ apollo }" }));
-          for (const [encoding, compress] of [
-            ["gzip", gzipSync],
-            ["deflate", deflateSync],
-            ["br", brotliCompressSync],
-          ] as const) {
-            const compressed = await fetch(`${url}/apollo`, {
-              method: "POST",
-              headers: { "content-type": "application/json", "content-encoding": encoding },
-              body: new Uint8Array(compress(json)),
-            });
-            expect(await compressed.json()).toEqual({ data: { apollo: "apollo" } });
-          }
-          const invalid = await fetch(`${url}/apollo`, {
-            method: "POST",
-            headers: { "content-type": "application/json", "content-encoding": "gzip" },
-            body: "invalid gzip",
-          });
-          expect(invalid.status).toBe(400);
-          const oversized = await fetch(`${url}/apollo`, {
-            method: "POST",
-            headers: { "content-type": "application/json", "content-encoding": "gzip" },
-            body: new Uint8Array(gzipSync(JSON.stringify({ query: "x".repeat(1_048_576) }))),
-          });
-          expect(oversized.status).toBe(413);
-        });
+          }),
+          { app: { logger: { level: "None" } } },
+        ).pipe(Effect.provideContext(services));
       }),
     ),
   );
@@ -163,20 +166,23 @@ it.each([
       Effect.gen(function* () {
         const services = yield* Layer.build(serverLayer());
         const server = Context.get(services, HttpServer.HttpServer);
-        yield* createModuleApplication(Root, { app: { logger: { level: "None" } } }).pipe(
-          Effect.provideContext(services),
-        );
-        const url = HttpServer.formatAddress(server.address);
-        yield* Effect.promise(async () => {
-          const graphql = await fetch(`${url}/v1/graphql`, {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ query: "{ hello }" }),
-          });
-          expect(await graphql.json()).toEqual({ data: { hello: "hello" } });
-          const trpc = await fetch(`${url}/v1/echo?input=%22hello%22`);
-          expect(await trpc.json()).toMatchObject({ result: { data: "echo" } });
-        });
+        yield* runApplication(
+          Root,
+          Effect.gen(function* () {
+            const url = HttpServer.formatAddress(server.address);
+            yield* Effect.promise(async () => {
+              const graphql = await fetch(`${url}/v1/graphql`, {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ query: "{ hello }" }),
+              });
+              expect(await graphql.json()).toEqual({ data: { hello: "hello" } });
+              const trpc = await fetch(`${url}/v1/echo?input=%22hello%22`);
+              expect(await trpc.json()).toMatchObject({ result: { data: "echo" } });
+            });
+          }),
+          { app: { logger: { level: "None" } } },
+        ).pipe(Effect.provideContext(services));
       }),
     ),
   );
@@ -230,27 +236,30 @@ it.each([
         Effect.gen(function* () {
           const services = yield* Layer.build(serverLayer());
           const server = Context.get(services, HttpServer.HttpServer);
-          yield* createModuleApplication(Root, { app: { logger: { level: "None" } } }).pipe(
-            Effect.provideContext(services),
-          );
-          const url = HttpServer.formatAddress(server.address);
-          yield* Effect.promise(async () => {
-            const controller = new AbortController();
-            const request =
-              protocol === "trpc"
-                ? fetch(`${url}/rpc/wait?input=%22x%22`, { signal: controller.signal })
-                : fetch(`${url}/graphql`, {
-                    method: "POST",
-                    headers: { "content-type": "application/json" },
-                    body: JSON.stringify({ query: "{ wait }" }),
-                    signal: controller.signal,
-                  });
-            const rejected = expect(request).rejects.toThrow();
-            await Effect.runPromise(Deferred.await(entered).pipe(Effect.timeout("3 seconds")));
-            controller.abort();
-            await rejected;
-            await Effect.runPromise(Deferred.await(released).pipe(Effect.timeout("3 seconds")));
-          });
+          yield* runApplication(
+            Root,
+            Effect.gen(function* () {
+              const url = HttpServer.formatAddress(server.address);
+              yield* Effect.promise(async () => {
+                const controller = new AbortController();
+                const request =
+                  protocol === "trpc"
+                    ? fetch(`${url}/rpc/wait?input=%22x%22`, { signal: controller.signal })
+                    : fetch(`${url}/graphql`, {
+                        method: "POST",
+                        headers: { "content-type": "application/json" },
+                        body: JSON.stringify({ query: "{ wait }" }),
+                        signal: controller.signal,
+                      });
+                const rejected = expect(request).rejects.toThrow();
+                await Effect.runPromise(Deferred.await(entered).pipe(Effect.timeout("3 seconds")));
+                controller.abort();
+                await rejected;
+                await Effect.runPromise(Deferred.await(released).pipe(Effect.timeout("3 seconds")));
+              });
+            }),
+            { app: { logger: { level: "None" } } },
+          ).pipe(Effect.provideContext(services));
         }),
       ),
     );

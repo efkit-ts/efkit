@@ -1,5 +1,4 @@
 import type { GraphqlContext } from "@efkit/graphql";
-import { createModuleApplication } from "@efkit/app";
 import { Module, UseModule } from "@efkit/core";
 import { Middleware, OnStage } from "@efkit/events";
 import { GraphqlOperation, Query, UseGraphql } from "@efkit/graphql";
@@ -10,6 +9,7 @@ import { GraphQLObjectType, GraphQLSchema, GraphQLString } from "graphql";
 import { Server } from "node:http";
 import { expect, it, vi } from "vitest";
 import { yoga } from "../src/index.js";
+import { runApplication } from "./run-application.js";
 
 it.each([
   ["Yoga", (schema: GraphQLSchema) => yoga({ schema })],
@@ -63,22 +63,25 @@ it.each([
     Effect.scoped(
       Effect.gen(function* () {
         const services = yield* Layer.build(NodeHttpServer.layer(() => server, { port: 0 }));
-        yield* createModuleApplication(Root, { app: { logger: { level: "None" } } }).pipe(
-          Effect.provideContext(services),
-        );
-        const address = server.address();
-        if (!address || typeof address === "string") {
-          throw new Error("Expected TCP address");
-        }
-        yield* Effect.promise(async () => {
-          const response = await fetch(`http://127.0.0.1:${address.port}/graphql`, {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ query: "{ first second }" }),
-          });
-          expect(await response.json()).toEqual({ data: { first: "one", second: "two" } });
-        });
-        expect(listen).toHaveBeenCalledOnce();
+        yield* runApplication(
+          Root,
+          Effect.gen(function* () {
+            const address = server.address();
+            if (!address || typeof address === "string") {
+              throw new Error("Expected TCP address");
+            }
+            yield* Effect.promise(async () => {
+              const response = await fetch(`http://127.0.0.1:${address.port}/graphql`, {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ query: "{ first second }" }),
+              });
+              expect(await response.json()).toEqual({ data: { first: "one", second: "two" } });
+            });
+            expect(listen).toHaveBeenCalledOnce();
+          }),
+          { app: { logger: { level: "None" } } },
+        ).pipe(Effect.provideContext(services));
       }),
     ),
   );
@@ -126,23 +129,26 @@ it.each([
       Effect.scoped(
         Effect.gen(function* () {
           const services = yield* Layer.build(NodeHttpServer.layer(() => server, { port: 0 }));
-          yield* createModuleApplication(Root, { app: { logger: { level: "None" } } }).pipe(
-            Effect.provideContext(services),
-          );
-          const address = server.address();
-          if (!address || typeof address === "string") {
-            throw new Error("Expected TCP address");
-          }
-          const response = yield* Effect.promise(() =>
-            fetch(`http://127.0.0.1:${address.port}/graphql`, {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({ query: "{ First Second }" }),
+          yield* runApplication(
+            Root,
+            Effect.gen(function* () {
+              const address = server.address();
+              if (!address || typeof address === "string") {
+                throw new Error("Expected TCP address");
+              }
+              const response = yield* Effect.promise(() =>
+                fetch(`http://127.0.0.1:${address.port}/graphql`, {
+                  method: "POST",
+                  headers: { "content-type": "application/json" },
+                  body: JSON.stringify({ query: "{ First Second }" }),
+                }),
+              );
+              expect(yield* Effect.promise(() => response.json())).toEqual({
+                data: { First: "one", Second: "two" },
+              });
             }),
-          );
-          expect(yield* Effect.promise(() => response.json())).toEqual({
-            data: { First: "one", Second: "two" },
-          });
+            { app: { logger: { level: "None" } } },
+          ).pipe(Effect.provideContext(services));
         }),
       ),
     );

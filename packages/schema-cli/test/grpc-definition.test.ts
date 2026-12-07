@@ -1,5 +1,4 @@
 import type { GrpcEventContext } from "@efkit/rpc-grpc";
-import { createModuleApplication } from "@efkit/app";
 import { Module, UseLayer, createToken } from "@efkit/core";
 import { metadata } from "@efkit/core/extension";
 import { Middleware, OnStage } from "@efkit/events";
@@ -12,6 +11,7 @@ import { Effect } from "effect";
 import { describe, expect, it, vi } from "vitest";
 import { protoFilesFromGraph } from "./proto-files.js";
 import { protoMethod } from "./proto-method.test-helper.js";
+import { runApplication } from "./run-application.test-helper.js";
 
 describe("role-specific gRPC definition", () => {
   it.each([false, true])(
@@ -72,9 +72,9 @@ describe("role-specific gRPC definition", () => {
       expect(bindSpy).not.toHaveBeenCalled();
       const method = protoMethod(proto, "example.Greeter", "Hello");
       await Effect.runPromise(
-        Effect.scoped(
+        runApplication(
+          Root,
           Effect.gen(function* () {
-            yield* createModuleApplication(Root);
             const client = yield* Effect.acquireRelease(
               Effect.sync(() => new Client(`127.0.0.1:${port}`, credentials.createInsecure())),
               (value) => Effect.sync(() => value.close()),
