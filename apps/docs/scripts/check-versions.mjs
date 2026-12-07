@@ -88,7 +88,7 @@ try {
   ]) {
     await copyFile(join(root, "src/components", component), join(components, component));
   }
-  for (const module of ["section-base.mjs", "site-sections.mjs"]) {
+  for (const module of ["rehype-base.mjs", "section-base.mjs", "site-sections.mjs"]) {
     await copyFile(join(root, "src", module), join(fixture, "src", module));
   }
   await copyFile(join(root, "ec.config.mjs"), join(fixture, "ec.config.mjs"));

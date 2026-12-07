@@ -13,11 +13,11 @@ Inherit [package guidelines](../AGENTS.md) and
 - A module may define `onApplicationExecute`. The app runs it once per module,
   in module order, after readiness, under the `application` lifecycle's
   `execute` stage. Its completion/interruption determines application lifetime.
-  No default server, process-exit policy or keepAlive switch.
 - createModuleApplication is explicit advanced scoped acquisition. Promise host
   adapters remain in @efkit/app/host. createProgram composes direct Effect code.
+- No default server, process-exit policy or keepAlive switch.
 - Core owns module definitions, DI, metadata and generic resource/lifecycle
-  mechanisms. Capabilities never depend on app.
+  mechanisms.
 
 ## Settings and services
 

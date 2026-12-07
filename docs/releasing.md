@@ -1,5 +1,7 @@
 # Releasing
 
+> For maintainers who prepare, cut or verify a release. Kind: procedure.
+
 Efkit releases on three channels. The repository is on **alpha**; rc and latest are
 supported by the pipeline but not in use.
 
@@ -43,12 +45,12 @@ example to refresh the API reference after a package change.
 
 A pull request to `main` must pass CI before it merges.
 
-| Job                     | Runs                                      | Checks                                                                                                          |
-| ----------------------- | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `check`                 | always                                    | `pnpm check` (build, typecheck, lint, tests, formatting), the channel guard and `pnpm docs:check`               |
-| `integrations`          | always                                    | the `*.integration.test.ts` tests, plus Redis, Mongo and Kafka tests against service containers                 |
-| `docs`                  | when docs inputs change                   | every check in `pnpm docs:site:check`, each reported by name                                                    |
-| `release-check / build` | when published packages or tooling change | applies pending changesets, packs all packages, checks the plan and installs every tarball into a fresh project |
+| Job                     | Runs                                      | Checks                                                                                                                                                |
+| ----------------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `check`                 | always                                    | `pnpm check` (build, typecheck, lint, knip, deps, tests, formatting), the channel guard and `pnpm docs:check`                                         |
+| `integrations`          | always                                    | the `*.integration.test.ts` tests, plus Redis, Mongo and Kafka tests against service containers, plus `pnpm --filter @efkit/docs check:kafka-example` |
+| `docs`                  | when docs inputs change                   | every check in `pnpm docs:site:check`, each reported by name                                                                                          |
+| `release-check / build` | when published packages or tooling change | applies pending changesets, packs all packages, checks the plan and installs every tarball into a fresh project                                       |
 
 A job skipped because nothing it depends on changed counts as passed for required checks.
 A pull request that changes a published package adds a changeset with `pnpm changeset`.
@@ -166,7 +168,7 @@ channel, so run `changeset version` in the same pull request.
   pnpm changeset version
   ```
 
-  Versions become `0.1.0-rc.N`.
+  Versions become `1.0.0-rc.N`.
 
 - **rc to latest:**
 
@@ -175,7 +177,7 @@ channel, so run `changeset version` in the same pull request.
   pnpm changeset version
   ```
 
-  `pre.json` is removed and versions become plain, such as `0.1.0`.
+  `pre.json` is removed and versions become plain, such as `1.0.0`.
 
 ## One-time setup
 

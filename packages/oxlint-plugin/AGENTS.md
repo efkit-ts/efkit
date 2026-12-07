@@ -1,7 +1,7 @@
 # Oxlint plugin guidelines
 
 Inherit [package guidelines](../AGENTS.md) and
-[repository guidelines](../../AGENTS.md). Use the Node tooling profile.
+[repository guidelines](../../AGENTS.md).
 
 ## Export checks
 
@@ -12,8 +12,8 @@ Inherit [package guidelines](../AGENTS.md) and
 - Runtime export * is unverifiable and rejected; named and type-only exports differ.
 - Pure explicit barrels may expose multiple values when allowBarrelFiles is
   enabled. Runtime implementations/value imports remove the exemption.
-- Preserve public entrypoints and configured compiler-fixture exemptions; do
-  not weaken package-wide checks to make tests pass.
+- Preserve configured compiler-fixture exemptions; do not weaken package-wide
+  checks to make tests pass.
 
 ## Architecture checks
 

@@ -74,7 +74,7 @@ const fields = { name: Schema.String, adapter: Optional(Schema.String), force: S
 
 Command names may include colon-separated segments, such as `module:add`.
 
-The [command lifecycle](../../docs/request-lifecycles.md#cli-one-lifecycle-per-command)
+The [command lifecycle](../../docs/lifecycles.md#cli-one-lifecycle-per-command)
 starts with `@OnStage(CliInvocationLifecycle, "command")`, which runs before
 Effect CLI selects a command. Use global middleware for app-wide hooks, or
 `@UseCli({ handlers: [] })` to attach root-local hooks when commands live in

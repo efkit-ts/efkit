@@ -6,8 +6,7 @@ Inherit [package guidelines](../AGENTS.md) and
 ## Ownership
 
 - Own module composition, DI, metadata, resource scopes and isolated lifecycles.
-  Keep process exit, transports, servers and application state policy outside core.
-- Capabilities use core storage and lifecycle mechanisms, not independent stores.
+  Keep transports outside core.
 - Keep `ApplicationContext`, module-facing decorator helpers and contracts here.
   Generic token/decorator utilities belong in utils.
 

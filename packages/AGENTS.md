@@ -11,8 +11,7 @@ AGENTS.md adds ownership and implementation constraints.
   `services/application-runtime.ts` and `decorators/use-layer.ts`.
 - A suffix may remain when part of the exported class name, such as
   `provider.module.ts` exporting `ProviderModule`.
-- Keep public entrypoint barrels at the source root. Preserve exported names
-  instead of changing APIs to satisfy a filename label.
+- Keep public entrypoint barrels at the source root.
 - A barrel exports what an application, adapter or sibling package imports, the
   types those exports name and the option types of its public APIs. A helper
   only its own package calls stays unexported.
@@ -25,9 +24,8 @@ AGENTS.md adds ownership and implementation constraints.
   contain constants/enums; abstract contracts must not contain concrete methods.
 - `lib/` is general-purpose code. It must not depend on Efkit or
   application-specific/local runtime implementation outside lib.
-- One value export per implementation file; type/interface exports do not count.
-  Pure explicit barrels are allowed. Compiler fixtures use their configured
-  export-rule exemption, not a new package-wide exclusion.
+- Compiler fixtures use their configured export-rule exemption, not a new
+  package-wide exclusion.
 
 ## Manifests
 
