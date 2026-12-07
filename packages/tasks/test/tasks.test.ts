@@ -844,6 +844,8 @@ describe("a failed task worker", () => {
     }
     const Adapter = createToken<TaskAdapter<Schemas>>("adapter");
     const Tasks = createToken<TaskService<Schemas>>("tasks");
+    let gateStatus: string | undefined;
+    let admission: PromiseSettledResult<unknown>[] = [];
     @Module()
     @UseLayer(Adapter, adapter)
     @UseTasks({
@@ -857,6 +859,14 @@ describe("a failed task worker", () => {
       onStartupStart(_module: unknown, app: ApplicationContext) {
         tasks = app.get(Tasks);
       }
+
+      async onShutdownStop() {
+        gateStatus = adapter.gate.status;
+        admission = await Promise.allSettled([
+          adapter.trigger(),
+          tasks.scheduleTask("order", { id: "x", at: new Date() }, { orderId: 1 }),
+        ]);
+      }
     }
     let tasks!: TaskService<Schemas>;
     const failure = await Effect.runPromise(createApplication(Root)).then(
@@ -864,6 +874,11 @@ describe("a failed task worker", () => {
       (error: unknown) => error,
     );
     expect(messages(failure)).toContain("worker exploded");
+    expect(gateStatus).toBe("closed");
+    expect(admission).toEqual([
+      { status: "rejected", reason: expect.objectContaining({ message: "worker exploded" }) },
+      { status: "rejected", reason: expect.objectContaining({ message: "worker exploded" }) },
+    ]);
     expect(adapter.gate.status).toBe("closed");
     await expect(adapter.trigger()).rejects.toThrow("worker exploded");
     await expect(
