@@ -1,17 +1,18 @@
 import type { GrpcEventContext } from "@efkit/rpc-grpc";
 import type { ServiceError } from "@grpc/grpc-js";
-import { createModuleApplication } from "@efkit/app";
+import { createApplication } from "@efkit/app";
 import { Module } from "@efkit/core";
 import { RpcLifecycle, UseRpc } from "@efkit/rpc";
 import { defineMessage, grpcServer, Unary } from "@efkit/rpc-grpc";
 import { Payload, Response } from "@efkit/schema/grpc";
 import { Client, credentials, Metadata, ServerCredentials, status } from "@grpc/grpc-js";
-import { Effect } from "effect";
+import { Deferred, Effect } from "effect";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { RateLimit, UseRateLimiter } from "../src/index.js";
+import { runBackground } from "./run-background.js";
 
 const Request = defineMessage({
   name: "Request",
@@ -42,6 +43,7 @@ describe("gRPC rate limiting", () => {
     const address = `unix:${join(directory, "server.sock")}`;
     let calls = 0;
     let keys = 0;
+    const done = Deferred.makeUnsafe<void>();
     @Unary({ service: "demo.Greeter", rpc: "Say" })
     @Payload(Request)
     @Response(Reply)
@@ -67,12 +69,10 @@ describe("gRPC rate limiting", () => {
       adapter: grpcServer({ address, credentials: ServerCredentials.createInsecure() }),
       handlers: [Say],
     })
-    class Root {}
-    try {
-      await Effect.runPromise(
-        Effect.scoped(
+    class Root {
+      onApplicationExecute() {
+        return Effect.scoped(
           Effect.gen(function* () {
-            yield* createModuleApplication(Root, { app: { logger: { level: "None" } } });
             const client = yield* Effect.acquireRelease(
               Effect.sync(() => new Client(address, credentials.createInsecure())),
               (native) => Effect.sync(() => native.close()),
@@ -90,8 +90,14 @@ describe("gRPC rate limiting", () => {
               expect(keys).toBe(2);
               expect(calls).toBe(1);
             });
+            yield* Deferred.succeed(done, undefined);
           }),
-        ),
+        );
+      }
+    }
+    try {
+      await Effect.runPromise(
+        runBackground(createApplication(Root, { app: { logger: { level: "None" } } }), done),
       );
     } finally {
       rmSync(directory, { recursive: true, force: true });

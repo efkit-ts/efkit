@@ -17,9 +17,10 @@ A policy declares its TTL, key, and Effect success schema. Include every
 input that changes the result in the key; do not put credentials in keys.
 
 ```ts
+import { createApplication } from "@efkit/app";
 import { Cacheable, memory, UseCache, type CachePolicy } from "@efkit/cache";
-import { createToken, Module, UseLayer } from "@efkit/core";
-import { Schema } from "effect";
+import { createToken, Module, UseLayer, type ModuleContext } from "@efkit/core";
+import { Effect, Schema } from "effect";
 
 const ByName = createToken<CachePolicy<[name: string], string, "promise">>("greeting-by-name");
 
@@ -43,18 +44,21 @@ class Greetings {
   ],
 })
 @UseLayer(Greetings)
-class GreetingsModule {}
+class GreetingsModule {
+  onApplicationExecute(module: ModuleContext) {
+    return Effect.gen(function* () {
+      const greeting = yield* Effect.promise(() => module.get(Greetings).greet("Ada"));
+      yield* module.get(ByName).invalidate("Ada");
+      console.log(greeting);
+    });
+  }
+}
+
+await Effect.runPromise(createApplication(GreetingsModule));
 ```
 
-After bootstrap, call the method normally and invalidate a key after changing
-the underlying data:
-
-```ts
-import { Effect } from "effect";
-
-const greeting = await app.get(Greetings).greet("Ada");
-await Effect.runPromise(app.get(ByName).invalidate("Ada"));
-```
+The execute hook calls the method normally and invalidates a key after the
+underlying data changes.
 
 `@Cacheable` also supports Effect-returning methods when the policy kind is
 `"effect"`; their error type must include `CacheError`. For standalone Effect
@@ -102,7 +106,7 @@ writes only when they are idempotent or deduplicated.
 Register a policy and apply it to a DI-constructed method:
 
 ```ts
-import { createToken, Module, serviceKey, UseLayer } from "@efkit/core";
+import { createToken, Module, serviceKey, UseLayer, type ModuleContext } from "@efkit/core";
 import { Retry, RetryPolicy, UseRetry } from "@efkit/retry";
 
 const DirectoryRead = "directory-read";
@@ -127,12 +131,16 @@ class Directory {
   };
 })
 @UseLayer(Directory)
-class DirectoryModule {}
+class DirectoryModule {
+  async onApplicationExecute(module: ModuleContext) {
+    const user = await module.get(Directory).lookup("42");
+    console.log(user);
+  }
+}
 ```
 
 The decorator's optional overrides apply to that method only. Here transport
-errors are retried, but the explicit HTTP error is not. Invoke
-`app.get(Directory).lookup("42")` after bootstrap.
+errors are retried, but the explicit HTTP error is not.
 
 For an unmanaged function, pass a function that starts fresh work on each
 attempt. `retry` preserves the Promise or Effect return kind:

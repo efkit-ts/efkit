@@ -1,14 +1,15 @@
 import type { EventErrorContext } from "@efkit/events";
 import type { MessagingAdapter, MessagingRecord } from "@efkit/messaging";
-import { createModuleApplication } from "@efkit/app";
+import { createApplication } from "@efkit/app";
 import { JsonMessageCodec } from "@efkit/client";
 import { createToken, Module, UseLayer } from "@efkit/core";
 import { MessageLifecycle, On, OnError } from "@efkit/events";
 import { UseMessaging } from "@efkit/messaging";
 import { RateLimit, UseRateLimiter } from "@efkit/rate-limit";
-import { Cause, Effect } from "effect";
+import { Cause, Deferred, Effect } from "effect";
 import { RateLimiter } from "effect/persistence";
 import { describe, expect, it } from "vitest";
+import { runBackground } from "./run-background.js";
 
 class MemoryAdapter implements MessagingAdapter {
   dispatch: ((record: MessagingRecord) => Effect.Effect<void, unknown>) | undefined;
@@ -42,6 +43,12 @@ describe("messaging rate limits", () => {
     const adapter = new MemoryAdapter();
     const Adapter = createToken<MessagingAdapter>("memory-messaging");
     const reports: EventErrorContext[] = [];
+    const done = Deferred.makeUnsafe<void>();
+    const first: MessagingRecord = {
+      destination: "orders",
+      value: new TextEncoder().encode('{"eventName":"order"}'),
+    };
+    const second: MessagingRecord = { ...first };
     let runs = 0;
     @On("order")
     @RateLimit({
@@ -71,16 +78,9 @@ describe("messaging rate limits", () => {
       handlers: [Handler],
       errorHandlers: [Report],
     })
-    class Root {}
-    const first: MessagingRecord = {
-      destination: "orders",
-      value: new TextEncoder().encode('{"eventName":"order"}'),
-    };
-    const second: MessagingRecord = { ...first };
-    await Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          yield* createModuleApplication(Root);
+    class Root {
+      onApplicationExecute() {
+        return Effect.gen(function* () {
           yield* adapter.deliver(first);
           const error = yield* Effect.flip(adapter.deliver(second));
           expect(error).toBeInstanceOf(RateLimiter.RateLimiterError);
@@ -93,8 +93,10 @@ describe("messaging rate limits", () => {
           expect(Cause.squash(reports[0]!.cause)).toBe(error);
           expect(adapter.acknowledgements).toEqual([first]);
           expect(runs).toBe(1);
-        }),
-      ),
-    );
+          yield* Deferred.succeed(done, undefined);
+        });
+      }
+    }
+    await Effect.runPromise(runBackground(createApplication(Root), done));
   });
 });

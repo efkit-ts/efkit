@@ -1,15 +1,16 @@
 import type { EventContext } from "@efkit/events";
 import { NodeHttpServer } from "@effect/platform-node";
-import { createModuleApplication } from "@efkit/app";
+import { createApplication } from "@efkit/app";
 import { Module } from "@efkit/core";
 import { RpcLifecycle } from "@efkit/rpc";
 import { Procedure, UseTrpc } from "@efkit/rpc-trpc";
 import { Payload, Response } from "@efkit/schema/trpc";
 import { createTRPCUntypedClient, httpBatchLink } from "@trpc/client";
-import { Effect, Layer, Schema } from "effect";
+import { Deferred, Effect, Layer, Schema } from "effect";
 import { Server } from "node:http";
 import { describe, expect, it } from "vitest";
 import { RateLimit, UseRateLimiter } from "../src/index.js";
+import { runBackground } from "./run-background.js";
 
 describe("tRPC rate limiting", () => {
   it("does not charge invalid decoded payloads and reports exhaustion as INTERNAL_SERVER_ERROR", async () => {
@@ -17,6 +18,7 @@ describe("tRPC rate limiting", () => {
     const input = Schema.Struct({ name: Schema.String });
     let keys = 0;
     let calls = 0;
+    const done = Deferred.makeUnsafe<void>();
     @Procedure("echo", "query")
     @Payload(input)
     @Response(input)
@@ -39,14 +41,9 @@ describe("tRPC rate limiting", () => {
     @Module()
     @UseRateLimiter()
     @UseTrpc({ handlers: [Echo] })
-    class Root {}
-    await Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          const services = yield* Layer.build(NodeHttpServer.layer(() => server, { port: 0 }));
-          yield* createModuleApplication(Root, { app: { logger: { level: "None" } } }).pipe(
-            Effect.provideContext(services),
-          );
+    class Root {
+      onApplicationExecute() {
+        return Effect.gen(function* () {
           const address = server.address();
           if (!address || typeof address === "string") {
             throw new Error("Expected TCP address");
@@ -65,6 +62,20 @@ describe("tRPC rate limiting", () => {
             expect(keys).toBe(2);
             expect(calls).toBe(1);
           });
+          yield* Deferred.succeed(done, undefined);
+        });
+      }
+    }
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const services = yield* Layer.build(NodeHttpServer.layer(() => server, { port: 0 }));
+          yield* runBackground(
+            createApplication(Root, { app: { logger: { level: "None" } } }).pipe(
+              Effect.provideContext(services),
+            ),
+            done,
+          );
         }),
       ),
     );

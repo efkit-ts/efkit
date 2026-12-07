@@ -1,7 +1,7 @@
+import type { ModuleContext } from "@efkit/core";
 import type { EventContext } from "@efkit/events";
 import { it } from "@effect/vitest";
-import { createModuleApplication } from "@efkit/app";
-import { bootstrap } from "@efkit/app/host";
+import { createApplication } from "@efkit/app";
 import { Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
 import { EventBus, EventModule, Middleware, On, OnStage } from "@efkit/events";
 import { Cause, Effect, Exit } from "effect";
@@ -27,25 +27,30 @@ describe("event rate limiting", () => {
       @Module()
       @UseRateLimiter()
       @UseModule(EventModule.configure({ handlers: [Handler], lifecycle: Lifecycle }))
-      class Root {}
-      const app = yield* createModuleApplication(Root);
-      const bus = app.get(EventBus);
-      const exits = yield* Effect.all(
-        Array.from({ length: 10 }, () => Effect.exit(bus.dispatchEffect("limited"))),
-        { concurrency: "unbounded" },
-      );
-      expect(exits.filter(Exit.isSuccess)).toHaveLength(3);
-      const rejected = exits.filter(Exit.isFailure);
-      expect(rejected).toHaveLength(7);
-      for (const exit of rejected) {
-        const error = Cause.squash(exit.cause);
-        expect(error).toBeInstanceOf(RateLimiter.RateLimiterError);
-        expect(error).toMatchObject({ reason: { _tag: "RateLimitExceeded" } });
+      class Root {
+        onApplicationExecute(module: ModuleContext) {
+          const bus = module.get(EventBus);
+          return Effect.gen(function* () {
+            const exits = yield* Effect.all(
+              Array.from({ length: 10 }, () => Effect.exit(bus.dispatchEffect("limited"))),
+              { concurrency: "unbounded" },
+            );
+            expect(exits.filter(Exit.isSuccess)).toHaveLength(3);
+            const rejected = exits.filter(Exit.isFailure);
+            expect(rejected).toHaveLength(7);
+            for (const exit of rejected) {
+              const error = Cause.squash(exit.cause);
+              expect(error).toBeInstanceOf(RateLimiter.RateLimiterError);
+              expect(error).toMatchObject({ reason: { _tag: "RateLimitExceeded" } });
+            }
+            expect(handled).toBe(3);
+            yield* TestClock.adjust("1 second");
+            yield* bus.dispatchEffect("limited");
+            expect(handled).toBe(4);
+          });
+        }
       }
-      expect(handled).toBe(3);
-      yield* TestClock.adjust("1 second");
-      yield* bus.dispatchEffect("limited");
-      expect(handled).toBe(4);
+      yield* createApplication(Root);
     }),
   );
 
@@ -101,15 +106,21 @@ describe("event rate limiting", () => {
           lifecycle: Lifecycle,
         }),
       )
-      class Root {}
-      const bus = (yield* createModuleApplication(Root)).get(EventBus);
-      expect(yield* bus.dispatchEffect("one", { correlationId: "a" })).toBe("one");
-      const failure = yield* Effect.flip(bus.dispatchEffect("two", { correlationId: "a" }));
-      expect(failure).toBeInstanceOf(RateLimiter.RateLimiterError);
-      expect(yield* bus.dispatchEffect("two", { correlationId: "b" })).toBe("two");
-      expect(yield* bus.dispatchEffect("other", { correlationId: "a" })).toBe("other");
-      expect(yield* bus.dispatchEffect("first-ambiguous")).toBe("first");
-      expect(yield* bus.dispatchEffect("second-ambiguous")).toBe("second");
+      class Root {
+        onApplicationExecute(module: ModuleContext) {
+          const bus = module.get(EventBus);
+          return Effect.gen(function* () {
+            expect(yield* bus.dispatchEffect("one", { correlationId: "a" })).toBe("one");
+            const failure = yield* Effect.flip(bus.dispatchEffect("two", { correlationId: "a" }));
+            expect(failure).toBeInstanceOf(RateLimiter.RateLimiterError);
+            expect(yield* bus.dispatchEffect("two", { correlationId: "b" })).toBe("two");
+            expect(yield* bus.dispatchEffect("other", { correlationId: "a" })).toBe("other");
+            expect(yield* bus.dispatchEffect("first-ambiguous")).toBe("first");
+            expect(yield* bus.dispatchEffect("second-ambiguous")).toBe("second");
+          });
+        }
+      }
+      yield* createApplication(Root);
     }),
   );
 
@@ -152,16 +163,20 @@ describe("event rate limiting", () => {
           lifecycle: Lifecycle,
         }),
       )
-      class Root {}
-      const bus = (yield* createModuleApplication(Root, { events: { middleware: [Observe] } })).get(
-        EventBus,
-      );
-      yield* bus.dispatchEffect("ordered");
-      expect(calls).toEqual(["request", "limit", "validate", "handle"]);
-      calls.length = 0;
-      const error = yield* Effect.flip(bus.dispatchEffect("ordered"));
-      expect(error).toBeInstanceOf(RateLimiter.RateLimiterError);
-      expect(calls).toEqual(["request", "limit"]);
+      class Root {
+        onApplicationExecute(module: ModuleContext) {
+          const bus = module.get(EventBus);
+          return Effect.gen(function* () {
+            yield* bus.dispatchEffect("ordered");
+            expect(calls).toEqual(["request", "limit", "validate", "handle"]);
+            calls.length = 0;
+            const error = yield* Effect.flip(bus.dispatchEffect("ordered"));
+            expect(error).toBeInstanceOf(RateLimiter.RateLimiterError);
+            expect(calls).toEqual(["request", "limit"]);
+          });
+        }
+      }
+      yield* createApplication(Root, { events: { middleware: [Observe] } });
     }),
   );
 
@@ -219,18 +234,24 @@ describe("event rate limiting", () => {
           lifecycle: Lifecycle,
         }),
       )
-      class Root {}
-      const bus = (yield* createModuleApplication(Root)).get(EventBus);
-      expect(factories).toBe(2);
-      expect(yield* bus.dispatchEffect("first")).toBe("first");
-      expect(yield* Effect.flip(bus.dispatchEffect("second"))).toBeInstanceOf(
-        RateLimiter.RateLimiterError,
-      );
-      expect(yield* Effect.flip(bus.dispatchEffect("third"))).toBeInstanceOf(
-        RateLimiter.RateLimiterError,
-      );
-      expect(yield* bus.dispatchEffect("unlimited")).toBe("unlimited");
-      expect(yield* bus.dispatchEffect("unlimited")).toBe("unlimited");
+      class Root {
+        onApplicationExecute(module: ModuleContext) {
+          const bus = module.get(EventBus);
+          return Effect.gen(function* () {
+            expect(factories).toBe(2);
+            expect(yield* bus.dispatchEffect("first")).toBe("first");
+            expect(yield* Effect.flip(bus.dispatchEffect("second"))).toBeInstanceOf(
+              RateLimiter.RateLimiterError,
+            );
+            expect(yield* Effect.flip(bus.dispatchEffect("third"))).toBeInstanceOf(
+              RateLimiter.RateLimiterError,
+            );
+            expect(yield* bus.dispatchEffect("unlimited")).toBe("unlimited");
+            expect(yield* bus.dispatchEffect("unlimited")).toBe("unlimited");
+          });
+        }
+      }
+      yield* createApplication(Root);
     }),
   );
 
@@ -245,13 +266,15 @@ describe("event rate limiting", () => {
     @UseRateLimiter()
     @UseModule(EventModule.configure({ handlers: [Handler], lifecycle: Lifecycle }))
     class MissingPolicy {}
-    await expect(bootstrap(MissingPolicy)).rejects.toThrow("Missing provider: Symbol(missing)");
+    await expect(Effect.runPromise(createApplication(MissingPolicy))).rejects.toThrow(
+      "Missing provider: Symbol(missing)",
+    );
 
     @Module()
     @UseRateLimit(Policy, { limit: 1, windowMs: 1_000, key })
     @UseModule(EventModule.configure({ handlers: [Handler], lifecycle: Lifecycle }))
     class MissingLimiter {}
-    await expect(bootstrap(MissingLimiter)).rejects.toThrow(
+    await expect(Effect.runPromise(createApplication(MissingLimiter))).rejects.toThrow(
       "Missing provider: ~effect/persistence/RateLimiter",
     );
   });
@@ -279,7 +302,11 @@ describe("event rate limiting", () => {
     @Module()
     @UseModule(Policies)
     @UseModule(EventModule.configure({ handlers: [VisibleHandler], lifecycle: Lifecycle }))
-    class Visible {}
+    class Visible {
+      async onApplicationExecute(module: ModuleContext) {
+        await expect(module.get(EventBus).dispatch("visible")).resolves.toBe("visible");
+      }
+    }
     @Module()
     @UseModule(EventModule.configure({ handlers: [HiddenHandler], lifecycle: Lifecycle }))
     class Hidden {}
@@ -287,17 +314,14 @@ describe("event rate limiting", () => {
     @UseModule(Limiter)
     @UseModule(Visible)
     class VisibleRoot {}
-    const app = await bootstrap(VisibleRoot);
-    try {
-      await expect(app.get(EventBus).dispatch("visible")).resolves.toBe("visible");
-    } finally {
-      await app.shutdown();
-    }
+    await Effect.runPromise(createApplication(VisibleRoot));
     @Module()
     @UseModule(Limiter)
     @UseModule(Policies)
     @UseModule(Hidden)
     class HiddenRoot {}
-    await expect(bootstrap(HiddenRoot)).rejects.toThrow("Hidden cannot access provider");
+    await expect(Effect.runPromise(createApplication(HiddenRoot))).rejects.toThrow(
+      "Hidden cannot access provider",
+    );
   });
 });

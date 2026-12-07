@@ -1,6 +1,6 @@
 import type { AdapterDefinition } from "@efkit/core/extension";
-import { bootstrap } from "@efkit/app/host";
-import { createToken, Module, UseLayer } from "@efkit/core";
+import { createApplication } from "@efkit/app";
+import { createToken, Module, UseLayer, type ModuleContext } from "@efkit/core";
 import { Context, Effect, Layer, Schema } from "effect";
 import { Persistence } from "effect/persistence";
 import { expect, it } from "vitest";
@@ -49,7 +49,7 @@ it("releases an acquired adapter when policy configuration fails", async () => {
     ],
   })
   class Root {}
-  await expect(bootstrap(Root)).rejects.toBe(failure);
+  await expect(Effect.runPromise(createApplication(Root))).rejects.toBe(failure);
   expect(calls).toEqual(["acquire", "release"]);
 });
 
@@ -81,11 +81,12 @@ it("releases dependent services before the owned adapter exactly once", async ()
       calls.push("service");
     },
   })
-  class Root {}
-  const app = await bootstrap(Root);
-  expect(await app.get(Service).read("x")).toBe("x");
-  await app.shutdown();
-  await app.shutdown();
+  class Root {
+    async onApplicationExecute(module: ModuleContext) {
+      expect(await module.get(Service).read("x")).toBe("x");
+    }
+  }
+  await Effect.runPromise(createApplication(Root));
   expect(calls).toEqual(["acquire", "service", "release"]);
 });
 
@@ -95,6 +96,7 @@ it("drains an in-flight cached Promise before releasing the adapter", async () =
   const started = Promise.withResolvers<void>();
   const stopping = Promise.withResolvers<void>();
   const pending = Promise.withResolvers<string>();
+  let work: Promise<string> | undefined;
   class Service {
     @Cacheable(token)
     read(_id: string): Promise<string> {
@@ -119,15 +121,16 @@ it("drains an in-flight cached Promise before releasing the adapter", async () =
   })
   @UseLayer(Service)
   class Root {
+    onApplicationExecute(module: ModuleContext) {
+      work = module.get(Service).read("x");
+    }
     onShutdownStop() {
       stopping.resolve();
     }
   }
-  const app = await bootstrap(Root);
-  const work = app.get(Service).read("x");
-  await started.promise;
-  const closing = app.shutdown();
+  const closing = Effect.runPromise(createApplication(Root));
   try {
+    await Promise.race([started.promise, closing]);
     await stopping.promise;
     await new Promise<void>((resolve) => setImmediate(resolve));
     expect(calls).toEqual(["acquire"]);

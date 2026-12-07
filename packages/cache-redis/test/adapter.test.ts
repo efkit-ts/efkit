@@ -1,7 +1,6 @@
 import { NodeRedis } from "@effect/platform-node";
-import { createModuleApplication } from "@efkit/app";
-import { bootstrap } from "@efkit/app/host";
-import { createToken, Module, UseLayer } from "@efkit/core";
+import { createApplication } from "@efkit/app";
+import { createToken, Module, UseLayer, type ModuleContext } from "@efkit/core";
 import { Context, Duration, Effect, Exit, Layer, Schema } from "effect";
 import { Persistable, Persistence, Redis } from "effect/persistence";
 import { randomUUID } from "node:crypto";
@@ -24,7 +23,7 @@ it("rejects an invalid injected Redis service during startup", async () => {
   @UseLayer(token, {} as never)
   @UseLayer(adapter.provider)
   class Root {}
-  await expect(bootstrap(Root)).rejects.toThrow(
+  await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
     "Redis cache requires a Redis service or injection token",
   );
 });
@@ -46,20 +45,20 @@ it("surfaces Redis store errors without a success-shaped fallback", async () => 
       reserve: Effect.never,
     }),
   );
+  let error: unknown;
   @Module()
   @UseLayer(adapter.provider)
-  class Root {}
-  const error = await Effect.runPromise(
-    Effect.scoped(
-      Effect.gen(function* () {
-        const app = yield* createModuleApplication(Root);
-        const store = yield* app.get(adapter.token).persistence.make({ storeId: "failure" });
-        return yield* Effect.flip(store.get(new Query({ key: "key" })));
-      }),
-    ),
-  );
+  class Root {
+    onApplicationExecute(module: ModuleContext) {
+      return Effect.gen(function* () {
+        const store = yield* module.get(adapter.token).persistence.make({ storeId: "failure" });
+        error = yield* Effect.flip(store.get(new Query({ key: "key" })));
+      });
+    }
+  }
+  await Effect.runPromise(createApplication(Root));
   expect(error).toBeInstanceOf(Persistence.PersistenceError);
-  expect(error.cause).toBe(cause);
+  expect((error as Persistence.PersistenceError).cause).toBe(cause);
 });
 
 it.skipIf(!connection)(
@@ -75,40 +74,46 @@ it.skipIf(!connection)(
           client = Context.get(services, NodeRedis.NodeRedis).client;
           const direct = redis(connection);
           const injected = redis(Redis.Redis);
-          @Module()
-          @UseLayer(direct.provider)
-          class Direct {}
+          let first: ModuleContext;
           @Module()
           @UseLayer(Redis.Redis, connection)
           @UseLayer(injected.provider)
-          class Injected {}
-          yield* Effect.scoped(
-            Effect.gen(function* () {
-              const first = yield* createModuleApplication(Direct);
-              const second = yield* createModuleApplication(Injected);
-              const a = yield* first.get(direct.token).persistence.make({
-                storeId: namespace,
-                timeToLive: () => Duration.minutes(1),
+          class Injected {
+            onApplicationExecute(second: ModuleContext) {
+              return Effect.gen(function* () {
+                const a = yield* first.get(direct.token).persistence.make({
+                  storeId: namespace,
+                  timeToLive: () => Duration.minutes(1),
+                });
+                const b = yield* second.get(injected.token).persistence.make({
+                  storeId: namespace,
+                  timeToLive: () => Duration.minutes(1),
+                });
+                const query = new Query({ key: "shared" });
+                yield* a.set(query, Exit.succeed("value"));
+                const read = yield* b.get(query);
+                expect(read && Exit.isSuccess(read) && read.value).toBe("value");
+                yield* b.remove(query);
+                expect(yield* a.get(query)).toBeUndefined();
+                const expiring = yield* first.get(direct.token).persistence.make({
+                  storeId: `${namespace}-expiry`,
+                  timeToLive: () => Duration.millis(25),
+                });
+                yield* expiring.set(query, Exit.succeed("temporary"));
+                yield* Effect.sleep("100 millis");
+                expect(yield* expiring.get(query)).toBeUndefined();
               });
-              const b = yield* second.get(injected.token).persistence.make({
-                storeId: namespace,
-                timeToLive: () => Duration.minutes(1),
-              });
-              const query = new Query({ key: "shared" });
-              yield* a.set(query, Exit.succeed("value"));
-              const read = yield* b.get(query);
-              expect(read && Exit.isSuccess(read) && read.value).toBe("value");
-              yield* b.remove(query);
-              expect(yield* a.get(query)).toBeUndefined();
-              const expiring = yield* first.get(direct.token).persistence.make({
-                storeId: `${namespace}-expiry`,
-                timeToLive: () => Duration.millis(25),
-              });
-              yield* expiring.set(query, Exit.succeed("temporary"));
-              yield* Effect.sleep("100 millis");
-              expect(yield* expiring.get(query)).toBeUndefined();
-            }),
-          );
+            }
+          }
+          @Module()
+          @UseLayer(direct.provider)
+          class Direct {
+            onApplicationExecute(module: ModuleContext) {
+              first = module;
+              return createApplication(Injected);
+            }
+          }
+          yield* createApplication(Direct);
           expect(yield* connection.send("PING")).toBe("PONG");
           expect(client.isOpen).toBe(true);
         }),

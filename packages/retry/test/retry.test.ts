@@ -1,5 +1,6 @@
+import type { ModuleContext } from "@efkit/core";
 import { it } from "@effect/vitest";
-import { bootstrap } from "@efkit/app/host";
+import { createApplication } from "@efkit/app";
 import { createToken, Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
 import { Cause, Context, Deferred, Effect, Exit, Fiber } from "effect";
 import { TestClock } from "effect/testing";
@@ -28,6 +29,8 @@ it("injects named policies per application and merges method overrides without m
       throw failed;
     }
   }
+  const first = await Effect.runPromise(Deferred.make<Client>());
+  const done = await Effect.runPromise(Deferred.make<void>());
   function root(attempts: number) {
     @Module()
     @UseLayer(limit, attempts)
@@ -42,30 +45,41 @@ it("injects named policies per application and merges method overrides without m
       };
     })
     @UseLayer(Client)
-    class Root {}
+    class Root {
+      onApplicationExecute(module: ModuleContext) {
+        const client = module.get(Client);
+        if (attempts === 2) {
+          return Effect.gen(function* () {
+            yield* Deferred.succeed(first, client);
+            yield* Deferred.await(done);
+          });
+        }
+        return Effect.gen(function* () {
+          const ca = yield* Deferred.await(first);
+          yield* Effect.promise(async () => {
+            await Promise.all([
+              expect(ca.read("no")).rejects.toBe(transient),
+              expect(client.read("no")).rejects.toBe(transient),
+            ]);
+            expect([ca.calls, client.calls]).toEqual([2, 3]);
+            await expect(client.denied()).rejects.toBe(failed);
+            expect(client.calls).toBe(4);
+            expect(decisions).toContain(failed);
+            await expect(ca.read("ok")).resolves.toBe("ok");
+          });
+          yield* Deferred.succeed(done, undefined);
+        });
+      }
+    }
     return Root;
   }
-  const a = await bootstrap(root(2));
-  try {
-    const b = await bootstrap(root(3));
-    try {
-      const ca = a.get(Client),
-        cb = b.get(Client);
-      await Promise.all([
-        expect(ca.read("no")).rejects.toBe(transient),
-        expect(cb.read("no")).rejects.toBe(transient),
-      ]);
-      expect([ca.calls, cb.calls]).toEqual([2, 3]);
-      await expect(cb.denied()).rejects.toBe(failed);
-      expect(cb.calls).toBe(4);
-      expect(decisions).toContain(failed);
-      await expect(ca.read("ok")).resolves.toBe("ok");
-    } finally {
-      await b.shutdown();
-    }
-  } finally {
-    await a.shutdown();
-  }
+  const RootA = root(2);
+  const RootB = root(3);
+  await Effect.runPromise(
+    Effect.all([createApplication<typeof RootA>(RootA), createApplication<typeof RootB>(RootB)], {
+      concurrency: 2,
+    }),
+  );
 });
 
 it("preserves dependencies across stacked retry decorators", async () => {
@@ -83,14 +97,13 @@ it("preserves dependencies across stacked retry decorators", async () => {
   @UseRetry({ name: "outer" }, { attempts: 2 })
   @UseRetry({ name: "inner" }, { attempts: 2 })
   @UseLayer(Client)
-  class Root {}
-  const app = await bootstrap(Root);
-  try {
-    await expect(app.get(Client).read()).rejects.toBe(failure);
-    expect(calls).toBe(4);
-  } finally {
-    await app.shutdown();
+  class Root {
+    async onApplicationExecute(module: ModuleContext) {
+      await expect(module.get(Client).read()).rejects.toBe(failure);
+      expect(calls).toBe(4);
+    }
   }
+  await Effect.runPromise(createApplication(Root));
 });
 
 it.effect(
@@ -124,28 +137,30 @@ it.effect(
         },
       )
       @UseLayer(Worker)
-      class Root {}
-      const app = yield* Effect.acquireRelease(
-        Effect.promise(() => bootstrap(Root)),
-        (app) => Effect.promise(() => app.shutdown()),
-      );
-      const worker = app.get(Worker);
-      const task = worker.lookup("42");
-      expectTypeOf(task).toEqualTypeOf<Effect.Effect<string, "transient", string>>();
-      expect(worker.calls).toBe(0);
-      const fiber = yield* task.pipe(
-        Effect.provideService(Prefix, "item:"),
-        Effect.forkChild({ startImmediately: true }),
-      );
-      yield* TestClock.adjust("99 millis");
-      expect(worker.calls).toBe(1);
-      yield* TestClock.adjust("1 millis");
-      expect(worker.calls).toBe(2);
-      yield* TestClock.adjust("199 millis");
-      expect(worker.calls).toBe(2);
-      yield* TestClock.adjust("1 millis");
-      expect(yield* Fiber.join(fiber)).toBe("item:42");
-      expect(attempts).toEqual([1, 2]);
+      class Root {
+        onApplicationExecute(module: ModuleContext) {
+          return Effect.gen(function* () {
+            const worker = module.get(Worker);
+            const task = worker.lookup("42");
+            expectTypeOf(task).toEqualTypeOf<Effect.Effect<string, "transient", string>>();
+            expect(worker.calls).toBe(0);
+            const fiber = yield* task.pipe(
+              Effect.provideService(Prefix, "item:"),
+              Effect.forkChild({ startImmediately: true }),
+            );
+            yield* TestClock.adjust("99 millis");
+            expect(worker.calls).toBe(1);
+            yield* TestClock.adjust("1 millis");
+            expect(worker.calls).toBe(2);
+            yield* TestClock.adjust("199 millis");
+            expect(worker.calls).toBe(2);
+            yield* TestClock.adjust("1 millis");
+            expect(yield* Fiber.join(fiber)).toBe("item:42");
+            expect(attempts).toEqual([1, 2]);
+          });
+        }
+      }
+      yield* createApplication(Root);
     }),
 );
 
@@ -203,7 +218,7 @@ it("validates attempts before calling a standalone function, and never sleeps af
   expect(delays).toEqual([1, 2]);
 });
 
-it("rejects invisible method dependencies at bootstrap instead of falling back to another module's policy", async () => {
+it("rejects invisible method dependencies at startup instead of falling back to another module's policy", async () => {
   @Module()
   @UseRetry({ name: "private" }, { attempts: 2 })
   class Owner {}
@@ -219,15 +234,17 @@ it("rejects invisible method dependencies at bootstrap instead of falling back t
   @UseModule(Owner)
   @UseModule(Consumer)
   class Root {}
-  await expect(bootstrap(Root)).rejects.toThrow("cannot access provider");
+  await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
+    "cannot access provider",
+  );
 });
 
-it("rejects an invalid value at decoration and an invalid generator result at bootstrap", async () => {
+it("rejects an invalid value at decoration and an invalid generator result at startup", async () => {
   expect(() => UseRetry({ name: "invalid" }, { attempts: 0 })).toThrow("positive safe integer");
   @Module()
   @UseRetry({ name: "invalid" }, function* () {
     return { attempts: 0 };
   })
   class Root {}
-  await expect(bootstrap(Root)).rejects.toThrow("positive safe integer");
+  await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow("positive safe integer");
 });

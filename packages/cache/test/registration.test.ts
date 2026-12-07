@@ -1,6 +1,12 @@
-import { createModuleApplication } from "@efkit/app";
-import { bootstrap } from "@efkit/app/host";
-import { createToken, Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
+import { createApplication } from "@efkit/app";
+import {
+  createToken,
+  Module,
+  serviceKey,
+  UseLayer,
+  UseModule,
+  type ModuleContext,
+} from "@efkit/core";
 import { Context, Effect, Layer, Schema } from "effect";
 import { Persistence } from "effect/persistence";
 import { expect, it } from "vitest";
@@ -28,15 +34,14 @@ it("resolves an explicitly provided adapter token", async () => {
     policies: [{ token, kind: "promise", namespace: "token-adapter", options: config }],
   })
   @UseLayer(Service)
-  class Root {}
-  const app = await bootstrap(Root);
-  try {
-    expect(await app.get(Service).read("x")).toBe("x");
-    expect(await app.get(Service).read("x")).toBe("x");
-    expect(calls).toBe(1);
-  } finally {
-    await app.shutdown();
+  class Root {
+    async onApplicationExecute(module: ModuleContext) {
+      expect(await module.get(Service).read("x")).toBe("x");
+      expect(await module.get(Service).read("x")).toBe("x");
+      expect(calls).toBe(1);
+    }
   }
+  await Effect.runPromise(createApplication(Root));
 });
 
 it("lets policy-local settings override injected defaults", async () => {
@@ -56,6 +61,7 @@ it("lets policy-local settings override injected defaults", async () => {
             return `${id}:${++loads}`;
           }
         }
+        let first: ModuleContext | undefined;
         @Module()
         @UseLayer(Adapter, shared)
         @UseCache(
@@ -73,13 +79,22 @@ it("lets policy-local settings override injected defaults", async () => {
           { localTtl: 1000, localCapacity: 10 },
         )
         @UseLayer(Service)
-        class Root {}
-        const first = yield* createModuleApplication(Root);
-        const second = yield* createModuleApplication(Root);
-        expect(yield* Effect.promise(() => first.get(Service).read("x"))).toBe("x:1");
-        expect(yield* Effect.promise(() => second.get(Service).read("x"))).toBe("x:1");
-        yield* first.get(token).invalidate("x");
-        expect(yield* Effect.promise(() => second.get(Service).read("x"))).toBe("x:2");
+        class Root {
+          onApplicationExecute(module: ModuleContext) {
+            return Effect.gen(function* () {
+              if (!first) {
+                first = module;
+                expect(yield* Effect.promise(() => module.get(Service).read("x"))).toBe("x:1");
+                yield* createApplication(Root);
+                return;
+              }
+              expect(yield* Effect.promise(() => module.get(Service).read("x"))).toBe("x:1");
+              yield* first.get(token).invalidate("x");
+              expect(yield* Effect.promise(() => module.get(Service).read("x"))).toBe("x:2");
+            });
+          }
+        }
+        yield* createApplication(Root);
       }),
     ),
   );
@@ -116,7 +131,9 @@ it("rejects duplicate policy tokens and namespaces before acquiring policies", a
     ],
   })
   class DuplicateToken {}
-  await expect(bootstrap(DuplicateToken)).rejects.toThrow("Duplicate provider");
+  await expect(Effect.runPromise(createApplication(DuplicateToken))).rejects.toThrow(
+    "Duplicate provider",
+  );
   expect(factories).toBe(0);
 
   @Module()
@@ -142,7 +159,9 @@ it("rejects duplicate policy tokens and namespaces before acquiring policies", a
     ],
   })
   class DuplicateNamespace {}
-  await expect(bootstrap(DuplicateNamespace)).rejects.toThrow("Duplicate provider");
+  await expect(Effect.runPromise(createApplication(DuplicateNamespace))).rejects.toThrow(
+    "Duplicate provider",
+  );
   expect(factories).toBe(0);
 });
 
@@ -154,7 +173,7 @@ it("reports defaults and policy option failures as they are and invalid values a
     throw cause;
   })
   class InvalidDefaults {}
-  await expect(bootstrap(InvalidDefaults)).rejects.toBe(cause);
+  await expect(Effect.runPromise(createApplication(InvalidDefaults))).rejects.toBe(cause);
 
   @Module()
   @UseCache({
@@ -171,7 +190,7 @@ it("reports defaults and policy option failures as they are and invalid values a
     ],
   })
   class InvalidPolicy {}
-  await expect(bootstrap(InvalidPolicy)).rejects.toBe(cause);
+  await expect(Effect.runPromise(createApplication(InvalidPolicy))).rejects.toBe(cause);
 
   const invalid = { adapter: memory({ capacity: 4 }), policies: [] };
   expect(() => UseCache(invalid, { localCapacity: null } as never)).toThrow(
@@ -192,7 +211,7 @@ it("reports defaults and policy option failures as they are and invalid values a
     ],
   })
   class EffectPolicy {}
-  await expect(bootstrap(EffectPolicy)).rejects.toMatchObject({
+  await expect(Effect.runPromise(createApplication(EffectPolicy))).rejects.toMatchObject({
     _tag: "CacheError",
     operation: "config",
     cause: expect.any(TypeError),
@@ -216,13 +235,12 @@ it("uses ordinary owner visibility and rejects missing and cyclic dependencies",
   @Module()
   @UseModule(Owner)
   @UseLayer(Service)
-  class Visible {}
-  const app = await bootstrap(Visible);
-  try {
-    await expect(app.get(Service).read("ok")).resolves.toBe("ok");
-  } finally {
-    await app.shutdown();
+  class Visible {
+    async onApplicationExecute(module: ModuleContext) {
+      await expect(module.get(Service).read("ok")).resolves.toBe("ok");
+    }
   }
+  await Effect.runPromise(createApplication(Visible));
 
   @Module()
   @UseLayer(Service)
@@ -231,8 +249,10 @@ it("uses ordinary owner visibility and rejects missing and cyclic dependencies",
   @UseModule(Owner)
   @UseModule(Hidden)
   class Root {}
-  await expect(bootstrap(Root)).rejects.toThrow("Hidden cannot access provider");
-  await expect(bootstrap(Hidden)).rejects.toThrow("Missing provider");
+  await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
+    "Hidden cannot access provider",
+  );
+  await expect(Effect.runPromise(createApplication(Hidden))).rejects.toThrow("Missing provider");
 
   @Module()
   @UseCache({
@@ -251,5 +271,5 @@ it("uses ordinary owner visibility and rejects missing and cyclic dependencies",
   })
   @UseLayer(Service)
   class Cycle {}
-  await expect(bootstrap(Cycle)).rejects.toThrow("Provider cycle");
+  await expect(Effect.runPromise(createApplication(Cycle))).rejects.toThrow("Provider cycle");
 });
