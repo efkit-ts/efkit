@@ -1,4 +1,5 @@
-import { bootstrap } from "@efkit/app/host";
+import type { ModuleContext } from "@efkit/core";
+import { createApplication } from "@efkit/app";
 import { Module, UseModule } from "@efkit/core";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
@@ -59,27 +60,26 @@ describe("middleware attachment parameters", () => {
         lifecycle: Lifecycle,
       }),
     )
-    class Root {}
-    const app = await bootstrap(Root);
-    try {
-      const bus = app.get(EventBus);
-      expect(
-        await Effect.runPromise(
-          Effect.all([bus.dispatchEffect("First"), bus.dispatchEffect("Second")], {
+    class Root {
+      *onApplicationExecute(module: ModuleContext) {
+        const bus = module.get(EventBus);
+        const results = yield* Effect.all(
+          [bus.dispatchEffect("First"), bus.dispatchEffect("Second")],
+          {
             concurrency: "unbounded",
-          }),
-        ),
-      ).toEqual(["first", "second"]);
-      await expect(bus.dispatch("First")).resolves.toBe("first");
-      expect(calls.sort()).toEqual(["first:first", "first:first", "second:second"]);
-      expect(instances).toBe(1);
-      // @ts-expect-error Attachment parameters must match the middleware method.
-      UseMiddleware(Shared, { label: 123 });
-      // @ts-expect-error Parameterized middleware requires its parameters.
-      UseMiddleware(Shared);
-    } finally {
-      await app.shutdown();
+          },
+        );
+        expect(results).toEqual(["first", "second"]);
+        expect(yield* Effect.promise(() => bus.dispatch("First"))).toBe("first");
+        expect(calls.sort()).toEqual(["first:first", "first:first", "second:second"]);
+        expect(instances).toBe(1);
+        // @ts-expect-error Attachment parameters must match the middleware method.
+        UseMiddleware(Shared, { label: 123 });
+        // @ts-expect-error Parameterized middleware requires its parameters.
+        UseMiddleware(Shared);
+      }
     }
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("passes independent app-wide and module parameters while preserving before/after scope order", async () => {
@@ -119,25 +119,26 @@ describe("middleware attachment parameters", () => {
         middleware: [{ middleware: Local, parameters: { label: "module" } }],
       }),
     )
-    class Feature {}
+    class Feature {
+      async onApplicationExecute(module: ModuleContext) {
+        await module.get(EventBus).dispatch("Query");
+        expect(calls).toEqual([
+          "global:before",
+          "module:before",
+          "handle",
+          "module:after",
+          "global:after",
+        ]);
+      }
+    }
     @Module()
     @UseModule(Feature)
     class Root {}
-    const app = await bootstrap(Root, {
-      events: { middleware: [{ middleware: Global, parameters: { label: "global" } }] },
-    });
-    try {
-      await app.get(EventBus).dispatch("Query");
-      expect(calls).toEqual([
-        "global:before",
-        "module:before",
-        "handle",
-        "module:after",
-        "global:after",
-      ]);
-    } finally {
-      await app.shutdown();
-    }
+    await Effect.runPromise(
+      createApplication(Root, {
+        events: { middleware: [{ middleware: Global, parameters: { label: "global" } }] },
+      }),
+    );
   });
 
   it("preserves the original single-argument invocation of parameterless middleware", async () => {
@@ -161,12 +162,11 @@ describe("middleware attachment parameters", () => {
         lifecycle: Lifecycle,
       }),
     )
-    class Root {}
-    const app = await bootstrap(Root);
-    try {
-      await app.get(EventBus).dispatch("Query");
-    } finally {
-      await app.shutdown();
+    class Root {
+      async onApplicationExecute(module: ModuleContext) {
+        await module.get(EventBus).dispatch("Query");
+      }
     }
+    await Effect.runPromise(createApplication(Root));
   });
 });
