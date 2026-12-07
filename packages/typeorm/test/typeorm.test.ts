@@ -1,11 +1,10 @@
 import "reflect-metadata";
-import type { ApplicationHost } from "@efkit/app/host";
-import type { Token } from "@efkit/core/contracts";
+import type { ModuleClass, ModuleContext, Token } from "@efkit/core/contracts";
 import type { QueryRunner } from "typeorm";
-import { bootstrap } from "@efkit/app/host";
+import { createApplication } from "@efkit/app";
 import { createToken, invoke, Module, serviceKey, UseLayer } from "@efkit/core";
 import { EventBus, On, UseEvents } from "@efkit/events";
-import { Effect } from "effect";
+import { Cause, Effect, Exit } from "effect";
 import { DataSource, EntityManager, EntitySchema, Repository } from "typeorm";
 import { describe, expect, it, vi } from "vitest";
 import { dataSource, repository, UseTypeOrm } from "../src/index.js";
@@ -49,9 +48,17 @@ function facts(target: object, ...tokens: readonly Token[]) {
   });
 }
 
-/** Runs a generator method with the application's context, where the connection keys are provided. */
-function run<T>(app: ApplicationHost, work: () => Generator<unknown, T, unknown>) {
-  return Effect.runPromise(app.provide(invoke(work)));
+let execute: (module: ModuleContext) => Effect.Effect<void, unknown>;
+
+class TestExecution {
+  onApplicationExecute(module: ModuleContext) {
+    return execute(module);
+  }
+}
+
+function runApplication(root: ModuleClass, work: typeof execute) {
+  execute = work;
+  return Effect.runPromise(createApplication(root));
 }
 
 abstract class OperationManager extends EntityManager {}
@@ -95,7 +102,7 @@ class ListPeople {
 @UseTypeOrm(connection("default"))
 @UseLayer(People)
 @UseEvents({ handlers: [ListPeople] })
-class Connections {}
+class Connections extends TestExecution {}
 
 /** A nested service that reads the operation's manager the way a compiled class does. */
 class OperationPeople {
@@ -141,27 +148,26 @@ facts(Touch, OperationManager, OperationPeople);
 })
 @UseLayer(OperationPeople)
 @UseEvents({ handlers: [Touch] })
-class OperationRoot {}
+class OperationRoot extends TestExecution {}
 
 describe("@efkit/typeorm", () => {
   it("injects one DataSource per name and keeps their data separate", async () => {
-    const app = await bootstrap(Connections);
-    try {
-      const people = app.get(dataSource("people"));
-      const audit = app.get(dataSource("audit"));
-      expect(people).toBe(created.get("people"));
-      expect(audit).toBe(created.get("audit"));
-      expect(people).not.toBe(audit);
-      expect(people.options.entities).toContain(PersonSchema);
-      await run(app, () => app.get(People).save("people", "Ada"));
-      expect(await run(app, () => app.get(People).names("people"))).toMatchObject([
-        { name: "Ada" },
-      ]);
-      expect(await run(app, () => app.get(People).names("audit"))).toEqual([]);
-      expect(await run(app, () => app.get(People).source("people"))).toBe(people);
-    } finally {
-      await app.shutdown();
-    }
+    await runApplication(Connections, (module) =>
+      Effect.gen(function* () {
+        const people = module.get(dataSource("people"));
+        const audit = module.get(dataSource("audit"));
+        expect(people).toBe(created.get("people"));
+        expect(audit).toBe(created.get("audit"));
+        expect(people).not.toBe(audit);
+        expect(people.options.entities).toContain(PersonSchema);
+        yield* invoke(() => module.get(People).save("people", "Ada"));
+        expect(yield* invoke(() => module.get(People).names("people"))).toMatchObject([
+          { name: "Ada" },
+        ]);
+        expect(yield* invoke(() => module.get(People).names("audit"))).toEqual([]);
+        expect(yield* invoke(() => module.get(People).source("people"))).toBe(people);
+      }),
+    );
   });
 
   it("hands the same DataSource to a factory provider that reads the key", async () => {
@@ -174,26 +180,22 @@ describe("@efkit/typeorm", () => {
         return yield* dataSource("people");
       },
     })
-    class Reader {}
-    const app = await bootstrap(Reader);
-    try {
-      expect(app.get(received)).toBe(created.get("people"));
-    } finally {
-      await app.shutdown();
-    }
+    class Reader extends TestExecution {}
+    await runApplication(Reader, (module) =>
+      Effect.sync(() => {
+        expect(module.get(received)).toBe(created.get("people"));
+      }),
+    );
   });
 
   it("reads a named DataSource inside handler dispatch", async () => {
-    const app = await bootstrap(Connections);
-    try {
-      const bus = app.get(EventBus);
-      await run(app, () => app.get(People).save("people", "Ada"));
-      await expect(Effect.runPromise(bus.dispatchEffect("people:names"))).resolves.toMatchObject([
-        { name: "Ada" },
-      ]);
-    } finally {
-      await app.shutdown();
-    }
+    await runApplication(Connections, (module) =>
+      Effect.gen(function* () {
+        const bus = module.get(EventBus);
+        yield* invoke(() => module.get(People).save("people", "Ada"));
+        expect(yield* bus.dispatchEffect("people:names")).toMatchObject([{ name: "Ada" }]);
+      }),
+    );
   });
 
   it("initializes an unopened DataSource and destroys only the ones it initialized", async () => {
@@ -202,16 +204,14 @@ describe("@efkit/typeorm", () => {
     @Module()
     @UseTypeOrm(connection("efkit"))
     @UseTypeOrm(hostOwned, { name: "host" })
-    class Owned {}
-    const app = await bootstrap(Owned);
-    const efkitOwned = created.get("efkit");
-    try {
-      expect(efkitOwned?.isInitialized).toBe(true);
-      expect(app.get(dataSource("host"))).toBe(hostOwned);
-    } finally {
-      await app.shutdown();
-    }
-    expect(efkitOwned?.isInitialized).toBe(false);
+    class Owned extends TestExecution {}
+    await runApplication(Owned, (module) =>
+      Effect.sync(() => {
+        expect(created.get("efkit")?.isInitialized).toBe(true);
+        expect(module.get(dataSource("host"))).toBe(hostOwned);
+      }),
+    );
+    expect(created.get("efkit")?.isInitialized).toBe(false);
     expect(hostOwned.isInitialized).toBe(true);
     await hostOwned.destroy();
   });
@@ -229,7 +229,7 @@ describe("@efkit/typeorm", () => {
       { name: "audit" },
     )
     class Broken {}
-    await expect(bootstrap(Broken)).rejects.toBe(failure);
+    await expect(Effect.runPromise(createApplication(Broken))).rejects.toBe(failure);
     expect(created.get("people")?.isInitialized).toBe(false);
   });
 
@@ -238,7 +238,7 @@ describe("@efkit/typeorm", () => {
     @UseTypeOrm(connection("people"), { name: "people" })
     @UseTypeOrm(connection("people"), { name: "people" })
     class Duplicate {}
-    await expect(bootstrap(Duplicate)).rejects.toThrow(
+    await expect(Effect.runPromise(createApplication(Duplicate))).rejects.toThrow(
       "Duplicate provider: efkit/typeorm/connection/people",
     );
 
@@ -250,7 +250,7 @@ describe("@efkit/typeorm", () => {
       },
     })
     class Missing {}
-    await expect(bootstrap(Missing)).rejects.toThrow(
+    await expect(Effect.runPromise(createApplication(Missing))).rejects.toThrow(
       "Missing provider: efkit/typeorm/connection/nope",
     );
 
@@ -260,43 +260,46 @@ describe("@efkit/typeorm", () => {
   });
 
   it("resolves the repository shorthand from a name, a key or the default connection", async () => {
-    const app = await bootstrap(Connections);
-    try {
-      const service = app.get(People);
-      const people = app.get(dataSource("people")).getRepository(PersonSchema);
-      const fallback = app.get(dataSource()).getRepository(PersonSchema);
-      expect(await run(app, () => service.repository("people"))).toBe(people);
-      expect(await run(app, () => service.fromKey())).toBe(people);
-      const byDefault = await run(app, () => service.repository());
-      expect(byDefault).toBe(fallback);
-      expect(byDefault).not.toBe(people);
-      await run(app, () => service.save("people", "Ada"));
-      expect(await people.find()).toMatchObject([{ name: "Ada" }]);
-      expect(await fallback.find()).toEqual([]);
-      expect(await app.get(dataSource("audit")).getRepository(PersonSchema).find()).toEqual([]);
-      await expect(run(app, () => service.repository("nope"))).rejects.toThrow(
-        "efkit/typeorm/connection/nope",
-      );
-    } finally {
-      await app.shutdown();
-    }
+    await runApplication(Connections, (module) =>
+      Effect.gen(function* () {
+        const service = module.get(People);
+        const people = module.get(dataSource("people")).getRepository(PersonSchema);
+        const fallback = module.get(dataSource()).getRepository(PersonSchema);
+        expect(yield* invoke(() => service.repository("people"))).toBe(people);
+        expect(yield* invoke(() => service.fromKey())).toBe(people);
+        const byDefault = yield* invoke(() => service.repository());
+        expect(byDefault).toBe(fallback);
+        expect(byDefault).not.toBe(people);
+        yield* invoke(() => service.save("people", "Ada"));
+        expect(yield* Effect.promise(() => people.find())).toMatchObject([{ name: "Ada" }]);
+        expect(yield* Effect.promise(() => fallback.find())).toEqual([]);
+        expect(
+          yield* Effect.promise(() =>
+            module.get(dataSource("audit")).getRepository(PersonSchema).find(),
+          ),
+        ).toEqual([]);
+        const exit = yield* Effect.exit(invoke(() => service.repository("nope")));
+        expect(Exit.isFailure(exit) && String(Cause.squash(exit.cause))).toContain(
+          "efkit/typeorm/connection/nope",
+        );
+      }),
+    );
   });
 
   it("resolves repositories of one operation over its own manager", async () => {
-    const app = await bootstrap(OperationRoot);
-    try {
-      const bus = app.get(EventBus);
-      await Effect.runPromise(bus.dispatchEffect("people:touch"));
-      await Effect.runPromise(bus.dispatchEffect("people:touch"));
-      const first = touched[0]!;
-      const second = touched[1]!;
-      expect(first.own.manager).toBe(first.manager);
-      expect(first.nested.manager).toBe(first.manager);
-      expect(second.own.manager).toBe(second.manager);
-      expect(second.manager).not.toBe(first.manager);
-      expect(released).toEqual([first.manager.queryRunner, second.manager.queryRunner]);
-    } finally {
-      await app.shutdown();
-    }
+    await runApplication(OperationRoot, (module) =>
+      Effect.gen(function* () {
+        const bus = module.get(EventBus);
+        yield* bus.dispatchEffect("people:touch");
+        yield* bus.dispatchEffect("people:touch");
+        const first = touched[0]!;
+        const second = touched[1]!;
+        expect(first.own.manager).toBe(first.manager);
+        expect(first.nested.manager).toBe(first.manager);
+        expect(second.own.manager).toBe(second.manager);
+        expect(second.manager).not.toBe(first.manager);
+        expect(released).toEqual([first.manager.queryRunner, second.manager.queryRunner]);
+      }),
+    );
   });
 });

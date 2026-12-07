@@ -59,8 +59,8 @@ needs and returns one. The generator runs when the connection is acquired.
 
 Efkit initializes a `DataSource` that is not open yet and destroys, at
 shutdown, the ones it initialized. A `DataSource` the host initialized before
-bootstrap stays the host's: Efkit injects it and leaves it open. A connection
-that fails to initialize fails bootstrap after the connections acquired before
+startup stays the host's: Efkit injects it and leaves it open. A connection
+that fails to initialize fails startup after the connections acquired before
 it are destroyed.
 
 ## Names
@@ -68,13 +68,13 @@ it are destroyed.
 `UseTypeOrm(options, { name })` selects the connection. The name defaults to
 `"default"` and must match `^[A-Za-z][A-Za-z0-9_-]*$`; an invalid one throws at
 decoration. `dataSource(name)` is the Effect key of that connection and
-`app.get(dataSource(name))` returns the `DataSource`. A duplicate name fails
-bootstrap with `Duplicate provider: efkit/typeorm/connection/<name>`.
+`module.get(dataSource(name))` in a lifecycle hook returns the `DataSource`. A duplicate name fails
+startup with `Duplicate provider: efkit/typeorm/connection/<name>`.
 
 ## Reading a connection
 
 `dataSource(name)` returns a `Context.Key`. Yield it in a `use` generator, in
-a lifecycle hook, in a class method run under `app.provide`, or in a handler
+a lifecycle hook, in a class method invoked from a hook, or in a handler
 whose module can see the connection. Reading an unknown name fails with
 `Missing provider` in a factory or a missing-service error in a handler.
 
