@@ -1,5 +1,6 @@
 import type { ApplicationOptions } from "@efkit/app";
-import type { ModuleClass, ModuleContext } from "@efkit/core";
+import type { ModuleContext } from "@efkit/core";
+import type { ModuleClass } from "@efkit/core/contracts";
 import type { TaskContext, TaskService } from "@efkit/tasks";
 import type { AgendaBackend } from "agenda";
 import { createApplication } from "@efkit/app";
