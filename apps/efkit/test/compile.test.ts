@@ -32,67 +32,61 @@ const entries = capabilities.flatMap((spec) =>
 /** A smoke entry for a generated project: create the schema, insert a row, read it back, shut down. */
 const smokeSources = {
   "mikro-orm": `
-import { bootstrap } from "@efkit/app/host";
 import { invoke } from "@efkit/core";
+import type { ModuleContext } from "@efkit/core";
 import { MikroOrmDatabase } from "@efkit/mikro-orm";
 import { Effect } from "effect";
-import { AppModule } from "./app.js";
 import { People } from "./infrastructure/database/schemas/people.schemas.js";
 import { PeopleRepository } from "./modules/people/infrastructure/repositories/people.repositories.js";
 
-const app = await bootstrap(AppModule);
-try {
-  const database = app.get(MikroOrmDatabase.key("people"));
-  await database.orm.schema.create();
-  await Effect.runPromise(database.transaction((em) => em.create(People, { name: "Ada" })));
-  const repository = app.get(PeopleRepository);
-  const rows = await Effect.runPromise(app.provide(invoke(() => repository.list())));
-  console.log(rows.map((row) => row.name).join(","));
-} finally {
-  await app.shutdown();
+export function executeSmoke(module: ModuleContext) {
+  return Effect.gen(function* () {
+    const database = module.get(MikroOrmDatabase.key("people"));
+    yield* Effect.tryPromise({ try: () => database.orm.schema.create(), catch: error => error });
+    yield* database.transaction((em) => em.create(People, { name: "Ada" }));
+    const repository = module.get(PeopleRepository);
+    const rows = yield* invoke(() => repository.list());
+    console.log(rows.map((row) => row.name).join(","));
+  });
 }
 `,
   typeorm: `
-import { bootstrap } from "@efkit/app/host";
 import { invoke } from "@efkit/core";
+import type { ModuleContext } from "@efkit/core";
 import { dataSource } from "@efkit/typeorm";
 import { Effect } from "effect";
-import { AppModule } from "./app.js";
 import { PeopleSchema } from "./infrastructure/database/schemas/people.schemas.js";
 import { PeopleRepository } from "./modules/people/infrastructure/repositories/people.repositories.js";
 
-const app = await bootstrap(AppModule);
-try {
-  // synchronize created the table when the data source initialized.
-  await app.get(dataSource("people")).getRepository(PeopleSchema).save({ name: "Ada" });
-  const repository = app.get(PeopleRepository);
-  const rows = await Effect.runPromise(app.provide(invoke(() => repository.list())));
-  console.log(rows.map((row) => row.name).join(","));
-} finally {
-  await app.shutdown();
+export function executeSmoke(module: ModuleContext) {
+  return Effect.gen(function* () {
+    // synchronize created the table when the data source initialized.
+    yield* Effect.tryPromise({ try: () => module.get(dataSource("people")).getRepository(PeopleSchema).save({ name: "Ada" }), catch: error => error });
+    const repository = module.get(PeopleRepository);
+    const rows = yield* invoke(() => repository.list());
+    console.log(rows.map((row) => row.name).join(","));
+  });
 }
 `,
   drizzle: `
-import { bootstrap } from "@efkit/app/host";
 import { invoke } from "@efkit/core";
+import type { ModuleContext } from "@efkit/core";
 import { drizzleDatabase } from "@efkit/drizzle";
 import { sql } from "drizzle-orm";
 import type { PgliteDatabase } from "drizzle-orm/pglite";
 import { Effect } from "effect";
-import { AppModule } from "./app.js";
 import { peopleTable } from "./infrastructure/database/schemas/people.schemas.js";
 import { PeopleRepository } from "./modules/people/infrastructure/repositories/people.repositories.js";
 
-const app = await bootstrap(AppModule);
-try {
-  const db = app.get(drizzleDatabase<PgliteDatabase>("people"));
-  await db.execute(sql\`create table people (id serial primary key, name text not null)\`);
-  await db.insert(peopleTable).values({ name: "Ada" });
-  const repository = app.get(PeopleRepository);
-  const rows = await Effect.runPromise(app.provide(invoke(() => repository.list())));
-  console.log(rows.map((row) => row.name).join(","));
-} finally {
-  await app.shutdown();
+export function executeSmoke(module: ModuleContext) {
+  return Effect.gen(function* () {
+    const db = module.get(drizzleDatabase<PgliteDatabase>("people"));
+    yield* Effect.tryPromise({ try: () => db.execute(sql\`create table people (id serial primary key, name text not null)\`), catch: error => error });
+    yield* Effect.tryPromise({ try: () => db.insert(peopleTable).values({ name: "Ada" }), catch: error => error });
+    const repository = module.get(PeopleRepository);
+    const rows = yield* invoke(() => repository.list());
+    console.log(rows.map((row) => row.name).join(","));
+  });
 }
 `,
 } as const;
@@ -506,7 +500,21 @@ describe("generated capability matrix", () => {
           )
           .replace('outDir: "dist"', 'outDir: "dist-smoke"');
         await writeFile("tsdown.smoke.config.ts", config);
-        await writeFile("src/smoke.ts", smokeSources[orm]);
+        const modulePath = "src/modules/people/people.module.ts";
+        const peopleModule = await readFile(modulePath, "utf8");
+        expect(peopleModule).toContain("export class PeopleModule {}");
+        await writeFile(
+          modulePath,
+          `import { executeSmoke } from "../../smoke-action.js";\n${peopleModule}`.replace(
+            "export class PeopleModule {}",
+            'export class PeopleModule { onApplicationExecute(module: import("@efkit/core").ModuleContext) { return executeSmoke(module); } }',
+          ),
+        );
+        await writeFile("src/smoke-action.ts", smokeSources[orm]);
+        await writeFile(
+          "src/smoke.ts",
+          'import { createApplication } from "@efkit/app";\nimport { Effect } from "effect";\nimport { AppModule } from "./app.js";\nawait Effect.runPromise(createApplication(AppModule));\n',
+        );
         execFileSync("pnpm", ["exec", "tsdown", "--config", "tsdown.smoke.config.ts"], {
           stdio: "pipe",
         });

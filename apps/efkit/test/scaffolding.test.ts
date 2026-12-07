@@ -1,6 +1,7 @@
 import type { CommandContext } from "@efkit/cli";
+import type { ModuleContext } from "@efkit/core";
 import { NodeServices } from "@effect/platform-node";
-import { createModuleApplication } from "@efkit/app";
+import { createApplication } from "@efkit/app";
 import { Module, serviceKey, UseLayer } from "@efkit/core";
 import { Terminal } from "effect";
 import { Effect } from "effect";
@@ -698,14 +699,6 @@ class ListedConnections extends ConnectionCatalog {
   }
 }
 
-// A chain handler resolves its steps through DI, so Efkit must construct it.
-@Module()
-@UseLayer(ResolveModuleOptions)
-@UseLayer(ResolveDatabaseOptions)
-@UseLayer(ScaffoldModule)
-@UseLayer(ModuleAddHandler)
-class ModuleAddRoot {}
-
 const plain = capabilities.find((spec) => spec.capability === "plain")!;
 const moduleInput: ScaffoldInput = {
   name: "user",
@@ -717,31 +710,37 @@ const moduleInput: ScaffoldInput = {
 
 /** Runs the database step with the given prompter and connections. */
 function resolveFlags(prompter: Prompter, catalog: ConnectionCatalog, flags: ModuleAddFlags) {
-  return Effect.runPromise(
-    Effect.gen(function* () {
-      const app = yield* createModuleApplication(ResolveRoot, {
-        app: { logger: { level: "None" } },
-      });
-      return yield* app
+  let result: ScaffoldInput;
+  @Module()
+  @UseLayer(ResolveDatabaseOptions)
+  class ResolveRoot {
+    onApplicationExecute(module: ModuleContext) {
+      return module
         .get(ResolveDatabaseOptions)
         .handle({ input: moduleInput, database: flags.database, connection: flags.connection })
         .pipe(
           Effect.provideService(serviceKey(Prompter), prompter),
           Effect.provideService(serviceKey(ConnectionCatalog), catalog),
           Effect.provide(NodeServices.layer),
+          Effect.tap((value) =>
+            Effect.sync(() => {
+              result = value;
+            }),
+          ),
         );
-    }).pipe(Effect.scoped),
-  );
+    }
+  }
+  return Effect.runPromise(
+    createApplication(ResolveRoot, {
+      app: { logger: { level: "None" } },
+    }),
+  ).then(() => result!);
 }
 
 interface ModuleAddFlags {
   readonly database?: string | undefined;
   readonly connection?: string | undefined;
 }
-
-@Module()
-@UseLayer(ResolveDatabaseOptions)
-class ResolveRoot {}
 
 const withDatabase = (connection: string, existing: boolean): ScaffoldInput => ({
   ...moduleInput,
@@ -869,30 +868,37 @@ describe("database choices in module:add", () => {
       const { files, scaffolder } = created;
       const prompter = new Quitting();
       const before = await snapshot();
+      @Module()
+      @UseLayer(ResolveModuleOptions)
+      @UseLayer(ResolveDatabaseOptions)
+      @UseLayer(ScaffoldModule)
+      @UseLayer(ModuleAddHandler)
+      class ModuleAddRoot {
+        onApplicationExecute(module: ModuleContext) {
+          const chain = module.get(ModuleAddHandler) as {
+            handle(context: CommandContext): Effect.Effect<unknown, unknown, never>;
+          };
+          return chain
+            .handle({ payload: { name: "user", capability: "plain" } } as CommandContext)
+            .pipe(
+              Effect.provideService(serviceKey(Prompter), prompter),
+              Effect.provideService(
+                serviceKey(CapabilitySelector),
+                new TerminalCapabilitySelector(prompter),
+              ),
+              Effect.provideService(
+                serviceKey(ConnectionCatalog),
+                new SourceConnectionCatalog(files),
+              ),
+              Effect.provideService(serviceKey(ModuleScaffolder), scaffolder),
+            );
+        }
+      }
       await expect(
         Effect.runPromise(
-          Effect.gen(function* () {
-            const app = yield* createModuleApplication(ModuleAddRoot, {
-              app: { logger: { level: "None" } },
-            });
-            const chain = app.get(ModuleAddHandler) as {
-              handle(context: CommandContext): Effect.Effect<unknown, unknown, never>;
-            };
-            return yield* chain
-              .handle({ payload: { name: "user", capability: "plain" } } as CommandContext)
-              .pipe(
-                Effect.provideService(serviceKey(Prompter), prompter),
-                Effect.provideService(
-                  serviceKey(CapabilitySelector),
-                  new TerminalCapabilitySelector(prompter),
-                ),
-                Effect.provideService(
-                  serviceKey(ConnectionCatalog),
-                  new SourceConnectionCatalog(files),
-                ),
-                Effect.provideService(serviceKey(ModuleScaffolder), scaffolder),
-              );
-          }).pipe(Effect.scoped),
+          createApplication(ModuleAddRoot, {
+            app: { logger: { level: "None" } },
+          }),
         ),
       ).rejects.toBe(quit);
       expect(await snapshot()).toEqual(before);

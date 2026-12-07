@@ -19,8 +19,6 @@ const workspaceFiles: Record<string, string> = {
   "@efkit/core/contracts": "packages/core/src/contracts.ts",
   "@efkit/core/runtime": "packages/core/src/runtime.ts",
   "@efkit/app": "packages/app/src/index.ts",
-  "@efkit/app/effect": "packages/app/src/effect.ts",
-  "@efkit/app/host": "packages/app/src/host.ts",
   "@efkit/utils": "packages/utils/src/index.ts",
   "@efkit/events": "packages/events/src/index.ts",
   "@efkit/http": "packages/http/src/index.ts",
@@ -182,8 +180,8 @@ describe("Efkit compiler", () => {
       await build(
         `
       import { Module, UseLayer, UseModule, invoke, serviceKey } from "@efkit/core";
-      import type { ApplicationHookContext, LazyOptions, ModuleConfig } from "@efkit/core";
-      import { bootstrap } from "@efkit/app/host";
+      import type { LazyOptions, ModuleContext } from "@efkit/core";
+      import { createApplication } from "@efkit/app";
       import { Effect } from "effect";
       import { Feature } from "./tokens.js";
       class Users { name() { return "Ada"; } }
@@ -199,18 +197,22 @@ describe("Efkit compiler", () => {
         static configure(options: LazyOptions<{ alternate: boolean }>) {
           return { module: CustomModule, options };
         }
-        onStartupInit(config: ModuleConfig<{ alternate: boolean }>, context: ApplicationHookContext) {
-          const implementation = config.registrations[0]?.options?.alternate ? Second : First;
-          context.useLayer({ token: First, use: implementation });
+        onStartupInit(module: ModuleContext<{ alternate: boolean }>) {
+          const implementation = module.uses[0]?.options?.alternate ? Second : First;
+          module.useLayer({ token: First, use: implementation });
         }
       }
+      let result: string;
       @Module()
       @UseModule(CustomModule.configure({ alternate: true }))
-      class Root {}
+      class Root {
+        onApplicationExecute(module: ModuleContext) {
+          return invoke(() => module.get(First).read()).pipe(Effect.tap(value => Effect.sync(() => { result = value; })));
+        }
+      }
       export async function run() {
-        const app = await bootstrap(Root);
-        try { return await Effect.runPromise(invoke(() => app.get(First).read())); }
-        finally { await app.shutdown(); }
+        await Effect.runPromise(createApplication(Root));
+        return result;
       }
       `,
         async (exports) => {
@@ -235,7 +237,8 @@ describe("Efkit compiler", () => {
     await build(
       `
       import { Module, UseLayer, invoke, serviceKey } from "@efkit/core";
-      import { bootstrap } from "@efkit/app/host";
+      import { createApplication } from "@efkit/app";
+      import type { ModuleContext } from "@efkit/core";
       import { Effect } from "effect";
       class Users { name() { return "Ada"; } }
       function Replace() {
@@ -246,14 +249,18 @@ describe("Efkit compiler", () => {
       }
       @Replace()
       class Service { *read(): Generator<any, string, any> { return ""; } }
+      let result: string;
       @Module()
       @UseLayer(Users)
       @UseLayer(Service)
-      class Root {}
+      class Root {
+        onApplicationExecute(module: ModuleContext) {
+          return invoke(() => module.get(Service).read()).pipe(Effect.tap(value => Effect.sync(() => { result = value; })));
+        }
+      }
       export async function run() {
-        const app = await bootstrap(Root);
-        try { return await Effect.runPromise(invoke(() => app.get(Service).read())); }
-        finally { await app.shutdown(); }
+        await Effect.runPromise(createApplication(Root));
+        return result;
       }
       `,
       async (exports) => {
@@ -269,7 +276,8 @@ describe("Efkit compiler", () => {
     await build(
       `
       import { Module, UseLayer, invoke, serviceKey } from "@efkit/core";
-      import { bootstrap } from "@efkit/app/host";
+      import { createApplication } from "@efkit/app";
+      import type { ModuleContext } from "@efkit/core";
       import type { ServiceClass } from "@efkit/core/contracts";
       import { Effect } from "effect";
       class Users { name() { return "Ada"; } }
@@ -280,14 +288,18 @@ describe("Efkit compiler", () => {
       class Service {
         *read() { return (yield* serviceKey(Users)).name(); }
       }
+      let result: string;
       @Module()
       @UseLayer(Users)
       @UseLayer(Service)
-      class Root {}
+      class Root {
+        onApplicationExecute(module: ModuleContext) {
+          return invoke(() => module.get(Service).read()).pipe(Effect.tap(value => Effect.sync(() => { result = value; })));
+        }
+      }
       export async function run() {
-        const app = await bootstrap(Root);
-        try { return await Effect.runPromise(invoke(() => app.get(Service).read())); }
-        finally { await app.shutdown(); }
+        await Effect.runPromise(createApplication(Root));
+        return result;
       }
       `,
       async (exports) => {
@@ -303,7 +315,8 @@ describe("Efkit compiler", () => {
     await build(
       `
       import { Module, UseLayer } from "@efkit/core";
-      import { bootstrap } from "@efkit/app/host";
+      import { createApplication } from "@efkit/app";
+      import { Effect } from "effect";
       const calls: string[] = [];
       class Service {
         constructor(readonly value: string) { calls.push("construct"); }
@@ -320,17 +333,17 @@ describe("Efkit compiler", () => {
       })
       class Valid {
         onStartupStart() { calls.push("factory-ready"); }
+        onApplicationExecute(module: import("@efkit/core").ModuleContext) { value = module.get(Service).value; }
       }
+      let value: string;
       export async function run() {
         let error: unknown;
         try {
-          const invalid = await bootstrap(Invalid);
-          await invalid.shutdown();
+          await Effect.runPromise(createApplication(Invalid));
         } catch (caught) { error = caught; }
         const beforeFactory = [...calls];
-        const app = await bootstrap(Valid);
-        try { return [error instanceof TypeError, String(error), beforeFactory, app.get(Service).value, calls]; }
-        finally { await app.shutdown(); }
+        await Effect.runPromise(createApplication(Valid));
+        return [error instanceof TypeError, String(error), beforeFactory, value, calls];
       }
       `,
       async (exports) => {
@@ -354,7 +367,8 @@ describe("Efkit compiler", () => {
     await build(
       `
       import { Module, UseLayer, UseModule, serviceKey } from "@efkit/core";
-      import { bootstrap } from "@efkit/app/host";
+      import { createApplication } from "@efkit/app";
+      import { Effect } from "effect";
       import { EventBus, EventModule } from "@efkit/events";
       import { Direct, Forward } from "./tokens.js";
       class Users { name() { return "Ada"; } }
@@ -366,18 +380,19 @@ describe("Efkit compiler", () => {
       class Second {
         *handle() { return (yield* serviceKey(Users)).name(); }
       }
+      let result: unknown;
       @Module()
       @UseLayer(Users)
       @UseModule(EventModule.configure({ handlers: [First, Second] }))
-      class Root {}
-      export async function run() {
-        const app = await bootstrap(Root);
-        try {
-          const bus = app.get(EventBus);
-          return [await bus.dispatch("DirectEvent"), await bus.dispatch("ForwardEvent")];
-        } finally {
-          await app.shutdown();
+      class Root {
+        async onApplicationExecute(module: import("@efkit/core").ModuleContext) {
+          const bus = module.get(EventBus);
+          result = [await bus.dispatch("DirectEvent"), await bus.dispatch("ForwardEvent")];
         }
+      }
+      export async function run() {
+        await Effect.runPromise(createApplication(Root));
+        return result;
       }
       `,
       async (exports) => {
@@ -416,7 +431,7 @@ describe("Efkit compiler", () => {
     await build(
       `
       import { Module, UseLayer, UseModule, invoke, serviceKey } from "@efkit/core";
-      import { bootstrap } from "@efkit/app/host";
+      import { createApplication } from "@efkit/app";
       import { Effect } from "effect";
       import { EventModule } from "@efkit/events";
       import { Get as Read } from "@efkit/http";
@@ -431,17 +446,19 @@ describe("Efkit compiler", () => {
           }`,
         )
         .join("\n")}
+      let result: unknown;
       @Module()
       @UseLayer(Users)
       @UseModule(EventModule.configure({ handlers: [${handlers.join(", ")}] }))
-      class Root {}
-      export async function run() {
-        const app = await bootstrap(Root);
-        try {
-          return await Promise.all([${handlers.map((handler) => `Effect.runPromise(invoke(() => app.get(${handler}).handle()))`).join(", ")}]);
-        } finally {
-          await app.shutdown();
+      class Root {
+        onApplicationExecute(module: import("@efkit/core").ModuleContext) {
+          return Effect.all([${handlers.map((handler) => `invoke(() => module.get(${handler}).handle())`).join(", ")}], { concurrency: "unbounded" })
+            .pipe(Effect.tap(value => Effect.sync(() => { result = value; })));
         }
+      }
+      export async function run() {
+        await Effect.runPromise(createApplication(Root));
+        return result;
       }
       `,
       async (exports) => {
@@ -459,7 +476,7 @@ describe("Efkit compiler", () => {
       await build(
         `
       import { Module, SettingsService, UseLayer, serviceKey } from "@efkit/core";
-      import type { ApplicationHookContext } from "@efkit/core";
+      import type { ModuleContext } from "@efkit/core";
       import { createApplication } from "@efkit/app";
       import { Effect } from "effect";
       import { Repository } from "./tokens.js";
@@ -482,8 +499,8 @@ describe("Efkit compiler", () => {
       @UseLayer(Command)
       @UseLayer({ token: Repository, use: Store })
       class Root {
-        onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
-          const command = context.get(Command);
+        onApplicationExecute(module: ModuleContext) {
+          const command = module.get(Command);
           return command.execute();
         }
       }
@@ -507,7 +524,7 @@ describe("Efkit compiler", () => {
     await build(
       `
       import { Module, UseLayer, invoke, serviceKey } from "@efkit/core";
-      import { bootstrap } from "@efkit/app/host";
+      import { createApplication } from "@efkit/app";
       import { Context, Effect, Layer } from "effect";
       import { Repository } from "./tokens.js";
       class Native extends Context.Service<Native, string>()("test/compiled-native-layer") {}
@@ -519,6 +536,7 @@ describe("Efkit compiler", () => {
         *read() { return (yield* serviceKey(Repository)).read(); }
       }
       const live = Layer.succeed(Native)("native layer");
+      let result: string;
       @Module()
       @UseLayer(Consumer)
       @UseLayer({
@@ -526,11 +544,14 @@ describe("Efkit compiler", () => {
         *use() { return new Store(yield* serviceKey(Native)); }
       })
       @UseLayer(live)
-      class Root {}
+      class Root {
+        onApplicationExecute(module: import("@efkit/core").ModuleContext) {
+          return invoke(() => module.get(Consumer).read()).pipe(Effect.tap(value => Effect.sync(() => { result = value; })));
+        }
+      }
       export async function run() {
-        const app = await bootstrap(Root);
-        try { return await Effect.runPromise(invoke(() => app.get(Consumer).read())); }
-        finally { await app.shutdown(); }
+        await Effect.runPromise(createApplication(Root));
+        return result;
       }
       `,
       async (exports) => {
@@ -546,7 +567,7 @@ describe("Efkit compiler", () => {
     await build(
       `
       import { Module, UseLayer, ConfigService, LoggingService, serviceKey } from "@efkit/core";
-      import type { ApplicationHookContext } from "@efkit/core";
+      import type { ModuleContext } from "@efkit/core";
       import { UseLogger } from "@efkit/logger";
       import { createApplication } from "@efkit/app";
       import { Effect, Logger } from "effect";
@@ -562,8 +583,8 @@ describe("Efkit compiler", () => {
       })
       @UseLogger(Logger.make(({ message }) => messages.push(message)))
       class AppModule {
-        onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
-          const command = context.get(Command);
+        onApplicationExecute(module: ModuleContext) {
+          const command = module.get(Command);
           return command.execute();
         }
       }
@@ -587,20 +608,22 @@ describe("Efkit compiler", () => {
       `
       import { Module, ConfigService, invoke, serviceKey } from "@efkit/core";
       import { UseLogger } from "@efkit/logger";
-      import { createModuleApplication } from "@efkit/app";
+      import { createApplication } from "@efkit/app";
       import { Effect, Logger } from "effect";
       const messages: unknown[] = [];
+      let config: unknown;
       @Module()
 @UseLogger({ logger: Logger.make(({ message }) => messages.push(message)) })
       class Root {
         *config() { return (yield* serviceKey(ConfigService)).getAppConfig(); }
         onStartupStart() { return Effect.logInfo("ready"); }
+        onApplicationExecute(module: import("@efkit/core").ModuleContext) {
+          return invoke(() => module.get(Root).config()).pipe(Effect.tap(value => Effect.sync(() => { config = value; })));
+        }
       }
       export async function run() {
-        return Effect.runPromise(Effect.scoped(Effect.gen(function* () {
-          const app = yield* createModuleApplication(Root, { app: { name: "compiled" } });
-          return [yield* invoke(() => app.get(Root).config()), messages];
-        })));
+        await Effect.runPromise(createApplication(Root, { app: { name: "compiled" } }));
+        return [config, messages];
       }
       `,
       async (exports) => {
@@ -618,7 +641,7 @@ describe("Efkit compiler", () => {
     await build(
       `
       import { Module, UseModule, UseLayer, invoke, serviceKey } from "@efkit/core";
-      import { bootstrap } from "@efkit/app/host";
+      import { createApplication } from "@efkit/app";
       import { Effect } from "effect";
       import { Repository } from "./tokens.js";
       class Store extends Repository {
@@ -631,14 +654,18 @@ describe("Efkit compiler", () => {
       class Feature {
         *read() { return (yield* serviceKey(Repository)).read(); }
       }
+      let result: string;
       @Module()
 @UseModule(Feature)
       @UseModule(Database, { shared: true })
-      class Root {}
+      class Root {
+        onApplicationExecute(module: import("@efkit/core").ModuleContext) {
+          return invoke(() => module.get(Feature).read()).pipe(Effect.tap(value => Effect.sync(() => { result = value; })));
+        }
+      }
       export async function run() {
-        const app = await bootstrap(Root);
-        try { return await Effect.runPromise(invoke(() => app.get(Feature).read())); }
-        finally { await app.shutdown(); }
+        await Effect.runPromise(createApplication(Root));
+        return result;
       }
       `,
       async (exports) => {
@@ -655,12 +682,14 @@ describe("Efkit compiler", () => {
       `import { Middleware } from "@efkit/events";
 
       import { Module, UseModule, UseLayer } from "@efkit/core";
-      import { bootstrap } from "@efkit/app/host";
+      import { createApplication } from "@efkit/app";
+      import { Effect } from "effect";
       import { EventBus, EventModule, On, OnStage, UseMiddleware } from "@efkit/events";
       import type { EventLifecycle } from "@efkit/events";
       const Lifecycle = { before: ["guard"], after: [] } as const satisfies EventLifecycle;
       interface Settings { value: string }
       const calls: string[] = [];
+      let result: unknown;
       @Middleware()
 class Audit {
         constructor(readonly settings: Settings) {}
@@ -676,12 +705,14 @@ class Audit {
       middleware: [Audit],
     }))
       @Module()
-class Root {}
-      export async function run() {
-        const app = await bootstrap(Root);
-        try {
-          return [await app.get(EventBus).dispatch("Query"), ...calls];
-        } finally { await app.shutdown(); }
+      class Root {
+              async onApplicationExecute(module: import("@efkit/core").ModuleContext) {
+                result = [await module.get(EventBus).dispatch("Query"), ...calls];
+              }
+            }
+            export async function run() {
+              await Effect.runPromise(createApplication(Root));
+              return result;
       }
       `,
       async (exports) => {
@@ -727,7 +758,7 @@ class Root {
       `import { Middleware } from "@efkit/events";
 
       import { Module, UseModule, UseLayer, invoke, serviceKey } from "@efkit/core";
-      import { bootstrap } from "@efkit/app/host";
+      import { createApplication } from "@efkit/app";
       import { Effect } from "effect";
       import { EventBus, EventModule, On, OnStage, UseMiddleware } from "@efkit/events";
       import type { EventLifecycle } from "@efkit/events";
@@ -751,6 +782,7 @@ class Audit extends Base {
       }
       const middleware = [Audit] as const;
       const calls: string[] = [];
+      let result: unknown;
       class Query {}
       @On("Query")
       class Handler {
@@ -770,13 +802,16 @@ class Audit extends Base {
       @Module()
 class Root {
         *read() { return yield* (yield* serviceKey(Child)).fetch(); }
+        onApplicationExecute(module: import("@efkit/core").ModuleContext) {
+          return Effect.gen(function* () {
+            const dispatched = yield* Effect.tryPromise({ try: () => module.get(EventBus).dispatch("Query"), catch: error => error });
+            result = [yield* invoke(() => module.get(Root).read()), dispatched, ...calls];
+          });
+        }
       }
       export async function run() {
-        const app = await bootstrap(Root);
-        try {
-          const result = await app.get(EventBus).dispatch("Query");
-          return [await Effect.runPromise(invoke(() => app.get(Root).read())), result, ...calls];
-        } finally { await app.shutdown(); }
+        await Effect.runPromise(createApplication(Root));
+        return result;
       }
       `,
       async (exports) => {
@@ -800,9 +835,10 @@ class Root {
     await build(
       `
       import { Module, DIContainer, ProviderModule, UseModule, createToken, invoke, serviceKey } from "@efkit/core";
-      import { bootstrap } from "@efkit/app/host";
+      import { createApplication } from "@efkit/app";
       import { Effect } from "effect";
       const Value = createToken<string>("value");
+      let result: string;
       @Module()
 @UseModule(ProviderModule)
       class Root {
@@ -811,13 +847,13 @@ class Root {
           yield* container.register({ token: Value, use: "dynamic" });
         }
         *resolve() { return yield* (yield* serviceKey(DIContainer)).resolve(Value); }
+        onApplicationExecute(module: import("@efkit/core").ModuleContext) {
+          return invoke(() => module.get(Root).resolve()).pipe(Effect.tap(value => Effect.sync(() => { result = value; })));
+        }
       }
       export async function run() {
-        const app = await bootstrap(Root);
-        try {
-          const root = app.get(Root);
-          return await Effect.runPromise(invoke(() => root.resolve()));
-        } finally { await app.shutdown(); }
+        await Effect.runPromise(createApplication(Root));
+        return result;
       }
       `,
       async (exports) => {
@@ -833,21 +869,25 @@ class Root {
     await build(
       `
       import { Module, UseLayer, invoke, serviceKey } from "@efkit/core";
-      import { bootstrap } from "@efkit/app/host";
+      import { createApplication } from "@efkit/app";
       import { Effect } from "effect";
       import { Repository as Store } from "./tokens.js";
       class SqlRepository { read() { return "repository"; } }
       class Service {
         *read() { return (yield* serviceKey(Store)).read(); }
       }
+      let result: string;
       @Module()
 @UseLayer({ token: Store, use: SqlRepository })
       @UseLayer(Service)
-      class Root {}
+      class Root {
+        onApplicationExecute(module: import("@efkit/core").ModuleContext) {
+          return invoke(() => module.get(Service).read()).pipe(Effect.tap(value => Effect.sync(() => { result = value; })));
+        }
+      }
       export async function run() {
-        const app = await bootstrap(Root);
-        try { return await Effect.runPromise(invoke(() => app.get(Service).read())); }
-        finally { await app.shutdown(); }
+        await Effect.runPromise(createApplication(Root));
+        return result;
       }
       `,
       async (exports) => {
@@ -864,7 +904,7 @@ class Root {
       `import { Middleware } from "@efkit/events";
 
       import { Module, UseModule, UseLayer, invoke, serviceKey } from "@efkit/core";
-      import { bootstrap } from "@efkit/app/host";
+      import { createApplication } from "@efkit/app";
       import { Effect } from "effect";
       import { EventModule, EventBus, On, OnStage, UseMiddleware } from "@efkit/events";
       import type { EventLifecycle } from "@efkit/events";
@@ -876,6 +916,7 @@ class Root {
         *read() { return (yield* serviceKey(Store)).read(); }
       }
       const calls: string[] = [];
+      let result: unknown;
       @Middleware()
 class Log {
         @OnStage(Lifecycle, "guard")
@@ -896,14 +937,17 @@ class Log {
       middleware: [Log],
     }))
       @Module()
-class Root {}
-      export async function run() {
-        const app = await bootstrap(Root);
-        try {
-          const result = await app.get(EventBus).dispatch("Query");
-          return [await Effect.runPromise(invoke(() => app.get(Service).read())), result, ...calls];
-        }
-        finally { await app.shutdown(); }
+      class Root {
+              onApplicationExecute(module: import("@efkit/core").ModuleContext) {
+                return Effect.gen(function* () {
+                  const dispatched = yield* Effect.tryPromise({ try: () => module.get(EventBus).dispatch("Query"), catch: error => error });
+                  result = [yield* invoke(() => module.get(Service).read()), dispatched, ...calls];
+                });
+              }
+            }
+            export async function run() {
+              await Effect.runPromise(createApplication(Root));
+              return result;
       }
       `,
       async (exports) => {
@@ -915,12 +959,10 @@ class Root {}
     );
   });
 
-  it.each(["createModuleApplication"])(
-    "generates module configuration and service wiring through %s",
-    async (create) => {
-      await build(
-        `
-      import { ${create} } from "@efkit/app";
+  it("generates module configuration and service wiring", async () => {
+    await build(
+      `
+      import { createApplication } from "@efkit/app";
       import { ConfigService, Module, UseLayer, UseModule, invoke, serviceKey } from "@efkit/core";
       import type { LazyOptions } from "@efkit/core/contracts";
       import { Effect } from "effect";
@@ -949,34 +991,35 @@ class Root {}
           if ((yield* (yield* serviceKey(Service)).read()) !== "root") throw new Error("Missing module injection");
         }
       }
+      let result: string;
       @Module()
       @UseModule(Root.configure({ prefix: "root" }))
-      class AppModule {}
+      class AppModule {
+        onApplicationExecute(module: import("@efkit/core").ModuleContext) {
+          return invoke(() => module.get(Service).read()).pipe(Effect.tap(value => Effect.sync(() => { result = value; })));
+        }
+      }
       export async function run() {
-        return Effect.runPromise(Effect.scoped(Effect.gen(function* () {
-          const app = yield* ${create}(AppModule);
-          return yield* invoke(() => app.get(Service).read());
-        })));
+        await Effect.runPromise(createApplication(AppModule));
+        return result;
       }
       `,
-        async (exports) => {
-          if (typeof exports.run !== "function") {
-            throw new Error("Missing compiled entry");
-          }
-          expect(await exports.run()).toBe("root");
-        },
-      );
-    },
-  );
+      async (exports) => {
+        if (typeof exports.run !== "function") {
+          throw new Error("Missing compiled entry");
+        }
+        expect(await exports.run()).toBe("root");
+      },
+    );
+  });
 
   it("does not treat native Effect service keys as class-root modules", async () => {
     await build(
       `
-      import { createProgram } from "@efkit/app";
       import { Context, Effect, Layer } from "effect";
 class Service extends Context.Service<Service, string>()("test/compiler-native-service") {}
       export async function run() {
-        return Effect.runPromise(createProgram(Service, Layer.succeed(Service, "native")));
+        return Effect.runPromise(Effect.provide(Service, Layer.succeed(Service, "native")));
       }
       `,
       async (exports) => {
@@ -988,27 +1031,28 @@ class Service extends Context.Service<Service, string>()("test/compiler-native-s
     );
   });
 
-  it("binds service access for roots supplied through an application layer", async () => {
+  it("binds service access for root module methods", async () => {
     await build(
       `import { Module, UseLayer, invoke, serviceKey } from "@efkit/core";
 
-      import { Application, applicationLayer } from "@efkit/app";
+      import { createApplication } from "@efkit/app";
       import { Effect } from "effect";
       import { Repository } from "./tokens.js";
       class Store extends Repository {
         read() { return "platform"; }
       }
+      let result: string;
       @Module()
       @UseLayer({ token: Repository, use: Store })
 class Root {
         *read() { return (yield* serviceKey(Repository)).read(); }
+        onApplicationExecute(module: import("@efkit/core").ModuleContext) {
+          return invoke(() => module.get(Root).read()).pipe(Effect.tap(value => Effect.sync(() => { result = value; })));
+        }
       }
       export async function run() {
-        return Effect.runPromise(
-          Effect.flatMap(Application, app => invoke(() => app.get(Root).read())).pipe(
-            Effect.provide(applicationLayer(Root)),
-          ),
-        );
+        await Effect.runPromise(createApplication(Root));
+        return result;
       }
       `,
       async (exports) => {
@@ -1025,7 +1069,8 @@ class Root {
       `import { Middleware } from "@efkit/events";
 
       import { Module, UseModule as Use, ProviderModule, serviceKey } from "@efkit/core";
-      import { bootstrap } from "@efkit/app/host";
+      import { createApplication } from "@efkit/app";
+      import { Effect } from "effect";
       import { EventModule, EventBus, On, OnStage, UseMiddleware } from "@efkit/events";
       import { Repository as Store } from "./tokens.js";
       import type { EventContext, EventLifecycle } from "@efkit/events";
@@ -1051,20 +1096,21 @@ class Log {
           return context.result + ":" + (yield* serviceKey(Store)).read() + ":" + context.params?.id ?? "";
         }
       }
+      let result: unknown;
       @Use(ProviderModule.configure({ provide: [{ token: Store, use: SqlRepository }] }))
       @Use(EventModule.configure({
       lifecycle: Lifecycle,
       handlers: [Handler],
     }))
       @Module()
-class Root {}
-      export async function run() {
-        const app = await bootstrap(Root);
-        try {
-          return await app.get(EventBus).dispatch("GetUser.42");
-        } finally {
-          await app.shutdown();
+class Root {
+        async onApplicationExecute(module: import("@efkit/core").ModuleContext) {
+          result = await module.get(EventBus).dispatch("GetUser.42");
         }
+      }
+      export async function run() {
+        await Effect.runPromise(createApplication(Root));
+        return result;
       }
       `,
       async (exports) => {
@@ -1083,7 +1129,7 @@ class Root {}
       await build(
         `
       import { Module, UseModule, ProviderModule } from "@efkit/core";
-      import { bootstrap } from "@efkit/app/host";
+      import { createApplication } from "@efkit/app";
       import { EventModule, EventBus, On } from "@efkit/events";
       import { Effect } from "effect";
       interface Config { value: string }
@@ -1093,16 +1139,20 @@ class Root {}
         constructor(readonly config: Config) {}
         handle() { return this.config.value; }
       }
+      let result: unknown;
       @UseModule(ProviderModule.configure({
       provide: [{ token: Handler, *use() { ${acquire}(new Handler({ value: "factory" })); } }],
     }))
       @Module()
 @UseModule(EventModule.configure({ handlers: [Handler] }))
-      class Root {}
+      class Root {
+        async onApplicationExecute(module: import("@efkit/core").ModuleContext) {
+          result = await module.get(EventBus).dispatch("Query");
+        }
+      }
       export async function run() {
-        const app = await bootstrap(Root);
-        try { return await app.get(EventBus).dispatch("Query"); }
-        finally { await app.shutdown(); }
+        await Effect.runPromise(createApplication(Root));
+        return result;
       }
       `,
         async (exports) => {
@@ -1119,9 +1169,14 @@ class Root {}
 describe("class service access", () => {
   const paymentChain = `
       import { Module, UseLayer, UseModule, serviceKey } from "@efkit/core";
-      import { bootstrap } from "@efkit/app/host";
+      import { createApplication } from "@efkit/app";
       import { EventModule, EventBus, On } from "@efkit/events";
+      import type { ModuleContext } from "@efkit/core";
+      import { Effect } from "effect";
 
+      let gatewayInstance: GatewayService;
+      let paymentInstance: PaymentService;
+      let result: unknown;
       class GatewayService {
         send(id: string) { return \`sent \${id}\`; }
       }
@@ -1150,34 +1205,38 @@ describe("class service access", () => {
       }
       @Module()
       @UseLayer(GatewayService)
-      class GatewayModule {}
+      class GatewayModule {
+        onApplicationExecute(module: ModuleContext) { gatewayInstance = module.get(GatewayService); }
+      }
       @Module()
       @UseModule(GatewayModule)
       @UseLayer(PaymentService)
-      class PaymentModule {}
+      class PaymentModule {
+        onApplicationExecute(module: ModuleContext) { paymentInstance = module.get(PaymentService); }
+      }
       `;
 
-  it("binds a compiled three-level chain through a handler to the app.get instances", async () => {
+  it("binds a compiled three-level chain through a handler to the module instances", async () => {
     await build(
       `${paymentChain}
       @Module()
       @UseModule(PaymentModule)
       @UseLayer(OrderService)
       @UseModule(EventModule.configure({ handlers: [PlaceOrderHandler] }))
-      class OrderModule {}
-      export async function run() {
-        const app = await bootstrap(OrderModule);
-        try {
-          const [result, payment, gateway] = await app.get(EventBus).dispatch("order.place");
-          return [
-            result,
-            payment === app.get(PaymentService),
-            gateway === app.get(GatewayService),
+      class OrderModule {
+        async onApplicationExecute(module: ModuleContext) {
+          const [sent, payment, gateway] = await module.get(EventBus).dispatch("order.place");
+          result = [
+            sent,
+            payment === paymentInstance,
+            gateway === gatewayInstance,
             payment instanceof PaymentService,
           ];
-        } finally {
-          await app.shutdown();
         }
+      }
+      export async function run() {
+        await Effect.runPromise(createApplication(OrderModule));
+        return result;
       }
       `,
       async (exports) => {
@@ -1219,26 +1278,26 @@ describe("class service access", () => {
       @Module()
       @UseModule(RefundModule)
       @UseModule(EventModule.configure({ handlers: [RefundOrderHandler] }))
-      class AccountingModule {}
+      class AccountingModule {
+        async onApplicationExecute(module: ModuleContext) {
+          const bus = module.get(EventBus);
+          const [order, orderPayment] = await bus.dispatch("order.place");
+          const [refund, refundPayment] = await bus.dispatch("order.refund");
+          result = [
+            order,
+            refund,
+            orderPayment === refundPayment,
+            orderPayment === paymentInstance,
+          ];
+        }
+      }
       @Module()
       @UseModule(OrderModule)
       @UseModule(AccountingModule)
       class Root {}
       export async function run() {
-        const app = await bootstrap(Root);
-        try {
-          const bus = app.get(EventBus);
-          const [order, orderPayment] = await bus.dispatch("order.place");
-          const [refund, refundPayment] = await bus.dispatch("order.refund");
-          return [
-            order,
-            refund,
-            orderPayment === refundPayment,
-            orderPayment === app.get(PaymentService),
-          ];
-        } finally {
-          await app.shutdown();
-        }
+        await Effect.runPromise(createApplication(Root));
+        return result;
       }
       `,
       async (exports) => {
@@ -1264,7 +1323,8 @@ describe("class service access", () => {
       await build(
         `
         import { Module, UseLayer, UseModule, serviceKey } from "@efkit/core";
-        import { bootstrap } from "@efkit/app/host";
+        import { createApplication } from "@efkit/app";
+        import { Effect } from "effect";
         import { EventModule, On } from "@efkit/events";
         const calls: string[] = [];
         class GatewayService { send(id: string) { return id; } }
@@ -1293,8 +1353,7 @@ describe("class service access", () => {
         class Root {}
         export async function run() {
           try {
-            const app = await bootstrap(Root);
-            await app.shutdown();
+            await Effect.runPromise(createApplication(Root));
             return calls;
           } catch (error) {
             return [String(error), ...calls];
@@ -1315,7 +1374,7 @@ describe("class service access", () => {
     await build(
       `
       import { invoke, Module, UseLayer, serviceKey as resolve } from "@efkit/core";
-      import { bootstrap } from "@efkit/app/host";
+      import { createApplication } from "@efkit/app";
       import { Effect } from "effect";
       class Counter { value = 7; }
       const seen: string[] = [];
@@ -1354,23 +1413,26 @@ describe("class service access", () => {
           return yield* resolve(Local);
         }
       }
+      let result: unknown;
       @Module()
       @UseLayer(Counter)
       @UseLayer(Child)
-      class Root {}
-      export async function run() {
-        const app = await bootstrap(Root);
-        try {
-          const child = app.get(Child);
-          return [
-            await Effect.runPromise(invoke(() => child.read())),
-            await Effect.runPromise(invoke(() => child.decorated())),
-            await Effect.runPromise(child.effect()),
-            seen,
-          ];
-        } finally {
-          await app.shutdown();
+      class Root {
+        onApplicationExecute(module: import("@efkit/core").ModuleContext) {
+          const child = module.get(Child);
+          return Effect.gen(function* () {
+            result = [
+              yield* invoke(() => child.read()),
+              yield* invoke(() => child.decorated()),
+              yield* child.effect(),
+              seen,
+            ];
+          });
         }
+      }
+      export async function run() {
+        await Effect.runPromise(createApplication(Root));
+        return result;
       }
       `,
       async (exports) => {
@@ -1386,7 +1448,8 @@ describe("class service access", () => {
     await build(
       `
       import { Module, UseModule, serviceKey } from "@efkit/core";
-      import { bootstrap } from "@efkit/app/host";
+      import { createApplication } from "@efkit/app";
+      import { Effect } from "effect";
       import { EventModule, On } from "@efkit/events";
       @On("order.place")
       class Broken {
@@ -1399,7 +1462,7 @@ describe("class service access", () => {
       @UseModule(EventModule.configure({ handlers: [Broken] }))
       class Root {}
       export async function run() {
-        return bootstrap(Root);
+        return Effect.runPromise(createApplication(Root));
       }
       `,
       async (exports) => {
@@ -1488,7 +1551,7 @@ describe("class service access", () => {
       await build(
         `
         import { invoke, Module, UseLayer, serviceKey } from "@efkit/core";
-        import { bootstrap } from "@efkit/app/host";
+        import { createApplication } from "@efkit/app";
         import { Effect } from "effect";
         class Counter { value = 7; }
         class Reader {
@@ -1499,18 +1562,21 @@ describe("class service access", () => {
             return [yield* direct(), yield* arrow(), yield* program];
           }
         }
+        let result: unknown;
         @Module()
         @UseLayer(Counter)
         @UseLayer(Reader)
-        class Root {}
-        export async function run() {
-          const app = await bootstrap(Root);
-          try {
-            const [direct, arrow, value] = await Effect.runPromise(invoke(() => app.get(Reader).read()));
-            return [direct === app.get(Counter), arrow === app.get(Counter), value];
-          } finally {
-            await app.shutdown();
+        class Root {
+          onApplicationExecute(module: import("@efkit/core").ModuleContext) {
+            return Effect.gen(function* () {
+              const [direct, arrow, value] = yield* invoke(() => module.get(Reader).read());
+              result = [direct === module.get(Counter), arrow === module.get(Counter), value];
+            });
           }
+        }
+        export async function run() {
+          await Effect.runPromise(createApplication(Root));
+          return result;
         }
         `,
         async (exports) => {
@@ -1527,7 +1593,7 @@ describe("class service access", () => {
           expect(transformed).toContain("const __efkitReceiver = this;");
           expect(transformed.match(/^import .* from "[^"]+";$/gm) ?? []).toEqual([
             'import { invoke, Module, UseLayer, serviceKey } from "@efkit/core";',
-            'import { bootstrap } from "@efkit/app/host";',
+            'import { createApplication } from "@efkit/app";',
             'import { Effect } from "effect";',
           ]);
         },
@@ -1544,19 +1610,21 @@ describe("class service access", () => {
 describe("task handlers compiled with serviceKey", () => {
   const taskSource = `
       import { createToken, Module, UseLayer, UseModule, serviceKey } from "@efkit/core";
-      import { bootstrap } from "@efkit/app/host";
+      import { createApplication } from "@efkit/app";
       import { Payload } from "@efkit/schema/tasks";
       import { inProcessTasks, OnTask, UseTasks } from "@efkit/tasks";
-      import { Schema } from "effect";
+      import { Cause, Deferred, Effect, Exit, Fiber, Schema } from "effect";
 
       const Order = Schema.Struct({ orderId: Schema.Number });
       const schemas = { order: Order } as const;
       const calls: string[] = [];
       `;
 
-  it("binds an owner-visible dependency of a task handler and runs it through trigger", async () => {
-    await build(
-      `${taskSource}
+  it.each(["success", "startup failure", "shutdown failure"] as const)(
+    "binds an owner-visible dependency of a task handler and runs it through trigger: %s",
+    async (scenario) => {
+      await build(
+        `${taskSource}
       class OrdersService {
         name() { return "orders"; }
       }
@@ -1569,31 +1637,63 @@ describe("task handlers compiled with serviceKey", () => {
         }
       }
       const tasks = inProcessTasks<typeof schemas>();
+      const done = Effect.runSync(Deferred.make<void>());
+      export const failure = new Error("fixture ${scenario}");
+      let disposed = false;
       @Module()
       @UseLayer(OrdersService)
       @UseTasks({ adapter: tasks, token: createToken("tasks"), handlers: [PlaceOrder], schemas })
-      class Root {}
-      export async function run() {
-        const app = await bootstrap(Root);
-        try {
-          await app.get(tasks.token).trigger("order", { orderId: 42 });
-          for (let attempt = 0; calls.length === 0 && attempt < 200; attempt++) {
-            await new Promise((resolve) => setTimeout(resolve, 5));
-          }
-          return calls;
-        } finally {
-          await app.shutdown();
+      class Root {
+        onStartupInit() {
+          if (${scenario === "startup failure"}) throw failure;
         }
+        onApplicationExecute(module: import("@efkit/core").ModuleContext) {
+          return Effect.gen(function* () {
+            yield* Effect.tryPromise({ try: () => module.get(tasks.token).trigger("order", { orderId: 42 }), catch: error => error });
+            yield* Effect.promise(async () => {
+              for (let attempt = 0; calls.length === 0 && attempt < 200; attempt++) {
+                await new Promise((resolve) => setTimeout(resolve, 5));
+              }
+            });
+            yield* Deferred.succeed(done, undefined);
+          });
+        }
+        onShutdownStop() {
+          if (${scenario === "shutdown failure"}) throw failure;
+        }
+        onShutdownDispose() { disposed = true; }
+      }
+      export function wasDisposed() { return disposed; }
+      export async function run() {
+        await Effect.runPromise(Effect.scoped(Effect.gen(function* () {
+          const fiber = yield* Effect.forkScoped(createApplication(Root));
+          yield* Effect.raceFirst(Deferred.await(done), Fiber.await(fiber));
+          yield* Fiber.interrupt(fiber);
+          const exit = yield* Fiber.await(fiber);
+          if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause)) {
+            return yield* Effect.failCause(exit.cause);
+          }
+        })));
+        return calls;
       }
       `,
-      async (exports) => {
-        if (typeof exports.run !== "function") {
-          throw new Error("Missing compiled entry");
-        }
-        expect(await exports.run()).toEqual(["orders:42"]);
-      },
-    );
-  });
+        async (exports) => {
+          if (typeof exports.run !== "function") {
+            throw new Error("Missing compiled entry");
+          }
+          if (typeof exports.wasDisposed !== "function") {
+            throw new Error("Missing disposal check");
+          }
+          if (scenario === "success") {
+            expect(await exports.run()).toEqual(["orders:42"]);
+          } else {
+            await expect(exports.run()).rejects.toBe(exports.failure);
+          }
+          expect(exports.wasDisposed()).toBe(true);
+        },
+      );
+    },
+  );
 
   it("rejects a task handler that reads a sibling-private dependency before any handler call", async () => {
     await build(
@@ -1624,8 +1724,7 @@ describe("task handlers compiled with serviceKey", () => {
       class Root {}
       export async function run() {
         try {
-          const app = await bootstrap(Root);
-          await app.shutdown();
+          await Effect.runPromise(createApplication(Root));
           return calls;
         } catch (error) {
           return [String(error), ...calls];
@@ -1649,7 +1748,7 @@ describe("task handlers compiled with serviceKey", () => {
       `
       import { Module, UseLayer, UseModule, createToken, invoke, serviceKey } from "@efkit/core";
       import type { LazyGenerator } from "@efkit/core";
-      import { bootstrap } from "@efkit/app/host";
+      import { createApplication } from "@efkit/app";
       import { Effect } from "effect";
       class Settings { url = "memory:"; }
       class Counter { value = 7; }
@@ -1671,16 +1770,16 @@ describe("task handlers compiled with serviceKey", () => {
       @Module()
       @UseModule(Foundation)
       class Wiring {
-        onStartupInit(_config: unknown, context: ApplicationHookContext) {
-          context.useLayer({
+        onStartupInit(module: import("@efkit/core").ModuleContext) {
+          module.useLayer({
             token: sender,
             *use() { return new Sender((yield* serviceKey(Settings)).url); },
           });
-          context.useLayer({
+          module.useLayer({
             token: other,
             use: function* () { return yield* serviceKey(Settings); },
           });
-          context.useLayer({
+          module.useLayer({
             token: third,
             use: take(function* () { return new Sender((yield* serviceKey(Settings)).url); }),
           });
@@ -1703,22 +1802,27 @@ describe("task handlers compiled with serviceKey", () => {
           return first === second ? "shared" : "distinct";
         }
       }
+      let result: unknown;
       @Module()
       @UseModule(Foundation)
       @UseModule(Wiring)
       @UseLayer(Reader)
-      class Root {}
+      class Root {
+        onApplicationExecute(module: import("@efkit/core").ModuleContext) {
+          return Effect.gen(function* () {
+            result = [
+              yield* invoke(() => module.get(Reader).read()),
+              yield* invoke(() => module.get(Reader).effect()),
+              yield* invoke(() => module.get(Reader).tickets()),
+              module.get(other).url,
+              module.get(third).send(),
+            ];
+          });
+        }
+      }
       export async function run() {
-        const app = await bootstrap(Root);
-        try {
-          return [
-            await Effect.runPromise(invoke(() => app.get(Reader).read())),
-            await Effect.runPromise(invoke(() => app.get(Reader).effect())),
-            await Effect.runPromise(invoke(() => app.get(Reader).tickets())),
-            app.get(other).url,
-            app.get(third).send(),
-          ];
-        } finally { await app.shutdown(); }
+        await Effect.runPromise(createApplication(Root));
+        return result;
       }
       `,
       async (exports) => {
