@@ -1,6 +1,7 @@
 import type { CommandContext, CommandPayload } from "@efkit/cli";
+import type { ModuleContext } from "@efkit/core";
 import { NodeServices } from "@effect/platform-node";
-import { createApplication, createModuleApplication } from "@efkit/app";
+import { createApplication } from "@efkit/app";
 import { CliInvocation, Command, Optional, Switch, UseCli } from "@efkit/cli";
 import { Module, serviceKey, UseLayer } from "@efkit/core";
 import { Payload } from "@efkit/schema/cli";
@@ -122,14 +123,6 @@ class CliRoot {}
 interface CommandHandler {
   handle(context: CommandContext): Effect.Effect<unknown, unknown, NodeServices.NodeServices>;
 }
-
-// A chain handler resolves its steps through DI, so Efkit must construct it.
-@Module()
-@UseLayer(ResolveModuleOptions)
-@UseLayer(ResolveDatabaseOptions)
-@UseLayer(ScaffoldModule)
-@UseLayer(ModuleAddHandler)
-class ModuleAddRoot {}
 
 afterEach(() => {
   for (const name of [
@@ -355,20 +348,22 @@ describe("scoped child processes", () => {
       const installed = join(await realpath(directory), "installed");
       expect(installer.calls).toEqual([["pnpm", installed]]);
       process.chdir(join(directory, "plain"));
-      await settle(
-        Effect.gen(function* () {
-          const app = yield* createModuleApplication(ModuleAddRoot, {
-            app: { logger: { level: "None" } },
-          });
-          const chain = app.get(ModuleAddHandler) as CommandHandler;
-          return yield* dispatch(chain, {
+      @Module()
+      @UseLayer(ResolveModuleOptions)
+      @UseLayer(ResolveDatabaseOptions)
+      @UseLayer(ScaffoldModule)
+      @UseLayer(ModuleAddHandler)
+      class ModuleAddRoot {
+        onApplicationExecute(module: ModuleContext) {
+          return dispatch(module.get(ModuleAddHandler) as CommandHandler, {
             name: "user",
             capability: "plain",
             install: true,
             force: false,
-          });
-        }).pipe(Effect.scoped),
-      );
+          }).pipe(Effect.provide(NodeServices.layer));
+        }
+      }
+      await settle(createApplication(ModuleAddRoot, { app: { logger: { level: "None" } } }));
       expect(installer.calls).toEqual([
         ["pnpm", installed],
         ["pnpm", process.cwd()],
