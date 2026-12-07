@@ -1,7 +1,7 @@
-import { CurrentLifecycle, moduleLayer } from "@efkit/core";
+import { ApplicationConfig, CurrentLifecycle, Module, moduleLayer } from "@efkit/core";
 import { Cause, Context, Data, Effect, Exit, Layer, Logger, Path, Ref, References } from "effect";
 import { describe, expect, expectTypeOf, it } from "vitest";
-import { createProgram as createApplication } from "../src/index.js";
+import { createApplication } from "../src/index.js";
 
 class MissingValue extends Data.TaggedError("MissingValue")<{}> {}
 class SetupFailed extends Data.TaggedError("SetupFailed")<{}> {}
@@ -9,7 +9,7 @@ class Value extends Context.Service<Value, string>()("test/program-value") {}
 
 describe("Effect application programs", () => {
   it("preserves program values, typed errors and unprovided requirements", async () => {
-    const application = createApplication(
+    const application = Effect.scoped(
       Effect.gen(function* () {
         const value = yield* Value;
         if (!value) {
@@ -35,7 +35,7 @@ describe("Effect application programs", () => {
         path.join("tmp", "value") ? Effect.succeed("value") : Effect.fail(new SetupFailed()),
       ),
     );
-    const application = createApplication(program, layer);
+    const application = Effect.scoped(program.pipe(Effect.provide(layer)));
     expectTypeOf(application).toEqualTypeOf<
       Effect.Effect<string, MissingValue | SetupFailed, Path.Path>
     >();
@@ -63,10 +63,12 @@ describe("Effect application programs", () => {
       expect(released).toBe(false);
       return yield* Ref.get(counter);
     });
-    expect(await Effect.runPromise(createApplication(program, services))).toBe(100);
+    expect(await Effect.runPromise(Effect.scoped(program.pipe(Effect.provide(services))))).toBe(
+      100,
+    );
     expect(released).toBe(true);
     expectTypeOf(
-      createApplication(Effect.acquireRelease(Effect.succeed("scoped"), () => Effect.void)),
+      Effect.scoped(Effect.acquireRelease(Effect.succeed("scoped"), () => Effect.void)),
     ).toEqualTypeOf<Effect.Effect<string>>();
   });
 
@@ -94,9 +96,11 @@ describe("Effect application programs", () => {
       const annotations = fiber.getRef(References.CurrentLogAnnotations);
       entries.push({ message, lifecycle: annotations.lifecycle, stage: annotations.stage });
     });
-    const application = createApplication(
-      Effect.map(Settings, (settings) => settings.port),
-      services,
+    const application = Effect.scoped(
+      Effect.map(Settings, (settings) => settings.port).pipe(
+        Effect.provide(services),
+        Effect.provideService(ApplicationConfig, {}),
+      ),
     );
     expect(await Effect.runPromise(application.pipe(Effect.provide(Logger.layer([logger]))))).toBe(
       9000,
@@ -110,27 +114,20 @@ describe("Effect application programs", () => {
     );
   });
 
-  it("logs one safe failure and preserves the original typed error for filtering", async () => {
+  it("preserves moduleLayer acquisition failures and their lifecycle annotation", async () => {
     let used = false;
-    const messages: unknown[] = [];
     const services = moduleLayer(Layer.effect(Value, Effect.fail(new SetupFailed())), {
       name: "service",
     });
-    const application = createApplication(
+    const application = Effect.scoped(
       Effect.map(Value, () => {
         used = true;
         return "used";
-      }),
-      services,
+      }).pipe(Effect.provide(services), Effect.provideService(ApplicationConfig, {})),
     );
     expectTypeOf(application).toEqualTypeOf<Effect.Effect<string, SetupFailed>>();
-    const exit = await Effect.runPromiseExit(
-      application.pipe(
-        Effect.provide(Logger.layer([Logger.make(({ message }) => messages.push(message))])),
-      ),
-    );
+    const exit = await Effect.runPromiseExit(application);
     expect(used).toBe(false);
-    expect(messages).toEqual([["Application failed"]]);
     expect(Exit.isFailure(exit)).toBe(true);
     if (Exit.isFailure(exit)) {
       expect(Context.getOrUndefined(Cause.annotations(exit.cause), CurrentLifecycle)).toEqual({
@@ -140,10 +137,7 @@ describe("Effect application programs", () => {
     }
     expect(
       await Effect.runPromise(
-        application.pipe(
-          Effect.provideService(References.MinimumLogLevel, "None"),
-          Effect.catchTag("SetupFailed", () => Effect.succeed("setup rejected")),
-        ),
+        application.pipe(Effect.catchTag("SetupFailed", () => Effect.succeed("setup rejected"))),
       ),
     ).toBe("setup rejected");
   });
@@ -151,9 +145,16 @@ describe("Effect application programs", () => {
   it("allows log-level configuration and never turns cancellation into success", async () => {
     const messages: unknown[] = [];
     const logLevel = Layer.succeed(References.MinimumLogLevel, "None");
-    const program = Effect.andThen(Effect.logInfo("work"), Effect.interrupt);
-    const application = createApplication(program, logLevel).pipe(
-      Effect.provide(Logger.layer([Logger.make(({ message }) => messages.push(message))])),
+    @Module()
+    class Root {
+      onApplicationExecute() {
+        return Effect.andThen(Effect.logInfo("work"), Effect.interrupt);
+      }
+    }
+    const application = createApplication(Root).pipe(
+      Effect.provide(
+        Layer.merge(logLevel, Logger.layer([Logger.make(({ message }) => messages.push(message))])),
+      ),
     );
     const exit = await Effect.runPromiseExit(application);
     expect(Exit.isFailure(exit)).toBe(true);

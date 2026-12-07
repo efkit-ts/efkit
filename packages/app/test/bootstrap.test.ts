@@ -12,7 +12,6 @@ import {
 import { BackgroundWork } from "@efkit/core/extension";
 import { Context, Deferred, Effect, Exit, Fiber, Logger } from "effect";
 import { describe, expect, it, vi } from "vitest";
-import { bootstrap } from "../src/host.js";
 import { createApplication } from "../src/index.js";
 
 describe("complete decorated application programs", () => {
@@ -169,7 +168,7 @@ describe("complete decorated application programs", () => {
     expect(records.some(({ message }) => message === "Application initialized")).toBe(false);
   });
 
-  it("runs each module's execute hook once, after readiness and in module order, and never from a startup-only host", async () => {
+  it("runs each module's execute hook once, after readiness and in module order", async () => {
     const calls: string[] = [];
     @Module()
     class Feature {
@@ -216,11 +215,6 @@ describe("complete decorated application programs", () => {
       "execute:root",
       "stop",
     ]);
-
-    calls.length = 0;
-    const host = await bootstrap(Root);
-    await host.shutdown();
-    expect(calls).toEqual(["ready:feature", "ready:root", "stop"]);
   });
 
   it("stops later execute hooks when one fails and reports the original error", async () => {

@@ -4,21 +4,21 @@ import { DIContainer, ProviderModule, UseModule, UseLayer, createToken } from "@
 import { methodDependency } from "@efkit/core/extension";
 import { Cause, Context, Deferred, Effect, Exit, Layer, Path } from "effect";
 import { describe, expect, expectTypeOf, it } from "vitest";
-import type { ApplicationServices } from "../src/index.js";
-import {
-  Application,
-  applicationLayer,
-  createModuleApplication as createApplication,
-} from "../src/index.js";
+import { createApplication } from "../src/index.js";
 
 describe("class-root Effect compatibility", () => {
   it("creates a lazy, reusable Effect with isolated instances and a definition snapshot", async () => {
     const calls: string[] = [];
+    const instances: Root[] = [];
     const Later = createToken<string>("later");
     @Module()
     class Root {
       onStartupInit() {
         calls.push("init");
+      }
+      onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
+        expect(() => context.get(Later)).toThrow("Missing provider");
+        instances.push(context.get(Root));
       }
       onShutdownDispose() {
         calls.push("dispose");
@@ -28,19 +28,7 @@ describe("class-root Effect compatibility", () => {
     expect(Effect.isEffect(application)).toBe(true);
     expect(calls).toEqual([]);
     UseLayer(Later, "late")(Root);
-    const instances = await Promise.all(
-      [application, application].map((effect) =>
-        Effect.runPromise(
-          Effect.scoped(
-            Effect.map(effect, (app) => {
-              expect(app.state).toBe("running");
-              expect(() => app.get(Later)).toThrow("Missing provider");
-              return app.get(Root);
-            }),
-          ),
-        ),
-      ),
-    );
+    await Promise.all([application, application].map((effect) => Effect.runPromise(effect)));
     expect(instances[0]).not.toBe(instances[1]);
     expect(calls.filter((call) => call === "init")).toHaveLength(2);
     expect(calls.filter((call) => call === "dispose")).toHaveLength(2);
@@ -60,10 +48,8 @@ describe("class-root Effect compatibility", () => {
         return Effect.sync(() => calls.push("dispose"));
       }
     }
-    const app = Effect.runSync(Effect.scoped(createApplication(Root)));
-    expect(app.state).toBe("stopped");
+    Effect.runSync(createApplication(Root));
     expect(calls).toEqual(["init", "stop", "dispose"]);
-    expect(() => app.get(Root)).toThrow("shut down");
   });
 
   it("composes with a real platform layer across providers, hooks and finalizers", async () => {
@@ -99,6 +85,10 @@ describe("class-root Effect compatibility", () => {
       onStartupReady() {
         return record("ready");
       }
+      onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
+        expect(context.get(Value)).toBe("tmp/efkit");
+        expect(calls).toEqual(["init:tmp/efkit", "acquire", "start:tmp/efkit", "ready:tmp/efkit"]);
+      }
       onShutdownStop() {
         return record("stop");
       }
@@ -109,14 +99,9 @@ describe("class-root Effect compatibility", () => {
         return record("dispose");
       }
     }
-    const layer = applicationLayer<typeof Root, Path.Path>(Root);
-    expectTypeOf(layer).toEqualTypeOf<Layer.Layer<Application, unknown, Path.Path>>();
-    const program = Effect.gen(function* () {
-      const app = yield* Application;
-      expect(app.get(Value)).toBe("tmp/efkit");
-      expect(calls).toEqual(["init:tmp/efkit", "acquire", "start:tmp/efkit", "ready:tmp/efkit"]);
-    });
-    await Effect.runPromise(program.pipe(Effect.provide(Layer.provide(layer, Path.layer))));
+    const program = createApplication<typeof Root, Path.Path>(Root);
+    expectTypeOf(program).toEqualTypeOf<Effect.Effect<void, unknown, Path.Path>>();
+    await Effect.runPromise(program.pipe(Effect.provide(Path.layer)));
     expect(calls.slice(4)).toEqual([
       "stop:tmp/efkit",
       "drain:tmp/efkit",
@@ -130,22 +115,19 @@ describe("class-root Effect compatibility", () => {
     const Value = createToken<string>("dynamic-path");
     @Module()
     @UseModule(ProviderModule)
-    class Root {}
+    class Root {
+      *onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
+        yield* context.get(DIContainer).register({
+          token: Value,
+          *use() {
+            return yield* Effect.map(Path.Path, (path) => path.join("tmp", "dynamic"));
+          },
+        });
+        expect(context.get(Value)).toBe("tmp/dynamic");
+      }
+    }
     await Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          const app = yield* createApplication<typeof Root, Path.Path>(Root).pipe(
-            Effect.provide(Path.layer),
-          );
-          yield* app.get(DIContainer).register({
-            token: Value,
-            *use() {
-              return yield* Effect.map(Path.Path, (path) => path.join("tmp", "dynamic"));
-            },
-          });
-          expect(app.get(Value)).toBe("tmp/dynamic");
-        }),
-      ),
+      createApplication<typeof Root, Path.Path>(Root).pipe(Effect.provide(Path.layer)),
     );
   });
 
@@ -191,6 +173,11 @@ describe("class-root Effect compatibility", () => {
           });
         }).pipe(Effect.provideService(Ambient, "request"));
       }
+      onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
+        expect(context.get(Static)).toBeUndefined();
+        expect(context.get(Dynamic)).toEqual({ secret: undefined, own: "own", ambient: "request" });
+        expect(observed).toEqual([{ secret: undefined, own: "own", ambient: "request" }]);
+      }
     }
     @Module()
     @UseModule(Child)
@@ -212,14 +199,10 @@ describe("class-root Effect compatibility", () => {
     @UseModule(Parent, { shared: true })
     class Root {}
     await Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          const app = yield* createApplication(Root);
-          expect(app.get(Static)).toBeUndefined();
-          expect(app.get(Dynamic)).toEqual({ secret: undefined, own: "own", ambient: "request" });
-          expect(observed).toEqual([{ secret: undefined, own: "own", ambient: "request" }]);
-        }),
-      ).pipe(Effect.provideService(Secret, "outside"), Effect.provideService(Ambient, "ambient")),
+      createApplication(Root).pipe(
+        Effect.provideService(Secret, "outside"),
+        Effect.provideService(Ambient, "ambient"),
+      ),
     );
   });
 
@@ -240,23 +223,23 @@ describe("class-root Effect compatibility", () => {
         );
       },
     })
-    class Child {}
+    class Child {
+      onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
+        expect(context.get(Result)).toEqual([undefined, "own"]);
+      }
+    }
     @Module()
     @UseLayer(Layer.succeed(Secret)("parent"))
     @UseModule(Child)
-    class Parent {}
+    class Parent {
+      onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
+        expect(context.get(Secret)).toBe("parent");
+      }
+    }
     @Module()
     @UseModule(Parent, { shared: true })
     class Root {}
-    await Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          const app = yield* createApplication(Root);
-          expect(app.get(Result)).toEqual([undefined, "own"]);
-          expect(app.get(Secret)).toBe("parent");
-        }),
-      ).pipe(Effect.provideService(Secret, "outside")),
-    );
+    await Effect.runPromise(createApplication(Root).pipe(Effect.provideService(Secret, "outside")));
   });
 
   it("refreshes the owner Effect view after a dynamic registration", async () => {
@@ -273,7 +256,7 @@ describe("class-root Effect compatibility", () => {
         });
       }
     }
-    await Effect.runPromise(Effect.scoped(createApplication(Root)));
+    await Effect.runPromise(createApplication(Root));
     expect(observed).toBe("registered");
   });
 
@@ -318,7 +301,7 @@ describe("class-root Effect compatibility", () => {
         Resource,
       );
       const controller = new AbortController();
-      const running = Effect.runPromiseExit(Effect.scoped(createApplication(Root)), {
+      const running = Effect.runPromiseExit(createApplication(Root), {
         signal: controller.signal,
       });
       await Effect.runPromise(Deferred.await(pending));
@@ -356,7 +339,7 @@ describe("class-root Effect compatibility", () => {
         return Effect.fail(dispose);
       }
     }
-    const exit = await Effect.runPromiseExit(Effect.scoped(createApplication(Root)));
+    const exit = await Effect.runPromiseExit(createApplication(Root));
     expect(Exit.isFailure(exit)).toBe(true);
     if (Exit.isFailure(exit)) {
       const error = Cause.squash(exit.cause);
@@ -373,29 +356,30 @@ describe("class-root Effect compatibility", () => {
 
   it("leaves runtime choice and long-lived work to the platform program", async () => {
     const Started = Context.Service<never, string>("started");
-    let application: ApplicationServices | undefined;
+    let stopped = false;
+    const ready = Deferred.makeUnsafe<void>();
     @Module()
     class Root {
       onStartupInit() {
         return Effect.map(Started, (value) => expect(value).toBe("platform"));
       }
+      onApplicationExecute() {
+        return Effect.andThen(Deferred.succeed(ready, undefined), Effect.never);
+      }
+      onShutdownDispose() {
+        stopped = true;
+      }
     }
-    const ready = Deferred.makeUnsafe<void>();
     const controller = new AbortController();
     const running = Effect.runPromiseExit(
-      Effect.scoped(
-        Effect.gen(function* () {
-          application = yield* createApplication(Root);
-          yield* Deferred.succeed(ready, undefined);
-          return yield* Effect.never;
-        }),
-      ).pipe(Effect.provideService(Started, "platform")),
+      createApplication(Root).pipe(Effect.provideService(Started, "platform")),
       { signal: controller.signal },
     );
     await Effect.runPromise(Deferred.await(ready));
-    expect(application?.state).toBe("running");
+    expect(stopped).toBe(false);
     controller.abort();
-    await running;
-    expect(application?.state).toBe("stopped");
+    const exit = await running;
+    expect(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)).toBe(true);
+    expect(stopped).toBe(true);
   });
 });

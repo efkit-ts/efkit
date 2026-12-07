@@ -33,7 +33,7 @@ describe("application composition", () => {
       @Module()
       class Root {}
       UseModule(ProviderModule.configure({ provide: [provider] }))(Root);
-      await expect(bootstrap(Root)).rejects.toBeInstanceOf(TypeError);
+      await expect(Effect.runPromise(createApplication(Root))).rejects.toBeInstanceOf(TypeError);
     }
   });
 
@@ -55,16 +55,20 @@ describe("application composition", () => {
     for (const module of contributors) {
       Module()(module);
     }
+    let rootService: SharedService | undefined;
     @Module()
-    class Root {}
+    class Root {
+      onApplicationExecute(_config: unknown, context: ApplicationContext) {
+        rootService = context.get(SharedService);
+      }
+    }
     for (const module of contributors) {
       UseModule(module)(Root);
     }
-    const app = await bootstrap(Root);
+    await Effect.runPromise(createApplication(Root));
     expect(instances).toHaveLength(40);
     expect(new Set(instances).size).toBe(1);
-    expect(app.get(SharedService)).toBe(instances[0]);
-    await app.shutdown();
+    expect(rootService).toBe(instances[0]);
     @Module()
     class Outsider {
       onStartupStart(_config: unknown, context: ApplicationContext) {
@@ -77,7 +81,7 @@ describe("application composition", () => {
     for (const module of contributors) {
       UseModule(module)(InvalidRoot);
     }
-    await expect(bootstrap(InvalidRoot)).rejects.toThrow(
+    await expect(Effect.runPromise(createApplication(InvalidRoot))).rejects.toThrow(
       "Outsider cannot access provider: SharedService",
     );
   });
@@ -112,11 +116,12 @@ describe("application composition", () => {
       onStartupStart(_config: unknown, context: { get<T>(token: InjectionToken<T>): T }) {
         expect(context.get(Value)).toBe("ready");
       }
+      onApplicationExecute(_config: unknown, context: ApplicationContext) {
+        expect(context.get(Value)).toBe("ready");
+      }
     }
-    const app = await bootstrap(Root);
-    expect(app.get(Value)).toBe("ready");
+    await Effect.runPromise(createApplication(Root));
     expect(reads).toBe(1);
-    await app.shutdown();
   });
 
   it("keeps deferred DI resolutions lazy through startup and checks closure on reuse", async () => {
@@ -130,13 +135,19 @@ describe("application composition", () => {
         return (yield* serviceKey(DIContainer)).resolve(Value);
       },
     })
-    class Root {}
-    const app = await bootstrap(Root);
-    const deferred = app.get(Lookup);
-    const initialized = app.get(DIContainer).resolve(Value);
-    await expect(Effect.runPromise(deferred)).resolves.toBe("value");
-    await expect(Effect.runPromise(initialized)).resolves.toBe("value");
-    await app.shutdown();
+    class Root {
+      onApplicationExecute(_config: unknown, context: ApplicationContext) {
+        deferred = context.get(Lookup);
+        initialized = context.get(DIContainer).resolve(Value);
+        return Effect.gen(function* () {
+          expect(yield* deferred).toBe("value");
+          expect(yield* initialized).toBe("value");
+        });
+      }
+    }
+    let deferred!: Effect.Effect<string, unknown>;
+    let initialized!: Effect.Effect<string, unknown>;
+    await Effect.runPromise(createApplication(Root));
     await expect(Effect.runPromise(deferred)).rejects.toThrow("closed");
     await expect(Effect.runPromise(initialized)).rejects.toThrow("closed");
   });
@@ -171,10 +182,9 @@ describe("application composition", () => {
     @UseModule(Second)
     @UseModule(Database)
     class Root {}
-    const app = await bootstrap(Root);
+    await Effect.runPromise(createApplication(Root));
     expect(starts).toBe(1);
     expect(instances).toEqual([{ value: "database" }, { value: "database" }]);
-    await app.shutdown();
   });
 
   it("registers a class-global module once for two parents and hands it both registrations in order", async () => {
@@ -208,12 +218,16 @@ describe("application composition", () => {
     @UseModule(First)
     @UseModule(Second)
     @UseModule(Sibling)
-    class Root {}
-    const app = await bootstrap(Root);
+    class Root {
+      onApplicationExecute(_config: unknown, context: ApplicationContext) {
+        rootSaw = context.get(Shared);
+      }
+    }
+    let rootSaw: unknown;
+    await Effect.runPromise(createApplication(Root));
     expect(starts).toBe(1);
     expect(seen).toEqual(["First:first", "Second:second"]);
-    expect(siblingSaw).toBe(app.get(Shared));
-    await app.shutdown();
+    expect(siblingSaw).toBe(rootSaw);
   });
 
   it("does not import a module merely because it is required", async () => {
@@ -231,7 +245,9 @@ describe("application composition", () => {
     @Module()
     @UseModule(Feature)
     class Root {}
-    await expect(bootstrap(Root)).rejects.toThrow("Feature requires inaccessible module: Database");
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
+      "Feature requires inaccessible module: Database",
+    );
     expect(acquired).toBe(false);
   });
 
@@ -269,10 +285,9 @@ describe("application composition", () => {
     @UseModule(First)
     @UseModule(Second)
     class Root {}
-    const app = await bootstrap(Root);
+    await Effect.runPromise(createApplication(Root));
     expect(seen).toEqual([["one", "one"]]);
     expect(acquisitions).toBe(1);
-    await app.shutdown();
 
     @Module()
     @UseModule(Database.configure({ url: "two" }))
@@ -281,7 +296,9 @@ describe("application composition", () => {
     @UseModule(First)
     @UseModule(Different)
     class Conflicting {}
-    await expect(bootstrap(Conflicting)).rejects.toThrow("Conflicting database configuration");
+    await expect(Effect.runPromise(createApplication(Conflicting))).rejects.toThrow(
+      "Conflicting database configuration",
+    );
     expect(acquisitions).toBe(1);
   });
 
@@ -311,11 +328,15 @@ describe("application composition", () => {
     @Module()
     @UseModule(Feature)
     @UseModule(Database, { shared: true })
-    class SharedRoot {}
-    const shared = await bootstrap(SharedRoot);
+    class SharedRoot {
+      onApplicationExecute(_config: unknown, context: ApplicationContext) {
+        featureData = context.get(Feature).data;
+      }
+    }
+    let featureData: string | undefined;
+    await Effect.runPromise(createApplication(SharedRoot));
     expect(calls).toEqual(["database", "feature"]);
-    expect(shared.get(Feature).data).toBe("database");
-    await shared.shutdown();
+    expect(featureData).toBe("database");
 
     // Application-wide reach is a declaration of the module itself, not of one import.
     @Module({ visibility: "global" })
@@ -336,15 +357,14 @@ describe("application composition", () => {
     @UseModule(GlobalDatabase)
     class GlobalRoot {}
     calls.length = 0;
-    const global = await bootstrap(GlobalRoot);
+    await Effect.runPromise(createApplication(GlobalRoot));
     expect(calls).toEqual(["global database", "global feature"]);
-    await global.shutdown();
 
     @Module()
     @UseModule(Feature)
     @UseModule(Database)
     class PrivateRoot {}
-    await expect(bootstrap(PrivateRoot)).rejects.toThrow(
+    await expect(Effect.runPromise(createApplication(PrivateRoot))).rejects.toThrow(
       "Feature requires inaccessible module: Database",
     );
   });
@@ -365,7 +385,9 @@ describe("application composition", () => {
     @UseModule(First, { shared: true })
     @UseModule(Second, { shared: true })
     class Root {}
-    await expect(bootstrap(Root)).rejects.toThrow("Module cycle: First -> Second -> First");
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
+      "Module cycle: First -> Second -> First",
+    );
     expect(acquired).toBe(false);
   });
 
@@ -393,7 +415,9 @@ describe("application composition", () => {
     @UseModule(Parent)
     @UseModule(Sibling)
     class Root {}
-    await expect(bootstrap(Root)).rejects.toThrow("Sibling cannot access provider");
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
+      "Sibling cannot access provider",
+    );
     expect(completed).toBe(false);
   });
 
@@ -409,7 +433,9 @@ describe("application composition", () => {
       read() {}
     }
     methodDependency(Object.getOwnPropertyDescriptor(Root.prototype, "read")!.value, Database);
-    await expect(bootstrap(Root)).rejects.toThrow("Root cannot access provider: Database");
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
+      "Root cannot access provider: Database",
+    );
   });
 
   it("does not grant a shared dependency through only one of several parents", async () => {
@@ -428,7 +454,9 @@ describe("application composition", () => {
     @UseModule(First)
     @UseModule(Second)
     class Root {}
-    await expect(bootstrap(Root)).rejects.toThrow("Feature requires inaccessible module: Database");
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
+      "Feature requires inaccessible module: Database",
+    );
   });
 
   it("keeps shared ancestors private through a diamond while preserving shared peers", async () => {
@@ -468,12 +496,16 @@ describe("application composition", () => {
     @UseModule(Parent, { shared: true })
     @UseModule(Bridge)
     @UseModule(Database, { shared: true })
-    class Root {}
-    const app = await bootstrap(Root);
+    class Root {
+      onApplicationExecute(_config: unknown, context: ApplicationContext) {
+        rootSecret = context.get(Secret);
+      }
+    }
+    let rootSecret: string | undefined;
+    await Effect.runPromise(createApplication(Root));
     expect(observed).toBeInstanceOf(Error);
     expect(String(observed)).toContain("Child cannot access provider");
-    expect(app.get(Secret)).toBe("secret");
-    await app.shutdown();
+    expect(rootSecret).toBe("secret");
   });
 
   it("allows a child to use a class-global ancestor", async () => {
@@ -492,9 +524,8 @@ describe("application composition", () => {
     @Module()
     @UseModule(Parent)
     class Root {}
-    const app = await bootstrap(Root);
+    await Effect.runPromise(createApplication(Root));
     expect(observed).toBe("global");
-    await app.shutdown();
   });
 
   it.each(["method", "factory"] as const)(
@@ -536,7 +567,9 @@ describe("application composition", () => {
       @Module()
       @UseModule(Parent, { shared: true })
       class Root {}
-      await expect(bootstrap(Root)).rejects.toThrow("Child cannot access provider");
+      await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
+        "Child cannot access provider",
+      );
       expect(acquired).toBe(true);
     },
   );
@@ -577,11 +610,10 @@ describe("application composition", () => {
     @Module()
     @UseModule(Parent, { shared: true })
     class Root {}
-    const app = await bootstrap(Root);
+    await Effect.runPromise(createApplication(Root));
     expect(acquired).toBe(true);
     expect(String(lookupError)).toContain("Child cannot access provider");
     expect(String(registrationError)).toContain("Child cannot access provider");
-    await app.shutdown();
   });
 
   it("checks module visibility when resolving services in hooks", async () => {
@@ -602,7 +634,9 @@ describe("application composition", () => {
     @UseModule(Parent)
     @UseModule(Sibling)
     class Root {}
-    await expect(bootstrap(Root)).rejects.toThrow("Sibling cannot access provider");
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
+      "Sibling cannot access provider",
+    );
   });
 
   it("scopes injected containers and dynamic registrations to the owning module", async () => {
@@ -633,29 +667,35 @@ describe("application composition", () => {
     @UseModule(First)
     @UseModule(Second)
     @UseModule(ProviderModule)
-    class Root {}
-    const app = await bootstrap(Root);
-    const first = app.get(First).read();
-    const second = app.get(Second).read();
-    await expect(Effect.runPromise(first.resolve(Secret))).rejects.toThrow(
-      "cannot access provider",
-    );
-    await expect(
-      Effect.runPromise(
-        first.register({
-          token: Dynamic,
-          *use() {
-            return yield* serviceKey(Secret);
-          },
-        }),
-      ),
-    ).rejects.toThrow("cannot access provider");
-    await Effect.runPromise(first.register({ token: Dynamic, use: "dynamic" }));
-    await expect(Effect.runPromise(second.resolve(Dynamic))).rejects.toThrow(
-      "cannot access provider",
-    );
-    await expect(Effect.runPromise(first.resolve(Dynamic))).resolves.toBe("dynamic");
-    await app.shutdown();
+    class Root {
+      onApplicationExecute(_config: unknown, context: ApplicationContext) {
+        const first = context.get(First).read();
+        const second = context.get(Second).read();
+        return Effect.gen(function* () {
+          expect(String(yield* Effect.flip(first.resolve(Secret)))).toContain(
+            "cannot access provider",
+          );
+          expect(
+            String(
+              yield* Effect.flip(
+                first.register({
+                  token: Dynamic,
+                  *use() {
+                    return yield* serviceKey(Secret);
+                  },
+                }),
+              ),
+            ),
+          ).toContain("cannot access provider");
+          yield* first.register({ token: Dynamic, use: "dynamic" });
+          expect(String(yield* Effect.flip(second.resolve(Dynamic)))).toContain(
+            "cannot access provider",
+          );
+          expect(yield* first.resolve(Dynamic)).toBe("dynamic");
+        });
+      }
+    }
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("injects an Effect DI container", async () => {
@@ -681,17 +721,21 @@ describe("application composition", () => {
           });
         });
       }
+      onApplicationExecute(_config: unknown, context: ApplicationContext) {
+        container = context.get(DIContainer);
+        expect(container).toBe(readContainer(this));
+        return Effect.gen(function* () {
+          expect(yield* container.resolve(Derived)).toBe("value:derived");
+          expect(context.get(Derived)).toBe("value:derived");
+        });
+      }
     }
+    let container!: DIContainer;
     const readContainer = methodDependency(
       Object.getOwnPropertyDescriptor(Root.prototype, "onStartupStart")!.value,
       DIContainer,
     );
-    const app = await bootstrap(Root);
-    const container = app.get(DIContainer);
-    expect(container).toBe(readContainer(app.get(Root)));
-    expect(await Effect.runPromise(container.resolve(Derived))).toBe("value:derived");
-    expect(app.get(Derived)).toBe("value:derived");
-    await app.shutdown();
+    await Effect.runPromise(createApplication(Root));
     expect(calls).toEqual(["released"]);
     await expect(Effect.runPromise(container.resolve(Value))).rejects.toThrow("closed");
   });
@@ -702,54 +746,84 @@ describe("application composition", () => {
     const failure = new Error("acquire failed");
     @Module()
     @UseModule(ProviderModule)
-    class Root {}
-    const app = await bootstrap(Root);
-    const container = app.get(DIContainer);
-    await expect(
-      Effect.runPromise(
-        container.register({
-          token: Resource,
-          *use() {
-            yield* Effect.acquireRelease(Effect.succeed("resource"), () =>
-              Effect.sync(() => {
-                calls.push("released");
+    class Root {
+      onApplicationExecute(_config: unknown, context: ApplicationContext) {
+        const container = context.get(DIContainer);
+        return Effect.gen(function* () {
+          expect(
+            yield* Effect.flip(
+              container.register({
+                token: Resource,
+                *use() {
+                  yield* Effect.acquireRelease(Effect.succeed("resource"), () =>
+                    Effect.sync(() => {
+                      calls.push("released");
+                    }),
+                  );
+                  return yield* Effect.fail(failure);
+                },
               }),
-            );
-            return yield* Effect.fail(failure);
-          },
-        }),
-      ),
-    ).rejects.toBe(failure);
-    expect(calls).toEqual(["released"]);
-    await Effect.runPromise(container.register({ token: Resource, use: "retry" }));
-    await expect(Effect.runPromise(container.resolve(Resource))).resolves.toBe("retry");
-    await expect(
-      Effect.runPromise(container.register({ token: Resource, use: "duplicate" })),
-    ).rejects.toThrow("Duplicate provider");
-    await app.shutdown();
+            ),
+          ).toBe(failure);
+          expect(calls).toEqual(["released"]);
+          yield* container.register({ token: Resource, use: "retry" });
+          expect(yield* container.resolve(Resource)).toBe("retry");
+          expect(
+            String(yield* Effect.flip(container.register({ token: Resource, use: "duplicate" }))),
+          ).toContain("Duplicate provider");
+        });
+      }
+    }
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("isolates container bindings between applications", async () => {
     const Value = createToken<string>("isolated-value");
+    const contexts: ApplicationContext[] = [];
+    const releases: (() => void)[] = [];
+    const entered: (() => void)[] = [];
+    const started = Array.from(
+      { length: 2 },
+      () =>
+        new Promise<void>((resolve) => {
+          entered.push(resolve);
+        }),
+    );
     @Module()
     @UseModule(ProviderModule)
-    class Root {}
-    const first = await bootstrap(Root);
-    const second = await bootstrap(Root);
-    const firstContainer = first.get(DIContainer);
-    const secondContainer = second.get(DIContainer);
+    class Root {
+      onApplicationExecute(_config: unknown, context: ApplicationContext) {
+        contexts.push(context);
+        entered[contexts.length - 1]!();
+        return Effect.promise(
+          () =>
+            new Promise<void>((resolve) => {
+              releases.push(resolve);
+            }),
+        );
+      }
+    }
+    const program = createApplication(Root);
+    const first = Effect.runPromise(program);
+    await started[0];
+    const second = Effect.runPromise(program);
+    await started[1];
+    const firstContainer = contexts[0]!.get(DIContainer);
+    const secondContainer = contexts[1]!.get(DIContainer);
     expect(firstContainer).not.toBe(secondContainer);
     await Effect.runPromise(firstContainer.register({ token: Value, use: "first" }));
     await expect(Effect.runPromise(secondContainer.resolve(Value))).rejects.toThrow(
       "Missing provider",
     );
-    await first.shutdown();
+    releases[0]!();
+    await first;
     await expect(
       Effect.runPromise(firstContainer.register({ token: Value, use: "late" })),
     ).rejects.toThrow("closed");
     await Effect.runPromise(secondContainer.register({ token: Value, use: "second" }));
-    expect(second.get(Value)).toBe("second");
-    await second.shutdown();
+    expect(contexts[1]!.get(Value)).toBe("second");
+    releases[1]!();
+    await second;
   });
 
   it("injects the provider module's container into another module", async () => {
@@ -771,11 +845,13 @@ describe("application composition", () => {
     @UseModule(Providers)
     @UseModule(Consumer)
     @UseModule(ProviderModule, { shared: true })
-    class Root {}
-    const app = await bootstrap(Root);
-    expect(readContainer(app.get(Consumer))).not.toBe(app.get(DIContainer));
-    expect(app.get(Value)).toBe("registered");
-    await app.shutdown();
+    class Root {
+      onApplicationExecute(_config: unknown, context: ApplicationContext) {
+        expect(readContainer(context.get(Consumer))).not.toBe(context.get(DIContainer));
+        expect(context.get(Value)).toBe("registered");
+      }
+    }
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("supports unrelated concurrent registrations but requires committed dependencies", async () => {
@@ -790,11 +866,27 @@ describe("application composition", () => {
     const gate = new Promise<void>((resolve) => {
       finish = resolve;
     });
+    let context!: ApplicationContext;
+    let ready!: () => void;
+    let stop!: () => void;
+    const startedApplication = new Promise<void>((resolve) => {
+      ready = resolve;
+    });
+    const runningApplication = new Promise<void>((resolve) => {
+      stop = resolve;
+    });
     @Module()
     @UseModule(ProviderModule)
-    class Root {}
-    const app = await bootstrap(Root);
-    const container = app.get(DIContainer);
+    class Root {
+      onApplicationExecute(_config: unknown, current: ApplicationContext) {
+        context = current;
+        ready();
+        return Effect.promise(() => runningApplication);
+      }
+    }
+    const app = Effect.runPromise(createApplication(Root));
+    await startedApplication;
+    const container = context.get(DIContainer);
     const registering = Effect.runPromise(
       container.register({
         token: Pending,
@@ -819,58 +911,61 @@ describe("application composition", () => {
     finish();
     await registering;
     await Effect.runPromise(container.register(dependent));
-    expect(app.get(Independent)).toBe("independent");
-    expect(app.get(Dependent)).toBe("pending:dependent");
-    await app.shutdown();
+    expect(context.get(Independent)).toBe("independent");
+    expect(context.get(Dependent)).toBe("pending:dependent");
+    stop();
+    await app;
   });
 
   it("validates dynamic dependencies and releases dependents before dependencies", async () => {
     const Base = createToken<string>("dynamic-base");
     const Derived = createToken<string>("dynamic-derived");
+    const Resource = createToken<string>("dynamic-resource");
     const calls: string[] = [];
     @Module()
     @UseLayer(Base, "static")
-    class Root {}
-    const app = await bootstrap(Root);
-    const container = app.get(DIContainer);
-    await expect(
-      Effect.runPromise(container.register({ token: Base, use: "duplicate" })),
-    ).rejects.toThrow("Duplicate provider");
-    await expect(
-      Effect.runPromise(
-        container.register({
-          token: Derived,
-          *use() {
-            return (yield* serviceKey(Symbol("missing"))) as string;
-          },
-        }),
-      ),
-    ).rejects.toThrow("Missing provider");
-    const Resource = createToken<string>("dynamic-resource");
-    await Effect.runPromise(
-      container.register({
-        token: Resource,
-        *use() {
-          return yield* serviceKey(Base);
-        },
-        dispose: () => {
-          calls.push("resource");
-        },
-      }),
-    );
-    await Effect.runPromise(
-      container.register({
-        token: Derived,
-        *use() {
-          return `${yield* serviceKey(Resource)}:derived`;
-        },
-        dispose: () => {
-          calls.push("derived");
-        },
-      }),
-    );
-    expect(app.get(Derived)).toBe("static:derived");
-    await app.shutdown();
+    class Root {
+      onApplicationExecute(_config: unknown, context: ApplicationContext) {
+        const container = context.get(DIContainer);
+        return Effect.gen(function* () {
+          expect(
+            String(yield* Effect.flip(container.register({ token: Base, use: "duplicate" }))),
+          ).toContain("Duplicate provider");
+          expect(
+            String(
+              yield* Effect.flip(
+                container.register({
+                  token: Derived,
+                  *use() {
+                    return (yield* serviceKey(Symbol("missing"))) as string;
+                  },
+                }),
+              ),
+            ),
+          ).toContain("Missing provider");
+          yield* container.register({
+            token: Resource,
+            *use() {
+              return yield* serviceKey(Base);
+            },
+            dispose: () => {
+              calls.push("resource");
+            },
+          });
+          yield* container.register({
+            token: Derived,
+            *use() {
+              return `${yield* serviceKey(Resource)}:derived`;
+            },
+            dispose: () => {
+              calls.push("derived");
+            },
+          });
+          expect(context.get(Derived)).toBe("static:derived");
+        });
+      }
+    }
+    await Effect.runPromise(createApplication(Root));
     expect(calls).toEqual(["derived", "resource"]);
   });
 
@@ -890,7 +985,9 @@ describe("application composition", () => {
       }),
     )
     class Root {}
-    await expect(bootstrap(Root)).rejects.toThrow("DI container is not initialized");
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
+      "DI container is not initialized",
+    );
   });
 
   it("waits for in-flight dynamic acquisition during shutdown and releases it", async () => {
@@ -904,11 +1001,33 @@ describe("application composition", () => {
       finish = resolve;
     });
     const calls: string[] = [];
+    let container!: DIContainer;
+    let ready!: () => void;
+    let stop!: () => void;
+    let stopping!: () => void;
+    const startedApplication = new Promise<void>((resolve) => {
+      ready = resolve;
+    });
+    const runningApplication = new Promise<void>((resolve) => {
+      stop = resolve;
+    });
+    const stoppingApplication = new Promise<void>((resolve) => {
+      stopping = resolve;
+    });
     @Module()
     @UseModule(ProviderModule)
-    class Root {}
-    const app = await bootstrap(Root);
-    const container = app.get(DIContainer);
+    class Root {
+      onApplicationExecute(_config: unknown, context: ApplicationContext) {
+        container = context.get(DIContainer);
+        ready();
+        return Effect.promise(() => runningApplication);
+      }
+      onShutdownStop() {
+        stopping();
+      }
+    }
+    const app = Effect.runPromise(createApplication(Root));
+    await startedApplication;
     const registering = Effect.runPromise(
       container.register({
         token: Resource,
@@ -933,9 +1052,11 @@ describe("application composition", () => {
       Effect.runPromise(container.register({ token: Resource, use: "duplicate" })),
     ).rejects.toThrow("Duplicate provider");
     let stopped = false;
-    const shutdown = app.shutdown().then(() => {
+    stop();
+    const shutdown = app.then(() => {
       stopped = true;
     });
+    await stoppingApplication;
     expect(stopped).toBe(false);
     finish();
     expect(await registering).toBeInstanceOf(Error);
@@ -973,12 +1094,14 @@ describe("application composition", () => {
       },
     })
     @UseLayer(Service)
-    class Root {}
-    const app = await bootstrap(Root);
-    expect(app.get(Repository)).toBeInstanceOf(SqlRepository);
-    expect(app.get(Service).read()).toBe(app.get(Repository));
-    expect(app.get(Service).read().read()).toBe("value");
-    await app.shutdown();
+    class Root {
+      onApplicationExecute(_config: unknown, context: ApplicationContext) {
+        expect(context.get(Repository)).toBeInstanceOf(SqlRepository);
+        expect(context.get(Service).read()).toBe(context.get(Repository));
+        expect(context.get(Service).read().read()).toBe("value");
+      }
+    }
+    await Effect.runPromise(createApplication(Root));
     expect(calls).toEqual(["disposed"]);
   });
 
@@ -987,7 +1110,9 @@ describe("application composition", () => {
     @Module()
     class Root {}
     UseLayer({ token: Service, use: Service, useLayer: Layer.effectDiscard(Effect.void) })(Root);
-    await expect(bootstrap(Root)).rejects.toThrow("must have exactly one binding");
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
+      "must have exactly one binding",
+    );
   });
 
   it("registers repeated value and descriptor providers alongside existing grouped providers", async () => {
@@ -1013,13 +1138,15 @@ describe("application composition", () => {
       },
     })
     @UseModule(ProviderModule.configure({ provide: [{ token: Symbol("grouped"), use: 1 }] }))
-    class Root {}
-    const app = await bootstrap(Root);
-    expect(app.get(Value)).toBe("value");
-    expect(app.get(FunctionValue)).toBe(getValue);
-    expect(app.get(Empty)).toBeUndefined();
-    expect(app.get(Derived)).toBe("value:derived");
-    await app.shutdown();
+    class Root {
+      onApplicationExecute(_config: unknown, context: ApplicationContext) {
+        expect(context.get(Value)).toBe("value");
+        expect(context.get(FunctionValue)).toBe(getValue);
+        expect(context.get(Empty)).toBeUndefined();
+        expect(context.get(Derived)).toBe("value:derived");
+      }
+    }
+    await Effect.runPromise(createApplication(Root));
     expect(calls).toEqual(["disposed"]);
   });
 
@@ -1029,7 +1156,7 @@ describe("application composition", () => {
     @UseLayer(Value, "one")
     @UseModule(ProviderModule.configure({ provide: [{ token: Value, use: "two" }] }))
     class Root {}
-    await expect(bootstrap(Root)).rejects.toThrow("Duplicate provider");
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow("Duplicate provider");
   });
 
   it("initializes shared dependencies once and releases dependents first", async () => {
@@ -1069,7 +1196,14 @@ describe("application composition", () => {
         ],
       }),
     )
-    class Shared {}
+    class Shared {
+      onApplicationExecute(_config: unknown, context: ApplicationContext) {
+        expect(context.get(Config)).toBe("test");
+        expect(context.get(Repository).database).toBe(context.get(Database));
+        expect(context.get(Repository)).toBe(context.get(Repository));
+        expect(calls).toEqual(["database acquired"]);
+      }
+    }
     @Module()
     @UseModule(Shared)
     class Left {}
@@ -1080,16 +1214,8 @@ describe("application composition", () => {
     @UseModule(Left)
     @UseModule(Right)
     class Root {}
-    const app = await bootstrap(Root);
-    expect(app.get(Config)).toBe("test");
-    expect(app.get(Repository).database).toBe(app.get(Database));
-    expect(app.get(Repository)).toBe(app.get(Repository));
-    expect(calls).toEqual(["database acquired"]);
-    const shutdown = app.shutdown();
-    expect(app.shutdown()).toBe(shutdown);
-    await shutdown;
+    await Effect.runPromise(createApplication(Root));
     expect(calls).toEqual(["database acquired", "repository released", "database released"]);
-    expect(() => app.get(Database)).toThrow("shut down");
   });
 
   it("reports a factory's missing read at bootstrap and releases what it acquired", async () => {
@@ -1119,7 +1245,9 @@ describe("application composition", () => {
       }),
     )
     class Root {}
-    await expect(bootstrap(Root)).rejects.toThrow("Missing provider: Symbol(Missing)");
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
+      "Missing provider: Symbol(Missing)",
+    );
     expect(calls).toEqual(["acquired", "released"]);
   });
 
@@ -1148,7 +1276,9 @@ describe("application composition", () => {
       }),
     )
     class Root {}
-    await expect(bootstrap(Root)).rejects.toThrow("initialization failed");
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
+      "initialization failed",
+    );
     expect(calls).toEqual(["released"]);
   });
 
@@ -1181,10 +1311,8 @@ describe("application composition", () => {
       }),
     )
     class Root {}
-    const app = await bootstrap(Root);
-    await expect(app.shutdown()).rejects.toThrow("cleanup failed");
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow("cleanup failed");
     expect(calls).toEqual(["second", "first"]);
-    await expect(app.shutdown()).rejects.toThrow("cleanup failed");
   });
 
   it("rejects duplicate providers and provider cycles", async () => {
@@ -1200,7 +1328,9 @@ describe("application composition", () => {
       }),
     )
     class Duplicate {}
-    await expect(bootstrap(Duplicate)).rejects.toThrow("Duplicate provider");
+    await expect(Effect.runPromise(createApplication(Duplicate))).rejects.toThrow(
+      "Duplicate provider",
+    );
     @Module()
     @UseModule(
       ProviderModule.configure({
@@ -1221,31 +1351,35 @@ describe("application composition", () => {
       }),
     )
     class Cycle {}
-    await expect(bootstrap(Cycle)).rejects.toThrow(
+    await expect(Effect.runPromise(createApplication(Cycle))).rejects.toThrow(
       "Provider cycle: Symbol(First) -> Symbol(Second) -> Symbol(First)",
     );
   });
 
   it("accepts plain modules and rejects cycles and required-argument class providers", async () => {
     @Module()
-    class Plain {}
-    const app = await bootstrap(Plain);
-    expect(app.get(Plain)).toBeInstanceOf(Plain);
-    await app.shutdown();
+    class Plain {
+      onApplicationExecute(_config: unknown, context: ApplicationContext) {
+        expect(context.get(Plain)).toBeInstanceOf(Plain);
+      }
+    }
+    await Effect.runPromise(createApplication(Plain));
     @Module()
     class First {}
     @Module()
     class Second {}
     UseModule(Second)(First);
     UseModule(First)(Second);
-    await expect(bootstrap(First)).rejects.toThrow("Module cycle: First -> Second -> First");
+    await expect(Effect.runPromise(createApplication(First))).rejects.toThrow(
+      "Module cycle: First -> Second -> First",
+    );
     class Service {
       constructor(readonly dependency: string) {}
     }
     @Module()
     @UseModule(ProviderModule.configure({ provide: [{ token: Service, use: Service }] }))
     class RequiredArguments {}
-    await expect(bootstrap(RequiredArguments)).rejects.toThrow(
+    await expect(Effect.runPromise(createApplication(RequiredArguments))).rejects.toThrow(
       "Service is a class provider and must be constructible without arguments",
     );
   });
@@ -1253,6 +1387,16 @@ describe("application composition", () => {
   it("isolates separate applications and preserves undefined value bindings", async () => {
     const Empty: InjectionToken<undefined> = Symbol("Empty");
     class Service {}
+    const contexts: ApplicationContext[] = [];
+    const releases: (() => void)[] = [];
+    const entered: (() => void)[] = [];
+    const started = Array.from(
+      { length: 2 },
+      () =>
+        new Promise<void>((resolve) => {
+          entered.push(resolve);
+        }),
+    );
     @Module()
     @UseModule(
       ProviderModule.configure({
@@ -1262,19 +1406,40 @@ describe("application composition", () => {
         ],
       }),
     )
-    class Root {}
-    const first = await bootstrap(Root);
-    const second = await bootstrap(Root);
-    expect(first.get(Service)).not.toBe(second.get(Service));
-    expect(first.get(Empty)).toBeUndefined();
-    expect(() => first.get(Symbol("Unknown"))).toThrow("Missing provider");
-    await first.shutdown();
-    expect(second.get(Service)).toBeInstanceOf(Service);
-    await second.shutdown();
+    class Root {
+      onApplicationExecute(_config: unknown, context: ApplicationContext) {
+        contexts.push(context);
+        entered[contexts.length - 1]!();
+        return Effect.promise(
+          () =>
+            new Promise<void>((resolve) => {
+              releases.push(resolve);
+            }),
+        );
+      }
+    }
+    const program = createApplication(Root);
+    const first = Effect.runPromise(program);
+    await started[0];
+    const second = Effect.runPromise(program);
+    await started[1];
+    expect(contexts[0]!.get(Service)).not.toBe(contexts[1]!.get(Service));
+    expect(contexts[0]!.get(Empty)).toBeUndefined();
+    expect(() => contexts[0]!.get(Symbol("Unknown"))).toThrow("Missing provider");
+    releases[0]!();
+    await first;
+    expect(contexts[1]!.get(Service)).toBeInstanceOf(Service);
+    releases[1]!();
+    await second;
   });
 
-  it("uses the caller's Effect scope and cleans up on success, failure and interruption", async () => {
+  it("cleans up on success, failure and interruption", async () => {
     let releases = 0;
+    let mode: "success" | "failure" | "interrupt" = "success";
+    let entered!: () => void;
+    const started = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
     @Module()
     @UseModule(
       ProviderModule.configure({
@@ -1291,32 +1456,29 @@ describe("application composition", () => {
         ],
       }),
     )
-    class Root {}
-    await Effect.runPromise(Effect.scoped(application(Root)));
+    class Root {
+      onApplicationExecute() {
+        if (mode === "failure") {
+          // @effect-diagnostics-next-line globalErrorInEffectFailure:off
+          return Effect.fail(new Error("command failed"));
+        }
+        if (mode === "interrupt") {
+          entered();
+          return Effect.never;
+        }
+        return Effect.void;
+      }
+    }
+    await Effect.runPromise(createApplication(Root));
     expect(releases).toBe(1);
-    await expect(
-      Effect.runPromise(
-        Effect.scoped(
-          Effect.gen(function* () {
-            yield* application(Root);
-            // @effect-diagnostics-next-line globalErrorInEffectFailure:off
-            return yield* Effect.fail(new Error("command failed"));
-          }),
-        ),
-      ),
-    ).rejects.toThrow("command failed");
+    mode = "failure";
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow("command failed");
     expect(releases).toBe(2);
+    mode = "interrupt";
     const controller = new AbortController();
-    const command = Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          yield* application(Root);
-          controller.abort();
-          return yield* Effect.never;
-        }),
-      ),
-      { signal: controller.signal },
-    );
+    const command = Effect.runPromise(createApplication(Root), { signal: controller.signal });
+    await started;
+    controller.abort();
     await expect(command).rejects.toThrow();
     expect(releases).toBe(3);
   });
@@ -1365,13 +1527,15 @@ describe("application composition", () => {
         ],
       }),
     )
-    class Root {}
-    const app = await bootstrap(Root);
-    expect(app.get(Resource)).toBe("resource");
-    expect(app.get(EffectValue)).toBe(value);
-    expect(app.get(IteratorValue)).toBe(iterator);
-    expect(calls).toEqual(["acquire"]);
-    await app.shutdown();
+    class Root {
+      onApplicationExecute(_config: unknown, context: ApplicationContext) {
+        expect(context.get(Resource)).toBe("resource");
+        expect(context.get(EffectValue)).toBe(value);
+        expect(context.get(IteratorValue)).toBe(iterator);
+        expect(calls).toEqual(["acquire"]);
+      }
+    }
+    await Effect.runPromise(createApplication(Root));
     expect(calls).toEqual(["acquire", "dispose", "release scope"]);
   });
 
@@ -1402,7 +1566,7 @@ describe("application composition", () => {
       }),
     )
     class Root {}
-    await expect(bootstrap(Root)).rejects.toBe(failure);
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toBe(failure);
     expect(calls).toEqual(["release"]);
   });
 
@@ -1431,7 +1595,7 @@ describe("application composition", () => {
       }),
     )
     class Root {}
-    await expect(bootstrap(Root)).rejects.toThrow(
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
       "Provider cycle: Symbol(first) -> Symbol(second) -> Symbol(first)",
     );
     expect(acquired).toBe(false);

@@ -1,6 +1,5 @@
 import type { ApplicationHookContext } from "@efkit/core/contracts";
 import {
-  createModuleRuntime,
   createToken,
   DIContainer,
   invoke,
@@ -9,10 +8,9 @@ import {
   UseLayer,
   UseModule,
 } from "@efkit/core";
-import { metadata } from "@efkit/core/extension";
 import { Context, Effect, Path } from "effect";
 import { describe, expect, it } from "vitest";
-import { bootstrap } from "../src/host.js";
+import { createApplication } from "../src/index.js";
 import { serviceFacts } from "./support/service-facts.js";
 
 describe("use providers", () => {
@@ -53,15 +51,19 @@ describe("use providers", () => {
         return await Promise.resolve(`fetched ${value}`);
       },
     })
-    class Root {}
-    const app = await bootstrap(Root);
-    try {
-      expect(app.get(Mailer)).toEqual({ url: "memory:", temp: 21, retries: 3 });
-      expect(app.get(Fetcher)).toBe("fetched 1");
-      await expect(Effect.runPromise(invoke(() => app.get(Clock).now()))).resolves.toBe("memory:");
-    } finally {
-      await app.shutdown();
+    class Root {
+      onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
+        expect(context.get(Mailer)).toEqual({ url: "memory:", temp: 21, retries: 3 });
+        expect(context.get(Fetcher)).toBe("fetched 1");
+        return Effect.map(
+          invoke(() => context.get(Clock).now()),
+          (value) => {
+            expect(value).toBe("memory:");
+          },
+        );
+      }
     }
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("awaits yielded promises in order and combines their values", async () => {
@@ -75,13 +77,12 @@ describe("use providers", () => {
         return `${first}+${second}`;
       },
     })
-    class Root {}
-    const app = await bootstrap(Root);
-    try {
-      expect(app.get(Combined)).toBe("first+second");
-    } finally {
-      await app.shutdown();
+    class Root {
+      onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
+        expect(context.get(Combined)).toBe("first+second");
+      }
     }
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("discovers factory reads and acquires what they read first", async () => {
@@ -129,15 +130,14 @@ describe("use providers", () => {
         return yield* (yield* serviceKey(Service)).read();
       },
     })
-    class Root {}
-    const app = await bootstrap(Root);
-    try {
-      expect(calls).toEqual(["second", "first"]);
-      expect(app.get(First)).toBe("first(second)");
-      expect(app.get(ServiceValue)).toBe("SOURCE-SERVICE");
-    } finally {
-      await app.shutdown();
+    class Root {
+      onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
+        expect(calls).toEqual(["second", "first"]);
+        expect(context.get(First)).toBe("first(second)");
+        expect(context.get(ServiceValue)).toBe("SOURCE-SERVICE");
+      }
     }
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("reports a missing, a hidden and a cyclic factory read at bootstrap", async () => {
@@ -151,7 +151,9 @@ describe("use providers", () => {
       },
     })
     class MissingRoot {}
-    await expect(bootstrap(MissingRoot)).rejects.toThrow("Missing provider: Symbol(nowhere)");
+    await expect(Effect.runPromise(createApplication(MissingRoot))).rejects.toThrow(
+      "Missing provider: Symbol(nowhere)",
+    );
 
     const Secret = createToken<string>("secret");
     const Consumer = createToken<string>("consumer");
@@ -173,7 +175,7 @@ describe("use providers", () => {
     @UseModule(Parent)
     @UseModule(Sibling)
     class HiddenRoot {}
-    await expect(bootstrap(HiddenRoot)).rejects.toThrow(
+    await expect(Effect.runPromise(createApplication(HiddenRoot))).rejects.toThrow(
       "Sibling cannot access provider: Symbol(secret)",
     );
 
@@ -193,7 +195,7 @@ describe("use providers", () => {
       },
     })
     class CycleRoot {}
-    await expect(bootstrap(CycleRoot)).rejects.toThrow(
+    await expect(Effect.runPromise(createApplication(CycleRoot))).rejects.toThrow(
       "Provider cycle: Symbol(cycle-a) -> Symbol(cycle-b) -> Symbol(cycle-a)",
     );
   });
@@ -215,13 +217,12 @@ describe("use providers", () => {
     })
     // Declared after its reader: not acquired when the reader runs.
     @UseLayer({ token: Db, use: { query: "select" } })
-    class Root {}
-    const app = await bootstrap(Root);
-    try {
-      expect(app.get(Report)).toBe("select then select");
-    } finally {
-      await app.shutdown();
+    class Root {
+      onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
+        expect(context.get(Report)).toBe("select then select");
+      }
     }
+    await Effect.runPromise(createApplication(Root));
 
     @Module()
     @UseLayer({
@@ -232,7 +233,7 @@ describe("use providers", () => {
     })
     @UseLayer({ token: Db, use: { query: "select" } })
     class UnreadRoot {}
-    await expect(bootstrap(UnreadRoot)).rejects.toThrow(
+    await expect(Effect.runPromise(createApplication(UnreadRoot))).rejects.toThrow(
       "reads test/use/db inside a helper before it is acquired; read it directly in the factory first (yield* serviceKey(Token) or yield* Key)",
     );
   });
@@ -253,19 +254,18 @@ describe("use providers", () => {
     @UseLayer(ClassValue, Plain)
     @UseLayer(Generator, generator)
     @UseLayer({ token: Instance, use: Plain })
-    class Root {}
-    const app = await bootstrap(Root);
-    try {
-      expect(app.get(Function)).toBe(fn);
-      expect(app.get(Function)()).toBe(1);
-      expect(app.get(EffectValue)).toBe(effect);
-      expect(Effect.isEffect(app.get(EffectValue))).toBe(true);
-      expect(app.get(ClassValue)).toBe(Plain);
-      expect(app.get(Generator)).toBe(generator);
-      expect(app.get(Instance)).toBeInstanceOf(Plain);
-    } finally {
-      await app.shutdown();
+    class Root {
+      onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
+        expect(context.get(Function)).toBe(fn);
+        expect(context.get(Function)()).toBe(1);
+        expect(context.get(EffectValue)).toBe(effect);
+        expect(Effect.isEffect(context.get(EffectValue))).toBe(true);
+        expect(context.get(ClassValue)).toBe(Plain);
+        expect(context.get(Generator)).toBe(generator);
+        expect(context.get(Instance)).toBeInstanceOf(Plain);
+      }
     }
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("releases a factory's scoped resources at shutdown", async () => {
@@ -287,10 +287,12 @@ describe("use providers", () => {
         );
       },
     })
-    class Root {}
-    const app = await bootstrap(Root);
-    expect(app.get(Resource)).toBe("resource");
-    await app.shutdown();
+    class Root {
+      onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
+        expect(context.get(Resource)).toBe("resource");
+      }
+    }
+    await Effect.runPromise(createApplication(Root));
     expect(released).toEqual(["acquired", "released"]);
   });
 
@@ -303,13 +305,14 @@ describe("use providers", () => {
         return (yield* Path.Path).join("tmp", "ambient");
       },
     })
-    class Root {}
-    const definition = createModuleRuntime().composer.compose(Root, metadata.snapshot(), [], []);
-    const services = await Effect.runPromise(
-      createModuleRuntime().resources.openEffect(definition).pipe(Effect.provide(Path.layer)),
+    class Root {
+      onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
+        expect(context.get(Where)).toBe("tmp/ambient");
+      }
+    }
+    await Effect.runPromise(
+      createApplication<typeof Root, Path.Path>(Root).pipe(Effect.provide(Path.layer)),
     );
-    expect(services.get(Where)).toBe("tmp/ambient");
-    await services.close();
   });
 
   it("resolves factories declared in an init hook and after startup", async () => {
@@ -335,14 +338,12 @@ describe("use providers", () => {
           },
         });
       }
+      onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
+        expect(context.get(Late)).toBe("ready-late");
+        expect(context.get(Dynamic)).toBe("READY-LATE");
+      }
     }
-    const app = await bootstrap(Root);
-    try {
-      expect(app.get(Late)).toBe("ready-late");
-      expect(app.get(Dynamic)).toBe("READY-LATE");
-    } finally {
-      await app.shutdown();
-    }
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("releases consumers before what they read, on shutdown and on failure", async () => {
@@ -379,10 +380,12 @@ describe("use providers", () => {
       },
       dispose: dispose("consumer"),
     })
-    class Root {}
-    const app = await bootstrap(Root);
-    expect(app.get(Consumer)).toBe("second(shared)");
-    await app.shutdown();
+    class Root {
+      onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
+        expect(context.get(Consumer)).toBe("second(shared)");
+      }
+    }
+    await Effect.runPromise(createApplication(Root));
     expect(calls).toEqual(["consumer", "second", "first", "shared"]);
 
     calls.length = 0;
@@ -417,7 +420,7 @@ describe("use providers", () => {
       },
     })
     class Broken {}
-    await expect(bootstrap(Broken)).rejects.toThrow("release failure");
+    await expect(Effect.runPromise(createApplication(Broken))).rejects.toThrow("release failure");
     expect(calls).toEqual(["consumer", "second", "first", "shared"]);
   });
 
@@ -441,7 +444,7 @@ describe("use providers", () => {
       },
     })
     class Root {}
-    await expect(bootstrap(Root)).rejects.toThrow(
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
       "Provider cycle: Symbol(once-a) -> Symbol(once-b) -> Symbol(once-a)",
     );
     expect(runs.sort()).toEqual(["a", "b"]);

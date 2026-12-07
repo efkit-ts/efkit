@@ -12,9 +12,7 @@ import { ProviderModule, UseModule } from "@efkit/core";
 import { Effect, Logger } from "effect";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import type { ApplicationOptions } from "../src/index.js";
-import { createModuleApplication as application } from "../src/effect.js";
-import { bootstrap, createApplicationHost as createApplication } from "../src/host.js";
-import { createApplication as createProgram } from "../src/index.js";
+import { createApplication } from "../src/index.js";
 
 describe("metadata and application lifecycles", () => {
   it("stores typed module options through module-owned configuration", async () => {
@@ -45,10 +43,8 @@ describe("metadata and application lifecycles", () => {
     @Module()
     @UseModule(Root.configure({ name: "root" }))
     class AppModule {}
-    const app = createApplication(AppModule);
-    await app.start();
+    await Effect.runPromise(createApplication(AppModule));
     expect(seen).toEqual([[{ name: "child" }], [{ name: "root" }]]);
-    await app.shutdown();
   });
 
   it("runs explicit module hooks in their lifecycle stages with scoped module configuration", async () => {
@@ -108,16 +104,13 @@ describe("metadata and application lifecycles", () => {
     }
     const app = createApplication(Root);
     expect(calls).toEqual([]);
-    await app.start();
+    await Effect.runPromise(app);
     expect(calls).toEqual([
       "configure",
       "startup:moduleInit",
       "root:init",
       "startup:moduleStart",
       "dependency:ready",
-    ]);
-    await app.shutdown();
-    expect(calls.slice(5)).toEqual([
       "root:stop",
       "dependency:stop",
       "dependency:drain",
@@ -140,8 +133,7 @@ describe("metadata and application lifecycles", () => {
         calls.push("named:dispose");
       }
     }
-    const app = await bootstrap(Root);
-    await app.shutdown();
+    await Effect.runPromise(createApplication(Root));
     expect(calls).toEqual(["named:init", "named:stop", "named:dispose"]);
   });
 
@@ -150,8 +142,7 @@ describe("metadata and application lifecycles", () => {
     class Root {
       readonly onShutdownDispose = "invalid";
     }
-    const app = await bootstrap(Root);
-    await expect(app.shutdown()).rejects.toBeInstanceOf(TypeError);
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toBeInstanceOf(TypeError);
   });
 
   it("prepares without side effects and runs hooks in dependency order with separate shutdown storage", async () => {
@@ -207,24 +198,15 @@ describe("metadata and application lifecycles", () => {
       }
     }
     const app = createApplication(Root, { app: { name: "test" } });
-    expect(app.state).toBe("created");
     expect(calls).toEqual([]);
-    expect(() => app.get(Dependency)).toThrow("not running");
-    const starting = app.start();
-    expect(app.start()).toBe(starting);
-    await starting;
-    expect(app.state).toBe("running");
-    expect(calls).toEqual([
+    await Effect.runPromise(app);
+    expect(calls.slice(0, 5)).toEqual([
       "dependency:init:test",
       "root:init",
       "dependency:start:startup",
       "root:start",
       "root:ready",
     ]);
-    const stopping = app.shutdown();
-    expect(app.shutdown()).toBe(stopping);
-    await stopping;
-    expect(app.state).toBe("stopped");
     expect(stores.size).toBe(1);
     expect(calls.slice(5)).toEqual([
       "root:stop",
@@ -233,20 +215,28 @@ describe("metadata and application lifecycles", () => {
       "root:dispose",
       "dependency:dispose",
     ]);
-    await expect(app.start()).rejects.toThrow("cannot be restarted");
   });
 
   it("snapshots module declarations per application", async () => {
     const Name: InjectionToken<string> = Symbol("name");
+    const observed: (string | undefined)[] = [];
     @Module()
-    class Root {}
+    class Root {
+      onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
+        try {
+          observed.push(context.get(Name));
+        } catch (error) {
+          expect(String(error)).toContain("Missing provider");
+          observed.push(undefined);
+        }
+      }
+    }
     const original = createApplication(Root);
     UseModule(ProviderModule.configure({ provide: [{ token: Name, use: "later" }] }))(Root);
     const later = createApplication(Root);
-    await Promise.all([original.start(), later.start()]);
-    expect(() => original.get(Name)).toThrow("Missing provider");
-    expect(later.get(Name)).toBe("later");
-    await Promise.all([original.shutdown(), later.shutdown()]);
+    await Effect.runPromise(original);
+    await Effect.runPromise(later);
+    expect(observed).toEqual([undefined, "later"]);
   });
 
   it("keeps app and root-module options separate without reconfiguring imported modules", async () => {
@@ -291,33 +281,20 @@ describe("metadata and application lifecycles", () => {
     function compose(value: string) {
       @Module()
       @UseModule(Root.configure({ value }))
-      class AppModule {}
+      class AppModule {
+        onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
+          expect(context.get(Name)).toBe(value);
+        }
+      }
       return AppModule;
     }
     expectTypeOf<Parameters<typeof createApplication<typeof Root>>[1]>().toEqualTypeOf<
-      ApplicationOptions | undefined
+      ApplicationOptions | Effect.Effect<ApplicationOptions, unknown> | undefined
     >();
     const settings = { app: { environment: "test" } };
     const first = createApplication(compose("first"), settings);
     const second = createApplication(compose("second"), settings);
-    await Promise.all([first.start(), second.start()]);
-    expect(first.get(Name)).toBe("first");
-    expect(second.get(Name)).toBe("second");
-    await Promise.all([first.shutdown(), second.shutdown()]);
-
-    const started = await bootstrap(compose("bootstrap"), settings);
-    expect(started.get(Name)).toBe("bootstrap");
-    await started.shutdown();
-    expect(
-      await Effect.runPromise(
-        Effect.scoped(
-          Effect.gen(function* () {
-            const app = yield* application(compose("effect"), settings);
-            return app.get(Name);
-          }),
-        ),
-      ),
-    ).toBe("effect");
+    await Promise.all([Effect.runPromise(first), Effect.runPromise(second)]);
   });
 
   it("rejects module lists and replaced wrapper options", () => {
@@ -359,11 +336,8 @@ describe("metadata and application lifecycles", () => {
         calls.push("root:dispose");
       }
     }
-    const app = createApplication(Root);
-    await expect(app.start()).rejects.toBe(failure);
-    expect(app.state).toBe("failed");
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toBe(failure);
     expect(calls).toEqual(["dependency:init", "root:init", "root:dispose", "dependency:dispose"]);
-    await app.shutdown();
   });
 
   it("continues draining and disposal after a stop hook fails", async () => {
@@ -382,26 +356,24 @@ describe("metadata and application lifecycles", () => {
         calls.push("dispose");
       }
     }
-    const app = await bootstrap(Root);
-    await expect(app.shutdown()).rejects.toBe(failure);
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toBe(failure);
     expect(calls).toEqual(["stop", "drain", "dispose"]);
-    expect(app.state).toBe("stopped");
   });
 
   it("does not dispose externally owned module values", async () => {
     let disposed = false;
     @Module()
     class Root {
+      onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
+        expect(context.get(Root)).toBe(instance);
+      }
       onShutdownDispose() {
         disposed = true;
       }
     }
     const instance = new Root();
     UseModule(ProviderModule.configure({ provide: [{ token: Root, use: instance }] }))(Root);
-    const app = createApplication(Root);
-    await app.start();
-    expect(app.get(Root)).toBe(instance);
-    await app.shutdown();
+    await Effect.runPromise(createApplication(Root));
     expect(disposed).toBe(false);
   });
 
@@ -426,10 +398,8 @@ describe("metadata and application lifecycles", () => {
         calls.push("dispose");
       }
     }
-    const app = createApplication(Root);
-    await expect(app.start()).rejects.toBe(failure);
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toBe(failure);
     expect(calls).toEqual(["start", "stop", "drain", "dispose"]);
-    expect(app.state).toBe("failed");
   });
 
   it("runs Effect and Promise-of-Effect hooks and module disposal in lifecycle order", async () => {
@@ -472,10 +442,12 @@ describe("metadata and application lifecycles", () => {
         return Promise.resolve(run("root:dispose"));
       }
     }
-    const app = await bootstrap(Root);
-    expect(calls).toEqual(["dependency:init", "root:init", "root:start", "root:ready"]);
-    await app.shutdown();
-    expect(calls.slice(4)).toEqual([
+    await Effect.runPromise(createApplication(Root));
+    expect(calls).toEqual([
+      "dependency:init",
+      "root:init",
+      "root:start",
+      "root:ready",
       "root:stop",
       "dependency:stop",
       "root:drain",
@@ -508,15 +480,15 @@ describe("metadata and application lifecycles", () => {
         return Effect.fail(dispose);
       }
     }
-    const app = createApplication(Root);
-    const error: unknown = await app.start().catch((failure: unknown) => failure);
+    const error: unknown = await Effect.runPromise(createApplication(Root)).catch(
+      (failure: unknown) => failure,
+    );
     expect(error).toBeInstanceOf(AggregateError);
     const errors = (error as AggregateError).errors;
     expect(errors[0]).toBe(startup);
     expect(errors[1]).toBeInstanceOf(AggregateError);
     expect((errors[1] as AggregateError).errors).toEqual([stop, drain, dispose]);
     expect(calls).toEqual(["stop", "drain", "dispose"]);
-    expect(app.state).toBe("failed");
   });
 
   it("only stops initialized modules when an Effect init fails", async () => {
@@ -557,8 +529,7 @@ describe("metadata and application lifecycles", () => {
         });
       }
     }
-    const app = createApplication(Root);
-    await expect(app.start()).rejects.toBe(failure);
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toBe(failure);
     expect(calls).toEqual(["dependency:init", "root:dispose", "dependency:dispose"]);
   });
 
@@ -588,12 +559,12 @@ describe("metadata and application lifecycles", () => {
     it("cuts a drain hook that never settles and still disposes", async () => {
       const record: string[] = [];
       const Root = draining(() => new Promise(() => {}), record);
-      const app = await bootstrap(Root, { app: { shutdown: { timeout: "50 millis" } } });
       const started = performance.now();
-      await app.shutdown();
+      await Effect.runPromise(
+        createApplication(Root, { app: { shutdown: { timeout: "50 millis" } } }),
+      );
       expect(performance.now() - started).toBeLessThan(2_000);
       expect(record).toEqual(["disposed"]);
-      expect(app.state).toBe("stopped");
     });
 
     it("lets a hook finish inside the budget", async () => {
@@ -608,8 +579,9 @@ describe("metadata and application lifecycles", () => {
           ),
         record,
       );
-      const app = await bootstrap(Root, { app: { shutdown: { timeout: "1 second" } } });
-      await app.shutdown();
+      await Effect.runPromise(
+        createApplication(Root, { app: { shutdown: { timeout: "1 second" } } }),
+      );
       expect(record).toEqual(["drained", "disposed"]);
     });
 
@@ -617,7 +589,7 @@ describe("metadata and application lifecycles", () => {
       const record: string[] = [];
       const Root = draining(() => Promise.resolve(), record);
       const app = createApplication(Root, { app: { shutdown: { timeout: "-1 millis" } } });
-      await expect(app.start()).rejects.toThrow(
+      await expect(Effect.runPromise(app)).rejects.toThrow(
         "app.shutdown.timeout must be a non-negative duration",
       );
     });
@@ -656,7 +628,7 @@ describe("metadata and application lifecycles", () => {
         }
       }
       await Effect.runPromise(
-        createProgram(Root, { app: { shutdown: { timeout: "20 millis" } } }).pipe(
+        createApplication(Root, { app: { shutdown: { timeout: "20 millis" } } }).pipe(
           Effect.provide(
             Logger.layer([
               Logger.make(({ message }) => {

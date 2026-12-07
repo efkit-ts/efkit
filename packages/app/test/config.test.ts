@@ -17,7 +17,7 @@ import {
 } from "@efkit/core";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
-import { bootstrap, createApplicationHost } from "../src/host.js";
+import { createApplicationHost } from "../src/host.js";
 import { createApplication } from "../src/index.js";
 import { serviceFacts } from "./support/service-facts.js";
 
@@ -271,14 +271,13 @@ describe("application settings", () => {
     @Module()
     @UseModule(First)
     @UseModule(Second)
-    class Root {}
-    const app = await bootstrap(Root, full("shared"));
-    try {
-      await expect(
-        Effect.runPromise(app.provide(invoke(() => app.get(Shared).read()))),
-      ).rejects.toThrow("Current module configuration is ambiguous for a shared provider");
-    } finally {
-      await app.shutdown();
+    class Root {
+      onApplicationExecute(_module: unknown, context: ApplicationContext) {
+        return invoke(() => context.get(Shared).read());
+      }
     }
+    await expect(Effect.runPromise(createApplication(Root, full("shared")))).rejects.toThrow(
+      "Current module configuration is ambiguous for a shared provider",
+    );
   });
 });
