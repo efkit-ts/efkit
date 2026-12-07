@@ -1,5 +1,5 @@
 import type { LogObject } from "consola";
-import { createModuleApplication } from "@efkit/app";
+import { createApplication } from "@efkit/app";
 import { Module } from "@efkit/core";
 import { LoggerModule, UseLogger } from "@efkit/logger";
 import { consola } from "consola";
@@ -86,7 +86,7 @@ describe("Consola logger adapter", () => {
         return Effect.logInfo("ready");
       }
     }
-    await Effect.runPromise(Effect.scoped(createModuleApplication(Root)));
+    await Effect.runPromise(createApplication(Root));
     expect(entries.map(({ args }) => args[0])).toEqual(["ready", "Application initialized"]);
     expect(entries[0]?.args[1]).toMatchObject({
       annotations: { lifecycle: "startup", stage: "moduleStart" },

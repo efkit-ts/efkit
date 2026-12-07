@@ -1,4 +1,4 @@
-import { createModuleApplication } from "@efkit/app";
+import { createApplication } from "@efkit/app";
 import { Module, UseLayer, createToken, serviceKey } from "@efkit/core";
 import { LoggerModule, UseLogger } from "@efkit/logger";
 import { Cause, Effect, Logger, References } from "effect";
@@ -92,7 +92,7 @@ describe("Pino logger adapter", () => {
         return Effect.logInfo("ready");
       }
     }
-    await Effect.runPromise(Effect.scoped(createModuleApplication(Root)));
+    await Effect.runPromise(createApplication(Root));
     expect(entries.map(({ msg }) => msg)).toEqual(["ready", "Application initialized"]);
   });
 });
