@@ -1,14 +1,15 @@
 import type { MessagingEventContext } from "@efkit/messaging";
-import { createModuleApplication } from "@efkit/app";
+import { createApplication } from "@efkit/app";
 import { Module, UseLayer, createToken } from "@efkit/core";
 import { OnMessage, UseMessaging } from "@efkit/messaging";
-import { Effect } from "effect";
+import { Deferred, Effect } from "effect";
 import { Server as HttpServer } from "node:http";
 import { Server } from "socket.io";
 import { io } from "socket.io-client";
 import { describe, expect, it } from "vitest";
 import type { SocketIoAdapter } from "../src/index.js";
 import { socketio } from "../src/index.js";
+import { runUntilDone } from "./run-until-done.js";
 
 describe("live Socket.IO consumer", () => {
   it("uses common message admission for real Socket.IO events and cleans up attached listeners", async () => {
@@ -16,6 +17,7 @@ describe("live Socket.IO consumer", () => {
     const server = new Server(http);
     const connection = createToken<Server>("socketio");
     const seen: unknown[] = [];
+    const done = Deferred.makeUnsafe<void>();
     @OnMessage("greet")
     class Greet {
       async handle(context: MessagingEventContext) {
@@ -27,15 +29,10 @@ describe("live Socket.IO consumer", () => {
     @Module()
     @UseLayer(connection, server)
     @UseMessaging({ adapter: socketio({ connection, events: ["greet"] }), handlers: [Greet] })
-    class Root {}
-    await new Promise<void>((resolve) => {
-      http.listen(0, "127.0.0.1", resolve);
-    });
-    try {
-      await Effect.runPromise(
-        Effect.scoped(
+    class Root {
+      onApplicationExecute() {
+        return Effect.scoped(
           Effect.gen(function* () {
-            yield* createModuleApplication(Root);
             const address = http.address();
             if (!address || typeof address === "string") {
               throw new Error("Expected TCP address");
@@ -61,9 +58,16 @@ describe("live Socket.IO consumer", () => {
             );
             expect(ack).toEqual({ ok: true });
             expect(seen).toEqual([{ eventName: "greet", data: { name: "Ada" } }]);
+            yield* Deferred.succeed(done, undefined);
           }),
-        ),
-      );
+        );
+      }
+    }
+    await new Promise<void>((resolve) => {
+      http.listen(0, "127.0.0.1", resolve);
+    });
+    try {
+      await Effect.runPromise(runUntilDone(createApplication(Root), done));
       expect(server.of("/").listenerCount("connection")).toBe(0);
       expect(http.listening).toBe(true);
     } finally {

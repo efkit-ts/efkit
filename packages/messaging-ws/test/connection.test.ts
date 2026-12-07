@@ -1,5 +1,6 @@
+import type { ModuleContext } from "@efkit/core";
 import type { EventErrorContext } from "@efkit/events";
-import { createModuleApplication } from "@efkit/app";
+import { createApplication } from "@efkit/app";
 import { Module, UseModule } from "@efkit/core";
 import { CurrentLifecycleContext } from "@efkit/core/runtime";
 import {
@@ -20,6 +21,32 @@ import { expect, it, vi } from "vitest";
 import type { WsEventContext } from "../src/index.js";
 import { dispatchConnection } from "../src/events/dispatch-connection.js";
 import { UseWS } from "../src/index.js";
+import { runUntilDone } from "./run-until-done.js";
+
+it("propagates startup and shutdown failures from the application fiber", async () => {
+  const startup = new Error("startup failed");
+  const startupExit = await Effect.runPromiseExit(
+    runUntilDone(Effect.fail(startup), Deferred.makeUnsafe<void>()),
+  );
+  expect(Exit.isFailure(startupExit) && Cause.squash(startupExit.cause)).toBe(startup);
+
+  const shutdown = new Error("shutdown failed");
+  const done = Deferred.makeUnsafe<void>();
+  const shutdownExit = await Effect.runPromiseExit(
+    runUntilDone(
+      Effect.andThen(Deferred.succeed(done, undefined), Effect.never).pipe(
+        Effect.ensuring(Effect.die(shutdown)),
+      ),
+      done,
+    ),
+  );
+  expect(
+    Exit.isFailure(shutdownExit) &&
+      shutdownExit.cause.reasons.some(
+        (reason) => Cause.isDieReason(reason) && reason.defect === shutdown,
+      ),
+  ).toBe(true);
+});
 
 it.each([false, true])(
   "runs one flat frame event per message and releases its scope before writing (cleanup fails: %s)",
@@ -80,7 +107,30 @@ it.each([false, true])(
         errorHandlers: [Report],
       }),
     )
-    class Owner {}
+    class Owner {
+      onApplicationExecute(module: ModuleContext) {
+        return Effect.gen(function* () {
+          const exit = yield* Effect.exit(
+            dispatchConnection([Handler], {
+              decode(frame) {
+                expect(frame).toBe("raw");
+                calls.push("decode");
+                return { eventName: "decoded" };
+              },
+              encode(value) {
+                expect(value).toBe("logical!");
+                calls.push("encode");
+                return `encoded:${String(value)}`;
+              },
+            })(request, module.get(EventBus), Owner),
+          );
+          expect(Exit.isFailure(exit)).toBe(cleanupFails);
+          if (Exit.isFailure(exit)) {
+            expect(Cause.squash(exit.cause)).toBe(failure);
+          }
+        });
+      }
+    }
     let pulled = false;
     const write = vi.fn((frame: unknown) =>
       Effect.sync(() => {
@@ -104,31 +154,7 @@ it.each([false, true])(
     });
     const request = HttpServerRequest.fromWeb(new Request("http://localhost/ws"));
     vi.spyOn(request, "upgrade", "get").mockReturnValue(Effect.succeed(socket));
-    await Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          const app = yield* createModuleApplication(Owner);
-          const exit = yield* Effect.exit(
-            dispatchConnection([Handler], {
-              decode(frame) {
-                expect(frame).toBe("raw");
-                calls.push("decode");
-                return { eventName: "decoded" };
-              },
-              encode(value) {
-                expect(value).toBe("logical!");
-                calls.push("encode");
-                return `encoded:${String(value)}`;
-              },
-            })(request, app.get(EventBus), Owner),
-          );
-          expect(Exit.isFailure(exit)).toBe(cleanupFails);
-          if (Exit.isFailure(exit)) {
-            expect(Cause.squash(exit.cause)).toBe(failure);
-          }
-        }),
-      ),
-    );
+    await Effect.runPromise(createApplication(Owner));
     const lifecycle = ["decode", "validate", "handle", "result", "inner.cleanup", "encode"];
     expect(calls).toEqual(
       cleanupFails
@@ -161,7 +187,14 @@ it("reports an abnormal peer close and independent release defect without report
   }
   @Module()
   @UseWS({ server: { url: "/ws" }, handlers: [], errorHandlers: [Report] })
-  class Owner {}
+  class Owner {
+    onApplicationExecute() {
+      return Effect.gen(function* () {
+        outcome = yield* Deferred.await(result);
+        yield* Deferred.succeed(done, undefined);
+      });
+    }
+  }
   const socket = Socket.make({
     reader: Effect.acquireRelease(
       Effect.succeed({ pull: Effect.fail(close), upgrade: Socket.SocketUpgradeError.unsupported }),
@@ -172,6 +205,8 @@ it("reports an abnormal peer close and independent release defect without report
   const request = HttpServerRequest.fromWeb(new Request("http://localhost/ws"));
   vi.spyOn(request, "upgrade", "get").mockReturnValue(Effect.succeed(socket));
   const result = Deferred.makeUnsafe<Exit.Exit<unknown, unknown>>();
+  const done = Deferred.makeUnsafe<void>();
+  let outcome: Exit.Exit<unknown, unknown> | undefined;
   const server = HttpServer.make({
     address: NetAddress.inetAddressFromIpStringUnsafe("127.0.0.1", 3000),
     serve: (app) =>
@@ -184,18 +219,17 @@ it("reports an abnormal peer close and independent release defect without report
         Effect.asVoid,
       ),
   });
-  const exit = await Effect.runPromise(
-    Effect.scoped(
-      Effect.andThen(
-        createModuleApplication(Owner).pipe(Effect.provideService(HttpServer.HttpServer, server)),
-        Deferred.await(result),
-      ),
+  await Effect.runPromise(
+    runUntilDone(
+      createApplication(Owner).pipe(Effect.provideService(HttpServer.HttpServer, server)),
+      done,
     ),
   );
   // Effect retains both values as defects when release dies during a failed use.
   expect(
-    Exit.isFailure(exit) &&
-      exit.cause.reasons.filter(Cause.isDieReason).map((reason) => reason.defect),
+    outcome &&
+      Exit.isFailure(outcome) &&
+      outcome.cause.reasons.filter(Cause.isDieReason).map((reason) => reason.defect),
   ).toEqual([close, cleanup]);
   expect(reports.map(({ input, step }) => [input, step])).toEqual([
     [close, "ws.read"],

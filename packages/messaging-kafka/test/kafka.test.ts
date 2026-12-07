@@ -1,8 +1,9 @@
 import type { MessagingClient } from "@efkit/client";
+import type { ModuleContext } from "@efkit/core";
 import type { EventErrorContext } from "@efkit/events";
 import type { MessagingAdapter, MessagingEventContext } from "@efkit/messaging";
 import type { ConsumerRunConfig, EachMessageHandler, EachMessagePayload } from "kafkajs";
-import { createApplication, createModuleApplication } from "@efkit/app";
+import { createApplication } from "@efkit/app";
 import { UseClient } from "@efkit/client";
 import { Module, UseLayer, UseModule, createToken, serviceKey } from "@efkit/core";
 import { LifecycleRunner } from "@efkit/core/contracts";
@@ -68,6 +69,7 @@ vi.mock("kafkajs", () => ({
 
 import { Kafka } from "kafkajs";
 import { KafkaAdapter, kafka } from "../src/index.js";
+import { runUntilDone } from "./run-until-done.js";
 
 const driver = new Kafka({ brokers: ["localhost:9092"] });
 const options = { groupId: "test", topics: ["orders"] };
@@ -397,24 +399,25 @@ describe("one adapter, both capabilities", () => {
   const publication = { destination: "orders", payload: { eventName: "created" } };
   it("connects each side on first use over one shared adapter", async () => {
     const orders = kafka({ connection: driver, ...options });
+    const done = Deferred.makeUnsafe<void>();
     @Module()
     @UseMessaging({ adapter: orders, handlers: [] })
     @UseClient({ token: Client, adapter: orders.token })
-    class Root {}
-    await Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          const app = yield* createModuleApplication(Root);
+    class Root {
+      onApplicationExecute(module: ModuleContext) {
+        return Effect.gen(function* () {
           expect(fake.consumer.connect).toHaveBeenCalledOnce();
           expect(fake.producer.connect).not.toHaveBeenCalled();
-          const client = app.get(Client);
+          const client = module.get(Client);
           yield* client.publish(publication);
           yield* client.publish(publication);
           expect(fake.producer.connect).toHaveBeenCalledOnce();
           expect(fake.producer.send).toHaveBeenCalledTimes(2);
-        }),
-      ),
-    );
+          yield* Deferred.succeed(done, undefined);
+        });
+      }
+    }
+    await Effect.runPromise(runUntilDone(createApplication(Root), done));
     expect(fake.consumer.disconnect).toHaveBeenCalledOnce();
     expect(fake.producer.disconnect).toHaveBeenCalledOnce();
   });
@@ -425,9 +428,7 @@ describe("one adapter, both capabilities", () => {
     @UseMessaging({ adapter: orders, handlers: [] })
     @UseClient({ token: Client, adapter: orders.token })
     class Root {}
-    await Effect.runPromise(
-      Effect.scoped(createModuleApplication(Root, { app: { cli: { enable: true } } })),
-    );
+    await Effect.runPromise(createApplication(Root, { app: { cli: { enable: true } } }));
     expect(fake.consumer.connect).not.toHaveBeenCalled();
     expect(fake.producer.connect).not.toHaveBeenCalled();
   });

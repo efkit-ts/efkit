@@ -1,4 +1,5 @@
-import { createModuleApplication } from "@efkit/app";
+import type { ModuleContext } from "@efkit/core";
+import { createApplication } from "@efkit/app";
 import { Module, serviceKey, UseLayer, createToken } from "@efkit/core";
 import { Effect } from "effect";
 import { expect, it } from "vitest";
@@ -27,13 +28,10 @@ it("serverProvider resolves a generator's options and the server it returns", as
       },
     ),
   )
-  class Root {}
-  await Effect.runPromise(
-    Effect.scoped(
-      Effect.gen(function* () {
-        const app = yield* createModuleApplication(Root);
-        expect(app.get(Adapter)).toEqual({ port: 7000, timeout: 1 });
-      }),
-    ),
-  );
+  class Root {
+    onApplicationExecute(module: ModuleContext) {
+      expect(module.get(Adapter)).toEqual({ port: 7000, timeout: 1 });
+    }
+  }
+  await Effect.runPromise(createApplication(Root));
 });
