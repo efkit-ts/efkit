@@ -1,5 +1,7 @@
-import { bootstrap } from "@efkit/app/host";
+import type { ModuleContext } from "@efkit/core";
+import { createApplication } from "@efkit/app";
 import { Module, UseModule } from "@efkit/core";
+import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import type { EventContext, EventLifecycle } from "../src/index.js";
 import { EventBus, EventModule, Middleware, On, OnStage, UseMiddleware } from "../src/index.js";
@@ -63,27 +65,26 @@ describe("middleware replacement", () => {
         lifecycle: Lifecycle,
       }),
     )
-    class Feature {}
+    class Feature {
+      async onApplicationExecute(module: ModuleContext) {
+        await module.get(EventBus).dispatch("First");
+        await module.get(EventBus).dispatch("Second");
+        expect(calls).toEqual([
+          "surround",
+          "custom",
+          "handle",
+          "surround:after",
+          "custom:after",
+          "custom",
+          "second",
+          "custom:after",
+        ]);
+      }
+    }
     @Module()
     @UseModule(Feature)
     class Root {}
-    const app = await bootstrap(Root);
-    try {
-      await app.get(EventBus).dispatch("First");
-      await app.get(EventBus).dispatch("Second");
-      expect(calls).toEqual([
-        "surround",
-        "custom",
-        "handle",
-        "surround:after",
-        "custom:after",
-        "custom",
-        "second",
-        "custom:after",
-      ]);
-    } finally {
-      await app.shutdown();
-    }
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("replaces an app-wide slot only for the selected handler", async () => {
@@ -119,17 +120,16 @@ describe("middleware replacement", () => {
         lifecycle: Lifecycle,
       }),
     )
-    class Root {}
-    const app = await bootstrap(Root, {
-      events: { middleware: [{ middleware: Original, id: "slot" }] },
-    });
-    try {
-      await app.get(EventBus).dispatch("First");
-      await app.get(EventBus).dispatch("Second");
-      expect(calls).toEqual(["custom", "original"]);
-    } finally {
-      await app.shutdown();
+    class Root {
+      async onApplicationExecute(module: ModuleContext) {
+        await module.get(EventBus).dispatch("First");
+        await module.get(EventBus).dispatch("Second");
+        expect(calls).toEqual(["custom", "original"]);
+      }
     }
+    await Effect.runPromise(
+      createApplication(Root, { events: { middleware: [{ middleware: Original, id: "slot" }] } }),
+    );
   });
 
   it("rejects module replacement of a handler slot", async () => {
@@ -160,7 +160,7 @@ describe("middleware replacement", () => {
     @Module()
     @UseModule(FirstModule)
     class Root {}
-    await expect(bootstrap(Root)).rejects.toThrow(
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
       'Middleware replacement "slot" from module scope cannot replace handler middleware on FirstHandler',
     );
   });
@@ -203,18 +203,19 @@ describe("middleware replacement", () => {
         ],
       }),
     )
-    class Root {}
-    const app = await bootstrap(Root, {
-      events: {
-        middleware: target === "app-wide" ? [{ middleware: Original, id: "slot" }] : [],
-      },
-    });
-    try {
-      await app.get(EventBus).dispatch("event");
-      expect(calls).toEqual(["custom"]);
-    } finally {
-      await app.shutdown();
+    class Root {
+      async onApplicationExecute(module: ModuleContext) {
+        await module.get(EventBus).dispatch("event");
+        expect(calls).toEqual(["custom"]);
+      }
     }
+    await Effect.runPromise(
+      createApplication(Root, {
+        events: {
+          middleware: target === "app-wide" ? [{ middleware: Original, id: "slot" }] : [],
+        },
+      }),
+    );
   });
 
   it("rejects missing targets, duplicate IDs and conflicting replacements", async () => {
@@ -242,7 +243,7 @@ describe("middleware replacement", () => {
       }),
     )
     class Missing {}
-    await expect(bootstrap(Missing)).rejects.toThrow(
+    await expect(Effect.runPromise(createApplication(Missing))).rejects.toThrow(
       'Middleware replacement "missing" has no target',
     );
 
@@ -255,7 +256,9 @@ describe("middleware replacement", () => {
     @Module()
     @UseModule(EventModule.configure({ handlers: [Duplicate], lifecycle: Lifecycle }))
     class DuplicateRoot {}
-    await expect(bootstrap(DuplicateRoot)).rejects.toThrow('Duplicate middleware id "slot"');
+    await expect(Effect.runPromise(createApplication(DuplicateRoot))).rejects.toThrow(
+      'Duplicate middleware id "slot"',
+    );
 
     @On("conflict")
     @UseMiddleware(Second, undefined, { id: "slot", replace: true })
@@ -272,7 +275,11 @@ describe("middleware replacement", () => {
     )
     class ConflictRoot {}
     await expect(
-      bootstrap(ConflictRoot, { events: { middleware: [{ middleware: First, id: "slot" }] } }),
+      Effect.runPromise(
+        createApplication(ConflictRoot, {
+          events: { middleware: [{ middleware: First, id: "slot" }] },
+        }),
+      ),
     ).rejects.toThrow('Conflicting middleware replacements for "slot"');
   });
 
@@ -298,7 +305,9 @@ describe("middleware replacement", () => {
     @UseModule(EventModule.configure({ handlers: [Handler], lifecycle: Lifecycle }))
     @UseModule(EventModule.configure({ lifecycle: OtherLifecycle }))
     class Root {}
-    await expect(bootstrap(Root)).rejects.toThrow('Middleware replacement "slot" has no hooks');
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
+      'Middleware replacement "slot" has no hooks',
+    );
   });
 
   it("rejects a replacement that duplicates a class in the target scope", async () => {
@@ -329,7 +338,9 @@ describe("middleware replacement", () => {
       }),
     )
     class Root {}
-    await expect(bootstrap(Root)).rejects.toThrow("registered more than once in the same scope");
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
+      "registered more than once in the same scope",
+    );
   });
 
   it("validates ID options without confusing them with middleware parameters", () => {

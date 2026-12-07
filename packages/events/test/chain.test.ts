@@ -1,4 +1,5 @@
-import { createModuleApplication } from "@efkit/app";
+import type { ModuleContext } from "@efkit/core";
+import { createApplication } from "@efkit/app";
 import { Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
 import { createChainHandler } from "@efkit/events/chain";
 import { Deferred, Effect, Fiber } from "effect";
@@ -46,17 +47,16 @@ On("chain")(Chain);
 })
 @UseLayer(Finish)
 @UseModule(EventModule.configure({ handlers: [Chain] }), { shared: true })
-class Root {}
+class Root {
+  *onApplicationExecute(module: ModuleContext) {
+    result = yield* module.get(EventBus).dispatchEffect("chain");
+  }
+}
+
+let result: unknown;
 
 it("injects steps and forwards values in order through one registered event", async () => {
-  const result = await Effect.runPromise(
-    Effect.scoped(
-      Effect.gen(function* () {
-        const app = yield* createModuleApplication(Root);
-        return yield* app.get(EventBus).dispatchEffect("chain");
-      }),
-    ),
-  );
+  await Effect.runPromise(createApplication(Root));
   expect(result).toBe("7");
 });
 
@@ -77,9 +77,9 @@ it("rejects a malformed factory step before dispatch", async () => {
   @UseModule(EventModule.configure({ handlers: [Handler] }), { shared: true })
   class InvalidRoot {}
 
-  await expect(
-    Effect.runPromise(Effect.scoped(createModuleApplication(InvalidRoot))),
-  ).rejects.toThrow("Invalid must provide a handle method");
+  await expect(Effect.runPromise(createApplication(InvalidRoot))).rejects.toThrow(
+    "Invalid must provide a handle method",
+  );
 });
 
 it("runs repeated step tokens in their declared order", async () => {
@@ -103,16 +103,14 @@ it("runs repeated step tokens in their declared order", async () => {
   @UseLayer(First)
   @UseLayer(Repeat)
   @UseModule(EventModule.configure({ handlers: [Handler] }), { shared: true })
-  class RepeatedRoot {}
+  class RepeatedRoot {
+    *onApplicationExecute(module: ModuleContext) {
+      result = yield* module.get(EventBus).dispatchEffect("repeated");
+    }
+  }
 
-  const result = await Effect.runPromise(
-    Effect.scoped(
-      Effect.gen(function* () {
-        const app = yield* createModuleApplication(RepeatedRoot);
-        return yield* app.get(EventBus).dispatchEffect("repeated");
-      }),
-    ),
-  );
+  let result: unknown;
+  await Effect.runPromise(createApplication(RepeatedRoot));
   expect(result).toBe(2);
   expect(calls).toEqual(["first", "repeat", "repeat"]);
 });
@@ -183,18 +181,13 @@ it("propagates the original failure, skips later steps, and closes the shared sc
   @UseLayer(Fail)
   @UseLayer(Unreachable)
   @UseModule(EventModule.configure({ handlers: [Handler] }), { shared: true })
-  class FailureRoot {}
+  class FailureRoot {
+    *onApplicationExecute(module: ModuleContext) {
+      yield* module.get(EventBus).dispatchEffect("fail");
+    }
+  }
 
-  await expect(
-    Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          const app = yield* createModuleApplication(FailureRoot);
-          return yield* app.get(EventBus).dispatchEffect("fail");
-        }),
-      ),
-    ),
-  ).rejects.toBe(failure);
+  await expect(Effect.runPromise(createApplication(FailureRoot))).rejects.toBe(failure);
   expect(calls).toEqual(["1", "closed"]);
 });
 
@@ -222,17 +215,14 @@ it("keeps all steps in the event fiber so interruption skips the rest and releas
   @UseLayer(Block)
   @UseLayer(Unreachable)
   @UseModule(EventModule.configure({ handlers: [Handler] }), { shared: true })
-  class CancellationRoot {}
+  class CancellationRoot {
+    *onApplicationExecute(module: ModuleContext) {
+      const fiber = yield* Effect.forkScoped(module.get(EventBus).dispatchEffect("block"));
+      yield* Deferred.await(started);
+      yield* Fiber.interrupt(fiber);
+    }
+  }
 
-  await Effect.runPromise(
-    Effect.scoped(
-      Effect.gen(function* () {
-        const app = yield* createModuleApplication(CancellationRoot);
-        const fiber = yield* Effect.forkScoped(app.get(EventBus).dispatchEffect("block"));
-        yield* Deferred.await(started);
-        yield* Fiber.interrupt(fiber);
-      }),
-    ),
-  );
+  await Effect.runPromise(createApplication(CancellationRoot));
   expect(calls).toEqual(["closed"]);
 });
