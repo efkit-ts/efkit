@@ -1,6 +1,8 @@
-import type { TaskContext, TaskService } from "@efkit/tasks";
+import type { ModuleContext } from "@efkit/core";
+import type { TaskAdapter, TaskContext, TaskService } from "@efkit/tasks";
+import type { Agenda } from "agenda";
 import { MongoBackend } from "@agendajs/mongo-backend";
-import { bootstrap } from "@efkit/app/host";
+import { createApplication } from "@efkit/app";
 import { createToken, Module } from "@efkit/core";
 import {
   every,
@@ -14,7 +16,7 @@ import {
   UseTasks,
 } from "@efkit/tasks";
 import { constant } from "agenda";
-import { Schema } from "effect";
+import { Cause, Effect, Exit, Fiber, Schema } from "effect";
 import { type Db, MongoClient } from "mongodb";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -51,6 +53,31 @@ function boundary(): number {
   return Math.ceil((Date.now() + 20_000) / 60_000) * 60_000;
 }
 
+async function launch<T>(root: Parameters<typeof createApplication>[0], ready: Promise<T>) {
+  const fiber = Effect.runFork(createApplication(root));
+  const finished = Effect.runPromise(Fiber.join(fiber));
+  const shutdown = async () => {
+    const exit = await Effect.runPromise(
+      Effect.andThen(Fiber.interrupt(fiber), Fiber.await(fiber)),
+    );
+    if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause)) {
+      throw Cause.squash(exit.cause);
+    }
+  };
+  try {
+    await Promise.race([
+      ready,
+      finished.then(() => {
+        throw new Error("Application completed before becoming ready");
+      }),
+    ]);
+    return { shutdown };
+  } catch (error) {
+    await shutdown();
+    throw error;
+  }
+}
+
 const live = uri ? describe : describe.skip;
 
 live("the Agenda adapter against MongoDB", () => {
@@ -74,7 +101,19 @@ live("the Agenda adapter against MongoDB", () => {
   }
 
   /** One application with an order task; processing order 1 fails on its first attempt. */
-  async function start(name: string, options: { retry?: boolean } = {}) {
+  async function start(
+    name: string,
+    work: (context: {
+      adapter: TaskAdapter<Schemas>;
+      agenda: Agenda;
+      service: TaskService<Schemas>;
+      ns: string;
+      ran: number[];
+      calls: number[];
+      jobs: ReturnType<Db["collection"]>;
+    }) => Promise<void>,
+    options: { retry?: boolean } = {},
+  ) {
     const ran: number[] = [];
     const calls: number[] = [];
     @OnTask("order")
@@ -97,34 +136,45 @@ live("the Agenda adapter against MongoDB", () => {
       ...(options.retry && { jobs: { backoff: constant({ delay: 100, maxRetries: 2 }) } }),
     });
     const Tasks = createToken<TaskService<Schemas>>("tasks");
+    const completed = Promise.withResolvers<void>();
     @Module()
     @UseTasks({ adapter: tasks, token: Tasks, handlers: [HandleOrder], schemas })
-    class Root {}
-    const app = await bootstrap(Root);
-    return { app, ns, tasks, Tasks, ran, calls, jobs: db.collection(collection) };
+    class Root {
+      async onApplicationExecute(module: ModuleContext) {
+        await work({
+          adapter: module.get(tasks.token),
+          agenda: module.get(tasks.agenda),
+          service: module.get(Tasks),
+          ns,
+          ran,
+          calls,
+          jobs: db.collection(collection),
+        });
+        completed.resolve();
+      }
+    }
+    const { shutdown } = await launch(Root, completed.promise);
+    await shutdown();
   }
 
   it(
     "delivers a triggered job, leaves a job it did not define alone, and keeps the backend open",
     async () => {
-      const { app, tasks, ran, jobs } = await start("deliver");
-      try {
-        await app.get(tasks.token).trigger("order", { orderId: 7 });
+      await start("deliver", async ({ adapter, agenda, ran, jobs }) => {
+        await adapter.trigger("order", { orderId: 7 });
         await until(
           () => ran.length,
           (count) => count === 1,
         );
         expect(ran).toEqual([7]);
         // Agenda fetches only the names it defines: a job of another producer waits, it does not fail.
-        await app.get(tasks.agenda).now("unknown", { anything: 1 });
+        await agenda.now("unknown", { anything: 1 });
         await new Promise((resolve) => setTimeout(resolve, 500));
         expect(await jobs.findOne({ name: "unknown" })).toMatchObject({ lastRunAt: null });
         await expect(
-          app.get(tasks.token).trigger("nope" as "order", { orderId: 1 } as never),
+          adapter.trigger("nope" as "order", { orderId: 1 } as never),
         ).rejects.toBeInstanceOf(UnknownTask);
-      } finally {
-        await app.shutdown();
-      }
+      });
       // The application's client is still connected after shutdown.
       expect(await db.command({ ping: 1 })).toMatchObject({ ok: 1 });
     },
@@ -134,17 +184,18 @@ live("the Agenda adapter against MongoDB", () => {
   it(
     "retries a failed job when a backoff is configured",
     async () => {
-      const { app, tasks, ran, calls } = await start("retry", { retry: true });
-      try {
-        await app.get(tasks.token).trigger("order", { orderId: 1 });
-        await until(
-          () => ran.length,
-          (count) => count === 1,
-        );
-        expect(calls).toEqual([1, 1]);
-      } finally {
-        await app.shutdown();
-      }
+      await start(
+        "retry",
+        async ({ adapter, ran, calls }) => {
+          await adapter.trigger("order", { orderId: 1 });
+          await until(
+            () => ran.length,
+            (count) => count === 1,
+          );
+          expect(calls).toEqual([1, 1]);
+        },
+        { retry: true },
+      );
     },
     TIMEOUT,
   );
@@ -152,11 +203,9 @@ live("the Agenda adapter against MongoDB", () => {
   it(
     "stores schedules in MongoDB, replaces them across kinds and cancels them by id",
     async () => {
-      const { app, ns, Tasks, ran, jobs } = await start("schedule");
-      const service = app.get(Tasks);
-      const name = `efkit-scheduled-${ns.length}-${ns}`;
-      const stored = (id: string) => jobs.find({ name, "data.id": id }).toArray();
-      try {
+      await start("schedule", async ({ ns, service, ran, jobs }) => {
+        const name = `efkit-scheduled-${ns.length}-${ns}`;
+        const stored = (id: string) => jobs.find({ name, "data.id": id }).toArray();
         expect(
           await service.scheduleTask(
             "order",
@@ -211,9 +260,7 @@ live("the Agenda adapter against MongoDB", () => {
         await expect(
           service.scheduleTask("order", { id: "bad:id", at: new Date() }, { orderId: 4 }),
         ).rejects.toBeInstanceOf(InvalidTaskSchedule);
-      } finally {
-        await app.shutdown();
-      }
+      });
     },
     TIMEOUT,
   );
@@ -222,6 +269,7 @@ live("the Agenda adapter against MongoDB", () => {
   function declare(
     collection: string,
     ns: string,
+    ready: () => void,
     ...schedules: readonly { id: string; startFrom?: Date }[]
   ) {
     @OnTask("order")
@@ -249,8 +297,22 @@ live("the Agenda adapter against MongoDB", () => {
       handlers: [HandleOrder, ...schedules.map(({ id, startFrom }) => scheduled(id, startFrom))],
       schemas,
     })
-    class Root {}
+    class Root {
+      onApplicationExecute() {
+        ready();
+        return Effect.never;
+      }
+    }
     return Root;
+  }
+
+  function startDeclared(
+    collection: string,
+    ns: string,
+    ...schedules: readonly { id: string; startFrom?: Date }[]
+  ) {
+    const ready = Promise.withResolvers<void>();
+    return launch(declare(collection, ns, ready.resolve, ...schedules), ready.promise);
   }
 
   it(
@@ -265,17 +327,31 @@ live("the Agenda adapter against MongoDB", () => {
         { unique: true, partialFilterExpression: { type: "single" } },
       );
       const name = taskBackendKeys.schedule(ns, "tick");
-      const [one, two] = await Promise.all([
-        bootstrap(declare(collection, ns, { id: "tick" })),
-        bootstrap(declare(collection, ns, { id: "tick" })),
+      const instances = await Promise.allSettled([
+        startDeclared(collection, ns, { id: "tick" }),
+        startDeclared(collection, ns, { id: "tick" }),
       ]);
+      const failed = instances.find((result) => result.status === "rejected");
+      if (failed?.status === "rejected") {
+        await Promise.all(
+          instances.map((result) =>
+            result.status === "fulfilled" ? result.value.shutdown() : Promise.resolve(),
+          ),
+        );
+        throw failed.reason;
+      }
+      const [one, two] = instances.map((result) => {
+        if (result.status === "rejected") {
+          throw result.reason;
+        }
+        return result.value;
+      });
       try {
         expect(await jobs.countDocuments({ name })).toBe(1);
       } finally {
-        await one.shutdown();
-        await two.shutdown();
+        await Promise.all([one!.shutdown(), two!.shutdown()]);
       }
-      const again = await bootstrap(declare(collection, ns, { id: "tick" }));
+      const again = await startDeclared(collection, ns, { id: "tick" });
       try {
         // Persistent schedules outlive the workers that declared them.
         expect(await jobs.countDocuments({ name })).toBe(1);
@@ -297,13 +373,11 @@ live("the Agenda adapter against MongoDB", () => {
       const jobs = db.collection(collection);
       const next = async (id: string) =>
         (await jobs.findOne({ name: taskBackendKeys.schedule(ns, id) }))?.nextRunAt?.getTime();
-      const app = await bootstrap(
-        declare(
-          collection,
-          ns,
-          { id: "on-boundary", startFrom: new Date(at) },
-          { id: "between", startFrom: new Date(at + 20_000) },
-        ),
+      const app = await startDeclared(
+        collection,
+        ns,
+        { id: "on-boundary", startFrom: new Date(at) },
+        { id: "between", startFrom: new Date(at + 20_000) },
       );
       try {
         expect(await next("on-boundary")).toBe(at);
@@ -312,9 +386,10 @@ live("the Agenda adapter against MongoDB", () => {
         await app.shutdown();
       }
       // Agenda's upsert of a single job moves a pending occurrence: every worker declares the same schedule.
-      const later = await bootstrap(
-        declare(collection, ns, { id: "on-boundary", startFrom: new Date(at + 120_000) }),
-      );
+      const later = await startDeclared(collection, ns, {
+        id: "on-boundary",
+        startFrom: new Date(at + 120_000),
+      });
       try {
         expect(await next("on-boundary")).toBe(at + 120_000);
       } finally {
@@ -347,24 +422,29 @@ live("the Agenda adapter against MongoDB", () => {
         processEvery: 100,
       });
       const Tasks = createToken<TaskService<Schemas>>("tasks");
+      const ready = Promise.withResolvers<void>();
       @Module()
       @UseTasks({ adapter: tasks, token: Tasks, handlers: [HandleOrder], schemas })
-      class Root {}
-      const app = await bootstrap(Root);
+      class Root {
+        async onApplicationExecute(module: ModuleContext) {
+          await module.get(tasks.token).trigger("order", { orderId: 5 });
+          await started.promise;
+          ready.resolve();
+        }
+      }
+      const { shutdown } = await launch(Root, ready.promise);
       try {
-        await app.get(tasks.token).trigger("order", { orderId: 5 });
-        await started.promise;
         let done = false;
-        const shutdown = app.shutdown().then(() => {
+        const stopping = shutdown().then(() => {
           done = true;
         });
         await new Promise((resolve) => setTimeout(resolve, 200));
         expect(done).toBe(false);
         release();
-        await shutdown;
+        await stopping;
       } finally {
         release();
-        await app.shutdown();
+        await shutdown();
       }
       // The job finished through the task lifecycle, finalizers included, before the event bus stopped.
       expect(ran).toEqual([5]);

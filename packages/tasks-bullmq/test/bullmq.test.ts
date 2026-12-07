@@ -1,7 +1,7 @@
+import type { ModuleContext } from "@efkit/core";
 import type { TaskContext, TaskService } from "@efkit/tasks";
 import type { Redis } from "ioredis";
-import { createModuleApplication } from "@efkit/app";
-import { bootstrap } from "@efkit/app/host";
+import { createApplication } from "@efkit/app";
 import { createToken, Module } from "@efkit/core";
 import {
   every,
@@ -11,8 +11,7 @@ import {
   TaskUnavailable,
   UseTasks,
 } from "@efkit/tasks";
-import { Deferred, Effect } from "effect";
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { createServer, type Server } from "node:net";
 import { describe, expect, it } from "vitest";
 import { BullMqTasks } from "../src/services/bullmq-tasks.js";
@@ -116,30 +115,20 @@ describe("bullMqTasks", () => {
       const Tasks = createToken<TaskService<typeof schemas>>("tasks");
       @Module()
       @UseTasks({ adapter: tasks, token: Tasks, handlers: [HandleOrder], schemas })
-      class Root {}
-      await Effect.runPromise(
-        Effect.scoped(
-          Effect.gen(function* () {
-            const app = yield* createModuleApplication(Root, { app: { cli: { enable: true } } });
-            yield* Effect.promise(() =>
-              expect(app.get(tasks.token).trigger("order", { orderId: 1 })).rejects.toBeInstanceOf(
-                TaskUnavailable,
-              ),
-            );
-            yield* Effect.promise(() =>
-              expect(
-                app.get(Tasks).scheduleTask("order", { id: "x", at: new Date() }, { orderId: 1 }),
-              ).rejects.toBeInstanceOf(TaskUnavailable),
-            );
-            // The queue exists for application code, but it was never connected.
-            expect(app.get(tasks.queue).name).toBe("efkit-cli");
-            const done = Deferred.makeUnsafe<void, never>();
-            setTimeout(() => Deferred.doneUnsafe(done, Effect.void), 200);
-            yield* Deferred.await(done);
-            expect(tcp.connections()).toBe(0);
-          }),
-        ),
-      );
+      class Root {
+        async onApplicationExecute(module: ModuleContext) {
+          await expect(
+            module.get(tasks.token).trigger("order", { orderId: 1 }),
+          ).rejects.toBeInstanceOf(TaskUnavailable);
+          await expect(
+            module.get(Tasks).scheduleTask("order", { id: "x", at: new Date() }, { orderId: 1 }),
+          ).rejects.toBeInstanceOf(TaskUnavailable);
+          expect(module.get(tasks.queue).name).toBe("efkit-cli");
+          await pause(200);
+          expect(tcp.connections()).toBe(0);
+        }
+      }
+      await Effect.runPromise(createApplication(Root, { app: { cli: { enable: true } } }));
       expect(tcp.connections()).toBe(0);
     } finally {
       await tcp.close();
@@ -171,7 +160,9 @@ describe("bullMqTasks", () => {
       @Module()
       @UseTasks({ adapter: tasks, token: Tasks, handlers: [HandleOrder, Tick], schemas })
       class Root {}
-      await expect(bootstrap(Root)).rejects.toThrow("Connection is closed");
+      await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
+        "Connection is closed",
+      );
       // The clients the adapter opened for the attempt are closed: nothing keeps reconnecting.
       await pause(100);
       const attempts = tcp.connections();

@@ -18,6 +18,19 @@ const tasks = bullMqTasks<typeof taskSchemas>({
 class BillingModule {}
 ```
 
+For a registry declaring `refund-order` with a numeric `orderId`, the module
+can submit it in an execute hook:
+
+```ts
+import type { ModuleContext } from "@efkit/core";
+
+class BillingModule {
+  async onApplicationExecute(module: ModuleContext) {
+    await module.get(tasks.token).trigger("refund-order", { orderId: 4 });
+  }
+}
+```
+
 `bullMqTasks({ connection, namespace, jobs? }, token?)` returns an adapter
 definition with a generated token unless you pass one.
 
@@ -58,12 +71,20 @@ for jobs of your own under your own names. Do not close it.
 ## Removing a schedule
 
 Ordinary shutdown keeps schedulers. Before removing or renaming an
-`@OnSchedule`, remove its scheduler by its exact id:
+`@OnSchedule`, remove its scheduler by its exact id from the declaring module's
+execute hook:
 
 ```ts
+import type { ModuleContext } from "@efkit/core";
 import { taskBackendKeys } from "@efkit/tasks";
 
-await app.get(tasks.queue).removeJobScheduler(taskBackendKeys.schedule("billing", "daily-report"));
+class BillingModule {
+  async onApplicationExecute(module: ModuleContext) {
+    await module
+      .get(tasks.queue)
+      .removeJobScheduler(taskBackendKeys.schedule("billing", "daily-report"));
+  }
+}
 ```
 
 ## Integration tests

@@ -1,4 +1,4 @@
-import type { ApplicationHookContext } from "@efkit/core/contracts";
+import type { ModuleContext } from "@efkit/core/contracts";
 import type { EventContext, EventErrorContext } from "@efkit/events";
 import type { HandlerClass } from "@efkit/events";
 import type {
@@ -11,7 +11,7 @@ import type {
 } from "@efkit/tasks";
 import type { Scope } from "effect";
 import { describe, expect, it } from "@effect/vitest";
-import { createModuleApplication } from "@efkit/app";
+import { createApplication } from "@efkit/app";
 import { bootstrap } from "@efkit/app/host";
 import { createToken, Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
 import {
@@ -35,7 +35,7 @@ import {
   UnknownTask,
   UseTasks,
 } from "@efkit/tasks";
-import { Cause, Deferred, Effect, Fiber } from "effect";
+import { Cause, Deferred, Effect, Exit, Fiber } from "effect";
 import { Schema } from "effect";
 import * as Cron from "effect/Cron";
 import { payload } from "./support/payload.js";
@@ -45,13 +45,25 @@ const Order = Schema.Struct({ orderId: Schema.Number });
 const schemas = { order: Order } as const;
 type Schemas = typeof schemas;
 
-interface Stoppable {
-  shutdownEffect(): Effect.Effect<void>;
-}
-
 /** Completes a Deferred from plain code, such as a handler body that is not an Effect. */
 const settle = <A, E>(done: Deferred.Deferred<A, E>, value: A): boolean =>
   Deferred.doneUnsafe(done, Effect.succeed(value));
+
+const runUntilCompleted = (
+  program: Effect.Effect<void, unknown>,
+  completed: Deferred.Deferred<void>,
+) =>
+  Effect.gen(function* () {
+    const running = yield* program.pipe(Effect.forkChild());
+    yield* Effect.raceFirst(Deferred.await(completed), Fiber.await(running)).pipe(
+      Effect.ensuring(Fiber.interrupt(running)),
+    );
+    const exit = yield* Fiber.await(running);
+    if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause)) {
+      return yield* Effect.failCause(exit.cause);
+    }
+    expect(Deferred.isDoneUnsafe(completed)).toBe(true);
+  });
 
 function messages(error: unknown): string[] {
   if (error instanceof AggregateError) {
@@ -66,6 +78,7 @@ describe("tasks with the in-process adapter", () => {
     () =>
       Effect.gen(function* () {
         const contexts: TaskContext<typeof Order>[] = [];
+        const completed = Deferred.makeUnsafe<void, never>();
         const seen: string[] = [];
         const done = Deferred.makeUnsafe<void, never>();
         class Multiplier {
@@ -95,30 +108,42 @@ describe("tasks with the in-process adapter", () => {
         @UseLayer(Multiplier)
         @UseLayer(Greeter)
         @UseTasks({ adapter: tasks, token: Tasks, handlers: [HandleOrder], schemas })
-        class Root {}
-        const app = yield* createModuleApplication(Root);
-        const adapter = app.get(tasks.token);
-        const input = { orderId: 21 };
-        const accepted = adapter.trigger("order", input);
-        // The input was snapshotted at the call: changing it afterwards changes nothing.
-        input.orderId = 1;
-        yield* Effect.promise(() => accepted);
-        yield* Effect.promise(() => adapter.trigger("order", { orderId: 5 }));
-        yield* Deferred.await(done);
-        expect(contexts.map((context) => context.payload)).toEqual([
-          { orderId: 21 },
-          { orderId: 5 },
-        ]);
-        expect(contexts[0]?.store).not.toBe(contexts[1]?.store);
-        expect(contexts[0]?.metadata.invocationId).not.toBe(contexts[1]?.metadata.invocationId);
-        expect(contexts[0]?.metadata).toMatchObject({ source: "tasks", eventName: "task:order" });
-        expect(seen).toEqual(["2:hi", "2:hi"]);
+        class Root {
+          onApplicationExecute(module: ModuleContext) {
+            return Effect.gen(function* () {
+              const adapter = module.get(tasks.token);
+              const input = { orderId: 21 };
+              const accepted = adapter.trigger("order", input);
+              // The input was snapshotted at the call: changing it afterwards changes nothing.
+              input.orderId = 1;
+              yield* Effect.promise(() => accepted);
+              yield* Effect.promise(() => adapter.trigger("order", { orderId: 5 }));
+              yield* Deferred.await(done);
+              expect(contexts.map((context) => context.payload)).toEqual([
+                { orderId: 21 },
+                { orderId: 5 },
+              ]);
+              expect(contexts[0]?.store).not.toBe(contexts[1]?.store);
+              expect(contexts[0]?.metadata.invocationId).not.toBe(
+                contexts[1]?.metadata.invocationId,
+              );
+              expect(contexts[0]?.metadata).toMatchObject({
+                source: "tasks",
+                eventName: "task:order",
+              });
+              expect(seen).toEqual(["2:hi", "2:hi"]);
+              settle(completed, undefined);
+            });
+          }
+        }
+        yield* runUntilCompleted(createApplication(Root), completed);
       }),
   );
 
   it.effect("resolves TaskModule options from a generator that reads a provider", () =>
     Effect.gen(function* () {
       const payloads: number[] = [];
+      const completed = Deferred.makeUnsafe<void, never>();
       const done = Deferred.makeUnsafe<void, never>();
       @OnTask("order")
       @payload(Order)
@@ -149,19 +174,26 @@ describe("tasks with the in-process adapter", () => {
         }),
       )
       @UseLayer(tasks.provider)
-      class Root {}
-      const app = yield* createModuleApplication(Root);
-      yield* Effect.promise(() => app.get(tasks.token).trigger("order", { orderId: 21 }));
-      yield* Deferred.await(done);
-      expect(payloads).toEqual([21]);
-      expect(typeof app.get(Tasks).scheduleTask).toBe("function");
-      expect(resolutions).toBe(1);
+      class Root {
+        onApplicationExecute(module: ModuleContext) {
+          return Effect.gen(function* () {
+            yield* Effect.promise(() => module.get(tasks.token).trigger("order", { orderId: 21 }));
+            yield* Deferred.await(done);
+            expect(payloads).toEqual([21]);
+            expect(typeof module.get(Tasks).scheduleTask).toBe("function");
+            expect(resolutions).toBe(1);
+            settle(completed, undefined);
+          });
+        }
+      }
+      yield* runUntilCompleted(createApplication(Root), completed);
     }),
   );
 
   it.effect("runs sync, Promise, Effect and generator handlers in FIFO order", () =>
     Effect.gen(function* () {
       const ran: string[] = [];
+      const completed = Deferred.makeUnsafe<void, never>();
       const done = Deferred.makeUnsafe<void, never>();
       const record = (style: string, context: TaskContext<typeof Order>) => {
         ran.push(`${style}:${context.payload.orderId}`);
@@ -209,20 +241,27 @@ describe("tasks with the in-process adapter", () => {
         handlers: [Sync, PromiseHandler, EffectHandler, Generator],
         schemas: all,
       })
-      class Root {}
-      const app = yield* createModuleApplication(Root);
-      const adapter = app.get(tasks.token);
-      for (const name of ["sync", "promise", "effect", "generator"] as const) {
-        yield* Effect.promise(() => adapter.trigger(name, { orderId: 7 }));
+      class Root {
+        onApplicationExecute(module: ModuleContext) {
+          return Effect.gen(function* () {
+            const adapter = module.get(tasks.token);
+            for (const name of ["sync", "promise", "effect", "generator"] as const) {
+              yield* Effect.promise(() => adapter.trigger(name, { orderId: 7 }));
+            }
+            yield* Deferred.await(done);
+            expect(ran).toEqual(["sync:7", "promise:7", "effect:7", "generator+7:7"]);
+            settle(completed, undefined);
+          });
+        }
       }
-      yield* Deferred.await(done);
-      expect(ran).toEqual(["sync:7", "promise:7", "effect:7", "generator+7:7"]);
+      yield* runUntilCompleted(createApplication(Root), completed);
     }),
   );
 
   it.effect("resolves trigger at acceptance, before the handler finishes", () =>
     Effect.gen(function* () {
       const gate = Deferred.makeUnsafe<void, never>();
+      const completed = Deferred.makeUnsafe<void, never>();
       const started = Deferred.makeUnsafe<void, never>();
       const finished = Deferred.makeUnsafe<void, never>();
       let settled = false;
@@ -239,27 +278,34 @@ describe("tasks with the in-process adapter", () => {
       const Tasks = createToken<TaskService<Schemas>>("tasks");
       @Module()
       @UseTasks({ adapter: tasks, token: Tasks, handlers: [Blocking], schemas })
-      class Root {}
-      const app = yield* createModuleApplication(Root);
-      yield* Effect.promise(() =>
-        app
-          .get(tasks.token)
-          .trigger("order", { orderId: 1 })
-          .then(() => {
-            settled = true;
-          }),
-      );
-      yield* Deferred.await(started);
-      expect(settled).toBe(true);
-      expect(Deferred.isDoneUnsafe(finished)).toBe(false);
-      yield* Deferred.succeed(gate, undefined);
-      yield* Deferred.await(finished);
+      class Root {
+        onApplicationExecute(module: ModuleContext) {
+          return Effect.gen(function* () {
+            yield* Effect.promise(() =>
+              module
+                .get(tasks.token)
+                .trigger("order", { orderId: 1 })
+                .then(() => {
+                  settled = true;
+                }),
+            );
+            yield* Deferred.await(started);
+            expect(settled).toBe(true);
+            expect(Deferred.isDoneUnsafe(finished)).toBe(false);
+            yield* Deferred.succeed(gate, undefined);
+            yield* Deferred.await(finished);
+            settle(completed, undefined);
+          });
+        }
+      }
+      yield* runUntilCompleted(createApplication(Root), completed);
     }),
   );
 
   it.effect("rejects an unknown task and input that is not JSON, before acceptance", () =>
     Effect.gen(function* () {
       const ran: number[] = [];
+      const completed = Deferred.makeUnsafe<void, never>();
       @OnTask("order")
       @payload(Order)
       class HandleOrder {
@@ -271,38 +317,44 @@ describe("tasks with the in-process adapter", () => {
       const Tasks = createToken<TaskService<Schemas>>("tasks");
       @Module()
       @UseTasks({ adapter: tasks, token: Tasks, handlers: [HandleOrder], schemas })
-      class Root {}
-      const app = yield* createModuleApplication(Root);
-      const adapter = app.get(tasks.token);
-      const service = app.get(Tasks);
-      const at = new Date();
-      yield* Effect.promise(() =>
-        expect(adapter.trigger("unknown" as "order", { orderId: 1 })).rejects.toBeInstanceOf(
-          UnknownTask,
-        ),
-      );
-      yield* Effect.promise(() =>
-        expect(adapter.trigger("order", { orderId: Number.NaN })).rejects.toBeInstanceOf(
-          InvalidTaskInput,
-        ),
-      );
-      yield* Effect.promise(() =>
-        expect(
-          adapter.trigger("order", { orderId: 1, when: new Date() } as never),
-        ).rejects.toBeInstanceOf(InvalidTaskInput),
-      );
-      yield* Effect.promise(() =>
-        expect(
-          service.scheduleTask("unknown" as "order", { id: "x", at }, {} as never),
-        ).rejects.toThrow(UnknownTask),
-      );
-      yield* Effect.promise(() =>
-        expect(
-          service.scheduleTask("order", { id: "x", at }, { orderId: 1n } as never),
-        ).rejects.toBeInstanceOf(InvalidTaskInput),
-      );
-      yield* Effect.yieldNow;
-      expect(ran).toEqual([]);
+      class Root {
+        onApplicationExecute(module: ModuleContext) {
+          return Effect.gen(function* () {
+            const adapter = module.get(tasks.token);
+            const service = module.get(Tasks);
+            const at = new Date();
+            yield* Effect.promise(() =>
+              expect(adapter.trigger("unknown" as "order", { orderId: 1 })).rejects.toBeInstanceOf(
+                UnknownTask,
+              ),
+            );
+            yield* Effect.promise(() =>
+              expect(adapter.trigger("order", { orderId: Number.NaN })).rejects.toBeInstanceOf(
+                InvalidTaskInput,
+              ),
+            );
+            yield* Effect.promise(() =>
+              expect(
+                adapter.trigger("order", { orderId: 1, when: new Date() } as never),
+              ).rejects.toBeInstanceOf(InvalidTaskInput),
+            );
+            yield* Effect.promise(() =>
+              expect(
+                service.scheduleTask("unknown" as "order", { id: "x", at }, {} as never),
+              ).rejects.toThrow(UnknownTask),
+            );
+            yield* Effect.promise(() =>
+              expect(
+                service.scheduleTask("order", { id: "x", at }, { orderId: 1n } as never),
+              ).rejects.toBeInstanceOf(InvalidTaskInput),
+            );
+            yield* Effect.yieldNow;
+            expect(ran).toEqual([]);
+            settle(completed, undefined);
+          });
+        }
+      }
+      yield* runUntilCompleted(createApplication(Root), completed);
     }),
   );
 
@@ -312,6 +364,7 @@ describe("tasks with the in-process adapter", () => {
       Effect.gen(function* () {
         class Boom extends Error {}
         const reports: unknown[] = [];
+        const completed = Deferred.makeUnsafe<void, never>();
         const steps: string[] = [];
         const ran: number[] = [];
         const done = Deferred.makeUnsafe<void, never>();
@@ -345,22 +398,29 @@ describe("tasks with the in-process adapter", () => {
           schemas,
           errorHandlers: [Report],
         })
-        class Root {}
-        const app = yield* createModuleApplication(Root);
-        const adapter = app.get(tasks.token);
-        yield* Effect.promise(() => adapter.trigger("order", { orderId: 1 }));
-        yield* Effect.promise(() => adapter.trigger("order", { orderId: 2 }));
-        yield* Deferred.await(done);
-        expect(reports).toHaveLength(1);
-        expect(reports[0]).toBeInstanceOf(Boom);
-        expect(steps).toEqual(["task.handle"]);
-        expect(ran).toEqual([1, 2]);
+        class Root {
+          onApplicationExecute(module: ModuleContext) {
+            return Effect.gen(function* () {
+              const adapter = module.get(tasks.token);
+              yield* Effect.promise(() => adapter.trigger("order", { orderId: 1 }));
+              yield* Effect.promise(() => adapter.trigger("order", { orderId: 2 }));
+              yield* Deferred.await(done);
+              expect(reports).toHaveLength(1);
+              expect(reports[0]).toBeInstanceOf(Boom);
+              expect(steps).toEqual(["task.handle"]);
+              expect(ran).toEqual([1, 2]);
+              settle(completed, undefined);
+            });
+          }
+        }
+        yield* runUntilCompleted(createApplication(Root), completed);
       }),
   );
 
   it.effect("runs handler and module middleware on the task lifecycle", () =>
     Effect.gen(function* () {
       const order: string[] = [];
+      const completed = Deferred.makeUnsafe<void, never>();
       const done = Deferred.makeUnsafe<void, never>();
       const Stamped = createToken<boolean>("stamp");
       @Middleware()
@@ -402,11 +462,17 @@ describe("tasks with the in-process adapter", () => {
         schemas,
         middleware: [Audit],
       })
-      class Root {}
-      const app = yield* createModuleApplication(Root);
-      yield* Effect.promise(() => app.get(tasks.token).trigger("order", { orderId: 1 }));
-      yield* Deferred.await(done);
-      expect(order).toEqual(["audit:Root", "validate:task:order", "handle:1", "result:true"]);
+      class Root {
+        onApplicationExecute(module: ModuleContext) {
+          return Effect.gen(function* () {
+            yield* Effect.promise(() => module.get(tasks.token).trigger("order", { orderId: 1 }));
+            yield* Deferred.await(done);
+            expect(order).toEqual(["audit:Root", "validate:task:order", "handle:1", "result:true"]);
+            settle(completed, undefined);
+          });
+        }
+      }
+      yield* runUntilCompleted(createApplication(Root), completed);
     }),
   );
 
@@ -428,17 +494,16 @@ describe("tasks with the in-process adapter", () => {
       @Module()
       @UseTasks({ adapter: tasks, token: Tasks, handlers: [HandleOrder], schemas })
       class Root {
-        onStartupReady(_module: unknown, app: ApplicationHookContext) {
+        onStartupReady(module: ModuleContext) {
           return Effect.gen(function* () {
             // Accepted while the application is still starting.
-            yield* Effect.promise(() => app.get(tasks.token).trigger("order", { orderId: 1 }));
+            yield* Effect.promise(() => module.get(tasks.token).trigger("order", { orderId: 1 }));
             ranWhenReadyHookFinished = ran;
           });
         }
       }
-      yield* createModuleApplication(Root);
+      yield* runUntilCompleted(createApplication(Root), done);
       expect(ranWhenReadyHookFinished).toBe(0);
-      yield* Deferred.await(done);
       expect(ran).toBe(1);
     }),
   );
@@ -446,6 +511,13 @@ describe("tasks with the in-process adapter", () => {
     Effect.gen(function* () {
       const gate = Deferred.makeUnsafe<void, never>();
       const started = Deferred.makeUnsafe<void, never>();
+      const handles = Deferred.makeUnsafe<
+        {
+          trigger: () => Promise<void>;
+          schedule: () => Promise<unknown>;
+        },
+        never
+      >();
       const order: string[] = [];
       let ping: Effect.Effect<unknown, unknown> = Effect.void;
       @OnTask("order")
@@ -472,31 +544,48 @@ describe("tasks with the in-process adapter", () => {
       @Module()
       @UseModule(EventModule.configure({ handlers: [Pinged] }))
       @UseTasks({ adapter: tasks, token: Tasks, handlers: [HandleOrder], schemas })
-      class Root {}
-      const app = yield* createModuleApplication(Root);
-      ping = app.get(EventBus).dispatchEffect("pinged");
-      const adapter = app.get(tasks.token);
-      // Read before shutdown: `get` refuses while the application stops.
-      const service = app.get(Tasks);
-      for (const orderId of [1, 2, 3]) {
-        yield* Effect.promise(() => adapter.trigger("order", { orderId }));
+      class Root {
+        onApplicationExecute(module: ModuleContext) {
+          return Effect.gen(function* () {
+            ping = module.get(EventBus).dispatchEffect("pinged");
+            const adapter = module.get(tasks.token);
+            const service = module.get(Tasks);
+            for (const orderId of [1, 2, 3]) {
+              yield* Effect.promise(() => adapter.trigger("order", { orderId }));
+            }
+            settle(handles, {
+              trigger: () => adapter.trigger("order", { orderId: 4 }),
+              schedule: () =>
+                service.scheduleTask("order", { id: "late", at: new Date() }, { orderId: 4 }),
+            });
+            return yield* Effect.never;
+          });
+        }
       }
+      const running = yield* createApplication(Root).pipe(Effect.forkChild());
+      const retained = yield* Effect.raceFirst(
+        Deferred.await(handles),
+        Fiber.join(running).pipe(
+          Effect.flatMap(() => Effect.die(new Error("Application exited before accepting tasks"))),
+        ),
+      );
       yield* Deferred.await(started);
-      const shutdown = yield* (app as unknown as Stoppable)
-        .shutdownEffect()
-        .pipe(Effect.forkChild());
-      yield* Effect.yieldNow;
-      yield* Effect.yieldNow;
-      yield* Effect.promise(() =>
-        expect(adapter.trigger("order", { orderId: 4 })).rejects.toBeInstanceOf(TaskUnavailable),
-      );
-      yield* Effect.promise(() =>
-        expect(
-          service.scheduleTask("order", { id: "late", at: new Date() }, { orderId: 4 }),
-        ).rejects.toBeInstanceOf(TaskUnavailable),
-      );
-      yield* Deferred.succeed(gate, undefined);
+      const shutdown = yield* Fiber.interrupt(running).pipe(Effect.forkChild());
+      yield* Effect.gen(function* () {
+        yield* Effect.yieldNow;
+        yield* Effect.yieldNow;
+        yield* Effect.promise(() =>
+          expect(retained.trigger()).rejects.toBeInstanceOf(TaskUnavailable),
+        );
+        yield* Effect.promise(() =>
+          expect(retained.schedule()).rejects.toBeInstanceOf(TaskUnavailable),
+        );
+      }).pipe(Effect.ensuring(Deferred.succeed(gate, undefined)));
       yield* Fiber.join(shutdown);
+      const exit = yield* Fiber.await(running);
+      if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause)) {
+        return yield* Effect.failCause(exit.cause);
+      }
       expect(order).toEqual(["ping", "order:1", "ping", "order:2", "ping", "order:3"]);
     }),
   );
@@ -511,26 +600,25 @@ describe("tasks with the in-process adapter", () => {
     const Tasks = createToken<TaskService<Schemas>>("tasks");
     @Module()
     @UseTasks({ adapter: tasks, token: Tasks, handlers: [HandleOrder], schemas })
-    class Root {}
-    await Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          const app = yield* createModuleApplication(Root, { app: { cli: { enable: true } } });
-          const adapter = app.get(tasks.token);
+    class Root {
+      onApplicationExecute(module: ModuleContext) {
+        return Effect.gen(function* () {
+          const adapter = module.get(tasks.token);
           yield* Effect.promise(() =>
             expect(adapter.trigger("order", { orderId: 1 })).rejects.toThrow(TaskUnavailable),
           );
           yield* Effect.promise(() =>
             expect(
-              app.get(Tasks).scheduleTask("order", { id: "x", at: new Date() }, { orderId: 1 }),
+              module.get(Tasks).scheduleTask("order", { id: "x", at: new Date() }, { orderId: 1 }),
             ).rejects.toThrow(TaskUnavailable),
           );
           yield* Effect.promise(() =>
-            expect(app.get(Tasks).unscheduleTask("x")).rejects.toThrow(TaskUnavailable),
+            expect(module.get(Tasks).unscheduleTask("x")).rejects.toThrow(TaskUnavailable),
           );
-        }),
-      ),
-    );
+        });
+      }
+    }
+    await Effect.runPromise(createApplication(Root, { app: { cli: { enable: true } } }));
   });
 
   describe("app.timezone", () => {
@@ -567,14 +655,24 @@ describe("tasks with the in-process adapter", () => {
     }
 
     /** One registration of `handlers` over a recording adapter. */
-    function compose(handlers: readonly HandlerClass[]) {
+    function compose(
+      handlers: readonly HandlerClass[],
+      execute?: (
+        module: ModuleContext,
+        tasks: TaskService<Schemas>,
+      ) => Effect.Effect<void, unknown>,
+    ) {
       const adapter = new Recording();
       const Adapter = createToken<TaskAdapter<Schemas>>("adapter");
       const Tasks = createToken<TaskService<Schemas>>("tasks");
       @Module()
       @UseLayer(Adapter, adapter)
       @UseTasks({ adapter: Adapter, token: Tasks, handlers, schemas })
-      class Root {}
+      class Root {
+        onApplicationExecute(module: ModuleContext) {
+          return execute?.(module, module.get(Tasks));
+        }
+      }
       return { Root, adapter, Tasks };
     }
 
@@ -590,13 +688,12 @@ describe("tasks with the in-process adapter", () => {
         class Morning {
           handle() {}
         }
-        const { Root, adapter, Tasks } = compose([Morning, HandleOrder]);
-        const app = yield* createModuleApplication(Root, { app: { timezone: "Asia/Bangkok" } });
-        yield* Effect.promise(() =>
-          app
-            .get(Tasks)
-            .scheduleTask("order", { id: "daily", repeat: "0 0 8 * * *" }, { orderId: 1 }),
+        const { Root, adapter } = compose([Morning, HandleOrder], (_module, tasks) =>
+          Effect.promise(() =>
+            tasks.scheduleTask("order", { id: "daily", repeat: "0 0 8 * * *" }, { orderId: 1 }),
+          ),
         );
+        yield* createApplication(Root, { app: { timezone: "Asia/Bangkok" } });
         expect(adapter.declared).toEqual(["Asia/Bangkok"]);
         expect(adapter.scheduled).toEqual(["Asia/Bangkok"]);
       }),
@@ -616,17 +713,18 @@ describe("tasks with the in-process adapter", () => {
         class Inherited {
           handle() {}
         }
-        const { Root, adapter, Tasks } = compose([Declared, Carried, Inherited, HandleOrder]);
-        const app = yield* createModuleApplication(Root, { app: { timezone: "Asia/Bangkok" } });
-        yield* Effect.promise(() =>
-          app
-            .get(Tasks)
-            .scheduleTask(
-              "order",
-              { id: "daily", repeat: "0 0 8 * * *", timezone: "Europe/Paris" },
-              { orderId: 1 },
+        const { Root, adapter } = compose(
+          [Declared, Carried, Inherited, HandleOrder],
+          (_module, tasks) =>
+            Effect.promise(() =>
+              tasks.scheduleTask(
+                "order",
+                { id: "daily", repeat: "0 0 8 * * *", timezone: "Europe/Paris" },
+                { orderId: 1 },
+              ),
             ),
         );
+        yield* createApplication(Root, { app: { timezone: "Asia/Bangkok" } });
         expect(adapter.declared).toEqual(["Europe/Paris", "Europe/Paris", "Asia/Bangkok"]);
         expect(adapter.scheduled).toEqual(["Europe/Paris"]);
       }),
@@ -635,9 +733,7 @@ describe("tasks with the in-process adapter", () => {
     it("rejects a UTC offset as the application zone before any worker starts", async () => {
       const { Root } = compose([HandleOrder]);
       await expect(
-        Effect.runPromise(
-          Effect.scoped(createModuleApplication(Root, { app: { timezone: "+07:00" } })),
-        ),
+        Effect.runPromise(createApplication(Root, { app: { timezone: "+07:00" } })),
       ).rejects.toThrow("app.timezone must be a named timezone");
     });
   });
@@ -689,7 +785,7 @@ describe("tasks with the in-process adapter", () => {
       schemas,
     })
     class Root {}
-    await expect(Effect.runPromise(Effect.scoped(createModuleApplication(Root)))).rejects.toThrow(
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
       /registered more than once/,
     );
   });
@@ -831,7 +927,7 @@ describe("a task worker's acquisition", () => {
     }
   }
 
-  function application(adapter: Acquiring) {
+  function application(adapter: Acquiring, execute?: () => void) {
     @OnTask("order")
     @payload(Order)
     class HandleOrder {
@@ -846,7 +942,11 @@ describe("a task worker's acquisition", () => {
       handlers: [HandleOrder],
       schemas,
     })
-    class Root {}
+    class Root {
+      onApplicationExecute() {
+        execute?.();
+      }
+    }
     return Root;
   }
 
@@ -857,29 +957,50 @@ describe("a task worker's acquisition", () => {
       release = resolve;
     });
     let settled = false;
-    const pending = bootstrap(application(adapter)).then(
-      (app) => {
-        settled = true;
-        return app;
-      },
-      (error: unknown) => {
-        settled = true;
-        throw error;
-      },
+    let ready = () => {};
+    const started = new Promise<void>((resolve) => {
+      ready = resolve;
+    });
+    const controller = new AbortController();
+    const pending = Effect.runPromiseExit(
+      createApplication(
+        application(adapter, () => {
+          settled = true;
+          ready();
+        }),
+      ),
+      { signal: controller.signal },
     );
-    await new Promise((resolve) => setTimeout(resolve, 30));
-    expect(settled).toBe(false);
-    release();
-    // Delivery waits for readiness, which follows startup: awaiting it here would deadlock.
-    const app = await pending;
-    await app.shutdown();
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      expect(settled).toBe(false);
+      release();
+      // Delivery waits for readiness, which follows startup: awaiting it here would deadlock.
+      await Promise.race([
+        started,
+        pending.then((exit) => {
+          if (Exit.isFailure(exit)) {
+            throw Cause.squash(exit.cause);
+          }
+          throw new Error("Application exited before startup completed");
+        }),
+      ]);
+      expect(settled).toBe(true);
+    } finally {
+      release();
+      controller.abort();
+    }
+    const exit = await pending;
+    expect(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)).toBe(true);
     expect(adapter.released).toBe(true);
   });
 
   it("fails startup with its error and releases what it acquired", async () => {
     const adapter = new Acquiring();
     adapter.failure = new Error("storage is unreachable");
-    await expect(bootstrap(application(adapter))).rejects.toThrow("storage is unreachable");
+    await expect(Effect.runPromise(createApplication(application(adapter)))).rejects.toThrow(
+      "storage is unreachable",
+    );
     expect(adapter.released).toBe(true);
   });
 });

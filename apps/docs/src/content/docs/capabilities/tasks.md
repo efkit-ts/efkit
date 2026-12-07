@@ -24,7 +24,7 @@ execution.
 Register a typed task with the in-process adapter:
 
 ```ts
-import { createToken, Module } from "@efkit/core";
+import { createToken, Module, type ModuleContext } from "@efkit/core";
 import { Payload } from "@efkit/schema/tasks";
 import {
   every,
@@ -59,25 +59,22 @@ class DailyReport {
 
 @Module()
 @UseTasks({ adapter: tasks, token: Tasks, handlers: [Greet, DailyReport], schemas })
-class GreetingTasksModule {}
+class GreetingTasksModule {
+  async onApplicationExecute(module: ModuleContext) {
+    await module.get(tasks.token).trigger("greet", { name: "Ada" });
+    const service = module.get(Tasks);
+    await service.scheduleTask(
+      "greet",
+      { id: "morning-greeting", repeat: every("day").at("8:00") },
+      { name: "Ada" },
+    );
+    await service.unscheduleTask("morning-greeting");
+  }
+}
 ```
 
-After bootstrap, submit a task, schedule it repeatedly, or cancel the
-schedule. These calls resolve when the adapter accepts the request:
-
-```ts
-import { every } from "@efkit/tasks";
-
-await app.get(tasks.token).trigger("greet", { name: "Ada" });
-await app
-  .get(Tasks)
-  .scheduleTask(
-    "greet",
-    { id: "morning-greeting", repeat: every("day").at("8:00") },
-    { name: "Ada" },
-  );
-await app.get(Tasks).unscheduleTask("morning-greeting");
-```
+The execute hook submits a task, schedules it repeatedly, and cancels the
+schedule. These calls resolve when the adapter accepts the request.
 
 `@OnSchedule` declares a fixed, input-free handler; the explicit ID keeps a
 persistent schedule identifiable. The example runs at 08:00 UTC. In-process

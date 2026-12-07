@@ -16,6 +16,19 @@ const tasks = agendaTasks<typeof taskSchemas>({ backend, namespace: "billing" })
 class BillingModule {}
 ```
 
+For a registry declaring `refund-order` with a numeric `orderId`, the module
+can submit it in an execute hook:
+
+```ts
+import type { ModuleContext } from "@efkit/core";
+
+class BillingModule {
+  async onApplicationExecute(module: ModuleContext) {
+    await module.get(tasks.token).trigger("refund-order", { orderId: 4 });
+  }
+}
+```
+
 `agendaTasks({ backend, namespace, jobs?, processEvery? }, token?)` returns an
 adapter definition with a generated token unless you pass one.
 
@@ -76,12 +89,20 @@ fails startup with `InvalidTaskSchedule`.
 ## Removing a schedule
 
 Ordinary shutdown keeps schedules. Before removing or renaming an
-`@OnSchedule`, cancel its job by its exact name:
+`@OnSchedule`, cancel its job by its exact name from the declaring module's
+execute hook:
 
 ```ts
+import type { ModuleContext } from "@efkit/core";
 import { taskBackendKeys } from "@efkit/tasks";
 
-await app.get(tasks.agenda).cancel({ name: taskBackendKeys.schedule("billing", "daily-report") });
+class BillingModule {
+  async onApplicationExecute(module: ModuleContext) {
+    await module.get(tasks.agenda).cancel({
+      name: taskBackendKeys.schedule("billing", "daily-report"),
+    });
+  }
+}
 ```
 
 ## Integration tests

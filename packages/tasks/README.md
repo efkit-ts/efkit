@@ -8,7 +8,7 @@ here; [`@efkit/tasks-bullmq`](../tasks-bullmq/README.md) and
 
 ```ts
 import type { TaskContext, TaskService } from "@efkit/tasks";
-import { Module, createToken } from "@efkit/core";
+import { Module, createToken, type ModuleContext } from "@efkit/core";
 import { Payload } from "@efkit/schema/tasks";
 import { OnSchedule, OnTask, UseTasks, every, inProcessTasks } from "@efkit/tasks";
 import { Schema } from "effect";
@@ -47,17 +47,18 @@ const Tasks = createToken<TaskService<typeof taskSchemas>>("tasks");
   handlers: [RefundOrder, PayBill, DailyReport],
   schemas: taskSchemas,
 })
-class Root {}
-
-// After bootstrap:
-await app.get(tasks.token).trigger("refund-order", { orderId: 4 });
-const service = app.get(Tasks);
-await service.scheduleTask(
-  "pay-bill",
-  { id: "electricity", repeat: every("month").at("1, 9:00") },
-  { accountId: "me", bill: "electricity" },
-);
-await service.unscheduleTask("electricity");
+class Root {
+  async onApplicationExecute(module: ModuleContext) {
+    await module.get(tasks.token).trigger("refund-order", { orderId: 4 });
+    const service = module.get(Tasks);
+    await service.scheduleTask(
+      "pay-bill",
+      { id: "electricity", repeat: every("month").at("1, 9:00") },
+      { accountId: "me", bill: "electricity" },
+    );
+    await service.unscheduleTask("electricity");
+  }
+}
 ```
 
 ## Declaring tasks
@@ -83,7 +84,8 @@ ready. Each run gets its own context, scope and invocation id.
 
 ## Submitting and scheduling
 
-`app.get(tasks.token).trigger(name, input)` submits a task now.
+`module.get(tasks.token).trigger(name, input)` submits a task now from a
+lifecycle hook's module context.
 `TaskService.scheduleTask(name, { id, at?, repeat?, timezone? }, input)` runs a
 task once at `at`, or on `repeat` from the first cron instant at or after `at`
 (from the call without `at`). It resolves with `id`; scheduling an id again
