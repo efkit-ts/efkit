@@ -10,7 +10,7 @@ import {
 } from "@efkit/core";
 import { Cause, Context, Effect, Layer, Scope } from "effect";
 import { describe, expect, it } from "vitest";
-import { createModuleApplication } from "../src/index.js";
+import { createApplication } from "../src/index.js";
 
 class Database extends Context.Service<Database, { readonly value: string }>()(
   "test/use-layer/database",
@@ -53,18 +53,14 @@ describe("UseLayer", () => {
           calls.push(`ready:${db.value}`);
         });
       }
+      onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
+        expect(context.get(Message)).toBe("hello native");
+        expect(context.get(Descriptor)).toBe("supported");
+        expect(context.get(Database).value).toBe("native");
+        expect(context.get(OrdinaryService)).toBeInstanceOf(OrdinaryService);
+      }
     }
-    await Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          const app = yield* createModuleApplication(Root);
-          expect(app.get(Message)).toBe("hello native");
-          expect(app.get(Descriptor)).toBe("supported");
-          expect(app.get(Database).value).toBe("native");
-          expect(app.get(OrdinaryService)).toBeInstanceOf(OrdinaryService);
-        }),
-      ),
-    );
+    await Effect.runPromise(createApplication(Root));
     expect(calls).toEqual(["ready:native", "message released", "database released"]);
   });
 
@@ -72,16 +68,13 @@ describe("UseLayer", () => {
     const Optional = createToken<string | undefined>("undefined-value");
     @Module()
     @UseLayer(Optional, undefined)
-    class Root {}
+    class Root {
+      onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
+        expect(context.get(Optional)).toBeUndefined();
+      }
+    }
 
-    await Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          const app = yield* createModuleApplication(Root);
-          expect(app.get(Optional)).toBeUndefined();
-        }),
-      ),
-    );
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("shares a native Layer across module owners and releases it once", async () => {
@@ -122,7 +115,7 @@ describe("UseLayer", () => {
     @UseModule(First)
     @UseModule(Second)
     class Root {}
-    await Effect.runPromise(Effect.scoped(createModuleApplication(Root)));
+    await Effect.runPromise(createApplication(Root));
     expect(seen).toEqual(["shared", "shared"]);
     expect(acquisitions).toBe(1);
     expect(releases).toBe(1);
@@ -142,7 +135,7 @@ describe("UseLayer", () => {
     @UseModule(Private)
     @UseModule(Sibling)
     class Root {}
-    await expect(Effect.runPromise(Effect.scoped(createModuleApplication(Root)))).rejects.toThrow(
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
       "test/use-layer/database",
     );
   });
@@ -164,7 +157,7 @@ describe("UseLayer", () => {
     @UseModule(Global)
     @UseModule(Feature)
     class Root {}
-    await Effect.runPromise(Effect.scoped(createModuleApplication(Root)));
+    await Effect.runPromise(createApplication(Root));
     expect(seen).toEqual(["global"]);
   });
 
@@ -187,7 +180,7 @@ describe("UseLayer", () => {
       },
     })
     class Root {}
-    await expect(Effect.runPromise(Effect.scoped(createModuleApplication(Root)))).rejects.toThrow(
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
       "Missing provider: test/use-layer/missing",
     );
     expect(ordinary).toBe(0);
@@ -208,9 +201,7 @@ describe("UseLayer", () => {
     @UseLayer(database)
     @UseLayer(Layer.effect(Broken)(Effect.fail(failure)))
     class Root {}
-    await expect(Effect.runPromise(Effect.scoped(createModuleApplication(Root)))).rejects.toBe(
-      failure,
-    );
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toBe(failure);
     expect(released).toBe(true);
   });
 
@@ -219,21 +210,19 @@ describe("UseLayer", () => {
     @UseLayer(Layer.succeed(Database)({ value: "first" }))
     @UseLayer(Layer.succeed(Database)({ value: "second" }))
     class Duplicate {}
-    await expect(
-      Effect.runPromise(Effect.scoped(createModuleApplication(Duplicate))),
-    ).rejects.toThrow("Duplicate Layer service");
+    await expect(Effect.runPromise(createApplication(Duplicate))).rejects.toThrow(
+      "Duplicate Layer service",
+    );
     @Module()
     @UseLayer(SettingsService.layer({}))
     class Override {}
-    await expect(
-      Effect.runPromise(Effect.scoped(createModuleApplication(Override))),
-    ).rejects.toThrow("read-only");
+    await expect(Effect.runPromise(createApplication(Override))).rejects.toThrow("read-only");
     @Module()
     @UseLayer(Layer.succeed(Scope.Scope)(Scope.makeUnsafe()))
     class ScopeOverride {}
-    await expect(
-      Effect.runPromise(Effect.scoped(createModuleApplication(ScopeOverride))),
-    ).rejects.toThrow("Execution service is read-only");
+    await expect(Effect.runPromise(createApplication(ScopeOverride))).rejects.toThrow(
+      "Execution service is read-only",
+    );
   });
 
   it("releases native resources when startup is interrupted", async () => {
@@ -261,7 +250,7 @@ describe("UseLayer", () => {
     @UseLayer(Layer.effect(Waiting)(Effect.never))
     class Root {}
     const controller = new AbortController();
-    const pending = Effect.runPromiseExit(Effect.scoped(createModuleApplication(Root)), {
+    const pending = Effect.runPromiseExit(createApplication(Root), {
       signal: controller.signal,
     });
     await ready;
@@ -304,7 +293,7 @@ describe("UseLayer", () => {
         });
       }
     }
-    await Effect.runPromise(Effect.scoped(createModuleApplication(Root)));
+    await Effect.runPromise(createApplication(Root));
   });
 });
 
@@ -331,7 +320,7 @@ describe("DI runtime caches", () => {
         });
       }
     }
-    const exit = await Effect.runPromiseExit(Effect.scoped(createModuleApplication(Later)));
+    const exit = await Effect.runPromiseExit(createApplication(Later));
     if (exit._tag === "Failure") {
       throw Cause.squash(exit.cause);
     }

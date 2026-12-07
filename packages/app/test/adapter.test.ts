@@ -4,8 +4,9 @@ import type { LazyOptions } from "@efkit/core/contracts";
 import type { Adapter } from "@efkit/core/extension";
 import { createToken, Module, UseLayer, UseModule } from "@efkit/core";
 import { resolveAdapter } from "@efkit/core/extension";
+import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
-import { bootstrap } from "../src/host.js";
+import { createApplication } from "../src/index.js";
 
 interface Client {
   readonly name: string;
@@ -59,8 +60,7 @@ describe("adapters", () => {
     })
     @UseModule(SomeModule.configure({ adapter: Selected, label: "first" }))
     class Mine {}
-    const app = await bootstrap(Mine);
-    await app.shutdown();
+    await Effect.runPromise(createApplication(Mine));
     expect(seen).toEqual(["first:mine"]);
     expect(String(direct)).toContain("cannot access provider");
   });
@@ -90,8 +90,7 @@ describe("adapters", () => {
     @UseModule(A, { shared: true })
     @UseModule(B, { shared: true })
     class Root {}
-    const app = await bootstrap(Root);
-    await app.shutdown();
+    await Effect.runPromise(createApplication(Root));
     expect(seen.toSorted()).toEqual(["A:a", "B:b"]);
   });
 
@@ -99,10 +98,12 @@ describe("adapters", () => {
     @Module()
     @UseModule(SomeModule.configure({ adapter: Selected, label: "missing" }))
     class Missing {}
-    await expect(bootstrap(Missing)).rejects.toThrow();
+    await expect(Effect.runPromise(createApplication(Missing))).rejects.toThrow();
     @Module()
     @UseModule(SomeModule.configure({ label: "none" } as unknown as SomeOptions))
     class None {}
-    await expect(bootstrap(None)).rejects.toThrow("must select an adapter for SomeModule");
+    await expect(Effect.runPromise(createApplication(None))).rejects.toThrow(
+      "must select an adapter for SomeModule",
+    );
   });
 });

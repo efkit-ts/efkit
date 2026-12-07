@@ -18,8 +18,7 @@ import {
 import { methodDependency } from "@efkit/core/extension";
 import { Effect, Layer } from "effect";
 import { describe, expect, it } from "vitest";
-import { createModuleApplication as application } from "../src/effect.js";
-import { bootstrap } from "../src/host.js";
+import { createApplication } from "../src/index.js";
 
 describe("application composition", () => {
   it("reports invalid provider token and class types as TypeError", async () => {
