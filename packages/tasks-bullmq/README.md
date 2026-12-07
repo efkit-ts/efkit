@@ -18,6 +18,19 @@ const tasks = bullMqTasks<typeof taskSchemas>({
 class BillingModule {}
 ```
 
+For a registry declaring `refund-order` with a numeric `orderId`, the module
+can submit it in an execute hook:
+
+```ts
+import type { ModuleContext } from "@efkit/core";
+
+class BillingModule {
+  async onApplicationExecute(module: ModuleContext) {
+    await module.get(tasks.token).trigger("refund-order", { orderId: 4 });
+  }
+}
+```
+
 `bullMqTasks({ connection, namespace, jobs? }, token?)` returns an adapter
 definition with a generated token unless you pass one.
 
