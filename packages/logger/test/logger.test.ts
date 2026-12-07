@@ -210,7 +210,8 @@ describe("generic Effect logger modules", () => {
         },
       ).pipe(Effect.provide(logger)),
     );
-    expect(results.sort()).toEqual(["first", "second"]);
+    expect(results).toHaveLength(2);
+    expect(results).toEqual(expect.arrayContaining(["first", "second"]));
   });
 
   it("checks configuration generator dependencies before acquiring unrelated resources", async () => {
