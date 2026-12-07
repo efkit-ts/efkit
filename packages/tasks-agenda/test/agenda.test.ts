@@ -108,6 +108,7 @@ async function run(
       Effect.andThen(Fiber.interrupt(fiber), Fiber.await(fiber)),
     );
     if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause)) {
+      // oxlint-disable-next-line eslint/no-unsafe-finally -- A shutdown failure takes precedence.
       throw Cause.squash(exit.cause);
     }
   }

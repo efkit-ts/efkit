@@ -8,7 +8,7 @@ import type {
   Token,
 } from "@efkit/core/contracts";
 import type { PreparedRuntime, StagedModuleRuntime } from "@efkit/core/runtime";
-import { ApplicationConfig, CurrentLifecycle, ProviderModule } from "@efkit/core";
+import { CurrentLifecycle, ProviderModule } from "@efkit/core";
 import { ApplicationReadiness, BackgroundWork } from "@efkit/core/extension";
 import { invoke } from "@efkit/core/runtime";
 import { Cause, Context, Deferred, Duration, Effect, Exit, Scope } from "effect";
