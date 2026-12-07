@@ -1,5 +1,5 @@
-import { bootstrap } from "@efkit/app/host";
-import { Module } from "@efkit/core";
+import { createApplication } from "@efkit/app";
+import { Module, type ModuleContext } from "@efkit/core";
 import {
   EventBus,
   Middleware,
@@ -11,6 +11,7 @@ import {
   type EventErrorContext,
   type EventLifecycle,
 } from "@efkit/events";
+import { Effect } from "effect";
 
 const lifecycle = {
   before: ["validate"],
@@ -65,23 +66,22 @@ class Report {
 
 @Module()
 @UseEvents({ handlers: [Greet, Fail], middleware: [Audit], errorHandlers: [Report], lifecycle })
-class AppModule {}
-
-const app = await bootstrap(AppModule);
-try {
-  const bus = app.get(EventBus);
-  const result = await bus.dispatch("greet");
-  try {
-    await bus.dispatch("fail");
-    throw new Error("Expected dispatch to fail");
-  } catch (error) {
-    if (error !== failure) {
-      throw error;
+class AppModule {
+  async onApplicationExecute(module: ModuleContext) {
+    const bus = module.get(EventBus);
+    const result = await bus.dispatch("greet");
+    try {
+      await bus.dispatch("fail");
+      throw new Error("Expected dispatch to fail");
+    } catch (error) {
+      if (error !== failure) {
+        throw error;
+      }
+      trace.push(`caught: ${failure.message}`);
     }
-    trace.push(`caught: ${failure.message}`);
+    console.log(`result: ${result}`);
+    console.log(`stages: ${trace.join(" > ")}`);
   }
-  console.log(`result: ${result}`);
-  console.log(`stages: ${trace.join(" > ")}`);
-} finally {
-  await app.shutdown();
 }
+
+await Effect.runPromise(createApplication(AppModule));

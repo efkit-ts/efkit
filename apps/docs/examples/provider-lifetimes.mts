@@ -1,5 +1,12 @@
-import { bootstrap } from "@efkit/app/host";
-import { createToken, DIContainer, Module, OperationScope, UseLayer } from "@efkit/core";
+import { createApplication } from "@efkit/app";
+import {
+  createToken,
+  DIContainer,
+  Module,
+  OperationScope,
+  UseLayer,
+  type ModuleContext,
+} from "@efkit/core";
 import { Effect } from "effect";
 
 const Work = createToken<{ readonly id: number }>("example/work");
@@ -27,27 +34,24 @@ class Draft {}
     console.log(`released ${resource.name}`);
   },
 })
-class AppModule {}
-
-const app = await bootstrap(AppModule);
-try {
-  const container = app.get(DIContainer);
-  const operations = app.get(OperationScope);
-  const same = await Effect.runPromise(
-    operations.run(
+class AppModule {
+  *onApplicationExecute(module: ModuleContext) {
+    const container = module.get(DIContainer);
+    const operations = module.get(OperationScope);
+    const same = yield* operations.run(
       Effect.gen(function* () {
         const first = yield* container.resolve(Work);
         const second = yield* container.resolve(Work);
         return first === second;
       }),
-    ),
-  );
-  const next = await Effect.runPromise(operations.run(container.resolve(Work)));
-  const firstDraft = await Effect.runPromise(container.resolve(Draft));
-  const secondDraft = await Effect.runPromise(container.resolve(Draft));
-  console.log(`same request value: ${String(same)}`);
-  console.log(`next request id: ${next.id}`);
-  console.log(`distinct transient values: ${String(firstDraft !== secondDraft)}`);
-} finally {
-  await app.shutdown();
+    );
+    const next = yield* operations.run(container.resolve(Work));
+    const firstDraft = yield* container.resolve(Draft);
+    const secondDraft = yield* container.resolve(Draft);
+    console.log(`same request value: ${String(same)}`);
+    console.log(`next request id: ${next.id}`);
+    console.log(`distinct transient values: ${String(firstDraft !== secondDraft)}`);
+  }
 }
+
+await Effect.runPromise(createApplication(AppModule));

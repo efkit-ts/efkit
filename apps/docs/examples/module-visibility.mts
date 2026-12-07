@@ -1,6 +1,7 @@
-import { bootstrap } from "@efkit/app/host";
-import { Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
+import { createApplication } from "@efkit/app";
+import { Module, serviceKey, UseLayer, UseModule, type ModuleContext } from "@efkit/core";
 import { EventBus, On, UseEvents } from "@efkit/events";
+import { Effect } from "effect";
 
 class SharedMessage {
   read() {
@@ -30,8 +31,7 @@ class SiblingModule {}
 class BlockedApp {}
 
 try {
-  const unexpected = await bootstrap(BlockedApp);
-  await unexpected.shutdown();
+  await Effect.runPromise(createApplication(BlockedApp));
   throw new Error("Expected sibling access to fail");
 } catch (error) {
   if (!(error instanceof Error) || !error.message.includes("cannot access provider")) {
@@ -43,15 +43,10 @@ try {
 @Module()
 @UseModule(MessageModule)
 @UseEvents({ handlers: [ReadMessage] })
-class ConsumerModule {}
-
-@Module()
-@UseModule(ConsumerModule)
-class AllowedApp {}
-
-const app = await bootstrap(AllowedApp);
-try {
-  console.log(`direct import: ${await app.get(EventBus).dispatch("read-message")}`);
-} finally {
-  await app.shutdown();
+class ConsumerModule {
+  async onApplicationExecute(module: ModuleContext) {
+    console.log(`direct import: ${await module.get(EventBus).dispatch("read-message")}`);
+  }
 }
+
+await Effect.runPromise(createApplication(ConsumerModule));

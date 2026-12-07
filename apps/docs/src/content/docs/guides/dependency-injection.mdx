@@ -256,8 +256,8 @@ of which modules can see it:
 
 `"singleton"` is the default. Efkit acquires one instance per application
 during startup and releases its owned resources when the application closes.
-Read it in a handler with `yield* serviceKey(Token)`, or synchronously at the
-host boundary with `app.get(Token)`.
+Read it in a handler with `yield* serviceKey(Token)`, or synchronously in a
+module hook with `module.get(Token)`.
 
 ### Request
 
@@ -276,9 +276,10 @@ uses `Effect.acquireRelease` also needs a scope for its resource.
 The following module demonstrates request and transient reads:
 
 ```ts
-import { bootstrap } from "@efkit/app/host";
-import { Module, serviceKey, UseLayer } from "@efkit/core";
+import { createApplication } from "@efkit/app";
+import { Module, serviceKey, UseLayer, type ModuleContext } from "@efkit/core";
 import { EventBus, On, UseEvents } from "@efkit/events";
+import { Effect } from "effect";
 
 class RequestWork {}
 class Draft {}
@@ -298,19 +299,18 @@ class WorkHandler {
 @UseLayer({ token: RequestWork, use: RequestWork, lifetime: "request" })
 @UseLayer({ token: Draft, use: Draft, lifetime: "transient" })
 @UseEvents({ handlers: [WorkHandler] })
-class AppModule {}
-
-const app = await bootstrap(AppModule);
-try {
-  console.log(await app.get(EventBus).dispatch("work"));
-} finally {
-  await app.shutdown();
+class AppModule {
+  async onApplicationExecute(module: ModuleContext) {
+    console.log(await module.get(EventBus).dispatch("work"));
+  }
 }
+
+await Effect.runPromise(createApplication(AppModule));
 ```
 
 The result is `{ sameRequest: true, differentDrafts: true }`. Class and
 generator providers support all three lifetimes; values, native layers,
-Effect-key providers, and module classes are singletons. `app.get` cannot
+Effect-key providers, and module classes are singletons. `module.get` cannot
 synchronously read request or transient providers: use `serviceKey` in an
 operation or `DIContainer.resolve` in an appropriate scope.
 
@@ -339,8 +339,8 @@ The imported module cannot itself be an ancestor of that descendant.
 ### Global modules
 
 `@Module({ visibility: "global" })` makes an imported module visible across
-the application. The declaration alone does not import it. Host `app.get`
-reads are application-wide; module and injected reads enforce visibility.
+the application. The declaration alone does not import it. Module and
+injected reads enforce visibility.
 
 See [module visibility](/fundamentals/modules/#visibility) for complete
 direct, shared, and global examples.

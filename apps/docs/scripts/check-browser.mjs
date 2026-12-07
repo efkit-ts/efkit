@@ -309,8 +309,6 @@ try {
     ["api/core--extension/interfaces/adapter", "Adapter"],
     ["api/core--runtime/functions/snapshotconfig", "snapshotConfig"],
     ["api/app/functions/createapplication", "createApplication"],
-    ["api/app--effect/functions/application", "application"],
-    ["api/app--host/functions/bootstrap", "bootstrap"],
   ]) {
     await page.goto(`${server.url}/${path}/`);
     assert.equal(await page.getByRole("heading", { name, exact: true, level: 1 }).count(), 1);

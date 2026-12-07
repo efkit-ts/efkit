@@ -34,9 +34,8 @@ released application
 The two reads in the first operation share one request value. The next
 operation acquires a new value. The request values are released as their
 operations end. Each transient read creates a separate value. The
-application-scoped resource is released when `app.shutdown()` closes the
-application.
+application-scoped resource is released when the application program completes
+and shuts down.
 
-The example uses the Promise-facing `bootstrap` host at the application
-boundary. Its operation reads are Effects, run at that boundary with
-`Effect.runPromise`.
+The execute hook returns its operation reads as part of the application Effect.
+The host runs that program with `Effect.runPromise`.

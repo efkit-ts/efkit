@@ -1,6 +1,6 @@
-import { bootstrap } from "@efkit/app/host";
+import { createApplication } from "@efkit/app";
 import { Cacheable, memory, UseCache, type CachePolicy } from "@efkit/cache";
-import { createToken, Module, serviceKey, UseLayer } from "@efkit/core";
+import { createToken, Module, serviceKey, UseLayer, type ModuleContext } from "@efkit/core";
 import { Effect, Schema } from "effect";
 
 const User = Schema.Struct({ id: Schema.String, value: Schema.Number });
@@ -37,15 +37,16 @@ class Users {
   ],
 })
 @UseLayer(Users)
-class AppModule {}
-
-const app = await bootstrap(AppModule);
-try {
-  const users = app.get(Users);
-  console.log(`first: ${(await users.find("team-a", "ada")).value}`);
-  console.log(`cached: ${(await users.find("team-a", "ada")).value}`);
-  await Effect.runPromise(app.get(UserById).invalidate("team-a", "ada"));
-  console.log(`after invalidation: ${(await users.find("team-a", "ada")).value}`);
-} finally {
-  await app.shutdown();
+class AppModule {
+  *onApplicationExecute(module: ModuleContext) {
+    const users = module.get(Users);
+    console.log(`first: ${(yield* Effect.promise(() => users.find("team-a", "ada"))).value}`);
+    console.log(`cached: ${(yield* Effect.promise(() => users.find("team-a", "ada"))).value}`);
+    yield* module.get(UserById).invalidate("team-a", "ada");
+    console.log(
+      `after invalidation: ${(yield* Effect.promise(() => users.find("team-a", "ada"))).value}`,
+    );
+  }
 }
+
+await Effect.runPromise(createApplication(AppModule));
