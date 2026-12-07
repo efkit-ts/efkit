@@ -1,8 +1,9 @@
-import type { Token } from "@efkit/core/contracts";
+import type { ApplicationContext, Token } from "@efkit/core/contracts";
 import { createToken, Module, serviceKey, UseLayer } from "@efkit/core";
 import { createDecorator, lazy } from "@efkit/core/extension";
+import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
-import { bootstrap } from "../src/host.js";
+import { createApplication } from "../src/index.js";
 
 class Settings {
   n = 3;
@@ -67,14 +68,13 @@ describe("createDecorator", () => {
     @UseNamed({ token: LazyValue }, function* () {
       return { n: (yield* serviceKey(Settings)).n + 1 };
     })
-    class Root {}
-    const app = await bootstrap(Root);
-    try {
-      expect(app.get(Value)).toEqual({ n: 2 });
-      expect(app.get(LazyValue)).toEqual({ n: 4 });
-    } finally {
-      await app.shutdown();
+    class Root {
+      onApplicationExecute(_module: unknown, context: ApplicationContext) {
+        expect(context.get(Value)).toEqual({ n: 2 });
+        expect(context.get(LazyValue)).toEqual({ n: 4 });
+      }
     }
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("checks a value at decoration and a generator at bootstrap", async () => {
@@ -87,8 +87,8 @@ describe("createDecorator", () => {
       return { n: "2" as never };
     })
     class Root {}
-    await expect(bootstrap(Root)).rejects.toThrow(TypeError);
-    await expect(bootstrap(Root)).rejects.toThrow("n required");
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(TypeError);
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow("n required");
   });
 
   it("applies defaults and rejects omitted options on a decorator without them", async () => {
@@ -96,14 +96,13 @@ describe("createDecorator", () => {
     @Module()
     @UseDefaulted()
     @UseNamed({ token: Value }, { n: 5 })
-    class Root {}
-    const app = await bootstrap(Root);
-    try {
-      expect(app.get(Fixed)).toEqual({ n: 1 });
-      expect(app.get(Value)).toEqual({ n: 5 });
-    } finally {
-      await app.shutdown();
+    class Root {
+      onApplicationExecute(_module: unknown, context: ApplicationContext) {
+        expect(context.get(Fixed)).toEqual({ n: 1 });
+        expect(context.get(Value)).toEqual({ n: 5 });
+      }
     }
+    await Effect.runPromise(createApplication(Root));
     expect(() => Required()).toThrow("UseRequired requires options");
   });
 
@@ -117,12 +116,11 @@ describe("createDecorator", () => {
         return { n: (yield* serviceKey(Settings)).n * 2 };
       }),
     )
-    class Root {}
-    const app = await bootstrap(Root);
-    try {
-      expect(app.get(Value)).toEqual({ n: 6 });
-    } finally {
-      await app.shutdown();
+    class Root {
+      onApplicationExecute(_module: unknown, context: ApplicationContext) {
+        expect(context.get(Value)).toEqual({ n: 6 });
+      }
     }
+    await Effect.runPromise(createApplication(Root));
   });
 });

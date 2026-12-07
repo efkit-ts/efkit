@@ -14,6 +14,7 @@ import { methodDependency } from "@efkit/core/extension";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import { bootstrap } from "../src/host.js";
+import { createApplication } from "../src/index.js";
 import { serviceFacts } from "./support/service-facts.js";
 
 interface HandoffOptions {
@@ -96,13 +97,15 @@ describe("registration handoff", () => {
     @Module()
     @UseLayer(Secret, "private")
     @UseModule(Receiver.configure({ classes: [Handler] }))
-    class Orders {}
-    const app = await bootstrap(Orders);
-    expect(handed).toBeInstanceOf(Handler);
-    expect((handed as Handler).read()).toBe("private");
-    expect(app.get(Instances)).toEqual([handed]);
-    expect(String(secretError)).toContain("Receiver cannot access provider");
-    await app.shutdown();
+    class Orders {
+      onApplicationExecute(_module: unknown, context: ApplicationContext) {
+        expect(handed).toBeInstanceOf(Handler);
+        expect((handed as Handler).read()).toBe("private");
+        expect(context.get(Instances)).toEqual([handed]);
+        expect(String(secretError)).toContain("Receiver cannot access provider");
+      }
+    }
+    await Effect.runPromise(createApplication(Orders));
   });
 
   it("does not let another importer's handler use the first importer's private service", async () => {
@@ -127,7 +130,9 @@ describe("registration handoff", () => {
     @UseModule(Orders)
     @UseModule(Customers)
     class Root {}
-    await expect(bootstrap(Root)).rejects.toThrow("Customers cannot access provider");
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
+      "Customers cannot access provider",
+    );
   });
 
   it("rejects a copied registration and a call after the init lease is released", async () => {
@@ -136,17 +141,23 @@ describe("registration handoff", () => {
     @Module()
     @UseModule(copied.configure({ classes: [Handler] }))
     class Copied {}
-    await expect(bootstrap(Copied)).rejects.toThrow("cannot use another module's registration");
+    await expect(Effect.runPromise(createApplication(Copied))).rejects.toThrow(
+      "cannot use another module's registration",
+    );
 
     const captured: NonNullable<Probe["captured"]> = {};
     const Receiver = capability({ captured });
     @Module()
     @UseModule(Receiver.configure({ classes: [Handler] }))
-    class Released {}
-    const app = await bootstrap(Released);
+    class Released {
+      onApplicationExecute() {
+        const registration = captured.config!.registrations[0]!;
+        expect(() => captured.lease!.useLayer(Handler, registration)).toThrow(/active init hook/);
+      }
+    }
+    await Effect.runPromise(createApplication(Released));
     const registration = captured.config!.registrations[0]!;
     expect(() => captured.lease!.useLayer(Handler, registration)).toThrow(/active init hook/);
-    await app.shutdown();
   });
 
   it("shares one instance between owners and requires its dependencies to be visible to each", async () => {
@@ -199,7 +210,9 @@ describe("registration handoff", () => {
     @UseModule(StrictOrders)
     @UseModule(StrictCustomers)
     class StrictRoot {}
-    await expect(bootstrap(StrictRoot)).rejects.toThrow("StrictCustomers cannot access provider");
+    await expect(Effect.runPromise(createApplication(StrictRoot))).rejects.toThrow(
+      "StrictCustomers cannot access provider",
+    );
   });
 
   it("reuses an owner's explicit binding and keeps the receiver's access after a dynamic registration", async () => {
@@ -216,11 +229,13 @@ describe("registration handoff", () => {
     @Module()
     @UseLayer(Handler)
     @UseModule(Receiver.configure({ classes: [Handler] }))
-    class Orders {}
-    const app = await bootstrap(Orders);
-    expect(app.get(Handler)).toBe(afterRegistration);
-    expect(app.get(Instances)).toEqual([app.get(Handler)]);
-    await app.shutdown();
+    class Orders {
+      onApplicationExecute(_module: unknown, context: ApplicationContext) {
+        expect(context.get(Handler)).toBe(afterRegistration);
+        expect(context.get(Instances)).toEqual([context.get(Handler)]);
+      }
+    }
+    await Effect.runPromise(createApplication(Orders));
   });
 
   it("grants a handed class its owner's private class service through serviceKey", async () => {
@@ -255,9 +270,8 @@ describe("registration handoff", () => {
     @UseLayer(Secret)
     @UseModule(Receiver.configure({ classes: [Handler] }))
     class Orders {}
-    const app = await bootstrap(Orders);
+    await Effect.runPromise(createApplication(Orders));
     expect(handed).toBe("private");
-    await app.shutdown();
 
     const Strict = capability();
     @Module()
@@ -271,7 +285,9 @@ describe("registration handoff", () => {
     @UseModule(StrictOrders)
     @UseModule(Customers)
     class Root {}
-    await expect(bootstrap(Root)).rejects.toThrow("Customers cannot access provider: Secret");
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
+      "Customers cannot access provider: Secret",
+    );
   });
 
   it("does not extend the handed binding to modules the receiver imports", async () => {
@@ -288,8 +304,7 @@ describe("registration handoff", () => {
     @Module()
     @UseModule(Receiver.configure({ classes: [Handler] }))
     class Orders {}
-    const app = await bootstrap(Orders);
+    await Effect.runPromise(createApplication(Orders));
     expect(String(error)).toContain("Sub cannot access provider");
-    await app.shutdown();
   });
 });

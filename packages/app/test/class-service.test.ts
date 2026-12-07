@@ -13,7 +13,7 @@ import {
   UseModule,
 } from "@efkit/core";
 import { metadata, methodDependency } from "@efkit/core/extension";
-import { Effect } from "effect";
+import { Effect, Exit } from "effect";
 import { describe, expect, it } from "vitest";
 import { bootstrap } from "../src/host.js";
 import { createApplication } from "../src/index.js";
@@ -253,7 +253,9 @@ describe("class services", () => {
     @Module()
     @UseLayer(PaymentService)
     class Root extends counting(hooks) {}
-    await expect(bootstrap(Root)).rejects.toThrow("Missing provider: GatewayService");
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
+      "Missing provider: GatewayService",
+    );
     expect(hooks).toEqual([]);
   });
 
@@ -269,7 +271,7 @@ describe("class services", () => {
     @UseModule(GatewayModule)
     @UseModule(PaymentModule)
     class Root extends counting(hooks) {}
-    await expect(bootstrap(Root)).rejects.toThrow(
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
       "PaymentModule cannot access provider: GatewayService",
     );
     expect(hooks).toEqual([]);
@@ -286,7 +288,7 @@ describe("class services", () => {
     @UseModule(LeafModule)
     @UseLayer(GatewayService)
     class Parent {}
-    await expect(bootstrap(Parent)).rejects.toThrow(
+    await expect(Effect.runPromise(createApplication(Parent))).rejects.toThrow(
       "LeafModule cannot access provider: GatewayService",
     );
     @Module()
@@ -296,20 +298,19 @@ describe("class services", () => {
     @UseModule(MiddleModule)
     @UseLayer(Leaf)
     class Grandparent {}
-    await expect(bootstrap(Grandparent)).rejects.toThrow(
+    await expect(Effect.runPromise(createApplication(Grandparent))).rejects.toThrow(
       "Grandparent cannot access provider: GatewayService",
     );
     @Module()
     @UseModule(MiddleModule)
     @UseModule(GatewayModule)
     @UseLayer(Leaf)
-    class Direct {}
-    const app = await bootstrap(Direct);
-    try {
-      expect(await run(() => app.get(Leaf).gateway())).toBe(app.get(GatewayService));
-    } finally {
-      await app.shutdown();
+    class Direct {
+      *onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
+        expect(yield* invoke(() => context.get(Leaf).gateway())).toBe(context.get(GatewayService));
+      }
     }
+    await Effect.runPromise(createApplication(Direct));
   });
 
   it("follows the shared and global import rules of constructor injection", async () => {
@@ -323,19 +324,18 @@ describe("class services", () => {
     @UseModule(GatewayModule)
     @UseModule(LeafModule)
     class Unshared {}
-    await expect(bootstrap(Unshared)).rejects.toThrow(
+    await expect(Effect.runPromise(createApplication(Unshared))).rejects.toThrow(
       "LeafModule cannot access provider: GatewayService",
     );
     @Module()
     @UseModule(GatewayModule, { shared: true })
     @UseModule(LeafModule)
-    class Shared {}
-    const shared = await bootstrap(Shared);
-    try {
-      expect(await run(() => shared.get(Leaf).gateway())).toBe(shared.get(GatewayService));
-    } finally {
-      await shared.shutdown();
+    class Shared {
+      *onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
+        expect(yield* invoke(() => context.get(Leaf).gateway())).toBe(context.get(GatewayService));
+      }
     }
+    await Effect.runPromise(createApplication(Shared));
     @Module({ visibility: "global" })
     @UseLayer(GatewayService)
     class GlobalGateway {}
@@ -345,13 +345,12 @@ describe("class services", () => {
     @Module()
     @UseModule(GlobalGateway)
     @UseModule(GlobalLeaf)
-    class GlobalRoot {}
-    const global = await bootstrap(GlobalRoot);
-    try {
-      expect(await run(() => global.get(Leaf).gateway())).toBe(global.get(GatewayService));
-    } finally {
-      await global.shutdown();
+    class GlobalRoot {
+      *onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
+        expect(yield* invoke(() => context.get(Leaf).gateway())).toBe(context.get(GatewayService));
+      }
     }
+    await Effect.runPromise(createApplication(GlobalRoot));
   });
 
   it("binds inherited facts for a subclass and reads a class implementation's facts", async () => {
@@ -360,20 +359,19 @@ describe("class services", () => {
     @UseLayer(ExtendedPayment)
     @UseLayer({ token: AbstractPayment, use: SqlPayment })
     @UseLayer(Checkout)
-    class Root {}
-    const app = await bootstrap(Root);
-    try {
-      const definition = createModuleRuntime().composer.compose(Root, metadata.snapshot());
-      const plan = definition.providers.find(({ provider }) => provider.token === ExtendedPayment);
-      expect(plan?.dependencies).toEqual([GatewayService]);
-      expect(await run(() => app.get(ExtendedPayment).twice("1"))).toBe("sent 1+sent 1");
-      const payment = app.get(AbstractPayment);
-      expect(payment).toBeInstanceOf(SqlPayment);
-      expect(await run(() => payment.charge("2"))).toBe("sent 2");
-      expect(await run(() => app.get(Checkout).pay("3"))).toBe("sent 3");
-    } finally {
-      await app.shutdown();
+    class Root {
+      *onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
+        expect(yield* invoke(() => context.get(ExtendedPayment).twice("1"))).toBe("sent 1+sent 1");
+        const payment = context.get(AbstractPayment);
+        expect(payment).toBeInstanceOf(SqlPayment);
+        expect(yield* invoke(() => payment.charge("2"))).toBe("sent 2");
+        expect(yield* invoke(() => context.get(Checkout).pay("3"))).toBe("sent 3");
+      }
     }
+    const definition = createModuleRuntime().composer.compose(Root, metadata.snapshot());
+    const plan = definition.providers.find(({ provider }) => provider.token === ExtendedPayment);
+    expect(plan?.dependencies).toEqual([GatewayService]);
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("leaves a factory-produced instance unbound, so its calls read the Effect context", async () => {
@@ -384,17 +382,18 @@ describe("class services", () => {
         return new PaymentService();
       },
     })
-    class Root {}
-    const app = await bootstrap(Root);
-    try {
-      const payment = app.get(PaymentService);
-      const charge = () => invoke(() => payment.charge("1"));
-      await expect(Effect.runPromise(charge())).rejects.toThrow("Service not found");
-      const provide = Effect.provideService(serviceKey(GatewayService), new GatewayService());
-      expect(await Effect.runPromise(charge().pipe(provide))).toBe("sent 1");
-    } finally {
-      await app.shutdown();
+    class Root {
+      *onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
+        const payment = context.get(PaymentService);
+        const charge = () => invoke(() => payment.charge("1"));
+        const failure = yield* Effect.exit(charge());
+        expect(Exit.isFailure(failure)).toBe(true);
+        expect(String(failure)).toContain("Service not found");
+        const provide = Effect.provideService(serviceKey(GatewayService), new GatewayService());
+        expect(yield* charge().pipe(provide)).toBe("sent 1");
+      }
     }
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("resolves built-ins to the owning module's view", async () => {
@@ -420,20 +419,19 @@ describe("class services", () => {
     @Module()
     @UseModule(Orders.configure({ name: "orders" }))
     @UseModule(Billing.configure({ name: "billing" }))
-    class Root {}
-    const app = await bootstrap(Root);
-    try {
-      expect(await run(() => app.get(OrdersView).view())).toEqual({
-        config: [{ name: "orders" }],
-        module: Orders,
-      });
-      expect(await run(() => app.get(BillingView).view())).toEqual({
-        config: [{ name: "billing" }],
-        module: Billing,
-      });
-    } finally {
-      await app.shutdown();
+    class Root {
+      *onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
+        expect(yield* invoke(() => context.get(OrdersView).view())).toEqual({
+          config: [{ name: "orders" }],
+          module: Orders,
+        });
+        expect(yield* invoke(() => context.get(BillingView).view())).toEqual({
+          config: [{ name: "billing" }],
+          module: Billing,
+        });
+      }
     }
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("binds a module's facts for its init, start, ready and execute hooks", async () => {
@@ -455,7 +453,7 @@ describe("class services", () => {
       }
     }
     serviceFacts(Root, GatewayService);
-    await expect(bootstrap(Root)).rejects.toThrow(
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
       "Root.onStartupInit requires pre-init provider GatewayService; a provider declared in an init hook cannot satisfy a pre-init dependency",
     );
     expect(calls).toEqual([]);
@@ -490,32 +488,50 @@ describe("class services", () => {
         });
       }
     }
-    const app = await bootstrap(Root);
-    await app.shutdown();
+    await Effect.runPromise(createApplication(Root));
     expect(observed[0]).toBeInstanceOf(GatewayService);
     expect(String(observed[1])).toContain("Root cannot access provider: SecretService");
     expect(String(observed[2])).toContain("Missing provider: Locked");
   });
 
   it("keeps instances and bindings separate for two applications of one root", async () => {
+    const contexts: ApplicationHookContext[] = [];
+    const releases: Array<() => void> = [];
+    const notifications: Array<() => void> = [];
+    const ready = [0, 1].map(() => new Promise<void>((resolve) => notifications.push(resolve)));
     @Module()
     @UseLayer(Sequenced)
     @UseLayer(Identified)
-    class Root {}
-    const first = await bootstrap(Root);
-    const second = await bootstrap(Root);
-    try {
-      expect(first.get(Sequenced)).not.toBe(second.get(Sequenced));
-      expect(await run(() => first.get(Identified).read())).toBe(first.get(Sequenced).id);
-      expect(await run(() => second.get(Identified).read())).toBe(second.get(Sequenced).id);
-    } finally {
-      await first.shutdown();
+    class Root {
+      onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
+        contexts.push(context);
+        const wait = new Promise<void>((resolve) => {
+          releases.push(resolve);
+        });
+        notifications[contexts.length - 1]!();
+        return wait;
+      }
     }
+    const first = Effect.runPromise(createApplication(Root));
+    await ready[0];
+    const second = Effect.runPromise(createApplication(Root));
     try {
-      const sequenced = second.get(Sequenced);
-      expect(await run(() => second.get(Identified).read())).toBe(sequenced.id);
+      await ready[1];
+      const [firstContext, secondContext] = contexts;
+      expect(firstContext!.get(Sequenced)).not.toBe(secondContext!.get(Sequenced));
+      expect(await run(() => firstContext!.get(Identified).read())).toBe(
+        firstContext!.get(Sequenced).id,
+      );
+      expect(await run(() => secondContext!.get(Identified).read())).toBe(
+        secondContext!.get(Sequenced).id,
+      );
+      releases[0]!();
+      await first;
+      const sequenced = secondContext!.get(Sequenced);
+      expect(await run(() => secondContext!.get(Identified).read())).toBe(sequenced.id);
     } finally {
-      await second.shutdown();
+      releases.forEach((release) => release());
+      await Promise.all([first, second]);
     }
   });
 
@@ -536,7 +552,9 @@ describe("class services", () => {
     // Checkout needs AbstractPayment, which nothing provides: the combined plan fails after init.
     @UseLayer(Checkout)
     class Root extends recording(calls) {}
-    await expect(bootstrap(Root)).rejects.toThrow("Missing provider: AbstractPayment");
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
+      "Missing provider: AbstractPayment",
+    );
     expect(calls).toEqual(["acquire", "sent init", "release"]);
   });
 
@@ -546,7 +564,7 @@ describe("class services", () => {
     @UseLayer(Left)
     @UseLayer(Right)
     class Root extends counting(hooks) {}
-    await expect(bootstrap(Root)).rejects.toThrow(
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
       /Provider cycle: (Left -> Right -> Left|Right -> Left -> Right)/,
     );
     expect(hooks).toEqual([]);
@@ -570,22 +588,21 @@ describe("class services", () => {
       },
     })
     @UseLayer(Mixed)
-    class Root {}
+    class Root {
+      *onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
+        expect(acquired).toEqual(["method", "fact"]);
+        const mixed = context.get(Mixed);
+        expect(mixed.label()).toBe("method:mixed");
+        const fact = context.get(FactDependency);
+        expect(mixed.methodFact()).toBe(fact);
+        expect(yield* invoke(() => mixed.fact())).toBe(fact);
+        expect(fact.label).toBe("fact");
+        expect(acquired).toEqual(["method", "fact"]);
+      }
+    }
     const definition = createModuleRuntime().composer.compose(Root, metadata.snapshot());
     const plan = definition.providers.find(({ provider: { token } }) => token === Mixed);
     expect(plan?.dependencies).toEqual([MethodDependency, FactDependency]);
-    const app = await bootstrap(Root);
-    try {
-      expect(acquired).toEqual(["method", "fact"]);
-      const mixed = app.get(Mixed);
-      expect(mixed.label()).toBe("method:mixed");
-      const fact = app.get(FactDependency);
-      expect(mixed.methodFact()).toBe(fact);
-      expect(await run(() => mixed.fact())).toBe(fact);
-      expect(fact.label).toBe("fact");
-      expect(acquired).toEqual(["method", "fact"]);
-    } finally {
-      await app.shutdown();
-    }
+    await Effect.runPromise(createApplication(Root));
   });
 });

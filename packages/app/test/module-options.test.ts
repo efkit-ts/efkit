@@ -7,8 +7,9 @@ import type {
 import { createToken, Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
 import { metadata } from "@efkit/core/extension";
 import { inspectModuleGraph } from "@efkit/core/runtime";
+import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
-import { bootstrap } from "../src/host.js";
+import { createApplication } from "../src/index.js";
 
 class Settings {
   url = "memory:";
@@ -53,16 +54,12 @@ describe("module options", () => {
     )
     @UseModule(Value.configure({ url: "literal" }))
     class Root {}
-    const app = await bootstrap(Root);
-    try {
-      expect(seen).toEqual([
-        ["sync", { url: "memory:" }],
-        ["async", { url: "MEMORY:" }],
-        ["value", { url: "literal" }],
-      ]);
-    } finally {
-      await app.shutdown();
-    }
+    await Effect.runPromise(createApplication(Root));
+    expect(seen).toEqual([
+      ["sync", { url: "memory:" }],
+      ["async", { url: "MEMORY:" }],
+      ["value", { url: "literal" }],
+    ]);
   });
 
   it("resolves configured modules in graph order", async () => {
@@ -86,8 +83,7 @@ describe("module options", () => {
       }),
     )
     class Root {}
-    const app = await bootstrap(Root);
-    await app.shutdown();
+    await Effect.runPromise(createApplication(Root));
     expect(order).toEqual(["first", "second"]);
   });
 
@@ -106,7 +102,7 @@ describe("module options", () => {
       }),
     )
     class Root {}
-    await expect(bootstrap(Root)).rejects.toMatchObject({
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toMatchObject({
       message: "Root failed resolving configuration factory for Target",
       cause: failure,
     });
@@ -132,7 +128,7 @@ describe("module options", () => {
       }),
     )
     class Root {}
-    await expect(bootstrap(Root)).rejects.toThrow(
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
       "Root configuration for Target requires pre-init provider Symbol(late-option); a provider declared in an init hook cannot satisfy a pre-init dependency",
     );
     expect(calls).toEqual([]);
