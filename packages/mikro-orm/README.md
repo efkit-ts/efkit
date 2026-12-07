@@ -79,7 +79,7 @@ MikroORM's `contextName` option.
 `MikroOrmDatabase.key(name)` is the Effect key of a connection. The default
 connection also provides the `MikroOrmDatabase`, `MikroORM` and `EntityManager`
 class tokens, so `serviceKey(EntityManager)` reads the default connection.
-A duplicate or unknown name fails bootstrap with the key id, for example
+A duplicate or unknown name fails startup with the key id, for example
 `Duplicate provider: efkit/mikro-orm/connection/people`. Entities are known to
 the ORM through its own `entities` option; no Efkit registration adds them.
 
@@ -96,12 +96,13 @@ entity's `repository` option: `yield* repository(Person)` returns
 
 The shorthands read a connection key, so they need the Effect context of a
 module that can see the connection: a `use` factory, a lifecycle hook,
-`app.provide`, or handler dispatch.
+or handler dispatch. In a lifecycle hook, `module.get(MikroOrmDatabase.key(name))`
+also reads the named connection.
 
 `UseRepository(entity, token)` is the way to inject a repository class with
 `serviceKey`. It registers the default connection's repository as a normal
 provider. A class token must be the repository class configured on the
-entity; an incompatible class fails bootstrap. Alternatively, a typed symbol
+entity; an incompatible class fails startup. Alternatively, a typed symbol
 such as `createToken<EntityRepository<Person>>("people")` works when another
 provider's `use` generator reads it with `yield* serviceKey(token)`. Generic
 type arguments do not create runtime tokens: use a distinct class or symbol

@@ -9,15 +9,8 @@ The module that consumes a connection must be able to see its provider.
 
 The examples below register a `People` service whose generator method reads
 the connection. A handler can inject `People` with `yield* serviceKey(People)`
-and call `yield* people.list()`. At a host boundary, after bootstrap, run that
-generator in the application's context:
-
-```ts
-import { invoke } from "@efkit/core";
-import { Effect } from "effect";
-
-const people = await Effect.runPromise(app.provide(invoke(() => app.get(People).list())));
-```
+and call `yield* people.list()`. A lifecycle hook can also invoke the method
+in its module's context, as shown in the Drizzle example.
 
 ## Drizzle
 
@@ -28,7 +21,8 @@ uses PGlite and shows a named connection. See the
 [`@efkit/drizzle` reference](/api/drizzle/).
 
 ```ts
-import { Module, UseLayer } from "@efkit/core";
+import type { ModuleContext } from "@efkit/core";
+import { invoke, Module, UseLayer } from "@efkit/core";
 import { drizzleDatabase, UseDrizzle } from "@efkit/drizzle";
 import { PGlite } from "@electric-sql/pglite";
 import { pgTable, serial, text } from "drizzle-orm/pg-core";
@@ -57,7 +51,12 @@ class People {
   },
   { name: "people" },
 )
-class PeopleDatabaseModule {}
+class PeopleDatabaseModule {
+  *onApplicationExecute(module: ModuleContext) {
+    const result = yield* invoke(() => module.get(People).list());
+    console.log(result);
+  }
+}
 ```
 
 Import `PeopleDatabaseModule` in the module that uses `People`. The example

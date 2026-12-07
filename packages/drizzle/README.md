@@ -1,7 +1,7 @@
 # @efkit/drizzle
 
 Named Drizzle connections. The host builds the Drizzle database with the
-driver of its choice; Efkit acquires it at bootstrap, injects it as-is and
+driver of its choice; Efkit acquires it at startup, injects it as-is and
 closes the driver client at shutdown. Install `drizzle-orm` and its driver
 alongside this package. The example uses `drizzle-orm/pglite` with
 `@electric-sql/pglite`:
@@ -71,7 +71,7 @@ evaluated, and may read owner-visible services with `yield*`. Use
 - `close`: closes the driver client. Efkit awaits it once, at shutdown. Omit it
   when the host keeps the client open.
 
-A generator that throws fails bootstrap after closing the connections acquired
+A generator that throws fails startup after closing the connections acquired
 before it. A `close` that rejects or throws fails shutdown with that error.
 
 ## Connections
@@ -84,10 +84,10 @@ name throws when the decorator is applied.
 `drizzleDatabase<Db>()` is the key of the default connection. `Db` is the
 database type the host declares, such as `PgliteDatabase`; the package does not
 load `drizzle-orm`, so the type is not checked at runtime.
-`app.get(drizzleDatabase<Db>(name))` is the exact database the factory
+`module.get(drizzleDatabase<Db>(name))` in a lifecycle hook is the exact database the factory
 returned.
 
-A duplicate or unknown name fails bootstrap with the key id, for example
+A duplicate or unknown name fails startup with the key id, for example
 `Duplicate provider: efkit/drizzle/connection/people` and
 `Missing provider: efkit/drizzle/connection/people`.
 
@@ -95,7 +95,7 @@ A duplicate or unknown name fails bootstrap with the key id, for example
 
 `yield* PeopleDb` and `yield* drizzleDatabase<Db>("people")` read a connection.
 Both need the Effect context of a module that can see the connection: a `use`
-factory, a lifecycle hook, `app.provide(invoke(...))`, or handler dispatch,
+factory, a lifecycle hook, or handler dispatch,
 which runs a handler in its module's context. A service method reads the
 connection the same way when it runs inside one of those, as `people.create`
 does in the example.
