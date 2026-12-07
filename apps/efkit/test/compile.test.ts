@@ -133,7 +133,7 @@ void programs;
 
 describe("generated capability matrix", () => {
   it("compiles modules that own their settings against the built declarations", async () => {
-    const temporary = await mkdtemp(join(app, ".generated-"));
+    const temporary = await mkdtemp(join(app, "generated-"));
     const previous = process.cwd();
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     try {
@@ -211,7 +211,7 @@ describe("generated capability matrix", () => {
   it.each(entries)(
     "compiles and lints $spec.capability/$adapter for module:add and feature:add",
     async ({ spec, adapter }) => {
-      const temporary = await mkdtemp(join(app, ".generated-"));
+      const temporary = await mkdtemp(join(app, "generated-"));
       const previous = process.cwd();
       const log = vi.spyOn(console, "log").mockImplementation(() => {});
       try {
@@ -308,7 +308,7 @@ describe("generated capability matrix", () => {
   it.each(["mikro-orm", "typeorm", "drizzle"] as const)(
     "compiles, lints and builds a module with a %s connection",
     async (orm) => {
-      const temporary = await mkdtemp(join(app, ".generated-"));
+      const temporary = await mkdtemp(join(app, "generated-"));
       const previous = process.cwd();
       const log = vi.spyOn(console, "log").mockImplementation(() => {});
       try {
@@ -360,7 +360,7 @@ describe("generated capability matrix", () => {
   });
 
   it("compiles a module combining Socket.IO and tRPC", async () => {
-    const temporary = await mkdtemp(join(app, ".generated-"));
+    const temporary = await mkdtemp(join(app, "generated-"));
     const previous = process.cwd();
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     try {
@@ -415,7 +415,7 @@ describe("generated capability matrix", () => {
   it.skipIf(spawnSync("bun", ["--version"]).status !== 0)(
     "starts a linked Bun project and its schema CLI",
     async () => {
-      const temporary = await mkdtemp(join(app, ".generated-"));
+      const temporary = await mkdtemp(join(app, "generated-"));
       const previous = process.cwd();
       const log = vi.spyOn(console, "log").mockImplementation(() => {});
       try {
@@ -453,7 +453,7 @@ describe("generated capability matrix", () => {
   it.each(["mikro-orm", "typeorm", "drizzle"] as const)(
     "boots a generated %s project and reads a row back through its repository",
     async (orm) => {
-      const temporary = await mkdtemp(join(app, ".generated-"));
+      const temporary = await mkdtemp(join(app, "generated-"));
       const previous = process.cwd();
       const log = vi.spyOn(console, "log").mockImplementation(() => {});
       try {
