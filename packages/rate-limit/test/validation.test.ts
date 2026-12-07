@@ -1,7 +1,7 @@
+import type { ModuleContext } from "@efkit/core";
 import type { EventContext } from "@efkit/events";
 import { it } from "@effect/vitest";
-import { createModuleApplication } from "@efkit/app";
-import { bootstrap } from "@efkit/app/host";
+import { createApplication } from "@efkit/app";
 import { Module, UseModule } from "@efkit/core";
 import { EventBus, EventModule, On } from "@efkit/events";
 import { Cause, Deferred, Effect, Exit, Fiber, Layer } from "effect";
@@ -56,7 +56,9 @@ describe("rate-limit validation", () => {
     })
     @UseModule(EventModule.configure({ handlers: [Handler], lifecycle: Lifecycle }))
     class Invalid {}
-    await expect(bootstrap(Invalid)).rejects.toThrow("Invalid rate limit quota");
+    await expect(Effect.runPromise(createApplication(Invalid))).rejects.toThrow(
+      "Invalid rate limit quota",
+    );
 
     @On("duplicate")
     @RateLimit(Policy)
@@ -69,7 +71,7 @@ describe("rate-limit validation", () => {
     @UseRateLimit(Policy, quota)
     @UseModule(EventModule.configure({ handlers: [DuplicateHandler], lifecycle: Lifecycle }))
     class Duplicate {}
-    await expect(bootstrap(Duplicate)).rejects.toThrow(
+    await expect(Effect.runPromise(createApplication(Duplicate))).rejects.toThrow(
       'Duplicate middleware id "rate-limit:invalid-factory" for DuplicateHandler',
     );
 
@@ -83,7 +85,9 @@ describe("rate-limit validation", () => {
       }),
     )
     class WrongLifecycle {}
-    await expect(bootstrap(WrongLifecycle)).rejects.toThrow("Unknown middleware stage: request");
+    await expect(Effect.runPromise(createApplication(WrongLifecycle))).rejects.toThrow(
+      "Unknown middleware stage: request",
+    );
   });
 
   it("propagates supplied store acquisition failures", async () => {
@@ -92,7 +96,7 @@ describe("rate-limit validation", () => {
     @Module()
     @UseRateLimiter(store)
     class Root {}
-    await expect(bootstrap(Root)).rejects.toBe(failure);
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toBe(failure);
   });
 
   it.effect("rejects key failures before the handler executes", () =>
@@ -122,11 +126,17 @@ describe("rate-limit validation", () => {
       @Module()
       @UseRateLimiter()
       @UseModule(EventModule.configure({ handlers: [Throws, Empty], lifecycle: Lifecycle }))
-      class Root {}
-      const bus = (yield* createModuleApplication(Root)).get(EventBus);
-      expect(yield* Effect.flip(bus.dispatchEffect("throws"))).toBeInstanceOf(TypeError);
-      expect(yield* Effect.flip(bus.dispatchEffect("empty"))).toBeInstanceOf(TypeError);
-      expect(handled).toBe(0);
+      class Root {
+        onApplicationExecute(module: ModuleContext) {
+          const bus = module.get(EventBus);
+          return Effect.gen(function* () {
+            expect(yield* Effect.flip(bus.dispatchEffect("throws"))).toBeInstanceOf(TypeError);
+            expect(yield* Effect.flip(bus.dispatchEffect("empty"))).toBeInstanceOf(TypeError);
+            expect(handled).toBe(0);
+          });
+        }
+      }
+      yield* createApplication(Root);
     }),
   );
 
@@ -151,11 +161,17 @@ describe("rate-limit validation", () => {
       @Module()
       @UseRateLimiter(store)
       @UseModule(EventModule.configure({ handlers: [Handler], lifecycle: Lifecycle }))
-      class Root {}
-      const bus = (yield* createModuleApplication(Root)).get(EventBus);
-      const error = yield* Effect.flip(bus.dispatchEffect("store"));
-      expect(error).toBe(failure);
-      expect(error).toMatchObject({ reason: { _tag: "RateLimitStoreError" } });
+      class Root {
+        onApplicationExecute(module: ModuleContext) {
+          const bus = module.get(EventBus);
+          return Effect.gen(function* () {
+            const error = yield* Effect.flip(bus.dispatchEffect("store"));
+            expect(error).toBe(failure);
+            expect(error).toMatchObject({ reason: { _tag: "RateLimitStoreError" } });
+          });
+        }
+      }
+      yield* createApplication(Root);
     }),
   );
 
@@ -181,14 +197,20 @@ describe("rate-limit validation", () => {
       @Module()
       @UseRateLimiter(store)
       @UseModule(EventModule.configure({ handlers: [Handler], lifecycle: Lifecycle }))
-      class Root {}
-      const bus = (yield* createModuleApplication(Root)).get(EventBus);
-      const fiber = yield* Effect.forkChild(bus.dispatchEffect("pending"));
-      yield* Deferred.await(started);
-      yield* Fiber.interrupt(fiber);
-      const result = yield* Fiber.await(fiber);
-      expect(Exit.isFailure(result) && Cause.hasInterrupts(result.cause)).toBe(true);
-      yield* Deferred.await(interrupted);
+      class Root {
+        onApplicationExecute(module: ModuleContext) {
+          const bus = module.get(EventBus);
+          return Effect.gen(function* () {
+            const fiber = yield* Effect.forkChild(bus.dispatchEffect("pending"));
+            yield* Deferred.await(started);
+            yield* Fiber.interrupt(fiber);
+            const result = yield* Fiber.await(fiber);
+            expect(Exit.isFailure(result) && Cause.hasInterrupts(result.cause)).toBe(true);
+            yield* Deferred.await(interrupted);
+          });
+        }
+      }
+      yield* createApplication(Root);
     }),
   );
 });

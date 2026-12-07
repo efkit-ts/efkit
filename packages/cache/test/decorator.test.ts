@@ -1,7 +1,7 @@
-import { bootstrap } from "@efkit/app/host";
-import { createToken, Module, serviceKey, UseLayer } from "@efkit/core";
+import { createApplication } from "@efkit/app";
+import { createToken, Module, serviceKey, UseLayer, type ModuleContext } from "@efkit/core";
 import { Retry, UseRetry } from "@efkit/retry";
-import { Context, Effect, Schema } from "effect";
+import { Cause, Context, Effect, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import type { CachePolicy } from "../src/index.js";
 import { Cacheable, CacheError, memory, UseCache } from "../src/index.js";
@@ -47,29 +47,29 @@ describe("cache decorators", () => {
       },
     )
     @UseLayer(Users)
-    class Root {}
-    const app = await bootstrap(Root);
-    try {
-      const users = app.get(Users);
-      expect(defaults).toBe(1);
-      const first = await users.find("one");
-      Object.assign(first, { value: 99 });
-      expect(await users.find("one")).toEqual({ id: "one", value: 1 });
-      expect(loads).toBe(1);
-      await Effect.runPromise(app.get(UserById).invalidate("one"));
-      expect(await users.find("one")).toEqual({ id: "one", value: 2 });
-      const other = await bootstrap(Root);
-      try {
-        expect(defaults).toBe(2);
-        expect(await other.get(Users).find("one")).toEqual({ id: "one", value: 3 });
-        expect(await users.find("one")).toEqual({ id: "one", value: 2 });
-      } finally {
-        await other.shutdown();
+    class Root {
+      onApplicationExecute(module: ModuleContext) {
+        return Effect.gen(function* () {
+          const users = module.get(Users);
+          if (defaults === 2) {
+            expect(yield* Effect.promise(() => users.find("one"))).toEqual({ id: "one", value: 3 });
+            return;
+          }
+          expect(defaults).toBe(1);
+          const first = yield* Effect.promise(() => users.find("one"));
+          Object.assign(first, { value: 99 });
+          expect(yield* Effect.promise(() => users.find("one"))).toEqual({ id: "one", value: 1 });
+          expect(loads).toBe(1);
+          yield* module.get(UserById).invalidate("one");
+          expect(yield* Effect.promise(() => users.find("one"))).toEqual({ id: "one", value: 2 });
+          yield* createApplication(Root);
+          expect(defaults).toBe(2);
+          expect(yield* Effect.promise(() => users.find("one"))).toEqual({ id: "one", value: 2 });
+          expect(() => new Users().find("one")).toThrow("constructed by Efkit DI");
+        });
       }
-      expect(() => new Users().find("one")).toThrow("constructed by Efkit DI");
-    } finally {
-      await app.shutdown();
     }
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("preserves retry dependencies in either decorator order", async () => {
@@ -115,18 +115,17 @@ describe("cache decorators", () => {
       ],
     })
     @UseLayer(Service)
-    class Root {}
-    const app = await bootstrap(Root);
-    try {
-      const service = app.get(Service);
-      expect(await service.first("a")).toBe("a");
-      expect(await service.first("a")).toBe("a");
-      expect(await service.second("b")).toBe("b");
-      expect(await service.second("b")).toBe("b");
-      expect([firstCalls, secondCalls]).toEqual([2, 2]);
-    } finally {
-      await app.shutdown();
+    class Root {
+      async onApplicationExecute(module: ModuleContext) {
+        const service = module.get(Service);
+        expect(await service.first("a")).toBe("a");
+        expect(await service.first("a")).toBe("a");
+        expect(await service.second("b")).toBe("b");
+        expect(await service.second("b")).toBe("b");
+        expect([firstCalls, secondCalls]).toEqual([2, 2]);
+      }
     }
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("supports custom decorator aliases and respects inherited method shadowing", async () => {
@@ -162,19 +161,18 @@ describe("cache decorators", () => {
     })
     @UseLayer(Inherited)
     @UseLayer(Shadow)
-    class Root {}
-    const app = await bootstrap(Root);
-    try {
-      const inherited = app.get(Inherited);
-      const shadow = app.get(Shadow);
-      expect(await inherited.read("x")).toBe("x");
-      expect(await inherited.read("x")).toBe("x");
-      expect(await shadow.read("x")).toBe("x");
-      expect(await shadow.read("x")).toBe("x");
-      expect([inheritedCalls, shadowCalls]).toEqual([1, 2]);
-    } finally {
-      await app.shutdown();
+    class Root {
+      async onApplicationExecute(module: ModuleContext) {
+        const inherited = module.get(Inherited);
+        const shadow = module.get(Shadow);
+        expect(await inherited.read("x")).toBe("x");
+        expect(await inherited.read("x")).toBe("x");
+        expect(await shadow.read("x")).toBe("x");
+        expect(await shadow.read("x")).toBe("x");
+        expect([inheritedCalls, shadowCalls]).toEqual([1, 2]);
+      }
     }
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("keeps Effect methods lazy and runs misses with the first caller's services", async () => {
@@ -204,21 +202,18 @@ describe("cache decorators", () => {
       ],
     })
     @UseLayer(Service)
-    class Root {}
-    const app = await bootstrap(Root);
-    try {
-      const effect = app.get(Service).read("x");
-      expect(loads).toBe(0);
-      expect(await Effect.runPromise(effect.pipe(Effect.provideService(Prefix, "first")))).toBe(
-        "first:x",
-      );
-      expect(await Effect.runPromise(effect.pipe(Effect.provideService(Prefix, "second")))).toBe(
-        "first:x",
-      );
-      expect(loads).toBe(1);
-    } finally {
-      await app.shutdown();
+    class Root {
+      onApplicationExecute(module: ModuleContext) {
+        return Effect.gen(function* () {
+          const effect = module.get(Service).read("x");
+          expect(loads).toBe(0);
+          expect(yield* effect.pipe(Effect.provideService(Prefix, "first"))).toBe("first:x");
+          expect(yield* effect.pipe(Effect.provideService(Prefix, "second"))).toBe("first:x");
+          expect(loads).toBe(1);
+        });
+      }
     }
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("rejects static methods and leaves factory-created instances unbound", async () => {
@@ -268,13 +263,12 @@ describe("cache decorators", () => {
         return new Service();
       },
     })
-    class Root {}
-    const app = await bootstrap(Root);
-    try {
-      expect(() => app.get(Service).find("x")).toThrow("constructed by Efkit DI");
-    } finally {
-      await app.shutdown();
+    class Root {
+      onApplicationExecute(module: ModuleContext) {
+        expect(() => module.get(Service).find("x")).toThrow("constructed by Efkit DI");
+      }
     }
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("reports a loader returning the wrong runtime kind on a miss", async () => {
@@ -309,16 +303,21 @@ describe("cache decorators", () => {
       ],
     })
     @UseLayer(Service)
-    class Root {}
-    const app = await bootstrap(Root);
-    try {
-      await expect(app.get(Service).promise("x")).rejects.toBeInstanceOf(TypeError);
-      await expect(Effect.runPromise(app.get(Service).effect("x"))).rejects.toBeInstanceOf(
-        TypeError,
-      );
-    } finally {
-      await app.shutdown();
+    class Root {
+      onApplicationExecute(module: ModuleContext) {
+        return Effect.gen(function* () {
+          yield* Effect.promise(() =>
+            expect(module.get(Service).promise("x")).rejects.toBeInstanceOf(TypeError),
+          );
+          const error = yield* module
+            .get(Service)
+            .effect("x")
+            .pipe(Effect.catchCause((cause) => Effect.succeed(Cause.squash(cause))));
+          expect(error).toBeInstanceOf(TypeError);
+        });
+      }
     }
+    await Effect.runPromise(createApplication(Root));
   });
 });
 

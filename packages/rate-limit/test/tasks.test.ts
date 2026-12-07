@@ -1,7 +1,8 @@
+import type { ModuleContext } from "@efkit/core";
 import type { EventErrorContext } from "@efkit/events";
 import type { TaskService } from "@efkit/tasks";
 import { describe, expect, it } from "@effect/vitest";
-import { createModuleApplication } from "@efkit/app";
+import { createApplication } from "@efkit/app";
 import { createToken, Module } from "@efkit/core";
 import { SetMetadata, applyDecorators } from "@efkit/core/extension";
 import { OnError, UseMiddleware } from "@efkit/events";
@@ -16,6 +17,7 @@ import {
 } from "@efkit/tasks";
 import { Cause, Deferred, Effect, Schema } from "effect";
 import { RateLimiter } from "effect/persistence";
+import { runBackground } from "./run-background.js";
 
 describe("in-process task rate limits", () => {
   it.effect(
@@ -28,6 +30,7 @@ describe("in-process task rate limits", () => {
         const Tasks = createToken<TaskService<typeof schemas>>("tasks");
         const firstDone = Deferred.makeUnsafe<void>();
         const reported = Deferred.makeUnsafe<EventErrorContext>();
+        const done = Deferred.makeUnsafe<void>();
         let runs = 0;
         @OnTask("order")
         @applyDecorators(
@@ -62,21 +65,27 @@ describe("in-process task rate limits", () => {
           schemas,
           errorHandlers: [Report],
         })
-        class Root {}
-        const app = yield* createModuleApplication(Root);
-        const adapter = app.get(tasks.token);
-        yield* Effect.promise(() => adapter.trigger("order", { id: 1 }));
-        yield* Deferred.await(firstDone);
-        yield* Effect.promise(() => adapter.trigger("order", { id: 2 }));
-        const report = yield* Deferred.await(reported);
-        const error = Cause.squash(report.cause);
-        expect(error).toBeInstanceOf(RateLimiter.RateLimiterError);
-        expect((error as RateLimiter.RateLimiterError).reason).toBeInstanceOf(
-          RateLimiter.RateLimitExceeded,
-        );
-        expect(report.input).toBe(error);
-        expect(report.step).toBe("task.handle");
-        expect(runs).toBe(1);
+        class Root {
+          onApplicationExecute(module: ModuleContext) {
+            const adapter = module.get(tasks.token);
+            return Effect.gen(function* () {
+              yield* Effect.promise(() => adapter.trigger("order", { id: 1 }));
+              yield* Deferred.await(firstDone);
+              yield* Effect.promise(() => adapter.trigger("order", { id: 2 }));
+              const report = yield* Deferred.await(reported);
+              const error = Cause.squash(report.cause);
+              expect(error).toBeInstanceOf(RateLimiter.RateLimiterError);
+              expect((error as RateLimiter.RateLimiterError).reason).toBeInstanceOf(
+                RateLimiter.RateLimitExceeded,
+              );
+              expect(report.input).toBe(error);
+              expect(report.step).toBe("task.handle");
+              expect(runs).toBe(1);
+              yield* Deferred.succeed(done, undefined);
+            });
+          }
+        }
+        yield* runBackground(createApplication(Root), done);
       }),
   );
 });
