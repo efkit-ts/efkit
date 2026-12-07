@@ -188,7 +188,7 @@ describe("generated capability matrix", () => {
       });
       execFileSync("pnpm", ["exec", "oxlint", "-c", "oxlint.config.ts", "src"], {
         cwd: process.cwd(),
-        stdio: "pipe",
+        stdio: "inherit",
       });
       expect(await readFile("src/config/application.ts", "utf8")).toContain(
         'export const config = { app: { logger: { level: "Info" as const } } };',
