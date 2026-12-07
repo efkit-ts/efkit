@@ -1,11 +1,14 @@
+import type { ModuleContext } from "@efkit/core";
 import type { EventContext, HandlerClass } from "@efkit/events";
-import { createModuleApplication } from "@efkit/app";
+import type { Context } from "effect";
+import { createApplication } from "@efkit/app";
 import { DIContainer, Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
 import { CurrentLifecycleContext } from "@efkit/core/runtime";
 import { EventBus, EventModule, MessageLifecycle, On } from "@efkit/events";
-import { Effect, Exit, Layer, Logger, Scope } from "effect";
+import { Effect, Logger } from "effect";
 import assert from "node:assert/strict";
 import type { Application, Cell, DiWork } from "./workload.js";
+import { runEfkit } from "./run-efkit.js";
 import { workload } from "./workload.js";
 
 /**
@@ -57,8 +60,22 @@ export async function startEfkitDI(cell: Cell, work: DiWork): Promise<Applicatio
       });
     }
   }
+  const ready = Promise.withResolvers<{ bus: EventBus; context: Context.Context<never> }>();
+  let bus: EventBus;
   @Module()
-  class Root {}
+  class Root {
+    onStartupReady(module: ModuleContext) {
+      bus = module.get(EventBus);
+    }
+
+    onApplicationExecute() {
+      return Effect.gen(function* () {
+        const context = yield* Effect.context<never>();
+        ready.resolve({ bus, context });
+        return yield* Effect.never;
+      });
+    }
+  }
   UseLayer({
     token: Resolve,
     *use() {
@@ -75,23 +92,16 @@ export async function startEfkitDI(cell: Cell, work: DiWork): Promise<Applicatio
     UseLayer(token, value)(Root);
   }
 
-  const scope = Scope.makeUnsafe();
-  const close = () => Effect.runPromise(Scope.close(scope, Exit.void));
+  const { value, close } = await runEfkit(
+    createApplication(Root).pipe(Effect.provide(Logger.layer([]))),
+    ready.promise,
+  );
   try {
-    const app = await Effect.runPromise(
-      Effect.gen(function* () {
-        const services = yield* Layer.build(Logger.layer([]));
-        return yield* createModuleApplication(Root).pipe(Effect.provideContext(services));
-      }).pipe(Scope.provide(scope)),
-    );
-    const bus = app.get(EventBus);
+    const { bus, context } = value;
     const dispatch = bus.prepareMessageDispatch([Resolve], {
       source: "events",
       module: Root,
     });
-    // The application context is snapshotted once: app.provide rebuilds it
-    // per call (O(services)), which would dominate the per-op cost.
-    const context = Effect.runSync(app.provide(Effect.context<never>()));
     return {
       close,
       deliver: (record) =>
