@@ -2205,9 +2205,46 @@ describe("event execution", () => {
     );
   });
 
+  it("propagates startup failure while waiting for the application to become ready", async () => {
+    const failure = new Error("startup failed");
+    const ready = Effect.runSync(Deferred.make<void>());
+    @Module()
+    class Root {
+      onStartupInit() {
+        throw failure;
+      }
+      *onApplicationExecute() {
+        yield* Deferred.succeed(ready, undefined);
+        yield* Effect.never;
+      }
+    }
+    await expect(
+      Effect.runPromise(
+        Effect.scoped(
+          Effect.gen(function* () {
+            const application = yield* Effect.forkScoped(
+              createApplication<typeof Root, never>(Root),
+            );
+            const ended = Fiber.await(application).pipe(
+              Effect.flatMap((exit) =>
+                Exit.isFailure(exit)
+                  ? Effect.failCause(exit.cause)
+                  : Effect.die(new Error("Application exited before shutdown")),
+              ),
+            );
+            yield* Effect.raceFirst(Deferred.await(ready), ended);
+          }),
+        ),
+      ),
+    ).rejects.toBe(failure);
+  });
+
   it("drains in-flight events before releasing handler dependencies", async () => {
     const ready = Effect.runSync(Deferred.make<EventBus>());
-    const draining = Effect.runSync(Deferred.make<void>());
+    let draining!: () => void;
+    const drainStarted = new Promise<void>((resolve) => {
+      draining = resolve;
+    });
     let finish!: () => void;
     const pending = new Promise<void>((resolve) => {
       finish = resolve;
@@ -2242,9 +2279,6 @@ describe("event execution", () => {
         yield* Deferred.succeed(ready, module.get(EventBus));
         yield* Effect.never;
       }
-      onShutdownDrain() {
-        return Deferred.succeed(draining, undefined).pipe(Effect.asVoid);
-      }
     }
     await Effect.runPromise(
       Effect.scoped(
@@ -2257,18 +2291,29 @@ describe("event execution", () => {
                 : Effect.die(new Error("Application exited before shutdown")),
             ),
           );
-          const bus = yield* Effect.race(Deferred.await(ready), ended);
-          const dispatch = bus.dispatch("Query");
-          yield* Effect.forkScoped(Fiber.interrupt(application));
-          yield* Effect.race(Deferred.await(draining), ended);
-          yield* Effect.promise(async () => {
-            await expect(bus.dispatch("Query")).rejects.toThrow("shut down");
-            expect(calls).toEqual([]);
+          const bus = yield* Effect.raceFirst(Deferred.await(ready), ended);
+          const drain = bus.drain.bind(bus);
+          const spy = vi.spyOn(bus, "drain").mockImplementation(() => {
+            const result = drain();
+            draining();
+            return result;
           });
-          finish();
-          yield* Effect.promise(() => dispatch);
-          const exit = yield* Fiber.await(application);
-          expect(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)).toBe(true);
+          yield* Effect.gen(function* () {
+            const dispatch = bus.dispatch("Query");
+            yield* Effect.forkScoped(Fiber.interrupt(application));
+            yield* Effect.raceFirst(
+              Effect.promise(() => drainStarted),
+              ended,
+            );
+            yield* Effect.promise(async () => {
+              await expect(bus.dispatch("Query")).rejects.toThrow("shut down");
+              expect(calls).toEqual([]);
+            });
+            finish();
+            yield* Effect.promise(() => dispatch);
+            const exit = yield* Fiber.await(application);
+            expect(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)).toBe(true);
+          }).pipe(Effect.ensuring(Effect.sync(() => spy.mockRestore())));
         }).pipe(Effect.ensuring(Effect.sync(() => finish()))),
       ),
     );
@@ -2277,7 +2322,10 @@ describe("event execution", () => {
 
   it("runs native dispatch in the caller's context and drains it before shutdown", async () => {
     const ready = Effect.runSync(Deferred.make<EventBus>());
-    const draining = Effect.runSync(Deferred.make<void>());
+    let draining!: () => void;
+    const drainStarted = new Promise<void>((resolve) => {
+      draining = resolve;
+    });
     const Current = Context.Service<string>("test/event-current");
     const spans: Tracer.NativeSpan[] = [];
     const tracer = Tracer.make({
@@ -2335,9 +2383,6 @@ describe("event execution", () => {
         yield* Deferred.succeed(ready, module.get(EventBus));
         yield* Effect.never;
       }
-      onShutdownDrain() {
-        return Deferred.succeed(draining, undefined).pipe(Effect.asVoid);
-      }
     }
     await Effect.runPromise(
       Effect.scoped(
@@ -2350,30 +2395,41 @@ describe("event execution", () => {
                 : Effect.die(new Error("Application exited before shutdown")),
             ),
           );
-          const bus = yield* Effect.race(Deferred.await(ready), ended);
-          const dispatch = Effect.runPromise(
-            bus
-              .dispatchEffect("Query")
-              .pipe(Effect.provideService(Current, "caller"), Effect.withTracer(tracer)),
-          );
-          yield* Effect.race(
-            Effect.promise(() => started),
-            ended,
-          );
-          yield* Effect.forkScoped(Fiber.interrupt(application));
-          yield* Effect.race(Deferred.await(draining), ended);
-          yield* Effect.promise(async () => {
-            await expect(Effect.runPromise(bus.dispatchEffect("Query"))).rejects.toThrow(
-              "shut down",
+          const bus = yield* Effect.raceFirst(Deferred.await(ready), ended);
+          const drain = bus.drain.bind(bus);
+          const spy = vi.spyOn(bus, "drain").mockImplementation(() => {
+            const result = drain();
+            draining();
+            return result;
+          });
+          yield* Effect.gen(function* () {
+            const dispatch = Effect.runPromise(
+              bus
+                .dispatchEffect("Query")
+                .pipe(Effect.provideService(Current, "caller"), Effect.withTracer(tracer)),
             );
-            expect(calls).toEqual([]);
-          });
-          finish();
-          yield* Effect.promise(async () => {
-            await expect(dispatch).resolves.toBe("caller:Query");
-          });
-          const exit = yield* Fiber.await(application);
-          expect(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)).toBe(true);
+            yield* Effect.raceFirst(
+              Effect.promise(() => started),
+              ended,
+            );
+            yield* Effect.forkScoped(Fiber.interrupt(application));
+            yield* Effect.raceFirst(
+              Effect.promise(() => drainStarted),
+              ended,
+            );
+            yield* Effect.promise(async () => {
+              await expect(Effect.runPromise(bus.dispatchEffect("Query"))).rejects.toThrow(
+                "shut down",
+              );
+              expect(calls).toEqual([]);
+            });
+            finish();
+            yield* Effect.promise(async () => {
+              await expect(dispatch).resolves.toBe("caller:Query");
+            });
+            const exit = yield* Fiber.await(application);
+            expect(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)).toBe(true);
+          }).pipe(Effect.ensuring(Effect.sync(() => spy.mockRestore())));
         }).pipe(Effect.ensuring(Effect.sync(() => finish()))),
       ),
     );
@@ -2485,7 +2541,7 @@ describe("event execution", () => {
                 : Effect.die(new Error("Application exited before shutdown")),
             ),
           );
-          const bus = yield* Effect.race(Deferred.await(ready), ended);
+          const bus = yield* Effect.raceFirst(Deferred.await(ready), ended);
           const drain = bus.drain.bind(bus);
           const spy = vi.spyOn(bus, "drain").mockImplementation(() => {
             const result = drain();
@@ -2496,12 +2552,12 @@ describe("event execution", () => {
             const dispatch = Effect.runPromise(bus.dispatchEffect("Query"), {
               signal: controller.signal,
             });
-            yield* Effect.race(
+            yield* Effect.raceFirst(
               Effect.promise(() => started),
               ended,
             );
             yield* Effect.forkScoped(Fiber.interrupt(application));
-            yield* Effect.race(
+            yield* Effect.raceFirst(
               Effect.promise(() => drainStarted),
               ended,
             );
@@ -2586,7 +2642,7 @@ describe("event execution", () => {
                 : Effect.die(new Error("Application exited before shutdown")),
             ),
           );
-          const bus = yield* Effect.race(Deferred.await(ready), ended);
+          const bus = yield* Effect.raceFirst(Deferred.await(ready), ended);
           const drain = bus.drain.bind(bus);
           const spy = vi.spyOn(bus, "drain").mockImplementation(() => {
             const result = drain();
@@ -2598,12 +2654,12 @@ describe("event execution", () => {
             const second = Effect.runPromise(bus.dispatchEffect("failure.1")).catch(
               (error: unknown) => error,
             );
-            yield* Effect.race(
+            yield* Effect.raceFirst(
               Effect.promise(() => started),
               ended,
             );
             yield* Effect.forkScoped(Fiber.interrupt(application));
-            yield* Effect.race(
+            yield* Effect.raceFirst(
               Effect.promise(() => drainStarted),
               ended,
             );
