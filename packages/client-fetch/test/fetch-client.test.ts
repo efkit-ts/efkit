@@ -1,10 +1,11 @@
 import type { ClientCallContext } from "@efkit/client";
+import type { ModuleContext } from "@efkit/core";
 import type { MiddlewareEntry } from "@efkit/events";
-import { createModuleApplication } from "@efkit/app";
+import { createApplication } from "@efkit/app";
 import { ClientLifecycle, UseClient } from "@efkit/client";
 import { Module, createToken } from "@efkit/core";
 import { Middleware, OnStage } from "@efkit/events";
-import { Effect, Exit, Fiber, Scope } from "effect";
+import { Effect, Exit, Fiber } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { describe, expect, it } from "vitest";
 import { fetchClient } from "../src/index.js";
@@ -23,11 +24,18 @@ function hanging() {
   return { impl, seen };
 }
 
-function app(options: Parameters<typeof fetchClient>[0]) {
+function app(
+  options: Parameters<typeof fetchClient>[0],
+  execute: (client: HttpClient.HttpClient) => Effect.Effect<unknown, unknown>,
+) {
   @Module()
   @UseClient({ token: Api, client: fetchClient(options) })
-  class Root {}
-  return createModuleApplication(Root);
+  class Root {
+    onApplicationExecute(module: ModuleContext) {
+      return execute(module.get(Api));
+    }
+  }
+  return createApplication(Root);
 }
 
 describe("fetch client", () => {
@@ -38,18 +46,19 @@ describe("fetch client", () => {
       return new Response("ok");
     }) as typeof fetch;
     await Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          const client = (yield* app({
-            baseUrl: "https://api.test/v1",
-            headers: { "x-team": "a", accept: "text/plain" },
-            fetch: impl,
-          })).get(Api);
-          const response = yield* client.get("/orders", {
-            headers: { accept: "application/json" },
-          });
-          expect(yield* response.text).toBe("ok");
-        }),
+      app(
+        {
+          baseUrl: "https://api.test/v1",
+          headers: { "x-team": "a", accept: "text/plain" },
+          fetch: impl,
+        },
+        (client) =>
+          Effect.gen(function* () {
+            const response = yield* client.get("/orders", {
+              headers: { accept: "application/json" },
+            });
+            expect(yield* response.text).toBe("ok");
+          }),
       ),
     );
     expect(seen[0]?.url).toBe("https://api.test/v1/orders");
@@ -60,9 +69,8 @@ describe("fetch client", () => {
   it("aborts the fetch when a request is interrupted", async () => {
     const { impl, seen } = hanging();
     await Effect.runPromise(
-      Effect.scoped(
+      app({ fetch: impl }, (client) =>
         Effect.gen(function* () {
-          const client = (yield* app({ fetch: impl })).get(Api);
           const fiber = yield* Effect.forkChild(client.get("https://api.test/slow"));
           yield* Effect.yieldNow;
           yield* Effect.sleep("10 millis");
@@ -76,33 +84,34 @@ describe("fetch client", () => {
 
   it("fails and aborts a request that exceeds the timeout", async () => {
     const { impl, seen } = hanging();
-    const exit = await Effect.runPromise(
-      Effect.scoped(
+    await Effect.runPromise(
+      app({ fetch: impl, timeout: "20 millis" }, (client) =>
         Effect.gen(function* () {
-          const client = (yield* app({ fetch: impl, timeout: "20 millis" })).get(Api);
-          return yield* Effect.exit(client.get("https://api.test/slow"));
+          const exit = yield* Effect.exit(client.get("https://api.test/slow"));
+          expect(Exit.isFailure(exit)).toBe(true);
         }),
       ),
     );
-    expect(Exit.isFailure(exit)).toBe(true);
     expect(seen[0]?.signal.aborted).toBe(true);
   });
 
   it("aborts in-flight requests when the client closes, and interrupts later ones", async () => {
     const { impl, seen } = hanging();
-    const scope = await Effect.runPromise(Scope.make());
-    const client = await Effect.runPromise(
-      Effect.map(app({ fetch: impl }), (application) => application.get(Api)).pipe(
-        Scope.provide(scope),
+    let inflight!: Promise<Exit.Exit<HttpClientResponse.HttpClientResponse, unknown>>;
+    let late!: () => Effect.Effect<HttpClientResponse.HttpClientResponse, unknown>;
+    await Effect.runPromise(
+      app({ fetch: impl }, (client) =>
+        Effect.promise(async () => {
+          inflight = Effect.runPromiseExit(client.get("https://api.test/slow"));
+          late = () => client.get("https://api.test/late");
+          await new Promise((resolve) => setTimeout(resolve, 10));
+          expect(seen[0]?.signal.aborted).toBe(false);
+        }),
       ),
     );
-    const inflight = Effect.runPromiseExit(client.get("https://api.test/slow"));
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    expect(seen[0]?.signal.aborted).toBe(false);
-    await Effect.runPromise(Scope.close(scope, Exit.void));
     expect(Exit.isFailure(await inflight)).toBe(true);
     expect(seen[0]?.signal.aborted).toBe(true);
-    const later = await Effect.runPromiseExit(client.get("https://api.test/late"));
+    const later = await Effect.runPromiseExit(late());
     expect(Exit.isFailure(later)).toBe(true);
     expect(seen).toHaveLength(1);
   });
@@ -117,11 +126,16 @@ describe("fetch client", () => {
     function appWith(
       options: Parameters<typeof fetchClient>[0],
       middleware: readonly MiddlewareEntry[],
+      execute: (client: HttpClient.HttpClient) => Effect.Effect<unknown, unknown>,
     ) {
       @Module()
       @UseClient({ token: Api, client: fetchClient(options), middleware })
-      class Root {}
-      return createModuleApplication(Root);
+      class Root {
+        onApplicationExecute(module: ModuleContext) {
+          return execute(module.get(Api));
+        }
+      }
+      return createApplication(Root);
     }
 
     it("runs auth, envelope, the fetch and result in order, and middleware rewrites the request and result", async () => {
@@ -145,18 +159,17 @@ describe("fetch client", () => {
           context.result = HttpClientResponse.fromWeb(context.request, new Response("replaced"));
         }
       }
-      const text = await Effect.runPromise(
-        Effect.scoped(
+      await Effect.runPromise(
+        appWith({ fetch: echo(log) }, [Stages], (client) =>
           Effect.gen(function* () {
-            const client = (yield* appWith({ fetch: echo(log) }, [Stages])).get(Api);
-            return yield* Effect.flatMap(
+            const text = yield* Effect.flatMap(
               client.get("https://api.test/x"),
               (response) => response.text,
             );
+            expect(text).toBe("replaced");
           }),
         ),
       );
-      expect(text).toBe("replaced");
       expect(log).toEqual(["auth", "envelope", "fetch:Bearer t", "result"]);
     });
 
@@ -181,18 +194,17 @@ describe("fetch client", () => {
       @Module()
       @UseClient({ token: Api, client: fetchClient({ fetch: echo(log) }), middleware: [Refuse] })
       @UseClient({ token: Plain, client: fetchClient({ fetch: echo(log) }), middleware: [Mark] })
-      class Root {}
-      await Effect.runPromise(
-        Effect.scoped(
-          Effect.gen(function* () {
-            const application = yield* createModuleApplication(Root);
-            const refused = yield* Effect.exit(application.get(Api).get("https://api.test/a"));
+      class Root {
+        onApplicationExecute(module: ModuleContext) {
+          return Effect.gen(function* () {
+            const refused = yield* Effect.exit(module.get(Api).get("https://api.test/a"));
             expect(Exit.isFailure(refused)).toBe(true);
             expect(String(refused)).toContain("auth refused");
-            yield* application.get(Plain).get("https://api.test/b");
-          }),
-        ),
-      );
+            yield* module.get(Plain).get("https://api.test/b");
+          });
+        }
+      }
+      await Effect.runPromise(createApplication(Root));
       expect(log).toEqual(["mark", "fetch:-"]);
     });
 

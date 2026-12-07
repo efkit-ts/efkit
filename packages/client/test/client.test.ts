@@ -1,4 +1,5 @@
-import { createModuleApplication } from "@efkit/app";
+import type { ModuleContext } from "@efkit/core";
+import { createApplication } from "@efkit/app";
 import { Module, UseLayer, createToken, serviceKey } from "@efkit/core";
 import { Context, Effect } from "effect";
 import { describe, expect, it } from "vitest";
@@ -40,17 +41,14 @@ describe("explicit clients", () => {
         return new Service(first, second);
       },
     })
-    class Root {}
-    await Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          const app = yield* createModuleApplication(Root);
-          const service = app.get(Service);
-          expect(service.first.name).toBe("one");
-          expect(service.second.name).toBe("two");
-        }),
-      ),
-    );
+    class Root {
+      onApplicationExecute(module: ModuleContext) {
+        const service = module.get(Service);
+        expect(service.first.name).toBe("one");
+        expect(service.second.name).toBe("two");
+      }
+    }
+    await Effect.runPromise(createApplication(Root));
     expect(disposed.sort()).toEqual(["one", "two"]);
   });
 
@@ -66,15 +64,12 @@ describe("explicit clients", () => {
         },
       },
     })
-    class Root {}
-    await Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          const app = yield* createModuleApplication(Root);
-          expect(app.get(First).name).toBe("generated");
-        }),
-      ),
-    );
+    class Root {
+      onApplicationExecute(module: ModuleContext) {
+        expect(module.get(First).name).toBe("generated");
+      }
+    }
+    await Effect.runPromise(createApplication(Root));
   });
 
   it("exposes an adapter's client through a token it provides or a definition it brings", async () => {
@@ -94,16 +89,13 @@ describe("explicit clients", () => {
     @Module()
     @UseClient({ token: First, adapter: definition })
     @UseClient({ token: Other, adapter: adapter })
-    class Root {}
-    await Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          const app = yield* createModuleApplication(Root);
-          expect(app.get(First)).toBe(app.get(Other));
-          expect(app.get(First).name).toBe("shared");
-        }),
-      ),
-    );
+    class Root {
+      onApplicationExecute(module: ModuleContext) {
+        expect(module.get(First)).toBe(module.get(Other));
+        expect(module.get(First).name).toBe("shared");
+      }
+    }
+    await Effect.runPromise(createApplication(Root));
     expect(built).toBe(1);
     expect(() => UseClient({ token: First, adapter: undefined as never })).toThrow(TypeError);
   });
@@ -114,9 +106,7 @@ describe("explicit clients", () => {
     @UseLayer(consumeOnly, {} as ClientAdapter<Client>)
     @UseClient({ token: First, adapter: consumeOnly })
     class Root {}
-    await expect(Effect.runPromise(Effect.scoped(createModuleApplication(Root)))).rejects.toThrow(
-      "no client",
-    );
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow("no client");
   });
 
   it("rejects omitted, malformed and duplicate tokens before acquisition", async () => {
@@ -135,7 +125,7 @@ describe("explicit clients", () => {
     @UseClient({ token: First, client })
     @UseClient({ token: First, client })
     class Root {}
-    await expect(Effect.runPromise(Effect.scoped(createModuleApplication(Root)))).rejects.toThrow();
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow();
     expect(acquired).toBe(0);
   });
 });

@@ -1,6 +1,7 @@
+import type { ModuleContext } from "@efkit/core";
 import type { MiddlewareEntry } from "@efkit/events";
 import type { ServiceError } from "@grpc/grpc-js";
-import { createModuleApplication } from "@efkit/app";
+import { createApplication } from "@efkit/app";
 import { ClientLifecycle, UseClient } from "@efkit/client";
 import { Module, createToken } from "@efkit/core";
 import { Middleware, OnStage } from "@efkit/events";
@@ -69,15 +70,23 @@ function greeter() {
 
 const Token = createToken<GreeterEffects>("greeter");
 
-function clientOf(address: string, middleware?: readonly MiddlewareEntry[]) {
+function clientOf(
+  address: string,
+  execute: (client: GreeterEffects) => Effect.Effect<unknown, unknown>,
+  middleware?: readonly MiddlewareEntry[],
+) {
   @Module()
   @UseClient({
     token: Token,
     client: grpcClient({ client: Greeter, address, credentials: credentials.createInsecure() }),
     ...(middleware ? { middleware } : {}),
   })
-  class Root {}
-  return Effect.map(createModuleApplication(Root), (application) => application.get(Token));
+  class Root {
+    onApplicationExecute(module: ModuleContext) {
+      return execute(module.get(Token));
+    }
+  }
+  return createApplication(Root);
 }
 
 describe("gRPC client", () => {
@@ -115,13 +124,16 @@ describe("gRPC client", () => {
       Effect.scoped(
         Effect.gen(function* () {
           const { address } = yield* greeter();
-          const client = yield* clientOf(address);
-          expect(yield* client.SayHello({ name: "Ada" })).toEqual({
-            greeting: "Hello Ada (anonymous)",
-          });
-          expect(yield* client.Count({ words: ["a", "b", "c"] })).toEqual({ total: 3 });
-          const failure = yield* Effect.flip(client.SayHello({ name: "fail" }));
-          expect(failure.code).toBe(status.PERMISSION_DENIED);
+          yield* clientOf(address, (client) =>
+            Effect.gen(function* () {
+              expect(yield* client.SayHello({ name: "Ada" })).toEqual({
+                greeting: "Hello Ada (anonymous)",
+              });
+              expect(yield* client.Count({ words: ["a", "b", "c"] })).toEqual({ total: 3 });
+              const failure = yield* Effect.flip(client.SayHello({ name: "fail" }));
+              expect(failure.code).toBe(status.PERMISSION_DENIED);
+            }),
+          );
         }),
       ),
     );
@@ -155,10 +167,16 @@ describe("gRPC client", () => {
       Effect.scoped(
         Effect.gen(function* () {
           const { address } = yield* greeter();
-          const client = yield* clientOf(address, [Stages]);
-          expect(yield* client.SayHello({ name: "Ada" })).toEqual({
-            greeting: "HELLO GRACE (BEARER T)",
-          });
+          yield* clientOf(
+            address,
+            (client) =>
+              Effect.gen(function* () {
+                expect(yield* client.SayHello({ name: "Ada" })).toEqual({
+                  greeting: "HELLO GRACE (BEARER T)",
+                });
+              }),
+            [Stages],
+          );
         }),
       ),
     );
@@ -170,19 +188,22 @@ describe("gRPC client", () => {
       Effect.scoped(
         Effect.gen(function* () {
           const { address, cancelled } = yield* greeter();
-          const client = yield* clientOf(address);
-          const fiber = yield* Effect.forkChild(client.SayHello({ name: "slow" }));
-          yield* Effect.sleep("50 millis");
-          yield* Fiber.interrupt(fiber);
-          yield* Deferred.await(cancelled).pipe(Effect.timeout("2 seconds"));
-          const exit = yield* Effect.exit(
-            client.SayHello({ name: "slow" }, { timeout: "100 millis" }),
+          yield* clientOf(address, (client) =>
+            Effect.gen(function* () {
+              const fiber = yield* Effect.forkChild(client.SayHello({ name: "slow" }));
+              yield* Effect.sleep("50 millis");
+              yield* Fiber.interrupt(fiber);
+              yield* Deferred.await(cancelled).pipe(Effect.timeout("2 seconds"));
+              const exit = yield* Effect.exit(
+                client.SayHello({ name: "slow" }, { timeout: "100 millis" }),
+              );
+              expect(Exit.isFailure(exit)).toBe(true);
+              const failure = yield* Effect.flip(
+                client.SayHello({ name: "slow" }, { timeout: "100 millis" }),
+              );
+              expect(failure.code).toBe(status.DEADLINE_EXCEEDED);
+            }),
           );
-          expect(Exit.isFailure(exit)).toBe(true);
-          const failure = yield* Effect.flip(
-            client.SayHello({ name: "slow" }, { timeout: "100 millis" }),
-          );
-          expect(failure.code).toBe(status.DEADLINE_EXCEEDED);
         }),
       ),
     );
