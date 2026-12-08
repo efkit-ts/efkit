@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { expect, expectTypeOf, it } from "vitest";
+import { expectTypeOf, it } from "vitest";
 import type { GraphqlContext } from "../src/index.js";
 import { Payload, Query } from "../src/index.js";
 
@@ -26,6 +26,5 @@ it("keeps GraphQL payload and response types tied to their schemas", () => {
   class WrongPayload {
     handle(_context: GraphqlContext<{ count: number }>) {}
   }
-  expect(WrongResponse).toBeDefined();
-  expect(WrongPayload).toBeDefined();
+  void [WrongResponse, WrongPayload];
 });

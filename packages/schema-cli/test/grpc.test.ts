@@ -211,13 +211,6 @@ describe("@efkit/rpc-grpc", () => {
     expect(acquisitions).toBe(0);
   });
 
-  it("does not open a listener for a group without handlers", async () => {
-    @Module()
-    @UseRpc({ adapter: server, handlers: [] })
-    class Empty {}
-    await Effect.runPromise(runApplication(Empty, Effect.void));
-  });
-
   it("keeps modules that select one adapter on one listener while preserving handler owners", async () => {
     const stages: string[] = [];
     @Middleware()

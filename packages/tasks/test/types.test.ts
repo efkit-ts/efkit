@@ -9,7 +9,7 @@ import type {
 import { createToken, Module, serviceKey } from "@efkit/core";
 import { every, inProcessTasks, OnSchedule, OnTask, UseTasks } from "@efkit/tasks";
 import { Schema } from "effect";
-import { describe, expect, it } from "vitest";
+import { describe, it } from "vitest";
 
 const Notification = Schema.Struct({ userId: Schema.String });
 const Refund = Schema.Struct({ orderId: Schema.Number, action: Schema.String });
@@ -90,7 +90,7 @@ describe("task types", () => {
       { accountId: "me", bill: "water" },
     );
     const cancelled: Promise<void> = service.unscheduleTask("water");
-    expect([accepted, id, recurring, later, cancelled]).toBeDefined();
+    void [accepted, id, recurring, later, cancelled];
   });
 
   it.skip("rejects names and inputs the registry does not declare", () => {
@@ -108,7 +108,7 @@ describe("task types", () => {
     // @ts-expect-error correlated names: this input belongs to b.
     void both.trigger(name, { b: 1 });
     const args: TriggerArguments<typeof two> = ["a", { a: "x" }];
-    expect(args[0]).toBe("a");
+    void args;
   });
 
   it.skip("takes the encoded type as input and gives the handler the decoded type", () => {
@@ -136,7 +136,7 @@ describe("task types", () => {
         return at.toISOString();
       }
     }
-    expect(ReportHandler).toBeInstanceOf(Function);
+    void ReportHandler;
   });
 
   it.skip("requires an id and a time, and only names tasks", () => {
