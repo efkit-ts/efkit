@@ -72,6 +72,17 @@ The renderer and React adapter use existing provider and `Layer` mechanisms.
 The `unhelpful` rows were re-evaluated for these packages: Effect UI's own
 component and HTML host model does not render React components.
 
+`@efkit/rest` reuses `Schema` for request decoding and result encoding,
+`Schema.TaggedError` for opt-in domain errors, and `HttpServerResponse` for
+the HTTP response. Re-evaluating the `unhelpful` rows for this package did
+not change their status: `http-api/*` and `HttpApiTransformer` target
+Effect's separate contract and OpenAPI model, RPC and worker modules do
+not serve decorated HTTP routes, and `Effectable` is unnecessary for the
+existing handler invocation forms. REST uses `UrlParams` to serialize the
+router's parsed search parameters without losing repeated values, then
+`faster-qs` to expand bracketed keys. REST rejects malformed percent
+encodings, conflicting keys and excess nesting before schema decoding.
+
 **Approved:**
 
 - **Low-level protobuf:** `ProtobufReader` and `ProtobufWriter` remain

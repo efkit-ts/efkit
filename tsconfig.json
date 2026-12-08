@@ -171,6 +171,7 @@
       "@efkit/drizzle": ["./packages/drizzle/src/index.ts"],
       "@efkit/health": ["./packages/health/src/index.ts"],
       "@efkit/schema": ["./packages/schema/src/index.ts"],
+      "@efkit/rest": ["./packages/rest/src/index.ts"],
       "@efkit/schema-cli": ["./packages/schema-cli/src/index.ts"],
       "@efkit/schema-cli/openapi": ["./packages/schema-cli/src/openapi.ts"],
       "@efkit/schema-cli/asyncapi": ["./packages/schema-cli/src/asyncapi.ts"],

@@ -146,6 +146,14 @@ flowchart TD
 
 `@Payload` from `@efkit/schema/http` attaches `HttpPayloadMiddleware`. `@Response(status, Model)` attaches `HttpResponseSerializationMiddleware`, which validates plain data against `Model` and writes it as JSON with that status; an `HttpServerResponse` passes through untouched.
 
+REST decorators reuse both middleware classes. At `result`, the serializer
+encodes the handler's result with its codec, which is separate from the OpenAPI
+wire declaration. At `response`, the REST envelope runs with
+`EventPriority.FIRST`, using the decoded query and a receipt in the current
+lifecycle store. Later response hooks see the final body before the HTTP
+response check. Native responses never receive a receipt and retain their
+original status, headers and body.
+
 ### Scope
 
 - One scope per request. Resources acquired in a route stay open through `response`.

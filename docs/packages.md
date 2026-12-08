@@ -224,6 +224,17 @@ Exports: `UseDocumentsApi` and its contract types; `UseOpenApi` and `UseAsyncApi
 
 Tests: `packages/apidocs/test`.
 
+## @efkit/rest
+
+Purpose: declare schema-backed REST resources and typed CRUD handlers using
+the HTTP lifecycle. Register handlers with `UseHttp`.
+
+Band: Capabilities
+
+Entrypoints: `.`. See [REST resource handlers](../packages/http/README.md#rest-resource-handlers).
+
+Tests: `packages/rest/test` and `packages/schema-cli/test/rest-open-api.test.ts`.
+
 ## @efkit/http-uws
 
 Purpose: experimental uWebSockets.js replacement for `NodeHttpServer`; it provides Effect's `HttpServer` without Efkit packages.

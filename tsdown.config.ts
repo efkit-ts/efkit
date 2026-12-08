@@ -133,6 +133,10 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
     outDir: "packages/apidocs/dist",
   },
   {
+    entry: { index: "packages/rest/src/index.ts" },
+    outDir: "packages/rest/dist",
+  },
+  {
     entry: { index: "packages/messaging-ws/src/index.ts" },
     outDir: "packages/messaging-ws/dist",
   },

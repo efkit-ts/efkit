@@ -1557,6 +1557,31 @@ importers:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
 
+  packages/rest:
+    dependencies:
+      faster-qs:
+        specifier: 0.3.0
+        version: 0.3.0
+    devDependencies:
+      '@efkit/app':
+        specifier: workspace:*
+        version: link:../app
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../core
+      '@efkit/events':
+        specifier: workspace:*
+        version: link:../events
+      '@efkit/http':
+        specifier: workspace:*
+        version: link:../http
+      '@efkit/schema':
+        specifier: workspace:*
+        version: link:../schema
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+
   packages/retry:
     devDependencies:
       '@efkit/app':
@@ -1721,6 +1746,9 @@ importers:
       '@efkit/messaging':
         specifier: workspace:*
         version: link:../messaging
+      '@efkit/rest':
+        specifier: workspace:*
+        version: link:../rest
       '@efkit/rpc':
         specifier: workspace:*
         version: link:../rpc
@@ -5872,6 +5900,9 @@ packages:
   fast-xml-parser@5.12.1:
     resolution: {integrity: sha512-wR8dO/fx+z8C5exuem1e7BKOWvjsuzvjS/tvA/Xu3Z1zQqJGcXrPzXbcAiaMgp2KjreEROcTkmnnisrcmJ2hYQ==}
     hasBin: true
+
+  faster-qs@0.3.0:
+    resolution: {integrity: sha512-9z+TIkIU9o999HI2kT+1htLW2rs1DqrrUHK515UOFun46RQeSBKLWQGKUMNWspCNn+d8o4yTYjRLTuwQhGLNHg==}
 
   fastest-levenshtein@1.0.16:
     resolution: {integrity: sha512-eRnCtTTtGZFpQCwhJiUOuxPQWRXVKYDn0b2PeHfXL6/Zi53SLAzAHfVhVWK2AryC/WH05kGfxhFIPvTF0SXQzg==}
@@ -12701,6 +12732,8 @@ snapshots:
       path-expression-matcher: 1.6.2
       strnum: 2.5.1
       xml-naming: 0.3.1
+
+  faster-qs@0.3.0: {}
 
   fastest-levenshtein@1.0.16: {}
 
