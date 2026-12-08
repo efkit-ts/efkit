@@ -1,5 +1,4 @@
 import type { ComponentType, ReactElement } from "react";
-import { render as renderEmail } from "@react-email/render";
 import createDOMPurify from "dompurify";
 import { createElement, isValidElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -7,7 +6,7 @@ import type { ReactRendererOptions } from "../types/react-renderer.js";
 
 export class ReactRenderer {
   readonly #options: ReactRendererOptions;
-  readonly #sanitize: ((html: string, wholeDocument: boolean) => string) | undefined;
+  readonly #sanitize: ((html: string) => string) | undefined;
 
   constructor(options: ReactRendererOptions = {}) {
     this.#options = options;
@@ -17,9 +16,9 @@ export class ReactRenderer {
         throw new TypeError("ReactRenderer requires a DOMPurify-supported window");
       }
       const policy = options.sanitize.policy;
-      this.#sanitize = (html, wholeDocument) =>
+      this.#sanitize = (html) =>
         purify.sanitize(html, {
-          WHOLE_DOCUMENT: wholeDocument,
+          WHOLE_DOCUMENT: /^\s*(?:<!doctype[^>]*>\s*)?<html(?:\s|>)/i.test(html),
           ...policy,
           RETURN_DOM: false,
           RETURN_DOM_FRAGMENT: false,
@@ -36,17 +35,6 @@ export class ReactRenderer {
   ): Promise<string> {
     const element = isValidElement(input) ? input : createElement(input as ComponentType<P>, props);
     const html = renderToStaticMarkup(element, this.#options.render);
-    return this.#sanitize ? this.#sanitize(html, false) : html;
-  }
-
-  renderEmail(input: ReactElement): Promise<string>;
-  renderEmail<P extends object>(input: ComponentType<P>, props: P): Promise<string>;
-  async renderEmail<P extends object>(
-    input: ReactElement | ComponentType<P>,
-    props?: P,
-  ): Promise<string> {
-    const element = isValidElement(input) ? input : createElement(input as ComponentType<P>, props);
-    const html = await renderEmail(element);
-    return this.#sanitize ? this.#sanitize(html, true) : html;
+    return this.#sanitize ? this.#sanitize(html) : html;
   }
 }

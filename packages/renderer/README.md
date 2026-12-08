@@ -1,7 +1,7 @@
 # @efkit/renderer
 
-`Renderer<Input, Args>` describes `render` and `renderEmail` methods that
-return HTML as a Promise. `Args` is an optional tuple of additional arguments,
+`Renderer<Input, Args>` describes a `render` method that returns HTML as a
+Promise. `Args` is an optional tuple of additional arguments,
 such as component props.
 `UseRenderer` registers a selected adapter under an application-owned token.
 The adapter can be a token already provided by the module, or an adapter

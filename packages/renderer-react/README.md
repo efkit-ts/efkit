@@ -1,9 +1,8 @@
 # @efkit/renderer-react
 
 `ReactRenderer` renders React elements or components with props. `render`
-returns React server HTML for HTTP, and `renderEmail` uses React Email's
-renderer to produce email HTML. Both return `Promise<string>` and propagate
-rendering errors. Rendering does not send email.
+returns React server HTML for HTTP and React Email templates. It returns a
+`Promise<string>` and propagates rendering errors. Rendering does not send email.
 
 ```ts
 import { Module, UseLayer, serviceKey } from "@efkit/core";
@@ -28,7 +27,7 @@ class ViewsModule {}
 ```
 
 Plain rendering is the default. React escapes text and attributes, but raw HTML
-passed through `dangerouslySetInnerHTML` must be trusted. HTTP rendering uses
+passed through `dangerouslySetInnerHTML` must be trusted. Rendering uses
 React's `renderToStaticMarkup`, which renders a Suspense fallback immediately
 instead of waiting for suspended components.
 
@@ -63,11 +62,10 @@ Install `dompurify` and a supported DOM implementation such as `jsdom` in the
 host for this configuration, and follow that DOM implementation's Node version
 requirements. Keep the DOM implementation and DOMPurify up to date; unsafe
 policies or modification of HTML after sanitization can undermine protection.
-The supplied window is owned by the host. DOMPurify runs after rendering in
-both methods. Email sanitization defaults to retaining document elements;
-`WHOLE_DOCUMENT` in the policy can override this. Its policy controls the
-output, and the result is always a string. DOMPurify does not retain the
-React Email doctype when sanitizing.
+The supplied window is owned by the host. DOMPurify runs after rendering.
+Complete HTML documents retain their `html`, `head` and `body` elements by
+default; the policy's `WHOLE_DOCUMENT` option can override this. The result is
+always a string.
 
 `reactRenderer(options)` returns an adapter definition for `UseRenderer` from
 `@efkit/renderer`. Its options, like those of `UseReactRenderer`, may be a

@@ -16,9 +16,9 @@ export function UseRenderer<T>(options: UseRendererOptions<T>) {
       token,
       *use() {
         const renderer = yield* serviceKey(selected as typeof token);
-        const value = renderer as { render?: unknown; renderEmail?: unknown } | null;
-        if (typeof value?.render !== "function" || typeof value.renderEmail !== "function") {
-          throw new TypeError("Renderer adapter must provide render and renderEmail");
+        const value = renderer as { render?: unknown } | null;
+        if (typeof value?.render !== "function") {
+          throw new TypeError("Renderer adapter must provide render");
         }
         return renderer;
       },

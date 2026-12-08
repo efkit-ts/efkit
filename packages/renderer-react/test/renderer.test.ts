@@ -5,6 +5,8 @@ import type { ComponentType, ReactElement } from "react";
 import { createApplication } from "@efkit/app";
 import { createToken, Module, serviceKey, UseLayer } from "@efkit/core";
 import { UseRenderer } from "@efkit/renderer";
+import { Body } from "@react-email/body";
+import { Html } from "@react-email/html";
 import { Effect } from "effect";
 import { JSDOM } from "jsdom";
 import { createElement, useId } from "react";
@@ -17,9 +19,9 @@ function Greeting({ name }: { name: string }) {
 
 function Email({ name }: { name: string }) {
   return createElement(
-    "html",
+    Html,
     null,
-    createElement("body", null, createElement("h1", null, `Welcome ${name}`)),
+    createElement(Body, null, createElement("h1", null, `Welcome ${name}`)),
   );
 }
 
@@ -43,14 +45,15 @@ describe("ReactRenderer", () => {
 
   it("renders email templates as HTML for both input forms", async () => {
     const renderer = new ReactRenderer();
-    const element = await renderer.renderEmail(createElement(Email, { name: "<Ada>" }));
-    const component = await renderer.renderEmail(Email, { name: "<Ada>" });
+    const element = await renderer.render(createElement(Email, { name: "<Ada>" }));
+    const component = await renderer.render(Email, { name: "<Ada>" });
     expect(element).toBe(component);
-    expect(element).toContain("<!DOCTYPE");
+    expect(element).toContain("<html");
+    expect(element).toContain("<body");
     expect(element).toContain("<h1>Welcome &lt;Ada&gt;</h1>");
   });
 
-  it("sanitizes after rendering according to the policy, including email", async () => {
+  it("sanitizes rendered fragments according to the policy", async () => {
     const renderer = new ReactRenderer({
       sanitize: {
         window: windowForPurify(),
@@ -63,25 +66,37 @@ describe("ReactRenderer", () => {
       },
     });
     expect(await renderer.render(unsafe)).toBe("<p><b>safe</b>text</p>");
-    expect(await renderer.renderEmail(unsafe)).toContain("<p><b>safe</b>text</p>");
-    expect(await renderer.renderEmail(unsafe)).not.toContain("<script>");
   });
 
-  it("preserves sanitized email document structure by default", async () => {
+  it("preserves sanitized email document structure and honors policy overrides", async () => {
     const renderer = new ReactRenderer({ sanitize: { window: windowForPurify() } });
     const document = createElement(
-      "html",
+      Html,
       null,
       createElement("head", null, createElement("style", null, "p { color: red }")),
-      createElement("body", null, createElement("p", null, "Hello")),
+      createElement(
+        Body,
+        null,
+        createElement("p", {
+          dangerouslySetInnerHTML: {
+            __html: 'Hello<script>bad()</script><b onclick="bad()">!</b>',
+          },
+        }),
+      ),
     );
-    const html = await renderer.renderEmail(document);
+    const html = await renderer.render(document);
     expect(html).toContain("<head><style>p { color: red }</style></head>");
-    expect(html).toContain("<body><p>Hello</p></body>");
+    expect(html).toContain("<body>");
+    expect(html).toContain("<p>Hello<b>!</b></p>");
+    expect(html).not.toContain("<script>");
+    expect(html).not.toContain("onclick");
     const bodyOnly = new ReactRenderer({
       sanitize: { window: windowForPurify(), policy: { WHOLE_DOCUMENT: false } },
     });
-    expect(await bodyOnly.renderEmail(document)).toBe("<p>Hello</p>");
+    const body = await bodyOnly.render(document);
+    expect(body).toContain("<p>Hello<b>!</b></p>");
+    expect(body).not.toContain("<html");
+    expect(body).not.toContain("<script>");
   });
 
   it("preserves rendering errors and rejects unsupported sanitizer windows", async () => {
@@ -91,7 +106,6 @@ describe("ReactRenderer", () => {
     }
     const renderer = new ReactRenderer();
     await expect(renderer.render(Broken, {})).rejects.toBe(failure);
-    await expect(renderer.renderEmail(Broken, {})).rejects.toBe(failure);
     expect(() => new ReactRenderer({ sanitize: { window: {} as WindowLike } })).toThrow(
       "DOMPurify-supported window",
     );
@@ -160,7 +174,7 @@ describe("ReactRenderer", () => {
     expect(outputs.some((output) => output.includes("first"))).toBe(true);
     expect(outputs.some((output) => output.includes("second"))).toBe(true);
     expect(seen[0]).not.toBe(seen[1]);
-    expect(await seen[0]!.renderEmail(createElement(Email, { name: "Ada" }))).toContain(
+    expect(await seen[0]!.render(createElement(Email, { name: "Ada" }))).toContain(
       "<h1>Welcome Ada</h1>",
     );
   });
@@ -178,7 +192,7 @@ describe("ReactRenderer", () => {
     @UseRenderer({ token: View, adapter: Missing })
     class InvalidAdapter {}
     await expect(Effect.runPromise(createApplication(InvalidAdapter))).rejects.toThrow(
-      "Renderer adapter must provide render and renderEmail",
+      "Renderer adapter must provide render",
     );
   });
 
@@ -187,7 +201,6 @@ describe("ReactRenderer", () => {
     const Adapter = createToken<Renderer<ReactElement>>("custom-renderer");
     const custom: Renderer<ReactElement> = {
       render: async () => "page",
-      renderEmail: async () => "mail",
     };
     let resolved: Renderer<ReactElement> | undefined;
     @Module()
@@ -200,7 +213,6 @@ describe("ReactRenderer", () => {
     }
     await Effect.runPromise(createApplication(Root));
     expect(await resolved!.render(createElement("p"))).toBe("page");
-    expect(await resolved!.renderEmail(createElement("p"))).toBe("mail");
   });
 
   it("supports component props through the adapter-neutral renderer contract", async () => {
@@ -216,7 +228,7 @@ describe("ReactRenderer", () => {
     }
     await Effect.runPromise(createApplication(Root));
     expect(await resolved!.render(Greeting, { name: "Ada" })).toBe("<p>Hello Ada</p>");
-    expect(await resolved!.renderEmail(Email, { name: "Ada" })).toContain("<h1>Welcome Ada</h1>");
+    expect(await resolved!.render(Email, { name: "Ada" })).toContain("<h1>Welcome Ada</h1>");
   });
 
   it("propagates lazy adapter acquisition errors", async () => {
