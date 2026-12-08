@@ -56,9 +56,11 @@ export const httpOpenApiGenerator: SchemaGenerator = {
     const schemas: Schema.Constraint[] = [];
     const add = (schema: Schema.Constraint) => schemas.push(schema) - 1;
     const plans: RouteSchemas[] = routes.map((route) => {
-      const payload = graph.metadata.get(schemaMetadata.payload, route.handler) as
-        | HttpPayloadOptions
-        | undefined;
+      const payload =
+        HttpModule.getPayload(route.handler, graph.metadata) ??
+        (graph.metadata.get(schemaMetadata.payload, route.handler) as
+          | HttpPayloadOptions
+          | undefined);
       const fields: Partial<Record<"path" | "query" | "header", number>> = {};
       for (const key of ["path", "query", "header"] as const) {
         const schema = payload?.[key];
