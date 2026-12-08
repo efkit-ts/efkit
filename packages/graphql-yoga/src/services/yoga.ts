@@ -28,6 +28,7 @@ export function yoga(
     token,
     protocol: "graphql",
     settings: {
+      subscriptions: "sse",
       ...(schema === undefined ? {} : { schema }),
       ...(replaceResolvers === undefined ? {} : { replaceResolvers }),
     },

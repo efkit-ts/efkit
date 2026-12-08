@@ -1,8 +1,15 @@
 import { metadata } from "@efkit/core/extension";
-import { Schema } from "effect";
-import { print } from "graphql";
+import { Schema, Stream } from "effect";
+import { buildSchema, print, validateSchema } from "graphql";
 import { expect, it } from "vitest";
-import { GraphqlOperation, Payload, Query, Response, compileGraphqlSchema } from "../src/index.js";
+import {
+  GraphqlOperation,
+  Payload,
+  Query,
+  Response,
+  Subscription,
+  compileGraphqlSchema,
+} from "../src/index.js";
 
 class Owner {}
 
@@ -169,7 +176,13 @@ it.each([
   ).toThrow(message);
 });
 
-it("rejects a mutation-only document without a query root", () => {
+it("compiles subscription items alongside queries and mutations but still requires a query", () => {
+  @Query(Schema.String, { name: "ticks" })
+  class QueryTicks {
+    handle() {
+      return "ready";
+    }
+  }
   @GraphqlOperation({ kind: "mutation", name: "save" })
   @Response(Schema.String)
   class SaveHandler {
@@ -177,7 +190,27 @@ it("rejects a mutation-only document without a query root", () => {
       return "saved";
     }
   }
-  expect(() => compileGraphqlSchema([{ owner: Owner, handlers: [SaveHandler] }], metadata)).toThrow(
-    "requires at least one query",
+  const input = Schema.Struct({ start: Schema.FiniteFromString }).annotate({ identifier: "Tick" });
+  const output = Schema.Struct({ count: Schema.FiniteFromString }).annotate({ identifier: "Tick" });
+  @Subscription(output, { name: "ticks" })
+  @Payload(input)
+  class TickHandler {
+    handle() {
+      return Stream.make({ count: 1 });
+    }
+  }
+  const compile = (...handlers: (typeof QueryTicks | typeof SaveHandler | typeof TickHandler)[]) =>
+    print(compileGraphqlSchema([{ owner: Owner, handlers }], metadata));
+  const sdl = compile(QueryTicks, SaveHandler, TickHandler);
+  expect(validateSchema(buildSchema(sdl))).toEqual([]);
+  expect(sdl).toContain("type Query {\n  ticks: String!");
+  expect(sdl).toContain("type Mutation {\n  save: String!");
+  expect(sdl).toContain("type Subscription {\n  ticks(input: TickInput!): Tick!");
+  expect(sdl).toContain("count: String!");
+  expect(sdl).toContain("start: String!");
+  expect(compile(QueryTicks, SaveHandler)).not.toContain("type Subscription");
+  expect(() => compile(SaveHandler, TickHandler)).toThrow("requires at least one query");
+  expect(() => compile(QueryTicks, TickHandler, TickHandler)).toThrow(
+    "Multiple GraphQL handlers for subscription:ticks",
   );
 });

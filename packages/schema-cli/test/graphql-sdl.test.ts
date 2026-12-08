@@ -4,10 +4,17 @@ import { CliInvocation } from "@efkit/cli";
 import { Module, UseModule } from "@efkit/core";
 import { metadata } from "@efkit/core/extension";
 import { inspectModuleGraph } from "@efkit/core/runtime";
-import { GraphqlOperation, Payload, Query, UseGraphql, compileGraphqlSchema } from "@efkit/graphql";
+import {
+  GraphqlOperation,
+  Payload,
+  Query,
+  Subscription,
+  UseGraphql,
+  compileGraphqlSchema,
+} from "@efkit/graphql";
 import { yoga } from "@efkit/graphql-yoga";
-import { Effect, Schema } from "effect";
-import { GraphQLObjectType, GraphQLSchema, GraphQLString, print } from "graphql";
+import { Effect, Schema, Stream } from "effect";
+import { GraphQLObjectType, GraphQLSchema, GraphQLString, buildSchema, print } from "graphql";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -104,7 +111,7 @@ it("emits selected TypeGraphQL schema declarations without starting a server", a
   }
 });
 
-it("rejects unsupported subscriptions instead of silently dropping them from SDL", () => {
+it("rejects unbound Yoga subscriptions in a full export", () => {
   const schema = new GraphQLSchema({
     query: new GraphQLObjectType({ name: "Query", fields: { hello: { type: GraphQLString } } }),
     subscription: new GraphQLObjectType({
@@ -124,7 +131,7 @@ it("rejects unsupported subscriptions instead of silently dropping them from SDL
   class Root {}
   const graph = inspectModuleGraph(Root, metadata.fork());
   expect(() => graphqlSdlGenerator.generate(graph, undefined)).toThrow(
-    "subscriptions are not supported",
+    'GraphQL subscription "updates" has no registered handler',
   );
 });
 
@@ -137,8 +144,14 @@ it("exports the same generated document as runtime without acquiring an HTTP ser
       throw new Error("Not executed");
     }
   }
+  @Subscription(model, { name: "users" })
+  class UserSubscription {
+    handle(): never {
+      throw new Error("Not executed");
+    }
+  }
   @Module()
-  @UseGraphql({ adapter: yoga({}), handlers: [GetUserResolver] })
+  @UseGraphql({ adapter: yoga({}), handlers: [GetUserResolver, UserSubscription] })
   class Root {}
   const graph = inspectModuleGraph(Root, metadata.fork());
   const files = graphqlSdlGenerator.generate(graph, undefined);
@@ -146,10 +159,81 @@ it("exports the same generated document as runtime without acquiring an HTTP ser
     {
       kind: "text",
       path: "schema.graphql",
-      content: `${print(compileGraphqlSchema([{ owner: Root, handlers: [GetUserResolver] }], graph.metadata))}\n`,
+      content: `${print(compileGraphqlSchema([{ owner: Root, handlers: [GetUserResolver, UserSubscription] }], graph.metadata))}\n`,
     },
   ]);
 });
+
+const supplied = buildSchema(`
+  schema { query: Query, subscription: Updates }
+  type Query { first: String, second: String }
+  type Updates { changes: String }
+`);
+
+@Query(Schema.String, { name: "first" })
+class FirstQuery {
+  handle() {
+    throw new Error("Not executed");
+  }
+}
+
+@Query(Schema.String, { name: "second" })
+class SecondQuery {
+  handle() {
+    throw new Error("Not executed");
+  }
+}
+
+@Subscription(Schema.String, { name: "changes" })
+class Changes {
+  handle() {
+    return Stream.die(new Error("Not executed"));
+  }
+}
+
+it("projects a supplied subscription root to the selected module", () => {
+  const adapter = yoga({ schema: supplied });
+  @Module()
+  @UseGraphql({ adapter, handlers: [FirstQuery, Changes] })
+  class First {}
+  @Module()
+  @UseGraphql({ adapter: adapter.token, handlers: [SecondQuery] })
+  class Second {}
+  @Module()
+  @UseModule(First)
+  @UseModule(Second)
+  class Root {}
+
+  const graph = inspectModuleGraph(Root, metadata.fork());
+  const exported = (owner?: typeof First) => {
+    const file = graphqlSdlGenerator.generate(graph, owner)[0];
+    if (file?.kind !== "text") {
+      throw new Error("Missing GraphQL SDL");
+    }
+    return buildSchema(file.content);
+  };
+  expect(Object.keys(exported().getQueryType()!.getFields())).toEqual(["first", "second"]);
+  const first = exported(First);
+  expect(Object.keys(first.getQueryType()!.getFields())).toEqual(["first"]);
+  expect(Object.keys(first.getSubscriptionType()!.getFields())).toEqual(["changes"]);
+  const second = exported(Second);
+  expect(Object.keys(second.getQueryType()!.getFields())).toEqual(["second"]);
+  expect(second.getSubscriptionType()).toBeUndefined();
+});
+
+it.each([undefined, supplied])(
+  "rejects subscriptions without adapter capability (%s)",
+  (schema) => {
+    const adapter = { ...yoga({}), settings: schema === undefined ? {} : { schema } };
+    @Module()
+    @UseGraphql({ adapter, handlers: [FirstQuery, SecondQuery, Changes] })
+    class Root {}
+    const graph = inspectModuleGraph(Root, metadata.fork());
+    expect(() => graphqlSdlGenerator.generate(graph, undefined)).toThrow(
+      "subscriptions are not supported by this adapter",
+    );
+  },
+);
 
 it("filters generated operations by their owner when the adapter is shared", () => {
   const model = Schema.Struct({ name: Schema.String }).annotate({ identifier: "User" });
