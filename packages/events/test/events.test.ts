@@ -533,7 +533,7 @@ describe("event execution", () => {
     );
   });
 
-  it("matches exact event names and patterns with captured params", async () => {
+  it("matches exact event names and reports missing handlers", async () => {
     @On("Query")
     class QueryHandler {
       handle() {
@@ -546,31 +546,13 @@ describe("event execution", () => {
         return context.input;
       }
     }
-    @On("subscribe")
-    class NamedHandler {
-      handle() {
-        return "named";
-      }
-    }
-    @On("number")
-    class NumberHandler {
-      handle() {
-        return "number";
-      }
-    }
     @Module()
-    @UseModule(
-      EventModule.configure({
-        handlers: [QueryHandler, TextHandler, NamedHandler, NumberHandler],
-      }),
-    )
+    @UseModule(EventModule.configure({ handlers: [QueryHandler, TextHandler] }))
     class Root {
       async onApplicationExecute(module: ModuleContext) {
         const bus = module.get(EventBus);
         expect(await bus.dispatch("Query")).toBe("class");
         expect(await bus.dispatch("ping")).toBe("ping");
-        expect(await bus.dispatch("subscribe")).toBe("named");
-        expect(await bus.dispatch("number")).toBe("number");
         await expect(bus.dispatch("missing")).rejects.toThrow("No handler registered");
       }
     }

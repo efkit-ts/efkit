@@ -27,11 +27,13 @@ const contextFactory = (store: LifecycleStore) => ({ input: "ping", store, resul
 describe("EventBus (prepare-event-bus seam)", () => {
   const ping = Symbol("ping");
 
-  it("selects, compiles and executes a literal dispatch", async () => {
+  it("selects and executes literal dispatches with fresh metadata", async () => {
     const runs: string[] = [];
+    const ids: string[] = [];
     class Handler {
       handle(context: EventContext<unknown>) {
         runs.push(context.metadata.eventName);
+        ids.push(context.metadata.invocationId);
         return "pong";
       }
     }
@@ -45,32 +47,12 @@ describe("EventBus (prepare-event-bus seam)", () => {
       bus.dispatchMessageContextEffect("ping", [Handler as HandlerClass], contextFactory),
     );
     expect(result).toBe("pong");
-    expect(runs).toEqual(["ping"]);
-  });
-
-  it("dispatch metadata carries fresh identity per dispatch", async () => {
-    const metadata: { invocationId: string; causationId: string }[] = [];
-    class Handler {
-      handle(context: EventContext<unknown>) {
-        metadata.push({
-          invocationId: context.metadata.invocationId,
-          causationId: context.metadata.causationId ?? "",
-        });
-        return "ok";
-      }
-    }
-    const bus = prepareEventBus({
-      routes: new Map([[ping, { handler: new Handler(), before: [], after: [] }]]),
-      runner,
-      matchers: new Map([[Handler as HandlerClass, { event: ping, matcher: text("ping") }]]),
-    });
-    for (let index = 0; index < 2; index += 1) {
-      await Effect.runPromise(
-        bus.dispatchMessageContextEffect("ping", [Handler as HandlerClass], contextFactory),
-      );
-    }
-    expect(metadata[0]!.invocationId).not.toBe(metadata[1]!.invocationId);
-    expect(metadata[0]!.invocationId).not.toBe("");
+    await Effect.runPromise(
+      bus.dispatchMessageContextEffect("ping", [Handler as HandlerClass], contextFactory),
+    );
+    expect(runs).toEqual(["ping", "ping"]);
+    expect(ids[0]).toBeTruthy();
+    expect(ids[0]).not.toBe(ids[1]);
   });
 
   it("routes pattern declarations through the pattern tier and fills params", async () => {
