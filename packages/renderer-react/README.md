@@ -1,8 +1,7 @@
 # @efkit/renderer-react
 
 `ReactRenderer` renders React elements or components with props. `render`
-returns React server HTML for HTTP and React Email templates. It returns a
-`Promise<string>` and propagates rendering errors. Rendering does not send email.
+returns React server HTML as a `Promise<string>` and propagates rendering errors.
 
 ```ts
 import { Module, UseLayer, serviceKey } from "@efkit/core";

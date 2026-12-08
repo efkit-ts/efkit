@@ -22,7 +22,7 @@ class ViewsModule {}
 ```
 
 Resolve `ViewRenderer` with `serviceKey` in a service owned by the module.
-The React adapter also supports component-and-props and email rendering; see
+The React adapter also supports components with props; see
 [@efkit/renderer-react](../renderer-react/README.md).
 
 Register an adapter definition only once in an application. To select an

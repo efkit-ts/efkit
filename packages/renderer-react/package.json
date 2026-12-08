@@ -21,8 +21,6 @@
     "@efkit/app": "workspace:*",
     "@efkit/core": "workspace:*",
     "@efkit/renderer": "workspace:*",
-    "@react-email/body": "0.3.0",
-    "@react-email/html": "0.0.12",
     "@types/jsdom": "30.0.0",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",

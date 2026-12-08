@@ -70,7 +70,7 @@ Efkit pins Effect 4.2.0 across the workspace.
 
 The renderer and React adapter use existing provider and `Layer` mechanisms.
 The `unhelpful` rows were re-evaluated for these packages: Effect UI's own
-component and HTML host model does not render React or React Email templates.
+component and HTML host model does not render React components.
 
 **Approved:**
 

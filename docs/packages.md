@@ -371,7 +371,7 @@ Tests: `packages/renderer-react/test`.
 
 ## @efkit/renderer-react
 
-Purpose: React server and email HTML rendering with optional DOMPurify sanitization.
+Purpose: React server HTML rendering with optional DOMPurify sanitization.
 
 Band: Capabilities
 

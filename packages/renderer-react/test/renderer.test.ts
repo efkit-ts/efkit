@@ -5,11 +5,9 @@ import type { ComponentType, ReactElement } from "react";
 import { createApplication } from "@efkit/app";
 import { createToken, Module, serviceKey, UseLayer } from "@efkit/core";
 import { UseRenderer } from "@efkit/renderer";
-import { Body } from "@react-email/body";
-import { Html } from "@react-email/html";
 import { Effect } from "effect";
 import { JSDOM } from "jsdom";
-import { createElement, useId } from "react";
+import { Component, createElement, useId } from "react";
 import { describe, expect, it } from "vitest";
 import { ReactRenderer, reactRenderer, UseReactRenderer } from "../src/index.js";
 
@@ -17,12 +15,18 @@ function Greeting({ name }: { name: string }) {
   return createElement("p", null, `Hello ${name}`);
 }
 
-function Email({ name }: { name: string }) {
+function DocumentView({ name }: { name: string }) {
   return createElement(
-    Html,
+    "html",
     null,
-    createElement(Body, null, createElement("h1", null, `Welcome ${name}`)),
+    createElement("body", null, createElement("h1", null, `Welcome ${name}`)),
   );
+}
+
+class Profile extends Component<{ name: string }> {
+  render() {
+    return createElement("p", null, this.props.name);
+  }
 }
 
 function windowForPurify() {
@@ -43,14 +47,22 @@ describe("ReactRenderer", () => {
     ).toBe("<div><b>trusted</b></div>");
   });
 
-  it("renders email templates as HTML for both input forms", async () => {
+  it("renders document components and elements with props", async () => {
     const renderer = new ReactRenderer();
-    const element = await renderer.render(createElement(Email, { name: "<Ada>" }));
-    const component = await renderer.render(Email, { name: "<Ada>" });
+    const element = await renderer.render(createElement(DocumentView, { name: "<Ada>" }));
+    const component = await renderer.render(DocumentView, { name: "<Ada>" });
     expect(element).toBe(component);
     expect(element).toContain("<html");
     expect(element).toContain("<body");
     expect(element).toContain("<h1>Welcome &lt;Ada&gt;</h1>");
+  });
+
+  it("renders class components and elements with props", async () => {
+    const renderer = new ReactRenderer();
+    expect(await renderer.render(Profile, { name: "<Ada>" })).toBe("<p>&lt;Ada&gt;</p>");
+    expect(await renderer.render(createElement(Profile, { name: "<Ada>" }))).toBe(
+      "<p>&lt;Ada&gt;</p>",
+    );
   });
 
   it("sanitizes rendered fragments according to the policy", async () => {
@@ -68,14 +80,14 @@ describe("ReactRenderer", () => {
     expect(await renderer.render(unsafe)).toBe("<p><b>safe</b>text</p>");
   });
 
-  it("preserves sanitized email document structure and honors policy overrides", async () => {
+  it("preserves sanitized document structure and honors policy overrides", async () => {
     const renderer = new ReactRenderer({ sanitize: { window: windowForPurify() } });
     const document = createElement(
-      Html,
+      "html",
       null,
       createElement("head", null, createElement("style", null, "p { color: red }")),
       createElement(
-        Body,
+        "body",
         null,
         createElement("p", {
           dangerouslySetInnerHTML: {
@@ -174,7 +186,7 @@ describe("ReactRenderer", () => {
     expect(outputs.some((output) => output.includes("first"))).toBe(true);
     expect(outputs.some((output) => output.includes("second"))).toBe(true);
     expect(seen[0]).not.toBe(seen[1]);
-    expect(await seen[0]!.render(createElement(Email, { name: "Ada" }))).toContain(
+    expect(await seen[0]!.render(createElement(DocumentView, { name: "Ada" }))).toContain(
       "<h1>Welcome Ada</h1>",
     );
   });
@@ -228,7 +240,7 @@ describe("ReactRenderer", () => {
     }
     await Effect.runPromise(createApplication(Root));
     expect(await resolved!.render(Greeting, { name: "Ada" })).toBe("<p>Hello Ada</p>");
-    expect(await resolved!.render(Email, { name: "Ada" })).toContain("<h1>Welcome Ada</h1>");
+    expect(await resolved!.render(DocumentView, { name: "Ada" })).toContain("<h1>Welcome Ada</h1>");
   });
 
   it("propagates lazy adapter acquisition errors", async () => {
