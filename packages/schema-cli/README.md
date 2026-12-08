@@ -56,3 +56,8 @@ generator for a composition snapshot. It can be used with
 `asyncApiAdapter` from `@efkit/schema-cli/asyncapi` exposes the same messaging
 AsyncAPI generator for use with
 [`@efkit/docs-asyncapi`](../docs-asyncapi/README.md).
+The generator reads `@UseMessaging` declarations and their `@OnMessage`
+handlers. For an adapter definition with channels, each handler is associated
+with each declared channel. Otherwise, the event name is used as the channel
+address. Verify the generated addresses and handler associations against the
+transport configuration.

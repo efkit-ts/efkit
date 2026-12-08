@@ -20,6 +20,8 @@ owned by that module and must belong to the application. The adapter generates
 from the application's resolved composition snapshot, using the same generator
 and module-selection semantics as `schema:generate`. The CLI inspects
 declarations without booting the application and skips injected options.
+The generator's messaging declaration and channel-selection behavior is
+described in the [schema CLI README](../schema-cli/README.md).
 
 Successful serialized documents are cached per application, adapter and selected
 module. Concurrent requests share an in-flight generation. Generation or

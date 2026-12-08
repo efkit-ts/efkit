@@ -7,7 +7,7 @@ import { NodeServices } from "@effect/platform-node";
 import { createApplication } from "@efkit/app";
 import { CliInvocation } from "@efkit/cli";
 import { JsonMessageCodec } from "@efkit/client";
-import { createToken, Module, UseModule } from "@efkit/core";
+import { createToken, Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
 import { Middleware, OnStage } from "@efkit/events";
 import { HttpRequestLifecycle } from "@efkit/http";
 import { OnMessage, UseMessaging } from "@efkit/messaging";
@@ -193,6 +193,46 @@ it("reuses documents per application, adapter and selected module", async () => 
   expect(generate).toHaveBeenCalledTimes(2);
   await withHttp(Root, request);
   expect(generate).toHaveBeenCalledTimes(4);
+});
+
+it("passes the resolved application composition snapshot to the adapter", async () => {
+  const Input = createToken<string>("test/asyncapi-input");
+  @OnMessage("created")
+  class Created {
+    handle() {}
+  }
+  @Module()
+  @UseMessaging({ adapter: messagingAdapter("configured"), handlers: [Created] })
+  class Configured {
+    static configure() {
+      return {
+        module: Configured,
+        options: function* () {
+          return { value: yield* serviceKey(Input) };
+        },
+      };
+    }
+  }
+  const generate = vi.fn((...args: Parameters<DocumentAdapter["generate"]>) =>
+    asyncApiAdapter.generate(...args),
+  );
+  @Module()
+  @UseLayer(Input, "resolved")
+  @UseModule(Configured.configure())
+  @UseAsyncApi({ module: Configured, adapter: { generate } })
+  class Root {}
+  await withHttp(Root, (app) =>
+    Effect.gen(function* () {
+      const response = yield* send(app, "/asyncapi.json");
+      const document = yield* Effect.promise(() => HttpServerResponse.toWeb(response).json());
+      expect(document.operations).toHaveProperty("Configured.orders.Created");
+    }),
+  );
+  const graph = generate.mock.calls[0]![0];
+  expect(graph.uses.find((use) => use.module === Configured)?.options).toEqual({
+    value: "resolved",
+  });
+  expect(generate.mock.calls[0]![1]).toBe(Configured);
 });
 
 it("does not cache generation or serialization failures", async () => {

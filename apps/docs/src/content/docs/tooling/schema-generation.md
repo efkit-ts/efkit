@@ -89,6 +89,10 @@ all messaging declarations, or set `path` to change the route. Generation uses
 the running application's composition snapshot; successful documents are cached
 per application, adapter and selected module. Protect the route with HTTP
 middleware when its schema information is not public.
+The generator uses `@UseMessaging` declarations; adapter definition channels
+are associated with each declared handler, while registrations without
+channels use the event name as the address. Verify the document against the
+transport configuration.
 
 See the [`UseAsyncApi` reference](/api/docs-asyncapi/functions/useasyncapi/) and
 the [`asyncApiAdapter` reference](/api/schema-cli--asyncapi/variables/asyncapiadapter/).
