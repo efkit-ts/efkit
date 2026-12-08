@@ -2,7 +2,8 @@ import { generateApiPaths } from "@efkit/client-fetch";
 import { Module, createToken, serviceKey } from "@efkit/core";
 import { metadata } from "@efkit/core/extension";
 import { inspectModuleGraph } from "@efkit/core/runtime";
-import { Get, Post, UseHttp } from "@efkit/http";
+import { UseMiddleware } from "@efkit/events";
+import { Get, HttpMiddlewareId, HttpPayloadMiddleware, Post, UseHttp } from "@efkit/http";
 import { Operation } from "@efkit/schema";
 import { Payload, Response } from "@efkit/schema/http";
 import { createConfig, lintFromString } from "@redocly/openapi-core";
@@ -141,4 +142,34 @@ it("skips HTTP registrations whose server options require DI", () => {
   const graph = inspectModuleGraph(Root, metadata.fork(), [], { deferInjected: true });
   expect(graph.uses.some((use) => use.deferred)).toBe(true);
   expect(httpOpenApiGenerator.generate(graph, undefined)).toEqual([]);
+});
+
+it("includes payloads declared with the HTTP middleware directly", () => {
+  @Get("/search")
+  @UseMiddleware(
+    HttpPayloadMiddleware,
+    { query: Schema.Struct({ term: Schema.String }) },
+    { id: HttpMiddlewareId.payload },
+  )
+  class Search {
+    handle() {}
+  }
+  @Module()
+  @UseHttp({ handlers: [Search] })
+  class Root {}
+  const graph = inspectModuleGraph(Root, metadata.fork());
+  expect(httpOpenApiGenerator.generate(graph, undefined)).toMatchObject([
+    {
+      kind: "document",
+      document: {
+        paths: {
+          "/search": {
+            get: {
+              parameters: [{ name: "term", in: "query", required: true }],
+            },
+          },
+        },
+      },
+    },
+  ]);
 });

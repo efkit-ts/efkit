@@ -12,12 +12,11 @@ API status. Each item distinguishes APIs already in use from
 
 ## Release milestones
 
-2. **Packages and examples (09-15).** Release each capability or
-   prebuilt module when it and its dependencies are ready. Ship the CRUD
-   example (15) once its packages are available.
-3. **Gateway and file modules (17, 21).** Release the GraphQL gateway and the
-   prebuilt thumbnail module as they become ready. Validate HTTP, gRPC, and
-   GraphQL upstreams using an existing identity provider.
+2. **Packages (10-14).** Release each capability or prebuilt module when it
+   and its dependencies are ready.
+3. **Gateway and file modules (17, 21, 25).** Release the GraphQL gateway and
+   the prebuilt thumbnail and upload modules as they become ready. Validate
+   HTTP, gRPC, and GraphQL upstreams using an existing identity provider.
 4. **Document generation and downloads (22-24).** Release prebuilt PDF and
    Markdown generators and a resumable download-request module.
 
@@ -32,13 +31,14 @@ flowchart LR
         n09["09 CQRS"]
         n10["10 React renderer"]
         n12["12 GraphQL subscriptions"]
-        n13["13 REST decorators"] --> n15["15 Named-database CRUD"]
-        n14["14 Dynamic OpenAPI endpoint"] --> n15
+        n13["13 REST decorators"]
+        n14["14 Dynamic OpenAPI endpoint"]
     end
 
     subgraph gateway["M3: Gateway and file modules"]
         n17["17 GraphQL gateway"]
         n21["21 Thumbnail generator"]
+        n25["25 Upload module"]
     end
 
     subgraph documents["M4: Documents and downloads"]
@@ -48,65 +48,14 @@ flowchart LR
     end
 ```
 
-## Milestone 2: Packages and examples
-
-### 09. CQRS
-
-**Concept.** Decorate a handler class with `@OnCqrs(PayloadSchema)` for either
-a read or a write. The call site chooses the handler and receives its typed
-result through one dispatch API. Local events that target one handler can
-already dispatch directly through `EventBus`.
-
-**Build.** Define `LocalEventLifecycle` in `@efkit/events` with one before
-stage, `validate`, and no after stages. `@OnCqrs` composes `@On`,
-`BasePayload`, and middleware that parses the payload schema at `validate`.
-`UseCqrs` wraps `UseEvents` and selects `LocalEventLifecycle` automatically.
-Dispatch through `EventBus`; the concrete `handle` method receives the decoded
-payload and supplies the typed result.
-
-**Effect adoption.** Reuse `Schema` (in use) through `decode` from `@efkit/schema` to
-decode input before invoking the handler.
-
-```ts
-abstract class CqrsHandler<S extends Schema.Constraint, R = unknown> {
-  abstract handle(context: CqrsContext<S>): InvocationResult<R>;
-}
-
-const PlaceOrderPayload = Schema.Struct({ sku: Schema.String });
-const FindOrderPayload = Schema.Struct({ id: Schema.String });
-
-@OnCqrs(PlaceOrderPayload)
-class PlaceOrder extends CqrsHandler<typeof PlaceOrderPayload> {
-  override handle({ payload }: CqrsContext<typeof PlaceOrderPayload>) {
-    return orders.place(payload);
-  }
-}
-
-@OnCqrs(FindOrderPayload)
-class FindOrder extends CqrsHandler<typeof FindOrderPayload> {
-  override handle({ payload }: CqrsContext<typeof FindOrderPayload>) {
-    return orders.find(payload.id);
-  }
-}
-
-@Module()
-@UseCqrs({ handlers: [PlaceOrder, FindOrder] })
-class OrderOperationsModule {}
-
-class Checkout {
-  *placeAndRead(sku: string) {
-    const cqrs = yield* serviceKey(Cqrs);
-    const { id } = yield* cqrs.dispatch(PlaceOrder, { sku });
-    return yield* cqrs.dispatch(FindOrder, { id });
-  }
-}
-```
+## Milestone 2: Packages
 
 ### 10. React renderer
 
 **Concept.** `ReactRenderer` renders trusted React components for HTTP or
-email. Plain rendering is the default; `UseReactRenderer` is optional and
-enables HTML sanitization inside `render`.
+email. It accepts a React element or a component with its props. Plain rendering
+is the default; `UseReactRenderer` is optional and enables HTML sanitization
+inside `render`.
 
 **Build.** Register the plain service with `UseLayer(ReactRenderer)` or use
 the renderer supplied by a prebuilt module. To sanitize, use
@@ -179,28 +128,41 @@ class JobsModule {}
 
 ### 13. REST resource decorators
 
-**Concept.** Pass an Effect schema and collection name directly to a CRUD
-decorator. They define the route, operation ID, and response shape. The app
-supplies the handler logic.
+**Concept.** Define a resource once from an Effect schema and route names.
+Pass it to CRUD decorators; the application supplies the handler logic. A
+resource with `name: "person"` and `plural: "people"` uses
+`/person/{person_id}` for an individual and `/people` for the collection.
+Object options require `name`; if `plural` is omitted, the collection uses
+`name`. A single string also names both routes:
+`Resource(Person, "person")` uses `/person/{person_id}` and `/person`.
 
-**Build.** Follow the naming and pagination patterns in
-`.references/vermi-main/packages/protocol/restapi`. Compose route decorators
-like `Get` from [`@efkit/http`](../packages/http/README.md) with `Payload` and
-`Response` from `@efkit/schema/http`. Register handlers with `UseHttp` to reuse
-routing, the HTTP lifecycle, and middleware. Headless OpenAPI reads the same
-declarations. A typed interface checks the handler's path inputs and result.
-
-**Effect adoption.** Reuse `Schema` (in use) through HTTP payload validation
-and response serialization.
+The optional `id` is an Effect schema for the individual route's path
+parameter; it defaults to `Schema.String`. Decode and validate the parameter
+with that schema before the handler runs. An invalid ID returns HTTP 400.
 
 ```ts
 const Person = Schema.Struct({ id: Schema.String, name: Schema.String });
 
-@ReadOne(Person, "people") // GET /people/{id}; describes a Person response.
-class GetPerson implements ReadOneResourceHandler<typeof Person> {
-  *handle({ payload }: ReadOneContext<typeof Person>) {
+// Collection: GET /people. Individual: GET /person/{person_id}.
+const PersonResource = Resource(Person, { name: "person", plural: "people" });
+
+// Collection: GET /person. Individual: GET /person/{person_id}; ID is a string.
+const PersonWithOneName = Resource(Person, "person");
+const PersonWithoutPlural = Resource(Person, { name: "person" });
+
+// An individual route decodes a numeric ID from its path.
+const NumericPerson = Schema.Struct({ id: Schema.Number, name: Schema.String });
+const NumericPersonResource = Resource(NumericPerson, {
+  name: "person",
+  plural: "people",
+  id: Schema.FiniteFromString,
+});
+
+@ReadOne(PersonResource) // GET /person/{person_id}; describes a Person response.
+class GetPerson implements ReadOneResourceHandler<typeof PersonResource> {
+  *handle({ payload }: ReadOneContext<typeof PersonResource>) {
     const people = yield* serviceKey(PeopleService);
-    return yield* people.read(payload.path.id);
+    return yield* people.read(payload.path.person_id);
   }
 }
 
@@ -208,6 +170,137 @@ class GetPerson implements ReadOneResourceHandler<typeof Person> {
 @UseHttp({ handlers: [GetPerson] })
 class PeopleModule {}
 ```
+
+**Nested resources.** Set `parent` to another resource to place a child under
+one parent entity. Supply the child resource's name explicitly, using the same
+required `name` and optional `plural` rules as for a top-level resource:
+
+```ts
+const HotelResource = Resource(Hotel, "hotel");
+const RoomResource = Resource(Room, {
+  name: "room",
+  plural: "rooms",
+  parent: HotelResource,
+});
+```
+
+The room collection is `/hotel/{hotel_id}/rooms`, and an individual room is
+`/hotel/{hotel_id}/room/{room_id}`. A parent uses its collection name in the
+child path: if the hotel resource specifies `plural: "hotels"`, the collection
+path is `/hotels/{hotel_id}/rooms`. Every resource ID parameter is named
+`{name}_id`. Decode each parent and child ID with its own resource's `id`
+schema, and make the decoded values available in the handler's path payload.
+Parent chains follow the same rule.
+
+**List query.** `CreateQueryPayload` creates the predefined query payload from
+an application-defined filter schema. Pass it to `Read` with the resource:
+
+```ts
+const UserDefinedFilter = Schema.Struct({ role: Schema.Array(Schema.String) });
+const QueryInput = CreateQueryPayload(UserDefinedFilter);
+
+@Read(PersonResource, QueryInput)
+class GetPeople {
+  // Handler implementation omitted.
+}
+```
+
+An application can instead pass its own query schema as the second argument to
+`Read`. Automatic paging metadata is available only with the predefined
+query payload, not with a custom shape.
+
+The predefined payload has `filter`, `paging`, and `sort`:
+
+| Payload member | URL query parameter                      | Meaning                                                                                        |
+| -------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `filter`       | `filter[role]=admin&filter[role]=editor` | Filter values decoded using the supplied schema; repeated values are preserved.                |
+| `paging`       | `page[index]=1&page[size]=10`            | Page index, starting at 1, and page size.                                                      |
+| `sort`         | `sort=age,name` or `sort=-age,-name`     | Comma-separated fields as a string array; a leading `-` means descending, otherwise ascending. |
+
+For example:
+
+```text
+GET /people?filter[role]=admin&filter[role]=editor&page[index]=1&page[size]=10&sort=-age,name
+```
+
+The decoded query payload is:
+
+```json
+{
+  "filter": { "role": ["admin", "editor"] },
+  "paging": { "index": 1, "size": 10 },
+  "sort": ["-age", "name"]
+}
+```
+
+**Response.** By default, resource decorators build a JSON:API-inspired
+envelope, not the full JSON:API format. Applications return their data from
+the handler; they do not need a separate result utility. A successful response
+has HTTP status 200 or 201, `status: "ok"`, and `data` containing one entity
+or an array of entities. For example, an unpaged response for one person is:
+
+```json
+{
+  "data": { "id": "1", "name": "Ada" },
+  "status": "ok"
+}
+```
+
+**Paging metadata.** When the handler uses the predefined query payload and
+the request supplies the page parameters, include `metadata` in the response. `pageIndex` and
+`pageSize` come from the decoded payload; `total` is the number of matching
+items across all pages, supplied by the handler:
+
+```json
+{
+  "data": [{ "id": "1", "name": "Ada" }],
+  "status": "ok",
+  "metadata": { "pageIndex": 1, "pageSize": 10, "total": 99 }
+}
+```
+
+If the page parameters are omitted, or the handler uses a different payload
+shape, omit the paging metadata.
+
+**Business errors.** By default, a thrown business error produces HTTP 422
+with its name and code as strings. `details` is an optional string:
+
+```json
+{
+  "status": "error",
+  "error": { "name": "BusinessError", "code": "example", "details": "Details" }
+}
+```
+
+**Custom responses.** Resource decorators can disable their built-in response
+schema and both the success and business-error envelopes. The application
+then owns those shapes: it can attach `@Response` with its own schema or return
+an `HttpServerResponse`, and register error handlers through `errorHandlers`.
+Generate OpenAPI responses from the application's declarations in this mode.
+
+**Build.** Follow the naming and pagination patterns in
+`.references/vermi-main/packages/protocol/restapi`. Compose route decorators
+like `Get` from [`@efkit/http`](../packages/http/README.md) with `Payload` and
+`Response` from `@efkit/schema/http`. Build the default envelope before
+`Response` validates and serializes it. Decode bracketed filter and page
+parameters, repeated filter values, numeric paging values, and comma-separated
+sort fields into the predefined query payload. Evaluate `faster-qs` for nested
+query decoding, including repeated values, nesting limits, and malformed encoding.
+Register handlers with `UseHttp` to reuse routing, the HTTP lifecycle, and
+middleware. Headless OpenAPI reads the same resource and response declarations.
+A typed interface uses the resource declaration to check the handler's path
+inputs and result, including parent IDs and their decoded types. Reject
+conflicting parameter names in a parent chain. Integrate business errors with HTTP error handling;
+validation failures and unexpected errors retain their own handling.
+
+Test both resource naming forms and the omitted plural, nested routes and IDs,
+default and custom ID schemas (including invalid IDs), single and collection
+responses, filter and sort decoding, paged and unpaged requests (including a
+zero total), custom payloads, business errors, and custom responses.
+
+**Effect adoption.** Reuse `Schema`, `UrlParams`, and `HttpServerResponse`
+through HTTP payload validation, query handling, and response serialization
+(all in use).
 
 ### 14. Dynamic OpenAPI endpoint
 
@@ -238,25 +331,6 @@ class OpenApiHandler {
 @UseLayer(OpenApiDocuments)
 @UseHttp({ handlers: [OpenApiHandler] })
 class ApiSpecModule {}
-```
-
-### 15. Named-database CRUD example
-
-**Concept.** An HTTP app uses separate SQLite databases for people and audit
-records, with CRUD routes and a generated OpenAPI document.
-
-**Build.** Use named ORM connections and REST decorators. Expose the cached
-OpenAPI document at `/openapi.json`. Show a successful write and a failed
-nested write rolling back on the same connection; verify that the separate
-audit database is not part of that transaction.
-
-**Effect adoption.** Reuse the ORM's `Scope` and HTTP `Schema` integration
-(in use).
-
-```sh
-curl -X POST http://localhost:3000/people --json '{"name":"Ada"}'
-curl http://localhost:3000/people
-curl http://localhost:3000/openapi.json
 ```
 
 ## Milestone 3: Gateway and file modules
@@ -431,6 +505,69 @@ transformation. Test dimensions, crop modes, invalid inputs, and cache behavior.
 
 **Effect adoption.** Reuse `HttpServerResponse` (in use) for the image
 response and cache headers.
+
+### 25. Upload module
+
+**Concept.** A prebuilt upload module registers an HTTP route and handles
+multipart file uploads with a separate per-file lifecycle. Applications can
+choose storage and attach middleware to name files and react to saved uploads.
+
+**Build.** `UseUpload` composes `UseHttp`, `MultipartUploads`, and file storage
+with built-in route handling. Process files from the configured multipart field
+after HTTP guards, streaming each file to storage. Default `field` to `files`
+and `maxFileSize` to 10 MiB; exceeding the limit returns 413.
+Default `allowedMimeTypes` to an empty list, meaning no MIME restriction. When
+the list is nonempty, detect file types from content and return 415 for
+unknown or disallowed types. An unrestricted upload does not establish that
+the file is safe; applications should configure an allowlist where appropriate.
+Translate the empty list when calling `MultipartUploads`, whose existing empty
+allowlist rejects every file.
+
+Run `UploadLifecycle` for each file: `file-name` before storage, then the
+storage handler, then `uploaded` with the saved result. The initial name comes
+from the multipart part and middleware can change it. Pass the selected name
+to the storage adapter without treating an untrusted name as a filesystem path;
+local storage must prevent traversal and collisions. Adapt the existing
+`UploadStorage` contract for names without breaking existing `save(stream)`
+callers. Resolve the configured adapter token from the declaring module; when
+no binding is supplied, use local file storage in a trusted, configured
+directory. Do not expose local filesystem paths in the HTTP response.
+
+Keep storage cleanup scoped across the upload lifecycle, including failures in
+`uploaded`, multipart processing, and interruption. Preserve the existing
+`MultipartUploads.process` behavior for its callers. Define the response shape
+and handling of other multipart fields before implementation, and test the
+route, field selection, middleware order and name changes, adapter selection,
+limits, MIME rejection, and cleanup.
+
+**Effect adoption.** Reuse `Multipart`, `Stream`, `Scope`, `FileSystem`, and
+`Path` through the existing HTTP and file-storage integrations (all in use).
+
+```ts
+@Middleware()
+class UploadMiddleware {
+  @OnStage(UploadLifecycle, "file-name")
+  *nameFile(ctx: UploadContext) {
+    // Change the selected filename here if needed.
+  }
+
+  @OnStage(UploadLifecycle, "uploaded")
+  *uploaded(ctx: UploadContext) {
+    // Save the uploaded result here if needed.
+  }
+}
+
+@Module()
+@UseLayer({ token: UploadStorage, use: S3FileStorageAdapter })
+@UseUpload("/uploads", {
+  field: "files",
+  maxFileSize: 1_000_000,
+  allowedMimeTypes: [],
+  middleware: [UploadMiddleware],
+  adapter: UploadStorage,
+})
+class MyModule {}
+```
 
 ## Milestone 4: Document generation and downloads
 

@@ -1025,6 +1025,36 @@ importers:
         specifier: 4.2.0
         version: 4.2.0
 
+  packages/docs-openapi:
+    devDependencies:
+      '@effect/platform-node':
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
+      '@efkit/app':
+        specifier: workspace:*
+        version: link:../app
+      '@efkit/cli':
+        specifier: workspace:*
+        version: link:../cli
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../core
+      '@efkit/events':
+        specifier: workspace:*
+        version: link:../events
+      '@efkit/http':
+        specifier: workspace:*
+        version: link:../http
+      '@efkit/schema':
+        specifier: workspace:*
+        version: link:../schema
+      '@efkit/schema-cli':
+        specifier: workspace:*
+        version: link:../schema-cli
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+
   packages/drizzle:
     devDependencies:
       '@efkit/app':
@@ -1772,7 +1802,18 @@ importers:
         specifier: 1.1.4
         version: 1.1.4(better-sqlite3@13.2.0)(ioredis@6.1.0(supports-color@7.2.0))(mongodb@7.9.1)(redis@6.3.1)(sql.js@1.17.0)(supports-color@7.2.0)(ts-node@10.9.2(@types/node@24.10.1)(typescript@7.1.0-beta))
 
-  packages/utils: {}
+  packages/utils:
+    dependencies:
+      es-toolkit:
+        specifier: 1.53.2
+        version: 1.53.2
+      jmespath:
+        specifier: 0.16.0
+        version: 0.16.0
+    devDependencies:
+      '@types/jmespath':
+        specifier: 0.15.2
+        version: 0.15.2
 
 packages:
 
@@ -4450,6 +4491,9 @@ packages:
   '@types/inquirer@9.0.10':
     resolution: {integrity: sha512-vFW2WbXwO9eZpRT5GJGFJ/shgyMNnYozmnjakt9jCQSS1lvqX8pZEQMjJ9RdDPct/YxwciQ8+V8OYn9euIrZDA==}
 
+  '@types/jmespath@0.15.2':
+    resolution: {integrity: sha512-pegh49FtNsC389Flyo9y8AfkVIZn9MMPE9yJrO9svhq6Fks2MwymULWjZqySuxmctd3ZH4/n7Mr98D+1Qo5vGA==}
+
   '@types/js-yaml@4.0.9':
     resolution: {integrity: sha512-k4MGaQl5TGo/iipqb2UDG2UwjXziSWkh0uysQelTlJpX1qGlpUZYm8PnO4DxG1qBomtJUdYJ6qR6xdIah10JLg==}
 
@@ -6333,6 +6377,10 @@ packages:
   jiti@2.7.0:
     resolution: {integrity: sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ==}
     hasBin: true
+
+  jmespath@0.16.0:
+    resolution: {integrity: sha512-9FzQjJ7MATs1tSpnco1K6ayiYE3figslrXA72G2HQ/n76RzvYlofyi5QM+iX4YRs/pu3yzxlVQSST23+dMDknw==}
+    engines: {node: '>= 0.6.0'}
 
   joycon@3.1.1:
     resolution: {integrity: sha512-34wB/Y7MW7bzjKRjUKTa46I2Z7eV62Rkhva+KkopW7Qvv/OSWBqvkSY7vusOPrNuZcUG3tApvdVgNB8POj3SPw==}
@@ -11137,6 +11185,8 @@ snapshots:
       '@types/through': 0.0.33
       rxjs: 7.8.2
 
+  '@types/jmespath@0.15.2': {}
+
   '@types/js-yaml@4.0.9': {}
 
   '@types/json-schema@7.0.15': {}
@@ -13208,6 +13258,8 @@ snapshots:
   iterare@1.2.1: {}
 
   jiti@2.7.0: {}
+
+  jmespath@0.16.0: {}
 
   joycon@3.1.1: {}
 
