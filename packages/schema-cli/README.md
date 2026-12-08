@@ -26,8 +26,12 @@ node dist/cli.js schema:generate --type graphql --module orders
 to `all` and matches module class names without case or a `Module` suffix.
 `--format` defaults to `json` and accepts `yaml`; proto and GraphQL SDL output
 are always text. GraphQL output is derived from Effect schema declarations or
-the adapter's prebuilt schema and registered operations. A selected module must have a query root for a valid
-standalone GraphQL schema.
+the adapter's prebuilt schema and registered operations, without starting a
+server. Yoga SDL includes registered subscriptions. Adapters without
+subscription capability reject them. A full export rejects unbound root fields
+in a prebuilt schema. A module-filtered export includes only that module's
+operations, omits unused roots and types, and needs a query root to produce a
+valid standalone GraphQL schema.
 Files are written under `schemas/<module>/` by default, or under the `out`
 directory passed to `UseSchemaCli`. Unchanged files are not rewritten.
 

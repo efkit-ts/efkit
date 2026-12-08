@@ -6,7 +6,7 @@ import { graphqlDeclaration } from "../metadata/declarations.js";
 export function GraphqlOperation(options: GraphqlOperationOptions) {
   if (
     !options ||
-    (options.kind !== "query" && options.kind !== "mutation") ||
+    (options.kind !== "query" && options.kind !== "mutation" && options.kind !== "subscription") ||
     !/^[A-Za-z_][A-Za-z0-9_]*$/.test(options.name) ||
     options.name.startsWith("__")
   ) {

@@ -4,6 +4,7 @@ import type { DocumentNode, FieldDefinitionNode } from "graphql";
 import { schemaMetadata } from "@efkit/schema";
 import { Schema } from "effect";
 import { buildASTSchema, Kind, validateSchema } from "graphql";
+import type { GraphqlOperationKind } from "../types/graphql.js";
 import { graphqlFields } from "./graphql-fields.js";
 import { graphqlResponseSchema } from "./response-schema.js";
 import { GraphqlSchemaTypes } from "./schema-types.js";
@@ -14,8 +15,11 @@ export function compileGraphqlSchema(
   metadata: MetadataReader,
 ): DocumentNode {
   const types = new GraphqlSchemaTypes();
-  const query: FieldDefinitionNode[] = [];
-  const mutation: FieldDefinitionNode[] = [];
+  const roots: Record<GraphqlOperationKind, FieldDefinitionNode[]> = {
+    query: [],
+    mutation: [],
+    subscription: [],
+  };
   for (const field of graphqlFields(registrations, metadata)) {
     const output = graphqlResponseSchema(metadata, field.handler);
     if (!output) {
@@ -35,33 +39,36 @@ export function compileGraphqlSchema(
           },
         ]
       : [];
-    (field.kind === "query" ? query : mutation).push({
+    roots[field.kind].push({
       kind: Kind.FIELD_DEFINITION,
       name: { kind: Kind.NAME, value: field.name },
       arguments: argument,
       type,
     });
   }
-  if (!query.length) {
+  if (!roots.query.length) {
     throw new TypeError("GraphQL schema requires at least one query");
   }
   const document: DocumentNode = {
     kind: Kind.DOCUMENT,
     definitions: [
-      {
-        kind: Kind.OBJECT_TYPE_DEFINITION,
-        name: { kind: Kind.NAME, value: "Query" },
-        fields: query,
-      },
-      ...(mutation.length
-        ? [
-            {
-              kind: Kind.OBJECT_TYPE_DEFINITION as const,
-              name: { kind: Kind.NAME as const, value: "Mutation" },
-              fields: mutation,
-            },
-          ]
-        : []),
+      ...(
+        [
+          ["Query", roots.query],
+          ["Mutation", roots.mutation],
+          ["Subscription", roots.subscription],
+        ] as const
+      ).flatMap(([name, fields]) =>
+        fields.length
+          ? [
+              {
+                kind: Kind.OBJECT_TYPE_DEFINITION as const,
+                name: { kind: Kind.NAME as const, value: name },
+                fields,
+              },
+            ]
+          : [],
+      ),
       ...types.definitions(),
     ],
   };
