@@ -41,19 +41,16 @@ export const graphqlSdlGenerator: SchemaGenerator = {
           allowSubscriptions,
           replaceResolvers,
         });
-        const filtered =
-          owner === undefined
-            ? schema
-            : pruneSchema(
-                mapSchema(schema, {
-                  [MapperKind.QUERY_ROOT_FIELD]: (_field, name) =>
-                    keys.has(`query:${name}`) ? undefined : null,
-                  [MapperKind.MUTATION_ROOT_FIELD]: (_field, name) =>
-                    keys.has(`mutation:${name}`) ? undefined : null,
-                  [MapperKind.SUBSCRIPTION_ROOT_FIELD]: (_field, name) =>
-                    keys.has(`subscription:${name}`) ? undefined : null,
-                }),
-              );
+        const filtered = pruneSchema(
+          mapSchema(schema, {
+            [MapperKind.QUERY_ROOT_FIELD]: (_field, name) =>
+              keys.has(`query:${name}`) ? undefined : null,
+            [MapperKind.MUTATION_ROOT_FIELD]: (_field, name) =>
+              keys.has(`mutation:${name}`) ? undefined : null,
+            [MapperKind.SUBSCRIPTION_ROOT_FIELD]: (_field, name) =>
+              keys.has(`subscription:${name}`) ? undefined : null,
+          }),
+        );
         const errors = validateSchema(filtered);
         if (errors.length) {
           throw new TypeError(

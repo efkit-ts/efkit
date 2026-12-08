@@ -172,14 +172,14 @@ const supplied = buildSchema(`
 
 @Query(Schema.String, { name: "first" })
 class FirstQuery {
-  handle() {
+  handle(): never {
     throw new Error("Not executed");
   }
 }
 
 @Query(Schema.String, { name: "second" })
 class SecondQuery {
-  handle() {
+  handle(): never {
     throw new Error("Not executed");
   }
 }

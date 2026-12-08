@@ -1,9 +1,9 @@
 import { metadata } from "@efkit/core/extension";
 import { EventModule, eventName } from "@efkit/events";
 import { schemaMetadata } from "@efkit/schema";
-import { Schema } from "effect";
+import { Schema, Stream } from "effect";
 import { describe, expect, it } from "vitest";
-import { Payload, Query, Response, graphqlDeclaration } from "../src/index.js";
+import { Payload, Query, Response, Subscription, graphqlDeclaration } from "../src/index.js";
 
 describe("schema-driven GraphQL declarations", () => {
   const model = Schema.Struct({ name: Schema.String });
@@ -53,5 +53,22 @@ describe("schema-driven GraphQL declarations", () => {
     expect(() => Payload(model)(Handler)).toThrow("already has a payload");
     Response(model)(Handler);
     expect(() => Response(model)(Handler)).toThrow("Response already declared");
+  });
+
+  it("declares subscriptions with the inferred name and item schema", () => {
+    @Subscription(model)
+    class UpdatesController {
+      handle() {
+        return Stream.make({ name: "Ada" });
+      }
+    }
+    expect(metadata.get(graphqlDeclaration, UpdatesController)).toEqual({
+      kind: "subscription",
+      name: "Updates",
+    });
+    expect(metadata.get(schemaMetadata.responses, UpdatesController)).toEqual([{ model }]);
+    expect(eventName(EventModule.getEvent(UpdatesController)!)).toBe(
+      "graphql:subscription.Updates",
+    );
   });
 });

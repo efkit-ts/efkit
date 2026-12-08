@@ -45,6 +45,50 @@ for refinements GraphQL cannot express.
 `efkit type:generate --type graphql --schema schema.graphql` generates schema
 types through GraphQL Code Generator; it does not generate operation types.
 
+## Subscriptions with Yoga
+
+Register `@Subscription(Output, { name? })` alongside a query in `UseGraphql`
+with `yoga({})`. Apollo supports queries and mutations only and rejects
+subscription declarations and schemas at startup.
+
+```ts
+import type { GraphqlContext } from "@efkit/graphql";
+import { Payload, Subscription } from "@efkit/graphql";
+import { Schema, Stream } from "effect";
+
+const TickInput = Schema.Struct({ start: Schema.Number }).annotate({ identifier: "TickInput" });
+const Tick = Schema.Struct({ count: Schema.FiniteFromString }).annotate({ identifier: "Tick" });
+
+@Subscription(Tick, { name: "ticks" })
+@Payload(TickInput)
+class TickSubscription {
+  handle({ payload }: GraphqlContext<typeof TickInput.Type>) {
+    return Stream.make({ count: payload.start }, { count: payload.start + 1 });
+  }
+}
+```
+
+Send a JSON `POST` to the GraphQL endpoint (`/graphql` by default), with
+`Content-Type: application/json`, `Accept: text/event-stream`, and a body such as
+`{"query":"subscription { updates: ticks(input: {start: 41}) { count } }"}`.
+Yoga applies the selection set to each encoded item. The `next` events contain
+`{"data":{"updates":{"count":"41"}}}` and then `"42"` in the same shape, followed
+by `complete`. SSE comment lines are keepalives, not GraphQL results.
+
+The RPC guard runs once, before payload decoding and source creation. The
+handler (sync, Promise, Effect, or Efkit generator) must return an Effect
+`Stream` of decoded `Output.Type` items, not a single item. Result middleware
+runs once on the stream; Efkit encodes each item lazily before GraphQL projects
+it. A producer or encoder failure ends the stream and is reported to the owning
+module; Yoga masks the error on the wire.
+
+Resolve services when opening the stream through normal handler DI. The opener
+scope closes before the first pull, so do not capture its event store,
+request-scoped providers, or transactions in the producer. Acquire long-lived
+producer resources in the stream scope, which closes on completion, failure,
+disconnect, or shutdown. Keep database work in short units: close any
+transaction before yielding an item or waiting for the next event.
+
 ## Prebuilt schemas
 
 Alternatively, pass an existing `GraphQLSchema`:
@@ -74,8 +118,9 @@ class HelloHandler {
 class AppModule {}
 ```
 
-Swap `yoga` for `apollo` from `@efkit/graphql-apollo`; the schema and handlers
-do not change. The host supplies an Effect `HttpServer` layer, shared with HTTP
+For query/mutation schemas, swap `yoga` for `apollo` from
+`@efkit/graphql-apollo` without changing the schema or handlers.
+The host supplies an Effect `HttpServer` layer, shared with HTTP
 and other HTTP-based RPC adapters. A handler's `GraphqlContext<Args>.payload` contains the
 GraphQL-coerced arguments. Middleware and error handlers are the same as
 `UseRpc`, and run within `RpcLifecycle`.
@@ -91,7 +136,9 @@ must initialize that dependency; Efkit itself does not load or depend on it.
 resolver functions, the adapter rejects it unless `replaceResolvers: true` is
 explicitly supplied. That option replaces them with Efkit handlers; move any
 TypeGraphQL authorization, validation and middleware to Efkit before enabling
-it. Non-root field resolvers and subscriptions are rejected. For TypeGraphQL
+it. This also applies to a supplied Yoga subscription field's `subscribe`
+and `resolve` hooks: both are replaced. Non-root field resolvers are rejected.
+For TypeGraphQL
 object types, use data-only fields and `simpleResolvers: true` when building the
 external schema.
 
@@ -99,3 +146,5 @@ Each root field needs exactly one matching operation handler. Missing,
 duplicate, or undeclared operations fail startup before requests are admitted. Schema
 generation is provided separately by
 [`@efkit/schema-cli`](../schema-cli/README.md).
+With a supplied Yoga schema, a low-level `@GraphqlOperation({ kind: "subscription", name })`
+also needs GraphQL `@Response(Output)` to encode individual stream items.

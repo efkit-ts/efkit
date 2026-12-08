@@ -32,6 +32,9 @@ export function validateGraphqlSchema(
     mutation: schema.getMutationType(),
     subscription,
   };
+  if (subscription && (subscription === roots.query || subscription === roots.mutation)) {
+    throw new TypeError("GraphQL subscriptions require a distinct root object");
+  }
   for (const type of Object.values(schema.getTypeMap())) {
     if (
       !isObjectType(type) ||
