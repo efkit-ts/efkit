@@ -141,6 +141,9 @@ it("serves both adapters through the shared decorator using their default paths"
       );
       expect(openDocument.openapi).toBe("3.1.0");
       expect(openDocument.paths).toHaveProperty("/hello");
+      expect(openDocument.paths["/openapi.json"].get.operationId).not.toBe(
+        openDocument.paths["/asyncapi.json"].get.operationId,
+      );
     }),
   );
 });

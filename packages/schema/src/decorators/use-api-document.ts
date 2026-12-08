@@ -6,6 +6,7 @@ import { Get, UseHttp } from "@efkit/http";
 import { Effect } from "effect";
 import { HttpServerResponse } from "effect/http";
 import type { DocumentAdapter } from "../types/document-adapter.js";
+import { Operation } from "./operation.js";
 
 export interface UseApiDocumentOptions extends Pick<
   UseHttpOptions,
@@ -78,6 +79,7 @@ export function UseApiDocument(options: UseApiDocumentOptions) {
   Get(path as HttpRouter.PathInput)(ApiDocumentHandler);
 
   return (target: ModuleClass) => {
+    Operation({ operationId: `${target.name}:${path}` })(ApiDocumentHandler);
     UseLayer({
       token: ApiDocumentHandler,
       *use() {
