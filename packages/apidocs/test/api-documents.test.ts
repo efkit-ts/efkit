@@ -17,6 +17,7 @@ import { Payload } from "@efkit/schema/messaging";
 import { Cause, Deferred, Effect, Exit, Fiber, References, Schema } from "effect";
 import { HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
+import { TestClock } from "effect/testing";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -121,7 +122,7 @@ it("serves the same selected module document as the CLI", async () => {
   }
 });
 
-it("reuses successful documents but isolates applications and endpoint registrations", async () => {
+it("reuses successful documents without expiry and isolates applications and endpoints", async () => {
   const adapter = createToken<ApiAdapter>("test/documents");
   const generate = vi.fn<ApiAdapter["generate"]>((docs, base) => ({
     ...base,
@@ -157,6 +158,7 @@ it("reuses successful documents but isolates applications and endpoint registrat
   const request = (app: HttpApp) =>
     Effect.gen(function* () {
       const first = yield* send(app, "/first.json");
+      yield* TestClock.adjust("365 days");
       const again = yield* send(app, "/first.json");
       const second = yield* send(app, "/second.json");
       const firstBody = yield* Effect.promise(() => HttpServerResponse.toWeb(first).text());
@@ -164,7 +166,7 @@ it("reuses successful documents but isolates applications and endpoint registrat
       expect(JSON.parse(firstBody)).toEqual({ label: "first", paths: ["/a", "/b"], graph: false });
       const secondBody = yield* Effect.promise(() => HttpServerResponse.toWeb(second).json());
       expect(secondBody).toEqual({ label: "second", paths: ["/a", "/b"], graph: false });
-    });
+    }).pipe(Effect.provide(TestClock.layer()));
   await withHttp(Root, request);
   expect(generate).toHaveBeenCalledTimes(2);
   await withHttp(Root, request);

@@ -51,7 +51,7 @@ For a custom format or endpoint policy, use `UseDocumentsApi({ path, adapter,
 baseSpecs?, middleware?, errorHandlers? })` and register the adapter token on
 the root with `UseLayer`. An `ApiAdapter` receives the read-only `ApiDoc` bundle
 and the base, and returns a JSON object or a Promise of one. Successful
-serialized documents are cached per endpoint and application; failed
+serialized documents are cached per endpoint for the application's lifetime; failed
 generation or serialization is retried. Protect the documentation routes
 with root or endpoint middleware. Feature-module guards protect those
 modules' handlers, not root-owned documentation routes.

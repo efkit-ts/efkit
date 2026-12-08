@@ -28,7 +28,7 @@ export class ApiDocumentModule implements ModuleLifecycle<ApiDocumentOptions> {
             if (typeof resolved?.generate !== "function") {
               throw new TypeError("API document adapter must provide generate");
             }
-            return new handler(resolved, yield* serviceKey(ModuleInfo), baseSpecs);
+            return yield* handler.make(resolved, yield* serviceKey(ModuleInfo), baseSpecs);
           },
         },
         use,

@@ -1,44 +1,39 @@
 import type { ModuleInfo } from "@efkit/core";
-import { Effect } from "effect";
+import { Cache, Duration, Effect, Exit } from "effect";
 import { HttpServerResponse } from "effect/http";
 import type { ApiAdapter, ApiSpec } from "../types/api-document.js";
 import { readApiDoc } from "./read-api-doc.js";
 
 export class ApiDocumentHandler {
-  #document: string | Promise<string> | undefined;
+  constructor(private readonly documents: Cache.Cache<void, string, unknown>) {}
 
-  constructor(
-    private readonly adapter: ApiAdapter,
-    private readonly info: ModuleInfo,
-    private readonly baseSpecs: ApiSpec | undefined,
-  ) {}
+  static make(adapter: ApiAdapter, info: ModuleInfo, baseSpecs: ApiSpec | undefined) {
+    return Cache.makeWith<void, string, unknown>(
+      () =>
+        // @effect-diagnostics-next-line unknownInEffectCatch:off
+        Effect.tryPromise({
+          async try() {
+            const docs = readApiDoc(
+              info.graph,
+              (handler) => handler.prototype instanceof ApiDocumentHandler,
+            );
+            const json = JSON.stringify(await adapter.generate(docs, baseSpecs), null, 2);
+            if (json === undefined) {
+              throw new TypeError("Document adapter did not produce JSON");
+            }
+            return json;
+          },
+          catch: (error) => error,
+        }),
+      {
+        capacity: 1,
+        timeToLive: (exit) => (Exit.isSuccess(exit) ? Duration.infinity : Duration.zero),
+      },
+    ).pipe(Effect.map((documents) => new this(documents)));
+  }
 
   *handle() {
-    const document = (this.#document ??= Promise.resolve()
-      .then(() => {
-        const docs = readApiDoc(
-          this.info.graph,
-          (handler) => handler.prototype instanceof ApiDocumentHandler,
-        );
-        return this.adapter.generate(docs, this.baseSpecs);
-      })
-      .then((value) => {
-        const json = JSON.stringify(value, null, 2);
-        if (json === undefined) {
-          throw new TypeError("Document adapter did not produce JSON");
-        }
-        this.#document = json;
-        return json;
-      })
-      .catch((error: unknown) => {
-        this.#document = undefined;
-        throw error;
-      }));
-    const json =
-      typeof document === "string"
-        ? document
-        : // @effect-diagnostics-next-line unknownInEffectCatch:off
-          yield* Effect.tryPromise({ try: () => document, catch: (error) => error });
+    const json = yield* Cache.get(this.documents, undefined);
     return HttpServerResponse.text(json, { contentType: "application/json" });
   }
 }
