@@ -1,5 +1,5 @@
 {
-  "name": "@efkit/docs-openapi",
+  "name": "@efkit/apidocs",
   "version": "1.0.0-alpha.0",
   "files": [
     "dist"
@@ -9,24 +9,37 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./openapi": {
+      "types": "./dist/openapi.d.ts",
+      "import": "./dist/openapi.js"
+    },
+    "./asyncapi": {
+      "types": "./dist/asyncapi.d.ts",
+      "import": "./dist/asyncapi.js"
     }
   },
   "scripts": {
     "build:types": "tsrs -p tsconfig.build.json"
   },
+  "dependencies": {
+    "@efkit/messaging": "workspace:^",
+    "@efkit/schema-cli": "workspace:^"
+  },
   "devDependencies": {
     "@effect/platform-node": "4.2.0",
     "@efkit/app": "workspace:*",
     "@efkit/cli": "workspace:*",
+    "@efkit/client": "workspace:*",
     "@efkit/core": "workspace:*",
     "@efkit/events": "workspace:*",
     "@efkit/http": "workspace:*",
     "@efkit/schema": "workspace:*",
-    "@efkit/schema-cli": "workspace:*",
     "effect": "4.2.0"
   },
   "peerDependencies": {
     "@efkit/core": "workspace:^",
+    "@efkit/events": "workspace:^",
     "@efkit/http": "workspace:^",
     "@efkit/schema": "workspace:^",
     "effect": "^4.2.0"

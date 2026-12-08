@@ -20,7 +20,7 @@ const groups = [
   ["RPC and GraphQL", ["rpc", "rpc-grpc", "rpc-trpc", "graphql", "graphql-apollo", "graphql-yoga"]],
   ["Messaging", ["messaging", "messaging-kafka", "messaging-socketio"]],
   ["Outbound clients", ["client", "client-fetch", "client-grpc", "client-kafka", "client-mailer"]],
-  ["Schemas", ["schema"]],
+  ["Schemas and API documentation", ["schema", "apidocs"]],
   ["Databases", ["drizzle", "mikro-orm", "typeorm"]],
   ["Cache, retry, and rate limiting", ["cache", "cache-redis", "retry", "rate-limit"]],
   ["Background tasks", ["tasks", "tasks-agenda", "tasks-bullmq"]],

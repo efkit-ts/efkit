@@ -87,8 +87,18 @@ const forbidden = [
     name: "schema-generation-stays-in-schema-cli",
     severity: "error",
     comment: "Schema generation lives in @efkit/schema-cli, not in the modules declaring metadata.",
-    from: { path: "^packages/(?!schema-cli/)[^/]+/src/" },
+    from: { path: "^packages/(?!schema-cli/|apidocs/)[^/]+/src/" },
     to: { path: "^packages/schema-cli/" },
+  },
+  {
+    name: "apidocs-only-imports-schema-generators",
+    severity: "error",
+    comment: "API documentation serves the schema CLI's public HTTP and messaging generators.",
+    from: { path: "^packages/apidocs/src/" },
+    to: {
+      path: "^packages/schema-cli/",
+      pathNot: "^packages/schema-cli/src/(openapi|asyncapi)\\.ts$",
+    },
   },
   {
     name: "clients-never-import-messaging",

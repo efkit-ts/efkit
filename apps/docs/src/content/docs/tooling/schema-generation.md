@@ -64,3 +64,33 @@ when the artifact needs those declarations.
 For command options and formats, see the
 [schema CLI README](https://github.com/efkit-ts/efkit/tree/main/packages/schema-cli)
 and the [`UseSchemaCli` reference](/api/schema-cli/functions/useschemacli/).
+
+## Serve documents over HTTP
+
+Install `@efkit/apidocs` to serve documents from a running application. Put the
+shorthands on the module that declares the HTTP routes or messaging consumers:
+
+```typescript
+import { UseAsyncApi } from "@efkit/apidocs/asyncapi";
+import { UseOpenApi } from "@efkit/apidocs/openapi";
+import { Module } from "@efkit/core";
+
+@Module()
+@UseOpenApi("/docs/", { openapi: "3.1.0", info: { title: "HTTP API", version: "1" }, paths: {} })
+@UseAsyncApi("/events/", {
+  asyncapi: "3.0.0",
+  info: { title: "Events", version: "1" },
+  channels: {},
+  operations: {},
+})
+export class ApiModule {}
+```
+
+The paths are absolute, including the trailing slash. Unlike the static CLI,
+the endpoints use the resolved application registrations. They merge the
+optional base objects with generated declarations from the same module,
+giving generated definitions precedence. The base is served unchanged if the
+module has no matching declarations.
+
+See the [OpenAPI](/api/apidocs--openapi/), [AsyncAPI](/api/apidocs--asyncapi/)
+and [custom adapter](/api/apidocs/) references.

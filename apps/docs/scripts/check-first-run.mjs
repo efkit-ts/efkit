@@ -24,7 +24,15 @@ const baseNames = [
   "schema-cli",
   "utils",
 ];
-const optionalNames = ["cache", "client", "client-fetch", "messaging", "messaging-ws", "tasks"];
+const optionalNames = [
+  "apidocs",
+  "cache",
+  "client",
+  "client-fetch",
+  "messaging",
+  "messaging-ws",
+  "tasks",
+];
 const args = process.argv.slice(2);
 if (args.length > 1 || (args.length === 1 && args[0] !== "--first-run-only")) {
   throw new Error("The only supported option is --first-run-only");
@@ -282,6 +290,80 @@ try {
   if (firstRunOnly) {
     console.log("Verified packed CLI, HTTP, visibility, lifetime, middleware, and error examples.");
   } else {
+    run("pnpm", ["add", "@efkit/apidocs"], consumer);
+    for (const [entry, name] of [
+      ["@efkit/apidocs", "UseDocumentsApi"],
+      ["@efkit/apidocs/openapi", "UseOpenApi"],
+      ["@efkit/apidocs/asyncapi", "UseAsyncApi"],
+    ]) {
+      run(
+        process.execPath,
+        ["--input-type=module", "-e", `import { ${name} } from "${entry}";`],
+        consumer,
+      );
+    }
+    const docsReadme = await readFile(join(root, "packages/apidocs/README.md"), "utf8");
+    const [builtInDocs, customDocs] = [...docsReadme.matchAll(/```typescript\n([\s\S]*?)\n```/g)];
+    assert.ok(builtInDocs && customDocs, "Missing documented API examples");
+    await writeFile(
+      join(consumer, "src/api-docs.ts"),
+      `${builtInDocs[1]}\nexport { ApiModule };\n`,
+    );
+    await writeFile(
+      join(consumer, "src/custom-docs.ts"),
+      `${customDocs[1]}\nexport { CustomDocsModule };\n`,
+    );
+    await writeFile(
+      join(consumer, "src/main.ts"),
+      `import { NodeHttpServer, NodeRuntime } from "@effect/platform-node";
+import { createApplication } from "@efkit/app";
+import { Module, UseModule } from "@efkit/core";
+import { Effect } from "effect";
+import { createServer } from "node:http";
+import { ApiModule } from "./api-docs.js";
+import { CustomDocsModule } from "./custom-docs.js";
+
+@Module()
+@UseModule(ApiModule)
+@UseModule(CustomDocsModule)
+class DocsApp {}
+
+NodeRuntime.runMain(
+  createApplication(DocsApp).pipe(
+    Effect.provide(NodeHttpServer.layer(createServer, { host: "127.0.0.1", port: 0 })),
+  ),
+);
+`,
+    );
+    run("pnpm", ["typecheck"], consumer);
+    run("pnpm", ["build"], consumer);
+    await verifyHttpServer(async (port) => {
+      const get = (path) => fetch(`http://127.0.0.1:${port}${path}`);
+      const readJson = async (path) => {
+        const response = await get(path);
+        assert.equal(response.status, 200, path);
+        assert.match(response.headers.get("content-type") ?? "", /application\/json/);
+        return response.json();
+      };
+      assert.equal(await (await get("/api/users")).text(), "ok");
+      assert.equal((await get("/docs")).status, 404);
+      assert.equal((await get("/api/docs/")).status, 404);
+      const openapi = await readJson("/docs/");
+      assert.deepEqual(Object.keys(openapi.paths), ["/api/users"]);
+      assert.deepEqual(openapi.info, { title: "DocsApp", version: "1.0.0" });
+      assert.deepEqual(openapi.servers, [{ url: "https://api.example.test" }]);
+      assert.deepEqual(await readJson("/events/"), {
+        asyncapi: "3.0.0",
+        info: { title: "My events", version: "0.1.0" },
+        channels: {},
+        operations: {},
+      });
+      assert.deepEqual(await readJson("/custom/"), {
+        info: { title: "Custom" },
+        module: "CustomDocsModule",
+      });
+    });
+    console.log("Verified packed OpenAPI, AsyncAPI, and custom documentation endpoints.");
     run("pnpm", ["add", "@efkit/cache"], consumer);
     await buildExample("cache.mts");
     const cache = run(process.execPath, ["dist/index.js"], consumer);

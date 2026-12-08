@@ -48,7 +48,7 @@ export const httpOpenApiGenerator: SchemaGenerator = {
       (use): use is HttpUse => use.module === HttpModule && !use.deferred,
     );
     const routes = registeredRoutes(uses, graph.metadata).filter(
-      (route) => !owner || route.owner === owner,
+      (route) => route.documented !== false && (!owner || route.owner === owner),
     );
     if (routes.length === 0) {
       return [];

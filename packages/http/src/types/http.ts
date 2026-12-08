@@ -38,6 +38,7 @@ export interface HttpEndpoint extends HttpRoute {
 export interface RegisteredHttpRoute extends HttpRouteDefinition {
   readonly owner: ModuleClass;
   readonly handler: ServiceClass<HttpEventHandler>;
+  readonly documented?: false;
 }
 
 export interface HttpCorsOptions {
@@ -75,6 +76,10 @@ export interface HttpModuleOptions {
   }>;
   /** Handlers this module serves as HTTP routes. Register them with EventModule as well. */
   readonly handlers?: readonly HandlerClass[];
+  /** Register this use's handlers without the owning module's server prefix. */
+  readonly absolutePaths?: boolean;
+  /** Omit this use's handlers from generated API documentation. */
+  readonly documented?: boolean;
   /** The request envelope handler `UseHttp` creates for this module. */
   readonly requestHandler?: HandlerClass;
 }
@@ -85,6 +90,10 @@ export type HttpUse = ModuleUse<HttpModuleOptions>;
 /** What `UseHttp` reads when it is decorated: the routes and their policy. */
 export interface UseHttpRoutes extends ErrorHandlerOptions {
   readonly handlers: readonly HandlerClass[];
+  /** Register these handlers without the owning module's server prefix. */
+  readonly absolutePaths?: boolean;
+  /** Omit these handlers from generated API documentation. */
+  readonly documented?: boolean;
   /** Hooks to `HttpRequestLifecycle` stages for these routes. */
   readonly middleware?: readonly MiddlewareEntry[];
   /** Skip the response-stage middleware check. The HTTP boundary still checks the response. */
@@ -92,7 +101,10 @@ export interface UseHttpRoutes extends ErrorHandlerOptions {
 }
 
 /** The server options `UseHttp` hands to `HttpModule`. */
-export type HttpServerOptions = Omit<HttpModuleOptions, "handlers" | "requestHandler">;
+export type HttpServerOptions = Omit<
+  HttpModuleOptions,
+  "handlers" | "requestHandler" | "absolutePaths" | "documented"
+>;
 
 /** The routes `UseHttp` takes as its static part. */
 export type UseHttpOptions = UseHttpRoutes;

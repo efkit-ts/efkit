@@ -69,28 +69,29 @@ function serverPaths(uses: readonly HttpUse[]): ReadonlyMap<ModuleClass, string>
   return paths;
 }
 
-function handlerOwners(uses: readonly HttpUse[]): ReadonlyMap<HandlerClass, ModuleClass> {
-  const owners = new Map<HandlerClass, ModuleClass>();
-  for (const { owner, options } of uses) {
+function handlerUses(uses: readonly HttpUse[]): ReadonlyMap<HandlerClass, HttpUse> {
+  const registrations = new Map<HandlerClass, HttpUse>();
+  for (const use of uses) {
+    const { owner, options } = use;
     const handlers = options?.handlers ?? [];
     if (!Array.isArray(handlers)) {
       throw new TypeError("HTTP handlers must be an array");
     }
     for (const handler of handlers) {
-      const previous = owners.get(handler);
-      if (previous && previous !== owner) {
+      const previous = registrations.get(handler);
+      if (previous && previous.owner !== owner) {
         throw new Error(`${handler.name} is registered by multiple modules`);
       }
-      owners.set(handler, owner);
+      registrations.set(handler, use);
     }
   }
-  return owners;
+  return registrations;
 }
 
 function httpRoute(
   metadata: MetadataReader,
   handler: HandlerClass,
-  owner: ModuleClass,
+  { owner, options }: HttpUse,
   prefixes: ReadonlyMap<ModuleClass, string>,
 ): RegisteredHttpRoute | undefined {
   const declared = EventModule.getEvent(handler, metadata);
@@ -110,12 +111,19 @@ function httpRoute(
   }
   const route = { method: method as HttpMethod.HttpMethod, path: declaredPath };
   const event = declared as symbol;
-  const prefix = prefixes.get(owner);
+  const prefix = options?.absolutePaths ? undefined : prefixes.get(owner);
   const routePath = route.path === "*" ? "/*" : route.path;
   const path: HttpRouter.PathInput = prefix
     ? `/${prefix.slice(1)}${routePath}`
     : (routePath as HttpRouter.PathInput);
-  return { ...route, event, path, handler, owner };
+  return {
+    ...route,
+    event,
+    path,
+    handler,
+    owner,
+    ...(options?.documented === false && { documented: false }),
+  };
 }
 
 export function registeredRoutes(
@@ -125,8 +133,8 @@ export function registeredRoutes(
   const routes: RegisteredHttpRoute[] = [];
   const prefixes = serverPaths(uses);
   const paths = new Set<string>();
-  for (const [handler, owner] of handlerOwners(uses)) {
-    const route = httpRoute(metadata, handler, owner, prefixes);
+  for (const [handler, use] of handlerUses(uses)) {
+    const route = httpRoute(metadata, handler, use, prefixes);
     if (route === undefined) {
       continue;
     }
