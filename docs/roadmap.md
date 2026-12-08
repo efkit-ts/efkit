@@ -29,7 +29,6 @@ dependencies between roadmap items are shown.
 flowchart LR
     subgraph packages["M2: Individual package releases"]
         n09["09 CQRS"]
-        n10["10 React renderer"]
         n12["12 GraphQL subscriptions"]
         n13["13 REST decorators"]
         n14["14 Dynamic OpenAPI endpoint"]
@@ -49,48 +48,6 @@ flowchart LR
 ```
 
 ## Milestone 2: Packages
-
-### 10. React renderer
-
-**Concept.** `ReactRenderer` renders trusted React components for HTTP or
-email. It accepts a React element or a component with its props. Plain rendering
-is the default; `UseReactRenderer` is optional and enables HTML sanitization
-inside `render`.
-
-**Build.** Register the plain service with `UseLayer(ReactRenderer)` or use
-the renderer supplied by a prebuilt module. To sanitize, use
-`UseReactRenderer` instead of the plain binding. It accepts render and
-sanitizer options as `LazyOptions` (a value or a generator), resolved when
-the layer is acquired in the declaring module's DI scope. Use React's server
-renderer for HTTP and support [React Email's `render`](https://react.email/docs/utilities/render)
-for email templates. Await the rendered output before applying any configured
-DOMPurify policy. React still escapes JSX text in plain mode; pass only trusted
-raw HTML in that mode. Test email-template output, plain rendering, and
-sanitization.
-
-**Effect adoption.** Reuse `Layer` through `UseLayer` (in use) for both
-renderer bindings.
-
-```tsx
-class CommentView {
-  *html(comment: CommentData) {
-    const renderer = yield* serviceKey(ReactRenderer);
-    return renderer.render(<Comment bodyHtml={comment.body} />);
-  }
-}
-
-@Module()
-@UseLayer(ViewSettings)
-@UseReactRenderer(function* () {
-  const settings = yield* serviceKey(ViewSettings);
-  return {
-    render: { identifierPrefix: settings.identifierPrefix },
-    sanitize: { ALLOWED_TAGS: settings.allowedHtmlTags },
-  };
-})
-@UseLayer(CommentView)
-class ViewsModule {}
-```
 
 ### 12. GraphQL subscriptions
 

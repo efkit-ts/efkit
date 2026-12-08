@@ -386,6 +386,41 @@ Exports: `GrpcAdapter`, `grpcServer`, `UseGrpc`, `compilePlan`, `Unary`, `Stream
 
 Tests: no dedicated test directory.
 
+## @efkit/renderer
+
+Purpose: renderer contract and adapter registration.
+
+Band: Capabilities
+
+Entrypoints: `.`.
+
+Key files:
+
+- `packages/renderer/src/types/renderer.ts` declares the renderer contract.
+- `packages/renderer/src/decorators/use-renderer.ts` registers a selected adapter.
+
+Exports: `UseRenderer`, `Renderer`, and `UseRendererOptions`.
+
+Tests: `packages/renderer-react/test`.
+
+## @efkit/renderer-react
+
+Purpose: React server HTML rendering with optional DOMPurify sanitization.
+
+Band: Capabilities
+
+Entrypoints: `.`.
+
+Key files:
+
+- `packages/renderer-react/src/services/react-renderer.ts` renders and optionally sanitizes HTML.
+- `packages/renderer-react/src/services/react-adapter.ts` builds the adapter definition.
+- `packages/renderer-react/src/decorators/use-react-renderer.ts` registers a configured service.
+
+Exports: `ReactRenderer`, `reactRenderer`, `UseReactRenderer`, and `ReactRendererOptions`.
+
+Tests: `packages/renderer-react/test`.
+
 ## @efkit/graphql
 
 Purpose: GraphQL operation declarations, schema compilation from those declarations, and RPC lifecycle dispatch against a prebuilt schema.
