@@ -1,0 +1,43 @@
+{
+  "name": "module",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsdown",
+    "start": "node dist/index.js",
+    "typecheck": "effect-tsgo tsc --noEmit",
+    "lint": "effect-tsgo oxlint --type-aware",
+    "test": "vitest run",
+    "format": "oxfmt"
+  },
+  "dependencies": {
+    "@effect/platform-node": "4.2.0",
+    "@efkit/app": "link:/home/runner/work/efkit/efkit/packages/app",
+    "@efkit/cli": "link:/home/runner/work/efkit/efkit/packages/cli",
+    "@efkit/client": "link:/home/runner/work/efkit/efkit/packages/client",
+    "@efkit/core": "link:/home/runner/work/efkit/efkit/packages/core",
+    "@efkit/events": "link:/home/runner/work/efkit/efkit/packages/events",
+    "@efkit/messaging": "link:/home/runner/work/efkit/efkit/packages/messaging",
+    "@efkit/schema": "link:/home/runner/work/efkit/efkit/packages/schema",
+    "@efkit/schema-cli": "link:/home/runner/work/efkit/efkit/packages/schema-cli",
+    "effect": "4.2.0"
+  },
+  "devDependencies": {
+    "@effect/tsgo": "0.69.0",
+    "@efkit/compiler": "link:/home/runner/work/efkit/efkit/packages/compiler",
+    "@efkit/config": "link:/home/runner/work/efkit/efkit/packages/config",
+    "@efkit/create": "link:/home/runner/work/efkit/efkit/apps/efkit",
+    "@types/node": "24.10.1",
+    "oxfmt": "0.78.0",
+    "oxlint": "1.93.0",
+    "tsdown": "0.23.7",
+    "tsrs": "0.25.0-ts7.1.0-beta",
+    "typescript": "7.1.0-beta",
+    "vitest": "5.1.0"
+  },
+  "packageManager": "pnpm@12.23.0",
+  "efkit": {
+    "packageManager": "pnpm"
+  }
+}

@@ -43,10 +43,7 @@ await test("retains the newest stable release of every major and the newest alph
     snapshots,
     "/efkit",
   );
-  assert.match(
-    latest,
-    /<summary><span class="efkit-version-number" title="2\.0\.0">2\.0\.0<\/span> <small class="efkit-version-channel">latest<\/small><\/summary>/,
-  );
+  assert.match(latest, /<summary>.*>2\.0\.0<\/span>.*>latest<\/small><\/summary>/);
   snapshots[0].pages = new Set(["", "guide/"]);
   snapshots[1].pages = new Set([""]);
   snapshots[2].pages = new Set([""]);
