@@ -217,9 +217,9 @@ Entrypoints: `.`. See the [docs-openapi README](../packages/docs-openapi/README.
 
 Key files:
 
-- `packages/docs-openapi/src/decorators/use-open-api.ts` registers the handler and caches serialized documents.
+- `packages/docs-openapi/src/decorators/use-open-api.ts` wires the OpenAPI adapter to the shared document handler.
 
-Exports: `UseOpenApi` and `UseOpenApiOptions`.
+Exports: `UseOpenApi`.
 
 Tests: `packages/docs-openapi/test`.
 
@@ -233,9 +233,9 @@ Entrypoints: `.`. See the [docs-asyncapi README](../packages/docs-asyncapi/READM
 
 Key files:
 
-- `packages/docs-asyncapi/src/decorators/use-async-api.ts` registers the handler and caches serialized documents.
+- `packages/docs-asyncapi/src/decorators/use-async-api.ts` wires the AsyncAPI adapter to the shared document handler.
 
-Exports: `UseAsyncApi` and `UseAsyncApiOptions`.
+Exports: `UseAsyncApi`.
 
 Tests: `packages/docs-asyncapi/test`.
 
@@ -507,11 +507,12 @@ Key files:
 - `packages/schema/src/payload/base-payload.ts` and `packages/schema/src/payload/base-response.ts` implement payload and response declaration.
 - `packages/schema/src/schemas/to-json-schema.ts` extracts JSON Schema.
 - `packages/schema/src/events/http/payload.ts` and `packages/schema/src/events/http/response.ts` implement HTTP payload and response decorators.
+- `packages/schema/src/events/http/use-api-document.ts` registers and caches adapter-generated documents.
 - `packages/schema/src/events/grpc/payload.ts`, `packages/schema/src/events/grpc/response.ts`, and `packages/schema/src/events/grpc/schema-to-protobuf.ts` implement gRPC metadata.
 - `packages/schema/src/events/trpc/payload.ts` and `packages/schema/src/events/trpc/response.ts` implement the tRPC payload and response declarations.
 - `packages/schema/src/events/cli/payload.ts`, `packages/schema/src/events/ws/payload.ts`, `packages/schema/src/events/messaging/payload.ts`, and `packages/schema/src/events/tasks/payload.ts` implement the remaining transport payloads.
 
-Exports: from `.`: `Model` and `decode`, re-exported from `effect/Schema` as `Class` and `decodeUnknownEffect`; `Operation`, `BasePayload`, `BaseResponse`, `schemaMetadata`, `toJsonSchema`, `toJsonSchemas`, `DocumentAdapter`, and the declaration types. `./http` exports `Payload`, `Response` and `HttpResponseSerializationMiddleware`; `./ws` exports `Payload` and `WsPayloadMiddleware`; `./messaging` exports `Payload` and `MessagingPayloadMiddleware`; `./grpc` exports `Payload`, `Response` and `schemaToProtobuf`; `./trpc` exports `Payload` and `Response`; `./cli` and `./tasks` export `Payload`.
+Exports: from `.`: `Model` and `decode`, re-exported from `effect/Schema` as `Class` and `decodeUnknownEffect`; `Operation`, `BasePayload`, `BaseResponse`, `schemaMetadata`, `toJsonSchema`, `toJsonSchemas`, `DocumentAdapter`, and the declaration types. `./http` exports `Payload`, `Response`, `HttpResponseSerializationMiddleware`, `UseApiDocument` and `UseApiDocumentOptions`; `./ws` exports `Payload` and `WsPayloadMiddleware`; `./messaging` exports `Payload` and `MessagingPayloadMiddleware`; `./grpc` exports `Payload`, `Response` and `schemaToProtobuf`; `./trpc` exports `Payload` and `Response`; `./cli` and `./tasks` export `Payload`.
 
 Tests: `packages/schema/test`.
 
@@ -770,7 +771,7 @@ Key files:
 - `packages/schema-cli/src/commands/schema-generate.ts` declares the command handler.
 - `packages/schema-cli/src/generators/` contains declaration-based generators.
 
-Exports: `UseSchemaCli` and the `UseSchemaCliOptions` type. `./openapi` exports `httpOpenApiAdapter`; `./asyncapi` exports `asyncApiAdapter`.
+Exports: `UseSchemaCli` and the `UseSchemaCliOptions` type. `./openapi` exports `openApiAdapter` and `httpOpenApiAdapter`; `./asyncapi` exports `asyncApiAdapter`.
 
 Tests: `packages/schema-cli/test`.
 

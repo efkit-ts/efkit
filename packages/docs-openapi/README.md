@@ -3,34 +3,58 @@
 Register an ordinary HTTP handler that serves the application's OpenAPI document:
 
 ```ts
-import { Module, UseModule } from "@efkit/core";
+import { Module } from "@efkit/core";
 import { UseOpenApi } from "@efkit/docs-openapi";
-import { httpOpenApiAdapter } from "@efkit/schema-cli/openapi";
-import { OrdersModule } from "./orders.module.js";
+import { Get, UseHttp } from "@efkit/http";
+import { HttpServerResponse } from "effect/http";
+
+@Get("/orders")
+class Orders {
+  handle() {
+    return HttpServerResponse.text("orders");
+  }
+}
+
+@Module()
+@UseHttp({ handlers: [Orders], server: { url: "/api/v1" } })
+@UseOpenApi("/docs")
+class OrdersModule {}
+```
+
+The route is `GET /api/v1/docs`. `UseOpenApi()` defaults to `/openapi.json`;
+it includes all HTTP route declarations in the application, including the
+documentation route. The document is generated from the application's resolved
+composition snapshot. The CLI instead inspects declarations without booting the
+application and skips injected options.
+
+For module selection, a custom adapter or endpoint-specific policy, use the
+shared decorator:
+
+```ts
+import { Module, UseModule } from "@efkit/core";
+import { openApiAdapter } from "@efkit/schema-cli/openapi";
+import { UseApiDocument } from "@efkit/schema/http";
 
 @Module()
 @UseModule(OrdersModule)
-@UseOpenApi({ adapter: httpOpenApiAdapter, module: OrdersModule })
-class AppModule {}
+@UseApiDocument({ adapter: openApiAdapter, module: OrdersModule, path: "/docs" })
+class DocumentationModule {}
 ```
 
-`path` defaults to `/openapi.json`. Omit `module` to include all HTTP route
-declarations in the application, including the documentation route. When supplied,
-`module` selects routes declared by that module and must belong to the application.
-The adapter generates from the application's resolved composition snapshot, so
-injected HTTP options contribute to the document. The CLI instead inspects
-declarations without booting the application and skips injected options.
+Omit `module` to include the whole application. A selected module must belong to
+the application. `UseApiDocument` accepts `middleware` and `errorHandlers` and
+defaults to the adapter's path, or `/api-document.json` for an adapter without one.
 
 Successful serialized documents are cached per application, adapter and selected
 module. Generation or serialization errors are not cached and propagate through
 the normal HTTP error handling. An unknown module or a selection with no HTTP
 routes fails generation. Protect the endpoint with the same HTTP access controls
-as any other route if its route and schema details should not be public. Pass
-`middleware` and `errorHandlers` to `UseOpenApi` to register them in the declaring
-module, where they also apply to its other handlers. The endpoint is subject to
-that module's existing middleware.
+as any other route if its route and schema details should not be public.
+Middleware and error handlers declared through `UseApiDocument` apply to other
+handlers in that module too. The endpoint is subject to the module's existing
+middleware.
 
 The `DocumentAdapter` type from `@efkit/schema` accepts the snapshot and selected
 module and returns a JSON-serializable document or a Promise of one. Concurrent
 requests share an in-flight generation, and failures can be retried.
-`httpOpenApiAdapter` uses the same HTTP OpenAPI generator as `schema:generate`.
+`openApiAdapter` uses the same HTTP OpenAPI generator as `schema:generate`.

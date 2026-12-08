@@ -23,7 +23,7 @@ class GetUserHandler implements HttpEventHandler {
 }
 
 @Module()
-@UseHttp({ handlers: [GetUserHandler] }, { server: { url: "/api" } })
+@UseHttp({ handlers: [GetUserHandler], server: { url: "/api" } })
 class UsersModule {}
 
 @Module()
@@ -120,6 +120,8 @@ HTTP options belong to the module using `UseHttp` or importing `HttpModule`. The
 `server: { url: "/api" }` uses OpenAPI 3 Server Object terminology: its URL path
 prefixes only routes whose handlers are registered by that module. For example,
 `@Get("/user")` becomes `/api/user`, and `@Get("/")` becomes `/api/`.
+Set `server` either in the first argument or in the second options argument,
+which also accepts a generator for injected settings; do not set it in both.
 Omitting `server`, or using `/`, leaves routes unprefixed. A trailing slash on
 the server URL is normalized. Prefixes do not cascade into imported modules.
 Each module currently supports one absolute-path reference; full URLs, query

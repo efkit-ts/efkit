@@ -75,17 +75,19 @@ Register the endpoint on a module with access to your messaging declarations:
 ```ts
 import { Module, UseModule } from "@efkit/core";
 import { UseAsyncApi } from "@efkit/docs-asyncapi";
-import { asyncApiAdapter } from "@efkit/schema-cli/asyncapi";
 import { OrdersModule } from "./orders.module.js";
 
 @Module()
 @UseModule(OrdersModule)
-@UseAsyncApi({ adapter: asyncApiAdapter, module: OrdersModule })
+@UseAsyncApi("/asyncapi")
 class AppModule {}
 ```
 
-The HTTP handler serves `/asyncapi.json` by default. Omit `module` to include
-all messaging declarations, or set `path` to change the route. Generation uses
+The HTTP handler serves `/asyncapi` (or `/asyncapi.json` when no path is
+provided), under the declaring module's HTTP server prefix. It includes all
+messaging declarations. For a selected module or custom adapter, use
+`UseApiDocument` from `@efkit/schema/http` with `asyncApiAdapter` and an optional
+`module` or `path`. Generation uses
 the running application's composition snapshot; successful documents are cached
 per application, adapter and selected module. Protect the route with HTTP
 middleware when its schema information is not public.
@@ -96,6 +98,12 @@ transport configuration.
 
 See the [`UseAsyncApi` reference](/api/docs-asyncapi/functions/useasyncapi/) and
 the [`asyncApiAdapter` reference](/api/schema-cli--asyncapi/variables/asyncapiadapter/).
+
+For HTTP routes, `UseOpenApi("/docs")` from `@efkit/docs-openapi` serves the
+OpenAPI document under the same module's HTTP server prefix. Use
+`UseApiDocument({ adapter: openApiAdapter })` with `openApiAdapter` from
+`@efkit/schema-cli/openapi` when selecting a module or configuring endpoint
+middleware.
 
 For command options and formats, see the
 [schema CLI README](https://github.com/efkit-ts/efkit/tree/main/packages/schema-cli)
