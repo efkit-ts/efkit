@@ -52,9 +52,19 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           if [[ "$BASE" =~ ^0+$ ]]; then
             BASE="$(git merge-base "$HEAD" origin/main)"
+          fi
+          if [[ "$EVENT_NAME" == pull_request && "$BASE" != "$HEAD" ]]; then
+            FIRST="$(git rev-list --reverse --topo-order "$BASE..$HEAD" | sed -n '1p')"
+            if [[ -n "$FIRST" && "$(git rev-list --count "$BASE..$FIRST")" == 1 ]] &&
+               [[ "$(git show -s --format=%P "$FIRST")" =~ ^[0-9a-f]+$ ]] &&
+               [[ "$(git show -s --format=%B "$FIRST")" == "Initial plan" ]] &&
+               git diff --quiet "$FIRST^" "$FIRST" --; then
+              BASE="$FIRST"
+            fi
           fi
           if [[ "$BASE" == "$HEAD" ]]; then
             echo "No new commits to validate"
