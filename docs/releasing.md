@@ -24,9 +24,9 @@ The Release workflow waits for CI on the exact commit, generates the shared
 version and changelogs, builds and checks the package tarballs and documentation,
 then publishes to npm and creates a Git tag and GitHub Release. Its release tag
 points to the generated version commit; that commit records the source commit.
-The workflow uses npm Trusted Publishing and does not require a routine manual
-approval. If no stable release exists, the first stable release starts from the
-existing alpha's version.
+The workflow provides an npm publishing token and does not require a routine
+manual approval. If no stable release exists, the first stable release starts
+from the existing alpha's version.
 
 An optional manual Release run on `main` accepts a stable version. An empty
 version promotes the latest alpha only when `main` matches its source. An
@@ -70,15 +70,13 @@ overlap. The newer release includes the relevant unreleased commits.
 1. After this setup is merged, create `next` from `main`. Protect both branches
    with pull requests and the `ci` check. Allow release automation to create
    the release tags.
-2. Configure npm Trusted Publishing for each package with this repository, the
-   Release workflow and the `npm` environment. Allow publishing and dist-tag
-   management. Configure the environment without per-release reviewers for
-   automatic releases.
+2. Set `NPM_TOKEN` as a secret in the GitHub `npm` environment. The npm token
+   must allow publishing and dist-tag management for the release packages and
+   satisfy npm's publishing and two-factor authentication policies. Rotate it
+   before it expires. Configure the environment without per-release reviewers
+   for automatic releases.
 3. Configure GitHub Pages to use GitHub Actions. Allow the `github-pages`
    environment to deploy from both release branches.
-4. After verifying the settings, set the repository variable
-   `EFKIT_PUBLISH_ENABLED` to `true`. Until then, release publication fails
-   explicitly without publishing packages.
 
 GitHub and npm settings, permissions, and live publication must be verified
 in their respective services; local checks cannot certify them.
