@@ -127,6 +127,75 @@ it("merges declared operation metadata and keeps a declared operationId", () => 
   ]);
 });
 
+it("applies query field serialization annotations without changing path and header parameters", () => {
+  const query = Schema.Struct({
+    filter: Schema.optionalKey(Schema.Struct({ role: Schema.String })).annotateKey({
+      style: "deepObject",
+      explode: true,
+    }),
+    sort: Schema.optionalKey(Schema.Array(Schema.String)).annotateKey({
+      style: "form",
+      explode: false,
+    }),
+    space: Schema.Array(Schema.String).annotateKey({ style: "spaceDelimited" }),
+    pipe: Schema.Array(Schema.String).annotateKey({ style: "pipeDelimited" }),
+    defaulted: Schema.String.annotateKey({ explode: false }),
+    invalid: Schema.String.annotateKey({ style: "invalid", explode: "invalid" }),
+    search: Schema.String,
+  }).annotate({ identifier: "QueryParameters" });
+  const other = Schema.Struct({
+    id: Schema.String.annotateKey({ style: "form", explode: false }),
+  });
+  @Get("/items/:id")
+  @Payload({ path: other, query, header: other })
+  class Find {
+    handle() {}
+  }
+  @Module()
+  @UseHttp({ handlers: [Find] })
+  class Root {}
+  const graph = inspectModuleGraph(Root, metadata.fork());
+  expect(httpOpenApiGenerator.generate(graph, undefined)).toMatchObject([
+    {
+      kind: "document",
+      document: {
+        paths: {
+          "/items/{id}": {
+            get: {
+              parameters: [
+                { name: "id", in: "path", required: true, schema: { type: "string" } },
+                {
+                  name: "filter",
+                  in: "query",
+                  required: false,
+                  style: "deepObject",
+                  explode: true,
+                },
+                { name: "sort", in: "query", required: false, style: "form", explode: false },
+                { name: "space", in: "query", required: true, style: "spaceDelimited" },
+                { name: "pipe", in: "query", required: true, style: "pipeDelimited" },
+                { name: "defaulted", in: "query", required: true, explode: false },
+                { name: "invalid", in: "query", required: true, schema: { type: "string" } },
+                { name: "search", in: "query", required: true, schema: { type: "string" } },
+                { name: "id", in: "header", required: true, schema: { type: "string" } },
+              ],
+            },
+          },
+        },
+      },
+    },
+  ]);
+  const file = httpOpenApiGenerator.generate(graph, undefined)[0];
+  if (file?.kind !== "document") {
+    throw new Error("Missing HTTP document");
+  }
+  const document = file.document as { paths: Record<string, { get: { parameters: object[] } }> };
+  expect(document.paths["/items/{id}"]!.get.parameters[0]).not.toHaveProperty("style");
+  expect(document.paths["/items/{id}"]!.get.parameters[6]).not.toHaveProperty("style");
+  expect(document.paths["/items/{id}"]!.get.parameters[6]).not.toHaveProperty("explode");
+  expect(document.paths["/items/{id}"]!.get.parameters[8]).not.toHaveProperty("explode");
+});
+
 it("skips HTTP registrations whose server options require DI", () => {
   const Port = createToken<string>("schema-http-port");
   @Get("/users")

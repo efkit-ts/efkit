@@ -48,3 +48,40 @@ The command inspects declarations without booting the target app. Registrations
 whose options require injected dependencies are skipped and reported. Such
 registrations cannot contribute their dynamically configured handlers or
 server paths; use static declarations when those are needed in output.
+
+OpenAPI operations use the handler class name as their default `operationId`.
+When defaults collide with each other or an explicit ID, the generator
+disambiguates the defaults using the final HTTP method and registered path.
+An explicit `@Operation` ID is preserved. IDs are assigned across the inspected
+graph, so selecting a module does not change its operations' IDs. Applications
+must keep explicitly declared IDs unique.
+
+OpenAPI query parameters can declare their wire serialization on Effect schema
+fields with `annotateKey`. The generator emits the standard parameter `style`
+and `explode` fields for query parameters only. Supported styles are `form`,
+`spaceDelimited`, `pipeDelimited` and `deepObject`; `explode` is a boolean and
+can also be set without an explicit style.
+
+```ts
+import { Payload } from "@efkit/schema/http";
+import { Schema } from "effect";
+
+const Query = Schema.Struct({
+  filter: Schema.optionalKey(Schema.Struct({ role: Schema.String })).annotateKey({
+    style: "deepObject",
+    explode: true,
+  }),
+  sort: Schema.optionalKey(Schema.Array(Schema.String)).annotateKey({
+    style: "form",
+    explode: false,
+  }),
+});
+
+@Payload({ query: Query })
+class FindPeople {
+  handle() {}
+}
+```
+
+These annotations document serialization; they do not change runtime query
+decoding. The declared query schema must describe the wire parameters.

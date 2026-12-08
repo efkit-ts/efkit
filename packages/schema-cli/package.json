@@ -30,6 +30,7 @@
     "@efkit/graphql-yoga": "workspace:*",
     "@efkit/http": "workspace:*",
     "@efkit/messaging": "workspace:*",
+    "@efkit/rest": "workspace:*",
     "@efkit/rpc": "workspace:*",
     "@efkit/rpc-grpc": "workspace:*",
     "@efkit/rpc-trpc": "workspace:*",

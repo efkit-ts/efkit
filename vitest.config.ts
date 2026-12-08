@@ -24,6 +24,7 @@ export default defineConfig({
         "client",
         "rpc-trpc",
         "rpc",
+        "rest",
         "messaging-socketio",
       ].map((name) => ({
         find: `@efkit/${name}`,

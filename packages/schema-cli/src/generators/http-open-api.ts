@@ -3,7 +3,7 @@ import type { Schema } from "effect";
 import { documentation } from "@efkit/core";
 import { HttpModule, registeredRoutes } from "@efkit/http";
 import { schemaMetadata, toJsonSchemas } from "@efkit/schema";
-import { JsonSchema, Predicate, Schema as S } from "effect";
+import { JsonSchema, Predicate, Schema as S, SchemaAST } from "effect";
 import type { SchemaGenerator } from "../types/generator.js";
 
 interface RouteSchemas {
@@ -14,10 +14,88 @@ interface RouteSchemas {
   readonly responses: readonly { readonly status: number; readonly index: number }[];
 }
 
+function operationIds(
+  routes: readonly { route: RegisteredHttpRoute; explicit: string | undefined }[],
+) {
+  const counts = new Map<string, number>();
+  const reserved = new Set<string>();
+  for (const { route, explicit } of routes) {
+    if (explicit !== undefined) {
+      reserved.add(explicit);
+    } else {
+      const name = route.handler.name;
+      counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
+  }
+  const ids = new Map<RegisteredHttpRoute, string>();
+  for (const { route, explicit } of routes) {
+    const name = route.handler.name;
+    if (explicit !== undefined) {
+      ids.set(route, explicit);
+    } else if (counts.get(name) === 1 && !reserved.has(name)) {
+      ids.set(route, name);
+      reserved.add(name);
+    }
+  }
+  for (const { route } of routes) {
+    if (ids.has(route)) {
+      continue;
+    }
+    const base = `${route.handler.name}_${route.method.toLowerCase()}${route.path.replaceAll(/[^a-zA-Z0-9]+/g, "_")}`;
+    let id = base;
+    let suffix = 2;
+    while (reserved.has(id)) {
+      id = `${base}_${suffix++}`;
+    }
+    ids.set(route, id);
+    reserved.add(id);
+  }
+  return ids;
+}
+
+function querySerialization(schema: Schema.Constraint | undefined) {
+  const styles = new Map<string, { style?: string; explode?: boolean }>();
+  if (!schema) {
+    return styles;
+  }
+  let ast = SchemaAST.toEncoded(schema.ast);
+  const seen = new Set<SchemaAST.AST>();
+  while (SchemaAST.isSuspend(ast) && !seen.has(ast)) {
+    seen.add(ast);
+    ast = ast.thunk();
+  }
+  if (!SchemaAST.isObjects(ast)) {
+    return styles;
+  }
+  for (const field of ast.propertySignatures) {
+    if (typeof field.name !== "string") {
+      continue;
+    }
+    const annotations = field.type.context?.annotations;
+    const style = annotations?.["style"];
+    const explode = annotations?.["explode"];
+    if (
+      style === "form" ||
+      style === "spaceDelimited" ||
+      style === "pipeDelimited" ||
+      style === "deepObject"
+    ) {
+      styles.set(field.name, {
+        style,
+        ...(typeof explode === "boolean" ? { explode } : {}),
+      });
+    } else if (typeof explode === "boolean") {
+      styles.set(field.name, { explode });
+    }
+  }
+  return styles;
+}
+
 function parameters(
   schema: JsonSchema.JsonSchema,
   location: "path" | "query" | "header",
   definitions: JsonSchema.Definitions,
+  serialization: ReturnType<typeof querySerialization>,
 ) {
   const ref = schema["$ref"];
   const resolved =
@@ -38,6 +116,7 @@ function parameters(
     in: location,
     required: location === "path" || required.includes(name),
     schema: value,
+    ...(location === "query" ? serialization.get(name) : undefined),
   }));
 }
 
@@ -47,9 +126,17 @@ export const httpOpenApiGenerator: SchemaGenerator = {
     const uses = graph.uses.filter(
       (use): use is HttpUse => use.module === HttpModule && !use.deferred,
     );
-    const routes = registeredRoutes(uses, graph.metadata).filter(
-      (route) => !owner || route.owner === owner,
+    const allRoutes = registeredRoutes(uses, graph.metadata);
+    const ids = operationIds(
+      allRoutes.map((route) => {
+        const operation = graph.metadata.get(documentation.operation, route.handler);
+        return {
+          route,
+          explicit: typeof operation?.operationId === "string" ? operation.operationId : undefined,
+        };
+      }),
     );
+    const routes = allRoutes.filter((route) => !owner || route.owner === owner);
     if (routes.length === 0) {
       return [];
     }
@@ -94,11 +181,12 @@ export const httpOpenApiGenerator: SchemaGenerator = {
     for (const plan of plans) {
       const { route, payload } = plan;
       const operation = graph.metadata.get(documentation.operation, route.handler);
+      const serialization = querySerialization(payload?.query);
       const params = (["path", "query", "header"] as const).flatMap((key) => {
         const index = plan.parameters[key];
         return index === undefined
           ? []
-          : parameters(converted.schemas[index]!, key, converted.definitions);
+          : parameters(converted.schemas[index]!, key, converted.definitions, serialization);
       });
       const body = payload?.body;
       const contentType = body && "model" in body ? body.contentType : undefined;
@@ -117,8 +205,7 @@ export const httpOpenApiGenerator: SchemaGenerator = {
       const path = route.path.replace(/:(\w+)/g, "{$1}");
       (paths[path] ??= {})[route.method.toLowerCase()] = {
         ...operation,
-        operationId:
-          typeof operation?.operationId === "string" ? operation.operationId : route.handler.name,
+        operationId: ids.get(route)!,
         ...(params.length ? { parameters: params } : {}),
         ...(plan.body === undefined
           ? {}

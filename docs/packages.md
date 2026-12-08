@@ -170,6 +170,25 @@ Exports: `HttpModule`, `HttpRequestLifecycle` (`RequestLifecycle`), `UseHttp`, `
 
 Tests: `packages/http/test`.
 
+## @efkit/rest
+
+Purpose: schema-based REST resource and CRUD declarations over the HTTP lifecycle.
+
+Band: Capabilities
+
+Entrypoints: `.`. See the [REST README](../packages/rest/README.md).
+
+Key files:
+
+- `packages/rest/src/decorators/define-resource.ts` defines resources, and `packages/rest/src/decorators/resource-path.ts` builds their paths.
+- `packages/rest/src/decorators/resource.ts` composes CRUD routes, schema declarations, and middleware.
+- `packages/rest/src/decorators/create-query-payload.ts` defines list query schemas.
+- `packages/rest/src/middleware/rest-payload.ts` and `packages/rest/src/middleware/rest-response.ts` validate inputs and wrap results.
+
+Exports: `Resource`, `CreateQueryPayload`, `Create`, `Read`, `ReadOne`, `Update`, `Delete`, `BusinessError`, `InvalidInput`, and resource, query, context, and handler types.
+
+Tests: `packages/rest/test/rest.test.ts`, `packages/rest/test/rest.integration.test.ts`, and `packages/schema-cli/test/rest-open-api.test.ts`.
+
 ## @efkit/file-storage
 
 Purpose: scoped streaming storage and a local filesystem implementation.
