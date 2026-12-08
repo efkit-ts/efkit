@@ -7,6 +7,7 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
     "client-fetch",
     "client-grpc",
     "client-kafka",
+    "client-mailer",
     "graphql",
     "graphql-yoga",
     "graphql-apollo",
@@ -116,8 +117,15 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
     outDir: "packages/cli/dist",
   },
   {
-    entry: { index: "packages/schema-cli/src/index.ts" },
+    entry: {
+      index: "packages/schema-cli/src/index.ts",
+      openapi: "packages/schema-cli/src/openapi.ts",
+    },
     outDir: "packages/schema-cli/dist",
+  },
+  {
+    entry: { index: "packages/docs-openapi/src/index.ts" },
+    outDir: "packages/docs-openapi/dist",
   },
   {
     entry: { index: "packages/messaging-ws/src/index.ts" },

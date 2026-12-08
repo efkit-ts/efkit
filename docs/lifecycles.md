@@ -24,6 +24,7 @@ A module registers handlers with a lifecycle. A registration that declares a `li
 
 | Lifecycle            | Constant                 | Before                         | After                |
 | -------------------- | ------------------------ | ------------------------------ | -------------------- |
+| Local dispatcher     | `DispatcherLifecycle`    | `validate`                     | —                    |
 | HTTP                 | `HttpRequestLifecycle`   | `request`, `guard`, `validate` | `result`, `response` |
 | RPC                  | `RpcLifecycle`           | `guard`, `validate`            | `result`             |
 | CLI invocation       | `CliInvocationLifecycle` | `command`                      | `out`                |
@@ -33,6 +34,7 @@ A module registers handlers with a lifecycle. A registration that declares a `li
 | Client call          | `ClientLifecycle`        | `auth`, `envelope`             | `result`             |
 
 gRPC, tRPC and GraphQL handlers all use `RpcLifecycle`. `ClientLifecycle` (packages/client/src/events/client-lifecycle.ts) is the outbound lifecycle of a client call that `UseClient` runs through its `middleware`.
+`UseDispatcher` registers schema validation at `validate`; a custom dispatcher lifecycle must include that before stage.
 
 A stage that Debug logging or a tracer observes opens the span `efkit.lifecycle.stage` and logs its start and its outcome at Debug level. A lifecycle opens the span `efkit.lifecycle` and a dispatch the span `efkit.event.dispatch`. Spans record neither results nor original errors; a failed span reports `Efkit operation failed`.
 

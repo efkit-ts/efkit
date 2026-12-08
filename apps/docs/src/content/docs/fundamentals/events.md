@@ -90,6 +90,47 @@ class EffectGreet {
 }
 ```
 
+## Typed local dispatch
+
+`UseDispatcher` registers a handler with an Effect schema. `Dispatcher` selects
+the handler by class and returns its typed result:
+
+```ts
+import type { ModuleContext } from "@efkit/core";
+import type { DispatcherContext } from "@efkit/events";
+import { Module } from "@efkit/core";
+import { Dispatcher, UseDispatcher } from "@efkit/events";
+import { Schema } from "effect";
+
+const FindOrderInput = Schema.Struct({ id: Schema.String });
+
+class FindOrder {
+  handle({ payload }: DispatcherContext<typeof FindOrderInput>) {
+    return { id: payload.id };
+  }
+}
+
+@Module()
+@UseDispatcher({ handlers: [{ handler: FindOrder, schema: FindOrderInput }] })
+class OrdersModule {
+  *onApplicationExecute(module: ModuleContext) {
+    const dispatcher = module.get(Dispatcher);
+    const order = yield* dispatcher.dispatchEffect(FindOrder, { id: "42" });
+    module.logger.info("Found order", order.id);
+  }
+}
+```
+
+The `validate` stage decodes `context.input` into `context.payload`.
+`dispatchEffect` is lazy and runs in the caller's Effect context. For a Promise,
+use `await dispatcher.dispatch(FindOrder, { id: "42" })`. Handle its rejection
+even when starting work without waiting; configured error handlers also
+receive failures.
+
+The default `DispatcherLifecycle` has a `validate` before stage. Supply
+`lifecycle` to `UseDispatcher` to choose another lifecycle with a `validate`
+before stage. Use `middleware` for its stage hooks.
+
 ## Lifecycle and middleware
 
 Each capability supplies an event lifecycle. HTTP runs `request`, `guard`,

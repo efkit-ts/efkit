@@ -21,8 +21,8 @@ run the type-aware Oxlint fixes and Oxfmt on staged files, then validate the
 commit message with commitlint. Astro and Svelte script blocks are linted, but
 the current Oxfmt configuration skips formatting those files and retains its
 configured ignores. If formatting conflicts with unstaged edits, the hook
-aborts and restores the original changes. CI runs the full workspace checks and
-validates pull request and push commits.
+aborts and restores the original changes. CI runs the full workspace checks but
+does not validate commit messages. Releases still depend on Conventional Commits.
 
 ## Copilot cloud agent
 

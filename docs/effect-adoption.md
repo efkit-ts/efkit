@@ -98,9 +98,17 @@ component and HTML host model does not render React components.
   serialization overhead.
 - **`http-api/*`:** Efkit HTTP keeps decorated handlers, `schema-cli` OpenAPI
   generation and `client-fetch` clients.
+- **Document endpoints:** `docs-openapi` serves the schema CLI's document through
+  an HTTP handler. Frontend UI and state, workers, RPC and schema-first HTTP
+  contract modules do not serve that responsibility.
 
 **In use:**
 
+- **SMTP mail:** `Effect.tryPromise` preserves Nodemailer send failures, and
+  `Effect.acquireRelease` scopes each adapter's transporter. Re-evaluating the
+  unhelpful HTTP API, RPC, worker, OpenAPI transformer and `Effectable` rows for
+  this package found no SMTP transport or lifecycle need they solve; their
+  existing decisions remain unchanged.
 - **Runtime and tooling:** `Schema.TaggedError` defines Efkit's domain and
   public errors (client-fetch `ApiError`, gRPC payload/response errors, HTTP
   policy errors). `ProtobufDescriptor`, `ProtobufDescriptorProto` and

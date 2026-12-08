@@ -41,6 +41,7 @@ the generated [API reference](https://efkit-ts.github.io/efkit/reference/package
 | [`@efkit/client-fetch`](./packages/client-fetch/README.md)             | Outbound HTTP client: Effect `HttpClient` over fetch, typed by an OpenAPI spec          |
 | [`@efkit/client-grpc`](./packages/client-grpc/README.md)               | Outbound unary gRPC client over grpc-js, with abort control                             |
 | [`@efkit/client-kafka`](./packages/client-kafka/README.md)             | Kafka publishing, with no consumer                                                      |
+| [`@efkit/client-mailer`](./packages/client-mailer/README.md)           | Scoped SMTP mail delivery with Nodemailer                                               |
 | [`@efkit/rpc`](./packages/rpc/README.md)                               | Role-specific RPC registration and schema inspection                                    |
 | [`@efkit/rpc-trpc`](./packages/rpc-trpc/README.md)                     | Official tRPC query/mutation server                                                     |
 | [`@efkit/graphql`](./packages/graphql/README.md)                       | GraphQL operations over the RPC lifecycle                                               |
@@ -1171,6 +1172,57 @@ visible to `EventModule`: a module imported with
 `@UseModule(AuditServices, { shared: true })` on the root is, while a private
 `@UseLayer` on the root is not. The root need not register events. A module
 class that carries `@UseMiddleware` fails at bootstrap.
+
+### Typed local dispatch
+
+`UseDispatcher` registers schema-validated handlers and makes `Dispatcher`
+available to the declaring module. Dispatch selects a handler class, validates
+its input and returns the handler's typed result:
+
+```ts
+import type { ModuleContext } from "@efkit/core";
+import type { DispatcherContext } from "@efkit/events";
+import { Module } from "@efkit/core";
+import { Dispatcher, UseDispatcher } from "@efkit/events";
+import { Schema } from "effect";
+
+const FindOrderInput = Schema.Struct({ id: Schema.String });
+
+class FindOrder {
+  handle({ payload }: DispatcherContext<typeof FindOrderInput>) {
+    return { id: payload.id };
+  }
+}
+
+@Module()
+@UseDispatcher({ handlers: [{ handler: FindOrder, schema: FindOrderInput }] })
+class OrdersModule {
+  async onApplicationExecute(module: ModuleContext) {
+    const dispatcher = module.get(Dispatcher);
+    const order = await dispatcher.dispatch(FindOrder, { id: "42" });
+    module.logger.info("Found order", order.id);
+  }
+}
+```
+
+`context.input` is the encoded input; `context.payload` is the decoded value.
+`dispatch` starts immediately and returns a Promise. Await it or handle its
+rejection, including when starting work without waiting. Failures also reach
+the registering module's `errorHandlers` and then the root's, following the
+event error-handler rules.
+
+`dispatchEffect` returns a lazy Effect that runs in the caller's context and
+supports interruption. Both methods use the registered handler's event scope
+and participate in shutdown draining. Use `Dispatcher` to obtain schema
+validation; direct `EventBus` calls do not supply its validation context.
+
+`DispatcherLifecycle` has a `validate` before stage and no after stages.
+`UseDispatcher` accepts `lifecycle`, `middleware`, and `errorHandlers`; a custom
+lifecycle must have a before stage named `validate`. Handler schemas and
+lifecycle are registered once, not selected per dispatch. A module that only
+dispatches handlers registered elsewhere can use `@UseDispatcher({ handlers: [] })`.
+
+### EventBus dispatch
 
 Pass the event name as a string to `EventBus.dispatch` or `dispatchEffect`.
 They fail if there is no match or the match is ambiguous. A pattern captures
