@@ -169,6 +169,8 @@
       "@efkit/health": ["./packages/health/src/index.ts"],
       "@efkit/schema": ["./packages/schema/src/index.ts"],
       "@efkit/schema-cli": ["./packages/schema-cli/src/index.ts"],
+      "@efkit/schema-cli/openapi": ["./packages/schema-cli/src/openapi.ts"],
+      "@efkit/docs-openapi": ["./packages/docs-openapi/src/index.ts"],
       "@efkit/schema/http": ["./packages/schema/src/events/http/index.ts"],
       "@efkit/schema/ws": ["./packages/schema/src/events/ws/index.ts"],
       "@efkit/schema/messaging": ["./packages/schema/src/events/messaging/index.ts"],

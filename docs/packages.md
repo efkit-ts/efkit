@@ -80,13 +80,14 @@ Key files:
 
 - `packages/events/src/services/event-bus.ts` owns dispatch.
 - `packages/events/src/event.module.ts` registers handlers and lifecycles.
+- `packages/events/src/services/dispatcher.ts` wraps the bus for typed, schema-validated local dispatch.
 - `packages/events/src/events/configure-events.ts` builds the bus plan.
 - `packages/events/src/events/route-descriptors.ts` selects the middleware hooks of each handler's stages.
 - `packages/events/src/events/prepare-event-bus.ts` is the parameterized seam for isolated tests.
 - `packages/events/src/events/message-lifecycle.ts` is the generic message lifecycle.
 - `packages/events/src/decorators/on.ts`, `packages/events/src/decorators/on-stage.ts`, `packages/events/src/decorators/use-middleware.ts`, and `packages/events/src/decorators/on-error.ts` declare dispatch and middleware.
 
-Exports: `EventBus` (`EventDispatcher`), `EventModule`, `MessageLifecycle`, `On`, `OnError`, `OnStage`, `Middleware`, `UseEvents`, `UseMiddleware`, `EventPriority`, `EventTimeoutError`, `eventMetadata`, `eventName`, `eventRoutingKey`, `patternGroup`, `parseEventPattern`, the `EventStore` and `DispatchState` type aliases, and the event types. `./chain` exports `createChainHandler`.
+Exports: `EventBus` (`EventDispatcher`), `Dispatcher`, `DispatcherLifecycle`, `UseDispatcher`, `EventModule`, `MessageLifecycle`, `On`, `OnError`, `OnStage`, `Middleware`, `UseEvents`, `UseMiddleware`, `EventPriority`, `EventTimeoutError`, `eventMetadata`, `eventName`, `eventRoutingKey`, `patternGroup`, `parseEventPattern`, the `EventStore` and `DispatchState` type aliases, and the event types. `./chain` exports `createChainHandler`.
 
 Tests: `packages/events/test`.
 
@@ -205,6 +206,22 @@ Key files:
 Exports: `UseHealth`, `UseHealthService`, `HealthService`, `HealthController`, `HealthModule`, `HealthRegistry`, `HealthOptions`, `HealthProbes`, and the health report, probe, and options types.
 
 Tests: `packages/health/test`.
+
+## @efkit/docs-openapi
+
+Purpose: serve an application composition's OpenAPI document through an HTTP handler.
+
+Band: Capabilities
+
+Entrypoints: `.`. See the [docs-openapi README](../packages/docs-openapi/README.md).
+
+Key files:
+
+- `packages/docs-openapi/src/decorators/use-open-api.ts` registers the handler and caches serialized documents.
+
+Exports: `UseOpenApi` and `UseOpenApiOptions`.
+
+Tests: `packages/docs-openapi/test`.
 
 ## @efkit/http-uws
 
@@ -461,7 +478,7 @@ Key files:
 - `packages/schema/src/events/trpc/payload.ts` and `packages/schema/src/events/trpc/response.ts` implement the tRPC payload and response declarations.
 - `packages/schema/src/events/cli/payload.ts`, `packages/schema/src/events/ws/payload.ts`, `packages/schema/src/events/messaging/payload.ts`, and `packages/schema/src/events/tasks/payload.ts` implement the remaining transport payloads.
 
-Exports: from `.`: `Model` and `decode`, re-exported from `effect/Schema` as `Class` and `decodeUnknownEffect`; `Operation`, `BasePayload`, `BaseResponse`, `schemaMetadata`, `toJsonSchema`, `toJsonSchemas`, and the declaration types. `./http` exports `Payload`, `Response` and `HttpResponseSerializationMiddleware`; `./ws` exports `Payload` and `WsPayloadMiddleware`; `./messaging` exports `Payload` and `MessagingPayloadMiddleware`; `./grpc` exports `Payload`, `Response` and `schemaToProtobuf`; `./trpc` exports `Payload` and `Response`; `./cli` and `./tasks` export `Payload`.
+Exports: from `.`: `Model` and `decode`, re-exported from `effect/Schema` as `Class` and `decodeUnknownEffect`; `Operation`, `BasePayload`, `BaseResponse`, `schemaMetadata`, `toJsonSchema`, `toJsonSchemas`, `DocumentAdapter`, and the declaration types. `./http` exports `Payload`, `Response` and `HttpResponseSerializationMiddleware`; `./ws` exports `Payload` and `WsPayloadMiddleware`; `./messaging` exports `Payload` and `MessagingPayloadMiddleware`; `./grpc` exports `Payload`, `Response` and `schemaToProtobuf`; `./trpc` exports `Payload` and `Response`; `./cli` and `./tasks` export `Payload`.
 
 Tests: `packages/schema/test`.
 
@@ -712,7 +729,7 @@ Purpose: headless CLI generation of HTTP and tRPC OpenAPI, gRPC proto, messaging
 
 Band: Tooling
 
-Entrypoints: `.`.
+Entrypoints: `.`, `./openapi`.
 
 Key files:
 
@@ -720,7 +737,7 @@ Key files:
 - `packages/schema-cli/src/commands/schema-generate.ts` declares the command handler.
 - `packages/schema-cli/src/generators/` contains declaration-based generators.
 
-Exports: `UseSchemaCli` and the `UseSchemaCliOptions` type.
+Exports: `UseSchemaCli` and the `UseSchemaCliOptions` type. `./openapi` exports `httpOpenApiAdapter`.
 
 Tests: `packages/schema-cli/test`.
 
