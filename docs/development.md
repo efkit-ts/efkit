@@ -16,6 +16,34 @@ pins the same pnpm version. CI runs on Node.js 24.11.0.
 Run `pnpm install` from the repository root. It installs the dependencies of every workspace
 package. CI runs `pnpm install --frozen-lockfile`.
 
+## Copilot cloud agent
+
+The [Copilot setup workflow](../.github/workflows/copilot-setup-steps.yml) prepares GitHub
+Actions-based cloud-agent sessions, not Cloud sandbox sessions. GitHub uses the workflow from
+the default branch, so a change to it must be merged before it prepares agent sessions. The
+workflow can also run on a pull request changing it or by manual dispatch in Actions. It follows
+CI's checkout, pnpm and Node setup and frozen install, verifies the versions and checks that
+`node_modules/effect/AGENTS.md` is readable. Its checkout has read-only contents access.
+
+Inspect the setup job and agent session logs: a failed setup step stops the remaining setup steps,
+but the agent can still start. Treat that as incomplete preparation, report the failed step and
+do not claim the environment is ready. Report the exact checks run, their results and any checks
+that could not run. The CI integrations job supplies Redis, MongoDB and Kafka and remains the
+gate for service-dependent tests; those services are not provided by this setup.
+
+Start with the default agent for bounded fixes, regression tests, documentation and work within
+one package. Retain normal CI and human review, especially for architecture, lifecycle,
+concurrency and performance changes. Existing performance profiles need an Actions-session
+assessment before relying on them: record the available tools, selected models and actual
+delegation results rather than assuming local behavior carries over. GitHub's
+[custom agent reference](https://docs.github.com/en/copilot/reference/custom-agents-configuration)
+describes supported tool aliases and notes that unrecognized tools are ignored.
+
+After the setup reaches the default branch, use a separate issue with bounded scope and acceptance
+criteria for an Actions-based pilot. Verify setup logs, skill discovery and use, maintainer-owned
+adoption decisions, focused checks and reported limitations; review the output and CI status as a
+human.
+
 ## Commands
 
 Run these from the repository root. Each is a script in `package.json`.
