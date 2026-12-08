@@ -40,10 +40,12 @@ that could not run. The CI integrations job supplies Redis, MongoDB and Kafka an
 gate for service-dependent tests; those services are not provided by this setup.
 
 Start with the default agent for bounded fixes, regression tests, documentation and work within
-one package. Retain normal CI and human review, especially for architecture, lifecycle,
-concurrency and performance changes. Existing performance profiles need an Actions-session
-assessment before relying on them: record the available tools, selected models and actual
-delegation results rather than assuming local behavior carries over. GitHub's
+one package. For a measured runtime performance investigation or optimization, select the
+[Performance agent](../.github/agents/performance.agent.md) in the GitHub agent selector or
+when assigning an issue. It uses the session's default model and follows the
+[performance guide](./performance.md); cloud measurements may be inconclusive. The profile
+is available on GitHub after it reaches the default branch. Retain normal CI and human review,
+especially for architecture, lifecycle, concurrency and performance changes. GitHub's
 [custom agent reference](https://docs.github.com/en/copilot/reference/custom-agents-configuration)
 describes supported tool aliases and notes that unrecognized tools are ignored.
 
