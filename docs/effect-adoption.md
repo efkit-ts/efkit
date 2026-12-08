@@ -78,11 +78,10 @@ the HTTP response. Re-evaluating the `unhelpful` rows for this package did
 not change their status: `http-api/*` and `HttpApiTransformer` target
 Effect's separate contract and OpenAPI model, RPC and worker modules do
 not serve decorated HTTP routes, and `Effectable` is unnecessary for the
-existing handler invocation forms. The router already parses search
-parameters and preserves repeated values. `faster-qs` 0.3.0 would parse
-the URL again and preserve malformed percent encodings, so bracketed
-queries instead expand the router's parsed keys with an explicit depth
-limit and reject malformed encodings.
+existing handler invocation forms. REST uses `UrlParams` to serialize the
+router's parsed search parameters without losing repeated values, then
+`faster-qs` to expand bracketed keys. REST rejects malformed percent
+encodings, conflicting keys and excess nesting before schema decoding.
 
 **Approved:**
 

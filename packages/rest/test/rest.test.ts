@@ -223,6 +223,8 @@ describe("REST resources over HTTP", () => {
     const query = CreateQueryPayload(
       Schema.Struct({
         role: Schema.ArrayEnsure(Schema.String),
+        "0": Schema.optionalKey(Schema.String),
+        "01": Schema.optionalKey(Schema.String),
         group: Schema.optionalKey(
           Schema.Struct({
             team: Schema.Struct({
@@ -260,6 +262,8 @@ describe("REST resources over HTTP", () => {
         "sort=-age,,name",
         "filter[role]=%E0%A4%A",
         "filter=guest&filter[role]=admin",
+        "filter[role]=admin&filter=guest",
+        "filter[constructor]=x",
         "filter[role=x",
         "filter[group][team][member][name][prefix][extra]=x",
       ]) {
@@ -312,10 +316,14 @@ describe("REST resources over HTTP", () => {
         path: { hotel_id: 42 },
         query: { filter: { role: ["guest"] } },
       });
-      await expectJson(await send(`${collection}?filter[role]=%25E0`), 200, { data: [wireRoom] });
+      await expectJson(
+        await send(`${collection}?filter[role]=%25E0&filter[0]=x&filter[01]=y`),
+        200,
+        { data: [wireRoom] },
+      );
       expect(observed).toHaveBeenLastCalledWith({
         path: { hotel_id: 42 },
-        query: { filter: { role: ["%E0"] } },
+        query: { filter: { role: ["%E0"], "0": "x", "01": "y" } },
       });
       await expectJson(await send(collection), 200, { data: [wireRoom] });
     });

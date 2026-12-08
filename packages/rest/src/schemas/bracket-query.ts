@@ -1,29 +1,26 @@
 import { Effect, Option, Schema, SchemaIssue, SchemaParser } from "effect";
-import { HttpServerRequest } from "effect/http";
-
-type Value = string | readonly string[];
-interface Branch {
-  [key: string]: Value | Branch;
-}
+import { HttpServerRequest, UrlParams } from "effect/http";
+import parse from "faster-qs";
 
 const maxDepth = 5;
 const keyPattern = /^[^[\]]+(?:\[[^[\]]+\])*$/u;
-const blockedNames = new Set(["__proto__", "constructor", "prototype"]);
 
-function add(branch: Branch, parts: readonly string[], value: Value): boolean {
-  let current = branch;
-  for (const key of parts.slice(0, -1)) {
-    const next = (current[key] ??= Object.create(null) as Branch);
-    if (typeof next === "string" || Array.isArray(next)) {
-      return false;
-    }
-    current = next as Branch;
-  }
-  const last = parts[parts.length - 1]!;
-  if (Object.hasOwn(current, last)) {
+function validKey(key: string, params: Readonly<Record<string, unknown>>): boolean {
+  const parts = key.split(/[[\]]+/u).filter(Boolean);
+  if (
+    !keyPattern.test(key) ||
+    parts.length > maxDepth + 1 ||
+    parts.some((part) => part === "prototype" || Object.hasOwn(Object.prototype, part))
+  ) {
     return false;
   }
-  current[last] = value;
+  let prefix = parts[0]!;
+  for (const part of parts.slice(1)) {
+    if (Object.hasOwn(params, prefix)) {
+      return false;
+    }
+    prefix += `[${part}]`;
+  }
   return true;
 }
 
@@ -31,7 +28,7 @@ function invalid(message: string) {
   return Effect.fail(new SchemaIssue.InvalidValue({ message }));
 }
 
-function bracketQuery(params: Readonly<Record<string, Value>>, url: string) {
+function bracketQuery(params: HttpServerRequest.ParsedSearchParams["Service"], url: string) {
   const start = url.indexOf("?");
   if (start !== -1) {
     try {
@@ -40,19 +37,11 @@ function bracketQuery(params: Readonly<Record<string, Value>>, url: string) {
       return invalid("Malformed query encoding");
     }
   }
-  const result = Object.create(null) as Branch;
-  for (const [key, value] of Object.entries(params)) {
-    const parts = key.split(/[[\]]+/u).filter(Boolean);
-    if (
-      !keyPattern.test(key) ||
-      parts.length > maxDepth + 1 ||
-      parts.some((part) => blockedNames.has(part)) ||
-      !add(result, parts, value)
-    ) {
-      return invalid("Malformed, conflicting or excessively nested query key");
-    }
+  if (!Object.keys(params).every((key) => validKey(key, params))) {
+    return invalid("Malformed, conflicting or excessively nested query key");
   }
-  return Effect.succeed(result);
+  // Keep numeric segments as object keys, not array indices.
+  return Effect.succeed(parse(UrlParams.toString(params), maxDepth, -1));
 }
 
 /** Decode the router's flat query without changing the schema used to document it. */
