@@ -10,7 +10,7 @@ import { Middleware, OnStage } from "@efkit/events";
 import { Get, HttpModule, HttpRequestLifecycle, UseHttp } from "@efkit/http";
 import { UseSchemaCli } from "@efkit/schema-cli";
 import { httpOpenApiAdapter, openApiAdapter } from "@efkit/schema-cli/openapi";
-import { ApiDocumentModule, UseApiDocument } from "@efkit/schema/extension";
+import { UseApiDocument } from "@efkit/schema/extension";
 import { Response } from "@efkit/schema/http";
 import { Cause, Deferred, Effect, Exit, Fiber, References, Schema } from "effect";
 import { HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
@@ -97,7 +97,7 @@ it("registers a document module alongside shared HTTP and owns its HTTP route", 
   const generate = vi.fn((..._args: Parameters<DocumentAdapter["generate"]>) => ({ ok: true }));
   @Module()
   @UseHttp({ handlers: [], server: { url: "/api/v1" } })
-  @UseModule(ApiDocumentModule.configure({ adapter: { generate }, path: "/docs" }))
+  @UseApiDocument({ adapter: { generate }, path: "/docs" })
   class Root {}
   await withHttp(Root, (app) =>
     Effect.gen(function* () {
@@ -108,9 +108,7 @@ it("registers a document module alongside shared HTTP and owns its HTTP route", 
     }),
   );
   const graph = generate.mock.calls[0]![0];
-  const documentModule = graph.modules.find(
-    (module) => module.prototype instanceof ApiDocumentModule,
-  );
+  const documentModule = graph.modules.find((module) => module.name === "ApiDocumentModule");
   expect(documentModule).toBeDefined();
   expect(graph.uses.some((use) => use.owner === Root && use.module === documentModule)).toBe(true);
   expect(

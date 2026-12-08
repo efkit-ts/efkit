@@ -37,8 +37,7 @@ class DocumentationModule {}
 Omit `module` to include the whole application. A selected module must belong to
 the application. `UseApiDocument` accepts `middleware` and `errorHandlers` and
 defaults to the adapter's path, or `/api-document.json` for an adapter without one.
-It registers an `ApiDocumentModule` from `@efkit/schema/extension`; the equivalent
-longhand is `@UseModule(ApiDocumentModule.configure({ adapter: asyncApiAdapter, path: "/asyncapi" }))`.
+It registers an `ApiDocumentModule` to own the route.
 
 Successful serialized documents are cached per application, adapter and selected
 module. Concurrent requests share an in-flight generation. Generation or
