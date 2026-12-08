@@ -9,11 +9,12 @@ import { CliInvocation } from "@efkit/cli";
 import { JsonMessageCodec } from "@efkit/client";
 import { createToken, Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
 import { Middleware, OnStage } from "@efkit/events";
-import { HttpRequestLifecycle } from "@efkit/http";
+import { HttpRequestLifecycle, UseHttp } from "@efkit/http";
 import { OnMessage, UseMessaging } from "@efkit/messaging";
 import { Operation } from "@efkit/schema";
 import { UseSchemaCli } from "@efkit/schema-cli";
 import { asyncApiAdapter } from "@efkit/schema-cli/asyncapi";
+import { UseApiDocument } from "@efkit/schema/http";
 import { Payload } from "@efkit/schema/messaging";
 import { Cause, Deferred, Effect, Exit, Fiber, References, Schema } from "effect";
 import { HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
@@ -86,6 +87,28 @@ function messagingAdapter(name: string) {
   };
 }
 
+it("serves the wired AsyncAPI shorthand under the declaring module's HTTP prefix", async () => {
+  @OnMessage("created")
+  class Created {
+    handle() {}
+  }
+  @Module()
+  @UseMessaging({ adapter: messagingAdapter("prefix"), handlers: [Created] })
+  @UseHttp({ handlers: [] }, { server: { url: "/api/v1" } })
+  @UseAsyncApi("/asyncapi")
+  class Root {}
+  await withHttp(Root, (app) =>
+    Effect.gen(function* () {
+      const response = yield* send(app, "/api/v1/asyncapi");
+      expect(response.status).toBe(200);
+      const body = yield* Effect.promise(() => HttpServerResponse.toWeb(response).json());
+      expect(body.asyncapi).toBe("3.0.0");
+      expect(body.operations).toHaveProperty("Root.orders.Created");
+      expect(Exit.isFailure(yield* Effect.exit(send(app, "/asyncapi")))).toBe(true);
+    }),
+  );
+});
+
 it("serves the same selected and all-module documents as the CLI", async () => {
   @OnMessage("created")
   @Operation({ summary: "Order created" })
@@ -106,8 +129,8 @@ it("serves the same selected and all-module documents as the CLI", async () => {
   @Module()
   @UseModule(OrdersModule)
   @UseModule(OtherModule)
-  @UseAsyncApi({ path: "/orders.json", module: OrdersModule, adapter: asyncApiAdapter })
-  @UseAsyncApi({ adapter: asyncApiAdapter })
+  @UseApiDocument({ path: "/orders.json", module: OrdersModule, adapter: asyncApiAdapter })
+  @UseAsyncApi()
   class Root {}
   const out = await mkdtemp(join(tmpdir(), "efkit-asyncapi-"));
   const log = vi.spyOn(console, "log").mockImplementation(() => {});
@@ -169,8 +192,8 @@ it("reuses documents per application, adapter and selected module", async () => 
   @Module()
   @UseModule(First)
   @UseModule(Second)
-  @UseAsyncApi({ path: "/first", module: First, adapter: documentAdapter })
-  @UseAsyncApi({ path: "/second", module: Second, adapter: documentAdapter })
+  @UseApiDocument({ path: "/first", module: First, adapter: documentAdapter })
+  @UseApiDocument({ path: "/second", module: Second, adapter: documentAdapter })
   class Root {}
   const request = (app: HttpApp) =>
     Effect.gen(function* () {
@@ -219,7 +242,7 @@ it("passes the resolved application composition snapshot to the adapter", async 
   @Module()
   @UseLayer(Input, "resolved")
   @UseModule(Configured.configure())
-  @UseAsyncApi({ module: Configured, adapter: { generate } })
+  @UseApiDocument({ path: "/asyncapi.json", module: Configured, adapter: { generate } })
   class Root {}
   await withHttp(Root, (app) =>
     Effect.gen(function* () {
@@ -250,7 +273,7 @@ it("does not cache generation or serialization failures", async () => {
     },
   };
   @Module()
-  @UseAsyncApi({ adapter: documentAdapter })
+  @UseApiDocument({ path: "/asyncapi.json", adapter: documentAdapter })
   class Root {}
   await withHttp(Root, (app) =>
     Effect.gen(function* () {
@@ -273,8 +296,8 @@ it("rejects unknown modules and modules without messaging declarations", async (
   class Empty {}
   @Module()
   @UseModule(Empty)
-  @UseAsyncApi({ path: "/missing", module: Missing, adapter: asyncApiAdapter })
-  @UseAsyncApi({ path: "/empty", module: Empty, adapter: asyncApiAdapter })
+  @UseApiDocument({ path: "/missing", module: Missing, adapter: asyncApiAdapter })
+  @UseApiDocument({ path: "/empty", module: Empty, adapter: asyncApiAdapter })
   class Root {}
   await withHttp(Root, (app) =>
     Effect.gen(function* () {
@@ -297,7 +320,7 @@ it("applies HTTP middleware to generated and cached documents", async () => {
     }
   }
   @Module()
-  @UseAsyncApi({ adapter: { generate }, middleware: [Guard] })
+  @UseApiDocument({ path: "/asyncapi.json", adapter: { generate }, middleware: [Guard] })
   class Root {}
   await withHttp(Root, (app) =>
     Effect.gen(function* () {

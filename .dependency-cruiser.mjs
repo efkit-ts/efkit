@@ -87,7 +87,7 @@ const forbidden = [
     name: "schema-generation-stays-in-schema-cli",
     severity: "error",
     comment: "Schema generation lives in @efkit/schema-cli, not in the modules declaring metadata.",
-    from: { path: "^packages/(?!schema-cli/)[^/]+/src/" },
+    from: { path: "^packages/(?!schema-cli/|docs-openapi/|docs-asyncapi/)[^/]+/src/" },
     to: { path: "^packages/schema-cli/" },
   },
   {

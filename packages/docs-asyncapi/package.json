@@ -31,6 +31,7 @@
     "@efkit/core": "workspace:^",
     "@efkit/http": "workspace:^",
     "@efkit/schema": "workspace:^",
+    "@efkit/schema-cli": "workspace:^",
     "effect": "^4.2.0"
   }
 }

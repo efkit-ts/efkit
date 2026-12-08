@@ -9,8 +9,8 @@ import { createToken, Module, serviceKey, UseLayer, UseModule } from "@efkit/cor
 import { Middleware, OnStage } from "@efkit/events";
 import { Get, HttpRequestLifecycle, UseHttp } from "@efkit/http";
 import { UseSchemaCli } from "@efkit/schema-cli";
-import { httpOpenApiAdapter } from "@efkit/schema-cli/openapi";
-import { Response } from "@efkit/schema/http";
+import { httpOpenApiAdapter, openApiAdapter } from "@efkit/schema-cli/openapi";
+import { Response, UseApiDocument } from "@efkit/schema/http";
 import { Cause, Deferred, Effect, Exit, Fiber, References, Schema } from "effect";
 import { HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
@@ -67,6 +67,31 @@ function send(app: HttpApp, path: string, headers?: Record<string, string>) {
   );
 }
 
+it("serves the wired OpenAPI shorthand on the declaring module's HTTP prefix", async () => {
+  @Get("/users")
+  class Users {
+    handle() {
+      return HttpServerResponse.text("ok");
+    }
+  }
+  @Module()
+  @UseHttp({ handlers: [Users] }, { server: { url: "/api/v1" } })
+  @UseOpenApi("/docs")
+  class Root {}
+  expect(openApiAdapter).toBe(httpOpenApiAdapter);
+  await withHttp(Root, (app) =>
+    Effect.gen(function* () {
+      const response = yield* send(app, "/api/v1/docs");
+      expect(response.status).toBe(200);
+      expect(response.headers["content-type"]).toContain("application/json");
+      const body = yield* Effect.promise(() => HttpServerResponse.toWeb(response).json());
+      expect(body.paths).toHaveProperty("/api/v1/users");
+      expect(body.paths).toHaveProperty("/api/v1/docs");
+      expect(Exit.isFailure(yield* Effect.exit(send(app, "/docs")))).toBe(true);
+    }),
+  );
+});
+
 it("serves the same selected module document as the CLI", async () => {
   @Get("/users/:id")
   @Response(200, Schema.Struct({ name: Schema.String }))
@@ -80,7 +105,7 @@ it("serves the same selected module document as the CLI", async () => {
   class UsersModule {}
   @Module()
   @UseModule(UsersModule)
-  @UseOpenApi({ module: UsersModule, adapter: httpOpenApiAdapter })
+  @UseApiDocument({ module: UsersModule, adapter: httpOpenApiAdapter })
   class Root {}
   const out = await mkdtemp(join(tmpdir(), "efkit-openapi-"));
   const log = vi.spyOn(console, "log").mockImplementation(() => {});
@@ -141,8 +166,8 @@ it("reuses successful documents but isolates applications and selected modules",
   @Module()
   @UseModule(First)
   @UseModule(Second)
-  @UseOpenApi({ path: "/first.json", module: First, adapter })
-  @UseOpenApi({ path: "/second.json", module: Second, adapter })
+  @UseApiDocument({ path: "/first.json", module: First, adapter })
+  @UseApiDocument({ path: "/second.json", module: Second, adapter })
   class Root {}
 
   const request = (app: HttpApp) =>
@@ -179,7 +204,7 @@ it("retries generation and serialization failures instead of caching them", asyn
     },
   };
   @Module()
-  @UseOpenApi({ adapter })
+  @UseApiDocument({ path: "/openapi.json", adapter })
   class Root {}
   await withHttp(Root, (app) =>
     Effect.gen(function* () {
@@ -211,7 +236,7 @@ it("uses resolved application registrations rather than a fresh static inspectio
   class DynamicModule {}
   @Module()
   @UseModule(DynamicModule)
-  @UseOpenApi({ module: DynamicModule, adapter: httpOpenApiAdapter })
+  @UseApiDocument({ module: DynamicModule, adapter: httpOpenApiAdapter })
   class Root {}
   await withHttp(Root, (app) =>
     Effect.gen(function* () {
@@ -229,8 +254,8 @@ it("rejects unknown modules and modules without HTTP declarations", async () => 
   class Empty {}
   @Module()
   @UseModule(Empty)
-  @UseOpenApi({ path: "/missing", module: Missing, adapter: httpOpenApiAdapter })
-  @UseOpenApi({ path: "/empty", module: Empty, adapter: httpOpenApiAdapter })
+  @UseApiDocument({ path: "/missing", module: Missing, adapter: httpOpenApiAdapter })
+  @UseApiDocument({ path: "/empty", module: Empty, adapter: httpOpenApiAdapter })
   class Root {}
   await withHttp(Root, (app) =>
     Effect.gen(function* () {
@@ -253,7 +278,7 @@ it("applies endpoint middleware before generating or serving cached documents", 
     }
   }
   @Module()
-  @UseOpenApi({ adapter: { generate }, middleware: [Guard] })
+  @UseApiDocument({ path: "/openapi.json", adapter: { generate }, middleware: [Guard] })
   class Root {}
   await withHttp(Root, (app) =>
     Effect.gen(function* () {
@@ -282,7 +307,7 @@ it("applies middleware already registered on the declaring module", async () => 
   }
   @Module()
   @UseHttp({ handlers: [], middleware: [Guard] })
-  @UseOpenApi({ adapter: { generate: () => ({ ok: true }) } })
+  @UseApiDocument({ path: "/openapi.json", adapter: { generate: () => ({ ok: true }) } })
   class Root {}
   await withHttp(Root, (app) =>
     Effect.gen(function* () {
@@ -305,7 +330,7 @@ it("awaits asynchronous adapters, shares in-flight work, and retries rejected wo
     },
   };
   @Module()
-  @UseOpenApi({ adapter })
+  @UseApiDocument({ path: "/openapi.json", adapter })
   class Root {}
   await withHttp(Root, (app) =>
     Effect.gen(function* () {
