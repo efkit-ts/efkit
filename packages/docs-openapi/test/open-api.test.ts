@@ -104,6 +104,27 @@ it("rejects server configuration in both HTTP arguments", async () => {
   });
 });
 
+it("supports a static HTTP prefix with injected options and the default OpenAPI route", async () => {
+  const Setting = createToken<string>("test/http-options");
+  let resolved = "";
+  @Module()
+  @UseLayer(Setting, "ready")
+  @UseHttp({ handlers: [], server: { url: "/api" } }, function* () {
+    resolved = yield* serviceKey(Setting);
+    return {};
+  })
+  @UseOpenApi()
+  class Root {}
+  await withHttp(Root, (app) =>
+    Effect.gen(function* () {
+      const response = yield* send(app, "/api/openapi.json");
+      const document = yield* Effect.promise(() => HttpServerResponse.toWeb(response).json());
+      expect(document.paths).toHaveProperty("/api/openapi.json");
+      expect(resolved).toBe("ready");
+    }),
+  );
+});
+
 it("serves the same selected module document as the CLI", async () => {
   @Get("/users/:id")
   @Response(200, Schema.Struct({ name: Schema.String }))
