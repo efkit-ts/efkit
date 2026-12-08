@@ -11,8 +11,7 @@ provides `--version`, `--wizard`, `--completions <shell>`, and
 
 ## Create a project
 
-Start with `pnpm create @efkit <name>` as shown in
-[Installation](/get-started/installation/). If `efkit` is already installed
+Start with the command in [Installation](/get-started/installation/). If `efkit` is already installed
 in your project, the equivalent subcommand is `pnpm exec efkit create --name <name>`.
 
 Choose `--runtime node` or `--runtime bun` and `--package-manager pnpm`,
@@ -59,6 +58,9 @@ choice creates a stub that you implement.
 `create`, `module:add`, and `feature:add` accept `--install` to install
 dependencies and `--efkit-source <directory>` to link a checkout. `create`
 and `module:add` accept `--force` to allow overwrites.
+Without a checkout, added Efkit dependencies use `latest`. To use another
+release, set those dependencies to the version shown in the documentation
+before installing.
 
 ## Generate client types
 
@@ -82,7 +84,7 @@ export protocol documents from your own app instead, use
 
 ## Use the CLI from a checkout
 
-While the packages are unpublished, you can use the CLI from a local clone.
+You can use the CLI from a local clone.
 Install the workspace dependencies, then build the packages and CLI from the
 repository root:
 
@@ -103,7 +105,7 @@ node "$efkit_source/apps/efkit/dist/create.js" demo \
 
 The command creates `demo` and installs its dependencies. The
 `--efkit-source` option links the development workspace rather than the
-unpublished registry packages. Pass it again when adding a module or
+registry packages. Pass it again when adding a module or
 capability that needs Efkit packages from the checkout.
 
 For detailed options, see the

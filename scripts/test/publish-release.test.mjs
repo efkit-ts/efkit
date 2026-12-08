@@ -1,0 +1,132 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+const scripts = fileURLToPath(new URL("../", import.meta.url));
+
+async function exercise(channel, version, registry, existingIntegrity, githubSha = "a".repeat(40)) {
+  const directory = await mkdtemp(path.join(tmpdir(), "efkit-publish-test-"));
+  try {
+    const body = Buffer.from("packed release");
+    const integrity = `sha512-${createHash("sha512").update(body).digest("base64")}`;
+    if (existingIntegrity) {
+      registry["@efkit/core"].versions[version] = {
+        dist: { integrity: existingIntegrity(integrity) },
+      };
+    }
+    const entry = {
+      kind: "publish",
+      name: "@efkit/core",
+      version,
+      tag: channel,
+      access: "public",
+      dependencies: [],
+      tarball: { path: "core.tgz", integrity },
+    };
+    await writeFile(path.join(directory, "core.tgz"), body);
+    await writeFile(
+      path.join(directory, "publish-plan.json"),
+      JSON.stringify({ source: "a".repeat(40), release: version, channel, plan: [[entry]] }),
+    );
+    await writeFile(path.join(directory, "registry.json"), JSON.stringify(registry));
+    const log = path.join(directory, "commands");
+    await writeFile(log, "");
+    const result = spawnSync(
+      process.execPath,
+      [
+        "--import",
+        path.join(scripts, "test/publish-preload.mjs"),
+        path.join(scripts, "publish-release.mjs"),
+      ],
+      {
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          GITHUB_ACTIONS: "true",
+          GITHUB_SHA: githubSha,
+          ACTIONS_ID_TOKEN_REQUEST_URL: "https://example.invalid",
+          EFKIT_PUBLISH_ENABLED: "true",
+          RELEASE_OUTPUT: directory,
+          MOCK_REGISTRY: path.join(directory, "registry.json"),
+          MOCK_COMMANDS: log,
+        },
+      },
+    );
+    return {
+      result,
+      commands: (await readFile(log, "utf8")).trim().split("\n").filter(Boolean).map(JSON.parse),
+    };
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
+await test("stable publication permits a newer alpha without moving it", async () => {
+  const registry = {
+    "@efkit/core": { versions: { "2.0.0-alpha.1": {} }, "dist-tags": { alpha: "2.0.0-alpha.1" } },
+  };
+  const { result, commands } = await exercise("latest", "1.1.0", registry);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(commands[0][1], "publish");
+  assert.equal(commands.at(-1)[0], "git");
+});
+
+await test("a partial alpha retry reuses the same artifact and repairs its alpha tag", async () => {
+  const registry = {
+    "@efkit/core": { versions: { "1.0.0": {} }, "dist-tags": { latest: "1.0.0" } },
+  };
+  const { result, commands } = await exercise(
+    "alpha",
+    "1.1.0-alpha.1",
+    registry,
+    (integrity) => integrity,
+  );
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(commands[0].slice(0, 3), ["npm", "dist-tag", "add"]);
+  assert.equal(commands.at(-1)[0], "git");
+});
+
+await test("a conflicting published version stops before any mutation", async () => {
+  const registry = { "@efkit/core": { versions: {}, "dist-tags": {} } };
+  const { result, commands } = await exercise("latest", "1.1.0", registry, () => "sha512-wrong");
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /different contents/);
+  assert.deepEqual(commands, []);
+});
+
+await test("a prerelease cannot be published using the stable channel", async () => {
+  const registry = { "@efkit/core": { versions: {}, "dist-tags": {} } };
+  const { result, commands } = await exercise("latest", "1.1.0-alpha.1", registry);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /Invalid release plan/);
+  assert.deepEqual(commands, []);
+});
+
+await test("an alpha cannot be published for a version already released as stable", async () => {
+  const registry = {
+    "@efkit/core": { versions: { "1.1.0": {} }, "dist-tags": { latest: "1.1.0" } },
+  };
+  const { result, commands } = await exercise("alpha", "1.1.0-alpha.1", registry);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /newer than/);
+  assert.deepEqual(commands, []);
+});
+
+await test("rejects a release plan for a different source commit", async () => {
+  const registry = { "@efkit/core": { versions: {}, "dist-tags": {} } };
+  const { result, commands } = await exercise(
+    "latest",
+    "1.1.0",
+    registry,
+    undefined,
+    "b".repeat(40),
+  );
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /Invalid release plan/);
+  assert.deepEqual(commands, []);
+});

@@ -4,8 +4,7 @@ description: Choose TypeScript and Oxlint profiles.
 ---
 
 `@efkit/config` provides development configuration. It is not a runtime
-dependency. The package is not published yet; a local scaffold links it from
-the development workspace.
+dependency.
 
 ## TypeScript profiles
 

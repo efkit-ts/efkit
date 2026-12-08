@@ -128,9 +128,13 @@ Commands and tooling: see [Development](./docs/development.md).
 - Keep package builds independent of workspace source aliases.
 - Start with affected tests and type-checking; run `pnpm check` for changes
   spanning runtime, compiler or policy boundaries.
-- Declare the release notes of a change to a publishable package in a
-  changeset: run `pnpm changeset` in the pull request's branch. Releases follow
-  [releasing](./docs/releasing.md).
+- Use Conventional Commits. The commit-msg hook and CI validate messages with
+  commitlint; the pre-commit hook fixes and formats staged files. Releases
+  follow [releasing](./docs/releasing.md).
+- Before pushing, use a squash rebase to combine multiple unpushed commits into
+  one, preserving authorship, the highest release impact and breaking-change
+  details.
+  Never rewrite a commit already published to a remote.
 - Never use the GitHub CLI (`gh`).
 - `pnpm lint` builds the workspace plugin before loading profiles.
 - The `pnpm knip` configuration skips build output and the dependencies the

@@ -1,24 +1,23 @@
 name: CI
 
-# What a pull request must pass before it merges. Check and the integration tests always
-# run; the docs site checks and the release check run only when something they depend on
-# changed (a job skipped by `if` still counts as passed for required checks).
-#
-# Required status checks for `main`: check, integrations, docs, release-check / build.
+# The required `ci` job checks that all applicable jobs succeeded.
 
 on:
   pull_request:
   merge_group:
   push:
-    branches: [main]
+    branches: [main, next]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+env:
+  HUSKY: "0"
+
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  queue: max
 
 jobs:
   changes:
@@ -26,7 +25,6 @@ jobs:
     timeout-minutes: 5
     outputs:
       docs: ${{ steps.areas.outputs.docs }}
-      release: ${{ steps.areas.outputs.release }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -41,14 +39,31 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           node-version: 24.11.0
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Check commit messages
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [[ "$BASE" =~ ^0+$ ]]; then
+            BASE="$(git merge-base "$HEAD" origin/main)"
+          fi
+          if [[ "$BASE" == "$HEAD" ]]; then
+            echo "No new commits to validate"
+          else
+            pnpm exec commitlint --from "$BASE" --to "$HEAD"
+          fi
       - run: node scripts/run-annotated.mjs pnpm check
-      - run: node scripts/release-channel.mjs
+      - run: git diff --exit-code
+      - run: node --test scripts/test/*.test.mjs apps/docs/scripts/*.test.mjs
       - run: pnpm docs:check
 
   integrations:
@@ -114,8 +129,8 @@ jobs:
       - name: Run dedicated-service tests
         # The `job` context is not available in job-level `env`, only in steps.
         env:
-          EFKIT_TEST_REDIS_URL: "redis://127.0.0.1:${{ job.services.redis.ports[6379] }}"
-          EFKIT_TEST_MONGODB_URI: "mongodb://127.0.0.1:${{ job.services.mongo.ports[27017] }}/"
+          EFKIT_TEST_REDIS_URL: "redis://127.0.0.1:${{ job.services.redis.ports['6379'] }}"
+          EFKIT_TEST_MONGODB_URI: "mongodb://127.0.0.1:${{ job.services.mongo.ports['27017'] }}/"
         run: >-
           node scripts/run-annotated.mjs pnpm exec vitest run
           packages/cache-redis/test
@@ -168,9 +183,26 @@ jobs:
           done
           exit $status
 
-  release-check:
-    needs: changes
-    if: needs.changes.outputs.release == 'true'
-    uses: ./.github/workflows/release-build.yml
-    with:
-      simulate: true
+  ci:
+    if: always()
+    needs: [changes, check, integrations, docs]
+    runs-on: ubuntu-latest
+    env:
+      CHANGES: ${{ needs.changes.result }}
+      CHECK: ${{ needs.check.result }}
+      INTEGRATIONS: ${{ needs.integrations.result }}
+      DOCS: ${{ needs.docs.result }}
+      DOCS_REQUIRED: ${{ needs.changes.outputs.docs }}
+    steps:
+      - name: Require all applicable checks
+        run: |
+          if [[ "$CHANGES" != success || "$CHECK" != success || "$INTEGRATIONS" != success ]]; then
+            echo "A required CI job did not succeed" >&2
+            exit 1
+          fi
+          if [[ "$DOCS_REQUIRED" == true && "$DOCS" != success ]] ||
+             [[ "$DOCS_REQUIRED" == false && "$DOCS" != skipped && "$DOCS" != success ]] ||
+             [[ "$DOCS_REQUIRED" != true && "$DOCS_REQUIRED" != false ]]; then
+            echo "docs check: required=$DOCS_REQUIRED result=$DOCS" >&2
+            exit 1
+          fi

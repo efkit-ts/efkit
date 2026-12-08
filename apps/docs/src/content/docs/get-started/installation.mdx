@@ -8,10 +8,7 @@ import tsconfig from "../../../../examples/tsconfig.json?raw";
 import buildConfig from "../../../../examples/tsdown.config.mts?raw";
 import pnpmConfig from "../../../../../efkit/templates/app/default/pnpm-workspace.yaml.hbs?raw";
 
-:::note[Development preview]
-The CLI and Efkit packages are not yet published. To try the CLI now,
-[use it from a checkout](/tooling/scaffolding/#use-the-cli-from-a-checkout).
-:::
+export const efkitVersion = process.env.EFKIT_DOCS_RELEASE ?? "latest";
 
 ## Prerequisites
 
@@ -21,11 +18,9 @@ tutorials are tested with pnpm 12.23.0.
 ## Create a project with the CLI
 
 Start with the Efkit CLI. It generates the package manifest, build
-configuration, and starter source files. Once Efkit is published, run:
+configuration, and starter source files:
 
-```sh
-pnpm create @efkit efkit-greeting
-```
+<Code code={`pnpm dlx --package=@efkit/create@${efkitVersion} create efkit-greeting`} lang="sh" />
 
 If pnpm asks which dependencies to build, leave them unselected and press
 Enter. At the Efkit prompts, choose `node` and `pnpm`, then install the
@@ -33,6 +28,13 @@ project's dependencies:
 
 ```sh
 cd efkit-greeting
+```
+
+The generator uses `latest` for Efkit packages. To use the version shown in
+this documentation, replace `latest` in the generated `@efkit/*` dependencies
+with that version before installing:
+
+```sh
 pnpm install
 ```
 
@@ -65,12 +67,13 @@ in the CLI's dependencies:
 
 Install the packages:
 
-```sh
-pnpm add @efkit/app @efkit/cli @efkit/core @efkit/events @efkit/schema \
+<Code
+  code={`pnpm add @efkit/app@${efkitVersion} @efkit/cli@${efkitVersion} @efkit/core@${efkitVersion} @efkit/events@${efkitVersion} @efkit/schema@${efkitVersion} \\
   effect@4.2.0 @effect/platform-node@4.2.0
-pnpm add -D @efkit/create @efkit/compiler tsdown@0.23.7 rolldown@1.3.2 \
-  typescript@7.1.0-beta @types/node@24.10.1
-```
+pnpm add -D @efkit/create@${efkitVersion} @efkit/compiler@${efkitVersion} tsdown@0.23.7 rolldown@1.3.2 \\
+  typescript@7.1.0-beta @types/node@24.10.1`}
+  lang="sh"
+/>
 
 In the generated `package.json`, add `"build": "tsc --noEmit && tsdown"` to
 `scripts`.

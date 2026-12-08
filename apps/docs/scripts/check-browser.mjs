@@ -171,7 +171,9 @@ try {
   );
   const search = await page.getByRole("button", { name: "Search", exact: true }).boundingBox();
   const rightGroup = await page.locator(".header .right-group").boundingBox();
+  await page.locator("header.header [data-efkit-version-selector]").waitFor({ state: "visible" });
   assert.ok(search && rightGroup);
+  assert.ok(search.width <= 256, "The search box must fit the narrower header area");
   assert.ok(
     rightGroup.x - (search.x + search.width) < 32 && search.x > 1280 / 3,
     "The search box must align with the right-hand controls",

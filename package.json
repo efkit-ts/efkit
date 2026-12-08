@@ -6,7 +6,6 @@
     "benchmark": "pnpm build && pnpm --filter @efkit/benchmark build && pnpm --filter @efkit/benchmark start && oxfmt apps/benchmark/REPORT.md",
     "benchmark:verify": "pnpm build && pnpm --filter @efkit/benchmark test",
     "build": "tsdown --config-loader unrun && pnpm -r build:types",
-    "changeset": "changeset",
     "check": "pnpm build && pnpm typecheck && pnpm lint && pnpm knip && pnpm deps && pnpm test && pnpm format:check",
     "deps": "depcruise packages apps scripts",
     "docs:check": "node scripts/check-docs.mjs",
@@ -19,29 +18,40 @@
     "knip": "knip",
     "lint": "pnpm --filter @efkit/oxlint-plugin build && effect-tsgo oxlint --type-aware --fix",
     "lint:fix": "pnpm --filter @efkit/oxlint-plugin build && effect-tsgo oxlint --type-aware --fix-suggestions",
+    "prepare": "husky",
     "test": "vitest run",
     "test:integration": "EFKIT_TEST_INTEGRATION=1 vitest run",
     "typecheck": "effect-tsgo tsc --noEmit"
   },
   "devDependencies": {
-    "@changesets/cli": "3.1.0",
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
     "@effect/tsgo": "0.69.0",
     "@effect/vitest": "4.2.0",
     "@efkit/config": "workspace:*",
     "@types/node": "24.10.1",
     "bun-types": "^1.4.5",
+    "conventional-commits-parser": "7.1.4",
     "dependency-cruiser": "18.9.0",
     "effect": "4.2.0",
+    "husky": "9.1.7",
     "knip": "6.52.0",
+    "lint-staged": "17.7.0",
     "oxfmt": "0.78.0",
     "oxlint": "1.93.0",
     "oxlint-tsgolint": "7.0.2007",
+    "semver": "7.8.6",
     "tsdown": "0.23.7",
     "tsrs": "0.25.0-ts7.1.0-beta",
     "typescript": "7.1.0-beta",
     "unrun": "0.3.1",
     "vite": "8.3.8",
     "vitest": "5.1.0"
+  },
+  "commitlint": {
+    "extends": [
+      "@commitlint/config-conventional"
+    ]
   },
   "engines": {
     "node": "^24.11.0 || >=26.0.0"

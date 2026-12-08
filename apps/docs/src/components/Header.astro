@@ -5,6 +5,7 @@ import Search from "virtual:starlight/components/Search";
 import SiteTitle from "virtual:starlight/components/SiteTitle";
 import SocialIcons from "virtual:starlight/components/SocialIcons";
 import ThemeSelect from "virtual:starlight/components/ThemeSelect";
+import { versions } from "../versions.mjs";
 import SectionNavigation from "./SectionNavigation.astro";
 
 const showSearch =
@@ -14,6 +15,9 @@ const showSearch =
 <div class="docs-header">
   <div class="title-wrapper"><SiteTitle /></div>
   <SectionNavigation class="header-sections" />
+  <div class="header-versions">
+    {versions.length === 0 && <span data-efkit-version-selector>Development</span>}
+  </div>
   <div class="header-search print:hidden">{showSearch && <Search />}</div>
   <div class="right-group">
     <div class="social-icons"><SocialIcons /></div>
@@ -37,6 +41,11 @@ const showSearch =
     display: flex;
     justify-content: flex-end;
     min-width: 0;
+    flex: 0 1 16rem;
+    max-width: 16rem;
+  }
+  .header-versions {
+    flex: none;
     margin-inline-start: auto;
   }
   .right-group,
@@ -51,6 +60,9 @@ const showSearch =
     border-inline-end: 1px solid var(--sl-color-gray-5);
   }
   @media (max-width: 49.999rem) {
+    .header-search {
+      flex: 0 0 auto;
+    }
     .right-group {
       display: none;
     }
