@@ -25,6 +25,8 @@ export default defineConfig({
         "rpc-trpc",
         "rpc",
         "messaging-socketio",
+        "renderer-react",
+        "renderer",
       ].map((name) => ({
         find: `@efkit/${name}`,
         replacement: fileURLToPath(new URL(`./packages/${name}/src/index.ts`, import.meta.url)),
