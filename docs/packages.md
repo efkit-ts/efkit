@@ -80,13 +80,14 @@ Key files:
 
 - `packages/events/src/services/event-bus.ts` owns dispatch.
 - `packages/events/src/event.module.ts` registers handlers and lifecycles.
+- `packages/events/src/services/dispatcher.ts` wraps the bus for typed, schema-validated local dispatch.
 - `packages/events/src/events/configure-events.ts` builds the bus plan.
 - `packages/events/src/events/route-descriptors.ts` selects the middleware hooks of each handler's stages.
 - `packages/events/src/events/prepare-event-bus.ts` is the parameterized seam for isolated tests.
 - `packages/events/src/events/message-lifecycle.ts` is the generic message lifecycle.
 - `packages/events/src/decorators/on.ts`, `packages/events/src/decorators/on-stage.ts`, `packages/events/src/decorators/use-middleware.ts`, and `packages/events/src/decorators/on-error.ts` declare dispatch and middleware.
 
-Exports: `EventBus` (`EventDispatcher`), `EventModule`, `MessageLifecycle`, `On`, `OnError`, `OnStage`, `Middleware`, `UseEvents`, `UseMiddleware`, `EventPriority`, `EventTimeoutError`, `eventMetadata`, `eventName`, `eventRoutingKey`, `patternGroup`, `parseEventPattern`, the `EventStore` and `DispatchState` type aliases, and the event types. `./chain` exports `createChainHandler`.
+Exports: `EventBus` (`EventDispatcher`), `Dispatcher`, `DispatcherLifecycle`, `UseDispatcher`, `EventModule`, `MessageLifecycle`, `On`, `OnError`, `OnStage`, `Middleware`, `UseEvents`, `UseMiddleware`, `EventPriority`, `EventTimeoutError`, `eventMetadata`, `eventName`, `eventRoutingKey`, `patternGroup`, `parseEventPattern`, the `EventStore` and `DispatchState` type aliases, and the event types. `./chain` exports `createChainHandler`.
 
 Tests: `packages/events/test`.
 

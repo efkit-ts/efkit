@@ -47,7 +47,20 @@ const forbidden = [
     severity: "error",
     comment: "Core depends on utils, so utils has no Efkit, Effect or Node runtime dependency.",
     from: { path: "^packages/utils/src/" },
-    to: { pathNot: "^packages/utils/" },
+    to: {
+      path: [
+        "^(?:packages/(?!utils/)|apps/|scripts/)",
+        "^node_modules/(?:effect|@effect|@efkit)/",
+        "^node_modules/\\.pnpm/[^/]+/node_modules/(?:effect|@effect|@efkit)/",
+      ],
+    },
+  },
+  {
+    name: "utils-no-node-builtins",
+    severity: "error",
+    comment: "Utils is portable and cannot depend on Node builtins.",
+    from: { path: "^packages/utils/src/" },
+    to: { dependencyTypes: ["core"] },
   },
   {
     name: "core-imports-only-utils",

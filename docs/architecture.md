@@ -199,6 +199,11 @@ The rule for module authors is in [AGENTS.md](../AGENTS.md#architecture-and-owne
 
 `buildEventBus` (packages/events/src/events/build-event-bus.ts) binds each handler's `handle` and each stage hook to its service instance once. A hook wrapper is shared for the same instance, method and parameters; an attachment does not create a middleware instance per dispatch. `prepare-event-bus.ts` (packages/events/src/events/prepare-event-bus.ts) exposes the same constructor as one parameterized seam for tests.
 
+`UseDispatcher` registers local handlers and schema validation with `EventModule`.
+`DispatcherModule` collects those handler identities and the application metadata
+snapshot; `Dispatcher` uses the resulting plan to dispatch through `EventBus`.
+Validation runs in the selected lifecycle's `validate` stage.
+
 **Selection.** `@On(name)` records a unique symbol key, a string matcher and an order. A handler without a declaration is keyed by its class. Group selection checks priority tiers from highest to lowest. Within a tier, symbol identity and exact names are indexed lookups, and patterns use a compiled trie per namespace. [Event routing](./lifecycles.md#event) describes precedence and ambiguous matches.
 
 **Dispatch.** `#runRoute` checks that the bus is open, builds the frozen `metadata`, registers the dispatch as pending, creates the context, projects it for the owner, applies the deadline and, for a top-level dispatch, runs it as one operation. `metadata` holds a new `invocationId`, the clock's `timestamp` and `eventName`; `correlationId` and `causationId` come from the dispatch options or from the parent context; `source` and `module` come from the options only. A dispatch nested in a lifecycle inherits the parent context through its prototype and gets its own metadata and `parent`; a pattern match adds frozen `params`. `dispatch` returns a Promise, `dispatchEffect` runs in the caller's context, and `prepareContextDispatch` and `prepareMessageDispatch` return a prepared dispatch for transports.
