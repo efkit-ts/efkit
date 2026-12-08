@@ -56,6 +56,20 @@ An explicit `@Operation` ID is preserved. IDs are assigned across the inspected
 graph, so selecting a module does not change its operations' IDs. Applications
 must keep explicitly declared IDs unique.
 
+HTTP responses include status-bearing `@BaseResponse` declarations on the route
+and on registered error handlers of the route's module and the root module.
+At runtime the module's handlers are tried first, then the root's, in
+registration order. The document describes their explicitly declared possible
+results; it does not infer status codes from error matchers or determine which
+handlers can match. Register the error handler and return the corresponding
+HTTP response at runtime; `@BaseResponse` only declares its schema.
+When several declarations use one status, the generated JSON response schema
+uses `anyOf`, ordered by route, module handler, then root handler. Repeated
+references to the same schema are included once. A route without a declared
+status-bearing response retains a `default` response alongside error responses,
+and each error status also permits an unconstrained route response for JSON and
+other content types.
+
 OpenAPI query parameters can declare their wire serialization on Effect schema
 fields with `annotateKey`. The generator emits the standard parameter `style`
 and `explode` fields for query parameters only. Supported styles are `form`,

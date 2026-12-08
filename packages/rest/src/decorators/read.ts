@@ -1,8 +1,11 @@
 import type { Schema } from "effect";
 import { applyDecorators } from "@efkit/core/extension";
+import { UseMiddleware } from "@efkit/events";
 import { Get } from "@efkit/http";
 import { BasePayload } from "@efkit/schema";
 import type { ResourceDefinition, ResourceOptions } from "../types/rest.js";
+import { prepareRestPayloadOptions } from "../middleware/prepare-rest-payload-options.js";
+import { RestPayloadMiddleware } from "../middleware/rest-payload.js";
 import { isPredefinedQuery } from "./is-predefined-query.js";
 import { resourcePath } from "./resource-path.js";
 import { resourcePayload } from "./resource-payload.js";
@@ -14,11 +17,10 @@ export function Read(
   options: ResourceOptions = {},
 ) {
   const path = resourcePath(definition, false);
-  const payload = resourcePayload(path.schema, { query, responses: options.responses });
   return applyDecorators(
     Get(path.path),
-    BasePayload(payload.declaration),
-    payload.middleware,
+    BasePayload(resourcePayload(path.schema, { query })),
+    UseMiddleware(RestPayloadMiddleware, prepareRestPayloadOptions(path.schema, { query })),
     resourceResponse(definition.model, 200, {
       list: true,
       paged: query !== undefined && isPredefinedQuery(query),

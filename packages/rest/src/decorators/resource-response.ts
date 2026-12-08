@@ -1,7 +1,8 @@
 import { applyDecorators } from "@efkit/core/extension";
 import { UseMiddleware } from "@efkit/events";
-import { BaseResponse } from "@efkit/schema";
+import { Response } from "@efkit/schema/http";
 import { Schema } from "effect";
+import { BusinessResponseMiddleware } from "../middleware/business-response.js";
 import { RestResponseMiddleware } from "../middleware/rest-response.js";
 
 export function resourceResponse(
@@ -27,22 +28,19 @@ export function resourceResponse(
         }
       : {}),
   });
-  const business = Schema.Struct({
-    status: Schema.Literal("error"),
-    error: Schema.Struct({
-      name: Schema.Literal("BusinessError"),
-      code: Schema.String,
-      details: Schema.optionalKey(Schema.String),
-    }),
-  });
   return applyDecorators(
-    UseMiddleware(RestResponseMiddleware, {
-      list: options.list ?? false,
-      paged: options.paged ?? false,
-      status,
-      encode: Schema.encodeUnknownEffect(resultModel),
-    }),
-    BaseResponse(status, resultModel),
-    BaseResponse(422, business),
+    Response(status, resultModel),
+    UseMiddleware(BusinessResponseMiddleware),
+    // Encode after user result hooks; the schema serializer decodes at the default priority.
+    UseMiddleware(
+      RestResponseMiddleware,
+      {
+        list: options.list ?? false,
+        paged: options.paged ?? false,
+        status,
+        encode: Schema.encodeUnknownEffect(resultModel),
+      },
+      { id: "efkit.http.response-serialization", replace: true },
+    ),
   );
 }

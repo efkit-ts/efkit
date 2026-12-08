@@ -75,7 +75,14 @@ accepts a code and optional string details and, by default, produces a 422
 response `{ status: "error", error: { name: "BusinessError", code, details? } }`.
 Schema validation failures retain their original errors; HTTP responds with
 400 when they are not handled. Registered `errorHandlers` get the first chance
-to respond and no error handler is installed by this package.
+to respond and no error handler is installed by this package. To include a
+registered error handler's response in OpenAPI, annotate that handler with
+`@BaseResponse(422, errorSchema)` from `@efkit/schema`. The handler still
+returns the HTTP response. The automatic business-error fallback does not
+declare an OpenAPI response. If a registered handler declares a different 422
+schema but does not match `BusinessError`, that declaration does not describe
+the fallback's 422 body. Ensure the declared schema covers every 422 response
+the route can return.
 
 Pass `{ responses: false }` as an operation's options to disable the default
 success schema and envelopes. For `Create` and `Update`, options follow the

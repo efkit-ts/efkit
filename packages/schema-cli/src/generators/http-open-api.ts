@@ -1,6 +1,9 @@
+import type { ModuleClass, ModuleGraph } from "@efkit/core/contracts";
+import type { EventUse, HandlerClass } from "@efkit/events";
 import type { HttpPayloadOptions, HttpUse, RegisteredHttpRoute } from "@efkit/http";
 import type { Schema } from "effect";
 import { documentation } from "@efkit/core";
+import { EventModule } from "@efkit/events";
 import { HttpModule, registeredRoutes } from "@efkit/http";
 import { schemaMetadata, toJsonSchemas } from "@efkit/schema";
 import { JsonSchema, Predicate, Schema as S, SchemaAST } from "effect";
@@ -11,7 +14,24 @@ interface RouteSchemas {
   readonly payload: HttpPayloadOptions | undefined;
   readonly parameters: Readonly<Partial<Record<"path" | "query" | "header", number>>>;
   readonly body: number | undefined;
-  readonly responses: readonly { readonly status: number; readonly index: number }[];
+  readonly responses: readonly { readonly status: number; readonly indexes: readonly number[] }[];
+  readonly defaultResponse: boolean;
+}
+
+function errorHandlers(graph: ModuleGraph) {
+  const owners = new Map<ModuleClass, Set<HandlerClass>>();
+  for (const use of graph.uses) {
+    if (use.module !== EventModule || use.deferred) {
+      continue;
+    }
+    const { owner, options } = use as EventUse;
+    const handlers = owners.get(owner) ?? new Set<HandlerClass>();
+    for (const handler of options?.errorHandlers ?? []) {
+      handlers.add(handler);
+    }
+    owners.set(owner, handlers);
+  }
+  return owners;
 }
 
 function operationIds(
@@ -142,6 +162,7 @@ export const httpOpenApiGenerator: SchemaGenerator = {
     }
     const schemas: Schema.Constraint[] = [];
     const add = (schema: Schema.Constraint) => schemas.push(schema) - 1;
+    const errors = errorHandlers(graph);
     const plans: RouteSchemas[] = routes.map((route) => {
       const payload = graph.metadata.get(schemaMetadata.payload, route.handler) as
         | HttpPayloadOptions
@@ -155,22 +176,36 @@ export const httpOpenApiGenerator: SchemaGenerator = {
       }
       const body = payload?.body;
       const bodyModel = body === undefined ? undefined : "model" in body ? body.model : body;
+      const responses = new Map<number, Set<Schema.Constraint>>();
+      const routeResponses = graph.metadata.get(schemaMetadata.responses, route.handler) ?? [];
+      const handlers = [
+        ...(errors.get(route.owner) ?? []),
+        ...(route.owner === graph.root ? [] : (errors.get(graph.root) ?? [])),
+      ];
+      for (const handler of [route.handler, ...handlers]) {
+        for (const { status, model } of graph.metadata.get(schemaMetadata.responses, handler) ??
+          []) {
+          if (status === undefined) {
+            continue;
+          }
+          if (!S.isSchema(model)) {
+            throw new TypeError(`${handler.name} HTTP response must be an Effect schema`);
+          }
+          const models = responses.get(status) ?? new Set<Schema.Constraint>();
+          models.add(model);
+          responses.set(status, models);
+        }
+      }
       return {
         route,
         payload,
         parameters: fields,
         body: bodyModel === undefined ? undefined : add(bodyModel),
-        responses: (graph.metadata.get(schemaMetadata.responses, route.handler) ?? []).flatMap(
-          ({ status, model }) => {
-            if (status === undefined) {
-              return [];
-            }
-            if (!S.isSchema(model)) {
-              throw new TypeError(`${route.handler.name} HTTP response must be an Effect schema`);
-            }
-            return [{ status, index: add(model) }];
-          },
-        ),
+        defaultResponse: !routeResponses.some(({ status }) => status !== undefined),
+        responses: [...responses].map(([status, models]) => ({
+          status,
+          indexes: [...models].map(add),
+        })),
       };
     });
     const [first, ...rest] = schemas;
@@ -190,18 +225,25 @@ export const httpOpenApiGenerator: SchemaGenerator = {
       });
       const body = payload?.body;
       const contentType = body && "model" in body ? body.contentType : undefined;
-      const responses =
-        plan.responses.length === 0
-          ? { default: { description: "Response" } }
-          : Object.fromEntries(
-              plan.responses.map(({ status, index }) => [
-                String(status),
-                {
-                  description: "Response",
-                  content: { "application/json": { schema: converted.schemas[index] } },
-                },
-              ]),
-            );
+      const responses = Object.fromEntries([
+        ...(plan.defaultResponse ? [["default", { description: "Response" }]] : []),
+        ...plan.responses.map(({ status, indexes }) => [
+          String(status),
+          {
+            description: "Response",
+            content: {
+              "application/json": {
+                schema: plan.defaultResponse
+                  ? { anyOf: [{}, ...indexes.map((index) => converted.schemas[index])] }
+                  : indexes.length === 1
+                    ? converted.schemas[indexes[0]!]
+                    : { anyOf: indexes.map((index) => converted.schemas[index]) },
+              },
+              ...(plan.defaultResponse ? { "*/*": { schema: {} } } : {}),
+            },
+          },
+        ]),
+      ]);
       const path = route.path.replace(/:(\w+)/g, "{$1}");
       (paths[path] ??= {})[route.method.toLowerCase()] = {
         ...operation,

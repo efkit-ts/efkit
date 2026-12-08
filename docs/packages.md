@@ -181,7 +181,7 @@ Entrypoints: `.`. See the [REST README](../packages/rest/README.md).
 Key files:
 
 - `packages/rest/src/decorators/define-resource.ts` defines resources, and `packages/rest/src/decorators/resource-path.ts` builds their paths.
-- `packages/rest/src/decorators/resource.ts` composes CRUD routes, schema declarations, and middleware.
+- `packages/rest/src/decorators/create.ts`, `packages/rest/src/decorators/read.ts`, `packages/rest/src/decorators/read-one.ts`, `packages/rest/src/decorators/update.ts`, and `packages/rest/src/decorators/delete.ts` compose CRUD routes, schema declarations, and middleware.
 - `packages/rest/src/decorators/create-query-payload.ts` defines list query schemas.
 - `packages/rest/src/middleware/rest-payload.ts` and `packages/rest/src/middleware/rest-response.ts` validate inputs and wrap results.
 

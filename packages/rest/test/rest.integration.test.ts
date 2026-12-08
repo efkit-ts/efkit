@@ -1,7 +1,14 @@
 import type { EventErrorContext } from "@efkit/events";
 import type { HttpEventContext } from "@efkit/http";
-import { Module } from "@efkit/core";
-import { EventPriority, Middleware, OnError, OnStage, UseMiddleware } from "@efkit/events";
+import { Module, UseModule } from "@efkit/core";
+import {
+  EventModule,
+  EventPriority,
+  Middleware,
+  OnError,
+  OnStage,
+  UseMiddleware,
+} from "@efkit/events";
 import { HttpMiddlewareId, HttpRequestLifecycle, UseHttp } from "@efkit/http";
 import { Response } from "@efkit/schema/http";
 import { Effect, Schema } from "effect";
@@ -270,6 +277,60 @@ it("uses registered error handlers before route-specific business error fallback
   });
 });
 
+it("prefers the route owner's registered error handler before root handlers", async () => {
+  const normal = Resource(Person, "owned");
+  const custom = Resource(Person, "ownedCustom");
+  @ReadOne(normal)
+  class Failure {
+    handle() {
+      throw new BusinessError("bad");
+    }
+  }
+  @ReadOne(custom, { responses: false })
+  class Custom {
+    handle() {
+      throw new BusinessError("bad");
+    }
+  }
+  const calls: string[] = [];
+  @OnError(BusinessError)
+  class Local {
+    handle() {
+      calls.push("local");
+      return HttpServerResponse.text("local", { status: 409 });
+    }
+  }
+  @OnError(BusinessError)
+  class Later {
+    handle() {
+      calls.push("later");
+      return HttpServerResponse.empty({ status: 410 });
+    }
+  }
+  @OnError(BusinessError)
+  class RootHandler {
+    handle() {
+      calls.push("root");
+      return HttpServerResponse.empty({ status: 411 });
+    }
+  }
+  @Module()
+  @UseHttp({ handlers: [Failure, Custom], errorHandlers: [Local, Later] })
+  class Owner {}
+  @Module()
+  @UseModule(Owner)
+  @UseModule(EventModule.configure({ errorHandlers: [RootHandler] }))
+  class Root extends ServerTest {}
+  await ServerTest.withServer(Root, async (url) => {
+    for (const path of ["/owned/1", "/ownedCustom/1"]) {
+      const response = await fetch(url + path);
+      expect(response.status).toBe(409);
+      expect(await response.text()).toBe("local");
+    }
+    expect(calls).toEqual(["local", "local"]);
+  });
+});
+
 it("preserves schema failures for registered error handlers and supports custom queries", async () => {
   const people = Resource(Person, {
     name: "person",
@@ -370,6 +431,51 @@ it("encodes transformed output and rejects native responses unless custom mode i
     const overridden = await fetch(`${url}/customNumber/1`);
     expect(overridden.status).toBe(202);
     expect(await overridden.text()).toBe("custom");
+  });
+});
+
+it("runs result hooks around REST encoding in their established order", async () => {
+  const model = Schema.Struct({ id: Schema.FiniteFromString, name: Schema.String });
+  const resource = Resource(model, "ordered");
+  const calls: string[] = [];
+  @Middleware()
+  class HandlerResult {
+    @OnStage(HttpRequestLifecycle, "result", { priority: 1 })
+    update(context: HttpEventContext) {
+      calls.push("handler");
+      context.result = { ...(context.result as typeof model.Type), name: "handler" };
+    }
+  }
+  @Middleware()
+  class ModuleResult {
+    @OnStage(HttpRequestLifecycle, "result")
+    update(context: HttpEventContext) {
+      calls.push("module");
+      expect(context.result).toEqual({ id: 12, name: "handler" });
+      context.result = { ...(context.result as typeof model.Type), name: "module" };
+    }
+
+    @OnStage(HttpRequestLifecycle, "result", { priority: EventPriority.LAST })
+    inspect(context: HttpEventContext) {
+      calls.push("response");
+      expect(HttpServerResponse.isHttpServerResponse(context.result)).toBe(true);
+    }
+  }
+  @ReadOne(resource)
+  @UseMiddleware(HandlerResult)
+  class Find {
+    handle() {
+      return { id: 12, name: "initial" };
+    }
+  }
+  @Module()
+  @UseHttp({ handlers: [Find], middleware: [ModuleResult] })
+  class Root extends ServerTest {}
+  await ServerTest.withServer(Root, async (url) => {
+    const response = await fetch(`${url}/ordered/1`);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ status: "ok", data: { id: "12", name: "module" } });
+    expect(calls).toEqual(["handler", "module", "response"]);
   });
 });
 

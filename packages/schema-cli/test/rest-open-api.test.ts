@@ -1,9 +1,19 @@
 import { Module, UseModule } from "@efkit/core";
 import { metadata } from "@efkit/core/extension";
 import { inspectModuleGraph } from "@efkit/core/runtime";
+import { OnError } from "@efkit/events";
 import { Get, UseHttp } from "@efkit/http";
-import { Create, CreateQueryPayload, Delete, Read, ReadOne, Resource, Update } from "@efkit/rest";
-import { Operation } from "@efkit/schema";
+import {
+  BusinessError,
+  Create,
+  CreateQueryPayload,
+  Delete,
+  Read,
+  ReadOne,
+  Resource,
+  Update,
+} from "@efkit/rest";
+import { BaseResponse, Operation } from "@efkit/schema";
 import { Response } from "@efkit/schema/http";
 import { createConfig, lintFromString } from "@redocly/openapi-core";
 import { Schema } from "effect";
@@ -135,10 +145,7 @@ it("generates CRUD paths, statuses, bodies and default envelopes without startin
   ];
   for (const [index, operation] of operations.entries()) {
     const success = index === 0 ? 201 : 200;
-    expect(Object.keys(operation.responses).sort()).toEqual([String(success), "422"].sort());
-    const error = response(operation, 422);
-    expect(error).toMatchObject(businessErrorSchema);
-    expect(error.properties?.error?.required).not.toContain("details");
+    expect(Object.keys(operation.responses)).toEqual([String(success)]);
     expect(response(operation, success)).toMatchObject({
       type: "object",
       properties: {
@@ -222,6 +229,65 @@ it("generates CRUD paths, statuses, bodies and default envelopes without startin
   const config = await createConfig({ extends: ["minimal"] });
   const problems = await lintFromString({ source: JSON.stringify(generated), config });
   expect(problems.filter((problem) => problem.severity === "error")).toEqual([]);
+});
+
+it("documents a registered business error handler for default and custom REST responses", () => {
+  const person = Resource(Person, "person");
+  const errorModel = Schema.Struct({
+    status: Schema.Literal("error"),
+    error: Schema.Struct({
+      name: Schema.Literal("BusinessError"),
+      code: Schema.String,
+      details: Schema.optionalKey(Schema.String),
+    }),
+  });
+  @OnError(BusinessError)
+  @BaseResponse(422, errorModel)
+  class BusinessErrorHandler {
+    handle() {}
+  }
+  @Read(person)
+  class ListPeople {
+    handle() {}
+  }
+  @ReadOne(person, { responses: false })
+  @Response(202, Schema.Struct({ accepted: Schema.Boolean }))
+  class GetPerson {
+    handle() {}
+  }
+  @Module()
+  @UseHttp({ handlers: [ListPeople, GetPerson], errorHandlers: [BusinessErrorHandler] })
+  class Root {}
+  const paths = document(Root).paths;
+  for (const [operation, status] of [
+    [paths["/person"]!.get!, "200"],
+    [paths["/person/{person_id}"]!.get!, "202"],
+  ] as const) {
+    expect(Object.keys(operation.responses).sort()).toEqual([status, "422"].sort());
+    const error = response(operation, 422);
+    expect(error).toMatchObject(businessErrorSchema);
+    expect(error.properties?.error?.required).not.toContain("details");
+  }
+  expect(response(paths["/person/{person_id}"]!.get!, 202)).toMatchObject({
+    properties: { accepted: { type: "boolean" } },
+  });
+});
+
+it("describes the encoded representation of transformed REST output", () => {
+  const person = Resource(Schema.Struct({ id: Schema.FiniteFromString }), "person");
+  @ReadOne(person)
+  class GetPerson {
+    handle() {}
+  }
+  @Module()
+  @UseHttp({ handlers: [GetPerson] })
+  class Root {}
+  expect(
+    response(document(Root).paths["/person/{person_id}"]!.get!, 200).properties?.data,
+  ).toMatchObject({
+    type: "object",
+    properties: { id: { type: "string" } },
+  });
 });
 
 it("describes string and omitted-plural names and each nested ID schema", () => {
