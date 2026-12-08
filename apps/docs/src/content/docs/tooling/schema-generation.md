@@ -92,7 +92,9 @@ the running application's composition snapshot; successful documents are cached
 per application, adapter and selected module. Protect the route with HTTP
 middleware when its schema information is not public. The document module owns
 its route: configure its middleware with `UseApiDocument` or use application-wide
-middleware; middleware on the declaring module's `UseHttp` does not apply.
+middleware; middleware on the declaring module's `UseHttp` does not apply. Make
+providers needed by endpoint middleware or error handlers visible to the document
+module, for example through a module imported with `{ shared: true }`.
 The generator uses `@UseMessaging` declarations; adapter definition channels
 are associated with each declared handler, while registrations without
 channels use the event name as the address. Verify the document against the

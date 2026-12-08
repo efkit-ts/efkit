@@ -329,16 +329,29 @@ it("rejects unknown modules and modules without HTTP declarations", async () => 
 it("applies endpoint middleware before generating or serving cached documents", async () => {
   const denied = new Error("forbidden");
   const generate = vi.fn(() => ({ ok: true }));
+  const Allowed = createToken<string>("test/document-allowed");
   @Middleware()
   class Guard {
+    constructor(private readonly allowed: string) {}
+
     @OnStage(HttpRequestLifecycle, "guard")
     authorize(context: HttpEventContext) {
-      if (context.request.headers["x-allowed"] !== "yes") {
+      if (context.request.headers["x-allowed"] !== this.allowed) {
         throw denied;
       }
     }
   }
   @Module()
+  @UseLayer(Allowed, "yes")
+  @UseLayer({
+    token: Guard,
+    *use() {
+      return new Guard(yield* serviceKey(Allowed));
+    },
+  })
+  class DocumentPolicy {}
+  @Module()
+  @UseModule(DocumentPolicy, { shared: true })
   @UseApiDocument({ path: "/openapi.json", adapter: { generate }, middleware: [Guard] })
   class Root {}
   await withHttp(Root, (app) =>

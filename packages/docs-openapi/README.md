@@ -54,7 +54,9 @@ routes fails generation. Protect the endpoint with the same HTTP access controls
 as any other route if its route and schema details should not be public.
 The document module owns its HTTP route. Middleware and error handlers passed to
 `UseApiDocument` apply to that route; middleware on the declaring module's
-`UseHttp` does not. Application-wide HTTP middleware applies to both.
+`UseHttp` does not. Application-wide HTTP middleware applies to both. Providers
+needed by endpoint middleware or error handlers must be visible to the document
+module, for example through a module imported with `{ shared: true }`.
 
 The `DocumentAdapter` type from `@efkit/schema` accepts the snapshot and selected
 module and returns a JSON-serializable document or a Promise of one. Concurrent
