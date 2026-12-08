@@ -259,6 +259,7 @@ describe("REST resources over HTTP", () => {
         "page[index]=1",
         "sort=-age,,name",
         "filter[role]=%E0%A4%A",
+        "filter=guest&filter[role]=admin",
         "filter[role=x",
         "filter[group][team][member][name][prefix][extra]=x",
       ]) {
@@ -310,6 +311,11 @@ describe("REST resources over HTTP", () => {
       expect(observed).toHaveBeenLastCalledWith({
         path: { hotel_id: 42 },
         query: { filter: { role: ["guest"] } },
+      });
+      await expectJson(await send(`${collection}?filter[role]=%25E0`), 200, { data: [wireRoom] });
+      expect(observed).toHaveBeenLastCalledWith({
+        path: { hotel_id: 42 },
+        query: { filter: { role: ["%E0"] } },
       });
       await expectJson(await send(collection), 200, { data: [wireRoom] });
     });

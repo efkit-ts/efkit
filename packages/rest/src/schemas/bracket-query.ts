@@ -1,4 +1,5 @@
-import { Effect, Schema, SchemaIssue } from "effect";
+import { Effect, Option, Schema, SchemaIssue, SchemaParser } from "effect";
+import { HttpServerRequest } from "effect/http";
 
 type Value = string | readonly string[];
 interface Branch {
@@ -27,10 +28,10 @@ function add(branch: Branch, parts: readonly string[], value: Value): boolean {
 }
 
 function invalid(message: string) {
-  return Effect.fail(new Schema.SchemaError(new SchemaIssue.InvalidValue({ message })));
+  return Effect.fail(new SchemaIssue.InvalidValue({ message }));
 }
 
-export function bracketQuery(params: Readonly<Record<string, Value>>, url: string) {
+function bracketQuery(params: Readonly<Record<string, Value>>, url: string) {
   const start = url.indexOf("?");
   if (start !== -1) {
     try {
@@ -52,4 +53,22 @@ export function bracketQuery(params: Readonly<Record<string, Value>>, url: strin
     }
   }
   return Effect.succeed(result);
+}
+
+/** Decode the router's flat query without changing the schema used to document it. */
+export function bracketedQuery<S extends Schema.Constraint>(model: S) {
+  const decode = SchemaParser.decodeUnknownEffect(model);
+  return Schema.middlewareDecoding<
+    S,
+    | S["DecodingServices"]
+    | HttpServerRequest.HttpServerRequest
+    | HttpServerRequest.ParsedSearchParams
+  >((_input, options) =>
+    Effect.gen(function* () {
+      const request = yield* HttpServerRequest.HttpServerRequest;
+      const params = yield* HttpServerRequest.ParsedSearchParams;
+      const nested = yield* bracketQuery(params, request.originalUrl);
+      return Option.some(yield* decode(nested, options));
+    }),
+  )(model).annotate({ queryStyle: "deepObject" });
 }

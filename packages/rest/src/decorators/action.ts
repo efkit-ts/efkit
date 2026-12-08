@@ -4,6 +4,7 @@ import { Payload, Response } from "@efkit/schema/http";
 import { Schema } from "effect";
 import type { ResourceDefinition } from "../schemas/resource.js";
 import { RestResponseEnvelopeMiddleware } from "../middleware/envelope.js";
+import { bracketedQuery } from "../schemas/bracket-query.js";
 import { listQueries } from "../schemas/list-queries.js";
 
 export interface RestActionOptions {
@@ -57,9 +58,7 @@ export function action(resource: ResourceDefinition, options: Action) {
     Payload({
       path: model,
       ...(body === undefined ? {} : { body }),
-      ...(query === undefined
-        ? {}
-        : { query: predefined ? { model: query, encoding: "brackets" as const } : query }),
+      ...(query === undefined ? {} : { query: predefined ? bracketedQuery(query) : query }),
     }),
   );
   if (options.response === false) {

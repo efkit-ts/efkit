@@ -70,8 +70,7 @@ export const httpOpenApiGenerator: SchemaGenerator = {
           | undefined);
       const fields: Partial<Record<"path" | "query" | "header", number>> = {};
       for (const key of ["path", "query", "header"] as const) {
-        const declaration = payload?.[key];
-        const schema = declaration && ("model" in declaration ? declaration.model : declaration);
+        const schema = payload?.[key];
         if (schema) {
           fields[key] = add(schema);
         }
@@ -112,7 +111,7 @@ export const httpOpenApiGenerator: SchemaGenerator = {
               converted.schemas[index]!,
               key,
               converted.definitions,
-              payload?.query !== undefined && "model" in payload.query,
+              payload?.query?.ast.annotations?.["queryStyle"] === "deepObject",
             );
       });
       const body = payload?.body;

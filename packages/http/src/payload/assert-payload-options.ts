@@ -37,16 +37,6 @@ export function assertPayloadOptions(value: unknown): asserts value is HttpPaylo
   for (const [location, model] of Object.entries(value)) {
     if (location === "body") {
       assertBodyOptions(model);
-    } else if (
-      location === "query" &&
-      typeof model === "object" &&
-      model !== null &&
-      "encoding" in model &&
-      model.encoding === "brackets" &&
-      "model" in model &&
-      Schema.isSchema(model.model)
-    ) {
-      continue;
     } else {
       if (location !== "path" && location !== "query" && location !== "header") {
         throw new TypeError(`Unknown HTTP payload location: ${location}`);

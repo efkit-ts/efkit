@@ -4,16 +4,13 @@ import type { HttpEventContext } from "../types/context.js";
 import type { HttpPayloadOptions } from "../types/payload.js";
 import type { BodyParsers } from "./read-body.js";
 import { bodySchema } from "./body-schema.js";
-import { bracketQuery } from "./bracket-query.js";
 import { prepareBodyReader } from "./read-body.js";
 
 const decode = Schema.decodeUnknownEffect;
 
 export function preparePayload(options: HttpPayloadOptions, parsers?: BodyParsers) {
   const path = options.path && decode(options.path);
-  const queryModel = options.query;
-  const nestedQuery = queryModel !== undefined && "model" in queryModel;
-  const query = queryModel && decode(nestedQuery ? queryModel.model : queryModel);
+  const query = options.query && decode(options.query);
   const header = options.header && decode(options.header);
   const descriptor = options.body && bodySchema(options.body);
   const body = descriptor && {
@@ -29,10 +26,7 @@ export function preparePayload(options: HttpPayloadOptions, parsers?: BodyParser
         payload.path = yield* path(yield* HttpRouter.params);
       }
       if (query) {
-        const params = yield* HttpServerRequest.ParsedSearchParams;
-        payload.query = yield* query(
-          nestedQuery ? yield* bracketQuery(params, context.request.originalUrl) : params,
-        );
+        payload.query = yield* query(yield* HttpServerRequest.ParsedSearchParams);
       }
       if (header) {
         payload.header = yield* header(context.request.headers);

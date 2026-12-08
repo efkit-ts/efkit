@@ -8,15 +8,9 @@ export interface HttpBodySchema {
   readonly parser?: Token<BodyParser>;
 }
 
-export interface HttpQuerySchema {
-  readonly model: Schema.Constraint;
-  /** Expand bracketed keys into nested objects before decoding the model. */
-  readonly encoding: "brackets";
-}
-
 export interface HttpPayloadOptions {
   readonly path?: Schema.Constraint;
-  readonly query?: HttpQuerySchema | Schema.Constraint;
+  readonly query?: Schema.Constraint;
   readonly header?: Schema.Constraint;
   readonly body?: HttpBodySchema | Schema.Constraint;
 }
@@ -28,9 +22,7 @@ export type HttpPayload<P extends HttpPayloadOptions> = {
       : NonNullable<P[K]> extends Schema.Constraint
         ? NonNullable<P[K]>["Type"]
         : never
-    : NonNullable<P[K]> extends HttpQuerySchema
-      ? NonNullable<P[K]>["model"]["Type"]
-      : NonNullable<P[K]> extends Schema.Constraint
-        ? NonNullable<P[K]>["Type"]
-        : never;
+    : NonNullable<P[K]> extends Schema.Constraint
+      ? NonNullable<P[K]>["Type"]
+      : never;
 };
