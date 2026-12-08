@@ -49,7 +49,6 @@ flowchart LR
 
 ## Milestone 2: Packages
 
-
 ### 12. GraphQL subscriptions
 
 **Concept.** One GraphQL operation opens an authorized stream of typed
