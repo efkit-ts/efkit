@@ -32,6 +32,13 @@ function ask(socket: WebSocket, message: string): Promise<unknown> {
   });
 }
 
+async function exchange(port: number, path: string): Promise<unknown> {
+  const socket = await connect(port, path);
+  const response = await ask(socket, '{"eventName":"ping"}');
+  socket.close(1000);
+  return response;
+}
+
 async function withServer<A>(
   root: new () => unknown,
   use: (port: number) => Promise<A>,
@@ -62,12 +69,7 @@ describe("WebSocket on a platform socket server", () => {
       connection: NodeSocketServer.layerWebSocket({ port: PORT, host: "127.0.0.1" }),
     })
     class App {}
-    const reply = await withServer(App, async (port) => {
-      const socket = await connect(port, "/echo");
-      const response = await ask(socket, '{"eventName":"ping"}');
-      socket.close(1000);
-      return response;
-    });
+    const reply = await withServer(App, (port) => exchange(port, "/echo"));
     expect(reply).toEqual({ pong: true, hasRequest: false });
   });
 
@@ -87,12 +89,7 @@ describe("WebSocket on a platform socket server", () => {
     )
     @UseMessaging({ adapter: Adapter, handlers: [Ping] })
     class App {}
-    const reply = await withServer(App, async (port) => {
-      const socket = await connect(port, "/x");
-      const response = await ask(socket, '{"eventName":"ping"}');
-      socket.close(1000);
-      return response;
-    });
+    const reply = await withServer(App, (port) => exchange(port, "/x"));
     expect(reply).toMatchObject({ pong: true });
   });
 
