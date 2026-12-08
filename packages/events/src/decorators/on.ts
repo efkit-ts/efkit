@@ -1,6 +1,5 @@
 import { metadata, SetMetadata } from "@efkit/core/extension";
 import type { EventKey, EventOptions, HandlerClass } from "../types/events.js";
-import { isPattern } from "../events/is-pattern.js";
 import { parseEventPattern } from "../events/parse-event-pattern.js";
 import { registrationOrder } from "../events/registration-order.js";
 import { toBudget } from "../events/to-budget.js";
@@ -31,7 +30,8 @@ export function On(event: string, options: EventOptions = {}) {
       throw new TypeError(`Invalid event namespace in ${event}`);
     }
   }
-  const pattern = isPattern(event) ? parseEventPattern(event) : undefined;
+  const body = event.slice(separator + 1);
+  const pattern = !body.includes("/") && /[*{}]/.test(body) ? parseEventPattern(event) : undefined;
   const matcher = pattern
     ? ({ kind: "pattern", pattern } as const)
     : ({ kind: "text", text: event } as const);
