@@ -133,6 +133,10 @@ export default defineConfig({
         replacement: fileURLToPath(new URL("./packages/schema-cli/src/index.ts", import.meta.url)),
       },
       {
+        find: "@efkit/rest",
+        replacement: fileURLToPath(new URL("./packages/rest/src/index.ts", import.meta.url)),
+      },
+      {
         find: "@efkit/http",
         replacement: fileURLToPath(new URL("./packages/http/src/index.ts", import.meta.url)),
       },

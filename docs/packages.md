@@ -207,6 +207,17 @@ Exports: `UseHealth`, `UseHealthService`, `HealthService`, `HealthController`, `
 
 Tests: `packages/health/test`.
 
+## @efkit/rest
+
+Purpose: declare schema-backed REST resources and typed CRUD handlers using
+the HTTP lifecycle. Register handlers with `UseHttp`.
+
+Band: Capabilities
+
+Entrypoints: `.`. See [REST resource handlers](../packages/http/README.md#rest-resource-handlers).
+
+Tests: `packages/rest/test` and `packages/schema-cli/test/rest-open-api.test.ts`.
+
 ## @efkit/http-uws
 
 Purpose: experimental uWebSockets.js replacement for `NodeHttpServer`; it provides Effect's `HttpServer` without Efkit packages.

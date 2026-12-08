@@ -1,0 +1,91 @@
+import { applyDecorators } from "@efkit/core/extension";
+import { On, UseMiddleware } from "@efkit/events";
+import { Payload, Response } from "@efkit/schema/http";
+import { Schema } from "effect";
+import type { ResourceDefinition } from "../schemas/resource.js";
+import { RestResponseEnvelopeMiddleware } from "../middleware/envelope.js";
+import { listQueries } from "../schemas/list-queries.js";
+
+export interface RestActionOptions {
+  /** Leave response handling to the application. Payload validation still runs. */
+  readonly response?: false;
+}
+
+const totalField = Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)));
+const metadata = Schema.Struct({
+  pageIndex: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThan(0))),
+  pageSize: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThan(0))),
+  total: totalField,
+  orderBy: Schema.optionalKey(Schema.Record(Schema.String, Schema.Literals(["ASC", "DESC"]))),
+});
+
+interface Action extends RestActionOptions {
+  readonly method: "GET" | "POST" | "PUT" | "DELETE";
+  readonly collection?: boolean;
+  readonly status: 200 | 201 | 204;
+  readonly query?: Schema.Constraint;
+  readonly body?: Schema.Constraint;
+}
+
+function route(resource: ResourceDefinition, collection: boolean) {
+  const ancestors: ResourceDefinition[] = [];
+  for (let parent = resource.parent; parent; parent = parent.parent) {
+    ancestors.push(parent);
+  }
+  const fields: Record<string, Schema.Constraint> = {};
+  const segment = (item: ResourceDefinition, name: string) => {
+    const key = `${item.name}_id`;
+    fields[key] = item.idSchema;
+    return `/${name}/:${key}`;
+  };
+  const prefix = ancestors
+    .reverse()
+    .map((ancestor) => segment(ancestor, ancestor.plural))
+    .join("");
+  return {
+    path: prefix + (collection ? `/${resource.plural}` : segment(resource, resource.name)),
+    model: Schema.Struct(fields),
+  };
+}
+
+export function action(resource: ResourceDefinition, options: Action) {
+  const { method, status, body, query } = options;
+  const { path, model } = route(resource, options.collection === true);
+  const predefined = query !== undefined && listQueries.has(query);
+  const base = applyDecorators(
+    On(`${method}:${path}`),
+    Payload({
+      path: model,
+      ...(body === undefined ? {} : { body }),
+      ...(query === undefined
+        ? {}
+        : { query: predefined ? { model: query, encoding: "brackets" as const } : query }),
+    }),
+  );
+  if (options.response === false) {
+    return base;
+  }
+  if (status === 204) {
+    return applyDecorators(base, Response(status, Schema.Undefined, { model: Schema.Undefined }));
+  }
+  const many = method === "GET" && options.collection;
+  const data = many ? Schema.Array(resource.schema) : resource.schema;
+  const result = Schema.Struct(many ? { data, total: totalField } : { data });
+  const wire = Schema.Struct({
+    data: Schema.toEncoded(data),
+    ...(predefined ? { metadata: Schema.optionalKey(metadata) } : {}),
+  });
+  return applyDecorators(
+    base,
+    Response(status, wire, {
+      model: result,
+      onSerialized(context, response, value) {
+        context.store.set(RestResponseEnvelopeMiddleware.serialized, {
+          response,
+          encoded: value as { readonly data: unknown; readonly total?: number },
+        });
+      },
+    }),
+    UseMiddleware(RestResponseEnvelopeMiddleware, predefined),
+  );
+}

@@ -11,13 +11,14 @@ interface RouteSchemas {
   readonly payload: HttpPayloadOptions | undefined;
   readonly parameters: Readonly<Partial<Record<"path" | "query" | "header", number>>>;
   readonly body: number | undefined;
-  readonly responses: readonly { readonly status: number; readonly index: number }[];
+  readonly responses: readonly { readonly status: number; readonly index?: number }[];
 }
 
 function parameters(
   schema: JsonSchema.JsonSchema,
   location: "path" | "query" | "header",
   definitions: JsonSchema.Definitions,
+  bracketed: boolean,
 ) {
   const ref = schema["$ref"];
   const resolved =
@@ -37,6 +38,12 @@ function parameters(
     name,
     in: location,
     required: location === "path" || required.includes(name),
+    ...(location === "query" &&
+    bracketed &&
+    Predicate.isObject(value) &&
+    (value["type"] === "object" || "$ref" in value)
+      ? { style: "deepObject", explode: true }
+      : {}),
     schema: value,
   }));
 }
@@ -63,7 +70,8 @@ export const httpOpenApiGenerator: SchemaGenerator = {
           | undefined);
       const fields: Partial<Record<"path" | "query" | "header", number>> = {};
       for (const key of ["path", "query", "header"] as const) {
-        const schema = payload?.[key];
+        const declaration = payload?.[key];
+        const schema = declaration && ("model" in declaration ? declaration.model : declaration);
         if (schema) {
           fields[key] = add(schema);
         }
@@ -83,7 +91,7 @@ export const httpOpenApiGenerator: SchemaGenerator = {
             if (!S.isSchema(model)) {
               throw new TypeError(`${route.handler.name} HTTP response must be an Effect schema`);
             }
-            return [{ status, index: add(model) }];
+            return [status === 204 ? { status } : { status, index: add(model) }];
           },
         ),
       };
@@ -100,7 +108,12 @@ export const httpOpenApiGenerator: SchemaGenerator = {
         const index = plan.parameters[key];
         return index === undefined
           ? []
-          : parameters(converted.schemas[index]!, key, converted.definitions);
+          : parameters(
+              converted.schemas[index]!,
+              key,
+              converted.definitions,
+              payload?.query !== undefined && "model" in payload.query,
+            );
       });
       const body = payload?.body;
       const contentType = body && "model" in body ? body.contentType : undefined;
@@ -112,7 +125,9 @@ export const httpOpenApiGenerator: SchemaGenerator = {
                 String(status),
                 {
                   description: "Response",
-                  content: { "application/json": { schema: converted.schemas[index] } },
+                  ...(index === undefined
+                    ? {}
+                    : { content: { "application/json": { schema: converted.schemas[index] } } }),
                 },
               ]),
             );
