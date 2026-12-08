@@ -15,7 +15,7 @@ import { Operation } from "@efkit/schema";
 import { UseSchemaCli } from "@efkit/schema-cli";
 import { asyncApiAdapter } from "@efkit/schema-cli/asyncapi";
 import { openApiAdapter } from "@efkit/schema-cli/openapi";
-import { UseApiDocument } from "@efkit/schema/http";
+import { UseApiDocument } from "@efkit/schema/extension";
 import { Payload } from "@efkit/schema/messaging";
 import { Cause, Deferred, Effect, Exit, Fiber, References, Schema } from "effect";
 import { HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";

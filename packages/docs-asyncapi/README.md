@@ -26,7 +26,7 @@ For module selection, a custom adapter or endpoint-specific policy, use:
 ```ts
 import { Module, UseModule } from "@efkit/core";
 import { asyncApiAdapter } from "@efkit/schema-cli/asyncapi";
-import { UseApiDocument } from "@efkit/schema/http";
+import { UseApiDocument } from "@efkit/schema/extension";
 
 @Module()
 @UseModule(OrdersModule)

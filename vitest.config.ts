@@ -117,6 +117,10 @@ export default defineConfig({
         ),
       },
       {
+        find: "@efkit/schema/extension",
+        replacement: fileURLToPath(new URL("./packages/schema/src/extension.ts", import.meta.url)),
+      },
+      {
         find: "@efkit/schema",
         replacement: fileURLToPath(new URL("./packages/schema/src/index.ts", import.meta.url)),
       },

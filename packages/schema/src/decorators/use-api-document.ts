@@ -5,7 +5,7 @@ import { ModuleInfo, serviceKey, UseLayer } from "@efkit/core";
 import { Get, UseHttp } from "@efkit/http";
 import { Effect } from "effect";
 import { HttpServerResponse } from "effect/http";
-import type { DocumentAdapter } from "../../types/document-adapter.js";
+import type { DocumentAdapter } from "../types/document-adapter.js";
 
 export interface UseApiDocumentOptions extends Pick<
   UseHttpOptions,

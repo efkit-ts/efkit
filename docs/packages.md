@@ -499,7 +499,7 @@ Purpose: native Effect models, JSON Schema extraction, OpenAPI metadata, and per
 
 Band: Capabilities
 
-Entrypoints: `.`, `./http`, `./ws`, `./messaging`, `./cli`, `./grpc`, `./tasks`, `./trpc`.
+Entrypoints: `.`, `./extension`, `./http`, `./ws`, `./messaging`, `./cli`, `./grpc`, `./tasks`, `./trpc`.
 
 Key files:
 
@@ -507,12 +507,12 @@ Key files:
 - `packages/schema/src/payload/base-payload.ts` and `packages/schema/src/payload/base-response.ts` implement payload and response declaration.
 - `packages/schema/src/schemas/to-json-schema.ts` extracts JSON Schema.
 - `packages/schema/src/events/http/payload.ts` and `packages/schema/src/events/http/response.ts` implement HTTP payload and response decorators.
-- `packages/schema/src/events/http/use-api-document.ts` registers and caches adapter-generated documents.
+- `packages/schema/src/decorators/use-api-document.ts` registers and caches adapter-generated documents.
 - `packages/schema/src/events/grpc/payload.ts`, `packages/schema/src/events/grpc/response.ts`, and `packages/schema/src/events/grpc/schema-to-protobuf.ts` implement gRPC metadata.
 - `packages/schema/src/events/trpc/payload.ts` and `packages/schema/src/events/trpc/response.ts` implement the tRPC payload and response declarations.
 - `packages/schema/src/events/cli/payload.ts`, `packages/schema/src/events/ws/payload.ts`, `packages/schema/src/events/messaging/payload.ts`, and `packages/schema/src/events/tasks/payload.ts` implement the remaining transport payloads.
 
-Exports: from `.`: `Model` and `decode`, re-exported from `effect/Schema` as `Class` and `decodeUnknownEffect`; `Operation`, `BasePayload`, `BaseResponse`, `schemaMetadata`, `toJsonSchema`, `toJsonSchemas`, `DocumentAdapter`, and the declaration types. `./http` exports `Payload`, `Response`, `HttpResponseSerializationMiddleware`, `UseApiDocument` and `UseApiDocumentOptions`; `./ws` exports `Payload` and `WsPayloadMiddleware`; `./messaging` exports `Payload` and `MessagingPayloadMiddleware`; `./grpc` exports `Payload`, `Response` and `schemaToProtobuf`; `./trpc` exports `Payload` and `Response`; `./cli` and `./tasks` export `Payload`.
+Exports: from `.`: `Model` and `decode`, re-exported from `effect/Schema` as `Class` and `decodeUnknownEffect`; `Operation`, `BasePayload`, `BaseResponse`, `schemaMetadata`, `toJsonSchema`, `toJsonSchemas`, `DocumentAdapter`, and the declaration types. `./extension` exports `UseApiDocument` and `UseApiDocumentOptions`; `./http` exports `Payload`, `Response` and `HttpResponseSerializationMiddleware`; `./ws` exports `Payload` and `WsPayloadMiddleware`; `./messaging` exports `Payload` and `MessagingPayloadMiddleware`; `./grpc` exports `Payload`, `Response` and `schemaToProtobuf`; `./trpc` exports `Payload` and `Response`; `./cli` and `./tasks` export `Payload`.
 
 Tests: `packages/schema/test`.
 

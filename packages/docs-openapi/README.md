@@ -33,7 +33,7 @@ shared decorator:
 ```ts
 import { Module, UseModule } from "@efkit/core";
 import { openApiAdapter } from "@efkit/schema-cli/openapi";
-import { UseApiDocument } from "@efkit/schema/http";
+import { UseApiDocument } from "@efkit/schema/extension";
 
 @Module()
 @UseModule(OrdersModule)

@@ -92,6 +92,7 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
   {
     entry: {
       index: "packages/schema/src/index.ts",
+      extension: "packages/schema/src/extension.ts",
       http: "packages/schema/src/events/http/index.ts",
       ws: "packages/schema/src/events/ws/index.ts",
       messaging: "packages/schema/src/events/messaging/index.ts",

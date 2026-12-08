@@ -86,7 +86,7 @@ class AppModule {}
 The HTTP handler serves `/asyncapi` (or `/asyncapi.json` when no path is
 provided), under the declaring module's HTTP server prefix. It includes all
 messaging declarations. For a selected module or custom adapter, use
-`UseApiDocument` from `@efkit/schema/http` with `asyncApiAdapter` and an optional
+`UseApiDocument` from `@efkit/schema/extension` with `asyncApiAdapter` and an optional
 `module` or `path`. Generation uses
 the running application's composition snapshot; successful documents are cached
 per application, adapter and selected module. Protect the route with HTTP
