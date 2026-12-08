@@ -13,5 +13,12 @@
   },
   "scripts": {
     "build:types": "tsrs -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "es-toolkit": "1.53.2",
+    "jmespath": "0.16.0"
+  },
+  "devDependencies": {
+    "@types/jmespath": "0.15.2"
   }
 }
