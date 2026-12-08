@@ -128,7 +128,7 @@ Commands and tooling: see [Development](./docs/development.md).
 - Keep package builds independent of workspace source aliases.
 - Start with affected tests and type-checking; run `pnpm check` for changes
   spanning runtime, compiler or policy boundaries.
-- Use Conventional Commits. The commit-msg hook and CI validate messages with
+- Use Conventional Commits. The commit-msg hook validates messages with
   commitlint; the pre-commit hook fixes and formats staged files. Releases
   follow [releasing](./docs/releasing.md).
 - Before pushing, use a squash rebase to combine multiple unpushed commits into

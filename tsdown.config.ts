@@ -7,6 +7,7 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
     "client-fetch",
     "client-grpc",
     "client-kafka",
+    "client-mailer",
     "graphql",
     "graphql-yoga",
     "graphql-apollo",

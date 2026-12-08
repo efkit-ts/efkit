@@ -1,0 +1,35 @@
+{
+  "name": "@efkit/client-mailer",
+  "version": "1.0.0-alpha.0",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build:types": "tsrs -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@types/nodemailer": "8.0.2"
+  },
+  "devDependencies": {
+    "@efkit/app": "workspace:*",
+    "@efkit/client": "workspace:*",
+    "@efkit/core": "workspace:*",
+    "@efkit/events": "workspace:*",
+    "@types/node": "24.10.1",
+    "effect": "4.2.0",
+    "nodemailer": "10.6.4"
+  },
+  "peerDependencies": {
+    "@efkit/client": "workspace:^",
+    "@efkit/core": "workspace:^",
+    "effect": "^4.2.0",
+    "nodemailer": "^10.6.4"
+  }
+}

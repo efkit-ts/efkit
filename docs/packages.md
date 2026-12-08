@@ -328,6 +328,23 @@ Exports: `kafkaClient`, `KafkaClientAdapter`, and the Kafka client types.
 
 Tests: `packages/client-kafka/test`.
 
+## @efkit/client-mailer
+
+Purpose: outbound SMTP delivery of subject/body drafts with Nodemailer.
+
+Band: Capabilities
+
+Entrypoints: `.`.
+
+Key files:
+
+- `packages/client-mailer/src/services/smtp-mailer.ts` creates the scoped SMTP adapter.
+- `packages/client-mailer/src/types/mailer.ts` declares draft, recipient and result types.
+
+Exports: `smtpMailer` and the mailer types.
+
+Tests: `packages/client-mailer/test`.
+
 ## @efkit/messaging-ws
 
 Purpose: native WebSocket connection handlers over Effect HTTP and sockets.
