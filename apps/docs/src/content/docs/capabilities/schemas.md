@@ -39,3 +39,28 @@ See the [`@efkit/schema` reference](/api/schema/), the
 [`@efkit/schema/http` reference](/api/schema--http/), the
 [`@efkit/schema/trpc` reference](/api/schema--trpc/), and
 [schema generation](/tooling/schema-generation/).
+
+## Serve API documents
+
+Install `@efkit/apidocs` and add the decorators to your application root:
+
+```ts
+import { UseAsyncApi } from "@efkit/apidocs/asyncapi";
+import { UseOpenApi } from "@efkit/apidocs/openapi";
+import { Module } from "@efkit/core";
+
+@Module()
+@UseOpenApi("/docs/")
+@UseAsyncApi("/events/")
+class AppModule {}
+```
+
+The routes serve JSON for the application's HTTP declarations and messaging
+consumers. A route uses the root's HTTP prefix, if configured. Supply a parsed
+JSON base as the second argument to keep base-only fields or serve a document
+when no declarations exist for that format. Apply authorization to the docs
+routes themselves if the documents should not be public.
+
+See the [`@efkit/apidocs` reference](/api/apidocs/), the
+[OpenAPI shorthand](/api/apidocs--openapi/), and the
+[AsyncAPI shorthand](/api/apidocs--asyncapi/).

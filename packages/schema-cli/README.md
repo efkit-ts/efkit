@@ -53,6 +53,6 @@ whose options require injected dependencies are skipped and reported. Such
 registrations cannot contribute their dynamically configured handlers or
 server paths; use static declarations when those are needed in output.
 
-`httpOpenApiAdapter` from `@efkit/schema-cli/openapi` exposes the same HTTP
-generator for a composition snapshot. It can be used with
-[`@efkit/docs-openapi`](../docs-openapi/README.md) to serve the document.
+`httpOpenApiAdapter` from `@efkit/schema-cli/openapi` generates OpenAPI from a
+composition snapshot. [`@efkit/apidocs`](../apidocs/README.md) uses the same
+OpenAPI and AsyncAPI converters to serve JSON documents over HTTP.

@@ -207,21 +207,22 @@ Exports: `UseHealth`, `UseHealthService`, `HealthService`, `HealthController`, `
 
 Tests: `packages/health/test`.
 
-## @efkit/docs-openapi
+## @efkit/apidocs
 
-Purpose: serve an application composition's OpenAPI document through an HTTP handler.
+Purpose: serve an application's OpenAPI, AsyncAPI, and custom documents through ordinary HTTP handlers.
 
 Band: Capabilities
 
-Entrypoints: `.`. See the [docs-openapi README](../packages/docs-openapi/README.md).
+Entrypoints: `.`, `./openapi`, and `./asyncapi`. See the [apidocs README](../packages/apidocs/README.md).
 
 Key files:
 
-- `packages/docs-openapi/src/decorators/use-open-api.ts` registers the handler and caches serialized documents.
+- `packages/apidocs/src/api-document.module.ts` binds the configured adapters and handlers.
+- `packages/apidocs/src/services/api-document-handler.ts` serves and caches serialized documents.
 
-Exports: `UseOpenApi` and `UseOpenApiOptions`.
+Exports: `UseDocumentsApi` and its contract types; `UseOpenApi` and `UseAsyncApi` from their respective subpaths.
 
-Tests: `packages/docs-openapi/test`.
+Tests: `packages/apidocs/test`.
 
 ## @efkit/http-uws
 
@@ -789,7 +790,7 @@ Key files:
 - `packages/schema-cli/src/commands/schema-generate.ts` declares the command handler.
 - `packages/schema-cli/src/generators/` contains declaration-based generators.
 
-Exports: `UseSchemaCli` and the `UseSchemaCliOptions` type. `./openapi` exports `httpOpenApiAdapter`.
+Exports: `UseSchemaCli` and the `UseSchemaCliOptions` type. `./openapi` and `./asyncapi` export declaration readers and converters. `./openapi` also exports `httpOpenApiAdapter`.
 
 Tests: `packages/schema-cli/test`.
 
