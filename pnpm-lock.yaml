@@ -1011,6 +1011,9 @@ importers:
       '@efkit/core':
         specifier: workspace:*
         version: link:../core
+      '@efkit/events':
+        specifier: workspace:*
+        version: link:../events
       '@efkit/http':
         specifier: workspace:*
         version: link:../http

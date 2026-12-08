@@ -1,11 +1,13 @@
 import type { ModuleClass } from "@efkit/core/contracts";
+import type { HttpEventContext } from "@efkit/http";
 import type { DocumentAdapter } from "@efkit/schema";
 import type { Scope } from "effect";
 import { NodeServices } from "@effect/platform-node";
 import { createApplication } from "@efkit/app";
 import { CliInvocation } from "@efkit/cli";
 import { createToken, Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
-import { Get, UseHttp } from "@efkit/http";
+import { Middleware, OnStage } from "@efkit/events";
+import { Get, HttpRequestLifecycle, UseHttp } from "@efkit/http";
 import { UseSchemaCli } from "@efkit/schema-cli";
 import { httpOpenApiAdapter } from "@efkit/schema-cli/openapi";
 import { Response } from "@efkit/schema/http";
@@ -52,12 +54,14 @@ function withHttp(root: ModuleClass, test: (app: HttpApp) => Effect.Effect<void,
   );
 }
 
-function send(app: HttpApp, path: string) {
+function send(app: HttpApp, path: string, headers?: Record<string, string>) {
   return Effect.scoped(
     app.pipe(
       Effect.provideService(
         HttpServerRequest.HttpServerRequest,
-        HttpServerRequest.fromWeb(new Request(`http://localhost${path}`)),
+        HttpServerRequest.fromWeb(
+          new Request(`http://localhost${path}`, headers ? { headers } : undefined),
+        ),
       ),
     ),
   );
@@ -232,6 +236,93 @@ it("rejects unknown modules and modules without HTTP declarations", async () => 
     Effect.gen(function* () {
       expect(Exit.isFailure(yield* Effect.exit(send(app, "/missing")))).toBe(true);
       expect(Exit.isFailure(yield* Effect.exit(send(app, "/empty")))).toBe(true);
+    }),
+  );
+});
+
+it("applies endpoint middleware before generating or serving cached documents", async () => {
+  const denied = new Error("forbidden");
+  const generate = vi.fn(() => ({ ok: true }));
+  @Middleware()
+  class Guard {
+    @OnStage(HttpRequestLifecycle, "guard")
+    authorize(context: HttpEventContext) {
+      if (context.request.headers["x-allowed"] !== "yes") {
+        throw denied;
+      }
+    }
+  }
+  @Module()
+  @UseOpenApi({ adapter: { generate }, middleware: [Guard] })
+  class Root {}
+  await withHttp(Root, (app) =>
+    Effect.gen(function* () {
+      const forbidden = yield* Effect.exit(send(app, "/openapi.json"));
+      expect(Exit.isFailure(forbidden) && Cause.squash(forbidden.cause)).toBe(denied);
+      expect(generate).not.toHaveBeenCalled();
+      const allowed = yield* send(app, "/openapi.json", { "x-allowed": "yes" });
+      expect(yield* Effect.promise(() => HttpServerResponse.toWeb(allowed).json())).toEqual({
+        ok: true,
+      });
+      const cachedForbidden = yield* Effect.exit(send(app, "/openapi.json"));
+      expect(Exit.isFailure(cachedForbidden) && Cause.squash(cachedForbidden.cause)).toBe(denied);
+      expect(generate).toHaveBeenCalledTimes(1);
+    }),
+  );
+});
+
+it("applies middleware already registered on the declaring module", async () => {
+  const denied = new Error("forbidden");
+  @Middleware()
+  class Guard {
+    @OnStage(HttpRequestLifecycle, "guard")
+    authorize() {
+      throw denied;
+    }
+  }
+  @Module()
+  @UseHttp({ handlers: [], middleware: [Guard] })
+  @UseOpenApi({ adapter: { generate: () => ({ ok: true }) } })
+  class Root {}
+  await withHttp(Root, (app) =>
+    Effect.gen(function* () {
+      const forbidden = yield* Effect.exit(send(app, "/openapi.json"));
+      expect(Exit.isFailure(forbidden) && Cause.squash(forbidden.cause)).toBe(denied);
+    }),
+  );
+});
+
+it("awaits asynchronous adapters, shares in-flight work, and retries rejected work", async () => {
+  let calls = 0;
+  const adapter: DocumentAdapter = {
+    async generate() {
+      calls++;
+      await Promise.resolve();
+      if (calls === 1) {
+        throw new Error("not ready");
+      }
+      return { ok: true };
+    },
+  };
+  @Module()
+  @UseOpenApi({ adapter })
+  class Root {}
+  await withHttp(Root, (app) =>
+    Effect.gen(function* () {
+      expect(Exit.isFailure(yield* Effect.exit(send(app, "/openapi.json")))).toBe(true);
+      const responses = yield* Effect.all(
+        [send(app, "/openapi.json"), send(app, "/openapi.json")],
+        {
+          concurrency: "unbounded",
+        },
+      );
+      for (const response of responses) {
+        expect(yield* Effect.promise(() => HttpServerResponse.toWeb(response).json())).toEqual({
+          ok: true,
+        });
+      }
+      yield* send(app, "/openapi.json");
+      expect(calls).toBe(2);
     }),
   );
 });

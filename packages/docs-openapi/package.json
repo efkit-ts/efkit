@@ -19,6 +19,7 @@
     "@efkit/app": "workspace:*",
     "@efkit/cli": "workspace:*",
     "@efkit/core": "workspace:*",
+    "@efkit/events": "workspace:*",
     "@efkit/http": "workspace:*",
     "@efkit/schema": "workspace:*",
     "@efkit/schema-cli": "workspace:*",

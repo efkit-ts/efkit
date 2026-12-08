@@ -25,8 +25,12 @@ Successful serialized documents are cached per application, adapter and selected
 module. Generation or serialization errors are not cached and propagate through
 the normal HTTP error handling. An unknown module or a selection with no HTTP
 routes fails generation. Protect the endpoint with the same HTTP access controls
-as any other route if its route and schema details should not be public.
+as any other route if its route and schema details should not be public. Pass
+`middleware` and `errorHandlers` to `UseOpenApi` to register them in the declaring
+module, where they also apply to its other handlers. The endpoint is subject to
+that module's existing middleware.
 
 The `DocumentAdapter` type from `@efkit/schema` accepts the snapshot and selected
-module and returns a JSON-serializable document. `httpOpenApiAdapter` uses the
-same HTTP OpenAPI generator as `schema:generate`.
+module and returns a JSON-serializable document or a Promise of one. Concurrent
+requests share an in-flight generation, and failures can be retried.
+`httpOpenApiAdapter` uses the same HTTP OpenAPI generator as `schema:generate`.
