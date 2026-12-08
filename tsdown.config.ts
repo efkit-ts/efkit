@@ -124,8 +124,8 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
     outDir: "packages/schema-cli/dist",
   },
   {
-    entry: { index: "packages/docs-openapi/src/index.ts" },
-    outDir: "packages/docs-openapi/dist",
+    entry: { index: "packages/rest/src/index.ts" },
+    outDir: "packages/rest/dist",
   },
   {
     entry: { index: "packages/messaging-ws/src/index.ts" },

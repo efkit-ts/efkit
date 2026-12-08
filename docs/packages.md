@@ -207,21 +207,16 @@ Exports: `UseHealth`, `UseHealthService`, `HealthService`, `HealthController`, `
 
 Tests: `packages/health/test`.
 
-## @efkit/docs-openapi
+## @efkit/rest
 
-Purpose: serve an application composition's OpenAPI document through an HTTP handler.
+Purpose: declare schema-backed REST resources and typed CRUD handlers using
+the HTTP lifecycle. Register handlers with `UseHttp`.
 
 Band: Capabilities
 
-Entrypoints: `.`. See the [docs-openapi README](../packages/docs-openapi/README.md).
+Entrypoints: `.`. See [REST resource handlers](../packages/http/README.md#rest-resource-handlers).
 
-Key files:
-
-- `packages/docs-openapi/src/decorators/use-open-api.ts` registers the handler and caches serialized documents.
-
-Exports: `UseOpenApi` and `UseOpenApiOptions`.
-
-Tests: `packages/docs-openapi/test`.
+Tests: `packages/rest/test` and `packages/schema-cli/test/rest-open-api.test.ts`.
 
 ## @efkit/http-uws
 

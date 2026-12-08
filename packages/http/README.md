@@ -132,6 +132,95 @@ This option configures routing, not listener addresses, TLS, or external OpenAPI
 server metadata. Middleware and schema declarations can differ by handler or
 owner module.
 
+## REST resource handlers
+
+Install `@efkit/rest` alongside `@efkit/http` and `@efkit/schema` to declare
+CRUD routes from a shared resource schema. Register the decorated handlers
+with `UseHttp`:
+
+```ts
+import { Module } from "@efkit/core";
+import { UseHttp } from "@efkit/http";
+import {
+  CreateQueryPayload,
+  ReadMany,
+  Resource,
+  Result,
+  type ReadManyContext,
+  type RestGetManyHandler,
+} from "@efkit/rest";
+import { Schema } from "effect";
+
+const Hotel = Resource(Schema.Struct({ id: Schema.Number }), {
+  name: "hotel",
+  plural: "hotels",
+  idSchema: Schema.FiniteFromString,
+});
+const Room = Resource(Schema.Struct({ id: Schema.String, name: Schema.String }), {
+  name: "room",
+  plural: "rooms",
+  parent: Hotel,
+});
+const Query = CreateQueryPayload(Schema.Struct({ role: Schema.ArrayEnsure(Schema.String) }));
+
+@ReadMany(Room, Query)
+class ListRooms implements RestGetManyHandler<typeof Room, typeof Query> {
+  handle({ payload }: ReadManyContext<typeof Room, typeof Query>) {
+    const hotelId = payload.path.hotel_id; // number
+    return Result.multiple([{ id: `${hotelId}-1`, name: "Ada" }], 1);
+  }
+}
+
+@Module()
+@UseHttp({ handlers: [ListRooms] })
+class RoomsModule {}
+```
+
+| Decorator         | Handler interface          | Context           | Result                  | Status |
+| ----------------- | -------------------------- | ----------------- | ----------------------- | ------ |
+| `ReadOne(R)`      | `RestGetOneHandler<R>`     | `ReadOneContext`  | `Result.single(data)`   | 200    |
+| `ReadMany(R, Q?)` | `RestGetManyHandler<R, Q>` | `ReadManyContext` | `Result.multiple(data)` | 200    |
+| `Create(R, B)`    | `RestCreateHandler<R, B>`  | `CreateContext`   | `Result.single(data)`   | 201    |
+| `Update(R, B)`    | `RestUpdateHandler<R, B>`  | `UpdateContext`   | `Result.single(data)`   | 200    |
+| `Delete(R)`       | `RestDeleteHandler<R>`     | `DeleteContext`   | `Result.empty()`        | 204    |
+
+`ReadMany` and `Create` route to the collection (GET and POST); `ReadOne`,
+`Update` and `Delete` route to the individual (GET, PUT and DELETE). The
+example's collection is `/hotels/{hotel_id}/rooms`; the individual path is
+`/hotels/{hotel_id}/room/{room_id}`. Every parent contributes its collection
+name and ID. `Resource(schema, "room")` sets both names to `"room"`; the
+`plural` option overrides the collection name. IDs default to strings.
+The handler receives decoded IDs and, where declared, the decoded body or
+query. A collection handler receives ancestor IDs only. Invalid payloads
+normally return 400 before the handler runs.
+
+For the predefined list query, repeat `filter[role]` to send multiple
+roles, send both `page[index]` and `page[size]` as positive integers, and
+use `sort=-age,name` for descending age and ascending name. These decode
+to `payload.query.filter`, `payload.query.paging` and `payload.query.sort`.
+Bracketed keys allow up to five nested levels; malformed encodings,
+conflicting keys and deeper nesting are rejected. A custom query schema
+instead decodes the router's usual search parameter record.
+
+Single and multiple responses contain `data`, encoded with the resource
+schema. For the predefined query, paging or sorting adds `metadata` with
+`pageIndex` and `pageSize` when paged, and `orderBy` when sorted. Use
+`Result.multiple(data, total)` to include the optional count of all
+matching records in that metadata. Filters are not echoed. Delete returns
+204 with no body.
+
+To render a `new DomainError({ code, details })` as 422, explicitly register
+`DomainErrorHandler` in `UseHttp({ handlers, errorHandlers: [DomainErrorHandler] })`.
+The body is `{ error: { name: "DomainError", code, details? } }`.
+Validation and unexpected failures use the ordinary HTTP error path.
+
+Pass `{ response: false }` as the last action argument (use
+`ReadMany(resource, undefined, { response: false })` without a query) to
+keep routing and payload validation while declaring your own `@Response` or
+returning a native `HttpServerResponse`. Use `HttpEventHandler` with the
+same action context for a custom result. Headless OpenAPI reflects the
+declared success schema, custom response declaration or empty 204.
+
 ## Authentication and authorization
 
 Efkit turns on no auth scheme by default. It gives each decision a stage, and the split keeps
