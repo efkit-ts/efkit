@@ -9,7 +9,32 @@ import { fileURLToPath } from "node:url";
 
 const scripts = fileURLToPath(new URL("../", import.meta.url));
 
-async function exercise(channel, version, registry, existingIntegrity, githubSha = "a".repeat(40)) {
+await test("release workflow supplies the npm environment token to the configured registry", async () => {
+  const workflow = await readFile(
+    new URL("../../.github/workflows/release.yml", import.meta.url),
+    "utf8",
+  );
+  const release = workflow.split("\n  release:\n")[1]?.split("\n  docs:\n")[0] ?? "";
+  const setup =
+    release.match(/- uses: actions\/setup-node@v7\n        with:\n(?: {10}.+\n)+/)?.[0] ?? "";
+  const publish =
+    release
+      .split("      - name: Publish the verified tarballs\n")[1]
+      ?.split("\n      - name:")[0] ?? "";
+  assert.match(release, /environment: npm/);
+  assert.match(setup, /registry-url: https:\/\/registry\.npmjs\.org/);
+  assert.match(publish, /NODE_AUTH_TOKEN: \$\{\{ secrets\.NPM_TOKEN \}\}/);
+  assert.doesNotMatch(release, /EFKIT_PUBLISH_ENABLED/);
+});
+
+async function exercise(
+  channel,
+  version,
+  registry,
+  existingIntegrity,
+  githubSha = "a".repeat(40),
+  token = "test-token",
+) {
   const directory = await mkdtemp(path.join(tmpdir(), "efkit-publish-test-"));
   try {
     const body = Buffer.from("packed release");
@@ -50,7 +75,8 @@ async function exercise(channel, version, registry, existingIntegrity, githubSha
           GITHUB_ACTIONS: "true",
           GITHUB_SHA: githubSha,
           ACTIONS_ID_TOKEN_REQUEST_URL: "https://example.invalid",
-          EFKIT_PUBLISH_ENABLED: "true",
+          EFKIT_PUBLISH_ENABLED: undefined,
+          NODE_AUTH_TOKEN: token,
           RELEASE_OUTPUT: directory,
           MOCK_REGISTRY: path.join(directory, "registry.json"),
           MOCK_COMMANDS: log,
@@ -65,6 +91,21 @@ async function exercise(channel, version, registry, existingIntegrity, githubSha
     await rm(directory, { recursive: true, force: true });
   }
 }
+
+await test("a missing npm token stops before any mutation", async () => {
+  const registry = { "@efkit/core": { versions: {}, "dist-tags": {} } };
+  const { result, commands } = await exercise(
+    "latest",
+    "1.1.0",
+    registry,
+    undefined,
+    "a".repeat(40),
+    "",
+  );
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /NPM_TOKEN/);
+  assert.deepEqual(commands, []);
+});
 
 await test("stable publication permits a newer alpha without moving it", async () => {
   const registry = {

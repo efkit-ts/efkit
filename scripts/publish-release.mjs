@@ -9,10 +9,12 @@ const directory = process.env.RELEASE_OUTPUT;
 if (
   !directory ||
   process.env.GITHUB_ACTIONS !== "true" ||
-  !process.env.ACTIONS_ID_TOKEN_REQUEST_URL ||
-  process.env.EFKIT_PUBLISH_ENABLED !== "true"
+  !process.env.ACTIONS_ID_TOKEN_REQUEST_URL
 ) {
-  throw new Error("Publishing requires an enabled GitHub Actions trusted-publishing environment");
+  throw new Error("Publishing requires a GitHub Actions environment with provenance");
+}
+if (!process.env.NODE_AUTH_TOKEN) {
+  throw new Error("Publishing requires the NPM_TOKEN environment secret");
 }
 
 const plan = JSON.parse(await readFile(path.join(directory, "publish-plan.json"), "utf8"));
