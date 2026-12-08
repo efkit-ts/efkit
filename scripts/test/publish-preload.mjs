@@ -4,13 +4,22 @@ import path from "node:path";
 
 const require = createRequire(import.meta.url);
 const child = require("node:child_process");
+const timers = require("node:timers/promises");
 const registry = JSON.parse(readFileSync(process.env.MOCK_REGISTRY, "utf8"));
 const plan = JSON.parse(
   readFileSync(path.join(process.env.RELEASE_OUTPUT, "publish-plan.json"), "utf8"),
 );
+const staleMs = Number(process.env.MOCK_STALE_MS);
+let elapsed = 0;
+let staleRegistry;
+let publishedAt = 0;
+timers.setTimeout = async (ms) => {
+  elapsed += ms;
+};
 globalThis.fetch = async (input) => {
   const name = decodeURIComponent(new URL(input).pathname.slice(1));
-  const metadata = registry[name];
+  const metadata =
+    staleRegistry && elapsed - publishedAt < staleMs ? staleRegistry[name] : registry[name];
   return metadata
     ? new Response(JSON.stringify(metadata), { status: 200 })
     : new Response(null, { status: 404 });
@@ -18,6 +27,8 @@ globalThis.fetch = async (input) => {
 child.execFileSync = (command, args) => {
   appendFileSync(process.env.MOCK_COMMANDS, `${JSON.stringify([command, ...args])}\n`);
   if (command === "npm" && args[0] === "publish") {
+    staleRegistry = structuredClone(registry);
+    publishedAt = elapsed;
     const entry = plan.plan.flat().find((item) => item.tarball.path === path.basename(args[1]));
     const metadata = (registry[entry.name] ??= { versions: {}, "dist-tags": {} });
     metadata.versions[entry.version] = { dist: { integrity: entry.tarball.integrity } };
