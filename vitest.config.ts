@@ -18,6 +18,7 @@ export default defineConfig({
         "client-fetch",
         "client-grpc",
         "client-kafka",
+        "client-mailer",
         "graphql-yoga",
         "graphql-apollo",
         "graphql",

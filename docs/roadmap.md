@@ -28,8 +28,8 @@ dependencies between roadmap items are shown.
 ```mermaid
 flowchart LR
     subgraph packages["M2: Individual package releases"]
+        n09["09 CQRS"]
         n10["10 React renderer"]
-        n11["11 Client mailer"]
         n12["12 GraphQL subscriptions"]
         n13["13 REST decorators"]
         n14["14 Dynamic OpenAPI endpoint"]
@@ -90,56 +90,6 @@ class CommentView {
 })
 @UseLayer(CommentView)
 class ViewsModule {}
-```
-
-### 11. Client mailer
-
-**Concept.** `client-mailer` sends email using [Nodemailer](https://nodemailer.com/smtp).
-Create a draft from `{ subject, body, type? }`, then send it with `to`, `cc`,
-and `bcc`. `type` is `"html"` by default or `"plain"` for plain text. The
-result reports which recipients the SMTP server accepted or rejected.
-Applications choose and call a renderer separately.
-
-**Build.** `UseMailer` wraps [`UseClient`](../packages/client/README.md) for
-adapter registration and middleware. `draft` holds the subject, body, and
-content type; `send` passes the message and recipients to the client. Map
-`"html"` to Nodemailer's `html` field and `"plain"` to its `text` field. Keep
-one Nodemailer transporter per adapter and close owned pools at shutdown. Test
-both body types, recipient forwarding, and SMTP rejections. An application that
-renders a template must resolve it before sending, so rendering failures cannot
-send mail.
-
-**Effect adoption.** Reuse `Effect.tryPromise` for `sendMail` and `Scope` for
-transporter cleanup (both in use).
-
-```ts
-const mailAdapter = smtpMailer(function* () {
-  const settings = yield* serviceKey(MailSettings);
-  return { transport: settings.smtp, defaults: { from: settings.from } };
-});
-
-class OrderMailer {
-  async *confirm(order: OrderData, { to, cc, bcc }: MailRecipients) {
-    const email = yield* serviceKey(EmailDelivery);
-    const renderer = yield* serviceKey(ReactRenderer);
-    const content = {
-      subject: "Order confirmed",
-      body: await renderer.render(OrderConfirmedEmail, { order }),
-    };
-    return yield* email.draft(content).send({ to, cc, bcc });
-  }
-}
-
-@Module()
-@UseLayer(MailSettings)
-@UseLayer(ReactRenderer)
-@UseMailer({
-  token: EmailDelivery,
-  adapter: mailAdapter,
-  middleware: [DeliveryAudit],
-})
-@UseLayer(OrderMailer)
-class DeliveryModule {}
 ```
 
 ### 12. GraphQL subscriptions

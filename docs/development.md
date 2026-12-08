@@ -22,7 +22,8 @@ commit message with commitlint. Astro and Svelte script blocks are linted, but
 the current Oxfmt configuration skips formatting those files and retains its
 configured ignores. If formatting conflicts with unstaged edits, the hook
 aborts and restores the original changes. CI runs the full workspace checks and
-validates pull request and push commits.
+validates pull request and push commits. For pull requests, an empty first commit
+named `Initial plan` is excluded from commit message validation.
 
 ## Copilot cloud agent
 

@@ -100,6 +100,11 @@ Efkit pins Effect 4.2.0 across the workspace.
 
 **In use:**
 
+- **SMTP mail:** `Effect.tryPromise` preserves Nodemailer send failures, and
+  `Effect.acquireRelease` scopes each adapter's transporter. Re-evaluating the
+  unhelpful HTTP API, RPC, worker, OpenAPI transformer and `Effectable` rows for
+  this package found no SMTP transport or lifecycle need they solve; their
+  existing decisions remain unchanged.
 - **Runtime and tooling:** `Schema.TaggedError` defines Efkit's domain and
   public errors (client-fetch `ApiError`, gRPC payload/response errors, HTTP
   policy errors). `ProtobufDescriptor`, `ProtobufDescriptorProto` and

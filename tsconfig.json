@@ -146,6 +146,7 @@
       "@efkit/client-fetch": ["./packages/client-fetch/src/index.ts"],
       "@efkit/client-grpc": ["./packages/client-grpc/src/index.ts"],
       "@efkit/client-kafka": ["./packages/client-kafka/src/index.ts"],
+      "@efkit/client-mailer": ["./packages/client-mailer/src/index.ts"],
       "@efkit/graphql": ["./packages/graphql/src/index.ts"],
       "@efkit/graphql-yoga": ["./packages/graphql-yoga/src/index.ts"],
       "@efkit/graphql-apollo": ["./packages/graphql-apollo/src/index.ts"],
