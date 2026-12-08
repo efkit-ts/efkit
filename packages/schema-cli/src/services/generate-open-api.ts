@@ -76,7 +76,7 @@ export function generateOpenApi(title: string, routes: readonly HttpDeclaration[
   const converted = first
     ? JsonSchema.toMultiDocumentOpenApi3_1(toJsonSchemas([first, ...rest]))
     : { schemas: [], definitions: {} };
-  const paths: Record<string, Record<string, unknown>> = {};
+  const paths = new Map<string, Map<string, unknown>>();
   for (const plan of plans) {
     const { route, payload } = plan;
     const { operation } = route;
@@ -101,7 +101,9 @@ export function generateOpenApi(title: string, routes: readonly HttpDeclaration[
             ]),
           );
     const path = route.path.replace(/:(\w+)/g, "{$1}");
-    (paths[path] ??= {})[route.method.toLowerCase()] = {
+    const methods = paths.get(path) ?? new Map<string, unknown>();
+    paths.set(path, methods);
+    methods.set(route.method.toLowerCase(), {
       ...operation,
       operationId:
         typeof operation?.operationId === "string" ? operation.operationId : route.handlerName,
@@ -117,12 +119,14 @@ export function generateOpenApi(title: string, routes: readonly HttpDeclaration[
             },
           }),
       responses,
-    };
+    });
   }
   return {
     openapi: "3.1.0",
     info: { title, version: "1.0.0" },
-    paths,
+    paths: Object.fromEntries(
+      [...paths].map(([path, methods]) => [path, Object.fromEntries(methods)]),
+    ),
     components: { schemas: converted.definitions },
   };
 }
