@@ -24,14 +24,16 @@ export function smtpMailer(
         const send = (request: MailRequest) =>
           // @effect-diagnostics-next-line unknownInEffectCatch:off
           Effect.tryPromise({
-            try: async () => {
-              const info = await transporter.sendMail({
+            try: async (signal) => {
+              const message = {
                 to: request.to,
                 cc: request.cc,
                 bcc: request.bcc,
                 subject: request.subject,
+                signal,
                 ...(request.type === "text" ? { text: request.body } : { html: request.body }),
-              });
+              };
+              const info = await transporter.sendMail(message);
               return { accepted: info.accepted, rejected: info.rejected };
             },
             catch: (error) => error,

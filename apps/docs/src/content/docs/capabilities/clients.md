@@ -55,6 +55,8 @@ function* sendConfirmation(body: string) {
 Prepare the body before creating the draft. HTML is the default; set `type` to
 `"text"` for plain text. The result contains SMTP-accepted and rejected
 recipients, and transport failures propagate.
+Interrupting a send aborts the SMTP operation; it cannot undo acceptance by
+the server.
 
 ## HTTP and gRPC
 

@@ -67,8 +67,8 @@ describe("SMTP mailer", () => {
       { from: "sender@example.test" },
     );
     expect(sendMail.mock.calls).toEqual([
-      [{ ...recipients, subject: "HTML", html: "<b>Hi</b>" }],
-      [{ ...recipients, subject: "Text", text: "Hi" }],
+      [{ ...recipients, subject: "HTML", html: "<b>Hi</b>", signal: expect.any(AbortSignal) }],
+      [{ ...recipients, subject: "Text", text: "Hi", signal: expect.any(AbortSignal) }],
     ]);
     expect(close).toHaveBeenCalledOnce();
   });
@@ -119,6 +119,7 @@ describe("SMTP mailer", () => {
       cc: "audit@example.test",
       subject: "Stamped",
       html: "Body",
+      signal: expect.any(AbortSignal),
     });
   });
 
