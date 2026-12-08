@@ -1,5 +1,8 @@
 export { EventBus, EventBus as EventDispatcher } from "./services/event-bus.js";
 export { EventModule } from "./event.module.js";
+export { Dispatcher } from "./services/dispatcher.js";
+export { DispatcherLifecycle } from "./events/dispatcher-lifecycle.js";
+export { UseDispatcher } from "./decorators/use-dispatcher.js";
 export { MessageLifecycle } from "./events/message-lifecycle.js";
 export { On } from "./decorators/on.js";
 export { eventMetadata } from "./metadata/metadata-keys.js";
@@ -42,3 +45,10 @@ export type {
   AppMiddlewareEntry,
 } from "./types/events.js";
 export { Middleware } from "./decorators/middleware.js";
+export type {
+  DispatcherContext,
+  DispatcherInput,
+  DispatcherOptions,
+  DispatcherRegistration,
+  DispatcherResult,
+} from "./types/dispatcher.js";
