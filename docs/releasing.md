@@ -58,8 +58,11 @@ from the site.
 A release can publish only part of its package set. The workflow records the
 packed tarballs and checks npm for existing versions and their integrity before
 publishing or retrying. It refuses to overwrite a conflicting version or move a
-channel backward. If npm or GitHub fails, inspect the run and its release
-artifact before rerunning it; never delete or overwrite a published version.
+channel backward. Registry verification waits up to six minutes per package for
+cached metadata to refresh. If npm or GitHub fails, inspect the run and its
+release artifact before rerunning it; never delete or overwrite a published
+version. A rerun rebuilds the tarballs, and stops if their integrity differs
+from an already-published version.
 
 An older CI run that finishes after a newer release is superseded. GitHub's
 release queue is bounded, so inspect failed or cancelled runs when pushes

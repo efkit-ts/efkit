@@ -152,7 +152,7 @@ for (const entry of ordered) {
 
 for (const entry of ordered) {
   let confirmed = false;
-  for (let attempt = 0; attempt < 30; attempt++) {
+  for (let attempt = 0; attempt < 180; attempt++) {
     const response = await fetch(`https://registry.npmjs.org/${encodeURIComponent(entry.name)}`, {
       signal: AbortSignal.timeout(30_000),
     });
