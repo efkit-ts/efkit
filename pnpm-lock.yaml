@@ -997,6 +997,33 @@ importers:
         specifier: 4.2.0
         version: 4.2.0
 
+  packages/docs-openapi:
+    devDependencies:
+      '@effect/platform-node':
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
+      '@efkit/app':
+        specifier: workspace:*
+        version: link:../app
+      '@efkit/cli':
+        specifier: workspace:*
+        version: link:../cli
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../core
+      '@efkit/http':
+        specifier: workspace:*
+        version: link:../http
+      '@efkit/schema':
+        specifier: workspace:*
+        version: link:../schema
+      '@efkit/schema-cli':
+        specifier: workspace:*
+        version: link:../schema-cli
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+
   packages/drizzle:
     devDependencies:
       '@efkit/app':
