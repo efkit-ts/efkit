@@ -37,7 +37,7 @@ export function On(event: string, options: EventOptions = {}) {
     : ({ kind: "text", text: event } as const);
   // Every declaration gets a unique identity; the symbol description carries
   // the declared name so `metadata.eventName` stays the routed identity.
-  const key: EventKey = pattern ? Symbol(pattern.source) : Symbol(event);
+  const key: EventKey = Symbol(event);
   const set = SetMetadata(eventMetadata.event, key);
   return (target: HandlerClass): void => {
     if (metadata.has(eventMetadata.event, target)) {
