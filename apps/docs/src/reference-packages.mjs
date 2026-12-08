@@ -21,7 +21,7 @@ const groups = [
   ["Messaging", ["messaging", "messaging-kafka", "messaging-socketio"]],
   ["Outbound clients", ["client", "client-fetch", "client-grpc", "client-kafka", "client-mailer"]],
   ["Rendering", ["renderer", "renderer-react"]],
-  ["Schemas", ["schema", "docs-openapi"]],
+  ["Schemas", ["schema"]],
   ["Databases", ["drizzle", "mikro-orm", "typeorm"]],
   ["Cache, retry, and rate limiting", ["cache", "cache-redis", "retry", "rate-limit"]],
   ["Background tasks", ["tasks", "tasks-agenda", "tasks-bullmq"]],

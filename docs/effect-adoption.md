@@ -98,9 +98,6 @@ component and HTML host model does not render React components.
   serialization overhead.
 - **`http-api/*`:** Efkit HTTP keeps decorated handlers, `schema-cli` OpenAPI
   generation and `client-fetch` clients.
-- **Document endpoints:** `docs-openapi` serves the schema CLI's document through
-  an HTTP handler. Frontend UI and state, workers, RPC and schema-first HTTP
-  contract modules do not serve that responsibility.
 
 **In use:**
 

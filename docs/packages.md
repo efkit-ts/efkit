@@ -207,22 +207,6 @@ Exports: `UseHealth`, `UseHealthService`, `HealthService`, `HealthController`, `
 
 Tests: `packages/health/test`.
 
-## @efkit/docs-openapi
-
-Purpose: serve an application composition's OpenAPI document through an HTTP handler.
-
-Band: Capabilities
-
-Entrypoints: `.`. See the [docs-openapi README](../packages/docs-openapi/README.md).
-
-Key files:
-
-- `packages/docs-openapi/src/decorators/use-open-api.ts` registers the handler and caches serialized documents.
-
-Exports: `UseOpenApi` and `UseOpenApiOptions`.
-
-Tests: `packages/docs-openapi/test`.
-
 ## @efkit/http-uws
 
 Purpose: experimental uWebSockets.js replacement for `NodeHttpServer`; it provides Effect's `HttpServer` without Efkit packages.
