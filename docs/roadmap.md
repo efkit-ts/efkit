@@ -30,7 +30,7 @@ dependencies between roadmap items are shown.
 flowchart LR
     subgraph packages["M2: Individual package releases"]
         n09["09 CQRS"]
-        n10["10 React renderer"] --> n11["11 Client mailer"]
+        n11["11 Client mailer"]
         n12["12 GraphQL subscriptions"]
         n13["13 REST decorators"] --> n15["15 Named-database CRUD"]
         n14["14 Dynamic OpenAPI endpoint"] --> n15
@@ -102,47 +102,6 @@ class Checkout {
 }
 ```
 
-### 10. React renderer
-
-**Concept.** `ReactRenderer` renders trusted React components for HTTP or
-email. Plain rendering is the default; `UseReactRenderer` is optional and
-enables HTML sanitization inside `render`.
-
-**Build.** Register the plain service with `UseLayer(ReactRenderer)` or use
-the renderer supplied by a prebuilt module. To sanitize, use
-`UseReactRenderer` instead of the plain binding. It accepts render and
-sanitizer options as `LazyOptions` (a value or a generator), resolved when
-the layer is acquired in the declaring module's DI scope. Use React's server
-renderer for HTTP and support [React Email's `render`](https://react.email/docs/utilities/render)
-for email templates. Await the rendered output before applying any configured
-DOMPurify policy. React still escapes JSX text in plain mode; pass only trusted
-raw HTML in that mode. Test email-template output, plain rendering, and
-sanitization.
-
-**Effect adoption.** Reuse `Layer` through `UseLayer` (in use) for both
-renderer bindings.
-
-```tsx
-class CommentView {
-  *html(comment: CommentData) {
-    const renderer = yield* serviceKey(ReactRenderer);
-    return renderer.render(<Comment bodyHtml={comment.body} />);
-  }
-}
-
-@Module()
-@UseLayer(ViewSettings)
-@UseReactRenderer(function* () {
-  const settings = yield* serviceKey(ViewSettings);
-  return {
-    render: { identifierPrefix: settings.identifierPrefix },
-    sanitize: { ALLOWED_TAGS: settings.allowedHtmlTags },
-  };
-})
-@UseLayer(CommentView)
-class ViewsModule {}
-```
-
 ### 11. Client mailer
 
 **Concept.** `client-mailer` sends email using [Nodemailer](https://nodemailer.com/smtp).
@@ -152,7 +111,7 @@ or rejected.
 
 **Build.** `UseMailer` wraps [`UseClient`](../packages/client/README.md) for
 adapter registration and middleware. Its `renderer` option selects an injected
-template engine, starting with the [React renderer](#10-react-renderer).
+template engine, starting with the [React renderer](../packages/renderer-react/README.md).
 `draft` holds the subject, template, and data. When `send` runs, render the body
 and pass the message and recipients to the client. Keep one Nodemailer
 transporter per adapter and close owned pools at shutdown. Test recipient

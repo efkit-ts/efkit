@@ -1,7 +1,7 @@
 import type { ModuleContext } from "@efkit/core";
 import type { Renderer } from "@efkit/renderer";
 import type { WindowLike } from "dompurify";
-import type { ReactElement } from "react";
+import type { ComponentType, ReactElement } from "react";
 import { createApplication } from "@efkit/app";
 import { createToken, Module, serviceKey, UseLayer } from "@efkit/core";
 import { UseRenderer } from "@efkit/renderer";
@@ -63,7 +63,25 @@ describe("ReactRenderer", () => {
       },
     });
     expect(await renderer.render(unsafe)).toBe("<p><b>safe</b>text</p>");
-    expect(await renderer.renderEmail(unsafe)).toBe("<p><b>safe</b>text</p>");
+    expect(await renderer.renderEmail(unsafe)).toContain("<p><b>safe</b>text</p>");
+    expect(await renderer.renderEmail(unsafe)).not.toContain("<script>");
+  });
+
+  it("preserves sanitized email document structure by default", async () => {
+    const renderer = new ReactRenderer({ sanitize: { window: windowForPurify() } });
+    const document = createElement(
+      "html",
+      null,
+      createElement("head", null, createElement("style", null, "p { color: red }")),
+      createElement("body", null, createElement("p", null, "Hello")),
+    );
+    const html = await renderer.renderEmail(document);
+    expect(html).toContain("<head><style>p { color: red }</style></head>");
+    expect(html).toContain("<body><p>Hello</p></body>");
+    const bodyOnly = new ReactRenderer({
+      sanitize: { window: windowForPurify(), policy: { WHOLE_DOCUMENT: false } },
+    });
+    expect(await bodyOnly.renderEmail(document)).toBe("<p>Hello</p>");
   });
 
   it("preserves rendering errors and rejects unsupported sanitizer windows", async () => {
@@ -142,6 +160,9 @@ describe("ReactRenderer", () => {
     expect(outputs.some((output) => output.includes("first"))).toBe(true);
     expect(outputs.some((output) => output.includes("second"))).toBe(true);
     expect(seen[0]).not.toBe(seen[1]);
+    expect(await seen[0]!.renderEmail(createElement(Email, { name: "Ada" }))).toContain(
+      "<h1>Welcome Ada</h1>",
+    );
   });
 
   it("reports missing and invalid selected adapters", async () => {
@@ -157,7 +178,57 @@ describe("ReactRenderer", () => {
     @UseRenderer({ token: View, adapter: Missing })
     class InvalidAdapter {}
     await expect(Effect.runPromise(createApplication(InvalidAdapter))).rejects.toThrow(
-      "Renderer adapter must provide render",
+      "Renderer adapter must provide render and renderEmail",
     );
+  });
+
+  it("uses an independently provided renderer through the same contract", async () => {
+    const View = createToken<Renderer<ReactElement>>("view-renderer");
+    const Adapter = createToken<Renderer<ReactElement>>("custom-renderer");
+    const custom: Renderer<ReactElement> = {
+      render: async () => "page",
+      renderEmail: async () => "mail",
+    };
+    let resolved: Renderer<ReactElement> | undefined;
+    @Module()
+    @UseLayer(Adapter, custom)
+    @UseRenderer({ token: View, adapter: Adapter })
+    class Root {
+      onStartupStart(context: ModuleContext) {
+        resolved = context.get(View);
+      }
+    }
+    await Effect.runPromise(createApplication(Root));
+    expect(await resolved!.render(createElement("p"))).toBe("page");
+    expect(await resolved!.renderEmail(createElement("p"))).toBe("mail");
+  });
+
+  it("supports component props through the adapter-neutral renderer contract", async () => {
+    type Props = { name: string };
+    const View = createToken<Renderer<ComponentType<Props>, [Props]>>("component-renderer");
+    let resolved: Renderer<ComponentType<Props>, [Props]> | undefined;
+    @Module()
+    @UseRenderer({ token: View, adapter: reactRenderer() })
+    class Root {
+      onStartupStart(context: ModuleContext) {
+        resolved = context.get(View);
+      }
+    }
+    await Effect.runPromise(createApplication(Root));
+    expect(await resolved!.render(Greeting, { name: "Ada" })).toBe("<p>Hello Ada</p>");
+    expect(await resolved!.renderEmail(Email, { name: "Ada" })).toContain("<h1>Welcome Ada</h1>");
+  });
+
+  it("propagates lazy adapter acquisition errors", async () => {
+    const View = createToken<Renderer<ReactElement>>("view-renderer");
+    const failure = new Error("options failed");
+    const adapter = reactRenderer(function* () {
+      yield* Effect.fail(failure);
+      return {};
+    });
+    @Module()
+    @UseRenderer({ token: View, adapter })
+    class Root {}
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toBe(failure);
   });
 });

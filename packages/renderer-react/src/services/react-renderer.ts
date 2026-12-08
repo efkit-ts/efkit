@@ -7,7 +7,7 @@ import type { ReactRendererOptions } from "../types/react-renderer.js";
 
 export class ReactRenderer {
   readonly #options: ReactRendererOptions;
-  readonly #sanitize: ((html: string) => string) | undefined;
+  readonly #sanitize: ((html: string, wholeDocument: boolean) => string) | undefined;
 
   constructor(options: ReactRendererOptions = {}) {
     this.#options = options;
@@ -17,8 +17,9 @@ export class ReactRenderer {
         throw new TypeError("ReactRenderer requires a DOMPurify-supported window");
       }
       const policy = options.sanitize.policy;
-      this.#sanitize = (html) =>
+      this.#sanitize = (html, wholeDocument) =>
         purify.sanitize(html, {
+          WHOLE_DOCUMENT: wholeDocument,
           ...policy,
           RETURN_DOM: false,
           RETURN_DOM_FRAGMENT: false,
@@ -35,7 +36,7 @@ export class ReactRenderer {
   ): Promise<string> {
     const element = isValidElement(input) ? input : createElement(input as ComponentType<P>, props);
     const html = renderToStaticMarkup(element, this.#options.render);
-    return this.#sanitize ? this.#sanitize(html) : html;
+    return this.#sanitize ? this.#sanitize(html, false) : html;
   }
 
   renderEmail(input: ReactElement): Promise<string>;
@@ -46,6 +47,6 @@ export class ReactRenderer {
   ): Promise<string> {
     const element = isValidElement(input) ? input : createElement(input as ComponentType<P>, props);
     const html = await renderEmail(element);
-    return this.#sanitize ? this.#sanitize(html) : html;
+    return this.#sanitize ? this.#sanitize(html, true) : html;
   }
 }
