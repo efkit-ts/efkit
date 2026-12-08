@@ -171,6 +171,97 @@ Exports: `HttpModule`, `HttpRequestLifecycle` (`RequestLifecycle`), `UseHttp`, `
 
 Tests: `packages/http/test`.
 
+## @efkit/rest
+
+Purpose: schema-backed REST resource decorators over `UseHttp`. Install
+`@efkit/rest` alongside `@efkit/core`, `@efkit/events`, `@efkit/http`,
+`@efkit/schema`, and `effect`.
+
+`Resource(schema, "person")` uses `/person` and `/person/{person_id}`.
+With `{ name: "person", plural: "people" }`, only the collection path changes.
+The name uses letters, digits, and underscores because it also names the ID
+parameter. Supply `idSchema` to decode IDs as something other than strings.
+Child routes use each ancestor's collection name and ID, and validate every
+ID before the handler runs. Repeated parameter names are rejected.
+
+```ts
+import { Module } from "@efkit/core";
+import { UseHttp } from "@efkit/http";
+import {
+  BusinessErrorHandler,
+  CreateQueryPayload,
+  ReadMany,
+  Resource,
+  Result,
+  type ReadManyContext,
+} from "@efkit/rest";
+import { Schema } from "effect";
+
+const Hotel = Resource(Schema.Struct({ id: Schema.Number }), {
+  name: "hotel",
+  plural: "hotels",
+  idSchema: Schema.FiniteFromString,
+});
+const Room = Resource(Schema.Struct({ id: Schema.String, name: Schema.String }), {
+  name: "room",
+  plural: "rooms",
+  parent: Hotel,
+});
+const Query = CreateQueryPayload(Schema.Struct({ role: Schema.Array(Schema.String) }));
+
+@ReadMany(Room, Query)
+class ListRooms {
+  handle({ payload }: ReadManyContext<typeof Room, typeof Query>) {
+    const hotelId = payload.path.hotel_id; // number
+    return Result.multiple([{ id: "1", name: `Room at hotel ${hotelId}` }], 1);
+  }
+}
+
+@Module()
+@UseHttp({ handlers: [ListRooms], errorHandlers: [BusinessErrorHandler] })
+class RoomsModule {}
+```
+
+| Decorator               | Method and path for `Room`                 | Extra payload  | Success |
+| ----------------------- | ------------------------------------------ | -------------- | ------- |
+| `ReadOne(Room)`         | `GET /hotels/{hotel_id}/room/{room_id}`    | —              | `200`   |
+| `ReadMany(Room, Query)` | `GET /hotels/{hotel_id}/rooms`             | Optional query | `200`   |
+| `Create(Room, Body)`    | `POST /hotels/{hotel_id}/rooms`            | Body           | `201`   |
+| `Update(Room, Body)`    | `PUT /hotels/{hotel_id}/room/{room_id}`    | Body           | `200`   |
+| `Delete(Room)`          | `DELETE /hotels/{hotel_id}/room/{room_id}` | —              | `204`   |
+
+Each decorator has a corresponding `*Context` and `*Result` type. Single
+resource handlers return `Result.single(data)`; lists return
+`Result.multiple(data, total?)`, where `total` counts all matches, not just the
+current page. The default JSON envelope contains `data`. `Result.empty()` is
+for `Delete` and produces no response body.
+
+`CreateQueryPayload` decodes repeated values such as
+`filter[role]=admin&filter[role]=editor` into an array; `filter[role][]=admin`
+also works for a single array element. Bracketed keys support at most eight
+levels. Invalid encoding or conflicting key shapes fail validation.
+`page[index]=1&page[size]=10` decodes into `paging: { index: 1, size: 10 }`;
+both values must be positive integers. `sort=-age,name` becomes
+`sort: ["-age", "name"]`. These inputs produce `metadata.pageIndex`,
+`metadata.pageSize`, and `metadata.orderBy: { age: "DESC", name: "ASC" }` in
+the response. The response includes `metadata.total` only for paged results
+with a supplied total. Sorting can also appear without pagination. If neither
+is requested, `metadata` is omitted. A custom `ReadMany` query schema is
+decoded normally and does not add response metadata.
+
+Applications can explicitly register `BusinessErrorHandler` in `errorHandlers`.
+It matches `new BusinessError({ code, details? })` and returns status `422`
+with `{ error: { name: "BusinessError", code, details? } }`. Other failures
+continue through ordinary HTTP error handling.
+
+A native `HttpServerResponse` passes through unchanged. To declare a custom
+wire schema or use only native responses, pass `{ response: false }` as the
+decorator's final options argument (after `undefined` for `ReadMany` without a
+query). Add your own `@Response` if needed. Headless OpenAPI reads these same
+route, payload and response declarations.
+
+Tests: `packages/rest/test`.
+
 ## @efkit/file-storage
 
 Purpose: scoped streaming storage and a local filesystem implementation.

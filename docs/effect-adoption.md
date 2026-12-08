@@ -72,6 +72,17 @@ The renderer and React adapter use existing provider and `Layer` mechanisms.
 The `unhelpful` rows were re-evaluated for these packages: Effect UI's own
 component and HTML host model does not render React components.
 
+`@efkit/rest` reuses `Schema` for request and result codecs, `UrlParams` for
+the router's parsed query, and `HttpServerResponse` for the response stage.
+Re-evaluating the `unhelpful` rows for this package leaves their classifications
+unchanged: `http-api/*` and the OpenAPI transformer would replace existing
+declarations or operate on an already generated document, while RPC, workers,
+and reactive UI APIs do not implement this HTTP boundary.
+`UrlParams` preserves repeated values. The REST query preparation step adds
+bounded bracket expansion and rejects malformed raw URL escapes before schema
+decoding. `faster-qs` 0.3.0 was evaluated but would reparse the query and still
+require these boundary checks, so no parser dependency is needed.
+
 **Approved:**
 
 - **Low-level protobuf:** `ProtobufReader` and `ProtobufWriter` remain

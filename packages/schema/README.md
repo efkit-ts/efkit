@@ -93,8 +93,8 @@ writes `summary` and `description` as the RPC comment, and the
 [`@efkit/cli`](../cli/README.md) help shows `description` or, when absent,
 `summary`. `BaseResponse(status, model)` declares an integer HTTP
 status from 100 through 599 and an Effect schema. The generator describes these
-responses as `application/json`. Duplicate operation declarations or response
-statuses fail explicitly.
+responses as `application/json`, except that 204 responses have no content.
+Duplicate operation declarations or response statuses fail explicitly.
 
 These decorators only describe a handler. They do not validate, encode or
 serialize its result, change HTTP status codes or turn failures into responses.
@@ -103,6 +103,9 @@ For HTTP response serialization, use `Response(status, model)` from
 `@efkit/schema/http`. It combines `BaseResponse` with result-stage middleware
 that validates plain handler data and creates a JSON response with that status.
 Native `HttpServerResponse` results pass through unchanged.
+When response-stage middleware builds a different wire shape, pass
+`Response(status, wireModel, { result: intermediateModel })`. The intermediate
+model is used at the result stage; only the wire model is declared in OpenAPI.
 
 `@efkit/schema/trpc` declares a tRPC procedure's Effect schemas:
 `Payload(model)` is the input decoded into `context.payload`, and

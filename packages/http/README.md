@@ -664,6 +664,10 @@ Decoding and body-reading failures enter the request's [error handler selection]
 An Effect schema validation failure normally renders as 400, but is a schema
 error, not an `HttpServerError`; `@OnHttpError(400)` does not match it.
 
+For resource-oriented routes, [`@efkit/rest`](../../docs/packages.md#efkitrest)
+composes this same validation layer with typed CRUD decorators and OpenAPI
+response declarations.
+
 ## Multipart uploads
 
 Multipart bodies remain opt-in and are not processed by the built-in body

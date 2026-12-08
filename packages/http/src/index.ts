@@ -65,4 +65,9 @@ export type {
   HttpEventContext,
   HttpPayloadContext,
 } from "./types/context.js";
-export type { HttpBodySchema, HttpPayloadOptions, HttpPayload } from "./types/payload.js";
+export type {
+  HttpBodySchema,
+  HttpQuerySchema,
+  HttpPayloadOptions,
+  HttpPayload,
+} from "./types/payload.js";

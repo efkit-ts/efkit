@@ -28,6 +28,7 @@ export default defineConfig({
         "messaging-socketio",
         "renderer-react",
         "renderer",
+        "rest",
       ].map((name) => ({
         find: `@efkit/${name}`,
         replacement: fileURLToPath(new URL(`./packages/${name}/src/index.ts`, import.meta.url)),

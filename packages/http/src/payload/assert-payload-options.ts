@@ -37,6 +37,17 @@ export function assertPayloadOptions(value: unknown): asserts value is HttpPaylo
   for (const [location, model] of Object.entries(value)) {
     if (location === "body") {
       assertBodyOptions(model);
+    } else if (location === "query" && !Schema.isSchema(model)) {
+      if (
+        typeof model !== "object" ||
+        model === null ||
+        !("model" in model) ||
+        !Schema.isSchema(model.model) ||
+        !("prepare" in model) ||
+        typeof model.prepare !== "function"
+      ) {
+        throw new TypeError("HTTP query requires an Effect schema or a model and prepare function");
+      }
     } else {
       if (location !== "path" && location !== "query" && location !== "header") {
         throw new TypeError(`Unknown HTTP payload location: ${location}`);

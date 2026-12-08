@@ -16,6 +16,7 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
     "rpc-trpc",
     "renderer",
     "renderer-react",
+    "rest",
   ].map((name) => ({
     entry: { index: `packages/${name}/src/index.ts` },
     outDir: `packages/${name}/dist`,
