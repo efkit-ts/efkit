@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import type { ResourceDefinition, ResourceOptions } from "../types/resource.js";
+import type { ResourceOptions } from "../types/resource.js";
 
 type Definition<N, S, I, P> = {
   readonly name: N;
@@ -15,12 +15,19 @@ export function Resource<const S extends Schema.Constraint, const N extends stri
   schema: S,
   name: N,
 ): Definition<N, S, typeof Schema.String, undefined>;
-export function Resource<
-  const S extends Schema.Constraint,
-  const N extends string,
-  const I extends Schema.Constraint = typeof Schema.String,
-  const P extends ResourceDefinition | undefined = undefined,
->(schema: S, options: ResourceOptions<N, I, P>): Definition<N, S, I, P>;
+export function Resource<const S extends Schema.Constraint, const O extends ResourceOptions>(
+  schema: S,
+  options: O,
+): Definition<
+  O["name"],
+  S,
+  "idSchema" extends keyof O
+    ?
+        | Exclude<O["idSchema"], undefined>
+        | (undefined extends O["idSchema"] ? typeof Schema.String : never)
+    : typeof Schema.String,
+  "parent" extends keyof O ? O["parent"] : undefined
+>;
 export function Resource(schema: Schema.Constraint, input: string | ResourceOptions) {
   const {
     name,

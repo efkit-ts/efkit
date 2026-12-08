@@ -7,7 +7,7 @@ export { BusinessError } from "./errors/business-error.js";
 export { BusinessErrorHandler } from "./handlers/business-error.js";
 export { CreateQueryPayload } from "./query/create-query-payload.js";
 export { Resource } from "./resources/resource.js";
-export { Result } from "./results/result.js";
+export { Result } from "./response/result.js";
 export type {
   CreateContext,
   DeleteContext,

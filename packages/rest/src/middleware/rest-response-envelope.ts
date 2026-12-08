@@ -23,8 +23,8 @@ export class RestResponseEnvelopeMiddleware {
       return Effect.void;
     }
     const { response, value } = serialized;
-    if (response.status === 204) {
-      context.result = HttpServerResponse.empty({ status: 204 });
+    if (value === null) {
+      context.result = HttpServerResponse.setBody(response, HttpServerResponse.empty().body);
       return Effect.void;
     }
     // The result-stage schema has validated and JSON-encoded the data.
@@ -56,9 +56,9 @@ export class RestResponseEnvelopeMiddleware {
         : {}),
     };
     return S.decodeUnknownEffect(options.model)(envelope).pipe(
-      Effect.flatMap((body) => HttpServerResponse.json(body, { status: response.status })),
+      Effect.flatMap((body) => HttpServerResponse.json(body)),
       Effect.map((finalResponse) => {
-        context.result = finalResponse;
+        context.result = HttpServerResponse.setBody(response, finalResponse.body);
       }),
     );
   }

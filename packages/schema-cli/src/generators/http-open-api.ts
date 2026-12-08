@@ -1,9 +1,4 @@
-import type {
-  HttpPayloadOptions,
-  HttpQuerySchema,
-  HttpUse,
-  RegisteredHttpRoute,
-} from "@efkit/http";
+import type { HttpPayloadOptions, HttpUse, RegisteredHttpRoute } from "@efkit/http";
 import type { Schema } from "effect";
 import { documentation } from "@efkit/core";
 import { HttpModule, registeredRoutes } from "@efkit/http";
@@ -29,29 +24,70 @@ function resolveSchema(schema: JsonSchema.JsonSchema, definitions: JsonSchema.De
     : schema;
 }
 
+interface Parameter {
+  readonly name: string;
+  readonly in: "path" | "query" | "header";
+  readonly required: boolean;
+  readonly schema: unknown;
+  readonly style?: "form" | "deepObject";
+  readonly explode?: boolean;
+}
+
+function bracketParameters(
+  name: string,
+  schema: unknown,
+  required: boolean,
+  definitions: JsonSchema.Definitions,
+  depth = 0,
+): Parameter[] {
+  const resolved = Predicate.isObject(schema) ? resolveSchema(schema, definitions) : undefined;
+  const type = resolved?.["type"];
+  const properties = resolved?.["properties"];
+  const binding = { in: "query", required, schema } as const;
+  if (type === "object") {
+    if (depth < 8 && Predicate.isObject(properties) && Object.keys(properties).length > 0) {
+      const keys = resolved?.["required"];
+      return Object.entries(properties).flatMap(([key, value]) =>
+        bracketParameters(
+          `${name}[${key}]`,
+          value,
+          required && Array.isArray(keys) && keys.includes(key),
+          definitions,
+          depth + 1,
+        ),
+      );
+    }
+    return [{ ...binding, name, style: "deepObject", explode: true }];
+  }
+  return type === "array" && depth > 0
+    ? [{ ...binding, name: `${name}[]`, style: "form", explode: true }]
+    : [{ ...binding, name }];
+}
+
 function parameters(
   schema: JsonSchema.JsonSchema,
   location: "path" | "query" | "header",
   definitions: JsonSchema.Definitions,
-  objectStyle?: HttpQuerySchema["objectStyle"],
-) {
+  bracketed?: boolean,
+): Parameter[] {
   const resolved = resolveSchema(schema, definitions);
   const properties = resolved?.["properties"];
   if (!Predicate.isObject(properties)) {
     return [];
   }
   const required = Array.isArray(resolved?.["required"]) ? resolved["required"] : [];
-  return Object.entries(properties).map(([name, value]) => ({
-    name,
-    in: location,
-    required: location === "path" || required.includes(name),
-    ...(objectStyle &&
-    Predicate.isObject(value) &&
-    resolveSchema(value, definitions)?.["type"] === "object"
-      ? { style: objectStyle, explode: true }
-      : {}),
-    schema: value,
-  }));
+  return Object.entries(properties).flatMap(([name, value]) =>
+    bracketed
+      ? bracketParameters(name, value, required.includes(name), definitions)
+      : [
+          {
+            name,
+            in: location,
+            required: location === "path" || required.includes(name),
+            schema: value,
+          },
+        ],
+  );
 }
 
 export const httpOpenApiGenerator: SchemaGenerator = {
@@ -120,7 +156,7 @@ export const httpOpenApiGenerator: SchemaGenerator = {
               key,
               converted.definitions,
               key === "query" && query && "prepare" in query && !S.isSchema(query)
-                ? query.objectStyle
+                ? query.bracketed
                 : undefined,
             );
       });

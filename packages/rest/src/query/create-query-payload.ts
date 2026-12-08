@@ -24,5 +24,5 @@ export function CreateQueryPayload<const F extends Schema.Constraint>(filterSche
     paging: Schema.optionalKey(Schema.Struct({ index: positiveInteger, size: positiveInteger })),
     sort: Schema.optionalKey(sort),
   }).pipe(Schema.encodeKeys({ paging: "page" }));
-  return Object.freeze({ model, prepare: prepareListQuery, objectStyle: "deepObject" as const });
+  return Object.freeze({ model, prepare: prepareListQuery, bracketed: true });
 }

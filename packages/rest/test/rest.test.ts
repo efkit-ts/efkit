@@ -19,6 +19,7 @@ import type {
   ReadManyContext,
   ReadManyResult,
   ReadOneContext,
+  ResourceOptions,
   UpdateContext,
 } from "../src/index.js";
 import {
@@ -214,18 +215,24 @@ it("composes all CRUD routes and declares their payload and response schemas hea
           parameters: expect.arrayContaining([
             { name: "hotel_id", in: "path", required: true, schema: { type: "string" } },
             expect.objectContaining({
-              name: "filter",
+              name: "filter[role][]",
               in: "query",
               required: false,
-              style: "deepObject",
+              style: "form",
               explode: true,
+              schema: { type: "array", items: { type: "string" } },
             }),
             expect.objectContaining({
-              name: "page",
+              name: "page[index]",
               in: "query",
               required: false,
-              style: "deepObject",
-              explode: true,
+              schema: { type: "string" },
+            }),
+            expect.objectContaining({
+              name: "page[size]",
+              in: "query",
+              required: false,
+              schema: { type: "string" },
             }),
             expect.objectContaining({
               name: "sort",
@@ -295,6 +302,14 @@ it("requires names suitable for route parameters and defaults the plural to that
   expect(() => Resource(Entity, { name: "person", plural: "/people" })).toThrow(
     "static URL segment",
   );
+  const options: ResourceOptions<"optional", typeof Schema.FiniteFromString, undefined> = {
+    name: "optional",
+  };
+  const optional = Resource(Entity, options);
+  expectTypeOf<ReadOneContext<typeof optional>["payload"]["path"]["optional_id"]>().toEqualTypeOf<
+    number | string
+  >();
+  expect(optional.idSchema).toBe(Schema.String);
 });
 
 it("isolates parallel totals and emits metadata only from the predefined query", async () => {
@@ -385,6 +400,17 @@ it("keeps native streams intact and allows custom response declarations", async 
     observe(context: HttpEventContext) {
       after(context.result);
     }
+
+    @OnStage(HttpRequestLifecycle, "response", { priority: 100 })
+    decorate(context: HttpEventContext) {
+      if (HttpServerResponse.isHttpServerResponse(context.result)) {
+        context.result = HttpServerResponse.setCookieUnsafe(
+          HttpServerResponse.setHeader(context.result, "x-middleware", "yes"),
+          "test",
+          "preserved",
+        );
+      }
+    }
   }
   @ReadOne(Native)
   class StreamItem {
@@ -435,7 +461,12 @@ it("keeps native streams intact and allows custom response declarations", async 
       expect(custom.status).toBe(202);
       expect(yield* json(custom)).toEqual({ custom: true });
       expect((yield* send(app, "/raw/1")).status).toBe(206);
-      expect(yield* json(yield* send(app, "/encoded/1"))).toEqual({ data: { id: "42" } });
+      const encoded = yield* send(app, "/encoded/1");
+      expect(yield* json(encoded)).toEqual({ data: { id: "42" } });
+      expect(encoded.headers["x-middleware"]).toBe("yes");
+      expect(HttpServerResponse.toWeb(encoded).headers.get("set-cookie")).toContain(
+        "test=preserved",
+      );
       expect(HttpServerResponse.isHttpServerResponse(after.mock.calls[0]?.[0])).toBe(true);
       expect(yield* json(yield* send(app, "/ordinary"))).toEqual(ada);
     }),

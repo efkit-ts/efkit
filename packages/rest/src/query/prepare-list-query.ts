@@ -53,11 +53,11 @@ function expand(params: UrlParams.UrlParams) {
     }
     const parts = [...match[2]!.matchAll(/\[([^[\]]*)\]/g)].map((part) => part[1]!);
     const array = parts.at(-1) === "";
-    if (parts.length > maxDepth) {
-      throw new Error("Query nesting exceeds eight levels");
-    }
     if (array) {
       parts.pop();
+    }
+    if (parts.length > maxDepth) {
+      throw new Error("Query nesting exceeds eight levels");
     }
     if (parts.length === 0 || parts.some((part) => !part || unsafeKey.has(part))) {
       throw new Error("Invalid bracketed query parameter");

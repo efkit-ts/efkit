@@ -11,8 +11,8 @@ export interface HttpBodySchema {
 
 export interface HttpQuerySchema {
   readonly model: Schema.Constraint;
-  /** OpenAPI serialization style for object-valued query parameters. */
-  readonly objectStyle?: "deepObject";
+  /** Describe named object properties as bracketed query parameters in OpenAPI. */
+  readonly bracketed?: boolean;
   /** Prepare the router's parsed query before decoding the model. */
   readonly prepare: (
     query: HttpServerRequest.ParsedSearchParams["Service"],
