@@ -117,12 +117,17 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
     entry: {
       index: "packages/schema-cli/src/index.ts",
       openapi: "packages/schema-cli/src/openapi.ts",
+      asyncapi: "packages/schema-cli/src/asyncapi.ts",
     },
     outDir: "packages/schema-cli/dist",
   },
   {
     entry: { index: "packages/docs-openapi/src/index.ts" },
     outDir: "packages/docs-openapi/dist",
+  },
+  {
+    entry: { index: "packages/docs-asyncapi/src/index.ts" },
+    outDir: "packages/docs-asyncapi/dist",
   },
   {
     entry: { index: "packages/messaging-ws/src/index.ts" },

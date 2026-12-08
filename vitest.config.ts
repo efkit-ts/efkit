@@ -126,6 +126,12 @@ export default defineConfig({
         ),
       },
       {
+        find: "@efkit/schema-cli/asyncapi",
+        replacement: fileURLToPath(
+          new URL("./packages/schema-cli/src/asyncapi.ts", import.meta.url),
+        ),
+      },
+      {
         find: "@efkit/schema-cli",
         replacement: fileURLToPath(new URL("./packages/schema-cli/src/index.ts", import.meta.url)),
       },
@@ -133,6 +139,12 @@ export default defineConfig({
         find: "@efkit/docs-openapi",
         replacement: fileURLToPath(
           new URL("./packages/docs-openapi/src/index.ts", import.meta.url),
+        ),
+      },
+      {
+        find: "@efkit/docs-asyncapi",
+        replacement: fileURLToPath(
+          new URL("./packages/docs-asyncapi/src/index.ts", import.meta.url),
         ),
       },
       {
