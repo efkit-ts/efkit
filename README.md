@@ -41,6 +41,7 @@ the generated [API reference](https://efkit-ts.github.io/efkit/reference/package
 | [`@efkit/client-fetch`](./packages/client-fetch/README.md)             | Outbound HTTP client: Effect `HttpClient` over fetch, typed by an OpenAPI spec          |
 | [`@efkit/client-grpc`](./packages/client-grpc/README.md)               | Outbound unary gRPC client over grpc-js, with abort control                             |
 | [`@efkit/client-kafka`](./packages/client-kafka/README.md)             | Kafka publishing, with no consumer                                                      |
+| [`@efkit/client-mailer`](./packages/client-mailer/README.md)           | Scoped SMTP mail delivery with Nodemailer                                               |
 | [`@efkit/rpc`](./packages/rpc/README.md)                               | Role-specific RPC registration and schema inspection                                    |
 | [`@efkit/rpc-trpc`](./packages/rpc-trpc/README.md)                     | Official tRPC query/mutation server                                                     |
 | [`@efkit/graphql`](./packages/graphql/README.md)                       | GraphQL operations over the RPC lifecycle                                               |
