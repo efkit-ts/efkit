@@ -223,6 +223,22 @@ Exports: `UseOpenApi` and `UseOpenApiOptions`.
 
 Tests: `packages/docs-openapi/test`.
 
+## @efkit/docs-asyncapi
+
+Purpose: serve an application composition's AsyncAPI document through an HTTP handler.
+
+Band: Capabilities
+
+Entrypoints: `.`. See the [docs-asyncapi README](../packages/docs-asyncapi/README.md).
+
+Key files:
+
+- `packages/docs-asyncapi/src/decorators/use-async-api.ts` registers the handler and caches serialized documents.
+
+Exports: `UseAsyncApi` and `UseAsyncApiOptions`.
+
+Tests: `packages/docs-asyncapi/test`.
+
 ## @efkit/http-uws
 
 Purpose: experimental uWebSockets.js replacement for `NodeHttpServer`; it provides Effect's `HttpServer` without Efkit packages.
@@ -729,7 +745,7 @@ Purpose: headless CLI generation of HTTP and tRPC OpenAPI, gRPC proto, messaging
 
 Band: Tooling
 
-Entrypoints: `.`, `./openapi`.
+Entrypoints: `.`, `./openapi`, `./asyncapi`.
 
 Key files:
 
@@ -737,7 +753,7 @@ Key files:
 - `packages/schema-cli/src/commands/schema-generate.ts` declares the command handler.
 - `packages/schema-cli/src/generators/` contains declaration-based generators.
 
-Exports: `UseSchemaCli` and the `UseSchemaCliOptions` type. `./openapi` exports `httpOpenApiAdapter`.
+Exports: `UseSchemaCli` and the `UseSchemaCliOptions` type. `./openapi` exports `httpOpenApiAdapter`; `./asyncapi` exports `asyncApiAdapter`.
 
 Tests: `packages/schema-cli/test`.
 

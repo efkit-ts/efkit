@@ -56,6 +56,7 @@ the generated [API reference](https://efkit-ts.github.io/efkit/reference/package
 | [`@efkit/logger-pino`](./packages/logger-pino/README.md)               | Pino adapter for Effect logging                                                         |
 | [`@efkit/logger-consola`](./packages/logger-consola/README.md)         | Consola adapter for Effect logging                                                      |
 | [`@efkit/schema-cli`](./packages/schema-cli/README.md)                 | Headless schema generation command                                                      |
+| [`@efkit/docs-asyncapi`](./packages/docs-asyncapi/README.md)           | Dynamic AsyncAPI JSON endpoint for messaging declarations                               |
 | [`@efkit/create`](./apps/efkit/README.md)                              | Scaffolding and client type generation application                                      |
 | [`@efkit/http-uws`](./packages/http-uws/README.md)                     | Experimental scoped uWebSockets.js transport for Effect HTTP                            |
 | [`@efkit/compiler`](https://efkit-ts.github.io/efkit/api/compiler/)    | tsrs `serviceKey` analysis, generated facts and TypeScript emission                     |

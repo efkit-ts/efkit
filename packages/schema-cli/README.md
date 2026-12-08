@@ -52,3 +52,7 @@ server paths; use static declarations when those are needed in output.
 `httpOpenApiAdapter` from `@efkit/schema-cli/openapi` exposes the same HTTP
 generator for a composition snapshot. It can be used with
 [`@efkit/docs-openapi`](../docs-openapi/README.md) to serve the document.
+
+`asyncApiAdapter` from `@efkit/schema-cli/asyncapi` exposes the same messaging
+AsyncAPI generator for use with
+[`@efkit/docs-asyncapi`](../docs-asyncapi/README.md).

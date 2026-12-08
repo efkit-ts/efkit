@@ -61,6 +61,38 @@ reports that the registration was skipped. Its dynamically configured
 handlers or server paths cannot contribute to the output. Use static options
 when the artifact needs those declarations.
 
+## Serve an AsyncAPI document
+
+Install the documentation endpoint and schema generator alongside the HTTP and
+messaging packages used by the application:
+
+```sh
+pnpm add @efkit/docs-asyncapi @efkit/schema-cli @efkit/schema @efkit/http @efkit/messaging @efkit/client @efkit/events @efkit/cli @efkit/core effect
+```
+
+Register the endpoint on a module with access to your messaging declarations:
+
+```ts
+import { Module, UseModule } from "@efkit/core";
+import { UseAsyncApi } from "@efkit/docs-asyncapi";
+import { asyncApiAdapter } from "@efkit/schema-cli/asyncapi";
+import { OrdersModule } from "./orders.module.js";
+
+@Module()
+@UseModule(OrdersModule)
+@UseAsyncApi({ adapter: asyncApiAdapter, module: OrdersModule })
+class AppModule {}
+```
+
+The HTTP handler serves `/asyncapi.json` by default. Omit `module` to include
+all messaging declarations, or set `path` to change the route. Generation uses
+the running application's composition snapshot; successful documents are cached
+per application, adapter and selected module. Protect the route with HTTP
+middleware when its schema information is not public.
+
+See the [`UseAsyncApi` reference](/api/docs-asyncapi/functions/useasyncapi/) and
+the [`asyncApiAdapter` reference](/api/schema-cli--asyncapi/variables/asyncapiadapter/).
+
 For command options and formats, see the
 [schema CLI README](https://github.com/efkit-ts/efkit/tree/main/packages/schema-cli)
 and the [`UseSchemaCli` reference](/api/schema-cli/functions/useschemacli/).

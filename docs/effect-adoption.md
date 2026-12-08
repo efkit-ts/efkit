@@ -94,9 +94,11 @@ Efkit pins Effect 4.2.0 across the workspace.
   serialization overhead.
 - **`http-api/*`:** Efkit HTTP keeps decorated handlers, `schema-cli` OpenAPI
   generation and `client-fetch` clients.
-- **Document endpoints:** `docs-openapi` serves the schema CLI's document through
-  an HTTP handler. Frontend UI and state, workers, RPC and schema-first HTTP
-  contract modules do not serve that responsibility.
+- **Document endpoints:** `docs-openapi` and `docs-asyncapi` serve the schema
+  CLI's documents through HTTP handlers. Reviewing the unhelpful rows for
+  `docs-asyncapi` found no change: schema-first HTTP, RPC and worker APIs do not
+  generate AsyncAPI from messaging declarations, and `Effectable` is unnecessary
+  for ordinary handlers.
 
 **In use:**
 
