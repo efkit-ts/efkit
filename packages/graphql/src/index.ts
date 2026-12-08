@@ -1,5 +1,6 @@
 export { GraphqlOperation } from "./decorators/graphql-operation.js";
 export { Query } from "./decorators/query.js";
+export { Subscription } from "./decorators/subscription.js";
 export { Payload } from "./decorators/payload.js";
 export { Response } from "./decorators/response.js";
 export { UseGraphql } from "./decorators/use-graphql.js";
@@ -16,4 +17,5 @@ export type {
   GraphqlRequest,
   GraphqlSchemaOptions,
   QueryOptions,
+  SubscriptionOptions,
 } from "./types/graphql.js";

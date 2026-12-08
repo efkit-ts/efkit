@@ -1,7 +1,7 @@
 import type { EventContext } from "@efkit/events";
 import type { GraphQLResolveInfo, GraphQLSchema } from "graphql";
 
-export type GraphqlOperationKind = "query" | "mutation";
+export type GraphqlOperationKind = "query" | "mutation" | "subscription";
 
 export interface GraphqlOperationOptions {
   readonly kind: GraphqlOperationKind;
@@ -9,6 +9,10 @@ export interface GraphqlOperationOptions {
 }
 
 export interface QueryOptions {
+  readonly name?: string;
+}
+
+export interface SubscriptionOptions {
   readonly name?: string;
 }
 
