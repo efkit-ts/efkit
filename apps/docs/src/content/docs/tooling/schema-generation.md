@@ -84,13 +84,15 @@ class AppModule {}
 ```
 
 The HTTP handler serves `/asyncapi` (or `/asyncapi.json` when no path is
-provided), under the declaring module's HTTP server prefix. It includes all
+provided), independently of the declaring module's HTTP server prefix. It includes all
 messaging declarations. For a selected module or custom adapter, use
 `UseApiDocument` from `@efkit/schema/extension` with `asyncApiAdapter` and an optional
 `module` or `path`. Generation uses
 the running application's composition snapshot; successful documents are cached
 per application, adapter and selected module. Protect the route with HTTP
-middleware when its schema information is not public.
+middleware when its schema information is not public. The document module owns
+its route: configure its middleware with `UseApiDocument` or use application-wide
+middleware; middleware on the declaring module's `UseHttp` does not apply.
 The generator uses `@UseMessaging` declarations; adapter definition channels
 are associated with each declared handler, while registrations without
 channels use the event name as the address. Verify the document against the
@@ -100,7 +102,7 @@ See the [`UseAsyncApi` reference](/api/docs-asyncapi/functions/useasyncapi/) and
 the [`asyncApiAdapter` reference](/api/schema-cli--asyncapi/variables/asyncapiadapter/).
 
 For HTTP routes, `UseOpenApi("/docs")` from `@efkit/docs-openapi` serves the
-OpenAPI document under the same module's HTTP server prefix. Use
+OpenAPI document at `/docs`, independently of the module's HTTP server prefix. Use
 `UseApiDocument({ adapter: openApiAdapter })` with `openApiAdapter` from
 `@efkit/schema-cli/openapi` when selecting a module or configuring endpoint
 middleware.

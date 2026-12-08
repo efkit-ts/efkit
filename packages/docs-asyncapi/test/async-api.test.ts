@@ -88,7 +88,7 @@ function messagingAdapter(name: string) {
   };
 }
 
-it("serves the wired AsyncAPI shorthand under the declaring module's HTTP prefix", async () => {
+it("serves the wired AsyncAPI shorthand independently of the declaring module's HTTP prefix", async () => {
   @OnMessage("created")
   class Created {
     handle() {}
@@ -100,12 +100,12 @@ it("serves the wired AsyncAPI shorthand under the declaring module's HTTP prefix
   class Root {}
   await withHttp(Root, (app) =>
     Effect.gen(function* () {
-      const response = yield* send(app, "/api/v1/asyncapi");
+      const response = yield* send(app, "/asyncapi");
       expect(response.status).toBe(200);
       const body = yield* Effect.promise(() => HttpServerResponse.toWeb(response).json());
       expect(body.asyncapi).toBe("3.0.0");
       expect(body.operations).toHaveProperty("Root.orders.Created");
-      expect(Exit.isFailure(yield* Effect.exit(send(app, "/asyncapi")))).toBe(true);
+      expect(Exit.isFailure(yield* Effect.exit(send(app, "/api/v1/asyncapi")))).toBe(true);
     }),
   );
 });

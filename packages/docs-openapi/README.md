@@ -21,7 +21,8 @@ class Orders {
 class OrdersModule {}
 ```
 
-The route is `GET /api/v1/docs`. `UseOpenApi()` defaults to `/openapi.json`;
+The route is `GET /docs`, independent of the declaring module's HTTP server
+prefix. `UseOpenApi()` defaults to `/openapi.json`;
 it includes all HTTP route declarations in the application, including the
 documentation route. The document is generated from the application's resolved
 composition snapshot. The CLI instead inspects declarations without booting the
@@ -44,15 +45,17 @@ class DocumentationModule {}
 Omit `module` to include the whole application. A selected module must belong to
 the application. `UseApiDocument` accepts `middleware` and `errorHandlers` and
 defaults to the adapter's path, or `/api-document.json` for an adapter without one.
+It registers an `ApiDocumentModule` from `@efkit/schema/extension`; the equivalent
+longhand is `@UseModule(ApiDocumentModule.configure({ adapter: openApiAdapter, path: "/docs" }))`.
 
 Successful serialized documents are cached per application, adapter and selected
 module. Generation or serialization errors are not cached and propagate through
 the normal HTTP error handling. An unknown module or a selection with no HTTP
 routes fails generation. Protect the endpoint with the same HTTP access controls
 as any other route if its route and schema details should not be public.
-Middleware and error handlers declared through `UseApiDocument` apply to other
-handlers in that module too. The endpoint is subject to the module's existing
-middleware.
+The document module owns its HTTP route. Middleware and error handlers passed to
+`UseApiDocument` apply to that route; middleware on the declaring module's
+`UseHttp` does not. Application-wide HTTP middleware applies to both.
 
 The `DocumentAdapter` type from `@efkit/schema` accepts the snapshot and selected
 module and returns a JSON-serializable document or a Promise of one. Concurrent

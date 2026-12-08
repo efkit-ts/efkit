@@ -35,7 +35,7 @@ Provide a concrete HTTP Layer at the entrypoint, for example
 `UwsHttpService.layer({ port: 3000 })` from `@efkit/http-uws`. See the
 [runnable uWS example](../../apps/example-uws/README.md).
 
-`UseHttp` composes the existing module registrations and an internal, module-owned
+`UseHttp` composes shared `HttpModule` and event registrations and an internal, module-owned
 request handler. `handlers`, `middleware`, `errorHandlers` and `responseValidation` are static;
 the server options (`server`, `cors`, `static`, ...) are an object, or a generator
 that reads owner-visible services with `yield*` and returns it at bootstrap:

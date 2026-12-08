@@ -7,10 +7,10 @@ import { createApplication } from "@efkit/app";
 import { CliInvocation } from "@efkit/cli";
 import { createToken, Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
 import { Middleware, OnStage } from "@efkit/events";
-import { Get, HttpRequestLifecycle, UseHttp } from "@efkit/http";
+import { Get, HttpModule, HttpRequestLifecycle, UseHttp } from "@efkit/http";
 import { UseSchemaCli } from "@efkit/schema-cli";
 import { httpOpenApiAdapter, openApiAdapter } from "@efkit/schema-cli/openapi";
-import { UseApiDocument } from "@efkit/schema/extension";
+import { ApiDocumentModule, UseApiDocument } from "@efkit/schema/extension";
 import { Response } from "@efkit/schema/http";
 import { Cause, Deferred, Effect, Exit, Fiber, References, Schema } from "effect";
 import { HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
@@ -68,7 +68,7 @@ function send(app: HttpApp, path: string, headers?: Record<string, string>) {
   );
 }
 
-it("serves the wired OpenAPI shorthand on the declaring module's HTTP prefix", async () => {
+it("serves the wired OpenAPI shorthand independently of the declaring module's HTTP prefix", async () => {
   @Get("/users")
   class Users {
     handle() {
@@ -82,14 +82,44 @@ it("serves the wired OpenAPI shorthand on the declaring module's HTTP prefix", a
   expect(openApiAdapter).toBe(httpOpenApiAdapter);
   await withHttp(Root, (app) =>
     Effect.gen(function* () {
-      const response = yield* send(app, "/api/v1/docs");
+      const response = yield* send(app, "/docs");
       expect(response.status).toBe(200);
       expect(response.headers["content-type"]).toContain("application/json");
       const body = yield* Effect.promise(() => HttpServerResponse.toWeb(response).json());
       expect(body.paths).toHaveProperty("/api/v1/users");
-      expect(body.paths).toHaveProperty("/api/v1/docs");
-      expect(Exit.isFailure(yield* Effect.exit(send(app, "/docs")))).toBe(true);
+      expect(body.paths).toHaveProperty("/docs");
+      expect(Exit.isFailure(yield* Effect.exit(send(app, "/api/v1/docs")))).toBe(true);
     }),
+  );
+});
+
+it("registers a document module alongside shared HTTP and owns its HTTP route", async () => {
+  const generate = vi.fn((..._args: Parameters<DocumentAdapter["generate"]>) => ({ ok: true }));
+  @Module()
+  @UseHttp({ handlers: [], server: { url: "/api/v1" } })
+  @UseModule(ApiDocumentModule.configure({ adapter: { generate }, path: "/docs" }))
+  class Root {}
+  await withHttp(Root, (app) =>
+    Effect.gen(function* () {
+      const response = yield* send(app, "/docs");
+      expect(yield* Effect.promise(() => HttpServerResponse.toWeb(response).json())).toEqual({
+        ok: true,
+      });
+    }),
+  );
+  const graph = generate.mock.calls[0]![0];
+  const documentModule = graph.modules.find(
+    (module) => module.prototype instanceof ApiDocumentModule,
+  );
+  expect(documentModule).toBeDefined();
+  expect(graph.uses.some((use) => use.owner === Root && use.module === documentModule)).toBe(true);
+  expect(
+    graph.uses.some(
+      (use) => use.owner === Root && use.module === HttpModule && use.visibility?.shared,
+    ),
+  ).toBe(true);
+  expect(graph.uses.some((use) => use.owner === documentModule && use.module === HttpModule)).toBe(
+    true,
   );
 });
 
@@ -117,9 +147,9 @@ it("supports a static HTTP prefix with injected options and the default OpenAPI 
   class Root {}
   await withHttp(Root, (app) =>
     Effect.gen(function* () {
-      const response = yield* send(app, "/api/openapi.json");
+      const response = yield* send(app, "/openapi.json");
       const document = yield* Effect.promise(() => HttpServerResponse.toWeb(response).json());
-      expect(document.paths).toHaveProperty("/api/openapi.json");
+      expect(document.paths).toHaveProperty("/openapi.json");
       expect(resolved).toBe("ready");
     }),
   );
@@ -329,7 +359,7 @@ it("applies endpoint middleware before generating or serving cached documents", 
   );
 });
 
-it("applies middleware already registered on the declaring module", async () => {
+it("keeps the declaring module's HTTP middleware separate from the document module", async () => {
   const denied = new Error("forbidden");
   @Middleware()
   class Guard {
@@ -344,8 +374,10 @@ it("applies middleware already registered on the declaring module", async () => 
   class Root {}
   await withHttp(Root, (app) =>
     Effect.gen(function* () {
-      const forbidden = yield* Effect.exit(send(app, "/openapi.json"));
-      expect(Exit.isFailure(forbidden) && Cause.squash(forbidden.cause)).toBe(denied);
+      const response = yield* send(app, "/openapi.json");
+      expect(yield* Effect.promise(() => HttpServerResponse.toWeb(response).json())).toEqual({
+        ok: true,
+      });
     }),
   );
 });

@@ -68,6 +68,7 @@ export const UseHttp = createDecorator<HttpServerOptions, UseHttpRoutes>({
             requestHandler: Request,
           };
         }),
+        { shared: true },
       ),
       UseModule(EventModule.configure(requestEvents), { shared: true }),
       UseModule(EventModule.configure(routeEvents), { shared: true }),
