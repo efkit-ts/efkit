@@ -16,6 +16,14 @@ pins the same pnpm version. CI runs on Node.js 24.11.0.
 Run `pnpm install` from the repository root. It installs the dependencies of every workspace
 package. CI runs `pnpm install --frozen-lockfile`.
 
+The install enables Husky hooks for this checkout. Before a commit, the hooks
+run the type-aware Oxlint fixes and Oxfmt on staged files, then validate the
+commit message with commitlint. Astro and Svelte script blocks are linted, but
+the current Oxfmt configuration skips formatting those files and retains its
+configured ignores. If formatting conflicts with unstaged edits, the hook
+aborts and restores the original changes. CI runs the full workspace checks and
+validates pull request and push commits.
+
 ## Copilot cloud agent
 
 The [Copilot setup workflow](../.github/workflows/copilot-setup-steps.yml) prepares GitHub
@@ -63,14 +71,12 @@ Run these from the repository root. Each is a script in `package.json`.
 | `pnpm check`            | Runs `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm knip`, `pnpm deps`, `pnpm test` and `pnpm format:check`, in that order.                                |
 | `pnpm docs:check`       | Runs `scripts/check-docs.mjs`: links, repository paths, opening lines and the index of the agent documents.                                                    |
 | `pnpm docs:site:check`  | Builds the documentation site, then runs the `@efkit/docs` checks the script names, from `check:links` to `check:browser`.                                     |
-| `pnpm changeset`        | Starts the Changesets CLI to write a changeset.                                                                                                                |
 | `pnpm benchmark:verify` | Builds the workspace and the benchmark, then runs the benchmark suite with `--verify`: every cell is exercised, no timings are taken and no report is written. |
 | `pnpm benchmark`        | Builds the workspace and the benchmark, runs the full benchmark suite and formats `apps/benchmark/REPORT.md`; the suite writes it after every cell passes.     |
 | `pnpm example:cli`      | Builds the workspace and the CLI example, then starts it.                                                                                                      |
 | `pnpm example:grpc`     | Builds the workspace and the gRPC example, then starts the server.                                                                                             |
 | `pnpm example:uws`      | Builds the workspace and the uWebSockets.js example, then starts the server.                                                                                   |
 
-`pnpm changeset` records the release notes of a change to a published package.
 [releasing.md](./releasing.md) has the release procedure. [performance.md](./performance.md)
 describes the two benchmark commands.
 

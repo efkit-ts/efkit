@@ -1,4 +1,4 @@
-// Installs every publishable tarball from a Changesets publish plan into a fresh project
+// Installs every publishable tarball from a release plan into a fresh project
 // through a throwaway local registry, then checks that each planned package is installed.
 // A package's own dependencies resolve through the registry, so internal `@efkit` ranges
 // must be answered from this build rather than from npm.
@@ -50,7 +50,7 @@ for (const entry of entries) {
 
 function serve() {
   let base = "";
-  const server = createServer((req, res) => {
+  const server = createServer(async (req, res) => {
     const pathname = new URL(req.url, "http://localhost").pathname;
     if (pathname.startsWith("/tarballs/")) {
       const pkg = packages.find((p) => path.basename(p.file) === pathname.slice(10));
@@ -62,17 +62,43 @@ function serve() {
     }
     const name = decodeURIComponent(pathname.slice(1));
     const pkg = packages.find((p) => p.manifest.name === name);
+    let upstream;
+    try {
+      const response = await fetch(`https://registry.npmjs.org/${encodeURIComponent(name)}`, {
+        signal: AbortSignal.timeout(30_000),
+      });
+      if (response.status === 404) {
+        if (!pkg) {
+          return send(res, 404, '{"error":"not found"}');
+        }
+        upstream = { name, "dist-tags": {}, versions: {} };
+      } else if (!response.ok) {
+        throw new Error(`npm returned HTTP ${response.status} for ${name}`);
+      } else {
+        upstream = await response.json();
+      }
+    } catch (error) {
+      console.error(`smoke-publish: registry lookup failed: ${error.message}`);
+      return send(res, 502, '{"error":"upstream registry lookup failed"}');
+    }
     if (!pkg) {
-      return send(res, 404, '{"error":"not found"}');
+      return send(res, 200, JSON.stringify(upstream));
+    }
+    const existing = upstream.versions?.[pkg.manifest.version];
+    if (existing && existing.dist?.integrity !== integrity("sha512", pkg.body)) {
+      console.error(`smoke-publish: ${name}@${pkg.manifest.version} differs from npm`);
+      return send(res, 409, '{"error":"published version differs from tarball"}');
     }
     console.log(`smoke-publish: registry served ${name}`);
     send(
       res,
       200,
       JSON.stringify({
+        ...upstream,
         name: pkg.manifest.name,
-        "dist-tags": { [pkg.entry.tag]: pkg.manifest.version },
+        "dist-tags": { ...upstream["dist-tags"], [pkg.entry.tag]: pkg.manifest.version },
         versions: {
+          ...upstream.versions,
           [pkg.manifest.version]: {
             ...pkg.manifest,
             dist: {
@@ -94,8 +120,7 @@ function serve() {
   });
 }
 
-// External dependencies are not in this build; they come from npm. Only the `@efkit` scope
-// is routed to the local registry and every request is answered, never left open.
+// Unchanged Efkit versions and external dependencies resolve from npm.
 
 function send(res, status, body) {
   res.writeHead(status, { "content-type": "application/json" });

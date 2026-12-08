@@ -9,6 +9,7 @@ import { requireReleaseReadiness } from "./scripts/require-release-readiness.mjs
 import { validatePromotion } from "./scripts/validate-promotion.mjs";
 import { validateSnapshots } from "./scripts/validate-snapshots.mjs";
 import { verifyPublication } from "./scripts/verify-publication.mjs";
+import { verifyReleaseSnapshot } from "./scripts/verify-release-snapshot.mjs";
 import { referencePackages } from "./src/reference-packages.mjs";
 import { rehypeBase } from "./src/rehype-base.mjs";
 import { versions } from "./src/versions.mjs";
@@ -23,6 +24,14 @@ const site = process.env.EFKIT_DOCS_SITE || undefined;
 const root = fileURLToPath(new URL("../..", import.meta.url));
 requireReleaseReadiness(versions);
 validateSnapshots(versions, root);
+if (process.env.EFKIT_DOCS_RELEASE) {
+  await verifyReleaseSnapshot(
+    root,
+    process.env.EFKIT_DOCS_RELEASE,
+    process.env.EFKIT_DOCS_PACKED_DIR,
+    referencePackages,
+  );
+}
 for (const snapshot of versions) {
   if (snapshot.status === "stable") {
     await verifyPublication(snapshot.packages);
@@ -62,7 +71,17 @@ for (const { group, sidebar } of references) {
 export default defineConfig({
   site,
   base,
-  markdown: { rehypePlugins: [[rehypeBase, { base }]] },
+  markdown: {
+    rehypePlugins: [
+      [
+        rehypeBase,
+        {
+          base,
+          releaseTag: process.env.EFKIT_DOCS_RELEASE && `v${process.env.EFKIT_DOCS_RELEASE}`,
+        },
+      ],
+    ],
+  },
   vite: { plugins: [tailwindcss()], resolve: { tsconfigPaths: false } },
   integrations: [
     starlight({

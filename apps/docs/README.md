@@ -1,7 +1,6 @@
 # Documentation site
 
-The site describes the development workspace. Efkit packages are not yet
-published.
+The site describes the development workspace and tagged releases.
 
 ## Branding
 
@@ -96,9 +95,14 @@ archived package index. Archived content, its package index, and the Starlight v
 metadata must already exist. These checks do not certify reference provenance
 or authorize a release.
 
-Release snapshot builds are blocked until release-set filtering and reference
-provenance are implemented and verified. The checks below exercise release
-prerequisites; they do not enable publication.
+The source-embedded snapshot mechanism remains blocked until its release-set
+filtering and reference provenance are verified. The release workflow instead
+builds each tagged site separately after checking the complete package set and
+its reference declarations against the packed tarballs. GitHub Pages assembles
+those release assets into the retained major-version and alpha paths.
+The header version selector opens the matching page when available and otherwise
+links to that version's index. The site root selects the latest stable version,
+or alpha before the first stable release.
 
 After packing the approved tag, run
 `pnpm --filter @efkit/docs check:packed <slug> <directory>` to compare each

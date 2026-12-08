@@ -23,8 +23,8 @@ scope the output. `--format yaml` changes JSON documents to YAML. Protobuf
 and GraphQL SDL are written as text. Output goes under `schemas/<module>/`
 unless you configure `out` in `UseSchemaCli`.
 
-The following steps use the workspace's gRPC and tRPC examples. Efkit packages
-are not published yet. Install the development workspace dependencies first.
+The following steps use the workspace's gRPC and tRPC examples. Install the
+development workspace dependencies first.
 
 ## Generate the example documents
 
@@ -51,7 +51,7 @@ gRPC document declares `Greeter.SayHello`. The tRPC document describes the
 `/hello` query.
 
 The site also contains the generated [gRPC protocol](/artifacts/greeter/) and
-[tRPC OpenAPI description](/artifacts/trpc/) for this development snapshot.
+[tRPC OpenAPI description](/artifacts/trpc/) for this documentation version.
 
 ## Review skipped registrations
 

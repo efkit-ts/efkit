@@ -4,6 +4,10 @@ import { join, relative, resolve } from "node:path";
 
 const root = resolve("dist");
 const origin = "https://docs.invalid";
+const base = (process.env.EFKIT_DOCS_BASE ?? "").replace(/\/+$/, "");
+if (base && !/^\/[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*$/.test(base)) {
+  throw new Error("Invalid documentation base path");
+}
 const pages = new Map();
 
 async function collect(directory) {
@@ -22,15 +26,26 @@ const errors = [];
 const stylesheets = new Map();
 for (const [file, html] of pages) {
   const pagePath = relative(root, file).replace(/index\.html$/, "");
-  const pageUrl = new URL(`/${pagePath}`, origin);
+  const pageUrl = new URL(`${base}/${pagePath}`, origin);
   const pageStylesheets = new Set();
+  const localPath = (href, target) => {
+    const pathname = decodeURIComponent(target.pathname);
+    if (base && pathname !== base && !pathname.startsWith(`${base}/`)) {
+      errors.push(`${relative(root, file)}: ${href} is outside ${base}`);
+      return null;
+    }
+    return base ? pathname.slice(base.length) || "/" : pathname;
+  };
   for (const match of html.matchAll(/<a\b[^>]*\bhref="([^"]+)"/g)) {
     const href = match[1].replaceAll("&amp;", "&");
     const target = new URL(href, pageUrl);
     if (target.origin !== origin || !["http:", "https:"].includes(target.protocol)) {
       continue;
     }
-    const pathname = decodeURIComponent(target.pathname);
+    const pathname = localPath(href, target);
+    if (pathname === null) {
+      continue;
+    }
     let path = resolve(root, `.${pathname}`);
     if (!path.startsWith(`${root}/`) && path !== root) {
       errors.push(`${relative(root, file)}: ${href} escapes the output directory`);
@@ -53,31 +68,35 @@ for (const [file, html] of pages) {
         errors.push(`${relative(root, file)}: missing anchor ${href}`);
       }
     }
-    for (const [tag] of html.matchAll(/<link\b[^>]*>/g)) {
-      const rel = /\brel="([^"]+)"/.exec(tag)?.[1];
-      const href = /\bhref="([^"]+)"/.exec(tag)?.[1];
-      if (!rel?.split(/\s+/).includes("stylesheet") || !href) {
-        continue;
-      }
-      const target = new URL(href.replaceAll("&amp;", "&"), pageUrl);
-      if (target.origin !== origin || !["http:", "https:"].includes(target.protocol)) {
-        continue;
-      }
-      const path = resolve(root, `.${decodeURIComponent(target.pathname)}`);
-      if (pageStylesheets.has(path)) {
-        continue;
-      }
-      pageStylesheets.add(path);
-      if (!path.startsWith(`${root}/`)) {
-        errors.push(`${relative(root, file)}: ${href} escapes the output directory`);
-        continue;
-      }
-      if (!stylesheets.has(path)) {
-        stylesheets.set(path, existsSync(path) && statSync(path).isFile());
-      }
-      if (!stylesheets.get(path)) {
-        errors.push(`${relative(root, file)}: missing stylesheet ${href}`);
-      }
+  }
+  for (const [tag] of html.matchAll(/<link\b[^>]*>/g)) {
+    const rel = /\brel="([^"]+)"/.exec(tag)?.[1];
+    const href = /\bhref="([^"]+)"/.exec(tag)?.[1];
+    if (!rel?.split(/\s+/).includes("stylesheet") || !href) {
+      continue;
+    }
+    const target = new URL(href.replaceAll("&amp;", "&"), pageUrl);
+    if (target.origin !== origin || !["http:", "https:"].includes(target.protocol)) {
+      continue;
+    }
+    const pathname = localPath(href, target);
+    if (pathname === null) {
+      continue;
+    }
+    const path = resolve(root, `.${pathname}`);
+    if (pageStylesheets.has(path)) {
+      continue;
+    }
+    pageStylesheets.add(path);
+    if (!path.startsWith(`${root}/`)) {
+      errors.push(`${relative(root, file)}: ${href} escapes the output directory`);
+      continue;
+    }
+    if (!stylesheets.has(path)) {
+      stylesheets.set(path, existsSync(path) && statSync(path).isFile());
+    }
+    if (!stylesheets.get(path)) {
+      errors.push(`${relative(root, file)}: missing stylesheet ${href}`);
     }
   }
 }

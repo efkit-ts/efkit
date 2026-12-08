@@ -9,7 +9,11 @@
   "workspaces": {
     ".": {
       // Root scripts are run directly, so each one is an entry.
-      "entry": ["{tsdown,vitest,oxlint}.config.ts", "scripts/*.{mjs,js,ts}"],
+      "entry": [
+        "{tsdown,vitest,oxlint}.config.ts",
+        "scripts/*.{mjs,js,ts}",
+        "scripts/test/*-preload.mjs",
+      ],
       "project": ["*.{ts,mjs,js}", "scripts/**/*.{mjs,js,ts}"],
       // `bun-types` is the workspace pin that the scaffolder copies into generated Bun projects.
       // `graphql` is the dependency of packages/graphql that vitest.config.ts aliases by path.

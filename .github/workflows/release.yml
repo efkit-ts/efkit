@@ -1,53 +1,143 @@
 name: Release
 
-# Publishes a release when a version tag is pushed: `v1.2.3-alpha.N`, `v1.2.3-rc.N` or
-# `v1.2.3`. The build job resolves the channel from the repository's Changesets prerelease
-# state and refuses a tag that does not belong to it, so a tag alone can never move a
-# release to another channel. The publish job waits for approval of its protected
-# environment: `npm` for prereleases and `npm-latest` for stable releases.
-# The documentation site is deployed by its own workflow, not by a release.
-
 on:
   push:
-    tags: ["v[0-9]*.[0-9]*.[0-9]*"]
+    branches: [main, next]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Stable version (leave empty to promote alpha)
+        required: false
+        type: string
 
-permissions:
-  contents: read
+permissions: {}
+
+env:
+  HUSKY: "0"
 
 concurrency:
   group: release
-  cancel-in-progress: false
+  queue: max
 
 jobs:
-  build:
-    uses: ./.github/workflows/release-build.yml
-    with:
-      tag: ${{ github.ref_name }}
-
-  publish-packages:
-    needs: build
+  verify:
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    environment: ${{ needs.build.outputs.channel == 'latest' && 'npm-latest' || 'npm' }}
+    timeout-minutes: 50
     permissions:
+      actions: read
       contents: read
-      id-token: write
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.17.0
+      - name: Wait for CI on this commit
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/wait-for-ci.mjs
+
+  release:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment: npm
+    permissions:
+      contents: write
+      id-token: write
+    outputs:
+      ready: ${{ steps.prepare.outputs.ready }}
+    env:
+      EFKIT_PUBLISH_ENABLED: ${{ vars.EFKIT_PUBLISH_ENABLED }}
+    steps:
+      - name: Require publishing to be enabled
+        run: |
+          if [[ "$EFKIT_PUBLISH_ENABLED" != true ]]; then
+            echo "Set EFKIT_PUBLISH_ENABLED to true after configuring npm trusted publishing" >&2
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
-          node-version: 24.11.0
-          cache: pnpm
-          registry-url: https://registry.npmjs.org
+          node-version: 24.17.0
+          package-manager-cache: false
       - run: pnpm install --frozen-lockfile
-      - name: Download the verified release
-        uses: actions/download-artifact@v8
+      - run: npm install --global npm@12.2.3
+      - name: Preserve release tools
+        run: |
+          echo "RELEASE_OUTPUT=$RUNNER_TEMP/efkit-release" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/node_modules"
+          cp -R "$(realpath node_modules/semver)" "$RUNNER_TEMP/node_modules/semver"
+          cp scripts/publish-release.mjs "$RUNNER_TEMP/publish-release.mjs"
+          cp scripts/smoke-publish.mjs "$RUNNER_TEMP/smoke-publish.mjs"
+      - name: Prepare release
+        id: prepare
+        env:
+          MODE: ${{ github.ref_name == 'next' && 'alpha' || 'latest' }}
+          VERSION: ${{ inputs.version }}
+          RELEASE_MANUAL: ${{ github.event_name == 'workflow_dispatch' && 'true' || 'false' }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/prepare-release.mjs "$MODE" "$VERSION"
+      - name: Verify the packed release
+        if: steps.prepare.outputs.ready == 'true'
+        run: node "$RUNNER_TEMP/smoke-publish.mjs" "$RELEASE_OUTPUT/publish-plan.json"
+      - name: Build tagged documentation
+        if: steps.prepare.outputs.ready == 'true'
+        env:
+          VERSION: ${{ steps.prepare.outputs.version }}
+          MODE: ${{ github.ref_name == 'next' && 'alpha' || 'latest' }}
+          EFKIT_DOCS_SITE: https://${{ github.repository_owner }}.github.io
+          ASTRO_TELEMETRY_DISABLED: "1"
+        run: |
+          if [[ "$MODE" == alpha ]]; then
+            slug=next
+          else
+            slug="v${VERSION%%.*}"
+          fi
+          export EFKIT_DOCS_BASE="/${{ github.event.repository.name }}/$slug"
+          export EFKIT_DOCS_RELEASE="$VERSION"
+          export EFKIT_DOCS_PACKED_DIR="$RELEASE_OUTPUT"
+          pnpm --filter @efkit/docs build
+          pnpm --filter @efkit/docs check:base
+          pnpm --filter @efkit/docs check:links
+          tar -C apps/docs/dist -czf "$RELEASE_OUTPUT/docs-v$VERSION.tar.gz" .
+      - name: Save the packed release
+        if: steps.prepare.outputs.ready == 'true'
+        uses: actions/upload-artifact@v7
         with:
           name: release
-          path: release-out
-      - name: Publish the verified tarballs
-        run: pnpm changeset publish --from-pack-dir release-out
+          path: ${{ env.RELEASE_OUTPUT }}
+          retention-days: 30
+      - name: Select provenance
+        if: steps.prepare.outputs.ready == 'true'
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-          NPM_CONFIG_PROVENANCE: "true"
+          SOURCE: ${{ steps.prepare.outputs.source }}
+        run: |
+          if [[ "$SOURCE" != "$GITHUB_SHA" ]]; then
+            echo "Release source differs from the workflow commit" >&2
+            exit 1
+          fi
+          echo "NPM_CONFIG_PROVENANCE=true" >> "$GITHUB_ENV"
+      - name: Publish the verified tarballs
+        if: steps.prepare.outputs.ready == 'true'
+        run: node "$RUNNER_TEMP/publish-release.mjs"
+      - name: Create the GitHub release
+        if: steps.prepare.outputs.ready == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.prepare.outputs.version }}
+          body_path: ${{ env.RELEASE_OUTPUT }}/notes.md
+          prerelease: ${{ github.ref_name == 'next' }}
+          files: ${{ env.RELEASE_OUTPUT }}/docs-v${{ steps.prepare.outputs.version }}.tar.gz
+
+  docs:
+    if: needs.release.outputs.ready == 'true'
+    needs: release
+    uses: ./.github/workflows/docs.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write

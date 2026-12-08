@@ -234,7 +234,7 @@ export const collections = {
     browser = await chromium.launch({ executablePath, headless: true });
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     await page.goto(`${server.url}/new-page/`);
-    await page.getByText("Development documentation. Efkit packages are not published.").waitFor();
+    await page.getByText("Development documentation.").waitFor();
     await page.goto(`${server.url}/v1/`);
     const snapshotSections = page.locator('header.header nav[aria-label="Site sections"]');
     assert.equal(
@@ -245,10 +245,7 @@ export const collections = {
       await snapshotSections.getByRole("link", { name: "API References" }).getAttribute("href"),
       "/v1/reference/packages/",
     );
-    assert.equal(
-      await page.getByText("Development documentation. Efkit packages are not published.").count(),
-      0,
-    );
+    assert.equal(await page.getByText("Development documentation.").count(), 0);
     await page.getByText("Snapshot v1 from tag", { exact: false }).waitFor();
     await page.getByText("Published.", { exact: false }).waitFor();
     assert.equal(await page.getByText("test-v1", { exact: true }).count(), 1);
@@ -272,10 +269,7 @@ export const collections = {
       await sections.getByRole("link", { name: "API References" }).getAttribute("aria-current"),
       "true",
     );
-    assert.equal(
-      await page.getByText("Development documentation. Efkit packages are not published.").count(),
-      0,
-    );
+    assert.equal(await page.getByText("Development documentation.").count(), 0);
     for (const theme of ["light", "dark"]) {
       if ((await page.locator("html").getAttribute("data-theme")) !== theme) {
         await page.getByRole("switch", { name: "Dark mode" }).first().click();

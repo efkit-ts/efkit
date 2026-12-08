@@ -3,11 +3,13 @@
 // served from a sub-path, as GitHub project pages are, those links would leave the site.
 // This plugin prefixes the base onto them while the Markdown is rendered.
 const ROOT_ABSOLUTE = /^\/(?!\/)/;
+const REPOSITORY_MAIN = /^https:\/\/github\.com\/efkit-ts\/efkit\/(tree|blob)\/main(?=\/|[?#]|$)/;
 
 export function rehypeBase(options = {}) {
   const base = (options.base ?? "").replace(/\/+$/, "");
+  const releaseTag = options.releaseTag;
   return (tree) => {
-    if (!base) {
+    if (!base && !releaseTag) {
       return;
     }
     const walk = (node) => {
@@ -15,8 +17,14 @@ export function rehypeBase(options = {}) {
       if (properties) {
         for (const name of ["href", "src"]) {
           const value = properties[name];
+          if (typeof value === "string" && name === "href" && releaseTag) {
+            properties[name] = value.replace(REPOSITORY_MAIN, (_, kind) => {
+              return `https://github.com/efkit-ts/efkit/${kind}/${releaseTag}`;
+            });
+          }
           if (
             typeof value === "string" &&
+            base &&
             ROOT_ABSOLUTE.test(value) &&
             value !== base &&
             !value.startsWith(`${base}/`)

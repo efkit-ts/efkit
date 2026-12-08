@@ -13,16 +13,17 @@ const tables = [...groups].map(
   ([group, rows]) =>
     `## ${group}\n\n| Package | Workspace version | Public entrypoints |\n| --- | --- | --- |\n${rows.join("\n")}`,
 );
+const release = process.env.EFKIT_DOCS_RELEASE;
 
 mkdirSync("src/content/docs/reference", { recursive: true });
 writeFileSync(
   "src/content/docs/reference/packages.md",
   `---
-title: Development package index
+title: ${release ? "Release package index" : "Development package index"}
 description: Package versions and declaration entrypoints in this workspace.
 ---
 
-These are workspace versions, not published releases.
+${release ? `Package versions in release ${release}.` : "These are workspace versions."}
 
 ${tables.join("\n\n")}
 `,
