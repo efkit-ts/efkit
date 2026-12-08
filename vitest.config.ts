@@ -129,8 +129,22 @@ export default defineConfig({
         ),
       },
       {
+        find: "@efkit/schema-cli/asyncapi",
+        replacement: fileURLToPath(
+          new URL("./packages/schema-cli/src/asyncapi.ts", import.meta.url),
+        ),
+      },
+      {
         find: "@efkit/schema-cli",
         replacement: fileURLToPath(new URL("./packages/schema-cli/src/index.ts", import.meta.url)),
+      },
+      {
+        find: /^@efkit\/apidocs\/(openapi|asyncapi)$/,
+        replacement: fileURLToPath(new URL("./packages/apidocs/src/$1.ts", import.meta.url)),
+      },
+      {
+        find: "@efkit/apidocs",
+        replacement: fileURLToPath(new URL("./packages/apidocs/src/index.ts", import.meta.url)),
       },
       {
         find: "@efkit/rest",
