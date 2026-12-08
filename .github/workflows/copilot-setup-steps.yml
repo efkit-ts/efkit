@@ -1,0 +1,35 @@
+name: Copilot setup
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/copilot-setup-steps.yml
+  pull_request:
+    paths:
+      - .github/workflows/copilot-setup-steps.yml
+
+jobs:
+  copilot-setup-steps:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.11.0
+          cache: pnpm
+      - name: Verify toolchain
+        run: |
+          node --version
+          pnpm --version
+          test "$(node --version)" = "v24.11.0"
+          test "$(pnpm --version)" = "12.23.0"
+      - run: pnpm install --frozen-lockfile
+      - name: Verify Effect guidance
+        run: test -r node_modules/effect/AGENTS.md
