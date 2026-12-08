@@ -75,7 +75,7 @@ it("serves the wired OpenAPI shorthand on the declaring module's HTTP prefix", a
     }
   }
   @Module()
-  @UseHttp({ handlers: [Users] }, { server: { url: "/api/v1" } })
+  @UseHttp({ handlers: [Users], server: { url: "/api/v1" } })
   @UseOpenApi("/docs")
   class Root {}
   expect(openApiAdapter).toBe(httpOpenApiAdapter);
@@ -90,6 +90,17 @@ it("serves the wired OpenAPI shorthand on the declaring module's HTTP prefix", a
       expect(Exit.isFailure(yield* Effect.exit(send(app, "/docs")))).toBe(true);
     }),
   );
+});
+
+it("rejects server configuration in both HTTP arguments", async () => {
+  @Module()
+  @UseHttp({ handlers: [], server: { url: "/first" } }, { server: { url: "/second" } })
+  @UseOpenApi("/docs")
+  class Root {}
+  await expect(withHttp(Root, () => Effect.void)).rejects.toMatchObject({
+    message: "Root failed resolving configuration factory for HttpModule",
+    cause: expect.objectContaining({ message: "HTTP server must be configured only once" }),
+  });
 });
 
 it("serves the same selected module document as the CLI", async () => {

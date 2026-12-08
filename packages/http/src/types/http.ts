@@ -85,6 +85,7 @@ export type HttpUse = ModuleUse<HttpModuleOptions>;
 /** What `UseHttp` reads when it is decorated: the routes and their policy. */
 export interface UseHttpRoutes extends ErrorHandlerOptions {
   readonly handlers: readonly HandlerClass[];
+  readonly server?: HttpModuleOptions["server"];
   /** Hooks to `HttpRequestLifecycle` stages for these routes. */
   readonly middleware?: readonly MiddlewareEntry[];
   /** Skip the response-stage middleware check. The HTTP boundary still checks the response. */

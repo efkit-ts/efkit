@@ -14,7 +14,7 @@ export const UseHttp = createDecorator<HttpServerOptions, UseHttpRoutes>({
   input: "statics-first",
   defaults: {},
   decorate: (options, statics) => {
-    const { handlers, errorHandlers, middleware, responseValidation } = statics;
+    const { handlers, errorHandlers, middleware, responseValidation, server } = statics;
     if (!Array.isArray(handlers)) {
       throw new TypeError("HTTP handlers must be an array");
     }
@@ -57,7 +57,16 @@ export const UseHttp = createDecorator<HttpServerOptions, UseHttpRoutes>({
       UseModule(HttpRequestModule),
       UseModule(
         HttpModule.configure(function* () {
-          return { ...(yield* options), handlers, requestHandler: Request };
+          const configured = yield* options;
+          if (server !== undefined && configured.server !== undefined) {
+            throw new TypeError("HTTP server must be configured only once");
+          }
+          return {
+            ...configured,
+            ...(server === undefined ? {} : { server }),
+            handlers,
+            requestHandler: Request,
+          };
         }),
       ),
       UseModule(EventModule.configure(requestEvents), { shared: true }),

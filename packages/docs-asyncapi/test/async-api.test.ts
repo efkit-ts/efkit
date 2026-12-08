@@ -9,11 +9,12 @@ import { CliInvocation } from "@efkit/cli";
 import { JsonMessageCodec } from "@efkit/client";
 import { createToken, Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
 import { Middleware, OnStage } from "@efkit/events";
-import { HttpRequestLifecycle, UseHttp } from "@efkit/http";
+import { Get, HttpRequestLifecycle, UseHttp } from "@efkit/http";
 import { OnMessage, UseMessaging } from "@efkit/messaging";
 import { Operation } from "@efkit/schema";
 import { UseSchemaCli } from "@efkit/schema-cli";
 import { asyncApiAdapter } from "@efkit/schema-cli/asyncapi";
+import { openApiAdapter } from "@efkit/schema-cli/openapi";
 import { UseApiDocument } from "@efkit/schema/http";
 import { Payload } from "@efkit/schema/messaging";
 import { Cause, Deferred, Effect, Exit, Fiber, References, Schema } from "effect";
@@ -94,7 +95,7 @@ it("serves the wired AsyncAPI shorthand under the declaring module's HTTP prefix
   }
   @Module()
   @UseMessaging({ adapter: messagingAdapter("prefix"), handlers: [Created] })
-  @UseHttp({ handlers: [] }, { server: { url: "/api/v1" } })
+  @UseHttp({ handlers: [], server: { url: "/api/v1" } })
   @UseAsyncApi("/asyncapi")
   class Root {}
   await withHttp(Root, (app) =>
@@ -105,6 +106,41 @@ it("serves the wired AsyncAPI shorthand under the declaring module's HTTP prefix
       expect(body.asyncapi).toBe("3.0.0");
       expect(body.operations).toHaveProperty("Root.orders.Created");
       expect(Exit.isFailure(yield* Effect.exit(send(app, "/asyncapi")))).toBe(true);
+    }),
+  );
+});
+
+it("serves both adapters through the shared decorator using their default paths", async () => {
+  @OnMessage("created")
+  class Created {
+    handle() {}
+  }
+  @Get("/hello")
+  class Hello {
+    handle() {
+      return HttpServerResponse.text("hello");
+    }
+  }
+  @Module()
+  @UseMessaging({ adapter: messagingAdapter("both"), handlers: [Created] })
+  @UseHttp({ handlers: [Hello] })
+  @UseApiDocument({ adapter: asyncApiAdapter })
+  @UseApiDocument({ adapter: openApiAdapter })
+  class Root {}
+  await withHttp(Root, (app) =>
+    Effect.gen(function* () {
+      const asyncResponse = yield* send(app, "/asyncapi.json");
+      const asyncDocument = yield* Effect.promise(() =>
+        HttpServerResponse.toWeb(asyncResponse).json(),
+      );
+      expect(asyncDocument.asyncapi).toBe("3.0.0");
+      expect(asyncDocument.operations).toHaveProperty("Root.orders.Created");
+      const openResponse = yield* send(app, "/openapi.json");
+      const openDocument = yield* Effect.promise(() =>
+        HttpServerResponse.toWeb(openResponse).json(),
+      );
+      expect(openDocument.openapi).toBe("3.1.0");
+      expect(openDocument.paths).toHaveProperty("/hello");
     }),
   );
 });
