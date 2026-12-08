@@ -78,7 +78,7 @@ it("generates CRUD paths, statuses, bodies and default envelopes without startin
   const people = Resource(Person, { name: "person", plural: "people" });
   const query = CreateQueryPayload(Schema.Struct({ role: Schema.Array(Schema.String) }));
 
-  @Create(people)
+  @Create(people, Person)
   class CreatePerson {
     handle() {
       throw new Error("Handler must not run");
@@ -96,7 +96,7 @@ it("generates CRUD paths, statuses, bodies and default envelopes without startin
       throw new Error("Handler must not run");
     }
   }
-  @Update(people)
+  @Update(people, Person)
   class UpdatePerson {
     handle() {
       throw new Error("Handler must not run");
@@ -430,18 +430,20 @@ it("generates application-declared responses without default envelopes", () => {
 
 it("uses custom body and query declarations without adding paging metadata to a custom query", () => {
   const person = Resource(Person, "person");
-  const body = Schema.Struct({ name: Schema.String });
+  const createBody = Schema.Struct({ name: Schema.String });
+  const updateBody = Schema.Struct({ active: Schema.Boolean });
   const query = Schema.Struct({
     search: Schema.String,
     paging: Schema.optionalKey(Schema.String),
     filter: Schema.optionalKey(Schema.String),
     sort: Schema.optionalKey(Schema.String),
   });
-  @Create(person, { body })
+  @Create(person, createBody)
   class CreatePerson {
     handle() {}
   }
-  @Update(person, { body })
+  @Update(person, updateBody, { responses: false })
+  @Response(202, Person)
   class UpdatePerson {
     handle() {}
   }
@@ -453,15 +455,19 @@ it("uses custom body and query declarations without adding paging metadata to a 
   @UseHttp({ handlers: [CreatePerson, UpdatePerson, FindPeople] })
   class Root {}
   const paths = document(Root).paths;
-  for (const operation of [paths["/person"]!.post!, paths["/person/{person_id}"]!.put!]) {
+  for (const [operation, property, type] of [
+    [paths["/person"]!.post!, "name", "string"],
+    [paths["/person/{person_id}"]!.put!, "active", "boolean"],
+  ] as const) {
     const schema = operation.requestBody?.content["application/json"].schema;
     expect(schema).toMatchObject({
       type: "object",
-      properties: { name: { type: "string" } },
-      required: ["name"],
+      properties: { [property]: { type } },
+      required: [property],
     });
     expect(schema?.properties).not.toHaveProperty("id");
   }
+  expect(Object.keys(paths["/person/{person_id}"]!.put!.responses)).toEqual(["202"]);
   const list = paths["/person"]!.get!;
   expect(list.parameters).toContainEqual({
     name: "search",

@@ -24,7 +24,6 @@ export interface ResourceDefinition<
 }
 
 export interface ResourceOptions {
-  readonly body?: Schema.Constraint;
   readonly responses?: false;
 }
 

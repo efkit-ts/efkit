@@ -1,8 +1,17 @@
 import type { HttpUse } from "@efkit/http";
-import { Module } from "@efkit/core";
+import { createApplication } from "@efkit/app";
+import { Module, UseModule } from "@efkit/core";
 import { metadata } from "@efkit/core/extension";
 import { inspectModuleGraph } from "@efkit/core/runtime";
-import { HttpModule, registeredRoutes, UseHttp } from "@efkit/http";
+import { EventModule, Middleware, OnStage } from "@efkit/events";
+import {
+  HttpMiddlewareId,
+  HttpModule,
+  HttpPayloadMiddleware,
+  HttpRequestLifecycle,
+  registeredRoutes,
+  UseHttp,
+} from "@efkit/http";
 import { Effect, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import type {
@@ -27,6 +36,7 @@ import {
   Update,
 } from "../src/index.js";
 import { queryParams } from "../src/middleware/query-params.js";
+import { RestPayloadMiddleware } from "../src/middleware/rest-payload.js";
 
 const Person = Schema.Struct({ id: Schema.String });
 const Hotel = Resource(Person, { name: "hotel", plural: "hotels", id: Schema.FiniteFromString });
@@ -124,6 +134,77 @@ class CustomList implements ReadResourceHandler<typeof Room, typeof CustomQuery>
 }
 
 describe("REST declarations", () => {
+  it("reuses body-only HTTP payload options for the prepared decoding plan", () => {
+    @Create(Room, Input)
+    class CreateRoom {
+      handle() {}
+    }
+    @Update(Room, Input)
+    class UpdateRoom {
+      handle() {}
+    }
+    for (const handler of [CreateRoom, UpdateRoom]) {
+      const registrations = EventModule.getMiddleware(handler);
+      const http = registrations.find((entry) => entry.middleware === HttpPayloadMiddleware);
+      const rest = registrations.find((entry) => entry.middleware === RestPayloadMiddleware);
+      expect(http?.parameters).toEqual({ body: Input });
+      expect((rest?.parameters as { body: unknown } | undefined)?.body).toBe(http?.parameters);
+    }
+  });
+
+  it("allows module replacement of an app-wide payload slot on bodyless routes", async () => {
+    @Middleware()
+    class Original {
+      @OnStage(HttpRequestLifecycle, "validate")
+      validate() {}
+    }
+    @Middleware()
+    class Replacement {
+      @OnStage(HttpRequestLifecycle, "validate")
+      validate() {}
+    }
+    @Read(Room, Query)
+    class List {
+      handle() {}
+    }
+    @ReadOne(Room)
+    class Find {
+      handle() {}
+    }
+    @Delete(Room)
+    class Remove {
+      handle() {}
+    }
+    @Module()
+    @UseModule(
+      EventModule.configure({
+        handlers: [List, Find, Remove],
+        lifecycle: HttpRequestLifecycle,
+        middleware: [{ middleware: Replacement, id: HttpMiddlewareId.payload, replace: true }],
+      }),
+    )
+    class Root {}
+    await Effect.runPromise(
+      createApplication(Root, {
+        events: { middleware: [{ middleware: Original, id: HttpMiddlewareId.payload }] },
+      }),
+    );
+  });
+
+  it.each([Create, Update])("requires an Effect body schema for create and update", (decorate) => {
+    // @ts-expect-error a body schema is required
+    expect(() => decorate(Room)).toThrow("REST body must be an Effect schema");
+    // @ts-expect-error options cannot replace the body schema
+    expect(() => decorate(Room, { responses: false })).toThrow(
+      "REST body must be an Effect schema",
+    );
+    // @ts-expect-error null is not a schema
+    expect(() => decorate(Room, null)).toThrow("REST body must be an Effect schema");
+    // @ts-expect-error body is no longer an option
+    expect(() => decorate(Room, Input, { body: Input })).not.toThrow();
+    expect(() => decorate(Room, Input, { responses: false })).not.toThrow();
+  });
+
   it("uses singular and plural names and rejects conflicting or invalid parameter names", () => {
     const same = Resource(Person, "thing");
     const omitted = Resource(Person, { name: "unit" });
@@ -139,13 +220,13 @@ describe("REST declarations", () => {
         return [];
       }
     }
-    @Create(same)
+    @Create(same, Person)
     class New {
       handle() {
         return { id: "1" };
       }
     }
-    @Update(omitted)
+    @Update(omitted, Person)
     class Change {
       handle() {
         return { id: "1" };

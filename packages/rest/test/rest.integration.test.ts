@@ -1,8 +1,8 @@
 import type { EventErrorContext } from "@efkit/events";
 import type { HttpEventContext } from "@efkit/http";
 import { Module } from "@efkit/core";
-import { EventPriority, Middleware, OnError, OnStage } from "@efkit/events";
-import { HttpRequestLifecycle, UseHttp } from "@efkit/http";
+import { EventPriority, Middleware, OnError, OnStage, UseMiddleware } from "@efkit/events";
+import { HttpMiddlewareId, HttpRequestLifecycle, UseHttp } from "@efkit/http";
 import { Response } from "@efkit/schema/http";
 import { Effect, Schema } from "effect";
 import { HttpEffect, HttpServerResponse } from "effect/http";
@@ -31,9 +31,64 @@ const Room = Resource(Person, {
 const Query = CreateQueryPayload(Schema.Struct({ role: Schema.Array(Schema.String) }));
 const item = { id: "1", name: "Ada" };
 
+it("preserves module payload slots and handler replacements on bodyless REST routes", async () => {
+  const calls: string[] = [];
+  @Middleware()
+  class Slot {
+    @OnStage(HttpRequestLifecycle, "validate")
+    validate() {
+      calls.push("slot");
+    }
+  }
+  @Middleware()
+  class Replacement {
+    @OnStage(HttpRequestLifecycle, "validate")
+    validate() {
+      calls.push("replacement");
+    }
+  }
+  @Read(Room, Query)
+  class List {
+    handle({ payload }: ReadContext<typeof Room, typeof Query>) {
+      return [{ id: String(payload.path.hotel_id), name: JSON.stringify(payload.query) }];
+    }
+  }
+  @ReadOne(Room)
+  @UseMiddleware(Replacement, undefined, { id: HttpMiddlewareId.payload, replace: true })
+  class Find {
+    handle({ payload }: ReadOneContext<typeof Room>) {
+      return { id: String(payload.path.room_id), name: String(payload.path.hotel_id) };
+    }
+  }
+  @Delete(Room)
+  class Remove {
+    handle({ payload }: ReadOneContext<typeof Room>) {
+      return { id: String(payload.path.room_id), name: String(payload.path.hotel_id) };
+    }
+  }
+  @Module()
+  @UseHttp({
+    handlers: [List, Find, Remove],
+    middleware: [{ middleware: Slot, id: HttpMiddlewareId.payload }],
+  })
+  class Root extends ServerTest {}
+  await ServerTest.withServer(Root, async (url) => {
+    const list = await fetch(`${url}/hotels/12/rooms?filter[role]=admin`);
+    expect(await list.json()).toEqual({
+      status: "ok",
+      data: [{ id: "12", name: JSON.stringify({ filter: { role: ["admin"] } }) }],
+    });
+    const one = await fetch(`${url}/hotels/12/room/34`);
+    expect(await one.json()).toEqual({ status: "ok", data: { id: "34", name: "12" } });
+    const removed = await fetch(`${url}/hotels/12/room/34`, { method: "DELETE" });
+    expect(await removed.json()).toEqual({ status: "ok", data: { id: "34", name: "12" } });
+    expect(calls).toEqual(["slot", "replacement", "slot"]);
+  });
+});
+
 it("serves CRUD, decoded IDs, query and envelopes on a real HTTP server", async () => {
   let called = 0;
-  @Create(Room)
+  @Create(Room, Person)
   class CreateRoom {
     handle({ payload }: { payload: { body: typeof Person.Type } }) {
       return payload.body;
@@ -55,7 +110,7 @@ it("serves CRUD, decoded IDs, query and envelopes on a real HTTP server", async 
       };
     }
   }
-  @Update(Room)
+  @Update(Room, Person)
   class UpdateRoom {
     handle() {
       return item;
@@ -286,7 +341,7 @@ it("encodes transformed output and rejects native responses unless custom mode i
       return { id: 12 };
     }
   }
-  @Create(number)
+  @Create(number, model)
   class BadCreate {
     handle() {
       return HttpServerResponse.text("not enveloped", { status: 202 });
@@ -336,7 +391,7 @@ it("publishes payload only after all inputs validate and runs result hooks befor
       context.result = { ...value, name: "redacted" };
     }
   }
-  @Create(room)
+  @Create(room, Person)
   class CreateRoom {
     handle() {
       return item;
@@ -359,6 +414,92 @@ it("publishes payload only after all inputs validate and runs result hooks befor
     expect(valid.status).toBe(201);
     expect(await valid.json()).toEqual({ status: "ok", data: { id: "1", name: "redacted" } });
     expect(validatedPayloads).toBe(1);
+  });
+});
+
+it("decodes custom bodies and list queries before publishing a complete payload", async () => {
+  const hotel = Resource(Person, { name: "hotel", plural: "hotels", id: Schema.FiniteFromString });
+  const room = Resource(Person, {
+    name: "room",
+    plural: "rooms",
+    id: Schema.FiniteFromString,
+    parent: hotel,
+  });
+  const createBody = Schema.Struct({ count: Schema.FiniteFromString });
+  const updateBody = Schema.Struct({ quantity: Schema.FiniteFromString });
+  const suite = Resource(Person, { name: "suite", plural: "suites", parent: hotel });
+  const query = CreateQueryPayload(Schema.Struct({ level: Schema.FiniteFromString }));
+  const contexts: HttpEventContext[] = [];
+  @Middleware()
+  class Capture {
+    @OnStage(HttpRequestLifecycle, "guard")
+    capture(context: HttpEventContext) {
+      contexts.push(context);
+    }
+  }
+  @Create(room, createBody)
+  class CreateRoom {
+    handle({ payload }: { payload: { path: { hotel_id: number }; body: typeof createBody.Type } }) {
+      return { id: String(payload.path.hotel_id), name: String(payload.body.count) };
+    }
+  }
+  @Create(suite, createBody, { responses: false })
+  @Response(202, Person)
+  class CreateSuite {
+    handle({ payload }: { payload: { path: { hotel_id: number }; body: typeof createBody.Type } }) {
+      return { id: String(payload.path.hotel_id), name: String(payload.body.count) };
+    }
+  }
+  @Update(room, updateBody, { responses: false })
+  class UpdateRoom {
+    handle({ payload }: { payload: { path: { room_id: number }; body: typeof updateBody.Type } }) {
+      return HttpServerResponse.jsonUnsafe(
+        { id: payload.path.room_id, quantity: payload.body.quantity },
+        { status: 202 },
+      );
+    }
+  }
+  @Read(room, query, { responses: false })
+  class ListRooms {
+    handle({ payload }: ReadContext<typeof room, typeof query>) {
+      return HttpServerResponse.jsonUnsafe(payload);
+    }
+  }
+  @Module()
+  @UseHttp({ handlers: [CreateRoom, CreateSuite, UpdateRoom, ListRooms], middleware: [Capture] })
+  class Root extends ServerTest {}
+  await ServerTest.withServer(Root, async (url) => {
+    const send = (path: string, method: string, body: object) =>
+      fetch(url + path, {
+        method,
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    const badBody = await send("/hotels/2/rooms", "POST", { count: "bad" });
+    expect(badBody.status).toBe(400);
+    expect(contexts.at(-1)?.payload).toBeUndefined();
+    const badPath = await send("/hotels/bad/room/3", "PUT", { quantity: "5" });
+    expect(badPath.status).toBe(400);
+    expect(contexts.at(-1)?.payload).toBeUndefined();
+    const created = await send("/hotels/2/rooms", "POST", { count: "5" });
+    expect(created.status).toBe(201);
+    expect(await created.json()).toEqual({ status: "ok", data: { id: "2", name: "5" } });
+    expect(contexts.at(-1)?.payload).toEqual({ path: { hotel_id: 2 }, body: { count: 5 } });
+    const suiteResponse = await send("/hotels/2/suites", "POST", { count: "8" });
+    expect(suiteResponse.status).toBe(202);
+    expect(await suiteResponse.json()).toEqual({ id: "2", name: "8" });
+    const updated = await send("/hotels/2/room/3", "PUT", { quantity: "6" });
+    expect(updated.status).toBe(202);
+    expect(await updated.json()).toEqual({ id: 3, quantity: 6 });
+    expect(contexts.at(-1)?.payload).toEqual({
+      path: { hotel_id: 2, room_id: 3 },
+      body: { quantity: 6 },
+    });
+    const badQuery = await fetch(`${url}/hotels/2/rooms?filter[level]=bad`);
+    expect(badQuery.status).toBe(400);
+    expect(contexts.at(-1)?.payload).toBeUndefined();
+    const list = await fetch(`${url}/hotels/2/rooms?filter[level]=7`);
+    expect(await list.json()).toEqual({ path: { hotel_id: 2 }, query: { filter: { level: 7 } } });
   });
 });
 
