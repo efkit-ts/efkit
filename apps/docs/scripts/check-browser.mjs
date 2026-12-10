@@ -634,7 +634,7 @@ try {
   for (const theme of ["light", "dark"]) {
     for (const path of [
       "/get-started/installation/",
-      "/extensions/clients/",
+      "/extensions/client-grpc/",
       "/capabilities/messaging/",
       "/artifacts/greeter/",
       "/guides/configuration/",
