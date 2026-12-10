@@ -1,4 +1,5 @@
 import type { CommandContext } from "@efkit/cli";
+import type { SchemaType } from "@efkit/schema/generators";
 import { Command, Optional } from "@efkit/cli";
 import { metadata } from "@efkit/core/extension";
 import { inspectModuleGraph } from "@efkit/core/runtime";
@@ -6,7 +7,6 @@ import { Operation } from "@efkit/schema";
 import { Payload } from "@efkit/schema/cli";
 import { Schema } from "effect";
 import { resolve } from "node:path";
-import type { SchemaType } from "../types/generator.js";
 import type { UseSchemaCliOptions } from "../types/use-schema-cli.js";
 import { matchModule } from "../lib/match-module.js";
 import { writeFiles } from "../lib/write-files.js";

@@ -1,8 +1,8 @@
 import type { Token } from "@efkit/core/contracts";
 import type { MessagingAdapterDefinition } from "@efkit/messaging";
-import { JsonMessageCodec } from "@efkit/client";
 import { serviceKey } from "@efkit/core";
 import { createToken } from "@efkit/core/extension";
+import { JsonMessageCodec } from "@efkit/utils";
 import { Context } from "effect";
 import { Server } from "socket.io";
 import { SocketIoAdapter } from "./socket-io-adapter.js";

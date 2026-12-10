@@ -12,9 +12,10 @@ adapter under a generated token; pass your own token as the second argument
 
 Publishing is a separate capability: a transport that can publish also implements
 `ClientAdapter` (from `@efkit/client`) on the same class, so both sides share one connection.
-`UseClient({ token, adapter })` exposes it. The publishing abstractions (`MessagingClient`,
-`MessagingCodec`, `JsonMessageCodec`, `messagingClient`) live in `@efkit/client`, so a
-publish-only app installs `@efkit/client` and a client adapter, not this package.
+`UseClient({ token, adapter })` exposes it. The publishing facade
+(`MessagingClient`, `messagingClient`) lives in `@efkit/client`; the shared
+`MessagingCodec` and `JsonMessageCodec` live in `@efkit/utils`. A publish-only
+app installs `@efkit/client` and a client adapter, not this package.
 
 Declare incoming messages with `@OnMessage("created")` from `@efkit/messaging`.
 It delegates to `On("messaging:created")`, including pattern and ordering options.
@@ -30,7 +31,7 @@ failure. WebSocket, Kafka, Socket.IO, and custom consumers share the same event 
 Each registration selects only its configured `handlers`, so separate modules can handle the
 same name without cross-dispatch.
 
-[`@efkit/schema-cli`](../schema-cli/README.md) reads
+`@efkit/schema/generators` reads
 consumer channel and payload declarations without connecting.
 Groups declared solely with `On` retain their routed names.
 Exact `On` names also work alongside `OnMessage`.
@@ -41,8 +42,9 @@ Install a transport adapter such as [`@efkit/messaging-kafka`](../messaging-kafk
 separately.
 
 ```ts
-import type { MessagingClient, MessagingCodec } from "@efkit/client";
+import type { MessagingClient } from "@efkit/client";
 import type { MessagingAdapter, MessagingEventContext } from "@efkit/messaging";
+import type { MessagingCodec } from "@efkit/utils";
 import { Module, UseLayer, createToken } from "@efkit/core";
 import { OnMessage, UseMessaging } from "@efkit/messaging";
 
@@ -84,7 +86,8 @@ adapter carries its own, and a transport that dispatches for itself, such as `Ws
 needs none. Services inject `OrdersClient` and publish with
 `yield* ordersMessaging.publish({ destination: "orders", type: "order", data: order })`.
 The client returns an Effect; the adapter owns transport-specific publication.
-`JsonMessageCodec` (from `@efkit/client`) is also available. A codec serializes the CloudEvents
+`JsonMessageCodec` from `@efkit/utils` is also available and is re-exported by
+`@efkit/client`. A codec serializes the CloudEvents
 envelope as a JSON-ready object (binary `data` is `data_base64`): it encodes to text, bytes or
 null and decodes bytes or null, so binary formats do not pass through a string conversion. The
 published envelope's `type` is `<prefix>.messaging.<type>`; `id` and `time` are generated per

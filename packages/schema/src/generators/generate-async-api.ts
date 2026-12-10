@@ -1,6 +1,6 @@
-import { toJsonSchemas } from "@efkit/schema";
 import { JsonSchema } from "effect";
-import type { MessageDeclaration } from "../types/declarations.js";
+import type { MessageDeclaration } from "./declarations.js";
+import { toJsonSchemas } from "../schemas/to-json-schemas.js";
 
 function pointer(value: string) {
   return encodeURIComponent(value.replaceAll("~", "~0").replaceAll("/", "~1"));

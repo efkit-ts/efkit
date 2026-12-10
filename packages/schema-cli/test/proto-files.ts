@@ -1,7 +1,7 @@
 import type { ModuleClass } from "@efkit/core/contracts";
 import { metadata } from "@efkit/core/extension";
 import { inspectModuleGraph } from "@efkit/core/runtime";
-import { grpcProtoGenerator } from "../src/generators/grpc-proto.js";
+import { grpcProtoGenerator } from "@efkit/schema/generators/rpc";
 
 export function protoFilesFromGraph(root: ModuleClass) {
   const graph = inspectModuleGraph(root, metadata.fork());

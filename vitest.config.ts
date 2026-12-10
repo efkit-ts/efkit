@@ -119,6 +119,18 @@ export default defineConfig({
         ),
       },
       {
+        find: /^@efkit\/schema\/generators\/(documents|rpc)$/,
+        replacement: fileURLToPath(
+          new URL("./packages/schema/src/generators/$1.ts", import.meta.url),
+        ),
+      },
+      {
+        find: "@efkit/schema/generators",
+        replacement: fileURLToPath(
+          new URL("./packages/schema/src/generators/index.ts", import.meta.url),
+        ),
+      },
+      {
         find: "@efkit/schema",
         replacement: fileURLToPath(new URL("./packages/schema/src/index.ts", import.meta.url)),
       },

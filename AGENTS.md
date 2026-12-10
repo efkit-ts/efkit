@@ -50,11 +50,13 @@ READMEs document installation, public APIs and runtime behavior.
 - `@efkit/config` is development-only, outside the runtime dependency graph.
 - Capabilities own metadata categories and interpretation, not independent
   registry or lifecycle-store implementations.
-- Schema generation lives in `@efkit/schema-cli`, not in the modules that
-  declare the metadata.
-- Outbound abstractions (`MessagingAdapter`, `MessagingClient`, `MessagingCodec`,
-  `JsonMessageCodec`, `messagingClient`) live in `@efkit/client`. `@efkit/messaging`
-  is consume-only: a publish-only application never installs it.
+- Shared schema generators live in `@efkit/schema/generators`.
+  `@efkit/schema-cli` writes their output and `@efkit/apidocs` serves it.
+- Outbound abstractions (`MessagingAdapter`, `MessagingClient`,
+  `messagingClient`) live in `@efkit/client`. Framework-free message bytes,
+  headers and codecs live in `@efkit/utils` and are re-exported by the client
+  facade. `@efkit/messaging` is consume-only: a publish-only application never
+  installs it.
 - Preserve public entrypoints and exported names. Do not rename APIs just to
   satisfy filename conventions.
 

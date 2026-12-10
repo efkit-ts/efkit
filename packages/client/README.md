@@ -24,10 +24,12 @@ too (pass the definition to only one decorator).
 
 ## Publishing messages
 
-`@efkit/client` owns the outbound messaging abstractions, so publishing never needs the consumer
+`@efkit/client` owns the outbound messaging facade, so publishing never needs the consumer
 package: `MessagingClient<Channels>` (`publish({ destination, type, data, source?, correlationid?, key?, headers? })`),
-`MessagingCodec`, `JsonMessageCodec`, `messagingClient(publish, codec)` (builds the client from a
-transport's raw publish step) and `interceptMessagingClient`. A publication is a
+`messagingClient(publish, codec)` (builds the client from a transport's raw publish step) and
+`interceptMessagingClient`. The framework-free `MessagingCodec`, `MessageBytes`,
+`MessageHeaders`, and `JsonMessageCodec` contracts live in `@efkit/utils` and are
+re-exported here for client compatibility. A publication is a
 [CloudEvents](https://github.com/cloudevents/spec/blob/v1.0.2/cloudevents/spec.md) 1.0 envelope:
 `type` names the event, `data` is the payload, and the client adds the application prefix
 (`com.<app.name>`, `com.efkit` when the application names none) and the `messaging` namespace to form

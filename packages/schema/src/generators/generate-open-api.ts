@@ -1,8 +1,8 @@
 import type { HttpPayloadOptions } from "@efkit/http";
 import type { Schema } from "effect";
-import { toJsonSchemas } from "@efkit/schema";
 import { JsonSchema, Predicate, Schema as S } from "effect";
-import type { HttpDeclaration } from "../types/declarations.js";
+import type { HttpDeclaration } from "./declarations.js";
+import { toJsonSchemas } from "../schemas/to-json-schemas.js";
 
 interface RouteSchemas {
   readonly route: HttpDeclaration;

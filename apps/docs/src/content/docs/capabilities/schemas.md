@@ -38,7 +38,7 @@ application declarations; it does not generate package API references.
 See the [`@efkit/schema` reference](/api/schema/), the
 [`@efkit/schema/http` reference](/api/schema--http/), the
 [`@efkit/schema/trpc` reference](/api/schema--trpc/), and
-[schema generation](/tooling/schema-generation/).
+[schema generation extension](/extensions/schema-generation/).
 
 ## Serve API documents
 

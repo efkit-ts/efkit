@@ -1,5 +1,6 @@
-import type { ClientAdapter, MessagingClient, MessagingCodec } from "@efkit/client";
+import type { ClientAdapter, MessagingClient } from "@efkit/client";
 import type { MessagingAdapter, MessagingErrorReporter, MessagingRecord } from "@efkit/messaging";
+import type { MessagingCodec } from "@efkit/utils";
 import type { Kafka } from "kafkajs";
 import { KafkaClientAdapter } from "@efkit/client-kafka";
 import { Deferred, Effect, Exit } from "effect";

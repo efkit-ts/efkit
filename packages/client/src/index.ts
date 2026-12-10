@@ -1,5 +1,5 @@
 export { UseClient } from "./decorators/use-client.js";
-export { JsonMessageCodec } from "./codecs/json.js";
+export { JsonMessageCodec } from "@efkit/utils";
 export { interceptMessagingClient } from "./services/intercept-messaging-client.js";
 export { messagingClient } from "./services/messaging-client.js";
 export { ClientLifecycle } from "./events/client-lifecycle.js";
@@ -11,11 +11,5 @@ export type {
   UseClientAdapterOptions,
   UseClientOptions,
 } from "./types/client.js";
-export type {
-  MessageBytes,
-  MessageHeaders,
-  MessagingClient,
-  MessagingCodec,
-  MessagingPublication,
-  MessagingPublish,
-} from "./types/messaging.js";
+export type { MessagingClient, MessagingPublication, MessagingPublish } from "./types/messaging.js";
+export type { MessageBytes, MessageHeaders, MessagingCodec } from "@efkit/utils";

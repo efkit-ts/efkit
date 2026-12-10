@@ -1,6 +1,6 @@
 ---
 title: Generate schemas
-description: Generate protocol documents from application declarations.
+description: Add protocol document generation from application declarations.
 ---
 
 `@efkit/schema-cli` generates application protocol artifacts without starting

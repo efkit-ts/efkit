@@ -12,9 +12,8 @@ API status. Each item distinguishes APIs already in use from
 
 ## Release milestones
 
-3. **Extensions, docs site, and configuration (33, 35).** Regroup prebuilt
-   modules under the docs site's Extensions section and make application
-   configuration a root-module capability.
+3. **Configuration (35).** Make application configuration a root-module
+   capability.
 4. **File and change-tracking modules (21, 22, 25, 30, 31).** Release the
    prebuilt thumbnail, PDF, upload, change-tracking, and state-machine
    modules as they become ready.
@@ -29,8 +28,7 @@ dependencies between roadmap items are shown.
 
 ```mermaid
 flowchart LR
-    subgraph events["M3: Extensions, docs site, and configuration"]
-        n33["33 Extensions section and package regrouping"]
+    subgraph events["M3: Configuration"]
         n35["35 Config adapter pattern"]
     end
 
@@ -55,73 +53,7 @@ flowchart LR
     n30 --> n31
 ```
 
-## Milestone 3: Extensions, docs site, and configuration
-
-### 33. Extensions section and package regrouping
-
-**Concept.** The docs site gains an Extensions header menu before API
-References, listing prebuilt modules that are not required for core features.
-A package moves there only on a clear sign: it is a standalone module composed
-from core mechanisms, not a capability contract with adapters or a transport.
-Core never depends on an extension: a package moves only when no core package
-imports it, or its shared imports are relocated first.
-Move `@efkit/rest`, `@efkit/apidocs`, the renderer pair
-(`@efkit/renderer` with `@efkit/renderer-react`), and the outbound clients
-to Extensions, and give each moved package a page in that section. The Upload
-module (25) joins Extensions when it ships; its `@efkit/file-storage`
-foundation stays in core.
-
-**Schema generation split.** `@efkit/apidocs` serves OpenAPI and AsyncAPI
-documents from resolved declarations; `@efkit/schema-cli` does the same job
-with a different output, writing the artifacts instead of serving them. Extract
-the OpenAPI, AsyncAPI, proto, and GraphQL generators from `@efkit/schema-cli`
-into a `@efkit/schema/generators` entrypoint of the schema package, then point
-both extensions at it: `@efkit/apidocs` serves the generated documents and
-`@efkit/schema-cli` writes them, each a thin shell over the same generators.
-Move `@efkit/schema-cli` to Extensions once the split is done.
-
-**REST refactor.** Change the HTTP `Response` decorator to
-`@Response(Model, { status, contentType })`: the model drives validation and
-serialization as today, `status` defaults to `200`, and `contentType`
-defaults to `application/json`. Add `@ContentType(...)` to `@efkit/http` for
-handlers on the request side: the decorator lists the content types the
-handler accepts, and a request whose content type is not listed is rejected;
-omitting the decorator accepts all content types. `rest` resources surface
-both — `@Response` declares the response content type and `@ContentType`
-declares the request content types — and the schema generator reads them, so
-generated OpenAPI documents carry the per-operation request and response
-content types instead of the blanket `application/json`.
-
-**Outbound clients.** The Kafka client held the outbound group back:
-`@efkit/messaging-kafka` shares its broker and message codec types with
-`@efkit/client-kafka`, so publishing looked like part of the core Kafka story.
-Reason it out on the outbound axis: the messaging capability is consume-only
-by design, and publishing through `UseClient` is optional work no application
-is required to do — the same clear sign as fetch, gRPC, and mail.
-`@efkit/client-kafka` is a facade over the broker registered like every other
-client; its shared plumbing with `@efkit/messaging-kafka` is an adapter
-detail, not a capability distinction. Move the whole outbound family —
-`@efkit/client`, `@efkit/client-fetch`, `@efkit/client-grpc`,
-`@efkit/client-kafka`, and `@efkit/client-mailer` — to Extensions, and
-cross-link the messaging consumer page to them. Core never depends on an
-extension. The original design separated the codec by side — the client
-encodes outbound messages, the server decodes inbound ones — but both
-directions share `MessagingCodec` in `@efkit/client` today, and the consume
-side imports it although it only decodes. Move the shared message shape to
-`@efkit/utils` before the clients move: `MessageBytes`, `MessageHeaders`,
-`MessagingCodec`, and `JsonMessageCodec` are framework-free and belong to the
-foundations band, so `@efkit/messaging` and `@efkit/client` import them from
-the same neutral package, the consume side drops its client import, and the
-encode/decode asymmetry stays in how each side uses the codec. `@efkit/client`
-keeps the outbound facade: `MessagingClient`, `MessagingPublication`, and
-`MessagingPublish`.
-
-**Docs coverage.** Every built package without a page gets one in its final
-section. `@efkit/rest`, `@efkit/apidocs`, the renderer pair, and
-`@efkit/file-storage` have no page today; the existing outbound clients page
-moves to Extensions with its packages. Keep the reference package index and
-API reference generation as they are; the Extensions section is a content
-section beside Capabilities, not a change to the reference index.
+## Milestone 3: Configuration
 
 ### 35. Config adapter pattern
 

@@ -1,4 +1,4 @@
-import type { MessagingCodec } from "@efkit/client";
+import type { MessagingCodec } from "@efkit/utils";
 import { UseLayer, UseModule } from "@efkit/core";
 import { applyDecorators, metadata } from "@efkit/core/extension";
 import { EventModule, MessageLifecycle } from "@efkit/events";

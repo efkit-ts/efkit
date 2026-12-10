@@ -1,4 +1,4 @@
-import { generateAsyncApi } from "@efkit/schema-cli/asyncapi";
+import { generateAsyncApi } from "@efkit/schema/generators/documents";
 import type { ApiAdapter, ApiDoc, ApiSpec } from "../types/api-document.js";
 import { mergeSpecs } from "../lib/merge-specs.js";
 

@@ -43,13 +43,13 @@ The CLI patches the module and shows the diff. `--module` accepts names such
 as `user`, `user.module`, and `UserModule`. For adapter-based capabilities,
 pass `--adapter` or choose one when prompted:
 
-| Capability                                            | `--adapter` choices                |
-| ----------------------------------------------------- | ---------------------------------- |
-| [RPC](/capabilities/rpc/) (`rpc`)                     | `grpc`, `trpc`, `custom`           |
-| [GraphQL](/capabilities/graphql/) (`graphql`)         | `yoga`, `apollo`                   |
-| [Messaging](/capabilities/messaging/) (`messaging`)   | `socketio`, `kafka`, `custom`      |
-| [Outbound clients](/capabilities/clients/) (`client`) | `fetch`, `grpc`, `kafka`, `custom` |
-| [Background tasks](/capabilities/tasks/) (`tasks`)    | `in-process`, `bullmq`, `agenda`   |
+| Capability                                          | `--adapter` choices                |
+| --------------------------------------------------- | ---------------------------------- |
+| [RPC](/capabilities/rpc/) (`rpc`)                   | `grpc`, `trpc`, `custom`           |
+| [GraphQL](/capabilities/graphql/) (`graphql`)       | `yoga`, `apollo`                   |
+| [Messaging](/capabilities/messaging/) (`messaging`) | `socketio`, `kafka`, `custom`      |
+| [Outbound clients](/extensions/clients/) (`client`) | `fetch`, `grpc`, `kafka`, `custom` |
+| [Background tasks](/capabilities/tasks/) (`tasks`)  | `in-process`, `bullmq`, `agenda`   |
 
 `module:add --capability` takes the same choices. `http`, `events`, `health`,
 and `cli` take no adapter. `plain` is for `module:add` only. The `custom`
@@ -70,17 +70,17 @@ Point `type:generate` at an external schema file or URL:
 pnpm exec efkit type:generate --type openapi --schema ./openapi.json
 ```
 
-| `--type`   | Input                                                       | Default output                                                                                           |
-| ---------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `openapi`  | OpenAPI JSON or YAML                                        | [`Paths` for `fetchApi`](/capabilities/clients/#generate-types-from-openapi) in `src/generated/paths.ts` |
-| `protobuf` | `.proto` file; install `@grpc/proto-loader` in your project | Client types in `src/generated/grpc/`                                                                    |
-| `graphql`  | GraphQL SDL                                                 | Schema types in `src/generated/graphql.ts`                                                               |
-| `asyncapi` | AsyncAPI JSON or YAML                                       | Payload types and a `Channels` map in `src/generated/channels.ts`                                        |
+| `--type`   | Input                                                       | Default output                                                                                         |
+| ---------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `openapi`  | OpenAPI JSON or YAML                                        | [`Paths` for `fetchApi`](/extensions/clients/#generate-types-from-openapi) in `src/generated/paths.ts` |
+| `protobuf` | `.proto` file; install `@grpc/proto-loader` in your project | Client types in `src/generated/grpc/`                                                                  |
+| `graphql`  | GraphQL SDL                                                 | Schema types in `src/generated/graphql.ts`                                                             |
+| `asyncapi` | AsyncAPI JSON or YAML                                       | Payload types and a `Channels` map in `src/generated/channels.ts`                                      |
 
 Use `--out` to change the output path, `--force` to replace existing files,
 or `--header "Name: value"` to supply a header for a schema download. To
 export protocol documents from your own app instead, use
-[`schema:generate`](/tooling/schema-generation/).
+[`schema:generate`](/extensions/schema-generation/).
 
 ## Use the CLI from a checkout
 

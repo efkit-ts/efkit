@@ -1,6 +1,8 @@
 # @efkit/apidocs
 
 Serve application-wide OpenAPI and AsyncAPI JSON from resolved Efkit declarations.
+The document readers and converters come from
+`@efkit/schema/generators/documents`.
 
 ```sh
 pnpm add @efkit/apidocs

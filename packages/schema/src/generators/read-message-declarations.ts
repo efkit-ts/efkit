@@ -3,9 +3,9 @@ import type { MessagingModuleOptions } from "@efkit/messaging";
 import { documentation } from "@efkit/core";
 import { EventModule, eventName } from "@efkit/events";
 import { MessagingModule, messagingDeclarations } from "@efkit/messaging";
-import { schemaMetadata } from "@efkit/schema";
 import { Schema } from "effect";
-import type { MessageDeclaration } from "../types/declarations.js";
+import type { MessageDeclaration } from "./declarations.js";
+import { schemaMetadata } from "../metadata/metadata-keys.js";
 
 export function readMessageDeclarations(
   { modules, metadata, uses }: ModuleGraph,

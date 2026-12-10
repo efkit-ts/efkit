@@ -1,8 +1,8 @@
+import type { MessagingCodec } from "@efkit/utils";
 import { CloudEventCodec, eventPrefixFromConfig } from "@efkit/events";
 import { Effect } from "effect";
 import type {
   MessagingClient,
-  MessagingCodec,
   MessagingPublication,
   MessagingPublish,
 } from "../types/messaging.js";

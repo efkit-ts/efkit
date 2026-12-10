@@ -1,10 +1,31 @@
+import type { MetadataReader } from "@efkit/core/contracts";
+import type { RpcRegistration } from "@efkit/rpc";
 import { documentation } from "@efkit/core";
-import { trpcMethods } from "@efkit/rpc-trpc";
-import type { SchemaGenerator } from "../types/generator.js";
-import { rpcRegistrations } from "../services/rpc-registrations.js";
-import { trpcOpenApi } from "../services/trpc-open-api.js";
+import type { TrpcMethod } from "./build-trpc-open-api.js";
+import type { SchemaGenerator } from "./types.js";
+import { trpcOpenApi } from "./build-trpc-open-api.js";
+import { rpcRegistrations } from "./rpc-registrations.js";
 
-export const trpcOpenApiGenerator: SchemaGenerator = {
+interface TrpcGenerator {
+  readonly methods: (
+    registrations: readonly RpcRegistration[],
+    metadata: MetadataReader,
+  ) => readonly TrpcMethod[];
+}
+
+function trpcGenerator(value: unknown): TrpcGenerator {
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    !("methods" in value) ||
+    typeof value.methods !== "function"
+  ) {
+    throw new TypeError("tRPC adapter must provide schema generation");
+  }
+  return value as TrpcGenerator;
+}
+
+export const trpcOpenApiGenerator = {
   type: "openapi",
   generate(graph, owner) {
     return rpcRegistrations(graph, owner)
@@ -26,11 +47,11 @@ export const trpcOpenApiGenerator: SchemaGenerator = {
           kind: "document" as const,
           path: index === 0 ? "trpc.openapi" : `trpc.${index + 1}.openapi`,
           document: trpcOpenApi(
-            trpcMethods(registrations, graph.metadata),
+            trpcGenerator(definition.generator).methods(registrations, graph.metadata),
             operations,
             typeof basePath === "string" ? basePath : undefined,
           ),
         };
       });
   },
-};
+} satisfies SchemaGenerator;

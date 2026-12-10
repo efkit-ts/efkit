@@ -1,6 +1,6 @@
-import type { MessagingCodec } from "@efkit/client";
 import type { ModuleClass } from "@efkit/core/contracts";
 import type { EventBus, HandlerClass } from "@efkit/events";
+import type { MessagingCodec } from "@efkit/utils";
 import { CloudEventCodec, parseEventType } from "@efkit/events";
 import { Effect } from "effect";
 import type { MessagingEventContext, MessagingRecord } from "../types/messaging.js";

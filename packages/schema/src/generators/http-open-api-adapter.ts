@@ -1,5 +1,5 @@
-import type { DocumentAdapter } from "@efkit/schema";
-import { httpOpenApiGenerator } from "../generators/http-open-api.js";
+import type { DocumentAdapter } from "../types/document-adapter.js";
+import { httpOpenApiGenerator } from "./http-open-api.js";
 
 export const httpOpenApiAdapter: DocumentAdapter = {
   generate(graph, owner) {

@@ -76,7 +76,7 @@ into the stream; finish each transaction before emitting or waiting.
 
 ## Export SDL
 
-Use [schema generation](/tooling/schema-generation/) with `--type graphql` to
+Use the [schema generation extension](/extensions/schema-generation/) with `--type graphql` to
 export SDL. The
 [GraphQL package guide](https://github.com/efkit-ts/efkit/tree/main/packages/graphql)
 details supported schemas and resolver restrictions.

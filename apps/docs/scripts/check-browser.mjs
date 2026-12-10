@@ -170,6 +170,7 @@ try {
     window.matchMedia = undefined;
   });
   await fallback.goto(server.url);
+  await fallback.waitForFunction(() => document.documentElement.dataset.theme === "light");
   assert.equal(await fallback.locator("html").getAttribute("data-theme"), "light");
   await fallback.close();
 
@@ -188,6 +189,10 @@ try {
   assert.equal(
     await sections.getByRole("link", { name: "Documentation" }).getAttribute("aria-current"),
     "true",
+  );
+  assert.equal(
+    await sections.getByRole("link", { name: "Extensions" }).getAttribute("aria-current"),
+    null,
   );
   assert.equal(
     await sections.getByRole("link", { name: "API References" }).getAttribute("aria-current"),
@@ -291,6 +296,12 @@ try {
   assert.ok(customLogoColors.inherited.length > 0);
   assert.ok(customLogoColors.inherited.every((color) => color === "rgb(124, 58, 237)"));
   assert.ok(customLogoColors.overridden.every((color) => color === "rgb(14, 116, 144)"));
+  await sections.getByRole("link", { name: "Extensions" }).click();
+  assert.equal(new URL(page.url()).pathname, "/extensions/");
+  assert.equal(
+    await sections.getByRole("link", { name: "Extensions" }).getAttribute("aria-current"),
+    "true",
+  );
   await sections.getByRole("link", { name: "API References" }).click();
   assert.equal(new URL(page.url()).pathname, "/reference/packages/");
   assert.equal(
@@ -623,7 +634,7 @@ try {
   for (const theme of ["light", "dark"]) {
     for (const path of [
       "/get-started/installation/",
-      "/capabilities/clients/",
+      "/extensions/clients/",
       "/capabilities/messaging/",
       "/artifacts/greeter/",
       "/guides/configuration/",

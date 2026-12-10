@@ -2,7 +2,10 @@ import { Result } from "effect";
 import { Yaml } from "effect/encoding";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
-import type { GeneratedFile } from "../types/generator.js";
+
+type GeneratedFile =
+  | { readonly kind: "text"; readonly path: string; readonly content: string }
+  | { readonly kind: "document"; readonly path: string; readonly document: unknown };
 
 export async function writeFiles(
   directory: string,

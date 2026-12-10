@@ -125,4 +125,4 @@ See the [WebSocket guide](/capabilities/websockets/) for a complete server
 and browser client.
 
 See the [`@efkit/messaging` reference](/api/messaging/) for registration.
-For publishing, use [outbound clients](/capabilities/clients/).
+For publishing, add the [outbound clients extension](/extensions/clients/).

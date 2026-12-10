@@ -1,4 +1,3 @@
-import type { MessageHeaders, MessagingCodec } from "@efkit/client";
 import type { ModuleClass } from "@efkit/core/contracts";
 import type { Adapter } from "@efkit/core/extension";
 import type {
@@ -8,6 +7,7 @@ import type {
   EventHandler,
   HandlerClass,
 } from "@efkit/events";
+import type { MessageHeaders, MessagingCodec } from "@efkit/utils";
 import type { Cause, Effect, Scope } from "effect";
 
 export interface MessagingRecord {

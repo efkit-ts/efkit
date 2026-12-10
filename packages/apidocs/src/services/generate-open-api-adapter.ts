@@ -1,4 +1,4 @@
-import { generateOpenApi } from "@efkit/schema-cli/openapi";
+import { generateOpenApi } from "@efkit/schema/generators/documents";
 import type { ApiAdapter, ApiDoc, ApiSpec } from "../types/api-document.js";
 import { mergeSpecs } from "../lib/merge-specs.js";
 

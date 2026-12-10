@@ -2,8 +2,8 @@ import type { Class, ModuleClass, ModuleGraph } from "@efkit/core/contracts";
 import type { HttpPayloadOptions, HttpUse } from "@efkit/http";
 import { documentation } from "@efkit/core";
 import { HttpModule, registeredRoutes } from "@efkit/http";
-import { schemaMetadata } from "@efkit/schema";
-import type { HttpDeclaration } from "../types/declarations.js";
+import type { HttpDeclaration } from "./declarations.js";
+import { schemaMetadata } from "../metadata/metadata-keys.js";
 
 export function readHttpDeclarations(
   graph: ModuleGraph,

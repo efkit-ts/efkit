@@ -6,7 +6,8 @@ One entry per workspace package and application. Each entry has the same fields:
 
 ## @efkit/utils
 
-Purpose: framework-free typed tokens, decorator composition and target resolution, and shared types. It has no Efkit, Effect, or Node runtime dependency.
+Purpose: framework-free typed tokens, decorator composition and target resolution,
+message codecs, and shared types. It has no Efkit, Effect, or Node runtime dependency.
 
 Band: Foundations
 
@@ -18,10 +19,12 @@ Key files:
 - `packages/utils/src/lib/create-token.ts` creates typed Symbol tokens.
 - `packages/utils/src/lib/apply-decorators.ts` applies decorators left to right.
 - `packages/utils/src/lib/resolve-decorator-target.ts` resolves class and method targets.
+- `packages/utils/src/codecs/json.ts` implements the shared strict JSON message codec.
 
-Exports: `applyDecorators`, `createToken`, `resolveDecoratorTarget`, and the decorator and token types.
+Exports: `applyDecorators`, `createToken`, `resolveDecoratorTarget`,
+`JsonMessageCodec`, and the decorator, token, and messaging codec types.
 
-Tests: no test files.
+Tests: `packages/client/test/codecs.test.ts` verifies the compatibility re-export.
 
 ## @efkit/core
 
@@ -211,7 +214,7 @@ Tests: `packages/health/test`.
 
 Purpose: serve an application's OpenAPI, AsyncAPI, and custom documents through ordinary HTTP handlers.
 
-Band: Capabilities
+Band: Extensions
 
 Entrypoints: `.`, `./openapi`, and `./asyncapi`. See the [apidocs README](../packages/apidocs/README.md).
 
@@ -229,7 +232,7 @@ Tests: `packages/apidocs/test`.
 Purpose: declare schema-backed REST resources and typed CRUD handlers using
 the HTTP lifecycle. Register handlers with `UseHttp`.
 
-Band: Capabilities
+Band: Extensions
 
 Entrypoints: `.`. See [REST resource handlers](../packages/http/README.md#rest-resource-handlers).
 
@@ -258,7 +261,7 @@ Tests: `packages/http-uws/test` (standalone transport) and `apps/example-uws/tes
 
 Purpose: injectable outbound facades. `UseClient` registers a client definition or an adapter under a token and, with `middleware`, runs each call through `ClientLifecycle`. The messaging publishing abstractions live here.
 
-Band: Capabilities
+Band: Extensions
 
 Entrypoints: `.`.
 
@@ -268,7 +271,9 @@ Key files:
 - `packages/client/src/events/client-lifecycle.ts` declares `ClientLifecycle`, and `packages/client/src/events/client-call-handler.ts` is the call handler each registration subclasses.
 - `packages/client/src/services/client-call.ts` binds a registration's calls to its handler, `packages/client/src/services/messaging-client.ts` builds the standard outbound facade, and `packages/client/src/services/intercept-messaging-client.ts` routes publications through the call lifecycle.
 
-Exports: `UseClient`, `ClientLifecycle`, `JsonMessageCodec`, `messagingClient`, `interceptMessagingClient`, and the client and messaging types.
+Exports: `UseClient`, `ClientLifecycle`, `messagingClient`,
+`interceptMessagingClient`, the client and outbound messaging types, and the
+shared codec exports re-exported from `@efkit/utils`.
 
 Tests: `packages/client/test`.
 
@@ -276,7 +281,7 @@ Tests: `packages/client/test`.
 
 Purpose: outbound HTTP client: Effect's `HttpClient` over `fetch`, and a `fetchApi` client typed by an OpenAPI `Paths` type.
 
-Band: Capabilities
+Band: Extensions
 
 Entrypoints: `.`.
 
@@ -294,7 +299,7 @@ Tests: `packages/client-fetch/test`.
 
 Purpose: outbound unary gRPC client over `@grpc/grpc-js`, built on a generated client class.
 
-Band: Capabilities
+Band: Extensions
 
 Entrypoints: `.`.
 
@@ -311,7 +316,7 @@ Tests: `packages/client-grpc/test`.
 
 Purpose: the publishing side of Kafka. It never opens a consumer.
 
-Band: Capabilities
+Band: Extensions
 
 Entrypoints: `.`.
 
@@ -328,7 +333,7 @@ Tests: `packages/client-kafka/test`.
 
 Purpose: outbound SMTP delivery of subject/body drafts with Nodemailer.
 
-Band: Capabilities
+Band: Extensions
 
 Entrypoints: `.`.
 
@@ -401,7 +406,7 @@ Tests: no dedicated test directory.
 
 Purpose: renderer contract and adapter registration.
 
-Band: Capabilities
+Band: Extensions
 
 Entrypoints: `.`.
 
@@ -418,7 +423,7 @@ Tests: `packages/renderer-react/test`.
 
 Purpose: React server HTML rendering with optional DOMPurify sanitization.
 
-Band: Capabilities
+Band: Extensions
 
 Entrypoints: `.`.
 
@@ -529,13 +534,16 @@ Purpose: native Effect models, JSON Schema extraction, OpenAPI metadata, and per
 
 Band: Capabilities
 
-Entrypoints: `.`, `./http`, `./ws`, `./messaging`, `./cli`, `./grpc`, `./tasks`, `./trpc`.
+Entrypoints: `.`, `./http`, `./ws`, `./messaging`, `./cli`, `./grpc`,
+`./tasks`, `./trpc`, `./generators`.
 
 Key files:
 
 - `packages/schema/src/decorators/operation.ts` declares operation metadata.
 - `packages/schema/src/payload/base-payload.ts` and `packages/schema/src/payload/base-response.ts` implement payload and response declaration.
 - `packages/schema/src/schemas/to-json-schema.ts` extracts JSON Schema.
+- `packages/schema/src/generators/` reads declarations and generates OpenAPI,
+  AsyncAPI, protobuf, GraphQL SDL, and tRPC OpenAPI output.
 - `packages/schema/src/events/http/payload.ts` and `packages/schema/src/events/http/response.ts` implement HTTP payload and response decorators.
 - `packages/schema/src/events/grpc/payload.ts`, `packages/schema/src/events/grpc/response.ts`, and `packages/schema/src/events/grpc/schema-to-protobuf.ts` implement gRPC metadata.
 - `packages/schema/src/events/trpc/payload.ts` and `packages/schema/src/events/trpc/response.ts` implement the tRPC payload and response declarations.
@@ -543,7 +551,10 @@ Key files:
 
 Exports: from `.`: `Model` and `decode`, re-exported from `effect/Schema` as `Class` and `decodeUnknownEffect`; `Operation`, `BasePayload`, `BaseResponse`, `schemaMetadata`, `toJsonSchema`, `toJsonSchemas`, `DocumentAdapter`, and the declaration types. `./http` exports `Payload`, `Response` and `HttpResponseSerializationMiddleware`; `./ws` exports `Payload` and `WsPayloadMiddleware`; `./messaging` exports `Payload` and `MessagingPayloadMiddleware`; `./grpc` exports `Payload`, `Response` and `schemaToProtobuf`; `./trpc` exports `Payload` and `Response`; `./cli` and `./tasks` export `Payload`.
 
-Tests: `packages/schema/test`.
+`./generators` exports the declaration readers, document converters, generator
+objects, `httpOpenApiAdapter`, and their types.
+
+Tests: `packages/schema/test` and the generator suites in `packages/schema-cli/test`.
 
 ## @efkit/retry
 
@@ -790,17 +801,20 @@ Tests: `packages/tasks-agenda/test`; the live tests need `EFKIT_TEST_MONGODB_URI
 
 Purpose: headless CLI generation of HTTP and tRPC OpenAPI, gRPC proto, messaging AsyncAPI and GraphQL SDL.
 
-Band: Tooling
+Band: Extensions
 
-Entrypoints: `.`, `./openapi`.
+Entrypoints: `.`, `./openapi`, `./asyncapi`.
 
 Key files:
 
 - `packages/schema-cli/src/decorators/use-schema-cli.ts` registers the command.
 - `packages/schema-cli/src/commands/schema-generate.ts` declares the command handler.
-- `packages/schema-cli/src/generators/` contains declaration-based generators.
+- `packages/schema-cli/src/lib/write-files.ts` writes text, JSON, or YAML output.
 
-Exports: `UseSchemaCli` and the `UseSchemaCliOptions` type. `./openapi` and `./asyncapi` export declaration readers and converters. `./openapi` also exports `httpOpenApiAdapter`.
+Exports: `UseSchemaCli` and the `UseSchemaCliOptions` type. `./openapi` and
+`./asyncapi` preserve the declaration reader and converter exports from
+`@efkit/schema/generators/documents`; `./openapi` also exports
+`httpOpenApiAdapter`.
 
 Tests: `packages/schema-cli/test`.
 

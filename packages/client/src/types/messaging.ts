@@ -1,14 +1,5 @@
+import type { MessageBytes, MessageHeaders } from "@efkit/utils";
 import type { Effect } from "effect";
-
-export type MessageBytes = string | Uint8Array | null;
-export type MessageHeaders = Readonly<
-  Record<string, string | Uint8Array | readonly (string | Uint8Array)[] | undefined>
->;
-
-export interface MessagingCodec<T = unknown> {
-  encode(value: T): MessageBytes;
-  decode(value: Uint8Array | null): T;
-}
 
 /**
  * One outbound event: a CloudEvents 1.0 envelope whose `type` selects the

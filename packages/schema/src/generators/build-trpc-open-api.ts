@@ -1,13 +1,20 @@
 import type { HandlerClass } from "@efkit/events";
-import { trpcMethods } from "@efkit/rpc-trpc";
-import { toJsonSchemas } from "@efkit/schema";
+import type { Schema } from "effect";
 import { JsonSchema } from "effect";
+import { toJsonSchemas } from "../schemas/to-json-schemas.js";
 
-/** The `@Operation` metadata of a handler, as core stores it. */
 type Operation = { readonly summary?: string } & Record<string, unknown>;
 
+export interface TrpcMethod {
+  readonly handler: HandlerClass;
+  readonly input: Schema.Constraint;
+  readonly name: string;
+  readonly output: Schema.Constraint;
+  readonly type: string;
+}
+
 export function trpcOpenApi(
-  methods: ReturnType<typeof trpcMethods>,
+  methods: readonly TrpcMethod[],
   operations: ReadonlyMap<HandlerClass, Operation | undefined>,
   basePath = "/",
 ) {

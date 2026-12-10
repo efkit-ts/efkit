@@ -13,6 +13,7 @@ import {
   compileGraphqlSchema,
 } from "@efkit/graphql";
 import { yoga } from "@efkit/graphql-yoga";
+import { graphqlSdlGenerator } from "@efkit/schema/generators/rpc";
 import { Effect, Schema, Stream } from "effect";
 import { GraphQLObjectType, GraphQLSchema, GraphQLString, buildSchema, print } from "graphql";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
@@ -20,7 +21,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildSchemaSync, getMetadataStorage } from "type-graphql";
 import { expect, it, vi } from "vitest";
-import { graphqlSdlGenerator } from "../src/generators/graphql-sdl.js";
 import { UseSchemaCli } from "../src/index.js";
 
 it("emits selected TypeGraphQL schema declarations without starting a server", async () => {

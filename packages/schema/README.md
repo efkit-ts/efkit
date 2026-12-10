@@ -47,7 +47,7 @@ only application/API boundaries should run that Effect.
 `toJsonSchema` returns an Effect JSON Schema document with `dialect`, `schema`
 and shared `definitions`. References use `#/$defs/...`; include `definitions`
 as `$defs` when writing a standalone JSON Schema. The
-[`@efkit/schema-cli`](../schema-cli/README.md) OpenAPI generator relocates these
+The `@efkit/schema/generators` OpenAPI generator relocates these
 references and definitions into `components.schemas`.
 
 The default is the encoded side of the original model. `{ side: "type" }`
@@ -86,7 +86,7 @@ OpenAPI operation fields that do not define the operation's type: `tags`,
 `summary`, `description`, `externalDocs`, `operationId`, `deprecated`,
 `security`, `servers` and `x-*` extensions. `@Payload` and `@Response` supply the
 type, so `parameters`, `requestBody`, `responses` and `callbacks` are not
-accepted. The [`@efkit/schema-cli`](../schema-cli/README.md) generators merge the
+accepted. The generators from `@efkit/schema/generators` merge the
 metadata into OpenAPI operations, copy `summary` and `description` into AsyncAPI
 operations, and keep `operationId` when one is declared. The gRPC proto export
 writes `summary` and `description` as the RPC comment, and the
@@ -128,5 +128,9 @@ const routes = HttpModule.getRoutes(graph);
 [`@efkit/http`](../http/README.md) owns HTTP request parsing. `@efkit/schema/http`
 binds schemas to it. The models and their annotations remain transport-independent.
 
-[`@efkit/schema-cli`](../schema-cli/README.md) generates schemas from declarations
-without acquiring providers or opening listeners.
+`@efkit/schema/generators` exports declaration readers and the OpenAPI,
+AsyncAPI, protobuf, GraphQL SDL, and tRPC OpenAPI generators.
+`@efkit/schema/generators/documents` loads only the HTTP and messaging
+generators; `@efkit/schema/generators/rpc` loads the RPC generators.
+[`@efkit/schema-cli`](../schema-cli/README.md) writes their output without
+acquiring providers or opening listeners.

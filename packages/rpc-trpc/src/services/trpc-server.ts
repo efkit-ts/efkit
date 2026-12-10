@@ -5,6 +5,7 @@ import { createToken, lazy } from "@efkit/core/extension";
 import { UseHttp } from "@efkit/http";
 import { TrpcAdapter } from "./trpc-adapter.js";
 import { trpcHttpHandlers } from "./trpc-http-handlers.js";
+import { trpcMethods } from "./trpc-methods.js";
 
 /** `basePath` prefixes every procedure. It is a value, or read by a generator at bootstrap. */
 export type TrpcServerOptions = {
@@ -59,6 +60,7 @@ export function trpcServer(
     token,
     protocol: "trpc",
     ...(basePath === undefined ? {} : { settings: { basePath } }),
+    generator: Object.freeze({ methods: trpcMethods }),
     provider: {
       token,
       *use() {

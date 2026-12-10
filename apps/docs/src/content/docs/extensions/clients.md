@@ -1,6 +1,6 @@
 ---
 title: Outbound clients and publishing
-description: Register outbound facades and share an adapter when needed.
+description: Add outbound facades and share an adapter when needed.
 ---
 
 `@efkit/client` registers outbound facades through `UseClient`. Give each

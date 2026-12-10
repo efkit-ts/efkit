@@ -966,6 +966,9 @@ importers:
       '@efkit/events':
         specifier: workspace:*
         version: link:../events
+      '@efkit/utils':
+        specifier: workspace:*
+        version: link:../utils
       effect:
         specifier: 4.2.0
         version: 4.2.0
@@ -1374,6 +1377,9 @@ importers:
       '@efkit/retry':
         specifier: workspace:*
         version: link:../retry
+      '@efkit/utils':
+        specifier: workspace:*
+        version: link:../utils
       effect:
         specifier: 4.2.0
         version: 4.2.0
@@ -1398,6 +1404,9 @@ importers:
       '@efkit/messaging':
         specifier: workspace:*
         version: link:../messaging
+      '@efkit/utils':
+        specifier: workspace:*
+        version: link:../utils
       '@types/node':
         specifier: 24.10.1
         version: 24.10.1
@@ -1413,15 +1422,15 @@ importers:
       '@efkit/app':
         specifier: workspace:*
         version: link:../app
-      '@efkit/client':
-        specifier: workspace:*
-        version: link:../client
       '@efkit/core':
         specifier: workspace:*
         version: link:../core
       '@efkit/messaging':
         specifier: workspace:*
         version: link:../messaging
+      '@efkit/utils':
+        specifier: workspace:*
+        version: link:../utils
       '@types/node':
         specifier: 24.10.1
         version: 24.10.1
@@ -1730,6 +1739,9 @@ importers:
       '@efkit/messaging-ws':
         specifier: workspace:*
         version: link:../messaging-ws
+      '@efkit/rpc':
+        specifier: workspace:*
+        version: link:../rpc
       '@efkit/rpc-grpc':
         specifier: workspace:*
         version: link:../rpc-grpc
@@ -1744,10 +1756,6 @@ importers:
         version: 4.2.0
 
   packages/schema-cli:
-    dependencies:
-      '@graphql-tools/utils':
-        specifier: 13.2.3
-        version: 13.2.3(graphql@16.15.0)
     devDependencies:
       '@effect/platform-node':
         specifier: 4.2.0

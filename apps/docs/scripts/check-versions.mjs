@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { rmSync } from "node:fs";
 import { copyFile, cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium } from "playwright-core";
 import { serveDist } from "./serve-dist.mjs";
@@ -20,7 +20,9 @@ const trpc = resolve(root, "../../packages/rpc-trpc/dist/index.d.ts");
 const tsconfig = resolve(root, "tsconfig.json");
 
 async function write(path, content) {
-  await writeFile(join(fixture, path), content);
+  const target = join(fixture, path);
+  await mkdir(dirname(target), { recursive: true });
+  await writeFile(target, content);
 }
 
 function runBuild(promoted, baseline) {
@@ -169,7 +171,7 @@ export const collections = {
   const artifact = await readFile(join(root, "src/content/docs/artifacts/greeter.md"), "utf8");
   await write("src/content/docs/artifacts/greeter.md", artifact);
   await write(
-    "src/content/docs/tooling/schema-generation.md",
+    "src/content/docs/extensions/schema-generation.md",
     "---\ntitle: Schema generation\n---\n\nSchema generation.\n",
   );
   await write(
@@ -301,6 +303,10 @@ export const collections = {
       "/v1/",
     );
     assert.equal(
+      await snapshotSections.getByRole("link", { name: "Extensions" }).getAttribute("href"),
+      "/v1/extensions/",
+    );
+    assert.equal(
       await snapshotSections.getByRole("link", { name: "API References" }).getAttribute("href"),
       "/v1/reference/packages/",
     );
@@ -319,6 +325,10 @@ export const collections = {
     assert.equal(
       await sections.getByRole("link", { name: "Documentation" }).getAttribute("href"),
       "/v1/",
+    );
+    assert.equal(
+      await sections.getByRole("link", { name: "Extensions" }).getAttribute("href"),
+      "/v1/extensions/",
     );
     assert.equal(
       await sections.getByRole("link", { name: "API References" }).getAttribute("href"),

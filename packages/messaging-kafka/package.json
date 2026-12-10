@@ -21,6 +21,7 @@
     "@efkit/core": "workspace:*",
     "@efkit/events": "workspace:*",
     "@efkit/messaging": "workspace:*",
+    "@efkit/utils": "workspace:*",
     "@types/node": "24.10.1",
     "effect": "4.2.0",
     "kafkajs": "2.2.4"
@@ -30,6 +31,7 @@
     "@efkit/client-kafka": "workspace:^",
     "@efkit/core": "workspace:^",
     "@efkit/messaging": "workspace:^",
+    "@efkit/utils": "workspace:^",
     "effect": "^4.2.0",
     "kafkajs": "^2.2.4"
   }
