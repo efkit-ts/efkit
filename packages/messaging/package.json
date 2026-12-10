@@ -1,6 +1,11 @@
 {
   "name": "@efkit/messaging",
-  "version": "1.0.0-alpha.0",
+  "version": "2.0.0-alpha.1",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/efkit-ts/efkit.git",
+    "directory": "packages/messaging"
+  },
   "files": [
     "dist"
   ],
