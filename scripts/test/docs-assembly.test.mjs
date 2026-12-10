@@ -28,48 +28,23 @@ await test("retains the newest stable release of every major and the newest alph
     ],
   );
   assert.match(docsAssembly.landing(snapshots, "/efkit"), /url=\/efkit\/v2\//);
-  const page = docsAssembly.navigation(
-    '<html><head></head><body><header><div data-efkit-version-selector data-options="[]">Development</div></header><main>Docs</main></body></html>',
-    snapshots[1],
-    snapshots,
-    "/efkit",
-  );
-  assert.match(page, /&quot;href&quot;:&quot;\/efkit\/v1\/&quot;/);
-  assert.match(page, /&quot;href&quot;:&quot;\/efkit\/next\/&quot;/);
-  assert.match(page, /&quot;channel&quot;:&quot;alpha&quot;/);
-  const latest = docsAssembly.navigation(
-    '<html><head></head><body><header><div data-efkit-version-selector data-options="[]">Development</div></header><main></main></body></html>',
-    snapshots[0],
-    snapshots,
-    "/efkit",
-  );
-  assert.match(
-    latest,
-    /&quot;label&quot;:&quot;2\.0\.0&quot;,&quot;version&quot;:&quot;2\.0\.0&quot;/,
-  );
-  snapshots[0].pages = new Set(["", "guide/"]);
+  snapshots[0].pages = new Set(["guide/", ""]);
   snapshots[1].pages = new Set([""]);
   snapshots[2].pages = new Set([""]);
-  const guide = docsAssembly.navigation(
-    '<html><head></head><body><header><div data-efkit-version-selector data-options="[]">Development</div></header><main></main></body></html>',
-    snapshots[0],
-    snapshots,
-    "/efkit",
-    "guide/",
-  );
-  assert.match(guide, /&quot;href&quot;:&quot;\/efkit\/v2\/guide\/&quot;/);
-  assert.match(guide, /&quot;href&quot;:&quot;\/efkit\/v1\/\?page-unavailable=1&quot;/);
+  assert.deepEqual(docsAssembly.manifest(snapshots), {
+    schema: 1,
+    versions: [
+      { slug: "v2", version: "2.0.0", channel: "latest", pages: ["", "guide/"] },
+      { slug: "v1", version: "1.2.1", channel: "stable", pages: [""] },
+      { slug: "next", version: "3.0.0-alpha.2", channel: "alpha", pages: [""] },
+    ],
+  });
 });
 
-await test("rejects a missing snapshot and an invalid page instead of dropping a version", () => {
+await test("rejects a missing snapshot instead of dropping a version", () => {
   const missing = release("1.2.3");
   missing.assets = [];
   assert.throws(() => docsAssembly.select([missing]), /asset is missing/);
-  const snapshots = docsAssembly.select([release("1.2.3")]);
-  assert.throws(
-    () => docsAssembly.navigation("<html></html>", snapshots[0], snapshots, "/efkit"),
-    /no header version selector/,
-  );
 });
 
 await test("uses alpha as the landing page before a stable release exists", () => {
