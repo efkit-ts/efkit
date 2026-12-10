@@ -23,7 +23,7 @@ async function exercise({ corrupt = false, link = false } = {}) {
       await mkdir(source);
       await writeFile(
         path.join(source, "index.html"),
-        `<html><head></head><body><header><span data-efkit-version-selector>Development</span></header><main>${version}</main></body></html>`,
+        `<html><head></head><body><header><div data-efkit-version-selector data-options="[]">Development</div></header><main>${version}</main></body></html>`,
       );
       if (link && version === "2.0.0") {
         await symlink("/tmp", path.join(source, "escape"));
@@ -86,8 +86,8 @@ async function exercise({ corrupt = false, link = false } = {}) {
 await test("assembles stable and alpha snapshots with a shared selector", async () => {
   const { result, page, root } = await exercise();
   assert.equal(result.status, 0, result.stderr);
-  assert.match(page, /href="\/efkit\/v2\/"/);
-  assert.match(page, /href="\/efkit\/next\/"/);
+  assert.match(page, /&quot;href&quot;:&quot;\/efkit\/v2\/&quot;/);
+  assert.match(page, /&quot;href&quot;:&quot;\/efkit\/next\/&quot;/);
   assert.match(root, /url=\/efkit\/v2\//);
 });
 
