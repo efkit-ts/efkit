@@ -10,6 +10,9 @@ Read [Architecture](./architecture.md) for current behavior and the
 API status. Each item distinguishes APIs already in use from
 [approved APIs](./effect-adoption.md#approved) it would adopt.
 
+Issue [#70](https://github.com/efkit-ts/efkit/issues/70) mirrors this file.
+Update the issue whenever this file changes.
+
 ## Release milestones
 
 4. **File and change-tracking modules (21, 22, 25, 30, 31).** Release the

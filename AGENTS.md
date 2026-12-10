@@ -18,6 +18,9 @@ READMEs document installation, public APIs and runtime behavior.
 - A document under `docs/` has a lowercase kebab-case name, states its reader
   and kind in line 3, and is listed in `docs/README.md`, which `pnpm docs:check`
   enforces together with links, paths and anchors.
+- A change to [docs/roadmap.md](./docs/roadmap.md) also updates the issue that
+  mirrors it, [#70](https://github.com/efkit-ts/efkit/issues/70), in the same
+  task; see [Issue tracker](./docs/agents/issue-tracker.md).
 - Naming or reading a term: see [GLOSSARY.md](./GLOSSARY.md).
 
 ## Architecture and ownership

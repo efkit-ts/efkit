@@ -14,6 +14,7 @@ Use `https://api.github.com/repos/efkit-ts/efkit` as the API base. Send `Accept:
 - **Close**: `PATCH /issues/<number>` with `state: closed` and an appropriate `state_reason`.
 - **Make an issue a sub-issue of a parent**: use GitHub's sub-issue API with the child's numeric database ID. If unavailable, put `Part of #<parent>` at the top of the child body.
 - **Blocking**: use GitHub's native issue dependency API to add the blocker's numeric database ID to the child's `blocked_by` dependencies. If unavailable, put `Blocked by: #<n>, #<n>` at the top of the child body. A ticket is unblocked when every blocker is closed.
+- **Roadmap mirror**: issue #70 holds the body of `docs/roadmap.md`. After any change to that file, `PATCH /issues/70` with the file as `body`, rewriting each relative link to `https://github.com/efkit-ts/efkit/blob/next/<path from the repository root>`, then read the issue back to confirm.
 - **Count open blockers**: use the issue dependency summary's `blocked_by` count; when reading dependency nodes, count only open issues.
 
 Infer the repository from `origin` (`efkit-ts/efkit`). File issues only in this repository.
