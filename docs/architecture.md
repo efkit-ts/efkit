@@ -8,7 +8,7 @@ Efkit turns decorators, modules and ordinary TypeScript services into scoped Eff
 
 1. **Declarations.** At import time, decorators record declarations on class and method definitions. `@Module` writes one module definition; `@UseModule` and `@UseLayer` add one declaration each to the class's `imports`. Importing a class registers nothing globally.
 2. **Preparation.** `prepareApplication` (packages/app/src/bootstrap/prepare-application.ts) takes one snapshot of the declarations and one of the settings, then creates an `ApplicationRuntime` on core's composer, resources and lifecycle runner (`createModuleRuntime`).
-3. **Configure.** The composer builds the module graph from the root's imports. A bootstrap acquisition resolves option generators and acquires only the modules that define `onStartupInit`, with their dependencies.
+3. **Configure.** The composer builds the module graph from the root's imports. When the root declares `@UseConfig`, a throwaway bootstrap acquisition first loads the adapter's values, validates them and derives the settings. A bootstrap acquisition then resolves option generators and acquires only the modules that define `onStartupInit`, with their dependencies.
 4. **Init.** Each init hook receives its module's registrations and stages providers with `module.useLayer`. The staged declarations are then sealed, planned, validated and acquired in the application scope with one memo map.
 5. **Start and ready.** `onStartupStart` and `onStartupReady` run once per module, in module order. Capabilities start serving work through `BackgroundWork`.
 6. **Execute.** After readiness, each module's `onApplicationExecute` runs once, under the `execute` stage of the `application` lifecycle. The work these hooks start decides how long the application lives.
@@ -101,6 +101,8 @@ The root tsdown.config.ts builds every entry under `packages/` with `tsrsTransfo
 | `createApplication(root, options?)` | `Effect<void>` | Startup, then execute. Completion, failure or interruption releases the application. |
 
 `createApplication` also accepts an Effect that resolves the options. `prepareApplication` snapshots the options once with `snapshotConfig` and rejects a `modules` option with `Declare module imports with @UseModule(), not application options` and each replaced option name with `Unknown application option`. An omitted settings object inherits the ambient `ApplicationConfig`.
+
+A root `@UseConfig` merges settings over those options. `configuredSettings` (packages/core/src/services/effect-runtime-resources.ts) finds the `ConfigModule` use in the graph and runs `resolveSettings` (packages/core/src/configuration/resolve-settings.ts) in a scope it closes afterwards: it acquires the adapter token through the bootstrap planner, runs `adapter.load()`, decodes the values with the optional schema, then runs the `use` generator. The generator reads `RawConfig`, `ApplicationConfig` (the options) and any other singleton pre-init provider; `RawConfig.merge` deep-merges its mapped settings with `deepMerge` from `@efkit/utils`. `ConfigService.make` then validates and snapshots the merged settings, so the rest of startup, including the committed definition, sees them. `ConfigModule` is `rootOnly` and `unique`, and has no hooks. A failure of the adapter, the schema or `use` fails the `configure` stage before any module hook runs.
 
 Startup runs the `startup` lifecycle:
 

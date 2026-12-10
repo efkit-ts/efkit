@@ -2,10 +2,10 @@
 
 > For agents executing milestone 3. Kind: index.
 
-One plan file per milestone 3 item. The files below list in execution order;
-the roadmap item numbers are references, not an order.
+One plan file per milestone 3 item, listed in execution order. The roadmap item
+numbers are references, not an order.
 
-1. [35 Config adapter pattern](./35-config-adapter-pattern.md)
+No plans remain.
 
 Each plan states its reader and kind on line 3 and expands its roadmap item
 into ordered steps. Delete a plan file when its item ships.

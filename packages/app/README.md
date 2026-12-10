@@ -168,6 +168,39 @@ Plain objects and arrays are snapshotted and deeply frozen once, before any
 execution; opaque class instances and resource-like values keep their identity.
 Separate executions never share mutable plain settings data.
 
+### Loading settings with `@UseConfig`
+
+`@UseConfig` on the root module loads settings at startup and merges them over
+the options `createApplication` received:
+
+```ts
+import { ApplicationConfig, Module, RawConfig, UseConfig, serviceKey } from "@efkit/core";
+
+@Module()
+@UseConfig({
+  *use() {
+    const config = yield* serviceKey(RawConfig);
+    const app = yield* serviceKey(ApplicationConfig);
+
+    return config.merge(app, (env: Record<string, string | undefined>) => ({
+      app: { environment: env.APP_ENV },
+    }));
+  },
+})
+class AppModule {}
+
+createApplication(AppModule, { app: { name: "orders" } });
+```
+
+Omit `adapter` for the builtin `DotenvConfigAdapter` (the process environment over
+`.env.{NODE_ENV}.local`, `.env.local`, `.env.{NODE_ENV}` and `.env`, highest priority
+first, read through an ambient Effect `FileSystem` when the host provides one),
+or select a `ConfigAdapter` class, an adapter definition or a token. An optional
+`schema` validates the loaded values before `use` runs. The merge is a deep merge:
+the options are the defaults, mapped keys replace them, and omitted or `undefined`
+keys keep them. An adapter, schema, merge-validation or `use` failure fails
+startup before any module hook runs. The declaration is root-only and unique.
+
 ### Module-owned settings
 
 A module that reads application settings declares its identity and the shape

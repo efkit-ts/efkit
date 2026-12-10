@@ -150,6 +150,10 @@ Omitting the settings argument inherits the ambient `ApplicationConfig`.
 Supplying an object, including `{}`, replaces that snapshot rather than merging
 with it. Plain objects and arrays are snapshotted and frozen before execution.
 
+To load settings from the environment or a secret store, declare `@UseConfig` on
+the root module; it merges the loaded values over these settings. See
+[Application configuration](/capabilities/configuration/).
+
 See the [`ApplicationSettings` reference](/api/core/type-aliases/applicationsettings/)
 and the [`ConfigService` reference](/api/core/classes/configservice/).
 `SettingsService` is the preferred name of the same class.

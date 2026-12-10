@@ -179,6 +179,7 @@ export default defineConfig({
         {
           label: "Capabilities",
           items: [
+            { label: "Application configuration", link: "/capabilities/configuration/" },
             { label: "HTTP", link: "/capabilities/http/" },
             { label: "WebSockets", link: "/capabilities/websockets/" },
             { label: "gRPC and tRPC", link: "/capabilities/rpc/" },

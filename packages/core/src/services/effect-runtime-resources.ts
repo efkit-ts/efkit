@@ -1,4 +1,5 @@
 import { Context, Effect, Exit, Layer, Option, Scope } from "effect";
+import type { ApplicationSettings } from "../types/configuration.js";
 import type {
   ModuleDefinition,
   ModuleClass,
@@ -11,6 +12,8 @@ import type { PreparedRuntime, StartupDefinition } from "../types/staged-runtime
 import { createDeclarationQueue } from "../composition/declaration-queue.js";
 import { discoverInitHooks } from "../composition/discover-init-hooks.js";
 import { resolveModuleOptionsEffect } from "../composition/resolve-module-options-effect.js";
+import { resolveSettings } from "../configuration/resolve-settings.js";
+import { ConfigModule } from "../modules/config.module.js";
 import { assertLifetimeEdge } from "../providers/assert-lifetime-edge.js";
 import { canAccessProvider } from "../providers/can-access-provider.js";
 import { planProviders } from "../providers/plan-providers.js";
@@ -86,6 +89,26 @@ function ownersOf(consumer: AcquireConsumer): ReadonlySet<ModuleClass> | undefin
     return new Set([consumer]);
   }
   return "provider" in consumer ? consumer.owners : new Set([consumer.owner]);
+}
+
+/** Demands the plans a pre-init factory reads, as a declared dependency of its consumer. */
+function demandFrom(startup: StartupDefinition): AcquireDemand {
+  return (token, consumer) =>
+    startup.planner.demand(
+      [
+        {
+          owner: ownerOf(consumer) ?? startup.graph.root,
+          token,
+          requester:
+            typeof consumer === "function"
+              ? `${consumer.name} factory`
+              : "provider" in consumer
+                ? `${tokenName(consumer.provider.token)} factory`
+                : consumer.requester,
+        },
+      ],
+      true,
+    );
 }
 
 function createAcquisition(
@@ -337,6 +360,51 @@ function createAcquisition(
   };
 }
 
+/**
+ * The settings a `@UseConfig` declaration derives from `base`, or `base` itself when the root
+ * declares none. A throwaway acquisition reads the adapter before the host settings are fixed.
+ */
+function configuredSettings(
+  startup: StartupDefinition,
+  base: ApplicationSettings,
+): Effect.Effect<ApplicationSettings, unknown> {
+  const use = startup.graph.uses.find((candidate) => candidate.module === ConfigModule);
+  if (!use) {
+    return Effect.succeed(base);
+  }
+  return Effect.acquireUseRelease(
+    Effect.sync(() => Scope.makeUnsafe("sequential")),
+    (scope) =>
+      Effect.gen(function* () {
+        const config = yield* ConfigService.make(base);
+        const environment = Context.merge(yield* Effect.context<never>(), config.context());
+        const definition: ModuleDefinition = {
+          graph: startup.graph,
+          providers: [],
+          readonlyTokens: startup.readonlyTokens,
+        };
+        const acquisition = createAcquisition(
+          definition,
+          scope,
+          config,
+          new LoggingService(environment),
+          environment,
+          true,
+        );
+        acquisition.onDemand(demandFrom(startup));
+        const requester = `${use.owner.name} configuration`;
+        return yield* resolveSettings(use, base, {
+          ensure: (token) =>
+            Effect.flatMap(acquisition.ensure(token, { owner: use.owner, requester }), (value) =>
+              Effect.as(acquisition.assertStartupRead(requester, token), value),
+            ),
+          managed: acquisition.managed,
+        });
+      }),
+    (scope, exit) => Scope.close(scope, exit),
+  );
+}
+
 function validateInitInstance(
   module: ModuleClass,
   instance: unknown,
@@ -406,7 +474,9 @@ export class EffectRuntimeResources implements RuntimeResources {
   ): Effect.Effect<PreparedRuntime, unknown> {
     return Effect.gen(function* () {
       const inherited = yield* ApplicationConfig;
-      const config = yield* ConfigService.make(startup.applicationConfig ?? inherited);
+      const base = startup.applicationConfig ?? inherited;
+      const settings = yield* configuredSettings(startup, base);
+      const config = yield* ConfigService.make(settings);
       const environment = Context.merge(yield* Effect.context<never>(), config.context());
       const logging = new LoggingService(environment);
       const definition: ModuleDefinition = {
@@ -417,23 +487,7 @@ export class EffectRuntimeResources implements RuntimeResources {
       const acquisition = createAcquisition(definition, scope, config, logging, environment, true);
       const { session } = acquisition;
       // Before init, a factory read with no plan yet is demanded like a declared dependency.
-      acquisition.onDemand((token, consumer) =>
-        startup.planner.demand(
-          [
-            {
-              owner: ownerOf(consumer) ?? startup.graph.root,
-              token,
-              requester:
-                typeof consumer === "function"
-                  ? `${consumer.name} factory`
-                  : "provider" in consumer
-                    ? `${tokenName(consumer.provider.token)} factory`
-                    : consumer.requester,
-            },
-          ],
-          true,
-        ),
-      );
+      acquisition.onDemand(demandFrom(startup));
       // @effect-diagnostics-next-line unknownInEffectCatch:off
       const initial = yield* Effect.try({
         try: () => {
@@ -567,9 +621,11 @@ export class EffectRuntimeResources implements RuntimeResources {
                 configuration,
                 readonlyTokens: startup.readonlyTokens,
                 loggerInstalls: next.loggerInstalls,
-                ...(startup.applicationConfig
-                  ? { applicationConfig: startup.applicationConfig }
-                  : {}),
+                ...(settings !== base
+                  ? { applicationConfig: Context.get(config.context(), ApplicationConfig) }
+                  : startup.applicationConfig
+                    ? { applicationConfig: startup.applicationConfig }
+                    : {}),
               };
               session.committing(next.graph);
               startup.setResolvedGraph(next.graph);

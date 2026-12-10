@@ -156,6 +156,11 @@ encodings, conflicting keys and excess nesting before schema decoding.
   `SettingsService` or the lifecycle hook's `module` argument. Registration
   options remain separate and owner-scoped. `app.logger.level` configures
   Effect's `References.MinimumLogLevel`.
+  `@UseConfig` loads settings at bootstrap: the builtin `DotenvConfigAdapter`
+  parses its dotenv files with `ConfigProvider.fromDotEnvContents`, read through the
+  ambient `FileSystem.FileSystem` and skipped when the host provides none, and
+  `Schema.decodeUnknownEffect` validates the raw values. The decision rows stay
+  unchanged.
 - **Class-service access:** [`serviceKey`](../packages/core/src/runtime/service-key.ts)
   creates one native key per class or symbol token with `Context.Service`. Unbound reads use
   the Effect context, so tests can supply a fake with `Effect.provideService`.

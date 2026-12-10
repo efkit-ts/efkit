@@ -1,5 +1,8 @@
 import type { LogLevel } from "effect";
 
+/** The raw values a configuration adapter loaded, before any schema runs. */
+export type ConfigValues = Readonly<Record<string, unknown>>;
+
 /** Host settings, owned by core and app. */
 export interface ApplicationHostSettings {
   /** The application's identity; the CloudEvents prefix `com.<name>` derives from it. */

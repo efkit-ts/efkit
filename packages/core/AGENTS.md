@@ -25,8 +25,13 @@ Inherit [package guidelines](../AGENTS.md) and
   a temporary Scope; long-lived resources belong to service Layers. Attempt both
   stop/drain finalizers before releasing resources, preserving all defects.
 - Keep native logs on Effect's logger, annotated without raw results/errors.
-- App settings come only from bootstrap. ConfigService exposes immutable
-  snapshots and ordinary synchronous reads, with no writes, schemas or validators.
+- App settings come from bootstrap: the application options, or the settings a
+  root `@UseConfig` merges over them before the snapshot is fixed. ConfigService
+  exposes immutable snapshots and ordinary synchronous reads, with no writes,
+  schemas or validators of its own.
+- `@UseConfig` declares `ConfigModule`, which has no hooks. Bootstrap resolves it
+  in a throwaway acquisition before `ConfigService` exists, with singleton
+  providers only. Any adapter, schema or `use` failure fails startup.
 - Module config views are owner-scoped. Preserve separate repeated import options
   and reject ambiguous shared-owner config reads.
 - Class application-layer factories resolve visible declared dependencies before

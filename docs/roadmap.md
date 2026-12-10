@@ -12,8 +12,6 @@ API status. Each item distinguishes APIs already in use from
 
 ## Release milestones
 
-3. **Configuration (35).** Make application configuration a root-module
-   capability.
 4. **File and change-tracking modules (21, 22, 25, 30, 31).** Release the
    prebuilt thumbnail, PDF, upload, change-tracking, and state-machine
    modules as they become ready.
@@ -28,10 +26,6 @@ dependencies between roadmap items are shown.
 
 ```mermaid
 flowchart LR
-    subgraph events["M3: Configuration"]
-        n35["35 Config adapter pattern"]
-    end
-
     subgraph files["M4: File and change-tracking modules"]
         n21["21 Thumbnail generator"]
         n22["22 PDF generator"]
@@ -52,81 +46,6 @@ flowchart LR
     n25 --> n22
     n30 --> n31
 ```
-
-## Milestone 3: Configuration
-
-### 35. Config adapter pattern
-
-**Concept.** `@UseConfig` turns application configuration into a module
-concern with the same adapter shape as other capabilities: the root module
-selects an adapter that loads raw values, and a `use` provider merges them
-over the application defaults into the host settings. `createApplication`
-options become defaults the config module overrides.
-
-**Build.** `@UseConfig({ adapter, schema?, use })` decorates the root module
-and is root-only. The adapter is a `ConfigAdapter` class or an adapter
-definition with a provider, resolved with the existing `resolveAdapter`
-machinery; omitting it selects a builtin Dotenv adapter. Its `load()` returns
-the raw values as an Effect, from a dotenv file, process environment, or a
-secrets manager. An optional `schema` validates the raw values before `use`
-runs; a failure throws, so the application does not start with unvalidated
-configuration. The `use` provider is a generator resolving the raw config
-service and the current `ApplicationConfig`, and returning the merged
-`ApplicationSettings`:
-
-```ts
-@Module()
-@UseConfig({
-  adapter: DotenvConfigAdapter, // omit for the builtin Dotenv adapter
-  schema: ConfigEffectSchema, // throws if the raw values fail
-  *use() {
-    const config = yield* serviceKey(ConfigService);
-    const app = yield* serviceKey(ApplicationConfig);
-
-    return config.merge(app, (env) => ({
-      environment: env.ENV, // env is already schema-parsed
-      timezone: env.TZ,
-    }));
-  },
-})
-class Application {}
-
-createApplication(Application); // options are defaults; the config module overrides them
-```
-
-The raw values pass through the schema before `use`, so `env` carries typed,
-validated values; coercion happens in `use`. The merged result passes the
-existing settings validation (`snapshotConfig` and the locale, logger, and
-timezone checks). `createApplication` keeps its options argument; the config
-module's merged settings override them, so options supply defaults that the
-adapter's mapped values replace. The merge is a deep merge: export the helper
-from `@efkit/utils` (es-toolkit's merge is already a utils dependency) and
-reuse it wherever another module hand-rolls a deep merge. A failing adapter
-load or schema failure fails startup during init, like any provider, and
-never produces silently empty settings. The implementation may combine
-`UseLayer` providers with the adapter pattern; the decorator owns the shape,
-not the plumbing.
-
-**Module usage.** The config module is `rootOnly` and `unique: true`, so no
-application can declare two competing config modules.
-
-**Placement.** The `ConfigAdapter` contract, the builtin Dotenv adapter, and
-the `@UseConfig` decorator live in core: configuration is root-level, and
-core already owns `ApplicationConfig`. Platform secret managers (GCP Secrets
-Manager, Azure Key Vault) are extensions under the clear-sign rule of item 33. `@efkit/config` stays development-only. Document the config service as a
-core capability: a docs-site page beside the other capability pages covers
-`ConfigService`, `ApplicationConfig`, module settings keys, and `@UseConfig`,
-so configuration reads as part of the core story rather than an extension.
-
-Test the builtin and custom adapters, the schema rejection path, merge
-precedence (defaults overridden only by mapped keys), deep-merge behavior,
-validation of merged values, adapter failure at startup, the options
-override path, the `unique: true` sibling rejection, and module-scoped
-`ConfigService` reads after init.
-
-**Effect adoption.** Reuse `Context`, `Layer`, and `Effect` (in use) for the
-provider, the raw-value Effect, and startup ordering, and `Schema` (in use)
-for the optional config schema. No new Effect modules.
 
 ## Milestone 4: File and change-tracking modules
 

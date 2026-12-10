@@ -20,8 +20,9 @@ Key files:
 - `packages/utils/src/lib/apply-decorators.ts` applies decorators left to right.
 - `packages/utils/src/lib/resolve-decorator-target.ts` resolves class and method targets.
 - `packages/utils/src/codecs/json.ts` implements the shared strict JSON message codec.
+- `packages/utils/src/lib/deep-merge.ts` merges settings without changing either input.
 
-Exports: `applyDecorators`, `createToken`, `resolveDecoratorTarget`,
+Exports: `applyDecorators`, `createToken`, `deepMerge`, `resolveDecoratorTarget`,
 `JsonMessageCodec`, and the decorator, token, and messaging codec types.
 
 Tests: `packages/client/test/codecs.test.ts` verifies the compatibility re-export.
@@ -41,6 +42,7 @@ Key files:
 - `packages/core/src/metadata/declarations.ts` owns declaration storage and revision snapshots, and `packages/core/src/services/metadata-registry.ts` is the per-application registry.
 - `packages/core/src/services/effect-di-container.ts` is the `DIContainer` the runtime attaches, and `packages/core/src/services/effect-runtime-session.ts` holds and resolves its bindings.
 - `packages/core/src/services/effect-runtime-resources.ts` plans and acquires providers in the application scope.
+- `packages/core/src/decorators/use-config.ts` declares `@UseConfig` on the root, `packages/core/src/modules/config.module.ts` carries its declaration, and `packages/core/src/configuration/resolve-settings.ts` loads, validates and derives the settings at bootstrap. `packages/core/src/contracts/abstracts/config-adapter.ts`, `packages/core/src/services/dotenv-config-adapter.ts` and `packages/core/src/services/raw-config.ts` hold the adapter contract, the builtin adapter and the values a `use` generator reads.
 - `packages/core/src/services/effect-operation-scope.ts` is the default `OperationScope`, the boundary of a request-provider operation.
 - `packages/core/src/services/effect-lifecycle-runner.ts` and `packages/core/src/services/lifecycle-store.ts` own isolated execution.
 - `packages/core/src/runtime/create-module-runtime.ts`, `packages/core/src/runtime/compile-lifecycle.ts`, and `packages/core/src/runtime/run-lifecycle.ts` own composition and execution.
@@ -48,7 +50,7 @@ Key files:
 - `packages/core/src/runtime/service-key.ts` exports `serviceKey`, and `packages/core/src/runtime/service-bindings.ts` holds the class services bound to Efkit-constructed instances.
 - `packages/core/src/providers/create-provider-plan.ts` reads method bindings and `serviceKey` facts and binds their values when a class is constructed.
 
-Exports: from `.`: `Module`, `UseModule`, `UseLayer`, `ModuleInfo`, `ConfigService` (`SettingsService`), `DIContainer`, `OperationScope`, `ModuleEffectContext`, `MetadataRegistry`, `SetMetadata`, `GetMetadata`, `invoke`, `serviceKey`, `createModuleRuntime` (`createModuleCoordinator`), `runLifecycle`, `moduleLayer`, `CurrentLifecycle`, `LoggingService`, `ApplicationConfig`, and the core types. `./extension` adds `metadata`, `createDecorator`, `lazy`, `resolveAdapter`, `BackgroundWork`, `ApplicationReadiness` and the adapter types. `./runtime` adds `snapshotConfig`, `inspectModuleGraph`, `prepareTrace` and `CurrentLifecycleContext`. `./contracts` holds the abstract contracts and their types.
+Exports: from `.`: `Module`, `UseModule`, `UseLayer`, `ModuleInfo`, `ConfigService` (`SettingsService`), `DIContainer`, `OperationScope`, `ModuleEffectContext`, `MetadataRegistry`, `SetMetadata`, `GetMetadata`, `invoke`, `serviceKey`, `createModuleRuntime` (`createModuleCoordinator`), `runLifecycle`, `moduleLayer`, `CurrentLifecycle`, `LoggingService`, `ApplicationConfig`, `UseConfig`, `ConfigAdapter`, `DotenvConfigAdapter`, `RawConfig`, and the core types. `./extension` adds `metadata`, `createDecorator`, `lazy`, `resolveAdapter`, `BackgroundWork`, `ApplicationReadiness` and the adapter types. `./runtime` adds `snapshotConfig`, `inspectModuleGraph`, `prepareTrace` and `CurrentLifecycleContext`. `./contracts` holds the abstract contracts and their types.
 
 Tests: `packages/core/test`.
 
