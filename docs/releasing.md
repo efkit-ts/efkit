@@ -20,15 +20,17 @@ One validated push produces at most one release. An alpha update advances the
 prerelease number for its pending stable version. A documentation-only release
 is a package patch release, so it versions and publishes the full package set.
 
-The Release workflow waits for CI on the exact commit, generates the shared
-version and changelogs, builds and checks the package tarballs and documentation,
+The Release workflow starts when a CI push run on `main` or `next` succeeds, so a
+failed CI run publishes nothing and no runner polls for CI. It releases the
+commit that CI verified, generates the shared version and changelogs, builds and checks the package tarballs and documentation,
 then publishes to npm and creates a Git tag and GitHub Release. Its release tag
 points to the generated version commit; that commit records the source commit.
 The workflow provides an npm publishing token and does not require a routine
 manual approval. If no stable release exists, the first stable release starts
 from the existing alpha's version.
 
-An optional manual Release run on `main` accepts a stable version. An empty
+An optional manual Release run on `main` waits for CI on that commit and accepts
+a stable version. An empty
 version promotes the latest alpha only when `main` matches its source. An
 explicit version must be valid and newer than existing releases.
 
@@ -37,19 +39,23 @@ explicit version must be valid and newer than existing releases.
 The workflow builds documentation from the release tag and verifies the
 documented package set and declaration files against the packed tarballs. The
 resulting snapshot is attached to the GitHub Release. After publication, the
-Release workflow dispatches the Docs workflow on `main`; the assembled site
-deploys from `main` regardless of the release branch, because the assembly
-reads the published snapshots from the GitHub API and the `github-pages`
-environment only accepts `main`. The Docs workflow assembles the latest stable
-snapshot for each retained major and the latest alpha snapshot into one GitHub
-Pages deployment:
+Release workflow dispatches the Docs workflow on `main`; the `github-pages`
+environment only accepts `main`. A successful CI push run on `next` also starts
+Docs, which builds that commit and publishes it as `/next/` without waiting for
+a release. The Docs workflow assembles the latest stable snapshot for each
+retained major and the `/next/` documentation into one GitHub Pages deployment:
 
 | Site path | Contents                                             |
 | --------- | ---------------------------------------------------- |
 | `/`       | Current stable, or alpha if no stable release exists |
 | `/v1/`    | Latest retained v1 release                           |
 | `/v2/`    | Latest retained v2 release                           |
-| `/next/`  | Latest alpha release                                 |
+| `/next/`  | Latest successful `next` build                       |
+
+Snapshots are published exactly as built. The assembly writes `versions.json`
+at the site root, listing each snapshot's slug, version, channel and pages; the
+version selector reads it at runtime. CI runs the same assembly against the
+published releases and the freshly built documentation.
 
 Paths are relative to the GitHub Pages project base. Older majors remain
 visible until their numbers are added to
@@ -82,10 +88,8 @@ overlap. The newer release includes the relevant unreleased commits.
    satisfy npm's publishing and two-factor authentication policies. Rotate it
    before it expires. Configure the environment without per-release reviewers
    for automatic releases.
-3. Configure GitHub Pages to use GitHub Actions. The `github-pages`
-   environment must allow deployments from `main` only: every documentation
-   assembly is dispatched on `main`, even for releases published from
-   `next`.
+3. Configure GitHub Pages to use GitHub Actions. Allow the `github-pages`
+   environment to deploy from both release branches.
 
 GitHub and npm settings, permissions, and live publication must be verified
 in their respective services; local checks cannot certify them.

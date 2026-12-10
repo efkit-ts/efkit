@@ -1,6 +1,6 @@
 import semver from "semver";
 
-function select(releases, excludedMajors = []) {
+function select(releases, excludedMajors = [], development) {
   if (
     !Array.isArray(excludedMajors) ||
     excludedMajors.some((major) => !Number.isSafeInteger(major) || major < 0) ||
@@ -43,6 +43,9 @@ function select(releases, excludedMajors = []) {
       }
     }
   }
+  if (development) {
+    alpha = { version: development, slug: "next", development: true };
+  }
   if (latestStable && excludedMajors.includes(semver.major(latestStable))) {
     throw new Error("The current stable documentation cannot be excluded");
   }
@@ -51,7 +54,7 @@ function select(releases, excludedMajors = []) {
   if (!snapshots.length) {
     throw new Error("No published documentation snapshots found");
   }
-  for (const snapshot of snapshots) {
+  for (const snapshot of snapshots.filter((item) => !item.development)) {
     const name = `docs-v${snapshot.version}.tar.gz`;
     const matches = snapshot.release.assets.filter((asset) => asset.name === name);
     if (matches.length !== 1 || !/^sha256:[a-f0-9]{64}$/.test(matches[0].digest || "")) {
@@ -68,45 +71,17 @@ function validateBase(base) {
   }
 }
 
-function escapeAttribute(value) {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
-}
-
-function navigation(html, snapshot, snapshots, base, currentPath = "") {
-  validateBase(base);
+function manifest(snapshots) {
   const latest = snapshots.find((item) => item.slug !== "next");
-  const options = snapshots.map((item) => {
-    const available = !currentPath || item.pages?.has(currentPath);
-    const page = available ? currentPath.split("/").map(encodeURIComponent).join("/") : "";
-    return {
-      available,
-      channel: item.slug === "next" ? "alpha" : item === latest ? "latest" : "stable",
-      current: item.slug === snapshot.slug,
-      href: `${base}/${item.slug}/${page}${available ? "" : "?page-unavailable=1"}`,
-      label: item.version,
+  return {
+    schema: 1,
+    versions: snapshots.map((item) => ({
+      slug: item.slug,
       version: item.version,
-    };
-  });
-  const placeholder = /(<[^>]*\bdata-efkit-version-selector\b[^>]*\bdata-options=")[^"]*("[^>]*>)/i;
-  if (!placeholder.test(html)) {
-    // A page without the selector, such as a redirect, or one built by an older site, is served as built.
-    return html;
-  }
-  let result = html.replace(placeholder, `$1${escapeAttribute(JSON.stringify(options))}$2`);
-  if (!currentPath) {
-    const main = /<main(?:\s[^>]*)?>/i;
-    if (!main.test(result)) {
-      throw new Error("Documentation index has no main content");
-    }
-    const notice =
-      '<p id="page-unavailable" hidden role="status">The page is not available in this version. You are viewing its index instead.</p>';
-    result = result.replace(main, (match) => `${match}${notice}`);
-  }
-  return result;
+      channel: item.slug === "next" ? "alpha" : item === latest ? "latest" : "stable",
+      pages: [...item.pages].sort((a, b) => a.localeCompare(b)),
+    })),
+  };
 }
 
 function landing(snapshots, base) {
@@ -115,4 +90,4 @@ function landing(snapshots, base) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${base}/${target.slug}/"><title>Efkit documentation</title></head><body><a href="${base}/${target.slug}/">Open Efkit documentation</a></body></html>\n`;
 }
 
-export const docsAssembly = { select, navigation, landing };
+export const docsAssembly = { select, manifest, landing };

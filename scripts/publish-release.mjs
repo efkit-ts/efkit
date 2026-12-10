@@ -28,7 +28,7 @@ if (
   !["alpha", "latest"].includes(plan.channel) ||
   semver.valid(plan.release) !== plan.release ||
   plan.release.includes("+") ||
-  plan.source !== process.env.GITHUB_SHA ||
+  plan.source !== (process.env.RELEASE_SHA || process.env.GITHUB_SHA) ||
   (plan.channel === "latest" && prerelease) ||
   (plan.channel === "alpha" &&
     (!prerelease ||
