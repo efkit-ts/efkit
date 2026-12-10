@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createWriteStream } from "node:fs";
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Readable, Transform } from "node:stream";
@@ -13,6 +13,7 @@ const {
   GITHUB_TOKEN: token,
   DOCS_OUTPUT: output,
   EFKIT_DOCS_BASE: base,
+  DOCS_NEXT_DIR: developmentDirectory,
 } = process.env;
 if (
   !repository ||
@@ -54,11 +55,20 @@ const policy = JSON.parse(await readFile(".github/docs-archive.json", "utf8"));
 if (!policy || !Array.isArray(policy.excludedMajors)) {
   throw new Error("Invalid documentation archive policy");
 }
-const snapshots = docsAssembly.select(releases, policy.excludedMajors);
+// A directory with the branch's own build replaces the alpha release for /next/.
+const snapshots = docsAssembly.select(
+  releases,
+  policy.excludedMajors,
+  developmentDirectory ? "next" : undefined,
+);
 await mkdir(output);
 const temporary = await mkdtemp(path.join(tmpdir(), "efkit-docs-assembly-"));
 try {
   for (const snapshot of snapshots) {
+    if (snapshot.development) {
+      await cp(developmentDirectory, path.join(output, snapshot.slug), { recursive: true });
+      continue;
+    }
     const url = new URL(snapshot.asset.browser_download_url);
     if (
       url.origin !== "https://github.com" ||
@@ -114,10 +124,11 @@ try {
   for (const snapshot of snapshots) {
     snapshot.pages = await pages(path.join(output, snapshot.slug));
   }
-  for (const snapshot of snapshots) {
-    const root = path.join(output, snapshot.slug);
-    await decorate(root, root, snapshot);
-  }
+  // Snapshots are published as built; the version selector reads this manifest at runtime.
+  await writeFile(
+    path.join(output, "versions.json"),
+    `${JSON.stringify(docsAssembly.manifest(snapshots))}\n`,
+  );
   await writeFile(path.join(output, "index.html"), docsAssembly.landing(snapshots, base));
   console.log(
     `Assembled ${snapshots.map((snapshot) => `${snapshot.slug}=${snapshot.version}`).join(", ")}`,
@@ -145,24 +156,4 @@ async function pages(root, directory = root, found = new Set()) {
     }
   }
   return found;
-}
-
-async function decorate(root, directory, snapshot) {
-  for (const entry of await readdir(directory, { withFileTypes: true })) {
-    const file = path.join(directory, entry.name);
-    if (entry.isDirectory()) {
-      await decorate(root, file, snapshot);
-    } else if (entry.isFile() && entry.name.endsWith(".html")) {
-      await writeFile(
-        file,
-        docsAssembly.navigation(
-          await readFile(file, "utf8"),
-          snapshot,
-          snapshots,
-          base,
-          route(root, file),
-        ),
-      );
-    }
-  }
 }
