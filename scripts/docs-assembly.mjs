@@ -76,32 +76,6 @@ function escapeAttribute(value) {
     .replaceAll(">", "&gt;");
 }
 
-const legacyPlaceholder = /<span(?=[^>]*\bdata-efkit-version-selector\b)[^>]*>[^<]*<\/span>/i;
-
-const legacyStyles = `<style>
-.efkit-version-nav { position: relative; font-size: var(--sl-text-sm); }
-.efkit-version-nav summary { display: flex; align-items: center; gap: .3rem; width: 10rem; max-width: 34vw; cursor: pointer; white-space: nowrap; list-style: none; border: 1px solid var(--sl-color-gray-5); padding: .35rem .5rem; font-weight: 400; }
-.efkit-version-nav summary::-webkit-details-marker { display: none; }
-.efkit-version-nav summary::after { content: ""; flex: none; width: .35rem; height: .35rem; margin-inline: .35rem .2rem; border-right: 1px solid currentColor; border-bottom: 1px solid currentColor; transform: translateY(-.1rem) rotate(45deg); }
-.efkit-version-nav details[open] summary::after { transform: translateY(.1rem) rotate(225deg); }
-.efkit-version-number { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 400; }
-.efkit-version-channel { flex: none; margin-inline-start: auto; font-size: .8em; color: var(--sl-color-gray-3); }
-.efkit-version-nav ul { position: absolute; inset: .25rem 0 auto auto; transform: translateY(2rem); z-index: 1000; min-width: max-content; margin: 0; padding: .25rem; list-style: none; background: var(--sl-color-bg-nav); border: 1px solid var(--sl-color-gray-5); }
-.efkit-version-nav a { display: flex; align-items: center; gap: 1rem; color: var(--sl-color-text); padding: .35rem .5rem; text-decoration: none; font-weight: 400; }
-.efkit-version-nav a:hover, .efkit-version-nav a[aria-current] { background: var(--sl-color-gray-6); }
-</style>`;
-
-function legacySelector(options) {
-  const links = options
-    .map(
-      (option) =>
-        `<li><a href="${option.href}"${option.current ? ' aria-current="page"' : ""}><span>${option.version}</span> <small class="efkit-version-channel">${option.channel}</small></a></li>`,
-    )
-    .join("");
-  const current = options.find((option) => option.current);
-  return `<nav aria-label="Documentation versions" data-pagefind-ignore class="efkit-version-nav"><details><summary><span class="efkit-version-number" title="${current.version}">${current.version}</span> <small class="efkit-version-channel">${current.channel}</small></summary><ul>${links}</ul></details></nav>`;
-}
-
 function navigation(html, snapshot, snapshots, base, currentPath = "") {
   validateBase(base);
   const latest = snapshots.find((item) => item.slug !== "next");
@@ -118,29 +92,17 @@ function navigation(html, snapshot, snapshots, base, currentPath = "") {
     };
   });
   const placeholder = /(<[^>]*\bdata-efkit-version-selector\b[^>]*\bdata-options=")[^"]*("[^>]*>)/i;
-  let result;
-  let legacy = false;
-  if (placeholder.test(html)) {
-    result = html.replace(placeholder, `$1${escapeAttribute(JSON.stringify(options))}$2`);
-  } else if (legacyPlaceholder.test(html) && /<\/head>/i.test(html)) {
-    // Archives built before the React header carry a static span, not a hydrated selector.
-    legacy = true;
-    result = html
-      .replace(legacyPlaceholder, legacySelector(options))
-      .replace(/<\/head>/i, `${legacyStyles}</head>`);
-  } else {
+  if (!placeholder.test(html)) {
     throw new Error("Documentation page has no header version selector");
   }
+  let result = html.replace(placeholder, `$1${escapeAttribute(JSON.stringify(options))}$2`);
   if (!currentPath) {
     const main = /<main(?:\s[^>]*)?>/i;
     if (!main.test(result)) {
       throw new Error("Documentation index has no main content");
     }
     const notice =
-      '<p id="page-unavailable" hidden role="status">The page is not available in this version. You are viewing its index instead.</p>' +
-      (legacy
-        ? '<script>if(new URL(location.href).searchParams.has("page-unavailable"))document.getElementById("page-unavailable").hidden=false</script>'
-        : "");
+      '<p id="page-unavailable" hidden role="status">The page is not available in this version. You are viewing its index instead.</p>';
     result = result.replace(main, (match) => `${match}${notice}`);
   }
   return result;

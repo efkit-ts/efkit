@@ -61,23 +61,6 @@ await test("retains the newest stable release of every major and the newest alph
   assert.match(guide, /&quot;href&quot;:&quot;\/efkit\/v1\/\?page-unavailable=1&quot;/);
 });
 
-await test("decorates an archive built with the static version span", () => {
-  const snapshots = docsAssembly.select([release("1.2.1"), release("3.0.0-alpha.2", true)]);
-  for (const snapshot of snapshots) {
-    snapshot.pages = new Set(["", "guide/"]);
-  }
-  const legacy = (main) =>
-    `<html><head></head><body><header><span data-efkit-version-selector class="astro-x">Development</span></header><main>${main}</main></body></html>`;
-  const page = docsAssembly.navigation(legacy("Docs"), snapshots[0], snapshots, "/efkit", "guide/");
-  assert.match(page, /<nav aria-label="Documentation versions"[^>]*class="efkit-version-nav">/);
-  assert.match(page, /<a href="\/efkit\/v1\/guide\/" aria-current="page">/);
-  assert.match(page, /<style>\n\.efkit-version-nav/);
-  assert.doesNotMatch(page, /data-efkit-version-selector/);
-  assert.doesNotMatch(page, /page-unavailable/);
-  const index = docsAssembly.navigation(legacy(""), snapshots[0], snapshots, "/efkit");
-  assert.match(index, /id="page-unavailable" hidden[^>]*>[^<]*<\/p><script>/);
-});
-
 await test("rejects a missing snapshot and an invalid page instead of dropping a version", () => {
   const missing = release("1.2.3");
   missing.assets = [];
