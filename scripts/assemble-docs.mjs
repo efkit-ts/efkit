@@ -124,10 +124,11 @@ try {
   for (const snapshot of snapshots) {
     snapshot.pages = await pages(path.join(output, snapshot.slug));
   }
-  for (const snapshot of snapshots) {
-    const root = path.join(output, snapshot.slug);
-    await decorate(root, root, snapshot);
-  }
+  // Snapshots are published as built; the version selector reads this manifest at runtime.
+  await writeFile(
+    path.join(output, "versions.json"),
+    `${JSON.stringify(docsAssembly.manifest(snapshots))}\n`,
+  );
   await writeFile(path.join(output, "index.html"), docsAssembly.landing(snapshots, base));
   console.log(
     `Assembled ${snapshots.map((snapshot) => `${snapshot.slug}=${snapshot.version}`).join(", ")}`,
@@ -155,24 +156,4 @@ async function pages(root, directory = root, found = new Set()) {
     }
   }
   return found;
-}
-
-async function decorate(root, directory, snapshot) {
-  for (const entry of await readdir(directory, { withFileTypes: true })) {
-    const file = path.join(directory, entry.name);
-    if (entry.isDirectory()) {
-      await decorate(root, file, snapshot);
-    } else if (entry.isFile() && entry.name.endsWith(".html")) {
-      await writeFile(
-        file,
-        docsAssembly.navigation(
-          await readFile(file, "utf8"),
-          snapshot,
-          snapshots,
-          base,
-          route(root, file),
-        ),
-      );
-    }
-  }
 }

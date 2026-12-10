@@ -52,6 +52,11 @@ retained major and the `/next/` documentation into one GitHub Pages deployment:
 | `/v2/`    | Latest retained v2 release                           |
 | `/next/`  | Latest successful `next` build                       |
 
+Snapshots are published exactly as built. The assembly writes `versions.json`
+at the site root, listing each snapshot's slug, version, channel and pages; the
+version selector reads it at runtime. CI runs the same assembly against the
+published releases and the freshly built documentation.
+
 Paths are relative to the GitHub Pages project base. Older majors remain
 visible until their numbers are added to
 [docs-archive.json](../.github/docs-archive.json). The current stable major
