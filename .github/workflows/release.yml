@@ -1,16 +1,16 @@
 name: Release
 
-# CI dispatches this workflow on the pushed branch once its checks pass, passing the tested
-# commit. A manual run on main waits for CI on that commit first.
+# Continuous delivery: a successful CI push run on main or next starts this workflow, so
+# nothing polls for CI. A manual run on main waits for CI on that commit first.
 on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main, next]
   workflow_dispatch:
     inputs:
       version:
         description: Stable version (leave empty to promote alpha)
-        required: false
-        type: string
-      sha:
-        description: Commit CI verified; set by CI, leave empty for a manual run
         required: false
         type: string
 
@@ -25,7 +25,7 @@ concurrency:
 
 jobs:
   verify:
-    if: inputs.sha == ''
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 50
     permissions:
@@ -43,11 +43,20 @@ jobs:
 
   release:
     needs: verify
-    # A newer push has its own CI and release when the branch moved past the verified commit.
-    if: ${{ !cancelled() && needs.verify.result != 'failure' && (inputs.sha == '' || inputs.sha == github.sha) }}
+    if: >-
+      ${{ !cancelled() && needs.verify.result != 'failure' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     environment: npm
+    env:
+      # A workflow_run workflow runs on the default branch; the released commit and branch
+      # come from the CI run that started it.
+      BRANCH: ${{ github.event.workflow_run.head_branch || github.ref_name }}
+      RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     permissions:
       contents: write
       id-token: write
@@ -56,6 +65,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ env.RELEASE_SHA }}
           fetch-depth: 0
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
@@ -75,9 +85,9 @@ jobs:
       - name: Prepare release
         id: prepare
         env:
-          MODE: ${{ github.ref_name == 'next' && 'alpha' || 'latest' }}
+          MODE: ${{ env.BRANCH == 'next' && 'alpha' || 'latest' }}
           VERSION: ${{ inputs.version }}
-          RELEASE_MANUAL: ${{ inputs.sha == '' && 'true' || 'false' }}
+          RELEASE_MANUAL: ${{ github.event_name == 'workflow_dispatch' && 'true' || 'false' }}
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/prepare-release.mjs "$MODE" "$VERSION"
       - name: Verify the packed release
@@ -87,7 +97,7 @@ jobs:
         if: steps.prepare.outputs.ready == 'true'
         env:
           VERSION: ${{ steps.prepare.outputs.version }}
-          MODE: ${{ github.ref_name == 'next' && 'alpha' || 'latest' }}
+          MODE: ${{ env.BRANCH == 'next' && 'alpha' || 'latest' }}
           EFKIT_DOCS_SITE: https://${{ github.repository_owner }}.github.io
           ASTRO_TELEMETRY_DISABLED: "1"
         run: |
@@ -115,11 +125,15 @@ jobs:
         env:
           SOURCE: ${{ steps.prepare.outputs.source }}
         run: |
-          if [[ "$SOURCE" != "$GITHUB_SHA" ]]; then
-            echo "Release source differs from the workflow commit" >&2
+          if [[ "$SOURCE" != "$RELEASE_SHA" ]]; then
+            echo "Release source differs from the verified commit" >&2
             exit 1
           fi
-          echo "NPM_CONFIG_PROVENANCE=true" >> "$GITHUB_ENV"
+          # Provenance attests the workflow's own commit, so claim it only when that commit
+          # is the one released.
+          if [[ "$RELEASE_SHA" == "$GITHUB_SHA" ]]; then
+            echo "NPM_CONFIG_PROVENANCE=true" >> "$GITHUB_ENV"
+          fi
       - name: Publish the verified tarballs
         if: steps.prepare.outputs.ready == 'true'
         env:
@@ -131,7 +145,7 @@ jobs:
         with:
           tag_name: v${{ steps.prepare.outputs.version }}
           body_path: ${{ env.RELEASE_OUTPUT }}/notes.md
-          prerelease: ${{ github.ref_name == 'next' }}
+          prerelease: ${{ env.BRANCH == 'next' }}
           files: ${{ env.RELEASE_OUTPUT }}/docs-v${{ steps.prepare.outputs.version }}.tar.gz
 
   docs:

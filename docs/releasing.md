@@ -20,11 +20,9 @@ One validated push produces at most one release. An alpha update advances the
 prerelease number for its pending stable version. A documentation-only release
 is a package patch release, so it versions and publishes the full package set.
 
-Once its checks pass on a pushed commit, CI dispatches the Release workflow on
-that branch, so a failed CI run publishes nothing and no runner polls for CI.
-The release is skipped when the branch has moved past the verified commit; the
-newer push has its own run. The Release workflow
-generates the shared version and changelogs, builds and checks the package tarballs and documentation,
+The Release workflow starts when a CI push run on `main` or `next` succeeds, so a
+failed CI run publishes nothing and no runner polls for CI. It releases the
+commit that CI verified, generates the shared version and changelogs, builds and checks the package tarballs and documentation,
 then publishes to npm and creates a Git tag and GitHub Release. Its release tag
 points to the generated version commit; that commit records the source commit.
 The workflow provides an npm publishing token and does not require a routine
@@ -42,11 +40,10 @@ The workflow builds documentation from the release tag and verifies the
 documented package set and declaration files against the packed tarballs. The
 resulting snapshot is attached to the GitHub Release. After publication, the
 Release workflow dispatches the Docs workflow on `main`; the `github-pages`
-environment only accepts `main`. After checks pass on `next`, CI also dispatches
-Docs for that commit in parallel with the release: Docs builds the commit's
-documentation and publishes it as `/next/` without waiting for the release. The Docs workflow assembles the latest stable snapshot
-for each retained major and the `/next/` documentation into one GitHub Pages
-deployment:
+environment only accepts `main`. A successful CI push run on `next` also starts
+Docs, which builds that commit and publishes it as `/next/` without waiting for
+a release. The Docs workflow assembles the latest stable snapshot for each
+retained major and the `/next/` documentation into one GitHub Pages deployment:
 
 | Site path | Contents                                             |
 | --------- | ---------------------------------------------------- |
