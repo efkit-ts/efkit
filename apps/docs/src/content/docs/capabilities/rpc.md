@@ -13,8 +13,45 @@ adapter requires.
   its `UseGrpc` shorthand.
 - **tRPC:** `trpcServer` from [`@efkit/rpc-trpc`](/api/rpc-trpc/), or its
   `UseTrpc` shorthand.
-  For your own RPC transport, register an implementation of `RpcAdapter`
-  with `UseRpc`.
+- **GraphQL:** the [`@efkit/graphql`](/capabilities/graphql/) adapters compose
+  `RpcAdapter` too.
+
+## A custom adapter
+
+An `RpcAdapter` is any object with one method:
+
+```ts
+import type { RpcAdapter } from "@efkit/rpc";
+
+interface RpcAdapter {
+  serve(context: RpcServeContext): Effect.Effect<Effect.Effect<void>, Scope.Scope>;
+}
+```
+
+`serve` receives the bus, the handlers' declarations, the registrations that
+selected the adapter, and a readiness gate; it returns the effect that runs
+the listener. Register your implementation with `UseRpc`:
+
+```ts
+import { Module } from "@efkit/core";
+import { UseRpc } from "@efkit/rpc";
+
+class UdpAdapter {
+  serve(context: RpcServeContext) {
+    return Effect.acquireRelease(
+      Effect.sync(() => listen(context)),
+      (server) => Effect.promise(() => server.close()),
+    );
+  }
+}
+
+@Module()
+@UseRpc({ adapter: UdpAdapter, handlers: [SayHelloHandler] })
+class UdpRpcModule {}
+```
+
+See [Write your extension](/extensions/write-your-extension/) for how a
+module resolves an adapter.
 
 ## gRPC
 

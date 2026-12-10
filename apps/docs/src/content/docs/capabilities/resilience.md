@@ -93,6 +93,24 @@ For Redis, replace `memory(...)` with `redis(Redis.Redis)` from
 atomic with writes and does not broadcast to other local handles; Redis-backed
 local entries can remain stale after another process invalidates them.
 
+## A custom adapter
+
+A cache adapter is an Effect persistence service:
+
+```ts
+import type { CacheAdapter } from "@efkit/cache";
+import type { Persistence } from "effect/persistence";
+
+interface CacheAdapter {
+  readonly persistence: Persistence.Persistence["Service"];
+}
+```
+
+Supply a `persistence` that stores and loads the cached values, then pass it
+to `UseCache` or `cache` as the adapter. See
+[Write your extension](/extensions/write-your-extension/) for how a module
+resolves an adapter.
+
 The [cache guide](https://github.com/efkit-ts/efkit/tree/main/packages/cache)
 details expiry, concurrency and shutdown. Run [cache a read](/guides/cache/)
 to observe a hit and invalidation.

@@ -22,6 +22,50 @@ acknowledgement follows successful processing and cleanup.
 
 Pass the adapter to `UseMessaging`, or supply your own `MessagingAdapter`.
 
+## A custom adapter
+
+`MessagingAdapter` is the inbound side of a transport:
+
+```ts
+import type { MessagingAdapter, MessagingRecord } from "@efkit/messaging";
+import type { Effect, Scope } from "effect";
+
+interface MessagingAdapter {
+  readonly codec?: MessagingCodec;
+  consume(
+    dispatch: (record: MessagingRecord) => Effect.Effect<void>,
+    reportError?: MessagingErrorReporter,
+    context?: MessagingConsumeContext,
+  ): Effect.Effect<Effect.Effect<void>, Scope.Scope>;
+}
+```
+
+`consume` starts the listener: it delivers records to `dispatch` and runs
+until its scope closes. A transport that also publishes implements
+`ClientAdapter` on the same class, so both sides share one connection; see
+[Outbound clients](/extensions/client/).
+
+```ts
+import { Module } from "@efkit/core";
+import { OnMessage, UseMessaging } from "@efkit/messaging";
+
+class StubAdapter {
+  consume(dispatch: (record: MessagingRecord) => Effect.Effect<void>) {
+    return Effect.acquireRelease(
+      Effect.sync(() => subscribe((record) => dispatch(record))),
+      (subscription) => Effect.promise(() => subscription.close()),
+    );
+  }
+}
+
+@Module()
+@UseMessaging({ adapter: StubAdapter, handlers: [OrderCreated] })
+class OrdersModule {}
+```
+
+See [Write your extension](/extensions/write-your-extension/) for how a
+module resolves an adapter.
+
 ## Kafka
 
 `@efkit/messaging-kafka` uses KafkaJS. Its consumer needs a connection, a group,
