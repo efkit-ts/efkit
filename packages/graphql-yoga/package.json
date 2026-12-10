@@ -1,6 +1,11 @@
 {
   "name": "@efkit/graphql-yoga",
-  "version": "1.0.0-alpha.0",
+  "version": "2.0.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/efkit-ts/efkit.git",
+    "directory": "packages/graphql-yoga"
+  },
   "files": [
     "dist"
   ],
