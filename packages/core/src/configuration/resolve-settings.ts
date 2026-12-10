@@ -6,7 +6,7 @@ import type { ConfiguredModule, ModuleUse, Token } from "../types/core.js";
 import { lazy } from "../runtime/lazy.js";
 import { runFactory } from "../runtime/run-factory.js";
 import { ApplicationConfig } from "../services/application-config.js";
-import { RawConfig } from "../services/raw-config.js";
+import { LoadedConfig } from "../services/loaded-config.js";
 
 /** How bootstrap acquires the singleton providers the adapter and the `use` generator read. */
 export interface ConfigHost {
@@ -25,7 +25,7 @@ function declaredOptions(use: ModuleUse): ConfigModuleOptions {
 }
 
 /**
- * Loads the adapter's raw values, validates them, and returns the settings the `use` generator
+ * Loads the adapter's values, validates them, and returns the settings the `use` generator
  * derives from them and `base`. Any failure fails startup; nothing falls back to empty settings.
  */
 export function resolveSettings(
@@ -46,11 +46,11 @@ export function resolveSettings(
           Record<string, unknown>
         >)
       : loaded;
-    const raw = new RawConfig(values);
+    const config = new LoadedConfig(values);
     const settings = yield* runFactory(options.use, {
       resolve: (token) =>
-        token === RawConfig
-          ? Effect.succeed(raw)
+        token === LoadedConfig
+          ? Effect.succeed(config)
           : token === ApplicationConfig
             ? Effect.succeed(base)
             : host.ensure(token),

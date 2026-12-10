@@ -13,8 +13,45 @@ adapter requires.
   its `UseGrpc` shorthand.
 - **tRPC:** `trpcServer` from [`@efkit/rpc-trpc`](/api/rpc-trpc/), or its
   `UseTrpc` shorthand.
-  For your own RPC transport, register an implementation of `RpcAdapter`
-  with `UseRpc`.
+- **GraphQL:** the [`@efkit/graphql`](/capabilities/graphql/) adapters compose
+  `RpcAdapter` too.
+
+## A custom adapter
+
+An `RpcAdapter` is any object with one method:
+
+```ts
+import type { RpcAdapter } from "@efkit/rpc";
+
+interface RpcAdapter {
+  serve(context: RpcServeContext): Effect.Effect<Effect.Effect<void>, Scope.Scope>;
+}
+```
+
+`serve` receives the bus, the handlers' declarations, the registrations that
+selected the adapter, and a readiness gate; it returns the effect that runs
+the listener. Register your implementation with `UseRpc`:
+
+```ts
+import { Module } from "@efkit/core";
+import { UseRpc } from "@efkit/rpc";
+
+class UdpAdapter {
+  serve(context: RpcServeContext) {
+    return Effect.acquireRelease(
+      Effect.sync(() => listen(context)),
+      (server) => Effect.promise(() => server.close()),
+    );
+  }
+}
+
+@Module()
+@UseRpc({ adapter: UdpAdapter, handlers: [SayHelloHandler] })
+class UdpRpcModule {}
+```
+
+See [Write your extension](/extensions/write-your-extension/) for how a
+module resolves an adapter.
 
 ## gRPC
 
@@ -63,7 +100,7 @@ class GreeterModule {}
 Document an RPC with `@Operation` from `@efkit/schema`: the exported proto
 comments the RPC with the operation's `summary`, then its `description`.
 
-The [gRPC greeter](https://github.com/efkit-ts/efkit/tree/main/apps/example-grpc)
+The [gRPC greeter](https://github.com/efkit-ts/efkit/tree/main/examples/example-grpc)
 shows the complete host and generates a `.proto` document for a client.
 
 ### Client-streaming requests
@@ -139,7 +176,7 @@ class GreeterModule {}
 a gRPC method. The tRPC adapter decodes the input before the handler and encodes
 the result afterward.
 
-The [tRPC and Socket.IO example](https://github.com/efkit-ts/efkit/tree/main/apps/example-protocols)
+The [tRPC and Socket.IO example](https://github.com/efkit-ts/efkit/tree/main/examples/example-protocols)
 contains a runnable host. A `basePath` read from an injected provider is
 resolved at startup and omitted from the generated OpenAPI description.
 

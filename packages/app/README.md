@@ -174,12 +174,12 @@ Separate executions never share mutable plain settings data.
 the options `createApplication` received:
 
 ```ts
-import { ApplicationConfig, Module, RawConfig, UseConfig, serviceKey } from "@efkit/core";
+import { ApplicationConfig, Module, LoadedConfig, UseConfig, serviceKey } from "@efkit/core";
 
 @Module()
 @UseConfig({
   *use() {
-    const config = yield* serviceKey(RawConfig);
+    const config = yield* serviceKey(LoadedConfig);
     const app = yield* serviceKey(ApplicationConfig);
 
     return config.merge(app, (env: Record<string, string | undefined>) => ({
@@ -382,7 +382,7 @@ owns only its backend resources; scoped sources can acquire and flush them.
 on the application root. A module that owns a logger backend builds the adapter
 and exposes its token for the root to install.
 See [logger usage](../logger/README.md) and the
-[CLI example](../../apps/example-cli/src/main.ts).
+[CLI example](../../examples/example-cli/src/main.ts).
 
 ## Lifecycles, platforms and advanced APIs
 

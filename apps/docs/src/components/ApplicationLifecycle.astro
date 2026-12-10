@@ -11,7 +11,12 @@ const phases = [
   },
   {
     title: "Execution",
-    stages: [["execute", "Run application hooks and supervise background work."]],
+    stages: [
+      [
+        "execute",
+        "Run each module's application hook as one operation and supervise background work.",
+      ],
+    ],
   },
   {
     title: "Shutdown",

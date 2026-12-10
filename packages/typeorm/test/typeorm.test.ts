@@ -1,5 +1,10 @@
 import "reflect-metadata";
-import type { ModuleClass, ModuleContext, Token } from "@efkit/core/contracts";
+import type {
+  ApplicationHookContext,
+  ModuleClass,
+  ModuleContext,
+  Token,
+} from "@efkit/core/contracts";
 import type { QueryRunner } from "typeorm";
 import { createApplication } from "@efkit/app";
 import { createToken, invoke, Module, serviceKey, UseLayer } from "@efkit/core";
@@ -148,7 +153,14 @@ facts(Touch, OperationManager, OperationPeople);
 })
 @UseLayer(OperationPeople)
 @UseEvents({ handlers: [Touch] })
-class OperationRoot extends TestExecution {}
+class OperationRoot extends TestExecution {
+  *onStartupStart(_config: unknown, context: ApplicationHookContext) {
+    const bus = context.get(EventBus);
+    // Startup hooks have no ambient operation, so each dispatch is its own operation.
+    yield* bus.dispatchEffect("people:touch");
+    yield* bus.dispatchEffect("people:touch");
+  }
+}
 
 describe("@efkit/typeorm", () => {
   it("injects one DataSource per name and keeps their data separate", async () => {
@@ -287,11 +299,8 @@ describe("@efkit/typeorm", () => {
   });
 
   it("resolves repositories of one operation over its own manager", async () => {
-    await runApplication(OperationRoot, (module) =>
+    await runApplication(OperationRoot, () =>
       Effect.gen(function* () {
-        const bus = module.get(EventBus);
-        yield* bus.dispatchEffect("people:touch");
-        yield* bus.dispatchEffect("people:touch");
         const first = touched[0]!;
         const second = touched[1]!;
         expect(first.own.manager).toBe(first.manager);

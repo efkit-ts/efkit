@@ -111,13 +111,15 @@ Class and factory providers support these lifetimes:
 
 When request providers are registered, a top-level event dispatch creates an
 operation. Its middleware, handler, and nested dispatches share request-scoped
-values. A singleton factory cannot capture a request or transient provider
-during construction. A class method can read one while an appropriate
-operation or scope is active.
+values, as does each module's `onApplicationExecute` hook. A singleton factory
+cannot capture a request or transient provider during construction. A class
+method can read one while an appropriate operation or scope is active.
 
 See the [`UseLayer` reference](/api/core/functions/uselayer/) and the
 [provider lifetime tests](https://github.com/efkit-ts/efkit/blob/main/packages/app/test/provider-lifetime.test.ts)
 for executable cases. The [dependency injection and layers guide](/guides/dependency-injection/)
 shows registration forms and scopes. Run the
 [provider lifetime example](/guides/provider-lifetimes/) to observe acquisition
-and cleanup.
+and cleanup. To author a module of your own — with handlers, middleware,
+decorators, and adapters — see
+[Write your extension](/extensions/write-your-extension/).

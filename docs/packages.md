@@ -42,7 +42,7 @@ Key files:
 - `packages/core/src/metadata/declarations.ts` owns declaration storage and revision snapshots, and `packages/core/src/services/metadata-registry.ts` is the per-application registry.
 - `packages/core/src/services/effect-di-container.ts` is the `DIContainer` the runtime attaches, and `packages/core/src/services/effect-runtime-session.ts` holds and resolves its bindings.
 - `packages/core/src/services/effect-runtime-resources.ts` plans and acquires providers in the application scope.
-- `packages/core/src/decorators/use-config.ts` declares `@UseConfig` on the root, `packages/core/src/modules/config.module.ts` carries its declaration, and `packages/core/src/configuration/resolve-settings.ts` loads, validates and derives the settings at bootstrap. `packages/core/src/contracts/abstracts/config-adapter.ts`, `packages/core/src/services/dotenv-config-adapter.ts` and `packages/core/src/services/raw-config.ts` hold the adapter contract, the builtin adapter and the values a `use` generator reads.
+- `packages/core/src/decorators/use-config.ts` declares `@UseConfig` on the root, `packages/core/src/modules/config.module.ts` carries its declaration, and `packages/core/src/configuration/resolve-settings.ts` loads, validates and derives the settings at bootstrap. `packages/core/src/contracts/abstracts/config-adapter.ts`, `packages/core/src/services/dotenv-config-adapter.ts` and `packages/core/src/services/loaded-config.ts` hold the adapter contract, the builtin adapter and the values a `use` generator reads.
 - `packages/core/src/services/effect-operation-scope.ts` is the default `OperationScope`, the boundary of a request-provider operation.
 - `packages/core/src/services/effect-lifecycle-runner.ts` and `packages/core/src/services/lifecycle-store.ts` own isolated execution.
 - `packages/core/src/runtime/create-module-runtime.ts`, `packages/core/src/runtime/compile-lifecycle.ts`, and `packages/core/src/runtime/run-lifecycle.ts` own composition and execution.
@@ -50,7 +50,7 @@ Key files:
 - `packages/core/src/runtime/service-key.ts` exports `serviceKey`, and `packages/core/src/runtime/service-bindings.ts` holds the class services bound to Efkit-constructed instances.
 - `packages/core/src/providers/create-provider-plan.ts` reads method bindings and `serviceKey` facts and binds their values when a class is constructed.
 
-Exports: from `.`: `Module`, `UseModule`, `UseLayer`, `ModuleInfo`, `ConfigService` (`SettingsService`), `DIContainer`, `OperationScope`, `ModuleEffectContext`, `MetadataRegistry`, `SetMetadata`, `GetMetadata`, `invoke`, `serviceKey`, `createModuleRuntime` (`createModuleCoordinator`), `runLifecycle`, `moduleLayer`, `CurrentLifecycle`, `LoggingService`, `ApplicationConfig`, `UseConfig`, `ConfigAdapter`, `DotenvConfigAdapter`, `RawConfig`, and the core types. `./extension` adds `metadata`, `createDecorator`, `lazy`, `resolveAdapter`, `BackgroundWork`, `ApplicationReadiness` and the adapter types. `./runtime` adds `snapshotConfig`, `inspectModuleGraph`, `prepareTrace` and `CurrentLifecycleContext`. `./contracts` holds the abstract contracts and their types.
+Exports: from `.`: `Module`, `UseModule`, `UseLayer`, `ModuleInfo`, `ConfigService` (`SettingsService`), `DIContainer`, `OperationScope`, `ModuleEffectContext`, `MetadataRegistry`, `SetMetadata`, `GetMetadata`, `invoke`, `serviceKey`, `createModuleRuntime` (`createModuleCoordinator`), `runLifecycle`, `moduleLayer`, `CurrentLifecycle`, `LoggingService`, `ApplicationConfig`, `UseConfig`, `ConfigAdapter`, `DotenvConfigAdapter`, `LoadedConfig`, and the core types. `./extension` adds `metadata`, `createDecorator`, `lazy`, `resolveAdapter`, `BackgroundWork`, `ApplicationReadiness` and the adapter types. `./runtime` adds `snapshotConfig`, `inspectModuleGraph`, `prepareTrace` and `CurrentLifecycleContext`. `./contracts` holds the abstract contracts and their types.
 
 Tests: `packages/core/test`.
 
@@ -258,7 +258,7 @@ Key files:
 
 Exports: `layer` and the `ServerOptions` type.
 
-Tests: `packages/http-uws/test` (standalone transport) and `apps/example-uws/test` (Efkit integration).
+Tests: `packages/http-uws/test` (standalone transport) and `examples/example-uws/test` (Efkit integration).
 
 ## @efkit/client
 
@@ -932,7 +932,7 @@ Exports: none.
 
 Tests: no test directory. The `check:*` scripts of `apps/docs/package.json` run the site's checks, and the root `docs:site:check` script runs them together.
 
-## apps/example-cli
+## examples/example-cli
 
 Purpose: the canonical small application. Its greeting module declares the `@app/greeting` settings and provides an in-memory repository, a greeting service and a greeting command through generator providers; the application's own `CliModule` runs the command after readiness.
 
@@ -942,17 +942,17 @@ Entrypoints: none.
 
 Key files:
 
-- `apps/example-cli/src/main.ts` and `apps/example-cli/src/app.ts` are the entrypoint and composition root.
-- `apps/example-cli/src/config/application.ts` supplies app settings.
-- `apps/example-cli/src/infrastructure/logging/logging.module.ts` wires the Pino logger capability, and `apps/example-cli/src/infrastructure/cli/cli.module.ts` is the application's own command runner.
-- `apps/example-cli/src/modules/greeting/greeting.module.ts` composes the feature.
-- `apps/example-cli/src/modules/greeting/presentation/commands/greet.commands.ts` declares the command.
+- `examples/example-cli/src/main.ts` and `examples/example-cli/src/app.ts` are the entrypoint and composition root.
+- `examples/example-cli/src/config/application.ts` supplies app settings.
+- `examples/example-cli/src/infrastructure/logging/logging.module.ts` wires the Pino logger capability, and `examples/example-cli/src/infrastructure/cli/cli.module.ts` is the application's own command runner.
+- `examples/example-cli/src/modules/greeting/greeting.module.ts` composes the feature.
+- `examples/example-cli/src/modules/greeting/presentation/commands/greet.commands.ts` declares the command.
 
 Exports: none.
 
-Tests: `apps/example-cli/test`.
+Tests: `examples/example-cli/test`.
 
-## apps/example-grpc
+## examples/example-grpc
 
 Purpose: a small gRPC example.
 
@@ -962,15 +962,15 @@ Entrypoints: none.
 
 Key files:
 
-- `apps/example-grpc/src/main.ts`, `apps/example-grpc/src/app.ts`, and `apps/example-grpc/src/cli.ts` are the entrypoints.
-- `apps/example-grpc/src/modules/greeter/greeter.module.ts` composes the feature.
-- `apps/example-grpc/src/modules/greeter/presentation/handlers/say-hello.handlers.ts` declares the handler.
+- `examples/example-grpc/src/main.ts`, `examples/example-grpc/src/app.ts`, and `examples/example-grpc/src/cli.ts` are the entrypoints.
+- `examples/example-grpc/src/modules/greeter/greeter.module.ts` composes the feature.
+- `examples/example-grpc/src/modules/greeter/presentation/handlers/say-hello.handlers.ts` declares the handler.
 
 Exports: none.
 
-Tests: `apps/example-grpc/test`.
+Tests: `examples/example-grpc/test`.
 
-## apps/example-kafka
+## examples/example-kafka
 
 Purpose: a Kafka consumer and publisher that share one `kafka()` adapter through `UseMessaging` and `UseClient`.
 
@@ -980,17 +980,17 @@ Entrypoints: none.
 
 Key files:
 
-- `apps/example-kafka/src/main.ts` and `apps/example-kafka/src/app.ts` are the entrypoint and composition root.
-- `apps/example-kafka/src/cli.ts` runs `UseSchemaCli`, and `apps/example-kafka/src/config/kafka.ts` supplies the broker settings.
-- `apps/example-kafka/src/modules/orders/orders.module.ts` composes the feature.
-- `apps/example-kafka/src/modules/orders/presentation/handlers/order-created.handlers.ts` declares the handler.
-- `apps/example-kafka/src/modules/orders/infrastructure/services/publisher.service.ts` publishes through the injected client.
+- `examples/example-kafka/src/main.ts` and `examples/example-kafka/src/app.ts` are the entrypoint and composition root.
+- `examples/example-kafka/src/cli.ts` runs `UseSchemaCli`, and `examples/example-kafka/src/config/kafka.ts` supplies the broker settings.
+- `examples/example-kafka/src/modules/orders/orders.module.ts` composes the feature.
+- `examples/example-kafka/src/modules/orders/presentation/handlers/order-created.handlers.ts` declares the handler.
+- `examples/example-kafka/src/modules/orders/infrastructure/services/publisher.service.ts` publishes through the injected client.
 
 Exports: none.
 
-Tests: `apps/example-kafka/test`.
+Tests: `examples/example-kafka/test`.
 
-## apps/example-protocols
+## examples/example-protocols
 
 Purpose: a tRPC server and a Socket.IO server in one application.
 
@@ -1000,16 +1000,16 @@ Entrypoints: none.
 
 Key files:
 
-- `apps/example-protocols/src/main.ts` and `apps/example-protocols/src/app.ts` are the entrypoint and composition root.
-- `apps/example-protocols/src/cli.ts` runs `UseSchemaCli`, and `apps/example-protocols/src/config/protocols.ts` supplies the ports.
-- `apps/example-protocols/src/modules/greeter/greeter.module.ts` composes the feature.
-- `apps/example-protocols/src/modules/greeter/presentation/handlers/trpc-hello.handlers.ts` and `apps/example-protocols/src/modules/greeter/presentation/handlers/socket-hello.handlers.ts` declare the handlers.
+- `examples/example-protocols/src/main.ts` and `examples/example-protocols/src/app.ts` are the entrypoint and composition root.
+- `examples/example-protocols/src/cli.ts` runs `UseSchemaCli`, and `examples/example-protocols/src/config/protocols.ts` supplies the ports.
+- `examples/example-protocols/src/modules/greeter/greeter.module.ts` composes the feature.
+- `examples/example-protocols/src/modules/greeter/presentation/handlers/trpc-hello.handlers.ts` and `examples/example-protocols/src/modules/greeter/presentation/handlers/socket-hello.handlers.ts` declare the handlers.
 
 Exports: none.
 
-Tests: `apps/example-protocols/test`.
+Tests: `examples/example-protocols/test`.
 
-## apps/example-uws
+## examples/example-uws
 
 Purpose: an HTTP application with service keys and signal-aware shutdown over uWebSockets.js.
 
@@ -1019,11 +1019,11 @@ Entrypoints: none.
 
 Key files:
 
-- `apps/example-uws/src/main.ts` and `apps/example-uws/src/app.ts` are the entrypoint and composition root.
-- `apps/example-uws/src/config/http.ts` supplies HTTP settings.
-- `apps/example-uws/src/modules/greeting/greeting.module.ts` composes the feature.
-- `apps/example-uws/src/modules/greeting/presentation/handlers/get-greeting.handlers.ts` and `apps/example-uws/src/modules/greeting/presentation/handlers/post-greeting.handlers.ts` declare the routes.
+- `examples/example-uws/src/main.ts` and `examples/example-uws/src/app.ts` are the entrypoint and composition root.
+- `examples/example-uws/src/config/http.ts` supplies HTTP settings.
+- `examples/example-uws/src/modules/greeting/greeting.module.ts` composes the feature.
+- `examples/example-uws/src/modules/greeting/presentation/handlers/get-greeting.handlers.ts` and `examples/example-uws/src/modules/greeting/presentation/handlers/post-greeting.handlers.ts` declare the routes.
 
 Exports: none.
 
-Tests: `apps/example-uws/test`.
+Tests: `examples/example-uws/test`.

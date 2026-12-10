@@ -98,7 +98,7 @@ describe("provider lifetimes", () => {
     expect(observed).toEqual([expect.stringContaining("must be a singleton")]);
   });
 
-  it("rejects a singleton method that reads a request provider outside an operation", async () => {
+  it("rejects a startup hook that reads a request provider before operations exist", async () => {
     class Work {
       readonly done = true;
     }
@@ -112,13 +112,52 @@ describe("provider lifetimes", () => {
     @UseLayer({ token: Work, use: Work, lifetime: "request" })
     @UseLayer(Orders)
     class Root {
-      *onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
+      *onStartupStart(_config: unknown, context: ApplicationHookContext) {
         const rejected = yield* Effect.exit(invoke(() => context.get(Orders).work()));
         expect(Exit.isFailure(rejected)).toBe(true);
         expect(String(rejected)).toContain("needs an active operation");
       }
     }
     await Effect.runPromise(createApplication(Root));
+  });
+
+  it("runs each execute hook as one operation shared by its nested calls", async () => {
+    let constructed = 0;
+    class Work {
+      readonly id = ++constructed;
+    }
+    class Inner {
+      *work() {
+        return yield* serviceKey(Work, this);
+      }
+    }
+    class Orders {
+      *work(inner: Inner) {
+        const own = yield* serviceKey(Work, this);
+        const nested = yield* invoke(() => inner.work());
+        return [own.id, nested.id] as const;
+      }
+    }
+    serviceFacts(Orders, Work);
+    serviceFacts(Inner, Work);
+    const shared: (readonly [number, number])[] = [];
+    @Module()
+    @UseLayer({ token: Work, use: Work, lifetime: "request" })
+    @UseLayer(Orders)
+    @UseLayer(Inner)
+    class Root {
+      *onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
+        const orders = context.get(Orders);
+        const inner = context.get(Inner);
+        shared.push(yield* invoke(() => orders.work(inner)));
+        shared.push(yield* invoke(() => orders.work(inner)));
+      }
+    }
+    await Effect.runPromise(createApplication(Root));
+    expect(shared).toEqual([
+      [1, 1],
+      [1, 1],
+    ]);
   });
 
   it("rejects a configuration factory that reads a request provider before startup", async () => {
@@ -494,7 +533,7 @@ describe("request providers", () => {
       },
     })
     class Root {
-      onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
+      onStartupStart(_config: unknown, context: ApplicationHookContext) {
         return execute(context, Work);
       }
     }
@@ -565,7 +604,7 @@ describe("request providers", () => {
       },
     })
     class Root {
-      *onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
+      *onStartupStart(_config: unknown, context: ApplicationHookContext) {
         const operations = context.get(OperationScope);
         const container = context.get(DIContainer);
         yield* operations.run(container.resolve(Work));
@@ -669,7 +708,7 @@ describe("request providers", () => {
       },
     })
     class Root {
-      *onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
+      *onStartupStart(_config: unknown, context: ApplicationHookContext) {
         const operations = context.get(OperationScope);
         const container = context.get(DIContainer);
         const first = yield* operations.run(container.resolve(Work));

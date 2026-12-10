@@ -30,6 +30,10 @@ export class MikroOrmDatabase {
   constructor(
     readonly orm: MikroORM,
     readonly name: string = defaultConnection,
+    /** Resolves this connection's request-scoped manager in the active operation. */
+    readonly requestManager: () => Effect.Effect<EntityManager, unknown> = () =>
+      // @effect-diagnostics-next-line globalErrorInEffectFailure:off
+      Effect.fail(new Error("MikroOrmDatabase request manager is not initialized")),
   ) {}
 
   /** The Effect key `UseMikroOrm(options, { name })` registers the connection under. */

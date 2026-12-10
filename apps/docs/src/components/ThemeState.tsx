@@ -15,8 +15,13 @@ export default function ThemeState() {
       typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)") : undefined;
     const update = () => {
       const selected = preference();
-      document.documentElement.dataset.theme =
-        selected === "auto" ? (media?.matches ? "dark" : "light") : selected;
+      const resolved = selected === "auto" ? (media?.matches ? "dark" : "light") : selected;
+      document.documentElement.dataset.theme = resolved;
+      // Keep the resolved theme after the first visit, so the site opens with
+      // the same appearance until the user toggles it.
+      if (selected === "auto") {
+        localStorage.setItem("starlight-theme", resolved);
+      }
       globalThis.dispatchEvent(new Event(themeEvent));
     };
     const followSystem = () => {

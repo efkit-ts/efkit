@@ -32,7 +32,7 @@ the same validation as any settings, then becomes the snapshot every module
 reads.
 
 ```ts
-import { ApplicationConfig, Module, RawConfig, UseConfig, serviceKey } from "@efkit/core";
+import { ApplicationConfig, Module, LoadedConfig, UseConfig, serviceKey } from "@efkit/core";
 import { Schema } from "effect";
 
 const Env = Schema.Struct({
@@ -44,7 +44,7 @@ const Env = Schema.Struct({
 @UseConfig({
   schema: Env,
   *use() {
-    const config = yield* serviceKey(RawConfig);
+    const config = yield* serviceKey(LoadedConfig);
     const app = yield* serviceKey(ApplicationConfig);
 
     return config.merge(app, (env: Schema.Schema.Type<typeof Env>) => ({
@@ -61,7 +61,7 @@ createApplication(AppModule, { app: { name: "shop" } });
   `ConfigAdapter` class (the decorator registers it), an adapter definition
   `{ token, provider }`, or a token the root provides. `load()` returns the raw
   values as an Effect.
-- **Schema.** `schema` decodes the loaded values before `use` runs; `RawConfig.values`
+- **Schema.** `schema` decodes the loaded values before `use` runs; `LoadedConfig.values`
   holds the decoded result. Without a schema it holds the raw values.
 - **Merge.** `createApplication` options are the defaults. `config.merge(app, map)`
   deep-merges what `map` returns over them: plain objects merge key by key,
@@ -119,3 +119,9 @@ class VaultAdapter extends ConfigAdapter {
   }
 }
 ```
+
+`ConfigAdapter` has one method, `load`, which returns the configuration
+values as an Effect. Pass the class to `@UseConfig`, or provide it with
+`UseLayer` and pass its token. See
+[Write your extension](/extensions/write-your-extension/) for how a module
+resolves an adapter.

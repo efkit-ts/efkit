@@ -31,11 +31,12 @@ distinct transient values: true
 released application
 ```
 
-The two reads in the first operation share one request value. The next
-operation acquires a new value. The request values are released as their
-operations end. Each transient read creates a separate value. The
-application-scoped resource is released when the application program completes
-and shuts down.
+The example opens two operations from the startup hook. The two reads in
+the first operation share one request value; the next operation acquires a
+new value. Each request value is released as its operation ends. The execute
+hook runs as one operation too; its two transient reads create separate
+values. The application-scoped resource is released when the application
+program completes and shuts down.
 
-The execute hook returns its operation reads as part of the application Effect.
-The host runs that program with `Effect.runPromise`.
+The startup hook stores its results in private fields and the execute hook
+reports them, the same plan-between-hooks pattern modules use for real work.

@@ -117,7 +117,7 @@ The same readers are available via `SettingsService` in providers.
 [Provider visibility](/fundamentals/modules/#visibility) is separate.
 
 See the
-[CLI example's greeting module](https://github.com/efkit-ts/efkit/blob/main/apps/example-cli/src/modules/greeting/greeting.module.ts)
+[CLI example's greeting module](https://github.com/efkit-ts/efkit/blob/main/examples/example-cli/src/modules/greeting/greeting.module.ts)
 for a complete example.
 
 ## Use a package's settings declaration

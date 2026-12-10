@@ -34,6 +34,11 @@ The resulting `hello` field accepts an `input` argument. Choose `yoga` from
 [`@efkit/graphql-apollo`](/api/graphql-apollo/). An existing `GraphQLSchema`
 can also be passed to either adapter.
 
+A custom GraphQL transport implements the same `RpcAdapter` contract that
+gRPC and tRPC use; see [A custom adapter](/capabilities/rpc/#a-custom-adapter)
+on the gRPC and tRPC page. `UseGraphql` composes `UseRpc`, so the
+registration shape is the same.
+
 ## Stream results with Yoga
 
 Use `@Subscription` from `@efkit/graphql` with the Yoga adapter. Add the

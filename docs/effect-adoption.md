@@ -199,9 +199,10 @@ use `SchemaTransformation.transform` to turn repeated values into a list.
 - **ORM connections:** each ORM package acquires its connections per name with
   `Effect.acquireRelease` and registers them under one `Context.Service` key
   per name. `@efkit/mikro-orm` adds two Effect shorthands over those keys:
-  `entityManager(name)` and `repository(entity, manager?)`. They register
-  nothing and are read with `yield*` in hooks, `app.provide` and handler
-  dispatch. `@efkit/typeorm` injects the host's `DataSource` as-is, destroys
+  `entityManager(name)` and `repository(entity, manager?)`. They read the
+  connection's request-scoped `EntityManager` fork, register nothing and are
+  read with `yield*` in hooks, `app.provide` and handler dispatch.
+  `@efkit/typeorm` injects the host's `DataSource` as-is, destroys
   it at shutdown only when Efkit initialized it, and offers
   `repository(entity, connection?)` as an Effect over TypeORM's own
   `getRepository`. `@efkit/drizzle` injects the host's Drizzle database

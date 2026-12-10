@@ -96,7 +96,7 @@ async function exercise({ corrupt = false, link = false, development = false } =
         : null;
     const root = result.status === 0 ? await readFile(path.join(output, "index.html"), "utf8") : "";
     const next =
-      result.status === 0 ? await readFile(path.join(output, "next/index.html"), "utf8") : "";
+      result.status === 0 ? await readFile(path.join(output, "v3-alpha/index.html"), "utf8") : "";
     return { result, page, root, next, manifest };
   } finally {
     await rm(temporary, { recursive: true, force: true });
@@ -113,7 +113,7 @@ await test("publishes snapshots as built and lists them in a manifest", async ()
     [
       ["v2", "2.0.0", "latest", [""]],
       ["v1", "1.2.0", "stable", [""]],
-      ["next", "3.0.0-alpha.1", "alpha", [""]],
+      ["v3-alpha", "3.0.0-alpha.1", "alpha", [""]],
     ],
   );
 });
@@ -130,7 +130,7 @@ await test("rejects symbolic links in a snapshot archive", async () => {
   assert.match(result.stderr, /Unsupported documentation archive entry/);
 });
 
-await test("publishes the branch build for next instead of the alpha release", async () => {
+await test("publishes the branch build for v3-alpha instead of the alpha release", async () => {
   const { result, next, manifest } = await exercise({ development: true });
   assert.equal(result.status, 0, result.stderr);
   assert.match(next, /branch build/);
@@ -139,7 +139,7 @@ await test("publishes the branch build for next instead of the alpha release", a
     [
       ["v2", "2.0.0"],
       ["v1", "1.2.0"],
-      ["next", "next"],
+      ["v3-alpha", "3.0.0-alpha.1"],
     ],
   );
 });

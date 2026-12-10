@@ -14,15 +14,15 @@ A module class carries `@Module()`. Its hooks are methods that Efkit calls with 
 Implement `ModuleLifecycle<Options>` to type both arguments. Write `onStartupInit` as a prototype
 method; Efkit discovers it on the prototype chain.
 
-| Hook                                | Stage                                          | Use it to                                                  |
-| ----------------------------------- | ---------------------------------------------- | ---------------------------------------------------------- |
-| `onStartupInit(module, app)`        | `moduleInit`                                   | Declare what the module adds and compute the plan.         |
-| `onStartupStart(module, app)`       | `moduleStart`                                  | Run what must keep running.                                |
-| `onStartupReady(module, app)`       | `moduleReady`                                  | Act after every module has started.                        |
-| `onApplicationExecute(module, app)` | `execute` stage of the `application` lifecycle | Run the application's own work.                            |
-| `onShutdownStop(module, app)`       | `moduleStop`                                   | Stop taking new work.                                      |
-| `onShutdownDrain(module, app)`      | `moduleDrain`                                  | Let accepted work finish.                                  |
-| `onShutdownDispose()`               | `moduleDispose`                                | Release the module's own resources. It takes no arguments. |
+| Hook                                | Stage                                          | Use it to                                                                    |
+| ----------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------- |
+| `onStartupInit(module, app)`        | `moduleInit`                                   | Declare what the module adds and compute the plan.                           |
+| `onStartupStart(module, app)`       | `moduleStart`                                  | Run what must keep running.                                                  |
+| `onStartupReady(module, app)`       | `moduleReady`                                  | Act after every module has started.                                          |
+| `onApplicationExecute(module, app)` | `execute` stage of the `application` lifecycle | Run the application's own work. Each module's hook runs as one DI operation. |
+| `onShutdownStop(module, app)`       | `moduleStop`                                   | Stop taking new work.                                                        |
+| `onShutdownDrain(module, app)`      | `moduleDrain`                                  | Let accepted work finish.                                                    |
+| `onShutdownDispose()`               | `moduleDispose`                                | Release the module's own resources. It takes no arguments.                   |
 
 `module` is the module's `ModuleContext<Options>`. `app` is the application's
 `ApplicationHookContext`.
@@ -113,8 +113,9 @@ to work that waits for readiness.
 
 Define `onApplicationExecute(module, app)` for the work the application exists to do. The
 application calls it once per module, in module order, after every module is ready, under the
-`execute` stage of the `application` lifecycle. Return the work from the hook so the application
-can supervise it. For example, run a job through its module's provider:
+`execute` stage of the `application` lifecycle. Each module's hook runs as one DI operation:
+request providers resolve once and release when the hook ends. Return the work from the hook so
+the application can supervise it. For example, run a job through its module's provider:
 
 ```ts
 import type { ModuleContext, ModuleLifecycle } from "@efkit/core";
@@ -417,7 +418,7 @@ A transport's shorthand returns an `AdapterDefinition`: a `token` plus the `prov
 the adapter. `kafka()`, `ws()`, `socketio()`, `grpcServer()` and `trpcServer()` each return one.
 Pass the definition to one decorator. It registers the provider on the declaring module and
 selects the token as its `adapter` option. Pass `definition.token` to the other decorator, so the
-provider registers once. `apps/example-kafka/src/modules/orders/orders.module.ts` consumes and
+provider registers once. `examples/example-kafka/src/modules/orders/orders.module.ts` consumes and
 publishes through one Kafka adapter:
 
 ```ts

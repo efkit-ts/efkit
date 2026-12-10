@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 
 const areas = {
   docs: [
-    /^(docs|apps|packages)\//,
+    /^(docs|apps|packages|examples)\//,
     /^(README|AGENTS)\.md$/,
     /^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml)$/,
     /^scripts\/(check-docs|assemble-docs|docs-assembly)\.mjs$/,

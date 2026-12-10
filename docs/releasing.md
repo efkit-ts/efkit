@@ -41,16 +41,17 @@ documented package set and declaration files against the packed tarballs. The
 resulting snapshot is attached to the GitHub Release. After publication, the
 Release workflow dispatches the Docs workflow on `main`; the `github-pages`
 environment only accepts `main`. A successful CI push run on `next` also starts
-Docs, which builds that commit and publishes it as `/next/` without waiting for
-a release. The Docs workflow assembles the latest stable snapshot for each
-retained major and the `/next/` documentation into one GitHub Pages deployment:
+Docs, which builds that commit and publishes it as `/vN-alpha/` without
+waiting for a release, where `N` is the major of the newest alpha release.
+The Docs workflow assembles the latest stable snapshot for each retained
+major and the alpha documentation into one GitHub Pages deployment:
 
-| Site path | Contents                                             |
-| --------- | ---------------------------------------------------- |
-| `/`       | Current stable, or alpha if no stable release exists |
-| `/v1/`    | Latest retained v1 release                           |
-| `/v2/`    | Latest retained v2 release                           |
-| `/next/`  | Latest successful `next` build                       |
+| Site path    | Contents                                             |
+| ------------ | ---------------------------------------------------- |
+| `/`          | Current stable, or alpha if no stable release exists |
+| `/v1/`       | Latest retained v1 release                           |
+| `/v2/`       | Latest retained v2 release                           |
+| `/v2-alpha/` | Latest retained v2 alpha, or the `next` branch build |
 
 Snapshots are published exactly as built. The assembly writes `versions.json`
 at the site root, listing each snapshot's slug, version, channel and pages; the

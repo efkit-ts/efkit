@@ -50,7 +50,7 @@ client does not create a topic or subscribe to one.
 When an application both consumes and publishes, `@efkit/messaging-kafka`
 provides one adapter implementing both interfaces. Pass the adapter definition
 to one decorator and its token to the other so they share the connection.
-The [Kafka example](https://github.com/efkit-ts/efkit/tree/main/apps/example-kafka)
+The [Kafka example](https://github.com/efkit-ts/efkit/tree/main/examples/example-kafka)
 shows both sides.
 
 See the [`@efkit/client-kafka` reference](/api/client-kafka/).

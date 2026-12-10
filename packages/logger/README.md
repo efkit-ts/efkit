@@ -119,4 +119,4 @@ are externally owned and are not automatically closed.
 
 Logger.make callbacks write/enqueue synchronously; Effect does not execute
 Effects returned from those callbacks. Direct console.log is not monkey-patched.
-See the [Pino logger example](../../apps/example-cli/src/infrastructure/logging/logging.module.ts).
+See the [Pino logger example](../../examples/example-cli/src/infrastructure/logging/logging.module.ts).

@@ -41,8 +41,8 @@ In the same terminal, choose a directory for the generated files:
 ```sh
 mkdir -p "$HOME/efkit-artifacts"
 cd "$HOME/efkit-artifacts"
-node "$efkit_source/apps/example-grpc/dist/cli.js" schema:generate --type proto --module all
-node "$efkit_source/apps/example-protocols/dist/cli.js" schema:generate --type openapi --module all
+node "$efkit_source/examples/example-grpc/dist/cli.js" schema:generate --type proto --module all
+node "$efkit_source/examples/example-protocols/dist/cli.js" schema:generate --type openapi --module all
 ```
 
 The commands write `schemas/all/greeter.v1.proto`,

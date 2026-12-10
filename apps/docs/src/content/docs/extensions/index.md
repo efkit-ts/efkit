@@ -6,6 +6,8 @@ description: Add standalone modules composed from Efkit capabilities.
 Extensions are optional modules and outbound integrations composed from Efkit's
 core mechanisms. Install only the packages an application uses:
 
+- [Write your extension](/extensions/write-your-extension/) shows how a module
+  composes layers, events, and adapters.
 - [REST resources](/extensions/rest/) add schema-backed CRUD route decorators.
 - [API documents](/extensions/api-documents/) serve generated OpenAPI and
   AsyncAPI documents.

@@ -169,8 +169,8 @@ jobs:
           done
           exit $status
       - name: Assemble the site from the published releases
-        # The same assembly the Docs workflow deploys, using this build as /next/, so a
-        # break shows up here instead of at deployment.
+        # The same assembly the Docs workflow deploys, using this build as the alpha
+        # snapshot, so a break shows up here instead of at deployment.
         env:
           GITHUB_TOKEN: ${{ github.token }}
           EFKIT_DOCS_BASE: /efkit

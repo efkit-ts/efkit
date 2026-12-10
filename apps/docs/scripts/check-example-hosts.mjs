@@ -46,7 +46,7 @@ async function checkReleased(port) {
 }
 
 async function runHost(example, options, use) {
-  const child = spawn(process.execPath, [join(root, "apps", example, "dist/index.js")], {
+  const child = spawn(process.execPath, [join(root, "examples", example, "dist/index.js")], {
     cwd: directory,
     env: { ...process.env, ...options },
     stdio: ["ignore", "pipe", "pipe"],
@@ -84,7 +84,7 @@ try {
   const generated = spawnSync(
     process.execPath,
     [
-      join(root, "apps/example-grpc/dist/cli.js"),
+      join(root, "examples/example-grpc/dist/cli.js"),
       "schema:generate",
       "--type",
       "proto",

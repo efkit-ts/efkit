@@ -121,49 +121,32 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto(server.url);
-  assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
   const themeSwitch = page.getByRole("switch", { name: "Dark mode" }).first();
-  await page.waitForFunction(
-    () =>
-      document
-        .querySelector('[role="switch"][aria-label="Dark mode"]')
-        ?.getAttribute("aria-checked") === "true",
-  );
-  assert.equal(await themeSwitch.getAttribute("aria-checked"), "true");
+  await page.getByRole("switch", { name: "Dark mode", checked: true }).first().waitFor();
+  assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
+  assert.equal(await page.evaluate(() => localStorage.getItem("starlight-theme")), "dark");
   assert.equal(await page.getByRole("button", { name: "Use system theme" }).count(), 0);
+
   await page.emulateMedia({ colorScheme: "light" });
-  await page.waitForFunction(() => document.documentElement.dataset.theme === "light");
-  await page.waitForFunction(
-    () =>
-      document
-        .querySelector('[role="switch"][aria-label="Dark mode"]')
-        ?.getAttribute("aria-checked") === "false",
-  );
-  assert.equal(await themeSwitch.getAttribute("aria-checked"), "false");
+  await page.reload();
+  await page.getByRole("switch", { name: "Dark mode", checked: true }).first().waitFor();
+  assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
+
   await themeSwitch.focus();
   await page.keyboard.press("Space");
   await page.waitForFunction(
     () =>
-      document
-        .querySelector('[role="switch"][aria-label="Dark mode"]')
-        ?.getAttribute("aria-checked") === "true",
+      [
+        ...document.querySelectorAll(
+          '[role="switch"][aria-label="Dark mode"][aria-checked="false"]',
+        ),
+      ].length === 2,
   );
-  assert.equal(await themeSwitch.getAttribute("aria-checked"), "true");
-  assert.deepEqual(
-    await page
-      .locator('[role="switch"][aria-label="Dark mode"]')
-      .evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-checked"))),
-    ["true", "true"],
-  );
+  assert.equal(await page.evaluate(() => localStorage.getItem("starlight-theme")), "light");
+  await page.emulateMedia({ colorScheme: "dark" });
   await page.reload();
-  assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
-  await page.waitForFunction(
-    () =>
-      document
-        .querySelector('[role="switch"][aria-label="Dark mode"]')
-        ?.getAttribute("aria-checked") === "true",
-  );
-  assert.equal(await themeSwitch.getAttribute("aria-checked"), "true");
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "light");
+  assert.equal(await themeSwitch.getAttribute("aria-checked"), "false");
 
   const fallback = await browser.newPage();
   await fallback.addInitScript(() => {
@@ -198,11 +181,17 @@ try {
     await sections.getByRole("link", { name: "API References" }).getAttribute("aria-current"),
     null,
   );
+  const title = await page.locator("header.header .title-wrapper").boundingBox();
+  const documentation = await sections.getByRole("link", { name: "Documentation" }).boundingBox();
+  assert.ok(title && documentation);
+  const navigationGap = documentation.x - (title.x + title.width);
+  assert.ok(navigationGap > 0 && navigationGap <= 17, "The nav must sit next to the logo");
+
   const search = await page.getByRole("button", { name: "Search", exact: true }).boundingBox();
   const rightGroup = await page.locator(".header .right-group").boundingBox();
   await page.locator("header.header [data-efkit-version-selector]").waitFor({ state: "visible" });
   assert.ok(search && rightGroup);
-  assert.ok(search.width <= 256, "The search box must fit the narrower header area");
+  assert.ok(search.width <= 192, "The search box must fit the narrower header area");
   assert.ok(
     rightGroup.x - (search.x + search.width) < 32 && search.x > 1280 / 3,
     "The search box must align with the right-hand controls",
@@ -396,7 +385,27 @@ try {
       `The ${theme} navigation highlight must be gray`,
     );
     await assertSquare(page.locator('.pagination-links a[rel="next"]'));
-    await assertSquare(page.getByRole("button", { name: "Search", exact: true }));
+    const shortcut = await page
+      .getByRole("button", { name: "Search", exact: true })
+      .evaluate((button) => {
+        const label = button.querySelector(":scope > kbd");
+        const bounds = button.getBoundingClientRect();
+        const chip = label.getBoundingClientRect();
+        return {
+          radius: Number.parseFloat(getComputedStyle(button).borderRadius),
+          insets: [bounds.right - chip.right, chip.top - bounds.top, bounds.bottom - chip.bottom],
+          borders: [...label.querySelectorAll("kbd")].map(
+            (key) => getComputedStyle(key).borderWidth,
+          ),
+        };
+      });
+    assert.ok(shortcut.radius > 0, "The compact search button must have rounded corners");
+    const [right, top, bottom] = shortcut.insets;
+    assert.ok(
+      right > 0 && Math.abs(right - top) <= 1 && Math.abs(right - bottom) <= 1,
+      `The shortcut's right, top, and bottom insets must match: ${shortcut.insets.join(", ")}`,
+    );
+    assert.deepEqual(shortcut.borders, ["0px", "0px"]);
     const toggle = await page
       .getByRole("switch", { name: "Dark mode" })
       .first()

@@ -1,0 +1,106 @@
+---
+const blocks = [
+  {
+    name: "Events",
+    detail: "Handlers, lifecycles, and middleware that receive inbound work.",
+  },
+  {
+    name: "Layers",
+    detail: "Providers, lifetimes, and visibility for the services a module adds.",
+  },
+  {
+    name: "Adapters",
+    detail: "Transports and integrations behind one interface, selected by token.",
+  },
+];
+---
+
+<figure class="building-blocks">
+  <p class="author">Modules and decorators — what you write</p>
+  <ol class="blocks" role="list">
+    {
+      blocks.map(({ name, detail }) => (
+        <li>
+          <strong>{name}</strong>
+          <span>{detail}</span>
+        </li>
+      ))
+    }
+  </ol>
+  <p class="base">Effect — dependency injection, scopes, and resource lifetimes</p>
+  <figcaption>
+    Efkit turns modules and decorators into scoped Effect execution. A module
+    may use any of the three blocks: only layers, only handlers, or only an
+    adapter.
+  </figcaption>
+</figure>
+
+<style>
+  .building-blocks {
+    container-type: inline-size;
+    margin-inline: 0;
+  }
+
+  .author,
+  .base {
+    margin: 0;
+    padding: 0.7rem 1rem;
+    text-align: center;
+    color: var(--sl-color-gray-2);
+    font-size: var(--sl-text-sm);
+  }
+
+  .author {
+    border: 1px solid var(--sl-color-hairline);
+    border-block-end: none;
+    background: var(--sl-color-bg-nav);
+  }
+
+  .blocks {
+    display: grid;
+    gap: 0.7rem;
+    margin: 0;
+    padding: 0.8rem;
+    list-style: none;
+    border: 1px solid var(--sl-color-hairline);
+    background: var(--sl-color-bg-nav);
+  }
+
+  .blocks li {
+    display: grid;
+    gap: 0.2rem;
+    margin: 0;
+    padding: 0.6rem 0.8rem;
+    border-inline-start: 3px solid var(--sl-color-accent);
+    background: var(--sl-color-bg);
+  }
+
+  .blocks strong {
+    color: var(--sl-color-accent-high);
+  }
+
+  .blocks span {
+    color: var(--sl-color-gray-2);
+    font-size: var(--sl-text-sm);
+  }
+
+  .base {
+    border: 1px solid var(--sl-color-hairline);
+    border-block-start: 3px solid var(--sl-color-accent);
+    background: var(--sl-color-accent-low);
+    color: var(--sl-color-accent-high);
+    font-weight: 600;
+  }
+
+  figcaption {
+    margin-block-start: 0.85rem;
+    color: var(--sl-color-gray-2);
+    font-size: var(--sl-text-sm);
+  }
+
+  @container (min-width: 30rem) {
+    .blocks {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+</style>

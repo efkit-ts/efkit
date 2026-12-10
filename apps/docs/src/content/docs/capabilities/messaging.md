@@ -22,6 +22,50 @@ acknowledgement follows successful processing and cleanup.
 
 Pass the adapter to `UseMessaging`, or supply your own `MessagingAdapter`.
 
+## A custom adapter
+
+`MessagingAdapter` is the inbound side of a transport:
+
+```ts
+import type { MessagingAdapter, MessagingRecord } from "@efkit/messaging";
+import type { Effect, Scope } from "effect";
+
+interface MessagingAdapter {
+  readonly codec?: MessagingCodec;
+  consume(
+    dispatch: (record: MessagingRecord) => Effect.Effect<void>,
+    reportError?: MessagingErrorReporter,
+    context?: MessagingConsumeContext,
+  ): Effect.Effect<Effect.Effect<void>, Scope.Scope>;
+}
+```
+
+`consume` starts the listener: it delivers records to `dispatch` and runs
+until its scope closes. A transport that also publishes implements
+`ClientAdapter` on the same class, so both sides share one connection; see
+[Outbound clients](/extensions/client/).
+
+```ts
+import { Module } from "@efkit/core";
+import { OnMessage, UseMessaging } from "@efkit/messaging";
+
+class StubAdapter {
+  consume(dispatch: (record: MessagingRecord) => Effect.Effect<void>) {
+    return Effect.acquireRelease(
+      Effect.sync(() => subscribe((record) => dispatch(record))),
+      (subscription) => Effect.promise(() => subscription.close()),
+    );
+  }
+}
+
+@Module()
+@UseMessaging({ adapter: StubAdapter, handlers: [OrderCreated] })
+class OrdersModule {}
+```
+
+See [Write your extension](/extensions/write-your-extension/) for how a
+module resolves an adapter.
+
 ## Kafka
 
 `@efkit/messaging-kafka` uses KafkaJS. Its consumer needs a connection, a group,
@@ -82,7 +126,7 @@ event name; the envelope must provide its `type`.
 
 Kafka delivery is at least once. A crash before offset commit can cause a
 message to be delivered again, so handlers need an idempotency strategy. The
-[Kafka example](https://github.com/efkit-ts/efkit/tree/main/apps/example-kafka)
+[Kafka example](https://github.com/efkit-ts/efkit/tree/main/examples/example-kafka)
 uses a broker and demonstrates both consuming and publishing.
 
 ## Socket.IO
@@ -116,7 +160,7 @@ An official Socket.IO client can call `emitWithAck("hello", { name: "Ada" })`.
 The adapter wraps the event in a CloudEvents envelope (`type` `com.efkit.messaging.hello`,
 `source` `socketio`), so the handler receives `{ name: "Ada" }`; successful processing
 acknowledges `{ ok: true }`. The
-[protocol example](https://github.com/efkit-ts/efkit/tree/main/apps/example-protocols)
+[protocol example](https://github.com/efkit-ts/efkit/tree/main/examples/example-protocols)
 uses a separate Socket.IO server.
 
 ## WebSocket

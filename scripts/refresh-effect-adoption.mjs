@@ -172,7 +172,7 @@ function usage(known) {
     files.add(relative(root, file));
     used.set(key, files);
   };
-  const roots = ["packages", "apps"].flatMap((group) =>
+  const roots = ["packages", "apps", "examples"].flatMap((group) =>
     readdirSync(join(root, group), { withFileTypes: true })
       .filter((entry) => entry.isDirectory() && existsSync(join(root, group, entry.name, "src")))
       .map((entry) => join(root, group, entry.name, "src")),
