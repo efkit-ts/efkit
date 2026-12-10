@@ -19,5 +19,5 @@ process and reports failures. `app.shutdown.timeout` limits module stop and
 drain hooks but does not cut resource finalizers.
 
 See [application lifecycle](/fundamentals/lifecycle/) for stage order and
-the [uWebSockets example](https://github.com/efkit-ts/efkit/tree/main/apps/example-uws)
+the [uWebSockets example](https://github.com/efkit-ts/efkit/tree/main/examples/example-uws)
 for a larger app with streaming HTTP and WebSocket routes.

@@ -287,7 +287,8 @@ samp,
   width: 100%;
   max-width: 12rem;
   height: 2rem;
-  padding-inline: 0.55rem;
+  padding-block: 0;
+  padding-inline: 0.55rem 0.44rem;
   border: 1px solid var(--sl-color-gray-5);
   border-radius: var(--radius-md);
   background: var(--sl-color-bg-nav);

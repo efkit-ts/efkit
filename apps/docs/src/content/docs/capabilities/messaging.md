@@ -126,7 +126,7 @@ event name; the envelope must provide its `type`.
 
 Kafka delivery is at least once. A crash before offset commit can cause a
 message to be delivered again, so handlers need an idempotency strategy. The
-[Kafka example](https://github.com/efkit-ts/efkit/tree/main/apps/example-kafka)
+[Kafka example](https://github.com/efkit-ts/efkit/tree/main/examples/example-kafka)
 uses a broker and demonstrates both consuming and publishing.
 
 ## Socket.IO
@@ -160,7 +160,7 @@ An official Socket.IO client can call `emitWithAck("hello", { name: "Ada" })`.
 The adapter wraps the event in a CloudEvents envelope (`type` `com.efkit.messaging.hello`,
 `source` `socketio`), so the handler receives `{ name: "Ada" }`; successful processing
 acknowledges `{ ok: true }`. The
-[protocol example](https://github.com/efkit-ts/efkit/tree/main/apps/example-protocols)
+[protocol example](https://github.com/efkit-ts/efkit/tree/main/examples/example-protocols)
 uses a separate Socket.IO server.
 
 ## WebSocket

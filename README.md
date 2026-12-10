@@ -900,7 +900,7 @@ key in the settings object, or takes them as the argument of a feature-local
 factory that declares the same decorators; `src/app.ts` composes the root from
 the decoded values, and a schema `cli` builds its root from the same
 description.
-[The gRPC example](./apps/example-grpc/README.md) does this for `GRPC_PORT`.
+[The gRPC example](./examples/example-grpc/README.md) does this for `GRPC_PORT`.
 
 An application-supplied secret is `Config.Redacted`. Pass it redacted to the module
 that owns the client, and unwrap it there with `Redacted.value` only where the adapter

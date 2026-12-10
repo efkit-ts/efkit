@@ -88,22 +88,22 @@ The workspace has five example applications. Each builds with tsdown and starts 
 Run them from the repository root.
 
 - **CLI.** `pnpm example:cli Ada` logs `Hello, Ada!` through Pino with pretty output, then shuts
-  down. The [greeting module](../apps/example-cli/src/modules/greeting/greeting.module.ts)
+  down. The [greeting module](../examples/example-cli/src/modules/greeting/greeting.module.ts)
   constructs its service Layer from the settings the module owns. The
-  [app module](../apps/example-cli/src/app.ts) imports the greeting module, and the
-  [entrypoint](../apps/example-cli/src/main.ts) composes and runs the scoped application.
+  [app module](../examples/example-cli/src/app.ts) imports the greeting module, and the
+  [entrypoint](../examples/example-cli/src/main.ts) composes and runs the scoped application.
 - **gRPC.** `pnpm example:grpc` starts the unary gRPC greeter on loopback port 50051. The
-  [gRPC example README](../apps/example-grpc/README.md) has the `grpcurl` call, `GRPC_PORT` and
+  [gRPC example README](../examples/example-grpc/README.md) has the `grpcurl` call, `GRPC_PORT` and
   schema generation.
 - **uWebSockets.js.** `pnpm example:uws` starts an HTTP application with service keys and
   signal-aware shutdown on `http://127.0.0.1:3000`. The
-  [uWebSockets.js example README](../apps/example-uws/README.md) has its routes, `HOST`, `PORT`,
+  [uWebSockets.js example README](../examples/example-uws/README.md) has its routes, `HOST`, `PORT`,
   WebSockets and schema generation.
-- **Kafka.** The [Kafka example README](../apps/example-kafka/README.md) documents its own
+- **Kafka.** The [Kafka example README](../examples/example-kafka/README.md) documents its own
   commands: create two topics on a local broker, then run `pnpm build`,
   `pnpm --filter @efkit/example-kafka build` and
   `KAFKA_BROKERS=127.0.0.1:9092 pnpm --filter @efkit/example-kafka start`.
-- **Protocols.** The [protocols example README](../apps/example-protocols/README.md) documents its
+- **Protocols.** The [protocols example README](../examples/example-protocols/README.md) documents its
   own commands: `pnpm build`, `pnpm --filter @efkit/example-protocols build` and
   `pnpm --filter @efkit/example-protocols start` serve tRPC on port 3001 and Socket.IO on port 3003.
 
@@ -143,7 +143,7 @@ to produce warnings.
 ## Tests
 
 - `pnpm test` runs `vitest run` once. It covers `packages/**/*.test.ts`,
-  `apps/efkit/test/**/*.test.ts` and `apps/example-*/test/**/*.test.ts`, and skips
+  `apps/efkit/test/**/*.test.ts` and `examples/example-*/test/**/*.test.ts`, and skips
   `*.integration.test.ts`.
 - `pnpm test:integration` sets `EFKIT_TEST_INTEGRATION=1` and runs only
   `packages/**/*.integration.test.ts`: the tests that listen on or connect to a port.

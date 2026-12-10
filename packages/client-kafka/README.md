@@ -19,4 +19,4 @@ CloudEvents 1.0 envelope, encodes it with `codec` (JSON by default) and sends it
 
 To consume and publish over one connection, use `kafka()` from
 [`@efkit/messaging-kafka`](../messaging-kafka/README.md); its `KafkaAdapter` builds on
-`KafkaClientAdapter`. See [the runnable example](../../apps/example-kafka/README.md).
+`KafkaClientAdapter`. See [the runnable example](../../examples/example-kafka/README.md).

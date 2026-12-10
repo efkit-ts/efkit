@@ -12,7 +12,7 @@ import { efkitCompiler } from "../src/index.js";
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const require = createRequire(new URL("../../core/package.json", import.meta.url));
 const effect = require.resolve("effect");
-const example = fileURLToPath(new URL("../../../apps/example-uws/src/", import.meta.url));
+const example = fileURLToPath(new URL("../../../examples/example-uws/src/", import.meta.url));
 const workspaceFiles: Record<string, string> = {
   "@efkit/core": "packages/core/src/index.ts",
   "@efkit/core/extension": "packages/core/src/extension.ts",

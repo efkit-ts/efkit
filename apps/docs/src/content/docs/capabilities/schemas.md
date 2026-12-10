@@ -27,7 +27,7 @@ uses `@Payload` to validate it before the handler runs. An invalid body returns
 `400` in that example. The [HTTP guide](/capabilities/http/#request-payloads)
 also covers path, query, header, and
 [multipart file uploads](/capabilities/http/#file-uploads).
-The [gRPC greeter](https://github.com/efkit-ts/efkit/tree/main/apps/example-grpc)
+The [gRPC greeter](https://github.com/efkit-ts/efkit/tree/main/examples/example-grpc)
 declares request and response messages.
 
 `toJsonSchema` returns a document with a schema and shared definitions.

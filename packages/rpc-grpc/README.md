@@ -6,7 +6,7 @@ Code-first gRPC for Node.js, using the same event machinery as
 application. Each served handler requires `@Unary` or `@Stream`, `@Payload` and
 `@Response`.
 
-See the [runnable gRPC greeter](../../apps/example-grpc/README.md) for a complete
+See the [runnable gRPC greeter](../../examples/example-grpc/README.md) for a complete
 server, `.proto` export, and a `grpcurl` call.
 
 ```ts

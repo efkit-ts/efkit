@@ -84,7 +84,7 @@ try {
   const generated = spawnSync(
     process.execPath,
     [
-      join(root, "apps/example-grpc/dist/cli.js"),
+      join(root, "examples/example-grpc/dist/cli.js"),
       "schema:generate",
       "--type",
       "proto",

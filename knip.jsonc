@@ -77,7 +77,7 @@
         "typeorm",
       ],
     },
-    "apps/example-*": {
+    "examples/*": {
       "entry": ["src/{main,cli}.ts", "test/**/*.test.ts"],
       "project": ["src/**/*.ts", "test/**/*.{ts,mjs}"],
     },

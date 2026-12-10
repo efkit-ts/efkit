@@ -22,7 +22,7 @@ Once the example has been built, generate the client contract and call the metho
 ```sh
 pnpm --filter @efkit/example-grpc schema
 grpcurl -plaintext \
-  -import-path apps/example-grpc/schemas/all -proto greeter.v1.proto \
+  -import-path examples/example-grpc/schemas/all -proto greeter.v1.proto \
   -d '{"name":"Ada"}' \
   127.0.0.1:50051 greeter.v1.Greeter/SayHello
 ```
