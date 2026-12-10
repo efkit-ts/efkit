@@ -1,4 +1,5 @@
 ---
+import { getCollection } from "astro:content";
 import config from "virtual:starlight/user-config";
 import LanguageSelect from "virtual:starlight/components/LanguageSelect";
 import Search from "virtual:starlight/components/Search";
@@ -6,65 +7,55 @@ import SiteTitle from "virtual:starlight/components/SiteTitle";
 import SocialIcons from "virtual:starlight/components/SocialIcons";
 import ThemeSelect from "virtual:starlight/components/ThemeSelect";
 import { versions } from "../versions.mjs";
+import HeaderShell from "./HeaderShell";
 import SectionNavigation from "./SectionNavigation.astro";
+import VersionSelector from "./VersionSelector";
+import { Separator } from "./ui/separator";
 
 const showSearch =
   config.pagefind || config.components.Search !== "@astrojs/starlight/components/Search.astro";
+const normalize = (id) => id.replace(/(^|\/)index$/, "").replace(/\/$/, "");
+const docs = versions.length ? await getCollection("docs") : [];
+const ids = new Set(docs.map((entry) => normalize(entry.id)));
+const current = normalize(Astro.locals.starlightRoute.entry.id);
+const segments = current.split("/");
+const activeVersion = versions.find((version) => version.slug === segments[0]);
+const page = activeVersion ? segments.slice(1).join("/") : current;
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+const stable = versions.find((version) => version.status === "stable");
+const versionOptions = [{ label: "Development", slug: "", status: "development" }, ...versions].map(
+  (version) => {
+    const candidate = [version.slug, page].filter(Boolean).join("/");
+    const available = ids.has(candidate) || versions.length === 0;
+    const path = available ? candidate : version.slug;
+    return {
+      available,
+      channel:
+        version.status === "pending"
+          ? "alpha"
+          : version.status === "development" || version === stable
+            ? "latest"
+            : "stable",
+      current: version.slug === (activeVersion?.slug ?? ""),
+      href: `${base}/${path ? `${path}/` : ""}${available ? "" : "?page-unavailable=1"}`,
+      label: version.label ?? version.slug,
+      version: version.label ?? version.slug,
+    };
+  },
+);
 ---
 
-<div class="docs-header">
+<HeaderShell>
   <div class="title-wrapper"><SiteTitle /></div>
   <SectionNavigation class="header-sections" />
   <div class="header-versions">
-    {versions.length === 0 && <span data-efkit-version-selector>Development</span>}
+    <VersionSelector client:load options={versionOptions} />
   </div>
   <div class="header-search print:hidden">{showSearch && <Search />}</div>
   <div class="right-group">
     <div class="social-icons"><SocialIcons /></div>
+    <Separator className="h-8 bg-[var(--sl-color-gray-5)]" orientation="vertical" />
     <ThemeSelect />
     <LanguageSelect />
   </div>
-</div>
-
-<style>
-  .docs-header {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    height: 100%;
-  }
-  .title-wrapper {
-    min-width: 0;
-    flex-shrink: 0;
-  }
-  .header-search {
-    display: flex;
-    justify-content: flex-end;
-    min-width: 0;
-    flex: 0 1 16rem;
-    max-width: 16rem;
-  }
-  .header-versions {
-    flex: none;
-    margin-inline-start: auto;
-  }
-  .right-group,
-  .social-icons {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-  }
-  .social-icons::after {
-    content: "";
-    height: 2rem;
-    border-inline-end: 1px solid var(--sl-color-gray-5);
-  }
-  @media (max-width: 49.999rem) {
-    .header-search {
-      flex: 0 0 auto;
-    }
-    .right-group {
-      display: none;
-    }
-  }
-</style>
+</HeaderShell>

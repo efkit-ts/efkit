@@ -25,6 +25,14 @@ export default defineConfig({
       rules: app.rules,
     },
     {
+      files: ["apps/docs/src/components/ui/**/*.tsx"],
+      rules: { "efkit/one-export-per-file": "off" },
+    },
+    {
+      files: ["apps/docs/src/lib/utils.ts"],
+      rules: { "efkit/architecture": "off" },
+    },
+    {
       files: ["apps/efkit/src/**/*.ts"],
       rules: {
         ...app.rules,

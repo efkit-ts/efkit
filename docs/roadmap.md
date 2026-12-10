@@ -12,10 +12,9 @@ API status. Each item distinguishes APIs already in use from
 
 ## Release milestones
 
-3. **Extensions, docs site, and configuration (33-35).** Regroup prebuilt
-   modules under the docs site's
-   Extensions section, rebuild the site's interactive elements with React and
-   shadcn/ui, and make application configuration a root-module capability.
+3. **Extensions, docs site, and configuration (33, 35).** Regroup prebuilt
+   modules under the docs site's Extensions section and make application
+   configuration a root-module capability.
 4. **File and change-tracking modules (21, 22, 25, 30, 31).** Release the
    prebuilt thumbnail, PDF, upload, change-tracking, and state-machine
    modules as they become ready.
@@ -32,7 +31,6 @@ dependencies between roadmap items are shown.
 flowchart LR
     subgraph events["M3: Extensions, docs site, and configuration"]
         n33["33 Extensions section and package regrouping"]
-        n34["34 Docs site UI"]
         n35["35 Config adapter pattern"]
     end
 
@@ -124,30 +122,6 @@ section. `@efkit/rest`, `@efkit/apidocs`, the renderer pair, and
 moves to Extensions with its packages. Keep the reference package index and
 API reference generation as they are; the Extensions section is a content
 section beside Capabilities, not a change to the reference index.
-
-### 34. Docs site UI
-
-**Concept.** Rebuild the docs site's interactive elements with React and
-shadcn/ui, migrating every hand-written HTML and JavaScript component.
-The site stays a Starlight documentation site; the migration replaces the
-custom elements — theme switch, version selector, section navigation,
-banners, and status notices — with shadcn primitives rendered through React
-components, keeping the current visual language and behavior. Delete the
-per-component `<style>` and inline `<script>` blocks as each element moves.
-
-**Version selector.** Replace the assembled `<details>` dropdown from
-`docs-assembly.mjs` and the development-mode `<select>` in `ThemeSelect.astro`
-with one React shadcn dropdown. Each version lists its channel label
-(latest, stable, or alpha), its version number, and whether the page exists in
-that snapshot. Verify with the `check-versions` browser test, which already
-asserts the selector shape and per-page availability across snapshots.
-
-**Deployment.** The docs deploy runs on `main` only: the Release workflow
-dispatches the Docs workflow on `main` after every publication, because the
-assembly reads published snapshots from the GitHub API and the
-`github-pages` environment accepts deployments from `main` only. Keep that
-shape during the migration; deploys from the `next` branch fail at job
-startup and are the known cause of a stale version selector.
 
 ### 35. Config adapter pattern
 

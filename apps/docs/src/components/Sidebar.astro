@@ -2,14 +2,16 @@
 import SidebarPersister from "@astrojs/starlight/components/SidebarPersister.astro";
 import MobileMenuFooter from "virtual:starlight/components/MobileMenuFooter";
 import SidebarItems from "./SidebarItems.astro";
+import SidebarShell from "./SidebarShell";
 import SectionNavigation from "./SectionNavigation.astro";
 ---
 
-<div class="md:sl-hidden">
-  <SectionNavigation class="mobile-sections" />
-  <MobileMenuFooter />
-</div>
-
-<SidebarPersister>
-  <SidebarItems entries={Astro.locals.starlightRoute.sidebar} />
-</SidebarPersister>
+<SidebarShell>
+  <div class="md:sl-hidden">
+    <SectionNavigation class="mobile-sections" />
+    <MobileMenuFooter />
+  </div>
+  <SidebarPersister>
+    <SidebarItems entries={Astro.locals.starlightRoute.sidebar} />
+  </SidebarPersister>
+</SidebarShell>

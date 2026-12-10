@@ -1,88 +1,18 @@
 ---
-import { Badge } from "@astrojs/starlight/components";
-import type { StarlightRouteData } from "@astrojs/starlight/route-data";
 import { versions } from "../versions.mjs";
-
-type SidebarEntry = StarlightRouteData["sidebar"][number];
-type SidebarGroup = Extract<SidebarEntry, { type: "group" }>;
+import SidebarMenu from "./SidebarMenu";
 
 interface Props {
-  entries: StarlightRouteData["sidebar"];
-  nested?: boolean;
-  api?: boolean;
-  apiDepth?: number;
+  entries: import("@astrojs/starlight/route-data").StarlightRouteData["sidebar"];
 }
 
-const { entries, nested = false, api = false, apiDepth = 0 } = Astro.props;
-const apiIndex = nested
-  ? -1
-  : entries.findIndex((entry) => entry.type === "link" && "data-api-reference-index" in entry.attrs);
-
-function packageHref(group: SidebarGroup) {
-  for (const entry of group.entries) {
-    if (entry.type === "link") {
-      const match = entry.href.match(/^(.*\/api\/[^/]+)\//);
-      if (match) {
-        return `${match[1]}/`;
-      }
-    }
-  }
-  if (!group.label.startsWith("@efkit/")) {
-    throw new Error(`Invalid API entrypoint: ${group.label}`);
-  }
-  const output = group.label.slice("@efkit/".length).replaceAll("/", "--");
-  const version = versions.find((item) => Astro.locals.starlightRoute.entry.id.startsWith(`${item.slug}/`));
-  return `${import.meta.env.BASE_URL}${version ? `${version.slug}/` : ""}api/${output}/`;
-}
+const id = Astro.locals.starlightRoute.entry.id;
+const version = versions.find((item) => id.startsWith(`${item.slug}/`));
 ---
 
-<ul class:list={{ "top-level": !nested, "api-nav": !nested && apiIndex === 0 }}>
-  {entries.map((entry, index) => {
-    if (!nested && entry.type === "link" && "data-api-reference-index" in entry.attrs) return null;
-    const packageGroup = api && apiDepth === 1 && entry.type === "group";
-    const href = packageGroup ? packageHref(entry) : undefined;
-    const selected = href !== undefined && Astro.url.pathname.startsWith(href);
-    const apiFamily = !nested && apiIndex !== -1 && index > apiIndex;
-    return (
-    <li>
-      {entry.type === "link" ? (
-        <a href={entry.href} aria-current={entry.isCurrent ? "page" : undefined} {...entry.attrs}>
-          <span>{entry.label}</span>
-          {entry.badge && (
-            <Badge variant={entry.badge.variant} class={entry.badge.class} text={entry.badge.text} />
-          )}
-        </a>
-      ) : packageGroup && href ? (
-        <>
-          <a
-            href={href}
-            data-api-package
-            aria-current={Astro.url.pathname === href ? "page" : undefined}
-          >
-            <span>{entry.label}</span>
-            {entry.badge && (
-              <Badge variant={entry.badge.variant} class={entry.badge.class} text={entry.badge.text} />
-            )}
-          </a>
-          {selected && <Astro.self entries={entry.entries} nested api apiDepth={apiDepth + 1} />}
-        </>
-      ) : (
-        <>
-          <div class="group-label">
-            <span>{entry.label}</span>
-            {entry.badge && (
-              <Badge variant={entry.badge.variant} class={entry.badge.class} text={entry.badge.text} />
-            )}
-          </div>
-          <Astro.self
-            entries={entry.entries}
-            nested
-            api={api || apiFamily}
-            apiDepth={apiFamily ? 1 : apiDepth + 1}
-          />
-        </>
-      )}
-    </li>
-    );
-  })}
-</ul>
+<SidebarMenu
+  base={import.meta.env.BASE_URL}
+  entries={Astro.props.entries}
+  pathname={Astro.url.pathname}
+  version={version?.slug}
+/>

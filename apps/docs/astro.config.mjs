@@ -1,3 +1,4 @@
+import react from "@astrojs/react";
 import starlight from "@astrojs/starlight";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "astro/config";
@@ -82,8 +83,15 @@ export default defineConfig({
       ],
     ],
   },
-  vite: { plugins: [tailwindcss()], resolve: { tsconfigPaths: false } },
+  vite: {
+    plugins: [tailwindcss()],
+    resolve: {
+      alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
+      tsconfigPaths: false,
+    },
+  },
   integrations: [
+    react(),
     starlight({
       title: "Efkit",
       favicon: "/favicon.svg",

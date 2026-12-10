@@ -1,7 +1,10 @@
 ---
 import Default from "@astrojs/starlight/components/Banner.astro";
+import BannerStack from "./BannerStack";
 import DevelopmentStatus from "./DevelopmentStatus.astro";
 ---
 
-<DevelopmentStatus />
-<Default><slot /></Default>
+<BannerStack>
+  <DevelopmentStatus />
+  <Default><slot /></Default>
+</BannerStack>

@@ -123,22 +123,46 @@ try {
   await page.goto(server.url);
   assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
   const themeSwitch = page.getByRole("switch", { name: "Dark mode" }).first();
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('[role="switch"][aria-label="Dark mode"]')
+        ?.getAttribute("aria-checked") === "true",
+  );
   assert.equal(await themeSwitch.getAttribute("aria-checked"), "true");
   assert.equal(await page.getByRole("button", { name: "Use system theme" }).count(), 0);
   await page.emulateMedia({ colorScheme: "light" });
   await page.waitForFunction(() => document.documentElement.dataset.theme === "light");
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('[role="switch"][aria-label="Dark mode"]')
+        ?.getAttribute("aria-checked") === "false",
+  );
   assert.equal(await themeSwitch.getAttribute("aria-checked"), "false");
   await themeSwitch.focus();
   await page.keyboard.press("Space");
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('[role="switch"][aria-label="Dark mode"]')
+        ?.getAttribute("aria-checked") === "true",
+  );
   assert.equal(await themeSwitch.getAttribute("aria-checked"), "true");
   assert.deepEqual(
     await page
-      .locator('starlight-theme-select [role="switch"]')
+      .locator('[role="switch"][aria-label="Dark mode"]')
       .evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-checked"))),
     ["true", "true"],
   );
   await page.reload();
   assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('[role="switch"][aria-label="Dark mode"]')
+        ?.getAttribute("aria-checked") === "true",
+  );
   assert.equal(await themeSwitch.getAttribute("aria-checked"), "true");
 
   const fallback = await browser.newPage();
@@ -366,11 +390,11 @@ try {
       .getByRole("switch", { name: "Dark mode" })
       .first()
       .evaluate((element) => {
-        const track = element.querySelector(".switch-track");
-        const sun = element.querySelector(".sun-icon");
-        const moon = element.querySelector(".moon-icon");
+        const wrapper = element.parentElement;
+        const sun = wrapper.querySelector(".sun-icon");
+        const moon = wrapper.querySelector(".moon-icon");
         return {
-          radius: Number.parseFloat(getComputedStyle(track).borderRadius),
+          radius: Number.parseFloat(getComputedStyle(element).borderRadius),
           sun: getComputedStyle(sun).display,
           moon: getComputedStyle(moon).display,
         };

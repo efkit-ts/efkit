@@ -34,9 +34,15 @@
       "project": ["{bench,suite}/**/*.ts"],
     },
     "apps/docs": {
-      // Starlight picks src/components up by file name, so they have no import site.
-      "entry": ["{astro,ec}.config.mjs", "src/components/*.astro", "src/content/docs/**/*.mdx"],
-      "project": ["src/**/*.{mjs,ts,astro,mdx,css}", "scripts/**/*.mjs"],
+      // Starlight picks Astro overrides up by file name. Generated shadcn primitives are
+      // regeneration boundaries whose complete export surface stays available.
+      "entry": [
+        "{astro,ec}.config.mjs",
+        "src/components/*.astro",
+        "src/components/ui/*.tsx",
+        "src/content/docs/**/*.mdx",
+      ],
+      "project": ["src/**/*.{mjs,ts,tsx,astro,mdx,css}", "scripts/**/*.mjs"],
     },
     "apps/efkit": {
       "entry": ["src/{main,cli}.ts", "test/**/*.test.ts", "test/fixtures/**/*.{ts,mjs}"],

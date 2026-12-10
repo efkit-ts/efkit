@@ -68,44 +68,41 @@ function validateBase(base) {
   }
 }
 
+function escapeAttribute(value) {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+}
+
 function navigation(html, snapshot, snapshots, base, currentPath = "") {
   validateBase(base);
   const latest = snapshots.find((item) => item.slug !== "next");
-  const links = snapshots
-    .map((item) => {
-      const exists = !currentPath || item.pages?.has(currentPath);
-      const page = exists ? currentPath.split("/").map(encodeURIComponent).join("/") : "";
-      const href = `${base}/${item.slug}/${page}${exists ? "" : "?page-unavailable=1"}`;
-      const channel = item.slug === "next" ? "alpha" : item === latest ? "latest" : "stable";
-      return `<li><a href="${href}"${item.slug === snapshot.slug ? ' aria-current="page"' : ""}><span>${item.version}</span> <small class="efkit-version-channel">${channel}</small></a></li>`;
-    })
-    .join("");
-  const channel = snapshot.slug === "next" ? "alpha" : snapshot === latest ? "latest" : "stable";
-  const selector = `<nav aria-label="Documentation versions" data-pagefind-ignore class="efkit-version-nav"><details><summary><span class="efkit-version-number" title="${snapshot.version}">${snapshot.version}</span> <small class="efkit-version-channel">${channel}</small></summary><ul>${links}</ul></details></nav>`;
-  const styles = `<style>
-.efkit-version-nav { position: relative; font-size: var(--sl-text-sm); }
-.efkit-version-nav summary { display: flex; align-items: center; gap: .3rem; width: 10rem; max-width: 34vw; cursor: pointer; white-space: nowrap; list-style: none; border: 1px solid var(--sl-color-gray-5); padding: .35rem .5rem; font-weight: 400; }
-.efkit-version-nav summary::-webkit-details-marker { display: none; }
-.efkit-version-nav summary::after { content: ""; flex: none; width: .35rem; height: .35rem; margin-inline: .35rem .2rem; border-right: 1px solid currentColor; border-bottom: 1px solid currentColor; transform: translateY(-.1rem) rotate(45deg); }
-.efkit-version-nav details[open] summary::after { transform: translateY(.1rem) rotate(225deg); }
-.efkit-version-number { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 400; }
-.efkit-version-channel { flex: none; margin-inline-start: auto; font-size: .8em; color: var(--sl-color-gray-3); }
-.efkit-version-nav ul { position: absolute; inset: .25rem 0 auto auto; transform: translateY(2rem); z-index: 1000; min-width: max-content; margin: 0; padding: .25rem; list-style: none; background: var(--sl-color-bg-nav); border: 1px solid var(--sl-color-gray-5); }
-.efkit-version-nav a { display: flex; align-items: center; gap: 1rem; color: var(--sl-color-text); padding: .35rem .5rem; text-decoration: none; font-weight: 400; }
-.efkit-version-nav a:hover, .efkit-version-nav a[aria-current] { background: var(--sl-color-gray-6); }
-</style>`;
-  const placeholder = /<span(?=[^>]*\bdata-efkit-version-selector\b)[^>]*>[^<]*<\/span>/i;
-  if (!placeholder.test(html) || !/<\/head>/i.test(html)) {
+  const options = snapshots.map((item) => {
+    const available = !currentPath || item.pages?.has(currentPath);
+    const page = available ? currentPath.split("/").map(encodeURIComponent).join("/") : "";
+    return {
+      available,
+      channel: item.slug === "next" ? "alpha" : item === latest ? "latest" : "stable",
+      current: item.slug === snapshot.slug,
+      href: `${base}/${item.slug}/${page}${available ? "" : "?page-unavailable=1"}`,
+      label: item.version,
+      version: item.version,
+    };
+  });
+  const placeholder = /(<[^>]*\bdata-efkit-version-selector\b[^>]*\bdata-options=")[^"]*("[^>]*>)/i;
+  if (!placeholder.test(html)) {
     throw new Error("Documentation page has no header version selector");
   }
-  let result = html.replace(placeholder, selector).replace(/<\/head>/i, `${styles}</head>`);
+  let result = html.replace(placeholder, `$1${escapeAttribute(JSON.stringify(options))}$2`);
   if (!currentPath) {
     const main = /<main(?:\s[^>]*)?>/i;
     if (!main.test(result)) {
       throw new Error("Documentation index has no main content");
     }
     const notice =
-      '<p id="page-unavailable" hidden role="status">The page is not available in this version. You are viewing its index instead.</p><script>if(new URL(location.href).searchParams.has("page-unavailable"))document.getElementById("page-unavailable").hidden=false</script>';
+      '<p id="page-unavailable" hidden role="status">The page is not available in this version. You are viewing its index instead.</p>';
     result = result.replace(main, (match) => `${match}${notice}`);
   }
   return result;
