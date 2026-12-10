@@ -7,7 +7,7 @@ const areas = {
     /^(docs|apps|packages)\//,
     /^(README|AGENTS)\.md$/,
     /^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml)$/,
-    /^scripts\/(check-docs|assemble-docs|docs-assembly)\.mjs$/,
+    /^scripts\/(check-docs|assemble-docs|docs-assembly|docs-version-menu)\.mjs$/,
     /^\.github\/workflows\/ci\.yml$/,
   ],
 };

@@ -92,7 +92,7 @@ function manifest(snapshots) {
       slug: item.slug,
       version: item.version,
       channel: item.channel ?? (item === latest ? "latest" : "stable"),
-      pages: [...item.pages].sort((a, b) => a.localeCompare(b)),
+      pages: [...item.pages.keys()].sort((a, b) => a.localeCompare(b)),
     })),
   };
 }
