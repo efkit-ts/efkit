@@ -12,6 +12,6 @@ export interface UseConfigOptions<Env = ConfigValues> {
   readonly adapter?: ConfigAdapterSelection;
   /** Validates the loaded values before `use` runs; a failure fails startup. */
   readonly schema?: Schema.Decoder<Env>;
-  /** Reads `RawConfig` and `ApplicationConfig` and returns the merged settings. */
+  /** Reads `LoadedConfig` and `ApplicationConfig` and returns the merged settings. */
   readonly use: LazyGenerator<ApplicationSettings>;
 }

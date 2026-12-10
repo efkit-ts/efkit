@@ -1,6 +1,6 @@
 import { Effect, FileSystem } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DotenvConfigAdapter, RawConfig } from "../src/index.js";
+import { DotenvConfigAdapter, LoadedConfig } from "../src/index.js";
 
 const files = (contents: Record<string, string>) =>
   // @effect-diagnostics-next-line unstableApiUsage:off
@@ -85,12 +85,12 @@ describe("DotenvConfigAdapter", () => {
   });
 });
 
-describe("RawConfig", () => {
+describe("LoadedConfig", () => {
   it("deep-merges the mapped settings over the defaults without changing them", () => {
     const defaults = Object.freeze({
       app: Object.freeze({ name: "orders", logger: Object.freeze({ level: "Info" as const }) }),
     });
-    const merged = new RawConfig({ FORMAT: "json", NAME: undefined }).merge(
+    const merged = new LoadedConfig({ FORMAT: "json", NAME: undefined }).merge(
       defaults,
       (env: Record<string, string | undefined>) => ({
         app: { name: env.NAME, logger: { format: env.FORMAT as "json" } },
