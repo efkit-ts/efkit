@@ -1,13 +1,18 @@
 name: Docs
 
+# A release dispatches this workflow on main. CI also dispatches it for a commit on next,
+# so the /next/ documentation follows the branch without waiting for a release. The Pages
+# environment only accepts main.
 on:
-  workflow_call:
   workflow_dispatch:
+    inputs:
+      source:
+        description: Commit on next to build as /next/ (leave empty to use the alpha release)
+        required: false
+        type: string
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 env:
   HUSKY: "0"
@@ -30,10 +35,30 @@ jobs:
           node-version: 24.17.0
           package-manager-cache: false
       - run: pnpm install --frozen-lockfile
+      - name: Check out the next branch commit
+        if: inputs.source != ''
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.source }}
+          path: next-source
+      - name: Build the next documentation
+        if: inputs.source != ''
+        working-directory: next-source
+        env:
+          EFKIT_DOCS_SITE: https://${{ github.repository_owner }}.github.io
+          EFKIT_DOCS_BASE: /${{ github.event.repository.name }}/next
+          ASTRO_TELEMETRY_DISABLED: "1"
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+          pnpm --filter @efkit/docs build
+          pnpm --filter @efkit/docs check:base
+          pnpm --filter @efkit/docs check:links
       - name: Assemble retained documentation
         env:
           GITHUB_TOKEN: ${{ github.token }}
           EFKIT_DOCS_BASE: /${{ github.event.repository.name }}
+          DOCS_NEXT_DIR: ${{ inputs.source != '' && format('{0}/next-source/apps/docs/dist', github.workspace) || '' }}
         run: DOCS_OUTPUT="$RUNNER_TEMP/efkit-site" node scripts/assemble-docs.mjs
       - uses: actions/upload-pages-artifact@v5
         with:
@@ -43,6 +68,9 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

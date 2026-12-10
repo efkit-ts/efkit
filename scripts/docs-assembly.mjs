@@ -1,6 +1,6 @@
 import semver from "semver";
 
-function select(releases, excludedMajors = []) {
+function select(releases, excludedMajors = [], development) {
   if (
     !Array.isArray(excludedMajors) ||
     excludedMajors.some((major) => !Number.isSafeInteger(major) || major < 0) ||
@@ -43,6 +43,9 @@ function select(releases, excludedMajors = []) {
       }
     }
   }
+  if (development) {
+    alpha = { version: development, slug: "next", development: true };
+  }
   if (latestStable && excludedMajors.includes(semver.major(latestStable))) {
     throw new Error("The current stable documentation cannot be excluded");
   }
@@ -51,7 +54,7 @@ function select(releases, excludedMajors = []) {
   if (!snapshots.length) {
     throw new Error("No published documentation snapshots found");
   }
-  for (const snapshot of snapshots) {
+  for (const snapshot of snapshots.filter((item) => !item.development)) {
     const name = `docs-v${snapshot.version}.tar.gz`;
     const matches = snapshot.release.assets.filter((asset) => asset.name === name);
     if (matches.length !== 1 || !/^sha256:[a-f0-9]{64}$/.test(matches[0].digest || "")) {

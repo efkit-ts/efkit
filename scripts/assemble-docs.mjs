@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createWriteStream } from "node:fs";
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Readable, Transform } from "node:stream";
@@ -13,6 +13,7 @@ const {
   GITHUB_TOKEN: token,
   DOCS_OUTPUT: output,
   EFKIT_DOCS_BASE: base,
+  DOCS_NEXT_DIR: developmentDirectory,
 } = process.env;
 if (
   !repository ||
@@ -54,11 +55,20 @@ const policy = JSON.parse(await readFile(".github/docs-archive.json", "utf8"));
 if (!policy || !Array.isArray(policy.excludedMajors)) {
   throw new Error("Invalid documentation archive policy");
 }
-const snapshots = docsAssembly.select(releases, policy.excludedMajors);
+// A directory with the branch's own build replaces the alpha release for /next/.
+const snapshots = docsAssembly.select(
+  releases,
+  policy.excludedMajors,
+  developmentDirectory ? "next" : undefined,
+);
 await mkdir(output);
 const temporary = await mkdtemp(path.join(tmpdir(), "efkit-docs-assembly-"));
 try {
   for (const snapshot of snapshots) {
+    if (snapshot.development) {
+      await cp(developmentDirectory, path.join(output, snapshot.slug), { recursive: true });
+      continue;
+    }
     const url = new URL(snapshot.asset.browser_download_url);
     if (
       url.origin !== "https://github.com" ||
