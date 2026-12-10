@@ -19,7 +19,7 @@ export { CurrentLifecycle } from "./services/current-lifecycle.js";
 export { ApplicationConfig } from "./services/application-config.js";
 export { ConfigAdapter } from "./contracts/abstracts/config-adapter.js";
 export { DotenvConfigAdapter } from "./services/dotenv-config-adapter.js";
-export { RawConfig } from "./services/raw-config.js";
+export { LoadedConfig } from "./services/loaded-config.js";
 export { ConfigService, ConfigService as SettingsService } from "./services/config-service.js";
 export { ModuleContext as ModuleInfo } from "./services/module-context.js";
 export { LoggingService } from "./services/logging-service.js";

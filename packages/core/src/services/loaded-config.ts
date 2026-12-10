@@ -4,8 +4,8 @@ import type { ApplicationSettings, ConfigValues } from "../types/configuration.j
 /** Settings a `map` may leave out or set to `undefined`; both keep the default. */
 type MappedSettings<T> = { readonly [K in keyof T]?: MappedSettings<T[K]> | undefined };
 
-/** The adapter's validated values, as a `use` generator of `@UseConfig` reads them. */
-export class RawConfig {
+/** The adapter's loaded values, validated by the optional schema, as a `use` generator of `@UseConfig` reads them. */
+export class LoadedConfig {
   constructor(readonly values: ConfigValues) {
     Object.freeze(this);
   }

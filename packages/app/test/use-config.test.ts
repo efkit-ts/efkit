@@ -3,7 +3,7 @@ import {
   ApplicationConfig,
   ConfigAdapter,
   Module,
-  RawConfig,
+  LoadedConfig,
   SettingsService,
   UseConfig,
   UseLayer,
@@ -64,7 +64,7 @@ describe("@UseConfig", () => {
     @Module()
     @UseConfig({
       *use() {
-        const config = yield* serviceKey(RawConfig);
+        const config = yield* serviceKey(LoadedConfig);
         const app = yield* serviceKey(ApplicationConfig);
         defaults.push(app);
         return config.merge(app, (env: Env) => ({
@@ -93,7 +93,7 @@ describe("@UseConfig", () => {
     @Module()
     @UseConfig({
       *use() {
-        const config = yield* serviceKey(RawConfig);
+        const config = yield* serviceKey(LoadedConfig);
         return config.merge(yield* serviceKey(ApplicationConfig), (env: Env) => ({
           app: { environment: env.APP_ENV },
         }));
@@ -111,7 +111,7 @@ describe("@UseConfig", () => {
     @UseConfig({
       adapter: adapterOf({ ENV: "staging", TZ: "Asia/Bangkok" }),
       *use() {
-        const config = yield* serviceKey(RawConfig);
+        const config = yield* serviceKey(LoadedConfig);
         return config.merge(yield* serviceKey(ApplicationConfig), (env: Env) => ({
           app: { environment: env.ENV, timezone: env.TZ },
         }));
@@ -134,7 +134,7 @@ describe("@UseConfig", () => {
       adapter: { token: Adapter, provider: { token: Adapter, use: new Loaded() } },
       *use() {
         const region = yield* serviceKey(Region);
-        const config = yield* serviceKey(RawConfig);
+        const config = yield* serviceKey(LoadedConfig);
         return config.merge(yield* serviceKey(ApplicationConfig), (env: Env) => ({
           app: { environment: `${env.ENV}-${region}` },
         }));
@@ -153,7 +153,7 @@ describe("@UseConfig", () => {
       adapter: adapterOf({ PORT: "8080" }),
       schema: Schema.Struct({ PORT: Schema.NumberFromString }),
       *use() {
-        values = (yield* serviceKey(RawConfig)).values;
+        values = (yield* serviceKey(LoadedConfig)).values;
         return {};
       },
     })
@@ -207,7 +207,7 @@ describe("@UseConfig", () => {
     @UseConfig({
       adapter: adapterOf({ LOCALE: "not a locale" }),
       *use() {
-        const config = yield* serviceKey(RawConfig);
+        const config = yield* serviceKey(LoadedConfig);
         return config.merge(yield* serviceKey(ApplicationConfig), (env: Env) => ({
           app: { locale: env.LOCALE },
         }));
@@ -223,7 +223,7 @@ describe("@UseConfig", () => {
     @UseConfig({
       adapter: adapterOf({ REGION: "eu", RETRIES: undefined }),
       *use() {
-        const config = yield* serviceKey(RawConfig);
+        const config = yield* serviceKey(LoadedConfig);
         return config.merge(yield* serviceKey(ApplicationConfig), (env: Env) => ({
           "@app/use-config": { region: env.REGION },
           app: { logger: { format: "json" } },

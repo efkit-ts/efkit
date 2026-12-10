@@ -174,12 +174,12 @@ Separate executions never share mutable plain settings data.
 the options `createApplication` received:
 
 ```ts
-import { ApplicationConfig, Module, RawConfig, UseConfig, serviceKey } from "@efkit/core";
+import { ApplicationConfig, Module, LoadedConfig, UseConfig, serviceKey } from "@efkit/core";
 
 @Module()
 @UseConfig({
   *use() {
-    const config = yield* serviceKey(RawConfig);
+    const config = yield* serviceKey(LoadedConfig);
     const app = yield* serviceKey(ApplicationConfig);
 
     return config.merge(app, (env: Record<string, string | undefined>) => ({
