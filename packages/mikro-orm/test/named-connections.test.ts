@@ -1,15 +1,13 @@
-import type { ModuleClass, ModuleContext, Token } from "@efkit/core/contracts";
+import type {
+  ApplicationHookContext,
+  ModuleClass,
+  ModuleContext,
+  Token,
+} from "@efkit/core/contracts";
 import { createApplication } from "@efkit/app";
-import { invoke, Module, serviceKey, UseLayer } from "@efkit/core";
+import { DIContainer, invoke, Module, serviceKey, UseLayer } from "@efkit/core";
 import { EventBus, On, UseEvents } from "@efkit/events";
-import {
-  EntityManager,
-  EntityRepository,
-  MikroORM,
-  ValidationError,
-  defineEntity,
-  p,
-} from "@mikro-orm/core";
+import { EntityManager, EntityRepository, MikroORM, defineEntity, p } from "@mikro-orm/core";
 import { SqliteDriver } from "@mikro-orm/sqlite";
 import { Cause, Effect, Exit } from "effect";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
@@ -97,29 +95,29 @@ class People {
     });
   }
 
-  /** How the context-aware managers of the connections behave inside and outside units of work. */
+  /** How the request-scoped managers of the connections behave inside and outside units of work. */
   *managerBehaviour() {
     const people = yield* entityManager("people");
     const audit = yield* entityManager("audit");
     const fallback = yield* entityManager();
     const database = yield* MikroOrmDatabase.key("people");
     const contexts: unknown[] = [];
-    expect(() => people.getContext()).toThrow(ValidationError);
+    expect(people.getContext()).toBe(people);
     yield* database.fork(async () => {
       const first = people.getContext();
       expect(first).not.toBe(people);
       await Promise.resolve();
       expect(people.getContext()).toBe(first);
-      expect(() => audit.getContext()).toThrow(ValidationError);
+      expect(audit.getContext()).toBe(audit);
       contexts.push(first);
     });
     yield* database.fork(() => {
       contexts.push(people.getContext());
-      expect(() => audit.getContext()).toThrow(ValidationError);
+      expect(audit.getContext()).toBe(audit);
     });
     yield* database.transaction((em) => {
       expect(people.getContext()).toBe(em);
-      expect(() => audit.getContext()).toThrow(ValidationError);
+      expect(audit.getContext()).toBe(audit);
     });
     return { people, audit, fallback, contexts };
   }
@@ -186,11 +184,14 @@ describe("named MikroORM connections", () => {
       Effect.gen(function* () {
         const service = module.get(People);
         const first = yield* invoke(() => service.peopleRepository());
-        expect(first).toBe(module.get(MikroOrmDatabase.key("people")).orm.em.getRepository(Person));
         expect(yield* invoke(() => service.peopleRepository())).toBe(first);
-        expect(yield* invoke(() => service.defaultRepository())).toBe(
-          module.get(EntityManager).getRepository(Person),
-        );
+        // The repository belongs to the named connection's request-scoped fork, not the
+        // context-aware global manager.
+        const named = module.get(MikroOrmDatabase.key("people"));
+        expect(first.getEntityManager()).not.toBe(named.orm.em);
+        // The default connection resolves through the class token to its own fork.
+        const fallback = yield* invoke(() => service.defaultRepository());
+        expect(fallback.getEntityManager()).not.toBe(first.getEntityManager());
         const { persons, notes } = yield* invoke(() => service.typed());
         expect(persons).toBeInstanceOf(PersonRepository);
         expect(notes).toBeInstanceOf(EntityRepository);
@@ -253,7 +254,7 @@ describe("named MikroORM connections", () => {
     @UseMikroOrm(peopleOptions, { name: "people" })
     class Duplicate {}
     await expect(Effect.runPromise(createApplication(Duplicate))).rejects.toThrow(
-      "Duplicate provider: efkit/mikro-orm/connection/people",
+      "Duplicate provider: efkit/mikro-orm/manager/people",
     );
 
     @Module()
@@ -315,10 +316,11 @@ describe("named MikroORM connections", () => {
         const { people, audit, fallback, contexts } = yield* invoke(() =>
           module.get(People).managerBehaviour(),
         );
-        expect(people).toBe(module.get(MikroOrmDatabase.key("people")).orm.em);
-        expect(audit).toBe(module.get(MikroOrmDatabase.key("audit")).orm.em);
+        // Each shorthand resolves the connection's request-scoped fork, not the global manager.
+        expect(people).not.toBe(module.get(MikroOrmDatabase.key("people")).orm.em);
+        expect(audit).not.toBe(module.get(MikroOrmDatabase.key("audit")).orm.em);
         expect(people).not.toBe(audit);
-        expect(fallback).toBe(module.get(EntityManager));
+        expect(fallback).toBe(yield* module.get(DIContainer).resolve(EntityManager));
         expect(contexts).toHaveLength(2);
         expect(contexts[0]).not.toBe(contexts[1]);
         expect(contexts).not.toContain(people);
@@ -437,16 +439,23 @@ facts(ShareRepository, OperationEntityManager, Middle);
 @UseLayer(Inner)
 @UseLayer(Middle)
 @UseEvents({ handlers: [ShareFork, ShareRepository] })
-class OperationRoot extends TestExecution {}
+class OperationRoot extends TestExecution {
+  *onStartupStart(_config: unknown, context: ApplicationHookContext) {
+    const bus = context.get(EventBus);
+    yield* Effect.promise(() => context.get(MikroORM).schema.create());
+    // Each top-level dispatch is one operation; startup hooks have none, so the two
+    // dispatches run in separate operations.
+    yield* bus.dispatchEffect("operation:share");
+    yield* bus.dispatchEffect("operation:share");
+    yield* bus.dispatchEffect("operation:repository");
+    yield* bus.dispatchEffect("operation:repository");
+  }
+}
 
 describe("one fork per operation", () => {
   it("shares the operation fork across a handler and nested services and rolls back their writes", async () => {
     await runApplication(OperationRoot, (module) =>
       Effect.gen(function* () {
-        const bus = module.get(EventBus);
-        yield* Effect.promise(() => module.get(MikroORM).schema.create());
-        yield* bus.dispatchEffect("operation:share");
-        yield* bus.dispatchEffect("operation:share");
         const first = operations[0]!;
         const second = operations[1]!;
         expect(first.nested.every((manager) => manager === first.own)).toBe(true);
@@ -455,21 +464,13 @@ describe("one fork per operation", () => {
         expect(first.same).toBe(true);
         expect(second.same).toBe(true);
         expect(yield* module.get(MikroOrmDatabase).fork((em) => em.count(Person))).toBe(0);
-        const exit = yield* Effect.exit(invoke(() => module.get(Inner).fork()));
-        expect(Exit.isFailure(exit) && String(Cause.squash(exit.cause))).toContain(
-          "needs an active operation",
-        );
       }),
     );
   });
 
   it("resolves a repository shorthand over the operation fork", async () => {
-    await runApplication(OperationRoot, (module) =>
+    await runApplication(OperationRoot, () =>
       Effect.gen(function* () {
-        const bus = module.get(EventBus);
-        yield* Effect.promise(() => module.get(MikroORM).schema.create());
-        yield* bus.dispatchEffect("operation:repository");
-        yield* bus.dispatchEffect("operation:repository");
         const first = repositories[0]!;
         const second = repositories[1]!;
         expect(first.own).toBe(first.fork.getRepository(Person));

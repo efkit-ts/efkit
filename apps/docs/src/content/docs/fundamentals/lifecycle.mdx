@@ -21,8 +21,10 @@ shuts down.
 
 Module startup hooks run dependency-first. Stop and drain hooks run in
 reverse dependency order. The application stays alive while supervised work
-runs. `app.shutdown.timeout` limits stop and drain hooks, not resource
-finalizers. The host receives failures.
+runs. Each module's `onApplicationExecute` hook runs as one operation, so
+request-scoped providers resolve once inside it and release when it ends.
+`app.shutdown.timeout` limits stop and drain hooks, not resource finalizers.
+The host receives failures.
 
 See the [`createApplication` reference](/api/app/functions/createapplication/)
 and the [application lifecycle tests](https://github.com/efkit-ts/efkit/blob/main/packages/app/test/lifecycle.test.ts).

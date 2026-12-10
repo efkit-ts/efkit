@@ -8,7 +8,7 @@ import type {
   Token,
 } from "@efkit/core/contracts";
 import type { PreparedRuntime, StagedModuleRuntime } from "@efkit/core/runtime";
-import { CurrentLifecycle } from "@efkit/core";
+import { CurrentLifecycle, OperationScope } from "@efkit/core";
 import { ApplicationReadiness, BackgroundWork } from "@efkit/core/extension";
 import { invoke } from "@efkit/core/runtime";
 import { Cause, Context, Deferred, Duration, Effect, Exit, Scope } from "effect";
@@ -84,21 +84,26 @@ export class ApplicationRuntime {
         // @effect-diagnostics-next-line globalErrorInEffectFailure:off
         return yield* Effect.fail(new Error("Application is not running"));
       }
+      const operations = this.#services.get(OperationScope);
       const run = Effect.gen({ self: this }, function* () {
         for (const module of this.#definition?.graph.modules ?? []) {
           if (!this.#hasHook(module, "execute")) {
             continue;
           }
-          yield* this.runtime.lifecycle.runEffect({
-            name: "application",
-            context: (store) => this.#context(store),
-            stages: [
-              {
-                name: "execute",
-                hooks: [(context) => this.#runModuleHook(module, "execute", context)],
-              },
-            ],
-          });
+          // Each module's execute hook runs as one DI operation, so request providers resolve
+          // once and release when the hook's work ends.
+          yield* operations.run(
+            this.runtime.lifecycle.runEffect({
+              name: "application",
+              context: (store) => this.#context(store),
+              stages: [
+                {
+                  name: "execute",
+                  hooks: [(context) => this.#runModuleHook(module, "execute", context)],
+                },
+              ],
+            }),
+          );
         }
       });
       yield* this.#background.supervise(run);

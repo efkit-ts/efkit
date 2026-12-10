@@ -10,6 +10,7 @@ export function UseRepository<Entity extends object>(
 ) {
   return UseLayer({
     token,
+    lifetime: "request",
     *use() {
       const em = yield* serviceKey(EntityManager);
       const repository = em.getRepository(entity);
