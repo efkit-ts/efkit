@@ -763,7 +763,7 @@ guards:
 ```ts
 import type { HttpEventContext, HttpEventHandler } from "@efkit/http";
 import { Module, UseLayer, serviceKey } from "@efkit/core";
-import { FileStorage, MultipartUploads, Post, UseHttp } from "@efkit/http";
+import { LocalFileStorage, MultipartUploads, Post, UseHttp } from "@efkit/http";
 import { Effect } from "effect";
 import { HttpServerResponse } from "effect/http";
 
@@ -771,7 +771,7 @@ import { HttpServerResponse } from "effect/http";
 class UploadHandler implements HttpEventHandler {
   *handle(context: HttpEventContext) {
     const uploads = yield* serviceKey(MultipartUploads);
-    const storage = yield* serviceKey(FileStorage);
+    const storage = yield* serviceKey(LocalFileStorage);
     return yield* uploads
       .process({
         parts: context.request.multipartStream,
@@ -794,19 +794,19 @@ class UploadHandler implements HttpEventHandler {
 @Module()
 @UseLayer(MultipartUploads)
 @UseLayer({
-  token: FileStorage,
+  token: LocalFileStorage,
   *use() {
-    return new FileStorage("./uploads");
+    return new LocalFileStorage("./uploads");
   },
 })
 @UseHttp({ handlers: [UploadHandler] })
 class UploadModule {}
 ```
 
-`FileStorage` and `UploadStorage` are also available directly from
-`@efkit/file-storage`. The host provides Effect's `FileSystem` and `Path` services, for example via
+`LocalFileStorage` and `FileStorage` are also available directly from
+`@efkit/storage`. The host provides Effect's `FileSystem` and `Path` services, for example via
 `NodeServices.layer`. The configured directory must already exist and must be
-trusted: `FileStorage` creates a uniquely named subdirectory and writes its
+trusted: `LocalFileStorage` creates a uniquely named subdirectory and writes its
 file there, without using the client filename as a path. Its returned key is a
 local filesystem path and should not be exposed to untrusted clients.
 
@@ -820,9 +820,9 @@ limits are in bytes where applicable. Effect's multipart parser defaults to a
 10 MiB field limit even if `maxFieldSize` is omitted; set explicit limits for
 untrusted requests.
 
-`UploadStorage.save` consumes a byte stream within the processing scope.
+`FileStorage.save` consumes a byte stream within the processing scope.
 Implementations must clean up partial and completed uploads if that scope
-fails or is interrupted. `FileStorage` does this automatically. Files are
+fails or is interrupted. `LocalFileStorage` does this automatically. Files are
 committed when `process` succeeds; failures in the handler afterward do not
 roll them back. Fields and files may arrive in any order, so applications that
 need field validation to roll back uploads must arrange their own transaction.

@@ -113,9 +113,9 @@ of decoded messages.
 ```ts
 import type { GrpcStreamContext, GrpcStreamEventHandler } from "@efkit/rpc-grpc";
 import { serviceKey } from "@efkit/core";
-import { FileStorage } from "@efkit/file-storage";
 import { Stream, defineMessage } from "@efkit/rpc-grpc";
 import { Payload, Response } from "@efkit/schema/grpc";
+import { LocalFileStorage } from "@efkit/storage";
 import { Effect, Stream as EffectStream } from "effect";
 
 const UploadChunk = defineMessage({
@@ -132,7 +132,7 @@ const UploadReply = defineMessage({
 @Response(UploadReply)
 class Upload implements GrpcStreamEventHandler<typeof UploadChunk, typeof UploadReply> {
   *handle(context: GrpcStreamContext<typeof UploadChunk>) {
-    const storage = yield* serviceKey(FileStorage);
+    const storage = yield* serviceKey(LocalFileStorage);
     const bytes = context.payload.data.pipe(EffectStream.map((chunk) => chunk.data));
     const key = yield* Effect.scoped(storage.save(bytes));
     return { key };

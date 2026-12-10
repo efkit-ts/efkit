@@ -1,4 +1,4 @@
-import type { UploadStorage } from "@efkit/file-storage";
+import type { FileStorage } from "@efkit/storage";
 import type { Stream } from "effect";
 import type { Multipart } from "effect/http";
 
@@ -13,7 +13,7 @@ export interface UploadLimits {
 
 export interface MultipartUploadOptions<R> {
   readonly parts: Stream.Stream<Multipart.Part, Multipart.MultipartError>;
-  readonly storage: UploadStorage<R>;
+  readonly storage: FileStorage<R>;
   readonly limits?: UploadLimits;
 }
 

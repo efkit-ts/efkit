@@ -1136,15 +1136,6 @@ importers:
         specifier: 4.2.0
         version: 4.2.0
 
-  packages/file-storage:
-    devDependencies:
-      '@effect/platform-node':
-        specifier: 4.2.0
-        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-
   packages/graphql:
     dependencies:
       '@graphql-tools/utils':
@@ -1292,9 +1283,9 @@ importers:
       '@efkit/events':
         specifier: workspace:*
         version: link:../events
-      '@efkit/file-storage':
+      '@efkit/storage':
         specifier: workspace:*
-        version: link:../file-storage
+        version: link:../storage
       effect:
         specifier: 4.2.0
         version: 4.2.0
@@ -1778,9 +1769,6 @@ importers:
       '@efkit/events':
         specifier: workspace:*
         version: link:../events
-      '@efkit/file-storage':
-        specifier: workspace:*
-        version: link:../file-storage
       '@efkit/graphql':
         specifier: workspace:*
         version: link:../graphql
@@ -1808,6 +1796,9 @@ importers:
       '@efkit/schema':
         specifier: workspace:*
         version: link:../schema
+      '@efkit/storage':
+        specifier: workspace:*
+        version: link:../storage
       '@grpc/grpc-js':
         specifier: 1.14.7
         version: 1.14.7
@@ -1832,6 +1823,15 @@ importers:
       yaml:
         specifier: 2.9.1
         version: 2.9.1
+
+  packages/storage:
+    devDependencies:
+      '@effect/platform-node':
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
 
   packages/tasks:
     devDependencies:

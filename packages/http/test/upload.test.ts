@@ -1,12 +1,12 @@
 import { NodeServices } from "@effect/platform-node";
-import * as storage from "@efkit/file-storage";
+import * as storage from "@efkit/storage";
 import { Cause, Deferred, Effect, Exit, Fiber, Stream } from "effect";
 import { HttpServerRequest } from "effect/http";
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { FileStorage, MultipartUploads, type UploadLimits } from "../src/index.js";
+import { LocalFileStorage, MultipartUploads, type UploadLimits } from "../src/index.js";
 
 const directories: string[] = [];
 const png = Uint8Array.from(
@@ -25,7 +25,7 @@ afterEach(async () => {
 async function setup() {
   const directory = await mkdtemp(join(tmpdir(), "efkit-upload-test-"));
   directories.push(directory);
-  return { directory, storage: new FileStorage(directory), uploads: new MultipartUploads() };
+  return { directory, storage: new LocalFileStorage(directory), uploads: new MultipartUploads() };
 }
 
 async function request(form: FormData, chunkSize?: number) {
@@ -60,14 +60,14 @@ async function request(form: FormData, chunkSize?: number) {
 }
 
 describe("multipart uploads", () => {
-  it("re-exports the same storage classes as the file-storage package", () => {
-    expect(FileStorage).toBe(storage.FileStorage);
-    expect(new FileStorage(".")).toBeInstanceOf(storage.UploadStorage);
+  it("re-exports the same storage classes as the storage package", () => {
+    expect(LocalFileStorage).toBe(storage.LocalFileStorage);
+    expect(new LocalFileStorage(".")).toBeInstanceOf(storage.FileStorage);
   });
 
   it("streams a multipart file through a custom storage implementation", async () => {
     const chunks: Uint8Array[] = [];
-    class CustomStorage extends storage.UploadStorage {
+    class CustomStorage extends storage.FileStorage {
       save(stream: Stream.Stream<Uint8Array, unknown>) {
         return Stream.runForEach(stream, (chunk) =>
           Effect.sync(() => {
@@ -196,7 +196,7 @@ describe("multipart uploads", () => {
     await Effect.runPromise(
       Effect.gen(function* () {
         const saved = yield* Deferred.make<void>();
-        class SignallingStorage extends FileStorage {
+        class SignallingStorage extends LocalFileStorage {
           override save(stream: Stream.Stream<Uint8Array, unknown>) {
             return super.save(stream).pipe(Effect.tap(() => Deferred.succeed(saved, undefined)));
           }

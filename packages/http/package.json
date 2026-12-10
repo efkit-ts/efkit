@@ -22,13 +22,13 @@
     "@efkit/app": "workspace:*",
     "@efkit/core": "workspace:*",
     "@efkit/events": "workspace:*",
-    "@efkit/file-storage": "workspace:*",
+    "@efkit/storage": "workspace:*",
     "effect": "4.2.0"
   },
   "peerDependencies": {
     "@efkit/core": "workspace:^",
     "@efkit/events": "workspace:^",
-    "@efkit/file-storage": "workspace:^",
+    "@efkit/storage": "workspace:^",
     "effect": "^4.2.0"
   }
 }

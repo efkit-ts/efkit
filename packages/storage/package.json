@@ -1,5 +1,5 @@
 {
-  "name": "@efkit/file-storage",
+  "name": "@efkit/storage",
   "version": "1.0.0-alpha.0",
   "files": [
     "dist"

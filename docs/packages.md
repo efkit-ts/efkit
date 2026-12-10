@@ -173,11 +173,11 @@ Key files:
 - `packages/http/src/routing/register-handlers.ts` registers declared routes on Effect's `HttpRouter`.
 - `packages/http/src/middleware/payload.ts` and `packages/http/src/middleware/response.ts` implement boundary middleware.
 
-Exports: `HttpModule`, `HttpRequestLifecycle` (`RequestLifecycle`), `UseHttp`, `OnHttpError`, the HTTP method decorators (`Get`, `Post`, `Put`, `Patch`, `Delete`, `Head`, `Options`, `Trace`), `Query`, `Sse`, `FetchHandler`, `registeredRoutes`, `HttpCsrfMiddleware`, `HttpJwtBearerMiddleware`, `HttpPayloadMiddleware`, `HttpResponseMiddleware`, `HttpMiddlewareId`, `MultipartUploads`, `RecordExports`, `RecordImports`, `RecordImportRejected`, body parsers, upload contracts, `FileStorage` and `UploadStorage` re-exported from `@efkit/file-storage`, and the HTTP types.
+Exports: `HttpModule`, `HttpRequestLifecycle` (`RequestLifecycle`), `UseHttp`, `OnHttpError`, the HTTP method decorators (`Get`, `Post`, `Put`, `Patch`, `Delete`, `Head`, `Options`, `Trace`), `Query`, `Sse`, `FetchHandler`, `registeredRoutes`, `HttpCsrfMiddleware`, `HttpJwtBearerMiddleware`, `HttpPayloadMiddleware`, `HttpResponseMiddleware`, `HttpMiddlewareId`, `MultipartUploads`, `RecordExports`, `RecordImports`, `RecordImportRejected`, body parsers, upload contracts, `LocalFileStorage` and `FileStorage` re-exported from `@efkit/storage`, and the HTTP types.
 
 Tests: `packages/http/test`.
 
-## @efkit/file-storage
+## @efkit/storage
 
 Purpose: scoped streaming storage and a local filesystem implementation.
 
@@ -187,12 +187,12 @@ Entrypoints: `.`.
 
 Key files:
 
-- `packages/file-storage/src/contracts/abstracts/upload-storage.ts` declares the `UploadStorage` contract.
-- `packages/file-storage/src/services/file-storage.ts` implements it for a local directory.
+- `packages/storage/src/contracts/abstracts/file-storage.ts` declares the `FileStorage` contract.
+- `packages/storage/src/services/local-file-storage.ts` implements it for a local directory.
 
-Exports: `UploadStorage` and `FileStorage`. HTTP re-exports both.
+Exports: `FileStorage` and `LocalFileStorage`. HTTP re-exports both.
 
-Tests: `packages/file-storage/test` and `packages/http/test/upload.test.ts`.
+Tests: `packages/storage/test` and `packages/http/test/upload.test.ts`.
 
 ## @efkit/health
 

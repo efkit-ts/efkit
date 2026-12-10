@@ -2,10 +2,10 @@ import type { GrpcStreamContext, GrpcStreamEventHandler } from "@efkit/rpc-grpc"
 import type { ClientWritableStream, ServiceError } from "@grpc/grpc-js";
 import { NodeServices } from "@effect/platform-node";
 import { Module, serviceKey, UseLayer } from "@efkit/core";
-import { FileStorage } from "@efkit/file-storage";
 import { UseRpc } from "@efkit/rpc";
 import { Stream, Unary, defineMessage, grpcServer } from "@efkit/rpc-grpc";
 import { Payload, Response } from "@efkit/schema/grpc";
+import { LocalFileStorage } from "@efkit/storage";
 import { Client, Metadata, ServerCredentials, credentials, status } from "@grpc/grpc-js";
 import { Deferred, Effect, Stream as EffectStream } from "effect";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -117,7 +117,7 @@ describe("client-streaming gRPC", () => {
     @Payload(Chunk)
     @Response(Done)
     class UploadHandler implements GrpcStreamEventHandler<typeof Chunk, typeof Done> {
-      constructor(private readonly store: FileStorage) {}
+      constructor(private readonly store: LocalFileStorage) {}
       *handle(context: GrpcStreamContext<typeof Chunk>) {
         const bytes = context.payload.data.pipe(EffectStream.map((chunk) => chunk.data));
         const key = yield* Effect.scoped(this.store.save(bytes));
@@ -127,15 +127,15 @@ describe("client-streaming gRPC", () => {
     }
     @Module()
     @UseLayer({
-      token: FileStorage,
+      token: LocalFileStorage,
       *use() {
-        return new FileStorage(uploadDirectory);
+        return new LocalFileStorage(uploadDirectory);
       },
     })
     @UseLayer({
       token: UploadHandler,
       *use() {
-        return new UploadHandler(yield* serviceKey(FileStorage));
+        return new UploadHandler(yield* serviceKey(LocalFileStorage));
       },
     })
     @UseRpc({ adapter: server, handlers: [UploadHandler] })
@@ -323,7 +323,7 @@ describe("client-streaming gRPC", () => {
     @Payload(Chunk)
     @Response(Done)
     class UploadHandler {
-      constructor(private readonly store: FileStorage) {}
+      constructor(private readonly store: LocalFileStorage) {}
       handle(context: GrpcStreamContext<typeof Chunk>) {
         const bytes = context.payload.data.pipe(
           EffectStream.tap(() => Deferred.succeed(entered, undefined)),
@@ -337,15 +337,15 @@ describe("client-streaming gRPC", () => {
     }
     @Module()
     @UseLayer({
-      token: FileStorage,
+      token: LocalFileStorage,
       *use() {
-        return new FileStorage(uploadDirectory);
+        return new LocalFileStorage(uploadDirectory);
       },
     })
     @UseLayer({
       token: UploadHandler,
       *use() {
-        return new UploadHandler(yield* serviceKey(FileStorage));
+        return new UploadHandler(yield* serviceKey(LocalFileStorage));
       },
     })
     @UseRpc({ adapter: server, handlers: [UploadHandler] })

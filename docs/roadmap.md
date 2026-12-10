@@ -15,8 +15,8 @@ Update the issue whenever this file changes.
 
 ## Release milestones
 
-4. **File and change-tracking modules (21, 22, 25, 30, 31).** Release the
-   prebuilt thumbnail, PDF, upload, change-tracking, and state-machine
+4. **File and change-tracking modules (21, 25, 30, 31).** Release the
+   prebuilt thumbnail, upload, change-tracking, and state-machine
    modules as they become ready.
 5. **Gateway and serverless (17, 26-29).** Release the GraphQL gateway and
    serverless integrations for Azure, Web Fetch hosts, AWS, and Google Cloud.
@@ -31,7 +31,6 @@ dependencies between roadmap items are shown.
 flowchart LR
     subgraph files["M4: File and change-tracking modules"]
         n21["21 Thumbnail generator"]
-        n22["22 PDF generator"]
         n25["25 Upload module"]
         n30["30 Change tracker"]
         n31["31 State machine"]
@@ -45,8 +44,6 @@ flowchart LR
         n29["29 Google Cloud platforms"]
     end
 
-    n25 --> n21
-    n25 --> n22
     n30 --> n31
 ```
 
@@ -54,97 +51,122 @@ flowchart LR
 
 ### 21. Thumbnail generator module
 
-**Concept.** A prebuilt module uses the upload module and a Sharp converter
-adapter to generate a thumbnail from an image, requested dimensions, and crop
-mode, returning WebP by default with appropriate cache headers.
+**Concept.** `ThumbnailModule` registers a GET route that reads a source image
+through a `FileStorage` adapter from `@efkit/storage` and resizes or crops it
+with Sharp. The path names the output size and the stored file; `mode` selects
+how the image fits. Return WebP by default with cache headers.
 
-**Build.** Configure supported input and output file types and thumbnail
-options through `UseThumbnailConverter`. The shorthand composes the upload
-route, storage, converter adapter, middleware, and response declaration so
-applications do not wire them separately. Validate the image and transformation
-options, generate the thumbnail as `image/webp` unless the caller requests
-another configured type, and return the image with cache headers that
-reflect its source and transformation. Test dimensions, crop modes, the
-default WebP output, configured output types, invalid inputs, and cache
-behavior.
+```text
+GET /thumbnail/{size}/{key}?mode=cover
+```
 
-**Effect adoption.** Reuse `HttpServerResponse` (in use) for the image
-response and cache headers.
+**Build.** Configure the route prefix, the storage `adapter`, and the supported
+input and output file types through `ThumbnailModule.configure`. `adapter` takes
+a token or an adapter definition, as `UseRenderer` does. Sharp is built in, not
+an adapter. Use the existing HTTP routing and middleware lifecycle for the
+generated handler.
+
+The path after `{size}` is the storage key. Add a scoped read to the
+`FileStorage` contract that returns a stored file's byte stream and version,
+keeping `save(stream)` unchanged. `LocalFileStorage` reads only inside its
+directory and rejects traversal, including encoded segments and symlink escapes.
+Return 404 for a missing key and never expose storage paths. An application can
+point `LocalFileStorage` and HTTP static serving at the same directory.
+
+`{size}` is required: `{width}` for a square or `{width}x{height}`. Dimensions
+are positive integers within configured bounds; `300` is 300×300 and `300x400`
+is 300×400. `mode` defaults to `cover`:
+
+| Mode      | Result                                                            |
+| --------- | ----------------------------------------------------------------- |
+| `contain` | Sharp's `contain` fit: the whole image inside the requested size. |
+| `cover`   | Sharp's `cover` fit with a centered crop.                         |
+| `face`    | The face window; `cover` when no face qualifies.                  |
+| `focus`   | A window centered on the Kirby focal point, without face search.  |
+| `smart`   | The face window; the `focus` window when no face qualifies.       |
+
+`face`, `focus`, and `smart` extract a window from the source with Sharp and
+resize it. The window is the largest with the requested aspect ratio: it spans
+the source along one axis and slides along the other, clamped to the image. The
+Kirby focal point comes from the unmodified kirby-autofocus algorithm with its
+20-pixel segments.
+
+**Face window.** Decode the auto-oriented source with Sharp into an RGB tensor
+whose longer side is at most 1024 pixels, detect faces, and map the boxes back to
+source pixels. A face's size is its box's longer side.
+
+1. Discard faces smaller than 5% of the image's shorter side. Such a face is
+   part of the scene, about 20 pixels tall in a 400-pixel thumbnail.
+2. Sort the remaining faces by size. The primary faces are those before the
+   first face at least 1.5 times larger than the next one, excluding any under
+   half the size of the largest. Faces of similar size are all primary; when two
+   faces are much larger than the rest, only those two are.
+3. Place the window to contain the largest total area of whole primary faces,
+   breaking ties by distance from the window center to the area-weighted center
+   of the primary faces.
+4. When no position contains a whole primary face, center the window on the
+   largest primary face.
+
+Apparent face size mostly reflects distance, so a 1.5-times step separates a
+nearer depth plane from the faces behind it. In 20 fixture images, faces in one
+group differed by at most 1.35 times between neighbors, and the smallest was at
+least 0.59 times the largest; detected subject faces were at least 10.98% of the
+shorter side. The thresholds are internal constants, not public options. Before
+release, add fixtures with dominant pairs, larger crowds, and small people.
+
+**Face detection.** Use `@vladmandic/human` with only its BlazeFace detector and
+FaceMesh validation enabled. FaceMesh rejects most detector false positives.
+Raise `face.detector.maxDetected` from its default of 1 to 20, and disable
+iris, emotion, description, body, hand, gesture, object, segmentation, input
+filters, and warmup. Human documents Node.js 14–22: its exported Node build uses
+`@tensorflow/tfjs-node`, which fails on Node.js 24. Load its
+`dist/human.node-wasm.js` build with `@tensorflow/tfjs-core`,
+`@tensorflow/tfjs-converter`, and `@tensorflow/tfjs-backend-wasm` at the
+TensorFlow.js version Human reports, and point `wasmPath` at the installed
+backend. Its package `exports` do not expose that build, so resolve it by path in
+the face-detection helper as the one documented exception to the public-exports
+rule. Human loads models through the global `fetch` unless a TensorFlow.js load
+router claims the URL; register a `file://` router confined to Human's model
+directory instead of replacing `fetch`. This path ran on Node.js 24.17 with
+Human 3.3.6 and TensorFlow.js 4.22.0 in 24–105 ms per image; verify Node.js 26.
+
+Load the models once per module instance and release them with its scope. Cache
+detected faces and Kirby points per source version, separately from rendered
+thumbnails.
+
+Validate the size and mode and return 400 for malformed values. Bound input
+pixels and output dimensions, reject unsupported input or output types, and
+surface conversion errors. Stream the thumbnail with the matching content type,
+using `image/webp` unless the caller requests another configured type. Cache
+headers and validators reflect the source version, size, mode, and output
+format.
+
+Test GET routing, storage reads and traversal rejection, missing keys, square
+and rectangular sizes, every mode and its fallback, malformed sizes and modes,
+processing limits, default WebP and configured output types, conversion errors,
+cache revalidation, and stream cleanup on completion, failure, or interruption.
+For the face window, test a single portrait, a similar-sized group, two dominant
+faces among smaller ones, a small face in a landscape, no faces, faces wider than
+the window, and EXIF-rotated sources.
+
+**Effect adoption.** Reuse `Stream`, `Scope`, `Cache`, and `HttpServerResponse`
+(all in use) for storage reads, scoped cleanup, detection caching, responses,
+and cache headers.
 
 ```ts
-declare const uploadOptions: UploadOptions & LocalFileStorageAdapterOptions;
-declare const imageConverterOptions: ImageConverterAdapterOptions;
-
 @Module()
-@UseThumbnailConverter({ uploads: uploadOptions, converter: imageConverterOptions })
+@UseLayer({
+  token: FileStorage,
+  *use() {
+    return new LocalFileStorage("/var/www/static");
+  },
+})
+@UseModule(ThumbnailModule.configure({ path: "/thumbnail", adapter: FileStorage }))
 class AppModule {}
 ```
 
-The underlying composition on a root module is:
-
-```ts
-@Middleware()
-class ConverterMiddleware {
-  @OnStage(UploadLifecycle, "response")
-  *uploaded(ctx: UploadContext) {
-    const converter = yield* serviceKey(Converter);
-    ctx.stream = converter
-      .convert(ctx.uploaded.filePath, "image/webp")
-      .resize(ctx.payload.resize)
-      .crop(ctx.payload.crop);
-    // Write the stream to the HTTP response.
-  }
-}
-
-@Module({ rootOnly: true })
-@UseLayer({ token: Converter, use: ImageAdapter })
-@UseLayer({
-  token: UploadStorage,
-  *use() {
-    return new LocalFileStorageAdapter({ path: "/tmp/uploads" });
-  },
-})
-@UseUpload("/uploads", {
-  field: "files",
-  maxFileSize: 1_000_000,
-  allowedMimeTypes: [],
-  middleware: [ConverterMiddleware],
-  adapter: UploadStorage,
-})
-@Response(Model, { status: 200, contentType: "image/webp" })
-class ThumbnailConverterModule {}
-```
-
-### 22. PDF generator module
-
-**Concept.** A prebuilt module uses the upload module and a converter adapter
-to accept a document and return a PDF.
-
-**Build.** Configure supported input and output file types and adapter-specific
-options. Define the supported document input and rendering approach, then
-generate PDF output and surface input and rendering errors.
-
-**Effect adoption.** Review the tracker when choosing the document format and
-renderer.
-
-```ts
-@Module({ rootOnly: true })
-@UseLayer({ token: Converter, use: PdfAdapter })
-@UseLayer({
-  token: UploadStorage,
-  *use() {
-    return new LocalFileStorageAdapter({ path: "/tmp/uploads" });
-  },
-})
-@UseUpload("/uploads", {
-  field: "files",
-  maxFileSize: 1_000_000,
-  allowedMimeTypes: [],
-  middleware: [ConverterMiddleware],
-  adapter: UploadStorage,
-})
-@Response(Model, { status: 200, contentType: "application/pdf" })
-class PdfConverterModule {}
+```tsx
+<img src="https://example.com/thumbnail/300x400/path/to/static/file.png?mode=smart" />
 ```
 
 ### 25. Upload module
@@ -152,7 +174,6 @@ class PdfConverterModule {}
 **Concept.** A prebuilt upload module registers an HTTP route and handles
 multipart file uploads with a separate per-file lifecycle. Applications can
 choose storage and attach middleware to name files and react to saved uploads.
-The thumbnail and PDF converter modules use this module for uploads.
 
 **Build.** `UseUpload` composes `UseHttp`, `MultipartUploads`, and file storage
 with built-in route handling. Process files from the configured multipart field
@@ -170,8 +191,8 @@ storage handler, then `uploaded` with the saved result, then `response` for
 middleware that prepares the HTTP response. The initial name comes from the
 multipart part and middleware can change it. Pass the selected name to the
 storage adapter without treating an untrusted name as a filesystem path; local
-storage must prevent traversal and collisions. Adapt the existing `UploadStorage`
-contract for names without breaking existing `save(stream)` callers. Resolve the
+storage must prevent traversal and collisions. Adapt the `FileStorage` contract
+for names without breaking `save(stream)` callers. Resolve the
 configured adapter token from the declaring module; when no binding is supplied,
 use local file storage in a trusted, configured directory. Do not expose local
 filesystem paths in the HTTP response.
@@ -194,7 +215,7 @@ Preserve existing `Response(status, model)` callers. Test both forms and
 streamed responses from the upload route.
 
 **Effect adoption.** Reuse `Multipart`, `Stream`, `Scope`, `FileSystem`, and
-`Path` through the existing HTTP and file-storage integrations (all in use).
+`Path` through the existing HTTP and storage integrations (all in use).
 
 ```ts
 @Middleware()
@@ -212,9 +233,9 @@ class UploadMiddleware {
 
 @Module()
 @UseLayer({
-  token: UploadStorage,
+  token: FileStorage,
   *use() {
-    return new S3FileStorageAdapter(withConfig);
+    return new S3FileStorage(withConfig);
   },
 })
 @UseUpload("/uploads", {
@@ -222,7 +243,7 @@ class UploadMiddleware {
   maxFileSize: 1_000_000,
   allowedMimeTypes: [],
   middleware: [UploadMiddleware],
-  adapter: UploadStorage,
+  adapter: FileStorage,
 })
 class MyModule {}
 ```
@@ -232,52 +253,14 @@ For local storage, bind a configured adapter instead:
 ```ts
 @Module()
 @UseLayer({
-  token: UploadStorage,
+  token: FileStorage,
   *use() {
-    return new LocalFileStorageAdapter({ path: "/tmp/uploads" });
+    return new LocalFileStorage("/tmp/uploads");
   },
 })
-@UseUpload("/uploads", { adapter: UploadStorage })
+@UseUpload("/uploads", { adapter: FileStorage })
 class LocalUploadModule {}
 ```
-
-**File conversion.** The thumbnail and PDF modules each use the
-upload module with a separately bound `Converter` adapter. Configure supported
-input file types, output file types, and adapter-specific options for each
-converter. The configuration combines upload and storage-adapter options under
-`uploads` and types `converter` for the selected adapter. Local file storage is
-the usual upload adapter. A module can add its own options alongside these:
-
-```ts
-type FileConverterOptions<ConverterOption, UploadAdapterOption> = {
-  uploads: UploadOptions & UploadAdapterOption;
-  converter: ConverterOption;
-};
-
-type ThumbnailConverterOptions = FileConverterOptions<
-  ImageConverterAdapterOptions,
-  LocalFileStorageAdapterOptions
->;
-type PdfConverterOptions = FileConverterOptions<
-  PdfConverterAdapterOptions,
-  LocalFileStorageAdapterOptions
->;
-```
-
-At the `UploadLifecycle` `response` stage, `ConverterMiddleware`
-resolves the converter, converts the stored upload, and writes the resulting
-stream to the HTTP response. Each converter module supplies its own middleware;
-conversion does not require a method on the storage adapter.
-
-Reject unsupported input or output types and surface conversion errors. Preserve
-scoped cleanup and, for thumbnails, cache headers reflecting the source and
-transformation. Verify adapter selection and configuration, input and output
-validation, thumbnail dimensions and crop modes, conversion errors, streamed
-response status and content type, cache behavior, and cleanup.
-
-**Effect adoption.** Reuse `Stream`, `Scope`, and `HttpServerResponse` (in use)
-for conversion streams, cleanup, and responses. Review the tracker when
-choosing document formats and converters.
 
 ### 30. Change tracker module
 
