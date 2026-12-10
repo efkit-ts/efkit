@@ -287,17 +287,15 @@ samp,
   width: 100%;
   max-width: 12rem;
   height: 2rem;
-  padding-block: 0;
-  padding-inline: 0.55rem 0.44rem;
+  padding: 0.375rem;
+  padding-inline-start: 0.55rem;
   border: 1px solid var(--sl-color-gray-5);
   border-radius: var(--radius-md);
   background: var(--sl-color-bg-nav);
   color: var(--sl-color-gray-2);
   font-size: var(--sl-text-xs);
   line-height: 1;
-  transition:
-    border-color 150ms ease,
-    color 150ms ease;
+  transition: border-color 150ms ease;
 }
 
 .header-search button[data-open-modal]:hover {
@@ -315,8 +313,10 @@ samp,
 }
 
 .header-search button[data-open-modal] > kbd {
+  align-self: stretch;
+  align-items: center;
   margin-inline-start: auto;
-  padding: 0.05rem 0.25rem;
+  padding-inline: 0.25rem;
   border: 1px solid var(--sl-color-gray-5);
   border-radius: var(--radius-sm);
   background: var(--sl-color-gray-6);
