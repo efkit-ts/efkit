@@ -1,6 +1,5 @@
 import type { Token } from "@efkit/core/contracts";
 import type { MessagingAdapterDefinition } from "@efkit/messaging";
-import type { Schema } from "effect";
 import { serviceKey } from "@efkit/core";
 import { createToken } from "@efkit/core/extension";
 import { Context } from "effect";
@@ -10,7 +9,6 @@ import { KafkaAdapter } from "./kafka-adapter.js";
 
 export interface KafkaOptions extends KafkaAdapterOptions {
   readonly connection: KafkaDriver | Token<KafkaDriver>;
-  readonly envelope?: Schema.Constraint;
 }
 
 /**
@@ -21,7 +19,7 @@ export function kafka(
   options: KafkaOptions,
   token: Token<KafkaAdapter> = createToken<KafkaAdapter>("messaging/kafka"),
 ): MessagingAdapterDefinition<KafkaAdapter> {
-  const { connection, envelope, ...adapter } = options;
+  const { connection, ...adapter } = options;
   const injected =
     typeof connection === "symbol" || typeof connection === "function" || Context.isKey(connection);
   if (!injected && !(connection instanceof KafkaDriver)) {
@@ -44,6 +42,5 @@ export function kafka(
     channels: (adapter.topics ?? []).map((topic) =>
       typeof topic === "string" ? topic : topic.source,
     ),
-    ...(envelope !== undefined && { envelope }),
   };
 }

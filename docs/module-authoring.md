@@ -425,8 +425,7 @@ class OrdersModule {}
 ```
 
 `RpcAdapterDefinition` and `MessagingAdapterDefinition` extend `AdapterDefinition`. The first adds
-`protocol`, `settings` and `mount`. The second adds `channels`, `codec`, `envelope`,
-`envelopeMiddleware` and `mount`.
+`protocol`, `settings` and `mount`. The second adds `channels`, `codec` and `mount`.
 
 ### One adapter, two sides
 

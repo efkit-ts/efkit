@@ -18,11 +18,17 @@ publish-only app installs `@efkit/client` and a client adapter, not this package
 
 Declare incoming messages with `@OnMessage("created")` from `@efkit/messaging`.
 It delegates to `On("messaging:created")`, including pattern and ordering options.
-Wire envelopes use `eventName: "created"`; an already canonical
-`eventName: "messaging:created"` is also accepted. Routing does not rewrite the
-decoded message. WebSocket, Kafka, Socket.IO, and custom consumers share the
-same event identity. Each registration selects only its configured `handlers`,
-so separate modules can handle the same name without cross-dispatch.
+Messages on the wire are [CloudEvents](https://github.com/cloudevents/spec/blob/v1.0.2/cloudevents/spec.md)
+1.0 envelopes in structured mode. The envelope `type` is
+`<prefix>.messaging.<event>`, such as `com.acme.messaging.created`, where `<prefix>` is
+`com.` followed by the application's `app.name` (`com.efkit` when it names none). A handler
+declares only the event, `@OnMessage("created")`: the prefix is the application's concern and
+appears only on the wire. The envelope's `data` is the handler's `input`, `message` and
+`payload`; its `source`, `correlationid` and `causationid` populate `metadata`. An envelope
+that is malformed, belongs to another application or names another transport is a decode
+failure. WebSocket, Kafka, Socket.IO, and custom consumers share the same event identity.
+Each registration selects only its configured `handlers`, so separate modules can handle the
+same name without cross-dispatch.
 
 [`@efkit/schema-cli`](../schema-cli/README.md) reads
 consumer channel and payload declarations without connecting.
@@ -40,26 +46,16 @@ import type { MessagingAdapter, MessagingEventContext } from "@efkit/messaging";
 import { Module, UseLayer, createToken } from "@efkit/core";
 import { OnMessage, UseMessaging } from "@efkit/messaging";
 
-type Order = { eventName: "order"; id: string };
+type Order = { id: string };
 const OrdersAdapter = createToken<MessagingAdapter>("orders-adapter");
 const OrdersClient =
   createToken<MessagingClient<{ [destination: string]: Order }>>("orders-client");
 
-const codec: MessagingCodec<Order> = {
-  encode: (message) => JSON.stringify(message),
+const codec: MessagingCodec = {
+  encode: (envelope) => JSON.stringify(envelope),
   decode: (bytes) => {
-    if (bytes === null) throw new TypeError("Expected an order");
-    const value: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
-    if (
-      typeof value !== "object" ||
-      value === null ||
-      !("eventName" in value) ||
-      value.eventName !== "order" ||
-      !("id" in value) ||
-      typeof value.id !== "string"
-    )
-      throw new TypeError("Invalid order");
-    return { eventName: "order", id: value.id };
+    if (bytes === null) throw new TypeError("Expected an event");
+    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
   },
 };
 
@@ -86,11 +82,13 @@ class OrdersFeature {}
 `MessagingAdapter`, and a `ClientAdapter` when it can publish. `codec` is optional when the
 adapter carries its own, and a transport that dispatches for itself, such as `WsAdapter`,
 needs none. Services inject `OrdersClient` and publish with
-`yield* ordersMessaging.publish({ destination: "orders", payload: order })`.
+`yield* ordersMessaging.publish({ destination: "orders", type: "order", data: order })`.
 The client returns an Effect; the adapter owns transport-specific publication.
-`JsonMessageCodec` (from `@efkit/client`) is also available for untyped JSON. Custom codecs encode
-to text, bytes or null and decode bytes or null, so binary formats do not pass
-through a string conversion.
+`JsonMessageCodec` (from `@efkit/client`) is also available. A codec serializes the CloudEvents
+envelope as a JSON-ready object (binary `data` is `data_base64`): it encodes to text, bytes or
+null and decodes bytes or null, so binary formats do not pass through a string conversion. The
+published envelope's `type` is `<prefix>.messaging.<type>`; `id` and `time` are generated per
+publication.
 
 `messagingClient` binds the codec's `encode` when it is created. Mutable state
 inside the codec remains live; replacing its methods afterwards does not rewire an
@@ -115,11 +113,10 @@ once; use separate tokens and adapters for independent instances.
 
 Consumers start during module startup and wait for application readiness before
 dispatching. A delivery runs one module-owned message event on the same EventBus.
-It decodes and selects a handler before running
+It decodes the envelope and selects a handler before running
 `validate → handle → result` in a fresh scope and store.
-An optional `envelope` is an Effect schema: middleware validates and transforms
-`input` and `message` in `validate`, after matching. `result` hooks transform
-logical output; no stage can acknowledge the record. The event must finish,
+A payload model or middleware validates and transforms `input` and `message` in `validate`,
+after matching. `result` hooks transform logical output; no stage can acknowledge the record. The event must finish,
 including all processing-scope finalizers, before dispatch succeeds and an
 adapter may acknowledge it. Inbound deliveries have no reply channel and do not
 call `codec.encode`; publication encoding stays in the client.
@@ -150,12 +147,12 @@ Pass `errorHandlers` to `@UseMessaging` to observe failed deliveries in the modu
 that owns the consumer. The first listed match runs: `@On(predicate)` matches the
 failure value, `@OnError()` from `@efkit/events` matches `Error` instances, and an
 unmarked handler listed last catches everything else, including non-Errors. The handler's `EventErrorContext` contains the failure (`input`),
-Effect `cause`, `step`, and `metadata` (`source: "messaging"`, `module`: owner).
+Effect `cause`, `step`, and `metadata` (`source`: the envelope's `source`, or `"messaging"` for a
+failure before the envelope decodes; `module`: owner).
 
 `message.ready` identifies readiness failure; `message.decode` is reported once,
-before matching. `message.dispatch` covers matching, middleware
-(including envelope validation), the handler, result processing and dispatch
-scope cleanup. An escaped dispatch failure is reported once, not automatically
+before matching. `message.dispatch` covers matching, middleware,
+the handler, result processing and dispatch scope cleanup. An escaped dispatch failure is reported once, not automatically
 retried. Controlled success and pure interruptions never dispatch an error.
 Reporting happens after processing and scope cleanup terminate. It does not
 acknowledge the record, even when the error handler returns a successful result.
@@ -166,8 +163,3 @@ An adapter can accept a second `consume(dispatch, reportError?)` argument:
 record failure and re-fails. Apply it only to adapter-owned work such as
 acknowledgement—not to `dispatch(record)`, which already owns its error boundary.
 See [Lifecycles](../../docs/lifecycles.md) for the full dispatch path.
-
-## Middleware replacement
-
-`MessagingMiddlewareId.envelope` identifies the optional envelope middleware
-attached by `UseMessaging`. See [replacing middleware](../../README.md#replacing-middleware).

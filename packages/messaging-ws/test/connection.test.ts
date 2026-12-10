@@ -115,12 +115,24 @@ it.each([false, true])(
               decode(frame) {
                 expect(frame).toBe("raw");
                 calls.push("decode");
-                return { eventName: "decoded" };
+                return {
+                  specversion: "1.0",
+                  id: "frame-1",
+                  source: "client:test",
+                  type: "com.efkit.ws.decoded",
+                  time: "2026-12-09T08:42:00.000Z",
+                  data: {},
+                };
               },
               encode(value) {
-                expect(value).toBe("logical!");
+                // The reply is a CloudEvents envelope around the handler's result.
+                expect(value).toMatchObject({
+                  type: "com.efkit.ws.decoded.reply",
+                  correlationid: "frame-1",
+                  data: "logical!",
+                });
                 calls.push("encode");
-                return `encoded:${String(value)}`;
+                return `encoded:${String((value as { data: unknown }).data)}`;
               },
             })(request, module.get(EventBus), Owner),
           );

@@ -1,5 +1,4 @@
 import type { MessagingAdapter, MessagingConsumeContext } from "@efkit/messaging";
-import type { Schema } from "effect";
 import { Effect, Layer } from "effect";
 import * as SocketServer from "effect/socket/SocketServer";
 import type { WsCodec } from "../types/ws.js";
@@ -7,7 +6,6 @@ import { serveConnection } from "../events/serve-connection.js";
 
 export interface WsAdapterOptions {
   readonly codec: WsCodec;
-  readonly envelope?: Schema.Constraint;
   /** A socket server for this adapter to serve on. Without one, an HTTP upgrade endpoint serves it. */
   readonly connection?: Layer.Layer<SocketServer.SocketServer, unknown>;
 }
@@ -22,7 +20,7 @@ export class WsAdapter implements MessagingAdapter {
   constructor(private readonly options: WsAdapterOptions) {}
 
   consume(_dispatch: unknown, _reportError: unknown, context?: MessagingConsumeContext) {
-    const { codec, envelope, connection } = this.options;
+    const { codec, connection } = this.options;
     if (!connection || !context) {
       return Effect.die(
         new TypeError(
@@ -33,7 +31,7 @@ export class WsAdapter implements MessagingAdapter {
     return Effect.gen(function* () {
       const services = yield* Layer.build(connection);
       const server = yield* SocketServer.SocketServer.pipe(Effect.provideContext(services));
-      const serve = serveConnection(context.handlers, codec, envelope);
+      const serve = serveConnection(context.handlers, codec);
       return server
         .run((socket) =>
           Effect.andThen(context.ready, serve(context.bus, context.owner, Effect.succeed(socket))),

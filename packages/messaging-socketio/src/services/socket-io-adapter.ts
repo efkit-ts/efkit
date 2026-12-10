@@ -1,7 +1,8 @@
 import type { MessagingCodec } from "@efkit/client";
-import type { MessagingAdapter, MessagingRecord } from "@efkit/messaging";
+import type { MessagingAdapter, MessagingConsumeContext, MessagingRecord } from "@efkit/messaging";
 import type { Server, Socket } from "socket.io";
 import { JsonMessageCodec } from "@efkit/client";
+import { cloudEventRecord } from "@efkit/messaging";
 import { Deferred, Effect, Exit } from "effect";
 import type { SocketIoOptions } from "./socketio.js";
 
@@ -14,8 +15,20 @@ export class SocketIoAdapter implements MessagingAdapter {
     private readonly options: SocketIoOptions,
   ) {}
 
-  consume(dispatch: (record: MessagingRecord) => Effect.Effect<void, unknown>) {
+  consume(
+    dispatch: (record: MessagingRecord) => Effect.Effect<void, unknown>,
+    _reportError?: unknown,
+    context?: MessagingConsumeContext,
+  ) {
     const { server, options } = this;
+    // A Socket.IO event carries no envelope of its own: the adapter builds one,
+    // which needs the application's CloudEvents prefix from MessagingModule.
+    const prefix = context?.prefix;
+    if (prefix === undefined) {
+      return Effect.die(
+        new TypeError("Socket.IO messaging requires the application's event prefix"),
+      );
+    }
     return Effect.gen(function* () {
       const environment = yield* Effect.context<never>();
       const failure = Deferred.makeUnsafe<never, unknown>();
@@ -27,10 +40,13 @@ export class SocketIoAdapter implements MessagingAdapter {
           const listener = (data: unknown, ack?: (result: unknown) => void) => {
             const controller = new AbortController();
             active.add(controller);
-            const record = {
-              destination: event,
-              value: new TextEncoder().encode(JSON.stringify({ eventName: event, data })),
-            };
+            // A Socket.IO event name is the event's name; `messaging` is its namespace.
+            const record = cloudEventRecord(
+              event,
+              { eventName: `messaging:${event}`, data },
+              prefix,
+              "socketio",
+            );
             // Socket.IO callbacks are host boundaries, outside the lifecycle fiber.
             const processing = dispatch(record).pipe(
               Effect.onExit((exit) =>

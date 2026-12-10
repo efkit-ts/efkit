@@ -170,7 +170,8 @@ class PublishOrder {
     const client = yield* serviceKey(Orders);
     yield* client.publish({
       destination: "orders",
-      payload: { eventName: "created", id: "42" },
+      type: "created",
+      data: { id: "42" },
     });
   }
 }
@@ -185,7 +186,11 @@ class OrdersPublisherModule {}
 ```
 
 Register and dispatch `publish-order` after the app starts. `destination` is
-the Kafka topic. The default JSON codec encodes the payload; this publish-only
+the Kafka topic. A publication is a CloudEvents 1.0 envelope: `type` names the event and `data`
+is its payload, and the client adds the application prefix (`com.<app.name>`, `com.efkit` when
+the application names none) and the `messaging` namespace, so the envelope's `type` is
+`com.efkit.messaging.created`. The client generates `id` and `time`; pass `source` or
+`correlationid` to set them. The default JSON codec encodes the envelope; this publish-only
 client does not create a topic or subscribe to one.
 
 When an application both consumes and publishes, `@efkit/messaging-kafka`

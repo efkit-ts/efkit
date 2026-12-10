@@ -123,6 +123,14 @@ encodings, conflicting keys and excess nesting before schema decoding.
   unhelpful HTTP API, RPC, worker, OpenAPI transformer and `Effectable` rows for
   this package found no SMTP transport or lifecycle need they solve; their
   existing decisions remain unchanged.
+- **CloudEvents envelope:** `CloudEventCodec` (`@efkit/events`) validates the
+  envelope's attributes with `Schema.Struct`, `Schema.isPattern` and
+  `Schema.decodeUnknownSync`, and carries binary `data` as `data_base64` with
+  `Base64.encode` and `Base64.decode`. It mints each outbound `id` with
+  `WebCrypto` and `SecureRandom.uuidV4Unsafe` and each `time` with
+  `Clock.Clock`, the sources the event bus uses for `invocationId`, and reads
+  the application prefix from `ApplicationConfig`. The decision rows stay
+  unchanged.
 - **Runtime and tooling:** `Schema.TaggedError` defines Efkit's domain and
   public errors (client-fetch `ApiError`, gRPC payload/response errors, HTTP
   policy errors). `ProtobufDescriptor`, `ProtobufDescriptorProto` and

@@ -9,7 +9,7 @@ import type {
 } from "@efkit/core/contracts";
 import { Module } from "@efkit/core";
 import { ApplicationReadiness, BackgroundWork, resolveAdapter } from "@efkit/core/extension";
-import { EventBus, EventModule } from "@efkit/events";
+import { EventBus, EventModule, eventPrefix } from "@efkit/events";
 import { Effect } from "effect";
 import type {
   MessagingAdapter,
@@ -60,6 +60,8 @@ export class MessagingModule implements ModuleLifecycle<MessagingModuleOptions> 
 
   onStartupStart(module: ModuleContext<MessagingModuleOptions>, app: ApplicationHookContext) {
     const bus = module.get(EventBus);
+    // A CloudEvents `type` is `<prefix>.messaging.<event>`; the prefix is the application's.
+    const prefix = eventPrefix(app.config.app?.name);
     const bindings = this.#bindings.map(({ use, adapter }) => {
       const { owner, options } = use;
       for (const handler of options!.handlers) {
@@ -86,8 +88,8 @@ export class MessagingModule implements ModuleLifecycle<MessagingModuleOptions> 
         const dispatch = codec
           ? dispatchMessage(bus, owner, {
               codec,
-              ...(options?.envelope !== undefined && { envelope: options.envelope }),
               handlers,
+              prefix,
             })
           : () =>
               Effect.die(
@@ -103,7 +105,7 @@ export class MessagingModule implements ModuleLifecycle<MessagingModuleOptions> 
                 dispatch(record),
               ),
             reportError,
-            { bus, owner, handlers, ready: readiness.ready },
+            { bus, owner, handlers, ready: readiness.ready, prefix },
           ),
         );
       }

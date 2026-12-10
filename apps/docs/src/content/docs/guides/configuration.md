@@ -34,17 +34,18 @@ const settings = {
 const program = createApplication(AppModule, settings);
 ```
 
-| Setting                       | Meaning                                                                                     |
-| ----------------------------- | ------------------------------------------------------------------------------------------- |
-| `app.name`, `app.environment` | Application name and environment labels.                                                    |
-| `app.timezone`                | Default named IANA time zone for task schedules that do not specify one.                    |
-| `app.locale`                  | Language or language-region tag, such as `en`, `en-US`, or `es-419`.                        |
-| `app.logger.level`            | Effect log threshold: `All`, `Fatal`, `Error`, `Warn`, `Info`, `Debug`, `Trace`, or `None`. |
-| `app.logger.format`           | Effect console logger format: `pretty`, `json`, or `logfmt`.                                |
-| `app.cli.enable`              | Command-only mode; serving work started through `BackgroundWork` does not start.            |
-| `app.shutdown.timeout`        | Duration budget for stop and drain hooks; disposal still runs.                              |
-| `events.timeout`              | Default event execution budget, as an Effect duration input.                                |
-| `events.middleware`           | Application-wide middleware classes or registrations.                                       |
+| Setting                | Meaning                                                                                                                          |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `app.name`             | Application name. Messaging and WebSocket events carry the prefix `com.<name>` (`com.efkit` when the name is unset or unusable). |
+| `app.environment`      | Environment label.                                                                                                               |
+| `app.timezone`         | Default named IANA time zone for task schedules that do not specify one.                                                         |
+| `app.locale`           | Language or language-region tag, such as `en`, `en-US`, or `es-419`.                                                             |
+| `app.logger.level`     | Effect log threshold: `All`, `Fatal`, `Error`, `Warn`, `Info`, `Debug`, `Trace`, or `None`.                                      |
+| `app.logger.format`    | Effect console logger format: `pretty`, `json`, or `logfmt`.                                                                     |
+| `app.cli.enable`       | Command-only mode; serving work started through `BackgroundWork` does not start.                                                 |
+| `app.shutdown.timeout` | Duration budget for stop and drain hooks; disposal still runs.                                                                   |
+| `events.timeout`       | Default event execution budget, as an Effect duration input.                                                                     |
+| `events.middleware`    | Application-wide middleware classes or registrations.                                                                            |
 
 `app.cli` and `app.shutdown` are contributed by `@efkit/app`; `events` is
 contributed by `@efkit/events`. Importing a package makes its declarations

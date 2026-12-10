@@ -1,23 +1,21 @@
 import type { Token } from "@efkit/core/contracts";
 import type { MessagingAdapterDefinition } from "@efkit/messaging";
 import { UseModule } from "@efkit/core";
-import { applyDecorators, createToken } from "@efkit/core/extension";
+import { createToken } from "@efkit/core/extension";
 import { EventModule } from "@efkit/events";
 import { HttpModule } from "@efkit/http";
-import { Layer, Schema } from "effect";
+import { Layer } from "effect";
 import type { UseWSOptions } from "../types/ws.js";
-import { PlaintextCodec } from "../codecs/plaintext.js";
+import { JsonCodec } from "../codecs/json.js";
 import { dispatchConnection } from "../events/dispatch-connection.js";
-import { WsEnvelope } from "../middleware/envelope.js";
-import { WsMiddlewareId } from "../middleware/ids.js";
 import { WsAdapter } from "./ws-adapter.js";
 
 /**
  * A WebSocket adapter served by an HTTP upgrade endpoint. `token` names it for injection; one is
- * generated when omitted.
+ * generated when omitted. Frames are CloudEvents 1.0 envelopes.
  */
 export function ws(
-  options: Pick<UseWSOptions, "server" | "codec" | "envelope" | "connection">,
+  options: Pick<UseWSOptions, "server" | "codec" | "connection">,
   token: Token<WsAdapter> = createToken<WsAdapter>("messaging/ws"),
 ): MessagingAdapterDefinition<WsAdapter> {
   if (!options?.server || typeof options.server.url !== "string") {
@@ -32,13 +30,10 @@ export function ws(
   ) {
     throw new TypeError("WebSocket codec must provide decode and encode functions");
   }
-  if (options.envelope !== undefined && !Schema.isSchema(options.envelope)) {
-    throw new TypeError("WebSocket envelope must be an Effect schema");
-  }
   if (options.connection !== undefined && !Layer.isLayer(options.connection)) {
     throw new TypeError("WebSocket connection must be a Layer providing an HttpServer");
   }
-  const codec = options.codec ?? PlaintextCodec;
+  const codec = options.codec ?? JsonCodec;
   const definition = {
     token,
     provider: {
@@ -46,16 +41,11 @@ export function ws(
       *use() {
         return new WsAdapter({
           codec,
-          ...(options.envelope && { envelope: options.envelope }),
           ...(options.connection && { connection: options.connection }),
         });
       },
     },
     channels: [options.server.url],
-    ...(options.envelope && {
-      envelope: options.envelope,
-      envelopeMiddleware: { middleware: WsEnvelope, id: WsMiddlewareId.envelope },
-    }),
   };
   if (options.connection) {
     return definition;
@@ -68,27 +58,17 @@ export function ws(
           throw new TypeError(`${handler.name} must declare a WebSocket message matcher`);
         }
       }
-      const httpOptions = {
-        endpoints: [
-          {
-            method: "GET" as const,
-            path: options.server.url,
-            errorBoundary: "endpoint" as const,
-            dispatch: dispatchConnection(Object.freeze([...handlers]), codec, options.envelope),
-          },
-        ],
-      };
-      return applyDecorators(
-        UseModule(HttpModule.configure(httpOptions)),
-        ...(options.envelope
-          ? [
-              UseModule(
-                EventModule.configure({
-                  middleware: [{ middleware: WsEnvelope, id: WsMiddlewareId.envelope }],
-                }),
-              ),
-            ]
-          : []),
+      return UseModule(
+        HttpModule.configure({
+          endpoints: [
+            {
+              method: "GET",
+              path: options.server.url,
+              errorBoundary: "endpoint",
+              dispatch: dispatchConnection(Object.freeze([...handlers]), codec),
+            },
+          ],
+        }),
       );
     },
   };

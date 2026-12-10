@@ -8,9 +8,14 @@ export class PublisherService {
     return Effect.andThen(
       this.messages.publish({
         destination: "efkit-orders",
-        payload: { eventName: "created", name },
+        type: "created",
+        data: { name },
       }),
-      this.messages.publish({ destination: "efkit-audit", payload: `Published ${name}` }),
+      this.messages.publish({
+        destination: "efkit-audit",
+        type: "published",
+        data: `Published ${name}`,
+      }),
     );
   }
 }

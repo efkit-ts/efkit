@@ -4,8 +4,9 @@ description: Run a WebSocket endpoint and connect a client.
 ---
 
 `@efkit/messaging-ws` mounts a WebSocket upgrade endpoint on an
-upgrade-capable host HTTP server. The handler and client below exchange JSON
-frames at `/ws`.
+upgrade-capable host HTTP server. The handler and client below exchange
+[CloudEvents](https://github.com/cloudevents/spec/blob/v1.0.2/cloudevents/spec.md) 1.0 frames,
+as JSON text, at `/ws`.
 
 ## Server
 
@@ -58,16 +59,28 @@ From a browser page that can connect to the server:
 ```js
 const socket = new WebSocket("ws://127.0.0.1:3000/ws");
 socket.addEventListener("open", () => {
-  socket.send(JSON.stringify({ eventName: "echo", text: "Ada" }));
+  socket.send(
+    JSON.stringify({
+      specversion: "1.0",
+      id: crypto.randomUUID(),
+      source: "/browser",
+      type: "com.efkit.ws.echo",
+      time: new Date().toISOString(),
+      data: { text: "Ada" },
+    }),
+  );
 });
 socket.addEventListener("message", (event) => {
-  console.log(JSON.parse(event.data));
+  console.log(JSON.parse(event.data).data);
   socket.close();
 });
 ```
 
-The reply is `{"echoed":{"eventName":"echo","text":"Ada"}}`. `eventName`
-selects the handler. `JsonCodec` decodes JSON text and encodes replies.
+The reply is an envelope too; its `data` is `{"echoed":{"text":"Ada"}}`. The envelope's `type`
+selects the handler: it is `<prefix>.ws.<event>`, where `<prefix>` is `com.` followed by the
+application's `app.name` (`com.efkit` when it names none), and the handler declares only
+`@OnMessage("echo")`. The handler receives the envelope's `data`. `JsonCodec` decodes JSON text and
+encodes replies.
 Use `wss://` for HTTPS deployments. Validate the upgrade origin and
 authenticate it in HTTP middleware or an
 upstream proxy; CORS headers do not protect WebSocket handshakes.

@@ -3,7 +3,7 @@ import type { ModuleContext } from "@efkit/core";
 import { createApplication } from "@efkit/app";
 import { ClientLifecycle, UseClient } from "@efkit/client";
 import { Module, UseLayer, UseModule, createToken } from "@efkit/core";
-import { Middleware, OnStage } from "@efkit/events";
+import { CloudEventCodec, Middleware, OnStage } from "@efkit/events";
 import { Context, Effect } from "effect";
 import { Kafka } from "kafkajs";
 import { describe, expect, it, vi } from "vitest";
@@ -21,7 +21,13 @@ function driver() {
 }
 
 const Client = createToken<MessagingClient>("kafka-client");
-const publication = { destination: "orders", payload: { eventName: "created" } };
+const publication = { destination: "orders", type: "created", data: { id: 1 } };
+
+/** The envelope a publication became: the single message the producer sent. */
+function sentEnvelope(send: { mock: { calls: unknown[][] } }, call = 0) {
+  const [{ messages }] = send.mock.calls[call] as [{ messages: { value: string }[] }];
+  return CloudEventCodec.decode(messages[0]!.value);
+}
 
 describe("Kafka client adapter", () => {
   it.each(["symbol", "key", "class", "instance"] as const)(
@@ -47,7 +53,12 @@ describe("Kafka client adapter", () => {
             expect(connect).toHaveBeenCalledOnce();
             expect(send).toHaveBeenCalledWith({
               topic: "orders",
-              messages: [{ value: '{"eventName":"created"}' }],
+              messages: [{ value: expect.any(String) }],
+            });
+            // A publication is a CloudEvents envelope; the application prefix is applied.
+            expect(sentEnvelope(send)).toMatchObject({
+              type: "com.efkit.messaging.created",
+              data: { id: 1 },
             });
           });
         }
@@ -82,12 +93,17 @@ describe("Kafka client adapter", () => {
       Effect.scoped(
         Effect.gen(function* () {
           const adapter = yield* KafkaClientAdapter.make(kafka, {
+            // The codec serializes the envelope; its `data` is the publication.
             codec: {
-              encode: (payload: { name: string }) => `name=${payload.name}`,
+              encode: (event: { data: { name: string } }) => `name=${event.data.name}`,
               decode: () => ({}),
             },
           });
-          yield* adapter.client.publish({ destination: "orders", payload: { name: "Ada" } });
+          yield* adapter.client.publish({
+            destination: "orders",
+            type: "greeted",
+            data: { name: "Ada" },
+          });
           expect(send).toHaveBeenCalledWith({
             topic: "orders",
             messages: [{ value: "name=Ada" }],
@@ -104,12 +120,11 @@ describe("Kafka client adapter", () => {
     await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {
-          const adapter = yield* KafkaClientAdapter.make(kafka, {
-            codec: { encode: (payload: Uint8Array) => payload, decode: (bytes) => bytes },
-          });
+          const adapter = yield* KafkaClientAdapter.make(kafka);
           yield* adapter.client.publish({
             destination: "binary",
-            payload: new Uint8Array([0, 255]),
+            type: "binary",
+            data: new Uint8Array([0, 255]),
             key: new Uint8Array([254]),
             headers: { values: ["text", new Uint8Array([253])] },
           });
@@ -120,12 +135,14 @@ describe("Kafka client adapter", () => {
       topic: "binary",
       messages: [
         {
-          value: Buffer.from([0, 255]),
+          value: expect.any(String),
           key: Buffer.from([254]),
           headers: { values: ["text", Buffer.from([253])] },
         },
       ],
     });
+    // Bytes travel as `data_base64` and decode back to the original bytes.
+    expect(sentEnvelope(send).data).toEqual(new Uint8Array([0, 255]));
   });
 
   it("validates invisible tokens and non-Kafka connections before opening a producer", async () => {
@@ -147,7 +164,7 @@ describe("Kafka client adapter", () => {
     expect(() => kafkaClient({ connection: {} })).toThrow(TypeError);
   });
 
-  it("runs outbound middleware on the client lifecycle before the payload is encoded", async () => {
+  it("runs outbound middleware on the client lifecycle before the envelope is encoded", async () => {
     const { kafka, send } = driver();
     @Middleware()
     class Stamp {
@@ -158,10 +175,7 @@ describe("Kafka client adapter", () => {
 
       @OnStage(ClientLifecycle, "envelope")
       envelope(context: ClientCallContext<MessagingPublication>) {
-        context.request = {
-          ...context.request,
-          payload: { eventName: "created", data: context.request.payload },
-        };
+        context.request = { ...context.request, correlationid: "corr-1" };
       }
     }
     @Module()
@@ -172,18 +186,16 @@ describe("Kafka client adapter", () => {
     })
     class Root {
       onApplicationExecute(module: ModuleContext) {
-        return module.get(Client).publish({ destination: "orders", payload: { id: 1 } });
+        return module
+          .get(Client)
+          .publish({ destination: "orders", type: "created", data: { id: 1 } });
       }
     }
     await Effect.runPromise(createApplication(Root));
     expect(send).toHaveBeenCalledWith({
       topic: "orders",
-      messages: [
-        {
-          value: '{"eventName":"created","data":{"id":1}}',
-          headers: { authorization: "Bearer t" },
-        },
-      ],
+      messages: [{ value: expect.any(String), headers: { authorization: "Bearer t" } }],
     });
+    expect(sentEnvelope(send)).toMatchObject({ correlationid: "corr-1", data: { id: 1 } });
   });
 });

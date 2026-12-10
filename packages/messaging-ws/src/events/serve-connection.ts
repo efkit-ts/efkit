@@ -2,7 +2,8 @@ import type { ModuleClass } from "@efkit/core/contracts";
 import type { EventBus, HandlerClass } from "@efkit/events";
 import type { HttpServerRequest } from "effect/http";
 import { CurrentLifecycleContext } from "@efkit/core/runtime";
-import { Cause, Effect, Schema, Scope } from "effect";
+import { eventPrefixFromConfig } from "@efkit/events";
+import { Cause, Effect, Scope } from "effect";
 import * as Socket from "effect/socket/Socket";
 import type { WsCodec, WsFrame } from "../types/ws.js";
 import { prepareFrameDispatch } from "./prepare-frame-dispatch.js";
@@ -36,12 +37,7 @@ function closeOnFailure(writer: Socket.Writer, cause: Cause.Cause<unknown>) {
  * Serves one WebSocket connection, wherever its `Socket` came from: reads frames, dispatches each
  * one and writes the replies. `acquire` yields the socket inside the connection's scope.
  */
-export function serveConnection(
-  handlers: readonly HandlerClass[],
-  codec: WsCodec,
-  envelope?: Schema.Constraint,
-) {
-  const decodeEnvelope = envelope ? Schema.decodeUnknownEffect(envelope) : undefined;
+export function serveConnection(handlers: readonly HandlerClass[], codec: WsCodec) {
   return (
     bus: EventBus,
     module: ModuleClass,
@@ -55,14 +51,15 @@ export function serveConnection(
           : bus.reportError(cause, { source: "ws", module, step: name }),
       );
     const connection = Effect.gen(function* () {
-      const dispatchFrame = yield* step("ws.prepare", () =>
-        Effect.sync(() => prepareFrameDispatch(bus, module, handlers, codec, decodeEnvelope)),
-      );
+      // The application's CloudEvents prefix is read once per connection: a
+      // frame is matched against it and a reply is typed with it.
+      const prefix = yield* step("ws.prepare", () => eventPrefixFromConfig);
+      const dispatchFrame = prepareFrameDispatch(bus, module, handlers, codec, prefix);
       const socket = yield* step("ws.upgrade", () => acquire);
       const reader = yield* step("ws.reader", () => socket.reader);
       const writer = yield* step("ws.writer", () => socket.writer);
       const frame = Effect.fnUntraced(function* (rawMessage: WsFrame) {
-        const processing = { step: "ws.dispatch" };
+        const processing = { step: "ws.dispatch", source: "ws" };
         // Frames are top-level operations (flat topology): the enclosing
         // request envelope is host plumbing, not a parent application event.
         const reply = yield* dispatchFrame(
@@ -74,7 +71,11 @@ export function serveConnection(
           Effect.catchCause((cause) =>
             isClose(cause, true) || Cause.hasInterruptsOnly(cause)
               ? Effect.failCause(cause)
-              : bus.reportError(cause, { source: "ws", module, step: processing.step }),
+              : bus.reportError(cause, {
+                  source: processing.source,
+                  module,
+                  step: processing.step,
+                }),
           ),
         );
         if (reply !== undefined) {

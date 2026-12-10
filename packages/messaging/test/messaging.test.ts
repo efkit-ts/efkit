@@ -2,7 +2,15 @@ import type { MessagingCodec } from "@efkit/client";
 import type { EventErrorContext } from "@efkit/events";
 import { createApplication } from "@efkit/app";
 import { JsonMessageCodec, messagingClient } from "@efkit/client";
-import { Module, serviceKey, UseLayer, UseModule, createToken } from "@efkit/core";
+import {
+  ApplicationConfig,
+  Module,
+  serviceKey,
+  UseLayer,
+  UseModule,
+  createToken,
+} from "@efkit/core";
+import { CloudEventCodec } from "@efkit/events";
 import {
   EventModule,
   MessageLifecycle,
@@ -19,7 +27,8 @@ import { HttpServer, HttpServerResponse } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
 import { describe, expect, it, vi } from "vitest";
 import type { MessagingAdapter, MessagingEventContext, MessagingRecord } from "../src/index.js";
-import { MessagingMiddlewareId, MessagingModule, UseMessaging } from "../src/index.js";
+import { MessagingModule, UseMessaging } from "../src/index.js";
+import { eventRecord } from "./cloud-event.js";
 import { runApplication } from "./run-application.js";
 
 class FakeAdapter implements MessagingAdapter {
@@ -48,11 +57,6 @@ class FakeAdapter implements MessagingAdapter {
     );
   }
 }
-
-const record = (value: string): MessagingRecord => ({
-  destination: "topic",
-  value: new TextEncoder().encode(value),
-});
 
 describe("messaging modules", () => {
   it.each(["startup", "body", "shutdown"] as const)(
@@ -93,45 +97,6 @@ describe("messaging modules", () => {
     },
   );
 
-  it("replaces the built-in envelope validator", async () => {
-    const adapter = new FakeAdapter();
-    const done = Deferred.makeUnsafe<void>();
-    const Adapter = createToken<MessagingAdapter>("replacement-adapter");
-    const seen: unknown[] = [];
-    @Middleware()
-    class CustomEnvelope {
-      @OnStage(MessageLifecycle, "validate")
-      validate(context: MessagingEventContext) {
-        Object.assign(context, { input: 99, message: 99 });
-      }
-    }
-    @On("text")
-    @UseMiddleware(CustomEnvelope, undefined, { id: MessagingMiddlewareId.envelope, replace: true })
-    class Handler {
-      handle(context: MessagingEventContext) {
-        seen.push(context.message);
-      }
-    }
-    @Module()
-    @UseLayer(Adapter, adapter)
-    @UseMessaging({
-      adapter: Adapter,
-      handlers: [Handler],
-      codec: JsonMessageCodec,
-      envelope: Schema.FiniteFromString,
-    })
-    class Root {
-      onApplicationExecute() {
-        return Effect.gen(function* () {
-          yield* adapter.dispatch!(record('{"eventName":"text"}'));
-          yield* Deferred.succeed(done, undefined);
-        });
-      }
-    }
-    await Effect.runPromise(runApplication(createApplication(Root), done));
-    expect(seen).toEqual([99]);
-  });
-
   it("resolves MessagingModule options from a generator that reads a provider", async () => {
     const adapter = new FakeAdapter();
     const done = Deferred.makeUnsafe<void>();
@@ -160,13 +125,14 @@ describe("messaging modules", () => {
     class Root {
       onApplicationExecute() {
         return Effect.gen(function* () {
-          yield* adapter.dispatch!(record('{"eventName":"lazy"}'));
+          yield* adapter.dispatch!(eventRecord("lazy"));
           yield* Deferred.succeed(done, undefined);
         });
       }
     }
     await Effect.runPromise(runApplication(createApplication(Root), done));
-    expect(seen).toEqual([{ eventName: "lazy" }]);
+    // The handler receives the CloudEvents `data`, not the envelope around it.
+    expect(seen).toEqual([{}]);
     expect(resolutions).toBe(1);
   });
 
@@ -199,7 +165,7 @@ describe("messaging modules", () => {
     class Root {
       onApplicationExecute() {
         return Effect.gen(function* () {
-          yield* adapter.dispatch!(record('{"eventName":"stamped"}'));
+          yield* adapter.dispatch!(eventRecord("stamped"));
           yield* Deferred.succeed(done, undefined);
         });
       }
@@ -224,7 +190,19 @@ describe("messaging modules", () => {
         seen.push("result");
       }
     }
+    // A payload model validates the CloudEvents `data` at the `validate` stage.
+    const Amount = Schema.Struct({ amount: Schema.FiniteFromString });
+    @Middleware()
+    class ParseAmount {
+      @OnStage(MessageLifecycle, "validate")
+      validate(context: MessagingEventContext) {
+        return Effect.map(Schema.decodeUnknownEffect(Amount)(context.input), (parsed) => {
+          Object.assign(context, { input: parsed, message: parsed });
+        });
+      }
+    }
     @On("text")
+    @UseMiddleware(ParseAmount)
     @UseMiddleware(ObserveResult)
     class Converted {
       handle(ctx: MessagingEventContext<number>) {
@@ -238,20 +216,14 @@ describe("messaging modules", () => {
       adapter: Adapter,
       handlers: [Converted],
       codec: JsonMessageCodec,
-      envelope: Schema.Struct({
-        eventName: Schema.Literal("text"),
-        payload: Schema.FiniteFromString,
-      }),
     })
     class Root {
       onApplicationExecute() {
         return Effect.gen(function* () {
           const [, invalid] = yield* Effect.all(
             [
-              adapter.dispatch!(record('{"eventName":"text","payload":"42"}')),
-              Effect.result(
-                adapter.dispatch!(record('{"eventName":"text","payload":"not-a-number"}')),
-              ),
+              adapter.dispatch!(eventRecord("text", { amount: "42" })),
+              Effect.result(adapter.dispatch!(eventRecord("text", { amount: "not-a-number" }))),
             ],
             { concurrency: "unbounded" },
           );
@@ -266,7 +238,7 @@ describe("messaging modules", () => {
         Effect.provideService(References.MinimumLogLevel, "Debug"),
       ),
     );
-    expect(seen).toEqual([{ eventName: "text", payload: 42 }, "result"]);
+    expect(seen).toEqual([{ amount: 42 }, "result"]);
     expect(
       logs.filter((l) => l.message === "Lifecycle completed" && l.annotations.stage === "result"),
     ).toHaveLength(1);
@@ -296,17 +268,95 @@ describe("messaging modules", () => {
     codec.encode = () => {
       throw new Error("Codec method was resolved again");
     };
+    // A publisher names only the event; the envelope adds the application prefix.
     await Effect.runPromise(
-      client.publish({ destination: "orders", payload: { eventName: "ready" }, key: "k" }),
+      client.publish({ destination: "orders", type: "ready", data: { id: 7 }, key: "k" }),
     );
     expect(seen).toEqual(["live"]);
-    expect(adapter.publications).toEqual([
-      { destination: "orders", value: '{"eventName":"ready"}', key: "k" },
-    ]);
+    const [publication] = adapter.publications as [
+      { destination: string; value: string; key: string },
+    ];
+    expect(publication.destination).toBe("orders");
+    expect(publication.key).toBe("k");
+    expect(CloudEventCodec.decode(publication.value)).toMatchObject({
+      specversion: "1.0",
+      type: "com.efkit.messaging.ready",
+      datacontenttype: "application/json",
+      data: { id: 7 },
+    });
     const invalid = await Effect.runPromise(
-      Effect.flip(client.publish({ destination: " ", payload: {} })),
+      Effect.flip(client.publish({ destination: " ", type: "ready", data: {} })),
     );
     expect(invalid).toBeInstanceOf(TypeError);
+  });
+
+  it("types events with the application's prefix and rejects another application's", async () => {
+    const adapter = new FakeAdapter();
+    const done = Deferred.makeUnsafe<void>();
+    const Adapter = createToken<MessagingAdapter>("prefix-adapter");
+    const seen: string[] = [];
+    const reports: EventErrorContext[] = [];
+    @On("created")
+    class Handler {
+      handle(context: MessagingEventContext) {
+        seen.push(context.metadata.eventName);
+      }
+    }
+    @OnError(TypeError)
+    class Report {
+      handle(context: EventErrorContext) {
+        reports.push(context);
+      }
+    }
+    @Module()
+    @UseLayer(Adapter, adapter)
+    @UseMessaging({
+      adapter: Adapter,
+      handlers: [Handler],
+      errorHandlers: [Report],
+      codec: JsonMessageCodec,
+    })
+    class Root {
+      onApplicationExecute() {
+        return Effect.gen(function* () {
+          // `app.name` is `acme`, so the prefix is `com.acme`.
+          yield* adapter.dispatch!(
+            eventRecord("created", {}, { type: "com.acme.messaging.created" }),
+          );
+          for (const type of [
+            "com.efkit.messaging.created", // another application's prefix
+            "com.acme.ws.created", // another transport's namespace
+          ]) {
+            const exit = yield* Effect.exit(
+              adapter.dispatch!(eventRecord("created", {}, { type })),
+            );
+            expect(Exit.isFailure(exit)).toBe(true);
+          }
+          yield* Deferred.succeed(done, undefined);
+        });
+      }
+    }
+    await Effect.runPromise(
+      runApplication(createApplication(Root, { app: { name: "acme" } }), done),
+    );
+    expect(seen).toEqual(["created"]);
+    expect(reports.map(({ step }) => step)).toEqual(["message.decode", "message.decode"]);
+  });
+
+  it("publishes under the application's prefix", async () => {
+    const adapter = new FakeAdapter();
+    const client = messagingClient((message) => adapter.publish(message), JsonMessageCodec);
+    const publish = (app: { name?: string } | undefined) =>
+      client
+        .publish({ destination: "orders", type: "ready", data: {} })
+        .pipe(Effect.provideService(ApplicationConfig, app === undefined ? {} : { app }));
+    await Effect.runPromise(publish({ name: "Acme Orders" }));
+    await Effect.runPromise(publish(undefined));
+    const types = (adapter.publications as { value: string }[]).map(
+      ({ value }) => CloudEventCodec.decode(value).type,
+    );
+    // A name is normalized to a type segment; an application that names itself nothing is `efkit`.
+    expect(types).toEqual(["com.acme_orders.messaging.ready", "com.efkit.messaging.ready"]);
   });
 
   it("reports consumers only after acquisition succeeds", async () => {
@@ -370,30 +420,25 @@ describe("messaging modules", () => {
 
   it("dispatches each adapter to its own handlers", async () => {
     const done = Deferred.makeUnsafe<void>();
-    interface Order {
-      readonly eventName: "order";
-      readonly id: number;
-    }
     const orders = new FakeAdapter();
     const audit = new FakeAdapter();
     const OrdersAdapter = createToken<MessagingAdapter>("orders-adapter");
     const AuditAdapter = createToken<MessagingAdapter>("audit-adapter");
     const received: string[] = [];
-    const orderCodec: MessagingCodec<Order> = {
+    // A codec may validate the envelope it decodes and reject it with its own error.
+    const orderCodec: MessagingCodec = {
       encode: (value) => JSON.stringify(value),
       decode: (value) => {
         const decoded: unknown = JsonMessageCodec.decode(value);
         if (
           typeof decoded !== "object" ||
           decoded === null ||
-          !("eventName" in decoded) ||
-          decoded.eventName !== "order" ||
-          !("id" in decoded) ||
-          typeof decoded.id !== "number"
+          !("type" in decoded) ||
+          decoded.type !== "com.efkit.messaging.order"
         ) {
           throw new TypeError("Invalid order");
         }
-        return { eventName: "order", id: decoded.id };
+        return decoded;
       },
     };
     @On("order")
@@ -427,10 +472,11 @@ describe("messaging modules", () => {
           if (!orders.dispatch || !audit.dispatch) {
             throw new Error("Missing consumer");
           }
-          yield* orders.dispatch(record('{"eventName":"order","id":1}'));
-          yield* audit.dispatch(record('{"eventName":"audit"}'));
-          expect(received).toEqual(["order:topic:messaging", "audit"]);
-          yield* Effect.flip(audit.dispatch(record('{"eventName":"order","id":2}')));
+          yield* orders.dispatch(eventRecord("order", { id: 1 }));
+          yield* audit.dispatch(eventRecord("audit"));
+          // `metadata.source` is the CloudEvents `source`, carried from the envelope.
+          expect(received).toEqual(["order:topic:com.efkit.orders", "audit"]);
+          yield* Effect.flip(audit.dispatch(eventRecord("order", { id: 2 })));
           yield* Deferred.succeed(done, undefined);
         });
       }
@@ -609,9 +655,7 @@ describe("messaging modules", () => {
           if (!adapter.dispatch) {
             throw new Error("Missing consumer");
           }
-          const dispatched = yield* Effect.forkScoped(
-            adapter.dispatch(record('{"eventName":"ready"}')),
-          );
+          const dispatched = yield* Effect.forkScoped(adapter.dispatch(eventRecord("ready")));
           expect(
             Option.isNone(yield* Fiber.await(dispatched).pipe(Effect.timeoutOption("20 millis"))),
           ).toBe(true);
@@ -686,7 +730,7 @@ describe("messaging modules", () => {
             throw new Error("Missing consumer");
           }
           const deliver = () =>
-            adapter.dispatch!(record('{"eventName":"work"}')).pipe(
+            adapter.dispatch!(eventRecord("work")).pipe(
               Effect.tap(() =>
                 Effect.sync(() => {
                   acknowledgements++;
@@ -738,12 +782,12 @@ describe("messaging modules", () => {
     }
     @On("{value}")
     class Handler {
-      handle(context: MessagingEventContext<{ eventName: string }>) {
+      handle(context: MessagingEventContext<{ action: string }>) {
         attempts++;
-        if (context.input.eventName === "stop") {
+        if (context.input.action === "stop") {
           return Effect.interrupt;
         }
-        if (context.input.eventName === "fail") {
+        if (context.input.action === "fail") {
           throw failure;
         }
       }
@@ -765,7 +809,9 @@ describe("messaging modules", () => {
           if (typeof decoded !== "object" || decoded === null) {
             throw decodeFailure;
           }
-          const name = (decoded as { eventName?: unknown }).eventName;
+          const name = String((decoded as { type?: unknown }).type)
+            .split(".")
+            .pop();
           if (name !== "ok" && name !== "fail" && name !== "stop") {
             throw decodeFailure;
           }
@@ -782,11 +828,13 @@ describe("messaging modules", () => {
           if (!adapter.dispatch) {
             throw new Error("Missing consumer");
           }
-          yield* adapter.dispatch(record('{"eventName":"ok"}'));
+          yield* adapter.dispatch(eventRecord("ok", { action: "ok" }));
           expect(attempts).toBe(1);
           expect(decodes).toBe(1);
           expect(reports).toEqual([]);
-          const invalid = yield* Effect.exit(adapter.dispatch(record('{"eventName":"bad"}')));
+          const invalid = yield* Effect.exit(
+            adapter.dispatch(eventRecord("bad", { action: "bad" })),
+          );
           if (!Exit.isFailure(invalid)) {
             throw new Error("Expected failed delivery");
           }
@@ -795,12 +843,14 @@ describe("messaging modules", () => {
           ).toEqual([decodeFailure, secondary]);
           expect(decodes).toBe(2);
           expect(attempts).toBe(1);
-          expect(yield* Effect.flip(adapter.dispatch(record('{"eventName":"fail"}')))).toBe(
-            failure,
-          );
+          expect(
+            yield* Effect.flip(adapter.dispatch(eventRecord("fail", { action: "fail" }))),
+          ).toBe(failure);
           expect(attempts).toBe(2);
           expect(decodes).toBe(3);
-          const interrupted = yield* Effect.exit(adapter.dispatch(record('{"eventName":"stop"}')));
+          const interrupted = yield* Effect.exit(
+            adapter.dispatch(eventRecord("stop", { action: "stop" })),
+          );
           expect(Exit.isFailure(interrupted) && Cause.hasInterruptsOnly(interrupted.cause)).toBe(
             true,
           );
@@ -813,7 +863,7 @@ describe("messaging modules", () => {
             ]),
           ).toEqual([
             [decodeFailure, "message.decode", Consumer, "messaging"],
-            [failure, "message.dispatch", Consumer, "messaging"],
+            [failure, "message.dispatch", Consumer, "com.efkit.orders"],
           ]);
           yield* Deferred.succeed(done, undefined);
         });

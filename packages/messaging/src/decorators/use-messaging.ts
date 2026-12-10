@@ -2,7 +2,6 @@ import type { MessagingCodec } from "@efkit/client";
 import { UseLayer, UseModule } from "@efkit/core";
 import { applyDecorators, metadata } from "@efkit/core/extension";
 import { EventModule, MessageLifecycle } from "@efkit/events";
-import { Schema } from "effect";
 import type {
   MessagingAdapterDefinition,
   UseMessagingOptions,
@@ -10,13 +9,6 @@ import type {
 import type { MessagingModuleOptions } from "../types/messaging.js";
 import { MessagingModule } from "../messaging.module.js";
 import { messagingDeclarations } from "../metadata/declarations.js";
-import { MessagingEnvelope } from "../middleware/envelope.js";
-import { MessagingMiddlewareId } from "../middleware/ids.js";
-
-const envelopeMiddleware = {
-  middleware: MessagingEnvelope,
-  id: MessagingMiddlewareId.envelope,
-};
 
 function isDefinition(adapter: unknown): adapter is MessagingAdapterDefinition {
   return (
@@ -27,6 +19,7 @@ function isDefinition(adapter: unknown): adapter is MessagingAdapterDefinition {
 /**
  * Declares messaging on a module. `adapter` is a token the module provides, or the definition a
  * transport returns (`ws()`, `socketio()`, `kafka()`), whose provider is registered here.
+ * Messages are CloudEvents 1.0 envelopes: `type` selects the handler and `data` is the payload.
  */
 export function UseMessaging<T>(options: UseMessagingOptions<T>) {
   if (!options || !Array.isArray(options.handlers)) {
@@ -35,30 +28,18 @@ export function UseMessaging<T>(options: UseMessagingOptions<T>) {
   const { adapter, handlers, errorHandlers, middleware, ...rest } = options;
   const definition = isDefinition(adapter) ? adapter : undefined;
   const codec = (options.codec ?? definition?.codec) as MessagingCodec<T> | undefined;
-  const envelope = options.envelope ?? definition?.envelope;
-  if (envelope !== undefined && !Schema.isSchema(envelope)) {
-    throw new TypeError("Messaging envelope must be an Effect schema");
-  }
   const messaging = {
     ...rest,
     handlers,
     ...(errorHandlers !== undefined && { errorHandlers }),
     adapter: isDefinition(adapter) ? adapter.token : adapter,
     ...(codec && { codec }),
-    ...(envelope && { envelope }),
   } as MessagingModuleOptions<T>;
   const events = {
     handlers,
     lifecycle: MessageLifecycle,
     ...(errorHandlers !== undefined && { errorHandlers }),
-    ...(((middleware?.length ?? 0) > 0 || (envelope && !definition?.mount)) && {
-      middleware: [
-        ...(middleware ?? []),
-        ...(envelope && !definition?.mount
-          ? [definition?.envelopeMiddleware ?? envelopeMiddleware]
-          : []),
-      ],
-    }),
+    ...((middleware?.length ?? 0) > 0 && { middleware: [...middleware!] }),
   };
   return applyDecorators(
     (target) => {

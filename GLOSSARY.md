@@ -66,7 +66,7 @@ A **module** function Efkit calls with `(module, app)`. Init and start hooks dec
 A reusable description of work, computed before the work runs: a **module**'s plan handed from init to start, a provider plan, a bus plan or a dispatch plan.
 
 **Event**:
-One execution the application admits, whatever brought it in: an HTTP request, a gRPC call, a CLI command, a WebSocket frame, a broker record or a task run.
+One execution the application admits, whatever brought it in: an HTTP request, a gRPC call, a CLI command, a WebSocket frame, a broker record or a task run. On the wire, a messaging or WebSocket event is a CloudEvents 1.0 envelope whose `type` is `<prefix>.<namespace>.<event>`, such as `com.acme.messaging.order_created`; the prefix `com.<app.name>` is the application's concern and handlers declare only `<namespace>:<event>`.
 
 **Lifecycle**:
 The named stages one **event** runs through: `before` stages, `handle`, then `after` stages. Each **capability** declares its lifecycle.

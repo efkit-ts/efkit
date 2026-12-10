@@ -18,7 +18,7 @@ const orders = kafka({ connection, groupId: "orders-worker", topics: ["orders"] 
 class OrdersFeature {}
 ```
 
-`kafka({ connection, groupId?, topics?, fromBeginning?, consumer?, producer?, codec?, envelope? }, token?)`
+`kafka({ connection, groupId?, topics?, fromBeginning?, consumer?, producer?, codec? }, token?)`
 returns an adapter definition: its provider builds a `KafkaAdapter` under `token`, or a generated
 one. Pass the definition to one decorator and its `token` to the other, so it registers once.
 `connection` is an actual KafkaJS factory or a visible class, typed symbol or Effect key for it,
@@ -28,7 +28,7 @@ Each side connects on first use and lives as long as the adapter:
 
 - **Consume.** Needs `groupId` and `topics`. The consumer connects when consuming starts, and is
   stopped and disconnected on release.
-- **Publish.** `client.publish({ destination, payload, key?, headers? })` connects the producer on
+- **Publish.** `client.publish({ destination, type, data, key?, headers? })` connects the producer on
   the first call and disconnects it on release. A failed connect is disconnected, reports the
   original error and is retried by the next publish.
 

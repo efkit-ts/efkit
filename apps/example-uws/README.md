@@ -81,9 +81,19 @@ WebSockets share the same listener. `/ws` uses `UseMessaging({ adapter: ws(...) 
 
 ```js
 const socket = new WebSocket("ws://127.0.0.1:3000/ws");
-socket.onopen = () => socket.send(JSON.stringify({ eventName: "echo", text: "Ada" }));
+socket.onopen = () =>
+  socket.send(
+    JSON.stringify({
+      specversion: "1.0",
+      id: crypto.randomUUID(),
+      source: "/browser",
+      type: "com.efkit.ws.echo",
+      time: new Date().toISOString(),
+      data: { text: "Ada" },
+    }),
+  );
 socket.onmessage = ({ data }) => {
-  console.log(data);
+  console.log(JSON.parse(data).data);
   socket.close();
 };
 ```

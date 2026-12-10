@@ -16,6 +16,18 @@ export { EventPriority } from "./events/event-priority.js";
 export { OnStage } from "./decorators/on-stage.js";
 export { UseEvents } from "./decorators/use-events.js";
 export { UseMiddleware } from "./decorators/use-middleware.js";
+export { CloudEventCodec } from "./events/cloud-event-codec.js";
+export { CloudEventSchema } from "./events/cloud-event-schema.js";
+export { eventPrefix } from "./events/event-prefix.js";
+export { eventPrefixFromConfig } from "./events/event-prefix-from-config.js";
+export { parseEventType } from "./events/parse-event-type.js";
+export type { EventType } from "./events/parse-event-type.js";
+export type {
+  BinaryCloudEvent,
+  CloudEventDispatch,
+  CloudEventHeaders,
+} from "./events/cloud-event-codec.js";
+export type { CloudEvent } from "./types/cloudevent.js";
 export type {
   LifecycleStore as EventStore,
   LifecycleState as DispatchState,

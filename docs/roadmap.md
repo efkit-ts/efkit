@@ -12,12 +12,10 @@ API status. Each item distinguishes APIs already in use from
 
 ## Release milestones
 
-3. **Event shape, module policy, extensions, docs site, and configuration
-   (32-36).** Migrate the event envelope to CloudEvents 1.0 before the items
-   that build on it ship, add the module config policy, regroup prebuilt
-   modules under the docs site's Extensions section, rebuild the site's
-   interactive elements with React and shadcn/ui, and make application
-   configuration a root-module capability.
+3. **Module policy, extensions, docs site, and configuration (33-36).** Add
+   the module config policy, regroup prebuilt modules under the docs site's
+   Extensions section, rebuild the site's interactive elements with React and
+   shadcn/ui, and make application configuration a root-module capability.
 4. **File and change-tracking modules (21, 22, 25, 30, 31).** Release the
    prebuilt thumbnail, PDF, upload, change-tracking, and state-machine
    modules as they become ready.
@@ -32,8 +30,7 @@ dependencies between roadmap items are shown.
 
 ```mermaid
 flowchart LR
-    subgraph events["M3: Event shape, module policy, extensions, docs site, and configuration"]
-        n32["32 CloudEvents event shape"]
+    subgraph events["M3: Module policy, extensions, docs site, and configuration"]
         n33["33 Extensions section and package regrouping"]
         n34["34 Docs site UI"]
         n35["35 Config adapter pattern"]
@@ -59,105 +56,9 @@ flowchart LR
     n25 --> n21
     n25 --> n22
     n30 --> n31
-    n32 --> n30
-    n32 --> n31
-    n32 --> n17
-    n32 --> n26
-    n32 --> n27
-    n32 --> n28
-    n32 --> n29
 ```
 
-## Milestone 3: Event shape, module policy, extensions, docs site, and configuration
-
-### 32. CloudEvents event shape
-
-**Concept.** Migrate the event engine's envelope to CloudEvents 1.0 so every
-boundary — HTTP, messaging, tasks, WebSocket, and serverless triggers —
-produces and consumes one standard event shape. The engine keeps its internal
-dispatch identity: handler keys, middleware stages, error routing and the
-compiled dispatch path stay unchanged; only the envelope the boundaries see
-changes. The current `EventMetadata` maps onto the standard attributes:
-`invocationId` becomes `id`, `eventName` becomes `type`, the millisecond
-`timestamp` becomes RFC 3339 `time`, the existing optional `source` becomes
-the required `source`, and `correlationId`/`causationId` become extension
-attributes so Efkit's tracing model survives the envelope. `input` becomes
-`data`; `params` and `module` stay internal.
-
-```ts
-// Every boundary produces and consumes this envelope
-interface CloudEvent<T = unknown> {
-  specversion: "1.0";
-  id: string; // was invocationId
-  source: string; // was optional; now required
-  type: string; // was eventName
-  time: string; // RFC 3339; was a millisecond timestamp
-  datacontenttype?: string;
-  dataschema?: string;
-  subject?: string;
-  data: T; // was input
-  correlationid?: string; // Efkit extension; was correlationId
-  causationid?: string; // Efkit extension; was causationId
-}
-```
-
-**Build.** Define the envelope decode and encode once and reuse it in each
-boundary adapter instead of deriving fields per transport. Support both
-encodings: structured, with the full envelope in the payload, for messaging
-envelopes and trigger formats such as Event Grid, Pub/Sub, Eventarc, and
-Knative; and binary, with attributes as headers and `data` as the body, for
-HTTP-based triggers.
-
-```ts
-// Structured mode: the full envelope in the payload
-const envelope: CloudEvent<{ orderId: string; amount: number }> = {
-  specversion: "1.0",
-  id: "inv-42",
-  source: "orders:service",
-  type: "order.paid",
-  time: new Date().toISOString(),
-  datacontenttype: "application/json",
-  data: { orderId: "o-1", amount: 100 },
-  correlationid: "corr-7",
-};
-
-// Binary mode: attributes as headers, data as the body (HTTP-based triggers)
-//   ce-specversion: 1.0          ce-id: inv-42
-//   ce-source: orders:service    ce-type: order.paid
-//   ce-time: 2026-12-09T08:42:00Z
-//   content-type: application/json
-//   <body> {"orderId":"o-1","amount":100}
-```
-
-Validate at the boundary: `specversion` exactly `"1.0"`,
-nonempty `id` and `type`, `source` a URI-reference, RFC 3339 `time`, lowercase
-extension attribute names, and content-type-driven decoding with `data_base64`
-where the transport requires it. Reject malformed envelopes like any other
-decode failure; do not silently drop attributes. Keep `@On` selection,
-lifecycles, and error handling unchanged.
-
-```ts
-// Each boundary decodes once, then dispatches the internal event unchanged
-const event = yield * CloudEventCodec.decode(headers, body);
-yield *
-  bus.dispatch({
-    eventName: event.type, // internal selection key stays as-is
-    source: event.source,
-    correlationId: event.correlationid,
-    input: event.data,
-  });
-```
-
-**Impact.** This is the envelope every later transport item builds on: the
-GraphQL gateway (17) and the serverless platforms (26-29) decode a
-CloudEvents-native trigger once instead of per-platform, and the change
-tracker (30) and state machine (31) shape their event metadata against the
-final attributes rather than the pre-migration names. Messaging and task
-envelopes adopt the same shape, and schema-cli's AsyncAPI output can describe
-payloads as CloudEvents `data` with the declared `datacontenttype`.
-
-**Effect adoption.** Reuse `Schema` (in use) to declare and validate the
-envelope attributes; no new Effect modules.
+## Milestone 3: Module policy, extensions, docs site, and configuration
 
 ### 33. Extensions section and package regrouping
 
@@ -1069,6 +970,11 @@ See the provider references for [Azure bindings](https://learn.microsoft.com/en-
 
 Vercel Queues and Schedules are beta. Cloud Run services may instead run an
 ordinary HTTP server with multiple Efkit routes.
+
+A CloudEvents-native trigger (Event Grid, Pub/Sub, Eventarc, Knative) is decoded once with
+`CloudEventCodec` from `@efkit/events`: `decode` for the structured encoding, `decodeBinary` for the
+HTTP binary encoding, then `toDispatch` maps the envelope onto the internal event. The adapter
+supplies the application's prefix with `eventPrefix(app.name)`.
 
 A queue or topic can carry either task input or a message, but deployment
 configuration must explicitly select the handler and concept. A triggered

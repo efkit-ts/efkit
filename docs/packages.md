@@ -85,9 +85,10 @@ Key files:
 - `packages/events/src/events/route-descriptors.ts` selects the middleware hooks of each handler's stages.
 - `packages/events/src/events/prepare-event-bus.ts` is the parameterized seam for isolated tests.
 - `packages/events/src/events/message-lifecycle.ts` is the generic message lifecycle.
+- `packages/events/src/events/cloud-event-codec.ts`, `packages/events/src/events/cloud-event-schema.ts` and `packages/events/src/types/cloudevent.ts` own the CloudEvents 1.0 envelope: the structured and binary codec, the schema and the `CloudEvent` type. `packages/events/src/events/event-prefix.ts`, `packages/events/src/events/event-prefix-from-config.ts` and `packages/events/src/events/parse-event-type.ts` derive the `com.<app.name>` prefix and split a wire `type`.
 - `packages/events/src/decorators/on.ts`, `packages/events/src/decorators/on-stage.ts`, `packages/events/src/decorators/use-middleware.ts`, and `packages/events/src/decorators/on-error.ts` declare dispatch and middleware.
 
-Exports: `EventBus` (`EventDispatcher`), `Dispatcher`, `DispatcherLifecycle`, `UseDispatcher`, `EventModule`, `MessageLifecycle`, `On`, `OnError`, `OnStage`, `Middleware`, `UseEvents`, `UseMiddleware`, `EventPriority`, `EventTimeoutError`, `eventMetadata`, `eventName`, `eventRoutingKey`, `patternGroup`, `parseEventPattern`, the `EventStore` and `DispatchState` type aliases, and the event types. `./chain` exports `createChainHandler`.
+Exports: `EventBus` (`EventDispatcher`), `Dispatcher`, `DispatcherLifecycle`, `UseDispatcher`, `EventModule`, `MessageLifecycle`, `On`, `OnError`, `OnStage`, `Middleware`, `UseEvents`, `UseMiddleware`, `EventPriority`, `EventTimeoutError`, `eventMetadata`, `eventName`, `eventRoutingKey`, `CloudEventCodec`, `CloudEventSchema`, `eventPrefix`, `eventPrefixFromConfig`, `parseEventType`, `patternGroup`, `parseEventPattern`, the `EventStore` and `DispatchState` type aliases, and the event types. `./chain` exports `createChainHandler`.
 
 Tests: `packages/events/test`.
 
@@ -353,10 +354,9 @@ Key files:
 
 - `packages/messaging-ws/src/decorators/use-ws.ts` declares WebSocket handlers.
 - `packages/messaging-ws/src/events/dispatch-connection.ts` and `packages/messaging-ws/src/events/prepare-frame-dispatch.ts` own frame admission.
-- `packages/messaging-ws/src/codecs/json.ts` and `packages/messaging-ws/src/codecs/plaintext.ts` decode and encode frames.
-- `packages/messaging-ws/src/middleware/envelope.ts` and `packages/messaging-ws/src/middleware/ids.ts` own the envelope attachment.
+- `packages/messaging-ws/src/codecs/json.ts` decodes and encodes frames.
 
-Exports: `UseWS`, `ws`, `WsAdapter`, `WsMiddlewareId`, `PlaintextCodec`, `JsonCodec`, `On` re-exported from `@efkit/events`, `OnMessage` re-exported from `@efkit/messaging`, and the WebSocket types.
+Exports: `UseWS`, `ws`, `WsAdapter`, `JsonCodec`, `On` re-exported from `@efkit/events`, `OnMessage` re-exported from `@efkit/messaging`, and the WebSocket types.
 
 Tests: `packages/messaging-ws/test`.
 
@@ -691,9 +691,9 @@ Key files:
 - `packages/messaging/src/messaging.module.ts` registers consumers.
 - `packages/messaging/src/decorators/use-messaging.ts` declares handlers.
 - `packages/messaging/src/events/dispatch-message.ts` admits one operation per record.
-- `packages/messaging/src/middleware/envelope.ts` and `packages/messaging/src/middleware/ids.ts` own the envelope attachment.
+- `packages/messaging/src/events/cloudevent-record.ts` builds the CloudEvents record of a transport that carries no envelope.
 
-Exports: `MessagingModule`, `UseMessaging`, `OnMessage`, `MessagingMiddlewareId`, `prepareMessageRouting`, `messagingDeclarations`, `On` re-exported from `@efkit/events`, the `MessagingAdapterDefinition` type, and the messaging types.
+Exports: `MessagingModule`, `UseMessaging`, `OnMessage`, `prepareMessageRouting`, `cloudEventRecord`, `messagingDeclarations`, `On` re-exported from `@efkit/events`, the `MessagingAdapterDefinition` type, and the messaging types.
 
 Tests: `packages/messaging/test`.
 

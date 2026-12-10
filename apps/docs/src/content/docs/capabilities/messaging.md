@@ -51,16 +51,34 @@ const connection = new Kafka({ brokers: ["127.0.0.1:9092"] });
 class OrdersModule {}
 ```
 
-Publish a JSON message with `eventName: "created"` to the `orders` topic to
-select this handler.
+Messages are [CloudEvents](https://github.com/cloudevents/spec/blob/v1.0.2/cloudevents/spec.md)
+1.0 envelopes in structured mode. Publish a JSON envelope whose `type` is `com.efkit.messaging.created`
+to the `orders` topic to select this handler. The `type` is `<prefix>.messaging.<event>`, where
+`<prefix>` is `com.` followed by the application's `app.name` (`com.efkit` when it names none);
+the handler declares only the event, `@OnMessage("created")`.
+
+```json
+{
+  "specversion": "1.0",
+  "id": "evt-1",
+  "source": "orders:service",
+  "type": "com.efkit.messaging.created",
+  "time": "2026-12-09T08:42:00Z",
+  "data": { "name": "Ada" }
+}
+```
+
+The handler receives the envelope's `data` as `context.payload`; the envelope's `source` is
+`context.metadata.source`. An envelope that is malformed, belongs to another application or names
+another transport is a decode failure reported to the module's error handlers.
 
 `topics` selects the Kafka topics the consumer subscribes to. `@OnMessage`
-selects an event within a decoded message, not a Kafka topic. For example,
-the same `orders` topic can carry `{"eventName":"created"}` and
-`{"eventName":"cancelled"}`, with a handler for each. The Kafka topic is
+selects an event by the envelope's `type`, not a Kafka topic. For example,
+the same `orders` topic can carry `com.efkit.messaging.created` and
+`com.efkit.messaging.cancelled` events, with a handler for each. The Kafka topic is
 available as `context.record.topic` when the handler uses
 `KafkaMessagingEventContext`. A topic name is not automatically used as the
-event name; the message must provide its routing `eventName`.
+event name; the envelope must provide its `type`.
 
 Kafka delivery is at least once. A crash before offset commit can cause a
 message to be delivered again, so handlers need an idempotency strategy. The
@@ -95,8 +113,8 @@ class SocketModule {}
 ```
 
 An official Socket.IO client can call `emitWithAck("hello", { name: "Ada" })`.
-The handler receives a message shaped like
-`{ eventName: "hello", data: { name: "Ada" } }`; successful processing
+The adapter wraps the event in a CloudEvents envelope (`type` `com.efkit.messaging.hello`,
+`source` `socketio`), so the handler receives `{ name: "Ada" }`; successful processing
 acknowledges `{ ok: true }`. The
 [protocol example](https://github.com/efkit-ts/efkit/tree/main/apps/example-protocols)
 uses a separate Socket.IO server.

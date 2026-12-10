@@ -2,6 +2,7 @@ import type { LogLevel } from "effect";
 
 /** Host settings, owned by core and app. */
 export interface ApplicationHostSettings {
+  /** The application's identity; the CloudEvents prefix `com.<name>` derives from it. */
   readonly name?: string;
   readonly environment?: string;
   /** A named IANA zone, such as `Asia/Bangkok`: the zone of schedules that name none. */

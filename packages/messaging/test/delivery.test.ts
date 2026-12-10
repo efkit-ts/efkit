@@ -17,6 +17,7 @@ import { Effect, Exit } from "effect";
 import { expect, it, vi } from "vitest";
 import type { MessagingEventContext } from "../src/index.js";
 import { dispatchMessage } from "../src/events/dispatch-message.js";
+import { eventRecord } from "./cloud-event.js";
 
 it.each([false, true])(
   "dispatches one flat delivery event with a fresh scope (cleanup fails: %s)",
@@ -33,7 +34,7 @@ it.each([false, true])(
       validate(context: MessagingEventContext) {
         // Flat topology: no parent delivery context, one invocation.
         expect(context.parent).toBeUndefined();
-        expect(context.input).toEqual({ eventName: "message" });
+        expect(context.input).toEqual({ id: 1 });
         expect(context.payload).toBe(context.message);
         expect(context.result).toBeUndefined();
         expect(context.metadata.eventName).toBe("message");
@@ -90,11 +91,9 @@ it.each([false, true])(
           const dispatch = dispatchMessage(module.get(EventBus), Owner, {
             handlers: [Handler],
             codec: { encode: (value) => JsonMessageCodec.encode(value), decode },
+            prefix: "com.efkit",
           });
-          const record = {
-            destination: "topic",
-            value: new TextEncoder().encode('{"eventName":"message"}'),
-          };
+          const record = eventRecord("message", { id: 1 });
           const exit = yield* Effect.exit(
             dispatch(record).pipe(
               Effect.tap(() =>

@@ -13,6 +13,16 @@ import type { KafkaMessagingEventContext } from "../src/index.js";
 import { KafkaAdapter } from "../src/index.js";
 import { runUntilDone } from "./run-until-done.js";
 
+/** A structured-mode CloudEvents envelope for the `order` event, as a publisher outside Efkit sends it. */
+const orderEvent = JSON.stringify({
+  specversion: "1.0",
+  id: "order-1",
+  source: "orders:test",
+  type: "com.efkit.messaging.order",
+  time: "2026-12-09T08:42:00.000Z",
+  data: {},
+});
+
 const broker = process.env.EFKIT_TEST_KAFKA_BROKER;
 
 describe.skipIf(!broker)("Kafka broker integration", () => {
@@ -57,9 +67,7 @@ describe.skipIf(!broker)("Kafka broker integration", () => {
       class Root {
         onApplicationExecute(module: ModuleContext) {
           return Effect.gen(function* () {
-            yield* module
-              .get(Client)
-              .publish({ destination: topic, payload: { eventName: "order" } });
+            yield* module.get(Client).publish({ destination: topic, type: "order", data: {} });
             const context = yield* Deferred.await(received).pipe(Effect.timeout("20 seconds"));
             expect(context.record.topic).toBe(topic);
             expect(context.record.partition).toBe(0);
@@ -134,7 +142,7 @@ describe.skipIf(!broker)("Kafka broker integration", () => {
       }
       const running = Effect.runPromiseExit(createApplication(Root), { signal: controller.signal });
       await Effect.runPromise(Deferred.await(ready).pipe(Effect.timeout("20 seconds")));
-      await producer.send({ topic, messages: [{ value: '{"eventName":"order"}' }] });
+      await producer.send({ topic, messages: [{ value: orderEvent }] });
       const exit = await running;
       expect(Exit.isFailure(exit)).toBe(true);
       if (Exit.isFailure(exit)) {
@@ -204,7 +212,7 @@ describe.skipIf(!broker)("Kafka broker integration", () => {
       }
       const running = Effect.runPromiseExit(createApplication(Root), { signal: controller.signal });
       await Effect.runPromise(Deferred.await(ready).pipe(Effect.timeout("20 seconds")));
-      await producer.send({ topic, messages: [{ value: '{"eventName":"order"}' }] });
+      await producer.send({ topic, messages: [{ value: orderEvent }] });
       await Effect.runPromise(Deferred.await(entered).pipe(Effect.timeout("20 seconds")));
       controller.abort();
       const exit = await running;

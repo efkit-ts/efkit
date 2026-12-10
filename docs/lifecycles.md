@@ -13,7 +13,7 @@ Every transport below brings the **event** of [GLOSSARY.md](../GLOSSARY.md) to o
 - **Patterns.** A pattern match adds a frozen `params` object to the context, one entry per `{name}` segment. Within a priority, patterns compile into one trie per namespace that tries a static segment before the parameter child before the wildcard child, so the first terminal reached is the most specific match. Two declarations with the same shape in one trie fail with `Ambiguous event patterns`.
 - **Envelope handlers.** A handler without `@On` is keyed by its class and is never selected by a group. HTTP and CLI use such handlers for their request and invocation envelopes.
 - **Context.** `EventContext` (packages/events/src/types/events.ts) extends the lifecycle context with `input`, `metadata` and the optional `params` and `payload`. `payload` is written by validation middleware; `input` stays unchanged.
-- **Metadata.** Each dispatch gets a frozen `metadata` object: a new `invocationId` (a UUID), the Effect clock's `timestamp` in milliseconds and the `eventName`. `correlationId` and `causationId` come from the dispatch options or from the parent context; `source` and `module` come from the options only. For ordinary dispatch, `module` is `EventModule`.
+- **Metadata.** Each dispatch gets a frozen `metadata` object: a new `invocationId` (a UUID), the Effect clock's `timestamp` in milliseconds and the `eventName`. `correlationId` and `causationId` come from the dispatch options or from the parent context; `source` and `module` come from the options only. For ordinary dispatch, `module` is `EventModule`. Transport boundaries that carry [CloudEvents](https://github.com/cloudevents/spec/blob/v1.0.2/cloudevents/spec.md) 1.0 envelopes (messaging and WebSocket) decode the envelope once and map it onto these fields: `type` selects the handler as `<namespace>:<event>` (the `com.<app.name>` prefix never reaches a handler), `source` becomes `source`, and the `correlationid` and `causationid` extension attributes become `correlationId` and `causationId`. `data` is the context's `input`.
 - **Nesting.** A dispatch made inside a lifecycle inherits the parent context through its prototype and gets its own `metadata`, `params` and `parent` property. `causationId` defaults to the parent's `invocationId`, and the parent's correlation continues. The child runs in a fresh scope and store, which close before the parent continues, and shares the parent's operation. Concurrent dispatches share neither contexts nor stores.
 
 ## Lifecycle and stages
@@ -62,14 +62,12 @@ Middleware is a class marked with `@Middleware()`. Its `@OnStage(Lifecycle, stag
 
 **Built-in attachments.** These decorators and shorthands attach middleware under a fixed id:
 
-| Package               | Constant                         | Id                         | Attached by                                            |
-| --------------------- | -------------------------------- | -------------------------- | ------------------------------------------------------ |
-| `@efkit/http`         | `HttpMiddlewareId.payload`       | `efkit.http.payload`       | `@Payload` from `@efkit/schema/http`                   |
-| `@efkit/http`         | `HttpMiddlewareId.response`      | `efkit.http.response`      | `UseHttp`, unless `responseValidation` is `false`      |
-| `@efkit/cli`          | `CliMiddlewareId.payload`        | `efkit.cli.payload`        | `@Payload` from `@efkit/schema/cli`                    |
-| `@efkit/rpc-grpc`     | `GrpcMiddlewareId.payload`       | `efkit.grpc.payload`       | `@Payload` from `@efkit/schema/grpc`                   |
-| `@efkit/messaging-ws` | `WsMiddlewareId.envelope`        | `efkit.ws.envelope`        | `ws()` with an envelope                                |
-| `@efkit/messaging`    | `MessagingMiddlewareId.envelope` | `efkit.messaging.envelope` | `UseMessaging` with an envelope and no transport mount |
+| Package           | Constant                    | Id                    | Attached by                                       |
+| ----------------- | --------------------------- | --------------------- | ------------------------------------------------- |
+| `@efkit/http`     | `HttpMiddlewareId.payload`  | `efkit.http.payload`  | `@Payload` from `@efkit/schema/http`              |
+| `@efkit/http`     | `HttpMiddlewareId.response` | `efkit.http.response` | `UseHttp`, unless `responseValidation` is `false` |
+| `@efkit/cli`      | `CliMiddlewareId.payload`   | `efkit.cli.payload`   | `@Payload` from `@efkit/schema/cli`               |
+| `@efkit/rpc-grpc` | `GrpcMiddlewareId.payload`  | `efkit.grpc.payload`  | `@Payload` from `@efkit/schema/grpc`              |
 
 ## Error handlers
 
@@ -274,11 +272,11 @@ flowchart TD
 
 ### Stages
 
-| Stage      | Runs                                                                                                                                                                                                             |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `validate` | `WsEnvelope.validate` (packages/messaging-ws/src/middleware/envelope.ts) decodes an envelope schema with `EventPriority.FIRST`. `WsPayloadMiddleware` parses the message for `@Payload` from `@efkit/schema/ws`. |
-| `handle`   | The application message handler.                                                                                                                                                                                 |
-| `result`   | Hooks that transform the reply.                                                                                                                                                                                  |
+| Stage      | Runs                                                                             |
+| ---------- | -------------------------------------------------------------------------------- |
+| `validate` | `WsPayloadMiddleware` parses the message for `@Payload` from `@efkit/schema/ws`. |
+| `handle`   | The application message handler.                                                 |
+| `result`   | Hooks that transform the reply.                                                  |
 
 ### Scope
 
@@ -287,16 +285,16 @@ Each frame is one top-level operation: one admission, context, `invocationId`, s
 ### Protected operations
 
 - The codec decodes the raw frame before selection. A decode failure is not retried and reaches the error handlers as the original thrown value.
-- The routing key comes from the decoded message; with an envelope schema, a decoded envelope that names the event supplies it. Selection never fails on the envelope's shape.
-- `writer.write` runs only after the dispatch completes. An undefined result means no reply; a defined one is encoded and must be text or bytes.
+- The decoded frame must be a CloudEvents envelope of this application and transport: `CloudEventCodec.decodeValue` validates it and the `type` must be `<prefix>.ws.<event>`. The event is the routing key. A malformed envelope, another application's prefix or another namespace fails at `ws.decode` like any decode failure.
+- `writer.write` runs only after the dispatch completes. An undefined result means no reply; a defined one becomes a reply envelope (`<prefix>.ws.<event>.reply`, `data` the result, `correlationid` the request's `id`), which is encoded and must be text or bytes.
 - Frames are read in batches and processed one at a time. There is no automatic frame retry.
 - A normal close (codes 1000, 1001 or 1005) and pure cancellation are not error events. Another failure of the connection attempts a close with code 1011 (packages/messaging-ws/src/events/serve-connection.ts).
 
 ### Specifics
 
-- The context carries `message` (the decoded value), `rawMessage` (the wire value), `socket`, the optional upgrade `request` and `processing.step`. `context.payload` starts as the decoded message.
+- The context carries `message` (the envelope's `data`), `rawMessage` (the wire value), `socket`, the optional upgrade `request` and `processing.step`. `context.message`, `context.input` and `context.payload` start as the envelope's `data`.
 - Without a `connection` Layer, `ws()` mounts an HTTP upgrade endpoint on the declaring module; with one, `WsAdapter` serves connections itself.
-- `PlaintextCodec` and `JsonCodec` are the provided codecs.
+- `JsonCodec` is the provided codec and the default.
 
 ## Messaging: one event per record, protected commit
 
@@ -326,11 +324,11 @@ flowchart TD
 
 ### Stages
 
-| Stage      | Runs                                                                                                                                                                                                                               |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `validate` | `MessagingEnvelope.validate` (packages/messaging/src/middleware/envelope.ts) decodes an envelope schema with `EventPriority.FIRST`. `MessagingPayloadMiddleware` parses the message for `@Payload` from `@efkit/schema/messaging`. |
-| `handle`   | The application message handler.                                                                                                                                                                                                   |
-| `result`   | Hooks that process the output. There is no implicit reply.                                                                                                                                                                         |
+| Stage      | Runs                                                                                           |
+| ---------- | ---------------------------------------------------------------------------------------------- |
+| `validate` | `MessagingPayloadMiddleware` parses the message for `@Payload` from `@efkit/schema/messaging`. |
+| `handle`   | The application message handler.                                                               |
+| `result`   | Hooks that process the output. There is no implicit reply.                                     |
 
 ### Scope
 
@@ -339,13 +337,13 @@ Each record is one top-level operation with no parent context: one admission, co
 ### Protected operations
 
 - The codec decodes the record before selection. A decode failure is not retried and reaches the error handlers as the original thrown value.
-- The routing key is the `eventName` property of the decoded object (`eventRoutingKey`, packages/events/src/events/event-routing-key.ts). A bare string is application data and selects no handler. When the handlers declare `messaging:` names, a key without that prefix is also tried with it.
+- The decoded record must be a CloudEvents envelope of this application and transport: `CloudEventCodec.decodeValue` validates it and the `type` must be `<prefix>.messaging.<event>`. The event is the routing key; when the handlers declare `messaging:` names, a key without that prefix is also tried with it. A malformed envelope, another application's prefix or another namespace is a decode failure.
 - A failed event is reported once, by the dispatch; the adapter does not report it again.
 - The Kafka adapter (packages/messaging-kafka/src/services/kafka-adapter.ts) commits offsets with `autoCommit: false` only after the handler, after stages and processing finalizers succeed. A commit failure is reported as `message.commit` without rerunning the handler for that delivery. Shutdown stops and disconnects the consumer; a successful commit remains recorded. Broker redelivery is a separate delivery and can run the handler again.
 
 ### Specifics
 
-- The context carries `message`, `record` and `processing.step`. `context.payload` starts as the decoded message.
+- The context carries `message`, `record` and `processing.step`. `context.message`, `context.input` and `context.payload` start as the envelope's `data`.
 - The codec comes from the `codec` option or from the adapter's `codec`. An adapter dispatched by `MessagingModule` needs one; a transport with its own dispatch needs none.
 - `MessagingModule` freezes each registration's handlers so the bus caches its selection plan, starts `adapter.consume` through `BackgroundWork` in `onStartupStart`, and logs `Messaging consumers started`.
 

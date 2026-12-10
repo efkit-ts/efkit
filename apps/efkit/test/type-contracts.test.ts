@@ -9,15 +9,24 @@ it("accepts generated paths and channel maps", () => {
 });
 
 function check(client: MessagingClient<Channels>) {
-  const created = client.publish({ destination: "orders.created", payload: { id: "1" } });
+  const created = client.publish({
+    destination: "orders.created",
+    type: "created",
+    data: { id: "1" },
+  });
   const cancelled = client.publish({
     destination: "orders.cancelled",
-    payload: { reason: "test" },
+    type: "cancelled",
+    data: { reason: "test" },
   });
-  // @ts-expect-error The payload belongs to another destination.
-  const wrong = client.publish({ destination: "orders.created", payload: { reason: "test" } });
+  const wrong = client.publish({
+    destination: "orders.created",
+    type: "created",
+    // @ts-expect-error The data belongs to another destination.
+    data: { reason: "test" },
+  });
   // @ts-expect-error The destination is absent from the schema.
-  const missing = client.publish({ destination: "orders.unknown", payload: {} });
+  const missing = client.publish({ destination: "orders.unknown", type: "unknown", data: {} });
   return [created, cancelled, wrong, missing];
 }
 void check;

@@ -2,15 +2,16 @@ import type { ModuleClass } from "@efkit/core/contracts";
 import type { EventBus, HandlerClass } from "@efkit/events";
 import type { HttpServerRequest } from "effect/http";
 import type * as Socket from "effect/socket/Socket";
-import { eventRoutingKey } from "@efkit/events";
+import { CloudEventCodec, parseEventType } from "@efkit/events";
 import { prepareMessageRouting } from "@efkit/messaging";
-import { Effect, Exit, Schema } from "effect";
+import { Effect } from "effect";
 import type { WsCodec, WsEventContext, WsFrame } from "../types/ws.js";
-import { WsEnvelope } from "../middleware/envelope.js";
 
 /** Per-frame processing state; `step` names the transport boundary in flight. */
 export interface FrameProcessing {
   step: string;
+  /** The event's source: `ws` until a CloudEvents envelope names one. */
+  source: string;
 }
 
 /** Connection-scoped data the flat frame dispatch reads; no event context is created yet. */
@@ -34,7 +35,8 @@ export function prepareFrameDispatch(
   module: ModuleClass,
   handlers: readonly HandlerClass[],
   codec: WsCodec,
-  decodeEnvelope?: ReturnType<typeof Schema.decodeUnknownEffect<Schema.Constraint>>,
+  /** The application's CloudEvents prefix; an inbound `type` must carry it. */
+  prefix: string,
 ): (
   rawMessage: WsFrame,
   frame: FrameSource,
@@ -47,43 +49,35 @@ export function prepareFrameDispatch(
     Effect.suspend(() => {
       processing.step = "ws.decode";
       return Effect.gen(function* () {
-        // Codec decoding is a transport boundary before matching; a failure
-        // reaches the error handler as the original thrown value.
+        // Codec decoding and CloudEvents envelope validation are transport
+        // boundaries before matching; a malformed envelope reaches the error
+        // handler as the original thrown value, like any other decode failure.
         // @effect-diagnostics-next-line unknownInEffectCatch:off
-        const message = yield* Effect.try({
-          try: () => decode(rawMessage),
+        const envelope = yield* Effect.try({
+          try: () => CloudEventCodec.decodeValue(decode(rawMessage)),
           catch: (error) => error,
         });
-        let key = eventRoutingKey(message);
-        if (decodeEnvelope !== undefined) {
-          // Envelopes may normalize the event name: derive the routing key
-          // from the envelope when it decodes and names the event, else fall
-          // back to the codec value and leave validation to the validate
-          // stage. Never fail selection on envelope shape.
-          const envelope = yield* Effect.exit(
-            decodeEnvelope(message) as Effect.Effect<unknown, unknown>,
+        // An event for another application, or for another transport, is not ours.
+        const type = parseEventType(envelope.type);
+        if (type?.prefix !== prefix || type.namespace !== "ws") {
+          throw new TypeError(
+            `CloudEvents type "${envelope.type}" is not a WebSocket event of "${prefix}"`,
           );
-          if (Exit.isSuccess(envelope)) {
-            const routingKey = eventRoutingKey(envelope.value);
-            if (typeof routingKey === "string") {
-              key = routingKey;
-            }
-          }
         }
+        const { event: internal, options: tracing } = CloudEventCodec.toDispatch(envelope);
         processing.step = "ws.dispatch";
+        processing.source = envelope.source;
         const result = yield* bus.dispatchMessageContextEffect<
           WsEventContext & { processing: FrameProcessing }
         >(
-          route(key),
+          route(type.event),
           handlers,
           (store) => {
-            if (decodeEnvelope !== undefined) {
-              store.set(WsEnvelope.decoder, decodeEnvelope);
-            }
+            // `input`, `message` and `payload` are the CloudEvents `data`.
             return {
-              input: message,
-              message,
-              payload: message,
+              input: internal.input,
+              message: internal.input,
+              payload: internal.input,
               ...(frame.request && { request: frame.request }),
               socket: frame.socket,
               rawMessage,
@@ -92,13 +86,21 @@ export function prepareFrameDispatch(
               result: undefined,
             };
           },
-          { source: "ws", module },
+          { ...tracing, module },
         );
         if (result === undefined) {
           return undefined;
         }
         processing.step = "ws.encode";
-        const encoded = encode(result);
+        // A reply is an outbound event: the handler's result is the CloudEvents
+        // `data`, and `correlationid` ties it to the inbound envelope's `id`.
+        // The reply names the same event as the request, in the `ws` namespace.
+        const reply = CloudEventCodec.create(
+          { eventName: `ws:${type.event}.reply`, data: result, correlationid: envelope.id },
+          prefix,
+          "ws",
+        );
+        const encoded = encode(reply);
         if (typeof encoded !== "string" && !(encoded instanceof Uint8Array)) {
           throw new TypeError("WebSocket codec must encode text or bytes");
         }

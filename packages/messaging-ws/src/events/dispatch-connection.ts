@@ -1,6 +1,6 @@
 import type { HandlerClass } from "@efkit/events";
 import type { HttpEndpoint } from "@efkit/http";
-import type { Effect, Schema } from "effect";
+import type { Effect } from "effect";
 import { Effect as Fx } from "effect";
 import { HttpServerResponse } from "effect/http";
 import type { WsCodec } from "../types/ws.js";
@@ -10,11 +10,10 @@ import { serveConnection } from "./serve-connection.js";
 export function dispatchConnection(
   handlers: readonly HandlerClass[],
   codec: WsCodec,
-  envelope?: Schema.Constraint,
 ): (
   ...args: Parameters<HttpEndpoint["dispatch"]>
 ) => Effect.Effect<HttpServerResponse.HttpServerResponse, unknown> {
-  const serve = serveConnection(handlers, codec, envelope);
+  const serve = serveConnection(handlers, codec);
   return (request, bus, module) =>
     serve(bus, module, request.upgrade, request).pipe(Fx.as(HttpServerResponse.empty()));
 }

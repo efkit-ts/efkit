@@ -419,14 +419,12 @@ hooks for the target lifecycle and provide any behavior the application needs.
 
 Built-in attachment IDs are exported as constants:
 
-| Package               | Constant                         | ID                         | Attached when                                   |
-| --------------------- | -------------------------------- | -------------------------- | ----------------------------------------------- |
-| `@efkit/http`         | `HttpMiddlewareId.payload`       | `efkit.http.payload`       | HTTP `@Payload`                                 |
-| `@efkit/http`         | `HttpMiddlewareId.response`      | `efkit.http.response`      | `UseHttp`, unless `responseValidation` is false |
-| `@efkit/cli`          | `CliMiddlewareId.payload`        | `efkit.cli.payload`        | CLI `@Payload`                                  |
-| `@efkit/rpc-grpc`     | `GrpcMiddlewareId.payload`       | `efkit.grpc.payload`       | gRPC `@Payload`                                 |
-| `@efkit/messaging-ws` | `WsMiddlewareId.envelope`        | `efkit.ws.envelope`        | `UseWS` with an envelope                        |
-| `@efkit/messaging`    | `MessagingMiddlewareId.envelope` | `efkit.messaging.envelope` | `UseMessaging` with an envelope                 |
+| Package           | Constant                    | ID                    | Attached when                                   |
+| ----------------- | --------------------------- | --------------------- | ----------------------------------------------- |
+| `@efkit/http`     | `HttpMiddlewareId.payload`  | `efkit.http.payload`  | HTTP `@Payload`                                 |
+| `@efkit/http`     | `HttpMiddlewareId.response` | `efkit.http.response` | `UseHttp`, unless `responseValidation` is false |
+| `@efkit/cli`      | `CliMiddlewareId.payload`   | `efkit.cli.payload`   | CLI `@Payload`                                  |
+| `@efkit/rpc-grpc` | `GrpcMiddlewareId.payload`  | `efkit.grpc.payload`  | gRPC `@Payload`                                 |
 
 These IDs identify decorator-created attachments. For opt-in CSRF, pass
 `HttpMiddlewareId.csrf` when [attaching the guard](./packages/http/README.md#csrf-protection).
