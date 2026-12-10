@@ -117,6 +117,15 @@ samp,
   text-shadow: none !important;
 }
 
+/* The components layer outranks Starlight but not the utilities layer, so shadcn's rounded-* classes apply. */
+@layer components {
+  *,
+  *::before,
+  *::after {
+    border-radius: 0;
+  }
+}
+
 .expressive-code {
   --ec-codeBg: var(--sl-color-bg);
   --ec-frm-edBg: var(--sl-color-bg);
