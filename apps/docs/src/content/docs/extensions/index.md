@@ -18,6 +18,10 @@ core mechanisms. Install only the packages an application uses:
 - [Schema generation](/extensions/schema-generation/) writes protocol
   documents from application declarations.
 
+Use API documents when clients should fetch a live description over HTTP.
+Use schema generation to write files for review, publication, or client type
+generation without starting your application's transports.
+
 Core capabilities do not import extensions. Shared contracts used on both
 sides of a boundary live in core packages such as `@efkit/schema` and
 `@efkit/utils`.

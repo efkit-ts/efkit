@@ -8,14 +8,23 @@ selected adapter under an application-owned token.
 
 ```ts
 import type { ReactElement } from "react";
-import { createToken, Module } from "@efkit/core";
+import { createToken, Module, serviceKey, UseLayer } from "@efkit/core";
 import { UseRenderer, type Renderer } from "@efkit/renderer";
 import { reactRenderer } from "@efkit/renderer-react";
+import { createElement } from "react";
 
 const ViewRenderer = createToken<Renderer<ReactElement>>("view-renderer");
 
+class Views {
+  *greet(name: string) {
+    const renderer = yield* serviceKey(ViewRenderer);
+    return renderer.render(createElement("p", null, `Hello ${name}`));
+  }
+}
+
 @Module()
 @UseRenderer({ token: ViewRenderer, adapter: reactRenderer() })
+@UseLayer(Views)
 class ViewsModule {}
 ```
 
@@ -29,30 +38,36 @@ select its token.
 A renderer is any object with one method:
 
 ```ts
-import type { Renderer } from "@efkit/renderer";
-
 interface Renderer<Input, Args extends unknown[] = []> {
   render(input: Input, ...args: Args): Promise<string>;
 }
 ```
 
-Pass its token to `UseRenderer`, and provide it with `UseLayer`:
+Register a custom class with `UseLayer`, and alias it to the application-facing
+renderer token with `UseRenderer`:
 
 ```ts
-import { Module, UseLayer } from "@efkit/core";
-import { UseRenderer } from "@efkit/renderer";
+import { createToken, Module, UseLayer } from "@efkit/core";
+import { UseRenderer, type Renderer } from "@efkit/renderer";
 
-class MarkdownView {
-  render(markdown: string) {
-    return Promise.resolve(toHtml(markdown));
+type OrderStatus = "paid" | "pending";
+const StatusRenderer = createToken<Renderer<OrderStatus>>("status-renderer");
+
+class StatusHtml implements Renderer<OrderStatus> {
+  render(status: OrderStatus) {
+    return Promise.resolve(status === "paid" ? "<p>Paid</p>" : "<p>Payment pending</p>");
   }
 }
 
 @Module()
-@UseLayer(MarkdownView)
-@UseRenderer({ token: MarkdownView, adapter: MarkdownView })
-class ViewsModule {}
+@UseLayer(StatusHtml)
+@UseRenderer({ token: StatusRenderer, adapter: StatusHtml })
+class OrderViewsModule {}
 ```
+
+Consumers inject `StatusRenderer`; the adapter can change without rewriting
+call sites. Use `Renderer<Input, [Options]>` when a renderer takes a second
+argument.
 
 See the [`@efkit/renderer` reference](/api/renderer/), the
 [React renderer](/extensions/renderer-react/), and

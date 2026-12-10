@@ -9,11 +9,15 @@ scope closes. The application-supplied KafkaJS factory remains externally
 owned.
 
 ```ts
-import { UseClient, type MessagingClient } from "@efkit/client";
+import { UseClient, type MessagingClient, type MessagingPublication } from "@efkit/client";
 import { kafkaClient } from "@efkit/client-kafka";
 import { createToken, Module, serviceKey } from "@efkit/core";
 import { On, UseEvents } from "@efkit/events";
 import { Kafka } from "kafkajs";
+
+interface Topics {
+  orders: { id: string };
+}
 
 const Orders = createToken<MessagingClient>("orders-client");
 
@@ -25,7 +29,9 @@ class PublishOrder {
       destination: "orders",
       type: "created",
       data: { id: "42" },
-    });
+      key: "42",
+      headers: { "x-region": "west" },
+    } satisfies MessagingPublication<Topics>);
   }
 }
 
@@ -38,19 +44,22 @@ class PublishOrder {
 class OrdersPublisherModule {}
 ```
 
-Register and dispatch `publish-order` after the app starts. `destination` is
-the Kafka topic. A publication is a CloudEvents 1.0 envelope: `type` names the event and `data`
-is its payload, and the client adds the application prefix (`com.<app.name>`, `com.efkit` when
-the application names none) and the `messaging` namespace, so the envelope's `type` is
-`com.efkit.messaging.created`. The client generates `id` and `time`; pass `source` or
-`correlationid` or `causationid` to set them. A publication made while an event is being handled
-continues that event's chain: it carries its `correlationid` and names it the cause. The default JSON codec encodes the envelope; this publish-only
-client does not create a topic or subscribe to one.
+Import the module and dispatch `publish-order` after the app starts.
+`MessagingPublication<Topics>` checks this message's destination and `data`
+shape at compile time. `key` and `headers` remain Kafka record fields. The
+default JSON codec encodes `data` inside a CloudEvents 1.0 envelope. With the default
+application name, `type: "created"` becomes `com.efkit.messaging.created`; a
+consumer selects it with `@OnMessage("created")`.
+
+The client generates `id` and `time`. Pass `source`, `correlationid`, or
+`causationid` to supply those envelope values. By default, publishing while
+handling an event continues its correlation and identifies it as the cause.
+Provision the topic before sending. `kafkaClient` also takes `producer` options
+for KafkaJS and a `codec` for the wire format.
 
 When an application both consumes and publishes, `@efkit/messaging-kafka`
 provides one adapter implementing both interfaces. Pass the adapter definition
 to one decorator and its token to the other so they share the connection.
-The [Kafka example](https://github.com/efkit-ts/efkit/tree/main/examples/example-kafka)
-shows both sides.
+The [Kafka example](/examples/) shows both sides.
 
 See the [`@efkit/client-kafka` reference](/api/client-kafka/).

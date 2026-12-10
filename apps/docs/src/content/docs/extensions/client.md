@@ -19,6 +19,14 @@ facade a token and a client definition or adapter. Client middleware uses
 
 `UseClient` also accepts an application-provided `ClientAdapter`.
 
+## Choose a registration form
+
+Use `client: { acquire }` when the registration only needs a facade. `acquire`
+can be a value or a generator that reads module-visible services or acquires
+resources with scoped cleanup. Use `adapter` when a transport supplies a client
+or an adapter needs to be shared, for example between a messaging consumer and
+publisher. Inject the facade by its `token` with `yield* serviceKey(Token)`.
+
 ## A custom adapter
 
 An adapter is the outbound side of a transport: the facade it offers, with an
@@ -26,7 +34,7 @@ optional `intercept` that routes its calls through `call`. Interception is
 what `middleware` needs.
 
 ```ts
-import type { ClientAdapter } from "@efkit/client";
+import type { ClientIntercept } from "@efkit/client";
 
 interface ClientAdapter<T = unknown> {
   readonly client: T;
@@ -34,27 +42,47 @@ interface ClientAdapter<T = unknown> {
 }
 ```
 
-The transport registers its adapter with an `AdapterDefinition`: a `token`
-plus the `provider` that builds it. Pass the definition to one `UseClient`
-registration and its token to the others, so the provider registers once and
-the facade is shared:
+An `AdapterDefinition` names the adapter's own token and the `provider` that
+builds it. The facade uses a separate token. Pass the definition to one
+registration and its adapter token to any additional registrations that reuse
+the provider:
 
 ```ts
-import { UseClient } from "@efkit/client";
-import { Module } from "@efkit/core";
+import type { AdapterDefinition } from "@efkit/core/extension";
+import { UseClient, type ClientAdapter } from "@efkit/client";
+import { createToken, Module, serviceKey, UseLayer } from "@efkit/core";
+import { Effect } from "effect";
 
-const adapter = {
-  token: Orders,
-  *provider() {
-    const connection = yield* serviceKey(OrdersConnection);
-    return { client: connection.orders() };
+interface Rates {
+  quote(cents: number): Effect.Effect<number>;
+}
+
+const RateAdapter = createToken<ClientAdapter<Rates>>("rates-adapter");
+const RateClient = createToken<Rates>("rates");
+const adapter: AdapterDefinition<ClientAdapter<Rates>> = {
+  token: RateAdapter,
+  provider: {
+    token: RateAdapter,
+    use: { client: { quote: (cents: number) => Effect.succeed(cents * 2) } },
   },
 };
 
+class Shipping {
+  *quote(cents: number) {
+    const rates = yield* serviceKey(RateClient);
+    return yield* rates.quote(cents);
+  }
+}
+
 @Module()
-@UseClient({ token: Orders, adapter })
-class OrdersClientModule {}
+@UseClient({ token: RateClient, adapter })
+@UseLayer(Shipping)
+class ShippingModule {}
 ```
+
+For outbound middleware, implement `intercept(call)` to return a facade that
+routes each intercepted operation through `call(request, send)`. The before
+stages can rewrite `request`; `result` runs after the call completes.
 
 A transport that also consumes implements `MessagingAdapter` on the same
 class, so both sides share one connection. Take the outbound abstractions

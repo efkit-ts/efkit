@@ -147,10 +147,10 @@ export default defineConfig({
         {
           label: "Fundamentals",
           items: [
+            { label: "Architecture", link: "/fundamentals/effect/" },
             { label: "Modules and providers", link: "/fundamentals/modules/" },
             { label: "Events and middleware", link: "/fundamentals/events/" },
             { label: "Application lifecycle", link: "/fundamentals/lifecycle/" },
-            { label: "Effect in Efkit", link: "/fundamentals/effect/" },
           ],
         },
         {

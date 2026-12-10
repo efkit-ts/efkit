@@ -6,8 +6,8 @@ description: Compose a module from layers, events, and adapters over Effect.
 An extension is a module that composes Efkit's three building blocks over
 Effect. It declares providers with **layers**, receives work with **events**,
 and integrates transports through an **adapter**. Most extensions use all
-three; a small one may use only one. The
-[Effect in Efkit](/fundamentals/effect/) page draws the architecture.
+three; a small one may use only one. See
+[Architecture](/fundamentals/effect/) for how the building blocks fit together.
 
 The [modules and providers](/fundamentals/modules/) and
 [events and middleware](/fundamentals/events/) pages explain each mechanism;
@@ -34,8 +34,8 @@ what the module adds, `onStartupStart` runs what must keep running,
 hooks stop and release it. Implement `ModuleLifecycle<Options>` to type the
 `(module, app)` arguments.
 
-- `module` is the module's own context: `module.uses` lists its `@UseModule`
-  imports and root options, `module.useLayer(...)` declares providers during
+- `module` is the module's own context: `module.uses` lists registrations of
+  this module and any root options, `module.useLayer(...)` declares providers during
   init, `module.get(token)` reads a provider, and `module.logger` logs with
   the module's identity.
 - `app` is the application's context: `app.metadata` is the read-only
@@ -96,8 +96,17 @@ Declare the event on the handler class, and register the handlers with
 
 ```ts
 import { Module } from "@efkit/core";
-import { Middleware, On, OnStage, UseEvents, type EventLifecycle } from "@efkit/events";
+import {
+  Middleware,
+  On,
+  OnStage,
+  UseEvents,
+  type EventContext,
+  type EventLifecycle,
+} from "@efkit/events";
+import { Effect, Schema } from "effect";
 
+const Notification = Schema.Struct({ user: Schema.NonEmptyString });
 const NotificationLifecycle = Object.freeze({
   before: Object.freeze(["validate"] as const),
   after: Object.freeze(["result"] as const),
@@ -105,21 +114,24 @@ const NotificationLifecycle = Object.freeze({
 
 @On("notify:user")
 class NotifyUser {
-  handle(context: { readonly user: string }) {}
+  handle({ input }: EventContext<typeof Notification.Type>) {
+    return `Hello ${input.user}`;
+  }
 }
 
 @Middleware()
-class RateLimit {
+class ValidateNotification {
   @OnStage(NotificationLifecycle, "validate")
-  limit() {}
+  validate({ input }: EventContext<unknown>) {
+    return Schema.decodeUnknownEffect(Notification)(input).pipe(Effect.asVoid);
+  }
 }
 
 @Module()
 @UseEvents({
   handlers: [NotifyUser],
   lifecycle: NotificationLifecycle,
-  middleware: [RateLimit],
-  errorHandlers: [],
+  middleware: [ValidateNotification],
 })
 class NotifierModule {}
 ```
@@ -132,9 +144,8 @@ class NotifierModule {}
   application-wide (`events.middleware`).
 - `errorHandlers` lists the classes that receive the registration's
   failures. There is no default error handler.
-- Dispatch the event with `bus.dispatchEffect("notify:user", ...)` or
-  `yield* bus.dispatch(...)` to run it. A top-level dispatch is one DI
-  operation, so request providers resolve once inside it.
+- A top-level dispatch is one DI operation, so request providers resolve
+  once across validation, handler, and result middleware.
 
 A capability that only forwards registrations can use
 `UseModule(EventModule.configure({ handlers, lifecycle, ... }), { shared: true })`
@@ -149,7 +160,7 @@ the keys in the extension's `metadata/` folder and write them with the
 helpers from `@efkit/core/extension`:
 
 ```ts
-import { createToken, Module } from "@efkit/core";
+import { createToken } from "@efkit/core";
 import { applyDecorators, SetMetadata } from "@efkit/core/extension";
 import { On } from "@efkit/events";
 
@@ -184,20 +195,26 @@ value, or a generator that reads what it needs and resolves where it is
 used:
 
 ```ts
-import type { ModuleContext } from "@efkit/core";
-import { Module } from "@efkit/core";
+import { createToken, Module, UseLayer } from "@efkit/core";
 import { createDecorator } from "@efkit/core/extension";
 
 interface NotifierOptions {
   readonly channel: string;
 }
 
+const NotifierSettings = createToken<NotifierOptions>("notifier-settings");
+
 export const UseNotifier = createDecorator<NotifierOptions>({
   name: "UseNotifier",
   input: "options-first",
   defaults: { channel: "default" },
   decorate: (options) => [
-    /* the module decorators that register the notifier's providers and handlers */
+    UseLayer({
+      token: NotifierSettings,
+      *use() {
+        return yield* options;
+      },
+    }),
   ],
 });
 
@@ -207,9 +224,10 @@ class NotifierModule {}
 ```
 
 `decorate` receives the options as a `Lazy`: `known.value` holds a plain
-value, and `yield* options` inside a provider factory gives the resolved
-value. Values resolve at bootstrap in the importing module's scope, so a
-generator sees the declaring module's providers.
+value, and `yield* options` resolves a generator where the options are used.
+Here the generator runs when the settings provider is acquired, in the
+declaring module's scope. A service can read the settings with
+`yield* serviceKey(NotifierSettings)`.
 
 ## Adapters
 
@@ -220,7 +238,11 @@ provides the adapter and passes the token:
 ```ts
 import type { Adapter } from "@efkit/core/extension";
 
-interface SomeModuleOptions extends Adapter<ClientDriver> {
+interface NotificationTransport {
+  send(user: string): Promise<void>;
+}
+
+interface NotificationOptions extends Adapter<NotificationTransport> {
   readonly label: string;
 }
 ```
@@ -253,21 +275,10 @@ the full signatures.
 | `@efkit/apidocs`      | `ApiAdapter`        | `generate(docs, baseSpecs?)` returns the parsed JSON document.                     |
 | `@efkit/renderer`     | `Renderer<I, Args>` | `render(input, ...args)` returns the rendered string.                              |
 
-For example, a custom storage adapter is a class with one method:
-
-```ts
-import { UploadStorage } from "@efkit/file-storage";
-import { Effect, Stream } from "effect";
-
-class S3Storage extends UploadStorage {
-  save(stream: Stream.Stream<Uint8Array>) {
-    return Effect.gen(function* () {
-      // ... stream the bytes into the bucket and return its key ...
-      return "objects/example";
-    });
-  }
-}
-```
+For registration examples, see the custom adapters in
+[Outbound clients](/extensions/client/#a-custom-adapter),
+[Renderer](/extensions/renderer/#a-custom-adapter), and
+[API documents](/extensions/api-documents/#a-custom-adapter).
 
 ## Read the implementation
 
