@@ -1,6 +1,11 @@
 {
   "name": "@efkit/graphql",
-  "version": "1.0.0-alpha.0",
+  "version": "2.0.1",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/efkit-ts/efkit.git",
+    "directory": "packages/graphql"
+  },
   "files": [
     "dist"
   ],
