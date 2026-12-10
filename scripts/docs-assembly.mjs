@@ -93,7 +93,8 @@ function navigation(html, snapshot, snapshots, base, currentPath = "") {
   });
   const placeholder = /(<[^>]*\bdata-efkit-version-selector\b[^>]*\bdata-options=")[^"]*("[^>]*>)/i;
   if (!placeholder.test(html)) {
-    throw new Error("Documentation page has no header version selector");
+    // A page without the selector, such as a redirect, or one built by an older site, is served as built.
+    return html;
   }
   let result = html.replace(placeholder, `$1${escapeAttribute(JSON.stringify(options))}$2`);
   if (!currentPath) {

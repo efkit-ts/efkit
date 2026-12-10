@@ -61,14 +61,19 @@ await test("retains the newest stable release of every major and the newest alph
   assert.match(guide, /&quot;href&quot;:&quot;\/efkit\/v1\/\?page-unavailable=1&quot;/);
 });
 
-await test("rejects a missing snapshot and an invalid page instead of dropping a version", () => {
+await test("rejects a missing snapshot instead of dropping a version", () => {
   const missing = release("1.2.3");
   missing.assets = [];
   assert.throws(() => docsAssembly.select([missing]), /asset is missing/);
+});
+
+await test("serves a page without the version selector as built", () => {
   const snapshots = docsAssembly.select([release("1.2.3")]);
+  const redirect = '<html><head><meta http-equiv="refresh" content="0;url=/efkit/"></head></html>';
+  assert.equal(docsAssembly.navigation(redirect, snapshots[0], snapshots, "/efkit"), redirect);
   assert.throws(
-    () => docsAssembly.navigation("<html></html>", snapshots[0], snapshots, "/efkit"),
-    /no header version selector/,
+    () => docsAssembly.navigation(redirect, snapshots[0], snapshots, "efkit"),
+    /Invalid documentation base path/,
   );
 });
 
