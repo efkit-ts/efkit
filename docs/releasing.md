@@ -37,8 +37,12 @@ explicit version must be valid and newer than existing releases.
 The workflow builds documentation from the release tag and verifies the
 documented package set and declaration files against the packed tarballs. The
 resulting snapshot is attached to the GitHub Release. After publication, the
-Docs workflow assembles the latest stable snapshot for each retained major and
-the latest alpha snapshot into one GitHub Pages deployment:
+Release workflow dispatches the Docs workflow on `main`; the assembled site
+deploys from `main` regardless of the release branch, because the assembly
+reads the published snapshots from the GitHub API and the `github-pages`
+environment only accepts `main`. The Docs workflow assembles the latest stable
+snapshot for each retained major and the latest alpha snapshot into one GitHub
+Pages deployment:
 
 | Site path | Contents                                             |
 | --------- | ---------------------------------------------------- |
@@ -78,8 +82,10 @@ overlap. The newer release includes the relevant unreleased commits.
    satisfy npm's publishing and two-factor authentication policies. Rotate it
    before it expires. Configure the environment without per-release reviewers
    for automatic releases.
-3. Configure GitHub Pages to use GitHub Actions. Allow the `github-pages`
-   environment to deploy from both release branches.
+3. Configure GitHub Pages to use GitHub Actions. The `github-pages`
+   environment must allow deployments from `main` only: every documentation
+   assembly is dispatched on `main`, even for releases published from
+   `next`.
 
 GitHub and npm settings, permissions, and live publication must be verified
 in their respective services; local checks cannot certify them.
