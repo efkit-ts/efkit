@@ -285,6 +285,23 @@ try {
   assert.ok(customLogoColors.inherited.length > 0);
   assert.ok(customLogoColors.inherited.every((color) => color === "rgb(124, 58, 237)"));
   assert.ok(customLogoColors.overridden.every((color) => color === "rgb(14, 116, 144)"));
+
+  const fundamentals = top.locator(":scope > li").filter({
+    has: page.getByText("Fundamentals", { exact: true }),
+  });
+  const architecture = fundamentals.getByRole("link").first();
+  assert.equal(await architecture.textContent(), "Architecture");
+  await architecture.click();
+  assert.equal(new URL(page.url()).pathname, "/fundamentals/effect/");
+  const buildingBlocks = page.locator("main figure.building-blocks");
+  await buildingBlocks.waitFor({ state: "visible" });
+  assert.deepEqual(await buildingBlocks.locator("li strong").allTextContents(), [
+    "Events",
+    "Layers",
+    "Adapters",
+  ]);
+  assert.match(await buildingBlocks.locator(".base").textContent(), /^Effect\b/);
+
   await sections.getByRole("link", { name: "Extensions" }).click();
   assert.equal(new URL(page.url()).pathname, "/extensions/");
   assert.equal(

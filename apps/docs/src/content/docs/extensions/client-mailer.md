@@ -11,9 +11,22 @@ to inspect or rewrite a `MailCallContext`.
 ```ts
 import { UseClient } from "@efkit/client";
 import { smtpMailer, type Mailer } from "@efkit/client-mailer";
-import { createToken, Module, serviceKey } from "@efkit/core";
+import { createToken, Module, serviceKey, UseLayer } from "@efkit/core";
 
 const Email = createToken<Mailer>("email");
+
+class OrderMail {
+  *confirm(address: string, orderId: string) {
+    const mailer = yield* serviceKey(Email);
+    return yield* mailer
+      .draft({
+        subject: "Order confirmed",
+        body: `Order ${orderId} is confirmed.`,
+        type: "text",
+      })
+      .send({ to: address, bcc: "audit@example.com" });
+  }
+}
 
 @Module()
 @UseClient({
@@ -23,21 +36,37 @@ const Email = createToken<Mailer>("email");
     defaults: { from: "orders@example.com" },
   }),
 })
+@UseLayer(OrderMail)
 class DeliveryModule {}
+```
 
-function* sendConfirmation(body: string) {
-  const mailer = yield* serviceKey(Email);
-  return yield* mailer.draft({ subject: "Order confirmed", body }).send({
-    to: "customer@example.com",
-    bcc: "audit@example.com",
-  });
+The example sends plain text. HTML is the default; prepare or
+[render](/extensions/renderer-react/) the HTML before creating the draft.
+`to`, `cc`, and `bcc` accept Nodemailer's address formats. `send` yields
+`accepted` and `rejected` recipients and propagates transport failures.
+Acceptance is not a delivery receipt. Interrupting a send aborts the SMTP
+operation but cannot undo server acceptance.
+
+## Rewrite a draft before sending
+
+Add `middleware: [PrefixSubject]` to the `UseClient` registration to identify
+mail from a test environment:
+
+```ts
+import type { MailCallContext } from "@efkit/client-mailer";
+import { ClientLifecycle } from "@efkit/client";
+import { Middleware, OnStage } from "@efkit/events";
+
+@Middleware()
+class PrefixSubject {
+  @OnStage(ClientLifecycle, "envelope")
+  prefix(context: MailCallContext) {
+    context.request = { ...context.request, subject: `[Test] ${context.request.subject}` };
+  }
 }
 ```
 
-Prepare the body before creating the draft. HTML is the default; set `type` to
-`"text"` for plain text. The result contains SMTP-accepted and rejected
-recipients, and transport failures propagate.
-Interrupting a send aborts the SMTP operation; it cannot undo acceptance by
-the server.
+Use an `smtpMailer` options generator to read connection settings from
+module-visible providers rather than building a transporter per send.
 
 See the [`@efkit/client-mailer` reference](/api/client-mailer/).

@@ -10,18 +10,55 @@ use [`type:generate`](/tooling/scaffolding/#generate-client-types).
 ## Generate documents in your project
 
 Apps created with the [Efkit CLI](/tooling/scaffolding/) include a schema
-entrypoint. For an app with HTTP or tRPC routes, run:
+entrypoint. For an existing Node app, install `@efkit/schema-cli` and
+`@efkit/cli`, then build a separate `src/cli.ts` entrypoint:
+
+```ts
+import { NodeRuntime, NodeServices } from "@effect/platform-node";
+import { createApplication } from "@efkit/app";
+import { CliInvocation } from "@efkit/cli";
+import { Module } from "@efkit/core";
+import { UseSchemaCli } from "@efkit/schema-cli";
+import { Effect } from "effect";
+import { AppModule } from "./app.js";
+
+@Module()
+@UseSchemaCli({ root: AppModule, out: "./schemas" })
+class SchemaCommands {}
+
+NodeRuntime.runMain(
+  createApplication(SchemaCommands).pipe(
+    Effect.provideService(CliInvocation, {
+      name: "schema",
+      version: "1.0.0",
+      args: process.argv.slice(2),
+    }),
+    Effect.provide(NodeServices.layer),
+  ),
+);
+```
+
+The CLI starts `SchemaCommands` and inspects `AppModule` without starting its
+transports. With an `OrdersModule` containing HTTP or tRPC routes, run:
 
 ```sh
 pnpm build
-node dist/cli.js schema:generate --type openapi
+node dist/cli.js schema:generate --type openapi --module orders --format yaml
 ```
 
-Choose `--type openapi`, `proto`, `asyncapi`, or `graphql` to match the
-declarations in the app. `--module` defaults to `all`; pass a module name to
-scope the output. `--format yaml` changes JSON documents to YAML. Protobuf
-and GraphQL SDL are written as text. Output goes under `schemas/<module>/`
-unless you configure `out` in `UseSchemaCli`.
+Choose `--type` to match the declarations:
+
+| Type       | Declarations           | Output                                     |
+| ---------- | ---------------------- | ------------------------------------------ |
+| `openapi`  | HTTP routes or tRPC    | `http.openapi` or `trpc.openapi` documents |
+| `proto`    | gRPC messages and RPCs | `.proto` files                             |
+| `asyncapi` | Messaging consumers    | AsyncAPI document                          |
+| `graphql`  | GraphQL operations     | GraphQL SDL                                |
+
+`--module` defaults to `all`. Names match without case or a `Module` suffix.
+JSON documents default to JSON and support `--format yaml`. Protobuf and
+GraphQL SDL are always text. Files go under `schemas/<module>/` by default,
+or under the directory you supply as `out`; unchanged files are not rewritten.
 
 The following steps use the workspace's gRPC and tRPC examples. Install the
 development workspace dependencies first.
