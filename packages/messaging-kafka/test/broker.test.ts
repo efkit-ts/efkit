@@ -11,6 +11,7 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import type { KafkaMessagingEventContext } from "../src/index.js";
 import { KafkaAdapter } from "../src/index.js";
+import { awaitCoordinator } from "./await-coordinator.js";
 import { runUntilDone } from "./run-until-done.js";
 
 /** A structured-mode CloudEvents envelope for the `order` event, as a publisher outside Efkit sends it. */
@@ -37,6 +38,7 @@ describe.skipIf(!broker)("Kafka broker integration", () => {
     await admin.connect();
     try {
       await admin.createTopics({ topics: [{ topic, numPartitions: 1, replicationFactor: 1 }] });
+      await awaitCoordinator(admin, groupId, topic);
       const received = Deferred.makeUnsafe<KafkaMessagingEventContext>();
       const done = Deferred.makeUnsafe<void>();
       const Adapter = createToken<KafkaAdapter>("kafka-adapter");
@@ -107,6 +109,7 @@ describe.skipIf(!broker)("Kafka broker integration", () => {
     await admin.connect();
     try {
       await admin.createTopics({ topics: [{ topic, numPartitions: 1, replicationFactor: 1 }] });
+      await awaitCoordinator(admin, groupId, topic);
       await producer.connect();
       const ready = Deferred.makeUnsafe<void>();
       const failure = new Error("handler failed");
@@ -172,6 +175,7 @@ describe.skipIf(!broker)("Kafka broker integration", () => {
     await admin.connect();
     try {
       await admin.createTopics({ topics: [{ topic, numPartitions: 1, replicationFactor: 1 }] });
+      await awaitCoordinator(admin, groupId, topic);
       await producer.connect();
       const ready = Deferred.makeUnsafe<void>();
       const entered = Deferred.makeUnsafe<void>();

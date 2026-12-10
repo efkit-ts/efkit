@@ -1,5 +1,5 @@
 import { Check, ChevronDown } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -20,28 +20,79 @@ interface Props {
   options: VersionOption[];
 }
 
-function readOptions(element: HTMLDivElement, fallback: VersionOption[]) {
-  const value = element.dataset.options;
-  return value ? (JSON.parse(value) as VersionOption[]) : fallback;
+interface Manifest {
+  schema: number;
+  versions: { slug: string; version: string; channel: VersionOption["channel"]; pages: string[] }[];
+}
+
+const unavailableMessage =
+  "The page is not available in this version. You are viewing its index instead.";
+
+// The assembled site publishes versions.json above every snapshot's base path.
+function siteRoot() {
+  return new URL("../", new URL(import.meta.env.BASE_URL, globalThis.location.origin)).pathname;
+}
+
+function fromManifest(manifest: Manifest, root: string): VersionOption[] | undefined {
+  if (manifest.schema !== 1 || !Array.isArray(manifest.versions)) {
+    return undefined;
+  }
+  const rest = decodeURIComponent(globalThis.location.pathname).slice(root.length);
+  const [slug = ""] = rest.split("/");
+  const route = rest.slice(slug.length + 1);
+  if (!manifest.versions.some((item) => item.slug === slug)) {
+    return undefined;
+  }
+  return manifest.versions.map((item) => {
+    const available = route === "" || item.pages.includes(route);
+    const page = available ? route.split("/").map(encodeURIComponent).join("/") : "";
+    return {
+      available,
+      channel: item.channel,
+      current: item.slug === slug,
+      href: `${root}${item.slug}/${page}${available ? "" : "?page-unavailable=1"}`,
+      label: item.version,
+      version: item.version,
+    };
+  });
+}
+
+function showUnavailableNotice() {
+  const existing = document.querySelector("#page-unavailable");
+  if (existing) {
+    existing.removeAttribute("hidden");
+    return;
+  }
+  const notice = document.createElement("p");
+  notice.id = "page-unavailable";
+  notice.setAttribute("role", "status");
+  notice.textContent = unavailableMessage;
+  document.querySelector("main")?.prepend(notice);
 }
 
 export default function VersionSelector({ options: initialOptions }: Props) {
-  const root = useRef<HTMLDivElement>(null);
   const [options, setOptions] = useState(initialOptions);
 
   useEffect(() => {
-    if (root.current) {
-      setOptions(readOptions(root.current, initialOptions));
-    }
+    const controller = new AbortController();
+    fetch(`${siteRoot()}versions.json`, { signal: controller.signal })
+      .then((response) => (response.ok ? (response.json() as Promise<Manifest>) : undefined))
+      .then((manifest) => {
+        const fromSite = manifest && fromManifest(manifest, siteRoot());
+        if (fromSite) {
+          setOptions(fromSite);
+        }
+      })
+      .catch(() => undefined);
     if (new URL(globalThis.location.href).searchParams.has("page-unavailable")) {
-      document.querySelector("#page-unavailable")?.removeAttribute("hidden");
+      showUnavailableNotice();
     }
-  }, [initialOptions]);
+    return () => controller.abort();
+  }, []);
 
   const current = options.find((option) => option.current) ?? options[0];
   return (
     <div
-      ref={root}
       className="docs-version"
       data-efkit-version-selector
       data-options={JSON.stringify(initialOptions)}
