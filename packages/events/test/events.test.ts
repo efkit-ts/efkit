@@ -865,7 +865,7 @@ describe("event execution", () => {
           causationid: "parent-1",
         });
         expect(observed[2]?.event.source).toBe("EventModule");
-        expect(observed[2]?.event.correlationid).toBeUndefined();
+        expect(observed[2]?.event.correlationid).toBe(observed[2]?.event.id);
         expect(observed[2]?.event.causationid).toBeUndefined();
         expect(observed[3]?.event).toMatchObject({
           correlationid: "workflow-1",

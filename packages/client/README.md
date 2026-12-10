@@ -25,7 +25,7 @@ too (pass the definition to only one decorator).
 ## Publishing messages
 
 `@efkit/client` owns the outbound messaging facade, so publishing never needs the consumer
-package: `MessagingClient<Channels>` (`publish({ destination, type, data, source?, correlationid?, key?, headers? })`),
+package: `MessagingClient<Channels>` (`publish({ destination, type, data, source?, correlationid?, causationid?, key?, headers? })`),
 `messagingClient(publish, codec)` (builds the client from a transport's raw publish step) and
 `interceptMessagingClient`. The framework-free `MessagingCodec`, `MessageBytes`,
 `MessageHeaders`, and `JsonMessageCodec` contracts live in `@efkit/utils` and are

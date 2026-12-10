@@ -34,6 +34,9 @@ function segment(text: string): string {
  * CLI command, a message. A received event (`options.event`) keeps its own `id`, `source`, `type`,
  * `time`, `subject` and extension attributes; any other dispatch is built from the trigger's data.
  *
+ * A chain of events shares one `correlationid`: an explicit one, the received event's, or the
+ * parent's; the first event of a chain uses its own `id`. `causationid` is the parent's `id`.
+ *
  * A built event's `source` is the name of the module it belongs to (`events` when no module is
  * named). `type` and `time` are derived when read, so a dispatch that never reads them pays
  * nothing. `type` is `<prefix>.<namespace>.<event>`: a routed identity `<namespace>:<event>`
@@ -53,7 +56,7 @@ export class DispatchEvent<T = unknown> implements CloudEvent<T> {
     readonly id: string,
     readonly source: string,
     readonly subject: string,
-    readonly correlationid: string | undefined,
+    readonly correlationid: string,
     readonly causationid: string | undefined,
     private readonly namespace: string,
     private readonly timestamp: number,
@@ -81,11 +84,16 @@ export class DispatchEvent<T = unknown> implements CloudEvent<T> {
     appName: string | undefined,
   ): DispatchEvent {
     const received = options?.event;
+    const eventId = received?.id ?? id;
     return new DispatchEvent(
-      received?.id ?? id,
+      eventId,
       received?.source ?? options?.module?.name ?? "events",
       received?.subject ?? route,
-      options?.correlationId ?? received?.correlationid ?? parent?.correlationid ?? parent?.id,
+      options?.correlationId ??
+        received?.correlationid ??
+        parent?.correlationid ??
+        parent?.id ??
+        eventId,
       options?.causationId ?? received?.causationid ?? parent?.id,
       options?.source ?? "events",
       timestamp,

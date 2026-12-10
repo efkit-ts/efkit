@@ -11,7 +11,9 @@ import { describe, expect } from "vitest";
 import { RateLimit, rateLimitPolicy, UseRateLimit, UseRateLimiter } from "../src/index.js";
 
 const Lifecycle = { before: ["request", "validate"], after: ["result"] } as const;
-const key = (context: EventContext<unknown>) => context.event.correlationid ?? "shared";
+// The first event of a chain is its own correlation, so dispatches that name none share a bucket.
+const key = (context: EventContext<unknown>) =>
+  context.event.correlationid === context.event.id ? "shared" : context.event.correlationid;
 
 describe("event rate limiting", () => {
   it.effect("atomically admits three concurrent events and refills on the Effect clock", () =>

@@ -16,6 +16,7 @@ describe("example command runner and greeting middleware", () => {
       event: {
         specversion: "1.0" as const,
         id: "test",
+        correlationid: "test",
         source: "cli",
         type: "com.efkit.cli.greet",
         time: "1970-01-01T00:00:00.000Z",

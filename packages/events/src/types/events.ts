@@ -46,7 +46,11 @@ export interface EventDispatchOptions {
 export interface EventContext<E = object, P = unknown> extends LifecycleContext {
   readonly input: E;
   /** The CloudEvent this dispatch executes; its `data` is the current `input`. */
-  readonly event: CloudEvent<E> & { readonly subject: string };
+  readonly event: CloudEvent<E> & {
+    readonly subject: string;
+    /** Always set on a dispatched event: the chain's id, which is the event's own `id` when it starts one. */
+    readonly correlationid: string;
+  };
   /** The module the dispatch belongs to, when the caller named one. */
   readonly module?: ModuleClass | undefined;
   /** Pattern parameters when routed through a pattern declaration. */

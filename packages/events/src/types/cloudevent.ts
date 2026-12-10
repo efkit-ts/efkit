@@ -18,7 +18,7 @@ export interface CloudEvent<T = unknown> {
   readonly subject?: string | undefined;
   /** The event payload; `undefined` when the event carries none. */
   readonly data: T;
-  /** Efkit extension: correlates a chain of events. */
+  /** Efkit extension: the chain an event belongs to. The first event of a chain uses its own `id`. */
   readonly correlationid?: string | undefined;
   /** Efkit extension: the `id` of the event that caused this one. */
   readonly causationid?: string | undefined;

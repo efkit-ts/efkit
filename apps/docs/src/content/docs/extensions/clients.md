@@ -190,7 +190,8 @@ the Kafka topic. A publication is a CloudEvents 1.0 envelope: `type` names the e
 is its payload, and the client adds the application prefix (`com.<app.name>`, `com.efkit` when
 the application names none) and the `messaging` namespace, so the envelope's `type` is
 `com.efkit.messaging.created`. The client generates `id` and `time`; pass `source` or
-`correlationid` to set them. The default JSON codec encodes the envelope; this publish-only
+`correlationid` or `causationid` to set them. A publication made while an event is being handled
+continues that event's chain: it carries its `correlationid` and names it the cause. The default JSON codec encodes the envelope; this publish-only
 client does not create a topic or subscribe to one.
 
 When an application both consumes and publishes, `@efkit/messaging-kafka`

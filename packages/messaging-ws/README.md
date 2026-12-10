@@ -92,7 +92,7 @@ with code 1011; so does a frame that is not an envelope, such as a bare string.
 Groups using only `On("name")` keep their routed names.
 
 A reply is also an envelope: its `type` is `<prefix>.ws.<event>.reply`, its `data` is the handler's
-result and its `correlationid` is the request envelope's `id`. A custom codec serializes that
+result; it continues the request envelope's `correlationid` (its `id` when the request names none) and its `causationid` is the request envelope's `id`. A custom codec serializes that
 envelope object.
 
 Each message must match exactly one handler at the highest matching priority

@@ -93,10 +93,15 @@ export function prepareFrameDispatch(
         }
         processing.step = "ws.encode";
         // A reply is an outbound event: the handler's result is the CloudEvents
-        // `data`, and `correlationid` ties it to the inbound envelope's `id`.
+        // `data`; it continues the inbound envelope's chain and names that envelope its cause.
         // The reply names the same event as the request, in the `ws` namespace.
         const reply = CloudEventCodec.create(
-          { eventName: `ws:${type.event}.reply`, data: result, correlationid: envelope.id },
+          {
+            eventName: `ws:${type.event}.reply`,
+            data: result,
+            correlationid: envelope.correlationid ?? envelope.id,
+            causationid: envelope.id,
+          },
           prefix,
           "ws",
         );

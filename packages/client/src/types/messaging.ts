@@ -14,8 +14,10 @@ export type MessagingPublication<Channels extends object = Record<string, unknow
     readonly data: Channels[D];
     /** The CloudEvents `source`; defaults to the publishing application. */
     readonly source?: string;
-    /** Correlates this event with the one that caused it. */
+    /** The chain this event belongs to; defaults to the correlation of the event being handled. */
     readonly correlationid?: string;
+    /** The `id` of the event that caused this one; defaults to the event being handled. */
+    readonly causationid?: string;
     readonly key?: MessageBytes;
     readonly headers?: MessageHeaders;
   };

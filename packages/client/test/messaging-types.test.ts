@@ -17,6 +17,7 @@ describe("messaging channel types", () => {
           readonly data: { id: string };
           readonly source?: string;
           readonly correlationid?: string;
+          readonly causationid?: string;
           readonly key?: string | Uint8Array | null;
           readonly headers?: import("@efkit/client").MessageHeaders;
         }
@@ -26,6 +27,7 @@ describe("messaging channel types", () => {
           readonly data: { reason: string };
           readonly source?: string;
           readonly correlationid?: string;
+          readonly causationid?: string;
           readonly key?: string | Uint8Array | null;
           readonly headers?: import("@efkit/client").MessageHeaders;
         }

@@ -261,11 +261,12 @@ describe("@efkit/messaging-ws", () => {
             const socket = await connect(`${wsUrl}/json`);
             let response = receive(socket);
             socket.send(frame("ping"));
-            // A reply is a CloudEvents envelope correlated with the request's `id`.
+            // A reply is a CloudEvents envelope that continues the request's chain and names it the cause.
             expect(envelopeOf(await response)).toMatchObject({
               type: "com.efkit.ws.ping.reply",
               source: "ws",
               correlationid: "frame-1",
+              causationid: "frame-1",
               data: "pong",
             });
             expect(pingContexts).toHaveLength(1);
