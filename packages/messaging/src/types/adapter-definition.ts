@@ -1,8 +1,7 @@
-import type { MessagingCodec } from "@efkit/client";
 import type { ModuleClass } from "@efkit/core/contracts";
 import type { AdapterDefinition } from "@efkit/core/extension";
 import type { MiddlewareEntry } from "@efkit/events";
-import type { Schema } from "effect";
+import type { MessagingCodec } from "@efkit/utils";
 import type { MessagingAdapter, MessagingModuleOptions } from "./messaging.js";
 
 /**
@@ -16,9 +15,6 @@ export interface MessagingAdapterDefinition<
   /** The addresses this transport listens on, for documentation. */
   readonly channels?: readonly string[];
   readonly codec?: MessagingCodec;
-  readonly envelope?: Schema.Constraint;
-  /** The middleware that applies the envelope, when the transport has its own. */
-  readonly envelopeMiddleware?: MiddlewareEntry;
   /**
    * A transport that another module serves (WebSocket on HTTP) mounts itself on the declaring
    * module instead of being consumed by MessagingModule.
@@ -31,6 +27,6 @@ export interface MessagingAdapterDefinition<
 /** `UseMessaging` options: an adapter token the module provides, or a definition a transport returns. */
 export type UseMessagingOptions<T = unknown> = Omit<MessagingModuleOptions<T>, "adapter"> & {
   readonly adapter: MessagingModuleOptions["adapter"] | MessagingAdapterDefinition;
-  /** Hooks to `MessageLifecycle` stages for these handlers, next to the envelope middleware. */
+  /** Hooks to `MessageLifecycle` stages for these handlers. */
   readonly middleware?: readonly MiddlewareEntry[];
 };

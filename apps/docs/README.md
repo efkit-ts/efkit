@@ -36,6 +36,9 @@ Tailwind CSS 4 runs through `@tailwindcss/vite`, with
 `@astrojs/starlight-tailwind` providing Starlight's compatibility styles and
 theme-aware `dark:` variant. The imports, cascade layers, fonts, and brand
 palette live in [site.css](./src/styles/site.css).
+Interactive Starlight overrides use React islands and shadcn/ui primitives.
+The shadcn configuration is [components.json](./components.json), and its
+generated primitives live in [src/components/ui](./src/components/ui).
 
 `text-brand` and `bg-brand` use the current theme's `--sl-color-accent`.
 Use Tailwind utilities in Astro, Markdown, and MDX content. Starlight's existing
@@ -100,9 +103,10 @@ filtering and reference provenance are verified. The release workflow instead
 builds each tagged site separately after checking the complete package set and
 its reference declarations against the packed tarballs. GitHub Pages assembles
 those release assets into the retained major-version and alpha paths.
-The header version selector opens the matching page when available and otherwise
-links to that version's index. The site root selects the latest stable version,
-or alpha before the first stable release.
+The header version menu identifies each snapshot's channel and availability,
+opens the matching page when available, and otherwise links to that version's
+index. The site root selects the latest stable version, or alpha before the
+first stable release.
 
 After packing the approved tag, run
 `pnpm --filter @efkit/docs check:packed <slug> <directory>` to compare each

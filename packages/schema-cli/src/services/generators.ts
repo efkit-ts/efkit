@@ -1,10 +1,10 @@
-import type { SchemaGenerator } from "../types/generator.js";
+import type { SchemaGenerator } from "@efkit/schema/generators";
 
 // Generators load lazily so each capability package stays an optional peer.
 export const generators: (() => Promise<SchemaGenerator>)[] = [
-  async () => (await import("../generators/async-api.js")).asyncApiGenerator,
-  async () => (await import("../generators/grpc-proto.js")).grpcProtoGenerator,
-  async () => (await import("../generators/graphql-sdl.js")).graphqlSdlGenerator,
-  async () => (await import("../generators/http-open-api.js")).httpOpenApiGenerator,
-  async () => (await import("../generators/trpc-open-api.js")).trpcOpenApiGenerator,
+  async () => (await import("@efkit/schema/generators/documents")).asyncApiGenerator,
+  async () => (await import("@efkit/schema/generators/rpc")).grpcProtoGenerator,
+  async () => (await import("@efkit/schema/generators/rpc")).graphqlSdlGenerator,
+  async () => (await import("@efkit/schema/generators/documents")).httpOpenApiGenerator,
+  async () => (await import("@efkit/schema/generators/rpc")).trpcOpenApiGenerator,
 ];

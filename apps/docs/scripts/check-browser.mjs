@@ -123,22 +123,46 @@ try {
   await page.goto(server.url);
   assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
   const themeSwitch = page.getByRole("switch", { name: "Dark mode" }).first();
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('[role="switch"][aria-label="Dark mode"]')
+        ?.getAttribute("aria-checked") === "true",
+  );
   assert.equal(await themeSwitch.getAttribute("aria-checked"), "true");
   assert.equal(await page.getByRole("button", { name: "Use system theme" }).count(), 0);
   await page.emulateMedia({ colorScheme: "light" });
   await page.waitForFunction(() => document.documentElement.dataset.theme === "light");
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('[role="switch"][aria-label="Dark mode"]')
+        ?.getAttribute("aria-checked") === "false",
+  );
   assert.equal(await themeSwitch.getAttribute("aria-checked"), "false");
   await themeSwitch.focus();
   await page.keyboard.press("Space");
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('[role="switch"][aria-label="Dark mode"]')
+        ?.getAttribute("aria-checked") === "true",
+  );
   assert.equal(await themeSwitch.getAttribute("aria-checked"), "true");
   assert.deepEqual(
     await page
-      .locator('starlight-theme-select [role="switch"]')
+      .locator('[role="switch"][aria-label="Dark mode"]')
       .evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-checked"))),
     ["true", "true"],
   );
   await page.reload();
   assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('[role="switch"][aria-label="Dark mode"]')
+        ?.getAttribute("aria-checked") === "true",
+  );
   assert.equal(await themeSwitch.getAttribute("aria-checked"), "true");
 
   const fallback = await browser.newPage();
@@ -146,6 +170,7 @@ try {
     window.matchMedia = undefined;
   });
   await fallback.goto(server.url);
+  await fallback.waitForFunction(() => document.documentElement.dataset.theme === "light");
   assert.equal(await fallback.locator("html").getAttribute("data-theme"), "light");
   await fallback.close();
 
@@ -164,6 +189,10 @@ try {
   assert.equal(
     await sections.getByRole("link", { name: "Documentation" }).getAttribute("aria-current"),
     "true",
+  );
+  assert.equal(
+    await sections.getByRole("link", { name: "Extensions" }).getAttribute("aria-current"),
+    null,
   );
   assert.equal(
     await sections.getByRole("link", { name: "API References" }).getAttribute("aria-current"),
@@ -267,6 +296,12 @@ try {
   assert.ok(customLogoColors.inherited.length > 0);
   assert.ok(customLogoColors.inherited.every((color) => color === "rgb(124, 58, 237)"));
   assert.ok(customLogoColors.overridden.every((color) => color === "rgb(14, 116, 144)"));
+  await sections.getByRole("link", { name: "Extensions" }).click();
+  assert.equal(new URL(page.url()).pathname, "/extensions/");
+  assert.equal(
+    await sections.getByRole("link", { name: "Extensions" }).getAttribute("aria-current"),
+    "true",
+  );
   await sections.getByRole("link", { name: "API References" }).click();
   assert.equal(new URL(page.url()).pathname, "/reference/packages/");
   assert.equal(
@@ -366,11 +401,11 @@ try {
       .getByRole("switch", { name: "Dark mode" })
       .first()
       .evaluate((element) => {
-        const track = element.querySelector(".switch-track");
-        const sun = element.querySelector(".sun-icon");
-        const moon = element.querySelector(".moon-icon");
+        const wrapper = element.parentElement;
+        const sun = wrapper.querySelector(".sun-icon");
+        const moon = wrapper.querySelector(".moon-icon");
         return {
-          radius: Number.parseFloat(getComputedStyle(track).borderRadius),
+          radius: Number.parseFloat(getComputedStyle(element).borderRadius),
           sun: getComputedStyle(sun).display,
           moon: getComputedStyle(moon).display,
         };
@@ -599,7 +634,7 @@ try {
   for (const theme of ["light", "dark"]) {
     for (const path of [
       "/get-started/installation/",
-      "/capabilities/clients/",
+      "/extensions/clients/",
       "/capabilities/messaging/",
       "/artifacts/greeter/",
       "/guides/configuration/",

@@ -123,12 +123,13 @@ describe("tasks with the in-process adapter", () => {
                 { orderId: 5 },
               ]);
               expect(contexts[0]?.store).not.toBe(contexts[1]?.store);
-              expect(contexts[0]?.metadata.invocationId).not.toBe(
-                contexts[1]?.metadata.invocationId,
-              );
-              expect(contexts[0]?.metadata).toMatchObject({
-                source: "tasks",
-                eventName: "task:order",
+              expect(contexts[0]?.event.id).not.toBe(contexts[1]?.event.id);
+              // The task run is a CloudEvent built from the trigger's data.
+              expect(contexts[0]?.event).toMatchObject({
+                // The source is the module that owns the task; the transport is the type's namespace.
+                source: "Root",
+                subject: "task:order",
+                type: "com.efkit.tasks.order",
               });
               expect(seen).toEqual(["2:hi", "2:hi"]);
               settle(completed, undefined);
@@ -426,7 +427,7 @@ describe("tasks with the in-process adapter", () => {
       class Stamp {
         @OnStage(TaskLifecycle, "validate")
         validate(context: EventContext) {
-          order.push(`validate:${context.metadata.eventName}`);
+          order.push(`validate:${context.event.subject}`);
           context.store.set(Stamped, true);
         }
 
@@ -440,7 +441,7 @@ describe("tasks with the in-process adapter", () => {
       class Audit {
         @OnStage(TaskLifecycle, "validate")
         validate(context: EventContext) {
-          order.push(`audit:${context.metadata.module?.name}`);
+          order.push(`audit:${context.module?.name}`);
         }
       }
       @OnTask("order")
@@ -838,7 +839,7 @@ describe("a failed task worker", () => {
     class Report {
       handle(context: EventErrorContext) {
         reports.push(
-          `${messages(Cause.squash(context.cause)).join()}:${context.step}:${context.metadata.source}`,
+          `${messages(Cause.squash(context.cause)).join()}:${context.step}:${context.event.source}`,
         );
       }
     }
@@ -884,7 +885,7 @@ describe("a failed task worker", () => {
     await expect(
       tasks.scheduleTask("order", { id: "x", at: new Date() }, { orderId: 1 }),
     ).rejects.toThrow("worker exploded");
-    expect(reports).toEqual(["worker exploded:task.worker:tasks"]);
+    expect(reports).toEqual(["worker exploded:task.worker:Root"]);
   });
 });
 

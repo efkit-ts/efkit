@@ -22,9 +22,6 @@
   "scripts": {
     "build:types": "tsrs -p tsconfig.build.json"
   },
-  "dependencies": {
-    "@graphql-tools/utils": "13.2.3"
-  },
   "devDependencies": {
     "@effect/platform-node": "4.2.0",
     "@efkit/app": "workspace:*",
@@ -63,8 +60,7 @@
     "@efkit/rpc-grpc": "workspace:^",
     "@efkit/rpc-trpc": "workspace:^",
     "@efkit/schema": "workspace:^",
-    "effect": "^4.2.0",
-    "graphql": "^16.15.0"
+    "effect": "^4.2.0"
   },
   "peerDependenciesMeta": {
     "@efkit/events": {
@@ -86,9 +82,6 @@
       "optional": true
     },
     "@efkit/rpc-trpc": {
-      "optional": true
-    },
-    "graphql": {
       "optional": true
     }
   }

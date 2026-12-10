@@ -13,13 +13,21 @@ describe("messaging channel types", () => {
     expectTypeOf<Parameters<MessagingClient<Channels>["publish"]>[0]>().toEqualTypeOf<
       | {
           readonly destination: "orders.created";
-          readonly payload: { id: string };
+          readonly type: string;
+          readonly data: { id: string };
+          readonly source?: string;
+          readonly correlationid?: string;
+          readonly causationid?: string;
           readonly key?: string | Uint8Array | null;
           readonly headers?: import("@efkit/client").MessageHeaders;
         }
       | {
           readonly destination: "orders.cancelled";
-          readonly payload: { reason: string };
+          readonly type: string;
+          readonly data: { reason: string };
+          readonly source?: string;
+          readonly correlationid?: string;
+          readonly causationid?: string;
           readonly key?: string | Uint8Array | null;
           readonly headers?: import("@efkit/client").MessageHeaders;
         }
@@ -38,15 +46,27 @@ function checked(
   untyped: MessagingClient,
   destination: "orders.created" | "orders.cancelled",
 ) {
-  const first = client.publish({ destination: "orders.created", payload: { id: "1" } });
-  const second = client.publish({ destination: "orders.cancelled", payload: { reason: "test" } });
+  const first = client.publish({
+    destination: "orders.created",
+    type: "created",
+    data: { id: "1" },
+  });
+  const second = client.publish({
+    destination: "orders.cancelled",
+    type: "created",
+    data: { reason: "test" },
+  });
   // @ts-expect-error Unknown destination.
-  const unknown = client.publish({ destination: "other", payload: { id: "1" } });
-  // @ts-expect-error Payload belongs to a different channel.
-  const wrong = client.publish({ destination: "orders.created", payload: { reason: "test" } });
+  const unknown = client.publish({ destination: "other", type: "created", data: { id: "1" } });
+  const wrong = client.publish({
+    destination: "orders.created",
+    type: "created",
+    // @ts-expect-error Data belongs to a different channel.
+    data: { reason: "test" },
+  });
   // @ts-expect-error A union destination cannot be paired with only one channel's payload.
-  const ambiguous = client.publish({ destination, payload: { id: "1" } });
-  const free = untyped.publish({ destination: "anything", payload: { value: 42 } });
+  const ambiguous = client.publish({ destination, type: "created", data: { id: "1" } });
+  const free = untyped.publish({ destination: "anything", type: "anything", data: { value: 42 } });
   return [first, second, unknown, wrong, ambiguous, free];
 }
 void checked;

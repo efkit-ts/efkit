@@ -23,12 +23,24 @@ function connect(port: number, path: string): Promise<WebSocket> {
   });
 }
 
-function ask(socket: WebSocket, message: string): Promise<unknown> {
+/** Sends one CloudEvents frame and resolves with the `data` of the reply envelope. */
+function ask(socket: WebSocket, event: string): Promise<unknown> {
   return new Promise((resolve) => {
-    socket.addEventListener("message", (event) => resolve(JSON.parse(event.data as string)), {
-      once: true,
-    });
-    socket.send(message);
+    socket.addEventListener(
+      "message",
+      (message) => resolve((JSON.parse(message.data as string) as { data: unknown }).data),
+      { once: true },
+    );
+    socket.send(
+      JSON.stringify({
+        specversion: "1.0",
+        id: "frame-1",
+        source: "client:test",
+        type: `com.efkit.ws.${event}`,
+        time: "2026-12-09T08:42:00.000Z",
+        data: {},
+      }),
+    );
   });
 }
 
@@ -64,7 +76,7 @@ describe("WebSocket on a platform socket server", () => {
     class App {}
     const reply = await withServer(App, async (port) => {
       const socket = await connect(port, "/echo");
-      const response = await ask(socket, '{"eventName":"ping"}');
+      const response = await ask(socket, "ping");
       socket.close(1000);
       return response;
     });
@@ -89,7 +101,7 @@ describe("WebSocket on a platform socket server", () => {
     class App {}
     const reply = await withServer(App, async (port) => {
       const socket = await connect(port, "/x");
-      const response = await ask(socket, '{"eventName":"ping"}');
+      const response = await ask(socket, "ping");
       socket.close(1000);
       return response;
     });

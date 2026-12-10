@@ -38,7 +38,7 @@ function install<E, R>(layer: Layer.Layer<never, E, R>) {
   );
 }
 
-@Module({ rootOnly: true })
+@Module({ rootOnly: true, unique: true })
 export class LoggerModule implements ModuleLifecycle<LoggerModuleOptions> {
   static layer<E = never, R = never, EL = never, RL = never>(
     options: LoggerOptions<E, R> | LoggerLayerOptions<EL, RL>,
@@ -68,9 +68,6 @@ export class LoggerModule implements ModuleLifecycle<LoggerModuleOptions> {
   }
 
   onStartupInit(config: ModuleConfig<LoggerModuleOptions>, context: ApplicationHookContext) {
-    if (config.registrations.length > 1) {
-      throw new TypeError("LoggerModule requires exactly one registration per application");
-    }
     if (
       !config.registrations.length ||
       config.registrations.some(({ options }) => options === undefined)

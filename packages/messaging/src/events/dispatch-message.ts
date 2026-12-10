@@ -1,93 +1,96 @@
-import type { MessagingCodec } from "@efkit/client";
 import type { ModuleClass } from "@efkit/core/contracts";
-import type { EventBus, HandlerClass } from "@efkit/events";
-import { eventRoutingKey } from "@efkit/events";
-import { Effect, Exit, Schema } from "effect";
+import type { CloudEvent, EventBus, HandlerClass } from "@efkit/events";
+import type { MessagingCodec } from "@efkit/utils";
+import { CloudEventCodec, parseEventType } from "@efkit/events";
+import { Effect } from "effect";
 import type { MessagingEventContext, MessagingRecord } from "../types/messaging.js";
-import { MessagingEnvelope } from "../middleware/envelope.js";
 import { prepareMessageRouting } from "./prepare-message-routing.js";
 
 /** Per-record processing state; `step` names the transport boundary in flight. */
 interface ProcessingState {
   step: string;
+  /** The received envelope, once decoded: an error report keeps it as its event. */
+  envelope?: CloudEvent;
 }
 
 /**
- * Flat delivery topology: one admitted event per record. Codec decoding,
- * envelope normalization and handler selection run inside the same
- * operation that executes the selected lifecycle — one admission, context,
- * invocation ID, store and processing scope on one fiber. There is no
- * enclosing delivery event and therefore no parent context: handlers see a
- * single `MessagingEventContext` whose `payload` is the decoded message (or
- * the schema-parsed output when a payload middleware is attached).
+ * Flat delivery topology: one admitted event per record. The message is a
+ * structured-mode CloudEvents 1.0 envelope: the transport codec decodes it and
+ * the envelope is validated once, at this boundary. Its `type` selects the
+ * handler and its `data` is the payload; `source`, `correlationid` and
+ * `causationid` carry into the dispatch metadata. Codec decoding, envelope
+ * validation and handler selection run inside the same operation that
+ * executes the selected lifecycle — one admission, context, invocation ID,
+ * store and processing scope on one fiber. There is no enclosing delivery
+ * event and therefore no parent context.
  */
 export function dispatchMessage(
   bus: EventBus,
   module: ModuleClass,
   options: {
     readonly codec: MessagingCodec;
-    readonly envelope?: Schema.Constraint;
     readonly handlers: readonly HandlerClass[];
+    /** The application's CloudEvents prefix; an inbound `type` must carry it. */
+    readonly prefix: string;
   },
 ): (record: MessagingRecord) => Effect.Effect<void, unknown> {
   const decode = options.codec.decode.bind(options.codec);
-  const decodeEnvelope = options.envelope && Schema.decodeUnknownEffect(options.envelope);
   const select = options.handlers;
   const route = prepareMessageRouting(select);
   return (record) =>
     Effect.suspend(() => {
       const processing: ProcessingState = { step: "message.decode" };
       return Effect.gen(function* () {
-        // Codec decoding is a transport boundary before matching; a failure
-        // reaches the error handler as the original thrown value.
+        // Codec decoding and envelope validation are transport boundaries
+        // before matching; a malformed envelope reaches the error handler as
+        // the original thrown value, like any other decode failure.
         // @effect-diagnostics-next-line unknownInEffectCatch:off
-        const message = yield* Effect.try({
-          try: () => decode(record.value),
+        const envelope = yield* Effect.try({
+          try: () => CloudEventCodec.decodeValue(decode(record.value)),
           catch: (error) => error,
         });
-        processing.step = "message.dispatch";
-        let key = eventRoutingKey(message);
-        if (decodeEnvelope !== undefined) {
-          // Envelopes may normalize the event name: derive the routing key
-          // from the envelope when it decodes and names the event, else fall
-          // back to the codec value and leave validation to the validate
-          // stage. Never fail selection on envelope shape.
-          const envelope = yield* Effect.exit(
-            decodeEnvelope(message) as Effect.Effect<unknown, unknown>,
+        // An event for another application, or for another transport, is not ours.
+        const type = parseEventType(envelope.type);
+        if (type?.prefix !== options.prefix || type.namespace !== "messaging") {
+          throw new TypeError(
+            `CloudEvents type "${envelope.type}" is not a messaging event of "${options.prefix}"`,
           );
-          if (Exit.isSuccess(envelope)) {
-            const routingKey = eventRoutingKey(envelope.value);
-            if (typeof routingKey === "string") {
-              key = routingKey;
-            }
-          }
         }
+        const { event: internal, options: tracing } = CloudEventCodec.toDispatch(envelope);
+        // From here the failure belongs to the event: report it with the envelope's source.
         processing.step = "message.dispatch";
+        processing.envelope = envelope;
         yield* bus.dispatchMessageContextEffect<
           MessagingEventContext & { processing: ProcessingState }
         >(
-          route(key),
+          // The event name is the routing key: each handler declares whether it
+          // is namespaced (`@OnMessage("x")` is `messaging:x`; a plain `@On("x")` is `x`).
+          route(type.event),
           select,
           (store) => {
-            if (decodeEnvelope !== undefined) {
-              store.set(MessagingEnvelope.decoder, decodeEnvelope);
-            }
+            // `input`, `message` and `payload` are the CloudEvents `data`: a
+            // payload model validates the data, never the envelope around it.
             return {
-              input: message,
-              message,
-              payload: message,
+              input: internal.input,
+              message: internal.input,
+              payload: internal.input,
               record,
               processing,
               store,
               result: undefined,
             };
           },
-          { source: "messaging", module },
+          { ...tracing, module },
         );
       }).pipe(
         Effect.asVoid,
         Effect.catchCause((cause) =>
-          bus.reportError(cause, { source: "messaging", module, step: processing.step }),
+          bus.reportError(cause, {
+            source: "messaging",
+            module,
+            step: processing.step,
+            ...(processing.envelope && { event: processing.envelope }),
+          }),
         ),
       );
     });

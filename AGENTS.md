@@ -18,6 +18,9 @@ READMEs document installation, public APIs and runtime behavior.
 - A document under `docs/` has a lowercase kebab-case name, states its reader
   and kind in line 3, and is listed in `docs/README.md`, which `pnpm docs:check`
   enforces together with links, paths and anchors.
+- A change to [docs/roadmap.md](./docs/roadmap.md) also updates the issue that
+  mirrors it, [#70](https://github.com/efkit-ts/efkit/issues/70), in the same
+  task; see [Issue tracker](./docs/agents/issue-tracker.md).
 - Naming or reading a term: see [GLOSSARY.md](./GLOSSARY.md).
 
 ## Architecture and ownership
@@ -50,11 +53,13 @@ READMEs document installation, public APIs and runtime behavior.
 - `@efkit/config` is development-only, outside the runtime dependency graph.
 - Capabilities own metadata categories and interpretation, not independent
   registry or lifecycle-store implementations.
-- Schema generation lives in `@efkit/schema-cli`, not in the modules that
-  declare the metadata.
-- Outbound abstractions (`MessagingAdapter`, `MessagingClient`, `MessagingCodec`,
-  `JsonMessageCodec`, `messagingClient`) live in `@efkit/client`. `@efkit/messaging`
-  is consume-only: a publish-only application never installs it.
+- Shared schema generators live in `@efkit/schema/generators`.
+  `@efkit/schema-cli` writes their output and `@efkit/apidocs` serves it.
+- Outbound abstractions (`MessagingAdapter`, `MessagingClient`,
+  `messagingClient`) live in `@efkit/client`. Framework-free message bytes,
+  headers and codecs live in `@efkit/utils` and are re-exported by the client
+  facade. `@efkit/messaging` is consume-only: a publish-only application never
+  installs it.
 - Preserve public entrypoints and exported names. Do not rename APIs just to
   satisfy filename conventions.
 

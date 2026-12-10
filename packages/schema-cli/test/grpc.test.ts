@@ -11,7 +11,7 @@ import { Module, serviceKey, UseLayer, UseModule, createToken } from "@efkit/cor
 import { metadata } from "@efkit/core/extension";
 import { inspectModuleGraph } from "@efkit/core/runtime";
 import { EventModule, Middleware, On, OnError, OnStage } from "@efkit/events";
-import { RpcLifecycle, UseRpc } from "@efkit/rpc";
+import { RpcLifecycle, UseRpc, rpcDeclarations } from "@efkit/rpc";
 import {
   GrpcMiddlewareId,
   GrpcPayloadMiddleware,
@@ -30,7 +30,6 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { rpcRegistrations } from "../src/services/rpc-registrations.js";
 import { protoFilesFromGraph } from "./proto-files.js";
 import { protoMethod } from "./proto-method.test-helper.js";
 import { runApplication } from "./run-application.test-helper.js";
@@ -177,9 +176,12 @@ async function serveWithClient(
 
 function planOf(root: Parameters<typeof protoFilesFromGraph>[0]) {
   const graph = inspectModuleGraph(root, metadata.fork());
-  return rpcRegistrations(graph, undefined).flatMap(({ definition, registrations }) =>
-    definition.protocol === "grpc" ? [compilePlan(registrations, graph.metadata)] : [],
+  const registrations = graph.modules.flatMap((owner) =>
+    (graph.metadata.get(rpcDeclarations, owner) ?? [])
+      .filter(({ adapter }) => adapter === server.token)
+      .map(({ handlers }) => ({ owner, handlers })),
   );
+  return [compilePlan(registrations, graph.metadata)];
 }
 
 describe("@efkit/rpc-grpc", () => {
@@ -239,7 +241,7 @@ describe("@efkit/rpc-grpc", () => {
     @Response(Reply)
     class First {
       handle(context: GrpcEventContext<typeof Request>) {
-        expect(context.metadata.module).toBe(FirstModule);
+        expect(context.module).toBe(FirstModule);
         expect(context.payload.data.user_name).toBe("Ada");
         return { greeting: "first" };
       }
@@ -249,7 +251,7 @@ describe("@efkit/rpc-grpc", () => {
     @Response(Reply)
     class Second {
       handle(context: GrpcEventContext<typeof Request>) {
-        expect(context.metadata.module).toBe(SecondModule);
+        expect(context.module).toBe(SecondModule);
         expect(context.payload.data.user_name).toBe("Ada");
         return { greeting: "second" };
       }

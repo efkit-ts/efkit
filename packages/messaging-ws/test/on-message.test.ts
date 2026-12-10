@@ -16,15 +16,15 @@ it("keeps the messaging namespace shared while selecting WebSocket handlers by t
   @OnMessage("ping")
   class First {
     handle(context: WsEventContext) {
-      seen.push(context.metadata.eventName);
-      expect(context.metadata.source).toBe("ws");
+      seen.push(context.event.subject);
+      expect(context.event.source).toBe("client:test");
       return "first";
     }
   }
   @OnMessage("ping")
   class Second {
     handle(context: WsEventContext) {
-      seen.push(context.metadata.eventName);
+      seen.push(context.event.subject);
       return "second";
     }
   }
@@ -50,15 +50,27 @@ it("keeps the messaging namespace shared while selecting WebSocket handlers by t
             try {
               const response = await new Promise<string>((resolve, reject) => {
                 timeout = setTimeout(() => reject(new Error("WebSocket response timed out")), 3000);
-                socket.addEventListener("open", () => socket.send('{"eventName":"ping"}'), {
-                  once: true,
-                });
+                socket.addEventListener(
+                  "open",
+                  () =>
+                    socket.send(
+                      JSON.stringify({
+                        specversion: "1.0",
+                        id: "frame-1",
+                        source: "client:test",
+                        type: "com.efkit.ws.ping",
+                        time: "2026-12-09T08:42:00.000Z",
+                        data: {},
+                      }),
+                    ),
+                  { once: true },
+                );
                 socket.addEventListener("message", ({ data }) => resolve(String(data)), {
                   once: true,
                 });
                 socket.addEventListener("error", reject, { once: true });
               });
-              expect(JSON.parse(response)).toBe(expected);
+              expect(JSON.parse(response).data).toBe(expected);
             } finally {
               clearTimeout(timeout);
               socket.close();

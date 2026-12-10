@@ -25,8 +25,13 @@ Inherit [package guidelines](../AGENTS.md) and
   a temporary Scope; long-lived resources belong to service Layers. Attempt both
   stop/drain finalizers before releasing resources, preserving all defects.
 - Keep native logs on Effect's logger, annotated without raw results/errors.
-- App settings come only from bootstrap. ConfigService exposes immutable
-  snapshots and ordinary synchronous reads, with no writes, schemas or validators.
+- App settings come from bootstrap: the application options, or the settings a
+  root `@UseConfig` merges over them before the snapshot is fixed. ConfigService
+  exposes immutable snapshots and ordinary synchronous reads, with no writes,
+  schemas or validators of its own.
+- `@UseConfig` declares `ConfigModule`, which has no hooks. Bootstrap resolves it
+  in a throwaway acquisition before `ConfigService` exists, with singleton
+  providers only. Any adapter, schema or `use` failure fails startup.
 - Module config views are owner-scoped. Preserve separate repeated import options
   and reject ambiguous shared-owner config reads.
 - Class application-layer factories resolve visible declared dependencies before
@@ -38,6 +43,10 @@ Inherit [package guidelines](../AGENTS.md) and
   namespace yields an unqualified key. A module reads only its own key.
 - @Module rootOnly admits only the application root as an importer. Reject any
   other importer in the module graph before init, naming both modules.
+- @Module unique admits one non-shared use per importer, whatever its options.
+  Reject a second sibling use in the module graph before init; shared uses and
+  uses under different importers are exempt. Mark a module unique only when
+  its decorators never compose it twice under one importer.
 - Preserve repeated registrations, compose a class once, and pass all options.
   ModuleContext exposes imports per owner/application for optional duplicate checks.
 - Modules declare imports/providers/handlers. Optional hooks manage resources,

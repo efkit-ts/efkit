@@ -8,7 +8,7 @@ import { UseClient } from "@efkit/client";
 import { Module, UseLayer, UseModule, createToken, serviceKey } from "@efkit/core";
 import { LifecycleRunner } from "@efkit/core/contracts";
 import { CurrentLifecycleContext } from "@efkit/core/runtime";
-import { On } from "@efkit/events";
+import { On, CloudEventCodec } from "@efkit/events";
 import { UseMessaging } from "@efkit/messaging";
 import { Cause, Deferred, Effect, Exit, Fiber } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -74,12 +74,23 @@ import { runUntilDone } from "./run-until-done.js";
 const driver = new Kafka({ brokers: ["localhost:9092"] });
 const options = { groupId: "test", topics: ["orders"] };
 
+/** The Kafka record value of one published event: a CloudEvents envelope. */
+const envelopeValue = (event: string) =>
+  JSON.stringify({
+    specversion: "1.0",
+    id: "evt-1",
+    source: "orders:test",
+    type: `com.efkit.messaging.${event}`,
+    time: "2026-12-09T08:42:00.000Z",
+    data: {},
+  });
+
 const message: EachMessagePayload = {
   topic: "orders",
   partition: 2,
   message: {
     key: Buffer.from("key"),
-    value: Buffer.from('{"eventName":"value"}'),
+    value: Buffer.from(envelopeValue("value")),
     offset: "9007199254740993",
     timestamp: "42",
     attributes: 0,
@@ -150,9 +161,7 @@ describe("Kafka messaging adapter", () => {
           },
           decode: (bytes) => {
             calls.push("decode");
-            return JSON.parse(new TextDecoder().decode(bytes ?? undefined)) as {
-              eventName: string;
-            };
+            return JSON.parse(new TextDecoder().decode(bytes ?? undefined)) as unknown;
           },
         },
       })
@@ -185,7 +194,7 @@ describe("Kafka messaging adapter", () => {
         ...(cleanupFails ? [] : ["commit"]),
       ]);
       expect(fake.consumer.commitOffsets).toHaveBeenCalledTimes(cleanupFails ? 0 : 1);
-      expect(reports.map((report) => [report.input, report.step, report.metadata.module])).toEqual(
+      expect(reports.map((report) => [report.input, report.step, report.module])).toEqual(
         cleanupFails ? [[failure, "message.dispatch", Orders]] : [],
       );
     },
@@ -199,14 +208,15 @@ describe("Kafka messaging adapter", () => {
           const adapter = yield* KafkaAdapter.make(driver, options);
           yield* adapter.client.publish({
             destination: "orders",
-            payload: { eventName: "published" },
+            type: "published",
+            data: { id: 1 },
             key: "key",
           });
           yield* Effect.asVoid(
             adapter.consume((record) =>
               Effect.sync(() => {
                 expect(record.destination).toBe("orders");
-                expect(record.value).toEqual(Buffer.from('{"eventName":"value"}'));
+                expect(record.value).toEqual(Buffer.from(envelopeValue("value")));
                 expect(record).toMatchObject({
                   topic: "orders",
                   partition: 2,
@@ -231,7 +241,14 @@ describe("Kafka messaging adapter", () => {
     expect(calls).toEqual(["handled"]);
     expect(fake.producer.send).toHaveBeenCalledWith({
       topic: "orders",
-      messages: [{ value: '{"eventName":"published"}', key: "key" }],
+      messages: [{ value: expect.any(String), key: "key" }],
+    });
+    const [{ messages }] = fake.producer.send.mock.calls[0] as unknown as [
+      { messages: { value: string }[] },
+    ];
+    expect(CloudEventCodec.decode(messages[0]!.value)).toMatchObject({
+      type: "com.efkit.messaging.published",
+      data: { id: 1 },
     });
     expect(fake.consumer.stop).toHaveBeenCalledOnce();
     expect(fake.consumer.disconnect).toHaveBeenCalledOnce();
@@ -264,13 +281,11 @@ describe("Kafka messaging adapter", () => {
     await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {
-          const adapter = yield* KafkaAdapter.make(driver, {
-            ...options,
-            codec: { encode: (payload: Uint8Array) => payload, decode: (bytes) => bytes },
-          });
+          const adapter = yield* KafkaAdapter.make(driver, options);
           yield* adapter.client.publish({
             destination: "binary",
-            payload: new Uint8Array([0, 255]),
+            type: "binary",
+            data: new Uint8Array([0, 255]),
             key: new Uint8Array([254]),
             headers: { values: ["text", new Uint8Array([253])] },
           });
@@ -281,12 +296,17 @@ describe("Kafka messaging adapter", () => {
       topic: "binary",
       messages: [
         {
-          value: Buffer.from([0, 255]),
+          value: expect.any(String),
           key: Buffer.from([254]),
           headers: { values: ["text", Buffer.from([253])] },
         },
       ],
     });
+    // Bytes travel as `data_base64` and decode back to the original bytes.
+    const [{ messages }] = fake.producer.send.mock.calls[0] as unknown as [
+      { messages: { value: string }[] },
+    ];
+    expect(CloudEventCodec.decode(messages[0]!.value).data).toEqual(new Uint8Array([0, 255]));
   });
 
   it.each(["dispatch", "commit"] as const)(
@@ -328,8 +348,7 @@ describe("Kafka messaging adapter", () => {
         errorHandlers: [Report],
         codec: {
           encode: () => null,
-          decode: (bytes) =>
-            JSON.parse(new TextDecoder().decode(bytes ?? undefined)) as { eventName: string },
+          decode: (bytes) => JSON.parse(new TextDecoder().decode(bytes ?? undefined)) as unknown,
         },
       })
       class Orders {}
@@ -356,13 +375,11 @@ describe("Kafka messaging adapter", () => {
       expect(attempts).toBe(1);
       expect(fake.consumer.commitOffsets).toHaveBeenCalledTimes(step === "commit" ? 1 : 0);
       expect(
-        reports.map((report) => [
-          report.input,
-          report.step,
-          report.metadata.source,
-          report.metadata.module,
-        ]),
-      ).toEqual([[failure, `message.${step}`, "messaging", Orders]]);
+        reports.map((report) => [report.input, report.step, report.event.source, report.module]),
+      ).toEqual([
+        // A dispatch failure belongs to the event and carries its source; a commit failure to the transport.
+        [failure, `message.${step}`, step === "dispatch" ? "orders:test" : "Orders", Orders],
+      ]);
     },
   );
 
@@ -396,7 +413,7 @@ describe("kafka adapter definition", () => {
 
 describe("one adapter, both capabilities", () => {
   const Client = createToken<MessagingClient>("kafka-client");
-  const publication = { destination: "orders", payload: { eventName: "created" } };
+  const publication = { destination: "orders", type: "created", data: {} };
   it("connects each side on first use over one shared adapter", async () => {
     const orders = kafka({ connection: driver, ...options });
     const done = Deferred.makeUnsafe<void>();

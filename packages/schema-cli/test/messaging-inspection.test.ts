@@ -4,10 +4,10 @@ import { Module, serviceKey, UseLayer, UseModule, createToken } from "@efkit/cor
 import { metadata } from "@efkit/core/extension";
 import { inspectModuleGraph } from "@efkit/core/runtime";
 import { OnMessage, UseMessaging } from "@efkit/messaging";
+import { asyncApiGenerator } from "@efkit/schema/generators/documents";
 import { Payload } from "@efkit/schema/messaging";
 import { Effect, Schema } from "effect";
 import { describe, expect, it } from "vitest";
-import { asyncApiGenerator } from "../src/generators/async-api.js";
 
 describe("consumer AsyncAPI", () => {
   it("reads payload declarations and transport channels without acquiring the server", () => {

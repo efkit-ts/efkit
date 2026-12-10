@@ -1,0 +1,21 @@
+---
+title: Extensions
+description: Add standalone modules composed from Efkit capabilities.
+---
+
+Extensions are optional modules and outbound integrations composed from Efkit's
+core mechanisms. Install only the packages an application uses:
+
+- [REST resources](/extensions/rest/) add schema-backed CRUD route decorators.
+- [API documents](/extensions/api-documents/) serve generated OpenAPI and
+  AsyncAPI documents.
+- [Renderer](/extensions/renderer/) and
+  [React renderer](/extensions/renderer-react/) add injectable HTML rendering.
+- [Outbound clients](/extensions/clients/) add HTTP, gRPC, Kafka, and SMTP
+  facades.
+- [Schema generation](/extensions/schema-generation/) writes protocol
+  documents from application declarations.
+
+Core capabilities do not import extensions. Shared contracts used on both
+sides of a boundary live in core packages such as `@efkit/schema` and
+`@efkit/utils`.

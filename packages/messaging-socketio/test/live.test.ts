@@ -22,7 +22,8 @@ describe("live Socket.IO consumer", () => {
     class Greet {
       async handle(context: MessagingEventContext) {
         expect(context.parent).toBeUndefined();
-        expect(context.metadata.eventName).toBe("messaging:greet");
+        expect(context.event.subject).toBe("messaging:greet");
+        expect(context.event.source).toBe("socketio");
         seen.push(context.message);
       }
     }
@@ -57,7 +58,8 @@ describe("live Socket.IO consumer", () => {
               client.timeout(2000).emitWithAck("greet", { name: "Ada" }),
             );
             expect(ack).toEqual({ ok: true });
-            expect(seen).toEqual([{ eventName: "greet", data: { name: "Ada" } }]);
+            // The handler receives the CloudEvents `data` of the envelope the adapter builds.
+            expect(seen).toEqual([{ name: "Ada" }]);
             yield* Deferred.succeed(done, undefined);
           }),
         );

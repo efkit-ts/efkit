@@ -71,7 +71,7 @@ try {
 title: ${artifact.title}
 ---
 
-Generated from the development workspace. See [schema generation](/tooling/schema-generation/).
+Generated from the development workspace. See [schema generation](/extensions/schema-generation/).
 
 ${fence}${artifact.language}
 ${artifact.content.trimEnd()}

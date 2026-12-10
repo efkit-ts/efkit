@@ -35,6 +35,9 @@ valid standalone GraphQL schema.
 Files are written under `schemas/<module>/` by default, or under the `out`
 directory passed to `UseSchemaCli`. Unchanged files are not rewritten.
 
+The command is a file-writing shell over the generators exported by
+`@efkit/schema/generators`.
+
 YAML is printed by Effect's `Yaml.stringify` as block-style YAML with two-space
 indentation, keys in insertion order and a trailing line break; long lines are
 never wrapped. Strings that YAML 1.1 readers take as other types (`on`, `no`,
@@ -53,6 +56,8 @@ whose options require injected dependencies are skipped and reported. Such
 registrations cannot contribute their dynamically configured handlers or
 server paths; use static declarations when those are needed in output.
 
-`httpOpenApiAdapter` from `@efkit/schema-cli/openapi` generates OpenAPI from a
-composition snapshot. [`@efkit/apidocs`](../apidocs/README.md) uses the same
-OpenAPI and AsyncAPI converters to serve JSON documents over HTTP.
+`httpOpenApiAdapter` from `@efkit/schema/generators/documents` generates
+OpenAPI from a composition snapshot. The `@efkit/schema-cli/openapi` and
+`@efkit/schema-cli/asyncapi` entrypoints re-export their declaration readers
+and converters. [`@efkit/apidocs`](../apidocs/README.md) calls the shared
+generators directly to serve JSON documents over HTTP.

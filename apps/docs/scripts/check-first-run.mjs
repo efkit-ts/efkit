@@ -318,7 +318,16 @@ try {
         const reply = await new Promise((resolve, reject) => {
           const timer = setTimeout(() => reject(new Error("WebSocket reply timed out")), 5000);
           socket.addEventListener("open", () =>
-            socket.send(JSON.stringify({ eventName: "echo", text: "Ada" })),
+            socket.send(
+              JSON.stringify({
+                specversion: "1.0",
+                id: "first-run",
+                source: "/check",
+                type: "com.efkit.ws.echo",
+                time: "2026-12-09T08:42:00.000Z",
+                data: { text: "Ada" },
+              }),
+            ),
           );
           socket.addEventListener("message", (event) => {
             clearTimeout(timer);
@@ -329,7 +338,10 @@ try {
             reject(new Error("WebSocket connection failed"));
           });
         });
-        assert.deepEqual(reply, { echoed: { eventName: "echo", text: "Ada" } });
+        // The reply is a CloudEvents envelope correlated with the request.
+        assert.equal(reply.type, "com.efkit.ws.echo.reply");
+        assert.equal(reply.correlationid, "first-run");
+        assert.deepEqual(reply.data, { echoed: { text: "Ada" } });
       } finally {
         socket.close();
       }

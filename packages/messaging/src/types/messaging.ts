@@ -1,4 +1,3 @@
-import type { MessageHeaders, MessagingCodec } from "@efkit/client";
 import type { ModuleClass } from "@efkit/core/contracts";
 import type { Adapter } from "@efkit/core/extension";
 import type {
@@ -8,7 +7,8 @@ import type {
   EventHandler,
   HandlerClass,
 } from "@efkit/events";
-import type { Cause, Effect, Schema, Scope } from "effect";
+import type { MessageHeaders, MessagingCodec } from "@efkit/utils";
+import type { Cause, Effect, Scope } from "effect";
 
 export interface MessagingRecord {
   readonly destination: string;
@@ -24,6 +24,8 @@ export interface MessagingConsumeContext {
   readonly handlers: readonly HandlerClass[];
   /** Settles when the application is ready to handle messages. */
   readonly ready: Effect.Effect<void, unknown>;
+  /** The application's CloudEvents prefix, for a transport that builds its own event records. */
+  readonly prefix: string;
 }
 
 /**
@@ -72,5 +74,4 @@ export interface MessagingModuleOptions<T = unknown>
   /** The transport decides the context its handlers receive. */
   readonly handlers: readonly HandlerClass[];
   readonly codec?: MessagingCodec<T>;
-  readonly envelope?: Schema.Constraint;
 }

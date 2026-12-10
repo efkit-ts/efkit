@@ -33,6 +33,8 @@ export interface RpcAdapterDefinition<
 > extends AdapterDefinition<A> {
   readonly protocol: string;
   readonly settings?: Readonly<Record<string, unknown>>;
+  /** Protocol-owned callbacks for static schema generation. */
+  readonly generator?: unknown;
   /** Registers a transport served by another capability on the declaring module. */
   readonly mount?: () => (target: ModuleClass) => void;
 }

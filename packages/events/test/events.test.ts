@@ -1,7 +1,7 @@
 import type { InjectionToken, ModuleContext } from "@efkit/core";
 import { createApplication } from "@efkit/app";
 import { Module, UseLayer, createToken, serviceKey } from "@efkit/core";
-import { ProviderModule, UseModule } from "@efkit/core";
+import { UseModule } from "@efkit/core";
 import { methodDependency } from "@efkit/core/extension";
 import { Cause, Clock, Context, Deferred, Effect, Exit, Fiber, Logger, Tracer } from "effect";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
@@ -10,7 +10,6 @@ import type {
   EventErrorContext,
   EventHandler,
   EventLifecycle,
-  EventMetadata,
   EventModuleOptions,
 } from "../src/index.js";
 import { Middleware } from "../src/index.js";
@@ -221,7 +220,7 @@ describe("event execution", () => {
     class OrderFailure extends Error {}
     const failure = new OrderFailure("failed work");
     const reportFailure = new Error("failed report");
-    const reports: EventMetadata[] = [];
+    const reports: EventErrorContext[] = [];
     let mode: "controlled" | "fail" | "interrupt" = "controlled";
     let breakReporter = false;
     @On("order")
@@ -247,7 +246,7 @@ describe("event execution", () => {
       async handle(context: EventErrorContext) {
         expect(context.input).toBe(failure);
         expect(Cause.squash(context.cause)).toBe(failure);
-        reports.push(context.metadata);
+        reports.push(context);
         if (breakReporter) {
           throw reportFailure;
         }
@@ -276,7 +275,7 @@ describe("event execution", () => {
           );
         });
         expect(reports).toHaveLength(1);
-        expect(reports[0]?.correlationId).toBe("test-order");
+        expect(reports[0]?.event.correlationid).toBe("test-order");
         breakReporter = true;
         const failed = yield* Effect.exit(bus.dispatchEffect("order"));
         expect(
@@ -385,12 +384,12 @@ describe("event execution", () => {
     @OnError(TypeError)
     class Local {
       handle(context: EventErrorContext) {
-        seen.push(`local:${context.metadata.module?.name}`);
+        seen.push(`local:${context.module?.name}`);
       }
     }
     class AppHandler {
       handle(context: EventErrorContext) {
-        seen.push(`app:${context.metadata.module?.name}:${String(context.input)}`);
+        seen.push(`app:${context.module?.name}:${String(context.input)}`);
       }
     }
     @Module()
@@ -791,7 +790,7 @@ describe("event execution", () => {
     class Handler implements EventHandler<Query, string> {
       handle(context: EventContext<Query>) {
         expect(context).toBe(observed.at(-1));
-        return context.metadata.invocationId;
+        return context.event.id;
       }
     }
     @Module()
@@ -831,7 +830,7 @@ describe("event execution", () => {
         }
         const fourth = yield* Effect.promise(() =>
           bus.dispatch("Query", {
-            correlationId: observed[0]?.metadata.correlationId,
+            correlationId: observed[0]?.event.correlationid,
             causationId: first,
             module: Root,
           }),
@@ -843,38 +842,37 @@ describe("event execution", () => {
             /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
           );
         }
-        expect(observed.map((context) => context.metadata.invocationId)).toEqual([
-          first,
-          second,
-          third,
-          fourth,
-        ]);
-        expect(observed[0]?.metadata).toMatchObject({
-          timestamp: 123456,
-          source: "test",
-          eventName: "Query",
-          correlationId: "workflow-1",
-          causationId: "parent-1",
-          module: EventModule,
+        expect(observed.map((context) => context.event.id)).toEqual([first, second, third, fourth]);
+        expect(observed[0]?.event).toMatchObject({
+          specversion: "1.0",
+          time: new Date(123456).toISOString(),
+          // A built event's source is its module; the `test` source option is the type's namespace.
+          source: "EventModule",
+          type: "com.efkit.test.query",
+          subject: "Query",
+          correlationid: "workflow-1",
+          causationid: "parent-1",
         });
+        expect(observed[0]?.module).toBe(EventModule);
+        // The event's data is the context's input.
+        expect(observed[0]?.event.data).toBe(input);
         expect(observed[0]?.input).toBe(input);
         expect(observed[0]?.payload).toBeUndefined();
-        expect(observed[1]?.metadata).toMatchObject({
-          timestamp: 123456,
-          source: "test",
-          correlationId: "workflow-1",
-          causationId: "parent-1",
+        expect(observed[1]?.event).toMatchObject({
+          time: new Date(123456).toISOString(),
+          source: "EventModule",
+          correlationid: "workflow-1",
+          causationid: "parent-1",
         });
-        expect(observed[2]?.metadata.source).toBeUndefined();
-        expect(observed[2]?.metadata.correlationId).toBeUndefined();
-        expect(observed[2]?.metadata.causationId).toBeUndefined();
-        expect(observed[3]?.metadata).toMatchObject({
-          correlationId: "workflow-1",
-          causationId: first,
-          module: Root,
+        expect(observed[2]?.event.source).toBe("EventModule");
+        expect(observed[2]?.event.correlationid).toBe(observed[2]?.event.id);
+        expect(observed[2]?.event.causationid).toBeUndefined();
+        expect(observed[3]?.event).toMatchObject({
+          correlationid: "workflow-1",
+          causationid: first,
         });
-        expect(Object.getOwnPropertyDescriptor(observed[0], "metadata")?.writable).toBe(false);
-        expect(Object.isFrozen(observed[0]?.metadata)).toBe(true);
+        expect(observed[3]?.module).toBe(Root);
+        expect(Object.getOwnPropertyDescriptor(observed[0], "event")?.writable).toBe(false);
       }
     }
     await Effect.runPromise(createApplication(Root));
@@ -884,7 +882,7 @@ describe("event execution", () => {
     @On("fallback")
     class Handler {
       handle(context: EventContext<string>) {
-        return context.metadata.invocationId;
+        return context.event.id;
       }
     }
     @Module()
@@ -971,17 +969,15 @@ describe("event execution", () => {
         );
         expect(results).toEqual(["first!", "second!"]);
         expect(contexts.get("first")?.store).not.toBe(contexts.get("second")?.store);
-        expect(contexts.get("first")?.metadata.invocationId).not.toBe(
-          contexts.get("second")?.metadata.invocationId,
-        );
-        expect(contexts.get("first")?.metadata.eventName).toBe("Handler");
-        expect(contexts.get("first")?.metadata.source).toBeUndefined();
-        expect(contexts.get("first")?.metadata.correlationId).toBe("shared-workflow");
-        expect(contexts.get("second")?.metadata.correlationId).toBe("shared-workflow");
-        expect(contexts.get("first")?.metadata.causationId).toBe("first");
-        expect(contexts.get("second")?.metadata.causationId).toBe("second");
-        expect(contexts.get("first")?.metadata.module).toBe(Root);
-        expect(contexts.get("second")?.metadata.module).toBeUndefined();
+        expect(contexts.get("first")?.event.id).not.toBe(contexts.get("second")?.event.id);
+        expect(contexts.get("first")?.event.subject).toBe("Handler");
+        expect(contexts.get("first")?.event.source).toBe("Root");
+        expect(contexts.get("first")?.event.correlationid).toBe("shared-workflow");
+        expect(contexts.get("second")?.event.correlationid).toBe("shared-workflow");
+        expect(contexts.get("first")?.event.causationid).toBe("first");
+        expect(contexts.get("second")?.event.causationid).toBe("second");
+        expect(contexts.get("first")?.module).toBe(Root);
+        expect(contexts.get("second")?.module).toBeUndefined();
       }
     }
     await Effect.runPromise(createApplication(Root));
@@ -1273,7 +1269,7 @@ describe("event execution", () => {
       handle() {}
     }
     @Module()
-    @UseModule(ProviderModule.configure({ provide: [{ token: Audit, use: instance }] }))
+    @UseLayer({ token: Audit, use: instance })
     @UseModule(
       EventModule.configure({
         lifecycle: Lifecycle,
@@ -1687,19 +1683,13 @@ describe("event execution", () => {
       }
     }
     @Module()
-    @UseModule(
-      ProviderModule.configure({
-        provide: [
-          {
-            token: Resource,
-            *use() {
-              setup.push("provider");
-              return 1;
-            },
-          },
-        ],
-      }),
-    )
+    @UseLayer({
+      token: Resource,
+      *use() {
+        setup.push("provider");
+        return 1;
+      },
+    })
     @UseModule(
       EventModule.configure({
         lifecycle: Lifecycle,
@@ -2258,21 +2248,15 @@ describe("event execution", () => {
       }
     }
     @Module()
-    @UseModule(
-      ProviderModule.configure({
-        provide: [
-          {
-            token: Handler,
-            *use() {
-              return new Handler();
-            },
-            dispose: () => {
-              calls.push("released");
-            },
-          },
-        ],
-      }),
-    )
+    @UseLayer({
+      token: Handler,
+      *use() {
+        return new Handler();
+      },
+      dispose: () => {
+        calls.push("released");
+      },
+    })
     @UseModule(EventModule.configure({ handlers: [Handler] }))
     class Root {
       *onApplicationExecute(module: ModuleContext) {
@@ -2362,21 +2346,15 @@ describe("event execution", () => {
       }
     }
     @Module()
-    @UseModule(
-      ProviderModule.configure({
-        provide: [
-          {
-            token: Handler,
-            *use() {
-              return new Handler();
-            },
-            dispose: () => {
-              calls.push("released");
-            },
-          },
-        ],
-      }),
-    )
+    @UseLayer({
+      token: Handler,
+      *use() {
+        return new Handler();
+      },
+      dispose: () => {
+        calls.push("released");
+      },
+    })
     @UseModule(EventModule.configure({ handlers: [Handler] }))
     class Root {
       *onApplicationExecute(module: ModuleContext) {

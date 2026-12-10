@@ -18,11 +18,13 @@
     "@efkit/app": "workspace:*",
     "@efkit/core": "workspace:*",
     "@efkit/events": "workspace:*",
+    "@efkit/utils": "workspace:*",
     "effect": "4.2.0"
   },
   "peerDependencies": {
     "@efkit/core": "workspace:^",
     "@efkit/events": "workspace:^",
+    "@efkit/utils": "workspace:^",
     "effect": "^4.2.0"
   }
 }

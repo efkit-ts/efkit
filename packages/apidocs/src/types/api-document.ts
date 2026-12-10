@@ -1,7 +1,6 @@
 import type { Token } from "@efkit/core/contracts";
 import type { UseHttpOptions } from "@efkit/http";
-import type { MessageDeclaration } from "@efkit/schema-cli/asyncapi";
-import type { HttpDeclaration } from "@efkit/schema-cli/openapi";
+import type { HttpDeclaration, MessageDeclaration } from "@efkit/schema/generators/documents";
 
 /** Parsed JSON document, such as an OpenAPI or AsyncAPI base specification. */
 export type ApiSpec = Readonly<Record<string, unknown>>;

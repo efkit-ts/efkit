@@ -10,7 +10,7 @@ import { declarations } from "./metadata/declarations.js";
 
 const Execution = createToken<() => ReturnType<typeof runCommands>>("cli/execution");
 
-@Module({ deps: [EventModule] })
+@Module({ deps: [EventModule], unique: true })
 export class CliModule {
   static configure(
     options: LazyOptions<UseCliOptions>,

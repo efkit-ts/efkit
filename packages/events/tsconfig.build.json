@@ -1,6 +1,7 @@
 {
   "extends": "@efkit/config/ts-config.module.json",
   "compilerOptions": {
+    "lib": ["ES2024", "ESNext.Disposable", "DOM"],
     "noEmit": false,
     "declaration": true,
     "emitDeclarationOnly": true,

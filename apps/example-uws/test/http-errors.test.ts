@@ -69,7 +69,8 @@ describe("HTTP request errors", () => {
     @OnHttpError(404)
     class RootMissing {
       handle(context: EventErrorContext) {
-        expect(context.metadata).toMatchObject({ module: Root, source: "http" });
+        expect(context.module).toBe(Root);
+        expect(context.event.type).toMatch(/^com\.[a-z_-]+\.http\./);
         expect(context.input).toBeInstanceOf(HttpServerError.HttpServerError);
         calls.push(`root:${context.step}`);
         return HttpServerResponse.text("root 404", { status: 404 });
@@ -78,7 +79,7 @@ describe("HTTP request errors", () => {
     @OnHttpError(404)
     class FeatureMissing {
       handle(context: EventErrorContext) {
-        expect(context.metadata.module).toBe(Feature);
+        expect(context.module).toBe(Feature);
         calls.push("specific");
         return HttpServerResponse.text("feature 404", { status: 404 });
       }
@@ -251,7 +252,7 @@ describe("HTTP request errors", () => {
     const steps: string[] = [];
     class Recover {
       handle(context: EventErrorContext) {
-        expect(context.metadata.module).toBe(Feature);
+        expect(context.module).toBe(Feature);
         steps.push(context.step);
         return HttpServerResponse.text("replacement", { status: 502 });
       }

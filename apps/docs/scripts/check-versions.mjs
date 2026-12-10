@@ -1,8 +1,10 @@
 import axe from "axe-core";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { rmSync } from "node:fs";
 import { copyFile, cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium } from "playwright-core";
 import { serveDist } from "./serve-dist.mjs";
@@ -10,6 +12,7 @@ import { verifyPromotionOutput } from "./verify-promotion-output.mjs";
 
 const root = process.cwd();
 const fixture = await mkdtemp(join(root, ".version-test-"));
+const baselineRoot = await mkdtemp(join(tmpdir(), "efkit-version-baseline-"));
 const docs = join(fixture, "src/content/docs");
 const components = join(fixture, "src/components");
 const core = resolve(root, "../../packages/core/dist/index.d.ts");
@@ -17,10 +20,16 @@ const trpc = resolve(root, "../../packages/rpc-trpc/dist/index.d.ts");
 const tsconfig = resolve(root, "tsconfig.json");
 
 async function write(path, content) {
-  await writeFile(join(fixture, path), content);
+  const target = join(fixture, path);
+  await mkdir(dirname(target), { recursive: true });
+  await writeFile(target, content);
 }
 
 function runBuild(promoted, baseline) {
+  const output = join(fixture, "dist");
+  if (baseline !== output) {
+    rmSync(output, { recursive: true, force: true });
+  }
   return spawnSync(join(root, "node_modules/.bin/astro"), ["build"], {
     cwd: fixture,
     encoding: "utf8",
@@ -51,14 +60,18 @@ async function page(path) {
 }
 
 function options(html) {
-  const selector = html.match(
-    /<select\b[^>]*class="[^"]*\bdocs-version\b[^"]*"[\s\S]*?<\/select>/,
-  )?.[0];
-  assert.ok(selector, "Version selector is missing");
-  return [...selector.matchAll(/<option\b[^>]*value="([^"]*)"[^>]*>([^<]*)/g)].map((match) => [
-    match[2].trim(),
-    match[1],
-  ]);
+  const encoded = html.match(
+    /<div\b(?=[^>]*\bdata-efkit-version-selector\b)[^>]*\bdata-options="([^"]*)"/,
+  )?.[1];
+  assert.ok(encoded, "Version selector data is missing");
+  return JSON.parse(
+    encoded
+      .replaceAll("&quot;", '"')
+      .replaceAll("&#39;", "'")
+      .replaceAll("&lt;", "<")
+      .replaceAll("&gt;", ">")
+      .replaceAll("&amp;", "&"),
+  );
 }
 
 try {
@@ -67,6 +80,9 @@ try {
   await mkdir(join(docs, "artifacts"));
   await mkdir(join(docs, "tooling"));
   await mkdir(components, { recursive: true });
+  await mkdir(join(components, "ui"));
+  await mkdir(join(fixture, "src/lib"), { recursive: true });
+  await mkdir(join(fixture, "src/styles"), { recursive: true });
   await mkdir(join(fixture, "scripts"));
   for (const script of [
     "paths-overlap.mjs",
@@ -76,10 +92,19 @@ try {
     await copyFile(join(root, "scripts", script), join(fixture, "scripts", script));
   }
   for (const component of [
+    "BannerStack.tsx",
     "Header.astro",
+    "HeaderShell.tsx",
+    "PageTitleShell.tsx",
+    "PageUnavailable.tsx",
     "SectionNavigation.astro",
+    "SectionNavigation.tsx",
+    "StatusNotice.tsx",
     "ThemeProvider.astro",
     "ThemeSelect.astro",
+    "ThemeState.tsx",
+    "ThemeToggle.tsx",
+    "VersionSelector.tsx",
     "PageTitle.astro",
     "VersionNotice.astro",
     "DevelopmentStatus.astro",
@@ -88,6 +113,17 @@ try {
   ]) {
     await copyFile(join(root, "src/components", component), join(components, component));
   }
+  for (const component of [
+    "alert.tsx",
+    "dropdown-menu.tsx",
+    "navigation-menu.tsx",
+    "separator.tsx",
+    "switch.tsx",
+  ]) {
+    await copyFile(join(root, "src/components/ui", component), join(components, "ui", component));
+  }
+  await copyFile(join(root, "src/lib/utils.ts"), join(fixture, "src/lib/utils.ts"));
+  await copyFile(join(root, "src/styles/site.css"), join(fixture, "src/styles/site.css"));
   for (const module of ["rehype-base.mjs", "section-base.mjs", "site-sections.mjs"]) {
     await copyFile(join(root, "src", module), join(fixture, "src", module));
   }
@@ -95,16 +131,20 @@ try {
   await write("package.json", '{"name":"version-test","private":true,"type":"module"}');
   await write(
     "astro.config.mjs",
-    `import starlight from "@astrojs/starlight";
+    `import react from "@astrojs/react";
+import starlight from "@astrojs/starlight";
+import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "astro/config";
+import { fileURLToPath } from "node:url";
 import { createStarlightTypeDocPlugin } from "starlight-typedoc";
 import starlightVersions from "starlight-versions";
 import { promotionIntegration } from "./scripts/promotion-integration.mjs";
 import { versions } from "./src/versions.mjs";
 const [coreReference, coreSidebar] = createStarlightTypeDocPlugin();
 const [trpcReference, trpcSidebar] = createStarlightTypeDocPlugin();
-export default defineConfig({ integrations: [starlight({
+export default defineConfig({ vite: { plugins: [tailwindcss()], resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) }, tsconfigPaths: false } }, integrations: [react(), starlight({
   title: "Test",
+  customCss: ["./src/styles/site.css"],
   components: { Banner: "./src/components/VersionedBanner.astro", Header: "./src/components/Header.astro", PageTitle: "./src/components/PageTitle.astro", ThemeProvider: "./src/components/ThemeProvider.astro", ThemeSelect: "./src/components/ThemeSelect.astro" },
   plugins: [coreReference({ entryPoints: [${JSON.stringify(core)}], tsconfig: ${JSON.stringify(tsconfig)}, typeDoc: { entryFileName: "index.md" } }),
     trpcReference({ entryPoints: [${JSON.stringify(trpc)}], output: "api-rpc", tsconfig: ${JSON.stringify(tsconfig)}, typeDoc: { entryFileName: "index.md" } }),
@@ -131,7 +171,7 @@ export const collections = {
   const artifact = await readFile(join(root, "src/content/docs/artifacts/greeter.md"), "utf8");
   await write("src/content/docs/artifacts/greeter.md", artifact);
   await write(
-    "src/content/docs/tooling/schema-generation.md",
+    "src/content/docs/extensions/schema-generation.md",
     "---\ntitle: Schema generation\n---\n\nSchema generation.\n",
   );
   await write(
@@ -170,9 +210,30 @@ export const collections = {
 
   const newPage = await page("v2/new-page");
   assert.deepEqual(options(newPage), [
-    ["Development", "/new-page/"],
-    ["v2", "/v2/new-page/"],
-    ["v1", "/v1/?page-unavailable=1"],
+    {
+      available: true,
+      channel: "latest",
+      current: false,
+      href: "/new-page/",
+      label: "Development",
+      version: "Development",
+    },
+    {
+      available: true,
+      channel: "alpha",
+      current: true,
+      href: "/v2/new-page/",
+      label: "v2",
+      version: "v2",
+    },
+    {
+      available: false,
+      channel: "latest",
+      current: false,
+      href: "/v1/?page-unavailable=1",
+      label: "v1",
+      version: "v1",
+    },
   ]);
   assert.match(await page("v1"), /id="page-unavailable" hidden/);
   const reference = await page("v1/api/functions/servicekey");
@@ -242,6 +303,10 @@ export const collections = {
       "/v1/",
     );
     assert.equal(
+      await snapshotSections.getByRole("link", { name: "Extensions" }).getAttribute("href"),
+      "/v1/extensions/",
+    );
+    assert.equal(
       await snapshotSections.getByRole("link", { name: "API References" }).getAttribute("href"),
       "/v1/reference/packages/",
     );
@@ -260,6 +325,10 @@ export const collections = {
     assert.equal(
       await sections.getByRole("link", { name: "Documentation" }).getAttribute("href"),
       "/v1/",
+    );
+    assert.equal(
+      await sections.getByRole("link", { name: "Extensions" }).getAttribute("href"),
+      "/v1/extensions/",
     );
     assert.equal(
       await sections.getByRole("link", { name: "API References" }).getAttribute("href"),
@@ -295,7 +364,7 @@ export const collections = {
     await result.waitFor();
     assert.match(await result.getAttribute("href"), /\/v1\/api\//);
     await page.keyboard.press("Escape");
-    const visibleSelector = page.locator(".docs-version:visible").first();
+    const visibleSelector = page.getByRole("button", { name: "Documentation version" }).first();
     await visibleSelector.focus();
     await page.keyboard.press("Shift+Tab");
     await page.keyboard.press("Tab");
@@ -303,11 +372,19 @@ export const collections = {
       await visibleSelector.evaluate((element) => document.activeElement === element),
       true,
     );
-    await visibleSelector.selectOption("/v2/api/functions/servicekey/");
+    await visibleSelector.click();
+    await page
+      .getByRole("menuitem")
+      .filter({ has: page.getByText("v2", { exact: true }) })
+      .click();
     await page.waitForURL("**/v2/api/functions/servicekey/");
     await page.getByText("Pending publication.", { exact: false }).waitFor();
     await page.goto(`${server.url}/v2/new-page/`);
-    await page.locator(".docs-version").first().selectOption("/v1/?page-unavailable=1");
+    await page.getByRole("button", { name: "Documentation version" }).first().click();
+    await page
+      .getByRole("menuitem")
+      .filter({ has: page.getByText("Unavailable", { exact: true }) })
+      .click();
     await page.waitForURL("**/v1/?page-unavailable=1");
     await page.getByRole("status").filter({ hasText: "The page is not available" }).waitFor();
   } finally {
@@ -316,7 +393,7 @@ export const collections = {
     }
     await server.close();
   }
-  const baseline = join(fixture, "pending-baseline");
+  const baseline = join(baselineRoot, "pending");
   await cp(join(fixture, "dist"), baseline, { recursive: true });
   const overlap = runBuild("v2", join(fixture, "dist"));
   assert.notEqual(overlap.status, 0);
@@ -327,13 +404,16 @@ export const collections = {
     rootOverlap.stdout + rootOverlap.stderr,
     /baseline and build output must not overlap/,
   );
-  const badBaseline = join(fixture, "bad-baseline");
+  const badBaseline = join(baselineRoot, "bad");
   await cp(baseline, badBaseline, { recursive: true });
   const badPage = join(badBaseline, "v2/index.html");
   await writeFile(badPage, `${await readFile(badPage, "utf8")}\nUnexpected change`);
   const changed = runBuild("v2", badBaseline);
   assert.notEqual(changed.status, 0);
-  assert.match(changed.stdout + changed.stderr, /Promotion changed snapshot content/);
+  assert.match(
+    (changed.stdout + changed.stderr).slice(-5_000),
+    /Promotion changed snapshot content/,
+  );
   build("v2", baseline);
   await verifyPromotionOutput(baseline, join(fixture, "dist"), "v2");
   const publishedIndex = join(fixture, "dist/v2/index.html");
@@ -347,4 +427,5 @@ export const collections = {
   console.log("Verified two snapshots, version switching, filtered search, and promotion output.");
 } finally {
   await rm(fixture, { recursive: true, force: true });
+  await rm(baselineRoot, { recursive: true, force: true });
 }

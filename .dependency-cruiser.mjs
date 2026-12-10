@@ -84,10 +84,10 @@ const forbidden = [
     to: { path: "^packages/config/" },
   },
   {
-    name: "schema-generation-stays-in-schema-cli",
+    name: "schema-cli-is-a-command-shell",
     severity: "error",
-    comment: "Schema generation lives in @efkit/schema-cli, not in the modules declaring metadata.",
-    from: { path: "^packages/(?!schema-cli/|apidocs/)[^/]+/src/" },
+    comment: "Shared generators live in @efkit/schema; packages do not import the CLI extension.",
+    from: { path: "^packages/(?!schema-cli/)[^/]+/src/" },
     to: { path: "^packages/schema-cli/" },
   },
   {

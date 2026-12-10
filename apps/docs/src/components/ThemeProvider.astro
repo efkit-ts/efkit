@@ -1,16 +1,5 @@
-<script is:inline>
-  window.StarlightThemeProvider = (() => {
-    const stored = localStorage.getItem("starlight-theme");
-    const preference = stored === "dark" || stored === "light" ? stored : "auto";
-    const dark = typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches;
-    document.documentElement.dataset.theme = preference === "auto" ? (dark ? "dark" : "light") : preference;
-    return {
-      updatePickers() {
-        const dark = document.documentElement.dataset.theme === "dark";
-        document.querySelectorAll("starlight-theme-select").forEach((picker) => {
-          picker.querySelector('[role="switch"]')?.setAttribute("aria-checked", String(dark));
-        });
-      },
-    };
-  })();
-</script>
+---
+import ThemeState from "./ThemeState";
+---
+
+<ThemeState client:load />

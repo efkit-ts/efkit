@@ -23,7 +23,11 @@ export async function verifyPromotionOutput(baseline, promoted, slug) {
   const before = await files(baseline);
   const after = await files(promoted);
   if (before.size !== after.size || [...before.keys()].some((path) => !after.has(path))) {
-    throw new Error("Promotion changed the site output file set");
+    const missing = [...before.keys()].filter((path) => !after.has(path));
+    const added = [...after.keys()].filter((path) => !before.has(path));
+    throw new Error(
+      `Promotion changed the site output file set: missing ${missing.join(", ") || "none"}; added ${added.join(", ") || "none"}`,
+    );
   }
   let relabeled = 0;
   for (const [path, original] of before) {

@@ -221,7 +221,7 @@ describe("task types", () => {
     @OnSchedule("0 8 * * *")
     class Scheduled {
       handle(context: ScheduleContext) {
-        return context.metadata.invocationId;
+        return context.event.id;
       }
     }
     // @ts-expect-error a scheduled handler has no task context.

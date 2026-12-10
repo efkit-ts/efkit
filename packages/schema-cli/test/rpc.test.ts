@@ -5,13 +5,12 @@ import { UseRpc } from "@efkit/rpc";
 import { Unary, defineMessage, grpcServer } from "@efkit/rpc-grpc";
 import { Procedure, trpcServer } from "@efkit/rpc-trpc";
 import { Operation } from "@efkit/schema";
+import { grpcProtoGenerator, trpcOpenApiGenerator } from "@efkit/schema/generators/rpc";
 import { Payload, Response } from "@efkit/schema/grpc";
 import { Payload as TrpcPayload, Response as TrpcResponse } from "@efkit/schema/trpc";
 import { ServerCredentials } from "@grpc/grpc-js";
 import { Schema } from "effect";
 import { expect, it } from "vitest";
-import { grpcProtoGenerator } from "../src/generators/grpc-proto.js";
-import { trpcOpenApiGenerator } from "../src/generators/trpc-open-api.js";
 
 it("preserves gRPC proto output from declared handlers", () => {
   const Message = defineMessage({

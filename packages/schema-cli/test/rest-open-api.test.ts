@@ -13,10 +13,10 @@ import {
   Result,
   Update,
 } from "@efkit/rest";
+import { httpOpenApiGenerator } from "@efkit/schema/generators/documents";
 import { Response } from "@efkit/schema/http";
 import { Schema } from "effect";
 import { expect, it } from "vitest";
-import { httpOpenApiGenerator } from "../src/generators/http-open-api.js";
 
 function generateDocument(root: ModuleClass) {
   const graph = inspectModuleGraph(root, metadata.fork());

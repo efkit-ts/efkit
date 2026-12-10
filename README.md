@@ -419,14 +419,12 @@ hooks for the target lifecycle and provide any behavior the application needs.
 
 Built-in attachment IDs are exported as constants:
 
-| Package               | Constant                         | ID                         | Attached when                                   |
-| --------------------- | -------------------------------- | -------------------------- | ----------------------------------------------- |
-| `@efkit/http`         | `HttpMiddlewareId.payload`       | `efkit.http.payload`       | HTTP `@Payload`                                 |
-| `@efkit/http`         | `HttpMiddlewareId.response`      | `efkit.http.response`      | `UseHttp`, unless `responseValidation` is false |
-| `@efkit/cli`          | `CliMiddlewareId.payload`        | `efkit.cli.payload`        | CLI `@Payload`                                  |
-| `@efkit/rpc-grpc`     | `GrpcMiddlewareId.payload`       | `efkit.grpc.payload`       | gRPC `@Payload`                                 |
-| `@efkit/messaging-ws` | `WsMiddlewareId.envelope`        | `efkit.ws.envelope`        | `UseWS` with an envelope                        |
-| `@efkit/messaging`    | `MessagingMiddlewareId.envelope` | `efkit.messaging.envelope` | `UseMessaging` with an envelope                 |
+| Package           | Constant                    | ID                    | Attached when                                   |
+| ----------------- | --------------------------- | --------------------- | ----------------------------------------------- |
+| `@efkit/http`     | `HttpMiddlewareId.payload`  | `efkit.http.payload`  | HTTP `@Payload`                                 |
+| `@efkit/http`     | `HttpMiddlewareId.response` | `efkit.http.response` | `UseHttp`, unless `responseValidation` is false |
+| `@efkit/cli`      | `CliMiddlewareId.payload`   | `efkit.cli.payload`   | CLI `@Payload`                                  |
+| `@efkit/rpc-grpc` | `GrpcMiddlewareId.payload`  | `efkit.grpc.payload`  | gRPC `@Payload`                                 |
 
 These IDs identify decorator-created attachments. For opt-in CSRF, pass
 `HttpMiddlewareId.csrf` when [attaching the guard](./packages/http/README.md#csrf-protection).
@@ -628,9 +626,6 @@ different token.
 `@UseLayer(token, value)` binds the value as-is, including functions, classes and
 `undefined`; it does not call or dispose it. Use a provider descriptor for class,
 generator or disposable bindings. Multiple decorators preserve source order.
-Grouped `@UseModule(ProviderModule.configure({ provide: [...] }))`
-registrations remain supported and are validated together with shorthand
-providers.
 Providers are eager application singletons. Bootstrap first acquires only inputs
 needed for configuration factories and named init dependencies. Class dependencies
 are validated before ordinary acquisition and a generator's reads while it runs;
@@ -733,6 +728,25 @@ class AppModule {} // the application root: allowed
 with `LoggerModule is root-only: import it from the application root, not from
 ObservabilityModule`. `@efkit/logger`'s `LoggerModule` is root-only, so
 configure logging on the application root.
+
+`@Module({ unique: true })` makes a module single in its importing module:
+two non-shared uses under one importer fail bootstrap, whatever their options.
+The error names the module and the importer. Shared uses are exempt, and uses
+under different importers are not siblings:
+
+```ts
+@Module({ unique: true })
+class CliModule {}
+
+@UseModule(CliModule.configure(optionsA))
+@UseModule(CliModule.configure(optionsB)) // fails: AppModule uses CliModule twice
+@Module()
+class AppModule {}
+```
+
+`unique` defaults to `false`. `CliModule`, `LoggerModule` and `DispatcherModule`
+are unique; `EventModule` and `HttpModule` merge any number of uses into one
+plan, so they stay open.
 
 Requirements must refer to accessible registered module classes; they do not
 register or import modules. Use `deps: () => [ModuleB]` when references need
@@ -927,8 +941,8 @@ const settings = await Effect.runPromise(
 
 ### Dynamic dependency injection
 
-`DIContainer` is a fixed app service available by default. `ProviderModule`
-collects grouped declarations; `@UseLayer` records providers directly.
+`DIContainer` is a fixed app service available by default. `@UseLayer` records
+providers directly.
 Dynamic providers are singletons. A hook can resolve the container from its
 module context:
 
@@ -1062,7 +1076,7 @@ compiled execution prepares for each stage.
 
 Startup and shutdown have distinct stores, while sharing application services.
 Events receive the same core isolation mechanism. `EventContext<T>` adds the
-original `input`, dispatch `metadata`, and optional validated `payload` to the
+original `input`, the dispatch's CloudEvent as `event`, and optional validated `payload` to the
 core context.
 
 ```ts
@@ -1329,8 +1343,8 @@ The first match in each list wins:
   status; `@OnHttpError()` matches any Effect HTTP protocol failure.
 - A handler without a matcher matches everything, including thrown strings. List it last.
 
-The root list is the place for app-wide reporting; read `context.metadata.source` to tell
-protocols apart.
+The root list is the place for app-wide reporting; read the namespace of `context.event.type`
+(`com.<app>.<namespace>.<event>`, such as `http` or `messaging`) to tell protocols apart.
 
 Error handlers register only in `errorHandlers`; a class that declares `@OnError` is
 rejected in `handlers`. Reporting does not recurse if the error handler fails. Generic dispatch,
@@ -1339,12 +1353,16 @@ causes. HTTP can instead use a returned `HttpServerResponse` before writing star
 An unexpected HTTP error before the response starts returns 500 if no error
 handler supplies a response. Pure interruptions do not run error handlers.
 
-Every dispatch adds immutable `metadata` to its shared `EventContext`:
-`invocationId` is a unique UUID, `timestamp` is the Effect clock's Unix time in
-milliseconds, and `eventName` identifies the registered event. Set `correlationId`
-to link a top-level dispatch to an existing workflow. A child dispatch in the
-same Effect context inherits the parent's correlation (or its invocation ID if
-unset) and defaults `causationId` to the parent's invocation ID:
+Every dispatch adds the CloudEvent it executes to its shared `EventContext` as `event`, whatever
+brought it in (an HTTP request, a task run, a command, a message). `event.id` is a unique UUID,
+`event.time` is the Effect clock's time as RFC 3339, `event.source` is the name of the module
+the event belongs to (a received envelope keeps its producer's source),
+`event.subject` identifies the registered event, `event.type` is
+`<prefix>.<namespace>.<event>` (the prefix is `com.` plus `app.name`), and `event.data` is the
+context's `input`. A received envelope keeps its own `id`, `type` and `time`. Set `correlationId`
+to link a top-level dispatch to an existing workflow; it becomes `event.correlationid`. A child
+dispatch in the same Effect context inherits the parent's correlation (or its `id` if unset) and
+defaults `event.causationid` to the parent's `id`:
 
 ```ts
 import type { EventBus } from "@efkit/events";
@@ -1356,7 +1374,7 @@ function sendWelcomeEmail(bus: EventBus, correlationId: string) {
 
 Pass options as the second argument to `dispatch` or `dispatchEffect`, or the
 third argument to `dispatchContextEffect`. IDs are not inferred from HTTP
-headers. `metadata.module` identifies the module that
+headers. `context.module` identifies the module that
 initializes the context: ordinary dispatch defaults to `EventModule`, HTTP
 dispatch uses `HttpModule`, and custom dispatches can provide their module in
 the options. A custom dispatch without one has an undefined module; it is not
@@ -1407,7 +1425,7 @@ function dispatchForTenant(
 Register the handler with `EventModule` as usual. The capability must use its
 context factory when dispatching: registering a module alone does not extend
 contexts created by ordinary `dispatch`. Factories must return an extensible
-object; the dispatcher reserves and defines `metadata` on that same object.
+object; the dispatcher reserves and defines `event` and `module` on that same object.
 Before middleware, the handler and after middleware share it. The optional
 `payload` may be populated by validation middleware; `input` stays unchanged.
 For typed payloads, use `EventContext<Input, Payload>`.

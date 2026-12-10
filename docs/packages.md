@@ -6,7 +6,8 @@ One entry per workspace package and application. Each entry has the same fields:
 
 ## @efkit/utils
 
-Purpose: framework-free typed tokens, decorator composition and target resolution, and shared types. It has no Efkit, Effect, or Node runtime dependency.
+Purpose: framework-free typed tokens, decorator composition and target resolution,
+message codecs, and shared types. It has no Efkit, Effect, or Node runtime dependency.
 
 Band: Foundations
 
@@ -18,10 +19,13 @@ Key files:
 - `packages/utils/src/lib/create-token.ts` creates typed Symbol tokens.
 - `packages/utils/src/lib/apply-decorators.ts` applies decorators left to right.
 - `packages/utils/src/lib/resolve-decorator-target.ts` resolves class and method targets.
+- `packages/utils/src/codecs/json.ts` implements the shared strict JSON message codec.
+- `packages/utils/src/lib/deep-merge.ts` merges settings without changing either input.
 
-Exports: `applyDecorators`, `createToken`, `resolveDecoratorTarget`, and the decorator and token types.
+Exports: `applyDecorators`, `createToken`, `deepMerge`, `resolveDecoratorTarget`,
+`JsonMessageCodec`, and the decorator, token, and messaging codec types.
 
-Tests: no test files.
+Tests: `packages/client/test/codecs.test.ts` verifies the compatibility re-export.
 
 ## @efkit/core
 
@@ -38,15 +42,15 @@ Key files:
 - `packages/core/src/metadata/declarations.ts` owns declaration storage and revision snapshots, and `packages/core/src/services/metadata-registry.ts` is the per-application registry.
 - `packages/core/src/services/effect-di-container.ts` is the `DIContainer` the runtime attaches, and `packages/core/src/services/effect-runtime-session.ts` holds and resolves its bindings.
 - `packages/core/src/services/effect-runtime-resources.ts` plans and acquires providers in the application scope.
+- `packages/core/src/decorators/use-config.ts` declares `@UseConfig` on the root, `packages/core/src/modules/config.module.ts` carries its declaration, and `packages/core/src/configuration/resolve-settings.ts` loads, validates and derives the settings at bootstrap. `packages/core/src/contracts/abstracts/config-adapter.ts`, `packages/core/src/services/dotenv-config-adapter.ts` and `packages/core/src/services/raw-config.ts` hold the adapter contract, the builtin adapter and the values a `use` generator reads.
 - `packages/core/src/services/effect-operation-scope.ts` is the default `OperationScope`, the boundary of a request-provider operation.
 - `packages/core/src/services/effect-lifecycle-runner.ts` and `packages/core/src/services/lifecycle-store.ts` own isolated execution.
 - `packages/core/src/runtime/create-module-runtime.ts`, `packages/core/src/runtime/compile-lifecycle.ts`, and `packages/core/src/runtime/run-lifecycle.ts` own composition and execution.
 - `packages/core/src/runtime/invoke.ts` normalizes hook and handler results.
 - `packages/core/src/runtime/service-key.ts` exports `serviceKey`, and `packages/core/src/runtime/service-bindings.ts` holds the class services bound to Efkit-constructed instances.
 - `packages/core/src/providers/create-provider-plan.ts` reads method bindings and `serviceKey` facts and binds their values when a class is constructed.
-- `packages/core/src/provider.module.ts` collects provider declarations.
 
-Exports: from `.`: `Module`, `UseModule`, `UseLayer`, `ProviderModule`, `ModuleInfo`, `ConfigService` (`SettingsService`), `DIContainer`, `OperationScope`, `ModuleEffectContext`, `MetadataRegistry`, `SetMetadata`, `GetMetadata`, `invoke`, `serviceKey`, `createModuleRuntime` (`createModuleCoordinator`), `runLifecycle`, `moduleLayer`, `CurrentLifecycle`, `LoggingService`, `ApplicationConfig`, and the core types. `./extension` adds `metadata`, `createDecorator`, `lazy`, `resolveAdapter`, `BackgroundWork`, `ApplicationReadiness` and the adapter types. `./runtime` adds `snapshotConfig`, `inspectModuleGraph`, `prepareTrace` and `CurrentLifecycleContext`. `./contracts` holds the abstract contracts and their types.
+Exports: from `.`: `Module`, `UseModule`, `UseLayer`, `ModuleInfo`, `ConfigService` (`SettingsService`), `DIContainer`, `OperationScope`, `ModuleEffectContext`, `MetadataRegistry`, `SetMetadata`, `GetMetadata`, `invoke`, `serviceKey`, `createModuleRuntime` (`createModuleCoordinator`), `runLifecycle`, `moduleLayer`, `CurrentLifecycle`, `LoggingService`, `ApplicationConfig`, `UseConfig`, `ConfigAdapter`, `DotenvConfigAdapter`, `RawConfig`, and the core types. `./extension` adds `metadata`, `createDecorator`, `lazy`, `resolveAdapter`, `BackgroundWork`, `ApplicationReadiness` and the adapter types. `./runtime` adds `snapshotConfig`, `inspectModuleGraph`, `prepareTrace` and `CurrentLifecycleContext`. `./contracts` holds the abstract contracts and their types.
 
 Tests: `packages/core/test`.
 
@@ -85,9 +89,11 @@ Key files:
 - `packages/events/src/events/route-descriptors.ts` selects the middleware hooks of each handler's stages.
 - `packages/events/src/events/prepare-event-bus.ts` is the parameterized seam for isolated tests.
 - `packages/events/src/events/message-lifecycle.ts` is the generic message lifecycle.
+- `packages/events/src/events/dispatch-event.ts` builds the CloudEvent every dispatch executes, exposed as `context.event`.
+- `packages/events/src/events/cloud-event-codec.ts`, `packages/events/src/events/cloud-event-schema.ts` and `packages/events/src/types/cloudevent.ts` own the CloudEvents 1.0 envelope: the structured and binary codec, the schema and the `CloudEvent` type. `packages/events/src/events/event-prefix.ts`, `packages/events/src/events/event-prefix-from-config.ts` and `packages/events/src/events/parse-event-type.ts` derive the `com.<app.name>` prefix and split a wire `type`.
 - `packages/events/src/decorators/on.ts`, `packages/events/src/decorators/on-stage.ts`, `packages/events/src/decorators/use-middleware.ts`, and `packages/events/src/decorators/on-error.ts` declare dispatch and middleware.
 
-Exports: `EventBus` (`EventDispatcher`), `Dispatcher`, `DispatcherLifecycle`, `UseDispatcher`, `EventModule`, `MessageLifecycle`, `On`, `OnError`, `OnStage`, `Middleware`, `UseEvents`, `UseMiddleware`, `EventPriority`, `EventTimeoutError`, `eventMetadata`, `eventName`, `eventRoutingKey`, `patternGroup`, `parseEventPattern`, the `EventStore` and `DispatchState` type aliases, and the event types. `./chain` exports `createChainHandler`.
+Exports: `EventBus` (`EventDispatcher`), `Dispatcher`, `DispatcherLifecycle`, `UseDispatcher`, `EventModule`, `MessageLifecycle`, `On`, `OnError`, `OnStage`, `Middleware`, `UseEvents`, `UseMiddleware`, `EventPriority`, `EventTimeoutError`, `eventMetadata`, `eventName`, `eventRoutingKey`, `CloudEventCodec`, `CloudEventSchema`, `eventPrefix`, `eventPrefixFromConfig`, `parseEventType`, `patternGroup`, `parseEventPattern`, the `EventStore` and `DispatchState` type aliases, and the event types. `./chain` exports `createChainHandler`.
 
 Tests: `packages/events/test`.
 
@@ -211,7 +217,7 @@ Tests: `packages/health/test`.
 
 Purpose: serve an application's OpenAPI, AsyncAPI, and custom documents through ordinary HTTP handlers.
 
-Band: Capabilities
+Band: Extensions
 
 Entrypoints: `.`, `./openapi`, and `./asyncapi`. See the [apidocs README](../packages/apidocs/README.md).
 
@@ -229,7 +235,7 @@ Tests: `packages/apidocs/test`.
 Purpose: declare schema-backed REST resources and typed CRUD handlers using
 the HTTP lifecycle. Register handlers with `UseHttp`.
 
-Band: Capabilities
+Band: Extensions
 
 Entrypoints: `.`. See [REST resource handlers](../packages/http/README.md#rest-resource-handlers).
 
@@ -258,7 +264,7 @@ Tests: `packages/http-uws/test` (standalone transport) and `apps/example-uws/tes
 
 Purpose: injectable outbound facades. `UseClient` registers a client definition or an adapter under a token and, with `middleware`, runs each call through `ClientLifecycle`. The messaging publishing abstractions live here.
 
-Band: Capabilities
+Band: Extensions
 
 Entrypoints: `.`.
 
@@ -268,7 +274,9 @@ Key files:
 - `packages/client/src/events/client-lifecycle.ts` declares `ClientLifecycle`, and `packages/client/src/events/client-call-handler.ts` is the call handler each registration subclasses.
 - `packages/client/src/services/client-call.ts` binds a registration's calls to its handler, `packages/client/src/services/messaging-client.ts` builds the standard outbound facade, and `packages/client/src/services/intercept-messaging-client.ts` routes publications through the call lifecycle.
 
-Exports: `UseClient`, `ClientLifecycle`, `JsonMessageCodec`, `messagingClient`, `interceptMessagingClient`, and the client and messaging types.
+Exports: `UseClient`, `ClientLifecycle`, `messagingClient`,
+`interceptMessagingClient`, the client and outbound messaging types, and the
+shared codec exports re-exported from `@efkit/utils`.
 
 Tests: `packages/client/test`.
 
@@ -276,7 +284,7 @@ Tests: `packages/client/test`.
 
 Purpose: outbound HTTP client: Effect's `HttpClient` over `fetch`, and a `fetchApi` client typed by an OpenAPI `Paths` type.
 
-Band: Capabilities
+Band: Extensions
 
 Entrypoints: `.`.
 
@@ -294,7 +302,7 @@ Tests: `packages/client-fetch/test`.
 
 Purpose: outbound unary gRPC client over `@grpc/grpc-js`, built on a generated client class.
 
-Band: Capabilities
+Band: Extensions
 
 Entrypoints: `.`.
 
@@ -311,7 +319,7 @@ Tests: `packages/client-grpc/test`.
 
 Purpose: the publishing side of Kafka. It never opens a consumer.
 
-Band: Capabilities
+Band: Extensions
 
 Entrypoints: `.`.
 
@@ -328,7 +336,7 @@ Tests: `packages/client-kafka/test`.
 
 Purpose: outbound SMTP delivery of subject/body drafts with Nodemailer.
 
-Band: Capabilities
+Band: Extensions
 
 Entrypoints: `.`.
 
@@ -353,10 +361,9 @@ Key files:
 
 - `packages/messaging-ws/src/decorators/use-ws.ts` declares WebSocket handlers.
 - `packages/messaging-ws/src/events/dispatch-connection.ts` and `packages/messaging-ws/src/events/prepare-frame-dispatch.ts` own frame admission.
-- `packages/messaging-ws/src/codecs/json.ts` and `packages/messaging-ws/src/codecs/plaintext.ts` decode and encode frames.
-- `packages/messaging-ws/src/middleware/envelope.ts` and `packages/messaging-ws/src/middleware/ids.ts` own the envelope attachment.
+- `packages/messaging-ws/src/codecs/json.ts` decodes and encodes frames.
 
-Exports: `UseWS`, `ws`, `WsAdapter`, `WsMiddlewareId`, `PlaintextCodec`, `JsonCodec`, `On` re-exported from `@efkit/events`, `OnMessage` re-exported from `@efkit/messaging`, and the WebSocket types.
+Exports: `UseWS`, `ws`, `WsAdapter`, `JsonCodec`, `On` re-exported from `@efkit/events`, `OnMessage` re-exported from `@efkit/messaging`, and the WebSocket types.
 
 Tests: `packages/messaging-ws/test`.
 
@@ -402,7 +409,7 @@ Tests: no dedicated test directory.
 
 Purpose: renderer contract and adapter registration.
 
-Band: Capabilities
+Band: Extensions
 
 Entrypoints: `.`.
 
@@ -419,7 +426,7 @@ Tests: `packages/renderer-react/test`.
 
 Purpose: React server HTML rendering with optional DOMPurify sanitization.
 
-Band: Capabilities
+Band: Extensions
 
 Entrypoints: `.`.
 
@@ -530,13 +537,16 @@ Purpose: native Effect models, JSON Schema extraction, OpenAPI metadata, and per
 
 Band: Capabilities
 
-Entrypoints: `.`, `./http`, `./ws`, `./messaging`, `./cli`, `./grpc`, `./tasks`, `./trpc`.
+Entrypoints: `.`, `./http`, `./ws`, `./messaging`, `./cli`, `./grpc`,
+`./tasks`, `./trpc`, `./generators`.
 
 Key files:
 
 - `packages/schema/src/decorators/operation.ts` declares operation metadata.
 - `packages/schema/src/payload/base-payload.ts` and `packages/schema/src/payload/base-response.ts` implement payload and response declaration.
 - `packages/schema/src/schemas/to-json-schema.ts` extracts JSON Schema.
+- `packages/schema/src/generators/` reads declarations and generates OpenAPI,
+  AsyncAPI, protobuf, GraphQL SDL, and tRPC OpenAPI output.
 - `packages/schema/src/events/http/payload.ts` and `packages/schema/src/events/http/response.ts` implement HTTP payload and response decorators.
 - `packages/schema/src/events/grpc/payload.ts`, `packages/schema/src/events/grpc/response.ts`, and `packages/schema/src/events/grpc/schema-to-protobuf.ts` implement gRPC metadata.
 - `packages/schema/src/events/trpc/payload.ts` and `packages/schema/src/events/trpc/response.ts` implement the tRPC payload and response declarations.
@@ -544,7 +554,10 @@ Key files:
 
 Exports: from `.`: `Model` and `decode`, re-exported from `effect/Schema` as `Class` and `decodeUnknownEffect`; `Operation`, `BasePayload`, `BaseResponse`, `schemaMetadata`, `toJsonSchema`, `toJsonSchemas`, `DocumentAdapter`, and the declaration types. `./http` exports `Payload`, `Response` and `HttpResponseSerializationMiddleware`; `./ws` exports `Payload` and `WsPayloadMiddleware`; `./messaging` exports `Payload` and `MessagingPayloadMiddleware`; `./grpc` exports `Payload`, `Response` and `schemaToProtobuf`; `./trpc` exports `Payload` and `Response`; `./cli` and `./tasks` export `Payload`.
 
-Tests: `packages/schema/test`.
+`./generators` exports the declaration readers, document converters, generator
+objects, `httpOpenApiAdapter`, and their types.
+
+Tests: `packages/schema/test` and the generator suites in `packages/schema-cli/test`.
 
 ## @efkit/retry
 
@@ -691,9 +704,9 @@ Key files:
 - `packages/messaging/src/messaging.module.ts` registers consumers.
 - `packages/messaging/src/decorators/use-messaging.ts` declares handlers.
 - `packages/messaging/src/events/dispatch-message.ts` admits one operation per record.
-- `packages/messaging/src/middleware/envelope.ts` and `packages/messaging/src/middleware/ids.ts` own the envelope attachment.
+- `packages/messaging/src/events/cloudevent-record.ts` builds the CloudEvents record of a transport that carries no envelope.
 
-Exports: `MessagingModule`, `UseMessaging`, `OnMessage`, `MessagingMiddlewareId`, `prepareMessageRouting`, `messagingDeclarations`, `On` re-exported from `@efkit/events`, the `MessagingAdapterDefinition` type, and the messaging types.
+Exports: `MessagingModule`, `UseMessaging`, `OnMessage`, `prepareMessageRouting`, `cloudEventRecord`, `messagingDeclarations`, `On` re-exported from `@efkit/events`, the `MessagingAdapterDefinition` type, and the messaging types.
 
 Tests: `packages/messaging/test`.
 
@@ -791,17 +804,20 @@ Tests: `packages/tasks-agenda/test`; the live tests need `EFKIT_TEST_MONGODB_URI
 
 Purpose: headless CLI generation of HTTP and tRPC OpenAPI, gRPC proto, messaging AsyncAPI and GraphQL SDL.
 
-Band: Tooling
+Band: Extensions
 
-Entrypoints: `.`, `./openapi`.
+Entrypoints: `.`, `./openapi`, `./asyncapi`.
 
 Key files:
 
 - `packages/schema-cli/src/decorators/use-schema-cli.ts` registers the command.
 - `packages/schema-cli/src/commands/schema-generate.ts` declares the command handler.
-- `packages/schema-cli/src/generators/` contains declaration-based generators.
+- `packages/schema-cli/src/lib/write-files.ts` writes text, JSON, or YAML output.
 
-Exports: `UseSchemaCli` and the `UseSchemaCliOptions` type. `./openapi` and `./asyncapi` export declaration readers and converters. `./openapi` also exports `httpOpenApiAdapter`.
+Exports: `UseSchemaCli` and the `UseSchemaCliOptions` type. `./openapi` and
+`./asyncapi` preserve the declaration reader and converter exports from
+`@efkit/schema/generators/documents`; `./openapi` also exports
+`httpOpenApiAdapter`.
 
 Tests: `packages/schema-cli/test`.
 

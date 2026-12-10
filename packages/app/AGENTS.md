@@ -19,8 +19,10 @@ Inherit [package guidelines](../AGENTS.md) and
 
 ## Settings and services
 
-- Bootstrap alone supplies immutable settings. No schemas, validators,
-  configuration mutation APIs, module defaults or automatic option promotion.
+- Bootstrap supplies immutable settings: the application options, or the settings
+  a root `@UseConfig` merges over them. Settings carry no schemas or validators
+  of their own, no configuration mutation APIs, module defaults or automatic
+  option promotion.
 - Local module options remain separate. A module reads host settings and the
   one value its `@Module` identity owns; visibility changes neither.
 - Built-in service bindings cannot be replaced. LoggingService provides the

@@ -1,6 +1,6 @@
 # @efkit/messaging-ws
 
-The long form is `UseMessaging({ adapter: ws({ server: { url }, codec, envelope }, token?), handlers })`.
+The long form is `UseMessaging({ adapter: ws({ server: { url }, codec }, token?), handlers })`.
 `ws` provides a `WsAdapter` under `token`, or a generated one. `WsAdapter`
 implements `MessagingAdapter`. It serves
 connections in one of two ways, and both run the same handlers:
@@ -38,12 +38,6 @@ start a separate listener.
 import type { WsEventContext, WsEventHandler } from "@efkit/messaging-ws";
 import { Module } from "@efkit/core";
 import { JsonCodec, OnMessage, UseWS } from "@efkit/messaging-ws";
-import { Schema } from "effect";
-
-const Envelope = Schema.Struct({
-  eventName: Schema.String,
-  payload: Schema.String,
-});
 
 @OnMessage("ping")
 class Ping implements WsEventHandler {
@@ -53,24 +47,15 @@ class Ping implements WsEventHandler {
 }
 
 @OnMessage("subscribe")
-class Subscribe implements WsEventHandler<typeof Envelope.Type> {
-  handle(context: WsEventContext<typeof Envelope.Type>) {
-    return { subscribed: context.message.payload };
+class Subscribe implements WsEventHandler<{ topic: string }> {
+  handle(context: WsEventContext<{ topic: string }>) {
+    return { subscribed: context.message.topic };
   }
 }
 
 @Module()
-@UseWS({
-  server: { url: "/echo" },
-  handlers: [Ping],
-  codec: JsonCodec,
-})
-@UseWS({
-  server: { url: "/events" },
-  handlers: [Subscribe],
-  codec: JsonCodec,
-  envelope: Envelope,
-})
+@UseWS({ server: { url: "/echo" }, handlers: [Ping], codec: JsonCodec })
+@UseWS({ server: { url: "/events" }, handlers: [Subscribe], codec: JsonCodec })
 class AppModule {}
 ```
 
@@ -79,14 +64,13 @@ application, as described in [`@efkit/http`](../http/README.md). `server.url`
 is the complete WebSocket endpoint path, not an HTTP route prefix. HTTP and
 WebSocket endpoints share the server and route collision checks.
 
-The default `PlaintextCodec` leaves text frames as strings and binary frames as
-`Uint8Array`; it does not parse JSON. It encodes text and byte replies unchanged
-and rejects other reply values. Set `codec: JsonCodec` to parse JSON text frames
-and encode replies as JSON text. Invalid JSON, binary JSON input and
-non-serializable replies fail explicitly.
+Frames are [CloudEvents](https://github.com/cloudevents/spec/blob/v1.0.2/cloudevents/spec.md)
+1.0 envelopes in structured mode, as JSON text. The default `JsonCodec` parses text frames and
+encodes replies as JSON text; invalid JSON, binary input and non-serializable replies fail
+explicitly.
 
 An endpoint can supply its own synchronous `WsCodec`. Its `decode(frame)`
-receives a `string | Uint8Array` and returns the message to match; its
+receives a `string | Uint8Array` and returns the envelope object to validate; its
 `encode(message)` returns a `string | Uint8Array` reply. Custom codecs control
 their own decoding; no additional JSON parsing runs afterward. Codec failures
 close the connection with code 1011.
@@ -95,29 +79,21 @@ Codec and dispatch methods are bound when the connection is established, rather
 than looked up for each frame. Mutable codec instance state remains live, and
 messages, decoded values and handler results are never cached.
 
-Send `{"eventName":"ping"}` to `/echo`, or an envelope naming `subscribe`
-to `/events`. `@OnMessage("ping")` declares `messaging:ping`, exactly the
-same identity used by Kafka, Socket.IO, and custom messaging consumers.
-The endpoint's configured `handlers` choose the destination module, not a
-transport-specific event namespace. The decoded input remains unchanged.
-Bare strings and bytes are payloads, not routing keys; custom codecs must
-decode an object with a string `eventName` to route them.
+A frame's envelope `type` is `<prefix>.ws.<event>`, such as `com.acme.ws.ping`, where `<prefix>` is
+`com.` followed by the application's `app.name` (`com.efkit` when it names none). Send
+`{"specversion":"1.0","id":"1","source":"client:app","type":"com.efkit.ws.ping","time":"2026-12-09T08:42:00Z","data":{}}`
+to `/echo`. `@OnMessage("ping")` declares `messaging:ping`, exactly the same identity used by Kafka,
+Socket.IO, and custom messaging consumers; the prefix and the `ws` namespace never appear in a
+handler declaration. The endpoint's configured `handlers` choose the destination module, not a
+transport-specific event namespace. The envelope's `data` is the handler's `input`, `message` and
+`payload`; the envelope is the context's `event`, so its `source` is `event.source`. An envelope that is malformed, belongs to
+another application or names another transport fails at `ws.decode` and closes the connection
+with code 1011; so does a frame that is not an envelope, such as a bare string.
 Groups using only `On("name")` keep their routed names.
 
-An optional `envelope` is a native Effect schema. After codec decoding and
-matching, `WsEnvelope` validates and transforms the entire message in the
-`validate` lifecycle stage using `Schema.decodeUnknownEffect`. Matchers see the
-envelope-normalized event name; handlers receive the transformed value.
-`rawMessage` remains the original frame. No envelope is required or
-implicitly unwrapped. Without a schema, the codec's decoded value passes through
-unchanged. Schema failures skip the business handler and close the connection
-with code 1011. The schema affects incoming messages only, not reply encoding.
-An envelope transformation can normalize `eventName` before selection.
-
-Effectful schema transformations execute in the request fiber and can use
-host-provided Effect services. Because schemas are registered through
-decorators, their service requirements are not inferred by `createApplication`;
-the host must provide them.
+A reply is also an envelope: its `type` is `<prefix>.ws.<event>.reply`, its `data` is the handler's
+result; it continues the request envelope's `correlationid` (its `id` when the request names none) and its `causationid` is the request envelope's `id`. A custom codec serializes that
+envelope object.
 
 Each message must match exactly one handler at the highest matching priority
 registered for its endpoint (`OnMessage` accepts `priority` and `prepend`).
@@ -131,7 +107,7 @@ Promises, Effects and supported generators are also accepted.
 
 Each frame runs one module-owned message event on the same EventBus.
 After decoding and selection, it runs `validate → handle → result` with a
-fresh store, scope, input, result and metadata. After result hooks and scope
+fresh store, scope, input, result and event. After result hooks and scope
 cleanup succeed, transport work calls `codec.encode` for a defined reply.
 `undefined` sends nothing.
 These transport hooks are internal, not new lifecycle configuration options.
@@ -150,8 +126,8 @@ reply. Sending, backpressure and frame-type checks stay protected transport work
 `WsFrameContext<I = WsFrame>` adds event fields and the original `rawMessage`
 (its raw input is the frame). `WsEventContext<T>` extends that frame context,
 with decoded `input` and `message`.
-Each message has its own store and metadata. Metadata has source
-`"ws"` and identifies the module decorated with `@UseWS`.
+Each message has its own store and event. `event` is the received envelope, so `event.source` is its `source`
+and `module` identifies the module decorated with `@UseWS`.
 `CurrentLifecycleContext` from `@efkit/core/runtime` refers to the active context
 inside hooks and handlers. Use `WsEventHandler<T>` for validated message types.
 A peer disconnect interrupts the request fiber on uWS; use scoped finalizers for
@@ -165,7 +141,7 @@ The first listed handler that matches runs: use `@On(predicate)` or `@OnError(Cl
 for specific failures, and list an unmarked handler last to catch everything else,
 including non-Errors.
 An error handler receives an `EventErrorContext`: `input` is the failure,
-`cause` is the Effect cause, `metadata.module` is the owner, and `step` names
+`cause` is the Effect cause, `module` is the owner, and `step` names
 where it failed:
 
 | Work                                           | `step`                                               |
@@ -192,8 +168,3 @@ The uWS adapter uses its default 16 KiB maximum message size and 120-second idle
 timeout. It closes the connection if unread messages exceed its 64 KiB buffer,
 and reports write backpressure failures. See
 [`@efkit/http-uws`](../http-uws/README.md).
-
-## Middleware replacement
-
-`WsMiddlewareId.envelope` identifies the optional envelope middleware attached
-by `UseWS`. See [replacing middleware](../../README.md#replacing-middleware).

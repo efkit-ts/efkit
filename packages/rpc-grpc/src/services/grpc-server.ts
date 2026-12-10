@@ -5,6 +5,7 @@ import { createToken } from "@efkit/core/extension";
 import { serverProvider } from "@efkit/rpc";
 import { Server } from "@grpc/grpc-js";
 import type { GrpcAdapterOptions } from "./grpc-adapter.js";
+import { compilePlan } from "../protobuf/compile-plan.js";
 import { GrpcAdapter } from "./grpc-adapter.js";
 
 export interface GrpcServerOptions extends GrpcAdapterOptions {
@@ -23,6 +24,7 @@ export function grpcServer(
   return {
     token,
     protocol: "grpc",
+    generator: Object.freeze({ compile: compilePlan }),
     provider: serverProvider(token, options, {
       name: "grpcServer",
       required: false,

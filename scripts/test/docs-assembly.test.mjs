@@ -29,36 +29,36 @@ await test("retains the newest stable release of every major and the newest alph
   );
   assert.match(docsAssembly.landing(snapshots, "/efkit"), /url=\/efkit\/v2\//);
   const page = docsAssembly.navigation(
-    "<html><head></head><body><header><span data-efkit-version-selector>Development</span></header><main>Docs</main></body></html>",
+    '<html><head></head><body><header><div data-efkit-version-selector data-options="[]">Development</div></header><main>Docs</main></body></html>',
     snapshots[1],
     snapshots,
     "/efkit",
   );
-  assert.match(page, /href="\/efkit\/v1\/" aria-current="page"/);
-  assert.match(page, /href="\/efkit\/next\/"/);
-  assert.match(page, /<header><nav aria-label="Documentation versions"/);
+  assert.match(page, /&quot;href&quot;:&quot;\/efkit\/v1\/&quot;/);
+  assert.match(page, /&quot;href&quot;:&quot;\/efkit\/next\/&quot;/);
+  assert.match(page, /&quot;channel&quot;:&quot;alpha&quot;/);
   const latest = docsAssembly.navigation(
-    "<html><head></head><body><header><span data-efkit-version-selector>Development</span></header><main></main></body></html>",
+    '<html><head></head><body><header><div data-efkit-version-selector data-options="[]">Development</div></header><main></main></body></html>',
     snapshots[0],
     snapshots,
     "/efkit",
   );
   assert.match(
     latest,
-    /<summary><span class="efkit-version-number" title="2\.0\.0">2\.0\.0<\/span> <small class="efkit-version-channel">latest<\/small><\/summary>/,
+    /&quot;label&quot;:&quot;2\.0\.0&quot;,&quot;version&quot;:&quot;2\.0\.0&quot;/,
   );
   snapshots[0].pages = new Set(["", "guide/"]);
   snapshots[1].pages = new Set([""]);
   snapshots[2].pages = new Set([""]);
   const guide = docsAssembly.navigation(
-    "<html><head></head><body><header><span data-efkit-version-selector>Development</span></header><main></main></body></html>",
+    '<html><head></head><body><header><div data-efkit-version-selector data-options="[]">Development</div></header><main></main></body></html>',
     snapshots[0],
     snapshots,
     "/efkit",
     "guide/",
   );
-  assert.match(guide, /href="\/efkit\/v2\/guide\/"/);
-  assert.match(guide, /href="\/efkit\/v1\/\?page-unavailable=1"/);
+  assert.match(guide, /&quot;href&quot;:&quot;\/efkit\/v2\/guide\/&quot;/);
+  assert.match(guide, /&quot;href&quot;:&quot;\/efkit\/v1\/\?page-unavailable=1&quot;/);
 });
 
 await test("rejects a missing snapshot and an invalid page instead of dropping a version", () => {

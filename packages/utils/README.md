@@ -17,7 +17,13 @@ const Name = createToken<string>("Name");
 - `resolveDecoratorTarget` normalizes standard and manual class/method decorator
   targets, without invoking property getters.
 - `format` interpolates object properties in a string.
+- `deepMerge(target, source)` merges `source` over a deep copy of `target`:
+  plain objects merge key by key, arrays and other values replace, and
+  `undefined` source values leave the target's. Neither input changes.
 - `slugify` converts text to a slug using lowercase ASCII words.
+- `JsonMessageCodec` encodes JSON as text and strictly decodes UTF-8 bytes.
+- `MessageBytes`, `MessageHeaders` and `MessagingCodec` are the shared
+  framework-free message codec contracts.
 - Shared types include `Awaitable`, `Class`, `ServiceClass`, `TypedToken` and
   decorator contracts.
 

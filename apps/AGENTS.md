@@ -40,3 +40,8 @@ stricter than the suffix-free library conventions in packages.
 - Process arguments, logging, exit codes and transport belong in the host.
 - Use `@UseModule` for composition and providers/events for capability wiring.
 - The CLI should finish its work and shut down; do not add a default server.
+
+## Documentation site
+
+- Keep shadcn CLI-generated primitives only in `apps/docs/src/components/ui/`; keep
+  docs-specific React components and Starlight overrides outside `ui/`.

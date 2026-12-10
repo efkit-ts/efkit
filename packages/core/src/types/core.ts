@@ -68,6 +68,8 @@ export interface ModuleOptionsDefinition {
   readonly visibility?: "global" | undefined;
   /** Admits only the application root as an importer; bootstrap rejects any other one. */
   readonly rootOnly?: boolean;
+  /** Admits one non-shared use per importing module; a second sibling use fails composition. */
+  readonly unique?: boolean;
   /** Together name the module's settings: `@<namespace>/<name>`, or just `name` under `efkit`. */
   readonly namespace?: string;
   readonly name?: string;

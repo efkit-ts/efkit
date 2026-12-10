@@ -1,6 +1,6 @@
-export { ProviderModule } from "./provider.module.js";
 export { UseModule } from "./decorators/use-module.js";
 export { UseLayer } from "./decorators/use-layer.js";
+export { UseConfig } from "./decorators/use-config.js";
 export { invoke } from "./runtime/invoke.js";
 export { serviceKey } from "./runtime/service-key.js";
 export type { InvocationResult } from "./types/invocation.js";
@@ -17,6 +17,9 @@ export { moduleLayer } from "./runtime/module-layer.js";
 export { runLifecycle } from "./runtime/run-lifecycle.js";
 export { CurrentLifecycle } from "./services/current-lifecycle.js";
 export { ApplicationConfig } from "./services/application-config.js";
+export { ConfigAdapter } from "./contracts/abstracts/config-adapter.js";
+export { DotenvConfigAdapter } from "./services/dotenv-config-adapter.js";
+export { RawConfig } from "./services/raw-config.js";
 export { ConfigService, ConfigService as SettingsService } from "./services/config-service.js";
 export { ModuleContext as ModuleInfo } from "./services/module-context.js";
 export { LoggingService } from "./services/logging-service.js";
@@ -25,7 +28,9 @@ export type {
   ApplicationHostSettings,
   ApplicationModuleSettings,
   ApplicationSettings,
+  ConfigValues,
 } from "./types/configuration.js";
+export type { ConfigAdapterSelection, UseConfigOptions } from "./types/use-config.js";
 export type { LifecycleInfo } from "./services/current-lifecycle.js";
 export type { EffectLifecycle } from "./types/effect-lifecycle.js";
 export { SetMetadata } from "./decorators/set-metadata.js";
@@ -38,7 +43,6 @@ export type {
   ComposedDecorator,
 } from "./types/metadata-decorator.js";
 export type { MetadataKey, MetadataTarget } from "./services/metadata-registry.js";
-export type { ProviderModuleOptions } from "./provider.module.js";
 export type { Lazy, LazyOptions } from "./types/lazy-options.js";
 export type {
   ApplicationContext,

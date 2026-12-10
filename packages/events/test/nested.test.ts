@@ -33,8 +33,8 @@ it("inherits event context without sharing stores and releases the route before 
               expect(context.parent).toBe(parent);
               expect(Object.getPrototypeOf(context)).toBe(parent);
               expect(context.store).not.toBe(parent?.store);
-              expect(context.metadata.causationId).toBe(parent?.metadata.invocationId);
-              expect(context.metadata.correlationId).toBe("workflow");
+              expect(context.event.causationid).toBe(parent?.event.id);
+              expect(context.event.correlationid).toBe("workflow");
               return Effect.addFinalizer(() =>
                 Effect.sync(() => {
                   calls.push("route.cleanup");
@@ -123,7 +123,7 @@ it("inherits event context without sharing stores and releases the route before 
   expect(result).toBe("req-1:/example!");
   expect(calls).toEqual(["request", "validate", "route", "result", "route.cleanup", "response"]);
   expect(parent?.input).toBe("request input");
-  expect(parent?.metadata.invocationId).not.toBe(child?.metadata.invocationId);
+  expect(parent?.event.id).not.toBe(child?.event.id);
 });
 
 it("isolates overlapping event contexts and propagates cleanup failures", async () => {

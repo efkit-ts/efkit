@@ -4,6 +4,7 @@ import { EventBus } from "@efkit/events";
 import { Cause, Effect, Exit, Schedule } from "effect";
 import type { MessagingRecord } from "../src/index.js";
 import { dispatchMessage } from "../src/events/dispatch-message.js";
+import { eventRecord } from "./cloud-event.js";
 
 function fixture(kind: "failure" | "defect" | "interrupt" | "success") {
   const failure = new Error("dispatch failed");
@@ -35,11 +36,12 @@ function fixture(kind: "failure" | "defect" | "interrupt" | "success") {
   );
   const dispatch = dispatchMessage(bus, Root, {
     handlers: [Handler],
+    prefix: "com.efkit",
     codec: {
       encode: () => null,
       decode: () => {
         decodes++;
-        return { eventName: "order" };
+        return JSON.parse(new TextDecoder().decode(eventRecord("order").value!));
       },
     },
   });

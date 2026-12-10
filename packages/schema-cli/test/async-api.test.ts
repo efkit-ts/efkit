@@ -8,6 +8,7 @@ import { metadata } from "@efkit/core/extension";
 import { inspectModuleGraph } from "@efkit/core/runtime";
 import { OnMessage, UseMessaging } from "@efkit/messaging";
 import { Operation } from "@efkit/schema";
+import { asyncApiGenerator } from "@efkit/schema/generators/documents";
 import { Payload } from "@efkit/schema/messaging";
 import { Effect, Schema } from "effect";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
@@ -15,7 +16,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
 import { parse } from "yaml";
-import { asyncApiGenerator } from "../src/generators/async-api.js";
 import { UseSchemaCli } from "../src/index.js";
 
 it("filters AsyncAPI output by owner and writes YAML without acquiring an adapter", async () => {

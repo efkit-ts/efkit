@@ -40,7 +40,6 @@
     "@efkit/http": "workspace:^",
     "@efkit/messaging": "workspace:^",
     "@efkit/schema": "workspace:^",
-    "@efkit/schema-cli": "workspace:^",
     "effect": "^4.2.0"
   }
 }

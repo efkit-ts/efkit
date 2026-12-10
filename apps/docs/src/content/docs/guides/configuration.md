@@ -34,17 +34,18 @@ const settings = {
 const program = createApplication(AppModule, settings);
 ```
 
-| Setting                       | Meaning                                                                                     |
-| ----------------------------- | ------------------------------------------------------------------------------------------- |
-| `app.name`, `app.environment` | Application name and environment labels.                                                    |
-| `app.timezone`                | Default named IANA time zone for task schedules that do not specify one.                    |
-| `app.locale`                  | Language or language-region tag, such as `en`, `en-US`, or `es-419`.                        |
-| `app.logger.level`            | Effect log threshold: `All`, `Fatal`, `Error`, `Warn`, `Info`, `Debug`, `Trace`, or `None`. |
-| `app.logger.format`           | Effect console logger format: `pretty`, `json`, or `logfmt`.                                |
-| `app.cli.enable`              | Command-only mode; serving work started through `BackgroundWork` does not start.            |
-| `app.shutdown.timeout`        | Duration budget for stop and drain hooks; disposal still runs.                              |
-| `events.timeout`              | Default event execution budget, as an Effect duration input.                                |
-| `events.middleware`           | Application-wide middleware classes or registrations.                                       |
+| Setting                | Meaning                                                                                                                          |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `app.name`             | Application name. Messaging and WebSocket events carry the prefix `com.<name>` (`com.efkit` when the name is unset or unusable). |
+| `app.environment`      | Environment label.                                                                                                               |
+| `app.timezone`         | Default named IANA time zone for task schedules that do not specify one.                                                         |
+| `app.locale`           | Language or language-region tag, such as `en`, `en-US`, or `es-419`.                                                             |
+| `app.logger.level`     | Effect log threshold: `All`, `Fatal`, `Error`, `Warn`, `Info`, `Debug`, `Trace`, or `None`.                                      |
+| `app.logger.format`    | Effect console logger format: `pretty`, `json`, or `logfmt`.                                                                     |
+| `app.cli.enable`       | Command-only mode; serving work started through `BackgroundWork` does not start.                                                 |
+| `app.shutdown.timeout` | Duration budget for stop and drain hooks; disposal still runs.                                                                   |
+| `events.timeout`       | Default event execution budget, as an Effect duration input.                                                                     |
+| `events.middleware`    | Application-wide middleware classes or registrations.                                                                            |
 
 `app.cli` and `app.shutdown` are contributed by `@efkit/app`; `events` is
 contributed by `@efkit/events`. Importing a package makes its declarations
@@ -148,6 +149,10 @@ that reads visible services.
 Omitting the settings argument inherits the ambient `ApplicationConfig`.
 Supplying an object, including `{}`, replaces that snapshot rather than merging
 with it. Plain objects and arrays are snapshotted and frozen before execution.
+
+To load settings from the environment or a secret store, declare `@UseConfig` on
+the root module; it merges the loaded values over these settings. See
+[Application configuration](/capabilities/configuration/).
 
 See the [`ApplicationSettings` reference](/api/core/type-aliases/applicationsettings/)
 and the [`ConfigService` reference](/api/core/classes/configservice/).

@@ -81,6 +81,11 @@ export class HttpModule implements ModuleLifecycle<HttpModuleOptions> {
 
 `@Module({ deps: [EventModule] })` orders `EventModule` ahead of this module in module order.
 
+A module that is single by design declares `@Module({ unique: true })`: a second non-shared use
+under the same importer fails composition, so the hook needs no registration-count check. A module
+that admits several uses merges them in its hook and declares each service token once across all
+uses, as `EventModule` does for its plan and `MessagingModule` does with one token per use.
+
 ### Running work in start
 
 Give long-running work to `BackgroundWork`. `background.start(acquire)` forks `acquire` under the
@@ -425,8 +430,7 @@ class OrdersModule {}
 ```
 
 `RpcAdapterDefinition` and `MessagingAdapterDefinition` extend `AdapterDefinition`. The first adds
-`protocol`, `settings` and `mount`. The second adds `channels`, `codec`, `envelope`,
-`envelopeMiddleware` and `mount`.
+`protocol`, `settings` and `mount`. The second adds `channels`, `codec` and `mount`.
 
 ### One adapter, two sides
 

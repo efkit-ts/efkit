@@ -8,7 +8,7 @@ import type {
   Token,
 } from "@efkit/core/contracts";
 import type { PreparedRuntime, StagedModuleRuntime } from "@efkit/core/runtime";
-import { CurrentLifecycle, ProviderModule } from "@efkit/core";
+import { CurrentLifecycle } from "@efkit/core";
 import { ApplicationReadiness, BackgroundWork } from "@efkit/core/extension";
 import { invoke } from "@efkit/core/runtime";
 import { Cause, Context, Deferred, Duration, Effect, Exit, Scope } from "effect";
@@ -366,10 +366,7 @@ export class ApplicationRuntime {
                   for (const module of committed.definition.graph.modules) {
                     this.#initialized.add(module);
                   }
-                  if (
-                    prepared.hasProviderDeclarations ||
-                    prepared.graph.modules.includes(ProviderModule)
-                  ) {
+                  if (prepared.hasProviderDeclarations) {
                     yield* Effect.logDebug("Provider bindings initialized").pipe(
                       Effect.provideContext(prepared.contextFor(this.root)),
                     );

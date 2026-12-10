@@ -4,6 +4,7 @@ import { Module, UseLayer, UseModule } from "@efkit/core";
 import { Cause, Context, Effect, Exit, Fiber, Schema } from "effect";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import type { DispatcherContext, EventContext } from "../src/index.js";
+import { DispatcherModule } from "../src/dispatcher.module.js";
 import {
   Dispatcher,
   DispatcherLifecycle,
@@ -320,5 +321,15 @@ describe("Dispatcher", () => {
         lifecycle: { before: [], after: ["validate"] },
       }),
     ).toThrow("before validate");
+  });
+
+  it("rejects a second non-shared use of the dispatcher module", async () => {
+    @Module()
+    @UseModule(DispatcherModule.configure({ handlers: [] }))
+    @UseModule(DispatcherModule.configure({ handlers: [] }))
+    class Root {}
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
+      "DispatcherModule is unique: Root uses it more than once",
+    );
   });
 });

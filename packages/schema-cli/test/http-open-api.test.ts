@@ -5,6 +5,7 @@ import { inspectModuleGraph } from "@efkit/core/runtime";
 import { UseMiddleware } from "@efkit/events";
 import { Get, HttpMiddlewareId, HttpPayloadMiddleware, Post, UseHttp } from "@efkit/http";
 import { Operation } from "@efkit/schema";
+import { httpOpenApiGenerator } from "@efkit/schema/generators/documents";
 import { Payload, Response } from "@efkit/schema/http";
 import { createConfig, lintFromString } from "@redocly/openapi-core";
 import { Schema } from "effect";
@@ -13,7 +14,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { parse } from "yaml";
-import { httpOpenApiGenerator } from "../src/generators/http-open-api.js";
 import { writeFiles } from "../src/lib/write-files.js";
 
 it("emits declared routes, parameters, bodies and responses with their server prefix", async () => {

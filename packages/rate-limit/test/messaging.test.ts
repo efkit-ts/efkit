@@ -46,7 +46,16 @@ describe("messaging rate limits", () => {
     const done = Deferred.makeUnsafe<void>();
     const first: MessagingRecord = {
       destination: "orders",
-      value: new TextEncoder().encode('{"eventName":"order"}'),
+      value: new TextEncoder().encode(
+        JSON.stringify({
+          specversion: "1.0",
+          id: "order-1",
+          source: "orders:test",
+          type: "com.efkit.messaging.order",
+          time: "2026-12-09T08:42:00.000Z",
+          data: {},
+        }),
+      ),
     };
     const second: MessagingRecord = { ...first };
     let runs = 0;

@@ -10,15 +10,17 @@ Read [Architecture](./architecture.md) for current behavior and the
 API status. Each item distinguishes APIs already in use from
 [approved APIs](./effect-adoption.md#approved) it would adopt.
 
+Issue [#70](https://github.com/efkit-ts/efkit/issues/70) mirrors this file.
+Update the issue whenever this file changes.
+
 ## Release milestones
 
-2. **Packages (10-14).** Release each capability or prebuilt module when it
-   and its dependencies are ready.
-3. **Gateway and file modules (17, 21, 25).** Release the GraphQL gateway and
-   the prebuilt thumbnail and upload modules as they become ready. Validate
-   HTTP, gRPC, and GraphQL upstreams using an existing identity provider.
-4. **Document generation and downloads (22-24).** Release prebuilt PDF and
-   Markdown generators and a resumable download-request module.
+4. **File and change-tracking modules (21, 22, 25, 30, 31).** Release the
+   prebuilt thumbnail, PDF, upload, change-tracking, and state-machine
+   modules as they become ready.
+5. **Gateway and serverless (17, 26-29).** Release the GraphQL gateway and
+   serverless integrations for Azure, Web Fetch hosts, AWS, and Google Cloud.
+   Validate HTTP, gRPC, and GraphQL upstreams using an existing identity provider.
 
 ## Dependency graph
 
@@ -27,93 +29,695 @@ dependencies between roadmap items are shown.
 
 ```mermaid
 flowchart LR
-    subgraph packages["M2: Individual package releases"]
-        n09["09 CQRS"]
-        n12["12 GraphQL subscriptions"]
-        n14["14 Dynamic OpenAPI endpoint"]
-    end
-
-    subgraph gateway["M3: Gateway and file modules"]
-        n17["17 GraphQL gateway"]
+    subgraph files["M4: File and change-tracking modules"]
         n21["21 Thumbnail generator"]
-        n25["25 Upload module"]
-    end
-
-    subgraph documents["M4: Documents and downloads"]
         n22["22 PDF generator"]
-        n23["23 Markdown generator"]
-        n24["24 Download requests"]
+        n25["25 Upload module"]
+        n30["30 Change tracker"]
+        n31["31 State machine"]
     end
+
+    subgraph gateway["M5: Gateway and serverless"]
+        n17["17 GraphQL gateway"]
+        n26["26 Azure Functions platform"]
+        n27["27 Web Fetch hosts"]
+        n28["28 AWS Lambda platform"]
+        n29["29 Google Cloud platforms"]
+    end
+
+    n25 --> n21
+    n25 --> n22
+    n30 --> n31
 ```
 
-## Milestone 2: Packages
+## Milestone 4: File and change-tracking modules
 
-### 12. GraphQL subscriptions
+### 21. Thumbnail generator module
 
-**Concept.** One GraphQL operation opens an authorized stream of typed
-results. The host chooses SSE or WebSocket without changing the handler.
+**Concept.** A prebuilt module uses the upload module and a Sharp converter
+adapter to generate a thumbnail from an image, requested dimensions, and crop
+mode, returning WebP by default with appropriate cache headers.
 
-**Build.** Extend [GraphQL declarations](../packages/graphql/README.md) and
-SDL generation with subscription fields. Start with GraphQL-over-SSE on
-the existing [HTTP SSE streaming layer](../packages/http/src/middleware/sse.ts).
-For WebSocket, reuse [messaging-ws](../packages/messaging-ws/README.md) for
-upgrade, socket I/O, and cleanup, with `graphql-transport-ws` protocol
-handling in the GraphQL adapter. Authorize before opening a stream, validate
-each result, and release it on completion, cancellation, or disconnect.
-Use short database units of work rather than a transaction across the stream.
+**Build.** Configure supported input and output file types and thumbnail
+options through `UseThumbnailConverter`. The shorthand composes the upload
+route, storage, converter adapter, middleware, and response declaration so
+applications do not wire them separately. Validate the image and transformation
+options, generate the thumbnail as `image/webp` unless the caller requests
+another configured type, and return the image with cache headers that
+reflect its source and transformation. Test dimensions, crop modes, the
+default WebP output, configured output types, invalid inputs, and cache
+behavior.
 
-**Effect adoption.** Reuse `Stream`, `Scope`, and `Schema` for results and
-cleanup, plus `Sse` and `Socket` through the existing transports (all in use).
+**Effect adoption.** Reuse `HttpServerResponse` (in use) for the image
+response and cache headers.
 
 ```ts
-@Subscription(JobUpdate, { name: "jobUpdated" })
-class JobUpdates {
-  *handle(context: JobSubscriptionContext) {
-    const jobs = yield* serviceKey(Jobs);
-    return jobs.watch(context.viewer.id);
+declare const uploadOptions: UploadOptions & LocalFileStorageAdapterOptions;
+declare const imageConverterOptions: ImageConverterAdapterOptions;
+
+@Module()
+@UseThumbnailConverter({ uploads: uploadOptions, converter: imageConverterOptions })
+class AppModule {}
+```
+
+The underlying composition on a root module is:
+
+```ts
+@Middleware()
+class ConverterMiddleware {
+  @OnStage(UploadLifecycle, "response")
+  *uploaded(ctx: UploadContext) {
+    const converter = yield* serviceKey(Converter);
+    ctx.stream = converter
+      .convert(ctx.uploaded.filePath, "image/webp")
+      .resize(ctx.payload.resize)
+      .crop(ctx.payload.crop);
+    // Write the stream to the HTTP response.
   }
 }
 
-@Module()
-@UseGraphql({
-  adapter: yoga({ subscriptionTransport: "sse" }),
-  handlers: [GetJob, JobUpdates],
+@Module({ rootOnly: true })
+@UseLayer({ token: Converter, use: ImageAdapter })
+@UseLayer({
+  token: UploadStorage,
+  *use() {
+    return new LocalFileStorageAdapter({ path: "/tmp/uploads" });
+  },
 })
-class JobsModule {}
+@UseUpload("/uploads", {
+  field: "files",
+  maxFileSize: 1_000_000,
+  allowedMimeTypes: [],
+  middleware: [ConverterMiddleware],
+  adapter: UploadStorage,
+})
+@Response(Model, { status: 200, contentType: "image/webp" })
+class ThumbnailConverterModule {}
 ```
 
-### 14. Dynamic OpenAPI endpoint
+### 22. PDF generator module
 
-**Concept.** An ordinary HTTP handler serves OpenAPI JSON generated from the
-application's route declarations. Generate on a cache miss and reuse the
-serialized document on later requests.
+**Concept.** A prebuilt module uses the upload module and a converter adapter
+to accept a document and return a PDF.
 
-**Build.** Expose the existing `@efkit/schema-cli` OpenAPI generator through a
-programmatic entrypoint shared by the CLI and the handler. Generate from the
-application's composition snapshot and cache successful JSON in memory per
-application and selected module. Register the endpoint with `UseHttp`. Test
-CLI and HTTP parity for the same declarations, and reuse on repeat requests.
+**Build.** Configure supported input and output file types and adapter-specific
+options. Define the supported document input and rendering approach, then
+generate PDF output and surface input and rendering errors.
 
-**Effect adoption.** Reuse `PersistedCache` through `@efkit/cache` and serve
-the result with `HttpServerResponse` (both in use).
+**Effect adoption.** Review the tracker when choosing the document format and
+renderer.
 
 ```ts
-@Get("/openapi.json")
-class OpenApiHandler {
-  *handle() {
-    const documents = yield* serviceKey(OpenApiDocuments);
-    const json = yield* documents.get("people");
-    return HttpServerResponse.text(json, { contentType: "application/json" });
+@Module({ rootOnly: true })
+@UseLayer({ token: Converter, use: PdfAdapter })
+@UseLayer({
+  token: UploadStorage,
+  *use() {
+    return new LocalFileStorageAdapter({ path: "/tmp/uploads" });
+  },
+})
+@UseUpload("/uploads", {
+  field: "files",
+  maxFileSize: 1_000_000,
+  allowedMimeTypes: [],
+  middleware: [ConverterMiddleware],
+  adapter: UploadStorage,
+})
+@Response(Model, { status: 200, contentType: "application/pdf" })
+class PdfConverterModule {}
+```
+
+### 25. Upload module
+
+**Concept.** A prebuilt upload module registers an HTTP route and handles
+multipart file uploads with a separate per-file lifecycle. Applications can
+choose storage and attach middleware to name files and react to saved uploads.
+The thumbnail and PDF converter modules use this module for uploads.
+
+**Build.** `UseUpload` composes `UseHttp`, `MultipartUploads`, and file storage
+with built-in route handling. Process files from the configured multipart field
+after HTTP guards, streaming each file to storage. Default `field` to `files`
+and `maxFileSize` to 10 MiB; exceeding the limit returns 413.
+Default `allowedMimeTypes` to an empty list, meaning no MIME restriction. When
+the list is nonempty, detect file types from content and return 415 for
+unknown or disallowed types. An unrestricted upload does not establish that
+the file is safe; applications should configure an allowlist where appropriate.
+Translate the empty list when calling `MultipartUploads`, whose existing empty
+allowlist rejects every file.
+
+Run `UploadLifecycle` for each file: `file-name` before storage, then the
+storage handler, then `uploaded` with the saved result, then `response` for
+middleware that prepares the HTTP response. The initial name comes from the
+multipart part and middleware can change it. Pass the selected name to the
+storage adapter without treating an untrusted name as a filesystem path; local
+storage must prevent traversal and collisions. Adapt the existing `UploadStorage`
+contract for names without breaking existing `save(stream)` callers. Resolve the
+configured adapter token from the declaring module; when no binding is supplied,
+use local file storage in a trusted, configured directory. Do not expose local
+filesystem paths in the HTTP response.
+
+Keep the uploaded file and response stream available until the response is
+consumed, with scoped cleanup on completion, failure, or interruption, including
+failures in `uploaded`, `response`, and multipart processing. Preserve the
+existing `MultipartUploads.process` behavior for its callers. Define the
+response shape, including how multiple files contribute to it, and handling of
+other multipart fields before implementation. Test the route, field selection,
+middleware order and name changes, adapter selection, limits, MIME rejection,
+stream lifetime, and cleanup.
+
+**HTTP response decorator.** Change the HTTP
+[`Response`](../packages/schema/src/events/http/response.ts) decorator to
+support `@Response(Model, { status, contentType })`. `UseUpload` must apply a
+module's response declaration to its generated handler, including the status
+and content type, and return streamed content without JSON serialization.
+Preserve existing `Response(status, model)` callers. Test both forms and
+streamed responses from the upload route.
+
+**Effect adoption.** Reuse `Multipart`, `Stream`, `Scope`, `FileSystem`, and
+`Path` through the existing HTTP and file-storage integrations (all in use).
+
+```ts
+@Middleware()
+class UploadMiddleware {
+  @OnStage(UploadLifecycle, "file-name")
+  *nameFile(ctx: UploadContext) {
+    // Change the selected filename here if needed.
+  }
+
+  @OnStage(UploadLifecycle, "uploaded")
+  *uploaded(ctx: UploadContext) {
+    // Save the uploaded result here if needed.
   }
 }
 
 @Module()
-@UseLayer(OpenApiDocuments)
-@UseHttp({ handlers: [OpenApiHandler] })
-class ApiSpecModule {}
+@UseLayer({
+  token: UploadStorage,
+  *use() {
+    return new S3FileStorageAdapter(withConfig);
+  },
+})
+@UseUpload("/uploads", {
+  field: "files",
+  maxFileSize: 1_000_000,
+  allowedMimeTypes: [],
+  middleware: [UploadMiddleware],
+  adapter: UploadStorage,
+})
+class MyModule {}
 ```
 
-## Milestone 3: Gateway and file modules
+For local storage, bind a configured adapter instead:
+
+```ts
+@Module()
+@UseLayer({
+  token: UploadStorage,
+  *use() {
+    return new LocalFileStorageAdapter({ path: "/tmp/uploads" });
+  },
+})
+@UseUpload("/uploads", { adapter: UploadStorage })
+class LocalUploadModule {}
+```
+
+**File conversion.** The thumbnail and PDF modules each use the
+upload module with a separately bound `Converter` adapter. Configure supported
+input file types, output file types, and adapter-specific options for each
+converter. The configuration combines upload and storage-adapter options under
+`uploads` and types `converter` for the selected adapter. Local file storage is
+the usual upload adapter. A module can add its own options alongside these:
+
+```ts
+type FileConverterOptions<ConverterOption, UploadAdapterOption> = {
+  uploads: UploadOptions & UploadAdapterOption;
+  converter: ConverterOption;
+};
+
+type ThumbnailConverterOptions = FileConverterOptions<
+  ImageConverterAdapterOptions,
+  LocalFileStorageAdapterOptions
+>;
+type PdfConverterOptions = FileConverterOptions<
+  PdfConverterAdapterOptions,
+  LocalFileStorageAdapterOptions
+>;
+```
+
+At the `UploadLifecycle` `response` stage, `ConverterMiddleware`
+resolves the converter, converts the stored upload, and writes the resulting
+stream to the HTTP response. Each converter module supplies its own middleware;
+conversion does not require a method on the storage adapter.
+
+Reject unsupported input or output types and surface conversion errors. Preserve
+scoped cleanup and, for thumbnails, cache headers reflecting the source and
+transformation. Verify adapter selection and configuration, input and output
+validation, thumbnail dimensions and crop modes, conversion errors, streamed
+response status and content type, cache behavior, and cleanup.
+
+**Effect adoption.** Reuse `Stream`, `Scope`, and `HttpServerResponse` (in use)
+for conversion streams, cleanup, and responses. Review the tracker when
+choosing document formats and converters.
+
+### 30. Change tracker module
+
+**Concept.** Track changes to application-owned objects, inspect their
+before/after values and patches, and notify registered handlers when named
+change predicates match. A batch can combine changes to different entity types
+and trigger a handler only when all of its declared events match in that batch.
+Tracking and notification are explicit; the caller owns persistence and chooses
+when to notify.
+
+**Reuse.** The reference in `.references/change-tracker` separates portable
+tracking and change-set logic from Nest integration. Reuse or copy its
+framework-agnostic `Change`, `ChangeSet`, `EventChangeSets`, nested-proxy
+utilities, event definitions, and relevant tests directly where their
+dependencies and licensing allow. Adapt its external utility types and
+JSON Patch dependency to the workspace rather than copying the Nest module,
+discovery service, or event bus. Review the existing tests against the source
+where they disagree.
+
+**Tracking API.** `ChangeTrackerService.track(entity, { ignore? })` returns a
+`Tracked<T>` working copy. Passing `null` starts a pending creation; `$create`
+supplies the entity and its runtime type. The original and working values are
+separate snapshots. Direct property, nested-object, and array mutations affect
+the working copy, not the original. The tracked proxy provides:
+
+| API                            | Purpose                                                                            |
+| ------------------------------ | ---------------------------------------------------------------------------------- |
+| `$merge(partial)`              | Deep-merge fields into the working copy.                                           |
+| `$replace(path, value)`        | Replace an existing value at a typed JSON Pointer.                                 |
+| `$add(path, value)`            | Add a property or array element at a typed JSON Pointer.                           |
+| `$remove(path)`                | Remove a property or array element at a typed JSON Pointer.                        |
+| `$create(entity)`              | Set the value of a pending creation.                                               |
+| `$delete()`                    | Mark the entity deleted; later mutations fail.                                     |
+| `$change` / `$isDirty`         | Inspect the underlying change and whether it has effective changes.                |
+| `$snapshot()` / `$serialize()` | Read the current copy or serialize `{ op, before, after, patches }` for later use. |
+
+Reject invalid state transitions and paths. Ignore paths and descendants in the
+diff without discarding the values from the working copy; unchanged updates do
+not notify. Do not notify a pending creation before `$create`.
+
+`ChangeSet<T>` exposes `op`, `before`, `after`, and JSON Patch operations.
+`has(path)` checks a path or descendant; `changedTo`, `changedFrom`, and
+`transtition` compare typed values across snapshots. `toJson({ removedAs })` returns
+changed fields, using `null` by default for removals and supporting `keep`
+(`undefined`) and `omit`. Creation returns the full new object; deletion returns
+`null`. Support reconstituting a change set from its serialized form. Preserve
+the reference's create/delete semantics, ignored paths, nested changes, and
+cache invalidation; define and validate the supported object values and JSON
+Pointer escaping.
+
+For example, given an existing user with an inactive status, an old email, and
+a profile nickname:
+
+```ts
+const user = tracker.track(existingUser, { ignore: ["/updatedAt"] });
+user.email = "new@example.com";
+user.$merge({ profile: { city: "Tokyo" } });
+user.$replace("/isActive", true);
+user.$remove("/profile/nickname");
+
+const snapshot = user.$snapshot();
+const serialized = user.$serialize();
+const change = new ChangeSet(serialized);
+change.has("/profile");
+change.changedFrom("/email", "old@example.com");
+change.changedTo("/isActive", true);
+change.transtition("/isActive", false, true);
+change.toJson({ removedAs: "null" });
+```
+
+For an update, `toJson()` includes changed fields only; its default removal
+mode emits `null`. For example, removing `profile.nickname` produces
+`{ profile: { nickname: null } }`. The `keep` mode uses an explicitly present
+`undefined`; `omit` leaves the removed field out. `has("/profile")` also
+matches changes below that path. `changedTo` checks the value at the exact
+changed path, while `changedFrom` checks its previous value when that path or
+its descendants changed. On creation the previous entity is `null`; on deletion
+the next entity is `null`.
+
+Creation and deletion use the same tracked API:
+
+```ts
+const created = tracker.track<User>(null);
+created.$create(new User("u1", "new@example.com"));
+created.$serialize(); // create: before is null, after is the new user
+
+const removed = tracker.track(existingUser);
+removed.$delete();
+removed.$serialize(); // delete: before is the original user, after is null
+```
+
+Tracking does not save either object. `$snapshot()` and `$serialize()` do not
+reset the baseline; repeat notification of the same tracked change can fire the
+same events again.
+
+**Events and Efkit integration.** `createChangeEvent(Entity, predicate)`
+creates a typed event token scoped to the entity class. `@OnChange(token)`
+declares a handler for a matching event; multiple handlers may subscribe to one
+token and a handler may declare multiple tokens, including with stacked
+decorators. `@OnAllOf(a, b, ...)` takes at least two tokens and declares a
+composite handler that runs once when every token matches in the same notify
+batch. Its typed event collection supports `get(token)`, `has(token)`, `size`,
+and `keys()`; `get` fails when a token is absent. Match tokens by entity type
+and predicate. As in the reference, each token matches at most once per batch:
+the first matching change supplies its change set. Separate calls never combine
+their matches.
+
+`ChangeHandler<T, C = unknown>` is a generic interface extending Efkit's
+`EventHandler<ChangeContext<T, C>, void>`. Its event context exposes the typed
+change set and caller-supplied context alongside the normal event metadata and
+store. `CompositeChangeHandler<C = unknown>` uses the same event interface with
+a context containing the typed event collection. Handlers return `void`, or a
+Promise, generator, or Effect producing `void`, through Efkit's existing
+invocation contract. The proposed context and interface shapes are:
+
+```ts
+interface ChangeContext<T, C = unknown> extends EventContext<IChangeSet<T>> {
+  readonly change: IChangeSet<T>;
+  readonly context: C;
+}
+
+interface ChangeHandler<T, C = unknown> extends EventHandler<ChangeContext<T, C>, void> {}
+
+interface CompositeChangeContext<C = unknown> extends EventContext<IEventChangeSets> {
+  readonly changes: IEventChangeSets;
+  readonly context: C;
+}
+
+interface CompositeChangeHandler<C = unknown> extends EventHandler<
+  CompositeChangeContext<C>,
+  void
+> {}
+```
+
+For individual events, `input` and `change` expose the matched change set.
+For composites, `input` and `changes` expose the matched collection. `context`
+is the caller's application data; `metadata` and `store` are the normal
+per-event Efkit context.
+
+`@UseChangeTracker({ handlers, middleware?, errorHandlers? })` explicitly
+registers handlers in their owning module through `EventModule`. Each handler
+runs as an event under a proposed `ChangeLifecycle` with `@Middleware()` and
+`@OnStage(ChangeLifecycle, stage)`,
+using the existing event engine, lifecycle scopes, error handling, and
+owner-scoped DI rather than scanning global providers or adding a second event
+engine. Fan out using the registered handler identities:
+ordinary named event selection chooses one handler, so it cannot broadcast a
+token to multiple subscribers. Keep the existing compiled event dispatch path
+unchanged.
+
+`notifyEffect(tracked, context)` snapshots the batch when its Effect runs;
+`notify(tracked, context)` is the Promise-facing boundary adapter. Await
+individual and composite handlers and route errors through the registered error
+handlers while preserving the original failure. This intentionally replaces
+the reference's fire-and-forget, logged-only failure behavior. Keep the
+caller-supplied context and each batch's snapshots isolated across concurrent
+notifications. Define handler ordering and cancellation before implementation.
+Do not treat notification as a database transaction or assume persistence
+succeeded.
+
+**Expected usage.** The following names and options are sketches, not a final
+API. The application defines change events and registers their handlers:
+
+```ts
+type AuditContext = { actor: string };
+
+const UserEmailChanged = createChangeEvent(User, (change) => change.has("/email"));
+const OrderCancelled = createChangeEvent(Order, (change) =>
+  change.changedTo("/status", "cancelled"),
+);
+
+@OnChange(UserEmailChanged)
+class EmailChanged implements ChangeHandler<User, AuditContext> {
+  handle(context: ChangeContext<User, AuditContext>) {
+    return auditEmailChange(context.context.actor, context.change.before, context.change.after);
+  }
+}
+
+@OnAllOf(UserEmailChanged, OrderCancelled)
+class EmailChangedAndOrderCancelled implements CompositeChangeHandler<AuditContext> {
+  handle(context: CompositeChangeContext<AuditContext>) {
+    return review(context.changes.get(UserEmailChanged), context.changes.get(OrderCancelled));
+  }
+}
+
+class UpdateUser {
+  *execute(original: User, order: Order, email: string, actor: string) {
+    const tracker = yield* serviceKey(ChangeTrackerService);
+    const user = tracker.track(original, { ignore: ["/updatedAt"] });
+    const changedOrder = tracker.track(order);
+    user.email = email;
+    changedOrder.status = "cancelled";
+    yield* tracker.notifyEffect([user, changedOrder], { actor });
+  }
+}
+
+@Module()
+@UseLayer(UpdateUser)
+@UseChangeTracker({ handlers: [EmailChanged, EmailChangedAndOrderCancelled] })
+class OrdersModule {}
+```
+
+The application service tracks both entities and notifies them in one batch.
+When both predicates match, `EmailChanged` receives the user change and
+`EmailChangedAndOrderCancelled` receives both typed change sets. The caller
+chooses whether to persist their snapshots before notification. A notification
+failure is observable by the caller; it does not automatically roll back an
+already committed database change.
+
+Test create, update and delete; nested mutations, escaped paths, arrays,
+ignored paths and serialization; multiple handlers, first match per token,
+cross-entity composites, batch isolation, failures, interruption, and cleanup.
+Benchmark if the implementation changes shared dispatch or lifecycle code.
+
+**Effect adoption.** Reuse `Effect`, `Equal`, and `Scope` (in use) for
+execution, structural comparison where its semantics match, and cleanup.
+Evaluate `Differ` (undecided) against the reference's JSON Patch behavior before
+choosing a diff implementation or adding a dependency.
+
+### 31. State machine module
+
+**Concept.** A state machine for an entity field validates a command before
+mutation and stamps the field after the command's guard passes. Machines work
+on Change Tracker working copies, and the transition itself is a change:
+`{ from, to }` compiles into a change event, so the machine's dispatch is
+guard, change, notify — and its handlers are ordinary `@OnChange` handlers
+running through the existing event engine. The module adds no execution
+engine and no handler mechanism of its own.
+
+**Machine definition.** `defineStateMachine(Entity, field, transitions)`
+compiles a stateless machine from a plain spec. The field is a JSON Pointer
+naming the entity's state field. Each command is a keyed transition with its
+legal source states, target state, and an optional pure guard.
+
+```ts
+const orderFlow = defineStateMachine(Order, "/status", {
+  submit: { from: "draft", to: "pending" },
+  pay: { from: "pending", to: "paid", guard: (order, input) => order.reserved >= input.amount },
+  cancel: { from: ["pending", "paid"], to: "cancelled", guard: (order) => !order.shipped },
+  complete: { from: "paid", to: "completed" },
+});
+```
+
+A guard is a pure synchronous predicate `(entity, input) => boolean`: no
+services, no async work, no writes. Its signature enforces the split: anything
+needing dependencies or effects belongs in a change handler. Guards may
+compare any entity fields against command input, not only the state field.
+
+**Compiled events.** At init, each transition's `{ from, to }` pair becomes a
+change event exactly as `createChangeEvent` defines one: the machine generates
+a token per command whose predicate matches
+`transtition(field, from, to)`. The machine exposes these tokens
+(`orderFlow.pay`, `orderFlow.cancel`, ...), so every transition is observable
+and verifiable through the Change Tracker without a second event vocabulary.
+
+**Dispatch.** The machine is a service resolved with `serviceKey`. Its single
+dispatch path takes the command as a string literal union and the per-command
+input as a discriminated type, so command typos fail the build. The entity is
+the caller's tracked working copy.
+
+```ts
+const flow = yield * serviceKey(orderFlow);
+yield * flow.transition("pay", tracked, { amount: 100 });
+```
+
+Each dispatch runs four steps: 1) verify the current state with `Equal.equals`
+against the command's `from` values and run the guard; 2) write `to` on the
+tracked working copy, making the change; 3) notify the tracked change, passing
+the command input as the notify context; 4) the machine's registered handlers
+run. Steps 2 through 4 are the Change Tracker's mechanism — the machine calls
+its notify effect, not a parallel dispatch. A guard or state failure precedes
+all mutation and leaves the tracked copy untouched, surfacing as
+`UnknownCommand`, `IllegalTransition`, or `GuardRejected` through the
+enclosing event's error handlers.
+
+**Handlers.** A machine-scoped handler is a change handler on the compiled
+token: `@OnChange(orderFlow.pay)` declares a `ChangeHandler<Order, PayData>`
+whose context exposes the typed change set and the command input as the
+caller context. Multiple handlers may subscribe to one token, and `@OnAllOf`
+composites may combine several transitions. Register them with
+`@UseStateMachine({ handlers })`.
+
+```ts
+const OrderPaid = orderFlow.pay;
+
+@OnChange(OrderPaid)
+class ChargePayments implements ChangeHandler<Order, { amount: number }> {
+  constructor(readonly payments: PaymentService) {}
+  handle(context: ChangeContext<Order, { amount: number }>) {
+    return this.payments.charge(context.change.after.id, context.context.amount);
+  }
+}
+```
+
+The handler reacts to the notified change like any `@OnChange` handler:
+external effects and cross-aggregate work run here, while derived-field writes
+on the subject stay with the caller's tracked copy.
+
+**Registration split.** The machine and the tracker register two disjoint
+handler sets. `@UseStateMachine({ machines: [orderFlow], handlers: [
+ChargePayments] })` registers the machine and its compiled events, and
+depends on the Change Tracker module for its machinery — track, change sets,
+fan-out identity, and the Change Lifecycle — without joining the tracker's
+public registration. A dispatched transition notifies only the machine's own
+handler set; `@UseChangeTracker({ handlers })` handlers observe only the
+changes the caller notifies through the tracker.
+
+```ts
+@Module()
+@UseStateMachine({ machines: [orderFlow], handlers: [ChargePayments] })
+@UseChangeTracker({ handlers: [OrderAudit] })
+class OrdersModule {}
+```
+
+The split is truthfulness, not convenience: a change set records the
+`from` to `to` pair, not the guard's verdict, and the verifier replays only
+pairs. A tracker handler fires on any notified pair, guarded or not — the
+caller may track, mutate `/status` directly, and notify, and the tracker
+handler must observe it. A machine handler runs only after its guard passed
+inside dispatch, so process work such as charging is bound to the verdict.
+That is the difference between the options: machine handlers trigger only
+for dispatched, guarded transitions; tracker handlers trigger for any change
+the caller notifies, whatever produced it.
+
+**Entity consistency.** One entity's changes stay consistent: the tracked
+working copy is mutated only by its dispatch, never by concurrent handlers.
+`transition` awaits its notify effect, and notify awaits individual and
+composite handlers per item 30, so a dispatch returns only after its fan-out
+completes — no second transition and no handler can interleave with the same
+Order copy while the first batch's handlers are running. Within a batch, the
+machine's state write is the only `/status` write: handlers react to the
+frozen change set and never write the subject, so the change set notified is
+exactly the change made. Chained transitions on one entity are therefore a
+strict sequence of batches. Reentrant dispatch on the same tracked copy from
+inside a handler is rejected as `ReentrantTransition`: a handler needing a
+follow-up transition on the same entity must run it on a fresh tracked copy
+in its own notify batch. Handler ordering within one batch follows item 30's
+defined order, which must be fixed before implementation.
+
+**Scope rules.** A machine decides about one subject: the entity owning the
+state field. Guards and handlers may read other entities through injected
+services or command input, but must not write them outside the Change Tracker
+channel — such writes would be invisible to change events and the verifier.
+Cross-aggregate work is `@OnChange` reactions on the same notify batch. The
+machine is not a workflow orchestrator: a transition belongs to an entity's
+machine only when the guard's evidence comes from the subject's own fields. If
+a flow still reads completely without the subject's state — payment approval
+followed by inventory reservation, with the status a mere stamp — model it as
+change-event reactions, not as that entity's state machine.
+
+**Verification.** The compiled tokens already define the legal pairs, so
+dispatch produces only graph-legal notified changes. With `verify: true`,
+`@UseStateMachine` installs an internal middleware on the Change Lifecycle
+that rejects a notify batch containing a state-field change whose
+`transtition(field, from, to)` pair matches no declared transition, catching
+mutations that bypass dispatch; failures route through the change event's
+error handlers. Guards are not replayed at notify time, so the guarantee is
+honest: every notified state change is graph-legal, and guards are enforced at
+dispatch time. A pure `verifyChange(changes, machines)` helper exports the
+same check for callers that do not notify. `@efkit/state-machine` depends on
+`@efkit/change-tracker`; build it after item 30 fixes the Change Lifecycle
+stage names.
+
+**Failure semantics.** The machine guarantees exactly one atomic result: the
+subject's state write follows a successful guard. Three failure zones have
+distinct owners: subject writes roll back by discarding the working copy; a
+handler's external effects are its own composition to compensate; notify-time
+reaction failures after a committed save do not roll it back, per the
+tracker's semantics.
+
+Test pure guards and predicates, guard rejection leaving the copy untouched,
+compiled event matching, handler fan-out and composites, multiple source
+states, error identities, sync/async/generator/Effect handlers, chained
+transition ordering, reentrant dispatch rejection, the verifier's legal and
+illegal pairs, and batch isolation.
+
+**Effect adoption.** Reuse `Equal` (in use) for state comparison and the
+Change Tracker's notify effect for dispatch. No new Effect modules.
+
+## Milestone 5: Gateway and serverless
+
+### Serverless trigger mapping
+
+The serverless platforms in this milestone adapt triggers to three existing
+Efkit concepts: HTTP handlers, triggered or scheduled task handlers, and
+message handlers. Each selected handler becomes its own function or Worker.
+The following are candidate mappings for platform-native triggers, not current
+implementations or a claim that every combination is equivalent:
+
+| Platform   | HTTP                                             | Triggered task                                  | Scheduled task                                     | Messaging                                                    |
+| ---------- | ------------------------------------------------ | ----------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------ |
+| Azure      | HTTP trigger                                     | Queue Storage or Service Bus queue              | Timer; scheduled Service Bus messages              | Queue Storage, Service Bus queue/topic, Event Grid           |
+| AWS        | API Gateway HTTP API or function URL             | SQS or direct Lambda invocation                 | EventBridge rule or Scheduler                      | SQS, SNS, EventBridge event bus, S3 notifications            |
+| Cloudflare | Worker `fetch`                                   | Queues consumer                                 | Worker `scheduled`; delayed queue messages         | Queues, including R2 notifications delivered through a queue |
+| Vercel     | Function `fetch`                                 | Queues callback                                 | Schedules function, path, or queue target          | Queues callback                                              |
+| Google     | Cloud Run function HTTP or service HTTP endpoint | Cloud Tasks HTTP target or Pub/Sub via Eventarc | Cloud Scheduler HTTP target; scheduled Cloud Tasks | Pub/Sub and Cloud Storage events via Eventarc                |
+
+These are examples, not exhaustive provider catalogs. Classify additional
+platform-native triggers by their actual input and delivery contract. Storage
+notifications can be messages when an adapter maps their event identity and
+payload without losing required semantics. A platform's request/response,
+session, checkpoint, or stateful trigger that cannot be represented by an HTTP
+handler, task, or message is outside these adapters.
+
+See the provider references for [Azure bindings](https://learn.microsoft.com/en-us/azure/azure-functions/functions-triggers-bindings),
+[AWS Lambda event sources](https://docs.aws.amazon.com/lambda/latest/dg/lambda-services.html),
+[Cloudflare Worker handlers](https://developers.cloudflare.com/workers/runtime-apis/handlers/),
+[Vercel Queues](https://vercel.com/docs/queues),
+[Vercel Schedules](https://vercel.com/docs/schedules), and
+[Google Eventarc events](https://docs.cloud.google.com/eventarc/docs/reference/supported-events).
+
+Vercel Queues and Schedules are beta. Cloud Run services may instead run an
+ordinary HTTP server with multiple Efkit routes.
+
+A CloudEvents-native trigger (Event Grid, Pub/Sub, Eventarc, Knative) is decoded once with
+`CloudEventCodec` from `@efkit/events`: `decode` for the structured encoding, `decodeBinary` for the
+HTTP binary encoding, then `toDispatch` maps the envelope onto the internal event. The adapter
+supplies the application's prefix with `eventPrefix(app.name)`.
+
+A queue or topic can carry either task input or a message, but deployment
+configuration must explicitly select the handler and concept. A triggered
+`@OnTask` receives its named task input and schema validation; an `@OnSchedule`
+handler receives no task input. A scheduled queue message can carry a named
+`@OnTask` input; a timer can invoke an `@OnSchedule` handler. Messaging must preserve the declared message
+identity, decoding, and lifecycle. Do not infer the concept or event name from
+the transport alone. Scheduled or queue delivery is not an ordinary HTTP
+handler merely because a provider delivers it over HTTP.
+
+Platform adapters and `@efkit/schema-cli` generation must require the trigger,
+destination, schedule, and authorization settings needed by the chosen mapping.
+Preserve delivery acknowledgement, failure and retry semantics, payloads,
+timing, and per-invocation cleanup. Reject unsupported, ambiguous, or
+unrepresentable triggers and schedules; triggers that do not fit these three
+concepts are not supported. Support runtime task submission or schedule changes
+only where an adapter can honor the existing task API, and report unsupported
+operations explicitly. Check provider-specific runtime, hosting-plan and
+extension requirements, subscription topology, batching, ordering,
+checkpoints, retries, and schedule limitations for each mapping. A handler per
+function does not itself guarantee message fan-out: configure the provider's
+subscriptions or queues to preserve the intended delivery.
 
 ### 17. GraphQL API gateway
 
@@ -274,115 +878,411 @@ const catalogHandlers = [ListProducts];
 class CatalogModule {}
 ```
 
-### 21. Thumbnail generator module
+### 26. Azure Functions platform
 
-**Concept.** A prebuilt module uses Sharp to generate a thumbnail from an
-image, requested dimensions, and crop mode, returning appropriate cache headers.
+**Concept.** Deploy an Efkit application to Azure Functions using the Node.js
+v4 programming model. Each registered handler selected for deployment becomes
+one Azure function with its own trigger. Azure invokes the existing Efkit
+handler and lifecycle; the application does not run its own listener.
 
-**Build.** Validate the image and transformation options, generate the
-thumbnail, and return the image with cache headers that reflect its source and
-transformation. Test dimensions, crop modes, invalid inputs, and cache behavior.
+**Build.** Provide an Azure platform integration that replaces Effect's HTTP
+server service at the host boundary, as the uWebSockets.js adapter does for its
+transport. Adapt Azure's HTTP request and invocation context to the existing
+Effect HTTP request and Efkit HTTP context, then translate the Effect response
+back to Azure. Preserve routes, payloads, response status and headers,
+middleware, module-scoped DI, error handling, cancellation, and scoped cleanup.
 
-**Effect adoption.** Reuse `HttpServerResponse` (in use) for the image
-response and cache headers.
+Use the same platform approach for Azure messaging and task triggers, adapting
+their invocation data to the existing messaging and task lifecycles. Azure
+owns trigger delivery and scheduling; preserve the capabilities' dispatch,
+validation, middleware, and failure semantics. Define which Azure trigger
+bindings each handler supports, and reject configurations or schedules that
+cannot be represented instead of silently changing them. Keep platform-specific
+adapters and generated bindings separate from the shared event engine so other
+serverless platforms can use the same approach.
 
-### 25. Upload module
+Consider a separate package with a host function that treats the existing root
+module as a reusable serverless application. `ManagedRuntime` could keep
+Layer-built services for warm invocations while each invocation runs in its own
+scope. Decide the host API and how it starts and disposes the application later;
+preserve the existing `createApplication` behavior. Account for cached startup
+failures, concurrent invocations, and hosts that can terminate without cleanup.
 
-**Concept.** A prebuilt upload module registers an HTTP route and handles
-multipart file uploads with a separate per-file lifecycle. Applications can
-choose storage and attach middleware to name files and react to saved uploads.
+**Schema generation.** Extend `@efkit/schema-cli` to inspect registered HTTP,
+messaging, and task handlers and generate Azure function manifest files plus
+the executable v4 registrations and entrypoints that consume them. Include
+each function's name, handler, trigger, and required binding configuration.
+The [Azure Node.js v4 model](https://learn.microsoft.com/en-us/azure/azure-functions/functions-reference-node)
+registers functions in code, so manifest data alone is not a deployable
+registration. Generate one function per selected handler; report duplicate
+names, unsupported bindings, ambiguous triggers, and required declarations
+that cannot be resolved statically. Do not silently omit DI-backed
+registrations from a deployment.
 
-**Build.** `UseUpload` composes `UseHttp`, `MultipartUploads`, and file storage
-with built-in route handling. Process files from the configured multipart field
-after HTTP guards, streaming each file to storage. Default `field` to `files`
-and `maxFileSize` to 10 MiB; exceeding the limit returns 413.
-Default `allowedMimeTypes` to an empty list, meaning no MIME restriction. When
-the list is nonempty, detect file types from content and return 415 for
-unknown or disallowed types. An unrestricted upload does not establish that
-the file is safe; applications should configure an allowlist where appropriate.
-Translate the empty list when calling `MultipartUploads`, whose existing empty
-allowlist rejects every file.
-
-Run `UploadLifecycle` for each file: `file-name` before storage, then the
-storage handler, then `uploaded` with the saved result. The initial name comes
-from the multipart part and middleware can change it. Pass the selected name
-to the storage adapter without treating an untrusted name as a filesystem path;
-local storage must prevent traversal and collisions. Adapt the existing
-`UploadStorage` contract for names without breaking existing `save(stream)`
-callers. Resolve the configured adapter token from the declaring module; when
-no binding is supplied, use local file storage in a trusted, configured
-directory. Do not expose local filesystem paths in the HTTP response.
-
-Keep storage cleanup scoped across the upload lifecycle, including failures in
-`uploaded`, multipart processing, and interruption. Preserve the existing
-`MultipartUploads.process` behavior for its callers. Define the response shape
-and handling of other multipart fields before implementation, and test the
-route, field selection, middleware order and name changes, adapter selection,
-limits, MIME rejection, and cleanup.
-
-**Effect adoption.** Reuse `Multipart`, `Stream`, `Scope`, `FileSystem`, and
-`Path` through the existing HTTP and file-storage integrations (all in use).
+For example, an application registers ordinary HTTP, message, and scheduled
+task handlers. The host supplies the selected messaging and task adapters:
 
 ```ts
-@Middleware()
-class UploadMiddleware {
-  @OnStage(UploadLifecycle, "file-name")
-  *nameFile(ctx: UploadContext) {
-    // Change the selected filename here if needed.
+@Get("/orders/:id")
+class GetOrder {
+  *handle() {
+    const params = yield* HttpRouter.params;
+    return HttpServerResponse.jsonUnsafe({ id: params.id });
   }
+}
 
-  @OnStage(UploadLifecycle, "uploaded")
-  *uploaded(ctx: UploadContext) {
-    // Save the uploaded result here if needed.
+@OnMessage("order-created")
+class OrderCreated {
+  *handle(context: MessagingEventContext) {
+    const orders = yield* serviceKey(Orders);
+    yield* orders.process(context.message);
+  }
+}
+
+@OnSchedule("0 */5 * * * *", { id: "expire-orders" })
+class ExpireOrders {
+  *handle() {
+    const orders = yield* serviceKey(Orders);
+    yield* orders.expire();
   }
 }
 
 @Module()
-@UseLayer({ token: UploadStorage, use: S3FileStorageAdapter })
-@UseUpload("/uploads", {
-  field: "files",
-  maxFileSize: 1_000_000,
-  allowedMimeTypes: [],
-  middleware: [UploadMiddleware],
-  adapter: UploadStorage,
-})
-class MyModule {}
+@UseHttp({ handlers: [GetOrder] })
+@UseMessaging({ adapter: OrderEvents, handlers: [OrderCreated] })
+@UseTasks({ adapter: TaskAdapter, token: Tasks, handlers: [ExpireOrders], schemas: {} })
+class AppModule {}
 ```
 
-## Milestone 4: Document generation and downloads
+The proposed generator command is:
 
-### 22. PDF generator module
+```sh
+node dist/cli.js schema:generate --type azure-functions
+```
 
-**Concept.** A prebuilt module accepts a document and returns a PDF.
+For the HTTP handler, a generated Efkit manifest could have this shape:
 
-**Build.** Define the supported document input and rendering approach, then
-generate PDF output and surface input and rendering errors.
+```json
+{
+  "name": "GetOrder",
+  "owner": "AppModule",
+  "handler": "GetOrder",
+  "trigger": {
+    "type": "http",
+    "methods": ["GET", "HEAD"],
+    "route": "orders/{id}",
+    "authLevel": "anonymous"
+  }
+}
+```
 
-**Effect adoption.** Review the tracker when choosing the document format and
-renderer.
+This is Efkit's proposed generator output, not an Azure `function.json`.
+The generator translates Efkit route parameters to Azure route parameters and
+includes `HEAD` for the existing GET behavior. The example uses anonymous Azure
+authorization so Efkit's guards can enforce the application's own policy;
+authorization level must be configurable for deployment.
 
-### 23. Markdown generator module
+For the message and scheduled task handlers, the corresponding per-function
+manifests could be:
 
-**Concept.** A prebuilt module accepts a document and returns Markdown.
+```json
+{
+  "name": "OrderCreated",
+  "owner": "AppModule",
+  "handler": "OrderCreated",
+  "eventName": "order-created",
+  "trigger": {
+    "type": "storageQueue",
+    "queueName": "orders",
+    "connection": "OrdersStorage"
+  }
+}
+```
 
-**Build.** Define the supported document input and conversion approach, then
-generate Markdown output and surface input and conversion errors.
+```json
+{
+  "name": "ExpireOrders",
+  "owner": "AppModule",
+  "handler": "ExpireOrders",
+  "trigger": {
+    "type": "timer",
+    "schedule": "0 */5 * * * *"
+  }
+}
+```
 
-**Effect adoption.** Review the tracker when choosing the document format and
-converter.
+Queue and connection settings come from explicit, statically inspectable
+deployment configuration, not from the message handler's name. `OrdersStorage`
+names an Azure application setting; it is not a connection string in the
+generated output.
 
-### 24. Download request module
+The corresponding generated v4 registrations, with internal platform bridges
+shown as `invokeHttp`, `invokeMessage`, and `invokeTask`, would look like:
 
-**Concept.** A download click creates a persistent download request instead of
-starting an immediate download. A React component manages the resumable
-download, shows progress, and opens the file after completion.
+```ts
+import { app } from "@azure/functions";
+import { invokeHttp, invokeMessage, invokeTask } from "../azure-runtime.js";
 
-**Build.** Store requests and their state through a database adapter, and
-support resuming interrupted transfers. Use SSE for progress updates,
-including reconnection and state recovery; transfer the file separately. Open
-the completed file where browser permissions allow, with user interaction
-where required. Verify persistence, interruption and resume, progress recovery,
-authorization, and failures.
+app.http("GetOrder", {
+  methods: ["GET", "HEAD"],
+  route: "orders/{id}",
+  authLevel: "anonymous",
+  handler: (request, context) => invokeHttp("AppModule", "GetOrder", request, context),
+});
 
-**Effect adoption.** Reuse `Stream`, `Sse`, and `Scope` (in use) for
-transfers, progress connections, and cleanup.
+app.storageQueue("OrderCreated", {
+  queueName: "orders",
+  connection: "OrdersStorage",
+  handler: (message, context) => invokeMessage("AppModule", "OrderCreated", message, context),
+});
+
+app.timer("ExpireOrders", {
+  schedule: "0 */5 * * * *",
+  handler: (timer, context) => invokeTask("AppModule", "ExpireOrders", timer, context),
+});
+```
+
+Each bridge adapts its Azure input and invocation context and dispatches
+through the owning module's HTTP, messaging, or task lifecycle. Message
+decoding and matching, delivery failure, retry, and acknowledgement must
+retain the capability's behavior. The Azure host must load the compiled
+registrations through the function app's `package.json` entry point.
+For this example, its `host.json` sets an empty HTTP route prefix so Azure's
+default `/api` prefix does not change the Efkit route:
+
+```json
+{
+  "version": "2.0",
+  "extensions": {
+    "http": { "routePrefix": "" }
+  }
+}
+```
+
+Preserve the host's other settings when configuring the route prefix.
+
+See Microsoft's [Node.js developer reference](https://learn.microsoft.com/en-us/azure/azure-functions/functions-reference-node?pivots=nodejs-model-v4),
+[HTTP trigger reference](https://learn.microsoft.com/en-us/azure/azure-functions/functions-bindings-http-webhook-trigger),
+[queue trigger reference](https://learn.microsoft.com/en-us/azure/azure-functions/functions-bindings-storage-queue-trigger),
+[timer trigger reference](https://learn.microsoft.com/en-us/azure/azure-functions/functions-bindings-timer),
+and [host.json reference](https://learn.microsoft.com/en-us/azure/azure-functions/functions-host-json).
+
+Test deterministic generation and handler-to-function mapping, then run the
+generated functions with the Azure Functions host. Cover HTTP requests,
+messaging and scheduled task invocations, middleware and error handling,
+concurrent invocations, cancellation, and resource cleanup.
+
+**Effect adoption.** Reuse `HttpServer`, `HttpServerRequest`,
+`HttpServerResponse`, `HttpRouter`, and `Scope` (all in use).
+
+### 27. Web Fetch hosts
+
+**Concept.** Deploy each selected `UseHttp` handler as its own Web `fetch`
+function on [Vercel Functions](https://vercel.com/docs/functions/runtimes/node-js)
+or Worker on [Cloudflare](https://developers.cloudflare.com/workers/runtime-apis/handlers/).
+Each entrypoint receives a Web `Request`, runs the selected Efkit handler, and
+returns a Web `Response` without opening a listening socket.
+
+**Build.** Create a reusable host boundary for the existing application module
+and HTTP lifecycle. Evaluate Effect's `HttpRouter.toWebHandler` for the
+conversion, without assuming the existing application can already be supplied
+as its Layer. The existing `FetchHandler` adapts a Fetch implementation into an
+Efkit handler, so the inbound bridge goes in the opposite direction. Preserve
+route prefixes, middleware, error handling, cancellation, response streaming,
+and per-request scopes. Adapt platform-specific request context and bindings
+without retaining one invocation's state across others.
+
+Extend `@efkit/schema-cli` to generate an entrypoint and deployment mapping for
+each selected handler. Each entrypoint must target its handler and owner module
+without dispatching to an unrelated handler. For example, the following sketches
+a proposed host API for `GetOrder`; its name and lifecycle are not decided:
+
+```ts
+const host = createFetchHost(AppModule, GetOrder);
+
+export default {
+  fetch(request: Request) {
+    return host.fetch(request);
+  },
+};
+```
+
+For generated Vercel entrypoints under `api/`, a minimal `vercel.json` can
+configure the functions:
+
+```json
+{
+  "functions": {
+    "api/**/*.ts": { "maxDuration": 30, "supportsCancellation": true }
+  }
+}
+```
+
+For a generated Cloudflare entrypoint at `src/get-order.ts`, a minimal
+`wrangler.jsonc` can select that handler's Worker and compatibility settings:
+
+```jsonc
+{
+  "name": "get-order",
+  "main": "src/get-order.ts",
+  "compatibility_date": "2026-08-03",
+  "compatibility_flags": ["nodejs_compat"],
+}
+```
+
+Configure each Vercel function's route or rewrite to preserve the Efkit route
+and method. Cloudflare Worker routes match URL patterns, not HTTP methods;
+evaluate routing for handlers sharing a path or needing unsupported patterns.
+Reject mappings that cannot preserve dispatch rather than silently sending
+requests to the wrong handler. Separate functions can increase deployment and
+cold-start overhead compared with a shared function.
+
+For Cloudflare, verify Node and dependency compatibility, isolate lifetime,
+bindings, streaming, and Effect's module-scope initialization and scheduler
+guidance. Deploy each selected Cloudflare `queue` or `scheduled` handler as its
+own Worker and adapt its events to the existing
+messaging and task lifecycles with platform-specific configuration and delivery
+semantics; do not treat them as HTTP requests. Adapt Vercel Queues and Schedules
+to the configured messaging or task handler with the same constraints.
+
+Test on both hosts: handler-to-function mapping, route and method selection,
+concurrent requests, request-local isolation, errors, cancellation, streaming,
+and resource cleanup. For Cloudflare, also test queue retries and scheduled
+invocation dispatch.
+
+**Effect adoption.** Reuse `HttpRouter`, `HttpServerRequest`,
+`HttpServerResponse`, and `Scope` (all in use). Evaluate `ManagedRuntime`
+at the host boundary as described in item 26.
+
+### 28. AWS Lambda platform
+
+**Concept.** Deploy each selected Efkit handler as its own AWS Lambda function
+with an HTTP, queue, or scheduled event source. Adapt each invocation to the existing HTTP,
+messaging, or task lifecycle and keep AWS-specific trigger bindings outside the
+shared event engine.
+
+**Build.** Extend `@efkit/schema-cli` to generate deployment configuration and
+entrypoints from statically inspectable handler declarations. Preserve
+module-scoped DI, middleware, errors, cancellation, and scoped cleanup; reject
+ambiguous or unsupported mappings instead of omitting handlers. Configure
+routes, queue sources, schedules, IAM, and authorization explicitly. Cover
+delivery, retries, and per-record failures when processing batches.
+
+AWS Lambda does not prescribe the Efkit manifest above; an
+[AWS SAM template](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/sam-resource-function.html)
+could express the functions from item 26 and their event sources as follows:
+
+```yaml
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Globals:
+  Function:
+    Runtime: nodejs24.x
+    CodeUri: .
+Resources:
+  OrdersQueue:
+    Type: AWS::SQS::Queue
+  GetOrder:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: dist/functions/get-order.handler
+      Events:
+        Get:
+          Type: HttpApi
+          Properties:
+            Path: /orders/{id}
+            Method: GET
+        Head:
+          Type: HttpApi
+          Properties:
+            Path: /orders/{id}
+            Method: HEAD
+  OrderCreated:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: dist/functions/order-created.handler
+      Policies:
+        - SQSPollerPolicy:
+            QueueName: !GetAtt OrdersQueue.QueueName
+      Events:
+        Orders:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt OrdersQueue.Arn
+            BatchSize: 1
+  ExpireOrders:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: dist/functions/expire-orders.handler
+      Events:
+        Schedule:
+          Type: Schedule
+          Properties:
+            Schedule: "cron(0/5 * * * ? *)"
+```
+
+Each generated Lambda entrypoint adapts its event and context to the same Efkit
+lifecycle. The SQS example uses one record per invocation; batching needs
+explicit per-record failure and retry handling. The schedule runs at five-minute
+boundaries in UTC, matching the example Azure timer when its app uses UTC.
+Queue resources, IAM, HTTP authorization, and schedule settings must come from deployment
+configuration. Reject mappings that cannot preserve the declared behavior.
+See AWS SAM's [HTTP API](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/sam-property-function-httpapi.html),
+[SQS](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/sam-property-function-sqs.html),
+and [schedule](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/sam-property-function-schedule.html)
+event references.
+
+Test generated templates and entrypoints with the Lambda runtime, including
+HTTP route parity, SQS retries and batches, scheduled tasks, concurrency, and
+cleanup.
+
+**Effect adoption.** Reuse `HttpRouter`, `HttpServerRequest`,
+`HttpServerResponse`, and `Scope` (all in use).
+
+### 29. Google Cloud platforms
+
+**Concept.** Run ordinary Efkit HTTP applications on
+[Cloud Run services](https://docs.cloud.google.com/run/docs/container-contract)
+with their existing HTTP router and host-selected Effect server. Separately,
+deploy each selected Efkit handler as its own
+[Cloud Run function](https://docs.cloud.google.com/run/docs/write-functions)
+and adapt its HTTP or Eventarc invocation to the corresponding lifecycle.
+
+**Build.** For a Cloud Run service, configure the host to listen on `0.0.0.0`
+and the injected `PORT`; leave routing with `UseHttp`. For Cloud Run functions,
+adapt HTTP and CloudEvents entrypoints, including Pub/Sub and Cloud Storage
+events, to the appropriate registered handlers where a supported message or task
+mapping is configured. Eventarc delivers CloudEvents to Cloud Run services over
+HTTP, so decode and authenticate the event before dispatch rather than treating
+its transport as a normal application route. Adapt authenticated Cloud Scheduler
+invocations to scheduled task handlers.
+Generate entrypoints and deployment metadata from static declarations where
+needed, with explicit event source and trigger configuration. Reject unsupported
+mappings and preserve delivery failures, retries, invocation isolation, and
+scoped cleanup.
+
+A minimal Cloud Run service configuration could use:
+
+```yaml
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: efkit-app
+spec:
+  template:
+    spec:
+      containers:
+        - image: REGION-docker.pkg.dev/PROJECT/REPOSITORY/efkit-app:TAG
+          ports:
+            - containerPort: 8080
+```
+
+Replace the image reference for the deployment. Cloud Run injects `PORT`; the
+application host must use it and listen on `0.0.0.0`.
+
+Test an ordinary Cloud Run HTTP service separately from function and Eventarc
+invocations, including HTTP routing, CloudEvents, retries, concurrent requests,
+and cleanup. See [Eventarc triggers](https://docs.cloud.google.com/run/docs/triggering/trigger-with-events).
+
+**Effect adoption.** Reuse `HttpRouter`, `HttpServerRequest`,
+`HttpServerResponse`, and `Scope` (all in use).

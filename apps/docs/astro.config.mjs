@@ -1,3 +1,4 @@
+import react from "@astrojs/react";
 import starlight from "@astrojs/starlight";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "astro/config";
@@ -82,8 +83,15 @@ export default defineConfig({
       ],
     ],
   },
-  vite: { plugins: [tailwindcss()], resolve: { tsconfigPaths: false } },
+  vite: {
+    plugins: [tailwindcss()],
+    resolve: {
+      alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
+      tsconfigPaths: false,
+    },
+  },
   integrations: [
+    react(),
     starlight({
       title: "Efkit",
       favicon: "/favicon.svg",
@@ -151,7 +159,6 @@ export default defineConfig({
             { label: "Efkit CLI", link: "/tooling/scaffolding/" },
             { label: "Compiler and builds", link: "/tooling/compiler/" },
             { label: "Development configuration", link: "/tooling/development-config/" },
-            { label: "Generate schemas", link: "/tooling/schema-generation/" },
           ],
         },
         {
@@ -172,18 +179,31 @@ export default defineConfig({
         {
           label: "Capabilities",
           items: [
+            { label: "Application configuration", link: "/capabilities/configuration/" },
             { label: "HTTP", link: "/capabilities/http/" },
             { label: "WebSockets", link: "/capabilities/websockets/" },
             { label: "gRPC and tRPC", link: "/capabilities/rpc/" },
             { label: "GraphQL", link: "/capabilities/graphql/" },
             { label: "Messaging consumers", link: "/capabilities/messaging/" },
-            { label: "Outbound clients", link: "/capabilities/clients/" },
             { label: "Schemas and validation", link: "/capabilities/schemas/" },
+            { label: "File storage", link: "/capabilities/file-storage/" },
             { label: "Databases", link: "/capabilities/databases/" },
             { label: "Cache, retry, and rate limiting", link: "/capabilities/resilience/" },
             { label: "Background tasks", link: "/capabilities/tasks/" },
             { label: "Logging and health", link: "/capabilities/observability/" },
             { label: "CLI applications", link: "/capabilities/cli/" },
+          ],
+        },
+        {
+          label: "Extensions",
+          items: [
+            { label: "Extensions overview", link: "/extensions/" },
+            { label: "REST resources", link: "/extensions/rest/" },
+            { label: "API documents", link: "/extensions/api-documents/" },
+            { label: "Renderer", link: "/extensions/renderer/" },
+            { label: "React renderer", link: "/extensions/renderer-react/" },
+            { label: "Outbound clients", link: "/extensions/clients/" },
+            { label: "Schema generation", link: "/extensions/schema-generation/" },
           ],
         },
         { label: "Examples", items: [{ label: "Example applications", link: "/examples/" }] },

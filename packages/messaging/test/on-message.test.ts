@@ -13,6 +13,7 @@ import type {
   MessagingRecord,
 } from "../src/index.js";
 import { OnMessage, UseMessaging } from "../src/index.js";
+import { eventRecord } from "./cloud-event.js";
 import { runApplication } from "./run-application.js";
 
 describe("message handler groups", () => {
@@ -42,19 +43,19 @@ describe("message handler groups", () => {
     @OnMessage("created")
     class First {
       handle(context: MessagingEventContext) {
-        seen.push(["first", context.metadata.eventName, context.message]);
+        seen.push(["first", context.event.subject, context.message]);
       }
     }
     @OnMessage("created")
     class Second {
       handle(context: MessagingEventContext) {
-        seen.push(["second", context.metadata.eventName, context.message]);
+        seen.push(["second", context.event.subject, context.message]);
       }
     }
     @On("legacy")
     class Legacy {
       handle(context: MessagingEventContext) {
-        seen.push(["legacy", context.metadata.eventName, context.message]);
+        seen.push(["legacy", context.event.subject, context.message]);
       }
     }
     @Module()
@@ -74,15 +75,8 @@ describe("message handler groups", () => {
             if (!dispatch) {
               throw new Error(`Missing delivery callback for ${name}`);
             }
-            for (const eventName of [
-              "created",
-              "messaging:created",
-              ...(name === "first" ? ["legacy"] : []),
-            ]) {
-              yield* dispatch({
-                destination: "same-topic",
-                value: new TextEncoder().encode(JSON.stringify({ eventName })),
-              });
+            for (const event of ["created", ...(name === "first" ? ["legacy"] : [])]) {
+              yield* dispatch(eventRecord(event));
             }
           }
           yield* Deferred.succeed(done, undefined);
@@ -90,12 +84,11 @@ describe("message handler groups", () => {
       }
     }
     await Effect.runPromise(runApplication(createApplication(Root), done));
+    // The handler receives the CloudEvents `data`; the prefix never reaches it.
     expect(seen).toEqual([
-      ["first", "messaging:created", { eventName: "created" }],
-      ["first", "messaging:created", { eventName: "messaging:created" }],
-      ["legacy", "legacy", { eventName: "legacy" }],
-      ["second", "messaging:created", { eventName: "created" }],
-      ["second", "messaging:created", { eventName: "messaging:created" }],
+      ["first", "messaging:created", {}],
+      ["legacy", "legacy", {}],
+      ["second", "messaging:created", {}],
     ]);
   });
 

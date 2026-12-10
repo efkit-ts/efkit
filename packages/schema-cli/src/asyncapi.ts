@@ -1,3 +1,2 @@
-export { generateAsyncApi } from "./services/generate-async-api.js";
-export { readMessageDeclarations } from "./services/read-message-declarations.js";
-export type { MessageDeclaration } from "./types/declarations.js";
+export { generateAsyncApi, readMessageDeclarations } from "@efkit/schema/generators/documents";
+export type { MessageDeclaration } from "@efkit/schema/generators/documents";

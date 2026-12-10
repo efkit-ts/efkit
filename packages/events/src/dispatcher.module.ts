@@ -15,7 +15,7 @@ interface DispatcherModuleOptions {
   readonly handlers: readonly HandlerClass[];
 }
 
-@Module({ deps: [EventModule] })
+@Module({ deps: [EventModule], unique: true })
 export class DispatcherModule implements ModuleLifecycle<DispatcherModuleOptions> {
   static configure(
     options: LazyOptions<DispatcherModuleOptions>,

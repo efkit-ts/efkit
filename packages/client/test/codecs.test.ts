@@ -1,7 +1,12 @@
+import { JsonMessageCodec } from "@efkit/utils";
 import { describe, expect, it } from "vitest";
-import { JsonMessageCodec } from "../src/index.js";
+import { JsonMessageCodec as ClientJsonMessageCodec } from "../src/index.js";
 
 describe("JSON message decoding", () => {
+  it("is re-exported by the client facade", () => {
+    expect(ClientJsonMessageCodec).toBe(JsonMessageCodec);
+  });
+
   it("isolates UTF-8 decoding between records, including after malformed bytes", () => {
     const encoder = new TextEncoder();
     expect(() => JsonMessageCodec.decode(new Uint8Array([0x22, 0xc3]))).toThrow(TypeError);

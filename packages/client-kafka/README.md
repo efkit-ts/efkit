@@ -13,8 +13,9 @@ The publishing side of Kafka, for [`@efkit/client`](../client/README.md).
 `connection` accepts a KafkaJS `Kafka` factory or a visible class, typed symbol or Effect key for
 it, and is never disposed. The producer connects on the first publish and disconnects when the
 adapter's scope closes. A failed connect keeps its original error and is retried by the next
-publish. `client.publish({ destination, payload, key?, headers? })` encodes `payload` with `codec`
-(JSON by default) and sends it to the topic `destination`.
+publish. `client.publish({ destination, type, data, key?, headers? })` wraps the publication in a
+CloudEvents 1.0 envelope, encodes it with `codec` (JSON by default) and sends it to the topic
+`destination`.
 
 To consume and publish over one connection, use `kafka()` from
 [`@efkit/messaging-kafka`](../messaging-kafka/README.md); its `KafkaAdapter` builds on

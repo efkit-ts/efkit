@@ -581,10 +581,11 @@ They expose:
 - `store` and `result`: shared by every stage of this request, and isolated
   from other requests.
 - `input`: an alias of the raw request, retaining the common context contract.
-- `metadata`: event dispatch details including `invocationId`, `timestamp`,
-  `eventName`, `source`, `correlationId`, `causationId` and `module`. `source`
-  is `"http"`; `module` is the registering owner for a decorated route. IDs
-  are not inferred from HTTP headers.
+- `event`: the route dispatch as a CloudEvent: `id`, `time`, `source`, `subject`,
+  `type`, `correlationid` and `causationid`, with the request as `data`. `source`
+  is the module that owns the route, `subject` is the route (`GET:/users/{id}`) and `type` is
+  `com.<app.name>.http.get_users_id`. IDs are not inferred from HTTP headers.
+- `module`: the registering owner for a decorated route.
 
 The same context object reaches request middleware, the route handler and
 response middleware. Bodies remain lazy: use `context.request.json`,
@@ -1028,7 +1029,7 @@ Effect's `ServeError`. A plain `{ status: 404 }` matches neither form.
 Handlers register only in `errorHandlers`, and the first listed match runs: put
 `@OnHttpError(404)` before `@OnHttpError()`, then `@OnError()` for `Error`
 values, and an unmarked handler last as the catch-all. The error handler receives an `EventErrorContext` with
-`input`, the original `cause`, `step`, and `metadata` (including `source: "http"`).
+`input`, the original `cause`, `step`, and `event` (its `type` names the `http` namespace).
 
 Return an `HttpServerResponse` to replace the response before the write starts.
 Returning nothing leaves Effect's protocol response in place. Unexpected

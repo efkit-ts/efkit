@@ -834,13 +834,12 @@ class Root {
   it("binds service access for the container", async () => {
     await build(
       `
-      import { Module, DIContainer, ProviderModule, UseModule, createToken, invoke, serviceKey } from "@efkit/core";
+      import { Module, DIContainer, createToken, invoke, serviceKey } from "@efkit/core";
       import { createApplication } from "@efkit/app";
       import { Effect } from "effect";
       const Value = createToken<string>("value");
       let result: string;
       @Module()
-@UseModule(ProviderModule)
       class Root {
         *onStartupStart() {
           const container = yield* serviceKey(DIContainer);
@@ -1068,7 +1067,7 @@ class Root {
     await build(
       `import { Middleware } from "@efkit/events";
 
-      import { Module, UseModule as Use, ProviderModule, serviceKey } from "@efkit/core";
+      import { Module, UseModule as Use, UseLayer, serviceKey } from "@efkit/core";
       import { createApplication } from "@efkit/app";
       import { Effect } from "effect";
       import { EventModule, EventBus, On, OnStage, UseMiddleware } from "@efkit/events";
@@ -1097,7 +1096,7 @@ class Log {
         }
       }
       let result: unknown;
-      @Use(ProviderModule.configure({ provide: [{ token: Store, use: SqlRepository }] }))
+      @UseLayer({ token: Store, use: SqlRepository })
       @Use(EventModule.configure({
       lifecycle: Lifecycle,
       handlers: [Handler],
@@ -1128,7 +1127,7 @@ class Root {
       const acquire = kind === "Effect" ? "return yield* Effect.succeed" : "return";
       await build(
         `
-      import { Module, UseModule, ProviderModule } from "@efkit/core";
+      import { Module, UseModule, UseLayer } from "@efkit/core";
       import { createApplication } from "@efkit/app";
       import { EventModule, EventBus, On } from "@efkit/events";
       import { Effect } from "effect";
@@ -1140,9 +1139,7 @@ class Root {
         handle() { return this.config.value; }
       }
       let result: unknown;
-      @UseModule(ProviderModule.configure({
-      provide: [{ token: Handler, *use() { ${acquire}(new Handler({ value: "factory" })); } }],
-    }))
+      @UseLayer({ token: Handler, *use() { ${acquire}(new Handler({ value: "factory" })); } })
       @Module()
 @UseModule(EventModule.configure({ handlers: [Handler] }))
       class Root {
