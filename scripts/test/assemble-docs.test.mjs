@@ -8,6 +8,12 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const scripts = fileURLToPath(new URL("../", import.meta.url));
+const legacyHeader = '<span data-efkit-version-selector class="astro-legacy">Development</span>';
+const hydratedHeader = '<div data-efkit-version-selector data-options="[]">Development</div>';
+
+function document(header, content) {
+  return `<html><head></head><body><header>${header}</header><main>${content}</main></body></html>`;
+}
 
 async function exercise({ corrupt = false, link = false, development = false } = {}) {
   const temporary = await mkdtemp(path.join(tmpdir(), "efkit-docs-test-"));
@@ -21,17 +27,12 @@ async function exercise({ corrupt = false, link = false, development = false } =
     ]) {
       const source = path.join(temporary, version);
       await mkdir(source);
-      // Any markup must publish unchanged, including a snapshot without a selector.
-      const header =
-        version === "1.2.0"
-          ? "<span data-efkit-version-selector>Development</span>"
-          : version === "2.0.0"
-            ? ""
-            : '<div data-efkit-version-selector data-options="[]">Development</div>';
-      await writeFile(
-        path.join(source, "index.html"),
-        `<html><head></head><body><header>${header}</header><main>${version}</main></body></html>`,
-      );
+      const header = version === "1.2.0" ? "" : prerelease ? hydratedHeader : legacyHeader;
+      await writeFile(path.join(source, "index.html"), document(header, version));
+      if (header) {
+        await mkdir(path.join(source, "guide"));
+        await writeFile(path.join(source, "guide/index.html"), document(header, "Guide"));
+      }
       if (link && version === "2.0.0") {
         await symlink("/tmp", path.join(source, "escape"));
       }
@@ -60,10 +61,7 @@ async function exercise({ corrupt = false, link = false, development = false } =
     }
     const built = path.join(temporary, "built");
     await mkdir(built);
-    await writeFile(
-      path.join(built, "index.html"),
-      '<html><head></head><body><header><div data-efkit-version-selector data-options="[]">Development</div></header><main>branch build</main></body></html>',
-    );
+    await writeFile(path.join(built, "index.html"), document(hydratedHeader, "branch build"));
     const fixture = path.join(temporary, "fixture.json");
     const output = path.join(temporary, "site");
     await writeFile(fixture, JSON.stringify({ releases, assets }));
@@ -88,32 +86,44 @@ async function exercise({ corrupt = false, link = false, development = false } =
         },
       },
     );
-    const page =
-      result.status === 0 ? await readFile(path.join(output, "v1/index.html"), "utf8") : "";
-    const manifest =
-      result.status === 0
-        ? JSON.parse(await readFile(path.join(output, "versions.json"), "utf8"))
-        : null;
-    const root = result.status === 0 ? await readFile(path.join(output, "index.html"), "utf8") : "";
-    const next =
-      result.status === 0 ? await readFile(path.join(output, "v3-alpha/index.html"), "utf8") : "";
-    return { result, page, root, next, manifest };
+    if (result.status !== 0) {
+      return { result };
+    }
+    const read = (file) => readFile(path.join(output, file), "utf8");
+    const [page, guide, v1, root, next, json] = await Promise.all(
+      [
+        "v2/index.html",
+        "v2/guide/index.html",
+        "v1/index.html",
+        "index.html",
+        "v3-alpha/index.html",
+        "versions.json",
+      ].map(read),
+    );
+    return { result, page, guide, v1, root, next, manifest: JSON.parse(json) };
   } finally {
     await rm(temporary, { recursive: true, force: true });
   }
 }
 
-await test("publishes snapshots as built and lists them in a manifest", async () => {
-  const { result, page, root, manifest } = await exercise();
+await test("adds version links to legacy headers and leaves other snapshots untouched", async () => {
+  const { result, page, guide, v1, root, next, manifest } = await exercise();
   assert.equal(result.status, 0, result.stderr);
-  assert.match(page, /<span data-efkit-version-selector>Development<\/span>/);
+  assert.match(page, /<details[^>]*data-efkit-version-selector/);
+  assert.match(page, /href="\/efkit\/v2\/" aria-current="page"/);
+  assert.match(page, /href="\/efkit\/v3-alpha\/"/);
+  assert.ok(!page.includes(legacyHeader));
+  assert.match(guide, /href="\/efkit\/v3-alpha\/guide\/"/);
+  assert.match(guide, /href="\/efkit\/v1\/\?page-unavailable=1"/);
+  assert.equal(v1, document("", "1.2.0"));
+  assert.equal(next, document(hydratedHeader, "3.0.0-alpha.1"));
   assert.match(root, /url=\/efkit\/v2\//);
   assert.deepEqual(
     manifest.versions.map(({ slug, version, channel, pages }) => [slug, version, channel, pages]),
     [
-      ["v2", "2.0.0", "latest", [""]],
+      ["v2", "2.0.0", "latest", ["", "guide/"]],
       ["v1", "1.2.0", "stable", [""]],
-      ["v3-alpha", "3.0.0-alpha.1", "alpha", [""]],
+      ["v3-alpha", "3.0.0-alpha.1", "alpha", ["", "guide/"]],
     ],
   );
 });

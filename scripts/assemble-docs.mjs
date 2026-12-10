@@ -7,6 +7,7 @@ import path from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { docsAssembly } from "./docs-assembly.mjs";
+import { addLegacyVersionMenu } from "./docs-version-menu.mjs";
 import { listReleases } from "./github-releases.mjs";
 
 const {
@@ -38,6 +39,7 @@ const snapshots = docsAssembly.select(
   policy.excludedMajors,
   developmentDirectory ? "development" : undefined,
 );
+const landing = docsAssembly.landing(snapshots, base);
 await mkdir(output);
 const temporary = await mkdtemp(path.join(tmpdir(), "efkit-docs-assembly-"));
 try {
@@ -101,12 +103,22 @@ try {
   for (const snapshot of snapshots) {
     snapshot.pages = await pages(path.join(output, snapshot.slug));
   }
-  // Snapshots are published as built; the version selector reads this manifest at runtime.
+  if (snapshots.length > 1) {
+    for (const snapshot of snapshots) {
+      for (const [route, file] of snapshot.pages) {
+        const html = await readFile(file, "utf8");
+        const updated = addLegacyVersionMenu(html, base, snapshot, route, snapshots);
+        if (updated !== html) {
+          await writeFile(file, updated);
+        }
+      }
+    }
+  }
   await writeFile(
     path.join(output, "versions.json"),
     `${JSON.stringify(docsAssembly.manifest(snapshots))}\n`,
   );
-  await writeFile(path.join(output, "index.html"), docsAssembly.landing(snapshots, base));
+  await writeFile(path.join(output, "index.html"), landing);
   console.log(
     `Assembled ${snapshots.map((snapshot) => `${snapshot.slug}=${snapshot.version}`).join(", ")}`,
   );
@@ -123,13 +135,13 @@ function route(root, file) {
       : relative;
 }
 
-async function pages(root, directory = root, found = new Set()) {
+async function pages(root, directory = root, found = new Map()) {
   for (const entry of await readdir(directory, { withFileTypes: true })) {
     const file = path.join(directory, entry.name);
     if (entry.isDirectory()) {
       await pages(root, file, found);
     } else if (entry.isFile() && entry.name.endsWith(".html")) {
-      found.add(route(root, file));
+      found.set(route(root, file), file);
     }
   }
   return found;
