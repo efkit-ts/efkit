@@ -7,7 +7,7 @@
     "benchmark:verify": "pnpm build && pnpm --filter @efkit/benchmark test",
     "build": "tsdown --config-loader unrun && pnpm -r build:types",
     "check": "pnpm build && pnpm typecheck && pnpm lint && pnpm knip && pnpm deps && pnpm test && pnpm format:check",
-    "deps": "depcruise packages apps scripts",
+    "deps": "depcruise packages apps examples scripts",
     "docs:check": "node scripts/check-docs.mjs",
     "docs:site:check": "pnpm --filter @efkit/docs build && pnpm --filter @efkit/docs check:links && pnpm --filter @efkit/docs check:references && pnpm --filter @efkit/docs check:versions && pnpm --filter @efkit/docs check:snapshot-manifest && pnpm --filter @efkit/docs check:first-run && pnpm --filter @efkit/docs check:nest-example && pnpm --filter @efkit/docs check:core && pnpm --filter @efkit/docs check:scaffolder && pnpm --filter @efkit/docs check:artifacts && pnpm --filter @efkit/docs check:example-hosts && pnpm --filter @efkit/docs check:transports && pnpm --filter @efkit/docs check:browser",
     "example:cli": "pnpm build && pnpm --filter @efkit/example-cli build && pnpm --filter @efkit/example-cli start",

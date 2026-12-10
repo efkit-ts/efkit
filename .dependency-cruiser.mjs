@@ -10,6 +10,7 @@ const workspace = (kind) =>
 
 const packages = workspace("packages");
 const apps = workspace("apps");
+const examples = workspace("examples");
 
 /** A `types` target `dist/x.d.ts` in a manifest's `exports` is emitted from `src/x.ts`. */
 const publicEntries = (name) => {
@@ -49,7 +50,7 @@ const forbidden = [
     from: { path: "^packages/utils/src/" },
     to: {
       path: [
-        "^(?:packages/(?!utils/)|apps/|scripts/)",
+        "^(?:packages/(?!utils/)|apps/|examples/|scripts/)",
         "^node_modules/(?:effect|@effect|@efkit)/",
         "^node_modules/\\.pnpm/[^/]+/node_modules/(?:effect|@effect|@efkit)/",
       ],
@@ -80,7 +81,7 @@ const forbidden = [
     name: "config-is-development-only",
     severity: "error",
     comment: "@efkit/config is outside the runtime dependency graph.",
-    from: { path: "^(packages|apps)/[^/]+/src/" },
+    from: { path: "^(packages|apps|examples)/[^/]+/src/" },
     to: { path: "^packages/config/" },
   },
   {
@@ -139,13 +140,14 @@ for (const name of packages) {
   });
 }
 
-for (const name of apps) {
+for (const name of [...apps, ...examples]) {
+  const directory = apps.includes(name) ? "apps" : "examples";
   forbidden.push({
     name: `app-${name}-is-private`,
     severity: "error",
     comment: "An application is a composition root; nothing imports it.",
-    from: { pathNot: `^apps/${name}/` },
-    to: { path: `^apps/${name}/` },
+    from: { pathNot: `^${directory}/${name}/` },
+    to: { path: `^${directory}/${name}/` },
   });
 }
 
@@ -157,7 +159,7 @@ const config = {
     exclude: {
       path: [
         "\\.d\\.ts$",
-        "^(packages|apps)/[^/]+/dist/",
+        "^(packages|apps|examples)/[^/]+/dist/",
         "(^|/)\\.astro/",
         "/test/(fixtures|generated)/",
         "/\\.generated-[^/]*/",

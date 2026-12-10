@@ -19,7 +19,7 @@ try {
     const result = spawnSync(
       process.execPath,
       [
-        join(root, "apps", example, "dist/cli.js"),
+        join(root, "examples", example, "dist/cli.js"),
         "schema:generate",
         "--type",
         type,

@@ -142,7 +142,9 @@ function isCodePath(token) {
   if (/[<>*]/.test(token) || token.startsWith("node_modules/")) {
     return false;
   }
-  return rootFiles.has(token) || /^(packages|apps|docs|scripts|\.agents|\.vscode)\//.test(token);
+  return (
+    rootFiles.has(token) || /^(packages|apps|examples|docs|scripts|\.agents|\.vscode)\//.test(token)
+  );
 }
 
 function checkLinks(file) {
