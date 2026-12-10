@@ -39,9 +39,11 @@ const parseFrame = (frame: string | Uint8Array): Frame =>
  * The wire stays `{ event, data }` in every framework; Efkit's boundary reads a CloudEvents
  * envelope, so its codec presents each frame as the envelope `<prefix>.<namespace>.<event>`.
  */
+let envelopes = 0;
 const toEnvelope = (namespace: "ws" | "messaging", frame: Frame) => ({
   specversion: "1.0",
-  id: "benchmark",
+  // A producer gives each event its own id, and the context audit tells operations apart by it.
+  id: `benchmark-${envelopes++}`,
   source: "benchmark",
   type: `com.efkit.${namespace}.${frame.event}`,
   time: "2026-01-01T00:00:00.000Z",
