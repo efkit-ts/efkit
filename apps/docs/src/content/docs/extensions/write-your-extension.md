@@ -96,7 +96,7 @@ Declare the event on the handler class, and register the handlers with
 
 ```ts
 import { Module } from "@efkit/core";
-import { EventLifecycle, Middleware, On, OnStage, UseEvents } from "@efkit/events";
+import { Middleware, On, OnStage, UseEvents, type EventLifecycle } from "@efkit/events";
 
 const NotificationLifecycle = Object.freeze({
   before: Object.freeze(["validate"] as const),

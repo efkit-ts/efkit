@@ -119,3 +119,9 @@ class VaultAdapter extends ConfigAdapter {
   }
 }
 ```
+
+`ConfigAdapter` has one method, `load`, which returns the configuration
+values as an Effect. Pass the class to `@UseConfig`, or provide it with
+`UseLayer` and pass its token. See
+[Write your extension](/extensions/write-your-extension/) for how a module
+resolves an adapter.

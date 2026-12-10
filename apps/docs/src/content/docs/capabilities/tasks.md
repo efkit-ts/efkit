@@ -21,6 +21,39 @@ handler has finished.
 Persistent delivery is at least once, so handlers must tolerate repeated
 execution.
 
+## A custom adapter
+
+A task adapter is any object with one method:
+
+```ts
+import type { TaskAdapter, TaskSchemas, TriggerArguments } from "@efkit/tasks";
+
+interface TaskAdapter<S extends TaskSchemas> {
+  trigger(...args: TriggerArguments<S>): Promise<void>;
+}
+```
+
+`trigger` submits the task for now and resolves when the adapter accepted it,
+not when the task ran. Register your implementation with `UseTasks`:
+
+```ts
+import { Module } from "@efkit/core";
+import { UseTasks } from "@efkit/tasks";
+
+class QueueAdapter {
+  async trigger(name: "greet", input: { name: string }) {
+    await queue.enqueue(name, input);
+  }
+}
+
+@Module()
+@UseTasks({ adapter: QueueAdapter, token: Tasks, handlers: [Greet], schemas })
+class TasksModule {}
+```
+
+See [Write your extension](/extensions/write-your-extension/) for how a
+module resolves an adapter.
+
 Register a typed task with the in-process adapter:
 
 ```ts

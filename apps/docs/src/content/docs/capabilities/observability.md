@@ -41,6 +41,30 @@ class AppModule {}
 Effect's `app.logger.level` and Consola's level both filter messages. The
 supplied Consola instance remains application-owned.
 
+## A custom adapter
+
+The logger adapter is an Effect `Logger`: `UseLogger` accepts one directly,
+or its Layer. A custom logger can wrap Effect's console logger:
+
+```ts
+import type { LoggerAdapter } from "@efkit/logger";
+import { Module } from "@efkit/core";
+import { UseLogger } from "@efkit/logger";
+import { Logger } from "effect";
+
+const TimestampedLogger: LoggerAdapter = Logger.make(({ message, logLevel }) => {
+  globalThis.console[logLevel.label.toLowerCase()](`[${new Date().toISOString()}] ${message}`);
+});
+
+@Module()
+@UseLogger({ adapter: TimestampedLogger })
+class AppModule {}
+```
+
+`LoggerAdapter` is Effect's `Logger` type. See
+[Write your extension](/extensions/write-your-extension/) for how a module
+resolves an adapter.
+
 The [CLI example](https://github.com/efkit-ts/efkit/tree/main/apps/example-cli)
 configures a Pino adapter. See the [`@efkit/logger` reference](/api/logger/)
 for registration options.
