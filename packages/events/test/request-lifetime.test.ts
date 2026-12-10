@@ -65,7 +65,9 @@ function application(
   @UseLayer(Reader)
   @UseModule(EventModule.configure({ handlers }))
   class Root {
-    onApplicationExecute(module: ModuleContext) {
+    // Startup hooks have no ambient operation, so every dispatch in `body` is its own
+    // top-level operation.
+    onStartupStart(module: ModuleContext) {
       return body(module.get(EventBus));
     }
   }
@@ -275,7 +277,7 @@ describe("request lifetime through the EventBus", () => {
     @UseLayer(Reader)
     @UseModule(EventModule.configure({ handlers: [Place, Reserve] }))
     class Root {
-      *onApplicationExecute(module: ModuleContext) {
+      *onStartupStart(module: ModuleContext) {
         bus = module.get(EventBus);
         yield* bus.dispatchEffect("place");
         expect(seen[1]).toBe(seen[0]);
