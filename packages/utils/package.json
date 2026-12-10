@@ -1,6 +1,11 @@
 {
   "name": "@efkit/utils",
-  "version": "1.0.0-alpha.0",
+  "version": "1.0.2",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/efkit-ts/efkit.git",
+    "directory": "packages/utils"
+  },
   "files": [
     "dist"
   ],
