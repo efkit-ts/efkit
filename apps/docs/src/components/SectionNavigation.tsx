@@ -14,7 +14,7 @@ interface Props {
 export default function SectionNavigation({ base, className, section }: Props) {
   return (
     <NavigationMenu className={className} aria-label="Site sections">
-      <NavigationMenuList className="gap-4 space-x-0">
+      <NavigationMenuList className="gap-4 space-x-0 justify-start">
         <NavigationMenuItem>
           <NavigationMenuLink
             className="whitespace-nowrap text-[var(--sl-color-gray-2)] no-underline hover:text-[var(--sl-color-white)] data-[active]:font-bold data-[active]:text-[var(--sl-color-white)]"
