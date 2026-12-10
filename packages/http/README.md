@@ -583,7 +583,7 @@ They expose:
 - `input`: an alias of the raw request, retaining the common context contract.
 - `event`: the route dispatch as a CloudEvent: `id`, `time`, `source`, `subject`,
   `type`, `correlationid` and `causationid`, with the request as `data`. `source`
-  is `"http"`, `subject` is the route (`GET:/users/{id}`) and `type` is
+  is the module that owns the route, `subject` is the route (`GET:/users/{id}`) and `type` is
   `com.<app.name>.http.get_users_id`. IDs are not inferred from HTTP headers.
 - `module`: the registering owner for a decorated route.
 
@@ -1029,7 +1029,7 @@ Effect's `ServeError`. A plain `{ status: 404 }` matches neither form.
 Handlers register only in `errorHandlers`, and the first listed match runs: put
 `@OnHttpError(404)` before `@OnHttpError()`, then `@OnError()` for `Error`
 values, and an unmarked handler last as the catch-all. The error handler receives an `EventErrorContext` with
-`input`, the original `cause`, `step`, and `event` (including `source: "http"`).
+`input`, the original `cause`, `step`, and `event` (its `type` names the `http` namespace).
 
 Return an `HttpServerResponse` to replace the response before the write starts.
 Returning nothing leaves Effect's protocol response in place. Unexpected

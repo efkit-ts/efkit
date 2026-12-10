@@ -151,8 +151,8 @@ Pass `errorHandlers` to `@UseMessaging` to observe failed deliveries in the modu
 that owns the consumer. The first listed match runs: `@On(predicate)` matches the
 failure value, `@OnError()` from `@efkit/events` matches `Error` instances, and an
 unmarked handler listed last catches everything else, including non-Errors. The handler's `EventErrorContext` contains the failure (`input`),
-Effect `cause`, `step`, `event` (`source`: the envelope's `source`, or `"messaging"` for a
-failure before the envelope decodes; `module`: owner).
+Effect `cause`, `step`, `event` (the received envelope, with its own `source`, once it decodes; before that, a
+built event whose `source` is the owner module's name) and `module` (the owner).
 
 `message.ready` identifies readiness failure; `message.decode` is reported once,
 before matching. `message.dispatch` covers matching, middleware,

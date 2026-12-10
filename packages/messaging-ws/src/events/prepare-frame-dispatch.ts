@@ -1,5 +1,5 @@
 import type { ModuleClass } from "@efkit/core/contracts";
-import type { EventBus, HandlerClass } from "@efkit/events";
+import type { CloudEvent, EventBus, HandlerClass } from "@efkit/events";
 import type { HttpServerRequest } from "effect/http";
 import type * as Socket from "effect/socket/Socket";
 import { CloudEventCodec, parseEventType } from "@efkit/events";
@@ -10,8 +10,8 @@ import type { WsCodec, WsEventContext, WsFrame } from "../types/ws.js";
 /** Per-frame processing state; `step` names the transport boundary in flight. */
 export interface FrameProcessing {
   step: string;
-  /** The event's source: `ws` until a CloudEvents envelope names one. */
-  source: string;
+  /** The received envelope, once decoded: an error report keeps it as its event. */
+  envelope?: CloudEvent;
 }
 
 /** Connection-scoped data the flat frame dispatch reads; no event context is created yet. */
@@ -66,7 +66,7 @@ export function prepareFrameDispatch(
         }
         const { event: internal, options: tracing } = CloudEventCodec.toDispatch(envelope);
         processing.step = "ws.dispatch";
-        processing.source = envelope.source;
+        processing.envelope = envelope;
         const result = yield* bus.dispatchMessageContextEffect<
           WsEventContext & { processing: FrameProcessing }
         >(

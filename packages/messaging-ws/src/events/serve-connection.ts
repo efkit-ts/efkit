@@ -6,6 +6,7 @@ import { eventPrefixFromConfig } from "@efkit/events";
 import { Cause, Effect, Scope } from "effect";
 import * as Socket from "effect/socket/Socket";
 import type { WsCodec, WsFrame } from "../types/ws.js";
+import type { FrameProcessing } from "./prepare-frame-dispatch.js";
 import { prepareFrameDispatch } from "./prepare-frame-dispatch.js";
 
 function isClose(cause: Cause.Cause<unknown>, normalOnly: boolean): boolean {
@@ -59,7 +60,7 @@ export function serveConnection(handlers: readonly HandlerClass[], codec: WsCode
       const reader = yield* step("ws.reader", () => socket.reader);
       const writer = yield* step("ws.writer", () => socket.writer);
       const frame = Effect.fnUntraced(function* (rawMessage: WsFrame) {
-        const processing = { step: "ws.dispatch", source: "ws" };
+        const processing: FrameProcessing = { step: "ws.dispatch" };
         // Frames are top-level operations (flat topology): the enclosing
         // request envelope is host plumbing, not a parent application event.
         const reply = yield* dispatchFrame(
@@ -72,9 +73,10 @@ export function serveConnection(handlers: readonly HandlerClass[], codec: WsCode
             isClose(cause, true) || Cause.hasInterruptsOnly(cause)
               ? Effect.failCause(cause)
               : bus.reportError(cause, {
-                  source: processing.source,
+                  source: "ws",
                   module,
                   step: processing.step,
+                  ...(processing.envelope && { event: processing.envelope }),
                 }),
           ),
         );

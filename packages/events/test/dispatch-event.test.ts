@@ -27,6 +27,22 @@ describe("DispatchEvent", () => {
     expect(event.specversion).toBe("1.0");
   });
 
+  it("names the module as the source of a built event and keeps the transport in the type", () => {
+    class OrdersModule {}
+    const event = DispatchEvent.create(
+      "evt-1",
+      "GET:/orders",
+      { source: "http", module: OrdersModule },
+      undefined,
+      0,
+      "acme",
+    );
+    expect(event.source).toBe("OrdersModule");
+    expect(event.type).toBe("com.acme.http.get_orders");
+    // Without a module, the event's source is `events`.
+    expect(create("task:run", "tasks").source).toBe("events");
+  });
+
   it("takes the prefix from the application name and falls back to efkit", () => {
     expect(create("task:run", "tasks", "My App").type).toBe("com.my_app.tasks.run");
     expect(

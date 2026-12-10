@@ -378,7 +378,7 @@ describe("Kafka messaging adapter", () => {
         reports.map((report) => [report.input, report.step, report.event.source, report.module]),
       ).toEqual([
         // A dispatch failure belongs to the event and carries its source; a commit failure to the transport.
-        [failure, `message.${step}`, step === "dispatch" ? "orders:test" : "messaging", Orders],
+        [failure, `message.${step}`, step === "dispatch" ? "orders:test" : "Orders", Orders],
       ]);
     },
   );

@@ -31,15 +31,16 @@ function segment(text: string): string {
 
 /**
  * The CloudEvent one dispatch executes, whatever brought it in: an HTTP request, a task run, a
- * CLI command, a message. A received event (`options.event`) keeps its own `id`, `type`, `time`,
- * `subject` and extension attributes; any other dispatch is built from the trigger's data.
+ * CLI command, a message. A received event (`options.event`) keeps its own `id`, `source`, `type`,
+ * `time`, `subject` and extension attributes; any other dispatch is built from the trigger's data.
  *
- * `type` and `time` of a built event are derived when read, so a dispatch that never reads them
- * pays nothing. `type` is `<prefix>.<namespace>.<event>`: a routed identity `<namespace>:<event>`
- * supplies the event, the namespace is the dispatch `source` when it names a transport and the
- * identity's own otherwise, and an identity of another form, such as the HTTP route
- * `GET:/users/{id}`, becomes a sanitized event. `subject` is the exact routed identity.
- * `data` is the bound context's current `input`.
+ * A built event's `source` is the name of the module it belongs to (`events` when no module is
+ * named). `type` and `time` are derived when read, so a dispatch that never reads them pays
+ * nothing. `type` is `<prefix>.<namespace>.<event>`: a routed identity `<namespace>:<event>`
+ * supplies the event, the namespace is the dispatch `source` option (the transport: `http`,
+ * `tasks`, ...) when it names one and the identity's own otherwise, and an identity of another
+ * form, such as the HTTP route `GET:/users/{id}`, becomes a sanitized event. `subject` is the
+ * exact routed identity. `data` is the bound context's current `input`.
  */
 export class DispatchEvent<T = unknown> implements CloudEvent<T> {
   readonly [extension: string]: unknown;
@@ -54,6 +55,7 @@ export class DispatchEvent<T = unknown> implements CloudEvent<T> {
     readonly subject: string,
     readonly correlationid: string | undefined,
     readonly causationid: string | undefined,
+    private readonly namespace: string,
     private readonly timestamp: number,
     private readonly appName: string | undefined,
     private readonly received: CloudEvent | undefined,
@@ -81,10 +83,11 @@ export class DispatchEvent<T = unknown> implements CloudEvent<T> {
     const received = options?.event;
     return new DispatchEvent(
       received?.id ?? id,
-      options?.source ?? received?.source ?? "events",
+      received?.source ?? options?.module?.name ?? "events",
       received?.subject ?? route,
       options?.correlationId ?? received?.correlationid ?? parent?.correlationid ?? parent?.id,
       options?.causationId ?? received?.causationid ?? parent?.id,
+      options?.source ?? "events",
       timestamp,
       appName,
       received,
@@ -102,9 +105,9 @@ export class DispatchEvent<T = unknown> implements CloudEvent<T> {
       return this.received.type;
     }
     const match = identifier.exec(this.subject);
-    const namespace = eventNamespaces.includes(this.source)
-      ? this.source
-      : (match?.[1] ?? this.source);
+    const namespace = eventNamespaces.includes(this.namespace)
+      ? this.namespace
+      : (match?.[1] ?? this.namespace);
     return `${eventPrefix(this.appName)}.${namespace}.${segment(match ? match[2]! : this.subject)}`;
   }
 

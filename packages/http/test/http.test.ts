@@ -1460,7 +1460,7 @@ describe("HTTP event handlers", () => {
       @OnStage(HttpRequestLifecycle, "request")
       @OnStage(OrdinaryLifecycle, "request")
       guard(context: EventContext) {
-        calls.push(context.event.source === "http" ? "global-http" : "global-event");
+        calls.push(context.event.type.includes(".http.") ? "global-http" : "global-event");
       }
     }
     @Middleware()
@@ -1827,7 +1827,7 @@ describe("HTTP event handlers", () => {
         expect(contexts[0]?.store).not.toBe(contexts[1]?.store);
         expect(contexts[0]?.event.id).not.toBe(contexts[1]?.event.id);
         expect(contexts[0]?.event).toMatchObject({
-          source: "http",
+          source: "Root",
           subject: "POST:/lazy/:id",
           // A route is not a type segment: the event is a sanitized form of its identity.
           type: "com.efkit.http.post_lazy_id",

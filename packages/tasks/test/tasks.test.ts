@@ -126,7 +126,8 @@ describe("tasks with the in-process adapter", () => {
               expect(contexts[0]?.event.id).not.toBe(contexts[1]?.event.id);
               // The task run is a CloudEvent built from the trigger's data.
               expect(contexts[0]?.event).toMatchObject({
-                source: "tasks",
+                // The source is the module that owns the task; the transport is the type's namespace.
+                source: "Root",
                 subject: "task:order",
                 type: "com.efkit.tasks.order",
               });
@@ -884,7 +885,7 @@ describe("a failed task worker", () => {
     await expect(
       tasks.scheduleTask("order", { id: "x", at: new Date() }, { orderId: 1 }),
     ).rejects.toThrow("worker exploded");
-    expect(reports).toEqual(["worker exploded:task.worker:tasks"]);
+    expect(reports).toEqual(["worker exploded:task.worker:Root"]);
   });
 });
 

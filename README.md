@@ -1343,8 +1343,8 @@ The first match in each list wins:
   status; `@OnHttpError()` matches any Effect HTTP protocol failure.
 - A handler without a matcher matches everything, including thrown strings. List it last.
 
-The root list is the place for app-wide reporting; read `context.event.source` to tell
-protocols apart.
+The root list is the place for app-wide reporting; read the namespace of `context.event.type`
+(`com.<app>.<namespace>.<event>`, such as `http` or `messaging`) to tell protocols apart.
 
 Error handlers register only in `errorHandlers`; a class that declares `@OnError` is
 rejected in `handlers`. Reporting does not recurse if the error handler fails. Generic dispatch,
@@ -1355,7 +1355,8 @@ handler supplies a response. Pure interruptions do not run error handlers.
 
 Every dispatch adds the CloudEvent it executes to its shared `EventContext` as `event`, whatever
 brought it in (an HTTP request, a task run, a command, a message). `event.id` is a unique UUID,
-`event.time` is the Effect clock's time as RFC 3339, `event.source` names the producer,
+`event.time` is the Effect clock's time as RFC 3339, `event.source` is the name of the module
+the event belongs to (a received envelope keeps its producer's source),
 `event.subject` identifies the registered event, `event.type` is
 `<prefix>.<namespace>.<event>` (the prefix is `com.` plus `app.name`), and `event.data` is the
 context's `input`. A received envelope keeps its own `id`, `type` and `time`. Set `correlationId`

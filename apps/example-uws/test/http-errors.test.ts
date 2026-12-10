@@ -70,7 +70,7 @@ describe("HTTP request errors", () => {
     class RootMissing {
       handle(context: EventErrorContext) {
         expect(context.module).toBe(Root);
-        expect(context.event.source).toBe("http");
+        expect(context.event.type).toMatch(/^com\.[a-z_-]+\.http\./);
         expect(context.input).toBeInstanceOf(HttpServerError.HttpServerError);
         calls.push(`root:${context.step}`);
         return HttpServerResponse.text("root 404", { status: 404 });

@@ -846,7 +846,9 @@ describe("event execution", () => {
         expect(observed[0]?.event).toMatchObject({
           specversion: "1.0",
           time: new Date(123456).toISOString(),
-          source: "test",
+          // A built event's source is its module; the `test` source option is the type's namespace.
+          source: "EventModule",
+          type: "com.efkit.test.query",
           subject: "Query",
           correlationid: "workflow-1",
           causationid: "parent-1",
@@ -858,11 +860,11 @@ describe("event execution", () => {
         expect(observed[0]?.payload).toBeUndefined();
         expect(observed[1]?.event).toMatchObject({
           time: new Date(123456).toISOString(),
-          source: "test",
+          source: "EventModule",
           correlationid: "workflow-1",
           causationid: "parent-1",
         });
-        expect(observed[2]?.event.source).toBe("events");
+        expect(observed[2]?.event.source).toBe("EventModule");
         expect(observed[2]?.event.correlationid).toBeUndefined();
         expect(observed[2]?.event.causationid).toBeUndefined();
         expect(observed[3]?.event).toMatchObject({
@@ -969,7 +971,7 @@ describe("event execution", () => {
         expect(contexts.get("first")?.store).not.toBe(contexts.get("second")?.store);
         expect(contexts.get("first")?.event.id).not.toBe(contexts.get("second")?.event.id);
         expect(contexts.get("first")?.event.subject).toBe("Handler");
-        expect(contexts.get("first")?.event.source).toBe("events");
+        expect(contexts.get("first")?.event.source).toBe("Root");
         expect(contexts.get("first")?.event.correlationid).toBe("shared-workflow");
         expect(contexts.get("second")?.event.correlationid).toBe("shared-workflow");
         expect(contexts.get("first")?.event.causationid).toBe("first");

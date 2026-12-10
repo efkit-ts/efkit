@@ -862,7 +862,7 @@ describe("messaging modules", () => {
               report.event.source,
             ]),
           ).toEqual([
-            [decodeFailure, "message.decode", Consumer, "messaging"],
+            [decodeFailure, "message.decode", Consumer, "Consumer"],
             [failure, "message.dispatch", Consumer, "com.efkit.orders"],
           ]);
           yield* Deferred.succeed(done, undefined);

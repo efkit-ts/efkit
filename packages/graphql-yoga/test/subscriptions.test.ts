@@ -198,7 +198,7 @@ it.each(["encoding", "producer"] as const)(
     class LocalReport {
       handle(context: EventErrorContext) {
         expect(released).toHaveBeenCalledTimes(1);
-        expect(context.event.source).toBe("graphql");
+        expect(context.event.type).toMatch(/^com\.[a-z_-]+\.graphql\./);
         expect(context.module).toBe(Owner);
         reports.push(context.input);
       }

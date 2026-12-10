@@ -1,5 +1,5 @@
 import type { ModuleClass } from "@efkit/core/contracts";
-import type { EventBus, HandlerClass } from "@efkit/events";
+import type { CloudEvent, EventBus, HandlerClass } from "@efkit/events";
 import type { MessagingCodec } from "@efkit/utils";
 import { CloudEventCodec, parseEventType } from "@efkit/events";
 import { Effect } from "effect";
@@ -9,8 +9,8 @@ import { prepareMessageRouting } from "./prepare-message-routing.js";
 /** Per-record processing state; `step` names the transport boundary in flight. */
 interface ProcessingState {
   step: string;
-  /** The event's source: the transport's own until a CloudEvents envelope names one. */
-  source: string;
+  /** The received envelope, once decoded: an error report keeps it as its event. */
+  envelope?: CloudEvent;
 }
 
 /**
@@ -39,7 +39,7 @@ export function dispatchMessage(
   const route = prepareMessageRouting(select);
   return (record) =>
     Effect.suspend(() => {
-      const processing: ProcessingState = { step: "message.decode", source: "messaging" };
+      const processing: ProcessingState = { step: "message.decode" };
       return Effect.gen(function* () {
         // Codec decoding and envelope validation are transport boundaries
         // before matching; a malformed envelope reaches the error handler as
@@ -59,7 +59,7 @@ export function dispatchMessage(
         const { event: internal, options: tracing } = CloudEventCodec.toDispatch(envelope);
         // From here the failure belongs to the event: report it with the envelope's source.
         processing.step = "message.dispatch";
-        processing.source = envelope.source;
+        processing.envelope = envelope;
         yield* bus.dispatchMessageContextEffect<
           MessagingEventContext & { processing: ProcessingState }
         >(
@@ -86,9 +86,10 @@ export function dispatchMessage(
         Effect.asVoid,
         Effect.catchCause((cause) =>
           bus.reportError(cause, {
-            source: processing.source,
+            source: "messaging",
             module,
             step: processing.step,
+            ...(processing.envelope && { event: processing.envelope }),
           }),
         ),
       );
