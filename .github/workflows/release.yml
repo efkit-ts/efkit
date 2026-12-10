@@ -1,7 +1,6 @@
 name: Release
 
-# Continuous delivery: a successful CI push run on main or next starts this workflow, so
-# nothing polls for CI. A manual run on main waits for CI on that commit first.
+# Publish a validated push automatically, or let a maintainer select the version.
 on:
   workflow_run:
     workflows: [CI]
@@ -10,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Stable version (leave empty to promote alpha)
+        description: Exact npm version (leave blank for automatic version selection)
         required: false
         type: string
 
@@ -44,8 +43,8 @@ jobs:
   release:
     needs: verify
     if: >-
-      ${{ !cancelled() && needs.verify.result != 'failure' &&
-      (github.event_name == 'workflow_dispatch' ||
+      ${{ !cancelled() &&
+      ((github.event_name == 'workflow_dispatch' && needs.verify.result == 'success') ||
       (github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_repository.full_name == github.repository)) }}
@@ -53,8 +52,6 @@ jobs:
     timeout-minutes: 90
     environment: npm
     env:
-      # A workflow_run workflow runs on the default branch; the released commit and branch
-      # come from the CI run that started it.
       BRANCH: ${{ github.event.workflow_run.head_branch || github.ref_name }}
       RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     permissions:
@@ -87,7 +84,6 @@ jobs:
         env:
           MODE: ${{ env.BRANCH == 'next' && 'alpha' || 'latest' }}
           VERSION: ${{ inputs.version }}
-          RELEASE_MANUAL: ${{ github.event_name == 'workflow_dispatch' && 'true' || 'false' }}
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/prepare-release.mjs "$MODE" "$VERSION"
       - name: Verify the packed release
@@ -149,7 +145,7 @@ jobs:
           files: ${{ env.RELEASE_OUTPUT }}/docs-v${{ steps.prepare.outputs.version }}.tar.gz
 
   docs:
-    if: needs.release.outputs.ready == 'true'
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.release.outputs.ready == 'true' }}
     needs: release
     runs-on: ubuntu-latest
     permissions:
