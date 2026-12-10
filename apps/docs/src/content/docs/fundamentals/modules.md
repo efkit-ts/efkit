@@ -120,4 +120,6 @@ See the [`UseLayer` reference](/api/core/functions/uselayer/) and the
 for executable cases. The [dependency injection and layers guide](/guides/dependency-injection/)
 shows registration forms and scopes. Run the
 [provider lifetime example](/guides/provider-lifetimes/) to observe acquisition
-and cleanup.
+and cleanup. To author a module of your own — with handlers, middleware,
+decorators, and adapters — see
+[Write your extension](/extensions/write-your-extension/).

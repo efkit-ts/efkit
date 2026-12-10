@@ -102,7 +102,7 @@ jobs:
           ASTRO_TELEMETRY_DISABLED: "1"
         run: |
           if [[ "$MODE" == alpha ]]; then
-            slug=next
+            slug="v${VERSION%%.*}-alpha"
           else
             slug="v${VERSION%%.*}"
           fi
