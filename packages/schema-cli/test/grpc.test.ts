@@ -241,7 +241,7 @@ describe("@efkit/rpc-grpc", () => {
     @Response(Reply)
     class First {
       handle(context: GrpcEventContext<typeof Request>) {
-        expect(context.metadata.module).toBe(FirstModule);
+        expect(context.module).toBe(FirstModule);
         expect(context.payload.data.user_name).toBe("Ada");
         return { greeting: "first" };
       }
@@ -251,7 +251,7 @@ describe("@efkit/rpc-grpc", () => {
     @Response(Reply)
     class Second {
       handle(context: GrpcEventContext<typeof Request>) {
-        expect(context.metadata.module).toBe(SecondModule);
+        expect(context.module).toBe(SecondModule);
         expect(context.payload.data.user_name).toBe("Ada");
         return { greeting: "second" };
       }

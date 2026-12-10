@@ -37,7 +37,7 @@ it.each([false, true])(
         expect(context.input).toEqual({ id: 1 });
         expect(context.payload).toBe(context.message);
         expect(context.result).toBeUndefined();
-        expect(context.metadata.eventName).toBe("message");
+        expect(context.event.subject).toBe("message");
         children.push(context);
         context.store.set(attemptValue, children.length);
         calls.push("validate");
@@ -123,7 +123,7 @@ it.each([false, true])(
       "inner.cleanup:1",
       ...(cleanupFails ? [] : ["ack"]),
     ]);
-    expect(reports.map((report) => [report.input, report.step, report.metadata.module])).toEqual(
+    expect(reports.map((report) => [report.input, report.step, report.module])).toEqual(
       cleanupFails ? [[failure, "message.dispatch", Owner]] : [],
     );
   },

@@ -31,7 +31,7 @@ describe("EventBus (prepare-event-bus seam)", () => {
     const runs: string[] = [];
     class Handler {
       handle(context: EventContext<unknown>) {
-        runs.push(context.metadata.eventName);
+        runs.push(context.event.subject);
         return "pong";
       }
     }
@@ -53,8 +53,8 @@ describe("EventBus (prepare-event-bus seam)", () => {
     class Handler {
       handle(context: EventContext<unknown>) {
         metadata.push({
-          invocationId: context.metadata.invocationId,
-          causationId: context.metadata.causationId ?? "",
+          invocationId: context.event.id,
+          causationId: context.event.causationid ?? "",
         });
         return "ok";
       }

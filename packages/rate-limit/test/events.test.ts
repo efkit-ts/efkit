@@ -11,7 +11,7 @@ import { describe, expect } from "vitest";
 import { RateLimit, rateLimitPolicy, UseRateLimit, UseRateLimiter } from "../src/index.js";
 
 const Lifecycle = { before: ["request", "validate"], after: ["result"] } as const;
-const key = (context: EventContext<unknown>) => context.metadata.correlationId ?? "shared";
+const key = (context: EventContext<unknown>) => context.event.correlationid ?? "shared";
 
 describe("event rate limiting", () => {
   it.effect("atomically admits three concurrent events and refills on the Effect clock", () =>

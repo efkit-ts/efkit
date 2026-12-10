@@ -1076,7 +1076,7 @@ compiled execution prepares for each stage.
 
 Startup and shutdown have distinct stores, while sharing application services.
 Events receive the same core isolation mechanism. `EventContext<T>` adds the
-original `input`, dispatch `metadata`, and optional validated `payload` to the
+original `input`, the dispatch's CloudEvent as `event`, and optional validated `payload` to the
 core context.
 
 ```ts
@@ -1343,7 +1343,7 @@ The first match in each list wins:
   status; `@OnHttpError()` matches any Effect HTTP protocol failure.
 - A handler without a matcher matches everything, including thrown strings. List it last.
 
-The root list is the place for app-wide reporting; read `context.metadata.source` to tell
+The root list is the place for app-wide reporting; read `context.event.source` to tell
 protocols apart.
 
 Error handlers register only in `errorHandlers`; a class that declares `@OnError` is
@@ -1353,12 +1353,15 @@ causes. HTTP can instead use a returned `HttpServerResponse` before writing star
 An unexpected HTTP error before the response starts returns 500 if no error
 handler supplies a response. Pure interruptions do not run error handlers.
 
-Every dispatch adds immutable `metadata` to its shared `EventContext`:
-`invocationId` is a unique UUID, `timestamp` is the Effect clock's Unix time in
-milliseconds, and `eventName` identifies the registered event. Set `correlationId`
-to link a top-level dispatch to an existing workflow. A child dispatch in the
-same Effect context inherits the parent's correlation (or its invocation ID if
-unset) and defaults `causationId` to the parent's invocation ID:
+Every dispatch adds the CloudEvent it executes to its shared `EventContext` as `event`, whatever
+brought it in (an HTTP request, a task run, a command, a message). `event.id` is a unique UUID,
+`event.time` is the Effect clock's time as RFC 3339, `event.source` names the producer,
+`event.subject` identifies the registered event, `event.type` is
+`<prefix>.<namespace>.<event>` (the prefix is `com.` plus `app.name`), and `event.data` is the
+context's `input`. A received envelope keeps its own `id`, `type` and `time`. Set `correlationId`
+to link a top-level dispatch to an existing workflow; it becomes `event.correlationid`. A child
+dispatch in the same Effect context inherits the parent's correlation (or its `id` if unset) and
+defaults `event.causationid` to the parent's `id`:
 
 ```ts
 import type { EventBus } from "@efkit/events";
@@ -1370,7 +1373,7 @@ function sendWelcomeEmail(bus: EventBus, correlationId: string) {
 
 Pass options as the second argument to `dispatch` or `dispatchEffect`, or the
 third argument to `dispatchContextEffect`. IDs are not inferred from HTTP
-headers. `metadata.module` identifies the module that
+headers. `context.module` identifies the module that
 initializes the context: ordinary dispatch defaults to `EventModule`, HTTP
 dispatch uses `HttpModule`, and custom dispatches can provide their module in
 the options. A custom dispatch without one has an undefined module; it is not
@@ -1421,7 +1424,7 @@ function dispatchForTenant(
 Register the handler with `EventModule` as usual. The capability must use its
 context factory when dispatching: registering a module alone does not extend
 contexts created by ordinary `dispatch`. Factories must return an extensible
-object; the dispatcher reserves and defines `metadata` on that same object.
+object; the dispatcher reserves and defines `event` and `module` on that same object.
 Before middleware, the handler and after middleware share it. The optional
 `payload` may be populated by validation middleware; `input` stays unchanged.
 For typed payloads, use `EventContext<Input, Payload>`.

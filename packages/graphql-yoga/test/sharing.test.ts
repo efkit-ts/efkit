@@ -29,7 +29,7 @@ it.each([
   class FirstMiddleware {
     @OnStage(RpcLifecycle, "guard")
     guard(context: GraphqlContext) {
-      owners.push(context.metadata.module?.name ?? "missing");
+      owners.push(context.module?.name ?? "missing");
     }
   }
   @GraphqlOperation({ kind: "query", name: "first" })

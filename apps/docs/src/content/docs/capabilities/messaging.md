@@ -69,7 +69,7 @@ the handler declares only the event, `@OnMessage("created")`.
 ```
 
 The handler receives the envelope's `data` as `context.payload`; the envelope's `source` is
-`context.metadata.source`. An envelope that is malformed, belongs to another application or names
+`context.event.source`. An envelope that is malformed, belongs to another application or names
 another transport is a decode failure reported to the module's error handlers.
 
 `topics` selects the Kafka topics the consumer subscribes to. `@OnMessage`

@@ -178,7 +178,7 @@ it.each([false, true])(
       expect(messages.map((context) => context.parent)).toEqual([undefined, undefined]);
       expect(messages[0]?.store).not.toBe(messages[1]?.store);
     }
-    expect(reports.map((report) => [report.input, report.step, report.metadata.module])).toEqual(
+    expect(reports.map((report) => [report.input, report.step, report.module])).toEqual(
       cleanupFails ? [[failure, "ws.dispatch", Owner]] : [],
     );
     if (cleanupFails) {

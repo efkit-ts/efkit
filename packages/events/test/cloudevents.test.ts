@@ -205,15 +205,22 @@ describe("CloudEventCodec boundary dispatch", () => {
       correlationId: string | undefined;
       causationId: string | undefined;
       input: unknown;
+      received: unknown;
     }[] = [];
     class Handler {
       handle(context: EventContext<unknown>) {
         seen.push({
-          eventName: context.metadata.eventName,
-          source: context.metadata.source,
-          correlationId: context.metadata.correlationId,
-          causationId: context.metadata.causationId,
+          eventName: context.event.subject,
+          source: context.event.source,
+          correlationId: context.event.correlationid,
+          causationId: context.event.causationid,
           input: context.input,
+          received: {
+            id: context.event.id,
+            type: context.event.type,
+            time: context.event.time,
+            data: context.event.data,
+          },
         });
         return "handled";
       }
@@ -251,6 +258,8 @@ describe("CloudEventCodec boundary dispatch", () => {
       input: { orderId: "o-1", amount: 100 },
     });
     expect(options).toEqual({
+      // The received event itself: the context keeps its identity.
+      event,
       source: "orders:service",
       correlationId: "corr-7",
       causationId: "inv-41",
@@ -272,6 +281,13 @@ describe("CloudEventCodec boundary dispatch", () => {
         correlationId: "corr-7",
         causationId: "inv-41",
         input: { orderId: "o-1", amount: 100 },
+        // The context's event is the received envelope, not a rebuilt one.
+        received: {
+          id: "inv-42",
+          type: "com.acme.messaging.order_paid",
+          time: "2026-12-09T08:42:00.000Z",
+          data: { orderId: "o-1", amount: 100 },
+        },
       },
     ]);
   });

@@ -1,0 +1,118 @@
+import type { CloudEvent } from "../types/cloudevent.js";
+import type { EventDispatchOptions } from "../types/events.js";
+import { eventNamespaces } from "./event-namespaces.js";
+import { eventPrefix } from "./event-prefix.js";
+
+const identifier = /^([a-z][a-z0-9_-]*):(.+)$/;
+
+/** Attributes the class declares itself; any other attribute of a received event is an extension. */
+const declared = new Set([
+  "specversion",
+  "id",
+  "source",
+  "type",
+  "time",
+  "subject",
+  "correlationid",
+  "causationid",
+  "data",
+  "data_base64",
+]);
+
+/** One event segment: lowercase letters, digits, `_`, `-` and dots, starting with a letter. */
+function segment(text: string): string {
+  const clean = text
+    .toLowerCase()
+    .replace(/[^a-z0-9_.-]+/g, "_")
+    .replace(/\.{2,}/g, ".")
+    .replace(/^[_.-]+|[_.-]+$/g, "");
+  return /^[a-z]/.test(clean) ? clean : `e${clean}`;
+}
+
+/**
+ * The CloudEvent one dispatch executes, whatever brought it in: an HTTP request, a task run, a
+ * CLI command, a message. A received event (`options.event`) keeps its own `id`, `type`, `time`,
+ * `subject` and extension attributes; any other dispatch is built from the trigger's data.
+ *
+ * `type` and `time` of a built event are derived when read, so a dispatch that never reads them
+ * pays nothing. `type` is `<prefix>.<namespace>.<event>`: a routed identity `<namespace>:<event>`
+ * supplies the event, the namespace is the dispatch `source` when it names a transport and the
+ * identity's own otherwise, and an identity of another form, such as the HTTP route
+ * `GET:/users/{id}`, becomes a sanitized event. `subject` is the exact routed identity.
+ * `data` is the bound context's current `input`.
+ */
+export class DispatchEvent<T = unknown> implements CloudEvent<T> {
+  readonly [extension: string]: unknown;
+  readonly specversion = "1.0";
+  readonly datacontenttype: string | undefined;
+  readonly dataschema: string | undefined;
+  private context: { readonly input: T } | undefined;
+
+  private constructor(
+    readonly id: string,
+    readonly source: string,
+    readonly subject: string,
+    readonly correlationid: string | undefined,
+    readonly causationid: string | undefined,
+    private readonly timestamp: number,
+    private readonly appName: string | undefined,
+    private readonly received: CloudEvent | undefined,
+  ) {
+    this.datacontenttype = received?.datacontenttype;
+    this.dataschema = received?.dataschema;
+    if (received !== undefined) {
+      for (const [name, value] of Object.entries(received)) {
+        if (!declared.has(name) && name !== "datacontenttype" && name !== "dataschema") {
+          (this as Record<string, unknown>)[name] = value;
+        }
+      }
+    }
+  }
+
+  /** Builds the event of one dispatch of the routed identity `route`. */
+  static create(
+    id: string,
+    route: string,
+    options: EventDispatchOptions | undefined,
+    parent: CloudEvent | undefined,
+    timestamp: number,
+    appName: string | undefined,
+  ): DispatchEvent {
+    const received = options?.event;
+    return new DispatchEvent(
+      received?.id ?? id,
+      options?.source ?? received?.source ?? "events",
+      received?.subject ?? route,
+      options?.correlationId ?? received?.correlationid ?? parent?.correlationid ?? parent?.id,
+      options?.causationId ?? received?.causationid ?? parent?.id,
+      timestamp,
+      appName,
+      received,
+    );
+  }
+
+  /** Binds the context whose `input` is this event's `data`; the bus calls it once, when the context exists. */
+  attach(context: { readonly input: T }): this {
+    this.context = context;
+    return this;
+  }
+
+  get type(): string {
+    if (this.received !== undefined) {
+      return this.received.type;
+    }
+    const match = identifier.exec(this.subject);
+    const namespace = eventNamespaces.includes(this.source)
+      ? this.source
+      : (match?.[1] ?? this.source);
+    return `${eventPrefix(this.appName)}.${namespace}.${segment(match ? match[2]! : this.subject)}`;
+  }
+
+  get time(): string {
+    return this.received?.time ?? new Date(this.timestamp).toISOString();
+  }
+
+  get data(): T {
+    return this.context!.input;
+  }
+}

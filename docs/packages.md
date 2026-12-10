@@ -89,6 +89,7 @@ Key files:
 - `packages/events/src/events/route-descriptors.ts` selects the middleware hooks of each handler's stages.
 - `packages/events/src/events/prepare-event-bus.ts` is the parameterized seam for isolated tests.
 - `packages/events/src/events/message-lifecycle.ts` is the generic message lifecycle.
+- `packages/events/src/events/dispatch-event.ts` builds the CloudEvent every dispatch executes, exposed as `context.event`.
 - `packages/events/src/events/cloud-event-codec.ts`, `packages/events/src/events/cloud-event-schema.ts` and `packages/events/src/types/cloudevent.ts` own the CloudEvents 1.0 envelope: the structured and binary codec, the schema and the `CloudEvent` type. `packages/events/src/events/event-prefix.ts`, `packages/events/src/events/event-prefix-from-config.ts` and `packages/events/src/events/parse-event-type.ts` derive the `com.<app.name>` prefix and split a wire `type`.
 - `packages/events/src/decorators/on.ts`, `packages/events/src/decorators/on-stage.ts`, `packages/events/src/decorators/use-middleware.ts`, and `packages/events/src/decorators/on-error.ts` declare dispatch and middleware.
 

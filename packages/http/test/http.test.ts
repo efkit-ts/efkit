@@ -651,9 +651,7 @@ describe("HTTP event handlers", () => {
         expect(context.store.get(parentValue)).toBe("request only");
         expect(context.store.get(parsedBody)).toEqual({ value: "parsed in request" });
         expect(context.result).toBeUndefined();
-        expect(context.metadata).toMatchObject({
-          module: Feature,
-        });
+        expect(context.module).toBe(Feature);
         calls.push("feature");
       }
     }
@@ -1409,7 +1407,7 @@ describe("HTTP event handlers", () => {
           expect(reports).toHaveLength(3);
           for (const context of reports) {
             expect(context.input).toBe(error);
-            expect(context.metadata.module).toBe(Root);
+            expect(context.module).toBe(Root);
             expect(context.step).toBe("route");
           }
         }),
@@ -1427,7 +1425,7 @@ describe("HTTP event handlers", () => {
     }
     class Recover {
       handle(context: EventErrorContext) {
-        expect(context.metadata.module).toBe(Feature);
+        expect(context.module).toBe(Feature);
         expect(context.input).toBe(failure);
         return HttpServerResponse.text(`recovered: ${String(context.input)}`, { status: 502 });
       }
@@ -1462,7 +1460,7 @@ describe("HTTP event handlers", () => {
       @OnStage(HttpRequestLifecycle, "request")
       @OnStage(OrdinaryLifecycle, "request")
       guard(context: EventContext) {
-        calls.push(context.metadata.source === "http" ? "global-http" : "global-event");
+        calls.push(context.event.source === "http" ? "global-http" : "global-event");
       }
     }
     @Middleware()
@@ -1827,13 +1825,15 @@ describe("HTTP event handlers", () => {
         expect(contexts[0]?.payload).not.toBe(originalPayloads[0]);
         expect(originalPayloads[0]).toBeUndefined();
         expect(contexts[0]?.store).not.toBe(contexts[1]?.store);
-        expect(contexts[0]?.metadata.invocationId).not.toBe(contexts[1]?.metadata.invocationId);
-        expect(contexts[0]?.metadata).toMatchObject({
+        expect(contexts[0]?.event.id).not.toBe(contexts[1]?.event.id);
+        expect(contexts[0]?.event).toMatchObject({
           source: "http",
-          eventName: "POST:/lazy/:id",
-          timestamp: expect.any(Number),
-          module: Root,
+          subject: "POST:/lazy/:id",
+          // A route is not a type segment: the event is a sanitized form of its identity.
+          type: "com.efkit.http.post_lazy_id",
+          time: expect.any(String),
         });
+        expect(contexts[0]?.module).toBe(Root);
       }),
     );
   });

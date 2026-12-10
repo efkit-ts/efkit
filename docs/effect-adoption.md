@@ -128,7 +128,7 @@ encodings, conflicting keys and excess nesting before schema decoding.
   `Schema.decodeUnknownSync`, and carries binary `data` as `data_base64` with
   `Base64.encode` and `Base64.decode`. It mints each outbound `id` with
   `WebCrypto` and `SecureRandom.uuidV4Unsafe` and each `time` with
-  `Clock.Clock`, the sources the event bus uses for `invocationId`, and reads
+  `Clock.Clock`, the sources the event bus uses for each dispatch's event `id`, and reads
   the application prefix from `ApplicationConfig`. The decision rows stay
   unchanged.
 - **Runtime and tooling:** `Schema.TaggedError` defines Efkit's domain and

@@ -25,7 +25,8 @@ Messages on the wire are [CloudEvents](https://github.com/cloudevents/spec/blob/
 `com.` followed by the application's `app.name` (`com.efkit` when it names none). A handler
 declares only the event, `@OnMessage("created")`: the prefix is the application's concern and
 appears only on the wire. The envelope's `data` is the handler's `input`, `message` and
-`payload`; its `source`, `correlationid` and `causationid` populate `metadata`. An envelope
+`payload`; the envelope itself is the context's `event`, keeping its `id`, `type`, `time`, `source`,
+`correlationid` and `causationid`. An envelope
 that is malformed, belongs to another application or names another transport is a decode
 failure. WebSocket, Kafka, Socket.IO, and custom consumers share the same event identity.
 Each registration selects only its configured `handlers`, so separate modules can handle the
@@ -140,7 +141,7 @@ validation, result hooks, processing-scope cleanup, or acknowledgement.
 normal event fields.
 `MessagingEventContext<T, R>` extends it with decoded `input` and `message`.
 Each delivery has its own input,
-result, metadata and fresh store. `CurrentLifecycleContext` from
+result, event and fresh store. `CurrentLifecycleContext` from
 `@efkit/core/runtime` refers to the active context inside hooks and handlers.
 Individual adapters can provide a more specific record type.
 
@@ -150,7 +151,7 @@ Pass `errorHandlers` to `@UseMessaging` to observe failed deliveries in the modu
 that owns the consumer. The first listed match runs: `@On(predicate)` matches the
 failure value, `@OnError()` from `@efkit/events` matches `Error` instances, and an
 unmarked handler listed last catches everything else, including non-Errors. The handler's `EventErrorContext` contains the failure (`input`),
-Effect `cause`, `step`, and `metadata` (`source`: the envelope's `source`, or `"messaging"` for a
+Effect `cause`, `step`, `event` (`source`: the envelope's `source`, or `"messaging"` for a
 failure before the envelope decodes; `module`: owner).
 
 `message.ready` identifies readiness failure; `message.decode` is reported once,

@@ -32,7 +32,7 @@ class ListOrders {
   return {
     limit: settings.ordersPerMinute,
     windowMs: 60_000,
-    key: (context: HttpEventContext) => context.metadata.eventName,
+    key: (context: HttpEventContext) => context.event.subject,
   };
 })
 @UseHttp({ handlers: [ListOrders] })

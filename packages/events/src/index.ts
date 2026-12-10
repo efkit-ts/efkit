@@ -47,7 +47,6 @@ export type {
   ErrorHandlerOptions,
   HandlerClass,
   EventLifecycle,
-  EventMetadata,
   MiddlewareOptions,
   MiddlewareParameters,
   MiddlewareRegistration,

@@ -194,7 +194,7 @@ describe("Kafka messaging adapter", () => {
         ...(cleanupFails ? [] : ["commit"]),
       ]);
       expect(fake.consumer.commitOffsets).toHaveBeenCalledTimes(cleanupFails ? 0 : 1);
-      expect(reports.map((report) => [report.input, report.step, report.metadata.module])).toEqual(
+      expect(reports.map((report) => [report.input, report.step, report.module])).toEqual(
         cleanupFails ? [[failure, "message.dispatch", Orders]] : [],
       );
     },
@@ -375,12 +375,7 @@ describe("Kafka messaging adapter", () => {
       expect(attempts).toBe(1);
       expect(fake.consumer.commitOffsets).toHaveBeenCalledTimes(step === "commit" ? 1 : 0);
       expect(
-        reports.map((report) => [
-          report.input,
-          report.step,
-          report.metadata.source,
-          report.metadata.module,
-        ]),
+        reports.map((report) => [report.input, report.step, report.event.source, report.module]),
       ).toEqual([
         // A dispatch failure belongs to the event and carries its source; a commit failure to the transport.
         [failure, `message.${step}`, step === "dispatch" ? "orders:test" : "messaging", Orders],

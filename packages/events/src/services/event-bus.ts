@@ -5,6 +5,7 @@ import type {
   ModuleEffectContext,
   OperationScope,
 } from "@efkit/core/contracts";
+import { ApplicationConfig } from "@efkit/core";
 import { LifecycleRunner } from "@efkit/core/contracts";
 import { CurrentLifecycleContext, prepareTrace } from "@efkit/core/runtime";
 import { Cause, Clock, Context, Effect, Exit } from "effect";
@@ -19,13 +20,13 @@ import type {
   EventDispatchOptions,
   EventKey,
   EventMatcher,
-  EventMetadata,
   EventPredicate,
   HandlerClass,
   Route,
 } from "../types/events.js";
 import { applyDeadline } from "../events/apply-deadline.js";
 import { CurrentDeadline } from "../events/current-deadline.js";
+import { DispatchEvent } from "../events/dispatch-event.js";
 import { eventName } from "../events/event-name.js";
 import { matchesEvent } from "../events/matches-event.js";
 import { ordered } from "../events/ordered.js";
@@ -54,7 +55,7 @@ type BoundRoute<C extends EventContext<unknown> = EventContext<unknown>> = Omit<
 };
 
 type Action<C extends EventContext<unknown> = EventContext<unknown>> = (
-  context: (store: LifecycleStore) => Omit<C, "metadata">,
+  context: (store: LifecycleStore) => Omit<C, "event" | "module">,
   options?: EventDispatchOptions,
   inherit?: typeof copyContext,
   params?: EventParams,
@@ -108,21 +109,13 @@ const handlingError = Context.Reference<boolean>("efkit/events/handlingError", {
 
 const currentClock = Clock.Clock;
 
-function childMetadata(
-  route: { readonly name: string },
-  parent: EventMetadata,
-  options: EventDispatchOptions | undefined,
-  clock: { currentTimeMillisUnsafe(): number },
-): EventMetadata {
-  return Object.freeze({
-    invocationId: invocationId(),
-    correlationId: options?.correlationId ?? parent.correlationId ?? parent.invocationId,
-    causationId: options?.causationId ?? parent.invocationId,
-    timestamp: clock.currentTimeMillisUnsafe(),
-    source: options?.source,
-    eventName: route.name,
-    module: options?.module,
+/** Binds `event` and `module` to a freshly created context. */
+function bindEvent(child: object, event: DispatchEvent, options: EventDispatchOptions | undefined) {
+  Object.defineProperty(child, "event", {
+    value: event.attach(child as { input: unknown }),
+    enumerable: true,
   });
+  Object.defineProperty(child, "module", { value: options?.module, enumerable: true });
 }
 
 function selectOrdered(entries: readonly Candidate[], value: unknown, selected?: Prepared) {
@@ -309,7 +302,7 @@ export class EventBus {
   #dispatchChildRoute<C extends EventContext<unknown>>(
     route: DispatchRoute,
     parent: EventContext<unknown>,
-    context: (store: LifecycleStore) => Omit<C, "metadata">,
+    context: (store: LifecycleStore) => Omit<C, "event" | "module">,
     options: EventDispatchOptions | undefined,
     params: EventParams | undefined,
   ) {
@@ -318,7 +311,15 @@ export class EventBus {
         // @effect-diagnostics-next-line globalErrorInEffectFailure:off
         return Effect.fail(new Error("EventBus is shut down"));
       }
-      const metadata = childMetadata(route, parent.metadata, options, fiber.getRef(currentClock));
+      const now = fiber.getRef(currentClock).currentTimeMillisUnsafe();
+      const event = DispatchEvent.create(
+        invocationId(),
+        route.name,
+        options,
+        parent.event,
+        now,
+        fiber.getRef(ApplicationConfig).app?.name,
+      );
       let budget: number | undefined;
       if (options?.timeout !== undefined) {
         try {
@@ -332,10 +333,7 @@ export class EventBus {
         route.execute((store) => {
           const child = adoptContext(context(store), parent);
           Object.defineProperty(child, "parent", { value: parent, enumerable: true });
-          Object.defineProperty(child, "metadata", {
-            value: metadata,
-            enumerable: true,
-          });
+          bindEvent(child, event, options);
           if (params !== undefined) {
             Object.defineProperty(child, "params", { value: params, enumerable: true });
           }
@@ -348,7 +346,7 @@ export class EventBus {
         : applyDeadline(
             execution,
             route.name,
-            metadata.timestamp,
+            now,
             fiber.getRef(CurrentDeadline),
             budget,
             route.timeout,
@@ -571,7 +569,7 @@ export class EventBus {
   dispatchMessageContextEffect<C extends EventContext<unknown>>(
     value: unknown,
     handlers: readonly HandlerClass[],
-    context: (store: LifecycleStore) => Omit<C, "metadata">,
+    context: (store: LifecycleStore) => Omit<C, "event" | "module">,
     options?: EventDispatchOptions,
   ): Effect.Effect<unknown, unknown> {
     return this.#dispatchSelected<C>(() => this.#select(value, handlers), context, options);
@@ -587,7 +585,7 @@ export class EventBus {
     key: unknown,
     handlers: readonly HandlerClass[],
     parent: EventContext<unknown>,
-    context: (store: LifecycleStore) => Omit<C, "metadata">,
+    context: (store: LifecycleStore) => Omit<C, "event" | "module">,
     options?: EventDispatchOptions,
   ): Effect.Effect<unknown, unknown> {
     return Effect.flatMap(
@@ -614,7 +612,7 @@ export class EventBus {
   ) {
     const select = this.#groups.get(handlers) ?? prepareGroup(this.#resolveCandidates(handlers));
     const inherit = contextKind === "owned" ? adoptContext : copyContext;
-    return (value: unknown, context: (store: LifecycleStore) => Omit<C, "metadata">) =>
+    return (value: unknown, context: (store: LifecycleStore) => Omit<C, "event" | "module">) =>
       this.#dispatchSelected<C>(
         () => this.#select(value, handlers, select),
         context,
@@ -625,7 +623,7 @@ export class EventBus {
 
   #dispatchSelected<C extends EventContext<unknown>>(
     select: () => Prepared,
-    context: (store: LifecycleStore) => Omit<C, "metadata">,
+    context: (store: LifecycleStore) => Omit<C, "event" | "module">,
     options?: EventDispatchOptions,
     inherit?: typeof copyContext,
   ) {
@@ -692,7 +690,7 @@ export class EventBus {
 
   dispatchContextEffect<C extends EventContext<unknown>>(
     event: EventKey,
-    context: (store: LifecycleStore) => Omit<C, "metadata">,
+    context: (store: LifecycleStore) => Omit<C, "event" | "module">,
     options?: EventDispatchOptions,
   ): Effect.Effect<unknown, unknown> {
     const action = this.routes.get(event) ?? this.#bind(event);
@@ -711,7 +709,7 @@ export class EventBus {
         ? (this.routes.get(event) ?? this.#bind(event))
         : this.#prepareEnveloped(event, envelope);
     const inherit = contextKind === "owned" ? adoptContext : copyContext;
-    return (context: (store: LifecycleStore) => Omit<C, "metadata">) =>
+    return (context: (store: LifecycleStore) => Omit<C, "event" | "module">) =>
       action(context, options, inherit);
   }
 
@@ -761,7 +759,8 @@ export class EventBus {
       timeout: earliest(definition.timeout, this.timeout),
       owner: definition.owner,
     });
-    return (context: (store: LifecycleStore) => Omit<C, "metadata">) => action(context, options);
+    return (context: (store: LifecycleStore) => Omit<C, "event" | "module">) =>
+      action(context, options);
   }
 
   #bind<C extends EventContext<unknown> = EventContext<unknown>>(
@@ -795,7 +794,7 @@ export class EventBus {
   #runRoute<C extends EventContext<unknown>>(
     route: DispatchRoute<C> | undefined,
     event: EventKey,
-    context: (store: LifecycleStore) => Omit<C, "metadata">,
+    context: (store: LifecycleStore) => Omit<C, "event" | "module">,
     options: EventDispatchOptions | undefined,
     inherit = copyContext,
     params?: EventParams,
@@ -807,13 +806,12 @@ export class EventBus {
         // are synchronous; scope finalizers still run before drain can settle.
         return Effect.onExitPrimitive(
           Effect.withFiber((fiber) => {
-            let metadata: EventMetadata;
+            let dispatched: DispatchEvent;
+            let now: number;
             let budget: number | undefined;
             const inherited = fiber.getRef(CurrentLifecycleContext);
             const parent =
-              inherited && "metadata" in inherited
-                ? (inherited as EventContext<unknown>)
-                : undefined;
+              inherited && "event" in inherited ? (inherited as EventContext<unknown>) : undefined;
             try {
               if (this.#closed) {
                 throw new Error("EventBus is shut down");
@@ -821,18 +819,15 @@ export class EventBus {
               if (!route) {
                 throw new Error(`No handler registered for ${eventName(event)}`);
               }
-              metadata = Object.freeze({
-                invocationId: invocationId(),
-                correlationId:
-                  options?.correlationId ??
-                  parent?.metadata.correlationId ??
-                  parent?.metadata.invocationId,
-                causationId: options?.causationId ?? parent?.metadata.invocationId,
-                timestamp: fiber.getRef(Clock.Clock).currentTimeMillisUnsafe(),
-                source: options?.source,
-                eventName: route.name,
-                module: options?.module,
-              });
+              now = fiber.getRef(Clock.Clock).currentTimeMillisUnsafe();
+              dispatched = DispatchEvent.create(
+                invocationId(),
+                route.name,
+                options,
+                parent?.event,
+                now,
+                fiber.getRef(ApplicationConfig).app?.name,
+              );
               budget =
                 options?.timeout === undefined
                   ? undefined
@@ -847,10 +842,7 @@ export class EventBus {
               if (parent) {
                 Object.defineProperty(child, "parent", { value: parent, enumerable: true });
               }
-              Object.defineProperty(child, "metadata", {
-                value: metadata,
-                enumerable: true,
-              });
+              bindEvent(child, dispatched, options);
               if (params !== undefined) {
                 Object.defineProperty(child, "params", { value: params, enumerable: true });
               }
@@ -862,7 +854,7 @@ export class EventBus {
               execution = applyDeadline(
                 execution,
                 route.name,
-                metadata.timestamp,
+                now,
                 fiber.getRef(CurrentDeadline),
                 budget,
                 route.timeout,

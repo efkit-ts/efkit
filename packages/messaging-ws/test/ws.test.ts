@@ -272,8 +272,8 @@ describe("@efkit/messaging-ws", () => {
             // The handler receives the CloudEvents `data`; the envelope's source is the metadata source.
             expect(pingContexts[0]?.message).toEqual({});
             expect(pingContexts[0]?.input).toBe(pingContexts[0]?.message);
-            expect(pingContexts[0]?.metadata.source).toBe("client:test");
-            expect(pingContexts[0]?.metadata.module).toBe(App);
+            expect(pingContexts[0]?.event.source).toBe("client:test");
+            expect(pingContexts[0]?.module).toBe(App);
             socket.send(frame("notice"));
             response = receive(socket);
             socket.send(frame("ping"));
@@ -354,7 +354,7 @@ describe("@efkit/messaging-ws", () => {
               "ws.encode",
               "ws.dispatch", // overlapping handlers
             ]);
-            expect(errors.every(({ metadata }) => metadata.module === App)).toBe(true);
+            expect(errors.every((error) => error.module === App)).toBe(true);
             const active = await connect(`${wsUrl}/echo`);
             shutdownClose = closed(active);
           });

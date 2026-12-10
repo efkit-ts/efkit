@@ -43,19 +43,19 @@ describe("message handler groups", () => {
     @OnMessage("created")
     class First {
       handle(context: MessagingEventContext) {
-        seen.push(["first", context.metadata.eventName, context.message]);
+        seen.push(["first", context.event.subject, context.message]);
       }
     }
     @OnMessage("created")
     class Second {
       handle(context: MessagingEventContext) {
-        seen.push(["second", context.metadata.eventName, context.message]);
+        seen.push(["second", context.event.subject, context.message]);
       }
     }
     @On("legacy")
     class Legacy {
       handle(context: MessagingEventContext) {
-        seen.push(["legacy", context.metadata.eventName, context.message]);
+        seen.push(["legacy", context.event.subject, context.message]);
       }
     }
     @Module()

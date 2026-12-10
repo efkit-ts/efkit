@@ -13,13 +13,16 @@ describe("example command runner and greeting middleware", () => {
       input: new Greet("Ada"),
       result: 42,
       store: new LifecycleStore(),
-      metadata: {
-        invocationId: "test",
-        timestamp: 0,
-        source: undefined,
-        eventName: "greet",
-        module: undefined,
+      event: {
+        specversion: "1.0" as const,
+        id: "test",
+        source: "cli",
+        type: "com.efkit.cli.greet",
+        time: "1970-01-01T00:00:00.000Z",
+        subject: "greet",
+        data: new Greet("Ada"),
       },
+      module: undefined,
     };
     expect(() => new GreetingMiddleware().validateResult(context)).toThrow(TypeError);
   });

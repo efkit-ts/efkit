@@ -12,9 +12,10 @@ Every transport below brings the **event** of [GLOSSARY.md](../GLOSSARY.md) to o
 - **Selection.** A string matches a literal or pattern declaration, a symbol matches by identity, and an object matches the route keyed by its constructor. Group selection tries priorities highest first. Within a priority, an exact name beats a pattern; two handlers with the same exact name and priority fail with `Multiple handlers match the event`. No match fails with `No handler registered for <event>`.
 - **Patterns.** A pattern match adds a frozen `params` object to the context, one entry per `{name}` segment. Within a priority, patterns compile into one trie per namespace that tries a static segment before the parameter child before the wildcard child, so the first terminal reached is the most specific match. Two declarations with the same shape in one trie fail with `Ambiguous event patterns`.
 - **Envelope handlers.** A handler without `@On` is keyed by its class and is never selected by a group. HTTP and CLI use such handlers for their request and invocation envelopes.
-- **Context.** `EventContext` (packages/events/src/types/events.ts) extends the lifecycle context with `input`, `metadata` and the optional `params` and `payload`. `payload` is written by validation middleware; `input` stays unchanged.
-- **Metadata.** Each dispatch gets a frozen `metadata` object: a new `invocationId` (a UUID), the Effect clock's `timestamp` in milliseconds and the `eventName`. `correlationId` and `causationId` come from the dispatch options or from the parent context; `source` and `module` come from the options only. For ordinary dispatch, `module` is `EventModule`. Transport boundaries that carry [CloudEvents](https://github.com/cloudevents/spec/blob/v1.0.2/cloudevents/spec.md) 1.0 envelopes (messaging and WebSocket) decode the envelope once and map it onto these fields: `type` selects the handler as `<namespace>:<event>` (the `com.<app.name>` prefix never reaches a handler), `source` becomes `source`, and the `correlationid` and `causationid` extension attributes become `correlationId` and `causationId`. `data` is the context's `input`.
-- **Nesting.** A dispatch made inside a lifecycle inherits the parent context through its prototype and gets its own `metadata`, `params` and `parent` property. `causationId` defaults to the parent's `invocationId`, and the parent's correlation continues. The child runs in a fresh scope and store, which close before the parent continues, and shares the parent's operation. Concurrent dispatches share neither contexts nor stores.
+- **Context.** `EventContext` (packages/events/src/types/events.ts) extends the lifecycle context with `input`, `event`, `module` and the optional `params` and `payload`. `payload` is written by validation middleware; `input` stays unchanged.
+- **Event.** Each dispatch gets a [CloudEvents](https://github.com/cloudevents/spec/blob/v1.0.2/cloudevents/spec.md) 1.0 event, `context.event` (`DispatchEvent`, packages/events/src/events/dispatch-event.ts), built from the trigger's data whatever brought it in. `id` is a new UUID, `time` is the Effect clock's time as RFC 3339, `source` is the dispatch option (`events` when none), `subject` is the exact routed identity and `data` is the context's current `input`. `type` is `<prefix>.<namespace>.<event>`: the prefix is `com.` plus `app.name` (`com.efkit` when unset); a routed identity `<namespace>:<event>` supplies the event, the namespace is the dispatch `source` when it names a transport and the identity's own otherwise, and an identity of another form, such as the HTTP route `GET:/users/{id}`, becomes a sanitized event (`com.acme.http.get_users_id`). `type` and `time` are derived when read. `correlationid` and `causationid` come from the dispatch options or from the parent context. `context.module` comes from the options only; for ordinary dispatch it is `EventModule`.
+- **Received events.** A transport that carries envelopes (messaging and WebSocket) decodes the envelope once and dispatches it as `options.event`: the context's `event` keeps its `id`, `type`, `time`, `subject` and extension attributes, `type` selects the handler as `<namespace>:<event>` (the prefix never reaches a handler) and `data` is the context's `input`.
+- **Nesting.** A dispatch made inside a lifecycle inherits the parent context through its prototype and gets its own `event`, `module`, `params` and `parent` property. `event.causationid` defaults to the parent's `event.id`, and the parent's correlation continues. The child runs in a fresh scope and store, which close before the parent continues, and shares the parent's operation. Concurrent dispatches share neither contexts nor stores.
 
 ## Lifecycle and stages
 
@@ -283,7 +284,7 @@ flowchart TD
 
 ### Scope
 
-Each frame is one top-level operation: one admission, context, `invocationId`, store and scope, with no enclosing frame event and no parent context (packages/messaging-ws/src/events/prepare-frame-dispatch.ts). `context.parent` is undefined and correlation starts fresh. The connection outlives frames: the upgrade, reading frames in batches, the reader and writer, and the connection cleanup belong to the adapter.
+Each frame is one top-level operation: one admission, context, event `id`, store and scope, with no enclosing frame event and no parent context (packages/messaging-ws/src/events/prepare-frame-dispatch.ts). `context.parent` is undefined and correlation starts fresh. The connection outlives frames: the upgrade, reading frames in batches, the reader and writer, and the connection cleanup belong to the adapter.
 
 ### Protected operations
 
@@ -335,7 +336,7 @@ flowchart TD
 
 ### Scope
 
-Each record is one top-level operation with no parent context: one admission, context, `invocationId`, store and scope. Each record starts a fresh correlation chain. Each consumer is gated on readiness: the adapter's dispatch waits for `ApplicationReadiness.ready` before decoding.
+Each record is one top-level operation with no parent context: one admission, context, event `id`, store and scope. Each record starts a fresh correlation chain. Each consumer is gated on readiness: the adapter's dispatch waits for `ApplicationReadiness.ready` before decoding.
 
 ### Protected operations
 
@@ -366,7 +367,7 @@ A schedule run has no input and its handler takes no `@Payload`.
 
 ### Scope
 
-One scope, store and `invocationId` per run. The key is `task:<name>` or `task:schedule:<id>`, and the dispatch selects only among the handlers of that registration. Each run is one top-level operation.
+One scope, store and event `id` per run. The key is `task:<name>` or `task:schedule:<id>`, and the dispatch selects only among the handlers of that registration. Each run is one top-level operation.
 
 ### Protected operations
 

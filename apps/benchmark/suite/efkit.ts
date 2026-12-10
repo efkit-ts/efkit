@@ -77,7 +77,7 @@ function verifyOperation<A>(work: Work, context: EventContext<unknown>, result: 
   return Effect.gen(function* () {
     const active = yield* CurrentLifecycleContext;
     assert.equal(active, context, "Efkit handler has no active operation scope");
-    const id = context.metadata.invocationId;
+    const id = context.event.id;
     yield* Effect.addFinalizer(() => Effect.sync(() => audit.release(id)));
     const parent = context.parent;
     yield* Effect.promise(() =>
@@ -85,7 +85,7 @@ function verifyOperation<A>(work: Work, context: EventContext<unknown>, result: 
         id,
         context.store,
         parent && {
-          id: context.metadata.causationId ?? "",
+          id: context.event.causationid ?? "",
           store: parent.store,
         },
       ),

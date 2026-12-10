@@ -649,7 +649,7 @@ describe("@OnSchedule", () => {
           expect(r.seen).toHaveLength(1);
           expect(r.seen[0]?.input).toBeUndefined();
           expect(r.seen[0]?.payload).toBeUndefined();
-          expect(r.seen[0]?.metadata.eventName).toBe("task:schedule:nine");
+          expect(r.seen[0]?.event.subject).toBe("task:schedule:nine");
           yield* TestClock.adjust(Duration.seconds(86_399));
           yield* turns;
           expect(r.seen).toHaveLength(1);

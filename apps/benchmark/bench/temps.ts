@@ -29,7 +29,7 @@ function buildRoot(count: number, mix: Mix, execute: (module: ModuleContext) => 
     const name = mix === "map" ? literalFor(index) : patternFor(index);
     class Handler {
       handle(context: EventContext) {
-        return context.metadata.eventName;
+        return context.event.subject;
       }
     }
     On(name)(Handler);

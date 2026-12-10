@@ -86,7 +86,7 @@ to `/echo`. `@OnMessage("ping")` declares `messaging:ping`, exactly the same ide
 Socket.IO, and custom messaging consumers; the prefix and the `ws` namespace never appear in a
 handler declaration. The endpoint's configured `handlers` choose the destination module, not a
 transport-specific event namespace. The envelope's `data` is the handler's `input`, `message` and
-`payload`; its `source` becomes `metadata.source`. An envelope that is malformed, belongs to
+`payload`; the envelope is the context's `event`, so its `source` is `event.source`. An envelope that is malformed, belongs to
 another application or names another transport fails at `ws.decode` and closes the connection
 with code 1011; so does a frame that is not an envelope, such as a bare string.
 Groups using only `On("name")` keep their routed names.
@@ -107,7 +107,7 @@ Promises, Effects and supported generators are also accepted.
 
 Each frame runs one module-owned message event on the same EventBus.
 After decoding and selection, it runs `validate → handle → result` with a
-fresh store, scope, input, result and metadata. After result hooks and scope
+fresh store, scope, input, result and event. After result hooks and scope
 cleanup succeed, transport work calls `codec.encode` for a defined reply.
 `undefined` sends nothing.
 These transport hooks are internal, not new lifecycle configuration options.
@@ -126,7 +126,7 @@ reply. Sending, backpressure and frame-type checks stay protected transport work
 `WsFrameContext<I = WsFrame>` adds event fields and the original `rawMessage`
 (its raw input is the frame). `WsEventContext<T>` extends that frame context,
 with decoded `input` and `message`.
-Each message has its own store and metadata. Metadata `source` is the envelope's `source`
+Each message has its own store and event. `event` is the received envelope, so `event.source` is its `source`
 and `module` identifies the module decorated with `@UseWS`.
 `CurrentLifecycleContext` from `@efkit/core/runtime` refers to the active context
 inside hooks and handlers. Use `WsEventHandler<T>` for validated message types.
@@ -141,7 +141,7 @@ The first listed handler that matches runs: use `@On(predicate)` or `@OnError(Cl
 for specific failures, and list an unmarked handler last to catch everything else,
 including non-Errors.
 An error handler receives an `EventErrorContext`: `input` is the failure,
-`cause` is the Effect cause, `metadata.module` is the owner, and `step` names
+`cause` is the Effect cause, `module` is the owner, and `step` names
 where it failed:
 
 | Work                                           | `step`                                               |

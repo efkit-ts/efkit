@@ -16,15 +16,15 @@ it("keeps the messaging namespace shared while selecting WebSocket handlers by t
   @OnMessage("ping")
   class First {
     handle(context: WsEventContext) {
-      seen.push(context.metadata.eventName);
-      expect(context.metadata.source).toBe("client:test");
+      seen.push(context.event.subject);
+      expect(context.event.source).toBe("client:test");
       return "first";
     }
   }
   @OnMessage("ping")
   class Second {
     handle(context: WsEventContext) {
-      seen.push(context.metadata.eventName);
+      seen.push(context.event.subject);
       return "second";
     }
   }

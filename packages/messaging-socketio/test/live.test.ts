@@ -22,8 +22,8 @@ describe("live Socket.IO consumer", () => {
     class Greet {
       async handle(context: MessagingEventContext) {
         expect(context.parent).toBeUndefined();
-        expect(context.metadata.eventName).toBe("messaging:greet");
-        expect(context.metadata.source).toBe("socketio");
+        expect(context.event.subject).toBe("messaging:greet");
+        expect(context.event.source).toBe("socketio");
         seen.push(context.message);
       }
     }

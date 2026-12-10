@@ -10,7 +10,6 @@ import type {
   EventErrorContext,
   EventHandler,
   EventLifecycle,
-  EventMetadata,
   EventModuleOptions,
 } from "../src/index.js";
 import { Middleware } from "../src/index.js";
@@ -221,7 +220,7 @@ describe("event execution", () => {
     class OrderFailure extends Error {}
     const failure = new OrderFailure("failed work");
     const reportFailure = new Error("failed report");
-    const reports: EventMetadata[] = [];
+    const reports: EventErrorContext[] = [];
     let mode: "controlled" | "fail" | "interrupt" = "controlled";
     let breakReporter = false;
     @On("order")
@@ -247,7 +246,7 @@ describe("event execution", () => {
       async handle(context: EventErrorContext) {
         expect(context.input).toBe(failure);
         expect(Cause.squash(context.cause)).toBe(failure);
-        reports.push(context.metadata);
+        reports.push(context);
         if (breakReporter) {
           throw reportFailure;
         }
@@ -276,7 +275,7 @@ describe("event execution", () => {
           );
         });
         expect(reports).toHaveLength(1);
-        expect(reports[0]?.correlationId).toBe("test-order");
+        expect(reports[0]?.event.correlationid).toBe("test-order");
         breakReporter = true;
         const failed = yield* Effect.exit(bus.dispatchEffect("order"));
         expect(
@@ -385,12 +384,12 @@ describe("event execution", () => {
     @OnError(TypeError)
     class Local {
       handle(context: EventErrorContext) {
-        seen.push(`local:${context.metadata.module?.name}`);
+        seen.push(`local:${context.module?.name}`);
       }
     }
     class AppHandler {
       handle(context: EventErrorContext) {
-        seen.push(`app:${context.metadata.module?.name}:${String(context.input)}`);
+        seen.push(`app:${context.module?.name}:${String(context.input)}`);
       }
     }
     @Module()
@@ -791,7 +790,7 @@ describe("event execution", () => {
     class Handler implements EventHandler<Query, string> {
       handle(context: EventContext<Query>) {
         expect(context).toBe(observed.at(-1));
-        return context.metadata.invocationId;
+        return context.event.id;
       }
     }
     @Module()
@@ -831,7 +830,7 @@ describe("event execution", () => {
         }
         const fourth = yield* Effect.promise(() =>
           bus.dispatch("Query", {
-            correlationId: observed[0]?.metadata.correlationId,
+            correlationId: observed[0]?.event.correlationid,
             causationId: first,
             module: Root,
           }),
@@ -843,38 +842,35 @@ describe("event execution", () => {
             /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
           );
         }
-        expect(observed.map((context) => context.metadata.invocationId)).toEqual([
-          first,
-          second,
-          third,
-          fourth,
-        ]);
-        expect(observed[0]?.metadata).toMatchObject({
-          timestamp: 123456,
+        expect(observed.map((context) => context.event.id)).toEqual([first, second, third, fourth]);
+        expect(observed[0]?.event).toMatchObject({
+          specversion: "1.0",
+          time: new Date(123456).toISOString(),
           source: "test",
-          eventName: "Query",
-          correlationId: "workflow-1",
-          causationId: "parent-1",
-          module: EventModule,
+          subject: "Query",
+          correlationid: "workflow-1",
+          causationid: "parent-1",
         });
+        expect(observed[0]?.module).toBe(EventModule);
+        // The event's data is the context's input.
+        expect(observed[0]?.event.data).toBe(input);
         expect(observed[0]?.input).toBe(input);
         expect(observed[0]?.payload).toBeUndefined();
-        expect(observed[1]?.metadata).toMatchObject({
-          timestamp: 123456,
+        expect(observed[1]?.event).toMatchObject({
+          time: new Date(123456).toISOString(),
           source: "test",
-          correlationId: "workflow-1",
-          causationId: "parent-1",
+          correlationid: "workflow-1",
+          causationid: "parent-1",
         });
-        expect(observed[2]?.metadata.source).toBeUndefined();
-        expect(observed[2]?.metadata.correlationId).toBeUndefined();
-        expect(observed[2]?.metadata.causationId).toBeUndefined();
-        expect(observed[3]?.metadata).toMatchObject({
-          correlationId: "workflow-1",
-          causationId: first,
-          module: Root,
+        expect(observed[2]?.event.source).toBe("events");
+        expect(observed[2]?.event.correlationid).toBeUndefined();
+        expect(observed[2]?.event.causationid).toBeUndefined();
+        expect(observed[3]?.event).toMatchObject({
+          correlationid: "workflow-1",
+          causationid: first,
         });
-        expect(Object.getOwnPropertyDescriptor(observed[0], "metadata")?.writable).toBe(false);
-        expect(Object.isFrozen(observed[0]?.metadata)).toBe(true);
+        expect(observed[3]?.module).toBe(Root);
+        expect(Object.getOwnPropertyDescriptor(observed[0], "event")?.writable).toBe(false);
       }
     }
     await Effect.runPromise(createApplication(Root));
@@ -884,7 +880,7 @@ describe("event execution", () => {
     @On("fallback")
     class Handler {
       handle(context: EventContext<string>) {
-        return context.metadata.invocationId;
+        return context.event.id;
       }
     }
     @Module()
@@ -971,17 +967,15 @@ describe("event execution", () => {
         );
         expect(results).toEqual(["first!", "second!"]);
         expect(contexts.get("first")?.store).not.toBe(contexts.get("second")?.store);
-        expect(contexts.get("first")?.metadata.invocationId).not.toBe(
-          contexts.get("second")?.metadata.invocationId,
-        );
-        expect(contexts.get("first")?.metadata.eventName).toBe("Handler");
-        expect(contexts.get("first")?.metadata.source).toBeUndefined();
-        expect(contexts.get("first")?.metadata.correlationId).toBe("shared-workflow");
-        expect(contexts.get("second")?.metadata.correlationId).toBe("shared-workflow");
-        expect(contexts.get("first")?.metadata.causationId).toBe("first");
-        expect(contexts.get("second")?.metadata.causationId).toBe("second");
-        expect(contexts.get("first")?.metadata.module).toBe(Root);
-        expect(contexts.get("second")?.metadata.module).toBeUndefined();
+        expect(contexts.get("first")?.event.id).not.toBe(contexts.get("second")?.event.id);
+        expect(contexts.get("first")?.event.subject).toBe("Handler");
+        expect(contexts.get("first")?.event.source).toBe("events");
+        expect(contexts.get("first")?.event.correlationid).toBe("shared-workflow");
+        expect(contexts.get("second")?.event.correlationid).toBe("shared-workflow");
+        expect(contexts.get("first")?.event.causationid).toBe("first");
+        expect(contexts.get("second")?.event.causationid).toBe("second");
+        expect(contexts.get("first")?.module).toBe(Root);
+        expect(contexts.get("second")?.module).toBeUndefined();
       }
     }
     await Effect.runPromise(createApplication(Root));

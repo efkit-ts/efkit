@@ -8,6 +8,7 @@ import type {
 } from "@efkit/core/contracts";
 import type { Cause, Duration } from "effect";
 import type { EventPattern } from "../events/event-pattern.js";
+import type { CloudEvent } from "./cloudevent.js";
 
 export type EventKey = Function | symbol;
 
@@ -31,17 +32,9 @@ export interface EventParams {
   readonly [name: string]: string | undefined;
 }
 
-export interface EventMetadata {
-  readonly invocationId: string;
-  readonly correlationId?: string | undefined;
-  readonly causationId?: string | undefined;
-  readonly timestamp: number;
-  readonly source: string | undefined;
-  readonly eventName: string;
-  readonly module: ModuleClass | undefined;
-}
-
 export interface EventDispatchOptions {
+  /** The CloudEvent this dispatch executes when it was received; the context's `event` keeps its identity. */
+  readonly event?: CloudEvent | undefined;
   readonly source?: string;
   readonly correlationId?: string | undefined;
   readonly causationId?: string | undefined;
@@ -52,7 +45,10 @@ export interface EventDispatchOptions {
 
 export interface EventContext<E = object, P = unknown> extends LifecycleContext {
   readonly input: E;
-  readonly metadata: EventMetadata;
+  /** The CloudEvent this dispatch executes; its `data` is the current `input`. */
+  readonly event: CloudEvent<E> & { readonly subject: string };
+  /** The module the dispatch belongs to, when the caller named one. */
+  readonly module?: ModuleClass | undefined;
   /** Pattern parameters when routed through a pattern declaration. */
   readonly params?: EventParams;
   payload?: P;

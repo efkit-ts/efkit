@@ -299,7 +299,7 @@ describe("messaging modules", () => {
     @On("created")
     class Handler {
       handle(context: MessagingEventContext) {
-        seen.push(context.metadata.eventName);
+        seen.push(context.event.subject);
       }
     }
     @OnError(TypeError)
@@ -444,7 +444,7 @@ describe("messaging modules", () => {
     @On("order")
     class OrderHandler {
       handle(context: MessagingEventContext) {
-        received.push(`order:${context.record.destination}:${context.metadata.source}`);
+        received.push(`order:${context.record.destination}:${context.event.source}`);
       }
     }
     @On("audit")
@@ -858,8 +858,8 @@ describe("messaging modules", () => {
             reports.map((report) => [
               report.input,
               report.step,
-              report.metadata.module,
-              report.metadata.source,
+              report.module,
+              report.event.source,
             ]),
           ).toEqual([
             [decodeFailure, "message.decode", Consumer, "messaging"],

@@ -183,6 +183,7 @@ export const CloudEventCodec = {
     return {
       event: { eventName: `${type.namespace}:${type.event}`, input: event.data },
       options: {
+        event,
         source: event.source,
         correlationId: event.correlationid,
         causationId: event.causationid,

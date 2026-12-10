@@ -13,15 +13,15 @@ export interface CloudEvent<T = unknown> {
   readonly type: string;
   /** RFC 3339 timestamp. */
   readonly time: string;
-  readonly datacontenttype?: string;
-  readonly dataschema?: string;
-  readonly subject?: string;
+  readonly datacontenttype?: string | undefined;
+  readonly dataschema?: string | undefined;
+  readonly subject?: string | undefined;
   /** The event payload; `undefined` when the event carries none. */
   readonly data: T;
   /** Efkit extension: correlates a chain of events. */
-  readonly correlationid?: string;
+  readonly correlationid?: string | undefined;
   /** Efkit extension: the `id` of the event that caused this one. */
-  readonly causationid?: string;
+  readonly causationid?: string | undefined;
   /** Further extension attributes, all lowercase. */
   readonly [extension: string]: unknown;
 }
