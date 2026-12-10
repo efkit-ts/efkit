@@ -263,17 +263,17 @@ once and both sides share the adapter.
 These are the contracts each adapter implements; the API reference carries
 the full signatures.
 
-| Package               | Interface           | One method to implement                                                            |
-| --------------------- | ------------------- | ---------------------------------------------------------------------------------- |
-| `@efkit/core`         | `ConfigAdapter`     | `load()` returns the configuration values as an Effect.                            |
-| `@efkit/client`       | `ClientAdapter<T>`  | `client` exposes the outbound facade; `intercept` routes its calls through `call`. |
-| `@efkit/messaging`    | `MessagingAdapter`  | `consume(dispatch)` starts the inbound side and runs until its scope closes.       |
-| `@efkit/rpc`          | `RpcAdapter`        | `serve(context)` returns the effect that runs the listener.                        |
-| `@efkit/tasks`        | `TaskAdapter<S>`    | `trigger(name, input)` submits a task and resolves when the adapter accepted it.   |
-| `@efkit/cache`        | `CacheAdapter`      | `persistence` exposes Effect's `Persistence` service.                              |
-| `@efkit/file-storage` | `UploadStorage<R>`  | `save(stream)` consumes a byte stream in a scope and returns the storage key.      |
-| `@efkit/apidocs`      | `ApiAdapter`        | `generate(docs, baseSpecs?)` returns the parsed JSON document.                     |
-| `@efkit/renderer`     | `Renderer<I, Args>` | `render(input, ...args)` returns the rendered string.                              |
+| Package            | Interface           | One method to implement                                                            |
+| ------------------ | ------------------- | ---------------------------------------------------------------------------------- |
+| `@efkit/core`      | `ConfigAdapter`     | `load()` returns the configuration values as an Effect.                            |
+| `@efkit/client`    | `ClientAdapter<T>`  | `client` exposes the outbound facade; `intercept` routes its calls through `call`. |
+| `@efkit/messaging` | `MessagingAdapter`  | `consume(dispatch)` starts the inbound side and runs until its scope closes.       |
+| `@efkit/rpc`       | `RpcAdapter`        | `serve(context)` returns the effect that runs the listener.                        |
+| `@efkit/tasks`     | `TaskAdapter<S>`    | `trigger(name, input)` submits a task and resolves when the adapter accepted it.   |
+| `@efkit/cache`     | `CacheAdapter`      | `persistence` exposes Effect's `Persistence` service.                              |
+| `@efkit/storage`   | `FileStorage<R>`    | `save(stream)` consumes a byte stream in a scope and returns the storage key.      |
+| `@efkit/apidocs`   | `ApiAdapter`        | `generate(docs, baseSpecs?)` returns the parsed JSON document.                     |
+| `@efkit/renderer`  | `Renderer<I, Args>` | `render(input, ...args)` returns the rendered string.                              |
 
 For registration examples, see the custom adapters in
 [Outbound clients](/extensions/client/#a-custom-adapter),

@@ -79,10 +79,8 @@ export default defineConfig({
         replacement: fileURLToPath(new URL("./packages/cache-redis/src/index.ts", import.meta.url)),
       },
       {
-        find: "@efkit/file-storage",
-        replacement: fileURLToPath(
-          new URL("./packages/file-storage/src/index.ts", import.meta.url),
-        ),
+        find: "@efkit/storage",
+        replacement: fileURLToPath(new URL("./packages/storage/src/index.ts", import.meta.url)),
       },
       {
         find: "@efkit/cache",

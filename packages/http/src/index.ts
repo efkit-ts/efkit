@@ -29,7 +29,7 @@ export { MultipartUploads } from "./services/multipart-uploads.js";
 export { RecordExports } from "./services/record-exports.js";
 export { RecordImports } from "./services/record-imports.js";
 export { RecordImportRejected } from "./errors/record-import-rejected.js";
-export { FileStorage, UploadStorage } from "@efkit/file-storage";
+export { FileStorage, LocalFileStorage } from "@efkit/storage";
 export { BodyParser } from "./contracts/abstracts/body-parser.js";
 export { JsonBodyParser } from "./services/json-body-parser.js";
 export { NoneParser } from "./services/none-parser.js";

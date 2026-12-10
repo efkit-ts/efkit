@@ -1,5 +1,5 @@
 import { NodeServices } from "@effect/platform-node";
-import { FileStorage } from "@efkit/file-storage";
+import { LocalFileStorage } from "@efkit/storage";
 import { Cause, Effect, Exit, Stream } from "effect";
 import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -21,14 +21,14 @@ afterEach(async () => {
 });
 
 async function setup() {
-  const directory = await mkdtemp(join(tmpdir(), "efkit-file-storage-test-"));
+  const directory = await mkdtemp(join(tmpdir(), "efkit-storage-test-"));
   directories.push(directory);
-  return { directory, storage: new FileStorage(directory) };
+  return { directory, storage: new LocalFileStorage(directory) };
 }
 
-describe("FileStorage", () => {
+describe("LocalFileStorage", () => {
   it("rejects an empty directory", () => {
-    expect(() => new FileStorage("")).toThrow("Upload directory must not be empty");
+    expect(() => new LocalFileStorage("")).toThrow("Upload directory must not be empty");
   });
 
   it("streams a file into a private subdirectory and keeps it on success", async () => {

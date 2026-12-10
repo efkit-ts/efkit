@@ -139,8 +139,8 @@ class Upload {
 
 Register `Upload` in `UseGrpc` as with a unary handler. The generated proto
 marks the request as `stream`; cancellation interrupts the handler. For file
-storage, pipe the chunks to `FileStorage.save` from
-[`@efkit/file-storage`](/api/file-storage/) within an Effect scope.
+storage, pipe the chunks to `LocalFileStorage.save` from
+[`@efkit/storage`](/api/storage/) within an Effect scope.
 
 ## tRPC
 

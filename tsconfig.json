@@ -163,7 +163,7 @@
       "@efkit/events/chain": ["./packages/events/src/chain.ts"],
       "@efkit/retry": ["./packages/retry/src/index.ts"],
       "@efkit/rate-limit": ["./packages/rate-limit/src/index.ts"],
-      "@efkit/file-storage": ["./packages/file-storage/src/index.ts"],
+      "@efkit/storage": ["./packages/storage/src/index.ts"],
       "@efkit/cache": ["./packages/cache/src/index.ts"],
       "@efkit/cache-redis": ["./packages/cache-redis/src/index.ts"],
       "@efkit/mikro-orm": ["./packages/mikro-orm/src/index.ts"],

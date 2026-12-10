@@ -1,7 +1,7 @@
 import { Effect, Exit, FileSystem, Path, Stream } from "effect";
-import { UploadStorage } from "../contracts/abstracts/upload-storage.js";
+import { FileStorage } from "../contracts/abstracts/file-storage.js";
 
-export class FileStorage extends UploadStorage<FileSystem.FileSystem | Path.Path> {
+export class LocalFileStorage extends FileStorage<FileSystem.FileSystem | Path.Path> {
   constructor(private readonly directory: string) {
     super();
     if (!directory) {

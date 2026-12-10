@@ -77,7 +77,7 @@ import type {
 import {
   Delete,
   BodyParser,
-  FileStorage,
+  LocalFileStorage,
   Get,
   Head,
   HttpModule,
@@ -2237,7 +2237,7 @@ describe("HTTP event handlers", () => {
       class Upload {
         constructor(
           private readonly uploads: MultipartUploads,
-          private readonly storage: FileStorage,
+          private readonly storage: LocalFileStorage,
         ) {}
 
         handle(context: HttpEventContext) {
@@ -2260,16 +2260,16 @@ describe("HTTP event handlers", () => {
       @Module()
       @UseLayer(MultipartUploads)
       @UseLayer({
-        token: FileStorage,
+        token: LocalFileStorage,
         *use() {
-          return new FileStorage(directory);
+          return new LocalFileStorage(directory);
         },
       })
       @UseLayer({
         token: Upload,
         *use() {
           const uploads = yield* serviceKey(MultipartUploads);
-          const storage = yield* serviceKey(FileStorage);
+          const storage = yield* serviceKey(LocalFileStorage);
           return new Upload(uploads, storage);
         },
       })

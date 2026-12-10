@@ -1,4 +1,4 @@
-# @efkit/file-storage
+# @efkit/storage
 
 ## 1.0.0-alpha.0
 
