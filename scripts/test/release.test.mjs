@@ -24,84 +24,159 @@ await test("commitlint accepts conventional messages and rejects nonconventional
   assert.notEqual(invalid.status, 0);
 });
 
-await test("conventional commits select the strongest releasable change", () => {
-  assert.equal(releaseModel.impact(["docs: update"]), "patch");
-  assert.equal(releaseModel.impact(["perf(core): improve throughput"]), "patch");
-  assert.equal(releaseModel.impact(["chore: update tooling", "test: add coverage"]), null);
-  assert.equal(releaseModel.impact(["fix: correct error", "feat(api): add option"]), "minor");
-  assert.equal(releaseModel.impact(["feat(api)!: change contract"]), "major");
-  assert.equal(releaseModel.impact(["refactor: update\n\nBREAKING CHANGE: incompatible"]), "major");
+await test("conventional commits provide changelog entries without selecting a version", () => {
+  assert.equal(releaseModel.note("docs: update"), "- docs: update");
+  assert.equal(
+    releaseModel.note("perf(core): improve throughput"),
+    "- perf(core): improve throughput",
+  );
+  assert.equal(releaseModel.note("chore: update tooling"), undefined);
+  assert.equal(releaseModel.note("test: add coverage"), undefined);
+  assert.equal(releaseModel.note("feat(api)!: change contract"), "- feat(api)!: change contract");
+  assert.equal(
+    releaseModel.note("refactor: update\n\nBREAKING CHANGE: incompatible"),
+    "- refactor: update",
+  );
 });
 
-await test("alpha versions advance without reducing a pending release", () => {
-  assert.equal(
-    releaseModel.alphaVersion({
-      latestAlpha: "1.0.0-alpha.0",
-      latestStable: null,
-      recentImpact: "minor",
-      stableImpact: null,
-    }),
-    "1.0.0-alpha.1",
-  );
-  assert.equal(
-    releaseModel.alphaVersion({
-      latestAlpha: "1.1.0-alpha.1",
-      latestStable: "1.0.0",
-      recentImpact: "patch",
-      stableImpact: "minor",
-    }),
-    "1.1.0-alpha.2",
-  );
-  assert.equal(
-    releaseModel.alphaVersion({
-      latestAlpha: "1.1.0-alpha.1",
-      latestStable: "1.0.0",
-      recentImpact: "major",
-      stableImpact: "major",
-    }),
-    "2.0.0-alpha.0",
-  );
-  assert.equal(
-    releaseModel.alphaVersion({
-      latestAlpha: null,
-      latestStable: "1.2.3",
-      recentImpact: "patch",
-      stableImpact: "patch",
-    }),
-    "1.2.4-alpha.0",
-  );
-  assert.equal(
-    releaseModel.alphaVersion({
-      latestAlpha: "1.2.4-alpha.0",
-      latestStable: "1.2.3",
-      recentImpact: "patch",
-      stableImpact: "patch",
-    }),
-    "1.2.4-alpha.1",
-  );
-  assert.equal(releaseModel.alphaVersion({ recentImpact: null }), null);
-});
-
-await test("stable promotion validates explicit and inferred versions", () => {
-  const releases = { latestAlpha: "1.2.0-alpha.4", latestStable: "1.1.0" };
-  assert.equal(releaseModel.stableVersion({ ...releases, recentImpact: "minor" }), "1.2.0");
-  assert.equal(releaseModel.stableVersion({ ...releases, requested: "2.0.0" }), "2.0.0");
-  assert.equal(
-    releaseModel.stableVersion({ latestStable: "1.2.3", recentImpact: "patch" }),
-    "1.2.4",
-  );
-  assert.equal(releaseModel.stableVersion({ latestStable: "1.2.3", recentImpact: null }), null);
-  for (const requested of ["1.1.0", "1.1.9", "2.0.0-alpha.0", "1.0", "v2.0.0"]) {
-    assert.throws(() => releaseModel.stableVersion({ ...releases, requested }));
+await test("next requires the full requested v3 alpha version and never goes backward", () => {
+  const tags = { mode: "alpha", latestStable: "2.0.1", latestAlpha: "2.0.0-alpha.2" };
+  releaseModel.assertNewRelease({ ...tags, version: "3.0.0-alpha.0" });
+  for (const version of ["3.0.0", "2.0.0-alpha.3", "3.0.0-beta.0", "3.0.0-alpha"]) {
+    assert.throws(() => releaseModel.assertNewRelease({ ...tags, version }), /v3 alphas/);
   }
-  assert.equal(
-    releaseModel.stableVersion({
-      latestAlpha: "1.2.0-alpha.1",
-      latestStable: "1.2.0",
-      recentImpact: "patch",
-    }),
-    "1.2.1",
+  assert.throws(
+    () =>
+      releaseModel.assertNewRelease({ ...tags, latestStable: "3.0.0", version: "3.0.0-alpha.0" }),
+    /must be newer than 3\.0\.0/,
   );
+  assert.throws(
+    () =>
+      releaseModel.assertNewRelease({
+        ...tags,
+        latestAlpha: "3.0.0-alpha.2",
+        version: "3.0.0-alpha.1",
+      }),
+    /must be newer than 3\.0\.0-alpha\.2/,
+  );
+});
+
+await test("main accepts only higher v2 patches of documentation changes", () => {
+  const docs = {
+    mode: "latest",
+    version: "2.0.4",
+    latestStable: "2.0.1",
+    latestAlpha: "3.0.0-alpha.0",
+    changedPaths: ["apps/docs/src/styles/site.css", "scripts/assemble-docs.mjs"],
+  };
+  releaseModel.assertNewRelease(docs);
+  for (const version of ["2.0.1", "2.1.0", "3.0.0"]) {
+    assert.throws(() => releaseModel.assertNewRelease({ ...docs, version }), /v2 patch/);
+  }
+  assert.throws(
+    () => releaseModel.assertNewRelease({ ...docs, changedPaths: ["scripts/release-model.mjs"] }),
+    /require documentation changes/,
+  );
+  assert.throws(
+    () =>
+      releaseModel.assertNewRelease({
+        ...docs,
+        changedPaths: [...docs.changedPaths, "packages/core/src/index.ts"],
+      }),
+    /documentation-only.*packages\/core\/src\/index\.ts/,
+  );
+  assert.equal(releaseModel.automaticVersion({ ...docs, releasable: true }), "2.0.2");
+  assert.equal(
+    releaseModel.automaticVersion({
+      ...docs,
+      releasable: true,
+      changedPaths: ["scripts/release-model.mjs"],
+    }),
+    null,
+  );
+});
+
+await test("release preparation applies automatic versioning and exact overrides on both channels", async () => {
+  const temporary = await mkdtemp(path.join(tmpdir(), "efkit-release-manual-"));
+  const root = path.join(temporary, "repo");
+  const env = {
+    ...process.env,
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    HUSKY: "0",
+  };
+  try {
+    await mkdir(path.join(root, "packages/core"), { recursive: true });
+    await mkdir(path.join(root, "apps/efkit"), { recursive: true });
+    const git = (...args) =>
+      execFileSync("git", args, { cwd: root, env, encoding: "utf8", stdio: "pipe" }).trim();
+    const write = (file, data) => writeFile(path.join(root, file), data);
+    git("init", "-q", "-b", "next");
+    git("config", "user.name", "Efkit Test");
+    git("config", "user.email", "efkit-test@example.invalid");
+    git("config", "commit.gpgsign", "false");
+    const commit = (subject) => {
+      git("add", ".");
+      git("commit", "-qm", subject);
+      return git("rev-parse", "HEAD");
+    };
+    await write(
+      "packages/core/package.json",
+      JSON.stringify({ name: "@efkit/core", version: "2.0.0-alpha.2" }),
+    );
+    await write("apps/efkit/package.json", JSON.stringify({ private: true }));
+    commit("feat: alpha source");
+    git("tag", "v2.0.0-alpha.2");
+    git("switch", "-c", "main");
+    await write("README.md", "# Stable documentation\n");
+    commit("docs: stable source");
+    git("tag", "v2.0.1");
+
+    async function prepare(mode, requested, expected, source) {
+      git("switch", "--detach", source);
+      const release = path.join(temporary, expected);
+      const result = spawnSync(
+        process.execPath,
+        [
+          "--import",
+          fileURLToPath(new URL("./prepare-preload.mjs", import.meta.url)),
+          fileURLToPath(new URL("../prepare-release.mjs", import.meta.url)),
+          mode,
+          requested,
+        ],
+        { cwd: root, env: { ...env, RELEASE_OUTPUT: release }, encoding: "utf8" },
+      );
+      assert.equal(result.status, 0, result.stderr);
+      const plan = JSON.parse(await readFile(path.join(release, "publish-plan.json"), "utf8"));
+      assert.equal(plan.release, expected);
+      assert.equal(plan.channel, mode);
+      assert.equal(plan.source, source);
+      assert.equal(plan.plan[0][0].version, expected);
+      assert.equal(plan.plan[0][0].tarball.path, `efkit-core-${expected}.tgz`);
+      assert.match(
+        git("show", "-s", "--format=%B", `v${expected}`),
+        new RegExp(`Efkit-Release-Source: ${source}`),
+      );
+    }
+
+    git("switch", "next");
+    await write("README.md", "# Alpha documentation\n");
+    await prepare("alpha", "", "3.0.0-alpha.0", commit("docs: alpha update"));
+    git("switch", "next");
+    await write("README.md", "# Updated alpha documentation\n");
+    await prepare("alpha", "3.0.0-alpha.4", "3.0.0-alpha.4", commit("docs: updated alpha"));
+    git("switch", "next");
+    await write("README.md", "# Later alpha documentation\n");
+    await prepare("alpha", "", "3.0.0-alpha.5", commit("docs: later alpha"));
+    git("switch", "main");
+    await write("README.md", "# Update stable documentation URLs\n");
+    await prepare("latest", "", "2.0.2", commit("feat(docs)!: change documentation URLs"));
+    git("switch", "main");
+    await write("README.md", "# Updated stable documentation\n");
+    await prepare("latest", "2.0.4", "2.0.4", commit("docs: stable update"));
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
 });
 
 await test("release preparation refuses untracked source files", async () => {
@@ -129,7 +204,7 @@ await test("release preparation refuses untracked source files", async () => {
     await writeFile(path.join(root, "untracked"), "unexpected\n");
     const result = spawnSync(
       process.execPath,
-      [fileURLToPath(new URL("../prepare-release.mjs", import.meta.url)), "alpha"],
+      [fileURLToPath(new URL("../prepare-release.mjs", import.meta.url)), "alpha", "3.0.0-alpha.0"],
       { cwd: root, env: { ...env, RELEASE_OUTPUT: path.join(root, "output") }, encoding: "utf8" },
     );
     assert.notEqual(result.status, 0);
@@ -181,13 +256,13 @@ await test("rerunning a completed release does not publish it again", async () =
       "--allow-empty",
       "--no-verify",
       "-qm",
-      "chore(release): v1.2.3",
+      "chore(release): v2.0.1",
       "-m",
       `Efkit-Release-Source: ${source}`,
       "-m",
       trailer,
     );
-    git("tag", "v1.2.3");
+    git("tag", "v2.0.1");
     git("switch", branch);
     const output = path.join(temporary, "outputs");
     const result = spawnSync(
@@ -197,6 +272,7 @@ await test("rerunning a completed release does not publish it again", async () =
         fileURLToPath(new URL("./recovery-preload.mjs", import.meta.url)),
         fileURLToPath(new URL("../prepare-release.mjs", import.meta.url)),
         "latest",
+        "2.0.1",
       ],
       {
         cwd: root,
@@ -219,7 +295,7 @@ await test("rerunning a completed release does not publish it again", async () =
   }
 });
 
-await test("superseded commits are skipped and divergent release history fails", async () => {
+await test("automatic releases skip superseded commits while manual requests fail", async () => {
   const temporary = await mkdtemp(path.join(tmpdir(), "efkit-release-order-"));
   const root = path.join(temporary, "repo");
   const env = {
@@ -263,10 +339,10 @@ await test("superseded commits are skipped and divergent release history fails",
     git("tag", "v1.2.3-alpha.1");
     git("switch", "--detach", older);
     const output = path.join(temporary, "outputs");
-    const run = () =>
+    const run = (requested = "") =>
       spawnSync(
         process.execPath,
-        [fileURLToPath(new URL("../prepare-release.mjs", import.meta.url)), "alpha"],
+        [fileURLToPath(new URL("../prepare-release.mjs", import.meta.url)), "alpha", requested],
         {
           cwd: root,
           encoding: "utf8",
@@ -277,6 +353,9 @@ await test("superseded commits are skipped and divergent release history fails",
     assert.equal(superseded.status, 0, superseded.stderr);
     assert.match(superseded.stdout, /superseded/);
     assert.equal(await readFile(output, "utf8"), "ready=false\n");
+    const manual = run("3.0.0-alpha.0");
+    assert.notEqual(manual.status, 0, manual.stderr);
+    assert.match(manual.stderr, /superseded/);
     git("switch", "-c", "diverged");
     commit("feat: divergent source");
     const divergent = run();

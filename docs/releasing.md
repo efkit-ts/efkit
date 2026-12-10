@@ -2,37 +2,40 @@
 
 > For maintainers who prepare, cut or verify a release. Kind: procedure.
 
-Efkit releases all publishable packages at one shared version. A successful CI
-run on `main` can publish a stable release to npm's `latest` tag; a successful
-CI run on `next` can publish an `alpha` prerelease. Releases are automatic.
+Efkit releases all publishable packages at one shared version. Follow the
+[release channels in AGENTS.md](../AGENTS.md#release-channels).
 
-## Commit messages and versions
+## Automatic releases
 
-Use Conventional Commits. The release workflow considers the unreleased commits
-on the branch and selects the highest applicable bump:
+When Release is enabled, successful push CI on `main` or `next` can start a
+release. A Conventional Commit that changes documentation on `main` can
+advance the v2 patch. On `next`, a releasable commit starts `3.0.0-alpha.0` or
+increments the latest v3 prerelease number. The planner uses published tags
+from both branches to validate that the selected version advances its channel.
 
-- A breaking change produces a major release.
-- `feat` produces a minor release.
-- `fix`, `perf`, and `docs` produce a patch release.
-- Other non-breaking commits do not release packages.
+## Run a release manually
 
-One validated push produces at most one release. An alpha update advances the
-prerelease number for its pending stable version. A documentation-only release
-is a package patch release, so it versions and publishes the full package set.
+1. In GitHub Actions, open **Release**, then **Run workflow**. Select `main` or
+   `next`.
+2. Leave **version** blank to use automatic selection, or enter the complete
+   npm version without a `v` prefix. For example, enter
+   `2.0.2` for a docs-only patch after `2.0.1` on `main`, or `3.0.0-alpha.0`
+   to start the v3 alpha line on `next`.
+3. Check that the selected commit passes push CI. Release waits for CI on
+   that exact commit before preparing artifacts.
 
-The Release workflow starts when a CI push run on `main` or `next` succeeds, so a
-failed CI run publishes nothing and no runner polls for CI. It releases the
-commit that CI verified, generates the shared version and changelogs, builds and checks the package tarballs and documentation,
-then publishes to npm and creates a Git tag and GitHub Release. Its release tag
-points to the generated version commit; that commit records the source commit.
-The workflow provides an npm publishing token and does not require a routine
-manual approval. If no stable release exists, the first stable release starts
-from the existing alpha's version.
+If you enter a version, the workflow publishes exactly that version or fails
+validation.
+On `main`, the version must advance the patch within the current v2 minor,
+and the source must contain documentation changes without runtime changes.
+On `next`, the v3 alpha must be newer than the existing stable and alpha tags,
+even when the stable source is on a different branch. Stable releases use
+npm's `latest` tag; prereleases use `alpha`. Conventional commits supply
+release notes.
 
-An optional manual Release run on `main` waits for CI on that commit and accepts
-a stable version. An empty
-version promotes the latest alpha only when `main` matches its source. An
-explicit version must be valid and newer than existing releases.
+Release builds and checks the package tarballs and documentation, publishes
+the packages to npm, and creates a Git tag and GitHub Release. The tag points
+to the generated version commit, which records the CI-verified source.
 
 ## Documentation
 
@@ -72,12 +75,12 @@ publishing or retrying. It refuses to overwrite a conflicting version or move a
 channel backward. Registry verification waits up to six minutes per package for
 cached metadata to refresh. If npm or GitHub fails, inspect the run and its
 release artifact before rerunning it; never delete or overwrite a published
-version. A rerun rebuilds the tarballs, and stops if their integrity differs
-from an already-published version.
+version. To retry, use the same source commit and exact requested version.
+The rerun rebuilds the tarballs and stops if their integrity differs from an
+already-published version. A completed release on that commit is left unchanged.
 
-An older CI run that finishes after a newer release is superseded. GitHub's
-release queue is bounded, so inspect failed or cancelled runs when pushes
-overlap. The newer release includes the relevant unreleased commits.
+A release request for a commit superseded by a newer release on the same
+channel is rejected.
 
 ## One-time setup
 
@@ -87,8 +90,7 @@ overlap. The newer release includes the relevant unreleased commits.
 2. Set `NPM_TOKEN` as a secret in the GitHub `npm` environment. The npm token
    must allow publishing and dist-tag management for the release packages and
    satisfy npm's publishing and two-factor authentication policies. Rotate it
-   before it expires. Configure the environment without per-release reviewers
-   for automatic releases.
+   before it expires.
 3. Configure GitHub Pages to use GitHub Actions. Allow the `github-pages`
    environment to deploy from both release branches.
 
