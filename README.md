@@ -626,9 +626,6 @@ different token.
 `@UseLayer(token, value)` binds the value as-is, including functions, classes and
 `undefined`; it does not call or dispose it. Use a provider descriptor for class,
 generator or disposable bindings. Multiple decorators preserve source order.
-Grouped `@UseModule(ProviderModule.configure({ provide: [...] }))`
-registrations remain supported and are validated together with shorthand
-providers.
 Providers are eager application singletons. Bootstrap first acquires only inputs
 needed for configuration factories and named init dependencies. Class dependencies
 are validated before ordinary acquisition and a generator's reads while it runs;
@@ -731,6 +728,25 @@ class AppModule {} // the application root: allowed
 with `LoggerModule is root-only: import it from the application root, not from
 ObservabilityModule`. `@efkit/logger`'s `LoggerModule` is root-only, so
 configure logging on the application root.
+
+`@Module({ unique: true })` makes a module single in its importing module:
+two non-shared uses under one importer fail bootstrap, whatever their options.
+The error names the module and the importer. Shared uses are exempt, and uses
+under different importers are not siblings:
+
+```ts
+@Module({ unique: true })
+class CliModule {}
+
+@UseModule(CliModule.configure(optionsA))
+@UseModule(CliModule.configure(optionsB)) // fails: AppModule uses CliModule twice
+@Module()
+class AppModule {}
+```
+
+`unique` defaults to `false`. `CliModule`, `LoggerModule` and `DispatcherModule`
+are unique; `EventModule` and `HttpModule` merge any number of uses into one
+plan, so they stay open.
 
 Requirements must refer to accessible registered module classes; they do not
 register or import modules. Use `deps: () => [ModuleB]` when references need
@@ -925,8 +941,8 @@ const settings = await Effect.runPromise(
 
 ### Dynamic dependency injection
 
-`DIContainer` is a fixed app service available by default. `ProviderModule`
-collects grouped declarations; `@UseLayer` records providers directly.
+`DIContainer` is a fixed app service available by default. `@UseLayer` records
+providers directly.
 Dynamic providers are singletons. A hook can resolve the container from its
 module context:
 

@@ -33,7 +33,7 @@ The workspace has four package bands. Applications under `apps/` are outside the
 
 Core's metadata keys are symbols made with `createToken`. `coreMetadata` (packages/core/src/metadata/metadata-keys.ts) holds `module`, `imports`, `serviceDependencies` and `methodDependencies`. A capability declares its own keys, as `eventMetadata` does in packages/events/src/metadata/metadata-keys.ts, and reads them in its init hook.
 
-- `@Module` writes one definition with `SetMetadata`. It accepts `deps`, `visibility: "global"`, `namespace` with `name`, and `rootOnly`.
+- `@Module` writes one definition with `SetMetadata`. It accepts `deps`, `visibility: "global"`, `namespace` with `name`, `rootOnly` and `unique`. `createModuleGraph` rejects a second non-shared use of a `unique` module under one importer, naming the module and the importer; uses under different importers and shared uses are not siblings.
 - `@UseModule` and `@UseLayer` each add one declaration to the class's `imports` with `metadata.add`. A declaration is an import or a provider (`Declaration`, packages/core/src/types/declaration.ts). `@UseModule` requires the imported class to carry `@Module()` and accepts only `{ shared }` as visibility.
 - A module that declares `namespace` and `name` has the identity `@<namespace>/<name>` (`moduleIdentity`, packages/core/src/composition/module-identity.ts). That identity is also its settings key.
 

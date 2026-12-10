@@ -29,8 +29,8 @@ providers. An adapter provider can use a scoped Effect and release resources;
 the previous logger is restored before the adapter is released. Definitions
 can specify `mergeWithExisting` on `UseLogger`, just like direct loggers.
 
-Configure `UseLogger` or `LoggerModule` once per application; multiple
-registrations fail at startup. The installed logger serves the whole
+Configure `UseLogger` or `LoggerModule` once per application: `LoggerModule`
+is unique, so a second registration fails at startup. The installed logger serves the whole
 application. Separate applications have separate logger installations. Adapter
 tokens retain normal module visibility.
 

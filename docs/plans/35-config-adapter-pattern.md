@@ -4,7 +4,7 @@
 
 Make application configuration a root-module capability and document it as a
 core capability. The roadmap item is [35. Config adapter
-pattern](../roadmap.md); build on item 36, which supplies `rootOnly` and
+pattern](../roadmap.md). `@Module` already supplies `rootOnly` and
 `unique: true`.
 
 ## Facts

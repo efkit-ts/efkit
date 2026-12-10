@@ -1,7 +1,7 @@
 import type { InjectionToken, ModuleContext } from "@efkit/core";
 import { createApplication } from "@efkit/app";
 import { Module, UseLayer, createToken, serviceKey } from "@efkit/core";
-import { ProviderModule, UseModule } from "@efkit/core";
+import { UseModule } from "@efkit/core";
 import { methodDependency } from "@efkit/core/extension";
 import { Cause, Clock, Context, Deferred, Effect, Exit, Fiber, Logger, Tracer } from "effect";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
@@ -1273,7 +1273,7 @@ describe("event execution", () => {
       handle() {}
     }
     @Module()
-    @UseModule(ProviderModule.configure({ provide: [{ token: Audit, use: instance }] }))
+    @UseLayer({ token: Audit, use: instance })
     @UseModule(
       EventModule.configure({
         lifecycle: Lifecycle,
@@ -1687,19 +1687,13 @@ describe("event execution", () => {
       }
     }
     @Module()
-    @UseModule(
-      ProviderModule.configure({
-        provide: [
-          {
-            token: Resource,
-            *use() {
-              setup.push("provider");
-              return 1;
-            },
-          },
-        ],
-      }),
-    )
+    @UseLayer({
+      token: Resource,
+      *use() {
+        setup.push("provider");
+        return 1;
+      },
+    })
     @UseModule(
       EventModule.configure({
         lifecycle: Lifecycle,
@@ -2258,21 +2252,15 @@ describe("event execution", () => {
       }
     }
     @Module()
-    @UseModule(
-      ProviderModule.configure({
-        provide: [
-          {
-            token: Handler,
-            *use() {
-              return new Handler();
-            },
-            dispose: () => {
-              calls.push("released");
-            },
-          },
-        ],
-      }),
-    )
+    @UseLayer({
+      token: Handler,
+      *use() {
+        return new Handler();
+      },
+      dispose: () => {
+        calls.push("released");
+      },
+    })
     @UseModule(EventModule.configure({ handlers: [Handler] }))
     class Root {
       *onApplicationExecute(module: ModuleContext) {
@@ -2362,21 +2350,15 @@ describe("event execution", () => {
       }
     }
     @Module()
-    @UseModule(
-      ProviderModule.configure({
-        provide: [
-          {
-            token: Handler,
-            *use() {
-              return new Handler();
-            },
-            dispose: () => {
-              calls.push("released");
-            },
-          },
-        ],
-      }),
-    )
+    @UseLayer({
+      token: Handler,
+      *use() {
+        return new Handler();
+      },
+      dispose: () => {
+        calls.push("released");
+      },
+    })
     @UseModule(EventModule.configure({ handlers: [Handler] }))
     class Root {
       *onApplicationExecute(module: ModuleContext) {

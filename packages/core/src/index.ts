@@ -1,4 +1,3 @@
-export { ProviderModule } from "./provider.module.js";
 export { UseModule } from "./decorators/use-module.js";
 export { UseLayer } from "./decorators/use-layer.js";
 export { invoke } from "./runtime/invoke.js";
@@ -38,7 +37,6 @@ export type {
   ComposedDecorator,
 } from "./types/metadata-decorator.js";
 export type { MetadataKey, MetadataTarget } from "./services/metadata-registry.js";
-export type { ProviderModuleOptions } from "./provider.module.js";
 export type { Lazy, LazyOptions } from "./types/lazy-options.js";
 export type {
   ApplicationContext,

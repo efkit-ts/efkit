@@ -44,9 +44,8 @@ Key files:
 - `packages/core/src/runtime/invoke.ts` normalizes hook and handler results.
 - `packages/core/src/runtime/service-key.ts` exports `serviceKey`, and `packages/core/src/runtime/service-bindings.ts` holds the class services bound to Efkit-constructed instances.
 - `packages/core/src/providers/create-provider-plan.ts` reads method bindings and `serviceKey` facts and binds their values when a class is constructed.
-- `packages/core/src/provider.module.ts` collects provider declarations.
 
-Exports: from `.`: `Module`, `UseModule`, `UseLayer`, `ProviderModule`, `ModuleInfo`, `ConfigService` (`SettingsService`), `DIContainer`, `OperationScope`, `ModuleEffectContext`, `MetadataRegistry`, `SetMetadata`, `GetMetadata`, `invoke`, `serviceKey`, `createModuleRuntime` (`createModuleCoordinator`), `runLifecycle`, `moduleLayer`, `CurrentLifecycle`, `LoggingService`, `ApplicationConfig`, and the core types. `./extension` adds `metadata`, `createDecorator`, `lazy`, `resolveAdapter`, `BackgroundWork`, `ApplicationReadiness` and the adapter types. `./runtime` adds `snapshotConfig`, `inspectModuleGraph`, `prepareTrace` and `CurrentLifecycleContext`. `./contracts` holds the abstract contracts and their types.
+Exports: from `.`: `Module`, `UseModule`, `UseLayer`, `ModuleInfo`, `ConfigService` (`SettingsService`), `DIContainer`, `OperationScope`, `ModuleEffectContext`, `MetadataRegistry`, `SetMetadata`, `GetMetadata`, `invoke`, `serviceKey`, `createModuleRuntime` (`createModuleCoordinator`), `runLifecycle`, `moduleLayer`, `CurrentLifecycle`, `LoggingService`, `ApplicationConfig`, and the core types. `./extension` adds `metadata`, `createDecorator`, `lazy`, `resolveAdapter`, `BackgroundWork`, `ApplicationReadiness` and the adapter types. `./runtime` adds `snapshotConfig`, `inspectModuleGraph`, `prepareTrace` and `CurrentLifecycleContext`. `./contracts` holds the abstract contracts and their types.
 
 Tests: `packages/core/test`.
 

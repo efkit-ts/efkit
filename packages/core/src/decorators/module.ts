@@ -13,7 +13,8 @@ export function Module<M extends ModuleClass = ModuleClass>(
       key !== "visibility" &&
       key !== "namespace" &&
       key !== "name" &&
-      key !== "rootOnly"
+      key !== "rootOnly" &&
+      key !== "unique"
     ) {
       throw new TypeError(`Unknown module option: ${key}`);
     }
@@ -23,6 +24,9 @@ export function Module<M extends ModuleClass = ModuleClass>(
   }
   if (options.rootOnly !== undefined && typeof options.rootOnly !== "boolean") {
     throw new TypeError("Module rootOnly must be a boolean");
+  }
+  if (options.unique !== undefined && typeof options.unique !== "boolean") {
+    throw new TypeError("Module unique must be a boolean");
   }
   const { namespace, name } = options;
   if ((namespace === undefined) !== (name === undefined)) {
@@ -35,11 +39,12 @@ export function Module<M extends ModuleClass = ModuleClass>(
   }
   const deps = options.deps;
   const visibility = options.visibility;
-  const { rootOnly } = options;
+  const { rootOnly, unique } = options;
   return SetMetadata(coreMetadata.module, {
     ...(deps ? { deps: typeof deps === "function" ? deps : Object.freeze([...deps]) } : {}),
     ...(visibility ? { visibility } : {}),
     ...(rootOnly ? { rootOnly } : {}),
+    ...(unique ? { unique } : {}),
     ...(namespace === undefined ? {} : { namespace, name }),
   });
 }

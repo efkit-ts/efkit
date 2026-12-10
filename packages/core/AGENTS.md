@@ -38,6 +38,10 @@ Inherit [package guidelines](../AGENTS.md) and
   namespace yields an unqualified key. A module reads only its own key.
 - @Module rootOnly admits only the application root as an importer. Reject any
   other importer in the module graph before init, naming both modules.
+- @Module unique admits one non-shared use per importer, whatever its options.
+  Reject a second sibling use in the module graph before init; shared uses and
+  uses under different importers are exempt. Mark a module unique only when
+  its decorators never compose it twice under one importer.
 - Preserve repeated registrations, compose a class once, and pass all options.
   ModuleContext exposes imports per owner/application for optional duplicate checks.
 - Modules declare imports/providers/handlers. Optional hooks manage resources,

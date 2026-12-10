@@ -224,8 +224,31 @@ function assertUniqueIdentities(modules: readonly ModuleClass[], metadata: Metad
   }
 }
 
+/**
+ * A unique module admits one non-shared use per importer, however each use is configured.
+ * Shared uses are the module's designed multiplicity; uses under different importers are nested.
+ */
+function assertUniqueUses(uses: readonly ModuleUse[], metadata: MetadataReader): void {
+  const seen = new Map<ModuleClass, Set<ModuleClass>>();
+  for (const use of uses) {
+    if (use.visibility?.shared || metadata.get(coreMetadata.module, use.module)?.unique !== true) {
+      continue;
+    }
+    const modules = seen.get(use.owner) ?? new Set<ModuleClass>();
+    if (modules.has(use.module)) {
+      throw new Error(
+        `${use.module.name} is unique: ${use.owner.name} uses it more than once; ` +
+          "declare it once or share it",
+      );
+    }
+    modules.add(use.module);
+    seen.set(use.owner, modules);
+  }
+}
+
 export function createModuleGraph(root: ModuleClass, metadata: MetadataReader) {
   const { modules, uses, earlyProviders } = collectImports(root, metadata);
+  assertUniqueUses(uses, metadata);
   const index = indexImports(uses);
   assertUniqueIdentities(modules, metadata);
   // Only a class declaration makes a module visible application-wide, wherever it is imported.

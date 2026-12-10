@@ -8,7 +8,7 @@ import type {
 import type { ModuleConfiguration } from "@efkit/core/contracts";
 import type { LazyOptions } from "@efkit/core/contracts";
 import { createToken, CurrentLifecycle, Module, SettingsService, UseLayer } from "@efkit/core";
-import { ProviderModule, UseModule } from "@efkit/core";
+import { UseModule } from "@efkit/core";
 import { Effect, Logger } from "effect";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import type { ApplicationOptions } from "../src/index.js";
@@ -232,7 +232,7 @@ describe("metadata and application lifecycles", () => {
       }
     }
     const original = createApplication(Root);
-    UseModule(ProviderModule.configure({ provide: [{ token: Name, use: "later" }] }))(Root);
+    UseLayer({ token: Name, use: "later" })(Root);
     const later = createApplication(Root);
     await Effect.runPromise(original);
     await Effect.runPromise(later);
@@ -372,7 +372,7 @@ describe("metadata and application lifecycles", () => {
       }
     }
     const instance = new Root();
-    UseModule(ProviderModule.configure({ provide: [{ token: Root, use: instance }] }))(Root);
+    UseLayer({ token: Root, use: instance })(Root);
     await Effect.runPromise(createApplication(Root));
     expect(disposed).toBe(false);
   });

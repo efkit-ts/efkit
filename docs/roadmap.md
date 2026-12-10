@@ -12,8 +12,8 @@ API status. Each item distinguishes APIs already in use from
 
 ## Release milestones
 
-3. **Module policy, extensions, docs site, and configuration (33-36).** Add
-   the module config policy, regroup prebuilt modules under the docs site's
+3. **Extensions, docs site, and configuration (33-35).** Regroup prebuilt
+   modules under the docs site's
    Extensions section, rebuild the site's interactive elements with React and
    shadcn/ui, and make application configuration a root-module capability.
 4. **File and change-tracking modules (21, 22, 25, 30, 31).** Release the
@@ -30,11 +30,10 @@ dependencies between roadmap items are shown.
 
 ```mermaid
 flowchart LR
-    subgraph events["M3: Module policy, extensions, docs site, and configuration"]
+    subgraph events["M3: Extensions, docs site, and configuration"]
         n33["33 Extensions section and package regrouping"]
         n34["34 Docs site UI"]
         n35["35 Config adapter pattern"]
-        n36["36 Module config policy"]
     end
 
     subgraph files["M4: File and change-tracking modules"]
@@ -58,7 +57,7 @@ flowchart LR
     n30 --> n31
 ```
 
-## Milestone 3: Module policy, extensions, docs site, and configuration
+## Milestone 3: Extensions, docs site, and configuration
 
 ### 33. Extensions section and package regrouping
 
@@ -202,9 +201,8 @@ never produces silently empty settings. The implementation may combine
 `UseLayer` providers with the adapter pattern; the decorator owns the shape,
 not the plumbing.
 
-**Module usage.** The config module carries `rootOnly` and `unique: true`
-from the module config policy (item 36), so no application can declare two
-competing config modules.
+**Module usage.** The config module is `rootOnly` and `unique: true`, so no
+application can declare two competing config modules.
 
 **Placement.** The `ConfigAdapter` contract, the builtin Dotenv adapter, and
 the `@UseConfig` decorator live in core: configuration is root-level, and
@@ -223,111 +221,6 @@ override path, the `unique: true` sibling rejection, and module-scoped
 **Effect adoption.** Reuse `Context`, `Layer`, and `Effect` (in use) for the
 provider, the raw-value Effect, and startup ordering, and `Schema` (in use)
 for the optional config schema. No new Effect modules.
-
-### 36. Module config policy
-
-**Concept.** A module usage policy: `@Module({ unique: true })` makes a
-module unique in its scope. It separates two kinds of duplication: logic and
-meaning. Duplication in logic is a module that allows several uses but
-manages its instances badly — same token declared per use, silent
-last-wins — and must be fixed in the module's init. Duplication in meaning
-is a module that is supposed to be single in its scope — there are no "many
-CLIs" in an application — and is fixed declaratively by `unique: true`,
-replacing ad hoc init checks. The check runs during init on the module's
-identity within the scope, not on its options — two uses of the same module
-class with different configurations are siblings today and become an init
-failure:
-
-```ts
-@UseModule(ModuleA.configure(configA))
-@UseModule(ModuleA.configure(configB)) // legal today; with unique: true on ModuleA, this fails
-class DeepNestedModule {}
-```
-
-`unique` defaults to `false`, preserving current behavior. `rootOnly` stays
-as it is and is enforced in `module-graph.ts`.
-
-**Duplication in meaning.** Mark these modules of the packages that exist
-now as `unique: true`: they are supposed to be single in their scope, and
-`unique: true` replaces their ad hoc guards.
-
-- `CliModule` and its `InvocationModule` — one command invocation handler
-  per application; there are no "many CLIs".
-- `LoggerModule` — one logger service per application; its init check that
-  throws on more than one registration becomes the declarative rule.
-- `HealthModule` — one health endpoint set; the unique rule subsumes its
-  cross-module duplicate-service check.
-- `ApiDocumentModule` — already `rootOnly: true`; `unique: true` also
-  resolves its unchecked same-handler collision, because a second use cannot
-  occur.
-- The config module of item 35 — `rootOnly` and `unique: true`.
-- `DispatcherModule` — `unique: true` under the shared-use exemption.
-  `UseDispatcher` is its only composer and always uses `{ shared: true }`;
-  its init merges the handlers of every use into one `Dispatcher` service, so
-  any number of features coexist. The existing dispatcher tests prove it:
-  two modules each using `@UseDispatcher({ handlers })` plus the root's own
-  `@UseDispatcher({ handlers: [] })` all dispatch through one `Dispatcher`.
-  A new capability that uses the dispatcher therefore works beside the
-  existing ones: resolving `Dispatcher` and calling `dispatch(handler,
-  input)` looks the handler up in that merged index and runs it through the
-  shared `EventBus` as an event — the dispatcher is a typed facade over the
-  one engine, not a second one. A non-shared second instance would collide
-  on the `Dispatcher` token, which `unique: true` rejects.
-
-`EventModule` stays non-unique: its composition is mixed — `UseEvents` adds
-a non-shared use while `UseHttp`, messaging, tasks, and the CLI each compose
-it `{ shared: true }` (`UseHttp` twice: request and route events) — so one
-application holds several uses of the event engine by design, and the engine
-collects them into one bus. Shared uses are exempt from the uniqueness
-check: `unique: true` counts only non-shared sibling uses, because repeating
-a `{ shared: true }` use is the module's designed multiplicity, not a
-conflict.
-
-`HttpModule` deliberately stays non-unique: an application may mount
-several HTTP servers. `MessagingModule` and `TaskModule` stay open until
-evidence shows whether one scope may host two consumers or schedulers.
-`RequestModule` and `InvocationModule` take no configuration today (a plain
-`@Module()` without `configure`); the policy keeps them unconfigurable, and
-any module whose options shape is empty stays that way rather than gaining a
-vacuous `configure`.
-
-**ProviderModule.** `useLayer` does not run through `ProviderModule`: the
-hook-level `useLayer` writes directly to the declaration queue
-(`declaration-queue.ts`), and `ProviderModule` is only a declarative wrapper
-whose init hook feeds the same queue. Per that split, delete
-`ProviderModule` — every declaration goes through `useLayer` already, and the
-wrapper is redundant. Its public export from core is a breaking removal;
-carry it through the release notes rather than keeping an alias.
-
-**Duplication in logic.** One instance per module class with uses as
-registrations means every init hook must be rechecked against one rule: a
-module may declare each service token once across all its uses. Registering
-the same token per use is a collision; distinct tokens per use are the
-pattern. The audit of the modules that exist today finds no open logic gaps
-after the meaning fixes above: `EventModule`, `DispatcherModule`,
-`HttpModule`, `RpcModule`, and `CliModule` merge their uses into one plan,
-index, or server group, and `MessagingModule` and `TaskModule` register
-per-use tokens with duplicate-adapter checks. The init lifecycle needs no
-split into config and register stages: init can only declare providers and
-read settings, while providers resolve at start in dependency order, so
-neither ordering hazard — a config step using a service, or a service reading
-config before it registers — can materialize. A config step that uses a
-service is itself a provider factory resolved at start; a service reads
-config inside its own factory. Config deciding which services to register
-stays a plain init-time settings read. Keep one init hook and let each
-module order its own work; the audit, not a second stage, is the task.
-
-**Build.** Validate `unique` like `rootOnly`: a boolean, defaulting to
-`false`. Detect sibling uses while the module graph is composed during init
-and fail with the module identity, so the error names the module and the
-scope that used it twice. Keep the check independent of options — a
-`configured` module use counts by its module class. Do not count a nested use
-inside another module's graph as a sibling.
-
-Test the sibling rejection, the configured-use rejection, shared uses exempt
-from the uniqueness check, nested uses remaining legal, the `rootOnly`
-interaction, the existing multi-server HTTP case staying legal, and the
-same-token-per-use collision audit across module init hooks.
 
 ## Milestone 4: File and change-tracking modules
 

@@ -1,6 +1,6 @@
 import type { ApplicationHookContext } from "@efkit/core";
 import { Module, serviceKey } from "@efkit/core";
-import { DIContainer, ProviderModule, UseModule, UseLayer, createToken } from "@efkit/core";
+import { DIContainer, UseLayer, UseModule, createToken } from "@efkit/core";
 import { methodDependency } from "@efkit/core/extension";
 import { Cause, Context, Deferred, Effect, Exit, Layer, Path } from "effect";
 import { describe, expect, expectTypeOf, it } from "vitest";
@@ -119,7 +119,6 @@ describe("class-root Effect compatibility", () => {
   it("retains application platform services for dynamic provider acquisition", async () => {
     const Value = createToken<string>("dynamic-path");
     @Module()
-    @UseModule(ProviderModule)
     class Root {
       *onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
         yield* context.get(DIContainer).register({

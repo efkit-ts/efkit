@@ -375,9 +375,9 @@ describe("generic Effect logger modules", () => {
     @UseModule(LoggerModule.configure(options))
     class Root {}
     await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
-      "LoggerModule requires exactly one registration per application",
+      "LoggerModule is unique: Root uses it more than once",
     );
-    expect(acquired).toBe(2);
+    expect(acquired).toBe(0);
   });
 
   it("rejects repeated logger registrations in the same module", async () => {
@@ -387,7 +387,7 @@ describe("generic Effect logger modules", () => {
     @UseLogger(logger)
     class Root {}
     await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
-      "LoggerModule requires exactly one registration per application",
+      "LoggerModule is unique: Root uses it more than once",
     );
   });
 

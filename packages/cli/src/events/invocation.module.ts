@@ -3,7 +3,7 @@ import { EventModule } from "@efkit/events";
 import { CliInvocationHandler } from "./invocation-handler.js";
 import { CliInvocationLifecycle } from "./invocation-lifecycle.js";
 
-@Module()
+@Module({ unique: true })
 @UseModule(
   EventModule.configure({
     handlers: [CliInvocationHandler],

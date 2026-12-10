@@ -73,6 +73,14 @@ describe("@efkit/cli", () => {
     }
   });
 
+  it("rejects a second CliModule use on one module", async () => {
+    @Module()
+    @UseModule(CliModule.configure({ handlers: [] }))
+    @UseModule(CliModule.configure({ handlers: [] }))
+    class Root {}
+    await expect(run(Root, [])).rejects.toThrow("CliModule is unique: Root uses it more than once");
+  });
+
   it("UseCli resolves its options from a generator that reads a provider", async () => {
     const calls: unknown[] = [];
     @Command({ command: "generated" })
