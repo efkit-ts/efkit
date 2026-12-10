@@ -51,7 +51,7 @@ function fromManifest(manifest: Manifest, root: string): VersionOption[] | undef
       channel: item.channel,
       current: item.slug === slug,
       href: `${root}${item.slug}/${page}${available ? "" : "?page-unavailable=1"}`,
-      label: item.version,
+      label: item.slug,
       version: item.version,
     };
   });
@@ -104,7 +104,7 @@ export default function VersionSelector({ options: initialOptions }: Props) {
         <DropdownMenu>
           <DropdownMenuTrigger className="docs-version-trigger" aria-label="Documentation version">
             <span className="truncate">{current.label}</span>
-            <small>{current.channel}</small>
+            <small>{current.version}</small>
             <ChevronDown aria-hidden className="size-3.5" />
           </DropdownMenuTrigger>
           <DropdownMenuContent
@@ -120,8 +120,8 @@ export default function VersionSelector({ options: initialOptions }: Props) {
               >
                 <a className="docs-version-option" href={option.href}>
                   <span>
-                    <strong>{option.version}</strong>
-                    <small>{option.channel}</small>
+                    <strong>{option.label}</strong>
+                    <small>{option.version}</small>
                   </span>
                   <span className="docs-version-availability">
                     {option.available ? "Available" : "Unavailable"}

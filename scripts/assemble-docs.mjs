@@ -7,6 +7,7 @@ import path from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { docsAssembly } from "./docs-assembly.mjs";
+import { listReleases } from "./github-releases.mjs";
 
 const {
   GITHUB_REPOSITORY: repository,
@@ -25,41 +26,17 @@ if (
   throw new Error("GITHUB_REPOSITORY, GITHUB_TOKEN, DOCS_OUTPUT and EFKIT_DOCS_BASE are required");
 }
 
-const releases = [];
-for (let page = 1; ; page++) {
-  const response = await fetch(
-    `https://api.github.com/repos/${repository}/releases?per_page=100&page=${page}`,
-    {
-      headers: {
-        Accept: "application/vnd.github+json",
-        Authorization: `Bearer ${token}`,
-        "X-GitHub-Api-Version": "2022-11-28",
-      },
-      signal: AbortSignal.timeout(30_000),
-    },
-  );
-  if (!response.ok) {
-    throw new Error(`Could not list GitHub releases: HTTP ${response.status}`);
-  }
-  const batch = await response.json();
-  if (!Array.isArray(batch)) {
-    throw new Error("Invalid GitHub releases response");
-  }
-  releases.push(...batch);
-  if (batch.length < 100) {
-    break;
-  }
-}
+const releases = await listReleases(repository, token);
 
 const policy = JSON.parse(await readFile(".github/docs-archive.json", "utf8"));
 if (!policy || !Array.isArray(policy.excludedMajors)) {
   throw new Error("Invalid documentation archive policy");
 }
-// A directory with the branch's own build replaces the alpha release for /next/.
+// A directory with the branch's own build replaces the alpha release for /vN-alpha/.
 const snapshots = docsAssembly.select(
   releases,
   policy.excludedMajors,
-  developmentDirectory ? "next" : undefined,
+  developmentDirectory ? "development" : undefined,
 );
 await mkdir(output);
 const temporary = await mkdtemp(path.join(tmpdir(), "efkit-docs-assembly-"));
