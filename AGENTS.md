@@ -144,6 +144,19 @@ Commands and tooling: see [Development](./docs/development.md).
 - For documentation-only changes, check formatting and links; runtime suites
   are unnecessary unless apps or executable content change.
 
+## Release channels
+
+- Keep `main` on stable v2. Limit changes there to documentation and supporting
+  docs or release tooling. Only documentation changes can publish a stable
+  patch; do not promote a prerelease or add runtime changes to `main`.
+- Develop on `next`. Start its prerelease line at `3.0.0-alpha.0` and publish
+  development releases as v3 alphas.
+- Preserve automatic version selection and the manual version override on
+  `main` and `next`. A supplied version must be published exactly as entered,
+  including the `-alpha.N` suffix for `next`, or rejected. CI and Docs stay
+  independent of package publication. Do not enable a paused Release workflow
+  without approval.
+
 ## Performance and maintainability
 
 A runtime performance change: read [Performance](./docs/performance.md) first.

@@ -7,10 +7,13 @@ import { releaseModel } from "./release-model.mjs";
 
 const [mode, requested = ""] = process.argv.slice(2);
 const output = process.env.RELEASE_OUTPUT;
-if (!["alpha", "latest"].includes(mode) || !output) {
+if (process.argv.length > 4 || !["alpha", "latest"].includes(mode) || !output) {
   throw new Error(
     "usage: RELEASE_OUTPUT=<directory> node scripts/prepare-release.mjs <alpha|latest> [version]",
   );
+}
+if (requested) {
+  releaseModel.assertLine(mode, requested);
 }
 
 function command(program, args, options = {}) {
@@ -50,6 +53,14 @@ function commits(from, to) {
     .filter(Boolean);
 }
 
+async function skipRelease(reason) {
+  console.log(reason);
+  if (process.env.GITHUB_OUTPUT) {
+    await writeFile(process.env.GITHUB_OUTPUT, "ready=false\n", { flag: "a" });
+  }
+  process.exit(0);
+}
+
 const head = git("rev-parse", "HEAD");
 if (git("status", "--porcelain", "--untracked-files=normal")) {
   throw new Error("Release checkout must be clean");
@@ -59,33 +70,33 @@ const allVersions = git("tag", "--list", "v*")
   .map((tag) => tag.slice(1))
   .filter((version) => semver.valid(version) === version)
   .sort(semver.rcompare);
-const channelLatest = allVersions.find((version) =>
-  mode === "alpha" ? semver.prerelease(version)?.[0] === "alpha" : !semver.prerelease(version),
-);
-if (channelLatest) {
-  const previousSource = sourceOf(`v${channelLatest}`);
-  if (!isAncestor(previousSource, head)) {
-    if (isAncestor(head, previousSource)) {
-      console.log(`Commit ${head} was superseded by v${channelLatest}`);
-      if (process.env.GITHUB_OUTPUT) {
-        await writeFile(process.env.GITHUB_OUTPUT, "ready=false\n", { flag: "a" });
-      }
-      process.exit(0);
+const latestAlpha = allVersions.find((version) => semver.prerelease(version)?.[0] === "alpha");
+const latestStable = allVersions.find((version) => !semver.prerelease(version));
+const channelLatest = mode === "alpha" ? latestAlpha : latestStable;
+const channelSource = channelLatest && sourceOf(`v${channelLatest}`);
+if (channelSource && !isAncestor(channelSource, head)) {
+  if (isAncestor(head, channelSource)) {
+    const reason = `Commit ${head} was superseded by v${channelLatest}`;
+    if (requested) {
+      throw new Error(reason);
     }
-    throw new Error(`Release source diverges from v${channelLatest}`);
+    await skipRelease(reason);
   }
+  throw new Error(`Release source diverges from v${channelLatest}`);
 }
-const versions = allVersions.filter((version) => isAncestor(sourceOf(`v${version}`), head));
-const latestAlpha = versions.find((version) => semver.prerelease(version)?.[0] === "alpha");
-const latestStable = versions.find((version) => !semver.prerelease(version));
-const alphaSource = latestAlpha && sourceOf(`v${latestAlpha}`);
-const stableSource = latestStable && sourceOf(`v${latestStable}`);
-const recovery = !requested && channelLatest && markerOf(`v${channelLatest}`) === head;
+const previous = channelLatest ?? latestStable;
+if (!previous) {
+  throw new Error("An existing alpha or stable release tag is required");
+}
+const recovery =
+  channelLatest &&
+  (!requested || requested === channelLatest) &&
+  markerOf(`v${channelLatest}`) === head;
 let version;
-let releaseSource;
-let messages;
+let notes;
 
 if (recovery) {
+  version = channelLatest;
   const { GITHUB_TOKEN: token, GITHUB_REPOSITORY: repository } = process.env;
   if (!token || !repository || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) {
     throw new Error("A GitHub token and repository are required to check release recovery");
@@ -123,65 +134,47 @@ if (recovery) {
           /^sha256:[a-f0-9]{64}$/.test(asset.digest || ""),
       )
     ) {
-      console.log(`Release v${channelLatest} is already complete`);
-      if (process.env.GITHUB_OUTPUT) {
-        await writeFile(process.env.GITHUB_OUTPUT, "ready=false\n", { flag: "a" });
-      }
-      process.exit(0);
+      await skipRelease(`Release v${version} is already complete`);
     }
   }
-  version = channelLatest;
-  releaseSource = head;
-  messages = [];
+  releaseModel.assertLine(mode, version);
   command("git", ["switch", "--detach", `v${version}`], { stdio: "inherit" });
-} else if (mode === "alpha") {
-  if (!alphaSource && !stableSource) {
-    throw new Error("An existing alpha or stable release tag is required");
+  const changelog = git("show", `v${version}:packages/core/CHANGELOG.md`);
+  const section = changelog.split(`\n## ${version}\n`)[1]?.split(/\n## /)[0]?.trim();
+  if (!section) {
+    throw new Error(`Release notes are missing for v${version}`);
   }
-  const recent = commits(alphaSource || stableSource, head);
-  const sinceStable = stableSource ? commits(stableSource, head) : recent;
-  version = releaseModel.alphaVersion({
-    latestAlpha,
-    latestStable,
-    recentImpact: releaseModel.impact(recent),
-    stableImpact: releaseModel.impact(sinceStable),
-  });
-  releaseSource = head;
-  messages = recent;
+  notes = section;
 } else {
-  if (!alphaSource && !stableSource) {
-    throw new Error("An existing alpha or stable release tag is required");
+  const previousSource = channelSource ?? sourceOf(`v${previous}`);
+  const changedPaths =
+    mode === "latest"
+      ? git("diff", "--name-only", "--no-renames", "-z", previousSource, head)
+          .split("\0")
+          .filter(Boolean)
+      : [];
+  const entries = commits(previousSource, head).map(releaseModel.note).filter(Boolean);
+  version =
+    requested ||
+    releaseModel.automaticVersion({
+      mode,
+      latestStable,
+      latestAlpha,
+      changedPaths,
+      releasable: entries.length > 0,
+    });
+  if (!version) {
+    await skipRelease(
+      mode === "latest"
+        ? "No releasable documentation changes on main"
+        : "No releasable conventional commits on next",
+    );
   }
-  messages = commits(stableSource || alphaSource, head);
-  let override = requested;
-  if (process.env.RELEASE_MANUAL === "true" && !override) {
-    if (
-      !latestAlpha ||
-      git("rev-parse", `${alphaSource}^{tree}`) !== git("rev-parse", `${head}^{tree}`)
-    ) {
-      throw new Error("Manual promotion requires main to match the latest alpha source");
-    }
-    const parsed = semver.parse(latestAlpha);
-    override = `${parsed.major}.${parsed.minor}.${parsed.patch}`;
+  if (allVersions.includes(version)) {
+    throw new Error(`Release tag v${version} already exists`);
   }
-  version = releaseModel.stableVersion({
-    latestAlpha,
-    latestStable,
-    recentImpact: releaseModel.impact(messages),
-    requested: override,
-  });
-  releaseSource = head;
-}
-
-if (!version) {
-  console.log("No releasable conventional commits");
-  if (process.env.GITHUB_OUTPUT) {
-    await writeFile(process.env.GITHUB_OUTPUT, "ready=false\n", { flag: "a" });
-  }
-  process.exit(0);
-}
-if (!recovery && git("tag", "--list", `v${version}`)) {
-  throw new Error(`Release tag v${version} already exists`);
+  releaseModel.assertNewRelease({ mode, version, latestStable, latestAlpha, changedPaths });
+  notes = entries.join("\n") || `Release ${version}`;
 }
 
 const files = [
@@ -190,20 +183,6 @@ const files = [
     .map((entry) => path.join("packages", entry.name, "package.json")),
   path.join("apps", "efkit", "package.json"),
 ];
-let notes =
-  messages
-    .filter((message) => releaseModel.impact([message]))
-    .map((message) => `- ${message.split("\n")[0]}`)
-    .join("\n") || `Release ${version}`;
-if (recovery) {
-  const changelog = git("show", `v${version}:packages/core/CHANGELOG.md`);
-  const section = changelog.split(`\n## ${version}\n`)[1]?.split(/\n## /)[0]?.trim();
-  if (!section) {
-    throw new Error(`Release notes are missing for v${version}`);
-  }
-  notes = section;
-}
-const previous = [latestAlpha, latestStable].filter(Boolean).sort(semver.rcompare)[0];
 const packages = [];
 for (const file of files) {
   const manifest = JSON.parse(await readFile(file, "utf8"));
@@ -279,7 +258,7 @@ if (!recovery) {
       "-m",
       `chore(release): v${version}`,
       "-m",
-      `Efkit-Release-Source: ${releaseSource}`,
+      `Efkit-Release-Source: ${head}`,
       "-m",
       "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>",
     ],
@@ -317,7 +296,7 @@ for (const pkg of packages) {
 }
 const plan = {
   version: 1,
-  source: releaseSource,
+  source: head,
   release: version,
   channel: mode,
   plan: [entries],
@@ -325,9 +304,7 @@ const plan = {
 await writeFile(path.join(output, "publish-plan.json"), `${JSON.stringify(plan, null, 2)}\n`);
 await writeFile(path.join(output, "notes.md"), notes);
 if (process.env.GITHUB_OUTPUT) {
-  await writeFile(
-    process.env.GITHUB_OUTPUT,
-    `ready=true\nversion=${version}\nsource=${releaseSource}\n`,
-    { flag: "a" },
-  );
+  await writeFile(process.env.GITHUB_OUTPUT, `ready=true\nversion=${version}\nsource=${head}\n`, {
+    flag: "a",
+  });
 }
