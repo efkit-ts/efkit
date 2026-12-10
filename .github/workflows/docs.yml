@@ -55,7 +55,9 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           pnpm build
-          export EFKIT_DOCS_BASE="/${{ github.event.repository.name }}/$(node scripts/docs-next-slug.mjs)"
+          # The slug script lives in the workflow's own checkout, so the base stays
+          # correct before the next branch carries the same scripts.
+          export EFKIT_DOCS_BASE="/${{ github.event.repository.name }}/$(node "$GITHUB_WORKSPACE/scripts/docs-next-slug.mjs")"
           pnpm --filter @efkit/docs build
           pnpm --filter @efkit/docs check:base
           pnpm --filter @efkit/docs check:links
