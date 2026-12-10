@@ -1,6 +1,11 @@
 {
   "name": "@efkit/client-grpc",
-  "version": "1.0.0-alpha.0",
+  "version": "2.0.0-alpha.2",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/efkit-ts/efkit.git",
+    "directory": "packages/client-grpc"
+  },
   "files": [
     "dist"
   ],
