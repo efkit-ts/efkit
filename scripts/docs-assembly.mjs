@@ -1,4 +1,5 @@
 import semver from "semver";
+import { nextSlug } from "./next-slug.mjs";
 
 function select(releases, excludedMajors = [], development) {
   if (
@@ -28,7 +29,12 @@ function select(releases, excludedMajors = [], development) {
     }
     if (prerelease) {
       if (!alpha || semver.gt(version, alpha.version)) {
-        alpha = { version, slug: "next", release };
+        alpha = {
+          version,
+          slug: nextSlug([release]),
+          channel: "alpha",
+          release,
+        };
       }
     } else {
       const major = semver.major(version);
@@ -43,8 +49,15 @@ function select(releases, excludedMajors = [], development) {
       }
     }
   }
+  // A directory with the branch's own build replaces the alpha release; without an alpha release
+  // to continue, the branch keeps the `next` slug and the development marker as its version.
   if (development) {
-    alpha = { version: development, slug: "next", development: true };
+    alpha = {
+      version: alpha ? alpha.version : development,
+      slug: alpha ? alpha.slug : "next",
+      channel: "alpha",
+      development: true,
+    };
   }
   if (latestStable && excludedMajors.includes(semver.major(latestStable))) {
     throw new Error("The current stable documentation cannot be excluded");
@@ -72,13 +85,13 @@ function validateBase(base) {
 }
 
 function manifest(snapshots) {
-  const latest = snapshots.find((item) => item.slug !== "next");
+  const latest = snapshots.find((item) => item.channel !== "alpha");
   return {
     schema: 1,
     versions: snapshots.map((item) => ({
       slug: item.slug,
       version: item.version,
-      channel: item.slug === "next" ? "alpha" : item === latest ? "latest" : "stable",
+      channel: item.channel ?? (item === latest ? "latest" : "stable"),
       pages: [...item.pages].sort((a, b) => a.localeCompare(b)),
     })),
   };
@@ -86,7 +99,7 @@ function manifest(snapshots) {
 
 function landing(snapshots, base) {
   validateBase(base);
-  const target = snapshots.find((item) => item.slug !== "next") || snapshots[0];
+  const target = snapshots.find((item) => item.channel !== "alpha") || snapshots[0];
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${base}/${target.slug}/"><title>Efkit documentation</title></head><body><a href="${base}/${target.slug}/">Open Efkit documentation</a></body></html>\n`;
 }
 
