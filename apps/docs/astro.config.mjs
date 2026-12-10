@@ -195,16 +195,33 @@ export default defineConfig({
           ],
         },
         {
-          label: "Extensions",
+          label: "HTTP and WebSockets",
+          items: [{ label: "REST resources", link: "/extensions/rest/" }],
+        },
+        {
+          label: "Schemas",
+          items: [{ label: "API documents", link: "/extensions/api-documents/" }],
+        },
+        {
+          label: "Rendering",
           items: [
-            { label: "Extensions overview", link: "/extensions/" },
-            { label: "REST resources", link: "/extensions/rest/" },
-            { label: "API documents", link: "/extensions/api-documents/" },
             { label: "Renderer", link: "/extensions/renderer/" },
             { label: "React renderer", link: "/extensions/renderer-react/" },
-            { label: "Outbound clients", link: "/extensions/clients/" },
-            { label: "Schema generation", link: "/extensions/schema-generation/" },
           ],
+        },
+        {
+          label: "Outbound clients",
+          items: [
+            { label: "Overview", link: "/extensions/client/" },
+            { label: "HTTP client", link: "/extensions/client-fetch/" },
+            { label: "gRPC client", link: "/extensions/client-grpc/" },
+            { label: "Kafka client", link: "/extensions/client-kafka/" },
+            { label: "SMTP mailer", link: "/extensions/client-mailer/" },
+          ],
+        },
+        {
+          label: "Tooling",
+          items: [{ label: "Schema generation", link: "/extensions/schema-generation/" }],
         },
         { label: "Examples", items: [{ label: "Example applications", link: "/examples/" }] },
         {

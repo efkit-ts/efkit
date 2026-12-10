@@ -11,7 +11,7 @@ core mechanisms. Install only the packages an application uses:
   AsyncAPI documents.
 - [Renderer](/extensions/renderer/) and
   [React renderer](/extensions/renderer-react/) add injectable HTML rendering.
-- [Outbound clients](/extensions/clients/) add HTTP, gRPC, Kafka, and SMTP
+- [Outbound clients](/extensions/client/) add HTTP, gRPC, Kafka, and SMTP
   facades.
 - [Schema generation](/extensions/schema-generation/) writes protocol
   documents from application declarations.

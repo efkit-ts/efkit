@@ -27,6 +27,10 @@
 
 @theme inline {
   --color-brand: var(--sl-color-accent);
+  --color-background: var(--sl-color-bg);
+  --color-primary: var(--sl-color-white);
+  --color-input: var(--sl-color-gray-5);
+  --color-ring: var(--sl-color-gray-3);
 }
 
 :root {
@@ -109,7 +113,6 @@ samp,
 *,
 *::before,
 *::after {
-  border-radius: 0;
   box-shadow: none !important;
   text-shadow: none !important;
 }
@@ -327,26 +330,12 @@ samp,
   align-items: center;
 }
 
-.switch-track {
-  width: 2.5rem;
-  height: 1.5rem;
-  border: 1px solid var(--sl-color-gray-4);
-  border-radius: 999px;
-  background: var(--sl-color-gray-6);
-}
-
-.switch-track > span {
-  width: 1.125rem;
-  height: 1.125rem;
-  background: var(--sl-color-white);
-}
-
 .sun-icon,
 .moon-icon {
   position: absolute;
   inset-inline-start: 0.3rem;
   pointer-events: none;
-  color: var(--sl-color-black);
+  color: var(--sl-color-white);
 }
 
 .moon-icon {
