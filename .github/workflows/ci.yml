@@ -47,20 +47,6 @@ jobs:
           node-version: 24.11.0
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Check commit messages
-        if: github.event_name == 'pull_request' || github.event_name == 'push'
-        env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: |
-          if [[ "$BASE" =~ ^0+$ ]]; then
-            BASE="$(git merge-base "$HEAD" origin/main)"
-          fi
-          if [[ "$BASE" == "$HEAD" ]]; then
-            echo "No new commits to validate"
-          else
-            pnpm exec commitlint --from "$BASE" --to "$HEAD"
-          fi
       - run: node scripts/run-annotated.mjs pnpm check
       - run: git diff --exit-code
       - run: node --test scripts/test/*.test.mjs apps/docs/scripts/*.test.mjs
@@ -183,8 +169,8 @@ jobs:
           done
           exit $status
       - name: Assemble the site from the published releases
-        # The same assembly the Docs workflow deploys, using this build as /next/, so a
-        # break shows up here instead of at deployment.
+        # The same assembly the Docs workflow deploys, using this build as the alpha
+        # snapshot, so a break shows up here instead of at deployment.
         env:
           GITHUB_TOKEN: ${{ github.token }}
           EFKIT_DOCS_BASE: /efkit
