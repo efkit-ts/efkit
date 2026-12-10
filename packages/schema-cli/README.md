@@ -13,7 +13,7 @@ class CliApp {}
 ```
 
 The host provides `CliInvocation` and platform services as shown in the
-[gRPC example](../../apps/example-grpc/src/cli.ts).
+[gRPC example](../../examples/example-grpc/src/cli.ts).
 
 ```sh
 node dist/cli.js schema:generate --type openapi --module orders --format yaml

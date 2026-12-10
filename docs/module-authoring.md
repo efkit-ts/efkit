@@ -418,7 +418,7 @@ A transport's shorthand returns an `AdapterDefinition`: a `token` plus the `prov
 the adapter. `kafka()`, `ws()`, `socketio()`, `grpcServer()` and `trpcServer()` each return one.
 Pass the definition to one decorator. It registers the provider on the declaring module and
 selects the token as its `adapter` option. Pass `definition.token` to the other decorator, so the
-provider registers once. `apps/example-kafka/src/modules/orders/orders.module.ts` consumes and
+provider registers once. `examples/example-kafka/src/modules/orders/orders.module.ts` consumes and
 publishes through one Kafka adapter:
 
 ```ts

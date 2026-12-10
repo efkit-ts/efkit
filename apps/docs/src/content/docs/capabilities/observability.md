@@ -65,7 +65,7 @@ class AppModule {}
 [Write your extension](/extensions/write-your-extension/) for how a module
 resolves an adapter.
 
-The [CLI example](https://github.com/efkit-ts/efkit/tree/main/apps/example-cli)
+The [CLI example](https://github.com/efkit-ts/efkit/tree/main/examples/example-cli)
 configures a Pino adapter. See the [`@efkit/logger` reference](/api/logger/)
 for registration options.
 

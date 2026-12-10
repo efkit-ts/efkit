@@ -37,7 +37,7 @@ an application started with `app: { cli: { enable: true } }` connects neither si
 publish-only app finds a broker problem on its first publish, not at startup.
 
 For tests or custom wiring, `KafkaAdapter.make(kafka, options)` builds the adapter directly.
-See [the runnable shared-token/direct-instance example](../../apps/example-kafka/README.md).
+See [the runnable shared-token/direct-instance example](../../examples/example-kafka/README.md).
 
 Configuration uses KafkaJS `ProducerConfig` and `ConsumerConfig`, with a nonempty
 topic list and optional `fromBeginning`. The adapter disables KafkaJS consumer restart after failure; it cannot be

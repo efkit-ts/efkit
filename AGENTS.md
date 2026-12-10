@@ -66,7 +66,7 @@ READMEs document installation, public APIs and runtime behavior.
 ## Source rules
 
 - Follow [package guidelines](./packages/AGENTS.md) for library and tooling code
-  and [example guidelines](./apps/AGENTS.md) for application layouts.
+  and [example guidelines](./examples/AGENTS.md) for application layouts.
 - Each implementation file has at most one value export. Type exports are
   unrestricted; pure explicit re-export barrels preserve public APIs.
 - Use declared public package exports across package boundaries. Do not use

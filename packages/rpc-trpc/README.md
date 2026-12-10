@@ -22,7 +22,7 @@ description. The tRPC wire protocol, not plain REST, remains the callable contra
 Modules that select the same adapter token share one server (see
 [`@efkit/rpc`](../rpc/README.md)).
 
-See [the runnable protocol example](../../apps/example-protocols/README.md).
+See [the runnable protocol example](../../examples/example-protocols/README.md).
 
 Run the official-client live protocol proof:
 

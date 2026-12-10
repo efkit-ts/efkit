@@ -220,7 +220,7 @@ export default defineConfig({
       : [
           "packages/**/*.test.ts",
           "apps/efkit/test/**/*.test.ts",
-          "apps/example-*/test/**/*.test.ts",
+          "examples/example-*/test/**/*.test.ts",
         ],
     exclude: integration
       ? configDefaults.exclude

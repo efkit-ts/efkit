@@ -30,4 +30,4 @@ String messages use Pino's `msg`; other messages are retained in `message`.
 Effect's structured annotations, spans, fiber ID, timestamp (`effectTimestamp`)
 and nonempty cause are included as fields. Pino controls its own timestamp.
 For a synchronous pretty-printing setup, see the
-[CLI example](../../apps/example-cli/src/infrastructure/logging/logging.module.ts).
+[CLI example](../../examples/example-cli/src/infrastructure/logging/logging.module.ts).

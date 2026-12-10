@@ -1,6 +1,6 @@
 # @efkit/messaging-socketio
 
-See [the runnable protocol example](../../apps/example-protocols/README.md).
+See [the runnable protocol example](../../examples/example-protocols/README.md).
 
 `UseMessaging({ adapter: socketio({ connection, events, namespace?, port? }, token?), handlers })`
 registers a `SocketIoAdapter` consumer on the official Socket.IO server. `connection` is a Socket.IO

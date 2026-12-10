@@ -632,7 +632,7 @@ importers:
         specifier: 1.1.4
         version: 1.1.4(better-sqlite3@13.2.0)(ioredis@6.1.0(supports-color@7.2.0))(mongodb@7.9.1)(redis@6.3.1)(sql.js@1.17.0)(supports-color@7.2.0)(ts-node@10.9.2(@types/node@16.18.126)(typescript@4.9.5))
 
-  apps/example-cli:
+  examples/example-cli:
     dependencies:
       '@efkit/app':
         specifier: workspace:*
@@ -669,7 +669,7 @@ importers:
         specifier: workspace:*
         version: link:../../packages/config
 
-  apps/example-grpc:
+  examples/example-grpc:
     dependencies:
       '@effect/platform-node':
         specifier: 4.2.0
@@ -709,7 +709,7 @@ importers:
         specifier: workspace:*
         version: link:../../packages/config
 
-  apps/example-kafka:
+  examples/example-kafka:
     dependencies:
       '@effect/platform-node':
         specifier: 4.2.0
@@ -755,7 +755,7 @@ importers:
         specifier: workspace:*
         version: link:../../packages/events
 
-  apps/example-protocols:
+  examples/example-protocols:
     dependencies:
       '@effect/platform-node':
         specifier: 4.2.0
@@ -807,7 +807,7 @@ importers:
         specifier: workspace:*
         version: link:../../packages/http
 
-  apps/example-uws:
+  examples/example-uws:
     dependencies:
       '@effect/platform-node':
         specifier: 4.2.0
@@ -6286,8 +6286,8 @@ packages:
   extend@3.0.2:
     resolution: {integrity: sha512-fjquC59cD7CyW6urNXK0FBufkZcoiGG80wTuPujX590cB5Ttln20E2UB4S/WARVqhXffZl2LNgS+gQdPIIim/g==}
 
-  fast-copy@4.3.1:
-    resolution: {integrity: sha512-CRzQaTFOFUs6PuhsAq7lk9Zqr995soJBcFNZlfJS/5keTSl1awREV9dZW4xS2nX4pWbhIIR0xp4h+J8PQxCkvg==}
+  fast-copy@4.3.4:
+    resolution: {integrity: sha512-o+7Dj5GG97OeQdPAVAo9EQE3O8YmRqUjCg0iqk9P2xH3IXI7rQPRyanWdoqK1QIzGje1oKF+kQudEStF93atyw==}
 
   fast-decode-uri-component@1.0.1:
     resolution: {integrity: sha512-WKgKWg5eUxvRZGwW8FvfbaH7AXSh2cL+3j5fMGzUMCxWBJ3dV3a7Wz8y2f/uQ0e3B6WmodD3oS54jTQ9HVTIIg==}
@@ -8494,10 +8494,6 @@ packages:
   strip-json-comments@5.0.3:
     resolution: {integrity: sha512-1tB5mhVo7U+ETBKNf92xT4hrQa3pm0MZ0PQvuDnWgAAGHDsfp4lPSpiS6psrSiet87wyGPh9ft6wmhOMQ0hDiw==}
     engines: {node: '>=14.16'}
-
-  strip-json-comments@5.1.0:
-    resolution: {integrity: sha512-ErcwpJBYr8EfX/Br7JauOIGXoRE92w0hVtuS9j92UFgbATxA+WRSIZksSUDzEeItfWB/0QCEprTZT55RSINUHQ==}
-    engines: {node: '>=22'}
 
   strnum@2.5.1:
     resolution: {integrity: sha512-UM4nTLWzQiDBseVxUGxN0wJzIk0UU89Qi7pKXz9qISo+lhviJikTuikBsK/oFRlpvYHvSdz0TVoLyQ+sEpYwxA==}
@@ -13549,7 +13545,7 @@ snapshots:
 
   extend@3.0.2: {}
 
-  fast-copy@4.3.1: {}
+  fast-copy@4.3.4: {}
 
   fast-decode-uri-component@1.0.1: {}
 
@@ -15599,7 +15595,7 @@ snapshots:
     dependencies:
       colorette: 2.0.20
       dateformat: 4.6.3
-      fast-copy: 4.3.1
+      fast-copy: 4.3.4
       fast-safe-stringify: 2.1.1
       help-me: 5.0.0
       joycon: 3.1.1
@@ -15609,7 +15605,7 @@ snapshots:
       pump: 3.0.4
       secure-json-parse: 4.1.1
       sonic-boom: 4.2.1
-      strip-json-comments: 5.1.0
+      strip-json-comments: 5.0.3
 
   pino-std-serializers@7.1.0: {}
 
@@ -16509,8 +16505,6 @@ snapshots:
   strip-bom@3.0.0: {}
 
   strip-json-comments@5.0.3: {}
-
-  strip-json-comments@5.1.0: {}
 
   strnum@2.5.1:
     dependencies:

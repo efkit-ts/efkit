@@ -5,7 +5,7 @@ provides Effect's existing `HttpServer` service as a replacement for
 `NodeHttpServer`; any Effect HTTP application can use either server unchanged.
 
 For a complete decorated application with service keys and signal-aware
-shutdown, see the [runnable example](../../apps/example-uws/README.md).
+shutdown, see the [runnable example](../../examples/example-uws/README.md).
 
 ```ts
 import { NodeRuntime } from "@effect/platform-node";

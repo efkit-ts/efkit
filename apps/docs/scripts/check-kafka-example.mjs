@@ -32,7 +32,7 @@ try {
     }
     created.push(topic);
   }
-  child = spawn(process.execPath, [resolve("../../apps/example-kafka/dist/index.js")], {
+  child = spawn(process.execPath, [resolve("../../examples/example-kafka/dist/index.js")], {
     env: {
       ...process.env,
       KAFKA_BROKERS: broker,

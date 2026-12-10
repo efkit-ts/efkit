@@ -25,7 +25,7 @@ class WsModule {}
 
 `UseWS` is its shorthand. Both forms use the same EventBus admission and
 drain and the same connection and frame cleanup. The
-[uWebSockets example](../../apps/example-uws/README.md) uses the HTTP-hosted
+[uWebSockets example](../../examples/example-uws/README.md) uses the HTTP-hosted
 mode.
 
 The following example uses HTTP-hosted WebSocket endpoints. They use

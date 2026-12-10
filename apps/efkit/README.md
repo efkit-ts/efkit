@@ -159,7 +159,7 @@ adapt the names to the actual service.
 
 HTTP, health, tRPC and GraphQL scaffolds declare routes but do not choose a server. Supply an
 `HttpServer` layer in the application host, as in the
-[uWebSockets example](../example-uws/README.md), before starting those modules.
+[uWebSockets example](../../examples/example-uws/README.md), before starting those modules.
 
 ### `feature:add`
 
