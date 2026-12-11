@@ -15,9 +15,9 @@ Update the issue whenever this file changes.
 
 ## Release milestones
 
-4. **File and change-tracking modules (21, 25, 30, 31).** Release the
-   prebuilt thumbnail, upload, change-tracking, and state-machine
-   modules as they become ready.
+4. **File and change-tracking modules (25, 30, 31).** Release the
+   prebuilt upload, change-tracking, and state-machine modules as they
+   become ready.
 5. **Gateway and serverless (17, 26-29).** Release the GraphQL gateway and
    serverless integrations for Azure, Web Fetch hosts, AWS, and Google Cloud.
    Validate HTTP, gRPC, and GraphQL upstreams using an existing identity provider.
@@ -30,7 +30,6 @@ dependencies between roadmap items are shown.
 ```mermaid
 flowchart LR
     subgraph files["M4: File and change-tracking modules"]
-        n21["21 Thumbnail generator"]
         n25["25 Upload module"]
         n30["30 Change tracker"]
         n31["31 State machine"]
@@ -48,126 +47,6 @@ flowchart LR
 ```
 
 ## Milestone 4: File and change-tracking modules
-
-### 21. Thumbnail generator module
-
-**Concept.** `ThumbnailModule` registers a GET route that reads a source image
-through a `FileStorage` adapter from `@efkit/storage` and resizes or crops it
-with Sharp. The path names the output size and the stored file; `mode` selects
-how the image fits. Return WebP by default with cache headers.
-
-```text
-GET /thumbnail/{size}/{key}?mode=cover
-```
-
-**Build.** Configure the route prefix, the storage `adapter`, and the supported
-input and output file types through `ThumbnailModule.configure`. `adapter` takes
-a token or an adapter definition, as `UseRenderer` does. Sharp is built in, not
-an adapter. Use the existing HTTP routing and middleware lifecycle for the
-generated handler.
-
-The path after `{size}` is the storage key. Add a scoped read to the
-`FileStorage` contract that returns a stored file's byte stream and version,
-keeping `save(stream)` unchanged. `LocalFileStorage` reads only inside its
-directory and rejects traversal, including encoded segments and symlink escapes.
-Return 404 for a missing key and never expose storage paths. An application can
-point `LocalFileStorage` and HTTP static serving at the same directory.
-
-`{size}` is required: `{width}` for a square or `{width}x{height}`. Dimensions
-are positive integers within configured bounds; `300` is 300×300 and `300x400`
-is 300×400. `mode` defaults to `cover`:
-
-| Mode      | Result                                                            |
-| --------- | ----------------------------------------------------------------- |
-| `contain` | Sharp's `contain` fit: the whole image inside the requested size. |
-| `cover`   | Sharp's `cover` fit with a centered crop.                         |
-| `face`    | The face window; `cover` when no face qualifies.                  |
-| `focus`   | A window centered on the Kirby focal point, without face search.  |
-| `smart`   | The face window; the `focus` window when no face qualifies.       |
-
-`face`, `focus`, and `smart` extract a window from the source with Sharp and
-resize it. The window is the largest with the requested aspect ratio: it spans
-the source along one axis and slides along the other, clamped to the image. The
-Kirby focal point comes from the unmodified kirby-autofocus algorithm with its
-20-pixel segments.
-
-**Face window.** Decode the auto-oriented source with Sharp into an RGB tensor
-whose longer side is at most 1024 pixels, detect faces, and map the boxes back to
-source pixels. A face's size is its box's longer side.
-
-1. Discard faces smaller than 5% of the image's shorter side. Such a face is
-   part of the scene, about 20 pixels tall in a 400-pixel thumbnail.
-2. Sort the remaining faces by size. The primary faces are those before the
-   first face at least 1.5 times larger than the next one, excluding any under
-   half the size of the largest. Faces of similar size are all primary; when two
-   faces are much larger than the rest, only those two are.
-3. Place the window to contain the largest total area of whole primary faces,
-   breaking ties by distance from the window center to the area-weighted center
-   of the primary faces.
-4. When no position contains a whole primary face, center the window on the
-   largest primary face.
-
-Apparent face size mostly reflects distance, so a 1.5-times step separates a
-nearer depth plane from the faces behind it. In 20 fixture images, faces in one
-group differed by at most 1.35 times between neighbors, and the smallest was at
-least 0.59 times the largest; detected subject faces were at least 10.98% of the
-shorter side. The thresholds are internal constants, not public options. Before
-release, add fixtures with dominant pairs, larger crowds, and small people.
-
-**Face detection.** Use `@vladmandic/human` with only its BlazeFace detector and
-FaceMesh validation enabled. FaceMesh rejects most detector false positives.
-Raise `face.detector.maxDetected` from its default of 1 to 20, and disable
-iris, emotion, description, body, hand, gesture, object, segmentation, input
-filters, and warmup. Human documents Node.js 14–22: its exported Node build uses
-`@tensorflow/tfjs-node`, which fails on Node.js 24. Load its
-`dist/human.node-wasm.js` build with `@tensorflow/tfjs-core`,
-`@tensorflow/tfjs-converter`, and `@tensorflow/tfjs-backend-wasm` at the
-TensorFlow.js version Human reports, and point `wasmPath` at the installed
-backend. Its package `exports` do not expose that build, so resolve it by path in
-the face-detection helper as the one documented exception to the public-exports
-rule. Human loads models through the global `fetch` unless a TensorFlow.js load
-router claims the URL; register a `file://` router confined to Human's model
-directory instead of replacing `fetch`. This path ran on Node.js 24.17 with
-Human 3.3.6 and TensorFlow.js 4.22.0 in 24–105 ms per image; verify Node.js 26.
-
-Load the models once per module instance and release them with its scope. Cache
-detected faces and Kirby points per source version, separately from rendered
-thumbnails.
-
-Validate the size and mode and return 400 for malformed values. Bound input
-pixels and output dimensions, reject unsupported input or output types, and
-surface conversion errors. Stream the thumbnail with the matching content type,
-using `image/webp` unless the caller requests another configured type. Cache
-headers and validators reflect the source version, size, mode, and output
-format.
-
-Test GET routing, storage reads and traversal rejection, missing keys, square
-and rectangular sizes, every mode and its fallback, malformed sizes and modes,
-processing limits, default WebP and configured output types, conversion errors,
-cache revalidation, and stream cleanup on completion, failure, or interruption.
-For the face window, test a single portrait, a similar-sized group, two dominant
-faces among smaller ones, a small face in a landscape, no faces, faces wider than
-the window, and EXIF-rotated sources.
-
-**Effect adoption.** Reuse `Stream`, `Scope`, `Cache`, and `HttpServerResponse`
-(all in use) for storage reads, scoped cleanup, detection caching, responses,
-and cache headers.
-
-```ts
-@Module()
-@UseLayer({
-  token: FileStorage,
-  *use() {
-    return new LocalFileStorage("/var/www/static");
-  },
-})
-@UseModule(ThumbnailModule.configure({ path: "/thumbnail", adapter: FileStorage }))
-class AppModule {}
-```
-
-```tsx
-<img src="https://example.com/thumbnail/300x400/path/to/static/file.png?mode=smart" />
-```
 
 ### 25. Upload module
 
