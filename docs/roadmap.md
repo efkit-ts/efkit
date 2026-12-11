@@ -91,6 +91,25 @@ the source along one axis and slides along the other, clamped to the image. The
 Kirby focal point comes from the unmodified kirby-autofocus algorithm with its
 20-pixel segments.
 
+`focus` and `smart` accept an optional `segment` parameter for the Kirby tile
+size. A plain number is a pixel size; a string ending in `%` is a percentage of
+the image's shorter side, clamped to at least 4 pixels. The default is the
+fixed 20-pixel segment. `segment` does not affect `contain`, `cover`, or
+`face`.
+
+**Segment auto-sizing.** Choose the default segment size with a
+resolution-invariance test that runs the unmodified Kirby algorithm without
+face detection, on face-free images only. Compute the focal point of each
+source downscaled so its longer side is 256, 512, 1024, and 2048 pixels, then
+measure the pairwise drift of the normalized points. A rule passes when its RMS
+drift is lower than the fixed 20-pixel segment's and its worst pair stays under
+a bound fixed during implementation. Test both pixel segments and percentages
+of the shorter side. On the current 20-image pack, the 13 face-free images
+favored 20% of the shorter side for average stability and 5% for the lowest
+worst case; both beat fixed 20 pixels, but no rule cleared a strict invariance
+threshold. Do not tune on images with faces; face placement has its own window
+logic.
+
 **Face window.** Decode the auto-oriented source with Sharp into an RGB tensor
 whose longer side is at most 1024 pixels, detect faces, and map the boxes back to
 source pixels. A face's size is its box's longer side.
@@ -146,8 +165,10 @@ and rectangular sizes, every mode and its fallback, malformed sizes and modes,
 processing limits, default WebP and configured output types, conversion errors,
 cache revalidation, and stream cleanup on completion, failure, or interruption.
 For the face window, test a single portrait, a similar-sized group, two dominant
-faces among smaller ones, a small face in a landscape, no faces, faces wider than
-the window, and EXIF-rotated sources.
+faces among smaller ones, a small face in a landscape, no faces, faces wider
+than the window, and EXIF-rotated sources. For `focus` and `smart`, test pixel
+and percentage `segment` values, invalid `segment` values, and the
+resolution-invariance sweep on face-free images.
 
 **Effect adoption.** Reuse `Stream`, `Scope`, `Cache`, and `HttpServerResponse`
 (all in use) for storage reads, scoped cleanup, detection caching, responses,
