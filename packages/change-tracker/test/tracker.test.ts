@@ -6,7 +6,7 @@ import type {
   Tracked,
 } from "@efkit/change-tracker";
 import type { EventErrorContext } from "@efkit/events";
-import { ChangeTrackerService, OnAllOf, OnChange } from "@efkit/change-tracker";
+import { ChangeSet, ChangeTrackerService, OnAllOf, OnChange } from "@efkit/change-tracker";
 import { OnError } from "@efkit/events";
 import { Cause, Deferred, Effect, Exit, Fiber } from "effect";
 import { describe, expect, it } from "vitest";
@@ -199,6 +199,34 @@ describe("ChangeTrackerService", () => {
     );
   });
 
+  it("delivers a change set it is given as it is, with no tracked copy behind it", async () => {
+    const emails: (string | undefined)[] = [];
+
+    @OnChange(UserEmailChanged)
+    class EmailChanged implements ChangeHandler<User, Audit> {
+      handle(context: ChangeContext<User, Audit>) {
+        emails.push(context.change.after?.email);
+      }
+    }
+
+    await withTracker({ handlers: [EmailChanged] }, (tracker) =>
+      Effect.gen(function* () {
+        const stored = new ChangeSet({
+          op: "update",
+          before: new User("u1", "old@example.com"),
+          after: new User("u1", "new@example.com"),
+        });
+        const unchanged = new ChangeSet({
+          op: "update",
+          before: stored.after,
+          after: stored.after,
+        });
+        yield* tracker.notifyEffect([stored, unchanged], audit);
+        expect(emails).toEqual(["new@example.com"]);
+      }),
+    );
+  });
+
   it("matches an event by the entity class of the change, subclasses included", async () => {
     const ids: (string | undefined)[] = [];
 
@@ -362,7 +390,7 @@ describe("ChangeTrackerService", () => {
         const exit = yield* Effect.exit(tracker.notifyEffect([{} as Tracked<object>], audit));
         expect(received(exit)).toMatchObject({
           name: "TypeError",
-          message: "notify() takes the objects track() returned",
+          message: "notify() takes the objects track() returned, or change sets",
         });
         const rejected = yield* Effect.tryPromise({
           try: () => tracker.notify([{} as Tracked<object>], audit),

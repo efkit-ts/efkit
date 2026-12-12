@@ -1,21 +1,14 @@
+import type { LazyOptions } from "@efkit/core";
+import type { ModuleClass } from "@efkit/core/contracts";
 import { UseModule } from "@efkit/core";
-import { createDecorator } from "@efkit/core/extension";
+import { createDecorator, metadata } from "@efkit/core/extension";
 import { EventModule } from "@efkit/events";
 import type { UseChangeTrackerOptions } from "../types/events.js";
 import { ChangeTrackerModule } from "../change-tracker.module.js";
 import { ChangeLifecycle } from "../events/change-lifecycle.js";
+import { changeMetadata } from "../metadata/declarations.js";
 
-/**
- * `@UseChangeTracker({ handlers, middleware?, errorHandlers? })` registers the
- * module's change handlers through `EventModule`, under `ChangeLifecycle`, and
- * binds `ChangeTrackerService` to the module for the handlers it listed.
- *
- * @example
- * @Module()
- * @UseChangeTracker({ handlers: [EmailChanged] })
- * class UsersModule {}
- */
-export const UseChangeTracker = createDecorator<UseChangeTrackerOptions>({
+const useChangeTracker = createDecorator<UseChangeTrackerOptions>({
   name: "UseChangeTracker",
   input: "options-first",
   check: ({ handlers, ...options }: UseChangeTrackerOptions): UseChangeTrackerOptions => {
@@ -24,13 +17,40 @@ export const UseChangeTracker = createDecorator<UseChangeTrackerOptions>({
     }
     return { handlers, ...options };
   },
-  decorate: (options) => [
-    UseModule(ChangeTrackerModule.configure(options)),
-    UseModule(
-      EventModule.configure(function* () {
-        return { ...(yield* options), lifecycle: ChangeLifecycle };
-      }),
-      { shared: true },
-    ),
-  ],
+  decorate: (options) => {
+    let owner: ModuleClass | undefined;
+    return [
+      (target: ModuleClass) => void (owner = target),
+      UseModule(ChangeTrackerModule.configure(options)),
+      UseModule(
+        EventModule.configure(function* () {
+          const resolved = yield* options;
+          // The module's class may declare more middleware for its change handlers.
+          const declared =
+            owner === undefined ? [] : (metadata.get(changeMetadata.middleware, owner) ?? []);
+          const middleware = [...(resolved.middleware ?? []), ...declared];
+          return {
+            ...resolved,
+            lifecycle: ChangeLifecycle,
+            ...(middleware.length === 0 ? {} : { middleware }),
+          };
+        }),
+        { shared: true },
+      ),
+    ];
+  },
 });
+
+/**
+ * `@UseChangeTracker({ handlers, middleware?, errorHandlers?, tracker? })`
+ * registers the module's change handlers through `EventModule`, under
+ * `ChangeLifecycle`, and binds a tracker for the handlers it listed.
+ *
+ * @example
+ * @Module()
+ * @UseChangeTracker({ handlers: [EmailChanged] })
+ * class UsersModule {}
+ */
+export function UseChangeTracker(options?: LazyOptions<UseChangeTrackerOptions>) {
+  return useChangeTracker(options);
+}

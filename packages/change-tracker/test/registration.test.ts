@@ -11,6 +11,7 @@ import {
   ChangeLifecycle,
   ChangeTrackerService,
   OnChange,
+  UseChangeMiddleware,
   UseChangeTracker,
 } from "@efkit/change-tracker";
 import { createToken, Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
@@ -135,6 +136,52 @@ describe("ChangeTrackerService registration", () => {
         expect(events).toEqual(["match:new@example.com:admin", "email", "notified"]);
       }),
     );
+  });
+
+  it("runs the middleware the module's class declares for its change handlers, after the option's", async () => {
+    const events: string[] = [];
+
+    @Middleware()
+    class First {
+      @OnStage(ChangeLifecycle, "match")
+      match() {
+        events.push("option");
+      }
+    }
+
+    @Middleware()
+    class Second {
+      @OnStage(ChangeLifecycle, "match")
+      match(context: ChangeContext<User>) {
+        events.push(`declared:${context.matched === UserEmailChanged}`);
+      }
+
+      @OnStage(ChangeLifecycle, "notified")
+      notified() {
+        events.push("declared:done");
+      }
+    }
+
+    @OnChange(UserEmailChanged)
+    class EmailChanged implements ChangeHandler<User, Audit> {
+      handle() {
+        events.push("handle");
+      }
+    }
+
+    @Module()
+    @UseChangeMiddleware(Second)
+    @UseChangeTracker({ handlers: [EmailChanged], middleware: [First] })
+    class Root {
+      *onApplicationExecute(module: ModuleContext<UseChangeTrackerOptions>) {
+        const user = module.get(ChangeTrackerService).track(new User("u1", "old@example.com"));
+        user.email = "new@example.com";
+        yield* module.get(ChangeTrackerService).notifyEffect([user], audit);
+        expect(events).toEqual(["option", "declared:true", "handle", "declared:done"]);
+      }
+    }
+    await Effect.runPromise(createApplication(Root));
+    expect(() => UseChangeMiddleware({} as never)).toThrow(TypeError);
   });
 
   it("nests a notified handler inside the event that asked for it", async () => {

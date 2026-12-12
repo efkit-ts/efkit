@@ -56,6 +56,17 @@ class UsersModule {}
 never the original, and `notifyEffect` hands each change to the handlers whose
 events matched. `notify` is the same call for code that cannot run an Effect.
 
+A notification takes tracked copies, or change sets given as they are:
+
+```ts
+yield * tracker.notifyEffect([user, order], { actor });
+yield * tracker.notifyEffect([new ChangeSet(serialized)], { actor });
+```
+
+A copy contributes its change only when it has anything to notify: an
+unchanged update, a creation without `$create`, or a change inside ignored
+paths is skipped.
+
 ## The tracked copy
 
 ```ts
@@ -83,9 +94,10 @@ user.$remove("/profile/nickname");
 | `$serialize()`          | `{ op, before, after, patches }`, each a copy, to store or send.   |
 
 Paths are typed JSON Pointers: `$replace("/emial", …)` does not compile, and a
-value must fit the path. `$serialize()` does not reset the baseline, so
-notifying the same copy twice fires its events again. `new ChangeSet(serialized)`
-rebuilds a change set from what `$serialize()` returned.
+value must fit the path. `valueAt(entity, path)` reads one. `$serialize()` does
+not reset the baseline, so notifying the same copy twice fires its events
+again. `new ChangeSet(serialized)` rebuilds a change set from what
+`$serialize()` returned.
 
 A tracked entity holds JSON values and `Date`s: records, arrays, strings,
 numbers, booleans and `null`. An instance keeps its prototype, so its methods
@@ -170,7 +182,10 @@ same error. Later handlers do not run.
 
 ## Middleware
 
-Each handler runs as an event under `ChangeLifecycle`:
+Each handler runs as an event under `ChangeLifecycle`. Pass middleware in the
+registration's `middleware`, or declare it on the module's class with
+`@UseChangeMiddleware(...)`; it then applies to every `@UseChangeTracker` on
+that module and runs after the registration's entries:
 
 ```ts
 @Middleware()

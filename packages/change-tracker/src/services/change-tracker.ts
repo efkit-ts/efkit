@@ -2,7 +2,7 @@ import type { LifecycleStore } from "@efkit/core/contracts";
 import type { ErrorDispatchOptions, EventBus, EventContext } from "@efkit/events";
 import { Effect } from "effect";
 import type { ChangeOptions, Tracked } from "../types/change.js";
-import type { Delivery } from "./plan-batch.js";
+import type { Delivery, Notified } from "./plan-batch.js";
 import type { HandlerPlan, PlannedEvent } from "./plan-handlers.js";
 import { EventChangeSets } from "./event-change-sets.js";
 import { planBatch } from "./plan-batch.js";
@@ -74,14 +74,15 @@ export class ChangeTrackerService {
   }
 
   /**
-   * Notifies the handlers of the changes of `tracked`. The batch is taken when
-   * the Effect runs, so a change made after that point is not seen. Handlers run
-   * one after another, in the order they were registered, and the first failure
-   * ends the batch: it reaches the module's error handlers and then the caller
-   * with its identity.
+   * Notifies the handlers of `notified`: tracked copies, which contribute
+   * their change when they have anything to notify, or change sets given as
+   * they are. The batch is taken when the Effect runs, so a change made after
+   * that point is not seen. Handlers run one after another, in the order they
+   * were registered, and the first failure ends the batch: it reaches the
+   * module's error handlers and then the caller with its identity.
    */
   notifyEffect<C = unknown>(
-    tracked: readonly Tracked<object>[],
+    notified: readonly Notified[],
     context: C,
   ): Effect.Effect<void, unknown> {
     return Effect.suspend(() => {
@@ -97,7 +98,7 @@ export class ChangeTrackerService {
       // A predicate may throw anything; the failure keeps its identity.
       // @effect-diagnostics-next-line unknownInEffectCatch:off
       const plan = Effect.try({
-        try: () => planBatch(this.#events, this.#handlers, tracked),
+        try: () => planBatch(this.#events, this.#handlers, notified),
         catch: (error) => error,
       });
       return Effect.flatMap(plan, (deliveries) =>
@@ -112,8 +113,8 @@ export class ChangeTrackerService {
   }
 
   /** The Promise-facing `notifyEffect`: for code that cannot run an Effect. */
-  notify<C = unknown>(tracked: readonly Tracked<object>[], context: C): Promise<void> {
-    return Effect.runPromise(this.notifyEffect(tracked, context));
+  notify<C = unknown>(notified: readonly Notified[], context: C): Promise<void> {
+    return Effect.runPromise(this.notifyEffect(notified, context));
   }
 }
 

@@ -1,5 +1,5 @@
 import type { SerializedChange } from "@efkit/change-tracker";
-import { ChangeSet } from "@efkit/change-tracker";
+import { ChangeSet, valueAt } from "@efkit/change-tracker";
 import { describe, expect, it } from "vitest";
 
 interface User {
@@ -234,5 +234,19 @@ describe("toJson", () => {
     json.email = "written@example.com";
     expect(created.after?.email).toBe("old@example.com");
     expect(new ChangeSet({ op: "delete", before: original(), after: null }).toJson()).toBeNull();
+  });
+});
+
+describe("valueAt", () => {
+  it("reads an entity at a typed JSON Pointer, and nothing past a missing path or a null entity", () => {
+    const user: User = { ...original(), address: { city: "London", zip: "EC1A" } };
+    const city: string | undefined = valueAt(user, "/address/city");
+    const zip: string | undefined = valueAt(user, "/address/zip");
+    expect(city).toBe("London");
+    expect(zip).toBe("EC1A");
+    expect(valueAt(original(), "/address")).toBeUndefined();
+    expect(valueAt<User, "/email">(null, "/email")).toBeUndefined();
+    // @ts-expect-error an unknown path
+    valueAt(user, "/emial");
   });
 });

@@ -8,6 +8,9 @@ export { createChangeEvent } from "./decorators/create-change-event.js";
 export { OnChange } from "./decorators/on-change.js";
 export { OnAllOf } from "./decorators/on-all-of.js";
 export { UseChangeTracker } from "./decorators/use-change-tracker.js";
+export { UseChangeMiddleware } from "./decorators/use-change-middleware.js";
+export { valueAt } from "./services/value-at.js";
+export { changeMetadata } from "./metadata/declarations.js";
 export type {
   ChangeOp,
   ChangeOptions,
