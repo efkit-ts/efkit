@@ -242,6 +242,27 @@ Entrypoints: `.`. See [REST resource handlers](../packages/http/README.md#rest-r
 
 Tests: `packages/rest/test` and `packages/schema-cli/test/rest-open-api.test.ts`.
 
+## @efkit/upload
+
+Purpose: the prebuilt upload route. `UseUpload` streams each multipart file of a field through `UploadLifecycle` into storage and answers with the stored files.
+
+Band: Extensions
+
+Entrypoints: `.`.
+
+Key files:
+
+- `packages/upload/src/decorators/use-upload.ts` is the `UseUpload` shorthand: it generates the POST route and the storage handler, registers both, and applies the response the module declares below it.
+- `packages/upload/src/upload.module.ts` binds the adapter, the storage handler and a dispatcher for each declaring module, and connects the dispatcher to the event bus in start.
+- `packages/upload/src/services/upload-route.ts` is the generated route's base: it runs `MultipartUploads` over the request and answers `201`, `400`, `413` or `415`.
+- `packages/upload/src/services/upload-request.ts` is the storage `MultipartUploads` calls; it dispatches one `UploadLifecycle` event per file in the request scope.
+- `packages/upload/src/services/local-upload-storage.ts` is the local adapter; `packages/upload/src/services/upload-storage.ts` adapts any `FileStorage`.
+- `packages/upload/src/lib/file-name.ts` reduces an untrusted name to a plain file name.
+
+Exports: `UseUpload`, `UploadModule`, `UploadLifecycle`, `UploadRoute`, `UploadStorageHandler`, `LocalUploadStorage`, and the upload types.
+
+Tests: `packages/upload/test`.
+
 ## @efkit/http-uws
 
 Purpose: experimental uWebSockets.js replacement for `NodeHttpServer`; it provides Effect's `HttpServer` without Efkit packages.

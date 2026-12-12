@@ -272,6 +272,7 @@ the full signatures.
 | `@efkit/tasks`     | `TaskAdapter<S>`    | `trigger(name, input)` submits a task and resolves when the adapter accepted it.   |
 | `@efkit/cache`     | `CacheAdapter`      | `persistence` exposes Effect's `Persistence` service.                              |
 | `@efkit/storage`   | `FileStorage<R>`    | `save(stream)` consumes a byte stream in a scope and returns the storage key.      |
+| `@efkit/upload`    | `UploadStorage<R>`  | `saveNamed(stream, name)` stores a byte stream under the selected name.            |
 | `@efkit/apidocs`   | `ApiAdapter`        | `generate(docs, baseSpecs?)` returns the parsed JSON document.                     |
 | `@efkit/renderer`  | `Renderer<I, Args>` | `render(input, ...args)` returns the rendered string.                              |
 

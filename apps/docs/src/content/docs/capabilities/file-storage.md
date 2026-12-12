@@ -53,7 +53,8 @@ class S3FileStorage extends FileStorage {
 ```
 
 Register it with `UseLayer`. `@efkit/http` re-exports both names for its
-multipart upload integration.
+multipart upload integration. For a complete upload route with a per-file
+lifecycle, see [File uploads](/extensions/upload/).
 
 See the [`@efkit/storage` reference](/api/storage/),
 [HTTP file uploads](/capabilities/http/#file-uploads), and

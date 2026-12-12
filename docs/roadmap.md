@@ -15,9 +15,8 @@ Update the issue whenever this file changes.
 
 ## Release milestones
 
-4. **File and change-tracking modules (25, 30, 31).** Release the
-   prebuilt upload, change-tracking, and state-machine modules as they
-   become ready.
+4. **Change-tracking modules (30, 31).** Release the change-tracking and
+   state-machine modules as they become ready.
 5. **Gateway and serverless (17, 26-29).** Release the GraphQL gateway and
    serverless integrations for Azure, Web Fetch hosts, AWS, and Google Cloud.
    Validate HTTP, gRPC, and GraphQL upstreams using an existing identity provider.
@@ -29,8 +28,7 @@ dependencies between roadmap items are shown.
 
 ```mermaid
 flowchart LR
-    subgraph files["M4: File and change-tracking modules"]
-        n25["25 Upload module"]
+    subgraph files["M4: Change-tracking modules"]
         n30["30 Change tracker"]
         n31["31 State machine"]
     end
@@ -46,100 +44,7 @@ flowchart LR
     n30 --> n31
 ```
 
-## Milestone 4: File and change-tracking modules
-
-### 25. Upload module
-
-**Concept.** A prebuilt upload module registers an HTTP route and handles
-multipart file uploads with a separate per-file lifecycle. Applications can
-choose storage and attach middleware to name files and react to saved uploads.
-
-**Build.** `UseUpload` composes `UseHttp`, `MultipartUploads`, and file storage
-with built-in route handling. Process files from the configured multipart field
-after HTTP guards, streaming each file to storage. Default `field` to `files`
-and `maxFileSize` to 10 MiB; exceeding the limit returns 413.
-Default `allowedMimeTypes` to an empty list, meaning no MIME restriction. When
-the list is nonempty, detect file types from content and return 415 for
-unknown or disallowed types. An unrestricted upload does not establish that
-the file is safe; applications should configure an allowlist where appropriate.
-Translate the empty list when calling `MultipartUploads`, whose existing empty
-allowlist rejects every file.
-
-Run `UploadLifecycle` for each file: `file-name` before storage, then the
-storage handler, then `uploaded` with the saved result, then `response` for
-middleware that prepares the HTTP response. The initial name comes from the
-multipart part and middleware can change it. Pass the selected name to the
-storage adapter without treating an untrusted name as a filesystem path; local
-storage must prevent traversal and collisions. Adapt the `FileStorage` contract
-for names without breaking `save(stream)` callers. Resolve the
-configured adapter token from the declaring module; when no binding is supplied,
-use local file storage in a trusted, configured directory. Do not expose local
-filesystem paths in the HTTP response.
-
-Keep the uploaded file and response stream available until the response is
-consumed, with scoped cleanup on completion, failure, or interruption, including
-failures in `uploaded`, `response`, and multipart processing. Preserve the
-existing `MultipartUploads.process` behavior for its callers. Define the
-response shape, including how multiple files contribute to it, and handling of
-other multipart fields before implementation. Test the route, field selection,
-middleware order and name changes, adapter selection, limits, MIME rejection,
-stream lifetime, and cleanup.
-
-**HTTP response decorator.** Change the HTTP
-[`Response`](../packages/schema/src/events/http/response.ts) decorator to
-support `@Response(Model, { status, contentType })`. `UseUpload` must apply a
-module's response declaration to its generated handler, including the status
-and content type, and return streamed content without JSON serialization.
-Preserve existing `Response(status, model)` callers. Test both forms and
-streamed responses from the upload route.
-
-**Effect adoption.** Reuse `Multipart`, `Stream`, `Scope`, `FileSystem`, and
-`Path` through the existing HTTP and storage integrations (all in use).
-
-```ts
-@Middleware()
-class UploadMiddleware {
-  @OnStage(UploadLifecycle, "file-name")
-  *nameFile(ctx: UploadContext) {
-    // Change the selected filename here if needed.
-  }
-
-  @OnStage(UploadLifecycle, "uploaded")
-  *uploaded(ctx: UploadContext) {
-    // Save the uploaded result here if needed.
-  }
-}
-
-@Module()
-@UseLayer({
-  token: FileStorage,
-  *use() {
-    return new S3FileStorage(withConfig);
-  },
-})
-@UseUpload("/uploads", {
-  field: "files",
-  maxFileSize: 1_000_000,
-  allowedMimeTypes: [],
-  middleware: [UploadMiddleware],
-  adapter: FileStorage,
-})
-class MyModule {}
-```
-
-For local storage, bind a configured adapter instead:
-
-```ts
-@Module()
-@UseLayer({
-  token: FileStorage,
-  *use() {
-    return new LocalFileStorage("/tmp/uploads");
-  },
-})
-@UseUpload("/uploads", { adapter: FileStorage })
-class LocalUploadModule {}
-```
+## Milestone 4: Change-tracking modules
 
 ### 30. Change tracker module
 

@@ -200,7 +200,10 @@ export default defineConfig({
         },
         {
           label: "HTTP and WebSockets",
-          items: [{ label: "REST resources", link: "/extensions/rest/" }],
+          items: [
+            { label: "REST resources", link: "/extensions/rest/" },
+            { label: "File uploads", link: "/extensions/upload/" },
+          ],
         },
         {
           label: "Schemas",

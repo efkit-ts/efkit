@@ -23,16 +23,17 @@ An `EventLifecycle` names its `before` and `after` stages. Stage names must be n
 
 A module registers handlers with a lifecycle. A registration that declares a `lifecycle` without `handlers` declares the fallback for handlers whose registration names none; two different fallbacks fail with `Conflicting EventModule lifecycle declarations`. One handler registered with two lifecycles fails with `Conflicting event lifecycles for <handler>`.
 
-| Lifecycle             | Constant                 | Before                         | After                |
-| --------------------- | ------------------------ | ------------------------------ | -------------------- |
-| Local dispatcher      | `DispatcherLifecycle`    | `validate`                     | —                    |
-| HTTP                  | `HttpRequestLifecycle`   | `request`, `guard`, `validate` | `result`, `response` |
-| RPC                   | `RpcLifecycle`           | `guard`, `validate`            | `result`             |
-| CLI invocation        | `CliInvocationLifecycle` | `command`                      | `out`                |
-| CLI command           | `CommandLifecycle`       | `validate`                     | `result`             |
-| WebSocket, messaging  | `MessageLifecycle`       | `validate`                     | `result`             |
-| Task                  | `TaskLifecycle`          | `validate`                     | `result`             |
-| Extension client call | `ClientLifecycle`        | `auth`, `envelope`             | `result`             |
+| Lifecycle             | Constant                 | Before                         | After                  |
+| --------------------- | ------------------------ | ------------------------------ | ---------------------- |
+| Local dispatcher      | `DispatcherLifecycle`    | `validate`                     | —                      |
+| HTTP                  | `HttpRequestLifecycle`   | `request`, `guard`, `validate` | `result`, `response`   |
+| RPC                   | `RpcLifecycle`           | `guard`, `validate`            | `result`               |
+| CLI invocation        | `CliInvocationLifecycle` | `command`                      | `out`                  |
+| CLI command           | `CommandLifecycle`       | `validate`                     | `result`               |
+| WebSocket, messaging  | `MessageLifecycle`       | `validate`                     | `result`               |
+| Task                  | `TaskLifecycle`          | `validate`                     | `result`               |
+| Extension client call | `ClientLifecycle`        | `auth`, `envelope`             | `result`               |
+| Uploaded file         | `UploadLifecycle`        | `file-name`                    | `uploaded`, `response` |
 
 gRPC, tRPC and GraphQL handlers all use `RpcLifecycle`. `ClientLifecycle` (packages/client/src/events/client-lifecycle.ts) is the outbound lifecycle of a client call that `UseClient` runs through its `middleware`.
 `UseDispatcher` registers schema validation at `validate`; a custom dispatcher lifecycle must include that before stage.

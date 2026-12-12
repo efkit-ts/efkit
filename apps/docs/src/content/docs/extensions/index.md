@@ -9,6 +9,7 @@ core mechanisms. Install only the packages an application uses:
 - [Write your extension](/extensions/write-your-extension/) shows how a module
   composes layers, events, and adapters.
 - [REST resources](/extensions/rest/) add schema-backed CRUD route decorators.
+- [File uploads](/extensions/upload/) stream multipart files into storage.
 - [API documents](/extensions/api-documents/) serve generated OpenAPI and
   AsyncAPI documents.
 - [Renderer](/extensions/renderer/) and

@@ -1736,9 +1736,6 @@ importers:
       '@efkit/rpc-grpc':
         specifier: workspace:*
         version: link:../rpc-grpc
-      '@efkit/rpc-trpc':
-        specifier: workspace:*
-        version: link:../rpc-trpc
       '@efkit/tasks':
         specifier: workspace:*
         version: link:../tasks
@@ -1929,6 +1926,33 @@ importers:
         specifier: 1.1.4
         version: 1.1.4(better-sqlite3@13.2.0)(ioredis@6.1.0(supports-color@7.2.0))(mongodb@7.9.1)(redis@6.3.1)(sql.js@1.17.0)(supports-color@7.2.0)(ts-node@10.9.2(@types/node@24.10.1)(typescript@7.1.0-beta))
 
+  packages/upload:
+    devDependencies:
+      '@effect/platform-node':
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
+      '@efkit/app':
+        specifier: workspace:*
+        version: link:../app
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../core
+      '@efkit/events':
+        specifier: workspace:*
+        version: link:../events
+      '@efkit/http':
+        specifier: workspace:*
+        version: link:../http
+      '@efkit/schema':
+        specifier: workspace:*
+        version: link:../schema
+      '@efkit/storage':
+        specifier: workspace:*
+        version: link:../storage
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+
   packages/utils:
     dependencies:
       es-toolkit:
@@ -1988,6 +2012,7 @@ packages:
   '@apollo/server@5.5.2':
     resolution: {integrity: sha512-VTEEQdI2T6L5h9DFe/Bh75EBnGabqdFvYYbLjGwJ2G2kKik5gWINBpkK6vLfEwBaSgL2mBjd1o9GDBn+xde/AQ==}
     engines: {node: '>=20'}
+    deprecated: Apollo Server v5 is deprecated and will be end-of-life on June 10, 2027. See https://www.apollographql.com/docs/apollo-server/previous-versions for details.
     peerDependencies:
       graphql: ^16.11.0
 
@@ -6105,6 +6130,7 @@ packages:
   dts-resolver@3.0.0:
     resolution: {integrity: sha512-1T1f+z+4tl9XD+m+0HBgWoL/nm0bOIffyWaUuUSBlFg/86IWvfx+wjNaO/ybU0AJzG9/Mi5hBUgGV6zCmWEN7Q==}
     engines: {node: ^22.18.0 || >=24.0.0}
+    deprecated: 'Deprecated: oxc-resolver now has a built-in .d.ts resolver. Use ResolverFactory#resolveDtsSync from oxc-resolver >= 11.25.0 instead. See https://github.com/sxzz/dts-resolver#migration'
     peerDependencies:
       oxc-resolver: '>=11.0.0'
     peerDependenciesMeta:
