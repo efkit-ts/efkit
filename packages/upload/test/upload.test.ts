@@ -105,10 +105,15 @@ describe("UseUpload", () => {
               { name: "picture.png", contentType: "image/png", size: png.length },
             ],
           });
-          expect(yield* stored(path)).toEqual([
-            expect.stringMatching(/notes\.txt$/),
-            expect.stringMatching(/picture\.png$/),
-          ]);
+          // The request stores both files at once, so the directory order is not fixed.
+          const files = yield* stored(path);
+          expect(files).toHaveLength(2);
+          expect(files).toEqual(
+            expect.arrayContaining([
+              expect.stringMatching(/notes\.txt$/),
+              expect.stringMatching(/picture\.png$/),
+            ]),
+          );
         }),
       host,
     );
