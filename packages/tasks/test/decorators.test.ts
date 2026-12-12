@@ -67,7 +67,9 @@ describe("@OnTask", () => {
   });
 
   it("routes the handler under task:name and records the name", () => {
-    expect(metadata.get(taskMetadata.task, SendNotification)).toBe("send-notification");
+    expect(eventName(EventModule.getEvent(SendNotification, metadata)!)).toBe(
+      "task:send-notification",
+    );
     expect(eventName(EventModule.getEvent(SendNotification)!)).toBe("task:send-notification");
   });
 
@@ -150,7 +152,6 @@ describe("@OnSchedule", () => {
     expect(metadata.get(taskMetadata.schedule, Weekly)).toEqual({
       cron: "0 0 8 * * *",
       startFrom: Date.parse("2027-01-01T00:00:00Z"),
-      id: "Weekly",
     });
     expect(Object.isFrozen(metadata.get(taskMetadata.schedule, Weekly))).toBe(true);
     expect(eventName(EventModule.getEvent(Weekly)!)).toBe("task:schedule:Weekly");
@@ -165,7 +166,6 @@ describe("@OnSchedule", () => {
     expect(metadata.get(taskMetadata.schedule, Monday)).toEqual({
       cron,
       timezone: "Asia/Bangkok",
-      id: "monday",
     });
   });
 

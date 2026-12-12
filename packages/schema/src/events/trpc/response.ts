@@ -1,5 +1,3 @@
-import { applyDecorators, SetMetadata } from "@efkit/core/extension";
-import { trpcDeclarations } from "@efkit/rpc-trpc";
 import { Schema } from "effect";
 import { BaseResponse } from "../../payload/base-response.js";
 
@@ -8,5 +6,5 @@ export function Response(model: Schema.Constraint) {
   if (!Schema.isSchema(model)) {
     throw new TypeError("tRPC response must be an Effect schema");
   }
-  return applyDecorators(BaseResponse(model), SetMetadata(trpcDeclarations.response, model));
+  return BaseResponse({ model });
 }

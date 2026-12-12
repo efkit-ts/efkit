@@ -3,7 +3,7 @@ import type { EventErrorContext } from "@efkit/events";
 import type { TaskService } from "@efkit/tasks";
 import { describe, expect, it } from "@effect/vitest";
 import { createApplication } from "@efkit/app";
-import { createToken, Module } from "@efkit/core";
+import { createToken, documentation, Module } from "@efkit/core";
 import { SetMetadata, applyDecorators } from "@efkit/core/extension";
 import { OnError, UseMiddleware } from "@efkit/events";
 import { RateLimit, UseRateLimiter } from "@efkit/rate-limit";
@@ -12,7 +12,6 @@ import {
   OnTask,
   TaskLifecycle,
   TaskPayloadMiddleware,
-  taskMetadata,
   UseTasks,
 } from "@efkit/tasks";
 import { Cause, Deferred, Effect, Schema } from "effect";
@@ -34,7 +33,7 @@ describe("in-process task rate limits", () => {
         let runs = 0;
         @OnTask("order")
         @applyDecorators(
-          SetMetadata(taskMetadata.payload, Order),
+          SetMetadata(documentation.payload, Order),
           UseMiddleware(TaskPayloadMiddleware, { model: Order }),
         )
         @RateLimit({

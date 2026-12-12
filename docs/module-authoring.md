@@ -170,15 +170,16 @@ export class SayHelloHandler {
 }
 ```
 
-Compose the event with more of the capability's metadata using `applyDecorators`. `Procedure` in
-`packages/rpc-trpc/src/decorators/procedure.ts` declares the event and the procedure kind together:
+Compose the event with more of the capability's metadata using `applyDecorators`. `Stream` in
+`packages/rpc-grpc/src/decorators/stream.ts` declares the event and that the method streams together:
 
 ```ts
-return applyDecorators(
-  On(`trpc:${name}`),
-  SetMetadata(trpcDeclarations.procedure, Object.freeze({ name, type })),
-);
+return applyDecorators(declareGrpcMethod(method), SetMetadata(grpcDeclarations.stream, true));
 ```
+
+A declaration the event name already carries is not written a second time: `Procedure` in
+`packages/rpc-trpc/src/decorators/procedure.ts` declares `trpc:<type>.<name>`, and the tRPC
+methods read the procedure and its type back from that name.
 
 ### Register the handlers through EventModule
 
@@ -236,8 +237,10 @@ scope.
 
 A decorator records a declaration on a class or method definition at import time. Importing a
 class registers nothing globally. Create the capability's metadata keys with
-`createToken<T>(description)` and keep them in its `metadata/` folder. `@efkit/rpc` declares one
-key for a declaration it appends to:
+`createToken<T>(description)` and keep them in its `metadata/` folder, and write each fact once:
+a payload or a response is read back from core's `documentation.payload` and
+`documentation.responses`, and a name the event already carries is read from the event.
+`@efkit/rpc` declares one key for a declaration it appends to:
 
 ```ts
 export const rpcDeclarations = createToken<readonly RpcDeclaration[]>("rpc/declarations");

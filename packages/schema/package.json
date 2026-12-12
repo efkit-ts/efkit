@@ -66,7 +66,6 @@
     "@efkit/messaging-ws": "workspace:*",
     "@efkit/rpc": "workspace:*",
     "@efkit/rpc-grpc": "workspace:*",
-    "@efkit/rpc-trpc": "workspace:*",
     "@efkit/tasks": "workspace:*",
     "effect": "4.2.0"
   },
@@ -79,7 +78,6 @@
     "@efkit/messaging-ws": "workspace:^",
     "@efkit/rpc": "workspace:^",
     "@efkit/rpc-grpc": "workspace:^",
-    "@efkit/rpc-trpc": "workspace:^",
     "@efkit/tasks": "workspace:^",
     "effect": "^4.2.0"
   },
@@ -88,9 +86,6 @@
       "optional": true
     },
     "@efkit/rpc-grpc": {
-      "optional": true
-    },
-    "@efkit/rpc-trpc": {
       "optional": true
     },
     "@efkit/http": {

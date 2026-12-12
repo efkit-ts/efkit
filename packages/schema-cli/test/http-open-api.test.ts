@@ -24,13 +24,13 @@ it("emits declared routes, parameters, bodies and responses with their server pr
     path: Schema.Struct({ id: Schema.String }),
     query: Schema.Struct({ page: Schema.optionalKey(Schema.String) }),
   })
-  @Response(200, User)
+  @Response(User)
   class Find {
     handle() {}
   }
   @Post("/users")
   @Payload({ body: User })
-  @Response(201, User)
+  @Response(User, { status: 201 })
   class Create {
     handle() {}
   }
@@ -100,7 +100,7 @@ it("merges declared operation metadata and keeps a declared operationId", () => 
     tags: ["users"],
     deprecated: true,
   })
-  @Response(200, User)
+  @Response(User)
   class List {
     handle() {}
   }

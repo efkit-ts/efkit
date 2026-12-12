@@ -146,13 +146,14 @@ flowchart TD
 | `result`   | Hooks that turn the handler's value into a response: `HttpResponseSerializationMiddleware` (packages/schema/src/events/http/response-serialization-middleware.ts) and `HttpSseMiddleware` (packages/http/src/middleware/sse.ts). |
 | `response` | `HttpResponseMiddleware` (packages/http/src/middleware/response.ts) runs with `EventPriority.LAST` and requires an `HttpServerResponse` in `context.result`.                                                                     |
 
-`@Payload` from `@efkit/schema/http` attaches `HttpPayloadMiddleware`. `@Response(status, Model)` attaches `HttpResponseSerializationMiddleware`, which validates plain data against `Model` and writes it as JSON with that status; an `HttpServerResponse` passes through untouched.
+`@Payload` from `@efkit/schema/http` attaches `HttpPayloadMiddleware`. `@Response(Model, { status, contentType })` attaches `HttpResponseSerializationMiddleware`, which validates plain data against `Model` and writes it as JSON with that status, or writes a string, bytes or a byte stream as it is when the content type is not JSON; an `HttpServerResponse` passes through untouched.
 
-REST decorators reuse both middleware classes. At `result`, the serializer
-encodes the handler's result with its codec, which is separate from the OpenAPI
-wire declaration. At `response`, the REST envelope runs with
-`EventPriority.FIRST`, using the decoded query and a receipt in the current
-lifecycle store. Later response hooks see the final body before the HTTP
+REST decorators reuse the payload middleware and add
+`RestResponseMiddleware` (packages/rest/src/middleware/serialization.ts). At
+`result`, it encodes the handler's result with its codec, which is separate
+from the OpenAPI wire declaration, and leaves the encoded value in the current
+lifecycle store. At `response`, the REST envelope runs with
+`EventPriority.FIRST`, using the decoded query and that value. Later response hooks see the final body before the HTTP
 response check. Native responses never receive a receipt and retain their
 original status, headers and body.
 

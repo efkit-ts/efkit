@@ -3,18 +3,27 @@ import type { ModuleClass } from "@efkit/core/contracts";
 import type { EventContext } from "@efkit/events";
 import { NodeHttpServer } from "@effect/platform-node";
 import { createApplication } from "@efkit/app";
-import { Module, serviceKey, SetMetadata, UseLayer, UseModule, createToken } from "@efkit/core";
+import {
+  documentation,
+  Module,
+  serviceKey,
+  SetMetadata,
+  UseLayer,
+  UseModule,
+  createToken,
+} from "@efkit/core";
 import { EventModule, EventPriority, Middleware, OnStage } from "@efkit/events";
 import { RpcLifecycle, UseRpc } from "@efkit/rpc";
 import { createTRPCUntypedClient, httpBatchLink, httpBatchStreamLink } from "@trpc/client";
 import { Cause, Deferred, Effect, Exit, Fiber, Layer, Schema } from "effect";
 import { Server } from "node:http";
 import { describe, expect, it, vi } from "vitest";
-import { Procedure, TrpcAdapter, UseTrpc, trpcDeclarations, trpcServer } from "../src/index.js";
+import { Procedure, TrpcAdapter, UseTrpc, trpcServer } from "../src/index.js";
 
 /** `@Payload` and `@Response` as `@efkit/schema/trpc` declares them, without a test-only dependency on it. */
-const Payload = (model: Schema.Constraint) => SetMetadata(trpcDeclarations.payload, model);
-const Response = (model: Schema.Constraint) => SetMetadata(trpcDeclarations.response, model);
+const Payload = (model: Schema.Constraint) => SetMetadata(documentation.payload, model);
+const Response = (model: Schema.Constraint) =>
+  SetMetadata(documentation.responses, [Object.freeze({ model })]);
 
 async function runServer(
   root: ModuleClass,

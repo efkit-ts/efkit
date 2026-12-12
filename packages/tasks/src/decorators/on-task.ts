@@ -1,10 +1,8 @@
 import type { EventOrder, HandlerClass } from "@efkit/events";
-import { SetMetadata } from "@efkit/core/extension";
 import { On } from "@efkit/events";
 import { isTaskName } from "../lib/task-name.js";
-import { taskMetadata } from "../metadata/keys.js";
 
-/** Declares the handler of one task of the registry. Give the same class `@Payload(Model)` for its schema. */
+/** Declares the handler of one task of the registry, as its `task:<name>` event. Give the same class `@Payload(Model)` for its schema. */
 export function OnTask(name: string, options: EventOrder = {}) {
   if (!isTaskName(name)) {
     throw new TypeError(
@@ -13,6 +11,5 @@ export function OnTask(name: string, options: EventOrder = {}) {
   }
   return (target: HandlerClass): void => {
     On(`task:${name}`, options)(target);
-    SetMetadata(taskMetadata.task, name)(target);
   };
 }

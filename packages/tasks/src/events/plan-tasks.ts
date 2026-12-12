@@ -1,5 +1,7 @@
 import type { MetadataReader, ModuleClass } from "@efkit/core/contracts";
 import type { HandlerClass } from "@efkit/events";
+import { documentation } from "@efkit/core";
+import { EventModule, eventName } from "@efkit/events";
 import { Schema } from "effect";
 import type { ScheduleDeclaration } from "../metadata/keys.js";
 import type { DeclaredSchedule, TaskEntry, TaskPlan } from "../types/task-plan.js";
@@ -9,7 +11,28 @@ import { taskMetadata } from "../metadata/keys.js";
 import { normalizeCron } from "../schedules/normalize-cron.js";
 import { scheduleZone } from "../schedules/schedule-zone.js";
 
-type Declared = ScheduleDeclaration & { readonly id: string };
+const taskEvent = "task:";
+const scheduleEvent = "task:schedule:";
+
+/** The task `@OnTask` declared: the name is the event's own, `task:<name>`. */
+function taskNameOf(handler: HandlerClass, reader: MetadataReader): string | undefined {
+  const name = eventSuffix(handler, reader, taskEvent);
+  return name !== undefined && isTaskName(name) ? name : undefined;
+}
+
+/** The schedule id `@OnSchedule` declared: it is the event's own, `task:schedule:<id>`. */
+function scheduleIdOf(handler: HandlerClass, reader: MetadataReader): string | undefined {
+  const id = eventSuffix(handler, reader, scheduleEvent);
+  return id !== undefined && isTaskName(id) ? id : undefined;
+}
+
+function eventSuffix(handler: HandlerClass, reader: MetadataReader, prefix: string) {
+  const declared = EventModule.getEvent(handler, reader);
+  const identity = declared === undefined ? undefined : eventName(declared);
+  return identity !== undefined && identity.startsWith(prefix)
+    ? identity.slice(prefix.length)
+    : undefined;
+}
 
 function declaredTask(
   handler: HandlerClass,
@@ -18,7 +41,7 @@ function declaredTask(
   reader: MetadataReader,
   tasks: Map<string, TaskEntry>,
 ): TaskEntry {
-  const model = reader.get(taskMetadata.payload, handler);
+  const model = reader.get(documentation.payload, handler);
   if (model === undefined || !Schema.isSchema(model)) {
     throw new Error(`${handler.name} needs @Payload(Model) from @efkit/schema/tasks`);
   }
@@ -39,11 +62,11 @@ function declaredTask(
 
 function declaredSchedule(
   handler: HandlerClass,
-  declaration: Declared,
+  id: string,
+  declaration: ScheduleDeclaration,
   ids: Set<string>,
   timezone: string | undefined,
 ): DeclaredSchedule {
-  const { id } = declaration;
   if (ids.has(id)) {
     throw new Error(`Schedule "${id}" is declared by two handlers`);
   }
@@ -88,19 +111,20 @@ export function planTasks<S extends TaskSchemas>(
   const schedules: DeclaredSchedule[] = [];
   const scheduleIds = new Set<string>();
   for (const handler of handlers) {
-    const task = reader.get(taskMetadata.task, handler);
+    const task = taskNameOf(handler, reader);
+    const scheduleId = scheduleIdOf(handler, reader);
     const schedule = reader.get(taskMetadata.schedule, handler);
-    if ((task === undefined) === (schedule === undefined)) {
+    if ((task === undefined) === (schedule === undefined) || (schedule && !scheduleId)) {
       throw new Error(`${handler.name} needs exactly one @OnTask or @OnSchedule declaration`);
     }
     if (task !== undefined) {
       declaredTask(handler, task, schemas, reader, tasks);
       continue;
     }
-    if (reader.has(taskMetadata.payload, handler)) {
+    if (reader.has(documentation.payload, handler)) {
       throw new Error(`${handler.name} runs on a schedule and takes no @Payload`);
     }
-    schedules.push(declaredSchedule(handler, schedule!, scheduleIds, timezone));
+    schedules.push(declaredSchedule(handler, scheduleId!, schedule!, scheduleIds, timezone));
   }
   for (const name of Object.keys(schemas)) {
     if (!tasks.has(name)) {

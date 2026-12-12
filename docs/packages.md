@@ -40,6 +40,7 @@ Key files:
 - `packages/core/src/decorators/module.ts` declares `@Module`.
 - `packages/core/src/decorators/use-module.ts` and `packages/core/src/decorators/use-layer.ts` declare composition and providers.
 - `packages/core/src/metadata/declarations.ts` owns declaration storage and revision snapshots, and `packages/core/src/services/metadata-registry.ts` is the per-application registry.
+- `packages/core/src/metadata/documentation.ts` holds the declaration keys more than one package reads: `operation`, `payload` and `responses`.
 - `packages/core/src/services/effect-di-container.ts` is the `DIContainer` the runtime attaches, and `packages/core/src/services/effect-runtime-session.ts` holds and resolves its bindings.
 - `packages/core/src/services/effect-runtime-resources.ts` plans and acquires providers in the application scope.
 - `packages/core/src/decorators/use-config.ts` declares `@UseConfig` on the root, `packages/core/src/modules/config.module.ts` carries its declaration, and `packages/core/src/configuration/resolve-settings.ts` loads, validates and derives the settings at bootstrap. `packages/core/src/contracts/abstracts/config-adapter.ts`, `packages/core/src/services/dotenv-config-adapter.ts` and `packages/core/src/services/loaded-config.ts` hold the adapter contract, the builtin adapter and the values a `use` generator reads.
@@ -50,7 +51,7 @@ Key files:
 - `packages/core/src/runtime/service-key.ts` exports `serviceKey`, and `packages/core/src/runtime/service-bindings.ts` holds the class services bound to Efkit-constructed instances.
 - `packages/core/src/providers/create-provider-plan.ts` reads method bindings and `serviceKey` facts and binds their values when a class is constructed.
 
-Exports: from `.`: `Module`, `UseModule`, `UseLayer`, `ModuleInfo`, `ConfigService` (`SettingsService`), `DIContainer`, `OperationScope`, `ModuleEffectContext`, `MetadataRegistry`, `SetMetadata`, `GetMetadata`, `invoke`, `serviceKey`, `createModuleRuntime` (`createModuleCoordinator`), `runLifecycle`, `moduleLayer`, `CurrentLifecycle`, `LoggingService`, `ApplicationConfig`, `UseConfig`, `ConfigAdapter`, `DotenvConfigAdapter`, `LoadedConfig`, and the core types. `./extension` adds `metadata`, `createDecorator`, `lazy`, `resolveAdapter`, `BackgroundWork`, `ApplicationReadiness` and the adapter types. `./runtime` adds `snapshotConfig`, `inspectModuleGraph`, `prepareTrace` and `CurrentLifecycleContext`. `./contracts` holds the abstract contracts and their types.
+Exports: from `.`: `Module`, `UseModule`, `UseLayer`, `ModuleInfo`, `ConfigService` (`SettingsService`), `DIContainer`, `OperationScope`, `documentation`, `ModuleEffectContext`, `MetadataRegistry`, `SetMetadata`, `GetMetadata`, `invoke`, `serviceKey`, `createModuleRuntime` (`createModuleCoordinator`), `runLifecycle`, `moduleLayer`, `CurrentLifecycle`, `LoggingService`, `ApplicationConfig`, `UseConfig`, `ConfigAdapter`, `DotenvConfigAdapter`, `LoadedConfig`, and the core types. `./extension` adds `metadata`, `createDecorator`, `lazy`, `resolveAdapter`, `BackgroundWork`, `ApplicationReadiness` and the adapter types. `./runtime` adds `snapshotConfig`, `inspectModuleGraph`, `prepareTrace` and `CurrentLifecycleContext`. `./contracts` holds the abstract contracts and their types.
 
 Tests: `packages/core/test`.
 
@@ -503,11 +504,11 @@ Entrypoints: `.`.
 
 Key files:
 
-- `packages/rpc-trpc/src/decorators/procedure.ts` declares `Procedure`, `packages/rpc-trpc/src/metadata/declarations.ts` holds the procedure, payload and response declaration tokens, and `packages/rpc-trpc/src/decorators/use-trpc.ts` is the shorthand for `UseRpc` with `trpcServer`.
+- `packages/rpc-trpc/src/decorators/procedure.ts` declares `Procedure` as the `trpc:<type>.<name>` event, `packages/rpc-trpc/src/services/trpc-methods.ts` reads each procedure and its type back from that event and its schemas from `documentation`, and `packages/rpc-trpc/src/decorators/use-trpc.ts` is the shorthand for `UseRpc` with `trpcServer`.
 - `packages/rpc-trpc/src/services/trpc-server.ts` builds the adapter definition and `packages/rpc-trpc/src/services/trpc-adapter.ts` is the adapter.
 - `packages/rpc-trpc/src/services/trpc-methods.ts` lists the declared procedures, `packages/rpc-trpc/src/services/trpc-call.ts` builds one method's dispatch, and `packages/rpc-trpc/src/services/trpc-http-handlers.ts` builds the HTTP handlers that route requests to the adapter.
 
-Exports: `UseTrpc`, `Procedure`, `TrpcAdapter`, `trpcServer`, `trpcMethods`, `trpcDeclarations`, and the tRPC types.
+Exports: `UseTrpc`, `Procedure`, `TrpcAdapter`, `trpcServer`, `trpcMethods`, and the tRPC types.
 
 Tests: `packages/rpc-trpc/test`.
 

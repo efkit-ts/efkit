@@ -3,8 +3,9 @@ import type { HandlerClass } from "@efkit/events";
 import { documentation } from "@efkit/core";
 import { EventModule, eventName } from "@efkit/events";
 import type { CommandBinding } from "../types/binding.js";
+import type { CommandFields } from "../types/command.js";
 import type { UseCliOptions } from "../types/command.js";
-import { declarations } from "../metadata/declarations.js";
+import { commandFlags } from "./flags.js";
 
 function commandBinding(
   graph: ModuleGraph,
@@ -18,7 +19,9 @@ function commandBinding(
   if (declared === undefined || name === undefined || owners.get(handler) !== owner) {
     throw new Error(`${handler.name} must be a registered CLI handler with @Command`);
   }
-  const flags = graph.metadata.get(declarations.payload, handler) ?? {};
+  // The flags follow from the payload `@efkit/schema/cli` declared.
+  const fields = graph.metadata.get(documentation.payload, handler);
+  const flags = fields === undefined ? {} : commandFlags(fields as CommandFields).flags;
   const operation = graph.metadata.get(documentation.operation, handler);
   const description = operation?.description;
   const doc = typeof description === "string" ? description : operation?.summary;

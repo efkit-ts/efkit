@@ -7,6 +7,7 @@ export { createToken } from "@efkit/utils";
 export type { TypedToken } from "@efkit/utils";
 export type { InvocationResult } from "./types/invocation.js";
 export type { Lazy, LazyOptions } from "./types/lazy-options.js";
+export type { DeclaredResponse } from "./types/documentation.js";
 export type {
   ApplicationHostConfig,
   ApplicationHostSettings,

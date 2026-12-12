@@ -3,7 +3,7 @@ import { EventModule, eventName } from "@efkit/events";
 import { schemaMetadata } from "@efkit/schema";
 import { Schema, Stream } from "effect";
 import { describe, expect, it } from "vitest";
-import { Payload, Query, Response, Subscription, graphqlDeclaration } from "../src/index.js";
+import { Payload, Query, Response, Subscription } from "../src/index.js";
 
 describe("schema-driven GraphQL declarations", () => {
   const model = Schema.Struct({ name: Schema.String });
@@ -19,7 +19,6 @@ describe("schema-driven GraphQL declarations", () => {
         },
       }[`GetUser${suffix}`]!;
       Query(model)(target);
-      expect(metadata.get(graphqlDeclaration, target)).toEqual({ kind: "query", name: "GetUser" });
       expect(metadata.get(schemaMetadata.responses, target)).toEqual([{ model }]);
       expect(eventName(EventModule.getEvent(target)!)).toBe("graphql:query.GetUser");
     },
@@ -33,10 +32,7 @@ describe("schema-driven GraphQL declarations", () => {
         throw new Error("Not executed");
       }
     }
-    expect(metadata.get(graphqlDeclaration, GetUserResolver)).toEqual({
-      kind: "query",
-      name: "LookupUser",
-    });
+    expect(eventName(EventModule.getEvent(GetUserResolver)!)).toBe("graphql:query.LookupUser");
     expect(metadata.get(schemaMetadata.payload, GetUserResolver)).toBe(model);
     expect(metadata.get(schemaMetadata.responses, GetUserResolver)).toEqual([{ model }]);
   });
@@ -62,10 +58,6 @@ describe("schema-driven GraphQL declarations", () => {
         return Stream.make({ name: "Ada" });
       }
     }
-    expect(metadata.get(graphqlDeclaration, UpdatesController)).toEqual({
-      kind: "subscription",
-      name: "Updates",
-    });
     expect(metadata.get(schemaMetadata.responses, UpdatesController)).toEqual([{ model }]);
     expect(eventName(EventModule.getEvent(UpdatesController)!)).toBe(
       "graphql:subscription.Updates",

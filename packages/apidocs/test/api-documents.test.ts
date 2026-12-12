@@ -76,7 +76,7 @@ function send(app: HttpApp, path: string, headers?: Record<string, string>) {
 
 it("serves the same selected module document as the CLI", async () => {
   @Get("/users/:id")
-  @Response(200, Schema.Struct({ name: Schema.String }))
+  @Response(Schema.Struct({ name: Schema.String }))
   class Find {
     handle() {
       return HttpServerResponse.text("ok");

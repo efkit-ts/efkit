@@ -4,7 +4,6 @@ export { Subscription } from "./decorators/subscription.js";
 export { Payload } from "./decorators/payload.js";
 export { Response } from "./decorators/response.js";
 export { UseGraphql } from "./decorators/use-graphql.js";
-export { graphqlDeclaration } from "./metadata/declarations.js";
 export { bindGraphqlSchema } from "./services/bind-schema.js";
 export { compileGraphqlSchema } from "./services/compile-schema.js";
 export { graphqlFields } from "./services/graphql-fields.js";

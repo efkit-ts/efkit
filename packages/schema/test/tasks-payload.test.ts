@@ -1,7 +1,8 @@
 import type { TaskContext } from "@efkit/tasks";
+import { documentation } from "@efkit/core";
 import { metadata } from "@efkit/core/extension";
 import { eventMetadata } from "@efkit/events";
-import { TaskPayloadMiddleware, taskMetadata } from "@efkit/tasks";
+import { TaskPayloadMiddleware } from "@efkit/tasks";
 import { Effect, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import { Payload } from "../src/events/tasks/index.js";
@@ -25,7 +26,7 @@ describe("@efkit/schema/tasks @Payload", () => {
       scope: "local",
       parameters: { model: Notification },
     });
-    expect(metadata.get(taskMetadata.payload, SendNotification)).toBe(Notification);
+    expect(metadata.get(documentation.payload, SendNotification)).toBe(Notification);
   });
 
   it("rejects a second payload declaration", () => {

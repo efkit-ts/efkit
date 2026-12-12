@@ -40,6 +40,6 @@ export function OnSchedule(cron: string | Cron.Cron, options: OnScheduleOptions 
       throw new TypeError(`@OnSchedule needs an id: ${target.name} has no usable class name`);
     }
     On(`task:schedule:${scheduleId}`)(target as HandlerClass);
-    SetMetadata(taskMetadata.schedule, Object.freeze({ ...declaration, id: scheduleId }))(target);
+    SetMetadata(taskMetadata.schedule, declaration)(target);
   };
 }

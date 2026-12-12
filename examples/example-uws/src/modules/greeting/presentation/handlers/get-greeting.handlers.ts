@@ -13,7 +13,7 @@ const input = { query: GreetingQuery };
 @Get("/")
 @Payload(input)
 @Operation({ operationId: "getGreeting", summary: "Greet a name from query parameters" })
-@Response(200, GreetingResponse)
+@Response(GreetingResponse)
 export class GetGreetingHandler implements HttpEventHandler<
   HttpPayloadContext<typeof input>,
   HttpServerResponse.HttpServerResponse

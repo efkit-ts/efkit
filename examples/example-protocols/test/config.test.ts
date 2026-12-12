@@ -3,11 +3,11 @@ import type { SocketIoOptions } from "@efkit/messaging-socketio";
 import { createModuleRuntime } from "@efkit/core";
 import { metadata } from "@efkit/core/extension";
 import { inspectModuleGraph } from "@efkit/core/runtime";
+import { EventModule, eventName } from "@efkit/events";
 import { HttpModule, registeredRoutes } from "@efkit/http";
 import { MessagingModule, messagingDeclarations } from "@efkit/messaging";
 import { SocketIoAdapter } from "@efkit/messaging-socketio";
 import { rpcDeclarations } from "@efkit/rpc";
-import { trpcDeclarations } from "@efkit/rpc-trpc";
 import { ConfigProvider, Effect } from "effect";
 import { Server } from "socket.io";
 import { describe, expect, it } from "vitest";
@@ -76,10 +76,7 @@ describe("tRPC and Socket.IO settings", () => {
     expect(greeter && reader.get(rpcDeclarations, greeter)).toMatchObject([
       { handlers: [TrpcHelloHandler], definition: { protocol: "trpc" } },
     ]);
-    expect(reader.get(trpcDeclarations.procedure, TrpcHelloHandler)).toMatchObject({
-      name: "hello",
-      type: "query",
-    });
+    expect(eventName(EventModule.getEvent(TrpcHelloHandler, reader))).toBe("trpc:query.hello");
     expect(routes).toEqual(
       ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "TRACE"].map((method) => [
         method,

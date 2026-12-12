@@ -70,8 +70,8 @@ describe("schema models and documentation", () => {
       description: "Returns the user's public profile.",
       tags: ["users"],
     })
-    @BaseResponse(200, User)
-    @BaseResponse(404, Schema.String)
+    @BaseResponse({ status: 200, model: User })
+    @BaseResponse({ status: 404, model: Schema.String })
     @BasePayload({ body: User })
     class Handler {}
 
@@ -90,20 +90,24 @@ describe("schema models and documentation", () => {
     expect(() => BasePayload({ body: Schema.String })(Handler)).toThrow(
       "Handler already has a payload declaration",
     );
-    expect(() => BaseResponse(200, User)(Handler)).toThrow("Response already declared");
+    expect(() => BaseResponse({ status: 200, model: User })(Handler)).toThrow(
+      "Response already declared",
+    );
     expect(() => Operation({ summary: "Duplicate" })(Handler)).toThrow("Metadata already defined");
-    expect(() => BaseResponse(99, User)).toThrow("Response status");
+    expect(() => BaseResponse({ status: 99, model: User })).toThrow("Response status");
   });
 
   it("supports one protocol-neutral response alongside HTTP responses", () => {
     const message = { name: "Reply", fields: { value: { type: "string", number: 1 } } };
-    @BaseResponse(message)
-    @BaseResponse(200, Schema.String)
+    @BaseResponse({ model: message })
+    @BaseResponse({ status: 200, model: Schema.String })
     class Handler {}
     expect(metadata.get(schemaMetadata.responses, Handler)).toEqual([
       { model: message },
       { status: 200, model: Schema.String },
     ]);
-    expect(() => BaseResponse({ name: "Other" })(Handler)).toThrow("Response already declared");
+    expect(() => BaseResponse({ model: { name: "Other" } })(Handler)).toThrow(
+      "Response already declared",
+    );
   });
 });
