@@ -263,6 +263,28 @@ Exports: `UseUpload`, `UploadModule`, `UploadLifecycle`, `UploadRoute`, `UploadS
 
 Tests: `packages/upload/test`.
 
+## @efkit/change-tracker
+
+Purpose: change tracking. `ChangeTrackerService` wraps an object in a working copy, diffs the copy against the original as a JSON Patch, and notifies the handlers whose change events matched.
+
+Band: Extensions
+
+Entrypoints: `.`.
+
+Key files:
+
+- `packages/change-tracker/src/services/track.ts` is `track()`: the proxy that records every write of the working copy and exposes the `$` methods.
+- `packages/change-tracker/src/services/change.ts` is `Change`: the original snapshot, the working copy and the cached patch between them.
+- `packages/change-tracker/src/services/change-set.ts` is `ChangeSet`: the operation, the two snapshots and the queries a handler reads.
+- `packages/change-tracker/src/lib/diff.ts` and `packages/change-tracker/src/lib/apply-in-place.ts` compute the JSON Patch and apply one operation where the copy stands.
+- `packages/change-tracker/src/decorators/use-change-tracker.ts` is the `UseChangeTracker` shorthand: it registers the handlers through `EventModule` and `ChangeTrackerModule`.
+- `packages/change-tracker/src/change-tracker.module.ts` binds the application's tracker and each tracker a registration names with a token, and connects them to the event bus in start.
+- `packages/change-tracker/src/services/change-tracker.ts` is `ChangeTrackerService`: `track`, `notifyEffect`, and the sequential batch over the handler routes bound at start.
+
+Exports: `ChangeTrackerService`, `ChangeTrackerModule`, `UseChangeTracker`, `createChangeEvent`, `OnChange`, `OnAllOf`, `Change`, `ChangeSet`, `EventChangeSets`, `ChangeLifecycle`, and the change-tracker types.
+
+Tests: `packages/change-tracker/test`.
+
 ## @efkit/http-uws
 
 Purpose: experimental uWebSockets.js replacement for `NodeHttpServer`; it provides Effect's `HttpServer` without Efkit packages.

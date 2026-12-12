@@ -68,6 +68,10 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
     outDir: "packages/upload/dist",
   },
   {
+    entry: { index: "packages/change-tracker/src/index.ts" },
+    outDir: "packages/change-tracker/dist",
+  },
+  {
     entry: { index: "packages/cache/src/index.ts" },
     outDir: "packages/cache/dist",
   },

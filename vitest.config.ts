@@ -87,6 +87,12 @@ export default defineConfig({
         replacement: fileURLToPath(new URL("./packages/upload/src/index.ts", import.meta.url)),
       },
       {
+        find: "@efkit/change-tracker",
+        replacement: fileURLToPath(
+          new URL("./packages/change-tracker/src/index.ts", import.meta.url),
+        ),
+      },
+      {
         find: "@efkit/cache",
         replacement: fileURLToPath(new URL("./packages/cache/src/index.ts", import.meta.url)),
       },

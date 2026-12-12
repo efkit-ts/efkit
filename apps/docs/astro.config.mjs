@@ -206,6 +206,10 @@ export default defineConfig({
           ],
         },
         {
+          label: "Change tracking",
+          items: [{ label: "Change tracker", link: "/extensions/change-tracker/" }],
+        },
+        {
           label: "Schemas",
           items: [{ label: "API documents", link: "/extensions/api-documents/" }],
         },

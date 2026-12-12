@@ -34,6 +34,7 @@ A module registers handlers with a lifecycle. A registration that declares a `li
 | Task                  | `TaskLifecycle`          | `validate`                     | `result`               |
 | Extension client call | `ClientLifecycle`        | `auth`, `envelope`             | `result`               |
 | Uploaded file         | `UploadLifecycle`        | `file-name`                    | `uploaded`, `response` |
+| Notified change       | `ChangeLifecycle`        | `match`                        | `notified`             |
 
 gRPC, tRPC and GraphQL handlers all use `RpcLifecycle`. `ClientLifecycle` (packages/client/src/events/client-lifecycle.ts) is the outbound lifecycle of a client call that `UseClient` runs through its `middleware`.
 `UseDispatcher` registers schema validation at `validate`; a custom dispatcher lifecycle must include that before stage.
@@ -91,6 +92,7 @@ An error handler is a handler registered in a module's `errorHandlers`. It runs 
 | WebSocket | `ws`        | `ws.decode`, `ws.dispatch`, `ws.encode` for a frame; `ws.prepare`, `ws.upgrade`, `ws.reader`, `ws.writer`, `ws.read`, `ws.write`, `ws.cleanup` for the connection |
 | Messaging | `messaging` | `message.ready`, `message.decode`, `message.dispatch`, `message.commit`                                                                                           |
 | Tasks     | `tasks`     | `task.handle`, `task.schedule` for a run; `task.worker`, `task.worker.error` for the adapter                                                                      |
+| Changes   | `change`    | `change.handle` for a notified handler                                                                                                                            |
 
 ## Execution budgets
 

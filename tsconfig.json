@@ -165,6 +165,7 @@
       "@efkit/rate-limit": ["./packages/rate-limit/src/index.ts"],
       "@efkit/storage": ["./packages/storage/src/index.ts"],
       "@efkit/upload": ["./packages/upload/src/index.ts"],
+      "@efkit/change-tracker": ["./packages/change-tracker/src/index.ts"],
       "@efkit/cache": ["./packages/cache/src/index.ts"],
       "@efkit/cache-redis": ["./packages/cache-redis/src/index.ts"],
       "@efkit/mikro-orm": ["./packages/mikro-orm/src/index.ts"],

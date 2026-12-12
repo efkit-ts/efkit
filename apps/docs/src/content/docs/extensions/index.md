@@ -10,6 +10,8 @@ core mechanisms. Install only the packages an application uses:
   composes layers, events, and adapters.
 - [REST resources](/extensions/rest/) add schema-backed CRUD route decorators.
 - [File uploads](/extensions/upload/) stream multipart files into storage.
+- [Change tracker](/extensions/change-tracker/) records changes to objects and
+  notifies the handlers that wait for them.
 - [API documents](/extensions/api-documents/) serve generated OpenAPI and
   AsyncAPI documents.
 - [Renderer](/extensions/renderer/) and

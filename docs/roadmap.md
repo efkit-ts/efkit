@@ -15,8 +15,7 @@ Update the issue whenever this file changes.
 
 ## Release milestones
 
-4. **Change-tracking modules (30, 31).** Release the change-tracking and
-   state-machine modules as they become ready.
+4. **State machine (31).** Release the state-machine module when it is ready.
 5. **Gateway and serverless (17, 26-29).** Release the GraphQL gateway and
    serverless integrations for Azure, Web Fetch hosts, AWS, and Google Cloud.
    Validate HTTP, gRPC, and GraphQL upstreams using an existing identity provider.
@@ -28,8 +27,7 @@ dependencies between roadmap items are shown.
 
 ```mermaid
 flowchart LR
-    subgraph files["M4: Change-tracking modules"]
-        n30["30 Change tracker"]
+    subgraph files["M4: State machine"]
         n31["31 State machine"]
     end
 
@@ -41,228 +39,9 @@ flowchart LR
         n29["29 Google Cloud platforms"]
     end
 
-    n30 --> n31
 ```
 
-## Milestone 4: Change-tracking modules
-
-### 30. Change tracker module
-
-**Concept.** Track changes to application-owned objects, inspect their
-before/after values and patches, and notify registered handlers when named
-change predicates match. A batch can combine changes to different entity types
-and trigger a handler only when all of its declared events match in that batch.
-Tracking and notification are explicit; the caller owns persistence and chooses
-when to notify.
-
-**Reuse.** The reference in `.references/change-tracker` separates portable
-tracking and change-set logic from Nest integration. Reuse or copy its
-framework-agnostic `Change`, `ChangeSet`, `EventChangeSets`, nested-proxy
-utilities, event definitions, and relevant tests directly where their
-dependencies and licensing allow. Adapt its external utility types and
-JSON Patch dependency to the workspace rather than copying the Nest module,
-discovery service, or event bus. Review the existing tests against the source
-where they disagree.
-
-**Tracking API.** `ChangeTrackerService.track(entity, { ignore? })` returns a
-`Tracked<T>` working copy. Passing `null` starts a pending creation; `$create`
-supplies the entity and its runtime type. The original and working values are
-separate snapshots. Direct property, nested-object, and array mutations affect
-the working copy, not the original. The tracked proxy provides:
-
-| API                            | Purpose                                                                            |
-| ------------------------------ | ---------------------------------------------------------------------------------- |
-| `$merge(partial)`              | Deep-merge fields into the working copy.                                           |
-| `$replace(path, value)`        | Replace an existing value at a typed JSON Pointer.                                 |
-| `$add(path, value)`            | Add a property or array element at a typed JSON Pointer.                           |
-| `$remove(path)`                | Remove a property or array element at a typed JSON Pointer.                        |
-| `$create(entity)`              | Set the value of a pending creation.                                               |
-| `$delete()`                    | Mark the entity deleted; later mutations fail.                                     |
-| `$change` / `$isDirty`         | Inspect the underlying change and whether it has effective changes.                |
-| `$snapshot()` / `$serialize()` | Read the current copy or serialize `{ op, before, after, patches }` for later use. |
-
-Reject invalid state transitions and paths. Ignore paths and descendants in the
-diff without discarding the values from the working copy; unchanged updates do
-not notify. Do not notify a pending creation before `$create`.
-
-`ChangeSet<T>` exposes `op`, `before`, `after`, and JSON Patch operations.
-`has(path)` checks a path or descendant; `changedTo`, `changedFrom`, and
-`transtition` compare typed values across snapshots. `toJson({ removedAs })` returns
-changed fields, using `null` by default for removals and supporting `keep`
-(`undefined`) and `omit`. Creation returns the full new object; deletion returns
-`null`. Support reconstituting a change set from its serialized form. Preserve
-the reference's create/delete semantics, ignored paths, nested changes, and
-cache invalidation; define and validate the supported object values and JSON
-Pointer escaping.
-
-For example, given an existing user with an inactive status, an old email, and
-a profile nickname:
-
-```ts
-const user = tracker.track(existingUser, { ignore: ["/updatedAt"] });
-user.email = "new@example.com";
-user.$merge({ profile: { city: "Tokyo" } });
-user.$replace("/isActive", true);
-user.$remove("/profile/nickname");
-
-const snapshot = user.$snapshot();
-const serialized = user.$serialize();
-const change = new ChangeSet(serialized);
-change.has("/profile");
-change.changedFrom("/email", "old@example.com");
-change.changedTo("/isActive", true);
-change.transtition("/isActive", false, true);
-change.toJson({ removedAs: "null" });
-```
-
-For an update, `toJson()` includes changed fields only; its default removal
-mode emits `null`. For example, removing `profile.nickname` produces
-`{ profile: { nickname: null } }`. The `keep` mode uses an explicitly present
-`undefined`; `omit` leaves the removed field out. `has("/profile")` also
-matches changes below that path. `changedTo` checks the value at the exact
-changed path, while `changedFrom` checks its previous value when that path or
-its descendants changed. On creation the previous entity is `null`; on deletion
-the next entity is `null`.
-
-Creation and deletion use the same tracked API:
-
-```ts
-const created = tracker.track<User>(null);
-created.$create(new User("u1", "new@example.com"));
-created.$serialize(); // create: before is null, after is the new user
-
-const removed = tracker.track(existingUser);
-removed.$delete();
-removed.$serialize(); // delete: before is the original user, after is null
-```
-
-Tracking does not save either object. `$snapshot()` and `$serialize()` do not
-reset the baseline; repeat notification of the same tracked change can fire the
-same events again.
-
-**Events and Efkit integration.** `createChangeEvent(Entity, predicate)`
-creates a typed event token scoped to the entity class. `@OnChange(token)`
-declares a handler for a matching event; multiple handlers may subscribe to one
-token and a handler may declare multiple tokens, including with stacked
-decorators. `@OnAllOf(a, b, ...)` takes at least two tokens and declares a
-composite handler that runs once when every token matches in the same notify
-batch. Its typed event collection supports `get(token)`, `has(token)`, `size`,
-and `keys()`; `get` fails when a token is absent. Match tokens by entity type
-and predicate. As in the reference, each token matches at most once per batch:
-the first matching change supplies its change set. Separate calls never combine
-their matches.
-
-`ChangeHandler<T, C = unknown>` is a generic interface extending Efkit's
-`EventHandler<ChangeContext<T, C>, void>`. Its event context exposes the typed
-change set and caller-supplied context alongside the normal event metadata and
-store. `CompositeChangeHandler<C = unknown>` uses the same event interface with
-a context containing the typed event collection. Handlers return `void`, or a
-Promise, generator, or Effect producing `void`, through Efkit's existing
-invocation contract. The proposed context and interface shapes are:
-
-```ts
-interface ChangeContext<T, C = unknown> extends EventContext<IChangeSet<T>> {
-  readonly change: IChangeSet<T>;
-  readonly context: C;
-}
-
-interface ChangeHandler<T, C = unknown> extends EventHandler<ChangeContext<T, C>, void> {}
-
-interface CompositeChangeContext<C = unknown> extends EventContext<IEventChangeSets> {
-  readonly changes: IEventChangeSets;
-  readonly context: C;
-}
-
-interface CompositeChangeHandler<C = unknown> extends EventHandler<
-  CompositeChangeContext<C>,
-  void
-> {}
-```
-
-For individual events, `input` and `change` expose the matched change set.
-For composites, `input` and `changes` expose the matched collection. `context`
-is the caller's application data; `metadata` and `store` are the normal
-per-event Efkit context.
-
-`@UseChangeTracker({ handlers, middleware?, errorHandlers? })` explicitly
-registers handlers in their owning module through `EventModule`. Each handler
-runs as an event under a proposed `ChangeLifecycle` with `@Middleware()` and
-`@OnStage(ChangeLifecycle, stage)`,
-using the existing event engine, lifecycle scopes, error handling, and
-owner-scoped DI rather than scanning global providers or adding a second event
-engine. Fan out using the registered handler identities:
-ordinary named event selection chooses one handler, so it cannot broadcast a
-token to multiple subscribers. Keep the existing compiled event dispatch path
-unchanged.
-
-`notifyEffect(tracked, context)` snapshots the batch when its Effect runs;
-`notify(tracked, context)` is the Promise-facing boundary adapter. Await
-individual and composite handlers and route errors through the registered error
-handlers while preserving the original failure. This intentionally replaces
-the reference's fire-and-forget, logged-only failure behavior. Keep the
-caller-supplied context and each batch's snapshots isolated across concurrent
-notifications. Define handler ordering and cancellation before implementation.
-Do not treat notification as a database transaction or assume persistence
-succeeded.
-
-**Expected usage.** The following names and options are sketches, not a final
-API. The application defines change events and registers their handlers:
-
-```ts
-type AuditContext = { actor: string };
-
-const UserEmailChanged = createChangeEvent(User, (change) => change.has("/email"));
-const OrderCancelled = createChangeEvent(Order, (change) =>
-  change.changedTo("/status", "cancelled"),
-);
-
-@OnChange(UserEmailChanged)
-class EmailChanged implements ChangeHandler<User, AuditContext> {
-  handle(context: ChangeContext<User, AuditContext>) {
-    return auditEmailChange(context.context.actor, context.change.before, context.change.after);
-  }
-}
-
-@OnAllOf(UserEmailChanged, OrderCancelled)
-class EmailChangedAndOrderCancelled implements CompositeChangeHandler<AuditContext> {
-  handle(context: CompositeChangeContext<AuditContext>) {
-    return review(context.changes.get(UserEmailChanged), context.changes.get(OrderCancelled));
-  }
-}
-
-class UpdateUser {
-  *execute(original: User, order: Order, email: string, actor: string) {
-    const tracker = yield* serviceKey(ChangeTrackerService);
-    const user = tracker.track(original, { ignore: ["/updatedAt"] });
-    const changedOrder = tracker.track(order);
-    user.email = email;
-    changedOrder.status = "cancelled";
-    yield* tracker.notifyEffect([user, changedOrder], { actor });
-  }
-}
-
-@Module()
-@UseLayer(UpdateUser)
-@UseChangeTracker({ handlers: [EmailChanged, EmailChangedAndOrderCancelled] })
-class OrdersModule {}
-```
-
-The application service tracks both entities and notifies them in one batch.
-When both predicates match, `EmailChanged` receives the user change and
-`EmailChangedAndOrderCancelled` receives both typed change sets. The caller
-chooses whether to persist their snapshots before notification. A notification
-failure is observable by the caller; it does not automatically roll back an
-already committed database change.
-
-Test create, update and delete; nested mutations, escaped paths, arrays,
-ignored paths and serialization; multiple handlers, first match per token,
-cross-entity composites, batch isolation, failures, interruption, and cleanup.
-Benchmark if the implementation changes shared dispatch or lifecycle code.
-
-**Effect adoption.** Reuse `Effect`, `Equal`, and `Scope` (in use) for
-execution, structural comparison where its semantics match, and cleanup.
-Evaluate `Differ` (undecided) against the reference's JSON Patch behavior before
-choosing a diff implementation or adding a dependency.
+## Milestone 4: State machine
 
 ### 31. State machine module
 
@@ -372,7 +151,7 @@ the caller notifies, whatever produced it.
 **Entity consistency.** One entity's changes stay consistent: the tracked
 working copy is mutated only by its dispatch, never by concurrent handlers.
 `transition` awaits its notify effect, and notify awaits individual and
-composite handlers per item 30, so a dispatch returns only after its fan-out
+composite handlers one at a time, so a dispatch returns only after its fan-out
 completes — no second transition and no handler can interleave with the same
 Order copy while the first batch's handlers are running. Within a batch, the
 machine's state write is the only `/status` write: handlers react to the
@@ -381,8 +160,8 @@ exactly the change made. Chained transitions on one entity are therefore a
 strict sequence of batches. Reentrant dispatch on the same tracked copy from
 inside a handler is rejected as `ReentrantTransition`: a handler needing a
 follow-up transition on the same entity must run it on a fresh tracked copy
-in its own notify batch. Handler ordering within one batch follows item 30's
-defined order, which must be fixed before implementation.
+in its own notify batch. Handler ordering within one batch follows the change
+tracker's registration order.
 
 **Scope rules.** A machine decides about one subject: the entity owning the
 state field. Guards and handlers may read other entities through injected
@@ -405,8 +184,7 @@ error handlers. Guards are not replayed at notify time, so the guarantee is
 honest: every notified state change is graph-legal, and guards are enforced at
 dispatch time. A pure `verifyChange(changes, machines)` helper exports the
 same check for callers that do not notify. `@efkit/state-machine` depends on
-`@efkit/change-tracker`; build it after item 30 fixes the Change Lifecycle
-stage names.
+`@efkit/change-tracker`.
 
 **Failure semantics.** The machine guarantees exactly one atomic result: the
 subject's state write follows a successful guard. Three failure zones have
