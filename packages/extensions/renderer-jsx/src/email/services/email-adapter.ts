@@ -1,7 +1,8 @@
 import type { Token } from "@efkit/core/contracts";
 import type { AdapterDefinition, LazyOptions } from "@efkit/core/extension";
-import { createToken, lazy } from "@efkit/core/extension";
+import { createToken } from "@efkit/core/extension";
 import type { EmailRendererOptions } from "../types/email-renderer.js";
+import { stylesheet } from "../runtime/stylesheet.js";
 import { EmailRenderer } from "./email-renderer.js";
 
 export function emailRenderer(
@@ -13,7 +14,7 @@ export function emailRenderer(
     provider: {
       token,
       *use() {
-        return new EmailRenderer(yield* lazy(options));
+        return new EmailRenderer(yield* stylesheet(options));
       },
     },
   };

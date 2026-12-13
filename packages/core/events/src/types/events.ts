@@ -43,6 +43,12 @@ export interface EventParams {
   readonly [name: string]: string | undefined;
 }
 
+/** Who an event acts for: the stage that authenticates writes it on the context. */
+export interface EventActor {
+  readonly id: string;
+  readonly displayname?: string | undefined;
+}
+
 export interface EventDispatchOptions {
   /** The CloudEvent this dispatch executes when it was received; the context's `event` keeps its identity. */
   readonly event?: CloudEvent | undefined;
@@ -67,6 +73,8 @@ export interface EventContext<E = object, P = unknown> extends LifecycleContext 
   /** Pattern parameters when routed through a pattern declaration. */
   readonly params?: EventParams;
   payload?: P;
+  /** The actor the stage that authenticates stored, as the validate stage stores `payload`. */
+  actor?: EventActor | undefined;
 }
 
 export interface EventHandler<E = object, R = unknown> {

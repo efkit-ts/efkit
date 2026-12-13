@@ -307,6 +307,64 @@ Exports: `StateMachineModule`, `UseStateMachine`, `defineStateMachine`, `verifyC
 
 Tests: `packages/extensions/state-machine/test`.
 
+## @efkit/feature
+
+Purpose: feature flags as typed services. A feature is a token that `Feature.enable` or `Feature.variant` declares, a module registers with `UseFeatures`, and a service reads with `featureKey` for the branch one adapter selects per operation.
+
+Band: Extensions
+
+Entrypoints: `.`.
+
+Key files:
+
+- `packages/extensions/feature/src/services/feature.ts` is `Feature`: it checks a declaration and returns the feature's token, named by its key.
+- `packages/extensions/feature/src/services/feature-declarations.ts` records what each feature token declares.
+- `packages/extensions/feature/src/services/feature-providers.ts` builds the providers `UseFeatures` declares: a singleton per branch, the handoff that reads the adapter, and the feature's `request` provider that evaluates once per operation.
+- `packages/extensions/feature/src/services/feature-subject.ts` projects the subject of a decision from the running lifecycle context.
+- `packages/extensions/feature/src/feature-flags.module.ts` binds the application's one `FeatureFlagAdapter`, the contract of `packages/extensions/feature/src/contracts/abstracts/feature-flag-adapter.ts`.
+- `packages/extensions/feature/src/adapters/database-feature-flags.ts` is `databaseFeatureFlags`: an adapter that answers from the flags of its `load` and reads again in the background once `refresh` has elapsed.
+- `packages/extensions/feature/src/runtime/feature-key.ts` is `featureKey`, the `serviceKey` alias a read goes through.
+
+Exports: `Feature`, `featureKey`, `UseFeatures`, `UseFeatureFlags`, `FeatureFlagsModule`, `FeatureFlagAdapter`, `databaseFeatureFlags`, and their option, subject and branch types.
+
+Tests: `packages/extensions/feature/test`. `mikro-orm.test.ts` loads the flags an entity stores through `@efkit/mikro-orm`.
+
+## @efkit/feature-launchdarkly
+
+Purpose: the LaunchDarkly adapter of `@efkit/feature`, over `@launchdarkly/node-server-sdk`.
+
+Band: Extensions
+
+Entrypoints: `.`.
+
+Key files:
+
+- `packages/extensions/feature-launchdarkly/src/services/launch-darkly.ts` is `launchDarkly`: the adapter definition whose provider creates the client, waits until it is initialized and closes it.
+- `packages/extensions/feature-launchdarkly/src/services/launch-darkly-adapter.ts` is `LaunchDarklyAdapter`: it evaluates `variation(key, context, null)`.
+- `packages/extensions/feature-launchdarkly/src/runtime/context.ts` builds the evaluation context, keyed by the actor, else by the event's chain.
+
+Exports: `launchDarkly`, `LaunchDarklyAdapter`, `LaunchDarklyOptions`.
+
+Tests: `packages/extensions/feature-launchdarkly/test`. `dev-server.integration.test.ts` runs the real client against `ldcli dev-server`, the local server the LaunchDarkly CLI ships.
+
+## @efkit/feature-unleash
+
+Purpose: the Unleash adapter of `@efkit/feature`, over `unleash-client`.
+
+Band: Extensions
+
+Entrypoints: `.`.
+
+Key files:
+
+- `packages/extensions/feature-unleash/src/services/unleash.ts` is `unleash`: the adapter definition whose provider creates the client, waits until it has read its toggles and destroys it.
+- `packages/extensions/feature-unleash/src/services/unleash-adapter.ts` is `UnleashAdapter`: it evaluates `getVariant(key, context)`.
+- `packages/extensions/feature-unleash/src/runtime/context.ts` builds the evaluation context, keyed by the actor, else by the event's chain.
+
+Exports: `unleash`, `UnleashAdapter`, `UnleashOptions`.
+
+Tests: `packages/extensions/feature-unleash/test`. `unleash.integration.test.ts` runs the real client against a local Unleash API.
+
 ## @efkit/http-uws
 
 Purpose: experimental uWebSockets.js replacement for `NodeHttpServer`; it provides Effect's `HttpServer` without Efkit packages.
@@ -501,7 +559,7 @@ Key files:
 
 - `packages/extensions/renderer-jsx/src/services/jsx-renderer.ts` calls a component and awaits its HTML, `packages/extensions/renderer-jsx/src/services/jsx-adapter.ts` builds the adapter definition, and `packages/extensions/renderer-jsx/src/lib/render-plain.ts` converts the HTML to plain text with `html-to-text`.
 - `packages/extensions/renderer-jsx/src/email/components/` declares the email primitives.
-- `packages/extensions/renderer-jsx/src/email/services/email-renderer.ts` renders a document and inlines its stylesheet, and `packages/extensions/renderer-jsx/src/email/services/email-adapter.ts` and `packages/extensions/renderer-jsx/src/email/decorators/use-email-renderer.ts` register it.
+- `packages/extensions/renderer-jsx/src/email/services/email-renderer.ts` renders a document and inlines its stylesheet, `packages/extensions/renderer-jsx/src/email/services/email-adapter.ts` and `packages/extensions/renderer-jsx/src/email/decorators/use-email-renderer.ts` register it, and `packages/extensions/renderer-jsx/src/email/runtime/stylesheet.ts` reads the CSS file its options name through Effect's `FileSystem`.
 - `packages/extensions/renderer-jsx/src/email/lib/compile-css.ts` compiles the email stylesheet with Tailwind, `packages/extensions/renderer-jsx/src/email/lib/prepare-css.ts` resolves its variables and colors, and `packages/extensions/renderer-jsx/src/email/lib/inline-css.ts` matches its rules on elements and patches their start tags.
 
 Exports: from `.`: `JsxRenderer`, `jsxRenderer` and `renderPlain`. `./email` exports

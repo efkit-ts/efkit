@@ -119,6 +119,14 @@ jobs:
       - run: pnpm build
       - name: Run unit tests
         run: node scripts/run-annotated.mjs pnpm test
+      - name: Install the LaunchDarkly CLI
+        # The LaunchDarkly adapter's live test starts `ldcli dev-server`, a local server for flags.
+        run: |
+          version=3.16.0
+          mkdir -p "$RUNNER_TEMP/ldcli"
+          curl -fsSL "https://github.com/launchdarkly/ldcli/releases/download/v${version}/ldcli_${version}_linux_amd64.tar.gz" \
+            | tar -xz -C "$RUNNER_TEMP/ldcli"
+          echo "EFKIT_TEST_LDCLI=$RUNNER_TEMP/ldcli/ldcli" >> "$GITHUB_ENV"
       - name: Run integration tests
         run: node scripts/run-annotated.mjs pnpm test:integration
       - name: Run dedicated-service tests

@@ -127,6 +127,24 @@ export default defineConfig({
         ),
       },
       {
+        find: "@efkit/feature-launchdarkly",
+        replacement: fileURLToPath(
+          new URL("./packages/extensions/feature-launchdarkly/src/index.ts", import.meta.url),
+        ),
+      },
+      {
+        find: "@efkit/feature-unleash",
+        replacement: fileURLToPath(
+          new URL("./packages/extensions/feature-unleash/src/index.ts", import.meta.url),
+        ),
+      },
+      {
+        find: "@efkit/feature",
+        replacement: fileURLToPath(
+          new URL("./packages/extensions/feature/src/index.ts", import.meta.url),
+        ),
+      },
+      {
         find: "@efkit/cache",
         replacement: fileURLToPath(
           new URL("./packages/resilience/cache/src/index.ts", import.meta.url),

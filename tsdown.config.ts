@@ -81,6 +81,18 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
     outDir: "packages/extensions/state-machine/dist",
   },
   {
+    entry: { index: "packages/extensions/feature/src/index.ts" },
+    outDir: "packages/extensions/feature/dist",
+  },
+  {
+    entry: { index: "packages/extensions/feature-launchdarkly/src/index.ts" },
+    outDir: "packages/extensions/feature-launchdarkly/dist",
+  },
+  {
+    entry: { index: "packages/extensions/feature-unleash/src/index.ts" },
+    outDir: "packages/extensions/feature-unleash/dist",
+  },
+  {
     entry: { index: "packages/resilience/cache/src/index.ts" },
     outDir: "packages/resilience/cache/dist",
   },

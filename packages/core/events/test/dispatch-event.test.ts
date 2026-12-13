@@ -50,6 +50,51 @@ describe("DispatchEvent", () => {
     ).toBe("com.efkit.tasks.run");
   });
 
+  it("enumerates its CloudEvents attributes alone, keeping the state of its dispatch out", () => {
+    const received: CloudEvent = {
+      specversion: "1.0",
+      id: "evt-received",
+      source: "orders",
+      type: "com.acme.messaging.created",
+      time: "2026-01-01T00:00:00.000Z",
+      data: { id: 7 },
+      tenantid: "acme",
+    };
+    const event = DispatchEvent.create(
+      "evt-1",
+      "orders:created",
+      { event: received },
+      undefined,
+      0,
+      "acme",
+    );
+    event.attach({ input: received.data });
+    expect(Object.fromEntries(Object.entries(event))).toEqual({
+      specversion: "1.0",
+      id: "evt-received",
+      source: "orders",
+      subject: "orders:created",
+      correlationid: "evt-received",
+      tenantid: "acme",
+    });
+    expect(event.time).toBe(received.time);
+    expect(event.type).toBe(received.type);
+    expect(event.data).toEqual({ id: 7 });
+    // A built event has no extension attributes either.
+    expect(Object.keys(create("task:run", "tasks")).sort()).toEqual(
+      [
+        "specversion",
+        "datacontenttype",
+        "dataschema",
+        "id",
+        "source",
+        "subject",
+        "correlationid",
+        "causationid",
+      ].sort(),
+    );
+  });
+
   it("derives time when read and reflects the bound context's current input", () => {
     const context = { input: "first" as unknown };
     const event = DispatchEvent.create("evt-1", "task:run", undefined, undefined, 123456, "acme");

@@ -290,6 +290,12 @@ async function main() {
     versions[path] = version;
     const source = sourceRoot(name, version);
     for (const module of await indexModules(path)) {
+      const description = describe(source, module);
+      // The site indexes the newest release. A module the installed version does not have
+      // cannot be adopted yet, and joins the table once the pin includes it.
+      if (description === undefined) {
+        continue;
+      }
       const namespace = groupOf(path, module);
       const unlikely = unlikelyGroups.has(namespace);
       if (unlikely) {
@@ -307,7 +313,7 @@ async function main() {
         key: `${path}:${module}`,
         feature: `${name}/${module}`,
         url: `${site}/docs/v4/api/${path}/${module}`,
-        description: describe(source, module) ?? `Not in ${name}@${version}.`,
+        description,
       });
     }
   }
