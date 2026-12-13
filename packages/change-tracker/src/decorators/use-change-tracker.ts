@@ -21,13 +21,15 @@ const useChangeTracker = createDecorator<UseChangeTrackerOptions>({
     let owner: ModuleClass | undefined;
     return [
       (target: ModuleClass) => void (owner = target),
-      UseModule(ChangeTrackerModule.configure(options)),
+      UseModule(ChangeTrackerModule.configure(options), { shared: true }),
       UseModule(
         EventModule.configure(function* () {
           const resolved = yield* options;
-          // The module's class may declare more middleware for its change handlers.
+          // The module's class may declare middleware for the handlers that join the application's tracker.
           const declared =
-            owner === undefined ? [] : (metadata.get(changeMetadata.middleware, owner) ?? []);
+            owner === undefined || resolved.tracker !== undefined
+              ? []
+              : (metadata.get(changeMetadata.middleware, owner) ?? []);
           const middleware = [...(resolved.middleware ?? []), ...declared];
           return {
             ...resolved,

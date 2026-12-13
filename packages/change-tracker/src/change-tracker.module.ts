@@ -21,8 +21,10 @@ interface TrackerGroup {
  * Builds one tracker from every registration that names no `tracker` token, the
  * application's `ChangeTrackerService`, and one per named token, bound in the
  * scope of the module that named it. Each tracker notifies its own handlers.
+ * The module is global: once registered, the application's tracker can be
+ * resolved from any module, and tracking needs no handlers.
  */
-@Module({ deps: [EventModule] })
+@Module({ deps: [EventModule], visibility: "global" })
 export class ChangeTrackerModule implements ModuleLifecycle<UseChangeTrackerOptions> {
   #trackers: ChangeTrackerService[] = [];
 

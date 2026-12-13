@@ -184,8 +184,8 @@ same error. Later handlers do not run.
 
 Each handler runs as an event under `ChangeLifecycle`. Pass middleware in the
 registration's `middleware`, or declare it on the module's class with
-`@UseChangeMiddleware(...)`; it then applies to every `@UseChangeTracker` on
-that module and runs after the registration's entries:
+`@UseChangeMiddleware(...)`; it then applies to the handlers that module
+registers on the application's tracker, after the registration's entries:
 
 ```ts
 @Middleware()
