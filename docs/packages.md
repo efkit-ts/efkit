@@ -300,7 +300,7 @@ Key files:
 - `packages/state-machine/src/services/dispatch-transition.ts` runs one command: state, guard, write, notification of the transition alone.
 - `packages/state-machine/src/services/verify-change.ts` is `verifyChange`: whether a notified change moved a state field along the declared commands.
 - `packages/state-machine/src/middleware/verify-transitions.ts` is the `ChangeLifecycle` middleware that `verify: true` attaches to the module's tracker handlers.
-- `packages/state-machine/src/decorators/use-state-machine.ts` is the `UseStateMachine` shorthand: it registers the machines and their handlers, on a tracker of their own.
+- `packages/state-machine/src/decorators/use-state-machine.ts` is the `UseStateMachine` shorthand: it registers a machine and its handlers, on a tracker of their own.
 - `packages/state-machine/src/state-machine.module.ts` builds each machine in the scope of the module that registered it.
 
 Exports: `StateMachineModule`, `UseStateMachine`, `defineStateMachine`, `verifyChange`, `VerifyTransitions`, `UnknownCommand`, `IllegalTransition`, `GuardRejected`, `ReentrantTransition`, and the state-machine types.

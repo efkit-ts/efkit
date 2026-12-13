@@ -29,8 +29,8 @@ function illegalIn(
 /**
  * Rejects a change handler's run when the change it was notified of moved a
  * state field along no declared transition: a write that went past dispatch.
- * `@UseStateMachine({ verify: true })` attaches it with the registration's
- * machines as parameters.
+ * `@UseStateMachine(machine, { verify: true })` attaches it with the machine as
+ * its parameters.
  */
 @Middleware()
 export class VerifyTransitions {
