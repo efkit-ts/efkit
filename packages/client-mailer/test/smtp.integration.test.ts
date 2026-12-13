@@ -7,7 +7,7 @@ import { Effect, Fiber } from "effect";
 import { createServer } from "node:net";
 import { describe, expect, it } from "vitest";
 import type { Mailer } from "../src/index.js";
-import { smtpMailer } from "../src/index.js";
+import { mailClient } from "../src/index.js";
 
 describe("SMTP delivery", () => {
   it("reports actual accepted and rejected recipients", async () => {
@@ -56,7 +56,7 @@ describe("SMTP delivery", () => {
       @Module()
       @UseClient({
         token: Mail,
-        adapter: smtpMailer({
+        adapter: mailClient({
           transport: { host: "127.0.0.1", port: address.port, ignoreTLS: true, pool: true },
           defaults: { from: "sender@example.test" },
         }),
@@ -68,10 +68,8 @@ describe("SMTP delivery", () => {
               .get(Mail)
               .draft({ subject: "Hello", body: "<b>hello</b>" })
               .send({ to: "ok@example.test", cc: "reject@example.test" });
-            expect(result).toEqual({
-              accepted: ["ok@example.test"],
-              rejected: ["reject@example.test"],
-            });
+            expect(result.accepted).toEqual(["ok@example.test"]);
+            expect(result.rejected).toEqual(["reject@example.test"]);
           });
         }
       }
@@ -110,7 +108,7 @@ describe("SMTP delivery", () => {
       @Module()
       @UseClient({
         token: Mail,
-        adapter: smtpMailer({
+        adapter: mailClient({
           transport: { host: "127.0.0.1", port: address.port, ignoreTLS: true, pool },
           defaults: { from: "sender@example.test" },
         }),
