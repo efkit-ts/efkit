@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 // Every package under `packages/<group>/<name>`, as `<name>`: `<group>/<name>`, in name order.
@@ -11,10 +11,13 @@ export function packageDirectories(packages = "packages") {
     }
     for (const entry of readdirSync(join(packages, group.name), { withFileTypes: true })) {
       if (entry.isDirectory()) {
-        const { name } = JSON.parse(
-          readFileSync(join(packages, group.name, entry.name, "package.json"), "utf8"),
-        );
-        directories[name.slice("@efkit/".length)] = join(group.name, entry.name);
+        const directory = join(group.name, entry.name);
+        const manifest = join(packages, directory, "package.json");
+        if (!statSync(manifest, { throwIfNoEntry: false })) {
+          continue;
+        }
+        const { name } = JSON.parse(readFileSync(manifest, "utf8"));
+        directories[name.slice("@efkit/".length)] = directory;
       }
     }
   }
