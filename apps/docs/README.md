@@ -88,7 +88,10 @@ The browser checks use Google Chrome on macOS and Chromium on Linux. Set
 existing directory to save browser screenshots.
 
 The development package index and API references are generated from workspace
-manifests and built declaration entrypoints. The site uses TypeScript 6.0.3
+manifests and built declaration entrypoints. Signatures show argument types,
+and generic types render with their reference links intact. Type parameter
+details retain descriptions, constraints, and defaults without repeating
+bare names already shown in a signature. The site uses TypeScript 6.0.3
 for TypeDoc because TypeDoc 0.28.20 does not list the workspace's TypeScript
 7 beta as a supported peer.
 

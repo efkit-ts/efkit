@@ -11,6 +11,7 @@ export type ChangeOp = "create" | "update" | "delete";
 /** How `ChangeSet.toJson()` writes a removed field: absent, `undefined`, or `null`. */
 export type Removal = "omit" | "keep" | "null";
 
+/** @typeParam T - The tracked entity type, which determines the paths that can be ignored. */
 export interface ChangeOptions<T> {
   /** Paths left out of the diff, descendants included. The working copy keeps their values. */
   readonly ignore?: readonly JsonPointer<T>[];

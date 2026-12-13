@@ -402,8 +402,13 @@ try {
   const blockBoxes = await buildingBlocks.locator(".blocks > li").all();
   const blockPositions = await Promise.all(blockBoxes.map((block) => block.boundingBox()));
   assert.ok(blockPositions.every((box) => box && Math.abs(box.y - blockPositions[0].y) < 1));
-  const basePosition = await buildingBlocks.locator(".base").boundingBox();
+  const frame = buildingBlocks.locator(".block-frame");
+  const framePosition = await frame.boundingBox();
+  const basePosition = await frame.locator(".base").boundingBox();
   assert.ok(basePosition && Math.abs(basePosition.x - blockPositions[0].x) < 1);
+  assert.ok(
+    framePosition && basePosition.y + basePosition.height < framePosition.y + framePosition.height,
+  );
   assert.ok(
     Math.abs(basePosition.x + basePosition.width - blockPositions[2].x - blockPositions[2].width) <
       1,
@@ -531,6 +536,48 @@ try {
   assert.match(generic.family, /IBM Plex Mono/);
   assert.equal(generic.size, generic.optionSize);
   assert.ok(Math.abs(generic.leftGap) < 1 && Math.abs(generic.rightGap) < 1);
+  assert.equal(await page.getByRole("heading", { name: "I", exact: true }).count(), 0);
+  assert.equal(
+    await page
+      .locator("main p")
+      .filter({ hasText: /^Options = unknown$/ })
+      .count(),
+    1,
+  );
+  await page.goto(`${server.url}/api/core--contracts/interfaces/applicationcontext/`);
+  const parameterTypes = page.locator("main .sl-markdown-content > p > code");
+  assert.equal(await parameterTypes.filter({ hasText: /^Key<I, S>$/ }).count(), 1);
+  assert.match(
+    await parameterTypes
+      .filter({ hasText: /^Token<T>$/ })
+      .getByRole("link", { name: "Token", exact: true })
+      .getAttribute("href"),
+    /\/type-aliases\/token\/$/,
+  );
+  assert.equal(
+    await page
+      .getByText("The identifier type that distinguishes the service in the Effect context.")
+      .count(),
+    1,
+  );
+  assert.equal(await parameterTypes.filter({ hasText: /^I$/ }).count(), 0);
+  await page.goto(`${server.url}/api/http/classes/bodyparser/`);
+  assert.equal(
+    await page
+      .locator("main blockquote p")
+      .filter({
+        hasText: /^abstract parse\(request: HttpServerRequest\): Effect<unknown, unknown>$/,
+      })
+      .count(),
+    1,
+  );
+  assert.equal(
+    await page
+      .locator("main .sl-markdown-content > p > code")
+      .filter({ hasText: /^Effect<unknown, unknown>$/ })
+      .count(),
+    1,
+  );
   await page.goto(`${server.url}/artifacts/greeter/`);
   assert.match(await page.locator("pre code").first().textContent(), /rpc SayHello/);
   await page.goto(`${server.url}/artifacts/trpc/`);
@@ -800,6 +847,7 @@ try {
     "/get-started/installation/",
     "/get-started/first-application/",
     "/get-started/first-http/",
+    "/fundamentals/effect/",
     "/capabilities/http/",
     "/guides/cache/",
     "/guides/configuration/",

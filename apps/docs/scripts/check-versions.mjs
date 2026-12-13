@@ -124,7 +124,12 @@ try {
   }
   await copyFile(join(root, "src/lib/utils.ts"), join(fixture, "src/lib/utils.ts"));
   await copyFile(join(root, "src/styles/site.css"), join(fixture, "src/styles/site.css"));
-  for (const module of ["rehype-base.mjs", "section-base.mjs", "site-sections.mjs"]) {
+  for (const module of [
+    "rehype-api-reference.mjs",
+    "rehype-base.mjs",
+    "section-base.mjs",
+    "site-sections.mjs",
+  ]) {
     await copyFile(join(root, "src", module), join(fixture, "src", module));
   }
   await copyFile(join(root, "ec.config.mjs"), join(fixture, "ec.config.mjs"));

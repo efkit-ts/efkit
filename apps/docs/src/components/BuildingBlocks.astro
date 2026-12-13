@@ -17,17 +17,19 @@ const blocks = [
 
 <figure class="building-blocks">
   <p class="author">Modules and decorators — what you write</p>
-  <ol class="blocks" role="list">
-    {
-      blocks.map(({ name, detail }) => (
-        <li>
-          <strong>{name}</strong>
-          <span>{detail}</span>
-        </li>
-      ))
-    }
-  </ol>
-  <p class="base">Effect — dependency injection, scopes, and resource lifetimes</p>
+  <div class="block-frame">
+    <ol class="blocks" role="list">
+      {
+        blocks.map(({ name, detail }) => (
+          <li>
+            <strong>{name}</strong>
+            <span>{detail}</span>
+          </li>
+        ))
+      }
+    </ol>
+    <p class="base">Effect — dependency injection, scopes, and resource lifetimes</p>
+  </div>
   <figcaption>
     Efkit turns modules and decorators into scoped Effect execution. A module
     may use any of the three blocks: only layers, only handlers, or only an
@@ -57,14 +59,21 @@ const blocks = [
     color: var(--sl-color-accent-high);
   }
 
-  .blocks {
+  .block-frame {
     display: grid;
     gap: 0.75rem;
     margin: 0;
     padding: 1rem;
-    list-style: none;
     border: 1px solid var(--sl-color-gray-5);
     background: var(--sl-color-bg);
+  }
+
+  .blocks {
+    display: grid;
+    gap: inherit;
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
 
   .blocks li {
@@ -100,7 +109,6 @@ const blocks = [
   }
 
   .base {
-    margin-inline: calc(1rem + 1px);
     border: 1px solid var(--sl-color-gray-5);
     border-radius: var(--radius-sm);
     background: #0f172a;

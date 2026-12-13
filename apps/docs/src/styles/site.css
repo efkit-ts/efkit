@@ -101,11 +101,11 @@ body:has(#starlight__sidebar .api-nav) .sl-markdown-content blockquote > p code 
   font: inherit;
 }
 
-.sl-markdown-content a:has(code) {
+.sl-markdown-content :is(a:has(code), code > a) {
   color: var(--sl-color-accent-high);
 }
 
-.sl-markdown-content a:has(code):hover {
+.sl-markdown-content :is(a:has(code), code > a):hover {
   color: var(--sl-color-white);
 }
 
