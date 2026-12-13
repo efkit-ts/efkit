@@ -58,10 +58,12 @@ major and the alpha documentation into one GitHub Pages deployment:
 
 Release archives remain unchanged. When more than one version is published,
 assembly replaces a legacy header's static **Development** label with a
-version menu in the Pages copy. Each option opens the matching page or falls
-back to that version's index. Assembly also writes `versions.json` at the
-site root for snapshot headers with a built-in selector. CI runs the same
-assembly against published releases and freshly built documentation.
+version menu in the Pages copy. The menu reads `v<major>` with its channel
+(`alpha`, `latest` or `stable`) and lists the newest major first. Each option
+opens the matching page or falls back to that version's index. Assembly also
+writes `versions.json` at the site root for snapshot headers with a built-in
+selector. CI runs the same assembly against published releases and freshly
+built documentation.
 
 Paths are relative to the GitHub Pages project base. Older majors remain
 visible until their numbers are added to
