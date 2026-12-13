@@ -45,5 +45,33 @@ describe("native buffered response headers", () => {
     ]) {
       expect(() => responseHead(response)).toThrow();
     }
+    // CR/LF is covered above; other controls, U+0100 and non-token names are rejected too.
+    for (const headers of [
+      { "x-test": "a\u0001b" },
+      { "x-test": "a\u007fb" },
+      { "x-test": "\u0100b" },
+      { "x test": "value" },
+      { "x:test": "value" },
+      { é: "value" },
+    ]) {
+      expect(() => responseHead(HttpServerResponse.empty({ headers }))).toThrow(TypeError);
+    }
+  });
+
+  it("accepts the header names and values the HTTP grammar allows", () => {
+    const { headers } = responseHead(
+      HttpServerResponse.empty({
+        headers: {
+          "!#$%&'*+-.^_`|~09az": "tab\tvalue",
+          "x-high": "é",
+          "x-latin1": "\u0080",
+          "x-empty": "",
+        },
+      }),
+    );
+    expect(headers.get("!#$%&'*+-.^_`|~09az")).toBe("tab\tvalue");
+    expect(headers.get("x-high")).toBe("é");
+    expect(headers.get("x-latin1")).toBe("\u0080");
+    expect(headers.get("x-empty")).toBe("");
   });
 });

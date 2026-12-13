@@ -1,6 +1,25 @@
 import type { HttpServerResponse } from "effect/http";
 import { Cookies } from "effect/http";
-import { validateHeaderName, validateHeaderValue } from "node:http";
+
+// RFC 9110 field-name and field-value rules, matching node:http's validators.
+const tokenPattern = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
+const invalidValuePattern = /[^\t \x21-\x7e\x80-\xff]/;
+
+function validateHeaderName(name: string): void {
+  if (!tokenPattern.test(name)) {
+    throw new TypeError(`Header name must be a valid HTTP token ["${name}"]`, {
+      cause: Object.assign(new Error("Invalid header name"), { code: "ERR_INVALID_HTTP_TOKEN" }),
+    });
+  }
+}
+
+function validateHeaderValue(name: string, value: string): void {
+  if (invalidValuePattern.test(value)) {
+    throw new TypeError(`Invalid character in header content ["${name}"]`, {
+      cause: Object.assign(new Error("Invalid header value"), { code: "ERR_INVALID_CHAR" }),
+    });
+  }
+}
 
 function isHeaderWhitespace(char: string): boolean {
   return char === " " || char === "\t" || char === "\n" || char === "\r";
