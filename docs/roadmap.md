@@ -404,6 +404,19 @@ them. The module never imports an entity or an `EntityManager`.
 - **UI description.** A framework-independent description built from the
   template schema, the template's `ui` metadata, the group tree and the
   stored values. A `component` is a renderer key the frontend maps.
+- **Presets and saves.** Templates, settings, groups, hierarchies and scopes
+  are presets the application defines through the domain services. Over a
+  transport a client reads and saves setting items only: `PUT` on the
+  `name=` request replaces one setting's items after validation. A save is
+  refused unless the registration names the scope in `selfService` and the
+  path's entity is the event's `actor.id`, or an application guard stored the
+  scope in the lifecycle store and the path's entity is the caller's own
+  identifier at that scope. The module declares `PersonalizationLifecycle`,
+  the selected transport's lifecycle, and keeps its two guards in order:
+  `guard` is permission, where it checks a save and an application's guard
+  hooks once for every transport, and `validate` is the schema validation of
+  the saved value. An application grants a scope by role with its own guard
+  middleware, as `HttpJwtBearerMiddleware` stores a principal.
 
 ```ts
 @Module()
@@ -429,8 +442,8 @@ same scope and entity as arguments.
 Test hierarchy traversal and the independence of two hierarchies; each
 integrity constraint; resolution over both routes, with ancestors from
 trusted context, `hierarchy=false` returning the named scope alone, the two
-filters and what they reject, and each setting's origin kept; validation of the reconstructed value;
-reconciliation, a registered migration and a failed migration; group cycles
+filters and what they reject, and each setting's origin kept; validation of the reconstructed value; a refused save, a self-service save and a granted
+save; reconciliation, a registered migration and a failed migration; group cycles
 and deletion with children; the UI description; and equal results over the
 three transports.
 
