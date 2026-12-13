@@ -39,7 +39,7 @@ export function compileTransitions<
   if (typeof entity !== "function") {
     throw new TypeError("defineStateMachine expects an entity class");
   }
-  if (typeof field !== "string" || !pointer.test(field)) {
+  if (typeof field !== "string" || field === "/" || !pointer.test(field)) {
     throw new TypeError(
       `defineStateMachine expects a JSON Pointer naming the state field: ${String(field)}`,
     );

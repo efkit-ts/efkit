@@ -80,6 +80,7 @@ describe("defineStateMachine", () => {
   it.each([
     ["an entity that is not a class", [undefined, "/status", { go: { from: "a", to: "b" } }]],
     ["a field that is not a JSON Pointer", [Order, "status", { go: { from: "a", to: "b" } }]],
+    ["the root as the state field", [Order, "/", { go: { from: "a", to: "b" } }]],
     ["commands that are not an object", [Order, "/status", []]],
     ["no command", [Order, "/status", {}]],
     ["a command that leaves no state", [Order, "/status", { go: { from: [], to: "b" } }]],
