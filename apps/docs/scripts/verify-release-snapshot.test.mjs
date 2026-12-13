@@ -13,7 +13,7 @@ await test("release documentation requires the full tagged package set and match
   const packed = path.join(temporary, "packed");
   const staging = path.join(temporary, "staging/package");
   try {
-    await mkdir(path.join(root, "packages/core/dist"), { recursive: true });
+    await mkdir(path.join(root, "packages/core/core/dist"), { recursive: true });
     await mkdir(path.join(staging, "dist"), { recursive: true });
     await mkdir(packed);
     const manifest = {
@@ -23,8 +23,8 @@ await test("release documentation requires the full tagged package set and match
     };
     const body = "export declare const value: string;\n";
     await writeFile(path.join(root, ".gitignore"), "dist/\n");
-    await writeFile(path.join(root, "packages/core/package.json"), JSON.stringify(manifest));
-    await writeFile(path.join(root, "packages/core/dist/index.d.ts"), body);
+    await writeFile(path.join(root, "packages/core/core/package.json"), JSON.stringify(manifest));
+    await writeFile(path.join(root, "packages/core/core/dist/index.d.ts"), body);
     await writeFile(path.join(staging, "package.json"), JSON.stringify(manifest));
     await writeFile(path.join(staging, "dist/index.d.ts"), body);
     await writeFile(path.join(staging, "dist/index.js"), "export const value = 'ok';\n");
@@ -35,7 +35,7 @@ await test("release documentation requires the full tagged package set and match
         env: { ...process.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null" },
       });
     git("init", "-q");
-    git("add", ".gitignore", "packages/core/package.json");
+    git("add", ".gitignore", "packages/core/core/package.json");
     git(
       "-c",
       "user.name=Efkit Test",
@@ -73,12 +73,14 @@ await test("release documentation requires the full tagged package set and match
     const refs = [
       {
         name: "@efkit/core",
-        entrypoints: [{ kind: "declaration", declaration: "../../packages/core/dist/index.d.ts" }],
+        entrypoints: [
+          { kind: "declaration", declaration: "../../packages/core/core/dist/index.d.ts" },
+        ],
       },
     ];
     await verifyReleaseSnapshot(root, "1.2.3", packed, refs);
     await writeFile(
-      path.join(root, "packages/core/dist/index.d.ts"),
+      path.join(root, "packages/core/core/dist/index.d.ts"),
       "export declare const changed: number;\n",
     );
     await assert.rejects(

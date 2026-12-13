@@ -8,7 +8,7 @@ await test("release documentation links to the tagged source without changing un
       { type: "element", properties: { href: "/guide/" } },
       {
         type: "element",
-        properties: { href: "https://github.com/efkit-ts/efkit/tree/main/packages/core" },
+        properties: { href: "https://github.com/efkit-ts/efkit/tree/main/packages/core/core" },
       },
       { type: "element", properties: { href: "https://github.com/other/project/blob/main/file" } },
     ],
@@ -17,7 +17,7 @@ await test("release documentation links to the tagged source without changing un
   assert.equal(tree.children[0].properties.href, "/efkit/v1/guide/");
   assert.equal(
     tree.children[1].properties.href,
-    "https://github.com/efkit-ts/efkit/tree/v1.2.3/packages/core",
+    "https://github.com/efkit-ts/efkit/tree/v1.2.3/packages/core/core",
   );
   assert.equal(tree.children[2].properties.href, "https://github.com/other/project/blob/main/file");
 });

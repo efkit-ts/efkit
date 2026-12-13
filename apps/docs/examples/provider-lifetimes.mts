@@ -35,21 +35,30 @@ class Draft {}
   },
 })
 class AppModule {
-  *onApplicationExecute(module: ModuleContext) {
+  #same = false;
+  #next = 0;
+
+  *onStartupStart(module: ModuleContext) {
     const container = module.get(DIContainer);
     const operations = module.get(OperationScope);
-    const same = yield* operations.run(
+    // Each operations.run call is one operation: its request value releases
+    // when the operation ends. Startup hooks have no operation of their own.
+    this.#same = yield* operations.run(
       Effect.gen(function* () {
         const first = yield* container.resolve(Work);
         const second = yield* container.resolve(Work);
         return first === second;
       }),
     );
-    const next = yield* operations.run(container.resolve(Work));
+    this.#next = (yield* operations.run(container.resolve(Work))).id;
+  }
+
+  *onApplicationExecute(module: ModuleContext) {
+    const container = module.get(DIContainer);
     const firstDraft = yield* container.resolve(Draft);
     const secondDraft = yield* container.resolve(Draft);
-    console.log(`same request value: ${String(same)}`);
-    console.log(`next request id: ${next.id}`);
+    console.log(`same request value: ${String(this.#same)}`);
+    console.log(`next request id: ${this.#next}`);
     console.log(`distinct transient values: ${String(firstDraft !== secondDraft)}`);
   }
 }

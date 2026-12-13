@@ -14,12 +14,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { TypeGenerationInput } from "../src/contracts/dtos/type-generation.dto.js";
-import { NodeFileWriter } from "../src/infrastructure/filesystem/services/node-file-writer.service.js";
 import { asyncApiTypes } from "../src/infrastructure/schemas/services/asyncapi-types.service.js";
 import { DefaultTypeGenerator } from "../src/infrastructure/schemas/services/default-type-generator.service.js";
 import { graphqlTypes } from "../src/infrastructure/schemas/services/graphql-types.service.js";
-import { NodeSchemaSource } from "../src/infrastructure/schemas/services/node-schema-source.service.js";
-
+import { fileWriter } from "./support/file-writer.js";
+import { platformPath } from "./support/platform-path.js";
+import { schemaSource } from "./support/schema-source.js";
 const generate = (generator: DefaultTypeGenerator, input: TypeGenerationInput) =>
   Effect.runPromise(generator.generate(input).pipe(Effect.provide(NodeServices.layer)));
 
@@ -32,7 +32,7 @@ describe("client type generation", () => {
     const directory = await mkdtemp(join(tmpdir(), "efkit-graphql-types-"));
     try {
       const output = join(directory, "graphql.ts");
-      const generator = new DefaultTypeGenerator(new NodeSchemaSource(), new NodeFileWriter());
+      const generator = new DefaultTypeGenerator(schemaSource(), fileWriter(), platformPath());
       await generate(generator, {
         type: "graphql",
         schema: join(root, "graphql.graphql"),
@@ -48,7 +48,7 @@ describe("client type generation", () => {
           out: output,
           force: false,
         }),
-      ).rejects.toThrow("EEXIST");
+      ).rejects.toThrow("AlreadyExists");
       await expect(graphqlTypes("type Query {")).rejects.toThrow();
       await expect(graphqlTypes("type Broken { value: String }")).rejects.toThrow(
         "Query root type must be provided",
@@ -96,7 +96,7 @@ describe("client type generation", () => {
     }
     try {
       const output = join(directory, "graphql.ts");
-      const generator = new DefaultTypeGenerator(new NodeSchemaSource(), new NodeFileWriter());
+      const generator = new DefaultTypeGenerator(schemaSource(), fileWriter(), platformPath());
       await generate(generator, { type: "graphql", schema: source, out: output, force: false });
       const local = await readFile(output, "utf8");
       expect(local).toContain("export type User =");
@@ -134,7 +134,7 @@ describe("client type generation", () => {
     expect(generateApiPaths(JSON.parse(json))).toBe(expected);
     const directory = await mkdtemp(join(tmpdir(), "efkit-types-"));
     try {
-      const generator = new DefaultTypeGenerator(new NodeSchemaSource(), new NodeFileWriter());
+      const generator = new DefaultTypeGenerator(schemaSource(), fileWriter(), platformPath());
       const fromJson = join(directory, "from-json.ts");
       const fromYaml = join(directory, "from-yaml.ts");
       const inputs: TypeGenerationInput[] = [
@@ -150,7 +150,7 @@ describe("client type generation", () => {
       expect(typescript).toContain("export type Order =");
       expect(typescript).toContain('"200": Order');
       for (const input of inputs) {
-        await expect(generate(generator, input)).rejects.toThrow("EEXIST");
+        await expect(generate(generator, input)).rejects.toThrow("AlreadyExists");
       }
       expect(await readFile(fromJson, "utf8")).toBe(expected);
       expect(await readFile(fromYaml, "utf8")).toBe(expected);
@@ -191,7 +191,7 @@ describe("client type generation", () => {
       force: true,
     };
     try {
-      const generator = new DefaultTypeGenerator(new NodeSchemaSource(), new NodeFileWriter());
+      const generator = new DefaultTypeGenerator(schemaSource(), fileWriter(), platformPath());
       const keep = "export const keep = true;\n";
       await writeFile(output, keep);
       for (const input of [local, remote]) {
@@ -276,10 +276,10 @@ describe("client type generation", () => {
         join(directory, "node_modules/.bin/proto-loader-gen-types"),
       );
       process.chdir(directory);
-      const generator = new DefaultTypeGenerator(new NodeSchemaSource(), new NodeFileWriter());
+      const generator = new DefaultTypeGenerator(schemaSource(), fileWriter(), platformPath());
       await generate(generator, {
         type: "protobuf",
-        schema: join(root, "packages/client-grpc/test/greeter.proto"),
+        schema: join(root, "packages/extensions/client-grpc/test/greeter.proto"),
         force: false,
       });
       const files = async (directory: string, prefix = ""): Promise<string[]> => {
@@ -295,7 +295,7 @@ describe("client type generation", () => {
         return result.sort();
       };
       expect(await files(join(directory, "src/generated/grpc"))).toEqual(
-        await files(join(root, "packages/client-grpc/test/generated")),
+        await files(join(root, "packages/extensions/client-grpc/test/generated")),
       );
     } finally {
       process.chdir(root);

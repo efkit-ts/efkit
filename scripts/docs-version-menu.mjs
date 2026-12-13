@@ -4,6 +4,8 @@ import { docsAssembly } from "./docs-assembly.mjs";
 const header = /<header\b[^>]*>[\s\S]*?<\/header>/;
 const placeholder =
   /<span\b(?=[^>]*\sdata-efkit-version-selector(?:[=\s>]))[^>]*>\s*Development\s*<\/span>/;
+const island =
+  /<astro-island\b[^>]*>(?:(?!<\/astro-island>)[\s\S])*?\bdata-efkit-version-selector\b(?:(?!<\/astro-island>)[\s\S])*?<\/astro-island>/;
 const chevron =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 const check =
@@ -21,7 +23,6 @@ const menuStyle = `<style>
   max-width: 34vw;
   padding: 0.3rem 0.5rem;
   border: 1px solid var(--sl-color-gray-5);
-  border-radius: 0.375rem;
   color: var(--sl-color-text);
   background: var(--sl-color-bg-nav);
   font: inherit;
@@ -38,7 +39,6 @@ const menuStyle = `<style>
 }
 .docs-version-channel {
   padding: 0 0.375rem;
-  border-radius: 0.375rem;
   color: var(--sl-color-gray-2);
   background: var(--sl-color-gray-6);
   line-height: 1.5;
@@ -55,7 +55,6 @@ const menuStyle = `<style>
   margin-block-start: 0.25rem;
   padding: 0.25rem;
   border: 1px solid var(--sl-color-gray-5);
-  border-radius: 0.375rem;
   color: var(--sl-color-text);
   background: var(--sl-color-bg-nav);
   box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.15);
@@ -66,7 +65,6 @@ const menuStyle = `<style>
   align-items: center;
   gap: 0.5rem;
   padding: 0.4rem 0.5rem;
-  border-radius: 0.25rem;
   color: inherit;
   line-height: 1.25rem;
   text-decoration: none;
@@ -102,23 +100,29 @@ function major(snapshot) {
 export function addLegacyVersionMenu(html, base, current, route, snapshots) {
   const label = (snapshot) =>
     Number.isFinite(major(snapshot)) ? `v${major(snapshot)}` : snapshot.slug;
-  const updated = html.replace(header, (markup) =>
-    markup.replace(placeholder, () => {
+  const updated = html.replace(header, (markup) => {
+    const render = () => {
       const encoded = route.split("/").map(encodeURIComponent).join("/");
       const name = label(current);
       const channel = docsAssembly.channel(current, snapshots);
       const title = `${current.slug} ${current.version}`;
-      const options = [...snapshots]
-        .sort((a, b) => major(b) - major(a))
-        .map((snapshot) => {
-          const available = route === "" || snapshot.pages.has(route);
-          const href = `${base}/${snapshot.slug}/${available ? encoded : "?page-unavailable=1"}`;
-          const active = snapshot === current;
-          return `<a class="docs-version-option" href="${href}"${active ? ' aria-current="page"' : ""} title="${snapshot.slug} ${snapshot.version}"><span class="docs-version-major">${label(snapshot)}</span><span class="docs-version-channel">${docsAssembly.channel(snapshot, snapshots)}</span><span class="docs-version-availability">${available ? "Available" : "Unavailable"}</span>${active ? check : ""}</a>`;
-        });
+      const latest =
+        snapshots.find((snapshot) => docsAssembly.channel(snapshot, snapshots) === "latest") ??
+        snapshots.find((snapshot) => snapshot.channel === "alpha");
+      const options = [latest].filter(Boolean).map((snapshot) => {
+        const available = route === "" || snapshot.pages.has(route);
+        const href = `${base}/${snapshot.slug}/${available ? encoded : "?page-unavailable=1"}`;
+        const active = snapshot === current;
+        return `<a class="docs-version-option" href="${href}"${active ? ' aria-current="page"' : ""} title="${snapshot.slug} ${snapshot.version}"><span class="docs-version-major">${label(snapshot)}</span><span class="docs-version-channel">${docsAssembly.channel(snapshot, snapshots)}</span><span class="docs-version-availability">${available ? "Available" : "Unavailable"}</span>${active ? check : ""}</a>`;
+      });
       return `<details class="legacy-version-menu" data-efkit-version-selector data-pagefind-ignore><summary class="docs-version-trigger" aria-label="Documentation version: ${title}" title="${title}"><span class="docs-version-major">${name}</span><span class="docs-version-channel">${channel}</span>${chevron}</summary><div class="docs-version-content">${options.join("")}</div></details>`;
-    }),
-  );
+    };
+    const replaced = markup.replace(placeholder, render);
+    if (replaced !== markup || docsAssembly.channel(current, snapshots) === "latest") {
+      return replaced;
+    }
+    return markup.replace(island, render);
+  });
   if (updated === html) {
     return html;
   }

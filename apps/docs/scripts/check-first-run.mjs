@@ -5,8 +5,10 @@ import { appendFile, copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "n
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { packageDirectories } from "../../../scripts/package-directories.mjs";
 
 const root = resolve("../..");
+const directories = packageDirectories(join(root, "packages"));
 const examples = resolve("examples");
 const baseNames = [
   "app",
@@ -16,12 +18,12 @@ const baseNames = [
   "core",
   "create",
   "events",
-  "file-storage",
   "http",
   "http-uws",
   "oxlint-plugin",
   "schema",
   "schema-cli",
+  "storage",
   "utils",
 ];
 const optionalNames = ["cache", "client", "client-fetch", "messaging", "messaging-ws", "tasks"];
@@ -136,7 +138,7 @@ try {
   await mkdir(packages);
   const tarballs = new Map();
   for (const name of names) {
-    const packagePath = name === "create" ? "apps/efkit" : `packages/${name}`;
+    const packagePath = name === "create" ? "apps/efkit" : join("packages", directories[name]);
     const manifest = JSON.parse(await readFile(join(root, packagePath, "package.json"), "utf8"));
     const tarball = `efkit-${name}-${manifest.version}.tgz`;
     tarballs.set(name, tarball);
@@ -214,7 +216,7 @@ try {
   run(process.execPath, ["--test", "test/greeting.test.mjs"], consumer);
 
   run("pnpm", ["config", "set", "blockExoticSubdeps", "false", "--location", "project"], consumer);
-  run("pnpm", ["add", "@efkit/file-storage", "@efkit/http", "@efkit/http-uws"], consumer);
+  run("pnpm", ["add", "@efkit/storage", "@efkit/http", "@efkit/http-uws"], consumer);
   for (const [source, target] of [
     ["greeting-http-handler.mts", "presentation/handlers/greeting-http.handlers.ts"],
     ["hello-http-module.mts", "hello.module.ts"],
@@ -318,7 +320,16 @@ try {
         const reply = await new Promise((resolve, reject) => {
           const timer = setTimeout(() => reject(new Error("WebSocket reply timed out")), 5000);
           socket.addEventListener("open", () =>
-            socket.send(JSON.stringify({ eventName: "echo", text: "Ada" })),
+            socket.send(
+              JSON.stringify({
+                specversion: "1.0",
+                id: "first-run",
+                source: "/check",
+                type: "com.efkit.ws.echo",
+                time: "2026-12-09T08:42:00.000Z",
+                data: { text: "Ada" },
+              }),
+            ),
           );
           socket.addEventListener("message", (event) => {
             clearTimeout(timer);
@@ -329,7 +340,10 @@ try {
             reject(new Error("WebSocket connection failed"));
           });
         });
-        assert.deepEqual(reply, { echoed: { eventName: "echo", text: "Ada" } });
+        // The reply is a CloudEvents envelope correlated with the request.
+        assert.equal(reply.type, "com.efkit.ws.echo.reply");
+        assert.equal(reply.correlationid, "first-run");
+        assert.deepEqual(reply.data, { echoed: { text: "Ada" } });
       } finally {
         socket.close();
       }

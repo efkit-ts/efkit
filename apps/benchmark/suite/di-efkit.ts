@@ -48,7 +48,7 @@ export async function startEfkitDI(cell: Cell, work: DiWork): Promise<Applicatio
       return Effect.gen(function* () {
         const active = yield* CurrentLifecycleContext;
         assert.equal(active, context, "Efkit handler has no active operation scope");
-        const id = context.metadata.invocationId;
+        const id = context.event.id;
         yield* Effect.addFinalizer(() => Effect.sync(() => audit.release(id)));
         yield* Effect.promise(() => audit.arrive(id, context.store));
         assert.equal(

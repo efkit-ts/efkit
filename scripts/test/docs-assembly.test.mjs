@@ -12,13 +12,14 @@ function release(version, prerelease = false) {
   };
 }
 
-await test("retains the newest stable release of every major and the newest alpha", () => {
+await test("retains the newest stable and alpha release of each major", () => {
   const snapshots = docsAssembly.select([
     release("1.0.0"),
     release("2.0.0"),
     release("1.2.1"),
     release("3.0.0-alpha.2", true),
     release("3.0.0-alpha.1", true),
+    release("2.1.0-alpha.0", true),
   ]);
   assert.deepEqual(
     snapshots.map(({ slug, version }) => [slug, version]),
@@ -26,18 +27,21 @@ await test("retains the newest stable release of every major and the newest alph
       ["v2", "2.0.0"],
       ["v1", "1.2.1"],
       ["v3-alpha", "3.0.0-alpha.2"],
+      ["v2-alpha", "2.1.0-alpha.0"],
     ],
   );
   assert.match(docsAssembly.landing(snapshots, "/efkit"), /url=\/efkit\/v2\//);
   snapshots[0].pages = new Set(["guide/", ""]);
   snapshots[1].pages = new Set([""]);
   snapshots[2].pages = new Set([""]);
+  snapshots[3].pages = new Set([""]);
   assert.deepEqual(docsAssembly.manifest(snapshots), {
     schema: 1,
     versions: [
       { slug: "v2", version: "2.0.0", channel: "latest", pages: ["", "guide/"] },
       { slug: "v1", version: "1.2.1", channel: "stable", pages: [""] },
       { slug: "v3-alpha", version: "3.0.0-alpha.2", channel: "alpha", pages: [""] },
+      { slug: "v2-alpha", version: "2.1.0-alpha.0", channel: "alpha", pages: [""] },
     ],
   });
 });

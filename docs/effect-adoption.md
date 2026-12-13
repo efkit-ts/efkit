@@ -68,6 +68,38 @@ describes its upstream purpose, not availability in Efkit.
 
 Efkit pins Effect 4.2.0 across the workspace.
 
+The renderer and its JSX adapter use existing provider and `Layer` mechanisms.
+The email renderer reads the CSS file its options name through
+`FileSystem.FileSystem`, which the host platform provides.
+The `unhelpful` rows were re-evaluated for these packages: none renders HTML
+strings for mail, and `effect/http/Template` builds HTTP responses rather than
+strings.
+
+`@efkit/rest` reuses `Schema` for request decoding and result encoding,
+`Schema.TaggedError` for opt-in domain errors, and `HttpServerResponse` for
+the HTTP response. Re-evaluating the `unhelpful` rows for this package did
+not change their status: `http-api/*` and `HttpApiTransformer` target
+Effect's separate contract and OpenAPI model, RPC and worker modules do
+not serve decorated HTTP routes, and `Effectable` is unnecessary for the
+existing handler invocation forms. REST uses `UrlParams` to serialize the
+router's parsed search parameters without losing repeated values, then
+`faster-qs` to expand bracketed keys. REST rejects malformed percent
+encodings, conflicting keys and excess nesting before schema decoding.
+The bracket decoder runs the model with `SchemaParser.decodeUnknownEffect` and
+reports its own rejections as `SchemaIssue.InvalidValue`; the query helpers
+use `SchemaTransformation.transform` to turn repeated values into a list.
+
+`@efkit/change-tracker` types a tracked change's patch with the operation
+types of `JsonPatch` and computes it with a structural diff of its own.
+`Differ` is an interface without an implementation at this pin,
+`JsonPatch.get` reports no change for a `Date` whose time changed and returns
+values that alias its input, and `JsonPatch.apply` copies containers where a
+tracked copy is written in place. An application can still apply a stored
+`$serialize()` patch with `JsonPatch.apply`. The package uses `Equal` to
+compare change-set values and `JsonPointer` to escape and read reference
+tokens. `Equal` caches its verdict per pair of objects, so the diff compares
+dates by time itself.
+
 **Approved:**
 
 - **Low-level protobuf:** `ProtobufReader` and `ProtobufWriter` remain
@@ -87,16 +119,46 @@ Efkit pins Effect 4.2.0 across the workspace.
   services. It copies the context only when something changes, so routes whose
   owner reads none and whose caller carries none keep the existing path.
 - **`rpc/*`:** Effect RPC has its own wire protocol and can't speak gRPC or
-  tRPC, so it can't be the base of [@efkit/rpc](../packages/rpc/src/types/rpc.ts).
+  tRPC, so it can't be the base of [@efkit/rpc](../packages/rpc/rpc/src/types/rpc.ts).
 - **`workers/*` and Node workers:** task handlers run in-process under
-  [BackgroundWork](../packages/core/src/services/background-work.ts).
+  [BackgroundWork](../packages/core/core/src/services/background-work.ts).
   Workers can't share the app's services or connection pools and add
   serialization overhead.
 - **`http-api/*`:** Efkit HTTP keeps decorated handlers, `schema-cli` OpenAPI
   generation and `client-fetch` clients.
+- **Document endpoints:** `apidocs` serves the schema CLI's OpenAPI and AsyncAPI
+  documents through ordinary HTTP handlers. Re-evaluating the `unhelpful` UI,
+  state, worker, RPC, OpenAPI transformer, and schema-first HTTP API rows found
+  no fit: the input is Efkit's resolved declarations, and the output is JSON
+  served through the existing HTTP lifecycle. `HttpServerResponse` sends the
+  serialized document and `Effect.tryPromise` preserves adapter errors.
 
 **In use:**
 
+- **Feature flags:** `@efkit/feature` turns a failed evaluation into the
+  feature's default with `Effect.exit`, reads the running lifecycle context from
+  the fiber context, and measures a refresh with `Date.now`, converting the
+  interval with `Duration.toMillis`. Its database adapter runs the background
+  read with the services of the evaluation that started it, captured with
+  `Effect.context` and run with `Effect.runPromiseWith`. The adapter packages
+  await their SDK's startup with
+  `Effect.tryPromise`. Re-evaluating the unhelpful rows for the three feature
+  packages found no fit: none speaks an Effect HTTP API, RPC or worker
+  contract, and `Effectable` is unnecessary for a provider factory. The
+  decision rows stay unchanged.
+- **Mail:** `Effect.tryPromise` preserves Nodemailer send failures, and
+  `Effect.acquireRelease` scopes each adapter's transporter. Re-evaluating the
+  unhelpful HTTP API, RPC, worker, OpenAPI transformer and `Effectable` rows for
+  this package found no transport or lifecycle need they solve; their existing
+  decisions remain unchanged.
+- **CloudEvents envelope:** `CloudEventCodec` (`@efkit/events`) validates the
+  envelope's attributes with `Schema.Struct`, `Schema.isPattern` and
+  `Schema.decodeUnknownSync`, and carries binary `data` as `data_base64` with
+  `Base64.encode` and `Base64.decode`. It mints each outbound `id` with
+  `WebCrypto` and `SecureRandom.uuidV4Unsafe` and each `time` with
+  `Clock.Clock`, the sources the event bus uses for each dispatch's event `id`, and reads
+  the application prefix from `ApplicationConfig`. The decision rows stay
+  unchanged.
 - **Runtime and tooling:** `Schema.TaggedError` defines Efkit's domain and
   public errors (client-fetch `ApiError`, gRPC payload/response errors, HTTP
   policy errors). `ProtobufDescriptor`, `ProtobufDescriptorProto` and
@@ -122,14 +184,19 @@ Efkit pins Effect 4.2.0 across the workspace.
   `SettingsService` or the lifecycle hook's `module` argument. Registration
   options remain separate and owner-scoped. `app.logger.level` configures
   Effect's `References.MinimumLogLevel`.
-- **Class-service access:** [`serviceKey`](../packages/core/src/runtime/service-key.ts)
+  `@UseConfig` loads settings at bootstrap: the builtin `DotenvConfigAdapter`
+  parses its dotenv files with `ConfigProvider.fromDotEnvContents`, read through the
+  ambient `FileSystem.FileSystem` and skipped when the host provides none, and
+  `Schema.decodeUnknownEffect` validates the raw values. The decision rows stay
+  unchanged.
+- **Class-service access:** [`serviceKey`](../packages/core/core/src/runtime/service-key.ts)
   creates one native key per class or symbol token with `Context.Service`. Unbound reads use
   the Effect context, so tests can supply a fake with `Effect.provideService`.
   For compiled class providers, Efkit validates dependencies in the owning
   module and binds them at construction. Bound `yield*` reads reuse a
   synchronous iterable that returns the value without yielding an Effect,
   so `Effectable` does not help this path. See the
-  [class-service documentation](../README.md#class-services-with-servicekey).
+  [class-service documentation](../apps/docs/src/content/docs/guides/dependency-injection.mdx#a-class-under-its-own-token).
 - **Unified Effect inputs:** provider factories are generators. Core drives them
   itself; each yielded `Context` key is resolved by acquiring that provider on
   demand, in the owner module's `Context` and the provider's `Scope`. Dispatch
@@ -157,9 +224,10 @@ Efkit pins Effect 4.2.0 across the workspace.
 - **ORM connections:** each ORM package acquires its connections per name with
   `Effect.acquireRelease` and registers them under one `Context.Service` key
   per name. `@efkit/mikro-orm` adds two Effect shorthands over those keys:
-  `entityManager(name)` and `repository(entity, manager?)`. They register
-  nothing and are read with `yield*` in hooks, `app.provide` and handler
-  dispatch. `@efkit/typeorm` injects the host's `DataSource` as-is, destroys
+  `entityManager(name)` and `repository(entity, manager?)`. They read the
+  connection's request-scoped `EntityManager` fork, register nothing and are
+  read with `yield*` in hooks, `app.provide` and handler dispatch.
+  `@efkit/typeorm` injects the host's `DataSource` as-is, destroys
   it at shutdown only when Efkit initialized it, and offers
   `repository(entity, connection?)` as an Effect over TypeORM's own
   `getRepository`. `@efkit/drizzle` injects the host's Drizzle database
@@ -178,16 +246,14 @@ Efkit pins Effect 4.2.0 across the workspace.
 
 <!-- effect-api-table:start -->
 
-Generated from the API indexes and module sources for effect 4.2.0, @effect/platform-node 4.2.0, @effect/openapi-generator 4.2.0. 395 modules.
+Generated from the API indexes and module sources for effect 4.2.0, @effect/platform-node 4.2.0, @effect/openapi-generator 4.2.0. 393 modules.
 
 ### Approved
 
 | Feature                                                                                             | Brief description                                                                                                        | Supports                                           | Use status | Adopt    |
 | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- | ---------- | -------- |
-| [effect/encoding/Base64](https://effect.website/docs/v4/api/effect/encoding/Base64)                 | Base64 encoding and decoding helpers.                                                                                    | Framework: Data formats (YAML, SSE, CSV, archives) | helpful    | approved |
 | [effect/encoding/Base64Url](https://effect.website/docs/v4/api/effect/encoding/Base64Url)           | URL-safe Base64 encoding and decoding helpers.                                                                           | Framework: Data formats (YAML, SSE, CSV, archives) | helpful    | approved |
 | [effect/encoding/EncodingError](https://effect.website/docs/v4/api/effect/encoding/EncodingError)   | Shared error type for encoding and decoding operations.                                                                  | Framework: Data formats (YAML, SSE, CSV, archives) | helpful    | approved |
-| [effect/encoding/Hex](https://effect.website/docs/v4/api/effect/encoding/Hex)                       | Hexadecimal encoding, decoding, and random value helpers.                                                                | Framework: Data formats (YAML, SSE, CSV, archives) | helpful    | approved |
 | [effect/encoding/Ini](https://effect.website/docs/v4/api/effect/encoding/Ini)                       | Parses INI configuration files. _(unstable)_                                                                             | Framework: Data formats (YAML, SSE, CSV, archives) | helpful    | approved |
 | [effect/encoding/Json5](https://effect.website/docs/v4/api/effect/encoding/Json5)                   | Parses JSON5 configuration files without external dependencies. _(unstable)_                                             | Framework: Data formats (YAML, SSE, CSV, archives) | helpful    | approved |
 | [effect/encoding/Jsonc](https://effect.website/docs/v4/api/effect/encoding/Jsonc)                   | Parses JSON with JavaScript-style comments without external dependencies. _(unstable)_                                   | Framework: Data formats (YAML, SSE, CSV, archives) | helpful    | approved |
@@ -269,9 +335,6 @@ Generated from the API indexes and module sources for effect 4.2.0, @effect/plat
 | [effect/Scheduler](https://effect.website/docs/v4/api/effect/Scheduler)                                                   | Controls how runnable Effect fiber tasks are dispatched.                                                                                                                               | Framework: Core runtime (DI, lifecycle, dispatch)                                        | helpful    | —     |
 | [effect/schema/Model](https://effect.website/docs/v4/api/effect/schema/Model)                                             | Defines schema-backed domain models with separate database and JSON shapes. _(unstable)_                                                                                               | Framework: Database capability (model variants)                                          | helpful    | —     |
 | [effect/SchemaAST](https://effect.website/docs/v4/api/effect/SchemaAST)                                                   | Represents Effect schemas as runtime trees.                                                                                                                                            | Framework: Schema validation and payload models                                          | helpful    | —     |
-| [effect/SchemaIssue](https://effect.website/docs/v4/api/effect/SchemaIssue)                                               | Describes problems found while decoding, encoding, or checking data with schemas.                                                                                                      | Framework: Schema validation and payload models                                          | helpful    | —     |
-| [effect/SchemaParser](https://effect.website/docs/v4/api/effect/SchemaParser)                                             | Runs schemas against real values.                                                                                                                                                      | Framework: Schema validation and payload models                                          | helpful    | —     |
-| [effect/SchemaTransformation](https://effect.website/docs/v4/api/effect/SchemaTransformation)                             | Builds two-way conversions used by schemas.                                                                                                                                            | Framework: Schema validation and payload models                                          | helpful    | —     |
 | [effect/ScopedCache](https://effect.website/docs/v4/api/effect/ScopedCache)                                               | Caches values that need scoped resource management.                                                                                                                                    | Framework: Caching scoped resources                                                      | helpful    | —     |
 | [effect/ScopedRef](https://effect.website/docs/v4/api/effect/ScopedRef)                                                   | Stores a current value together with the scope that owns it.                                                                                                                           | Framework: Resource lifecycle and sharing                                                | helpful    | —     |
 | [effect/Semaphore](https://effect.website/docs/v4/api/effect/Semaphore)                                                   | Limits how many effects can use a shared resource at the same time.                                                                                                                    | Framework: Concurrency and coordination                                                  | helpful    | —     |
@@ -347,7 +410,6 @@ Generated from the API indexes and module sources for effect 4.2.0, @effect/plat
 | [effect/devtools/DevToolsClient](https://effect.website/docs/v4/api/effect/devtools/DevToolsClient)                             | Low-level devtools client and tracer wiring over the current `Socket`. _(unstable)_                                                                                                                                              | Framework: Runtime inspection during development                           | unsure     | —     |
 | [effect/devtools/DevToolsSchema](https://effect.website/docs/v4/api/effect/devtools/DevToolsSchema)                             | Defines the experimental wire schema used by the Effect devtools protocol. _(unstable)_                                                                                                                                          | Framework: Runtime inspection during development                           | unsure     | —     |
 | [effect/devtools/DevToolsServer](https://effect.website/docs/v4/api/effect/devtools/DevToolsServer)                             | Runs the server side of the unstable Effect devtools socket protocol. _(unstable)_                                                                                                                                               | Framework: Runtime inspection during development                           | unsure     | —     |
-| [effect/Differ](https://effect.website/docs/v4/api/effect/Differ)                                                               | Interfaces for describing changes to a value as patches.                                                                                                                                                                         | Framework: Diffing values                                                  | unsure     | —     |
 | [effect/eventlog/Event](https://effect.website/docs/v4/api/effect/eventlog/Event)                                               | Typed event definitions for the unstable event-log system. _(unstable)_                                                                                                                                                          | Framework: Event sourcing and replicated event logs                        | unsure     | —     |
 | [effect/eventlog/EventGroup](https://effect.website/docs/v4/api/effect/eventlog/EventGroup)                                     | Defines groups of typed events for the unstable event-log system. _(unstable)_                                                                                                                                                   | Framework: Event sourcing and replicated event logs                        | unsure     | —     |
 | [effect/eventlog/EventJournal](https://effect.website/docs/v4/api/effect/eventlog/EventJournal)                                 | Stores event-log entries and replication state. _(unstable)_                                                                                                                                                                     | Framework: Event sourcing and replicated event logs                        | unsure     | —     |
@@ -363,7 +425,6 @@ Generated from the API indexes and module sources for effect 4.2.0, @effect/plat
 | [effect/eventlog/SqlEventJournal](https://effect.website/docs/v4/api/effect/eventlog/SqlEventJournal)                           | SQL-backed event journal with per-remote upload checkpoints. _(unstable)_                                                                                                                                                        | Framework: Event sourcing and replicated event logs                        | unsure     | —     |
 | [effect/eventlog/SqlEventLogServerEncrypted](https://effect.website/docs/v4/api/effect/eventlog/SqlEventLogServerEncrypted)     | Stores encrypted event-log server state in SQL. _(unstable)_                                                                                                                                                                     | Framework: Event sourcing and replicated event logs                        | unsure     | —     |
 | [effect/eventlog/SqlEventLogServerUnencrypted](https://effect.website/docs/v4/api/effect/eventlog/SqlEventLogServerUnencrypted) | SQL-backed storage for unencrypted event-log servers. _(unstable)_                                                                                                                                                               | Framework: Event sourcing and replicated event logs                        | unsure     | —     |
-| [effect/FiberDiagnostics](https://effect.website/docs/v4/api/effect/FiberDiagnostics)                                           | Not in effect@4.2.0.                                                                                                                                                                                                             | Applications: Inspect live fiber waits and unobserved defects              | unsure     | —     |
 | [effect/Graph](https://effect.website/docs/v4/api/effect/Graph)                                                                 | Models relationships between indexed nodes and edges. _(unstable)_                                                                                                                                                               | Framework: Module and provider graph ordering                              | unsure     | —     |
 | [effect/graphql/GraphQL](https://effect.website/docs/v4/api/effect/graphql/GraphQL)                                             | Typed GraphQL operations for `GraphQLGroup` and `GraphQLClient.make`, written by hand or generated by `@effect/graphql-generator`.                                                                                               | Framework: GraphQL client adapter                                          | unsure     | —     |
 | [effect/graphql/GraphQLClient](https://effect.website/docs/v4/api/effect/graphql/GraphQLClient)                                 | A typed client with one method per operation in a `GraphQLGroup`.                                                                                                                                                                | Framework: GraphQL client adapter                                          | unsure     | —     |
@@ -374,10 +435,7 @@ Generated from the API indexes and module sources for effect 4.2.0, @effect/plat
 | [effect/graphql/GraphQLResolver](https://effect.website/docs/v4/api/effect/graphql/GraphQLResolver)                             | Batch lookups through a GraphQL client method with `RequestResolver`.                                                                                                                                                            | Framework: GraphQL client adapter                                          | unsure     | —     |
 | [effect/HashRing](https://effect.website/docs/v4/api/effect/HashRing)                                                           | Assigns string inputs to nodes with weighted consistent hashing. _(unstable)_                                                                                                                                                    | Framework: Consistent hashing for sharding                                 | unsure     | —     |
 | [effect/HKT](https://effect.website/docs/v4/api/effect/HKT)                                                                     | Provides type-level helpers for generic code over container-like types.                                                                                                                                                          | Framework: Higher-kinded type plumbing for library authors                 | unsure     | —     |
-| [effect/http-api/HttpApiClientError](https://effect.website/docs/v4/api/effect/http-api/HttpApiClientError)                     | Not in effect@4.2.0.                                                                                                                                                                                                             | Applications: Serialize transport/decode errors without wire details       | unsure     | —     |
 | [effect/IgnoreFile](https://effect.website/docs/v4/api/effect/IgnoreFile)                                                       | Parses `.gitignore` and `.dockerignore` files into a `PathFilter`, which matches root-relative paths without accessing the file system.                                                                                          | Framework: Ignore-file matching (scaffolding)                              | unsure     | —     |
-| [effect/JsonPatch](https://effect.website/docs/v4/api/effect/JsonPatch)                                                         | The `JsonPatch` module computes and applies deterministic patch documents for JSON values.                                                                                                                                       | Framework: JSON patch documents                                            | unsure     | —     |
-| [effect/JsonPointer](https://effect.website/docs/v4/api/effect/JsonPointer)                                                     | Helpers for escaping JSON Pointer path segments and converting JSON Pointer URI fragments.                                                                                                                                       | Framework: JSON pointers (OpenAPI references)                              | unsure     | —     |
 | [effect/net/AddressResolver](https://effect.website/docs/v4/api/effect/net/AddressResolver)                                     | Resolves host and port endpoints to socket addresses.                                                                                                                                                                            | Framework: Network lookups                                                 | unsure     | —     |
 | [effect/net/Dns](https://effect.website/docs/v4/api/effect/net/Dns)                                                             | Host name resolution, DNS queries, and DNS record values.                                                                                                                                                                        | Framework: Network lookups                                                 | unsure     | —     |
 | [effect/net/Host](https://effect.website/docs/v4/api/effect/net/Host)                                                           | Host names and unresolved host and port endpoints.                                                                                                                                                                               | Framework: Network lookups                                                 | unsure     | —     |
@@ -490,15 +548,18 @@ Generated from the API indexes and module sources for effect 4.2.0, @effect/plat
 | [effect/Cron](https://effect.website/docs/v4/api/effect/Cron)                                                         | Utilities for recurring calendar schedules written as cron expressions or explicit field constraints.                                                                                         | Framework: Cron scheduling (every builder, Tasks)                                                | helpful    | in use    |
 | [effect/DateTime](https://effect.website/docs/v4/api/effect/DateTime)                                                 | Works with absolute instants, UTC date-times, zoned date-times, and time zones.                                                                                                               | Framework: Normalize timezones for task schedules                                                | helpful    | in use    |
 | [effect/Deferred](https://effect.website/docs/v4/api/effect/Deferred)                                                 | One-time coordination cells for Effect programs.                                                                                                                                              | Framework: Concurrency and coordination                                                          | helpful    | in use    |
+| [effect/Differ](https://effect.website/docs/v4/api/effect/Differ)                                                     | Interfaces for describing changes to a value as patches.                                                                                                                                      | Framework: Diffing values                                                                        | unhelpful  | —         |
 | [effect/Duration](https://effect.website/docs/v4/api/effect/Duration)                                                 | Represents immutable spans of time.                                                                                                                                                           | Framework: Time and scheduling                                                                   | helpful    | in use    |
 | [effect/Effect](https://effect.website/docs/v4/api/effect/Effect)                                                     | Describes workflows that run only when executed by the Effect runtime.                                                                                                                        | Framework: Core runtime (DI, lifecycle, dispatch)                                                | helpful    | in use    |
 | [effect/Effectable](https://effect.website/docs/v4/api/effect/Effectable)                                             | Low-level helpers for making custom values behave like Effects.                                                                                                                               | Framework: Bound class-service reads (`serviceKey`)                                              | unhelpful  | —         |
+| [effect/encoding/Base64](https://effect.website/docs/v4/api/effect/encoding/Base64)                                   | Base64 encoding and decoding helpers.                                                                                                                                                         | Framework: Data formats (YAML, SSE, CSV, archives)                                               | helpful    | in use    |
 | [effect/encoding/Csv](https://effect.website/docs/v4/api/effect/encoding/Csv)                                         | Encodes and decodes CSV streams, with optional schema transformations. _(unstable)_                                                                                                           | Framework: Data formats (YAML, SSE, CSV, archives)                                               | helpful    | in use    |
+| [effect/encoding/Hex](https://effect.website/docs/v4/api/effect/encoding/Hex)                                         | Hexadecimal encoding, decoding, and random value helpers.                                                                                                                                     | Framework: Data formats (YAML, SSE, CSV, archives)                                               | helpful    | in use    |
 | [effect/encoding/JsonArray](https://effect.website/docs/v4/api/effect/encoding/JsonArray)                             | Encodes and decodes a single JSON array as a stream of its elements. _(unstable)_                                                                                                             | Framework: Data formats (YAML, SSE, CSV, archives)                                               | helpful    | in use    |
 | [effect/encoding/Ndjson](https://effect.website/docs/v4/api/effect/encoding/Ndjson)                                   | Encodes and decodes newline-delimited JSON streams in Effect channels. _(unstable)_                                                                                                           | Framework: Data formats (YAML, SSE, CSV, archives)                                               | helpful    | in use    |
 | [effect/encoding/Sse](https://effect.website/docs/v4/api/effect/encoding/Sse)                                         | Parses and renders Server-Sent Events text streams. _(unstable)_                                                                                                                              | Framework: Data formats (YAML, SSE, CSV, archives)                                               | helpful    | in use    |
 | [effect/encoding/Yaml](https://effect.website/docs/v4/api/effect/encoding/Yaml)                                       | Parses and prints YAML configuration files. _(unstable)_                                                                                                                                      | Framework: Data formats (YAML, SSE, CSV, archives)                                               | helpful    | in use    |
-| [effect/Equal](https://effect.website/docs/v4/api/effect/Equal)                                                       | Compares values with Effect's structural equality rules.                                                                                                                                      | Framework: Compare failures and cache codec round-trips                                          | helpful    | in use    |
+| [effect/Equal](https://effect.website/docs/v4/api/effect/Equal)                                                       | Compares values with Effect's structural equality rules.                                                                                                                                      | Framework: Compare failures, cache codec round-trips and change-set values                       | helpful    | in use    |
 | [effect/Equivalence](https://effect.website/docs/v4/api/effect/Equivalence)                                           | Defines reusable equality functions for values of the same type.                                                                                                                              | Applications: Define equality rules for domain values                                            | helpful    | user-side |
 | [effect/ErrorReporter](https://effect.website/docs/v4/api/effect/ErrorReporter)                                       | Reports Effect failures to external code. _(unstable)_                                                                                                                                        | Framework: Reporting failures to monitoring                                                      | helpful    | in use    |
 | [effect/Exit](https://effect.website/docs/v4/api/effect/Exit)                                                         | Represents the result of an Effect computation as a plain value.                                                                                                                              | Framework: Core runtime (DI, lifecycle, dispatch)                                                | helpful    | in use    |
@@ -535,6 +596,8 @@ Generated from the API indexes and module sources for effect 4.2.0, @effect/plat
 | [effect/jose/Jwk](https://effect.website/docs/v4/api/effect/jose/Jwk)                                                 | JSON Web Keys and the algorithm-bound keys the other `effect/jose` modules use. _(unstable)_                                                                                                  | Framework: Validation of local JWT public keys                                                   | helpful    | in use    |
 | [effect/jose/Jwks](https://effect.website/docs/v4/api/effect/jose/Jwks)                                               | JSON Web Key Sets and the `Jwks` service that resolves verification keys from them. _(unstable)_                                                                                              | Framework: Local JWT verification key sets                                                       | helpful    | in use    |
 | [effect/jose/Jwt](https://effect.website/docs/v4/api/effect/jose/Jwt)                                                 | Signed or encrypted compact JSON Web Tokens whose claims are encoded and decoded with a `Schema`. _(unstable)_                                                                                | Framework: Inbound bearer JWT verification                                                       | helpful    | in use    |
+| [effect/JsonPatch](https://effect.website/docs/v4/api/effect/JsonPatch)                                               | The `JsonPatch` module computes and applies deterministic patch documents for JSON values.                                                                                                    | Framework: The operation types of a tracked change's JSON patch                                  | helpful    | in use    |
+| [effect/JsonPointer](https://effect.website/docs/v4/api/effect/JsonPointer)                                           | Helpers for escaping JSON Pointer path segments and converting JSON Pointer URI fragments.                                                                                                    | Framework: JSON Pointer reference tokens (change tracking)                                       | helpful    | in use    |
 | [effect/JsonSchema](https://effect.website/docs/v4/api/effect/JsonSchema)                                             | Helpers for normalizing and converting JSON Schema and OpenAPI schema documents.                                                                                                              | Framework: Schema documents (schema-cli)                                                         | helpful    | in use    |
 | [effect/Layer](https://effect.website/docs/v4/api/effect/Layer)                                                       | Builds and wires services for Effect applications.                                                                                                                                            | Framework: Core runtime (DI, lifecycle, dispatch)                                                | helpful    | in use    |
 | [effect/Logger](https://effect.website/docs/v4/api/effect/Logger)                                                     | Defines loggers and log-event data for Effect programs.                                                                                                                                       | Framework: Logging and diagnostics                                                               | helpful    | in use    |
@@ -581,7 +644,10 @@ Generated from the API indexes and module sources for effect 4.2.0, @effect/plat
 | [effect/Schedule](https://effect.website/docs/v4/api/effect/Schedule)                                                 | Describes policies for retrying, repeating, and pacing Effect programs.                                                                                                                       | Framework: Time and scheduling                                                                   | helpful    | in use    |
 | [effect/Schema](https://effect.website/docs/v4/api/effect/Schema)                                                     | Describes data shapes and how unknown input becomes trusted values.                                                                                                                           | Framework: Validate handler input and derive schema documents                                    | helpful    | in use    |
 | [effect/SchemaGetter](https://effect.website/docs/v4/api/effect/SchemaGetter)                                         | Builds one-way conversions used by schemas.                                                                                                                                                   | Framework: Schema validation and payload models                                                  | helpful    | in use    |
+| [effect/SchemaIssue](https://effect.website/docs/v4/api/effect/SchemaIssue)                                           | Describes problems found while decoding, encoding, or checking data with schemas.                                                                                                             | Framework: Schema validation and payload models                                                  | helpful    | in use    |
+| [effect/SchemaParser](https://effect.website/docs/v4/api/effect/SchemaParser)                                         | Runs schemas against real values.                                                                                                                                                             | Framework: Schema validation and payload models                                                  | helpful    | in use    |
 | [effect/SchemaRepresentation](https://effect.website/docs/v4/api/effect/SchemaRepresentation)                         | Open, compiler-extensible representation of Effect schemas.                                                                                                                                   | Framework: Schema validation and payload models                                                  | helpful    | in use    |
+| [effect/SchemaTransformation](https://effect.website/docs/v4/api/effect/SchemaTransformation)                         | Builds two-way conversions used by schemas.                                                                                                                                                   | Framework: Schema validation and payload models                                                  | helpful    | in use    |
 | [effect/Scope](https://effect.website/docs/v4/api/effect/Scope)                                                       | Controls how long resources stay open.                                                                                                                                                        | Framework: Core runtime (DI, lifecycle, dispatch)                                                | helpful    | in use    |
 | [effect/Sink](https://effect.website/docs/v4/api/effect/Sink)                                                         | Consumes values from a `Stream` and produces one final result.                                                                                                                                | Framework: Streaming (SSE, uploads, messaging)                                                   | helpful    | in use    |
 | [effect/socket/Socket](https://effect.website/docs/v4/api/effect/socket/Socket)                                       | Models bidirectional socket connections in Effect. _(unstable)_                                                                                                                               | Framework: Socket transports (messaging-ws, http-uws)                                            | helpful    | in use    |

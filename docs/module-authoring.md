@@ -14,15 +14,15 @@ A module class carries `@Module()`. Its hooks are methods that Efkit calls with 
 Implement `ModuleLifecycle<Options>` to type both arguments. Write `onStartupInit` as a prototype
 method; Efkit discovers it on the prototype chain.
 
-| Hook                                | Stage                                          | Use it to                                                  |
-| ----------------------------------- | ---------------------------------------------- | ---------------------------------------------------------- |
-| `onStartupInit(module, app)`        | `moduleInit`                                   | Declare what the module adds and compute the plan.         |
-| `onStartupStart(module, app)`       | `moduleStart`                                  | Run what must keep running.                                |
-| `onStartupReady(module, app)`       | `moduleReady`                                  | Act after every module has started.                        |
-| `onApplicationExecute(module, app)` | `execute` stage of the `application` lifecycle | Run the application's own work.                            |
-| `onShutdownStop(module, app)`       | `moduleStop`                                   | Stop taking new work.                                      |
-| `onShutdownDrain(module, app)`      | `moduleDrain`                                  | Let accepted work finish.                                  |
-| `onShutdownDispose()`               | `moduleDispose`                                | Release the module's own resources. It takes no arguments. |
+| Hook                                | Stage                                          | Use it to                                                                    |
+| ----------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------- |
+| `onStartupInit(module, app)`        | `moduleInit`                                   | Declare what the module adds and compute the plan.                           |
+| `onStartupStart(module, app)`       | `moduleStart`                                  | Run what must keep running.                                                  |
+| `onStartupReady(module, app)`       | `moduleReady`                                  | Act after every module has started.                                          |
+| `onApplicationExecute(module, app)` | `execute` stage of the `application` lifecycle | Run the application's own work. Each module's hook runs as one DI operation. |
+| `onShutdownStop(module, app)`       | `moduleStop`                                   | Stop taking new work.                                                        |
+| `onShutdownDrain(module, app)`      | `moduleDrain`                                  | Let accepted work finish.                                                    |
+| `onShutdownDispose()`               | `moduleDispose`                                | Release the module's own resources. It takes no arguments.                   |
 
 `module` is the module's `ModuleContext<Options>`. `app` is the application's
 `ApplicationHookContext`.
@@ -52,7 +52,7 @@ module.
 
 In start, read the declared providers with `module.get` and run what must keep running. Keep the
 plan in a private field of the module instance between the two hooks. `HttpModule` in
-`packages/http/src/http.module.ts` has the shape, abridged here:
+`packages/http/http/src/http.module.ts` has the shape, abridged here:
 
 ```ts
 @Module({ deps: [EventModule] })
@@ -81,13 +81,18 @@ export class HttpModule implements ModuleLifecycle<HttpModuleOptions> {
 
 `@Module({ deps: [EventModule] })` orders `EventModule` ahead of this module in module order.
 
+A module that is single by design declares `@Module({ unique: true })`: a second non-shared use
+under the same importer fails composition, so the hook needs no registration-count check. A module
+that admits several uses merges them in its hook and declares each service token once across all
+uses, as `EventModule` does for its plan and `MessagingModule` does with one token per use.
+
 ### Running work in start
 
 Give long-running work to `BackgroundWork`. `background.start(acquire)` forks `acquire` under the
 application's scope. `acquire` obtains its resources and returns the Effect that runs until the
 application stops. The hook returns once the work is acquired. The application supervises the work
 and closes it at shutdown, after completion, failure or interruption. `RpcModule` in
-`packages/rpc/src/rpc.module.ts` starts one listener per adapter this way:
+`packages/rpc/rpc/src/rpc.module.ts` starts one listener per adapter this way:
 
 ```ts
 return Effect.gen(function* () {
@@ -108,8 +113,9 @@ to work that waits for readiness.
 
 Define `onApplicationExecute(module, app)` for the work the application exists to do. The
 application calls it once per module, in module order, after every module is ready, under the
-`execute` stage of the `application` lifecycle. Return the work from the hook so the application
-can supervise it. For example, run a job through its module's provider:
+`execute` stage of the `application` lifecycle. Each module's hook runs as one DI operation:
+request providers resolve once and release when the hook ends. Return the work from the hook so
+the application can supervise it. For example, run a job through its module's provider:
 
 ```ts
 import type { ModuleContext, ModuleLifecycle } from "@efkit/core";
@@ -127,8 +133,8 @@ class ReportModule implements ModuleLifecycle {
 ### Isolating each feature in a helper
 
 Give one feature one small helper, and keep the hook to the order of steps. `HttpModule` computes
-its plan with `planHttp` in `packages/http/src/features/plan-http.ts` and serves it with
-`serveHttp` in `packages/http/src/features/serve-http.ts`. [AGENTS.md](../AGENTS.md#module-authoring)
+its plan with `planHttp` in `packages/http/http/src/features/plan-http.ts` and serves it with
+`serveHttp` in `packages/http/http/src/features/serve-http.ts`. [AGENTS.md](../AGENTS.md#module-authoring)
 says where a private helper lives.
 
 ## A capability declares handlers and middleware
@@ -164,22 +170,23 @@ export class SayHelloHandler {
 }
 ```
 
-Compose the event with more of the capability's metadata using `applyDecorators`. `Procedure` in
-`packages/rpc-trpc/src/decorators/procedure.ts` declares the event and the procedure kind together:
+Compose the event with more of the capability's metadata using `applyDecorators`. `Stream` in
+`packages/rpc/rpc-grpc/src/decorators/stream.ts` declares the event and that the method streams together:
 
 ```ts
-return applyDecorators(
-  On(`trpc:${name}`),
-  SetMetadata(trpcDeclarations.procedure, Object.freeze({ name, type })),
-);
+return applyDecorators(declareGrpcMethod(method), SetMetadata(grpcDeclarations.stream, true));
 ```
+
+A declaration the event name already carries is not written a second time: `Procedure` in
+`packages/rpc/rpc-trpc/src/decorators/procedure.ts` declares `trpc:<type>.<name>`, and the tRPC
+methods read the procedure and its type back from that name.
 
 ### Register the handlers through EventModule
 
 Return `UseModule(EventModule.configure({ handlers, lifecycle }), { shared: true })` from the
 capability's decorator. `EventModuleOptions` also takes `middleware` and `errorHandlers`.
 `{ shared: true }` keeps `EventModule` visible to every module below the importer. `UseCli` in
-`packages/cli/src/decorators/use-cli.ts` registers its invocation handler this way:
+`packages/cli/cli/src/decorators/use-cli.ts` registers its invocation handler this way:
 
 ```ts
 const invocationEvents = { handlers: [Invocation], lifecycle: CliInvocationLifecycle };
@@ -230,8 +237,10 @@ scope.
 
 A decorator records a declaration on a class or method definition at import time. Importing a
 class registers nothing globally. Create the capability's metadata keys with
-`createToken<T>(description)` and keep them in its `metadata/` folder. `@efkit/rpc` declares one
-key for a declaration it appends to:
+`createToken<T>(description)` and keep them in its `metadata/` folder, and write each fact once:
+a payload or a response is read back from core's `documentation.payload` and
+`documentation.responses`, and a name the event already carries is read from the event.
+`@efkit/rpc` declares one key for a declaration it appends to:
 
 ```ts
 export const rpcDeclarations = createToken<readonly RpcDeclaration[]>("rpc/declarations");
@@ -246,7 +255,7 @@ Write and compose declarations with the helpers from `@efkit/core/extension`:
 | `GetMetadata(key, receive)`        | A decorator that calls `receive` with the stored value, or `undefined` when none is stored.                                                                     |
 | `applyDecorators(...decorators)`   | Compose decorators left to right. A decorator that replaces its class or method hands the replacement to the next one. A thrown error passes through unchanged. |
 
-`UseRpc` in `packages/rpc/src/decorators/use-rpc.ts` adds one declaration per call:
+`UseRpc` in `packages/rpc/rpc/src/decorators/use-rpc.ts` adds one declaration per call:
 
 ```ts
 (target) => {
@@ -306,7 +315,7 @@ A `DecoratorDefinition` has these fields:
 
 `decorate` receives the options as a `Lazy`: `known.value` holds a plain value, and `yield* options`
 inside a provider factory gives the resolved value. `UseRetry` in
-`packages/retry/src/decorators/use-retry.ts` yields its options where the policy is acquired:
+`packages/resilience/retry/src/decorators/use-retry.ts` yields its options where the policy is acquired:
 
 ```ts
 export const UseRetry = createDecorator<RetryOptions, UseRetryOptions>({
@@ -389,7 +398,7 @@ interface SomeModuleOptions extends Adapter<ClientDriver> {
 Resolve the token in init with `resolveAdapter(module, use)`. It builds the adapter in the using
 module's scope, hands it to this module under a returned token, and throws a `TypeError` when the
 use selects no adapter. Read that token with `module.get` in start. `MessagingModule` in
-`packages/messaging/src/messaging.module.ts` keeps the tokens in a private field:
+`packages/messaging/messaging/src/messaging.module.ts` keeps the tokens in a private field:
 
 ```ts
 onStartupInit(module: ModuleContext<MessagingModuleOptions>) {
@@ -412,7 +421,7 @@ A transport's shorthand returns an `AdapterDefinition`: a `token` plus the `prov
 the adapter. `kafka()`, `ws()`, `socketio()`, `grpcServer()` and `trpcServer()` each return one.
 Pass the definition to one decorator. It registers the provider on the declaring module and
 selects the token as its `adapter` option. Pass `definition.token` to the other decorator, so the
-provider registers once. `apps/example-kafka/src/modules/orders/orders.module.ts` consumes and
+provider registers once. `examples/example-kafka/src/modules/orders/orders.module.ts` consumes and
 publishes through one Kafka adapter:
 
 ```ts
@@ -425,15 +434,14 @@ class OrdersModule {}
 ```
 
 `RpcAdapterDefinition` and `MessagingAdapterDefinition` extend `AdapterDefinition`. The first adds
-`protocol`, `settings` and `mount`. The second adds `channels`, `codec`, `envelope`,
-`envelopeMiddleware` and `mount`.
+`protocol`, `settings` and `mount`. The second adds `channels`, `codec` and `mount`.
 
 ### One adapter, two sides
 
 An adapter offers each capability it supports as an interface on one class. `MessagingAdapter` is
 the inbound side, with `consume`, and comes from `@efkit/messaging`. `ClientAdapter` is the
 outbound side, with `client` and an optional `intercept`, and comes from `@efkit/client`.
-`KafkaAdapter` in `packages/messaging-kafka/src/services/kafka-adapter.ts` implements both over
+`KafkaAdapter` in `packages/messaging/messaging-kafka/src/services/kafka-adapter.ts` implements both over
 one connection:
 
 ```ts

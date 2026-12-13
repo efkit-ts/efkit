@@ -39,12 +39,17 @@ await test("conventional commits provide changelog entries without selecting a v
   );
 });
 
-await test("next requires the full requested v3 alpha version and never goes backward", () => {
+await test("next requires an exact alpha version and never goes backward", () => {
   const tags = { mode: "alpha", latestStable: "2.0.1", latestAlpha: "2.0.0-alpha.2" };
   releaseModel.assertNewRelease({ ...tags, version: "3.0.0-alpha.0" });
-  for (const version of ["3.0.0", "2.0.0-alpha.3", "3.0.0-beta.0", "3.0.0-alpha"]) {
-    assert.throws(() => releaseModel.assertNewRelease({ ...tags, version }), /v3 alphas/);
+  releaseModel.assertNewRelease({ ...tags, version: "4.0.0-alpha.7" });
+  for (const version of ["3.0.0", "3.0.0-beta.0", "3.0.0-alpha"]) {
+    assert.throws(() => releaseModel.assertNewRelease({ ...tags, version }), /alpha/);
   }
+  assert.throws(
+    () => releaseModel.assertNewRelease({ ...tags, version: "2.0.0-alpha.3" }),
+    /must be newer than 2\.0\.1/,
+  );
   assert.throws(
     () =>
       releaseModel.assertNewRelease({ ...tags, latestStable: "3.0.0", version: "3.0.0-alpha.0" }),
@@ -61,39 +66,63 @@ await test("next requires the full requested v3 alpha version and never goes bac
   );
 });
 
-await test("main accepts only higher v2 patches of documentation changes", () => {
-  const docs = {
+await test("main accepts exact newer stable versions and runtime changes", () => {
+  const release = {
     mode: "latest",
-    version: "2.0.4",
+    version: "3.0.0",
     latestStable: "2.0.1",
     latestAlpha: "3.0.0-alpha.0",
-    changedPaths: ["apps/docs/src/styles/site.css", "scripts/assemble-docs.mjs"],
+    changedPaths: ["packages/core/core/src/index.ts"],
   };
-  releaseModel.assertNewRelease(docs);
-  releaseModel.assertNewRelease({ ...docs, changedPaths: ["LICENSE"] });
-  for (const version of ["2.0.1", "2.1.0", "3.0.0"]) {
-    assert.throws(() => releaseModel.assertNewRelease({ ...docs, version }), /v2 patch/);
+  releaseModel.assertNewRelease(release);
+  releaseModel.assertNewRelease({ ...release, version: "3.2.1" });
+  for (const version of ["2.0.0", "2.0.1"]) {
+    assert.throws(() => releaseModel.assertNewRelease({ ...release, version }), /newer/);
   }
   assert.throws(
-    () => releaseModel.assertNewRelease({ ...docs, changedPaths: ["scripts/release-model.mjs"] }),
-    /require documentation changes/,
+    () => releaseModel.assertNewRelease({ ...release, version: "3.0.0-alpha.1" }),
+    /stable/,
   );
-  assert.throws(
-    () =>
-      releaseModel.assertNewRelease({
-        ...docs,
-        changedPaths: [...docs.changedPaths, "packages/core/src/index.ts"],
-      }),
-    /documentation-only.*packages\/core\/src\/index\.ts/,
+});
+
+await test("automatic versions follow commit impact and advance alpha after stable", () => {
+  const stable = { mode: "latest", latestStable: "2.0.1", latestAlpha: "3.0.0-alpha.0" };
+  assert.equal(
+    releaseModel.automaticVersion({ ...stable, messages: ["fix: repair behavior"] }),
+    "2.0.2",
   );
-  assert.equal(releaseModel.automaticVersion({ ...docs, releasable: true }), "2.0.2");
+  assert.equal(
+    releaseModel.automaticVersion({ ...stable, messages: ["feat: add behavior"] }),
+    "2.1.0",
+  );
   assert.equal(
     releaseModel.automaticVersion({
-      ...docs,
-      releasable: true,
-      changedPaths: ["scripts/release-model.mjs"],
+      ...stable,
+      messages: ["fix: repair behavior", "feat(api)!: change contract"],
     }),
+    "3.0.0",
+  );
+  assert.equal(
+    releaseModel.automaticVersion({ ...stable, messages: ["chore: update tooling"] }),
     null,
+  );
+  assert.equal(
+    releaseModel.automaticVersion({
+      mode: "alpha",
+      latestStable: "3.0.0",
+      latestAlpha: "3.0.0-alpha.5",
+      messages: ["fix: repair behavior"],
+    }),
+    "3.1.0-alpha.0",
+  );
+  assert.equal(
+    releaseModel.automaticVersion({
+      mode: "alpha",
+      latestStable: "3.0.0",
+      latestAlpha: "3.1.0-alpha.4",
+      messages: ["feat: add behavior"],
+    }),
+    "3.1.0-alpha.5",
   );
 });
 
@@ -107,7 +136,7 @@ await test("release preparation applies automatic versioning and exact overrides
     HUSKY: "0",
   };
   try {
-    await mkdir(path.join(root, "packages/core"), { recursive: true });
+    await mkdir(path.join(root, "packages/core/core"), { recursive: true });
     await mkdir(path.join(root, "apps/efkit"), { recursive: true });
     const git = (...args) =>
       execFileSync("git", args, { cwd: root, env, encoding: "utf8", stdio: "pipe" }).trim();
@@ -122,7 +151,7 @@ await test("release preparation applies automatic versioning and exact overrides
       return git("rev-parse", "HEAD");
     };
     await write(
-      "packages/core/package.json",
+      "packages/core/core/package.json",
       JSON.stringify({ name: "@efkit/core", version: "2.0.0-alpha.2" }),
     );
     await write("apps/efkit/package.json", JSON.stringify({ private: true }));
@@ -130,6 +159,7 @@ await test("release preparation applies automatic versioning and exact overrides
     git("tag", "v2.0.0-alpha.2");
     git("switch", "-c", "main");
     await write("README.md", "# Stable documentation\n");
+    await write("packages/core/CHANGELOG.md", "# @efkit/core\n\n## 2.0.1\n\n- Stable history\n");
     commit("docs: stable source");
     git("tag", "v2.0.1");
 
@@ -170,11 +200,19 @@ await test("release preparation applies automatic versioning and exact overrides
     await write("README.md", "# Later alpha documentation\n");
     await prepare("alpha", "", "3.0.0-alpha.5", commit("docs: later alpha"));
     git("switch", "main");
+    git("rm", "packages/core/CHANGELOG.md");
     await write("README.md", "# Update stable documentation URLs\n");
-    await prepare("latest", "", "2.0.2", commit("feat(docs)!: change documentation URLs"));
+    await prepare("latest", "", "3.0.0", commit("feat(docs)!: change documentation URLs"));
+    assert.match(
+      git("show", "v3.0.0:packages/core/core/CHANGELOG.md"),
+      /## 2\.0\.1\n\n- Stable history/,
+    );
     git("switch", "main");
     await write("README.md", "# Updated stable documentation\n");
-    await prepare("latest", "2.0.4", "2.0.4", commit("docs: stable update"));
+    await prepare("latest", "3.0.2", "3.0.2", commit("docs: stable update"));
+    git("switch", "next");
+    await write("README.md", "# Documentation after the stable release\n");
+    await prepare("alpha", "", "3.1.0-alpha.0", commit("docs: prepare the next minor"));
   } finally {
     await rm(temporary, { recursive: true, force: true });
   }

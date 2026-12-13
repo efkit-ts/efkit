@@ -66,7 +66,7 @@ A **module** function Efkit calls with `(module, app)`. Init and start hooks dec
 A reusable description of work, computed before the work runs: a **module**'s plan handed from init to start, a provider plan, a bus plan or a dispatch plan.
 
 **Event**:
-One execution the application admits, whatever brought it in: an HTTP request, a gRPC call, a CLI command, a WebSocket frame, a broker record or a task run.
+One execution the application admits, whatever brought it in: an HTTP request, a gRPC call, a CLI command, a WebSocket frame, a broker record or a task run. On the wire, a messaging or WebSocket event is a CloudEvents 1.0 envelope whose `type` is `<prefix>.<namespace>.<event>`, such as `com.acme.messaging.order_created`; the prefix `com.<app.name>` is the application's concern and handlers declare only `<namespace>:<event>`.
 
 **Lifecycle**:
 The named stages one **event** runs through: `before` stages, `handle`, then `after` stages. Each **capability** declares its lifecycle.
@@ -91,3 +91,15 @@ A **module** decorator for one **capability**, such as `UseHttp` or `UseEvents`,
 
 **Application host**:
 The part of an application that chooses the transport, composes the **capability** **modules** and owns process exit. The `@efkit/app` package provides it.
+
+**Feature**:
+A typed token that `Feature.enable` or `Feature.variant` declares and `UseFeatures` registers on a **module**. A service reads it with `yield* featureKey(...)` for the **branch** the **adapter** selects.
+
+**Branch**:
+What a **feature** resolves to: the token of a singleton provider, a generator that reads what it needs, or an Effect. It is built once when the application starts.
+
+**Decision**:
+The **adapter**'s evaluation of a **feature** for the **subject** of one DI operation. Every reader in that operation shares the selected **branch**.
+
+**Subject**:
+What an **adapter** evaluates a **feature** for: the `id`, `source`, `type`, `subject` and `time` of the **event**, its extension attributes and its `actor`.

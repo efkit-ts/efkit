@@ -1,157 +1,211 @@
 import { defineConfig } from "tsdown";
-import { tsrsTransform } from "./packages/compiler/src/compiler/tsrs-transform.js";
+import { tsrsTransform } from "./packages/core/compiler/src/compiler/tsrs-transform.js";
 
 const builds: { entry: Record<string, string>; outDir: string }[] = [
-  ...[
-    "client",
-    "client-fetch",
-    "client-grpc",
-    "client-kafka",
-    "graphql",
-    "graphql-yoga",
-    "graphql-apollo",
-    "rpc",
-    "messaging-socketio",
-    "rpc-trpc",
-  ].map((name) => ({
-    entry: { index: `packages/${name}/src/index.ts` },
-    outDir: `packages/${name}/dist`,
-  })),
+  ...(
+    [
+      [
+        "extensions",
+        ["client", "client-fetch", "client-grpc", "client-kafka", "client-mailer", "renderer"],
+      ],
+      ["graphql", ["graphql", "graphql-yoga", "graphql-apollo"]],
+      ["rpc", ["rpc", "rpc-trpc"]],
+      ["messaging", ["messaging-socketio"]],
+    ] as [string, string[]][]
+  ).flatMap(([group, names]) =>
+    names.map((name) => ({
+      entry: { index: `packages/${group}/${name}/src/index.ts` },
+      outDir: `packages/${group}/${name}/dist`,
+    })),
+  ),
   {
-    entry: { index: "packages/utils/src/index.ts" },
-    outDir: "packages/utils/dist",
+    entry: {
+      index: "packages/extensions/renderer-jsx/src/index.ts",
+      email: "packages/extensions/renderer-jsx/src/email/index.ts",
+    },
+    outDir: "packages/extensions/renderer-jsx/dist",
+  },
+  {
+    entry: { index: "packages/core/utils/src/index.ts" },
+    outDir: "packages/core/utils/dist",
   },
   {
     entry: {
-      index: "packages/core/src/index.ts",
-      extension: "packages/core/src/extension.ts",
-      runtime: "packages/core/src/runtime.ts",
-      contracts: "packages/core/src/contracts.ts",
+      index: "packages/core/core/src/index.ts",
+      extension: "packages/core/core/src/extension.ts",
+      runtime: "packages/core/core/src/runtime.ts",
+      contracts: "packages/core/core/src/contracts.ts",
     },
-    outDir: "packages/core/dist",
+    outDir: "packages/core/core/dist",
   },
   {
     entry: {
-      index: "packages/app/src/index.ts",
+      index: "packages/core/app/src/index.ts",
     },
-    outDir: "packages/app/dist",
+    outDir: "packages/core/app/dist",
   },
   {
-    entry: { index: "packages/logger/src/index.ts" },
-    outDir: "packages/logger/dist",
+    entry: { index: "packages/observability/logger/src/index.ts" },
+    outDir: "packages/observability/logger/dist",
   },
   {
-    entry: { index: "packages/logger-pino/src/index.ts" },
-    outDir: "packages/logger-pino/dist",
+    entry: { index: "packages/observability/logger-pino/src/index.ts" },
+    outDir: "packages/observability/logger-pino/dist",
   },
   {
-    entry: { index: "packages/logger-consola/src/index.ts" },
-    outDir: "packages/logger-consola/dist",
+    entry: { index: "packages/observability/logger-consola/src/index.ts" },
+    outDir: "packages/observability/logger-consola/dist",
   },
   {
-    entry: { index: "packages/retry/src/index.ts" },
-    outDir: "packages/retry/dist",
+    entry: { index: "packages/resilience/retry/src/index.ts" },
+    outDir: "packages/resilience/retry/dist",
   },
   {
-    entry: { index: "packages/rate-limit/src/index.ts" },
-    outDir: "packages/rate-limit/dist",
+    entry: { index: "packages/resilience/rate-limit/src/index.ts" },
+    outDir: "packages/resilience/rate-limit/dist",
   },
   {
-    entry: { index: "packages/file-storage/src/index.ts" },
-    outDir: "packages/file-storage/dist",
+    entry: { index: "packages/file-storage/storage/src/index.ts" },
+    outDir: "packages/file-storage/storage/dist",
   },
   {
-    entry: { index: "packages/cache/src/index.ts" },
-    outDir: "packages/cache/dist",
+    entry: { index: "packages/extensions/upload/src/index.ts" },
+    outDir: "packages/extensions/upload/dist",
   },
   {
-    entry: { index: "packages/cache-redis/src/index.ts" },
-    outDir: "packages/cache-redis/dist",
+    entry: { index: "packages/extensions/change-tracker/src/index.ts" },
+    outDir: "packages/extensions/change-tracker/dist",
   },
   {
-    entry: { index: "packages/mikro-orm/src/index.ts" },
-    outDir: "packages/mikro-orm/dist",
+    entry: { index: "packages/extensions/state-machine/src/index.ts" },
+    outDir: "packages/extensions/state-machine/dist",
   },
   {
-    entry: { index: "packages/typeorm/src/index.ts" },
-    outDir: "packages/typeorm/dist",
+    entry: { index: "packages/extensions/feature/src/index.ts" },
+    outDir: "packages/extensions/feature/dist",
   },
   {
-    entry: { index: "packages/drizzle/src/index.ts" },
-    outDir: "packages/drizzle/dist",
+    entry: { index: "packages/extensions/feature-launchdarkly/src/index.ts" },
+    outDir: "packages/extensions/feature-launchdarkly/dist",
   },
   {
-    entry: { index: "packages/health/src/index.ts" },
-    outDir: "packages/health/dist",
+    entry: { index: "packages/extensions/feature-unleash/src/index.ts" },
+    outDir: "packages/extensions/feature-unleash/dist",
   },
   {
-    entry: { index: "packages/events/src/index.ts", chain: "packages/events/src/chain.ts" },
-    outDir: "packages/events/dist",
+    entry: { index: "packages/resilience/cache/src/index.ts" },
+    outDir: "packages/resilience/cache/dist",
+  },
+  {
+    entry: { index: "packages/resilience/cache-redis/src/index.ts" },
+    outDir: "packages/resilience/cache-redis/dist",
+  },
+  {
+    entry: { index: "packages/extensions/mikro-orm/src/index.ts" },
+    outDir: "packages/extensions/mikro-orm/dist",
+  },
+  {
+    entry: { index: "packages/extensions/typeorm/src/index.ts" },
+    outDir: "packages/extensions/typeorm/dist",
+  },
+  {
+    entry: { index: "packages/extensions/drizzle/src/index.ts" },
+    outDir: "packages/extensions/drizzle/dist",
+  },
+  {
+    entry: { index: "packages/observability/health/src/index.ts" },
+    outDir: "packages/observability/health/dist",
   },
   {
     entry: {
-      index: "packages/schema/src/index.ts",
-      http: "packages/schema/src/events/http/index.ts",
-      ws: "packages/schema/src/events/ws/index.ts",
-      messaging: "packages/schema/src/events/messaging/index.ts",
-      cli: "packages/schema/src/events/cli/index.ts",
-      grpc: "packages/schema/src/events/grpc/index.ts",
-      tasks: "packages/schema/src/events/tasks/index.ts",
-      trpc: "packages/schema/src/events/trpc/index.ts",
+      index: "packages/core/events/src/index.ts",
+      chain: "packages/core/events/src/chain.ts",
     },
-    outDir: "packages/schema/dist",
+    outDir: "packages/core/events/dist",
   },
   {
-    entry: { index: "packages/http/src/index.ts" },
-    outDir: "packages/http/dist",
+    entry: {
+      index: "packages/schemas/schema/src/index.ts",
+      http: "packages/schemas/schema/src/events/http/index.ts",
+      ws: "packages/schemas/schema/src/events/ws/index.ts",
+      messaging: "packages/schemas/schema/src/events/messaging/index.ts",
+      cli: "packages/schemas/schema/src/events/cli/index.ts",
+      grpc: "packages/schemas/schema/src/events/grpc/index.ts",
+      tasks: "packages/schemas/schema/src/events/tasks/index.ts",
+      trpc: "packages/schemas/schema/src/events/trpc/index.ts",
+      generators: "packages/schemas/schema/src/generators/index.ts",
+      "generator-documents": "packages/schemas/schema/src/generators/documents.ts",
+      "generator-rpc": "packages/schemas/schema/src/generators/rpc.ts",
+    },
+    outDir: "packages/schemas/schema/dist",
   },
   {
-    entry: { index: "packages/rpc-grpc/src/index.ts" },
-    outDir: "packages/rpc-grpc/dist",
+    entry: { index: "packages/http/http/src/index.ts" },
+    outDir: "packages/http/http/dist",
   },
   {
-    entry: { index: "packages/cli/src/index.ts" },
-    outDir: "packages/cli/dist",
+    entry: { index: "packages/rpc/rpc-grpc/src/index.ts" },
+    outDir: "packages/rpc/rpc-grpc/dist",
   },
   {
-    entry: { index: "packages/schema-cli/src/index.ts" },
-    outDir: "packages/schema-cli/dist",
+    entry: { index: "packages/cli/cli/src/index.ts" },
+    outDir: "packages/cli/cli/dist",
   },
   {
-    entry: { index: "packages/messaging-ws/src/index.ts" },
-    outDir: "packages/messaging-ws/dist",
+    entry: {
+      index: "packages/extensions/schema-cli/src/index.ts",
+      openapi: "packages/extensions/schema-cli/src/openapi.ts",
+      asyncapi: "packages/extensions/schema-cli/src/asyncapi.ts",
+    },
+    outDir: "packages/extensions/schema-cli/dist",
   },
   {
-    entry: { index: "packages/messaging/src/index.ts" },
-    outDir: "packages/messaging/dist",
+    entry: {
+      index: "packages/extensions/apidocs/src/index.ts",
+      openapi: "packages/extensions/apidocs/src/openapi.ts",
+      asyncapi: "packages/extensions/apidocs/src/asyncapi.ts",
+    },
+    outDir: "packages/extensions/apidocs/dist",
   },
   {
-    entry: { index: "packages/messaging-kafka/src/index.ts" },
-    outDir: "packages/messaging-kafka/dist",
+    entry: { index: "packages/extensions/rest/src/index.ts" },
+    outDir: "packages/extensions/rest/dist",
   },
   {
-    entry: { index: "packages/http-uws/src/index.ts" },
-    outDir: "packages/http-uws/dist",
+    entry: { index: "packages/websockets/messaging-ws/src/index.ts" },
+    outDir: "packages/websockets/messaging-ws/dist",
   },
   {
-    entry: { index: "packages/tasks/src/index.ts" },
-    outDir: "packages/tasks/dist",
+    entry: { index: "packages/messaging/messaging/src/index.ts" },
+    outDir: "packages/messaging/messaging/dist",
   },
   {
-    entry: { index: "packages/tasks-bullmq/src/index.ts" },
-    outDir: "packages/tasks-bullmq/dist",
+    entry: { index: "packages/messaging/messaging-kafka/src/index.ts" },
+    outDir: "packages/messaging/messaging-kafka/dist",
   },
   {
-    entry: { index: "packages/tasks-agenda/src/index.ts" },
-    outDir: "packages/tasks-agenda/dist",
+    entry: { index: "packages/http/http-uws/src/index.ts" },
+    outDir: "packages/http/http-uws/dist",
   },
   {
-    entry: { index: "packages/compiler/src/index.ts" },
-    outDir: "packages/compiler/dist",
+    entry: { index: "packages/tasks/tasks/src/index.ts" },
+    outDir: "packages/tasks/tasks/dist",
   },
   {
-    entry: { index: "packages/oxlint-plugin/src/index.ts" },
-    outDir: "packages/oxlint-plugin/dist",
+    entry: { index: "packages/tasks/tasks-bullmq/src/index.ts" },
+    outDir: "packages/tasks/tasks-bullmq/dist",
+  },
+  {
+    entry: { index: "packages/tasks/tasks-agenda/src/index.ts" },
+    outDir: "packages/tasks/tasks-agenda/dist",
+  },
+  {
+    entry: { index: "packages/core/compiler/src/index.ts" },
+    outDir: "packages/core/compiler/dist",
+  },
+  {
+    entry: { index: "packages/core/oxlint-plugin/src/index.ts" },
+    outDir: "packages/core/oxlint-plugin/dist",
   },
 ];
 

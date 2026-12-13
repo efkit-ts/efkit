@@ -1,5 +1,8 @@
 # @efkit/create
 
+[![npm](https://img.shields.io/npm/v/@efkit/create/alpha)](https://www.npmjs.com/package/@efkit/create)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/apps/efkit)
+
 The Efkit scaffolder is an Efkit CLI application. It has two executables:
 `create`, for creating a project, and `efkit`, for all four commands. The
 package is not published yet.
@@ -34,7 +37,9 @@ efkit create --name demo --runtime node --package-manager pnpm
 - `--name` is required; the project is written under the current directory.
 - `--cli` creates a CLI-style host with Consola logging.
 - `--runtime` selects `node` or `bun`; `--package-manager` selects `pnpm`,
-  `npm`, `yarn`, or `bun`.
+  `npm`, `yarn`, or `bun`. The generated `main.ts` and `cli.ts` run through
+  `@effect/platform-node` or `@effect/platform-bun` to match, and the manifest
+  pins that package.
 - `--efkit-source <directory>` links a local workspace.
 - `--install` runs the selected package manager; `--force` permits overwrites.
 
@@ -159,7 +164,7 @@ adapt the names to the actual service.
 
 HTTP, health, tRPC and GraphQL scaffolds declare routes but do not choose a server. Supply an
 `HttpServer` layer in the application host, as in the
-[uWebSockets example](../example-uws/README.md), before starting those modules.
+[uWebSockets example](../../examples/example-uws/README.md), before starting those modules.
 
 ### `feature:add`
 

@@ -1,0 +1,15 @@
+import type { EventOrder, HandlerClass } from "@efkit/events";
+import { On } from "@efkit/events";
+import { isTaskName } from "../lib/task-name.js";
+
+/** Declares the handler of one task of the registry, as its `task:<name>` event. Give the same class `@Payload(Model)` for its schema. */
+export function OnTask(name: string, options: EventOrder = {}) {
+  if (!isTaskName(name)) {
+    throw new TypeError(
+      `@OnTask expects a name of letters, digits, "_", "." and "-", without a colon or wildcard: ${String(name)}`,
+    );
+  }
+  return (target: HandlerClass): void => {
+    On(`task:${name}`, options)(target);
+  };
+}

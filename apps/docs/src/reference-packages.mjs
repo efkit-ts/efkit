@@ -1,4 +1,6 @@
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { packageDirectories } from "../../../scripts/package-directories.mjs";
 
 const scaffolder = JSON.parse(
   readFileSync(new URL("../../../apps/efkit/package.json", import.meta.url), "utf8"),
@@ -16,28 +18,28 @@ if (
 
 const groups = [
   ["Foundation", ["core", "app", "utils", "events"]],
-  ["HTTP and WebSockets", ["http", "file-storage", "http-uws", "messaging-ws"]],
+  ["HTTP and WebSockets", ["http", "rest", "upload", "storage", "http-uws", "messaging-ws"]],
   ["RPC and GraphQL", ["rpc", "rpc-grpc", "rpc-trpc", "graphql", "graphql-apollo", "graphql-yoga"]],
   ["Messaging", ["messaging", "messaging-kafka", "messaging-socketio"]],
-  ["Outbound clients", ["client", "client-fetch", "client-grpc", "client-kafka"]],
-  ["Schemas", ["schema"]],
+  ["Outbound clients", ["client", "client-fetch", "client-grpc", "client-kafka", "client-mailer"]],
+  ["Rendering", ["renderer", "renderer-jsx"]],
+  ["Schemas", ["schema", "apidocs"]],
   ["Databases", ["drizzle", "mikro-orm", "typeorm"]],
+  ["Change tracking", ["change-tracker", "state-machine"]],
+  ["Feature flags", ["feature", "feature-launchdarkly", "feature-unleash"]],
   ["Cache, retry, and rate limiting", ["cache", "cache-redis", "retry", "rate-limit"]],
   ["Background tasks", ["tasks", "tasks-agenda", "tasks-bullmq"]],
   ["Logging and health", ["logger", "logger-consola", "logger-pino", "health"]],
   ["CLI", ["cli"]],
   ["Tooling", ["compiler", "config", "oxlint-plugin", "schema-cli"]],
 ];
+const directories = packageDirectories(
+  fileURLToPath(new URL("../../../packages/", import.meta.url)),
+);
 const listed = new Set(groups.flatMap(([, names]) => names));
-for (const entry of readdirSync(new URL("../../../packages/", import.meta.url), {
-  withFileTypes: true,
-})) {
-  if (
-    entry.isDirectory() &&
-    existsSync(new URL(`../../../packages/${entry.name}/package.json`, import.meta.url)) &&
-    !listed.has(entry.name)
-  ) {
-    throw new Error(`Package is missing from the development reference index: ${entry.name}`);
+for (const name of Object.keys(directories)) {
+  if (!listed.has(name)) {
+    throw new Error(`Package is missing from the development reference index: ${name}`);
   }
 }
 
@@ -45,7 +47,10 @@ export const referencePackages = groups
   .flatMap(([group, directories]) => directories.map((directory) => ({ group, directory })))
   .map(({ group, directory }) => {
     const manifest = JSON.parse(
-      readFileSync(new URL(`../../../packages/${directory}/package.json`, import.meta.url), "utf8"),
+      readFileSync(
+        new URL(`../../../packages/${directories[directory]}/package.json`, import.meta.url),
+        "utf8",
+      ),
     );
     if (manifest.name !== `@efkit/${directory}` || typeof manifest.version !== "string") {
       throw new Error(`Invalid package identity: ${directory}`);
@@ -80,7 +85,7 @@ export const referencePackages = groups
         kind: "declaration",
         label,
         output,
-        declaration: `../../packages/${directory}/${entry.types}`,
+        declaration: `../../packages/${directories[directory]}/${entry.types}`,
         href: `/api/${output}/`,
       };
     });

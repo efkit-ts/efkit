@@ -24,44 +24,23 @@ function assertLine(mode, version) {
     throw new Error("Enter an exact SemVer release version without a v prefix or build metadata");
   }
   if (mode === "latest") {
-    if (parsed.major !== 2 || parsed.prerelease.length !== 0) {
-      throw new Error("main only publishes stable v2 patches, such as 2.0.2");
+    if (parsed.prerelease.length !== 0) {
+      throw new Error("main requires a stable version, such as 3.0.0");
     }
   } else if (
-    parsed.major !== 3 ||
     parsed.prerelease.length !== 2 ||
     parsed.prerelease[0] !== "alpha" ||
     !Number.isSafeInteger(parsed.prerelease[1])
   ) {
-    throw new Error("next only publishes v3 alphas; enter the full version, such as 3.0.0-alpha.0");
+    throw new Error("next requires the full alpha version, such as 3.1.0-alpha.0");
   }
 }
 
-// The license text changes like documentation: it reaches no package's runtime.
-function isDocumentation(file) {
-  return file === "LICENSE" || /^(?:apps\/docs|docs)\//.test(file) || /\.(?:md|mdx)$/.test(file);
-}
-
-function assertNewRelease({ mode, version, latestStable, latestAlpha, changedPaths = [] }) {
+function assertNewRelease({ mode, version, latestStable, latestAlpha }) {
   assertLine(mode, version);
   if (mode === "latest") {
-    if (
-      !latestStable ||
-      !semver.gt(version, latestStable) ||
-      semver.diff(latestStable, version) !== "patch"
-    ) {
-      throw new Error(
-        `main requires a higher v2 patch on the same minor line as ${latestStable ?? "the current stable release"}`,
-      );
-    }
-    const runtimeChange = changedPaths.find(
-      (file) => !isDocumentation(file) && !/^(?:\.github|scripts)\//.test(file),
-    );
-    if (runtimeChange) {
-      throw new Error(`main releases are documentation-only; move ${runtimeChange} to next`);
-    }
-    if (!changedPaths.some(isDocumentation)) {
-      throw new Error("main releases require documentation changes");
+    if (latestStable && !semver.gt(version, latestStable)) {
+      throw new Error(`Requested stable ${version} must be newer than ${latestStable}`);
     }
   } else {
     const newer = [latestStable, latestAlpha].find((item) => item && !semver.gt(version, item));
@@ -71,27 +50,46 @@ function assertNewRelease({ mode, version, latestStable, latestAlpha, changedPat
   }
 }
 
-function automaticVersion({ mode, latestStable, latestAlpha, changedPaths, releasable }) {
-  if (!releasable) {
+function impact(message) {
+  const { type, subject, breaking, notes } = parser.parse(message);
+  if (!type || !subject) {
+    return undefined;
+  }
+  if (breaking || notes.length) {
+    return "major";
+  }
+  if (type.toLowerCase() === "feat") {
+    return "minor";
+  }
+  if (["fix", "perf", "docs"].includes(type.toLowerCase())) {
+    return "patch";
+  }
+}
+
+function automaticVersion({ mode, latestStable, latestAlpha, messages }) {
+  const impacts = messages.map(impact);
+  if (!impacts.some(Boolean)) {
     return null;
   }
   if (mode === "latest") {
-    if (!changedPaths.some(isDocumentation)) {
-      return null;
+    const level = impacts.includes("major")
+      ? "major"
+      : impacts.includes("minor")
+        ? "minor"
+        : "patch";
+    const version = latestStable && semver.inc(latestStable, level);
+    if (!version) {
+      throw new Error("A previous stable release is required for automatic version selection");
     }
-    assertLine("latest", latestStable);
-    return semver.inc(latestStable, "patch");
+    return version;
   }
   const first = "3.0.0-alpha.0";
-  if (!latestAlpha || semver.lt(latestAlpha, first)) {
-    return first;
+  const nextMinor = latestStable && semver.inc(latestStable, "preminor", "alpha");
+  const nextAlpha = latestAlpha && semver.inc(latestAlpha, "prerelease", "alpha");
+  if ((latestStable && !nextMinor) || (latestAlpha && !nextAlpha)) {
+    throw new Error("Could not select the next alpha version");
   }
-  assertLine("alpha", latestAlpha);
-  const next = semver.inc(latestAlpha, "prerelease", "alpha");
-  if (!next) {
-    throw new Error(`Could not advance ${latestAlpha}`);
-  }
-  return next;
+  return [first, nextMinor, nextAlpha].filter(Boolean).sort(semver.rcompare)[0];
 }
 
 export const releaseModel = { assertLine, assertNewRelease, automaticVersion, note };

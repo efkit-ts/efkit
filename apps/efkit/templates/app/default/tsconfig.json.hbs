@@ -6,8 +6,9 @@
       "name": "@effect/language-service",
       "ignoreEffectWarningsInTscExitCode": true,
       "allowedUnstableApis": [
-        "@effect/platform-node/NodeRuntime#runMain",
-        "@effect/platform-node/NodeServices#layer"
+        {{#if bun}}"@effect/platform-bun/BunRuntime#runMain",
+        "@effect/platform-bun/BunServices#layer"{{else}}"@effect/platform-node/NodeRuntime#runMain",
+        "@effect/platform-node/NodeServices#layer"{{/if}}
       ]
     }]
   },

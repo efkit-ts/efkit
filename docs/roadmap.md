@@ -10,16 +10,17 @@ Read [Architecture](./architecture.md) for current behavior and the
 API status. Each item distinguishes APIs already in use from
 [approved APIs](./effect-adoption.md#approved) it would adopt.
 
+Issue [#70](https://github.com/efkit-ts/efkit/issues/70) mirrors this file.
+Update the issue whenever this file changes.
+
 ## Release milestones
 
-2. **Packages and examples (09-15).** Release each capability or
-   prebuilt module when it and its dependencies are ready. Ship the CRUD
-   example (15) once its packages are available.
-3. **Gateway and file modules (17, 21).** Release the GraphQL gateway and the
-   prebuilt thumbnail module as they become ready. Validate HTTP, gRPC, and
-   GraphQL upstreams using an existing identity provider.
-4. **Document generation and downloads (22-24).** Release prebuilt PDF and
-   Markdown generators and a resumable download-request module.
+5. **Gateway and personalization (17, 33).** Release the GraphQL gateway and
+   the personalization module. Validate HTTP, gRPC, and GraphQL upstreams
+   using an existing identity provider.
+
+6. **Cloud platforms (26-29).** Release the serverless integrations for
+   Azure, Web Fetch hosts, AWS, and Google Cloud on one trigger mapping.
 
 ## Dependency graph
 
@@ -28,287 +29,21 @@ dependencies between roadmap items are shown.
 
 ```mermaid
 flowchart LR
-    subgraph packages["M2: Individual package releases"]
-        n09["09 CQRS"]
-        n10["10 React renderer"] --> n11["11 Client mailer"]
-        n12["12 GraphQL subscriptions"]
-        n13["13 REST decorators"] --> n15["15 Named-database CRUD"]
-        n14["14 Dynamic OpenAPI endpoint"] --> n15
-    end
-
-    subgraph gateway["M3: Gateway and file modules"]
+    subgraph gateway["M5: Gateway and personalization"]
         n17["17 GraphQL gateway"]
-        n21["21 Thumbnail generator"]
+        n33["33 Personalization"]
     end
 
-    subgraph documents["M4: Documents and downloads"]
-        n22["22 PDF generator"]
-        n23["23 Markdown generator"]
-        n24["24 Download requests"]
+    subgraph platforms["M6: Cloud platforms"]
+        n26["26 Azure Functions platform"]
+        n27["27 Web Fetch hosts"]
+        n28["28 AWS Lambda platform"]
+        n29["29 Google Cloud platforms"]
     end
+
 ```
 
-## Milestone 2: Packages and examples
-
-### 09. CQRS
-
-**Concept.** Decorate a handler class with `@OnCqrs(PayloadSchema)` for either
-a read or a write. The call site chooses the handler and receives its typed
-result through one dispatch API. Local events that target one handler can
-already dispatch directly through `EventBus`.
-
-**Build.** Define `LocalEventLifecycle` in `@efkit/events` with one before
-stage, `validate`, and no after stages. `@OnCqrs` composes `@On`,
-`BasePayload`, and middleware that parses the payload schema at `validate`.
-`UseCqrs` wraps `UseEvents` and selects `LocalEventLifecycle` automatically.
-Dispatch through `EventBus`; the concrete `handle` method receives the decoded
-payload and supplies the typed result.
-
-**Effect adoption.** Reuse `Schema` (in use) through `decode` from `@efkit/schema` to
-decode input before invoking the handler.
-
-```ts
-abstract class CqrsHandler<S extends Schema.Constraint, R = unknown> {
-  abstract handle(context: CqrsContext<S>): InvocationResult<R>;
-}
-
-const PlaceOrderPayload = Schema.Struct({ sku: Schema.String });
-const FindOrderPayload = Schema.Struct({ id: Schema.String });
-
-@OnCqrs(PlaceOrderPayload)
-class PlaceOrder extends CqrsHandler<typeof PlaceOrderPayload> {
-  override handle({ payload }: CqrsContext<typeof PlaceOrderPayload>) {
-    return orders.place(payload);
-  }
-}
-
-@OnCqrs(FindOrderPayload)
-class FindOrder extends CqrsHandler<typeof FindOrderPayload> {
-  override handle({ payload }: CqrsContext<typeof FindOrderPayload>) {
-    return orders.find(payload.id);
-  }
-}
-
-@Module()
-@UseCqrs({ handlers: [PlaceOrder, FindOrder] })
-class OrderOperationsModule {}
-
-class Checkout {
-  *placeAndRead(sku: string) {
-    const cqrs = yield* serviceKey(Cqrs);
-    const { id } = yield* cqrs.dispatch(PlaceOrder, { sku });
-    return yield* cqrs.dispatch(FindOrder, { id });
-  }
-}
-```
-
-### 10. React renderer
-
-**Concept.** `ReactRenderer` renders trusted React components for HTTP or
-email. Plain rendering is the default; `UseReactRenderer` is optional and
-enables HTML sanitization inside `render`.
-
-**Build.** Register the plain service with `UseLayer(ReactRenderer)` or use
-the renderer supplied by a prebuilt module. To sanitize, use
-`UseReactRenderer` instead of the plain binding. It accepts render and
-sanitizer options as `LazyOptions` (a value or a generator), resolved when
-the layer is acquired in the declaring module's DI scope. Use React's server
-renderer for HTTP and support [React Email's `render`](https://react.email/docs/utilities/render)
-for email templates. Await the rendered output before applying any configured
-DOMPurify policy. React still escapes JSX text in plain mode; pass only trusted
-raw HTML in that mode. Test email-template output, plain rendering, and
-sanitization.
-
-**Effect adoption.** Reuse `Layer` through `UseLayer` (in use) for both
-renderer bindings.
-
-```tsx
-class CommentView {
-  *html(comment: CommentData) {
-    const renderer = yield* serviceKey(ReactRenderer);
-    return renderer.render(<Comment bodyHtml={comment.body} />);
-  }
-}
-
-@Module()
-@UseLayer(ViewSettings)
-@UseReactRenderer(function* () {
-  const settings = yield* serviceKey(ViewSettings);
-  return {
-    render: { identifierPrefix: settings.identifierPrefix },
-    sanitize: { ALLOWED_TAGS: settings.allowedHtmlTags },
-  };
-})
-@UseLayer(CommentView)
-class ViewsModule {}
-```
-
-### 11. Client mailer
-
-**Concept.** `client-mailer` sends email using [Nodemailer](https://nodemailer.com/smtp).
-Create a draft from a template and its typed data, then send it with `to`,
-`cc`, and `bcc`. The result reports which recipients the SMTP server accepted
-or rejected.
-
-**Build.** `UseMailer` wraps [`UseClient`](../packages/client/README.md) for
-adapter registration and middleware. Its `renderer` option selects an injected
-template engine, starting with the [React renderer](#10-react-renderer).
-`draft` holds the subject, template, and data. When `send` runs, render the body
-and pass the message and recipients to the client. Keep one Nodemailer
-transporter per adapter and close owned pools at shutdown. Test recipient
-forwarding, rendering failures before SMTP, and SMTP rejections.
-
-**Effect adoption.** Reuse `Effect.tryPromise` for `sendMail` and `Scope` for
-transporter cleanup (both in use).
-
-```ts
-const mailAdapter = smtpMailer(function* () {
-  const settings = yield* serviceKey(MailSettings);
-  return { transport: settings.smtp, defaults: { from: settings.from } };
-});
-
-const orderConfirmation = {
-  subject: "Order confirmed",
-  component: OrderConfirmedEmail,
-};
-
-class OrderMailer {
-  *confirm(order: OrderData, { to, cc, bcc }: MailRecipients) {
-    const email = yield* serviceKey(EmailDelivery);
-    return yield* email.draft(orderConfirmation, { order }).send({ to, cc, bcc });
-  }
-}
-
-@Module()
-@UseLayer(MailSettings)
-@UseLayer(ReactRenderer)
-@UseMailer({
-  token: EmailDelivery,
-  adapter: mailAdapter,
-  renderer: ReactRenderer,
-  middleware: [DeliveryAudit],
-})
-@UseLayer(OrderMailer)
-class DeliveryModule {}
-```
-
-### 12. GraphQL subscriptions
-
-**Concept.** One GraphQL operation opens an authorized stream of typed
-results. The host chooses SSE or WebSocket without changing the handler.
-
-**Build.** Extend [GraphQL declarations](../packages/graphql/README.md) and
-SDL generation with subscription fields. Start with GraphQL-over-SSE on
-the existing [HTTP SSE streaming layer](../packages/http/src/middleware/sse.ts).
-For WebSocket, reuse [messaging-ws](../packages/messaging-ws/README.md) for
-upgrade, socket I/O, and cleanup, with `graphql-transport-ws` protocol
-handling in the GraphQL adapter. Authorize before opening a stream, validate
-each result, and release it on completion, cancellation, or disconnect.
-Use short database units of work rather than a transaction across the stream.
-
-**Effect adoption.** Reuse `Stream`, `Scope`, and `Schema` for results and
-cleanup, plus `Sse` and `Socket` through the existing transports (all in use).
-
-```ts
-@Subscription(JobUpdate, { name: "jobUpdated" })
-class JobUpdates {
-  *handle(context: JobSubscriptionContext) {
-    const jobs = yield* serviceKey(Jobs);
-    return jobs.watch(context.viewer.id);
-  }
-}
-
-@Module()
-@UseGraphql({
-  adapter: yoga({ subscriptionTransport: "sse" }),
-  handlers: [GetJob, JobUpdates],
-})
-class JobsModule {}
-```
-
-### 13. REST resource decorators
-
-**Concept.** Pass an Effect schema and collection name directly to a CRUD
-decorator. They define the route, operation ID, and response shape. The app
-supplies the handler logic.
-
-**Build.** Follow the naming and pagination patterns in
-`.references/vermi-main/packages/protocol/restapi`. Compose route decorators
-like `Get` from [`@efkit/http`](../packages/http/README.md) with `Payload` and
-`Response` from `@efkit/schema/http`. Register handlers with `UseHttp` to reuse
-routing, the HTTP lifecycle, and middleware. Headless OpenAPI reads the same
-declarations. A typed interface checks the handler's path inputs and result.
-
-**Effect adoption.** Reuse `Schema` (in use) through HTTP payload validation
-and response serialization.
-
-```ts
-const Person = Schema.Struct({ id: Schema.String, name: Schema.String });
-
-@ReadOne(Person, "people") // GET /people/{id}; describes a Person response.
-class GetPerson implements ReadOneResourceHandler<typeof Person> {
-  *handle({ payload }: ReadOneContext<typeof Person>) {
-    const people = yield* serviceKey(PeopleService);
-    return yield* people.read(payload.path.id);
-  }
-}
-
-@Module()
-@UseHttp({ handlers: [GetPerson] })
-class PeopleModule {}
-```
-
-### 14. Dynamic OpenAPI endpoint
-
-**Concept.** An ordinary HTTP handler serves OpenAPI JSON generated from the
-application's route declarations. Generate on a cache miss and reuse the
-serialized document on later requests.
-
-**Build.** Expose the existing `@efkit/schema-cli` OpenAPI generator through a
-programmatic entrypoint shared by the CLI and the handler. Generate from the
-application's composition snapshot and cache successful JSON in memory per
-application and selected module. Register the endpoint with `UseHttp`. Test
-CLI and HTTP parity for the same declarations, and reuse on repeat requests.
-
-**Effect adoption.** Reuse `PersistedCache` through `@efkit/cache` and serve
-the result with `HttpServerResponse` (both in use).
-
-```ts
-@Get("/openapi.json")
-class OpenApiHandler {
-  *handle() {
-    const documents = yield* serviceKey(OpenApiDocuments);
-    const json = yield* documents.get("people");
-    return HttpServerResponse.text(json, { contentType: "application/json" });
-  }
-}
-
-@Module()
-@UseLayer(OpenApiDocuments)
-@UseHttp({ handlers: [OpenApiHandler] })
-class ApiSpecModule {}
-```
-
-### 15. Named-database CRUD example
-
-**Concept.** An HTTP app uses separate SQLite databases for people and audit
-records, with CRUD routes and a generated OpenAPI document.
-
-**Build.** Use named ORM connections and REST decorators. Expose the cached
-OpenAPI document at `/openapi.json`. Show a successful write and a failed
-nested write rolling back on the same connection; verify that the separate
-audit database is not part of that transaction.
-
-**Effect adoption.** Reuse the ORM's `Scope` and HTTP `Schema` integration
-(in use).
-
-```sh
-curl -X POST http://localhost:3000/people --json '{"name":"Ada"}'
-curl http://localhost:3000/people
-curl http://localhost:3000/openapi.json
-```
-
-## Milestone 3: Gateway and file modules
+## Milestone 5: Gateway and personalization
 
 ### 17. GraphQL API gateway
 
@@ -368,7 +103,7 @@ mismatched key, and a query combining allowed and denied fields.
 **Effect adoption.** Reuse `HttpRouter` for serving, `Scope` for the adapter
 lifetime, `HttpClient` for backend check-ins, and `Jwt`, `Jwks`, and
 `Schema` for verifying and decoding claims. Use `Persistence` and `Duration`
-through the [Redis cache adapter](../packages/cache-redis/README.md) for
+through the [Redis cache adapter](../packages/resilience/cache-redis/README.md) for
 expiring snapshots (all in use). `ProtobufReader` and `ProtobufWriter`
 (approved) are for low-level wire work only if `ProtobufMessage` cannot cover it.
 
@@ -469,52 +204,567 @@ const catalogHandlers = [ListProducts];
 class CatalogModule {}
 ```
 
-### 21. Thumbnail generator module
+### 33. Personalization
 
-**Concept.** A prebuilt module uses Sharp to generate a thumbnail from an
-image, requested dimensions, and crop mode, returning appropriate cache headers.
+**Concept.** `@efkit/personalization` stores and resolves personalized
+settings. A hierarchy is a tree of scopes kept in the database, such as
+`global`, `region`, `org` and `user`; the application names its scopes and
+resolves who the current subject is at each one. A template describes a
+setting with a JSON Schema. A setting is a values instance of a template, or
+a group that organizes settings, and a setting item is one value at a JSON
+Pointer. Resolving returns every setting that applies to a scope and its
+ancestors, each with the scope and entity it came from. REST, GraphQL and
+gRPC expose the same services.
 
-**Build.** Validate the image and transformation options, generate the
-thumbnail, and return the image with cache headers that reflect its source and
-transformation. Test dimensions, crop modes, invalid inputs, and cache behavior.
+**Build.** Follow the spec, [#95](https://github.com/efkit-ts/efkit/issues/95).
 
-**Effect adoption.** Reuse `HttpServerResponse` (in use) for the image
-response and cache headers.
+The module owns the domain, the validation, the resolution and the UI
+description. The application supplies persistence: repository contracts
+cover the five records, group traversal, applicable-setting lookup,
+pagination, filtering and transactions, and a MikroORM adapter implements
+them. The module never imports an entity or an `EntityManager`.
 
-## Milestone 4: Document generation and downloads
+- **Hierarchies and scopes.** Both are database records, not decorator
+  options. A scope belongs to one hierarchy and has at most one parent, from
+  the same hierarchy. A hierarchy has no cycles, and ancestors are derived
+  from the parent pointers.
+- **Resolution.** `GET /personalization/{scope}/{entityId}` names a scope
+  and the entity to resolve. The module walks that scope's ancestors in every
+  hierarchy that has it, unless the request sets `hierarchy=false`, which
+  returns only the named scope. The ancestors' identifiers come from trusted
+  context, the `EventContext` and application services, never from the
+  client, and whether a caller may read an entity is the application's
+  authorization. The module returns the applicable settings with their origin
+  and does not merge them.
+- **Validation.** A template's JSON Schema becomes a validating schema, and
+  the reconstructed complete value is validated when a values setting is
+  created and when an item is set, replaced or migrated.
+- **Versioning.** Each template has a version, and each values setting
+  records the version it was validated against. A compatible change
+  reconciles the stored values. An incompatible one needs a migration the
+  application registers, which runs when the setting is next accessed. A
+  failed migration keeps the stored values.
+- **Groups.** A second tree, independent of the scope hierarchy. A cycle is
+  rejected, and so is deleting a group that still has children.
+- **UI description.** A framework-independent description built from the
+  template schema, the template's `ui` metadata, the group tree and the
+  stored values. A `component` is a renderer key the frontend maps.
+- **Presets and saves.** Templates, settings, groups, hierarchies and scopes
+  are presets the application defines through the domain services. Over a
+  transport a client reads and saves setting items only: `PUT` on the
+  `name=` request replaces one setting's items after validation. A save is
+  refused unless the registration names the scope in `selfService` and the
+  path's entity is the event's `actor.id`, or an application guard stored the
+  scope in the lifecycle store and the path's entity is the caller's own
+  identifier at that scope. The module declares `PersonalizationLifecycle`
+  for handlers that run inside the selected transport's route, as
+  `@efkit/upload` runs a storage handler inside its HTTP route. Its child
+  context shares the store of the request, so a guard reads the principal as
+  any handler does. It keeps its two guards in order:
+  `guard` is permission, where it checks a save and an application's guard
+  hooks once for every transport, and `validate` is the schema validation of
+  the saved value. An application grants a scope by role with its own guard
+  middleware, as `HttpJwtBearerMiddleware` stores a principal.
 
-### 22. PDF generator module
+```ts
+@Module()
+@UsePersonalization({
+  adapter: mikroOrmAdapter,
+  interface: "rest", // or "graphql" or "grpc"
+  migrations: {
+    subscribe_newsletter: { 1: (old) => ({ enabled: old, frequency: "weekly" }) },
+  },
+})
+class PersonalizationModule {}
+```
 
-**Concept.** A prebuilt module accepts a document and returns a PDF.
+`GET /personalization/user/user-123` answers with the settings of `user`,
+`department`, `org`, `region` and `global`. `GET /personalization/global`
+answers with the root of every hierarchy. `?hierarchy=false` returns only the
+named scope, for a form where a user edits their own settings. With it,
+`group=<name>` narrows the answer to a group and its subgroups, and
+`name=<template code>` to one setting and its nested paths. The two are
+rejected together and without `hierarchy=false`. GraphQL and gRPC take the
+same scope and entity as arguments.
 
-**Build.** Define the supported document input and rendering approach, then
-generate PDF output and surface input and rendering errors.
+Test hierarchy traversal and the independence of two hierarchies; each
+integrity constraint; resolution over both routes, with ancestors from
+trusted context, `hierarchy=false` returning the named scope alone, the two
+filters and what they reject, and each setting's origin kept; validation of the reconstructed value; a refused save, a self-service save and a granted
+save; reconciliation, a registered migration and a failed migration; group cycles
+and deletion with children; the UI description; and equal results over the
+three transports.
 
-**Effect adoption.** Review the tracker when choosing the document format and
-renderer.
+**Effect adoption.** Reuse `Effect`, `Schema`, `JsonSchema`,
+`SchemaRepresentation` and `JsonPointer` (all in use).
 
-### 23. Markdown generator module
+## Milestone 6: Cloud platforms
 
-**Concept.** A prebuilt module accepts a document and returns Markdown.
+### Serverless trigger mapping
 
-**Build.** Define the supported document input and conversion approach, then
-generate Markdown output and surface input and conversion errors.
+The serverless platforms in this milestone adapt triggers to three existing
+Efkit concepts: HTTP handlers, triggered or scheduled task handlers, and
+message handlers. Each selected handler becomes its own function or Worker.
+The following are candidate mappings for platform-native triggers, not current
+implementations or a claim that every combination is equivalent:
 
-**Effect adoption.** Review the tracker when choosing the document format and
-converter.
+| Platform   | HTTP                                             | Triggered task                                  | Scheduled task                                     | Messaging                                                    |
+| ---------- | ------------------------------------------------ | ----------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------ |
+| Azure      | HTTP trigger                                     | Queue Storage or Service Bus queue              | Timer; scheduled Service Bus messages              | Queue Storage, Service Bus queue/topic, Event Grid           |
+| AWS        | API Gateway HTTP API or function URL             | SQS or direct Lambda invocation                 | EventBridge rule or Scheduler                      | SQS, SNS, EventBridge event bus, S3 notifications            |
+| Cloudflare | Worker `fetch`                                   | Queues consumer                                 | Worker `scheduled`; delayed queue messages         | Queues, including R2 notifications delivered through a queue |
+| Vercel     | Function `fetch`                                 | Queues callback                                 | Schedules function, path, or queue target          | Queues callback                                              |
+| Google     | Cloud Run function HTTP or service HTTP endpoint | Cloud Tasks HTTP target or Pub/Sub via Eventarc | Cloud Scheduler HTTP target; scheduled Cloud Tasks | Pub/Sub and Cloud Storage events via Eventarc                |
 
-### 24. Download request module
+These are examples, not exhaustive provider catalogs. Classify additional
+platform-native triggers by their actual input and delivery contract. Storage
+notifications can be messages when an adapter maps their event identity and
+payload without losing required semantics. A platform's request/response,
+session, checkpoint, or stateful trigger that cannot be represented by an HTTP
+handler, task, or message is outside these adapters.
 
-**Concept.** A download click creates a persistent download request instead of
-starting an immediate download. A React component manages the resumable
-download, shows progress, and opens the file after completion.
+See the provider references for [Azure bindings](https://learn.microsoft.com/en-us/azure/azure-functions/functions-triggers-bindings),
+[AWS Lambda event sources](https://docs.aws.amazon.com/lambda/latest/dg/lambda-services.html),
+[Cloudflare Worker handlers](https://developers.cloudflare.com/workers/runtime-apis/handlers/),
+[Vercel Queues](https://vercel.com/docs/queues),
+[Vercel Schedules](https://vercel.com/docs/schedules), and
+[Google Eventarc events](https://docs.cloud.google.com/eventarc/docs/reference/supported-events).
 
-**Build.** Store requests and their state through a database adapter, and
-support resuming interrupted transfers. Use SSE for progress updates,
-including reconnection and state recovery; transfer the file separately. Open
-the completed file where browser permissions allow, with user interaction
-where required. Verify persistence, interruption and resume, progress recovery,
-authorization, and failures.
+Vercel Queues and Schedules are beta. Cloud Run services may instead run an
+ordinary HTTP server with multiple Efkit routes.
 
-**Effect adoption.** Reuse `Stream`, `Sse`, and `Scope` (in use) for
-transfers, progress connections, and cleanup.
+A CloudEvents-native trigger (Event Grid, Pub/Sub, Eventarc, Knative) is decoded once with
+`CloudEventCodec` from `@efkit/events`: `decode` for the structured encoding, `decodeBinary` for the
+HTTP binary encoding, then `toDispatch` maps the envelope onto the internal event. The adapter
+supplies the application's prefix with `eventPrefix(app.name)`.
+
+A queue or topic can carry either task input or a message, but deployment
+configuration must explicitly select the handler and concept. A triggered
+`@OnTask` receives its named task input and schema validation; an `@OnSchedule`
+handler receives no task input. A scheduled queue message can carry a named
+`@OnTask` input; a timer can invoke an `@OnSchedule` handler. Messaging must preserve the declared message
+identity, decoding, and lifecycle. Do not infer the concept or event name from
+the transport alone. Scheduled or queue delivery is not an ordinary HTTP
+handler merely because a provider delivers it over HTTP.
+
+Platform adapters and `@efkit/schema-cli` generation must require the trigger,
+destination, schedule, and authorization settings needed by the chosen mapping.
+Preserve delivery acknowledgement, failure and retry semantics, payloads,
+timing, and per-invocation cleanup. Reject unsupported, ambiguous, or
+unrepresentable triggers and schedules; triggers that do not fit these three
+concepts are not supported. Support runtime task submission or schedule changes
+only where an adapter can honor the existing task API, and report unsupported
+operations explicitly. Check provider-specific runtime, hosting-plan and
+extension requirements, subscription topology, batching, ordering,
+checkpoints, retries, and schedule limitations for each mapping. A handler per
+function does not itself guarantee message fan-out: configure the provider's
+subscriptions or queues to preserve the intended delivery.
+
+### 26. Azure Functions platform
+
+**Concept.** Deploy an Efkit application to Azure Functions using the Node.js
+v4 programming model. Each registered handler selected for deployment becomes
+one Azure function with its own trigger. Azure invokes the existing Efkit
+handler and lifecycle; the application does not run its own listener.
+
+**Build.** Provide an Azure platform integration that replaces Effect's HTTP
+server service at the host boundary, as the uWebSockets.js adapter does for its
+transport. Adapt Azure's HTTP request and invocation context to the existing
+Effect HTTP request and Efkit HTTP context, then translate the Effect response
+back to Azure. Preserve routes, payloads, response status and headers,
+middleware, module-scoped DI, error handling, cancellation, and scoped cleanup.
+
+Use the same platform approach for Azure messaging and task triggers, adapting
+their invocation data to the existing messaging and task lifecycles. Azure
+owns trigger delivery and scheduling; preserve the capabilities' dispatch,
+validation, middleware, and failure semantics. Define which Azure trigger
+bindings each handler supports, and reject configurations or schedules that
+cannot be represented instead of silently changing them. Keep platform-specific
+adapters and generated bindings separate from the shared event engine so other
+serverless platforms can use the same approach.
+
+Consider a separate package with a host function that treats the existing root
+module as a reusable serverless application. `ManagedRuntime` could keep
+Layer-built services for warm invocations while each invocation runs in its own
+scope. Decide the host API and how it starts and disposes the application later;
+preserve the existing `createApplication` behavior. Account for cached startup
+failures, concurrent invocations, and hosts that can terminate without cleanup.
+
+**Schema generation.** Extend `@efkit/schema-cli` to inspect registered HTTP,
+messaging, and task handlers and generate Azure function manifest files plus
+the executable v4 registrations and entrypoints that consume them. Include
+each function's name, handler, trigger, and required binding configuration.
+The [Azure Node.js v4 model](https://learn.microsoft.com/en-us/azure/azure-functions/functions-reference-node)
+registers functions in code, so manifest data alone is not a deployable
+registration. Generate one function per selected handler; report duplicate
+names, unsupported bindings, ambiguous triggers, and required declarations
+that cannot be resolved statically. Do not silently omit DI-backed
+registrations from a deployment.
+
+For example, an application registers ordinary HTTP, message, and scheduled
+task handlers. The host supplies the selected messaging and task adapters:
+
+```ts
+@Get("/orders/:id")
+class GetOrder {
+  *handle() {
+    const params = yield* HttpRouter.params;
+    return HttpServerResponse.jsonUnsafe({ id: params.id });
+  }
+}
+
+@OnMessage("order-created")
+class OrderCreated {
+  *handle(context: MessagingEventContext) {
+    const orders = yield* serviceKey(Orders);
+    yield* orders.process(context.message);
+  }
+}
+
+@OnSchedule("0 */5 * * * *", { id: "expire-orders" })
+class ExpireOrders {
+  *handle() {
+    const orders = yield* serviceKey(Orders);
+    yield* orders.expire();
+  }
+}
+
+@Module()
+@UseHttp({ handlers: [GetOrder] })
+@UseMessaging({ adapter: OrderEvents, handlers: [OrderCreated] })
+@UseTasks({ adapter: TaskAdapter, token: Tasks, handlers: [ExpireOrders], schemas: {} })
+class AppModule {}
+```
+
+The proposed generator command is:
+
+```sh
+node dist/cli.js schema:generate --type azure-functions
+```
+
+For the HTTP handler, a generated Efkit manifest could have this shape:
+
+```json
+{
+  "name": "GetOrder",
+  "owner": "AppModule",
+  "handler": "GetOrder",
+  "trigger": {
+    "type": "http",
+    "methods": ["GET", "HEAD"],
+    "route": "orders/{id}",
+    "authLevel": "anonymous"
+  }
+}
+```
+
+This is Efkit's proposed generator output, not an Azure `function.json`.
+The generator translates Efkit route parameters to Azure route parameters and
+includes `HEAD` for the existing GET behavior. The example uses anonymous Azure
+authorization so Efkit's guards can enforce the application's own policy;
+authorization level must be configurable for deployment.
+
+For the message and scheduled task handlers, the corresponding per-function
+manifests could be:
+
+```json
+{
+  "name": "OrderCreated",
+  "owner": "AppModule",
+  "handler": "OrderCreated",
+  "eventName": "order-created",
+  "trigger": {
+    "type": "storageQueue",
+    "queueName": "orders",
+    "connection": "OrdersStorage"
+  }
+}
+```
+
+```json
+{
+  "name": "ExpireOrders",
+  "owner": "AppModule",
+  "handler": "ExpireOrders",
+  "trigger": {
+    "type": "timer",
+    "schedule": "0 */5 * * * *"
+  }
+}
+```
+
+Queue and connection settings come from explicit, statically inspectable
+deployment configuration, not from the message handler's name. `OrdersStorage`
+names an Azure application setting; it is not a connection string in the
+generated output.
+
+The corresponding generated v4 registrations, with internal platform bridges
+shown as `invokeHttp`, `invokeMessage`, and `invokeTask`, would look like:
+
+```ts
+import { app } from "@azure/functions";
+import { invokeHttp, invokeMessage, invokeTask } from "../azure-runtime.js";
+
+app.http("GetOrder", {
+  methods: ["GET", "HEAD"],
+  route: "orders/{id}",
+  authLevel: "anonymous",
+  handler: (request, context) => invokeHttp("AppModule", "GetOrder", request, context),
+});
+
+app.storageQueue("OrderCreated", {
+  queueName: "orders",
+  connection: "OrdersStorage",
+  handler: (message, context) => invokeMessage("AppModule", "OrderCreated", message, context),
+});
+
+app.timer("ExpireOrders", {
+  schedule: "0 */5 * * * *",
+  handler: (timer, context) => invokeTask("AppModule", "ExpireOrders", timer, context),
+});
+```
+
+Each bridge adapts its Azure input and invocation context and dispatches
+through the owning module's HTTP, messaging, or task lifecycle. Message
+decoding and matching, delivery failure, retry, and acknowledgement must
+retain the capability's behavior. The Azure host must load the compiled
+registrations through the function app's `package.json` entry point.
+For this example, its `host.json` sets an empty HTTP route prefix so Azure's
+default `/api` prefix does not change the Efkit route:
+
+```json
+{
+  "version": "2.0",
+  "extensions": {
+    "http": { "routePrefix": "" }
+  }
+}
+```
+
+Preserve the host's other settings when configuring the route prefix.
+
+See Microsoft's [Node.js developer reference](https://learn.microsoft.com/en-us/azure/azure-functions/functions-reference-node?pivots=nodejs-model-v4),
+[HTTP trigger reference](https://learn.microsoft.com/en-us/azure/azure-functions/functions-bindings-http-webhook-trigger),
+[queue trigger reference](https://learn.microsoft.com/en-us/azure/azure-functions/functions-bindings-storage-queue-trigger),
+[timer trigger reference](https://learn.microsoft.com/en-us/azure/azure-functions/functions-bindings-timer),
+and [host.json reference](https://learn.microsoft.com/en-us/azure/azure-functions/functions-host-json).
+
+Test deterministic generation and handler-to-function mapping, then run the
+generated functions with the Azure Functions host. Cover HTTP requests,
+messaging and scheduled task invocations, middleware and error handling,
+concurrent invocations, cancellation, and resource cleanup.
+
+**Effect adoption.** Reuse `HttpServer`, `HttpServerRequest`,
+`HttpServerResponse`, `HttpRouter`, and `Scope` (all in use).
+
+### 27. Web Fetch hosts
+
+**Concept.** Deploy each selected `UseHttp` handler as its own Web `fetch`
+function on [Vercel Functions](https://vercel.com/docs/functions/runtimes/node-js)
+or Worker on [Cloudflare](https://developers.cloudflare.com/workers/runtime-apis/handlers/).
+Each entrypoint receives a Web `Request`, runs the selected Efkit handler, and
+returns a Web `Response` without opening a listening socket.
+
+**Build.** Create a reusable host boundary for the existing application module
+and HTTP lifecycle. Evaluate Effect's `HttpRouter.toWebHandler` for the
+conversion, without assuming the existing application can already be supplied
+as its Layer. The existing `FetchHandler` adapts a Fetch implementation into an
+Efkit handler, so the inbound bridge goes in the opposite direction. Preserve
+route prefixes, middleware, error handling, cancellation, response streaming,
+and per-request scopes. Adapt platform-specific request context and bindings
+without retaining one invocation's state across others.
+
+Extend `@efkit/schema-cli` to generate an entrypoint and deployment mapping for
+each selected handler. Each entrypoint must target its handler and owner module
+without dispatching to an unrelated handler. For example, the following sketches
+a proposed host API for `GetOrder`; its name and lifecycle are not decided:
+
+```ts
+const host = createFetchHost(AppModule, GetOrder);
+
+export default {
+  fetch(request: Request) {
+    return host.fetch(request);
+  },
+};
+```
+
+For generated Vercel entrypoints under `api/`, a minimal `vercel.json` can
+configure the functions:
+
+```json
+{
+  "functions": {
+    "api/**/*.ts": { "maxDuration": 30, "supportsCancellation": true }
+  }
+}
+```
+
+For a generated Cloudflare entrypoint at `src/get-order.ts`, a minimal
+`wrangler.jsonc` can select that handler's Worker and compatibility settings:
+
+```jsonc
+{
+  "name": "get-order",
+  "main": "src/get-order.ts",
+  "compatibility_date": "2026-08-03",
+  "compatibility_flags": ["nodejs_compat"],
+}
+```
+
+Configure each Vercel function's route or rewrite to preserve the Efkit route
+and method. Cloudflare Worker routes match URL patterns, not HTTP methods;
+evaluate routing for handlers sharing a path or needing unsupported patterns.
+Reject mappings that cannot preserve dispatch rather than silently sending
+requests to the wrong handler. Separate functions can increase deployment and
+cold-start overhead compared with a shared function.
+
+For Cloudflare, verify Node and dependency compatibility, isolate lifetime,
+bindings, streaming, and Effect's module-scope initialization and scheduler
+guidance. Deploy each selected Cloudflare `queue` or `scheduled` handler as its
+own Worker and adapt its events to the existing
+messaging and task lifecycles with platform-specific configuration and delivery
+semantics; do not treat them as HTTP requests. Adapt Vercel Queues and Schedules
+to the configured messaging or task handler with the same constraints.
+
+Test on both hosts: handler-to-function mapping, route and method selection,
+concurrent requests, request-local isolation, errors, cancellation, streaming,
+and resource cleanup. For Cloudflare, also test queue retries and scheduled
+invocation dispatch.
+
+**Effect adoption.** Reuse `HttpRouter`, `HttpServerRequest`,
+`HttpServerResponse`, and `Scope` (all in use). Evaluate `ManagedRuntime`
+at the host boundary as described in item 26.
+
+### 28. AWS Lambda platform
+
+**Concept.** Deploy each selected Efkit handler as its own AWS Lambda function
+with an HTTP, queue, or scheduled event source. Adapt each invocation to the existing HTTP,
+messaging, or task lifecycle and keep AWS-specific trigger bindings outside the
+shared event engine.
+
+**Build.** Extend `@efkit/schema-cli` to generate deployment configuration and
+entrypoints from statically inspectable handler declarations. Preserve
+module-scoped DI, middleware, errors, cancellation, and scoped cleanup; reject
+ambiguous or unsupported mappings instead of omitting handlers. Configure
+routes, queue sources, schedules, IAM, and authorization explicitly. Cover
+delivery, retries, and per-record failures when processing batches.
+
+AWS Lambda does not prescribe the Efkit manifest above; an
+[AWS SAM template](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/sam-resource-function.html)
+could express the functions from item 26 and their event sources as follows:
+
+```yaml
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Globals:
+  Function:
+    Runtime: nodejs24.x
+    CodeUri: .
+Resources:
+  OrdersQueue:
+    Type: AWS::SQS::Queue
+  GetOrder:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: dist/functions/get-order.handler
+      Events:
+        Get:
+          Type: HttpApi
+          Properties:
+            Path: /orders/{id}
+            Method: GET
+        Head:
+          Type: HttpApi
+          Properties:
+            Path: /orders/{id}
+            Method: HEAD
+  OrderCreated:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: dist/functions/order-created.handler
+      Policies:
+        - SQSPollerPolicy:
+            QueueName: !GetAtt OrdersQueue.QueueName
+      Events:
+        Orders:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt OrdersQueue.Arn
+            BatchSize: 1
+  ExpireOrders:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: dist/functions/expire-orders.handler
+      Events:
+        Schedule:
+          Type: Schedule
+          Properties:
+            Schedule: "cron(0/5 * * * ? *)"
+```
+
+Each generated Lambda entrypoint adapts its event and context to the same Efkit
+lifecycle. The SQS example uses one record per invocation; batching needs
+explicit per-record failure and retry handling. The schedule runs at five-minute
+boundaries in UTC, matching the example Azure timer when its app uses UTC.
+Queue resources, IAM, HTTP authorization, and schedule settings must come from deployment
+configuration. Reject mappings that cannot preserve the declared behavior.
+See AWS SAM's [HTTP API](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/sam-property-function-httpapi.html),
+[SQS](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/sam-property-function-sqs.html),
+and [schedule](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/sam-property-function-schedule.html)
+event references.
+
+Test generated templates and entrypoints with the Lambda runtime, including
+HTTP route parity, SQS retries and batches, scheduled tasks, concurrency, and
+cleanup.
+
+**Effect adoption.** Reuse `HttpRouter`, `HttpServerRequest`,
+`HttpServerResponse`, and `Scope` (all in use).
+
+### 29. Google Cloud platforms
+
+**Concept.** Run ordinary Efkit HTTP applications on
+[Cloud Run services](https://docs.cloud.google.com/run/docs/container-contract)
+with their existing HTTP router and host-selected Effect server. Separately,
+deploy each selected Efkit handler as its own
+[Cloud Run function](https://docs.cloud.google.com/run/docs/write-functions)
+and adapt its HTTP or Eventarc invocation to the corresponding lifecycle.
+
+**Build.** For a Cloud Run service, configure the host to listen on `0.0.0.0`
+and the injected `PORT`; leave routing with `UseHttp`. For Cloud Run functions,
+adapt HTTP and CloudEvents entrypoints, including Pub/Sub and Cloud Storage
+events, to the appropriate registered handlers where a supported message or task
+mapping is configured. Eventarc delivers CloudEvents to Cloud Run services over
+HTTP, so decode and authenticate the event before dispatch rather than treating
+its transport as a normal application route. Adapt authenticated Cloud Scheduler
+invocations to scheduled task handlers.
+Generate entrypoints and deployment metadata from static declarations where
+needed, with explicit event source and trigger configuration. Reject unsupported
+mappings and preserve delivery failures, retries, invocation isolation, and
+scoped cleanup.
+
+A minimal Cloud Run service configuration could use:
+
+```yaml
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: efkit-app
+spec:
+  template:
+    spec:
+      containers:
+        - image: REGION-docker.pkg.dev/PROJECT/REPOSITORY/efkit-app:TAG
+          ports:
+            - containerPort: 8080
+```
+
+Replace the image reference for the deployment. Cloud Run injects `PORT`; the
+application host must use it and listen on `0.0.0.0`.
+
+Test an ordinary Cloud Run HTTP service separately from function and Eventarc
+invocations, including HTTP routing, CloudEvents, retries, concurrent requests,
+and cleanup. See [Eventarc triggers](https://docs.cloud.google.com/run/docs/triggering/trigger-with-events).
+
+**Effect adoption.** Reuse `HttpRouter`, `HttpServerRequest`,
+`HttpServerResponse`, and `Scope` (all in use).

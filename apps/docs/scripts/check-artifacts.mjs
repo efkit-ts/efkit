@@ -19,7 +19,7 @@ try {
     const result = spawnSync(
       process.execPath,
       [
-        join(root, "apps", example, "dist/cli.js"),
+        join(root, "examples", example, "dist/cli.js"),
         "schema:generate",
         "--type",
         type,
@@ -71,7 +71,7 @@ try {
 title: ${artifact.title}
 ---
 
-Generated from the development workspace. See [schema generation](/tooling/schema-generation/).
+Generated from the development workspace. See [schema generation](/extensions/schema-generation/).
 
 ${fence}${artifact.language}
 ${artifact.content.trimEnd()}

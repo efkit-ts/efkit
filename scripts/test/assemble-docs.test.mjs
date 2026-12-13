@@ -9,13 +9,14 @@ import { fileURLToPath } from "node:url";
 
 const scripts = fileURLToPath(new URL("../", import.meta.url));
 const legacyHeader = '<span data-efkit-version-selector class="astro-legacy">Development</span>';
-const hydratedHeader = '<div data-efkit-version-selector data-options="[]">Development</div>';
+const hydratedHeader =
+  '<astro-island component-url="/_astro/VersionSelector.js"><div data-efkit-version-selector data-options="[]">Development</div><!--astro:end--></astro-island>';
 
 function document(header, content) {
   return `<html><head></head><body><header>${header}</header><main>${content}</main></body></html>`;
 }
 
-async function exercise({ corrupt = false, link = false, development = false } = {}) {
+async function exercise({ corrupt = false, link = false } = {}) {
   const temporary = await mkdtemp(path.join(tmpdir(), "efkit-docs-test-"));
   try {
     const releases = [];
@@ -59,9 +60,6 @@ async function exercise({ corrupt = false, link = false, development = false } =
         ],
       });
     }
-    const built = path.join(temporary, "built");
-    await mkdir(built);
-    await writeFile(path.join(built, "index.html"), document(hydratedHeader, "branch build"));
     const fixture = path.join(temporary, "fixture.json");
     const output = path.join(temporary, "site");
     await writeFile(fixture, JSON.stringify({ releases, assets }));
@@ -82,7 +80,6 @@ async function exercise({ corrupt = false, link = false, development = false } =
           EFKIT_DOCS_BASE: "/efkit",
           DOCS_OUTPUT: output,
           MOCK_DOCS_FIXTURE: fixture,
-          ...(development ? { DOCS_NEXT_DIR: built } : {}),
         },
       },
     );
@@ -106,7 +103,7 @@ async function exercise({ corrupt = false, link = false, development = false } =
   }
 }
 
-await test("adds version links to legacy headers and leaves other snapshots untouched", async () => {
+await test("lists only the latest stable in legacy and archived hydrated selectors", async () => {
   const { result, page, guide, v1, root, next, manifest } = await exercise();
   assert.equal(result.status, 0, result.stderr);
   assert.match(page, /<details[^>]*data-efkit-version-selector/);
@@ -122,18 +119,17 @@ await test("adds version links to legacy headers and leaves other snapshots unto
     ].map((match) => [match[1], match[2]]),
     [
       ["v2", "latest"],
-      ["v3", "alpha"],
       ["v2", "latest"],
-      ["v1", "stable"],
     ],
   );
   assert.match(page, /href="\/efkit\/v2\/" aria-current="page"/);
-  assert.match(page, /href="\/efkit\/v3-alpha\/"/);
+  assert.doesNotMatch(page, /href="\/efkit\/v3-alpha\/"/);
   assert.ok(!page.includes(legacyHeader));
-  assert.match(guide, /href="\/efkit\/v3-alpha\/guide\/"/);
-  assert.match(guide, /href="\/efkit\/v1\/\?page-unavailable=1"/);
+  assert.match(guide, /href="\/efkit\/v2\/guide\/"/);
   assert.equal(v1, document("", "1.2.0"));
-  assert.equal(next, document(hydratedHeader, "3.0.0-alpha.1"));
+  assert.match(next, /aria-label="Documentation version: v3-alpha 3\.0\.0-alpha\.1"/);
+  assert.match(next, /href="\/efkit\/v2\/"/);
+  assert.doesNotMatch(next, /<astro-island/);
   assert.match(root, /url=\/efkit\/v2\//);
   assert.deepEqual(
     manifest.versions.map(({ slug, version, channel, pages }) => [slug, version, channel, pages]),
@@ -155,18 +151,4 @@ await test("rejects symbolic links in a snapshot archive", async () => {
   const { result } = await exercise({ link: true });
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /Unsupported documentation archive entry/);
-});
-
-await test("publishes the branch build for v3-alpha instead of the alpha release", async () => {
-  const { result, next, manifest } = await exercise({ development: true });
-  assert.equal(result.status, 0, result.stderr);
-  assert.match(next, /branch build/);
-  assert.deepEqual(
-    manifest.versions.map(({ slug, version }) => [slug, version]),
-    [
-      ["v2", "2.0.0"],
-      ["v1", "1.2.0"],
-      ["v3-alpha", "3.0.0-alpha.1"],
-    ],
-  );
 });

@@ -21,6 +21,39 @@ handler has finished.
 Persistent delivery is at least once, so handlers must tolerate repeated
 execution.
 
+## A custom adapter
+
+A task adapter is any object with one method:
+
+```ts
+import type { TaskAdapter, TaskSchemas, TriggerArguments } from "@efkit/tasks";
+
+interface TaskAdapter<S extends TaskSchemas> {
+  trigger(...args: TriggerArguments<S>): Promise<void>;
+}
+```
+
+`trigger` submits the task for now and resolves when the adapter accepted it,
+not when the task ran. Register your implementation with `UseTasks`:
+
+```ts
+import { Module } from "@efkit/core";
+import { UseTasks } from "@efkit/tasks";
+
+class QueueAdapter {
+  async trigger(name: "greet", input: { name: string }) {
+    await queue.enqueue(name, input);
+  }
+}
+
+@Module()
+@UseTasks({ adapter: QueueAdapter, token: Tasks, handlers: [Greet], schemas })
+class TasksModule {}
+```
+
+See [Write your extension](/extensions/write-your-extension/) for how a
+module resolves an adapter.
+
 Register a typed task with the in-process adapter:
 
 ```ts
@@ -119,10 +152,10 @@ const tasks = agendaTasks<typeof schemas>({ backend, namespace: "greetings" });
 The host owns the backend and Mongo connection; close the client after the
 application stops. For concurrent workers registering the same fixed schedule,
 create the unique index described in the
-[Agenda guide](https://github.com/efkit-ts/efkit/tree/main/packages/tasks-agenda).
+[Agenda guide](https://github.com/efkit-ts/efkit/tree/main/packages/tasks/tasks-agenda).
 
 Shutdown stops the workers; persistent pending work remains in the backend.
 
-The [tasks guide](https://github.com/efkit-ts/efkit/tree/main/packages/tasks)
+The [tasks guide](https://github.com/efkit-ts/efkit/tree/main/packages/tasks/tasks)
 shows task and schedule registration. Run [an in-process task](/guides/in-process-task/)
 without an external service.

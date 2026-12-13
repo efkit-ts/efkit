@@ -1,0 +1,25 @@
+{
+  "name": "@efkit/utils",
+  "version": "1.0.0-alpha.0",
+  "license": "MIT",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build:types": "tsrs -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "es-toolkit": "1.53.2",
+    "jmespath": "0.16.0"
+  },
+  "devDependencies": {
+    "@types/jmespath": "0.15.2"
+  }
+}

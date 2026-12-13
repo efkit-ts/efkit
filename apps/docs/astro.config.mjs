@@ -1,3 +1,4 @@
+import react from "@astrojs/react";
 import starlight from "@astrojs/starlight";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "astro/config";
@@ -10,7 +11,9 @@ import { validatePromotion } from "./scripts/validate-promotion.mjs";
 import { validateSnapshots } from "./scripts/validate-snapshots.mjs";
 import { verifyPublication } from "./scripts/verify-publication.mjs";
 import { verifyReleaseSnapshot } from "./scripts/verify-release-snapshot.mjs";
+import { capabilities } from "./src/capabilities.mjs";
 import { referencePackages } from "./src/reference-packages.mjs";
+import { rehypeApiReference } from "./src/rehype-api-reference.mjs";
 import { rehypeBase } from "./src/rehype-base.mjs";
 import { versions } from "./src/versions.mjs";
 
@@ -54,7 +57,7 @@ const references = referencePackages
         entryPoints: [entry.declaration],
         output: `api/${entry.output}`,
         tsconfig: "./tsconfig.json",
-        typeDoc: { entryFileName: "index.md" },
+        typeDoc: { entryFileName: "index.md", expandParameters: true },
         sidebar: { label: entry.label },
       }),
       group: entry.group,
@@ -71,8 +74,12 @@ for (const { group, sidebar } of references) {
 export default defineConfig({
   site,
   base,
+  redirects: {
+    "/capabilities/databases/": `${base ?? "/"}extensions/databases/`,
+  },
   markdown: {
     rehypePlugins: [
+      rehypeApiReference,
       [
         rehypeBase,
         {
@@ -82,8 +89,15 @@ export default defineConfig({
       ],
     ],
   },
-  vite: { plugins: [tailwindcss()], resolve: { tsconfigPaths: false } },
+  vite: {
+    plugins: [tailwindcss()],
+    resolve: {
+      alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
+      tsconfigPaths: false,
+    },
+  },
   integrations: [
+    react(),
     starlight({
       title: "Efkit",
       favicon: "/favicon.svg",
@@ -139,10 +153,11 @@ export default defineConfig({
         {
           label: "Fundamentals",
           items: [
+            { label: "Architecture", link: "/fundamentals/effect/" },
             { label: "Modules and providers", link: "/fundamentals/modules/" },
             { label: "Events and middleware", link: "/fundamentals/events/" },
             { label: "Application lifecycle", link: "/fundamentals/lifecycle/" },
-            { label: "Effect in Efkit", link: "/fundamentals/effect/" },
+            { label: "Application configuration", link: "/fundamentals/configuration/" },
           ],
         },
         {
@@ -151,7 +166,6 @@ export default defineConfig({
             { label: "Efkit CLI", link: "/tooling/scaffolding/" },
             { label: "Compiler and builds", link: "/tooling/compiler/" },
             { label: "Development configuration", link: "/tooling/development-config/" },
-            { label: "Generate schemas", link: "/tooling/schema-generation/" },
           ],
         },
         {
@@ -171,22 +185,75 @@ export default defineConfig({
         },
         {
           label: "Capabilities",
+          items: capabilities,
+        },
+        {
+          label: "Extensions",
+          items: [{ label: "Write your extension", link: "/extensions/write-your-extension/" }],
+        },
+        {
+          label: "HTTP and WebSockets",
           items: [
-            { label: "HTTP", link: "/capabilities/http/" },
-            { label: "WebSockets", link: "/capabilities/websockets/" },
-            { label: "gRPC and tRPC", link: "/capabilities/rpc/" },
-            { label: "GraphQL", link: "/capabilities/graphql/" },
-            { label: "Messaging consumers", link: "/capabilities/messaging/" },
-            { label: "Outbound clients", link: "/capabilities/clients/" },
-            { label: "Schemas and validation", link: "/capabilities/schemas/" },
-            { label: "Databases", link: "/capabilities/databases/" },
-            { label: "Cache, retry, and rate limiting", link: "/capabilities/resilience/" },
-            { label: "Background tasks", link: "/capabilities/tasks/" },
-            { label: "Logging and health", link: "/capabilities/observability/" },
-            { label: "CLI applications", link: "/capabilities/cli/" },
+            { label: "REST resources", link: "/extensions/rest/" },
+            { label: "File uploads", link: "/extensions/upload/" },
           ],
         },
+        {
+          label: "Change tracking",
+          items: [
+            { label: "Change tracker", link: "/extensions/change-tracker/" },
+            { label: "State machine", link: "/extensions/state-machine/" },
+          ],
+        },
+        {
+          label: "Feature flags",
+          items: [
+            { label: "Feature flags", link: "/extensions/feature/" },
+            { label: "LaunchDarkly adapter", link: "/extensions/feature-launchdarkly/" },
+            { label: "Unleash adapter", link: "/extensions/feature-unleash/" },
+          ],
+        },
+        {
+          label: "Databases",
+          items: [{ label: "Database integrations", link: "/extensions/databases/" }],
+        },
+        {
+          label: "Schemas",
+          items: [{ label: "API documents", link: "/extensions/api-documents/" }],
+        },
+        {
+          label: "Rendering",
+          items: [
+            { label: "Renderer", link: "/extensions/renderer/" },
+            { label: "JSX renderer", link: "/extensions/renderer-jsx/" },
+            { label: "Email components", link: "/extensions/email/" },
+          ],
+        },
+        {
+          label: "Outbound clients",
+          items: [
+            { label: "Overview", link: "/extensions/client/" },
+            { label: "HTTP client", link: "/extensions/client-fetch/" },
+            { label: "gRPC client", link: "/extensions/client-grpc/" },
+            { label: "Kafka client", link: "/extensions/client-kafka/" },
+            { label: "Mail client", link: "/extensions/client-mailer/" },
+          ],
+        },
+        {
+          label: "Tooling",
+          items: [{ label: "Schema generation", link: "/extensions/schema-generation/" }],
+        },
         { label: "Examples", items: [{ label: "Example applications", link: "/examples/" }] },
+        {
+          label: "Contributing",
+          items: [
+            { label: "Ways to contribute", link: "/contributing/" },
+            { label: "Reporting issues", link: "/contributing/reporting-issues/" },
+            { label: "Pull requests", link: "/contributing/pull-requests/" },
+            { label: "Codebase overview", link: "/contributing/codebase/" },
+            { label: "Development workflow", link: "/contributing/workflow/" },
+          ],
+        },
         {
           label: "API reference",
           link: "/reference/packages/",

@@ -1,9 +1,5 @@
-<p id="page-unavailable" hidden role="status">
-  The page is not available in this version. You are viewing its index instead.
-</p>
+---
+import PageUnavailable from "./PageUnavailable";
+---
 
-<script>
-  if (new URL(globalThis.location.href).searchParams.has("page-unavailable")) {
-    document.querySelector("#page-unavailable")?.removeAttribute("hidden");
-  }
-</script>
+<PageUnavailable client:load />

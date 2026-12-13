@@ -10,7 +10,7 @@ Every document in this repository, what it holds, and when to reach it. The kind
 | ----------------------------- | ------------------ | ----------------------------------------------------------------------------- |
 | [AGENTS.md](../AGENTS.md)     | rules              | Always loaded. It holds the repository-wide rules and the pointers into docs. |
 | [GLOSSARY.md](../GLOSSARY.md) | glossary           | Naming or reading a term of the domain or of the documentation.               |
-| [README.md](../README.md)     | user documentation | Using Efkit: install and API behavior.                                        |
+| [README.md](../README.md)     | user documentation | Create an application, use the CLI and find the documentation.                |
 
 ## Documents in docs/
 
@@ -31,18 +31,19 @@ Every document in this repository, what it holds, and when to reach it. The kind
 
 ## Where to look
 
-| Task                                            | Start here                                                                                                                                                   |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Add or change a decorator                       | `packages/core/src/decorators`, `packages/utils/src/lib/apply-decorators.ts`                                                                                 |
-| Add a provider binding                          | `packages/core/src/decorators/use-layer.ts`, `packages/core/src/services/effect-di-container.ts`, `packages/core/src/services/effect-runtime-session.ts`     |
-| Change lifecycle ordering                       | `packages/app/src/services/application-runtime.ts`                                                                                                           |
-| Change DI resolution                            | `packages/core/src/services/effect-di-container.ts`, `packages/core/src/services/effect-runtime-session.ts`, `packages/core/src/providers/plan-providers.ts` |
-| Add an HTTP route                               | `packages/http/src/decorators`, `packages/http/src/events/request-lifecycle.ts`                                                                              |
-| Add gRPC, CLI, WebSocket, or messaging handlers | The matching `packages/<pkg>/src/decorators` and events files.                                                                                               |
-| Add middleware                                  | `packages/events/src/decorators/on-stage.ts`, `packages/events/src/decorators/use-middleware.ts`, `packages/events/src/events/configure-events.ts`           |
-| Add an oxlint rule                              | `packages/oxlint-plugin/src/rules`, `packages/oxlint-plugin/src/plugins/plugin.ts`                                                                           |
-| Change shared TypeScript or Oxlint profiles     | `packages/config`                                                                                                                                            |
-| Change application startup or shutdown          | `packages/app/src/bootstrap`, `packages/app/src/services/application-runtime.ts`                                                                             |
-| Understand dispatch                             | `packages/events/src/services/event-bus.ts`, `packages/events/src/events/prepare-event-bus.ts`                                                               |
-| Understand metadata                             | `packages/core/src/metadata/declarations.ts`, `packages/core/src/services/metadata-registry.ts`                                                              |
-| Benchmark something                             | `apps/benchmark`                                                                                                                                             |
+| Task                                            | Start here                                                                                                                                                                  |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Add or change a decorator                       | `packages/core/core/src/decorators`, `packages/core/utils/src/lib/apply-decorators.ts`                                                                                      |
+| Add a provider binding                          | `packages/core/core/src/decorators/use-layer.ts`, `packages/core/core/src/services/effect-di-container.ts`, `packages/core/core/src/services/effect-runtime-session.ts`     |
+| Change lifecycle ordering                       | `packages/core/app/src/services/application-runtime.ts`                                                                                                                     |
+| Change DI resolution                            | `packages/core/core/src/services/effect-di-container.ts`, `packages/core/core/src/services/effect-runtime-session.ts`, `packages/core/core/src/providers/plan-providers.ts` |
+| Add an HTTP route                               | `packages/http/http/src/decorators`, `packages/http/http/src/events/request-lifecycle.ts`                                                                                   |
+| Add a feature flag or an adapter                | `packages/extensions/feature/src/services/feature.ts`, `packages/extensions/feature/src/contracts/abstracts/feature-flag-adapter.ts`                                        |
+| Add gRPC, CLI, WebSocket, or messaging handlers | The matching `packages/<capability>/<pkg>/src/decorators` and events files.                                                                                                 |
+| Add middleware                                  | `packages/core/events/src/decorators/on-stage.ts`, `packages/core/events/src/decorators/use-middleware.ts`, `packages/core/events/src/events/configure-events.ts`           |
+| Add an oxlint rule                              | `packages/core/oxlint-plugin/src/rules`, `packages/core/oxlint-plugin/src/plugins/plugin.ts`                                                                                |
+| Change shared TypeScript or Oxlint profiles     | `packages/core/config`                                                                                                                                                      |
+| Change application startup or shutdown          | `packages/core/app/src/bootstrap`, `packages/core/app/src/services/application-runtime.ts`                                                                                  |
+| Understand dispatch                             | `packages/core/events/src/services/event-bus.ts`, `packages/core/events/src/events/prepare-event-bus.ts`                                                                    |
+| Understand metadata                             | `packages/core/core/src/metadata/declarations.ts`, `packages/core/core/src/services/metadata-registry.ts`                                                                   |
+| Benchmark something                             | `apps/benchmark`                                                                                                                                                            |

@@ -1,11 +1,11 @@
 import { generateApiPaths } from "@efkit/client-fetch";
 import { Effect } from "effect";
 import { CommandLine } from "effect/process";
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { DatabaseOrm, ScaffoldInput } from "../../../contracts/dtos/scaffold.dto.js";
 import { FileWriter } from "../../../contracts/abstracts/file-writer.abstract.js";
 import { Installer } from "../../../contracts/abstracts/installer.abstract.js";
 import { ModuleScaffolder } from "../../../contracts/abstracts/module-scaffolder.abstract.js";
+import { PathResolver } from "../../../contracts/abstracts/path-resolver.abstract.js";
 import { TemplateRenderer } from "../../../contracts/abstracts/template-renderer.abstract.js";
 import { capabilities } from "../../../contracts/consts/capabilities.js";
 import { featureSupport } from "../../../contracts/consts/feature-support.js";
@@ -15,6 +15,7 @@ import { moduleName } from "../../../lib/module-name.lib.js";
 import { declareModuleSettings } from "../../../lib/module-settings.lib.js";
 import { patchModule } from "../../../lib/patch-module.lib.js";
 import { fromPromise } from "../../../lib/promise.lib.js";
+import { sourceLinks } from "../../../lib/source-links.lib.js";
 
 type ScaffoldPackages = { dependencies: string[]; devDependencies: string[] };
 type ScaffoldFile = { path: string; content: string };
@@ -84,6 +85,7 @@ function identifier(connection: string): string {
 export class TemplateModuleScaffolder extends ModuleScaffolder {
   constructor(
     private readonly files: FileWriter,
+    private readonly paths: PathResolver,
     private readonly templates: TemplateRenderer,
     private readonly installer: Installer,
   ) {
@@ -108,10 +110,10 @@ export class TemplateModuleScaffolder extends ModuleScaffolder {
 
   private async write(input: ScaffoldInput, feature: boolean): Promise<string | undefined> {
     const name = moduleName(input.name);
-    const directory = resolve("src/modules", name.kebab);
-    const modulePath = join(directory, `${name.kebab}.module.ts`);
-    const appPath = resolve("src/app.ts");
-    const manifestPath = resolve("package.json");
+    const directory = this.paths.resolve("src/modules", name.kebab);
+    const modulePath = this.paths.join(directory, `${name.kebab}.module.ts`);
+    const appPath = this.paths.resolve("src/app.ts");
+    const manifestPath = this.paths.resolve("package.json");
     if (feature && !(await this.files.exists(modulePath))) {
       throw new Error(`module "${input.name}" not found: expected ${modulePath}`);
     }
@@ -213,10 +215,13 @@ export class TemplateModuleScaffolder extends ModuleScaffolder {
     const devDependencies = {
       ...(manifest["devDependencies"] as Record<string, string> | undefined),
     };
+    const links =
+      input.efkitSource &&
+      (await sourceLinks(this.files, this.paths, this.paths.resolve(input.efkitSource)));
     const version = (pkg: string) =>
       pkg.startsWith("@efkit/")
-        ? input.efkitSource
-          ? `link:${resolve(input.efkitSource, "packages", pkg.slice(7))}`
+        ? links
+          ? links(pkg.slice(7))
           : "latest"
         : (versions[pkg] ??
           (() => {
@@ -234,9 +239,14 @@ export class TemplateModuleScaffolder extends ModuleScaffolder {
       throw new Error(`File already exists: ${database.entity.path}`);
     }
     for (const file of extraFiles) {
-      const target = resolve(directory, file.path);
-      const path = relative(directory, target);
-      if (!path || path === ".." || path.startsWith(`..${sep}`) || isAbsolute(path)) {
+      const target = this.paths.resolve(directory, file.path);
+      const path = this.paths.relative(directory, target);
+      if (
+        !path ||
+        path === ".." ||
+        path.startsWith(`..${this.paths.sep}`) ||
+        this.paths.isAbsolute(path)
+      ) {
         throw new Error(`Invalid template path ${file.path}`);
       }
       if ((await this.files.exists(target)) && !input.force) {
@@ -253,7 +263,7 @@ export class TemplateModuleScaffolder extends ModuleScaffolder {
       await this.files.create(modulePath, updatedModule, input.force);
     }
     for (const file of extraFiles) {
-      await this.files.create(resolve(directory, file.path), file.content, input.force);
+      await this.files.create(this.paths.resolve(directory, file.path), file.content, input.force);
     }
     if (database) {
       await this.writeDatabase(database, input.force);
@@ -307,16 +317,20 @@ export class TemplateModuleScaffolder extends ModuleScaffolder {
     const { connection } = choice;
     const connectionData = { connection, envName: envName(connection) };
     const moduleData = { name: name.kebab };
-    const infrastructure = resolve("src/infrastructure/database");
+    const infrastructure = this.paths.resolve("src/infrastructure/database");
     const fragment = (template: string, data: Record<string, unknown>) =>
       this.templates.fragment(`${folder}/${template}`, data);
-    const repositoryPath = resolve(
+    const repositoryPath = this.paths.resolve(
       "src/modules",
       name.kebab,
       "infrastructure/repositories",
       `${name.kebab}.repositories.ts`,
     );
-    const entitiesPath = resolve(infrastructure, "connections", `${connection}.connections.ts`);
+    const entitiesPath = this.paths.resolve(
+      infrastructure,
+      "connections",
+      `${connection}.connections.ts`,
+    );
     const list = entityLists[choice.orm];
     let entities: ScaffoldFile | undefined;
     if (list) {
@@ -345,7 +359,7 @@ export class TemplateModuleScaffolder extends ModuleScaffolder {
       ],
       packages: JSON.parse(await fragment("packages.json.hbs", {})) as ScaffoldPackages,
       entity: {
-        path: resolve(infrastructure, "schemas", `${name.kebab}.schemas.ts`),
+        path: this.paths.resolve(infrastructure, "schemas", `${name.kebab}.schemas.ts`),
         content: await fragment(entityTemplates[choice.orm], moduleData),
       },
       entities,
@@ -353,11 +367,11 @@ export class TemplateModuleScaffolder extends ModuleScaffolder {
     if (choice.existing) {
       return plan;
     }
-    const modulePath = resolve(infrastructure, "database.module.ts");
-    const envPath = resolve(".env.example");
+    const modulePath = this.paths.resolve(infrastructure, "database.module.ts");
+    const envPath = this.paths.resolve(".env.example");
     const envLine = (await fragment("connection/env.hbs", connectionData)).trimEnd();
     const env = (await this.files.exists(envPath)) ? await this.files.read(envPath) : "";
-    const app = await this.files.read(resolve("src/app.ts"));
+    const app = await this.files.read(this.paths.resolve("src/app.ts"));
     return {
       ...plan,
       connection: {

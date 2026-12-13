@@ -1,0 +1,47 @@
+{
+  "name": "@efkit/renderer-jsx",
+  "version": "1.0.0-alpha.0",
+  "license": "MIT",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./email": {
+      "types": "./dist/email/index.d.ts",
+      "import": "./dist/email.js"
+    }
+  },
+  "scripts": {
+    "build:types": "tsrs -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@tailwindcss/node": "4.3.5",
+    "@types/html-to-text": "9.0.4",
+    "clsx": "2.1.1",
+    "css-select": "7.0.0",
+    "css-what": "8.1.0",
+    "domhandler": "6.0.1",
+    "html-to-text": "10.0.1",
+    "htmlparser2": "12.0.0",
+    "postcss": "8.5.34"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "4.2.0",
+    "@efkit/app": "workspace:*",
+    "@efkit/core": "workspace:*",
+    "@efkit/renderer": "workspace:*",
+    "@kitajs/html": "4.2.13",
+    "@types/node": "24.10.1",
+    "effect": "4.2.0"
+  },
+  "peerDependencies": {
+    "@efkit/core": "workspace:^",
+    "@kitajs/html": "^4.2.13",
+    "effect": "^4.2.0"
+  }
+}

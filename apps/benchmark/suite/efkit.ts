@@ -33,13 +33,22 @@ import { runEfkit } from "./run-efkit.js";
 import { workload } from "./workload.js";
 
 type Frame = { event: string; data: Input };
-type Routed = { eventName: string; data: Input };
-/** Route on the declared event-name dimension while the wire stays `{ event, data }`. */
-const normalize = (frame: Frame): Routed => ({ eventName: frame.event, data: frame.data });
-const denormalize = (message: unknown): unknown =>
-  typeof message === "object" && message !== null && "eventName" in message
-    ? { event: (message as Routed).eventName, data: (message as Routed).data }
-    : message;
+const parseFrame = (frame: string | Uint8Array): Frame =>
+  JSON.parse(typeof frame === "string" ? frame : new TextDecoder().decode(frame)) as Frame;
+/**
+ * The wire stays `{ event, data }` in every framework; Efkit's boundary reads a CloudEvents
+ * envelope, so its codec presents each frame as the envelope `<prefix>.<namespace>.<event>`.
+ */
+let envelopes = 0;
+const toEnvelope = (namespace: "ws" | "messaging", frame: Frame) => ({
+  specversion: "1.0",
+  // A producer gives each event its own id, and the context audit tells operations apart by it.
+  id: `benchmark-${envelopes++}`,
+  source: "benchmark",
+  type: `com.efkit.${namespace}.${frame.event}`,
+  time: "2026-01-01T00:00:00.000Z",
+  data: frame.data,
+});
 const adapterToken = Symbol("mock-adapter");
 const input = defineMessage({ name: "Input", fields: { value: { number: 1, type: "string" } } });
 const output = defineMessage({ name: "Output", fields: { value: { number: 1, type: "string" } } });
@@ -70,7 +79,7 @@ function verifyOperation<A>(work: Work, context: EventContext<unknown>, result: 
   return Effect.gen(function* () {
     const active = yield* CurrentLifecycleContext;
     assert.equal(active, context, "Efkit handler has no active operation scope");
-    const id = context.metadata.invocationId;
+    const id = context.event.id;
     yield* Effect.addFinalizer(() => Effect.sync(() => audit.release(id)));
     const parent = context.parent;
     yield* Effect.promise(() =>
@@ -78,7 +87,7 @@ function verifyOperation<A>(work: Work, context: EventContext<unknown>, result: 
         id,
         context.store,
         parent && {
-          id: context.metadata.causationId ?? "",
+          id: context.event.causationid ?? "",
           store: parent.store,
         },
       ),
@@ -113,23 +122,21 @@ function http(work: Work, cell: Cell) {
 }
 
 const wsCodec: WsCodec = {
-  decode: (frame) => {
-    const text = typeof frame === "string" ? frame : new TextDecoder().decode(frame);
-    return normalize(JSON.parse(text) as Frame);
-  },
-  encode: (message) => JsonCodec.encode(denormalize(message)),
+  decode: (frame) => toEnvelope("ws", parseFrame(frame)),
+  // The reply is an envelope around the handler's result; the benchmark's wire reply is the result.
+  encode: (message) => JsonCodec.encode((message as { data: unknown }).data),
 };
 
 function ws(work: Work, direct: HandlerClass[]) {
   @On(workload.event)
   class FrameHandler {
-    handle(context: WsEventContext<Frame>) {
-      const response = work.handle(context.message.data);
+    handle(context: WsEventContext<Input>) {
+      const response = work.handle(context.message);
       return work.contextAudit.active ? verifyOperation(work, context, response) : response;
     }
   }
-  // The wire frame stays `{ event, data }`; routing decodes it to the declared
-  // event-name dimension without changing the published workload.
+  // The wire frame stays `{ event, data }`; the codec presents it as the CloudEvents envelope
+  // the boundary reads, without changing the published workload.
   direct.push(FrameHandler);
   return UseWS({ server: { url: workload.path }, codec: wsCodec, handlers: [FrameHandler] });
 }
@@ -155,8 +162,8 @@ function messaging(
 ) {
   @On(workload.event)
   class Delivery {
-    handle(context: MessagingEventContext<Frame>) {
-      work.handle(context.message.data);
+    handle(context: MessagingEventContext<Input>) {
+      work.handle(context.message);
       return work.contextAudit.active ? verifyOperation(work, context, undefined) : undefined;
     }
   }
@@ -167,10 +174,10 @@ function messaging(
       adapter: adapterToken,
       handlers: handlers ?? [Delivery],
       codec: {
-        encode: (message: unknown) => JSON.stringify(denormalize(message)),
+        encode: (message: unknown) => JSON.stringify(message),
         decode: (bytes) => {
           assert(bytes !== null, "Mock deliveries must carry JSON bytes");
-          return normalize(workload.decode(bytes as Uint8Array)) as unknown as Frame;
+          return toEnvelope("messaging", workload.decode(bytes as Uint8Array));
         },
       },
     }),
@@ -213,8 +220,8 @@ function batchHandlers(cell: Cell, work: Work): readonly HandlerClass[] {
       }
       case "WebSocket": {
         class Message {
-          handle(context: WsEventContext<Frame>) {
-            const response = work.handle(context.message.data);
+          handle(context: WsEventContext<Input>) {
+            const response = work.handle(context.message);
             return audit.active ? verifyOperation(work, context, response) : response;
           }
         }
@@ -223,8 +230,8 @@ function batchHandlers(cell: Cell, work: Work): readonly HandlerClass[] {
       }
       default: {
         class Delivery {
-          handle(context: MessagingEventContext<Frame>) {
-            work.handle(context.message.data);
+          handle(context: MessagingEventContext<Input>) {
+            work.handle(context.message);
             return audit.active ? verifyOperation(work, context, undefined) : undefined;
           }
         }
@@ -347,21 +354,19 @@ export async function startEfkit(
     // transport callback — the `uwsApp.invokeHandler(path, data)` shape with
     // no loopback fetch. Literal selection is one keyed map hit per frame.
     // The owner context is snapshotted once to avoid per-call rebuilding.
-    const decode = wsCodec.decode.bind(wsCodec);
     const dispatchDirect = bus.prepareMessageDispatch(directHandlers, {
       source: cell.transport === "Messaging" ? "messaging" : "ws",
       module: Root,
     });
     const invoke = (data: string | Uint8Array): Promise<unknown> => {
-      const message = decode(data) as { eventName?: unknown };
-      const eventName = message.eventName;
-      assert(typeof eventName === "string", "Direct invocation requires a named event");
+      const frame = parseFrame(data);
+      assert(typeof frame.event === "string", "Direct invocation requires a named event");
       return Effect.runPromise(
         Effect.provideContext(
-          dispatchDirect(eventName, (store) => ({
-            input: message,
-            message,
-            payload: message,
+          dispatchDirect(frame.event, (store) => ({
+            input: frame.data,
+            message: frame.data,
+            payload: frame.data,
             store,
             result: undefined,
           })),

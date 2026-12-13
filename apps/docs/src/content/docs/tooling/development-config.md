@@ -32,4 +32,4 @@ separate build plugin.
 `@efkit/config/architecture` exports the architecture presets.
 
 For configuration examples and the architecture presets, see the
-[`@efkit/config` README](https://github.com/efkit-ts/efkit/tree/main/packages/config).
+[`@efkit/config` README](https://github.com/efkit-ts/efkit/tree/main/packages/core/config).

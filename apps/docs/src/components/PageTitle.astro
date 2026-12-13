@@ -1,9 +1,12 @@
 ---
 import Default from "@astrojs/starlight/components/PageTitle.astro";
 import VersionNotice from "starlight-versions/components/VersionNotice.astro";
+import PageTitleShell from "./PageTitleShell";
 import PageUnavailable from "./VersionNotice.astro";
 ---
 
-<Default><slot /></Default>
-<VersionNotice />
-<PageUnavailable />
+<PageTitleShell>
+  <Default><slot /></Default>
+  <VersionNotice />
+  <PageUnavailable />
+</PageTitleShell>

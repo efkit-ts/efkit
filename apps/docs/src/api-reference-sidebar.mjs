@@ -51,8 +51,14 @@ export const onRequest = defineRouteMiddleware(async ({ locals }, next) => {
       }
     }
   }
-  route.sidebar =
-    siteSection(route.entry.id) === "api"
-      ? route.sidebar.slice(index)
-      : route.sidebar.slice(0, index);
+  const section = siteSection(route.entry.id);
+  if (section === "api") {
+    route.sidebar = route.sidebar.slice(index);
+    return;
+  }
+  const guides = route.sidebar.slice(0, index);
+  const extensions = (entry) =>
+    entry.type === "group" &&
+    entry.entries.some((item) => item.type === "link" && item.href.includes("/extensions/"));
+  route.sidebar = guides.filter((entry) => extensions(entry) === (section === "extensions"));
 });

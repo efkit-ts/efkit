@@ -18,6 +18,9 @@ READMEs document installation, public APIs and runtime behavior.
 - A document under `docs/` has a lowercase kebab-case name, states its reader
   and kind in line 3, and is listed in `docs/README.md`, which `pnpm docs:check`
   enforces together with links, paths and anchors.
+- A change to [docs/roadmap.md](./docs/roadmap.md) also updates the issue that
+  mirrors it, [#70](https://github.com/efkit-ts/efkit/issues/70), in the same
+  task; see [Issue tracker](./docs/agents/issue-tracker.md).
 - Naming or reading a term: see [GLOSSARY.md](./GLOSSARY.md).
 
 ## Architecture and ownership
@@ -45,23 +48,30 @@ READMEs document installation, public APIs and runtime behavior.
   `Effect.runPromise` and `Effect.runSync` at host/API boundaries.
 - Core depends on utils. Capability modules depend on core and other capabilities,
   never on app. App composes public core mechanisms with selected capabilities.
+- `packages/core` holds the building blocks (`utils`, `core`, `app`, `events`) and the
+  tooling (`compiler`, `config`, `oxlint-plugin`). Each capability has a folder under
+  `packages/`, named after its documentation page and holding that capability's packages.
+  `packages/extensions` holds the extension packages. A package's folder never changes its
+  npm name.
 - Module-facing `ApplicationContext` stays in core; application creation, state
   and startup/shutdown policy stay in app. Core must not re-export app APIs.
 - `@efkit/config` is development-only, outside the runtime dependency graph.
 - Capabilities own metadata categories and interpretation, not independent
   registry or lifecycle-store implementations.
-- Schema generation lives in `@efkit/schema-cli`, not in the modules that
-  declare the metadata.
-- Outbound abstractions (`MessagingAdapter`, `MessagingClient`, `MessagingCodec`,
-  `JsonMessageCodec`, `messagingClient`) live in `@efkit/client`. `@efkit/messaging`
-  is consume-only: a publish-only application never installs it.
+- Shared schema generators live in `@efkit/schema/generators`.
+  `@efkit/schema-cli` writes their output and `@efkit/apidocs` serves it.
+- Outbound abstractions (`MessagingAdapter`, `MessagingClient`,
+  `messagingClient`) live in `@efkit/client`. Framework-free message bytes,
+  headers and codecs live in `@efkit/utils` and are re-exported by the client
+  facade. `@efkit/messaging` is consume-only: a publish-only application never
+  installs it.
 - Preserve public entrypoints and exported names. Do not rename APIs just to
   satisfy filename conventions.
 
 ## Source rules
 
 - Follow [package guidelines](./packages/AGENTS.md) for library and tooling code
-  and [example guidelines](./apps/AGENTS.md) for application layouts.
+  and [example guidelines](./examples/AGENTS.md) for application layouts.
 - Each implementation file has at most one value export. Type exports are
   unrestricted; pure explicit re-export barrels preserve public APIs.
 - Use declared public package exports across package boundaries. Do not use
@@ -128,7 +138,7 @@ Commands and tooling: see [Development](./docs/development.md).
 - Keep package builds independent of workspace source aliases.
 - Start with affected tests and type-checking; run `pnpm check` for changes
   spanning runtime, compiler or policy boundaries.
-- Use Conventional Commits. The commit-msg hook and CI validate messages with
+- Use Conventional Commits. The commit-msg hook validates messages with
   commitlint; the pre-commit hook fixes and formats staged files. Releases
   follow [releasing](./docs/releasing.md).
 - Before pushing, use a squash rebase to combine multiple unpushed commits into
@@ -146,11 +156,11 @@ Commands and tooling: see [Development](./docs/development.md).
 
 ## Release channels
 
-- Keep `main` on stable v2. Limit changes there to documentation and supporting
-  docs or release tooling. Only documentation changes can publish a stable
-  patch; do not promote a prerelease or add runtime changes to `main`.
-- Develop on `next`. Start its prerelease line at `3.0.0-alpha.0` and publish
-  development releases as v3 alphas.
+- `main` publishes stable versions. `next` publishes alpha prereleases; after
+  a stable release, automatic prereleases advance to the next minor without
+  going backwards relative to published versions.
+- The documentation selector lists only the latest stable version. Preserve
+  historical documentation URLs, but do not deploy live `next` documentation.
 - Preserve automatic version selection and the manual version override on
   `main` and `next`. A supplied version must be published exactly as entered,
   including the `-alpha.N` suffix for `next`, or rejected. CI and Docs stay
@@ -179,7 +189,7 @@ A runtime performance change: read [Performance](./docs/performance.md) first.
 
 - Unit tests do not bind real sockets. A test that listens on or connects to a
   port is named `*.integration.test.ts`; `pnpm test` skips it and
-  `pnpm test:integration` runs it, as the CI integrations job does.
+  `pnpm test:integration` runs it, as the CI `node` job does.
 - Preserve behavioral coverage before reducing test size. Passing remaining
   tests does not prove coverage equivalence.
 - Review test files over 400 lines for overlap, but do not remove distinct
@@ -195,13 +205,14 @@ Source orientation for agents: [architecture](./docs/architecture.md),
 [packages](./docs/packages.md) and the [documentation index](./docs/README.md),
 which carries the where-to-look table.
 
-- [Core](./packages/core/AGENTS.md)
-- [Application host](./packages/app/AGENTS.md)
-- [Events and middleware](./packages/events/AGENTS.md)
-- [Compiler](./packages/compiler/AGENTS.md)
-- [Utilities](./packages/utils/AGENTS.md)
-- [Shared configuration](./packages/config/AGENTS.md)
-- [Oxlint plugin](./packages/oxlint-plugin/AGENTS.md)
+- [Core](./packages/core/core/AGENTS.md)
+- [Application host](./packages/core/app/AGENTS.md)
+- [Events and middleware](./packages/core/events/AGENTS.md)
+- [Feature flags](./packages/extensions/feature/AGENTS.md)
+- [Compiler](./packages/core/compiler/AGENTS.md)
+- [Utilities](./packages/core/utils/AGENTS.md)
+- [Shared configuration](./packages/core/config/AGENTS.md)
+- [Oxlint plugin](./packages/core/oxlint-plugin/AGENTS.md)
 
 ## Learning more about Effect
 

@@ -30,7 +30,6 @@ import { ModuleScaffolder } from "../src/contracts/abstracts/module-scaffolder.a
 import { Prompter } from "../src/contracts/abstracts/prompter.abstract.js";
 import { commandErrorHandler } from "../src/infrastructure/errors/handlers/command-error.handlers.js";
 import { InstallFailed } from "../src/infrastructure/filesystem/errors/install-failed.errors.js";
-import { NodeFileWriter } from "../src/infrastructure/filesystem/services/node-file-writer.service.js";
 import { PackageInstaller } from "../src/infrastructure/filesystem/services/package-installer.service.js";
 import { TerminalCapabilitySelector } from "../src/infrastructure/prompts/services/capability-selector.service.js";
 import { TerminalPrompter } from "../src/infrastructure/prompts/services/choose.service.js";
@@ -38,8 +37,6 @@ import { SourceConnectionCatalog } from "../src/infrastructure/scaffolding/servi
 import { TemplateModuleScaffolder } from "../src/infrastructure/scaffolding/services/module-scaffolder.service.js";
 import { ProtobufGenerationFailed } from "../src/infrastructure/schemas/errors/protobuf-generation-failed.errors.js";
 import { DefaultTypeGenerator } from "../src/infrastructure/schemas/services/default-type-generator.service.js";
-import { NodeSchemaSource } from "../src/infrastructure/schemas/services/node-schema-source.service.js";
-import { PlopRenderer } from "../src/infrastructure/templates/services/plop-renderer.service.js";
 import { CreateService } from "../src/modules/create/application/services/create.service.js";
 import { CreateHandler } from "../src/modules/create/presentation/handlers/create.handlers.js";
 import { FeatureAddHandler } from "../src/modules/feature-add/presentation/handlers/feature-add.handlers.js";
@@ -47,7 +44,11 @@ import { ModuleAddHandler } from "../src/modules/module-add/presentation/handler
 import { ResolveDatabaseOptions } from "../src/modules/module-add/presentation/handlers/resolve-database-options.handlers.js";
 import { ResolveModuleOptions } from "../src/modules/module-add/presentation/handlers/resolve-module-options.handlers.js";
 import { ScaffoldModule } from "../src/modules/module-add/presentation/handlers/scaffold-module.handlers.js";
-
+import { fileWriter } from "./support/file-writer.js";
+import { pathResolver } from "./support/path-resolver.js";
+import { platformPath } from "./support/platform-path.js";
+import { schemaSource } from "./support/schema-source.js";
+import { templateRenderer } from "./support/template-renderer.js";
 const fixture = join(process.cwd(), "apps/efkit/test/fixtures/process/child.mjs");
 const proto = 'syntax = "proto3";\n';
 const halfMiB = (1024 * 1024) / 2;
@@ -190,7 +191,7 @@ describe("scoped child processes", () => {
     try {
       process.chdir(directory);
       await writeFile(schema, proto);
-      const generator = new DefaultTypeGenerator(new NodeSchemaSource(), new NodeFileWriter());
+      const generator = new DefaultTypeGenerator(schemaSource(), fileWriter(), platformPath());
       const generate = (force: boolean) => generator.generate({ type: "protobuf", schema, force });
       await use("gen-invalid", directory);
       const invalid = await failure(generate(false));
@@ -240,7 +241,7 @@ describe("scoped child processes", () => {
     try {
       process.chdir(directory);
       await writeFile(schema, proto);
-      const generator = new DefaultTypeGenerator(new NodeSchemaSource(), new NodeFileWriter());
+      const generator = new DefaultTypeGenerator(schemaSource(), fileWriter(), platformPath());
       const generate = () => generator.generate({ type: "protobuf", schema, force: false });
       expect(await failure(generate())).toMatchObject({
         message: "install @grpc/proto-loader in the project",
@@ -274,7 +275,7 @@ describe("scoped child processes", () => {
     try {
       process.chdir(directory);
       await writeFile(schema, proto);
-      const generator = new DefaultTypeGenerator(new NodeSchemaSource(), new NodeFileWriter());
+      const generator = new DefaultTypeGenerator(schemaSource(), fileWriter(), platformPath());
       const generate = (source: string, force: boolean) =>
         generator.generate({ type: "protobuf", schema: source, force });
       await use("gen-ok", directory);
@@ -312,13 +313,18 @@ describe("scoped child processes", () => {
     try {
       process.chdir(directory);
       const installer = new FakeInstaller();
-      const files = new NodeFileWriter();
+      const files = fileWriter();
       const prompter = new TerminalPrompter();
       const create = new CreateHandler();
-      const createService = new CreateService(files, new PlopRenderer());
-      const scaffolder = new TemplateModuleScaffolder(files, new PlopRenderer(), installer);
+      const createService = new CreateService(files, pathResolver(), templateRenderer());
+      const scaffolder = new TemplateModuleScaffolder(
+        files,
+        pathResolver(),
+        templateRenderer(),
+        installer,
+      );
       const selector = new TerminalCapabilitySelector(prompter);
-      const catalog = new SourceConnectionCatalog(files);
+      const catalog = new SourceConnectionCatalog(files, pathResolver());
       const dispatch = (handler: CommandHandler, payload: unknown) =>
         handler
           .handle({ payload } as CommandContext)
@@ -403,7 +409,7 @@ describe("scoped child processes", () => {
     try {
       process.chdir(directory);
       await writeFile(schema, proto);
-      generator = new DefaultTypeGenerator(new NodeSchemaSource(), new NodeFileWriter());
+      generator = new DefaultTypeGenerator(schemaSource(), fileWriter(), platformPath());
       await use("gen-ok", directory);
       await Effect.runPromise(cli("type:generate", "--type=protobuf", "--schema", schema));
       expect(await readFile("src/generated/grpc/index.ts", "utf8")).toBe(proto);

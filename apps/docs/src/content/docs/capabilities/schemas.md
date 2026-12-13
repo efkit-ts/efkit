@@ -27,7 +27,7 @@ uses `@Payload` to validate it before the handler runs. An invalid body returns
 `400` in that example. The [HTTP guide](/capabilities/http/#request-payloads)
 also covers path, query, header, and
 [multipart file uploads](/capabilities/http/#file-uploads).
-The [gRPC greeter](https://github.com/efkit-ts/efkit/tree/main/apps/example-grpc)
+The [gRPC greeter](https://github.com/efkit-ts/efkit/tree/main/examples/example-grpc)
 declares request and response messages.
 
 `toJsonSchema` returns a document with a schema and shared definitions.
@@ -38,4 +38,29 @@ application declarations; it does not generate package API references.
 See the [`@efkit/schema` reference](/api/schema/), the
 [`@efkit/schema/http` reference](/api/schema--http/), the
 [`@efkit/schema/trpc` reference](/api/schema--trpc/), and
-[schema generation](/tooling/schema-generation/).
+[schema generation extension](/extensions/schema-generation/).
+
+## Serve API documents
+
+Install `@efkit/apidocs` and add the decorators to your application root:
+
+```ts
+import { UseAsyncApi } from "@efkit/apidocs/asyncapi";
+import { UseOpenApi } from "@efkit/apidocs/openapi";
+import { Module } from "@efkit/core";
+
+@Module()
+@UseOpenApi("/docs/")
+@UseAsyncApi("/events/")
+class AppModule {}
+```
+
+The routes serve JSON for the application's HTTP declarations and messaging
+consumers. A route uses the root's HTTP prefix, if configured. Supply a parsed
+JSON base as the second argument to keep base-only fields or serve a document
+when no declarations exist for that format. Apply authorization to the docs
+routes themselves if the documents should not be public.
+
+See the [`@efkit/apidocs` reference](/api/apidocs/), the
+[OpenAPI shorthand](/api/apidocs--openapi/), and the
+[AsyncAPI shorthand](/api/apidocs--asyncapi/).

@@ -4,31 +4,34 @@ The site describes the development workspace and tagged releases.
 
 ## Branding
 
-Pieces is the Efkit logo: a square grid with one module assembled from four
-smaller pieces. The [canonical SVG](./public/logo.svg) uses `currentColor`.
-It defaults to black; when inlined, it inherits CSS `color`.
-The header uses this same SVG as a CSS mask, so its color follows the docs'
-brand accent in both themes.
+The [canonical SVG](./public/logo.svg) is the blue folded-ribbon mark. The
+header renders the mark separately from the Efkit wordmark, which uses
+Inter Bold with `-0.06em` letter spacing.
 
-Use the mask with a Tailwind color utility or a CSS `color` value:
+Use the mark with the shared CSS class:
 
 ```html
-<span class="efkit-logo size-8 text-brand" aria-hidden="true"></span>
-<span class="efkit-logo size-8" style="color: #7c3aed" aria-hidden="true"></span>
+<span class="efkit-logo size-8" aria-hidden="true"></span>
 ```
 
-These examples are decorative; keep a visible name or accessible label beside
-the mark. An external SVG loaded through `<img>` does not inherit its parent's
-text color.
+The mark is decorative here; keep a visible name or accessible label beside it.
 
-The [SVG favicon](./public/favicon.svg) uses the same geometry and the brand
-colors for the browser's light or dark color scheme. Keep its colors aligned
-with the theme accents when changing the palette.
+The [SVG favicon](./public/favicon.svg) uses the same mark in both light and
+dark themes. The site uses a darker primary in light mode and a lighter
+primary in dark mode for readable text, links and icons.
 
-The wordmark uses **IBM Plex Mono Bold (700)**, licensed under the
-SIL Open Font License 1.1. Its fixed-width letters echo the logo's regular grid.
-Inter Variable is the reading font. Both fonts are self-hosted through
-Fontsource; visitors do not contact an external font service.
+| Color            | Value     |
+| ---------------- | --------- |
+| Primary (light)  | `#2B6BEA` |
+| Primary (dark)   | `#60A5FA` |
+| Primary subtle   | `#EFF6FF` |
+| Text primary     | `#0F172A` |
+| Text secondary   | `#64748B` |
+| Border / divider | `#E2E8F0` |
+
+Inter Variable is the reading font. IBM Plex Mono is the code font. Both fonts
+are self-hosted through Fontsource; visitors do not contact an external font
+service.
 
 ## Styling
 
@@ -36,6 +39,9 @@ Tailwind CSS 4 runs through `@tailwindcss/vite`, with
 `@astrojs/starlight-tailwind` providing Starlight's compatibility styles and
 theme-aware `dark:` variant. The imports, cascade layers, fonts, and brand
 palette live in [site.css](./src/styles/site.css).
+Interactive Starlight overrides use React islands and shadcn/ui primitives.
+The shadcn configuration is [components.json](./components.json), and its
+generated primitives live in [src/components/ui](./src/components/ui).
 
 `text-brand` and `bg-brand` use the current theme's `--sl-color-accent`.
 Use Tailwind utilities in Astro, Markdown, and MDX content. Starlight's existing
@@ -82,7 +88,10 @@ The browser checks use Google Chrome on macOS and Chromium on Linux. Set
 existing directory to save browser screenshots.
 
 The development package index and API references are generated from workspace
-manifests and built declaration entrypoints. The site uses TypeScript 6.0.3
+manifests and built declaration entrypoints. Signatures show argument types,
+and generic types render with their reference links intact. Type parameter
+details retain descriptions, constraints, and defaults without repeating
+bare names already shown in a signature. The site uses TypeScript 6.0.3
 for TypeDoc because TypeDoc 0.28.20 does not list the workspace's TypeScript
 7 beta as a supported peer.
 
@@ -100,9 +109,10 @@ filtering and reference provenance are verified. The release workflow instead
 builds each tagged site separately after checking the complete package set and
 its reference declarations against the packed tarballs. GitHub Pages assembles
 those release assets into the retained major-version and alpha paths.
-The header version selector opens the matching page when available and otherwise
-links to that version's index. The site root selects the latest stable version,
-or alpha before the first stable release.
+The header version menu lists the latest stable release, opens the matching
+page when available, and otherwise links to its index. Historical snapshot
+URLs remain accessible. The site root selects the latest stable version, or
+alpha before the first stable release.
 
 After packing the approved tag, run
 `pnpm --filter @efkit/docs check:packed <slug> <directory>` to compare each

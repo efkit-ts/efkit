@@ -90,6 +90,47 @@ class EffectGreet {
 }
 ```
 
+## Typed local dispatch
+
+`UseDispatcher` registers a handler with an Effect schema. `Dispatcher` selects
+the handler by class and returns its typed result:
+
+```ts
+import type { ModuleContext } from "@efkit/core";
+import type { DispatcherContext } from "@efkit/events";
+import { Module } from "@efkit/core";
+import { Dispatcher, UseDispatcher } from "@efkit/events";
+import { Schema } from "effect";
+
+const FindOrderInput = Schema.Struct({ id: Schema.String });
+
+class FindOrder {
+  handle({ payload }: DispatcherContext<typeof FindOrderInput>) {
+    return { id: payload.id };
+  }
+}
+
+@Module()
+@UseDispatcher({ handlers: [{ handler: FindOrder, schema: FindOrderInput }] })
+class OrdersModule {
+  *onApplicationExecute(module: ModuleContext) {
+    const dispatcher = module.get(Dispatcher);
+    const order = yield* dispatcher.dispatchEffect(FindOrder, { id: "42" });
+    module.logger.info("Found order", order.id);
+  }
+}
+```
+
+The `validate` stage decodes `context.input` into `context.payload`.
+`dispatchEffect` is lazy and runs in the caller's Effect context. For a Promise,
+use `await dispatcher.dispatch(FindOrder, { id: "42" })`. Handle its rejection
+even when starting work without waiting; configured error handlers also
+receive failures.
+
+The default `DispatcherLifecycle` has a `validate` before stage. Supply
+`lifecycle` to `UseDispatcher` to choose another lifecycle with a `validate`
+before stage. Use `middleware` for its stage hooks.
+
 ## Lifecycle and middleware
 
 Each capability supplies an event lifecycle. HTTP runs `request`, `guard`,
@@ -107,8 +148,39 @@ hook before other registrations at the same priority. Priority does not change
 the order of stages. Use the same lifecycle object in registration and in
 `@OnStage`; matching uses object identity.
 
-See the [HTTP lifecycle implementation](https://github.com/efkit-ts/efkit/blob/main/packages/http/src/events/request-lifecycle.ts)
-and [middleware ordering tests](https://github.com/efkit-ts/efkit/tree/main/packages/events/test).
+See the [HTTP lifecycle implementation](https://github.com/efkit-ts/efkit/blob/main/packages/http/http/src/events/request-lifecycle.ts)
+and [middleware ordering tests](https://github.com/efkit-ts/efkit/tree/main/packages/core/events/test).
 The [`OnStage` reference](/api/events/functions/onstage/) lists its options.
 Run the [middleware example](/guides/middleware-errors/) to observe stage
 order and error reporting.
+
+## Replacing middleware
+
+Give an attachment a stable ID to replace its slot with another middleware:
+`@UseMiddleware(CustomAudit, undefined, { id: "myapp.audit", replace: true })`.
+The third argument holds attachment options; the second holds middleware
+parameters. For module registrations, use
+`{ middleware: CustomAudit, id: "myapp.audit", replace: true }`.
+
+A module or handler can replace an app-wide slot or one in its own scope,
+but not a more specific slot. The replacement keeps the original slot's
+scope and position; its own `@OnStage` priorities apply. Its parameters are
+not inherited. Duplicate IDs, missing targets and invalid replacements fail
+during initialization.
+
+Built-in attachments expose IDs including `HttpMiddlewareId.payload`,
+`HttpMiddlewareId.response`, `CliMiddlewareId.payload` and
+`GrpcMiddlewareId.payload`. Replacing a response hook does not disable HTTP
+boundary or transport response validation.
+
+## Execution budgets
+
+Dispatch runs without a budget unless one is configured. A dispatch's
+`timeout`, a handler's `@On(event, { timeout })`, or the application setting
+`events.timeout` accepts an Effect duration input, such as `"1 second"`.
+Handler timeouts cover middleware and handler work and are validated when the
+handler is declared.
+
+When a budget expires, Efkit interrupts the work, waits for scoped cleanup and
+fails with `EventTimeoutError`. Nested dispatches use the earliest deadline:
+a child can shorten a budget, never extend it.

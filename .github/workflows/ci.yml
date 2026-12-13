@@ -34,6 +34,7 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
         run: node scripts/changed-areas.mjs "$BASE" | tee -a "$GITHUB_OUTPUT"
 
+  # Static checks only. Tests run in the node and bun jobs, so they are not repeated here.
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -47,14 +48,20 @@ jobs:
           node-version: 24.11.0
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: node scripts/run-annotated.mjs pnpm check
+      - run: node scripts/run-annotated.mjs pnpm build
+      - run: node scripts/run-annotated.mjs pnpm typecheck
+      - run: node scripts/run-annotated.mjs pnpm lint
+      - run: node scripts/run-annotated.mjs pnpm knip
+      - run: node scripts/run-annotated.mjs pnpm deps
+      - run: node scripts/run-annotated.mjs pnpm format:check
       - run: git diff --exit-code
       - run: node --test scripts/test/*.test.mjs apps/docs/scripts/*.test.mjs
       - run: pnpm docs:check
 
-  integrations:
+  # Every test on Node: the unit suite, the socket-binding suites and the live-service suites.
+  node:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     services:
       redis:
         image: redis:8.4.0-alpine
@@ -110,6 +117,16 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      - name: Run unit tests
+        run: node scripts/run-annotated.mjs pnpm test
+      - name: Install the LaunchDarkly CLI
+        # The LaunchDarkly adapter's live test starts `ldcli dev-server`, a local server for flags.
+        run: |
+          version=3.16.0
+          mkdir -p "$RUNNER_TEMP/ldcli"
+          curl -fsSL "https://github.com/launchdarkly/ldcli/releases/download/v${version}/ldcli_${version}_linux_amd64.tar.gz" \
+            | tar -xz -C "$RUNNER_TEMP/ldcli"
+          echo "EFKIT_TEST_LDCLI=$RUNNER_TEMP/ldcli/ldcli" >> "$GITHUB_ENV"
       - name: Run integration tests
         run: node scripts/run-annotated.mjs pnpm test:integration
       - name: Run dedicated-service tests
@@ -119,12 +136,34 @@ jobs:
           EFKIT_TEST_MONGODB_URI: "mongodb://127.0.0.1:${{ job.services.mongo.ports['27017'] }}/"
         run: >-
           node scripts/run-annotated.mjs pnpm exec vitest run
-          packages/cache-redis/test
-          packages/tasks-bullmq/test/live.test.ts
-          packages/tasks-agenda/test/live.test.ts
-          packages/messaging-kafka/test/broker.test.ts
+          packages/resilience/cache-redis/test
+          packages/tasks/tasks-bullmq/test/live.test.ts
+          packages/tasks/tasks-agenda/test/live.test.ts
+          packages/messaging/messaging-kafka/test/broker.test.ts
       - run: node scripts/run-annotated.mjs pnpm --filter @efkit/docs check:kafka-example
 
+  # Runs on Bun, with Bun's platform services in place of Node's, the packages that never name an
+  # adapter and the socket-binding suites. The live-service suites stay on Node.
+  bun:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.11.0
+          cache: pnpm
+      # The version `bun-types` in package.json declares.
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Run the adapter-neutral unit suites on Bun
+        run: node scripts/run-annotated.mjs pnpm test:bun
+      - name: Run the integration suites on Bun
+        run: node scripts/run-annotated.mjs pnpm test:bun:integration
   docs:
     needs: changes
     if: needs.changes.outputs.docs == 'true'
@@ -169,29 +208,29 @@ jobs:
           done
           exit $status
       - name: Assemble the site from the published releases
-        # The same assembly the Docs workflow deploys, using this build as the alpha
-        # snapshot, so a break shows up here instead of at deployment.
+        # Exercise the same published-snapshot assembly that Docs deploys.
         env:
           GITHUB_TOKEN: ${{ github.token }}
           EFKIT_DOCS_BASE: /efkit
           DOCS_OUTPUT: ${{ runner.temp }}/efkit-site
-          DOCS_NEXT_DIR: apps/docs/dist
         run: node scripts/assemble-docs.mjs
 
   ci:
     if: always()
-    needs: [changes, check, integrations, docs]
+    needs: [changes, check, node, bun, docs]
     runs-on: ubuntu-latest
     env:
       CHANGES: ${{ needs.changes.result }}
       CHECK: ${{ needs.check.result }}
-      INTEGRATIONS: ${{ needs.integrations.result }}
+      NODE: ${{ needs.node.result }}
+      BUN: ${{ needs.bun.result }}
       DOCS: ${{ needs.docs.result }}
       DOCS_REQUIRED: ${{ needs.changes.outputs.docs }}
     steps:
       - name: Require all applicable checks
         run: |
-          if [[ "$CHANGES" != success || "$CHECK" != success || "$INTEGRATIONS" != success ]]; then
+          if [[ "$CHANGES" != success || "$CHECK" != success || "$NODE" != success ||
+                "$BUN" != success ]]; then
             echo "A required CI job did not succeed" >&2
             exit 1
           fi

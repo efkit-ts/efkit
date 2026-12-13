@@ -1,5 +1,6 @@
 ---
 import { versions } from "../versions.mjs";
+import StatusNotice from "./StatusNotice";
 
 const id = Astro.locals.starlightRoute.entry.id;
 const snapshot = versions.find(
@@ -10,24 +11,12 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 ---
 
 {snapshot && (
-  <div class="snapshot-status" data-pagefind-ignore>
-    Snapshot {snapshot.label ?? snapshot.slug} from tag <code>{snapshot.sourceTag}</code>.
-    {status === "pending" ? "Pending publication." : "Published."}
-    <a href={`${base}/${snapshot.slug}/reference/packages/`}>View package versions</a>.
-  </div>
+  <StatusNotice
+    className="snapshot-status"
+    linkHref={`${base}/${snapshot.slug}/reference/packages/`}
+    linkLabel="View package versions"
+    message={`Snapshot ${snapshot.label ?? snapshot.slug} from tag `}
+    sourceTag={snapshot.sourceTag}
+    trailing={`. ${status === "pending" ? "Pending publication." : "Published."}`}
+  />
 )}
-
-<style>
-  .snapshot-status {
-    padding: 0.6rem 1rem;
-    background: var(--sl-color-accent-low);
-    color: var(--sl-color-text);
-    text-align: center;
-  }
-
-  .snapshot-status a {
-    color: inherit;
-    font-weight: 700;
-    text-decoration: underline;
-  }
-</style>

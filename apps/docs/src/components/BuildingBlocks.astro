@@ -1,0 +1,129 @@
+---
+const blocks = [
+  {
+    name: "Events",
+    detail: "Handlers, lifecycles, and middleware that receive inbound work.",
+  },
+  {
+    name: "Layers",
+    detail: "Providers, lifetimes, and visibility for the services a module adds.",
+  },
+  {
+    name: "Adapters",
+    detail: "Transports and integrations behind one interface, selected by token.",
+  },
+];
+---
+
+<figure class="building-blocks">
+  <p class="author">Modules and decorators — what you write</p>
+  <div class="block-frame">
+    <ol class="blocks" role="list">
+      {
+        blocks.map(({ name, detail }) => (
+          <li>
+            <strong>{name}</strong>
+            <span>{detail}</span>
+          </li>
+        ))
+      }
+    </ol>
+    <p class="base">Effect — dependency injection, scopes, and resource lifetimes</p>
+  </div>
+  <figcaption>
+    Efkit turns modules and decorators into scoped Effect execution. A module
+    may use any of the three blocks: only layers, only handlers, or only an
+    adapter.
+  </figcaption>
+</figure>
+
+<style>
+  .building-blocks {
+    container-type: inline-size;
+    margin-inline: 0;
+  }
+
+  .author,
+  .base {
+    margin: 0;
+    padding: 0.85rem 1rem;
+    text-align: center;
+    font-size: var(--sl-text-sm);
+    font-weight: 600;
+  }
+
+  .author {
+    border: 1px solid var(--sl-color-gray-5);
+    border-block-end: none;
+    background: var(--sl-color-accent-low);
+    color: var(--sl-color-accent-high);
+  }
+
+  .block-frame {
+    display: grid;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 1rem;
+    border: 1px solid var(--sl-color-gray-5);
+    background: var(--sl-color-bg);
+  }
+
+  .blocks {
+    display: grid;
+    gap: inherit;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .blocks li {
+    display: grid;
+    align-content: start;
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0.85rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-block-start: 3px solid var(--sl-color-accent);
+    border-radius: var(--radius-sm);
+  }
+
+  .blocks li:nth-child(1) {
+    background: color-mix(in srgb, var(--sl-color-accent) 7%, var(--sl-color-bg));
+  }
+
+  .blocks li:nth-child(2) {
+    background: color-mix(in srgb, var(--sl-color-accent) 12%, var(--sl-color-bg));
+  }
+
+  .blocks li:nth-child(3) {
+    background: color-mix(in srgb, var(--sl-color-accent) 17%, var(--sl-color-bg));
+  }
+
+  .blocks strong {
+    color: var(--sl-color-text);
+  }
+
+  .blocks span {
+    color: var(--sl-color-text);
+    font-size: var(--sl-text-sm);
+  }
+
+  .base {
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: var(--radius-sm);
+    background: #0f172a;
+    color: #f8fafc;
+  }
+
+  figcaption {
+    margin-block-start: 0.85rem;
+    color: var(--sl-color-gray-2);
+    font-size: var(--sl-text-sm);
+  }
+
+  @container (min-width: 30rem) {
+    .blocks {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+</style>

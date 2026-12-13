@@ -21,8 +21,8 @@ run the type-aware Oxlint fixes and Oxfmt on staged files, then validate the
 commit message with commitlint. Astro and Svelte script blocks are linted, but
 the current Oxfmt configuration skips formatting those files and retains its
 configured ignores. If formatting conflicts with unstaged edits, the hook
-aborts and restores the original changes. CI runs the full workspace checks and
-validates pull request and push commits.
+aborts and restores the original changes. CI runs the full workspace checks but
+does not validate commit messages. Releases still depend on Conventional Commits.
 
 ## Copilot cloud agent
 
@@ -36,7 +36,7 @@ CI's checkout, pnpm and Node setup and frozen install, verifies the versions and
 Inspect the setup job and agent session logs: a failed setup step stops the remaining setup steps,
 but the agent can still start. Treat that as incomplete preparation, report the failed step and
 do not claim the environment is ready. Report the exact checks run, their results and any checks
-that could not run. The CI integrations job supplies Redis, MongoDB and Kafka and remains the
+that could not run. The CI `node` job supplies Redis, MongoDB and Kafka and remains the
 gate for service-dependent tests; those services are not provided by this setup.
 
 Start with the default agent for bounded fixes, regression tests, documentation and work within
@@ -58,26 +58,28 @@ human.
 
 Run these from the repository root. Each is a script in `package.json`.
 
-| Script                  | What it does                                                                                                                                                   |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm build`            | Bundles the workspace packages with tsdown from `tsdown.config.ts`, then runs `build:types` in every package that declares it.                                 |
-| `pnpm typecheck`        | Runs `effect-tsgo tsc --noEmit`.                                                                                                                               |
-| `pnpm lint`             | Builds `@efkit/oxlint-plugin`, then runs `effect-tsgo oxlint --type-aware --fix`.                                                                              |
-| `pnpm lint:fix`         | Runs the `pnpm lint` steps with `--fix-suggestions` in place of `--fix`.                                                                                       |
-| `pnpm knip`             | Reports unused files, exports and dependencies from `knip.jsonc`.                                                                                              |
-| `pnpm deps`             | Runs dependency-cruiser over `packages`, `apps` and `scripts` and reports imports that break the package layering.                                             |
-| `pnpm test`             | Runs Vitest once over the unit tests.                                                                                                                          |
-| `pnpm test:integration` | Runs only the `*.integration.test.ts` files under `packages/`.                                                                                                 |
-| `pnpm format`           | Formats the workspace with Oxfmt.                                                                                                                              |
-| `pnpm format:check`     | Checks formatting with Oxfmt.                                                                                                                                  |
-| `pnpm check`            | Runs `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm knip`, `pnpm deps`, `pnpm test` and `pnpm format:check`, in that order.                                |
-| `pnpm docs:check`       | Runs `scripts/check-docs.mjs`: links, repository paths, opening lines and the index of the agent documents.                                                    |
-| `pnpm docs:site:check`  | Builds the documentation site, then runs the `@efkit/docs` checks the script names, from `check:links` to `check:browser`.                                     |
-| `pnpm benchmark:verify` | Builds the workspace and the benchmark, then runs the benchmark suite with `--verify`: every cell is exercised, no timings are taken and no report is written. |
-| `pnpm benchmark`        | Builds the workspace and the benchmark, runs the full benchmark suite and formats `apps/benchmark/REPORT.md`; the suite writes it after every cell passes.     |
-| `pnpm example:cli`      | Builds the workspace and the CLI example, then starts it.                                                                                                      |
-| `pnpm example:grpc`     | Builds the workspace and the gRPC example, then starts the server.                                                                                             |
-| `pnpm example:uws`      | Builds the workspace and the uWebSockets.js example, then starts the server.                                                                                   |
+| Script                      | What it does                                                                                                                                                   |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm build`                | Bundles the workspace packages with tsdown from `tsdown.config.ts`, then runs `build:types` in every package that declares it.                                 |
+| `pnpm typecheck`            | Runs `effect-tsgo tsc --noEmit`.                                                                                                                               |
+| `pnpm lint`                 | Builds `@efkit/oxlint-plugin`, then runs `effect-tsgo oxlint --type-aware --fix`.                                                                              |
+| `pnpm lint:fix`             | Runs the `pnpm lint` steps with `--fix-suggestions` in place of `--fix`.                                                                                       |
+| `pnpm knip`                 | Reports unused files, exports and dependencies from `knip.jsonc`.                                                                                              |
+| `pnpm deps`                 | Runs dependency-cruiser over `packages`, `apps` and `scripts` and reports imports that break the package layering.                                             |
+| `pnpm test`                 | Runs Vitest once over the unit tests.                                                                                                                          |
+| `pnpm test:integration`     | Runs only the `*.integration.test.ts` files under `packages/`.                                                                                                 |
+| `pnpm test:bun`             | Runs the adapter-neutral packages' unit tests on Bun with Bun's platform services in place of Node's. Needs Bun installed; CI pins 1.4.5 in the `bun` job.     |
+| `pnpm test:bun:integration` | Runs only the `*.integration.test.ts` files under `packages/`, on Bun with the same config as `pnpm test:bun`.                                                 |
+| `pnpm format`               | Formats the workspace with Oxfmt.                                                                                                                              |
+| `pnpm format:check`         | Checks formatting with Oxfmt.                                                                                                                                  |
+| `pnpm check`                | Runs `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm knip`, `pnpm deps`, `pnpm test` and `pnpm format:check`, in that order.                                |
+| `pnpm docs:check`           | Runs `scripts/check-docs.mjs`: links, repository paths, opening lines and the index of the agent documents.                                                    |
+| `pnpm docs:site:check`      | Builds the documentation site, then runs the `@efkit/docs` checks the script names, from `check:links` to `check:browser`.                                     |
+| `pnpm benchmark:verify`     | Builds the workspace and the benchmark, then runs the benchmark suite with `--verify`: every cell is exercised, no timings are taken and no report is written. |
+| `pnpm benchmark`            | Builds the workspace and the benchmark, runs the full benchmark suite and formats `apps/benchmark/REPORT.md`; the suite writes it after every cell passes.     |
+| `pnpm example:cli`          | Builds the workspace and the CLI example, then starts it.                                                                                                      |
+| `pnpm example:grpc`         | Builds the workspace and the gRPC example, then starts the server.                                                                                             |
+| `pnpm example:uws`          | Builds the workspace and the uWebSockets.js example, then starts the server.                                                                                   |
 
 [releasing.md](./releasing.md) has the release procedure. [performance.md](./performance.md)
 describes the two benchmark commands.
@@ -88,22 +90,22 @@ The workspace has five example applications. Each builds with tsdown and starts 
 Run them from the repository root.
 
 - **CLI.** `pnpm example:cli Ada` logs `Hello, Ada!` through Pino with pretty output, then shuts
-  down. The [greeting module](../apps/example-cli/src/modules/greeting/greeting.module.ts)
+  down. The [greeting module](../examples/example-cli/src/modules/greeting/greeting.module.ts)
   constructs its service Layer from the settings the module owns. The
-  [app module](../apps/example-cli/src/app.ts) imports the greeting module, and the
-  [entrypoint](../apps/example-cli/src/main.ts) composes and runs the scoped application.
+  [app module](../examples/example-cli/src/app.ts) imports the greeting module, and the
+  [entrypoint](../examples/example-cli/src/main.ts) composes and runs the scoped application.
 - **gRPC.** `pnpm example:grpc` starts the unary gRPC greeter on loopback port 50051. The
-  [gRPC example README](../apps/example-grpc/README.md) has the `grpcurl` call, `GRPC_PORT` and
+  [gRPC example README](../examples/example-grpc/README.md) has the `grpcurl` call, `GRPC_PORT` and
   schema generation.
 - **uWebSockets.js.** `pnpm example:uws` starts an HTTP application with service keys and
   signal-aware shutdown on `http://127.0.0.1:3000`. The
-  [uWebSockets.js example README](../apps/example-uws/README.md) has its routes, `HOST`, `PORT`,
+  [uWebSockets.js example README](../examples/example-uws/README.md) has its routes, `HOST`, `PORT`,
   WebSockets and schema generation.
-- **Kafka.** The [Kafka example README](../apps/example-kafka/README.md) documents its own
+- **Kafka.** The [Kafka example README](../examples/example-kafka/README.md) documents its own
   commands: create two topics on a local broker, then run `pnpm build`,
   `pnpm --filter @efkit/example-kafka build` and
   `KAFKA_BROKERS=127.0.0.1:9092 pnpm --filter @efkit/example-kafka start`.
-- **Protocols.** The [protocols example README](../apps/example-protocols/README.md) documents its
+- **Protocols.** The [protocols example README](../examples/example-protocols/README.md) documents its
   own commands: `pnpm build`, `pnpm --filter @efkit/example-protocols build` and
   `pnpm --filter @efkit/example-protocols start` serve tRPC on port 3001 and Socket.IO on port 3003.
 
@@ -119,7 +121,7 @@ Run them from the repository root.
   `@efkit/config/oxlint/base`, which loads the `efkit` plugin from `@efkit/oxlint-plugin`, so the
   command builds that package first.
 - tsrs owns service-key analysis, standard decorator lowering and declaration emission.
-  `tsrsTransform()` in `packages/compiler/src/compiler/tsrs-transform.ts` is the plugin that
+  `tsrsTransform()` in `packages/core/compiler/src/compiler/tsrs-transform.ts` is the plugin that
   lowers decorators for the tsdown build and for Vitest. tsdown bundles on Rolldown.
 - `@effect/tsgo`, TypeScript, Oxlint and `oxlint-tsgolint` are pinned to a combination that
   `@effect/tsgo` supports. The `effect-tsgo` wrappers run the packaged Effect binaries without
@@ -143,10 +145,17 @@ to produce warnings.
 ## Tests
 
 - `pnpm test` runs `vitest run` once. It covers `packages/**/*.test.ts`,
-  `apps/efkit/test/**/*.test.ts` and `apps/example-*/test/**/*.test.ts`, and skips
+  `apps/efkit/test/**/*.test.ts` and `examples/example-*/test/**/*.test.ts`, and skips
   `*.integration.test.ts`.
 - `pnpm test:integration` sets `EFKIT_TEST_INTEGRATION=1` and runs only
   `packages/**/*.integration.test.ts`: the tests that listen on or connect to a port.
+- The live test of `@efkit/feature-launchdarkly` starts `ldcli dev-server`, the local server the
+  LaunchDarkly CLI ships for testing flags. `EFKIT_TEST_LDCLI` names that binary; it is `ldcli`
+  on the path when unset, and the test is skipped when the CLI is absent. CI's `node` job
+  installs it from its release.
+- `pnpm test:bun` runs the unit tests of `@efkit/feature` on Bun too: the package names no
+  platform adapter. The LaunchDarkly and Unleash adapters wrap Node SDKs, so their unit tests
+  run on Node alone.
 - `vitest.config.ts` loads `tsrsTransform()` as a plugin and maps each `@efkit/*` package to its
   source.
 - `@effect/vitest` provides scoped Effect tests. `it.effect` runs a test with the test clock and
@@ -183,4 +192,4 @@ TypeScript consumers can extend `@efkit/config/ts-config.json`,
 packages use `@efkit/config/ts-config.tooling.json`. The Oxlint exports are `@efkit/config/oxlint`,
 `@efkit/config/oxlint/base`, `@efkit/config/oxlint/package`, `@efkit/config/oxlint/module`,
 `@efkit/config/oxlint/app` and `@efkit/config/oxlint/tooling`. The JSON and config assets need no
-build. [packages/config/README.md](../packages/config/README.md) describes each profile.
+build. [packages/core/config/README.md](../packages/core/config/README.md) describes each profile.

@@ -79,8 +79,8 @@ than decoded as an `@Payload` body:
 
 ```ts
 import { Module, serviceKey, UseLayer } from "@efkit/core";
-import { FileStorage } from "@efkit/file-storage";
 import { MultipartUploads, Post, UseHttp, type HttpEventContext } from "@efkit/http";
+import { LocalFileStorage } from "@efkit/storage";
 import { Effect } from "effect";
 import { HttpServerResponse } from "effect/http";
 
@@ -88,7 +88,7 @@ import { HttpServerResponse } from "effect/http";
 class Upload {
   *handle(context: HttpEventContext) {
     const uploads = yield* serviceKey(MultipartUploads);
-    const storage = yield* serviceKey(FileStorage);
+    const storage = yield* serviceKey(LocalFileStorage);
     return yield* uploads
       .process({
         parts: context.request.multipartStream,
@@ -111,9 +111,9 @@ class Upload {
 @Module()
 @UseLayer(MultipartUploads)
 @UseLayer({
-  token: FileStorage,
+  token: LocalFileStorage,
   *use() {
-    return new FileStorage("./uploads");
+    return new LocalFileStorage("./uploads");
   },
 })
 @UseHttp({ handlers: [Upload] })
@@ -123,9 +123,9 @@ class UploadModule {}
 Create `./uploads` beforehand and provide `NodeServices.layer` in the host.
 For example, `curl -F 'file=@photo.png' http://127.0.0.1:3000/upload` sends
 a file. Keep the directory trusted, enforce appropriate limits, and do not
-expose storage keys to clients. `FileStorage` cleans up if processing fails;
-custom `UploadStorage` implementations must do the same.
-`@efkit/http` also re-exports `FileStorage` and `UploadStorage`.
+expose storage keys to clients. `LocalFileStorage` cleans up if processing fails;
+custom `FileStorage` implementations must do the same.
+`@efkit/http` also re-exports `LocalFileStorage` and `FileStorage`.
 
 ## Static files and CORS
 
@@ -234,7 +234,7 @@ issues the CSRF cookie; subsequent unsafe methods send the cookie and the token
 portion in `x-csrf-token`. The cookie is secure by default; use HTTPS.
 
 `@Sse` provides server-sent events. See the
-[HTTP package guide](https://github.com/efkit-ts/efkit/tree/main/packages/http)
+[HTTP package guide](https://github.com/efkit-ts/efkit/tree/main/packages/http/http)
 for streaming and security options.
 
 ## Servers and WebSockets
@@ -248,7 +248,7 @@ The host supplies an Effect `HttpServer` layer. Choose either:
 
 The uWebSockets.js platform requirements and GitHub-pinned native dependency
 are described in the
-[package guide](https://github.com/efkit-ts/efkit/tree/main/packages/http-uws).
+[package guide](https://github.com/efkit-ts/efkit/tree/main/packages/http/http-uws).
 The pnpm 12 default blocks that Git-sourced transitive dependency. The
 tutorial shows the project-level opt-in for policies that permit it.
 

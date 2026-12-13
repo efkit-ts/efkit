@@ -70,8 +70,40 @@ function showUnavailableNotice() {
   document.querySelector("main")?.prepend(notice);
 }
 
+// A version reads `v<major>`. A development build has no major and keeps its label.
+function majorOf(option: VersionOption) {
+  return /^v?(\d+)/.exec(option.version)?.[1] ?? /^v(\d+)/.exec(option.label)?.[1];
+}
+
+// The exact version stays available as a tooltip.
+function titleOf(option: VersionOption) {
+  return option.label === option.version ? option.label : `${option.label} ${option.version}`;
+}
+
+function label(option: VersionOption) {
+  const major = majorOf(option);
+  return (
+    <>
+      <span className="docs-version-major">{major ? `v${major}` : option.label}</span>
+      {major && <span className="docs-version-channel">{option.channel}</span>}
+    </>
+  );
+}
+
+// Newest major first. An alpha line of a major comes before that major's stable releases.
+function newestFirst(options: VersionOption[]) {
+  const rank = (option: VersionOption) => {
+    const major = Number(majorOf(option));
+    return Number.isNaN(major) ? Number.POSITIVE_INFINITY : major;
+  };
+  return [...options].sort(
+    (a, b) => rank(b) - rank(a) || Number(b.channel === "alpha") - Number(a.channel === "alpha"),
+  );
+}
+
 export default function VersionSelector({ options: initialOptions }: Props) {
   const [options, setOptions] = useState(initialOptions);
+  const [assembled, setAssembled] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -81,6 +113,7 @@ export default function VersionSelector({ options: initialOptions }: Props) {
         const fromSite = manifest && fromManifest(manifest, siteRoot());
         if (fromSite) {
           setOptions(fromSite);
+          setAssembled(true);
         }
       })
       .catch(() => undefined);
@@ -91,6 +124,12 @@ export default function VersionSelector({ options: initialOptions }: Props) {
   }, []);
 
   const current = options.find((option) => option.current) ?? options[0];
+  const listed = assembled
+    ? options.filter((option) => option.channel === "latest").slice(0, 1)
+    : newestFirst(options);
+  if (assembled && listed.length === 0) {
+    listed.push(...newestFirst(options.filter((option) => option.channel === "alpha")).slice(0, 1));
+  }
   return (
     <div
       className="docs-version"
@@ -98,33 +137,36 @@ export default function VersionSelector({ options: initialOptions }: Props) {
       data-options={JSON.stringify(initialOptions)}
       data-pagefind-ignore
     >
-      {options.length < 2 ? (
-        <span>{current?.label ?? "Development"}</span>
-      ) : (
+      {!assembled && options.length < 2 && (!current || !majorOf(current)) ? null : (
         <DropdownMenu>
-          <DropdownMenuTrigger className="docs-version-trigger" aria-label="Documentation version">
-            <span className="truncate">{current.label}</span>
-            <small>{current.version}</small>
+          <DropdownMenuTrigger
+            className="docs-version-trigger"
+            aria-label="Documentation version"
+            title={titleOf(current)}
+          >
+            {label(current)}
             <ChevronDown aria-hidden className="size-3.5" />
           </DropdownMenuTrigger>
           <DropdownMenuContent
-            className="border-[var(--sl-color-gray-5)] bg-[var(--sl-color-bg-nav)] text-[var(--sl-color-text)]"
+            className="docs-version-menu border-[var(--sl-color-gray-5)] bg-[var(--sl-color-bg-nav)] text-[var(--sl-color-text)]"
             align="end"
             aria-label="Documentation versions"
           >
-            {options.map((option) => (
+            {listed.map((option) => (
               <DropdownMenuItem
                 className="focus:bg-[var(--sl-color-gray-6)] focus:text-[var(--sl-color-text)]"
                 key={option.href}
                 asChild
               >
-                <a className="docs-version-option" href={option.href}>
-                  <span>
-                    <strong>{option.label}</strong>
-                    <small>{option.version}</small>
-                  </span>
+                <a
+                  className="docs-version-option"
+                  href={option.href}
+                  title={titleOf(option)}
+                  aria-current={option.current ? "page" : undefined}
+                >
+                  {label(option)}
                   <span className="docs-version-availability">
-                    {option.available ? "Available" : "Unavailable"}
+                    {option.available ? "" : "Unavailable"}
                   </span>
                   {option.current && <Check aria-hidden className="size-3.5" />}
                 </a>
