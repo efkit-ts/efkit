@@ -307,6 +307,63 @@ Exports: `StateMachineModule`, `UseStateMachine`, `defineStateMachine`, `verifyC
 
 Tests: `packages/state-machine/test`.
 
+## @efkit/feature
+
+Purpose: feature flags as typed services. A feature is a token that `Feature.enable` or `Feature.variant` declares, a module registers with `UseFeatures`, and a service reads with `featureKey` for the branch one adapter selects per operation.
+
+Band: Extensions
+
+Entrypoints: `.`.
+
+Key files:
+
+- `packages/feature/src/services/feature.ts` is `Feature`: it checks a declaration, gives each generator or Effect branch a provider of its own, and returns the feature's token.
+- `packages/feature/src/runtime/feature-plans.ts` records what each feature token declares.
+- `packages/feature/src/services/feature-reader.ts` builds the providers `UseFeatures` declares: the branches, the singleton that reads the adapter and every branch when the application starts, and the feature's `request` provider that evaluates once per operation.
+- `packages/feature/src/runtime/subject.ts` builds the subject of a decision from the running lifecycle context.
+- `packages/feature/src/feature-flags.module.ts` binds the application's one `FeatureFlagAdapter`, the contract of `packages/feature/src/contracts/abstracts/feature-flag-adapter.ts`.
+- `packages/feature/src/services/database-feature-flags.ts` is `databaseFeatureFlags`: it reads the rows through a `load` once before the application serves and again in the background once `refresh` has elapsed.
+
+Exports: `Feature`, `featureKey`, `UseFeatures`, `UseFeatureFlags`, `FeatureFlagsModule`, `FeatureFlagAdapter`, `databaseFeatureFlags`, and their option, row and branch types.
+
+Tests: `packages/feature/test`. `mikro-orm.test.ts` loads the rows an entity stores through `@efkit/mikro-orm`.
+
+## @efkit/feature-launchdarkly
+
+Purpose: the LaunchDarkly adapter of `@efkit/feature`, over `@launchdarkly/node-server-sdk`.
+
+Band: Extensions
+
+Entrypoints: `.`.
+
+Key files:
+
+- `packages/feature-launchdarkly/src/services/launch-darkly.ts` is `launchDarkly`: the adapter definition whose provider creates the client, waits until it is initialized and closes it.
+- `packages/feature-launchdarkly/src/services/launch-darkly-adapter.ts` is `LaunchDarklyAdapter`: it evaluates `variation(key, context, null)`.
+- `packages/feature-launchdarkly/src/runtime/context.ts` builds the evaluation context, keyed by the actor, else by the event's chain.
+
+Exports: `launchDarkly`, `LaunchDarklyAdapter`, `LaunchDarklyOptions`.
+
+Tests: `packages/feature-launchdarkly/test`. `dev-server.integration.test.ts` runs the real client against `ldcli dev-server`, the local server the LaunchDarkly CLI ships.
+
+## @efkit/feature-unleash
+
+Purpose: the Unleash adapter of `@efkit/feature`, over `unleash-client`.
+
+Band: Extensions
+
+Entrypoints: `.`.
+
+Key files:
+
+- `packages/feature-unleash/src/services/unleash.ts` is `unleash`: the adapter definition whose provider creates the client, waits until it has read its toggles and destroys it.
+- `packages/feature-unleash/src/services/unleash-adapter.ts` is `UnleashAdapter`: it evaluates `getVariant(key, context)`.
+- `packages/feature-unleash/src/runtime/context.ts` builds the evaluation context, keyed by the actor, else by the event's chain.
+
+Exports: `unleash`, `UnleashAdapter`, `UnleashOptions`.
+
+Tests: `packages/feature-unleash/test`. `unleash.integration.test.ts` runs the real client against a local Unleash API.
+
 ## @efkit/http-uws
 
 Purpose: experimental uWebSockets.js replacement for `NodeHttpServer`; it provides Effect's `HttpServer` without Efkit packages.

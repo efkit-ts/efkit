@@ -21,6 +21,7 @@ const workspaceFiles: Record<string, string> = {
   "@efkit/app": "packages/app/src/index.ts",
   "@efkit/utils": "packages/utils/src/index.ts",
   "@efkit/events": "packages/events/src/index.ts",
+  "@efkit/feature": "packages/feature/src/index.ts",
   "@efkit/http": "packages/http/src/index.ts",
   "@efkit/logger": "packages/logger/src/index.ts",
   "@efkit/schema": "packages/schema/src/index.ts",
@@ -1439,6 +1440,56 @@ describe("class service access", () => {
         expect(await exports.run()).toEqual(["base 7", "decorated 7", "effect 7", ["decorated"]]);
       },
     );
+  });
+
+  it("binds a class service that reads its dependency through a re-exported alias of serviceKey", async () => {
+    let fact: string[] = [];
+    await build(
+      `
+      import { invoke, Module, UseLayer } from "@efkit/core";
+      import { createApplication } from "@efkit/app";
+      // \`featureKey\` is \`serviceKey\` under another name, exported by another package.
+      import { featureKey } from "@efkit/feature";
+      import { Effect } from "effect";
+      class Counter { value = 7; }
+      class Reader {
+        *read() {
+          const counter = yield* featureKey(Counter);
+          return \`read \${counter.value}\`;
+        }
+      }
+      let result: unknown;
+      @Module()
+      @UseLayer(Counter)
+      @UseLayer(Reader)
+      class Root {
+        onApplicationExecute(module: import("@efkit/core").ModuleContext) {
+          const reader = module.get(Reader);
+          return Effect.gen(function* () {
+            result = yield* invoke(() => reader.read());
+          });
+        }
+      }
+      export async function run() {
+        await Effect.runPromise(createApplication(Root));
+        return result;
+      }
+      `,
+      async (exports) => {
+        if (typeof exports.run !== "function") {
+          throw new Error("Missing compiled entry");
+        }
+        expect(await exports.run()).toBe("read 7");
+      },
+      "export abstract class Repository { abstract read(): string; }\n",
+      "rolldown",
+      (code) => {
+        fact = [
+          ...code.matchAll(/featureKey\(Counter, __efkitReceiver\)|featureKey\(Counter, this\)/g),
+        ].map((match) => match[0]);
+      },
+    );
+    expect(fact).toEqual(["featureKey(Counter, this)"]);
   });
 
   it("fails planning with the deferred diagnostic for a method-local class token", async () => {

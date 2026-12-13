@@ -38,6 +38,7 @@ Every document in this repository, what it holds, and when to reach it. The kind
 | Change lifecycle ordering                       | `packages/app/src/services/application-runtime.ts`                                                                                                           |
 | Change DI resolution                            | `packages/core/src/services/effect-di-container.ts`, `packages/core/src/services/effect-runtime-session.ts`, `packages/core/src/providers/plan-providers.ts` |
 | Add an HTTP route                               | `packages/http/src/decorators`, `packages/http/src/events/request-lifecycle.ts`                                                                              |
+| Add a feature flag or an adapter                | `packages/feature/src/services/feature.ts`, `packages/feature/src/contracts/abstracts/feature-flag-adapter.ts`                                               |
 | Add gRPC, CLI, WebSocket, or messaging handlers | The matching `packages/<pkg>/src/decorators` and events files.                                                                                               |
 | Add middleware                                  | `packages/events/src/decorators/on-stage.ts`, `packages/events/src/decorators/use-middleware.ts`, `packages/events/src/events/configure-events.ts`           |
 | Add an oxlint rule                              | `packages/oxlint-plugin/src/rules`, `packages/oxlint-plugin/src/plugins/plugin.ts`                                                                           |

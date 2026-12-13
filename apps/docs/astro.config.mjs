@@ -213,6 +213,14 @@ export default defineConfig({
           ],
         },
         {
+          label: "Feature flags",
+          items: [
+            { label: "Feature flags", link: "/extensions/feature/" },
+            { label: "LaunchDarkly adapter", link: "/extensions/feature-launchdarkly/" },
+            { label: "Unleash adapter", link: "/extensions/feature-unleash/" },
+          ],
+        },
+        {
           label: "Schemas",
           items: [{ label: "API documents", link: "/extensions/api-documents/" }],
         },

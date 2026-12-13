@@ -5,6 +5,13 @@ import { eventPrefix } from "./event-prefix.js";
 
 const identifier = /^([a-z][a-z0-9_-]*):(.+)$/;
 
+/** The state a dispatch keeps beside a dispatched event, under symbols that `Object.entries` leaves out. */
+const contextKey = Symbol("efkit/events/dispatch-event/context");
+const namespaceKey = Symbol("efkit/events/dispatch-event/namespace");
+const timestampKey = Symbol("efkit/events/dispatch-event/timestamp");
+const appNameKey = Symbol("efkit/events/dispatch-event/app-name");
+const receivedKey = Symbol("efkit/events/dispatch-event/received");
+
 /** Attributes the class declares itself; any other attribute of a received event is an extension. */
 const declared = new Set([
   "specversion",
@@ -50,7 +57,11 @@ export class DispatchEvent<T = unknown> implements CloudEvent<T> {
   readonly specversion = "1.0";
   readonly datacontenttype: string | undefined;
   readonly dataschema: string | undefined;
-  private context: { readonly input: T } | undefined;
+  declare [contextKey]: { readonly input: T } | undefined;
+  declare [namespaceKey]: string;
+  declare [timestampKey]: number;
+  declare [appNameKey]: string | undefined;
+  declare [receivedKey]: CloudEvent | undefined;
 
   private constructor(
     readonly id: string,
@@ -58,11 +69,16 @@ export class DispatchEvent<T = unknown> implements CloudEvent<T> {
     readonly subject: string,
     readonly correlationid: string,
     readonly causationid: string | undefined,
-    private readonly namespace: string,
-    private readonly timestamp: number,
-    private readonly appName: string | undefined,
-    private readonly received: CloudEvent | undefined,
+    namespace: string,
+    timestamp: number,
+    appName: string | undefined,
+    received: CloudEvent | undefined,
   ) {
+    this[contextKey] = undefined;
+    this[namespaceKey] = namespace;
+    this[timestampKey] = timestamp;
+    this[appNameKey] = appName;
+    this[receivedKey] = received;
     this.datacontenttype = received?.datacontenttype;
     this.dataschema = received?.dataschema;
     if (received !== undefined) {
@@ -104,26 +120,26 @@ export class DispatchEvent<T = unknown> implements CloudEvent<T> {
 
   /** Binds the context whose `input` is this event's `data`; the bus calls it once, when the context exists. */
   attach(context: { readonly input: T }): this {
-    this.context = context;
+    this[contextKey] = context;
     return this;
   }
 
   get type(): string {
-    if (this.received !== undefined) {
-      return this.received.type;
+    const received = this[receivedKey];
+    if (received !== undefined) {
+      return received.type;
     }
     const match = identifier.exec(this.subject);
-    const namespace = eventNamespaces.includes(this.namespace)
-      ? this.namespace
-      : (match?.[1] ?? this.namespace);
-    return `${eventPrefix(this.appName)}.${namespace}.${segment(match ? match[2]! : this.subject)}`;
+    const namespace = this[namespaceKey];
+    const space = eventNamespaces.includes(namespace) ? namespace : (match?.[1] ?? namespace);
+    return `${eventPrefix(this[appNameKey])}.${space}.${segment(match ? match[2]! : this.subject)}`;
   }
 
   get time(): string {
-    return this.received?.time ?? new Date(this.timestamp).toISOString();
+    return this[receivedKey]?.time ?? new Date(this[timestampKey]).toISOString();
   }
 
   get data(): T {
-    return this.context!.input;
+    return this[contextKey]!.input;
   }
 }

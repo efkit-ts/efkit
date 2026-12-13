@@ -15,10 +15,6 @@ Update the issue whenever this file changes.
 
 ## Release milestones
 
-4. **Extensions (32).** Add feature flags as a standalone module with
-   database, LaunchDarkly and Upstash adapters: one adapter for the
-   application, a decision per event, and branches that are ordinary services.
-
 5. **Gateway and personalization (17, 33).** Release the GraphQL gateway and
    the personalization module. Validate HTTP, gRPC, and GraphQL upstreams
    using an existing identity provider.
@@ -33,10 +29,6 @@ dependencies between roadmap items are shown.
 
 ```mermaid
 flowchart LR
-    subgraph extensions["M4: Extensions"]
-        n32["32 Feature flags"]
-    end
-
     subgraph gateway["M5: Gateway and personalization"]
         n17["17 GraphQL gateway"]
         n33["33 Personalization"]
@@ -50,153 +42,6 @@ flowchart LR
     end
 
 ```
-
-## Milestone 4: Extensions
-
-### 32. Feature flags
-
-**Concept.** `@efkit/feature` turns a flag service into services an
-application already knows how to read. A feature is a typed token:
-`Feature.enable` and `Feature.variant` declare it, `@UseFeatures` registers
-it on a module, and `yield* featureKey(MyFeature)` reads the branch the
-adapter selects. One adapter serves the application, a decision holds for
-one event, and an adapter failure or an unknown value selects the default.
-
-**Build.** A branch is a token, a generator that reads what it needs, or an
-Effect. Each is a singleton built once at startup in the module's scope, so
-a wiring mistake fails before any hook runs, and a token branch names a
-singleton provider. The keys of `variants` are the allowed values: they
-already list what a schema would repeat.
-
-A feature has the `request` lifetime: it is evaluated once per DI operation
-and every reader in that operation shares the branch. A dispatched event and
-each module's `execute` hook are operations; the start and ready hooks are
-not. The adapter's `evaluate(key, subject)` may return a value, a Promise,
-an Effect or a generator, and `Effect.exit` turns a failure into the default.
-A string, a number or a boolean selects the branch of that name; anything
-else selects `default`. `Feature.enable(key, on, off)` is
-`Feature.variant(key, { variants: { true: on, false: off }, default: "false" })`.
-
-`UseFeatureFlags(options)` registers `FeatureFlagsModule`, a global module
-admitted once per application. Its options are `LazyOptions`, so a generator
-reads the declaring module's providers. The module binds `FeatureFlagAdapter`
-in its own scope, which every module reaches, so a module with features
-imports nothing. `UseFeatureFlags` takes an adapter instance or an
-`AdapterDefinition`, the token and the provider that builds and closes one. It
-builds a definition in the declaring module's scope and hands the built adapter
-to the module, as `HealthModule` builds the services a registration names.
-`UseFeatures` composes `UseLayer` decorators on its module
-and reads the adapter through a singleton, so an application without
-`UseFeatureFlags` fails at startup with `Missing provider: FeatureFlagAdapter`.
-`featureKey` is `serviceKey` re-exported: the compiler gives its calls their
-receiver because it resolves `serviceKey` by symbol identity through any
-alias.
-
-The subject is the event a decision is made for. A request factory reads the
-running lifecycle context through `CurrentLifecycleContext`
-(`@efkit/core/runtime`). A child dispatch inherits the parent context through
-its prototype and shares its operation, so a chain resolves with the subject
-of the event that started it. The subject is the event's CloudEvents
-attributes and its `actor`, without `data`.
-
-`EventContext` gains `actor?: EventActor`, `{ id, displayname? }`, which the
-stage that authenticates writes as validation middleware writes `payload`.
-The actor belongs on the context, not on the CloudEvent:
-
-1. A guard runs after the dispatch bound `context.event`, and that property
-   is non-writable.
-2. A child event copies extension attributes only from a received envelope,
-   while a child context inherits the properties of its parent.
-3. The CloudEvents JSON format maps attributes to booleans, integers and
-   strings, so a structured actor could not cross a broker without an
-   extension mapping of its own.
-
-A publisher that needs the actor on the wire copies it into the outbound
-envelope.
-
-Three adapters ship prebuilt. A flag row is a key and a boolean or a
-branch name.
-
-- `databaseFeatureFlags({ load, refresh })` reads the rows through a `load`
-  written with the application's ORM, as a Promise, an Effect or a generator.
-- `launchDarkly(sdkKey)` wraps `@launchdarkly/node-server-sdk`. The evaluation
-  is `variation(key, context, default)`. The context key is `actor.id`, or the
-  event's `correlationid` when the event has no actor.
-- `upstashFeatureFlags({ url, token, refresh })` reads one Redis hash through
-  `@upstash/redis`, an HTTP client, so it also runs where a host cannot open
-  a socket.
-
-The two storage adapters keep the rows and read again once `refresh` has
-elapsed, measured with `Clock`, so an evaluation never waits for a query. The
-LaunchDarkly and Upstash adapters are packages of their own,
-`@efkit/feature-launchdarkly` and `@efkit/feature-upstash`, each with its SDK
-as a peer dependency. Neither SDK requires `reflect-metadata`. Their provider
-creates the client when it acquires, waits for LaunchDarkly's initialization,
-and its `dispose` closes the client at shutdown.
-
-```ts
-// features.ts
-import { serviceKey } from "@efkit/core";
-import { Feature } from "@efkit/feature";
-import { Effect } from "effect";
-
-const FastRefunds = Feature.enable("payments.fast-refunds", FastRefundService, SlowRefundService);
-
-const Checkout = Feature.variant("checkout.experiment", {
-  variants: {
-    control: CheckoutV1,
-    redesigned: function* () {
-      return yield* serviceKey(CheckoutV2);
-    },
-    pilot: Effect.succeed(new PilotCheckout()),
-  },
-  default: "control",
-});
-
-// payment.module.ts
-@Module()
-@UseLayer(CheckoutV1)
-@UseFeatures({ features: [Checkout, FastRefunds] })
-class PaymentModule {}
-
-// app.module.ts
-@Module()
-@UseFeatureFlags({
-  adapter: launchDarkly(sdkKey),
-  // or databaseFeatureFlags({ load: () => orm.find(FeatureFlag).then(toFlags), refresh: "30 seconds" })
-  // or upstashFeatureFlags({ url, token, refresh: "30 seconds" })
-})
-@UseModule(PaymentModule)
-class AppModule {}
-
-// The stage that authenticates
-@OnStage(HttpRequestLifecycle, "guard")
-class Authenticate {
-  authenticate(context: RequestContext) {
-    context.actor = { id: user.id, displayname: user.name };
-  }
-}
-
-class CheckoutService {
-  *quote(cart: Cart) {
-    const checkout = yield* featureKey(Checkout);
-    return checkout.quote(cart);
-  }
-}
-```
-
-Test declaration validation and branch inference; the three branch forms;
-one evaluation per operation and per dispatched event; the default on each
-failure form and on an unknown value; startup failures for a missing adapter,
-a second `UseFeatureFlags`, a feature on two modules and a token branch that
-names a request provider; options that read the declaring module's
-providers; the subject a child dispatch inherits and the subject without an
-actor; each storage adapter's cache and refresh; and the LaunchDarkly and
-Upstash adapters against stand-ins for their clients, with live cases as
-integration tests.
-
-**Effect adoption.** Reuse `Effect`, `Exit`, `Duration` and `Clock` (all in
-use).
 
 ## Milestone 5: Gateway and personalization
 

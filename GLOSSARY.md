@@ -91,3 +91,15 @@ A **module** decorator for one **capability**, such as `UseHttp` or `UseEvents`,
 
 **Application host**:
 The part of an application that chooses the transport, composes the **capability** **modules** and owns process exit. The `@efkit/app` package provides it.
+
+**Feature**:
+A typed token that `Feature.enable` or `Feature.variant` declares and `UseFeatures` registers on a **module**. A service reads it with `yield* featureKey(...)` for the **branch** the **adapter** selects.
+
+**Branch**:
+What a **feature** resolves to: the token of a singleton provider, a generator that reads what it needs, or an Effect. It is built once when the application starts.
+
+**Decision**:
+The **adapter**'s evaluation of a **feature** for the **subject** of one DI operation. Every reader in that operation shares the selected **branch**.
+
+**Subject**:
+What an **adapter** evaluates a **feature** for: the CloudEvents attributes of the **event** without `data`, and its `actor`.

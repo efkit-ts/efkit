@@ -133,6 +133,16 @@ dates by time itself.
 
 **In use:**
 
+- **Feature flags:** `@efkit/feature` turns a failed evaluation into the
+  feature's default with `Effect.exit`, reads the running lifecycle context from
+  the fiber context, and measures a refresh with `Clock.Clock`, converting the
+  interval with `Duration.fromInput` and `Duration.toMillis`. Its database
+  adapter forks the background read into the provider's scope with
+  `Effect.forkIn`. The adapter packages await their SDK's startup with
+  `Effect.tryPromise`. Re-evaluating the unhelpful rows for the three feature
+  packages found no fit: none speaks an Effect HTTP API, RPC or worker
+  contract, and `Effectable` is unnecessary for a provider factory. The
+  decision rows stay unchanged.
 - **Mail:** `Effect.tryPromise` preserves Nodemailer send failures, and
   `Effect.acquireRelease` scopes each adapter's transporter. Re-evaluating the
   unhelpful HTTP API, RPC, worker, OpenAPI transformer and `Effectable` rows for
@@ -241,7 +251,6 @@ Generated from the API indexes and module sources for effect 4.2.0, @effect/plat
 | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- | ---------- | -------- |
 | [effect/encoding/Base64Url](https://effect.website/docs/v4/api/effect/encoding/Base64Url)           | URL-safe Base64 encoding and decoding helpers.                                                                           | Framework: Data formats (YAML, SSE, CSV, archives) | helpful    | approved |
 | [effect/encoding/EncodingError](https://effect.website/docs/v4/api/effect/encoding/EncodingError)   | Shared error type for encoding and decoding operations.                                                                  | Framework: Data formats (YAML, SSE, CSV, archives) | helpful    | approved |
-| [effect/encoding/Hex](https://effect.website/docs/v4/api/effect/encoding/Hex)                       | Hexadecimal encoding, decoding, and random value helpers.                                                                | Framework: Data formats (YAML, SSE, CSV, archives) | helpful    | approved |
 | [effect/encoding/Ini](https://effect.website/docs/v4/api/effect/encoding/Ini)                       | Parses INI configuration files. _(unstable)_                                                                             | Framework: Data formats (YAML, SSE, CSV, archives) | helpful    | approved |
 | [effect/encoding/Json5](https://effect.website/docs/v4/api/effect/encoding/Json5)                   | Parses JSON5 configuration files without external dependencies. _(unstable)_                                             | Framework: Data formats (YAML, SSE, CSV, archives) | helpful    | approved |
 | [effect/encoding/Jsonc](https://effect.website/docs/v4/api/effect/encoding/Jsonc)                   | Parses JSON with JavaScript-style comments without external dependencies. _(unstable)_                                   | Framework: Data formats (YAML, SSE, CSV, archives) | helpful    | approved |
@@ -544,6 +553,7 @@ Generated from the API indexes and module sources for effect 4.2.0, @effect/plat
 | [effect/Effectable](https://effect.website/docs/v4/api/effect/Effectable)                                             | Low-level helpers for making custom values behave like Effects.                                                                                                                               | Framework: Bound class-service reads (`serviceKey`)                                              | unhelpful  | —         |
 | [effect/encoding/Base64](https://effect.website/docs/v4/api/effect/encoding/Base64)                                   | Base64 encoding and decoding helpers.                                                                                                                                                         | Framework: Data formats (YAML, SSE, CSV, archives)                                               | helpful    | in use    |
 | [effect/encoding/Csv](https://effect.website/docs/v4/api/effect/encoding/Csv)                                         | Encodes and decodes CSV streams, with optional schema transformations. _(unstable)_                                                                                                           | Framework: Data formats (YAML, SSE, CSV, archives)                                               | helpful    | in use    |
+| [effect/encoding/Hex](https://effect.website/docs/v4/api/effect/encoding/Hex)                                         | Hexadecimal encoding, decoding, and random value helpers.                                                                                                                                     | Framework: Data formats (YAML, SSE, CSV, archives)                                               | helpful    | in use    |
 | [effect/encoding/JsonArray](https://effect.website/docs/v4/api/effect/encoding/JsonArray)                             | Encodes and decodes a single JSON array as a stream of its elements. _(unstable)_                                                                                                             | Framework: Data formats (YAML, SSE, CSV, archives)                                               | helpful    | in use    |
 | [effect/encoding/Ndjson](https://effect.website/docs/v4/api/effect/encoding/Ndjson)                                   | Encodes and decodes newline-delimited JSON streams in Effect channels. _(unstable)_                                                                                                           | Framework: Data formats (YAML, SSE, CSV, archives)                                               | helpful    | in use    |
 | [effect/encoding/Sse](https://effect.website/docs/v4/api/effect/encoding/Sse)                                         | Parses and renders Server-Sent Events text streams. _(unstable)_                                                                                                                              | Framework: Data formats (YAML, SSE, CSV, archives)                                               | helpful    | in use    |

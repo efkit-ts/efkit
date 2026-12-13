@@ -33,6 +33,7 @@ export type {
   LifecycleState as DispatchState,
 } from "@efkit/core/contracts";
 export type {
+  EventActor,
   EventContext,
   EventDeclaration,
   EventOptions,
