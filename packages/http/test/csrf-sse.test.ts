@@ -13,6 +13,7 @@ import {
 } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
 import { TestClock } from "effect/testing";
+import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
   Get,
@@ -157,6 +158,60 @@ describe("HTTP CSRF", () => {
             expect(HttpServerResponse.toWeb(rotated).headers.get("set-cookie")).toMatch(
               /^__Host-form=[0-9a-f]{64}\.[0-9a-f]{64};/,
             );
+          }),
+        [guard],
+      ),
+    );
+  });
+
+  it("accepts a cookie signed by createHmac so issued cookies survive a runtime swap", async () => {
+    let submitted = 0;
+    @Get("/form")
+    class Form {
+      handle() {
+        return HttpServerResponse.text("ok");
+      }
+    }
+    @Post("/submit")
+    class Submit {
+      handle() {
+        submitted++;
+        return HttpServerResponse.text("submitted");
+      }
+    }
+    const guard = {
+      middleware: HttpCsrfMiddleware,
+      parameters: { cookieName: "__Host-form", headerName: "X-Form-Token", secret: "legacy-key" },
+      id: HttpMiddlewareId.csrf,
+    };
+    @Module()
+    @UseHttp({ handlers: [Form, Submit] })
+    class Root {}
+
+    // The same bytes Node's createHmac("sha256", secret).update(token).digest("hex") produced.
+    const token = "ab".repeat(32);
+    const signature = createHmac("sha256", "legacy-key").update(token).digest("hex");
+    const cookie = `__Host-form=${token}.${signature}`;
+
+    await Effect.runPromise(
+      withHttp(
+        Root,
+        (app) =>
+          Effect.gen(function* () {
+            const reused = yield* send(app, "/form", { headers: { cookie } });
+            expect(HttpServerResponse.toWeb(reused).headers.has("set-cookie")).toBe(false);
+            const accepted = yield* send(app, "/submit", {
+              method: "POST",
+              headers: { cookie, "x-form-token": token },
+            });
+            expect(accepted.status).toBe(200);
+            expect(submitted).toBe(1);
+            const forged = createHmac("sha256", "other-key").update(token).digest("hex");
+            const rejected = yield* send(app, "/submit", {
+              method: "POST",
+              headers: { cookie: `__Host-form=${token}.${forged}`, "x-form-token": token },
+            });
+            expect(rejected.status).toBe(403);
           }),
         [guard],
       ),

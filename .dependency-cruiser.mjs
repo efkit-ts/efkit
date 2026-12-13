@@ -64,6 +64,15 @@ const forbidden = [
     to: { dependencyTypes: ["core"] },
   },
   {
+    name: "http-no-node-builtins",
+    severity: "error",
+    comment:
+      "Http and http-uws reach the runtime through Effect's platform, so an application can swap " +
+      "the Node adapter for the Bun one.",
+    from: { path: "^packages/(?:http|http-uws)/src/" },
+    to: { dependencyTypes: ["core"] },
+  },
+  {
     name: "core-imports-only-utils",
     severity: "error",
     comment: "Core depends on utils; capabilities depend on core.",
