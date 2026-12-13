@@ -70,15 +70,29 @@ class MailModule {}
 
 ## Extend the stylesheet
 
+Prefer Tailwind utilities in `className`: they are already in the email
+stylesheet and need no setup. Add a CSS file for what utilities cannot express,
+such as `@theme` variables, `@utility` classes or component rules.
+
 `UseEmailRenderer` takes a value or a generator, resolved where the provider is
-acquired, with one option. `css` is appended to the email stylesheet: `@theme`
-variables, `@utility` classes, or rules.
+acquired, with one option. `cssFile` names a CSS file that is appended to the
+email stylesheet:
+
+```css
+/* src/mail/theme.css */
+@theme {
+  --color-brand: #7c3aed;
+}
+@layer components {
+  .efkit-button {
+    border-radius: 0;
+  }
+}
+```
 
 ```ts
 @Module()
-@UseEmailRenderer({
-  css: "@theme { --color-brand: #7c3aed; } @layer components { .efkit-button { border-radius: 0; } }",
-})
+@UseEmailRenderer({ cssFile: "src/mail/theme.css" })
 @UseLayer(MailTemplates)
 class MailModule {}
 ```
@@ -87,6 +101,10 @@ class MailModule {}
 defaults of `Text`, `Heading`, `Link`, `Button`, `Img`, `Hr` and `Preview` live
 in the components layer under their `efkit-*` class, so utilities come after
 them.
+
+The file is read when the renderer is acquired, through Effect's `FileSystem`.
+Provide `NodeServices.layer` in the host, as [local file storage](/capabilities/file-storage/)
+does. A path that does not resolve fails startup.
 
 `emailRenderer(options?, token?)` returns the same service as an adapter
 definition for [`UseRenderer`](/extensions/renderer/).

@@ -559,7 +559,7 @@ Key files:
 
 - `packages/renderer-jsx/src/services/jsx-renderer.ts` calls a component and awaits its HTML, `packages/renderer-jsx/src/services/jsx-adapter.ts` builds the adapter definition, and `packages/renderer-jsx/src/lib/render-plain.ts` converts the HTML to plain text with `html-to-text`.
 - `packages/renderer-jsx/src/email/components/` declares the email primitives.
-- `packages/renderer-jsx/src/email/services/email-renderer.ts` renders a document and inlines its stylesheet, and `packages/renderer-jsx/src/email/services/email-adapter.ts` and `packages/renderer-jsx/src/email/decorators/use-email-renderer.ts` register it.
+- `packages/renderer-jsx/src/email/services/email-renderer.ts` renders a document and inlines its stylesheet, `packages/renderer-jsx/src/email/services/email-adapter.ts` and `packages/renderer-jsx/src/email/decorators/use-email-renderer.ts` register it, and `packages/renderer-jsx/src/email/runtime/stylesheet.ts` reads the CSS file its options name through Effect's `FileSystem`.
 - `packages/renderer-jsx/src/email/lib/compile-css.ts` compiles the email stylesheet with Tailwind, `packages/renderer-jsx/src/email/lib/prepare-css.ts` resolves its variables and colors, and `packages/renderer-jsx/src/email/lib/inline-css.ts` matches its rules on elements and patches their start tags.
 
 Exports: from `.`: `JsxRenderer`, `jsxRenderer` and `renderPlain`. `./email` exports

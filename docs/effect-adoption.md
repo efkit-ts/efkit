@@ -69,6 +69,8 @@ describes its upstream purpose, not availability in Efkit.
 Efkit pins Effect 4.2.0 across the workspace.
 
 The renderer and its JSX adapter use existing provider and `Layer` mechanisms.
+The email renderer reads the CSS file its options name through
+`FileSystem.FileSystem`, which the host platform provides.
 The `unhelpful` rows were re-evaluated for these packages: none renders HTML
 strings for mail, and `effect/http/Template` builds HTTP responses rather than
 strings.
