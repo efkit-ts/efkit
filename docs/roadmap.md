@@ -413,8 +413,9 @@ them. The module never imports an entity or an `EntityManager`.
   scope in the lifecycle store and the path's entity is the caller's own
   identifier at that scope. The module declares `PersonalizationLifecycle`
   for handlers that run inside the selected transport's route, as
-  `@efkit/upload` runs a storage handler inside its HTTP route. It keeps its
-  two guards in order:
+  `@efkit/upload` runs a storage handler inside its HTTP route. Its child
+  context shares the store of the request, so a guard reads the principal as
+  any handler does. It keeps its two guards in order:
   `guard` is permission, where it checks a save and an application's guard
   hooks once for every transport, and `validate` is the schema validation of
   the saved value. An application grants a scope by role with its own guard
