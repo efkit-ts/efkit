@@ -1,7 +1,7 @@
 import semver from "semver";
 import { nextSlug } from "./next-slug.mjs";
 
-function select(releases, excludedMajors = [], development) {
+function select(releases, excludedMajors = []) {
   if (
     !Array.isArray(excludedMajors) ||
     excludedMajors.some((major) => !Number.isSafeInteger(major) || major < 0) ||
@@ -10,7 +10,7 @@ function select(releases, excludedMajors = [], development) {
     throw new Error("Excluded documentation majors must be unique non-negative integers");
   }
   const majors = new Map();
-  let alpha;
+  const alphas = new Map();
   let latestStable;
   for (const release of releases) {
     if (release.draft || !release.tag_name?.startsWith("v")) {
@@ -28,13 +28,14 @@ function select(releases, excludedMajors = [], development) {
       throw new Error(`Release channel does not match ${release.tag_name}`);
     }
     if (prerelease) {
-      if (!alpha || semver.gt(version, alpha.version)) {
-        alpha = {
+      const major = semver.major(version);
+      if (!alphas.has(major) || semver.gt(version, alphas.get(major).version)) {
+        alphas.set(major, {
           version,
           slug: nextSlug([release]),
           channel: "alpha",
           release,
-        };
+        });
       }
     } else {
       const major = semver.major(version);
@@ -49,25 +50,16 @@ function select(releases, excludedMajors = [], development) {
       }
     }
   }
-  // A directory with the branch's own build replaces the alpha release; without an alpha release
-  // to continue, the branch keeps the `next` slug and the development marker as its version.
-  if (development) {
-    alpha = {
-      version: alpha ? alpha.version : development,
-      slug: alpha ? alpha.slug : "next",
-      channel: "alpha",
-      development: true,
-    };
-  }
   if (latestStable && excludedMajors.includes(semver.major(latestStable))) {
     throw new Error("The current stable documentation cannot be excluded");
   }
   const stable = [...majors.values()].sort((a, b) => semver.rcompare(a.version, b.version));
-  const snapshots = alpha ? [...stable, alpha] : stable;
+  const alpha = [...alphas.values()].sort((a, b) => semver.rcompare(a.version, b.version));
+  const snapshots = [...stable, ...alpha];
   if (!snapshots.length) {
     throw new Error("No published documentation snapshots found");
   }
-  for (const snapshot of snapshots.filter((item) => !item.development)) {
+  for (const snapshot of snapshots) {
     const name = `docs-v${snapshot.version}.tar.gz`;
     const matches = snapshot.release.assets.filter((asset) => asset.name === name);
     if (matches.length !== 1 || !/^sha256:[a-f0-9]{64}$/.test(matches[0].digest || "")) {
@@ -84,15 +76,21 @@ function validateBase(base) {
   }
 }
 
+// The npm dist-tag a snapshot stands for: `alpha`, `latest` for the newest stable, else `stable`.
+function channel(snapshot, snapshots) {
+  return (
+    snapshot.channel ?? (snapshot === snapshots.find((item) => !item.channel) ? "latest" : "stable")
+  );
+}
+
 function manifest(snapshots) {
-  const latest = snapshots.find((item) => item.channel !== "alpha");
   return {
     schema: 1,
     versions: snapshots.map((item) => ({
       slug: item.slug,
       version: item.version,
-      channel: item.channel ?? (item === latest ? "latest" : "stable"),
-      pages: [...item.pages].sort((a, b) => a.localeCompare(b)),
+      channel: channel(item, snapshots),
+      pages: [...item.pages.keys()].sort((a, b) => a.localeCompare(b)),
     })),
   };
 }
@@ -103,4 +101,4 @@ function landing(snapshots, base) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${base}/${target.slug}/"><title>Efkit documentation</title></head><body><a href="${base}/${target.slug}/">Open Efkit documentation</a></body></html>\n`;
 }
 
-export const docsAssembly = { select, manifest, landing };
+export const docsAssembly = { select, manifest, landing, channel };

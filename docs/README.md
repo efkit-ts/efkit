@@ -10,7 +10,7 @@ Every document in this repository, what it holds, and when to reach it. The kind
 | ----------------------------- | ------------------ | ----------------------------------------------------------------------------- |
 | [AGENTS.md](../AGENTS.md)     | rules              | Always loaded. It holds the repository-wide rules and the pointers into docs. |
 | [GLOSSARY.md](../GLOSSARY.md) | glossary           | Naming or reading a term of the domain or of the documentation.               |
-| [README.md](../README.md)     | user documentation | Using Efkit: install and API behavior.                                        |
+| [README.md](../README.md)     | user documentation | Create an application, use the CLI and find the documentation.                |
 
 ## Documents in docs/
 

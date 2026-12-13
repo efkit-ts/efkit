@@ -91,7 +91,7 @@ Set `responseValidation: false` on `UseHttp` to omit the response-stage hook
 without disabling the checks at the HTTP boundary or transport.
 `HttpMiddlewareId.response` identifies this attachment for replacement;
 `HttpMiddlewareId.payload` identifies each HTTP `@Payload` attachment. See
-[replacing middleware](../../../README.md#replacing-middleware) for scopes and
+[replacing middleware](https://github.com/efkit-ts/efkit/blob/main/apps/docs/src/content/docs/fundamentals/events.md#replacing-middleware) for scopes and
 examples. The longhand HTTP fallback without `UseHttp` creates its response
 check directly rather than attaching it as middleware.
 Ordinary application events retain their own lifecycle; shared middleware runs

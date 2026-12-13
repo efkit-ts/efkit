@@ -7,8 +7,7 @@ description: The target branch, the commit message and the description a change 
 
 Open the pull request against `next`. It is the default branch and holds the
 v3 alpha line, so a change to packages, examples, the documentation site or
-the repository tooling lands there. `main` holds the stable v2 documentation
-and receives documentation corrections only.
+the repository tooling lands there. `main` holds stable releases.
 
 ## Before you open it
 
