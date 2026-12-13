@@ -771,14 +771,17 @@ Entrypoints: `.`.
 
 Key files:
 
-- `packages/mikro-orm/src/decorators/use-mikro-orm.ts` registers lazy configuration and the scoped ORM.
-- `packages/mikro-orm/src/decorators/use-repository.ts` binds an entity repository to a token.
+- `packages/mikro-orm/src/connection.module.ts` creates the connection module that exposes the request-scoped manager to repository modules.
+- `packages/mikro-orm/src/repository.module.ts` creates the repository module that owns an entity's repository provider.
+- `packages/mikro-orm/src/decorators/use-mikro-orm.ts` registers lazy configuration and the scoped ORM, and configures one connection module per name.
+- `packages/mikro-orm/src/decorators/use-repository.ts` imports an entity's repository module.
 - `packages/mikro-orm/src/services/mikro-orm-database.ts` owns work boundaries and shutdown draining.
 - `packages/mikro-orm/src/runtime/connection-key.ts` mints one Effect key per connection name.
 - `packages/mikro-orm/src/runtime/entity-manager.ts` reads a connection's context-aware manager.
 - `packages/mikro-orm/src/runtime/repository.ts` reads an entity's repository from a manager.
+- `packages/mikro-orm/src/runtime/repository-key.ts` mints one typed token per entity and connection.
 
-Exports: `UseMikroOrm`, `UseRepository`, `MikroOrmDatabase`, `entityManager`, and `repository`.
+Exports: `UseMikroOrm`, `UseRepository`, `MikroOrmDatabase`, `entityManager`, `repository`, `repositoryKey`, and the `MikroOrmOptions` and `MikroOrmStatics` types.
 
 Tests: `packages/mikro-orm/test`.
 

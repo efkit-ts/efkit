@@ -1,23 +1,15 @@
-import type { Token } from "@efkit/core";
-import type { EntityName, EntityRepository } from "@mikro-orm/core";
-import { UseLayer, serviceKey } from "@efkit/core";
-import { EntityManager } from "@mikro-orm/core";
-import { Context } from "effect";
+import type { EntityName } from "@mikro-orm/core";
+import { UseModule } from "@efkit/core";
+import { defaultConnection } from "../contracts/consts/default-connection.js";
+import { repositoryModule } from "../repository.module.js";
 
+/**
+ * Imports the entity's repository module, so this module's classes read the repository with
+ * `serviceKey(repositoryKey(entity, connection))`. `connection` defaults to `"default"`.
+ */
 export function UseRepository<Entity extends object>(
   entity: EntityName<Entity>,
-  token: Token<EntityRepository<NoInfer<Entity>>>,
+  connection: string = defaultConnection,
 ) {
-  return UseLayer({
-    token,
-    lifetime: "request",
-    *use() {
-      const em = yield* serviceKey(EntityManager);
-      const repository = em.getRepository(entity);
-      if (typeof token === "function" && !Context.isKey(token) && !(repository instanceof token)) {
-        throw new TypeError("The entity's MikroORM repository does not match its service token");
-      }
-      return repository;
-    },
-  });
+  return UseModule(repositoryModule(entity, connection));
 }

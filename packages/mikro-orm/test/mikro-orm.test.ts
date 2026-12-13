@@ -1,4 +1,9 @@
-import type { ApplicationHookContext, ModuleClass, ModuleContext } from "@efkit/core/contracts";
+import type {
+  ApplicationHookContext,
+  ModuleClass,
+  ModuleContext,
+  TypedToken,
+} from "@efkit/core/contracts";
 import { createApplication } from "@efkit/app";
 import {
   createToken,
@@ -19,8 +24,8 @@ import {
 } from "@mikro-orm/core";
 import { SqliteDriver } from "@mikro-orm/sqlite";
 import { Cause, Effect, Exit, Fiber } from "effect";
-import { expect, it, vi } from "vitest";
-import { MikroOrmDatabase, UseMikroOrm, UseRepository } from "../src/index.js";
+import { expect, expectTypeOf, it, vi } from "vitest";
+import { MikroOrmDatabase, repositoryKey, UseMikroOrm, UseRepository } from "../src/index.js";
 
 class UserRepository extends EntityRepository<User> {}
 class NoteRepository extends EntityRepository<Note> {}
@@ -41,8 +46,16 @@ const noteSchema = defineEntity({
 class Note extends noteSchema.class {}
 noteSchema.setClass(Note);
 
-// @ts-expect-error Entity-specific repository tokens cannot be interchanged.
-UseRepository(User, NoteRepository);
+const userRepository = repositoryKey(User);
+const noteRepository = repositoryKey(Note);
+
+it("types a repository token by its entity", () => {
+  expectTypeOf(userRepository).toEqualTypeOf<TypedToken<UserRepository>>();
+  expectTypeOf(noteRepository).toEqualTypeOf<TypedToken<EntityRepository<Note>>>();
+  // @ts-expect-error Entity-specific repository tokens cannot be interchanged.
+  const mismatch: TypedToken<EntityRepository<Note>> = userRepository;
+  expect(mismatch).toBe(userRepository);
+});
 
 class Settings {
   readonly database = ":memory:";
@@ -64,7 +77,7 @@ function runApplication(root: ModuleClass, work: typeof execute) {
 class Users {
   *create(name: string) {
     const database = yield* serviceKey(MikroOrmDatabase, this);
-    const repository = yield* serviceKey(UserRepository, this);
+    const repository = yield* serviceKey(userRepository, this);
     const manager = yield* serviceKey(EntityManager, this);
     return yield* database.transaction(async (em) => {
       expect(manager.getContext()).toBe(em);
@@ -76,7 +89,7 @@ class Users {
   }
 }
 Object.defineProperty(Users, Symbol.for("efkit:service-dependencies"), {
-  value: Object.freeze({ dependencies: () => [MikroOrmDatabase, UserRepository, EntityManager] }),
+  value: Object.freeze({ dependencies: () => [MikroOrmDatabase, userRepository, EntityManager] }),
 });
 
 let configurations = 0;
@@ -87,8 +100,8 @@ let configurations = 0;
   configurations++;
   return { driver: SqliteDriver, entities: [User, Note], dbName: settings.database };
 })
-@UseRepository(User, UserRepository)
-@UseRepository(Note, NoteRepository)
+@UseRepository(User)
+@UseRepository(Note)
 @UseLayer(Users)
 class Root extends TestExecution {}
 
@@ -97,13 +110,14 @@ it("lazily configures SQLite and injects manager and entity-specific repository 
   await runApplication(Root, (module) =>
     Effect.gen(function* () {
       expect(configurations).toBe(1);
-      const orm = module.get(MikroORM);
+      const orm = module.get(MikroOrmDatabase).orm;
       yield* Effect.promise(() => orm.schema.create());
+      expect(() => module.get(MikroORM)).toThrow(/Missing provider/);
       expect(() => module.get(EntityManager)).toThrow(/request lifetime/);
-      expect(() => module.get(UserRepository)).toThrow(/request lifetime/);
+      expect(() => module.get(userRepository)).toThrow(/request lifetime/);
       const container = module.get(DIContainer);
-      const users = yield* container.resolve(UserRepository);
-      const notes = yield* container.resolve(NoteRepository);
+      const users = yield* container.resolve(userRepository);
+      const notes = yield* container.resolve(noteRepository);
       expect(users).toBeInstanceOf(UserRepository);
       expect(notes).toBeInstanceOf(NoteRepository);
       expect(users).not.toBe(notes);
@@ -157,7 +171,7 @@ it("shares one request-scoped manager across nested services of one operation", 
       );
       expect(front).toBe(middle);
       expect(middle).toBe(leaf);
-      expect(front).not.toBe(module.get(MikroORM).em);
+      expect(front).not.toBe(module.get(MikroOrmDatabase).orm.em);
     }),
   );
 });
@@ -196,10 +210,10 @@ it("gives each operation its own manager and clears it when the operation ends",
 it("isolates concurrent fork identity maps and discards unflushed changes", async () => {
   await runApplication(Root, (module) =>
     Effect.gen(function* () {
-      yield* Effect.promise(() => module.get(MikroORM).schema.create());
+      yield* Effect.promise(() => module.get(MikroOrmDatabase).orm.schema.create());
       yield* invoke(() => module.get(Users).create("original"));
       const database = module.get(MikroOrmDatabase);
-      const repository = yield* module.get(DIContainer).resolve(UserRepository);
+      const repository = yield* module.get(DIContainer).resolve(userRepository);
       const firstLoaded = Promise.withResolvers<void>();
       const secondLoaded = Promise.withResolvers<void>();
       const first = yield* Effect.forkChild(
@@ -234,9 +248,9 @@ it("isolates concurrent fork identity maps and discards unflushed changes", asyn
 it("commits successful work and rolls back flushed changes on failure", async () => {
   await runApplication(Root, (module) =>
     Effect.gen(function* () {
-      yield* Effect.promise(() => module.get(MikroORM).schema.create());
+      yield* Effect.promise(() => module.get(MikroOrmDatabase).orm.schema.create());
       const database = module.get(MikroOrmDatabase);
-      const repository = yield* module.get(DIContainer).resolve(UserRepository);
+      const repository = yield* module.get(DIContainer).resolve(userRepository);
       const failure = new Error("rollback");
       yield* database.transaction((em) => em.create(User, { name: "committed" }));
       const exit = yield* Effect.exit(
@@ -257,7 +271,7 @@ it("commits successful work and rolls back flushed changes on failure", async ()
 it("keeps a transaction independent of an enclosing MikroORM request context", async () => {
   await runApplication(Root, (module) =>
     Effect.gen(function* () {
-      const orm = module.get(MikroORM);
+      const orm = module.get(MikroOrmDatabase).orm;
       yield* Effect.promise(() => orm.schema.create());
       const database = module.get(MikroOrmDatabase);
       const context = yield* Effect.context<never>();
@@ -285,9 +299,9 @@ it("keeps a transaction independent of an enclosing MikroORM request context", a
 it("preserves MikroORM nested transaction savepoints", async () => {
   await runApplication(Root, (module) =>
     Effect.gen(function* () {
-      yield* Effect.promise(() => module.get(MikroORM).schema.create());
+      yield* Effect.promise(() => module.get(MikroOrmDatabase).orm.schema.create());
       const database = module.get(MikroOrmDatabase);
-      const repository = yield* module.get(DIContainer).resolve(UserRepository);
+      const repository = yield* module.get(DIContainer).resolve(userRepository);
       yield* database.transaction(async (em) => {
         em.create(User, { name: "outer" });
         await em.flush();
@@ -309,7 +323,7 @@ it("preserves MikroORM nested transaction savepoints", async () => {
 it("rejects Effect and generator callbacks instead of letting work escape its context", async () => {
   await runApplication(Root, (module) =>
     Effect.gen(function* () {
-      yield* Effect.promise(() => module.get(MikroORM).schema.create());
+      yield* Effect.promise(() => module.get(MikroOrmDatabase).orm.schema.create());
       const database = module.get(MikroOrmDatabase);
       const forkExit = yield* Effect.exit(database.fork(() => Effect.succeed(1)));
       expect(Exit.isFailure(forkExit) && String(Cause.squash(forkExit.cause))).toContain(
@@ -364,52 +378,29 @@ it("accepts frozen lazy options without mutating MikroORM configuration objects"
   class Frozen extends TestExecution {}
   await runApplication(Frozen, (module) =>
     Effect.gen(function* () {
-      yield* Effect.promise(() => module.get(MikroORM).schema.create());
+      yield* Effect.promise(() => module.get(MikroOrmDatabase).orm.schema.create());
       expect(yield* module.get(MikroOrmDatabase).fork((em) => em.findAll(User))).toEqual([]);
     }),
   );
 });
 
-it("rejects a repository class token that does not match the entity repository", async () => {
-  class WrongRepository extends EntityRepository<User> {}
-  const close = vi.spyOn(MikroORM.prototype, "close");
-  @Module()
-  @UseMikroOrm({ driver: SqliteDriver, entities: [User], dbName: ":memory:" })
-  @UseRepository(User, WrongRepository)
-  class Broken extends TestExecution {}
-  try {
-    await runApplication(Broken, (module) =>
-      Effect.gen(function* () {
-        const failed = yield* Effect.exit(module.get(DIContainer).resolve(WrongRepository));
-        expect(Exit.isFailure(failed) && String(Cause.squash(failed.cause))).toContain(
-          "does not match its service token",
-        );
-      }),
-    );
-    expect(close).toHaveBeenCalledTimes(1);
-  } finally {
-    close.mockRestore();
-  }
-});
-
-it("supports typed symbol repository injection in factory providers", async () => {
-  const token = createToken<EntityRepository<User>>("users");
+it("reads the repository token from a factory provider", async () => {
   const read = createToken<() => Promise<string[]>>("read-users");
   @Module()
   @UseMikroOrm({ driver: SqliteDriver, entities: [User], dbName: ":memory:" })
-  @UseRepository(User, token)
+  @UseRepository(User)
   @UseLayer({
     token: read,
     lifetime: "request",
     *use() {
-      const repository = yield* serviceKey(token);
+      const repository = yield* serviceKey(userRepository);
       return async () => (await repository.findAll()).map((user) => user.name);
     },
   })
-  class SymbolRoot extends TestExecution {}
-  await runApplication(SymbolRoot, (module) =>
+  class FactoryRoot extends TestExecution {}
+  await runApplication(FactoryRoot, (module) =>
     Effect.gen(function* () {
-      yield* Effect.promise(() => module.get(MikroORM).schema.create());
+      yield* Effect.promise(() => module.get(MikroOrmDatabase).orm.schema.create());
       const database = module.get(MikroOrmDatabase);
       yield* database.transaction((em) => em.create(User, { name: "symbol" }));
       const readUsers = yield* module.get(DIContainer).resolve(read);
@@ -424,7 +415,7 @@ it("waits for interrupted transaction work before rolling back", async () => {
   try {
     await runApplication(Root, (module) =>
       Effect.gen(function* () {
-        yield* Effect.promise(() => module.get(MikroORM).schema.create());
+        yield* Effect.promise(() => module.get(MikroOrmDatabase).orm.schema.create());
         const database = module.get(MikroOrmDatabase);
         let settled = false;
         const running = yield* Effect.forkChild(
@@ -469,7 +460,7 @@ it("drains active work and closes the ORM exactly once during shutdown", async (
   }>();
   const application = runApplication(Root, (module) =>
     Effect.gen(function* () {
-      const orm = module.get(MikroORM);
+      const orm = module.get(MikroOrmDatabase).orm;
       const close = vi.spyOn(orm, "close");
       const database = module.get(MikroOrmDatabase);
       yield* Effect.promise(() => orm.schema.create());
