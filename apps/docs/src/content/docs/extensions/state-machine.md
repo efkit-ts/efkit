@@ -58,7 +58,7 @@ class PayOrder {
 }
 
 @Module()
-@UseStateMachine({ machines: [orderFlow], handlers: [ChargePayments] })
+@UseStateMachine(orderFlow, { handlers: [ChargePayments] })
 class OrdersModule {}
 ```
 
@@ -74,14 +74,26 @@ only by the application, so the two sets stay apart.
 - A failing handler ends the dispatch after the state was written: discard the
   copy to undo it.
 
+Stack the decorator to register another machine. Each registration has
+handlers of its own, and only its machine's dispatch notifies them:
+
+```ts
+@Module()
+@UseStateMachine(orderFlow, { handlers: [ChargePayments] })
+@UseStateMachine(refundFlow, { handlers: [RefundPayments] })
+class OrdersModule {}
+```
+
 ## Verify changes made past dispatch
 
 With `verify: true`, the module's tracker handlers refuse a notified change
 whose state moved along no path of declared commands. The refusal is an
-`IllegalTransition`, reported through the change event's error handlers.
+`IllegalTransition`, reported through the change event's error handlers. The
+registrations of a module share one check: it covers every machine registered
+with `verify: true`.
 
 ```ts
-@UseStateMachine({ machines: [orderFlow], handlers: [ChargePayments], verify: true })
+@UseStateMachine(orderFlow, { handlers: [ChargePayments], verify: true })
 ```
 
 A copy that went through several transitions passes when it is notified once.

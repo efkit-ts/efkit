@@ -231,7 +231,7 @@ export default defineConfig({
             { label: "HTTP client", link: "/extensions/client-fetch/" },
             { label: "gRPC client", link: "/extensions/client-grpc/" },
             { label: "Kafka client", link: "/extensions/client-kafka/" },
-            { label: "SMTP mailer", link: "/extensions/client-mailer/" },
+            { label: "Mail client", link: "/extensions/client-mailer/" },
           ],
         },
         {

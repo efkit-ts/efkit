@@ -93,20 +93,18 @@ export type DefinedMachine<
 > = MachineOf<T, F, S> & MachineFacts<T, F & string> & CommandEvents<T, S>;
 
 export interface UseStateMachineOptions extends Pick<EventModuleOptions, "errorHandlers"> {
-  /** The machines this registration dispatches. Give them as plain options. */
-  readonly machines: readonly MachineToken[];
-  /** Handlers of the machines' events: each declares `OnChange` or `OnAllOf` for one of them. */
+  /** Handlers of the machine's events: each declares `OnChange` for one of them. Give them as plain options. */
   readonly handlers: readonly HandlerClass[];
   /**
    * Rejects, in this module's change handlers, a notified state-field change
-   * that the machines' commands do not lead along, which a write past dispatch
-   * produced.
+   * that the machine's commands do not lead along, which a write past dispatch
+   * produced. The registrations of a module share one check.
    */
   readonly verify?: boolean;
   readonly middleware?: EventModuleOptions["middleware"] | undefined;
 }
 
 export interface StateMachineModuleOptions {
-  readonly machines: readonly MachineToken[];
+  readonly machine: MachineToken;
   readonly tracker: Token<ChangeTrackerService>;
 }

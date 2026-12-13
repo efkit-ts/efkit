@@ -19,7 +19,7 @@ core mechanisms. Install only the packages an application uses:
 - [Renderer](/extensions/renderer/), the
   [JSX renderer](/extensions/renderer-jsx/) and
   [Email components](/extensions/email/) add injectable HTML and email rendering.
-- [Outbound clients](/extensions/client/) add HTTP, gRPC, Kafka, and SMTP
+- [Outbound clients](/extensions/client/) add HTTP, gRPC, Kafka, and mail
   facades.
 - [Schema generation](/extensions/schema-generation/) writes protocol
   documents from application declarations.

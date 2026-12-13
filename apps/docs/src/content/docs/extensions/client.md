@@ -14,7 +14,7 @@ facade a token and a client definition or adapter. Client middleware uses
 - [gRPC client](/extensions/client-grpc/): `grpcClient` from `@efkit/client-grpc`.
 - [Kafka client](/extensions/client-kafka/): `kafkaClient` from
   `@efkit/client-kafka`.
-- [SMTP mailer](/extensions/client-mailer/): `smtpMailer` from
+- [Mail client](/extensions/client-mailer/): `mailClient` from
   `@efkit/client-mailer`.
 
 `UseClient` also accepts an application-provided `ClientAdapter`.

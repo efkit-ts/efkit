@@ -1,7 +1,7 @@
 import type { ChangeEvent, ChangeSet, Tracked } from "@efkit/change-tracker";
 import type { MachineToken, UseStateMachineOptions } from "@efkit/state-machine";
 import { serviceKey } from "@efkit/core";
-import { defineStateMachine, verifyChange } from "@efkit/state-machine";
+import { defineStateMachine, UseStateMachine, verifyChange } from "@efkit/state-machine";
 import { Effect } from "effect";
 import { it } from "vitest";
 import { orderFlow } from "./support/order-flow.js";
@@ -21,8 +21,8 @@ it("derives commands, inputs and tokens from the definition", () => {
   });
   const cancelled: Effect.Effect<ChangeSet<Order>, unknown> = flow.transition("cancel", copy);
   const token: ChangeEvent<Order> = orderFlow.pay;
-  const machines: readonly MachineToken[] = [orderFlow];
-  const registration: UseStateMachineOptions = { machines, handlers: [], verify: true };
+  const machine: MachineToken = orderFlow;
+  const registration: UseStateMachineOptions = { handlers: [], verify: true };
   const reachable = serviceKey(orderFlow);
   const states: Effect.Effect<string | undefined, unknown> = flow
     .transition("complete", copy)
@@ -35,6 +35,7 @@ it("derives commands, inputs and tokens from the definition", () => {
     paid,
     cancelled,
     token,
+    machine,
     registration,
     reachable,
     states,
@@ -83,5 +84,9 @@ function notTyped(copy: Tracked<Order>): void {
   void sealed.reopen;
   // @ts-expect-error a copy of another entity
   sealed.transition("seal", copy);
+  // @ts-expect-error the machine comes first: the options name no machines
+  UseStateMachine({ machines: [orderFlow], handlers: [] });
+  // @ts-expect-error a registration names its handlers
+  UseStateMachine(orderFlow);
   void [command, input, amount, extra, other];
 }

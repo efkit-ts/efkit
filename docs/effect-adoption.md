@@ -133,11 +133,11 @@ dates by time itself.
 
 **In use:**
 
-- **SMTP mail:** `Effect.tryPromise` preserves Nodemailer send failures, and
+- **Mail:** `Effect.tryPromise` preserves Nodemailer send failures, and
   `Effect.acquireRelease` scopes each adapter's transporter. Re-evaluating the
   unhelpful HTTP API, RPC, worker, OpenAPI transformer and `Effectable` rows for
-  this package found no SMTP transport or lifecycle need they solve; their
-  existing decisions remain unchanged.
+  this package found no transport or lifecycle need they solve; their existing
+  decisions remain unchanged.
 - **CloudEvents envelope:** `CloudEventCodec` (`@efkit/events`) validates the
   envelope's attributes with `Schema.Struct`, `Schema.isPattern` and
   `Schema.decodeUnknownSync`, and carries binary `data` as `data_base64` with

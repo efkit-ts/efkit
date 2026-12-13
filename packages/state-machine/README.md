@@ -49,7 +49,7 @@ class PayOrder {
 
 @Module()
 @UseLayer(PayOrder)
-@UseStateMachine({ machines: [orderFlow], handlers: [ChargePayments] })
+@UseStateMachine(orderFlow, { handlers: [ChargePayments] })
 class OrdersModule {}
 ```
 
@@ -101,8 +101,18 @@ notified later.
 
 ```ts
 @Module()
-@UseStateMachine({ machines: [orderFlow], handlers: [ChargePayments] })
+@UseStateMachine(orderFlow, { handlers: [ChargePayments] })
 @UseChangeTracker({ handlers: [OrderAudit] })
+class OrdersModule {}
+```
+
+Stack `@UseStateMachine` to register another machine. Each registration has
+handlers of its own, and only its machine's dispatch notifies them:
+
+```ts
+@Module()
+@UseStateMachine(orderFlow, { handlers: [ChargePayments] })
+@UseStateMachine(refundFlow, { handlers: [RefundPayments] })
 class OrdersModule {}
 ```
 
@@ -111,25 +121,27 @@ there; `UseStateMachine` rejects it.
 
 ## Options
 
-`@UseStateMachine({ machines, handlers, verify? })` takes plain options: it
-reads them when the module is decorated.
+`@UseStateMachine(machine, { handlers, verify? })` takes a machine from
+`defineStateMachine` and plain options: it reads them when the module is
+decorated.
 
-| Option          | Effect                                                                                      |
-| --------------- | ------------------------------------------------------------------------------------------- |
-| `machines`      | Definitions from `defineStateMachine`. Register a machine once, in the module that owns it. |
-| `handlers`      | Handler classes; each declares `OnChange` for one of these machines's events.               |
-| `verify`        | Rejects a state change that no path of commands leads along. See below.                     |
-| `middleware`    | Middleware for the registration's handlers.                                                 |
-| `errorHandlers` | Handlers for a failure of one of these handlers.                                            |
+| Option          | Effect                                                                                |
+| --------------- | ------------------------------------------------------------------------------------- |
+| `handlers`      | Handler classes; each declares `OnChange` for one of the machine's events.            |
+| `verify`        | Rejects a state change that no path of the machine's commands leads along. See below. |
+| `middleware`    | Middleware for the registration's handlers.                                           |
+| `errorHandlers` | Handlers for a failure of one of these handlers.                                      |
 
-Other modules resolve a registered machine with `serviceKey(orderFlow)`.
+Register a machine once, in the module that owns it. Other modules resolve it
+with `serviceKey(orderFlow)`.
 
 ## Verify
 
 With `verify: true`, the module's tracker handlers refuse a notified change
 whose state field moved along no path of declared commands: a write that went
 past dispatch. The refusal is an `IllegalTransition`, reported through the
-change event's error handlers.
+change event's error handlers. The registrations of a module share one check:
+it covers every machine registered with `verify: true`.
 
 ```ts
 const copy = tracker.track(order); // draft

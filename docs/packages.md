@@ -300,7 +300,7 @@ Key files:
 - `packages/state-machine/src/services/dispatch-transition.ts` runs one command: state, guard, write, notification of the transition alone.
 - `packages/state-machine/src/services/verify-change.ts` is `verifyChange`: whether a notified change moved a state field along the declared commands.
 - `packages/state-machine/src/middleware/verify-transitions.ts` is the `ChangeLifecycle` middleware that `verify: true` attaches to the module's tracker handlers.
-- `packages/state-machine/src/decorators/use-state-machine.ts` is the `UseStateMachine` shorthand: it registers the machines and their handlers, on a tracker of their own.
+- `packages/state-machine/src/decorators/use-state-machine.ts` is the `UseStateMachine` shorthand: it registers a machine and its handlers, on a tracker of their own.
 - `packages/state-machine/src/state-machine.module.ts` builds each machine in the scope of the module that registered it.
 
 Exports: `StateMachineModule`, `UseStateMachine`, `defineStateMachine`, `verifyChange`, `VerifyTransitions`, `UnknownCommand`, `IllegalTransition`, `GuardRejected`, `ReentrantTransition`, and the state-machine types.
@@ -400,7 +400,7 @@ Tests: `packages/client-kafka/test`.
 
 ## @efkit/client-mailer
 
-Purpose: outbound SMTP delivery of subject/body drafts with Nodemailer.
+Purpose: outbound delivery of subject/body drafts through a configured Nodemailer transport.
 
 Band: Extensions
 
@@ -408,10 +408,10 @@ Entrypoints: `.`.
 
 Key files:
 
-- `packages/client-mailer/src/services/smtp-mailer.ts` creates the scoped SMTP adapter.
-- `packages/client-mailer/src/types/mailer.ts` declares draft, recipient and result types.
+- `packages/client-mailer/src/services/mail-client.ts` creates the scoped adapter over `nodemailer.createTransport`.
+- `packages/client-mailer/src/types/mailer.ts` declares draft, recipient, transport and result types.
 
-Exports: `smtpMailer` and the mailer types.
+Exports: `mailClient` and the mailer types.
 
 Tests: `packages/client-mailer/test`.
 
