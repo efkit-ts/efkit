@@ -1,5 +1,8 @@
 # @efkit/client-fetch
 
+[![npm](https://img.shields.io/npm/v/@efkit/client-fetch/alpha)](https://www.npmjs.com/package/@efkit/client-fetch)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/extensions/client-fetch)
+
 An outbound HTTP client for [`@efkit/client`](../client/README.md): Effect's `HttpClient` over
 `fetch`, with abort control.
 

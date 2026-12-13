@@ -1,5 +1,8 @@
 # @efkit/storage
 
+[![npm](https://img.shields.io/npm/v/@efkit/storage/alpha)](https://www.npmjs.com/package/@efkit/storage)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/file-storage/storage)
+
 Streams uploaded bytes into a storage implementation. `FileStorage` is the
 adapter contract; `LocalFileStorage` is the local filesystem implementation.
 

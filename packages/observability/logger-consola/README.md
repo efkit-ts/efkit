@@ -1,5 +1,8 @@
 # @efkit/logger-consola
 
+[![npm](https://img.shields.io/npm/v/@efkit/logger-consola/alpha)](https://www.npmjs.com/package/@efkit/logger-consola)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/observability/logger-consola)
+
 Adapt an existing Consola instance to Effect and `@efkit/logger`:
 
 ```ts

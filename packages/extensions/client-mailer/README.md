@@ -1,5 +1,8 @@
 # @efkit/client-mailer
 
+[![npm](https://img.shields.io/npm/v/@efkit/client-mailer/alpha)](https://www.npmjs.com/package/@efkit/client-mailer)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/extensions/client-mailer)
+
 Send subject/body drafts through a Nodemailer transport you configure, with [`@efkit/client`](../client/README.md).
 Install `@efkit/client`, `@efkit/client-mailer`, `@efkit/core`, `effect`, and `nodemailer`.
 

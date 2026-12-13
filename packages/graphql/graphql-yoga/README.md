@@ -1,5 +1,8 @@
 # @efkit/graphql-yoga
 
+[![npm](https://img.shields.io/npm/v/@efkit/graphql-yoga/alpha)](https://www.npmjs.com/package/@efkit/graphql-yoga)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/graphql/graphql-yoga)
+
 `yoga({ schema, path?, replaceResolvers? })` creates a Yoga RPC adapter definition
 for [`UseGraphql`](../graphql/README.md). It registers HTTP handlers on the
 shared `HttpModule`; provide an Effect `HttpServer` layer from the host.

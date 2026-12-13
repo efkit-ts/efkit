@@ -1,5 +1,8 @@
 # @efkit/health
 
+[![npm](https://img.shields.io/npm/v/@efkit/health/alpha)](https://www.npmjs.com/package/@efkit/health)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/observability/health)
+
 `@efkit/health` aggregates explicitly registered health services and adds health,
 liveness, and readiness routes to the application's existing `@efkit/http` server.
 It does not create a listener or start providers on demand.

@@ -1,5 +1,8 @@
 # @efkit/http
 
+[![npm](https://img.shields.io/npm/v/@efkit/http/alpha)](https://www.npmjs.com/package/@efkit/http)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/http/http)
+
 Transport-independent HTTP routes backed by `@efkit/events`. Requires Effect
 4.2.0. The host supplies Effect's `HttpServer`; this package neither selects a
 transport nor opens a listener by itself.

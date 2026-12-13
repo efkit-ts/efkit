@@ -1,5 +1,8 @@
 # @efkit/mikro-orm
 
+[![npm](https://img.shields.io/npm/v/@efkit/mikro-orm/alpha)](https://www.npmjs.com/package/@efkit/mikro-orm)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/databases/mikro-orm)
+
 Scoped MikroORM initialization, named connections, request-scoped managers,
 isolated units of work and repository shorthands. Install `@mikro-orm/core` and
 the MikroORM driver for your database alongside this package. The example uses

@@ -1,5 +1,8 @@
 # @efkit/logger
 
+[![npm](https://img.shields.io/npm/v/@efkit/logger/alpha)](https://www.npmjs.com/package/@efkit/logger)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/observability/logger)
+
 A backend-independent logging module. It keeps Effect's logging API and routes
 messages through the fixed LoggingService.
 Use [`@efkit/logger-pino`](../logger-pino/README.md) or

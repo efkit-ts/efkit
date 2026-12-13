@@ -1,5 +1,8 @@
 # @efkit/renderer-jsx
 
+[![npm](https://img.shields.io/npm/v/@efkit/renderer-jsx/alpha)](https://www.npmjs.com/package/@efkit/renderer-jsx)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/extensions/renderer-jsx)
+
 `JsxRenderer` renders [Kita JSX](https://github.com/kitajs/html) into HTML
 strings. A component receives its props when `render` calls it. Install the
 package with `@kitajs/html` and import JSX from it:

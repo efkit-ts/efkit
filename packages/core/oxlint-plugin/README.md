@@ -1,5 +1,8 @@
 # @efkit/oxlint-plugin
 
+[![npm](https://img.shields.io/npm/v/@efkit/oxlint-plugin/alpha)](https://www.npmjs.com/package/@efkit/oxlint-plugin)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/core/oxlint-plugin)
+
 Oxlint rules for Efkit TypeScript modules. Uses Oxlint's JS plugin API and is
 compatible with ESLint v9+.
 

@@ -1,5 +1,8 @@
 # @efkit/typeorm
 
+[![npm](https://img.shields.io/npm/v/@efkit/typeorm/alpha)](https://www.npmjs.com/package/@efkit/typeorm)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/databases/typeorm)
+
 `UseTypeOrm` manages named TypeORM data sources: the host builds the
 `DataSource`, Efkit owns its lifetime and injects it unchanged. Install
 `typeorm` beside this package; the example uses its `sqljs` driver:

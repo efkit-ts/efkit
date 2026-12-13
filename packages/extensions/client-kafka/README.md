@@ -1,5 +1,8 @@
 # @efkit/client-kafka
 
+[![npm](https://img.shields.io/npm/v/@efkit/client-kafka/alpha)](https://www.npmjs.com/package/@efkit/client-kafka)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/extensions/client-kafka)
+
 The publishing side of Kafka, for [`@efkit/client`](../client/README.md).
 
 ```ts

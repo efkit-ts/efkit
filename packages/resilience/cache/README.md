@@ -1,5 +1,8 @@
 # @efkit/cache
 
+[![npm](https://img.shields.io/npm/v/@efkit/cache/alpha)](https://www.npmjs.com/package/@efkit/cache)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/resilience/cache)
+
 Named cache-aside policies for Promise and Effect methods. The original method
 loads a value on a miss; the adapter stores encoded data through Effect's
 unstable `PersistedCache` and `Persistence` APIs.

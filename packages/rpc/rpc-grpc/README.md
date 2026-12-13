@@ -1,5 +1,8 @@
 # @efkit/rpc-grpc
 
+[![npm](https://img.shields.io/npm/v/@efkit/rpc-grpc/alpha)](https://www.npmjs.com/package/@efkit/rpc-grpc)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/rpc/rpc-grpc)
+
 Code-first gRPC for Node.js, using the same event machinery as
 [`@efkit/http`](../../http/http/README.md). Each RPC uses one Efkit lifecycle after
 `grpc-js` selects the method. Add `@efkit/rpc-grpc` and `@grpc/grpc-js` to the

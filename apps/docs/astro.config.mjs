@@ -228,6 +228,16 @@ export default defineConfig({
         },
         { label: "Examples", items: [{ label: "Example applications", link: "/examples/" }] },
         {
+          label: "Contributing",
+          items: [
+            { label: "Ways to contribute", link: "/contributing/" },
+            { label: "Reporting issues", link: "/contributing/reporting-issues/" },
+            { label: "Pull requests", link: "/contributing/pull-requests/" },
+            { label: "Codebase overview", link: "/contributing/codebase/" },
+            { label: "Development workflow", link: "/contributing/workflow/" },
+          ],
+        },
+        {
           label: "API reference",
           link: "/reference/packages/",
           attrs: { "data-api-reference-index": "" },

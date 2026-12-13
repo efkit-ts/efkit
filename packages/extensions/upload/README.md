@@ -1,5 +1,8 @@
 # @efkit/upload
 
+[![npm](https://img.shields.io/npm/v/@efkit/upload/alpha)](https://www.npmjs.com/package/@efkit/upload)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/extensions/upload)
+
 `UseUpload` registers a POST route that streams multipart files into storage.
 Each file runs its own `UploadLifecycle`, so middleware can name it, react to
 the saved result and shape its response entry.

@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
+import { formatMarkdown } from "./format-markdown.mjs";
 import { packageDirectories } from "./package-directories.mjs";
 
 const root = execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim();
@@ -204,19 +205,6 @@ function usage(known) {
   return used;
 }
 
-function format(markdown) {
-  const directory = mkdtempSync(join(tmpdir(), "effect-api-format-"));
-  scratch.push(directory);
-  const file = join(directory, "table.md");
-  writeFileSync(file, markdown);
-  execFileSync(
-    join(root, "node_modules/.bin/oxfmt"),
-    ["--config", join(root, ".oxfmtrc.json"), file],
-    { cwd: root, stdio: "ignore" },
-  );
-  return readFileSync(file, "utf8");
-}
-
 function cell(value) {
   return value.replaceAll("|", "\\|").trim();
 }
@@ -393,10 +381,10 @@ async function main() {
   );
   const head = `${document.slice(0, primary.from)}${mainBlock}${document.slice(primary.to, low.from)}`;
   const next = includeUnlikely
-    ? format(
+    ? formatMarkdown(
         `${head}${renderBlock(blocks.unlikely, lowGroups, `Generated for ${stamp}. ${lowCount} modules in ${[...unlikelyGroups].join(", ")}.`)}${document.slice(low.to)}`,
       )
-    : `${format(head)}\n${document.slice(low.from)}`;
+    : `${formatMarkdown(head)}\n${document.slice(low.from)}`;
   const scope = includeUnlikely ? "including the unlikely section" : "unlikely section untouched";
   console.log(`${mainCount} main + ${lowCount} unlikely modules (${scope}); ${stamp}.`);
   if (check) {

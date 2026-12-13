@@ -1,5 +1,8 @@
 # @efkit/tasks-agenda
 
+[![npm](https://img.shields.io/npm/v/@efkit/tasks-agenda/alpha)](https://www.npmjs.com/package/@efkit/tasks-agenda)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/tasks/tasks-agenda)
+
 Agenda adapter for [`@efkit/tasks`](../tasks/README.md). Tasks and schedules
 are Agenda jobs in the application's Agenda backend, so they survive restarts
 and any worker of the deployment may run them.
