@@ -1,12 +1,13 @@
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { CreateInput } from "../../contracts/dtos/create.dto.js";
 import { FileWriter } from "../../../../contracts/abstracts/file-writer.abstract.js";
+import { PathResolver } from "../../../../contracts/abstracts/path-resolver.abstract.js";
 import { TemplateRenderer } from "../../../../contracts/abstracts/template-renderer.abstract.js";
 import { versions } from "../../../../contracts/consts/versions.js";
 
 export class CreateService {
   constructor(
     private readonly files: FileWriter,
+    private readonly paths: PathResolver,
     private readonly templates: TemplateRenderer,
   ) {}
 
@@ -14,7 +15,7 @@ export class CreateService {
     if (!/^[a-z0-9][a-z0-9._-]*$/i.test(input.name) || input.name === "." || input.name === "..") {
       throw new Error(`Invalid project name "${input.name}"`);
     }
-    const directory = resolve(input.name);
+    const directory = this.paths.resolve(input.name);
     if (
       (await this.files.exists(directory)) &&
       (await this.files.list(directory)).length &&
@@ -22,10 +23,15 @@ export class CreateService {
     ) {
       throw new Error(`Project directory is not empty: ${directory}; use --force to overwrite`);
     }
-    const source = input.efkitSource === undefined ? undefined : resolve(input.efkitSource);
-    const efkit = (name: string) => (source ? `link:${join(source, "packages", name)}` : "latest");
+    const source =
+      input.efkitSource === undefined ? undefined : this.paths.resolve(input.efkitSource);
+    const efkit = (name: string) =>
+      source ? `link:${this.paths.join(source, "packages", name)}` : "latest";
+    const bun = input.runtime === "bun";
     const dependencies: Record<string, string> = {
-      "@effect/platform-node": versions["@effect/platform-node"]!,
+      // The entrypoints import the adapter of the selected runtime.
+      [bun ? "@effect/platform-bun" : "@effect/platform-node"]:
+        versions[bun ? "@effect/platform-bun" : "@effect/platform-node"]!,
       "@efkit/app": efkit("app"),
       "@efkit/cli": efkit("cli"),
       "@efkit/core": efkit("core"),
@@ -45,9 +51,8 @@ export class CreateService {
       "@effect/tsgo": versions["@effect/tsgo"]!,
       "@efkit/compiler": efkit("compiler"),
       "@efkit/config": efkit("config"),
-      "@efkit/create": source ? `link:${join(source, "apps/efkit")}` : "latest",
-      [input.runtime === "bun" ? "bun-types" : "@types/node"]:
-        versions[input.runtime === "bun" ? "bun-types" : "@types/node"]!,
+      "@efkit/create": source ? `link:${this.paths.join(source, "apps/efkit")}` : "latest",
+      [bun ? "bun-types" : "@types/node"]: versions[bun ? "bun-types" : "@types/node"]!,
       oxlint: versions["oxlint"]!,
       oxfmt: versions["oxfmt"]!,
       tsdown: versions["tsdown"]!,
@@ -80,7 +85,7 @@ export class CreateService {
     const generated = await this.templates.files("app/default", {
       ...input,
       manifest,
-      bun: input.runtime === "bun",
+      bun,
     });
     for (const file of generated) {
       if (file.path === "pnpm-workspace.yaml" && input.packageManager !== "pnpm") {
@@ -89,9 +94,14 @@ export class CreateService {
       if (!input.cli && file.path.replaceAll("\\", "/").startsWith("src/infrastructure/logging/")) {
         continue;
       }
-      const target = resolve(directory, file.path);
-      const path = relative(directory, target);
-      if (!path || path === ".." || path.startsWith(`..${sep}`) || isAbsolute(path)) {
+      const target = this.paths.resolve(directory, file.path);
+      const path = this.paths.relative(directory, target);
+      if (
+        !path ||
+        path === ".." ||
+        path.startsWith(`..${this.paths.sep}`) ||
+        this.paths.isAbsolute(path)
+      ) {
         throw new Error(`Invalid template path ${file.path}`);
       }
       await this.files.create(target, file.content, input.force);

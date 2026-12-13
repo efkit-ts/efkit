@@ -10,7 +10,7 @@
     ".": {
       // Root scripts are run directly, so each one is an entry.
       "entry": [
-        "{tsdown,vitest,oxlint}.config.ts",
+        "{tsdown,vitest,vitest.bun,oxlint}.config.ts",
         "scripts/*.{mjs,js,ts}",
         "scripts/test/*-preload.mjs",
       ],
@@ -54,9 +54,11 @@
       "entry": ["src/{main,cli}.ts", "test/**/*.test.ts", "test/fixtures/**/*.{ts,mjs}"],
       "project": ["src/**/*.ts", "test/**/*.{ts,mjs}", "!test/fixtures/generated/**"],
       // Dependencies of the projects that templates/**/*.hbs generate. The compile tests type-check
-      // generated projects from this workspace's node_modules, so no source file imports them.
+      // generated projects from this workspace's node_modules, so no source file imports them. A
+      // generated Bun project resolves `@effect/platform-bun` through this package's `link:`.
       "ignoreDependencies": [
         "@agendajs/mongo-backend",
+        "@effect/platform-bun",
         "@efkit/client-grpc",
         "@efkit/drizzle",
         "@efkit/graphql-apollo",

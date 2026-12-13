@@ -1,9 +1,8 @@
-import type { PlatformError } from "effect";
+import type { Path, PlatformError } from "effect";
 import { generateApiPaths } from "@efkit/client-fetch";
 import { Effect, FileSystem, Result, Schema, Stream } from "effect";
 import { Yaml } from "effect/encoding";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
-import { basename, join, relative, resolve } from "node:path";
 import type { TypeGenerationInput } from "../../../contracts/dtos/type-generation.dto.js";
 import { FileWriter } from "../../../contracts/abstracts/file-writer.abstract.js";
 import { SchemaSource } from "../../../contracts/abstracts/schema-source.abstract.js";
@@ -73,29 +72,31 @@ const run = (command: ChildProcess.Command, schema: string) =>
 
 const walk = (
   fs: FileSystem.FileSystem,
+  path: Path.Path,
   directory: string,
 ): Effect.Effect<string[], PlatformError.PlatformError> =>
   Effect.flatMap(fs.readDirectoryEntries(directory), (entries) =>
     Effect.forEach(entries, (entry) => {
-      const path = join(directory, entry.name);
+      const entryPath = path.join(directory, entry.name);
       if (entry.type === "Directory") {
-        return walk(fs, path);
+        return walk(fs, path, entryPath);
       }
-      return Effect.succeed(entry.type === "File" ? [path] : []);
+      return Effect.succeed(entry.type === "File" ? [entryPath] : []);
     }).pipe(Effect.map((lists) => lists.flat())),
   );
 
 const publish = (
   fs: FileSystem.FileSystem,
+  path: Path.Path,
   writer: FileWriter,
   input: TypeGenerationInput,
   output: string,
 ) =>
   Effect.gen(function* () {
-    const target = resolve(input.out ?? "src/generated/grpc");
-    const files = (yield* walk(fs, output)).map((path) => ({
-      destination: join(target, relative(output, path)),
-      path,
+    const target = path.resolve(input.out ?? "src/generated/grpc");
+    const files = (yield* walk(fs, path, output)).map((file) => ({
+      destination: path.join(target, path.relative(output, file)),
+      path: file,
     }));
     for (const { destination } of files) {
       if (!input.force && (yield* fromPromise(() => writer.exists(destination)))) {
@@ -111,7 +112,7 @@ const publish = (
     if (!files.length) {
       return yield* Effect.fail(
         new TypeGenerationError({
-          message: `No protobuf types generated from ${basename(input.schema)}`,
+          message: `No protobuf types generated from ${path.basename(input.schema)}`,
         }),
       );
     }
@@ -121,6 +122,7 @@ export class DefaultTypeGenerator extends TypeGenerator {
   constructor(
     private readonly source: SchemaSource,
     private readonly writer: FileWriter,
+    private readonly path: Path.Path,
   ) {
     super();
   }
@@ -168,13 +170,13 @@ export class DefaultTypeGenerator extends TypeGenerator {
         : input.type === "graphql"
           ? "src/generated/graphql.ts"
           : "src/generated/channels.ts");
-    await this.writer.create(resolve(out), output, input.force);
+    await this.writer.create(this.path.resolve(out), output, input.force);
   }
 
   private protobuf(input: TypeGenerationInput, text: string) {
     return Effect.scoped(
       Effect.gen({ self: this }, function* () {
-        const binary = resolve("node_modules/.bin/proto-loader-gen-types");
+        const binary = this.path.resolve("node_modules/.bin/proto-loader-gen-types");
         if (!(yield* fromPromise(() => this.writer.exists(binary)))) {
           return yield* Effect.fail(
             new TypeGenerationError({ message: "install @grpc/proto-loader in the project" }),
@@ -183,11 +185,13 @@ export class DefaultTypeGenerator extends TypeGenerator {
         const fs = yield* FileSystem.FileSystem;
         const temp = yield* fs.makeTempDirectoryScoped({ prefix: "efkit-proto-" });
         const remote = /^https?:\/\//i.test(input.schema);
-        const proto = remote ? join(temp, "download.proto") : resolve(input.schema);
+        const proto = remote
+          ? this.path.join(temp, "download.proto")
+          : this.path.resolve(input.schema);
         if (remote) {
           yield* fs.writeFileString(proto, text);
         }
-        const output = join(temp, "output");
+        const output = this.path.join(temp, "output");
         yield* Effect.scoped(
           run(
             ChildProcess.make(binary, ["--grpcLib=@grpc/grpc-js", "--outDir", output, proto], {
@@ -196,7 +200,7 @@ export class DefaultTypeGenerator extends TypeGenerator {
             input.schema,
           ),
         );
-        yield* publish(fs, this.writer, input, output);
+        yield* publish(fs, this.path, this.writer, input, output);
       }),
     );
   }

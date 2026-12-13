@@ -34,7 +34,9 @@ efkit create --name demo --runtime node --package-manager pnpm
 - `--name` is required; the project is written under the current directory.
 - `--cli` creates a CLI-style host with Consola logging.
 - `--runtime` selects `node` or `bun`; `--package-manager` selects `pnpm`,
-  `npm`, `yarn`, or `bun`.
+  `npm`, `yarn`, or `bun`. The generated `main.ts` and `cli.ts` run through
+  `@effect/platform-node` or `@effect/platform-bun` to match, and the manifest
+  pins that package.
 - `--efkit-source <directory>` links a local workspace.
 - `--install` runs the selected package manager; `--force` permits overwrites.
 
