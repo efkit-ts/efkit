@@ -67,6 +67,11 @@ A copy contributes its change only when it has anything to notify: an
 unchanged update, a creation without `$create`, or a change inside ignored
 paths is skipped.
 
+An event matches a change by the class of its entity. The snapshots of a
+change set keep the class of the entity they were taken from, so a set built
+from `$serialize()` raises its events; one rebuilt from JSON holds plain
+objects and raises none.
+
 ## The tracked copy
 
 ```ts
