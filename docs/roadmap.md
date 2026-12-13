@@ -411,8 +411,10 @@ them. The module never imports an entity or an `EntityManager`.
   refused unless the registration names the scope in `selfService` and the
   path's entity is the event's `actor.id`, or an application guard stored the
   scope in the lifecycle store and the path's entity is the caller's own
-  identifier at that scope. The module declares `PersonalizationLifecycle`,
-  the selected transport's lifecycle, and keeps its two guards in order:
+  identifier at that scope. The module declares `PersonalizationLifecycle`
+  for handlers that run inside the selected transport's route, as
+  `@efkit/upload` runs a storage handler inside its HTTP route. It keeps its
+  two guards in order:
   `guard` is permission, where it checks a save and an application's guard
   hooks once for every transport, and `validate` is the schema validation of
   the saved value. An application grants a scope by role with its own guard
