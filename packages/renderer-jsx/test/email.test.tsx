@@ -1,10 +1,14 @@
 import type { ModuleContext } from "@efkit/core";
 import type { Renderer } from "@efkit/renderer";
 import type { Component } from "@kitajs/html";
+import { NodeServices } from "@effect/platform-node";
 import { createApplication } from "@efkit/app";
 import { createToken, Module, serviceKey, UseLayer } from "@efkit/core";
 import { UseRenderer } from "@efkit/renderer";
 import { Effect } from "effect";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   Body,
@@ -54,6 +58,27 @@ function Tagline({ name }: WelcomeProps) {
     </Html>
   );
 }
+
+const brand =
+  "@theme { --color-brand: #7c3aed; } .notice { border-left: 4px solid var(--color-brand); font-family: serif; }";
+const branded =
+  '<html><head></head><body><p class="text-brand font-bold"><span class="notice">Brand</span></p></body></html>';
+
+/** Writes `css` to a file in a directory of its own, and removes the directory afterwards. */
+async function withStylesheet<T>(css: string, test: (cssFile: string) => Promise<T>): Promise<T> {
+  const directory = await mkdtemp(join(tmpdir(), "efkit-email-"));
+  try {
+    const cssFile = join(directory, "theme.css");
+    await writeFile(cssFile, css);
+    return await test(cssFile);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
+/** Runs an application on the Node platform, whose file system reads a stylesheet. */
+const run = (Root: new () => unknown): Promise<void> =>
+  Effect.runPromise(Effect.provide(createApplication(Root), NodeServices.layer));
 
 const document = (body: string) =>
   `<!doctype html><html lang="en" dir="ltr"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/><meta name="x-apple-disable-message-reformatting"/></head><body class="efkit-body" lang="en" dir="ltr" style="margin: 0; padding: 0">${body}</body></html>`;
@@ -204,14 +229,42 @@ describe("EmailRenderer", () => {
   });
 
   it("extend the theme and the stylesheet with CSS", async () => {
-    const html = await render(
-      '<html><head></head><body><p class="text-brand font-bold"><span class="notice">Brand</span></p></body></html>',
-      {
-        css: "@theme { --color-brand: #7c3aed; } .notice { border-left: 4px solid var(--color-brand); font-family: serif; }",
-      },
-    );
+    const html = await render(branded, brand);
     expect(html).toContain('style="font-weight: 700; color: #7c3aed"');
     expect(html).toContain('style="border-left: 4px solid #7c3aed; font-family: serif"');
+  });
+
+  it("append the CSS file the options name when the renderer is acquired", async () => {
+    await withStylesheet(brand, async (cssFile) => {
+      let resolved: EmailRenderer | undefined;
+      @Module()
+      @UseEmailRenderer({ cssFile })
+      class Root {
+        onStartupStart(context: ModuleContext) {
+          resolved = context.get(EmailRenderer);
+        }
+      }
+      await run(Root);
+      expect(await resolved!.render(() => branded, {})).toContain("color: #7c3aed");
+    });
+  });
+
+  it("fail startup when the CSS file does not exist", async () => {
+    @Module()
+    @UseEmailRenderer({ cssFile: join(tmpdir(), "efkit-missing-stylesheet.css") })
+    class Root {}
+    await expect(run(Root)).rejects.toThrow("efkit-missing-stylesheet.css");
+  });
+
+  it("name the platform layer a CSS file needs when the host provides none", async () => {
+    await withStylesheet(brand, async (cssFile) => {
+      @Module()
+      @UseEmailRenderer({ cssFile })
+      class Root {}
+      await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
+        "The email renderer reads cssFile through Effect's FileSystem: provide NodeServices.layer",
+      );
+    });
   });
 
   it("resolve the internal properties Tailwind registers", async () => {
@@ -239,26 +292,29 @@ describe("EmailRenderer", () => {
   });
 
   it("serve the renderer contract through UseRenderer with resolved options", async () => {
-    const Brand = createToken<string>("brand-color");
-    const Mail = createToken<Renderer<Component<WelcomeProps>, [WelcomeProps]>>("email-renderer");
-    const adapter = emailRenderer(function* () {
-      return { css: `@theme { --color-brand: ${yield* serviceKey(Brand)}; }` };
-    });
-    let resolved: Renderer<Component<WelcomeProps>, [WelcomeProps]> | undefined;
-    @Module()
-    @UseLayer(Brand, "#0ea5e9")
-    @UseRenderer({ token: Mail, adapter })
-    class Root {
-      onStartupStart(context: ModuleContext) {
-        resolved = context.get(Mail);
+    await withStylesheet("@theme { --color-brand: #0ea5e9; }", async (cssFile) => {
+      const Sheet = createToken<string>("brand-stylesheet");
+      const Mail = createToken<Renderer<Component<WelcomeProps>, [WelcomeProps]>>("email-renderer");
+      // The generator reads the path of the stylesheet where the renderer is acquired.
+      const adapter = emailRenderer(function* () {
+        return { cssFile: yield* serviceKey(Sheet) };
+      });
+      let resolved: Renderer<Component<WelcomeProps>, [WelcomeProps]> | undefined;
+      @Module()
+      @UseLayer(Sheet, cssFile)
+      @UseRenderer({ token: Mail, adapter })
+      class Root {
+        onStartupStart(context: ModuleContext) {
+          resolved = context.get(Mail);
+        }
       }
-    }
-    await Effect.runPromise(createApplication(Root));
-    expect(await resolved!.render(Welcome, { name: "Ada", url: "https://x.y" })).toContain(
-      "background-color: #4f39f6",
-    );
-    expect(await resolved!.render(Tagline, { name: "Ada", url: "https://x.y" })).toContain(
-      'style="margin-top: 16px; margin-bottom: 16px; font-size: 14px; line-height: 20px; color: #0ea5e9"',
-    );
+      await run(Root);
+      expect(await resolved!.render(Welcome, { name: "Ada", url: "https://x.y" })).toContain(
+        "background-color: #4f39f6",
+      );
+      expect(await resolved!.render(Tagline, { name: "Ada", url: "https://x.y" })).toContain(
+        'style="margin-top: 16px; margin-bottom: 16px; font-size: 14px; line-height: 20px; color: #0ea5e9"',
+      );
+    });
   });
 });
