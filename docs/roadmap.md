@@ -420,13 +420,16 @@ class PersonalizationModule {}
 `GET /personalization/user/user-123` answers with the settings of `user`,
 `department`, `org`, `region` and `global`. `GET /personalization/global`
 answers with the root of every hierarchy. `?hierarchy=false` returns only the
-named scope, for a form where a user edits their own settings. GraphQL and gRPC take the same
-scope and entity as arguments.
+named scope, for a form where a user edits their own settings. With it,
+`group=<name>` narrows the answer to a group and its subgroups, and
+`name=<template code>` to one setting and its nested paths. The two are
+rejected together and without `hierarchy=false`. GraphQL and gRPC take the
+same scope and entity as arguments.
 
 Test hierarchy traversal and the independence of two hierarchies; each
 integrity constraint; resolution over both routes, with ancestors from
-trusted context, `hierarchy=false` returning the named scope alone, and each
-setting's origin kept; validation of the reconstructed value;
+trusted context, `hierarchy=false` returning the named scope alone, the two
+filters and what they reject, and each setting's origin kept; validation of the reconstructed value;
 reconciliation, a registered migration and a failed migration; group cycles
 and deletion with children; the UI description; and equal results over the
 three transports.
