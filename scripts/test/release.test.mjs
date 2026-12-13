@@ -70,6 +70,7 @@ await test("main accepts only higher v2 patches of documentation changes", () =>
     changedPaths: ["apps/docs/src/styles/site.css", "scripts/assemble-docs.mjs"],
   };
   releaseModel.assertNewRelease(docs);
+  releaseModel.assertNewRelease({ ...docs, changedPaths: ["LICENSE"] });
   for (const version of ["2.0.1", "2.1.0", "3.0.0"]) {
     assert.throws(() => releaseModel.assertNewRelease({ ...docs, version }), /v2 patch/);
   }
