@@ -383,10 +383,14 @@ them. The module never imports an entity or an `EntityManager`.
   options. A scope belongs to one hierarchy and has at most one parent, from
   the same hierarchy. A hierarchy has no cycles, and ancestors are derived
   from the parent pointers.
-- **Resolution.** The client selects a hierarchy and a scope. The
-  identifiers of that scope and its ancestors come from trusted context, the
-  `EventContext` and application services, never from the client. The module
-  returns the applicable settings with their origin and does not merge them.
+- **Resolution.** `GET /personalization/{scope}/{entityId}` names a scope
+  and the entity to resolve. The module walks that scope's ancestors in every
+  hierarchy that has it, unless the request sets `hierarchy=false`, which
+  returns only the named scope. The ancestors' identifiers come from trusted
+  context, the `EventContext` and application services, never from the
+  client, and whether a caller may read an entity is the application's
+  authorization. The module returns the applicable settings with their origin
+  and does not merge them.
 - **Validation.** A template's JSON Schema becomes a validating schema, and
   the reconstructed complete value is validated when a values setting is
   created and when an item is set, replaced or migrated.
@@ -413,13 +417,16 @@ them. The module never imports an entity or an `EntityManager`.
 class PersonalizationModule {}
 ```
 
-`GET /personalization?hierarchy=user&scope=user` answers with the settings
-of `user`, `department`, `org`, `region` and `global`. The same request over
-GraphQL or gRPC returns the same settings.
+`GET /personalization/user/user-123` answers with the settings of `user`,
+`department`, `org`, `region` and `global`. `GET /personalization/global`
+answers with the root of every hierarchy. `?hierarchy=false` returns only the
+named scope, for a form where a user edits their own settings. GraphQL and gRPC take the same
+scope and entity as arguments.
 
 Test hierarchy traversal and the independence of two hierarchies; each
-integrity constraint; resolution that ignores client-supplied identifiers and
-keeps each setting's origin; validation of the reconstructed value;
+integrity constraint; resolution over both routes, with ancestors from
+trusted context, `hierarchy=false` returning the named scope alone, and each
+setting's origin kept; validation of the reconstructed value;
 reconciliation, a registered migration and a failed migration; group cycles
 and deletion with children; the UI description; and equal results over the
 three transports.
