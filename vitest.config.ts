@@ -93,6 +93,12 @@ export default defineConfig({
         ),
       },
       {
+        find: "@efkit/state-machine",
+        replacement: fileURLToPath(
+          new URL("./packages/state-machine/src/index.ts", import.meta.url),
+        ),
+      },
+      {
         find: "@efkit/cache",
         replacement: fileURLToPath(new URL("./packages/cache/src/index.ts", import.meta.url)),
       },

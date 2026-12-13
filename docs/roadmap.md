@@ -15,7 +15,6 @@ Update the issue whenever this file changes.
 
 ## Release milestones
 
-4. **State machine (31).** Release the state-machine module when it is ready.
 5. **Gateway and serverless (17, 26-29).** Release the GraphQL gateway and
    serverless integrations for Azure, Web Fetch hosts, AWS, and Google Cloud.
    Validate HTTP, gRPC, and GraphQL upstreams using an existing identity provider.
@@ -27,10 +26,6 @@ dependencies between roadmap items are shown.
 
 ```mermaid
 flowchart LR
-    subgraph files["M4: State machine"]
-        n31["31 State machine"]
-    end
-
     subgraph gateway["M5: Gateway and serverless"]
         n17["17 GraphQL gateway"]
         n26["26 Azure Functions platform"]
@@ -40,167 +35,6 @@ flowchart LR
     end
 
 ```
-
-## Milestone 4: State machine
-
-### 31. State machine module
-
-**Concept.** A state machine for an entity field validates a command before
-mutation and stamps the field after the command's guard passes. Machines work
-on Change Tracker working copies, and the transition itself is a change:
-`{ from, to }` compiles into a change event, so the machine's dispatch is
-guard, change, notify — and its handlers are ordinary `@OnChange` handlers
-running through the existing event engine. The module adds no execution
-engine and no handler mechanism of its own.
-
-**Machine definition.** `defineStateMachine(Entity, field, transitions)`
-compiles a stateless machine from a plain spec. The field is a JSON Pointer
-naming the entity's state field. Each command is a keyed transition with its
-legal source states, target state, and an optional pure guard.
-
-```ts
-const orderFlow = defineStateMachine(Order, "/status", {
-  submit: { from: "draft", to: "pending" },
-  pay: { from: "pending", to: "paid", guard: (order, input) => order.reserved >= input.amount },
-  cancel: { from: ["pending", "paid"], to: "cancelled", guard: (order) => !order.shipped },
-  complete: { from: "paid", to: "completed" },
-});
-```
-
-A guard is a pure synchronous predicate `(entity, input) => boolean`: no
-services, no async work, no writes. Its signature enforces the split: anything
-needing dependencies or effects belongs in a change handler. Guards may
-compare any entity fields against command input, not only the state field.
-
-**Compiled events.** At init, each transition's `{ from, to }` pair becomes a
-change event exactly as `createChangeEvent` defines one: the machine generates
-a token per command whose predicate matches
-`transtition(field, from, to)`. The machine exposes these tokens
-(`orderFlow.pay`, `orderFlow.cancel`, ...), so every transition is observable
-and verifiable through the Change Tracker without a second event vocabulary.
-
-**Dispatch.** The machine is a service resolved with `serviceKey`. Its single
-dispatch path takes the command as a string literal union and the per-command
-input as a discriminated type, so command typos fail the build. The entity is
-the caller's tracked working copy.
-
-```ts
-const flow = yield * serviceKey(orderFlow);
-yield * flow.transition("pay", tracked, { amount: 100 });
-```
-
-Each dispatch runs four steps: 1) verify the current state with `Equal.equals`
-against the command's `from` values and run the guard; 2) write `to` on the
-tracked working copy, making the change; 3) notify the tracked change, passing
-the command input as the notify context; 4) the machine's registered handlers
-run. Steps 2 through 4 are the Change Tracker's mechanism — the machine calls
-its notify effect, not a parallel dispatch. A guard or state failure precedes
-all mutation and leaves the tracked copy untouched, surfacing as
-`UnknownCommand`, `IllegalTransition`, or `GuardRejected` through the
-enclosing event's error handlers.
-
-**Handlers.** A machine-scoped handler is a change handler on the compiled
-token: `@OnChange(orderFlow.pay)` declares a `ChangeHandler<Order, PayData>`
-whose context exposes the typed change set and the command input as the
-caller context. Multiple handlers may subscribe to one token, and `@OnAllOf`
-composites may combine several transitions. Register them with
-`@UseStateMachine({ handlers })`.
-
-```ts
-const OrderPaid = orderFlow.pay;
-
-@OnChange(OrderPaid)
-class ChargePayments implements ChangeHandler<Order, { amount: number }> {
-  constructor(readonly payments: PaymentService) {}
-  handle(context: ChangeContext<Order, { amount: number }>) {
-    return this.payments.charge(context.change.after.id, context.context.amount);
-  }
-}
-```
-
-The handler reacts to the notified change like any `@OnChange` handler:
-external effects and cross-aggregate work run here, while derived-field writes
-on the subject stay with the caller's tracked copy.
-
-**Registration split.** The machine and the tracker register two disjoint
-handler sets. `@UseStateMachine({ machines: [orderFlow], handlers: [
-ChargePayments] })` registers the machine and its compiled events, and
-depends on the Change Tracker module for its machinery — track, change sets,
-fan-out identity, and the Change Lifecycle — without joining the tracker's
-public registration. A dispatched transition notifies only the machine's own
-handler set; `@UseChangeTracker({ handlers })` handlers observe only the
-changes the caller notifies through the tracker.
-
-```ts
-@Module()
-@UseStateMachine({ machines: [orderFlow], handlers: [ChargePayments] })
-@UseChangeTracker({ handlers: [OrderAudit] })
-class OrdersModule {}
-```
-
-The split is truthfulness, not convenience: a change set records the
-`from` to `to` pair, not the guard's verdict, and the verifier replays only
-pairs. A tracker handler fires on any notified pair, guarded or not — the
-caller may track, mutate `/status` directly, and notify, and the tracker
-handler must observe it. A machine handler runs only after its guard passed
-inside dispatch, so process work such as charging is bound to the verdict.
-That is the difference between the options: machine handlers trigger only
-for dispatched, guarded transitions; tracker handlers trigger for any change
-the caller notifies, whatever produced it.
-
-**Entity consistency.** One entity's changes stay consistent: the tracked
-working copy is mutated only by its dispatch, never by concurrent handlers.
-`transition` awaits its notify effect, and notify awaits individual and
-composite handlers one at a time, so a dispatch returns only after its fan-out
-completes — no second transition and no handler can interleave with the same
-Order copy while the first batch's handlers are running. Within a batch, the
-machine's state write is the only `/status` write: handlers react to the
-frozen change set and never write the subject, so the change set notified is
-exactly the change made. Chained transitions on one entity are therefore a
-strict sequence of batches. Reentrant dispatch on the same tracked copy from
-inside a handler is rejected as `ReentrantTransition`: a handler needing a
-follow-up transition on the same entity must run it on a fresh tracked copy
-in its own notify batch. Handler ordering within one batch follows the change
-tracker's registration order.
-
-**Scope rules.** A machine decides about one subject: the entity owning the
-state field. Guards and handlers may read other entities through injected
-services or command input, but must not write them outside the Change Tracker
-channel — such writes would be invisible to change events and the verifier.
-Cross-aggregate work is `@OnChange` reactions on the same notify batch. The
-machine is not a workflow orchestrator: a transition belongs to an entity's
-machine only when the guard's evidence comes from the subject's own fields. If
-a flow still reads completely without the subject's state — payment approval
-followed by inventory reservation, with the status a mere stamp — model it as
-change-event reactions, not as that entity's state machine.
-
-**Verification.** The compiled tokens already define the legal pairs, so
-dispatch produces only graph-legal notified changes. With `verify: true`,
-`@UseStateMachine` installs an internal middleware on the Change Lifecycle
-that rejects a notify batch containing a state-field change whose
-`transtition(field, from, to)` pair matches no declared transition, catching
-mutations that bypass dispatch; failures route through the change event's
-error handlers. Guards are not replayed at notify time, so the guarantee is
-honest: every notified state change is graph-legal, and guards are enforced at
-dispatch time. A pure `verifyChange(changes, machines)` helper exports the
-same check for callers that do not notify. `@efkit/state-machine` depends on
-`@efkit/change-tracker`.
-
-**Failure semantics.** The machine guarantees exactly one atomic result: the
-subject's state write follows a successful guard. Three failure zones have
-distinct owners: subject writes roll back by discarding the working copy; a
-handler's external effects are its own composition to compensate; notify-time
-reaction failures after a committed save do not roll it back, per the
-tracker's semantics.
-
-Test pure guards and predicates, guard rejection leaving the copy untouched,
-compiled event matching, handler fan-out and composites, multiple source
-states, error identities, sync/async/generator/Effect handlers, chained
-transition ordering, reentrant dispatch rejection, the verifier's legal and
-illegal pairs, and batch isolation.
-
-**Effect adoption.** Reuse `Equal` (in use) for state comparison and the
-Change Tracker's notify effect for dispatch. No new Effect modules.
 
 ## Milestone 5: Gateway and serverless
 

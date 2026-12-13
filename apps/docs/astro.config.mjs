@@ -207,7 +207,10 @@ export default defineConfig({
         },
         {
           label: "Change tracking",
-          items: [{ label: "Change tracker", link: "/extensions/change-tracker/" }],
+          items: [
+            { label: "Change tracker", link: "/extensions/change-tracker/" },
+            { label: "State machine", link: "/extensions/state-machine/" },
+          ],
         },
         {
           label: "Schemas",

@@ -1836,6 +1836,24 @@ importers:
         specifier: 2.9.1
         version: 2.9.1
 
+  packages/state-machine:
+    devDependencies:
+      '@efkit/app':
+        specifier: workspace:*
+        version: link:../app
+      '@efkit/change-tracker':
+        specifier: workspace:*
+        version: link:../change-tracker
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../core
+      '@efkit/events':
+        specifier: workspace:*
+        version: link:../events
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+
   packages/storage:
     devDependencies:
       '@effect/platform-node':

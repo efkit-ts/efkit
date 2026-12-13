@@ -285,6 +285,28 @@ Exports: `ChangeTrackerService`, `ChangeTrackerModule`, `UseChangeTracker`, `cre
 
 Tests: `packages/change-tracker/test`.
 
+## @efkit/state-machine
+
+Purpose: state machines. A definition turns a table of commands into a machine whose dispatch checks the state and a guard, writes the state field of a tracked copy, and notifies the registration's handlers of that transition.
+
+Band: Extensions
+
+Entrypoints: `.`.
+
+Key files:
+
+- `packages/state-machine/src/decorators/define-state-machine.ts` is `defineStateMachine`: it compiles the commands and returns their token, with the event of each command.
+- `packages/state-machine/src/services/compile-transitions.ts` validates a table and derives each command's states, guard and change event.
+- `packages/state-machine/src/services/dispatch-transition.ts` runs one command: state, guard, write, notification of the transition alone.
+- `packages/state-machine/src/services/verify-change.ts` is `verifyChange`: whether a notified change moved a state field along the declared commands.
+- `packages/state-machine/src/middleware/verify-transitions.ts` is the `ChangeLifecycle` middleware that `verify: true` attaches to the module's tracker handlers.
+- `packages/state-machine/src/decorators/use-state-machine.ts` is the `UseStateMachine` shorthand: it registers the machines and their handlers, on a tracker of their own.
+- `packages/state-machine/src/state-machine.module.ts` builds each machine in the scope of the module that registered it.
+
+Exports: `StateMachineModule`, `UseStateMachine`, `defineStateMachine`, `verifyChange`, `VerifyTransitions`, `UnknownCommand`, `IllegalTransition`, `GuardRejected`, `ReentrantTransition`, and the state-machine types.
+
+Tests: `packages/state-machine/test`.
+
 ## @efkit/http-uws
 
 Purpose: experimental uWebSockets.js replacement for `NodeHttpServer`; it provides Effect's `HttpServer` without Efkit packages.

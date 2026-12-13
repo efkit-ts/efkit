@@ -23,7 +23,7 @@ const groups = [
   ["Rendering", ["renderer", "renderer-react"]],
   ["Schemas", ["schema", "apidocs"]],
   ["Databases", ["drizzle", "mikro-orm", "typeorm"]],
-  ["Change tracking", ["change-tracker"]],
+  ["Change tracking", ["change-tracker", "state-machine"]],
   ["Cache, retry, and rate limiting", ["cache", "cache-redis", "retry", "rate-limit"]],
   ["Background tasks", ["tasks", "tasks-agenda", "tasks-bullmq"]],
   ["Logging and health", ["logger", "logger-consola", "logger-pino", "health"]],
