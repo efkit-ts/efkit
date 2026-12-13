@@ -4,7 +4,7 @@ import { Module, serviceKey } from "@efkit/core";
 import { EventModule } from "@efkit/events";
 import type { StateMachineModuleOptions } from "./types/state-machine.js";
 
-/** Builds each registered machine in the scope of the module that registered it, bound to that registration's tracker. */
+/** Builds the registered machine in the scope of the module that registered it, bound to that registration's tracker. */
 @Module({ deps: [EventModule] })
 export class StateMachineModule implements ModuleLifecycle<StateMachineModuleOptions> {
   static configure(
@@ -15,21 +15,19 @@ export class StateMachineModule implements ModuleLifecycle<StateMachineModuleOpt
 
   onStartupInit(module: ModuleContext<StateMachineModuleOptions>) {
     for (const use of module.uses) {
-      const { machines, tracker } = use.options ?? {};
-      if (machines === undefined || tracker === undefined) {
+      const { machine, tracker } = use.options ?? {};
+      if (machine === undefined || tracker === undefined) {
         continue;
       }
-      for (const machine of machines) {
-        module.useLayer(
-          {
-            token: machine,
-            *use() {
-              return new machine({ tracker: yield* serviceKey(tracker) });
-            },
+      module.useLayer(
+        {
+          token: machine,
+          *use() {
+            return new machine({ tracker: yield* serviceKey(tracker) });
           },
-          use,
-        );
-      }
+        },
+        use,
+      );
     }
   }
 }
