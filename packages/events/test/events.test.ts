@@ -16,6 +16,7 @@ import { Middleware } from "../src/index.js";
 import {
   EventBus,
   EventModule,
+  eventName,
   On,
   OnError,
   OnStage,
@@ -2852,5 +2853,33 @@ describe("event execution", () => {
       }
     }
     await Effect.runPromise(createApplication(Root));
+  });
+});
+
+describe("@On declarations", () => {
+  it("rejects a second @On on one handler", () => {
+    expect(() => {
+      @On("chat:room.join")
+      @On("chat:room.leave")
+      class Twice {
+        handle() {}
+      }
+      return Twice;
+    }).toThrow("Twice already has an @On declaration");
+  });
+
+  it("reads a handler's event and matcher back, for a name and for a pattern", () => {
+    @On("chat:room.join")
+    class Joined {
+      handle() {}
+    }
+    @On("chat:room.{id}")
+    class Room {
+      handle() {}
+    }
+    expect(eventName(EventModule.getEvent(Joined)!)).toBe("chat:room.join");
+    expect(EventModule.getMatcher(Joined)).toEqual({ kind: "text", text: "chat:room.join" });
+    expect(eventName(EventModule.getEvent(Room)!)).toBe("chat:room.{id}");
+    expect(EventModule.getMatcher(Room)?.kind).toBe("pattern");
   });
 });

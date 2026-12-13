@@ -1,5 +1,6 @@
 import type { MetadataReader, ModuleClass } from "@efkit/core/contracts";
 import type {
+  EventDeclaration,
   EventKey,
   EventLifecycle,
   EventLifecycles,
@@ -237,8 +238,13 @@ export function routeDescriptors(
     return plan;
   };
 
-  const descriptorFor = (handler: HandlerClass, owner: ModuleClass, event: EventKey) => {
-    const matcher = metadata.get(eventMetadata.matcher, handler);
+  const descriptorFor = (
+    handler: HandlerClass,
+    owner: ModuleClass,
+    event: EventKey,
+    declaration: EventDeclaration | undefined,
+  ) => {
+    const matcher = declaration?.matcher;
     const lifecycle = lifecycles.handlers.get(handler) ?? lifecycles.fallback;
     const attached = handlerMiddleware(
       handler,
@@ -253,8 +259,8 @@ export function routeDescriptors(
       [[...global.values()], [...(local.get(owner)?.values() ?? [])], attached],
       scopes.owners,
     );
-    const order = metadata.get(eventMetadata.order, handler) ?? {};
-    const timeout = metadata.get(eventMetadata.timeout, handler);
+    const order = declaration?.order ?? {};
+    const timeout = declaration?.timeout;
     if (replacements.hasReplacements) {
       resolveReplacedStages(replacementPlan, groups, handler, owner, lifecycle);
       validateMiddlewareStages(groups[0], lifecycles.declarations, catalog);
@@ -307,17 +313,17 @@ export function routeDescriptors(
   };
 
   for (const [handler, owner] of handlers) {
-    const declared = metadata.get(eventMetadata.event, handler);
+    const declaration = metadata.get(eventMetadata.declaration, handler);
     // Handlers without a public @On declaration are transport-owned lifecycle
     // plumbing (request/invocation envelopes): the handler class itself is
     // their key and they are never group-selected.
-    const event = declared ?? handler;
+    const event = declaration?.key ?? handler;
     if (registered.has(event)) {
       throw new Error(`Multiple handlers for ${eventName(event)}`);
     }
     registered.add(event);
     addService(handler, owner);
-    descriptors.push(descriptorFor(handler, owner, event));
+    descriptors.push(descriptorFor(handler, owner, event, declaration));
   }
   replacements.finish();
   return descriptors;
