@@ -15,9 +15,16 @@ Update the issue whenever this file changes.
 
 ## Release milestones
 
-5. **Gateway and serverless (17, 26-29).** Release the GraphQL gateway and
-   serverless integrations for Azure, Web Fetch hosts, AWS, and Google Cloud.
-   Validate HTTP, gRPC, and GraphQL upstreams using an existing identity provider.
+4. **Extensions (32).** Add feature flags as a standalone module with
+   database, LaunchDarkly and Upstash adapters: one adapter for the
+   application, a decision per event, and branches that are ordinary services.
+
+5. **Gateway and personalization (17, 33).** Release the GraphQL gateway and
+   the personalization module. Validate HTTP, gRPC, and GraphQL upstreams
+   using an existing identity provider.
+
+6. **Cloud platforms (26-29).** Release the serverless integrations for
+   Azure, Web Fetch hosts, AWS, and Google Cloud on one trigger mapping.
 
 ## Dependency graph
 
@@ -26,8 +33,16 @@ dependencies between roadmap items are shown.
 
 ```mermaid
 flowchart LR
-    subgraph gateway["M5: Gateway and serverless"]
+    subgraph extensions["M4: Extensions"]
+        n32["32 Feature flags"]
+    end
+
+    subgraph gateway["M5: Gateway and personalization"]
         n17["17 GraphQL gateway"]
+        n33["33 Personalization"]
+    end
+
+    subgraph platforms["M6: Cloud platforms"]
         n26["26 Azure Functions platform"]
         n27["27 Web Fetch hosts"]
         n28["28 AWS Lambda platform"]
@@ -36,67 +51,154 @@ flowchart LR
 
 ```
 
-## Milestone 5: Gateway and serverless
+## Milestone 4: Extensions
 
-### Serverless trigger mapping
+### 32. Feature flags
 
-The serverless platforms in this milestone adapt triggers to three existing
-Efkit concepts: HTTP handlers, triggered or scheduled task handlers, and
-message handlers. Each selected handler becomes its own function or Worker.
-The following are candidate mappings for platform-native triggers, not current
-implementations or a claim that every combination is equivalent:
+**Concept.** `@efkit/feature` turns a flag service into services an
+application already knows how to read. A feature is a typed token:
+`Feature.enable` and `Feature.variant` declare it, `@UseFeatures` registers
+it on a module, and `yield* featureKey(MyFeature)` reads the branch the
+adapter selects. One adapter serves the application, a decision holds for
+one event, and an adapter failure or an unknown value selects the default.
 
-| Platform   | HTTP                                             | Triggered task                                  | Scheduled task                                     | Messaging                                                    |
-| ---------- | ------------------------------------------------ | ----------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------ |
-| Azure      | HTTP trigger                                     | Queue Storage or Service Bus queue              | Timer; scheduled Service Bus messages              | Queue Storage, Service Bus queue/topic, Event Grid           |
-| AWS        | API Gateway HTTP API or function URL             | SQS or direct Lambda invocation                 | EventBridge rule or Scheduler                      | SQS, SNS, EventBridge event bus, S3 notifications            |
-| Cloudflare | Worker `fetch`                                   | Queues consumer                                 | Worker `scheduled`; delayed queue messages         | Queues, including R2 notifications delivered through a queue |
-| Vercel     | Function `fetch`                                 | Queues callback                                 | Schedules function, path, or queue target          | Queues callback                                              |
-| Google     | Cloud Run function HTTP or service HTTP endpoint | Cloud Tasks HTTP target or Pub/Sub via Eventarc | Cloud Scheduler HTTP target; scheduled Cloud Tasks | Pub/Sub and Cloud Storage events via Eventarc                |
+**Build.** A branch is a token, a generator that reads what it needs, or an
+Effect. Each is a singleton built once at startup in the module's scope, so
+a wiring mistake fails before any hook runs, and a token branch names a
+singleton provider. The keys of `variants` are the allowed values: they
+already list what a schema would repeat.
 
-These are examples, not exhaustive provider catalogs. Classify additional
-platform-native triggers by their actual input and delivery contract. Storage
-notifications can be messages when an adapter maps their event identity and
-payload without losing required semantics. A platform's request/response,
-session, checkpoint, or stateful trigger that cannot be represented by an HTTP
-handler, task, or message is outside these adapters.
+A feature has the `request` lifetime: it is evaluated once per DI operation
+and every reader in that operation shares the branch. A dispatched event and
+each module's `execute` hook are operations; the start and ready hooks are
+not. The adapter's `evaluate(key, subject)` may return a value, a Promise,
+an Effect or a generator, and `Effect.exit` turns a failure into the default.
+A string, a number or a boolean selects the branch of that name; anything
+else selects `default`. `Feature.enable(key, on, off)` is
+`Feature.variant(key, { variants: { true: on, false: off }, default: "false" })`.
 
-See the provider references for [Azure bindings](https://learn.microsoft.com/en-us/azure/azure-functions/functions-triggers-bindings),
-[AWS Lambda event sources](https://docs.aws.amazon.com/lambda/latest/dg/lambda-services.html),
-[Cloudflare Worker handlers](https://developers.cloudflare.com/workers/runtime-apis/handlers/),
-[Vercel Queues](https://vercel.com/docs/queues),
-[Vercel Schedules](https://vercel.com/docs/schedules), and
-[Google Eventarc events](https://docs.cloud.google.com/eventarc/docs/reference/supported-events).
+`UseFeatureFlags(options)` registers `FeatureFlagsModule`, a global module
+admitted once per application. Its options are `LazyOptions`, so a generator
+reads the declaring module's providers. The module binds `FeatureFlagAdapter`
+in its own scope, which every module reaches, so a module with features
+imports nothing. `UseFeatureFlags` takes an adapter instance or an
+`AdapterDefinition`, the token and the provider that builds and closes one. It
+builds a definition in the declaring module's scope and hands the built adapter
+to the module, as `HealthModule` builds the services a registration names.
+`UseFeatures` composes `UseLayer` decorators on its module
+and reads the adapter through a singleton, so an application without
+`UseFeatureFlags` fails at startup with `Missing provider: FeatureFlagAdapter`.
+`featureKey` is `serviceKey` re-exported: the compiler gives its calls their
+receiver because it resolves `serviceKey` by symbol identity through any
+alias.
 
-Vercel Queues and Schedules are beta. Cloud Run services may instead run an
-ordinary HTTP server with multiple Efkit routes.
+The subject is the event a decision is made for. A request factory reads the
+running lifecycle context through `CurrentLifecycleContext`
+(`@efkit/core/runtime`). A child dispatch inherits the parent context through
+its prototype and shares its operation, so a chain resolves with the subject
+of the event that started it. The subject is the event's CloudEvents
+attributes and its `actor`, without `data`.
 
-A CloudEvents-native trigger (Event Grid, Pub/Sub, Eventarc, Knative) is decoded once with
-`CloudEventCodec` from `@efkit/events`: `decode` for the structured encoding, `decodeBinary` for the
-HTTP binary encoding, then `toDispatch` maps the envelope onto the internal event. The adapter
-supplies the application's prefix with `eventPrefix(app.name)`.
+`EventContext` gains `actor?: EventActor`, `{ id, displayname? }`, which the
+stage that authenticates writes as validation middleware writes `payload`.
+The actor belongs on the context, not on the CloudEvent:
 
-A queue or topic can carry either task input or a message, but deployment
-configuration must explicitly select the handler and concept. A triggered
-`@OnTask` receives its named task input and schema validation; an `@OnSchedule`
-handler receives no task input. A scheduled queue message can carry a named
-`@OnTask` input; a timer can invoke an `@OnSchedule` handler. Messaging must preserve the declared message
-identity, decoding, and lifecycle. Do not infer the concept or event name from
-the transport alone. Scheduled or queue delivery is not an ordinary HTTP
-handler merely because a provider delivers it over HTTP.
+1. A guard runs after the dispatch bound `context.event`, and that property
+   is non-writable.
+2. A child event copies extension attributes only from a received envelope,
+   while a child context inherits the properties of its parent.
+3. The CloudEvents JSON format maps attributes to booleans, integers and
+   strings, so a structured actor could not cross a broker without an
+   extension mapping of its own.
 
-Platform adapters and `@efkit/schema-cli` generation must require the trigger,
-destination, schedule, and authorization settings needed by the chosen mapping.
-Preserve delivery acknowledgement, failure and retry semantics, payloads,
-timing, and per-invocation cleanup. Reject unsupported, ambiguous, or
-unrepresentable triggers and schedules; triggers that do not fit these three
-concepts are not supported. Support runtime task submission or schedule changes
-only where an adapter can honor the existing task API, and report unsupported
-operations explicitly. Check provider-specific runtime, hosting-plan and
-extension requirements, subscription topology, batching, ordering,
-checkpoints, retries, and schedule limitations for each mapping. A handler per
-function does not itself guarantee message fan-out: configure the provider's
-subscriptions or queues to preserve the intended delivery.
+A publisher that needs the actor on the wire copies it into the outbound
+envelope.
+
+Three adapters ship prebuilt. A flag row is a key and a boolean or a
+branch name.
+
+- `databaseFeatureFlags({ load, refresh })` reads the rows through a `load`
+  written with the application's ORM, as a Promise, an Effect or a generator.
+- `launchDarkly(sdkKey)` wraps `@launchdarkly/node-server-sdk`. The evaluation
+  is `variation(key, context, default)`. The context key is `actor.id`, or the
+  event's `correlationid` when the event has no actor.
+- `upstashFeatureFlags({ url, token, refresh })` reads one Redis hash through
+  `@upstash/redis`, an HTTP client, so it also runs where a host cannot open
+  a socket.
+
+The two storage adapters keep the rows and read again once `refresh` has
+elapsed, measured with `Clock`, so an evaluation never waits for a query. The
+LaunchDarkly and Upstash adapters are packages of their own,
+`@efkit/feature-launchdarkly` and `@efkit/feature-upstash`, each with its SDK
+as a peer dependency. Neither SDK requires `reflect-metadata`. Their provider
+creates the client when it acquires, waits for LaunchDarkly's initialization,
+and its `dispose` closes the client at shutdown.
+
+```ts
+// features.ts
+import { serviceKey } from "@efkit/core";
+import { Feature } from "@efkit/feature";
+import { Effect } from "effect";
+
+const FastRefunds = Feature.enable("payments.fast-refunds", FastRefundService, SlowRefundService);
+
+const Checkout = Feature.variant("checkout.experiment", {
+  variants: {
+    control: CheckoutV1,
+    redesigned: function* () {
+      return yield* serviceKey(CheckoutV2);
+    },
+    pilot: Effect.succeed(new PilotCheckout()),
+  },
+  default: "control",
+});
+
+// payment.module.ts
+@Module()
+@UseLayer(CheckoutV1)
+@UseFeatures({ features: [Checkout, FastRefunds] })
+class PaymentModule {}
+
+// app.module.ts
+@Module()
+@UseFeatureFlags({
+  adapter: launchDarkly(sdkKey),
+  // or databaseFeatureFlags({ load: () => orm.find(FeatureFlag).then(toFlags), refresh: "30 seconds" })
+  // or upstashFeatureFlags({ url, token, refresh: "30 seconds" })
+})
+@UseModule(PaymentModule)
+class AppModule {}
+
+// The stage that authenticates
+@OnStage(HttpRequestLifecycle, "guard")
+class Authenticate {
+  authenticate(context: RequestContext) {
+    context.actor = { id: user.id, displayname: user.name };
+  }
+}
+
+class CheckoutService {
+  *quote(cart: Cart) {
+    const checkout = yield* featureKey(Checkout);
+    return checkout.quote(cart);
+  }
+}
+```
+
+Test declaration validation and branch inference; the three branch forms;
+one evaluation per operation and per dispatched event; the default on each
+failure form and on an unknown value; startup failures for a missing adapter,
+a second `UseFeatureFlags`, a feature on two modules and a token branch that
+names a request provider; options that read the declaring module's
+providers; the subject a child dispatch inherits and the subject without an
+actor; each storage adapter's cache and refresh; and the LaunchDarkly and
+Upstash adapters against stand-ins for their clients, with live cases as
+integration tests.
+
+**Effect adoption.** Reuse `Effect`, `Exit`, `Duration` and `Clock` (all in
+use).
+
+## Milestone 5: Gateway and personalization
 
 ### 17. GraphQL API gateway
 
@@ -256,6 +358,136 @@ const catalogHandlers = [ListProducts];
 )
 class CatalogModule {}
 ```
+
+### 33. Personalization
+
+**Concept.** `@efkit/personalization` stores and resolves personalized
+settings. A hierarchy is a tree of scopes kept in the database, such as
+`global`, `region`, `org` and `user`; the application names its scopes and
+resolves who the current subject is at each one. A template describes a
+setting with a JSON Schema. A setting is a values instance of a template, or
+a group that organizes settings, and a setting item is one value at a JSON
+Pointer. Resolving returns every setting that applies to a scope and its
+ancestors, each with the scope and entity it came from. REST, GraphQL and
+gRPC expose the same services.
+
+**Build.** Follow `.references/personalization/SPEC.md`.
+
+The module owns the domain, the validation, the resolution and the UI
+description. The application supplies persistence: repository contracts
+cover the five records, group traversal, applicable-setting lookup,
+pagination, filtering and transactions, and a MikroORM adapter implements
+them. The module never imports an entity or an `EntityManager`.
+
+- **Hierarchies and scopes.** Both are database records, not decorator
+  options. A scope belongs to one hierarchy and has at most one parent, from
+  the same hierarchy. A hierarchy has no cycles, and ancestors are derived
+  from the parent pointers.
+- **Resolution.** The client selects a hierarchy and a scope. The
+  identifiers of that scope and its ancestors come from trusted context, the
+  `EventContext` and application services, never from the client. The module
+  returns the applicable settings with their origin and does not merge them.
+- **Validation.** A template's JSON Schema becomes a validating schema, and
+  the reconstructed complete value is validated when a values setting is
+  created and when an item is set, replaced or migrated.
+- **Versioning.** Each template has a version, and each values setting
+  records the version it was validated against. A compatible change
+  reconciles the stored values. An incompatible one needs a migration the
+  application registers, which runs when the setting is next accessed. A
+  failed migration keeps the stored values.
+- **Groups.** A second tree, independent of the scope hierarchy. A cycle is
+  rejected, and so is deleting a group that still has children.
+- **UI description.** A framework-independent description built from the
+  template schema, the template's `ui` metadata, the group tree and the
+  stored values. A `component` is a renderer key the frontend maps.
+
+```ts
+@Module()
+@UsePersonalization({
+  adapter: mikroOrmAdapter,
+  interface: "rest", // or "graphql" or "grpc"
+  migrations: {
+    subscribe_newsletter: { 1: (old) => ({ enabled: old, frequency: "weekly" }) },
+  },
+})
+class PersonalizationModule {}
+```
+
+`GET /personalization?hierarchy=user&scope=user` answers with the settings
+of `user`, `department`, `org`, `region` and `global`. The same request over
+GraphQL or gRPC returns the same settings.
+
+Test hierarchy traversal and the independence of two hierarchies; each
+integrity constraint; resolution that ignores client-supplied identifiers and
+keeps each setting's origin; validation of the reconstructed value;
+reconciliation, a registered migration and a failed migration; group cycles
+and deletion with children; the UI description; and equal results over the
+three transports.
+
+**Effect adoption.** Reuse `Effect`, `Schema`, `JsonSchema`,
+`SchemaRepresentation` and `JsonPointer` (all in use).
+
+## Milestone 6: Cloud platforms
+
+### Serverless trigger mapping
+
+The serverless platforms in this milestone adapt triggers to three existing
+Efkit concepts: HTTP handlers, triggered or scheduled task handlers, and
+message handlers. Each selected handler becomes its own function or Worker.
+The following are candidate mappings for platform-native triggers, not current
+implementations or a claim that every combination is equivalent:
+
+| Platform   | HTTP                                             | Triggered task                                  | Scheduled task                                     | Messaging                                                    |
+| ---------- | ------------------------------------------------ | ----------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------ |
+| Azure      | HTTP trigger                                     | Queue Storage or Service Bus queue              | Timer; scheduled Service Bus messages              | Queue Storage, Service Bus queue/topic, Event Grid           |
+| AWS        | API Gateway HTTP API or function URL             | SQS or direct Lambda invocation                 | EventBridge rule or Scheduler                      | SQS, SNS, EventBridge event bus, S3 notifications            |
+| Cloudflare | Worker `fetch`                                   | Queues consumer                                 | Worker `scheduled`; delayed queue messages         | Queues, including R2 notifications delivered through a queue |
+| Vercel     | Function `fetch`                                 | Queues callback                                 | Schedules function, path, or queue target          | Queues callback                                              |
+| Google     | Cloud Run function HTTP or service HTTP endpoint | Cloud Tasks HTTP target or Pub/Sub via Eventarc | Cloud Scheduler HTTP target; scheduled Cloud Tasks | Pub/Sub and Cloud Storage events via Eventarc                |
+
+These are examples, not exhaustive provider catalogs. Classify additional
+platform-native triggers by their actual input and delivery contract. Storage
+notifications can be messages when an adapter maps their event identity and
+payload without losing required semantics. A platform's request/response,
+session, checkpoint, or stateful trigger that cannot be represented by an HTTP
+handler, task, or message is outside these adapters.
+
+See the provider references for [Azure bindings](https://learn.microsoft.com/en-us/azure/azure-functions/functions-triggers-bindings),
+[AWS Lambda event sources](https://docs.aws.amazon.com/lambda/latest/dg/lambda-services.html),
+[Cloudflare Worker handlers](https://developers.cloudflare.com/workers/runtime-apis/handlers/),
+[Vercel Queues](https://vercel.com/docs/queues),
+[Vercel Schedules](https://vercel.com/docs/schedules), and
+[Google Eventarc events](https://docs.cloud.google.com/eventarc/docs/reference/supported-events).
+
+Vercel Queues and Schedules are beta. Cloud Run services may instead run an
+ordinary HTTP server with multiple Efkit routes.
+
+A CloudEvents-native trigger (Event Grid, Pub/Sub, Eventarc, Knative) is decoded once with
+`CloudEventCodec` from `@efkit/events`: `decode` for the structured encoding, `decodeBinary` for the
+HTTP binary encoding, then `toDispatch` maps the envelope onto the internal event. The adapter
+supplies the application's prefix with `eventPrefix(app.name)`.
+
+A queue or topic can carry either task input or a message, but deployment
+configuration must explicitly select the handler and concept. A triggered
+`@OnTask` receives its named task input and schema validation; an `@OnSchedule`
+handler receives no task input. A scheduled queue message can carry a named
+`@OnTask` input; a timer can invoke an `@OnSchedule` handler. Messaging must preserve the declared message
+identity, decoding, and lifecycle. Do not infer the concept or event name from
+the transport alone. Scheduled or queue delivery is not an ordinary HTTP
+handler merely because a provider delivers it over HTTP.
+
+Platform adapters and `@efkit/schema-cli` generation must require the trigger,
+destination, schedule, and authorization settings needed by the chosen mapping.
+Preserve delivery acknowledgement, failure and retry semantics, payloads,
+timing, and per-invocation cleanup. Reject unsupported, ambiguous, or
+unrepresentable triggers and schedules; triggers that do not fit these three
+concepts are not supported. Support runtime task submission or schedule changes
+only where an adapter can honor the existing task API, and report unsupported
+operations explicitly. Check provider-specific runtime, hosting-plan and
+extension requirements, subscription topology, batching, ordering,
+checkpoints, retries, and schedule limitations for each mapping. A handler per
+function does not itself guarantee message fan-out: configure the provider's
+subscriptions or queues to preserve the intended delivery.
 
 ### 26. Azure Functions platform
 
