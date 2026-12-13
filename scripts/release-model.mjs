@@ -37,8 +37,9 @@ function assertLine(mode, version) {
   }
 }
 
+// The license text changes like documentation: it reaches no package's runtime.
 function isDocumentation(file) {
-  return /^(?:apps\/docs|docs)\//.test(file) || /\.(?:md|mdx)$/.test(file);
+  return file === "LICENSE" || /^(?:apps\/docs|docs)\//.test(file) || /\.(?:md|mdx)$/.test(file);
 }
 
 function assertNewRelease({ mode, version, latestStable, latestAlpha, changedPaths = [] }) {
