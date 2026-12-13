@@ -114,7 +114,7 @@ failures.
   CSV request body through `imports.csv(context.request, Person)` and returns the number of
   rows it decoded, reading `age` from a string cell; a row the schema rejects fails the
   request. `GET /people/export` returns a fixed two-person list as CSV through
-  `exports.csv(rows, PersonRow)`. See [record imports and exports](../../packages/http/README.md#record-imports).
+  `exports.csv(rows, PersonRow)`. See [record imports and exports](../../packages/http/http/README.md#record-imports).
 - [GreetingService](./src/modules/greeting/application/services/greeting.service.ts)
   is an ordinary TypeScript service with no framework dependency.
 - [GetGreetingHandler](./src/modules/greeting/presentation/handlers/get-greeting.handlers.ts)
@@ -139,7 +139,7 @@ failures.
 - `@Operation` supplies operation IDs and summaries; `@Response` references
   [GreetingResponse](./src/modules/greeting/presentation/models/greeting-response.models.ts).
   The separate schema CLI reads these declarations without starting the server.
-- [HttpModule](../../packages/http/src/http.module.ts) contributes one execution
+- [HttpModule](../../packages/http/http/src/http.module.ts) contributes one execution
   after application readiness. It consumes Effect's abstract `HttpServer`, serves
   the router and stays pending until interrupted. It does not choose a transport.
 - [The entrypoint](./src/main.ts) calls `NodeRuntime.runMain` and explicitly provides
@@ -147,10 +147,10 @@ failures.
   errors and exit policy; the native Layer owns listener cleanup.
 
 This example deliberately has one long-lived execution: Efkit currently executes
-capability contributions sequentially. The [HTTP capability](../../packages/http/README.md)
+capability contributions sequentially. The [HTTP capability](../../packages/http/http/README.md)
 provides route decorators without changing core or the application host.
 The adapter itself is pure Effect and has no dependency on these Efkit
-modules. See the [adapter documentation](../../packages/http-uws/README.md)
+modules. See the [adapter documentation](../../packages/http/http-uws/README.md)
 for supported behavior and current limitations.
 
 Generate the HTTP OpenAPI document without opening a listener:

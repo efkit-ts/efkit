@@ -6,7 +6,7 @@ declares the RPC and its protobuf request and reply with `@Unary`, `@Payload`, a
 returns a reply. [main.ts](./src/main.ts) reads `GRPC_PORT` with `Config`, composes
 [AppModule](./src/app.ts) from the decoded port and starts it.
 [cli.ts](./src/cli.ts) registers the schema command with
-[`@efkit/schema-cli`](../../packages/schema-cli/README.md). It builds the same root
+[`@efkit/schema-cli`](../../packages/extensions/schema-cli/README.md). It builds the same root
 from the same [description](./src/config/grpc.ts) and writes `.proto` files without
 starting the server.
 

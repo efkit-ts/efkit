@@ -279,7 +279,7 @@ describe("client type generation", () => {
       const generator = new DefaultTypeGenerator(schemaSource(), fileWriter(), platformPath());
       await generate(generator, {
         type: "protobuf",
-        schema: join(root, "packages/client-grpc/test/greeter.proto"),
+        schema: join(root, "packages/extensions/client-grpc/test/greeter.proto"),
         force: false,
       });
       const files = async (directory: string, prefix = ""): Promise<string[]> => {
@@ -295,7 +295,7 @@ describe("client type generation", () => {
         return result.sort();
       };
       expect(await files(join(directory, "src/generated/grpc"))).toEqual(
-        await files(join(root, "packages/client-grpc/test/generated")),
+        await files(join(root, "packages/extensions/client-grpc/test/generated")),
       );
     } finally {
       process.chdir(root);

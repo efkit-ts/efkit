@@ -5,8 +5,10 @@ import { appendFile, copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "n
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { packageDirectories } from "../../../scripts/package-directories.mjs";
 
 const root = resolve("../..");
+const directories = packageDirectories(join(root, "packages"));
 const examples = resolve("examples");
 const baseNames = [
   "app",
@@ -136,7 +138,7 @@ try {
   await mkdir(packages);
   const tarballs = new Map();
   for (const name of names) {
-    const packagePath = name === "create" ? "apps/efkit" : `packages/${name}`;
+    const packagePath = name === "create" ? "apps/efkit" : join("packages", directories[name]);
     const manifest = JSON.parse(await readFile(join(root, packagePath, "package.json"), "utf8"));
     const tarball = `efkit-${name}-${manifest.version}.tgz`;
     tarballs.set(name, tarball);

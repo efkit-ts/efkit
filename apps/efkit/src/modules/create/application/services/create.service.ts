@@ -3,6 +3,7 @@ import { FileWriter } from "../../../../contracts/abstracts/file-writer.abstract
 import { PathResolver } from "../../../../contracts/abstracts/path-resolver.abstract.js";
 import { TemplateRenderer } from "../../../../contracts/abstracts/template-renderer.abstract.js";
 import { versions } from "../../../../contracts/consts/versions.js";
+import { sourceLinks } from "../../../../lib/source-links.lib.js";
 
 export class CreateService {
   constructor(
@@ -25,8 +26,8 @@ export class CreateService {
     }
     const source =
       input.efkitSource === undefined ? undefined : this.paths.resolve(input.efkitSource);
-    const efkit = (name: string) =>
-      source ? `link:${this.paths.join(source, "packages", name)}` : "latest";
+    const links = source && (await sourceLinks(this.files, this.paths, source));
+    const efkit = (name: string) => (links ? links(name) : "latest");
     const bun = input.runtime === "bun";
     const dependencies: Record<string, string> = {
       // The entrypoints import the adapter of the selected runtime.

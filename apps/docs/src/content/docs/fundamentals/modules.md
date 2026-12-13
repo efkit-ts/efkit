@@ -116,7 +116,7 @@ cannot capture a request or transient provider during construction. A class
 method can read one while an appropriate operation or scope is active.
 
 See the [`UseLayer` reference](/api/core/functions/uselayer/) and the
-[provider lifetime tests](https://github.com/efkit-ts/efkit/blob/main/packages/app/test/provider-lifetime.test.ts)
+[provider lifetime tests](https://github.com/efkit-ts/efkit/blob/main/packages/core/app/test/provider-lifetime.test.ts)
 for executable cases. The [dependency injection and layers guide](/guides/dependency-injection/)
 shows registration forms and scopes. Run the
 [provider lifetime example](/guides/provider-lifetimes/) to observe acquisition

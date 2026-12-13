@@ -13,13 +13,13 @@ export default defineConfig({
     "**/dist/**",
     ".vscode/**",
     ".agents/**",
-    "packages/client-grpc/test/generated/**",
-    "packages/client-fetch/test/generated/**",
+    "packages/extensions/client-grpc/test/generated/**",
+    "packages/extensions/client-fetch/test/generated/**",
     "apps/efkit/test/fixtures/generated/**",
   ],
   env: { node: true },
   overrides: [
-    { files: ["packages/*/src/**/*.{ts,tsx}"], rules: packages.rules },
+    { files: ["packages/*/*/src/**/*.{ts,tsx}"], rules: packages.rules },
     {
       files: ["apps/*/src/**/*.ts"],
       rules: app.rules,
@@ -58,11 +58,11 @@ export default defineConfig({
       },
     },
     {
-      files: ["packages/compiler/src/**/*.ts", "packages/oxlint-plugin/src/**/*.ts"],
+      files: ["packages/core/compiler/src/**/*.ts", "packages/core/oxlint-plugin/src/**/*.ts"],
       rules: tooling.rules,
     },
     {
-      files: ["packages/compiler/test/fixtures/**/*.ts"],
+      files: ["packages/core/compiler/test/fixtures/**/*.ts"],
       rules: { "efkit/one-export-per-file": "off" },
     },
   ],

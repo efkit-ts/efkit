@@ -152,7 +152,7 @@ with it. Plain objects and arrays are snapshotted and frozen before execution.
 
 To load settings from the environment or a secret store, declare `@UseConfig` on
 the root module; it merges the loaded values over these settings. See
-[Application configuration](/capabilities/configuration/).
+[Application configuration](/fundamentals/configuration/).
 
 See the [`ApplicationSettings` reference](/api/core/type-aliases/applicationsettings/)
 and the [`ConfigService` reference](/api/core/classes/configservice/).

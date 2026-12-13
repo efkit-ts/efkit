@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 await test("utils permits external libraries but rejects Efkit, Effect and Node dependencies", () => {
-  const directory = mkdtempSync("packages/utils/src/dependency-test-");
+  const directory = mkdtempSync("packages/core/utils/src/dependency-test-");
   try {
     const fixtures = {
       external: 'import "jmespath";',

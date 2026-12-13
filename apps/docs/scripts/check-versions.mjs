@@ -15,8 +15,8 @@ const fixture = await mkdtemp(join(root, ".version-test-"));
 const baselineRoot = await mkdtemp(join(tmpdir(), "efkit-version-baseline-"));
 const docs = join(fixture, "src/content/docs");
 const components = join(fixture, "src/components");
-const core = resolve(root, "../../packages/core/dist/index.d.ts");
-const trpc = resolve(root, "../../packages/rpc-trpc/dist/index.d.ts");
+const core = resolve(root, "../../packages/core/core/dist/index.d.ts");
+const trpc = resolve(root, "../../packages/rpc/rpc-trpc/dist/index.d.ts");
 const tsconfig = resolve(root, "tsconfig.json");
 
 async function write(path, content) {
@@ -192,7 +192,8 @@ export const collections = {
 
   const productionConfig = (await readFile(join(root, "astro.config.mjs"), "utf8"))
     .replaceAll('"./scripts/', '"../scripts/')
-    .replace('"./src/reference-packages.mjs"', '"../src/reference-packages.mjs"');
+    .replace('"./src/reference-packages.mjs"', '"../src/reference-packages.mjs"')
+    .replace('"./src/capabilities.mjs"', '"../src/capabilities.mjs"');
   await write("astro.guard.config.mjs", productionConfig);
   const guarded = spawnSync(
     join(root, "node_modules/.bin/astro"),

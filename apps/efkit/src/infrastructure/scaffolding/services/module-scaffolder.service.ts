@@ -15,6 +15,7 @@ import { moduleName } from "../../../lib/module-name.lib.js";
 import { declareModuleSettings } from "../../../lib/module-settings.lib.js";
 import { patchModule } from "../../../lib/patch-module.lib.js";
 import { fromPromise } from "../../../lib/promise.lib.js";
+import { sourceLinks } from "../../../lib/source-links.lib.js";
 
 type ScaffoldPackages = { dependencies: string[]; devDependencies: string[] };
 type ScaffoldFile = { path: string; content: string };
@@ -214,10 +215,13 @@ export class TemplateModuleScaffolder extends ModuleScaffolder {
     const devDependencies = {
       ...(manifest["devDependencies"] as Record<string, string> | undefined),
     };
+    const links =
+      input.efkitSource &&
+      (await sourceLinks(this.files, this.paths, this.paths.resolve(input.efkitSource)));
     const version = (pkg: string) =>
       pkg.startsWith("@efkit/")
-        ? input.efkitSource
-          ? `link:${this.paths.resolve(input.efkitSource, "packages", pkg.slice(7))}`
+        ? links
+          ? links(pkg.slice(7))
           : "latest"
         : (versions[pkg] ??
           (() => {

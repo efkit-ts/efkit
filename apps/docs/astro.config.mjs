@@ -11,6 +11,7 @@ import { validatePromotion } from "./scripts/validate-promotion.mjs";
 import { validateSnapshots } from "./scripts/validate-snapshots.mjs";
 import { verifyPublication } from "./scripts/verify-publication.mjs";
 import { verifyReleaseSnapshot } from "./scripts/verify-release-snapshot.mjs";
+import { capabilities } from "./src/capabilities.mjs";
 import { referencePackages } from "./src/reference-packages.mjs";
 import { rehypeBase } from "./src/rehype-base.mjs";
 import { versions } from "./src/versions.mjs";
@@ -151,6 +152,7 @@ export default defineConfig({
             { label: "Modules and providers", link: "/fundamentals/modules/" },
             { label: "Events and middleware", link: "/fundamentals/events/" },
             { label: "Application lifecycle", link: "/fundamentals/lifecycle/" },
+            { label: "Application configuration", link: "/fundamentals/configuration/" },
           ],
         },
         {
@@ -178,21 +180,7 @@ export default defineConfig({
         },
         {
           label: "Capabilities",
-          items: [
-            { label: "Application configuration", link: "/capabilities/configuration/" },
-            { label: "HTTP", link: "/capabilities/http/" },
-            { label: "WebSockets", link: "/capabilities/websockets/" },
-            { label: "gRPC and tRPC", link: "/capabilities/rpc/" },
-            { label: "GraphQL", link: "/capabilities/graphql/" },
-            { label: "Messaging consumers", link: "/capabilities/messaging/" },
-            { label: "Schemas and validation", link: "/capabilities/schemas/" },
-            { label: "File storage", link: "/capabilities/file-storage/" },
-            { label: "Databases", link: "/capabilities/databases/" },
-            { label: "Cache, retry, and rate limiting", link: "/capabilities/resilience/" },
-            { label: "Background tasks", link: "/capabilities/tasks/" },
-            { label: "Logging and health", link: "/capabilities/observability/" },
-            { label: "CLI applications", link: "/capabilities/cli/" },
-          ],
+          items: capabilities,
         },
         {
           label: "Extensions",

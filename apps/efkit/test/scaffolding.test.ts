@@ -103,12 +103,14 @@ describe("scaffolding", () => {
     ]) {
       expect(versions[name]).toBe(root.devDependencies[name]);
     }
-    const grpc = JSON.parse(await readFile("packages/client-grpc/package.json", "utf8")) as {
+    const grpc = JSON.parse(
+      await readFile("packages/extensions/client-grpc/package.json", "utf8"),
+    ) as {
       devDependencies: Record<string, string>;
     };
     expect(versions["@grpc/grpc-js"]).toBe(grpc.devDependencies["@grpc/grpc-js"]);
     expect(versions["@grpc/proto-loader"]).toBe(grpc.devDependencies["@grpc/proto-loader"]);
-    const orm = JSON.parse(await readFile("packages/mikro-orm/package.json", "utf8")) as {
+    const orm = JSON.parse(await readFile("packages/databases/mikro-orm/package.json", "utf8")) as {
       devDependencies: Record<string, string>;
     };
     expect(versions["@mikro-orm/core"]).toBe(orm.devDependencies["@mikro-orm/core"]);

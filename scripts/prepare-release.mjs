@@ -1,8 +1,9 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import semver from "semver";
+import { packageDirectories } from "./package-directories.mjs";
 import { releaseModel } from "./release-model.mjs";
 
 const [mode, requested = ""] = process.argv.slice(2);
@@ -139,7 +140,7 @@ if (recovery) {
   }
   releaseModel.assertLine(mode, version);
   command("git", ["switch", "--detach", `v${version}`], { stdio: "inherit" });
-  const changelog = git("show", `v${version}:packages/core/CHANGELOG.md`);
+  const changelog = git("show", `v${version}:packages/core/core/CHANGELOG.md`);
   const section = changelog.split(`\n## ${version}\n`)[1]?.split(/\n## /)[0]?.trim();
   if (!section) {
     throw new Error(`Release notes are missing for v${version}`);
@@ -178,9 +179,9 @@ if (recovery) {
 }
 
 const files = [
-  ...(await readdir("packages", { withFileTypes: true }))
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => path.join("packages", entry.name, "package.json")),
+  ...Object.values(packageDirectories()).map((directory) =>
+    path.join("packages", directory, "package.json"),
+  ),
   path.join("apps", "efkit", "package.json"),
 ];
 const packages = [];

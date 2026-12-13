@@ -3,6 +3,13 @@
 Applies to packages. Inherit [repository guidelines](../AGENTS.md); each package's
 AGENTS.md adds ownership and implementation constraints.
 
+## Groups
+
+- `packages/core` holds the building blocks (`utils`, `core`, `app`, `events`) and the tooling (`compiler`, `config`, `oxlint-plugin`).
+- Each capability has a folder under `packages/`, named after its documentation page under Capabilities. It holds that capability's packages.
+- `packages/extensions` holds the extension packages.
+- Put a new package in its capability's or extension's folder. A capability folder without its documentation page, or a page without its folder, fails the documentation build.
+
 ## Layout and exports
 
 - Organize `src/` by code kind: `services/`, `decorators/`, `types/`, `lib/` and

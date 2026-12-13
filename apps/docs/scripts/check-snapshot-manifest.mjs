@@ -73,28 +73,28 @@ try {
     /release-set filtering and reference provenance/,
   );
   git(["init", "-q"]);
-  await mkdir(join(root, "packages/core"), { recursive: true });
-  await mkdir(join(root, "packages/cache"), { recursive: true });
+  await mkdir(join(root, "packages/core/core"), { recursive: true });
+  await mkdir(join(root, "packages/resilience/cache"), { recursive: true });
   await write(
-    "packages/core/package.json",
+    "packages/core/core/package.json",
     JSON.stringify({ name: "@efkit/core", version: "1.0.0", exports: coreExports }),
   );
-  git(["add", "packages/core/package.json"]);
+  git(["add", "packages/core/core/package.json"]);
   commit("test: foundation snapshot");
   git(["tag", "foundation-v1"]);
   await write(
-    "packages/core/package.json",
+    "packages/core/core/package.json",
     JSON.stringify({ name: "@efkit/core", version: "1.1.0", exports: coreExports }),
   );
   await write(
-    "packages/cache/package.json",
+    "packages/resilience/cache/package.json",
     JSON.stringify({
       name: "@efkit/cache",
       version: "2.0.0",
       exports: cacheExports,
     }),
   );
-  git(["add", "packages/core/package.json", "packages/cache/package.json"]);
+  git(["add", "packages/core/core/package.json", "packages/resilience/cache/package.json"]);
   commit("test: independent release");
   git(["tag", "release-v2"]);
   validateCheckout(root, "release-v2");

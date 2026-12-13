@@ -99,5 +99,5 @@ handlers or server paths cannot contribute to the output. Use static options
 when the artifact needs those declarations.
 
 For command options and formats, see the
-[schema CLI README](https://github.com/efkit-ts/efkit/tree/main/packages/schema-cli)
+[schema CLI README](https://github.com/efkit-ts/efkit/tree/main/packages/extensions/schema-cli)
 and the [`UseSchemaCli` reference](/api/schema-cli/functions/useschemacli/).

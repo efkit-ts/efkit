@@ -45,5 +45,5 @@ your broker with `EFKIT_TEST_KAFKA_BROKER`:
 
 ```sh
 EFKIT_TEST_KAFKA_BROKER=127.0.0.1:9092 pnpm exec vitest run \
-  packages/messaging-kafka/test/broker.test.ts
+  packages/messaging/messaging-kafka/test/broker.test.ts
 ```

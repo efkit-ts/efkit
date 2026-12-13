@@ -268,9 +268,9 @@ did not exist before (`app.*`, module keys and identity, visibility,
 
 ## Fixtures
 
-Temporary files under `packages/events/test`, run with
+Temporary files under `packages/core/events/test`, run with
 `BENCH_SEAMS=1 pnpm exec vitest run --root ../.. test/<file>` from
-`packages/events`, removed after measurement. The small-graph fixture on the
+`packages/core/events`, removed after measurement. The small-graph fixture on the
 candidate; on the baseline line 19 reads `@Module()`, line 46 is removed, and
 line 53 is followed by
 `UseModule(SharedModule, { global: true })(GraphRoot);`:

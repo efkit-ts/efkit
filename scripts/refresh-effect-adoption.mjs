@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
+import { packageDirectories } from "./package-directories.mjs";
 
 const root = execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim();
 const documentPath = join(root, "docs/effect-adoption.md");
@@ -172,11 +173,16 @@ function usage(known) {
     files.add(relative(root, file));
     used.set(key, files);
   };
-  const roots = ["packages", "apps", "examples"].flatMap((group) =>
-    readdirSync(join(root, group), { withFileTypes: true })
-      .filter((entry) => entry.isDirectory() && existsSync(join(root, group, entry.name, "src")))
-      .map((entry) => join(root, group, entry.name, "src")),
-  );
+  const roots = [
+    ...Object.values(packageDirectories(join(root, "packages")))
+      .map((directory) => join(root, "packages", directory, "src"))
+      .filter((source) => existsSync(source)),
+    ...["apps", "examples"].flatMap((group) =>
+      readdirSync(join(root, group), { withFileTypes: true })
+        .filter((entry) => entry.isDirectory() && existsSync(join(root, group, entry.name, "src")))
+        .map((entry) => join(root, group, entry.name, "src")),
+    ),
+  ];
   const statement = /(?:import|export)\s+(?:type\s+)?([\s\S]*?)\s+from\s+["']([^"']+)["']/g;
   for (const file of roots.flatMap(sourceFiles)) {
     for (const [, clause, specifier] of readFileSync(file, "utf8").matchAll(statement)) {

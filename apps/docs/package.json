@@ -4,10 +4,10 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "check:artifacts": "pnpm --dir ../.. --filter @efkit/example-grpc --filter @efkit/example-protocols -r build && node scripts/check-artifacts.mjs && pnpm --dir ../.. exec vitest run packages/schema-cli/test/schema-generate.test.ts packages/schema-cli/test/http-open-api.test.ts packages/schema-cli/test/rpc.test.ts",
+    "check:artifacts": "pnpm --dir ../.. --filter @efkit/example-grpc --filter @efkit/example-protocols -r build && node scripts/check-artifacts.mjs && pnpm --dir ../.. exec vitest run packages/extensions/schema-cli/test/schema-generate.test.ts packages/extensions/schema-cli/test/http-open-api.test.ts packages/extensions/schema-cli/test/rpc.test.ts",
     "check:base": "node scripts/check-base.mjs dist \"$EFKIT_DOCS_BASE\"",
     "check:browser": "node scripts/check-browser.mjs",
-    "check:core": "pnpm --dir ../.. exec vitest run packages/core/test/di-session.test.ts packages/app/test/provider-lifetime.test.ts packages/app/test/lifecycle.test.ts packages/events/test/ordering.test.ts packages/events/test/events.test.ts packages/http/test/http.test.ts packages/compiler/test/semantic.test.ts packages/compiler/test/compiler.test.ts",
+    "check:core": "pnpm --dir ../.. exec vitest run packages/core/core/test/di-session.test.ts packages/core/app/test/provider-lifetime.test.ts packages/core/app/test/lifecycle.test.ts packages/core/events/test/ordering.test.ts packages/core/events/test/events.test.ts packages/http/http/test/http.test.ts packages/core/compiler/test/semantic.test.ts packages/core/compiler/test/compiler.test.ts",
     "check:example-hosts": "node scripts/check-example-hosts.mjs",
     "check:first-run": "node scripts/check-first-run.mjs",
     "check:kafka-example": "pnpm --dir ../.. --filter @efkit/example-kafka build && node scripts/check-kafka-example.mjs",
@@ -18,7 +18,7 @@
     "check:references": "node scripts/check-references.mjs",
     "check:scaffolder": "pnpm --dir ../.. --filter @efkit/create build && node scripts/check-scaffolder.mjs",
     "check:snapshot-manifest": "node scripts/check-snapshot-manifest.mjs",
-    "check:transports": "pnpm --dir ../.. test:integration packages/messaging-ws/test/socket-server.integration.test.ts && pnpm --dir ../.. exec vitest run packages/messaging-ws/test/ws.test.ts",
+    "check:transports": "pnpm --dir ../.. test:integration packages/websockets/messaging-ws/test/socket-server.integration.test.ts && pnpm --dir ../.. exec vitest run packages/websockets/messaging-ws/test/ws.test.ts",
     "check:versions": "node scripts/check-versions.mjs",
     "dev": "node scripts/reference-index.mjs && astro dev --force",
     "preview": "astro preview"

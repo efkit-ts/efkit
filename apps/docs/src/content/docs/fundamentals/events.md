@@ -148,8 +148,8 @@ hook before other registrations at the same priority. Priority does not change
 the order of stages. Use the same lifecycle object in registration and in
 `@OnStage`; matching uses object identity.
 
-See the [HTTP lifecycle implementation](https://github.com/efkit-ts/efkit/blob/main/packages/http/src/events/request-lifecycle.ts)
-and [middleware ordering tests](https://github.com/efkit-ts/efkit/tree/main/packages/events/test).
+See the [HTTP lifecycle implementation](https://github.com/efkit-ts/efkit/blob/main/packages/http/http/src/events/request-lifecycle.ts)
+and [middleware ordering tests](https://github.com/efkit-ts/efkit/tree/main/packages/core/events/test).
 The [`OnStage` reference](/api/events/functions/onstage/) lists its options.
 Run the [middleware example](/guides/middleware-errors/) to observe stage
 order and error reporting.

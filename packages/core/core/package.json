@@ -1,0 +1,39 @@
+{
+  "name": "@efkit/core",
+  "version": "1.0.0-alpha.0",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    "./contracts": {
+      "types": "./dist/contracts.d.ts",
+      "import": "./dist/contracts.js"
+    },
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./extension": {
+      "types": "./dist/extension.d.ts",
+      "import": "./dist/extension.js"
+    },
+    "./runtime": {
+      "types": "./dist/runtime.d.ts",
+      "import": "./dist/runtime.js"
+    }
+  },
+  "scripts": {
+    "bench:di": "BENCH_SEAMS=1 vitest run --root ../../.. packages/core/core/test/di-session.bench.test.ts",
+    "build:types": "tsrs -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@efkit/utils": "workspace:*"
+  },
+  "devDependencies": {
+    "effect": "4.2.0"
+  },
+  "peerDependencies": {
+    "effect": "^4.2.0"
+  }
+}

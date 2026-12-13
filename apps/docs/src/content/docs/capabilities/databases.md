@@ -142,14 +142,14 @@ require `reflect-metadata`. Applications may use the entity-definition
 mechanism supported by their chosen MikroORM packages.
 
 See the [`@efkit/mikro-orm` reference](/api/mikro-orm/) and the
-[MikroORM guide](https://github.com/efkit-ts/efkit/tree/main/packages/mikro-orm)
+[MikroORM guide](https://github.com/efkit-ts/efkit/tree/main/packages/databases/mikro-orm)
 for the full API.
 
 ## Drizzle
 
 `@efkit/drizzle` receives the host-created database and injects it unchanged.
 When the options include `close`, Efkit calls it on shutdown. The
-[Drizzle guide](https://github.com/efkit-ts/efkit/tree/main/packages/drizzle)
+[Drizzle guide](https://github.com/efkit-ts/efkit/tree/main/packages/databases/drizzle)
 uses PGlite and shows a named connection. See the
 [`@efkit/drizzle` reference](/api/drizzle/).
 
@@ -200,7 +200,7 @@ migration tooling.
 
 `@efkit/typeorm` initializes and destroys data sources it opens. A data source
 already initialized by the host remains the host's responsibility. The
-[TypeORM guide](https://github.com/efkit-ts/efkit/tree/main/packages/typeorm)
+[TypeORM guide](https://github.com/efkit-ts/efkit/tree/main/packages/databases/typeorm)
 uses `sql.js` and explains TypeORM's host-side `reflect-metadata` requirement.
 Efkit itself does not require that dependency. See the
 [`@efkit/typeorm` reference](/api/typeorm/).

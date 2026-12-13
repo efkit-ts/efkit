@@ -48,6 +48,11 @@ READMEs document installation, public APIs and runtime behavior.
   `Effect.runPromise` and `Effect.runSync` at host/API boundaries.
 - Core depends on utils. Capability modules depend on core and other capabilities,
   never on app. App composes public core mechanisms with selected capabilities.
+- `packages/core` holds the building blocks (`utils`, `core`, `app`, `events`) and the
+  tooling (`compiler`, `config`, `oxlint-plugin`). Each capability has a folder under
+  `packages/`, named after its documentation page and holding that capability's packages.
+  `packages/extensions` holds the extension packages. A package's folder never changes its
+  npm name.
 - Module-facing `ApplicationContext` stays in core; application creation, state
   and startup/shutdown policy stay in app. Core must not re-export app APIs.
 - `@efkit/config` is development-only, outside the runtime dependency graph.
@@ -200,13 +205,13 @@ Source orientation for agents: [architecture](./docs/architecture.md),
 [packages](./docs/packages.md) and the [documentation index](./docs/README.md),
 which carries the where-to-look table.
 
-- [Core](./packages/core/AGENTS.md)
-- [Application host](./packages/app/AGENTS.md)
-- [Events and middleware](./packages/events/AGENTS.md)
-- [Compiler](./packages/compiler/AGENTS.md)
-- [Utilities](./packages/utils/AGENTS.md)
-- [Shared configuration](./packages/config/AGENTS.md)
-- [Oxlint plugin](./packages/oxlint-plugin/AGENTS.md)
+- [Core](./packages/core/core/AGENTS.md)
+- [Application host](./packages/core/app/AGENTS.md)
+- [Events and middleware](./packages/core/events/AGENTS.md)
+- [Compiler](./packages/core/compiler/AGENTS.md)
+- [Utilities](./packages/core/utils/AGENTS.md)
+- [Shared configuration](./packages/core/config/AGENTS.md)
+- [Oxlint plugin](./packages/core/oxlint-plugin/AGENTS.md)
 
 ## Learning more about Effect
 

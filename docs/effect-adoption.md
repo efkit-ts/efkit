@@ -117,9 +117,9 @@ dates by time itself.
   services. It copies the context only when something changes, so routes whose
   owner reads none and whose caller carries none keep the existing path.
 - **`rpc/*`:** Effect RPC has its own wire protocol and can't speak gRPC or
-  tRPC, so it can't be the base of [@efkit/rpc](../packages/rpc/src/types/rpc.ts).
+  tRPC, so it can't be the base of [@efkit/rpc](../packages/rpc/rpc/src/types/rpc.ts).
 - **`workers/*` and Node workers:** task handlers run in-process under
-  [BackgroundWork](../packages/core/src/services/background-work.ts).
+  [BackgroundWork](../packages/core/core/src/services/background-work.ts).
   Workers can't share the app's services or connection pools and add
   serialization overhead.
 - **`http-api/*`:** Efkit HTTP keeps decorated handlers, `schema-cli` OpenAPI
@@ -176,7 +176,7 @@ dates by time itself.
   ambient `FileSystem.FileSystem` and skipped when the host provides none, and
   `Schema.decodeUnknownEffect` validates the raw values. The decision rows stay
   unchanged.
-- **Class-service access:** [`serviceKey`](../packages/core/src/runtime/service-key.ts)
+- **Class-service access:** [`serviceKey`](../packages/core/core/src/runtime/service-key.ts)
   creates one native key per class or symbol token with `Context.Service`. Unbound reads use
   the Effect context, so tests can supply a fake with `Effect.provideService`.
   For compiled class providers, Efkit validates dependencies in the owning

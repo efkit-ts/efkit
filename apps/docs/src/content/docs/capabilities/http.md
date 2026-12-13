@@ -234,7 +234,7 @@ issues the CSRF cookie; subsequent unsafe methods send the cookie and the token
 portion in `x-csrf-token`. The cookie is secure by default; use HTTPS.
 
 `@Sse` provides server-sent events. See the
-[HTTP package guide](https://github.com/efkit-ts/efkit/tree/main/packages/http)
+[HTTP package guide](https://github.com/efkit-ts/efkit/tree/main/packages/http/http)
 for streaming and security options.
 
 ## Servers and WebSockets
@@ -248,7 +248,7 @@ The host supplies an Effect `HttpServer` layer. Choose either:
 
 The uWebSockets.js platform requirements and GitHub-pinned native dependency
 are described in the
-[package guide](https://github.com/efkit-ts/efkit/tree/main/packages/http-uws).
+[package guide](https://github.com/efkit-ts/efkit/tree/main/packages/http/http-uws).
 The pnpm 12 default blocks that Git-sourced transitive dependency. The
 tutorial shows the project-level opt-in for policies that permit it.
 
