@@ -3,6 +3,7 @@ dist/
 coverage/
 /apps/benchmark/results/
 /apps/efkit/.generated-*/
+/apps/efkit/generated-*/
 *.tsbuildinfo
 .references
 results
