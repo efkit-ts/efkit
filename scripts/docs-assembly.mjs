@@ -84,14 +84,20 @@ function validateBase(base) {
   }
 }
 
+// The npm dist-tag a snapshot stands for: `alpha`, `latest` for the newest stable, else `stable`.
+function channel(snapshot, snapshots) {
+  return (
+    snapshot.channel ?? (snapshot === snapshots.find((item) => !item.channel) ? "latest" : "stable")
+  );
+}
+
 function manifest(snapshots) {
-  const latest = snapshots.find((item) => item.channel !== "alpha");
   return {
     schema: 1,
     versions: snapshots.map((item) => ({
       slug: item.slug,
       version: item.version,
-      channel: item.channel ?? (item === latest ? "latest" : "stable"),
+      channel: channel(item, snapshots),
       pages: [...item.pages.keys()].sort((a, b) => a.localeCompare(b)),
     })),
   };
@@ -103,4 +109,4 @@ function landing(snapshots, base) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${base}/${target.slug}/"><title>Efkit documentation</title></head><body><a href="${base}/${target.slug}/">Open Efkit documentation</a></body></html>\n`;
 }
 
-export const docsAssembly = { select, manifest, landing };
+export const docsAssembly = { select, manifest, landing, channel };

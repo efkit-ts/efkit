@@ -110,6 +110,23 @@ await test("adds version links to legacy headers and leaves other snapshots unto
   const { result, page, guide, v1, root, next, manifest } = await exercise();
   assert.equal(result.status, 0, result.stderr);
   assert.match(page, /<details[^>]*data-efkit-version-selector/);
+  assert.match(
+    page,
+    /aria-label="Documentation version: v2 2\.0\.0"[^>]*><span class="docs-version-major">v2<\/span><span class="docs-version-channel">latest<\/span>/,
+  );
+  assert.deepEqual(
+    [
+      ...page.matchAll(
+        /docs-version-major">(v\d)<\/span><span class="docs-version-channel">(\w+)<\/span>/g,
+      ),
+    ].map((match) => [match[1], match[2]]),
+    [
+      ["v2", "latest"],
+      ["v3", "alpha"],
+      ["v2", "latest"],
+      ["v1", "stable"],
+    ],
+  );
   assert.match(page, /href="\/efkit\/v2\/" aria-current="page"/);
   assert.match(page, /href="\/efkit\/v3-alpha\/"/);
   assert.ok(!page.includes(legacyHeader));
