@@ -220,7 +220,8 @@ export default defineConfig({
           label: "Rendering",
           items: [
             { label: "Renderer", link: "/extensions/renderer/" },
-            { label: "React renderer", link: "/extensions/renderer-react/" },
+            { label: "JSX renderer", link: "/extensions/renderer-jsx/" },
+            { label: "Email components", link: "/extensions/email/" },
           ],
         },
         {

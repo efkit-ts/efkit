@@ -29,6 +29,7 @@
     "@effect/tsgo": "0.69.0",
     "@effect/vitest": "4.2.0",
     "@efkit/config": "workspace:*",
+    "@kitajs/html": "4.2.13",
     "@types/node": "24.10.1",
     "bun-types": "^1.4.5",
     "conventional-commits-parser": "7.1.4",

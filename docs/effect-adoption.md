@@ -68,9 +68,10 @@ describes its upstream purpose, not availability in Efkit.
 
 Efkit pins Effect 4.2.0 across the workspace.
 
-The renderer and React adapter use existing provider and `Layer` mechanisms.
-The `unhelpful` rows were re-evaluated for these packages: Effect UI's own
-component and HTML host model does not render React components.
+The renderer and its JSX adapter use existing provider and `Layer` mechanisms.
+The `unhelpful` rows were re-evaluated for these packages: none renders HTML
+strings for mail, and `effect/http/Template` builds HTTP responses rather than
+strings.
 
 `@efkit/rest` reuses `Schema` for request decoding and result encoding,
 `Schema.TaggedError` for opt-in domain errors, and `HttpServerResponse` for

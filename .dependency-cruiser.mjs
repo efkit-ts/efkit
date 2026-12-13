@@ -172,7 +172,7 @@ const config = {
     enhancedResolveOptions: {
       exportsFields: ["exports"],
       conditionNames: ["import", "require", "node", "default"],
-      extensions: [".js", ".cjs", ".mjs", ".ts", ".cts", ".mts", ".json", ".node"],
+      extensions: [".js", ".cjs", ".mjs", ".ts", ".tsx", ".cts", ".mts", ".json", ".node"],
     },
     progress: { type: "none" },
   },

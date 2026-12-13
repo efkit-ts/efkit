@@ -6,24 +6,28 @@ description: Register an injectable rendering adapter.
 `@efkit/renderer` defines the `Renderer<Input, Args>` contract and registers a
 selected adapter under an application-owned token.
 
-```ts
-import type { ReactElement } from "react";
+```tsx
+import type { Renderer } from "@efkit/renderer";
+import type { Component } from "@kitajs/html";
 import { createToken, Module, serviceKey, UseLayer } from "@efkit/core";
-import { UseRenderer, type Renderer } from "@efkit/renderer";
-import { reactRenderer } from "@efkit/renderer-react";
-import { createElement } from "react";
+import { UseRenderer } from "@efkit/renderer";
+import { jsxRenderer } from "@efkit/renderer-jsx";
 
-const ViewRenderer = createToken<Renderer<ReactElement>>("view-renderer");
+type GreetingProps = { name: string };
+
+const Greeting: Component<GreetingProps> = ({ name }) => <p safe>Hello {name}</p>;
+const ViewRenderer =
+  createToken<Renderer<Component<GreetingProps>, [GreetingProps]>>("view-renderer");
 
 class Views {
   *greet(name: string) {
     const renderer = yield* serviceKey(ViewRenderer);
-    return renderer.render(createElement("p", null, `Hello ${name}`));
+    return renderer.render(Greeting, { name });
   }
 }
 
 @Module()
-@UseRenderer({ token: ViewRenderer, adapter: reactRenderer() })
+@UseRenderer({ token: ViewRenderer, adapter: jsxRenderer() })
 @UseLayer(Views)
 class ViewsModule {}
 ```
@@ -70,5 +74,5 @@ call sites. Use `Renderer<Input, [Options]>` when a renderer takes a second
 argument.
 
 See the [`@efkit/renderer` reference](/api/renderer/), the
-[React renderer](/extensions/renderer-react/), and
+[JSX renderer](/extensions/renderer-jsx/), and
 [Write your extension](/extensions/write-your-extension/).

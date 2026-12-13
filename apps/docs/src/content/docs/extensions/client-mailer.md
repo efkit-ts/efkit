@@ -41,7 +41,7 @@ class DeliveryModule {}
 ```
 
 The example sends plain text. HTML is the default; prepare or
-[render](/extensions/renderer-react/) the HTML before creating the draft.
+[render](/extensions/email/) the HTML before creating the draft.
 `to`, `cc`, and `bcc` accept Nodemailer's address formats. `send` yields
 `accepted` and `rejected` recipients and propagates transport failures.
 Acceptance is not a delivery receipt. Interrupting a send aborts the SMTP

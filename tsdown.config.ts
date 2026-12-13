@@ -15,11 +15,17 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
     "messaging-socketio",
     "rpc-trpc",
     "renderer",
-    "renderer-react",
   ].map((name) => ({
     entry: { index: `packages/${name}/src/index.ts` },
     outDir: `packages/${name}/dist`,
   })),
+  {
+    entry: {
+      index: "packages/renderer-jsx/src/index.ts",
+      email: "packages/renderer-jsx/src/email/index.ts",
+    },
+    outDir: "packages/renderer-jsx/dist",
+  },
   {
     entry: { index: "packages/utils/src/index.ts" },
     outDir: "packages/utils/dist",

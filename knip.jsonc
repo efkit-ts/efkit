@@ -24,10 +24,16 @@
         "src/index.ts",
         "src/{chain,contracts,effect,extension,host,runtime}.ts",
         "src/events/*/index.ts",
-        "test/**/*.test.ts",
+        "src/email/index.ts",
+        "test/**/*.test.{ts,tsx}",
         "{architecture,oxlint,oxlint.app,oxlint.module,oxlint.tooling}.js",
       ],
-      "project": ["src/**/*.ts", "test/**/*.{ts,mjs,js}", "!test/{fixtures,generated}/**", "*.js"],
+      "project": [
+        "src/**/*.{ts,tsx}",
+        "test/**/*.{ts,tsx,mjs,js}",
+        "!test/{fixtures,generated}/**",
+        "*.js",
+      ],
     },
     "apps/benchmark": {
       "entry": ["bench/{profile,selector,stage,temps}.ts", "suite/{run,worker}.ts"],
