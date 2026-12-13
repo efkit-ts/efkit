@@ -1,5 +1,8 @@
 # @efkit/client-grpc
 
+[![npm](https://img.shields.io/npm/v/@efkit/client-grpc/alpha)](https://www.npmjs.com/package/@efkit/client-grpc)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/extensions/client-grpc)
+
 An outbound unary gRPC client for [`@efkit/client`](../client/README.md), over `@grpc/grpc-js`.
 A client app installs this package, `@efkit/client`,
 `@grpc/grpc-js` and the generated code only.

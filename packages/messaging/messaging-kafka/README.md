@@ -1,5 +1,8 @@
 # @efkit/messaging-kafka
 
+[![npm](https://img.shields.io/npm/v/@efkit/messaging-kafka/alpha)](https://www.npmjs.com/package/@efkit/messaging-kafka)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/messaging/messaging-kafka)
+
 KafkaJS adapter for [`@efkit/messaging`](../messaging/README.md) and
 [`@efkit/client`](../../extensions/client/README.md). One `KafkaAdapter` consumes (`MessagingAdapter`)
 and publishes (`ClientAdapter`) over one connection. Its publishing side is

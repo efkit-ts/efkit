@@ -1,5 +1,8 @@
 # @efkit/logger-pino
 
+[![npm](https://img.shields.io/npm/v/@efkit/logger-pino/alpha)](https://www.npmjs.com/package/@efkit/logger-pino)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/observability/logger-pino)
+
 Adapt an existing Pino logger to Effect and `@efkit/logger`:
 
 ```ts

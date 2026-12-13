@@ -1,6 +1,7 @@
 {
   "name": "@efkit/renderer-jsx",
   "version": "1.0.0-alpha.0",
+  "license": "MIT",
   "files": [
     "dist"
   ],

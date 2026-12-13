@@ -1,5 +1,11 @@
 # Efkit
 
+[![npm](https://img.shields.io/npm/v/@efkit/core/alpha)](https://www.npmjs.com/package/@efkit/core)
+[![Documentation](https://img.shields.io/badge/documentation-efkit--ts.github.io%2Fefkit-3451b2?logo=astro&logoColor=white)](https://efkit-ts.github.io/efkit/)
+[![CI](https://github.com/efkit-ts/efkit/actions/workflows/ci.yml/badge.svg)](https://github.com/efkit-ts/efkit/actions/workflows/ci.yml)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+
 A toolkit for constructing Effect applications, not a separate application
 runtime or HTTP platform.
 
@@ -86,6 +92,29 @@ See [the plugin policy](./packages/core/oxlint-plugin/README.md) and
 
 [Development](./docs/development.md) covers the prerequisites, the install, the
 workspace commands, the example applications, the tooling and the release procedure.
+
+## Contributing
+
+Issues and pull requests are welcome. The [contributing guide](https://github.com/efkit-ts/efkit/tree/next/apps/docs/src/content/docs/contributing)
+explains how to [report a bug or propose a feature](https://github.com/efkit-ts/efkit/blob/next/apps/docs/src/content/docs/contributing/reporting-issues.md),
+[open a pull request](https://github.com/efkit-ts/efkit/blob/next/apps/docs/src/content/docs/contributing/pull-requests.md),
+and [set up the workspace and run its checks](https://github.com/efkit-ts/efkit/blob/next/apps/docs/src/content/docs/contributing/workflow.md).
+Pull requests target `next`, the default branch. [Development](./docs/development.md)
+lists every workspace command.
+
+## Contributors
+
+Efkit is built by its contributors.
+
+<!-- contributors:start -->
+
+<a href="https://github.com/joeynq" rel="noopener" title="Joey (@joeynq)"><img src="https://avatars.githubusercontent.com/u/2326129?v=4&s=64" alt="" width="48" height="48" /></a>
+<!-- contributors:end -->
+
+## License
+
+Efkit is released under the [MIT License](./LICENSE). By contributing, you agree
+that your contributions are licensed under the same license.
 
 ## Decorated Effect applications
 

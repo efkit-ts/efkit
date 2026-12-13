@@ -1,5 +1,8 @@
 # @efkit/messaging
 
+[![npm](https://img.shields.io/npm/v/@efkit/messaging/alpha)](https://www.npmjs.com/package/@efkit/messaging)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/messaging/messaging)
+
 Messaging talks to a transport through an adapter. A `MessagingAdapter` consumes: `consume`
 starts the transport (and any server it owns). The module selects it with the `adapter` option,
 a token the declaring module provides.

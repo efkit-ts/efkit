@@ -1,5 +1,8 @@
 # @efkit/config
 
+[![npm](https://img.shields.io/npm/v/@efkit/config/alpha)](https://www.npmjs.com/package/@efkit/config)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/core/config)
+
 Shared development configuration, not an application runtime dependency.
 Install it as a dev dependency with Oxlint and the compiler tools you use.
 Node.js 24+ is required for the ESM configuration files.

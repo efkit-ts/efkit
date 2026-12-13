@@ -1,5 +1,8 @@
 # @efkit/cache-redis
 
+[![npm](https://img.shields.io/npm/v/@efkit/cache-redis/alpha)](https://www.npmjs.com/package/@efkit/cache-redis)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/resilience/cache-redis)
+
 `redis(connection)` returns an `AdapterDefinition` for `UseCache`. Pass an
 Effect `Redis.Redis` service or an owner-visible token for one:
 

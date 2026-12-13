@@ -1,5 +1,8 @@
 # @efkit/rpc
 
+[![npm](https://img.shields.io/npm/v/@efkit/rpc/alpha)](https://www.npmjs.com/package/@efkit/rpc)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/rpc/rpc)
+
 `UseRpc({ adapter, handlers, middleware?, errorHandlers? })` serves handlers
 over a protocol, the way `UseMessaging` consumes a transport. The protocol is an `RpcAdapter`: an
 object with `serve(context)` that prepares the protocol and its scoped resources. Some adapters

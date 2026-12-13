@@ -1,5 +1,8 @@
 # @efkit/schema
 
+[![npm](https://img.shields.io/npm/v/@efkit/schema/alpha)](https://www.npmjs.com/package/@efkit/schema)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/schemas/schema)
+
 `BasePayload` records one payload declaration per handler and rejects duplicates.
 `BaseResponse({ model })` records a response; `status` and `contentType` add the
 metadata a transport selects it and writes it with.

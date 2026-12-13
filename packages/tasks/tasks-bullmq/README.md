@@ -1,5 +1,8 @@
 # @efkit/tasks-bullmq
 
+[![npm](https://img.shields.io/npm/v/@efkit/tasks-bullmq/alpha)](https://www.npmjs.com/package/@efkit/tasks-bullmq)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/tasks/tasks-bullmq)
+
 BullMQ adapter for [`@efkit/tasks`](../tasks/README.md). Tasks and schedules
 live in Redis, so they survive restarts and any worker of the deployment may
 run them.

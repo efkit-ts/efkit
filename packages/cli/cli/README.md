@@ -1,5 +1,8 @@
 # @efkit/cli
 
+[![npm](https://img.shields.io/npm/v/@efkit/cli/alpha)](https://www.npmjs.com/package/@efkit/cli)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/cli/cli)
+
 Declare commands as Efkit event handlers. Effect CLI parses arguments and
 generates `--help`; the selected handler runs with Efkit DI, middleware and
 scoped cleanup. The host supplies the invocation and platform services.

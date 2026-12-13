@@ -1,5 +1,8 @@
 # @efkit/graphql
 
+[![npm](https://img.shields.io/npm/v/@efkit/graphql/alpha)](https://www.npmjs.com/package/@efkit/graphql)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/graphql/graphql)
+
 Register GraphQL operations through `UseGraphql({ adapter, handlers })`. It
 uses the existing RPC lifecycle and EventModule dispatch. Effect schemas can
 define the GraphQL wire types and validate the handler's payload and result.

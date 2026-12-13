@@ -1,5 +1,8 @@
 # @efkit/messaging-socketio
 
+[![npm](https://img.shields.io/npm/v/@efkit/messaging-socketio/alpha)](https://www.npmjs.com/package/@efkit/messaging-socketio)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/messaging/messaging-socketio)
+
 See [the runnable protocol example](../../../examples/example-protocols/README.md).
 
 `UseMessaging({ adapter: socketio({ connection, events, namespace?, port? }, token?), handlers })`

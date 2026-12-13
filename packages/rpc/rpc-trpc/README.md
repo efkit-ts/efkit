@@ -1,5 +1,8 @@
 # @efkit/rpc-trpc
 
+[![npm](https://img.shields.io/npm/v/@efkit/rpc-trpc/alpha)](https://www.npmjs.com/package/@efkit/rpc-trpc)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/rpc/rpc-trpc)
+
 The official tRPC server serves query/mutation and batch protocols through
 `UseRpc({ adapter: trpcServer(options), handlers })`, or the shorthand
 `UseTrpc({ handlers }, options)`, where `options` is `{ basePath? }` or a

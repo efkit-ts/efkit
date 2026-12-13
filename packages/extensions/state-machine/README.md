@@ -1,5 +1,8 @@
 # @efkit/state-machine
 
+[![npm](https://img.shields.io/npm/v/@efkit/state-machine/alpha)](https://www.npmjs.com/package/@efkit/state-machine)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/extensions/state-machine)
+
 `defineStateMachine(Entity, field, commands)` turns a plain table of
 transitions into a machine. A command runs a guard, writes the state field of
 a tracked copy and notifies the handlers of that one transition, through the

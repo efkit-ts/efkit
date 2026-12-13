@@ -1,5 +1,8 @@
 # @efkit/retry
 
+[![npm](https://img.shields.io/npm/v/@efkit/retry/alpha)](https://www.npmjs.com/package/@efkit/retry)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/resilience/retry)
+
 Opt-in retries for Promise- and Effect-returning functions. Retry is a separate capability:
 core resolves the method's dependency, but does not choose which errors to retry.
 

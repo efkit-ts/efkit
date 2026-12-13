@@ -1,5 +1,8 @@
 # @efkit/app
 
+[![npm](https://img.shields.io/npm/v/@efkit/app/alpha)](https://www.npmjs.com/package/@efkit/app)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/core/app)
+
 Modules, decorators, service keys and ordinary sync/Promise services
 are the application-development API. Efkit wires these declarations into Effect
 Layers, scopes and lifecycle execution internally.

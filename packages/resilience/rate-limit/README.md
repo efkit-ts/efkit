@@ -1,5 +1,8 @@
 # @efkit/rate-limit
 
+[![npm](https://img.shields.io/npm/v/@efkit/rate-limit/alpha)](https://www.npmjs.com/package/@efkit/rate-limit)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/resilience/rate-limit)
+
 Handler-attached middleware consumes a token from Effect's `RateLimiter` before
 an event handler runs. The limiter uses Effect's unstable persistence API.
 

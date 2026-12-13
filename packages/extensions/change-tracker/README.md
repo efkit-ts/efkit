@@ -1,5 +1,8 @@
 # @efkit/change-tracker
 
+[![npm](https://img.shields.io/npm/v/@efkit/change-tracker/alpha)](https://www.npmjs.com/package/@efkit/change-tracker)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/extensions/change-tracker)
+
 `ChangeTrackerService` tracks changes to application objects and notifies the
 handlers that wait for them. Tracking never saves anything: the caller owns
 persistence and chooses when to notify.

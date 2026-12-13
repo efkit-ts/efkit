@@ -1,5 +1,8 @@
 # @efkit/tasks
 
+[![npm](https://img.shields.io/npm/v/@efkit/tasks/alpha)](https://www.npmjs.com/package/@efkit/tasks)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/tasks/tasks)
+
 Typed background tasks and cron schedules on the event lifecycle. A task is a
 handler declared at bootstrap; code submits it by name with input that its
 schema's encoded type checks at compile time. The in-process adapter ships

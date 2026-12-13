@@ -1,5 +1,8 @@
 # @efkit/utils
 
+[![npm](https://img.shields.io/npm/v/@efkit/utils/alpha)](https://www.npmjs.com/package/@efkit/utils)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/core/utils)
+
 Portable typed token, decorator and string utilities.
 
 Dependency restrictions and maintenance rules are in [AGENTS.md](./AGENTS.md).
