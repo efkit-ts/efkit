@@ -1,8 +1,12 @@
 import type { ClientCallContext } from "@efkit/client";
 import type { Effect } from "effect";
-import type { SendMailOptions } from "nodemailer";
-import type SMTPPool from "nodemailer/lib/smtp-pool";
-import type SMTPTransport from "nodemailer/lib/smtp-transport";
+import type {
+  MailDefaults,
+  SendMailOptions,
+  SentMessageInfo,
+  Transport,
+  TransportConfig,
+} from "nodemailer";
 
 export interface MailContent {
   readonly subject: string;
@@ -18,10 +22,12 @@ export interface MailRecipients {
 
 export interface MailRequest extends MailContent, MailRecipients {}
 
-export interface MailResult {
-  readonly accepted: SMTPTransport.SentMessageInfo["accepted"];
-  readonly rejected: SMTPTransport.SentMessageInfo["rejected"];
-}
+/**
+ * What the transport reports for a sent message. Every bundled transport sets `envelope` and
+ * `messageId`; the rest, such as the `accepted` and `rejected` recipients of SMTP, depends on
+ * the transport.
+ */
+export type MailResult = SentMessageInfo;
 
 export interface MailDraft {
   readonly send: (recipients: MailRecipients) => Effect.Effect<MailResult, unknown>;
@@ -33,7 +39,12 @@ export interface Mailer {
 
 export interface MailCallContext extends ClientCallContext<MailRequest, MailResult> {}
 
-export interface SmtpMailerOptions {
-  readonly transport: SMTPTransport.Options | SMTPPool.Options | string;
-  readonly defaults?: { readonly from?: SendMailOptions["from"] };
+export interface MailClientOptions {
+  /**
+   * What `nodemailer.createTransport` takes: a bundled transport's options, a connection URL
+   * or a transport plugin instance.
+   */
+  readonly transport: TransportConfig | Transport | string;
+  /** Fields applied to every message, such as `from`. */
+  readonly defaults?: MailDefaults;
 }

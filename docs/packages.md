@@ -400,7 +400,7 @@ Tests: `packages/client-kafka/test`.
 
 ## @efkit/client-mailer
 
-Purpose: outbound SMTP delivery of subject/body drafts with Nodemailer.
+Purpose: outbound delivery of subject/body drafts through a configured Nodemailer transport.
 
 Band: Extensions
 
@@ -408,10 +408,10 @@ Entrypoints: `.`.
 
 Key files:
 
-- `packages/client-mailer/src/services/smtp-mailer.ts` creates the scoped SMTP adapter.
-- `packages/client-mailer/src/types/mailer.ts` declares draft, recipient and result types.
+- `packages/client-mailer/src/services/mail-client.ts` creates the scoped adapter over `nodemailer.createTransport`.
+- `packages/client-mailer/src/types/mailer.ts` declares draft, recipient, transport and result types.
 
-Exports: `smtpMailer` and the mailer types.
+Exports: `mailClient` and the mailer types.
 
 Tests: `packages/client-mailer/test`.
 

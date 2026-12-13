@@ -1,11 +1,11 @@
 # @efkit/client-mailer
 
-Send subject/body drafts through Nodemailer SMTP with [`@efkit/client`](../client/README.md).
+Send subject/body drafts through a Nodemailer transport you configure, with [`@efkit/client`](../client/README.md).
 Install `@efkit/client`, `@efkit/client-mailer`, `@efkit/core`, `effect`, and `nodemailer`.
 
 ```ts
 import { UseClient } from "@efkit/client";
-import { smtpMailer, type Mailer } from "@efkit/client-mailer";
+import { mailClient, type Mailer } from "@efkit/client-mailer";
 import { createToken, Module, serviceKey } from "@efkit/core";
 
 const Email = createToken<Mailer>("email");
@@ -13,7 +13,7 @@ const Email = createToken<Mailer>("email");
 @Module()
 @UseClient({
   token: Email,
-  adapter: smtpMailer({
+  adapter: mailClient({
     transport: { host: "smtp.example.com", port: 587, pool: true },
     defaults: { from: "orders@example.com" },
   }),
@@ -29,19 +29,21 @@ function* confirmOrder(body: string) {
 }
 ```
 
-Draft bodies are HTML by default; set `type: "text"` for plain text. `to`, `cc`,
-and `bcc` accept Nodemailer's address formats. `send` returns an Effect with
-the SMTP server's `accepted` and `rejected` recipients and propagates transport
-failures. Acceptance by SMTP does not guarantee final delivery.
-Interrupting a send aborts the SMTP operation, but cannot undo a message
+`transport` and `defaults` go to `nodemailer.createTransport` unchanged: a bundled
+transport's options, a connection URL or a transport plugin instance. Draft bodies are
+HTML by default; set `type: "text"` for plain text. `to`, `cc`, and `bcc` accept
+Nodemailer's address formats. `send` returns an Effect with the transport's result and
+propagates send failures. Every bundled transport sets `envelope` and `messageId`; the
+rest depends on the transport, such as the `accepted` and `rejected` recipients of SMTP,
+whose acceptance does not guarantee final delivery. Interrupting a send aborts the SMTP
+operation and a transport that declares `supportsAbortSignal`, but cannot undo a message
 already accepted by the server.
 
-Render or otherwise prepare the body before creating the draft. If that work
-fails, no email is sent. The adapter accepts plain options or a generator that
-reads module-visible settings. Each adapter owns one transporter, closed when
-its scope shuts down or startup rolls back. The adapter can be shared by
-registering its token with another `UseClient`.
+Render or otherwise prepare the body before creating the draft. If that work fails, no
+email is sent. The adapter accepts plain options or a generator that reads module-visible
+settings. Each adapter owns one transporter, closed when its scope shuts down or startup
+rolls back. The adapter can be shared by registering its token with another `UseClient`.
 
 Pass `middleware` to `UseClient` to run the outbound `ClientLifecycle`.
-`MailCallContext` exposes the subject, body, type and recipients as
-`context.request`, and the accepted/rejected result as `context.result`.
+`MailCallContext` exposes the subject, body, type and recipients as `context.request`,
+and the transport's result as `context.result`.

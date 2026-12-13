@@ -1,16 +1,18 @@
 ---
-title: SMTP mailer
-description: Send SMTP mail through an outbound client.
+title: Mail client
+description: Send mail through a Nodemailer transport and an outbound client.
 ---
 
 Install `@efkit/client-mailer` and `nodemailer` with `@efkit/client`, `@efkit/core`,
-and `effect`. Register `smtpMailer` with `UseClient`; its scoped transporter
-closes on shutdown or startup rollback. Pass outbound middleware to `UseClient`
-to inspect or rewrite a `MailCallContext`.
+and `effect`. Register `mailClient` with `UseClient` and give it the `transport` and
+`defaults` that `nodemailer.createTransport` takes: a bundled transport's options, a
+connection URL or a transport plugin instance. Its scoped transporter closes on shutdown
+or startup rollback. Pass outbound middleware to `UseClient` to inspect or rewrite a
+`MailCallContext`.
 
 ```ts
 import { UseClient } from "@efkit/client";
-import { smtpMailer, type Mailer } from "@efkit/client-mailer";
+import { mailClient, type Mailer } from "@efkit/client-mailer";
 import { createToken, Module, serviceKey, UseLayer } from "@efkit/core";
 
 const Email = createToken<Mailer>("email");
@@ -31,7 +33,7 @@ class OrderMail {
 @Module()
 @UseClient({
   token: Email,
-  adapter: smtpMailer({
+  adapter: mailClient({
     transport: { host: "smtp.example.com", port: 587, pool: true },
     defaults: { from: "orders@example.com" },
   }),
@@ -40,12 +42,13 @@ class OrderMail {
 class DeliveryModule {}
 ```
 
-The example sends plain text. HTML is the default; prepare or
+The example sends plain text over SMTP. HTML is the default; prepare or
 [render](/extensions/renderer-react/) the HTML before creating the draft.
-`to`, `cc`, and `bcc` accept Nodemailer's address formats. `send` yields
-`accepted` and `rejected` recipients and propagates transport failures.
-Acceptance is not a delivery receipt. Interrupting a send aborts the SMTP
-operation but cannot undo server acceptance.
+`to`, `cc`, and `bcc` accept Nodemailer's address formats. `send` yields the
+transport's result and propagates send failures. Every bundled transport sets
+`envelope` and `messageId`; the SMTP transports add the `accepted` and `rejected`
+recipients, whose acceptance is not a delivery receipt. Interrupting a send aborts
+the SMTP operation but cannot undo server acceptance.
 
 ## Rewrite a draft before sending
 
@@ -66,7 +69,7 @@ class PrefixSubject {
 }
 ```
 
-Use an `smtpMailer` options generator to read connection settings from
+Use a `mailClient` options generator to read connection settings from
 module-visible providers rather than building a transporter per send.
 
 See the [`@efkit/client-mailer` reference](/api/client-mailer/).

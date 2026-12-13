@@ -1,4 +1,5 @@
 import type { ModuleContext } from "@efkit/core";
+import type { Transport } from "nodemailer";
 import { createApplication } from "@efkit/app";
 import { ClientLifecycle, UseClient } from "@efkit/client";
 import { Module, UseLayer, createToken, serviceKey } from "@efkit/core";
@@ -6,8 +7,8 @@ import { Middleware, OnStage } from "@efkit/events";
 import { Effect } from "effect";
 import nodemailer from "nodemailer";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { MailCallContext, Mailer } from "../src/index.js";
-import { smtpMailer } from "../src/index.js";
+import type { MailCallContext, Mailer, MailResult } from "../src/index.js";
+import { mailClient } from "../src/index.js";
 
 const Mail = createToken<Mailer>("mail");
 const OtherMail = createToken<Mailer>("other-mail");
@@ -29,11 +30,11 @@ function transport() {
 
 afterEach(() => vi.restoreAllMocks());
 
-describe("SMTP mailer", () => {
+describe("Mail client", () => {
   it("shares one transporter per adapter, sends HTML and text, and closes it", async () => {
     const { sendMail, close, create } = transport();
     const Settings = createToken<{ host: string }>("smtp-settings");
-    const adapter = smtpMailer(function* () {
+    const adapter = mailClient(function* () {
       return {
         transport: { ...(yield* serviceKey(Settings)), pool: true },
         defaults: { from: "sender@example.test" },
@@ -78,7 +79,7 @@ describe("SMTP mailer", () => {
     const failure = new Error("SMTP failed");
     sendMail.mockRejectedValueOnce(failure);
     @Module()
-    @UseClient({ token: Mail, adapter: smtpMailer({ transport: { host: "smtp.example.test" } }) })
+    @UseClient({ token: Mail, adapter: mailClient({ transport: { host: "smtp.example.test" } }) })
     class Root {
       onApplicationExecute(module: ModuleContext) {
         return Effect.gen(function* () {
@@ -105,7 +106,7 @@ describe("SMTP mailer", () => {
     @Module()
     @UseClient({
       token: Mail,
-      adapter: smtpMailer({ transport: { host: "smtp.example.test" } }),
+      adapter: mailClient({ transport: { host: "smtp.example.test" } }),
       middleware: [Stamp],
     })
     class Root {
@@ -127,7 +128,7 @@ describe("SMTP mailer", () => {
     const { sendMail, close } = transport();
     const failure = new Error("render failed");
     @Module()
-    @UseClient({ token: Mail, adapter: smtpMailer({ transport: { host: "smtp.example.test" } }) })
+    @UseClient({ token: Mail, adapter: mailClient({ transport: { host: "smtp.example.test" } }) })
     class Root {
       onApplicationExecute(module: ModuleContext) {
         return Effect.gen(function* () {
@@ -146,7 +147,7 @@ describe("SMTP mailer", () => {
     @Module()
     @UseClient({
       token: Mail,
-      adapter: smtpMailer({ transport: { host: "smtp.example.test", pool: true } }),
+      adapter: mailClient({ transport: { host: "smtp.example.test", pool: true } }),
     })
     class Root {
       onStartupStart(module: ModuleContext) {
@@ -156,6 +157,65 @@ describe("SMTP mailer", () => {
     }
     await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow("startup failed");
     expect(create).toHaveBeenCalledOnce();
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it("sends through a bundled non-SMTP transport and returns its whole result", async () => {
+    @Module()
+    @UseClient({
+      token: Mail,
+      adapter: mailClient({
+        transport: { jsonTransport: true },
+        defaults: { from: "sender@example.test" },
+      }),
+    })
+    class Root {
+      onApplicationExecute(module: ModuleContext) {
+        return Effect.gen(function* () {
+          const result: MailResult = yield* module
+            .get(Mail)
+            .draft({ subject: "Hi", body: "hello" })
+            .send({ to: "to@example.test" });
+          expect(result).toEqual({
+            envelope: { from: "sender@example.test", to: ["to@example.test"] },
+            messageId: expect.stringMatching(/^<.+>$/),
+            message: expect.stringContaining('"subject":"Hi"'),
+          });
+        });
+      }
+    }
+    await Effect.runPromise(createApplication(Root));
+  });
+
+  it("sends through a transport plugin instance, returns its result and closes it", async () => {
+    const info = {
+      envelope: { from: "sender@example.test", to: ["to@example.test"] },
+      messageId: "<id@example.test>",
+      response: "queued",
+    };
+    const send = vi.fn<Transport["send"]>((_mail, callback) => callback(null, info));
+    const close = vi.fn();
+    @Module()
+    @UseClient({
+      token: Mail,
+      adapter: mailClient({ transport: { name: "memory", version: "1", send, close } }),
+    })
+    class Root {
+      onApplicationExecute(module: ModuleContext) {
+        return Effect.gen(function* () {
+          expect(
+            yield* module.get(Mail).draft({ subject: "Hi", body: "hello" }).send(recipients),
+          ).toBe(info);
+        });
+      }
+    }
+    await Effect.runPromise(createApplication(Root));
+    expect(send).toHaveBeenCalledOnce();
+    expect(send.mock.calls[0]?.[0].data).toMatchObject({
+      ...recipients,
+      subject: "Hi",
+      html: "hello",
+    });
     expect(close).toHaveBeenCalledOnce();
   });
 });
