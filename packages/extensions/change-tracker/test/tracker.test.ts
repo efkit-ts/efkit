@@ -344,11 +344,7 @@ describe("ChangeTrackerService", () => {
 
         calls.length = 0;
         errors.length = 0;
-        const rejected = yield* Effect.tryPromise({
-          try: () => tracker.notify([user], audit),
-          catch: (error) => error,
-        }).pipe(Effect.flip);
-        expect(rejected).toBe(failure);
+        yield* Effect.promise(() => expect(tracker.notify([user], audit)).rejects.toBe(failure));
         expect(calls).toEqual(["failing"]);
         expect(errors).toHaveLength(1);
       }),
@@ -395,11 +391,9 @@ describe("ChangeTrackerService", () => {
           name: "TypeError",
           message: "notify() takes the objects track() returned, or change sets",
         });
-        const rejected = yield* Effect.tryPromise({
-          try: () => tracker.notify([{} as Tracked<object>], audit),
-          catch: (error) => error,
-        }).pipe(Effect.flip);
-        expect(rejected).toBeInstanceOf(TypeError);
+        yield* Effect.promise(() =>
+          expect(tracker.notify([{} as Tracked<object>], audit)).rejects.toBeInstanceOf(TypeError),
+        );
       }),
     );
   });

@@ -1,8 +1,25 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { packageDirectories } from "../package-directories.mjs";
+
+await test("package discovery ignores generated directories left by a package move", () => {
+  const packages = mkdtempSync(join(tmpdir(), "efkit-package-directories-"));
+  try {
+    const current = join("core", "utils");
+    mkdirSync(join(packages, current), { recursive: true });
+    writeFileSync(join(packages, current, "package.json"), '{"name":"@efkit/utils"}');
+    for (const leftover of ["dist", "node_modules"]) {
+      mkdirSync(join(packages, "utils", leftover), { recursive: true });
+    }
+    assert.deepEqual(packageDirectories(packages), { utils: current });
+  } finally {
+    rmSync(packages, { recursive: true, force: true });
+  }
+});
 
 await test("utils permits external libraries but rejects Efkit, Effect and Node dependencies", () => {
   const directory = mkdtempSync("packages/core/utils/src/dependency-test-");

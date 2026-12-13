@@ -65,7 +65,7 @@ Run these from the repository root. Each is a script in `package.json`.
 | `pnpm lint`                 | Builds `@efkit/oxlint-plugin`, then runs `effect-tsgo oxlint --type-aware --fix`.                                                                              |
 | `pnpm lint:fix`             | Runs the `pnpm lint` steps with `--fix-suggestions` in place of `--fix`.                                                                                       |
 | `pnpm knip`                 | Reports unused files, exports and dependencies from `knip.jsonc`.                                                                                              |
-| `pnpm deps`                 | Runs dependency-cruiser over `packages`, `apps` and `scripts` and reports imports that break the package layering.                                             |
+| `pnpm deps`                 | Runs dependency-cruiser over `packages`, `apps`, `examples` and `scripts`, skipping generated build output, and reports imports that break package layering.   |
 | `pnpm test`                 | Runs Vitest once over the unit tests.                                                                                                                          |
 | `pnpm test:integration`     | Runs only the `*.integration.test.ts` files under `packages/`.                                                                                                 |
 | `pnpm test:bun`             | Runs the adapter-neutral packages' unit tests on Bun with Bun's platform services in place of Node's. Needs Bun installed; CI pins 1.4.5 in the `bun` job.     |
