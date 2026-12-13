@@ -70,6 +70,37 @@ function showUnavailableNotice() {
   document.querySelector("main")?.prepend(notice);
 }
 
+// A version reads `v<major>`. A development build has no major and keeps its label.
+function majorOf(option: VersionOption) {
+  return /^v?(\d+)/.exec(option.version)?.[1] ?? /^v(\d+)/.exec(option.label)?.[1];
+}
+
+// The exact version stays available as a tooltip.
+function titleOf(option: VersionOption) {
+  return option.label === option.version ? option.label : `${option.label} ${option.version}`;
+}
+
+function label(option: VersionOption) {
+  const major = majorOf(option);
+  return (
+    <>
+      <span className="docs-version-major">{major ? `v${major}` : option.label}</span>
+      {major && <span className="docs-version-channel">{option.channel}</span>}
+    </>
+  );
+}
+
+// Newest major first. An alpha line of a major comes before that major's stable releases.
+function newestFirst(options: VersionOption[]) {
+  const rank = (option: VersionOption) => {
+    const major = Number(majorOf(option));
+    return Number.isNaN(major) ? Number.POSITIVE_INFINITY : major;
+  };
+  return [...options].sort(
+    (a, b) => rank(b) - rank(a) || Number(b.channel === "alpha") - Number(a.channel === "alpha"),
+  );
+}
+
 export default function VersionSelector({ options: initialOptions }: Props) {
   const [options, setOptions] = useState(initialOptions);
 
@@ -102,9 +133,12 @@ export default function VersionSelector({ options: initialOptions }: Props) {
         <span>{current?.label ?? "Development"}</span>
       ) : (
         <DropdownMenu>
-          <DropdownMenuTrigger className="docs-version-trigger" aria-label="Documentation version">
-            <span className="truncate">{current.label}</span>
-            <small>{current.version}</small>
+          <DropdownMenuTrigger
+            className="docs-version-trigger"
+            aria-label="Documentation version"
+            title={titleOf(current)}
+          >
+            {label(current)}
             <ChevronDown aria-hidden className="size-3.5" />
           </DropdownMenuTrigger>
           <DropdownMenuContent
@@ -112,17 +146,14 @@ export default function VersionSelector({ options: initialOptions }: Props) {
             align="end"
             aria-label="Documentation versions"
           >
-            {options.map((option) => (
+            {newestFirst(options).map((option) => (
               <DropdownMenuItem
                 className="focus:bg-[var(--sl-color-gray-6)] focus:text-[var(--sl-color-text)]"
                 key={option.href}
                 asChild
               >
-                <a className="docs-version-option" href={option.href}>
-                  <span>
-                    <strong>{option.label}</strong>
-                    <small>{option.version}</small>
-                  </span>
+                <a className="docs-version-option" href={option.href} title={titleOf(option)}>
+                  {label(option)}
                   <span className="docs-version-availability">
                     {option.available ? "Available" : "Unavailable"}
                   </span>

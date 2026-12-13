@@ -372,7 +372,22 @@ export const collections = {
       await visibleSelector.evaluate((element) => document.activeElement === element),
       true,
     );
+    assert.equal(await visibleSelector.locator(".docs-version-major").textContent(), "v1");
+    assert.equal(await visibleSelector.locator(".docs-version-channel").textContent(), "latest");
+    assert.equal(await visibleSelector.getAttribute("title"), "v1");
     await visibleSelector.click();
+    assert.deepEqual(
+      await page
+        .getByRole("menuitem")
+        .evaluateAll((items) =>
+          items.map((item) =>
+            [...item.querySelectorAll(".docs-version-major, .docs-version-channel")]
+              .map((node) => node.textContent)
+              .join(" "),
+          ),
+        ),
+      ["Development", "v2 alpha", "v1 latest"],
+    );
     await page
       .getByRole("menuitem")
       .filter({ has: page.getByText("v2", { exact: true }) })
