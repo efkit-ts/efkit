@@ -15,8 +15,8 @@ const fixture = await mkdtemp(join(root, ".version-test-"));
 const baselineRoot = await mkdtemp(join(tmpdir(), "efkit-version-baseline-"));
 const docs = join(fixture, "src/content/docs");
 const components = join(fixture, "src/components");
-const core = resolve(root, "../../packages/core/dist/index.d.ts");
-const trpc = resolve(root, "../../packages/rpc-trpc/dist/index.d.ts");
+const core = resolve(root, "../../packages/core/core/dist/index.d.ts");
+const trpc = resolve(root, "../../packages/rpc/rpc-trpc/dist/index.d.ts");
 const tsconfig = resolve(root, "tsconfig.json");
 
 async function write(path, content) {
@@ -192,7 +192,8 @@ export const collections = {
 
   const productionConfig = (await readFile(join(root, "astro.config.mjs"), "utf8"))
     .replaceAll('"./scripts/', '"../scripts/')
-    .replace('"./src/reference-packages.mjs"', '"../src/reference-packages.mjs"');
+    .replace('"./src/reference-packages.mjs"', '"../src/reference-packages.mjs"')
+    .replace('"./src/capabilities.mjs"', '"../src/capabilities.mjs"');
   await write("astro.guard.config.mjs", productionConfig);
   const guarded = spawnSync(
     join(root, "node_modules/.bin/astro"),
@@ -372,6 +373,16 @@ export const collections = {
       await visibleSelector.evaluate((element) => document.activeElement === element),
       true,
     );
+    const triggerFocus = await visibleSelector.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        outline: style.outlineStyle,
+        border: style.borderColor,
+        background: style.backgroundColor,
+      };
+    });
+    assert.equal(triggerFocus.outline, "none");
+    assert.notEqual(triggerFocus.border, triggerFocus.background);
     assert.equal(await visibleSelector.locator(".docs-version-major").textContent(), "v1");
     assert.equal(await visibleSelector.locator(".docs-version-channel").textContent(), "latest");
     assert.equal(await visibleSelector.getAttribute("title"), "v1");
@@ -387,6 +398,30 @@ export const collections = {
           ),
         ),
       ["Development", "v2 alpha", "v1 latest"],
+    );
+    assert.equal(await page.getByText("Available", { exact: true }).count(), 0);
+    const layout = await page.locator(".docs-version-option").evaluateAll((items) => {
+      const versions = items.filter((item) => item.querySelector(".docs-version-channel"));
+      const selected = versions.find((item) => item.getAttribute("aria-current") === "page");
+      const icon = selected?.querySelector("svg");
+      if (!selected || !icon) {
+        throw new Error("The current version or its check icon is missing");
+      }
+      return {
+        channelEdges: versions.map(
+          (item) => item.querySelector(".docs-version-channel").getBoundingClientRect().right,
+        ),
+        checkGap: selected.getBoundingClientRect().right - icon.getBoundingClientRect().right,
+      };
+    });
+    assert.ok(Math.abs(layout.channelEdges[0] - layout.channelEdges[1]) < 1);
+    assert.ok(layout.checkGap <= 10, "The check icon must be at the right edge");
+    await page.keyboard.press("ArrowDown");
+    const focusedOption = page.locator(".docs-version-option:focus");
+    assert.equal(await focusedOption.count(), 1);
+    assert.equal(
+      await focusedOption.evaluate((element) => getComputedStyle(element).outlineStyle),
+      "none",
     );
     await page
       .getByRole("menuitem")

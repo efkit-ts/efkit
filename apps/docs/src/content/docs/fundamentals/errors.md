@@ -24,7 +24,7 @@ uses `efkitCompiler()` and that the provider is visible. The CLI configures
 the compiler when it scaffolds a project. If you use a custom build, see
 [Compiler and builds](/tooling/compiler/).
 
-See the [event error handling tests](https://github.com/efkit-ts/efkit/tree/main/packages/events/test)
-and [HTTP error handling tests](https://github.com/efkit-ts/efkit/tree/main/packages/http/test).
+See the [event error handling tests](https://github.com/efkit-ts/efkit/tree/main/packages/core/events/test)
+and [HTTP error handling tests](https://github.com/efkit-ts/efkit/tree/main/packages/http/http/test).
 The [middleware example](/guides/middleware-errors/) reports an error and
 observes the original failure at the caller.

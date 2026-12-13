@@ -16,10 +16,10 @@
       ],
       "project": ["*.{ts,mjs,js}", "scripts/**/*.{mjs,js,ts}"],
       // `bun-types` is the workspace pin that the scaffolder copies into generated Bun projects.
-      // `graphql` is the dependency of packages/graphql that vitest.config.ts aliases by path.
+      // `graphql` is the dependency of packages/graphql/graphql that vitest.config.ts aliases by path.
       "ignoreDependencies": ["bun-types", "graphql"],
     },
-    "packages/*": {
+    "packages/*/*": {
       "entry": [
         "src/index.ts",
         "src/{chain,contracts,effect,extension,host,runtime}.ts",

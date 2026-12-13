@@ -152,10 +152,10 @@ const tasks = agendaTasks<typeof schemas>({ backend, namespace: "greetings" });
 The host owns the backend and Mongo connection; close the client after the
 application stops. For concurrent workers registering the same fixed schedule,
 create the unique index described in the
-[Agenda guide](https://github.com/efkit-ts/efkit/tree/main/packages/tasks-agenda).
+[Agenda guide](https://github.com/efkit-ts/efkit/tree/main/packages/tasks/tasks-agenda).
 
 Shutdown stops the workers; persistent pending work remains in the backend.
 
-The [tasks guide](https://github.com/efkit-ts/efkit/tree/main/packages/tasks)
+The [tasks guide](https://github.com/efkit-ts/efkit/tree/main/packages/tasks/tasks)
 shows task and schedule registration. Run [an in-process task](/guides/in-process-task/)
 without an external service.

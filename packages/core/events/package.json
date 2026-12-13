@@ -1,0 +1,32 @@
+{
+  "name": "@efkit/events",
+  "version": "1.0.0-alpha.0",
+  "license": "MIT",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./chain": {
+      "types": "./dist/chain.d.ts",
+      "import": "./dist/chain.js"
+    }
+  },
+  "scripts": {
+    "bench:bus": "BENCH_SEAMS=1 vitest run --root ../../.. packages/core/events/test/event-bus.bench.test.ts",
+    "build:types": "tsrs -p tsconfig.build.json"
+  },
+  "devDependencies": {
+    "@efkit/app": "workspace:*",
+    "@efkit/core": "workspace:*",
+    "effect": "4.2.0"
+  },
+  "peerDependencies": {
+    "@efkit/core": "workspace:^",
+    "effect": "^4.2.0"
+  }
+}

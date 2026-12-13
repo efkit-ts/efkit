@@ -1,5 +1,11 @@
 # Efkit
 
+[![npm](https://img.shields.io/npm/v/@efkit/core/alpha)](https://www.npmjs.com/package/@efkit/core)
+[![Documentation](https://img.shields.io/badge/documentation-efkit--ts.github.io%2Fefkit-3451b2?logo=astro&logoColor=white)](https://efkit-ts.github.io/efkit/)
+[![CI](https://github.com/efkit-ts/efkit/actions/workflows/ci.yml/badge.svg)](https://github.com/efkit-ts/efkit/actions/workflows/ci.yml)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+
 A toolkit for constructing Effect applications, not a separate application
 runtime or HTTP platform.
 
@@ -17,55 +23,55 @@ the generated [API reference](https://efkit-ts.github.io/efkit/reference/package
 
 ## Packages and boundaries
 
-| Package                                                                    | Responsibility                                                                          |
-| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| [`@efkit/utils`](./packages/utils/README.md)                               | Framework-free typed tokens, decorator composition/reflection and shared types          |
-| [`@efkit/core`](https://efkit-ts.github.io/efkit/api/core/)                | Module composition, fixed DI infrastructure, resource/lifecycle mechanisms and metadata |
-| [`@efkit/app`](./packages/app/README.md)                                   | Scoped Effect application creation, startup and shutdown                                |
-| [`@efkit/events`](https://efkit-ts.github.io/efkit/api/events/)            | Event handlers, method-stage middleware and event lifecycle definitions                 |
-| [`@efkit/retry`](./packages/retry/README.md)                               | Named retry policies for Promise and Effect methods and standalone functions            |
-| [`@efkit/rate-limit`](./packages/rate-limit/README.md)                     | Handler-level rate limits backed by Effect's rate limiter                               |
-| [`@efkit/cache`](./packages/cache/README.md)                               | Scoped cache-aside policies for Promise and Effect methods                              |
-| [`@efkit/cache-redis`](./packages/cache-redis/README.md)                   | Redis-backed persistence adapter for cache policies                                     |
-| [`@efkit/feature`](./packages/feature/README.md)                           | Typed feature flags an event reads once per operation, with the database adapter        |
-| [`@efkit/feature-launchdarkly`](./packages/feature-launchdarkly/README.md) | LaunchDarkly adapter for feature flags                                                  |
-| [`@efkit/feature-unleash`](./packages/feature-unleash/README.md)           | Unleash adapter for feature flags                                                       |
-| [`@efkit/mikro-orm`](./packages/mikro-orm/README.md)                       | Named MikroORM connections, isolated units of work and repository shorthands            |
-| [`@efkit/typeorm`](./packages/typeorm/README.md)                           | Named TypeORM data sources with owned shutdown and a repository shorthand               |
-| [`@efkit/drizzle`](./packages/drizzle/README.md)                           | Named Drizzle connections: the host builds each database and Efkit injects it as-is     |
-| [`@efkit/schema`](./packages/schema/README.md)                             | Native Effect models, JSON Schema extraction and OpenAPI operation/response metadata    |
-| [`@efkit/http`](./packages/http/README.md)                                 | Transport-independent HTTP module and class route decorators using event dispatch       |
-| [`@efkit/storage`](./packages/storage/README.md)                           | Scoped streaming file storage with a local filesystem implementation                    |
-| [`@efkit/health`](./packages/health/README.md)                             | Named service health, liveness, and readiness with one registry per application         |
-| [`@efkit/rpc-grpc`](./packages/rpc-grpc/README.md)                         | Code-first unary and client-streaming gRPC handlers and protobuf export                 |
-| [`@efkit/cli`](./packages/cli/README.md)                                   | Decorated commands with schema-backed flags and scoped event dispatch                   |
-| [`@efkit/messaging-ws`](./packages/messaging-ws/README.md)                 | Native WebSocket connection handlers over Effect HTTP and sockets                       |
-| [`@efkit/client`](./packages/client/README.md)                             | Explicit injectable outbound facades                                                    |
-| [`@efkit/client-fetch`](./packages/client-fetch/README.md)                 | Outbound HTTP client: Effect `HttpClient` over fetch, typed by an OpenAPI spec          |
-| [`@efkit/client-grpc`](./packages/client-grpc/README.md)                   | Outbound unary gRPC client over grpc-js, with abort control                             |
-| [`@efkit/client-kafka`](./packages/client-kafka/README.md)                 | Kafka publishing, with no consumer                                                      |
-| [`@efkit/client-mailer`](./packages/client-mailer/README.md)               | Scoped mail delivery through a configured Nodemailer transport                          |
-| [`@efkit/rpc`](./packages/rpc/README.md)                                   | Role-specific RPC registration and schema inspection                                    |
-| [`@efkit/rpc-trpc`](./packages/rpc-trpc/README.md)                         | Official tRPC query/mutation server                                                     |
-| [`@efkit/graphql`](./packages/graphql/README.md)                           | GraphQL operations over the RPC lifecycle                                               |
-| [`@efkit/graphql-yoga`](./packages/graphql-yoga/README.md)                 | GraphQL Yoga server adapter                                                             |
-| [`@efkit/graphql-apollo`](./packages/graphql-apollo/README.md)             | Apollo Server adapter                                                                   |
-| [`@efkit/messaging-socketio`](./packages/messaging-socketio/README.md)     | Socket.IO consumers                                                                     |
-| [`@efkit/messaging`](./packages/messaging/README.md)                       | Transport-neutral messaging clients and EventModule dispatch                            |
-| [`@efkit/messaging-kafka`](./packages/messaging-kafka/README.md)           | KafkaJS producer and consumer adapter for messaging                                     |
-| [`@efkit/tasks`](./packages/tasks/README.md)                               | Typed background tasks and cron schedules on the event lifecycle                        |
-| [`@efkit/tasks-bullmq`](./packages/tasks-bullmq/README.md)                 | BullMQ adapter that persists tasks and schedules in Redis                               |
-| [`@efkit/tasks-agenda`](./packages/tasks-agenda/README.md)                 | Agenda adapter that persists tasks and schedules in an application-supplied backend     |
-| [`@efkit/logger`](./packages/logger/README.md)                             | Backend-independent Effect logger Layers and module/decorator composition               |
-| [`@efkit/logger-pino`](./packages/logger-pino/README.md)                   | Pino adapter for Effect logging                                                         |
-| [`@efkit/logger-consola`](./packages/logger-consola/README.md)             | Consola adapter for Effect logging                                                      |
-| [`@efkit/schema-cli`](./packages/schema-cli/README.md)                     | Headless schema generation command                                                      |
-| [`@efkit/create`](./apps/efkit/README.md)                                  | Scaffolding and client type generation application                                      |
-| [`@efkit/http-uws`](./packages/http-uws/README.md)                         | Experimental scoped uWebSockets.js transport for Effect HTTP                            |
-| [`@efkit/compiler`](https://efkit-ts.github.io/efkit/api/compiler/)        | tsrs `serviceKey` analysis, generated facts and TypeScript emission                     |
-| [`@efkit/oxlint-plugin`](./packages/oxlint-plugin/README.md)               | Export structure and clean-architecture boundary enforcement                            |
-| [`@efkit/config`](./packages/config/README.md)                             | Dev-only shared TypeScript and Oxlint app/module/tooling profiles                       |
-| [`@efkit/benchmark`](./apps/benchmark/README.md)                           | Private development benchmarks for framework and transport critical paths               |
+| Package                                                                               | Responsibility                                                                          |
+| ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| [`@efkit/utils`](./packages/core/utils/README.md)                                     | Framework-free typed tokens, decorator composition/reflection and shared types          |
+| [`@efkit/core`](https://efkit-ts.github.io/efkit/api/core/)                           | Module composition, fixed DI infrastructure, resource/lifecycle mechanisms and metadata |
+| [`@efkit/app`](./packages/core/app/README.md)                                         | Scoped Effect application creation, startup and shutdown                                |
+| [`@efkit/events`](https://efkit-ts.github.io/efkit/api/events/)                       | Event handlers, method-stage middleware and event lifecycle definitions                 |
+| [`@efkit/retry`](./packages/resilience/retry/README.md)                               | Named retry policies for Promise and Effect methods and standalone functions            |
+| [`@efkit/rate-limit`](./packages/resilience/rate-limit/README.md)                     | Handler-level rate limits backed by Effect's rate limiter                               |
+| [`@efkit/cache`](./packages/resilience/cache/README.md)                               | Scoped cache-aside policies for Promise and Effect methods                              |
+| [`@efkit/cache-redis`](./packages/resilience/cache-redis/README.md)                   | Redis-backed persistence adapter for cache policies                                     |
+| [`@efkit/feature`](./packages/extensions/feature/README.md)                           | Typed feature flags an event reads once per operation, with the database adapter        |
+| [`@efkit/feature-launchdarkly`](./packages/extensions/feature-launchdarkly/README.md) | LaunchDarkly adapter for feature flags                                                  |
+| [`@efkit/feature-unleash`](./packages/extensions/feature-unleash/README.md)           | Unleash adapter for feature flags                                                       |
+| [`@efkit/mikro-orm`](./packages/extensions/mikro-orm/README.md)                       | Named MikroORM connections, isolated units of work and repository shorthands            |
+| [`@efkit/typeorm`](./packages/extensions/typeorm/README.md)                           | Named TypeORM data sources with owned shutdown and a repository shorthand               |
+| [`@efkit/drizzle`](./packages/extensions/drizzle/README.md)                           | Named Drizzle connections: the host builds each database and Efkit injects it as-is     |
+| [`@efkit/schema`](./packages/schemas/schema/README.md)                                | Native Effect models, JSON Schema extraction and OpenAPI operation/response metadata    |
+| [`@efkit/http`](./packages/http/http/README.md)                                       | Transport-independent HTTP module and class route decorators using event dispatch       |
+| [`@efkit/storage`](./packages/file-storage/storage/README.md)                         | Scoped streaming file storage with a local filesystem implementation                    |
+| [`@efkit/health`](./packages/observability/health/README.md)                          | Named service health, liveness, and readiness with one registry per application         |
+| [`@efkit/rpc-grpc`](./packages/rpc/rpc-grpc/README.md)                                | Code-first unary and client-streaming gRPC handlers and protobuf export                 |
+| [`@efkit/cli`](./packages/cli/cli/README.md)                                          | Decorated commands with schema-backed flags and scoped event dispatch                   |
+| [`@efkit/messaging-ws`](./packages/websockets/messaging-ws/README.md)                 | Native WebSocket connection handlers over Effect HTTP and sockets                       |
+| [`@efkit/client`](./packages/extensions/client/README.md)                             | Explicit injectable outbound facades                                                    |
+| [`@efkit/client-fetch`](./packages/extensions/client-fetch/README.md)                 | Outbound HTTP client: Effect `HttpClient` over fetch, typed by an OpenAPI spec          |
+| [`@efkit/client-grpc`](./packages/extensions/client-grpc/README.md)                   | Outbound unary gRPC client over grpc-js, with abort control                             |
+| [`@efkit/client-kafka`](./packages/extensions/client-kafka/README.md)                 | Kafka publishing, with no consumer                                                      |
+| [`@efkit/client-mailer`](./packages/extensions/client-mailer/README.md)               | Scoped mail delivery through a configured Nodemailer transport                          |
+| [`@efkit/rpc`](./packages/rpc/rpc/README.md)                                          | Role-specific RPC registration and schema inspection                                    |
+| [`@efkit/rpc-trpc`](./packages/rpc/rpc-trpc/README.md)                                | Official tRPC query/mutation server                                                     |
+| [`@efkit/graphql`](./packages/graphql/graphql/README.md)                              | GraphQL operations over the RPC lifecycle                                               |
+| [`@efkit/graphql-yoga`](./packages/graphql/graphql-yoga/README.md)                    | GraphQL Yoga server adapter                                                             |
+| [`@efkit/graphql-apollo`](./packages/graphql/graphql-apollo/README.md)                | Apollo Server adapter                                                                   |
+| [`@efkit/messaging-socketio`](./packages/messaging/messaging-socketio/README.md)      | Socket.IO consumers                                                                     |
+| [`@efkit/messaging`](./packages/messaging/messaging/README.md)                        | Transport-neutral messaging clients and EventModule dispatch                            |
+| [`@efkit/messaging-kafka`](./packages/messaging/messaging-kafka/README.md)            | KafkaJS producer and consumer adapter for messaging                                     |
+| [`@efkit/tasks`](./packages/tasks/tasks/README.md)                                    | Typed background tasks and cron schedules on the event lifecycle                        |
+| [`@efkit/tasks-bullmq`](./packages/tasks/tasks-bullmq/README.md)                      | BullMQ adapter that persists tasks and schedules in Redis                               |
+| [`@efkit/tasks-agenda`](./packages/tasks/tasks-agenda/README.md)                      | Agenda adapter that persists tasks and schedules in an application-supplied backend     |
+| [`@efkit/logger`](./packages/observability/logger/README.md)                          | Backend-independent Effect logger Layers and module/decorator composition               |
+| [`@efkit/logger-pino`](./packages/observability/logger-pino/README.md)                | Pino adapter for Effect logging                                                         |
+| [`@efkit/logger-consola`](./packages/observability/logger-consola/README.md)          | Consola adapter for Effect logging                                                      |
+| [`@efkit/schema-cli`](./packages/extensions/schema-cli/README.md)                     | Headless schema generation command                                                      |
+| [`@efkit/create`](./apps/efkit/README.md)                                             | Scaffolding and client type generation application                                      |
+| [`@efkit/http-uws`](./packages/http/http-uws/README.md)                               | Experimental scoped uWebSockets.js transport for Effect HTTP                            |
+| [`@efkit/compiler`](https://efkit-ts.github.io/efkit/api/compiler/)                   | tsrs `serviceKey` analysis, generated facts and TypeScript emission                     |
+| [`@efkit/oxlint-plugin`](./packages/core/oxlint-plugin/README.md)                     | Export structure and clean-architecture boundary enforcement                            |
+| [`@efkit/config`](./packages/core/config/README.md)                                   | Dev-only shared TypeScript and Oxlint app/module/tooling profiles                       |
+| [`@efkit/benchmark`](./apps/benchmark/README.md)                                      | Private development benchmarks for framework and transport critical paths               |
 
 The repository [AGENTS.md](./AGENTS.md) holds the rules:
 [architecture and ownership](./AGENTS.md#architecture-and-ownership) for the
@@ -82,13 +88,36 @@ the [package reference](./docs/packages.md) and the
 For the stages, middleware and error handlers behind each transport, see
 [Lifecycles](./docs/lifecycles.md).
 
-See [the plugin policy](./packages/oxlint-plugin/README.md) and
-[shared configuration](./packages/config/README.md).
+See [the plugin policy](./packages/core/oxlint-plugin/README.md) and
+[shared configuration](./packages/core/config/README.md).
 
 ## Development
 
 [Development](./docs/development.md) covers the prerequisites, the install, the
 workspace commands, the example applications, the tooling and the release procedure.
+
+## Contributing
+
+Issues and pull requests are welcome. The [contributing guide](https://github.com/efkit-ts/efkit/tree/next/apps/docs/src/content/docs/contributing)
+explains how to [report a bug or propose a feature](https://github.com/efkit-ts/efkit/blob/next/apps/docs/src/content/docs/contributing/reporting-issues.md),
+[open a pull request](https://github.com/efkit-ts/efkit/blob/next/apps/docs/src/content/docs/contributing/pull-requests.md),
+and [set up the workspace and run its checks](https://github.com/efkit-ts/efkit/blob/next/apps/docs/src/content/docs/contributing/workflow.md).
+Pull requests target `next`, the default branch. [Development](./docs/development.md)
+lists every workspace command.
+
+## Contributors
+
+Efkit is built by its contributors.
+
+<!-- contributors:start -->
+
+<a href="https://github.com/joeynq" rel="noopener" title="Joey (@joeynq)"><img src="https://avatars.githubusercontent.com/u/2326129?v=4&s=64" alt="" width="48" height="48" /></a>
+<!-- contributors:end -->
+
+## License
+
+Efkit is released under the [MIT License](./LICENSE). By contributing, you agree
+that your contributions are licensed under the same license.
 
 ## Decorated Effect applications
 
@@ -249,9 +278,9 @@ counts at debug level, and the number of messaging consumers at info level.
 [Application lifetime](./docs/architecture.md#application-lifetime) has the
 work each startup and shutdown stage performs.
 
-See [application contracts](./packages/app/README.md) and
-[custom logger composition](./packages/logger/README.md). The optional
-[uWebSockets.js adapter](./packages/http-uws/README.md) implements Effect HTTP
+See [application contracts](./packages/core/app/README.md) and
+[custom logger composition](./packages/observability/logger/README.md). The optional
+[uWebSockets.js adapter](./packages/http/http-uws/README.md) implements Effect HTTP
 without changing core or the application host.
 
 ### Class services with `serviceKey`
@@ -342,11 +371,11 @@ Rules:
 
 ## Schema and middleware parameters
 
-[`@efkit/schema`](./packages/schema/README.md) uses native Effect schema-backed
+[`@efkit/schema`](./packages/schemas/schema/README.md) uses native Effect schema-backed
 models as the single source for types, decoding and JSON Schema extraction.
 Handler operation/response declarations feed the OpenAPI generator in
-[`@efkit/schema-cli`](./packages/schema-cli/README.md).
-[`@Payload`](./packages/http/README.md#payload-schemas) from `@efkit/schema/http` maps
+[`@efkit/schema-cli`](./packages/extensions/schema-cli/README.md).
+[`@Payload`](./packages/http/http/README.md#payload-schemas) from `@efkit/schema/http` maps
 models to query, path, header and body inputs using ordinary event middleware.
 
 Middleware class dependencies follow the same class-provider rules. Each attachment can supply a typed
@@ -430,7 +459,7 @@ Built-in attachment IDs are exported as constants:
 | `@efkit/rpc-grpc` | `GrpcMiddlewareId.payload`  | `efkit.grpc.payload`  | gRPC `@Payload`                                 |
 
 These IDs identify decorator-created attachments. For opt-in CSRF, pass
-`HttpMiddlewareId.csrf` when [attaching the guard](./packages/http/README.md#csrf-protection).
+`HttpMiddlewareId.csrf` when [attaching the guard](./packages/http/http/README.md#csrf-protection).
 The longhand HTTP fallback without `UseHttp` creates its
 response check directly and is not an attachment. Replacing the response hook
 does not disable HTTP boundary or transport response validation.
@@ -576,7 +605,7 @@ const SearchAttempts = createToken<number>("search-attempts");
 class RetryPolicies {}
 ```
 
-`attempts` includes the initial call. See [retry policies](./packages/retry/README.md).
+`attempts` includes the initial call. See [retry policies](./packages/resilience/retry/README.md).
 
 `input` selects the argument order: `"statics-first"` is called `(statics, options?)` and
 `"options-first"` `(options?, statics?)`. `check` runs at decoration for a value and at bootstrap
@@ -831,7 +860,7 @@ values and generators that yield nothing as they are, and defers the rest.
 
 The second argument of `createApplication` is one closed settings object: host
 settings under `app`, and each module's own settings under the key its
-identity gives. [The app README](./packages/app/README.md#application-settings)
+identity gives. [The app README](./packages/core/app/README.md#application-settings)
 describes inheritance, the typed readers and what a module may see.
 
 ```ts
@@ -1631,6 +1660,6 @@ their execute hooks. A missing, inaccessible or cyclic `serviceKey` dependency,
 or an unsupported token, fails this check before any start, ready or execute
 hook. Calls in positions the compiler does not cover can still fail on first use.
 
-[`@efkit/http`](./packages/http/README.md) supplies HTTP contexts and route
+[`@efkit/http`](./packages/http/http/README.md) supplies HTTP contexts and route
 decorators over the same event lifecycle. The host chooses a transport such as
-[`@efkit/http-uws`](./packages/http-uws/README.md).
+[`@efkit/http-uws`](./packages/http/http-uws/README.md).

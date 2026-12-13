@@ -20,7 +20,7 @@ curl -G http://127.0.0.1:3001/hello --data-urlencode 'input={"name":"Ada"}'
 Connect an official Socket.IO client to port 3003 and
 `emitWithAck("hello", { name: "Ada" })`. The handler logs the message and replies
 with `{ ok: true }` after its processing scope finishes. Live client integration
-is in `packages/messaging-socketio/test/live.test.ts`.
+is in `packages/messaging/messaging-socketio/test/live.test.ts`.
 The Socket.IO handler uses `@OnMessage("hello")`, which declares
 `messaging:hello`. Its registration's `handlers` isolate it from other modules
 using the same message name.

@@ -111,7 +111,7 @@ to `UseCache` or `cache` as the adapter. See
 [Write your extension](/extensions/write-your-extension/) for how a module
 resolves an adapter.
 
-The [cache guide](https://github.com/efkit-ts/efkit/tree/main/packages/cache)
+The [cache guide](https://github.com/efkit-ts/efkit/tree/main/packages/resilience/cache)
 details expiry, concurrency and shutdown. Run [cache a read](/guides/cache/)
 to observe a hit and invalidation.
 
@@ -174,7 +174,7 @@ const effect = retry({ attempts: 3 }, () => Effect.tryPromise(() => fetch("https
 Cancellation and Effect defects are not ordinary retryable failures, and retry
 cannot cancel an in-flight Promise.
 
-See the [retry guide](https://github.com/efkit-ts/efkit/tree/main/packages/retry)
+See the [retry guide](https://github.com/efkit-ts/efkit/tree/main/packages/resilience/retry)
 and [`@efkit/retry` reference](/api/retry/).
 
 ## Rate limiting
@@ -214,5 +214,5 @@ class ReadStatus {
 class StatusModule {}
 ```
 
-See the [rate-limit guide](https://github.com/efkit-ts/efkit/tree/main/packages/rate-limit)
+See the [rate-limit guide](https://github.com/efkit-ts/efkit/tree/main/packages/resilience/rate-limit)
 and [`@efkit/rate-limit` reference](/api/rate-limit/).

@@ -66,6 +66,6 @@ node dist/cli.js greet --name Ada
 Use the actual output path if it differs. A handler's return value is not
 printed; the handler or middleware writes its own output.
 
-The [CLI package guide](https://github.com/efkit-ts/efkit/tree/main/packages/cli)
+The [CLI package guide](https://github.com/efkit-ts/efkit/tree/main/packages/cli/cli)
 describes flags and middleware. See the [`@efkit/cli` reference](/api/cli/)
 and [`@efkit/schema/cli` reference](/api/schema--cli/).

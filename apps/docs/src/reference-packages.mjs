@@ -1,4 +1,6 @@
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { packageDirectories } from "../../../scripts/package-directories.mjs";
 
 const scaffolder = JSON.parse(
   readFileSync(new URL("../../../apps/efkit/package.json", import.meta.url), "utf8"),
@@ -31,16 +33,13 @@ const groups = [
   ["CLI", ["cli"]],
   ["Tooling", ["compiler", "config", "oxlint-plugin", "schema-cli"]],
 ];
+const directories = packageDirectories(
+  fileURLToPath(new URL("../../../packages/", import.meta.url)),
+);
 const listed = new Set(groups.flatMap(([, names]) => names));
-for (const entry of readdirSync(new URL("../../../packages/", import.meta.url), {
-  withFileTypes: true,
-})) {
-  if (
-    entry.isDirectory() &&
-    existsSync(new URL(`../../../packages/${entry.name}/package.json`, import.meta.url)) &&
-    !listed.has(entry.name)
-  ) {
-    throw new Error(`Package is missing from the development reference index: ${entry.name}`);
+for (const name of Object.keys(directories)) {
+  if (!listed.has(name)) {
+    throw new Error(`Package is missing from the development reference index: ${name}`);
   }
 }
 
@@ -48,7 +47,10 @@ export const referencePackages = groups
   .flatMap(([group, directories]) => directories.map((directory) => ({ group, directory })))
   .map(({ group, directory }) => {
     const manifest = JSON.parse(
-      readFileSync(new URL(`../../../packages/${directory}/package.json`, import.meta.url), "utf8"),
+      readFileSync(
+        new URL(`../../../packages/${directories[directory]}/package.json`, import.meta.url),
+        "utf8",
+      ),
     );
     if (manifest.name !== `@efkit/${directory}` || typeof manifest.version !== "string") {
       throw new Error(`Invalid package identity: ${directory}`);
@@ -83,7 +85,7 @@ export const referencePackages = groups
         kind: "declaration",
         label,
         output,
-        declaration: `../../packages/${directory}/${entry.types}`,
+        declaration: `../../packages/${directories[directory]}/${entry.types}`,
         href: `/api/${output}/`,
       };
     });

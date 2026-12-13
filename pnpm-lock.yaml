@@ -208,7 +208,7 @@ importers:
         version: 4.2.0(effect@4.2.0)(vitest@5.1.0(@types/node@24.10.1)(jsdom@31.0.1)(vite@8.3.8(@types/node@24.10.1)(esbuild@0.27.7)(jiti@2.7.0)(yaml@2.9.1)))
       '@efkit/config':
         specifier: workspace:*
-        version: link:packages/config
+        version: link:packages/core/config
       '@kitajs/html':
         specifier: 4.2.13
         version: 4.2.13
@@ -274,37 +274,37 @@ importers:
     devDependencies:
       '@efkit/app':
         specifier: workspace:*
-        version: link:../../packages/app
+        version: link:../../packages/core/app
       '@efkit/config':
         specifier: workspace:*
-        version: link:../../packages/config
+        version: link:../../packages/core/config
       '@efkit/core':
         specifier: workspace:*
-        version: link:../../packages/core
+        version: link:../../packages/core/core
       '@efkit/events':
         specifier: workspace:*
-        version: link:../../packages/events
+        version: link:../../packages/core/events
       '@efkit/http':
         specifier: workspace:*
-        version: link:../../packages/http
+        version: link:../../packages/http/http
       '@efkit/http-uws':
         specifier: workspace:*
-        version: link:../../packages/http-uws
+        version: link:../../packages/http/http-uws
       '@efkit/messaging':
         specifier: workspace:*
-        version: link:../../packages/messaging
+        version: link:../../packages/messaging/messaging
       '@efkit/messaging-ws':
         specifier: workspace:*
-        version: link:../../packages/messaging-ws
+        version: link:../../packages/websockets/messaging-ws
       '@efkit/rpc':
         specifier: workspace:*
-        version: link:../../packages/rpc
+        version: link:../../packages/rpc/rpc
       '@efkit/rpc-grpc':
         specifier: workspace:*
-        version: link:../../packages/rpc-grpc
+        version: link:../../packages/rpc/rpc-grpc
       '@efkit/schema':
         specifier: workspace:*
-        version: link:../../packages/schema
+        version: link:../../packages/schemas/schema
       '@grpc/grpc-js':
         specifier: 1.14.7
         version: 1.14.7
@@ -510,94 +510,94 @@ importers:
         version: 0.69.0
       '@efkit/app':
         specifier: workspace:*
-        version: link:../../packages/app
+        version: link:../../packages/core/app
       '@efkit/cli':
         specifier: workspace:*
-        version: link:../../packages/cli
+        version: link:../../packages/cli/cli
       '@efkit/client':
         specifier: workspace:*
-        version: link:../../packages/client
+        version: link:../../packages/extensions/client
       '@efkit/client-fetch':
         specifier: workspace:*
-        version: link:../../packages/client-fetch
+        version: link:../../packages/extensions/client-fetch
       '@efkit/client-grpc':
         specifier: workspace:*
-        version: link:../../packages/client-grpc
+        version: link:../../packages/extensions/client-grpc
       '@efkit/compiler':
         specifier: workspace:*
-        version: link:../../packages/compiler
+        version: link:../../packages/core/compiler
       '@efkit/config':
         specifier: workspace:*
-        version: link:../../packages/config
+        version: link:../../packages/core/config
       '@efkit/core':
         specifier: workspace:*
-        version: link:../../packages/core
+        version: link:../../packages/core/core
       '@efkit/drizzle':
         specifier: workspace:*
-        version: link:../../packages/drizzle
+        version: link:../../packages/extensions/drizzle
       '@efkit/events':
         specifier: workspace:*
-        version: link:../../packages/events
+        version: link:../../packages/core/events
       '@efkit/graphql':
         specifier: workspace:*
-        version: link:../../packages/graphql
+        version: link:../../packages/graphql/graphql
       '@efkit/graphql-apollo':
         specifier: workspace:*
-        version: link:../../packages/graphql-apollo
+        version: link:../../packages/graphql/graphql-apollo
       '@efkit/graphql-yoga':
         specifier: workspace:*
-        version: link:../../packages/graphql-yoga
+        version: link:../../packages/graphql/graphql-yoga
       '@efkit/health':
         specifier: workspace:*
-        version: link:../../packages/health
+        version: link:../../packages/observability/health
       '@efkit/http':
         specifier: workspace:*
-        version: link:../../packages/http
+        version: link:../../packages/http/http
       '@efkit/logger':
         specifier: workspace:*
-        version: link:../../packages/logger
+        version: link:../../packages/observability/logger
       '@efkit/logger-consola':
         specifier: workspace:*
-        version: link:../../packages/logger-consola
+        version: link:../../packages/observability/logger-consola
       '@efkit/messaging':
         specifier: workspace:*
-        version: link:../../packages/messaging
+        version: link:../../packages/messaging/messaging
       '@efkit/messaging-kafka':
         specifier: workspace:*
-        version: link:../../packages/messaging-kafka
+        version: link:../../packages/messaging/messaging-kafka
       '@efkit/messaging-socketio':
         specifier: workspace:*
-        version: link:../../packages/messaging-socketio
+        version: link:../../packages/messaging/messaging-socketio
       '@efkit/mikro-orm':
         specifier: workspace:*
-        version: link:../../packages/mikro-orm
+        version: link:../../packages/extensions/mikro-orm
       '@efkit/rpc':
         specifier: workspace:*
-        version: link:../../packages/rpc
+        version: link:../../packages/rpc/rpc
       '@efkit/rpc-grpc':
         specifier: workspace:*
-        version: link:../../packages/rpc-grpc
+        version: link:../../packages/rpc/rpc-grpc
       '@efkit/rpc-trpc':
         specifier: workspace:*
-        version: link:../../packages/rpc-trpc
+        version: link:../../packages/rpc/rpc-trpc
       '@efkit/schema':
         specifier: workspace:*
-        version: link:../../packages/schema
+        version: link:../../packages/schemas/schema
       '@efkit/schema-cli':
         specifier: workspace:*
-        version: link:../../packages/schema-cli
+        version: link:../../packages/extensions/schema-cli
       '@efkit/tasks':
         specifier: workspace:*
-        version: link:../../packages/tasks
+        version: link:../../packages/tasks/tasks
       '@efkit/tasks-agenda':
         specifier: workspace:*
-        version: link:../../packages/tasks-agenda
+        version: link:../../packages/tasks/tasks-agenda
       '@efkit/tasks-bullmq':
         specifier: workspace:*
-        version: link:../../packages/tasks-bullmq
+        version: link:../../packages/tasks/tasks-bullmq
       '@efkit/typeorm':
         specifier: workspace:*
-        version: link:../../packages/typeorm
+        version: link:../../packages/extensions/typeorm
       '@electric-sql/pglite':
         specifier: 0.6.1
         version: 0.6.1
@@ -648,22 +648,22 @@ importers:
     dependencies:
       '@efkit/app':
         specifier: workspace:*
-        version: link:../../packages/app
+        version: link:../../packages/core/app
       '@efkit/core':
         specifier: workspace:*
-        version: link:../../packages/core
+        version: link:../../packages/core/core
       '@efkit/events':
         specifier: workspace:*
-        version: link:../../packages/events
+        version: link:../../packages/core/events
       '@efkit/logger':
         specifier: workspace:*
-        version: link:../../packages/logger
+        version: link:../../packages/observability/logger
       '@efkit/logger-pino':
         specifier: workspace:*
-        version: link:../../packages/logger-pino
+        version: link:../../packages/observability/logger-pino
       '@efkit/utils':
         specifier: workspace:*
-        version: link:../../packages/utils
+        version: link:../../packages/core/utils
       effect:
         specifier: 4.2.0
         version: 4.2.0
@@ -676,10 +676,10 @@ importers:
     devDependencies:
       '@efkit/compiler':
         specifier: workspace:*
-        version: link:../../packages/compiler
+        version: link:../../packages/core/compiler
       '@efkit/config':
         specifier: workspace:*
-        version: link:../../packages/config
+        version: link:../../packages/core/config
 
   examples/example-grpc:
     dependencies:
@@ -688,25 +688,25 @@ importers:
         version: 4.2.0(effect@4.2.0)(redis@6.3.1)
       '@efkit/app':
         specifier: workspace:*
-        version: link:../../packages/app
+        version: link:../../packages/core/app
       '@efkit/cli':
         specifier: workspace:*
-        version: link:../../packages/cli
+        version: link:../../packages/cli/cli
       '@efkit/core':
         specifier: workspace:*
-        version: link:../../packages/core
+        version: link:../../packages/core/core
       '@efkit/rpc':
         specifier: workspace:*
-        version: link:../../packages/rpc
+        version: link:../../packages/rpc/rpc
       '@efkit/rpc-grpc':
         specifier: workspace:*
-        version: link:../../packages/rpc-grpc
+        version: link:../../packages/rpc/rpc-grpc
       '@efkit/schema':
         specifier: workspace:*
-        version: link:../../packages/schema
+        version: link:../../packages/schemas/schema
       '@efkit/schema-cli':
         specifier: workspace:*
-        version: link:../../packages/schema-cli
+        version: link:../../packages/extensions/schema-cli
       '@grpc/grpc-js':
         specifier: 1.14.7
         version: 1.14.7
@@ -716,10 +716,10 @@ importers:
     devDependencies:
       '@efkit/compiler':
         specifier: workspace:*
-        version: link:../../packages/compiler
+        version: link:../../packages/core/compiler
       '@efkit/config':
         specifier: workspace:*
-        version: link:../../packages/config
+        version: link:../../packages/core/config
 
   examples/example-kafka:
     dependencies:
@@ -728,28 +728,28 @@ importers:
         version: 4.2.0(effect@4.2.0)(redis@6.3.1)
       '@efkit/app':
         specifier: workspace:*
-        version: link:../../packages/app
+        version: link:../../packages/core/app
       '@efkit/cli':
         specifier: workspace:*
-        version: link:../../packages/cli
+        version: link:../../packages/cli/cli
       '@efkit/client':
         specifier: workspace:*
-        version: link:../../packages/client
+        version: link:../../packages/extensions/client
       '@efkit/core':
         specifier: workspace:*
-        version: link:../../packages/core
+        version: link:../../packages/core/core
       '@efkit/messaging':
         specifier: workspace:*
-        version: link:../../packages/messaging
+        version: link:../../packages/messaging/messaging
       '@efkit/messaging-kafka':
         specifier: workspace:*
-        version: link:../../packages/messaging-kafka
+        version: link:../../packages/messaging/messaging-kafka
       '@efkit/schema':
         specifier: workspace:*
-        version: link:../../packages/schema
+        version: link:../../packages/schemas/schema
       '@efkit/schema-cli':
         specifier: workspace:*
-        version: link:../../packages/schema-cli
+        version: link:../../packages/extensions/schema-cli
       effect:
         specifier: 4.2.0
         version: 4.2.0
@@ -759,13 +759,13 @@ importers:
     devDependencies:
       '@efkit/compiler':
         specifier: workspace:*
-        version: link:../../packages/compiler
+        version: link:../../packages/core/compiler
       '@efkit/config':
         specifier: workspace:*
-        version: link:../../packages/config
+        version: link:../../packages/core/config
       '@efkit/events':
         specifier: workspace:*
-        version: link:../../packages/events
+        version: link:../../packages/core/events
 
   examples/example-protocols:
     dependencies:
@@ -774,34 +774,34 @@ importers:
         version: 4.2.0(effect@4.2.0)(redis@6.3.1)
       '@efkit/app':
         specifier: workspace:*
-        version: link:../../packages/app
+        version: link:../../packages/core/app
       '@efkit/cli':
         specifier: workspace:*
-        version: link:../../packages/cli
+        version: link:../../packages/cli/cli
       '@efkit/core':
         specifier: workspace:*
-        version: link:../../packages/core
+        version: link:../../packages/core/core
       '@efkit/events':
         specifier: workspace:*
-        version: link:../../packages/events
+        version: link:../../packages/core/events
       '@efkit/messaging':
         specifier: workspace:*
-        version: link:../../packages/messaging
+        version: link:../../packages/messaging/messaging
       '@efkit/messaging-socketio':
         specifier: workspace:*
-        version: link:../../packages/messaging-socketio
+        version: link:../../packages/messaging/messaging-socketio
       '@efkit/rpc':
         specifier: workspace:*
-        version: link:../../packages/rpc
+        version: link:../../packages/rpc/rpc
       '@efkit/rpc-trpc':
         specifier: workspace:*
-        version: link:../../packages/rpc-trpc
+        version: link:../../packages/rpc/rpc-trpc
       '@efkit/schema':
         specifier: workspace:*
-        version: link:../../packages/schema
+        version: link:../../packages/schemas/schema
       '@efkit/schema-cli':
         specifier: workspace:*
-        version: link:../../packages/schema-cli
+        version: link:../../packages/extensions/schema-cli
       effect:
         specifier: 4.2.0
         version: 4.2.0
@@ -811,13 +811,13 @@ importers:
     devDependencies:
       '@efkit/compiler':
         specifier: workspace:*
-        version: link:../../packages/compiler
+        version: link:../../packages/core/compiler
       '@efkit/config':
         specifier: workspace:*
-        version: link:../../packages/config
+        version: link:../../packages/core/config
       '@efkit/http':
         specifier: workspace:*
-        version: link:../../packages/http
+        version: link:../../packages/http/http
 
   examples/example-uws:
     dependencies:
@@ -826,79 +826,64 @@ importers:
         version: 4.2.0(effect@4.2.0)(redis@6.3.1)
       '@efkit/app':
         specifier: workspace:*
-        version: link:../../packages/app
+        version: link:../../packages/core/app
       '@efkit/cli':
         specifier: workspace:*
-        version: link:../../packages/cli
+        version: link:../../packages/cli/cli
       '@efkit/core':
         specifier: workspace:*
-        version: link:../../packages/core
+        version: link:../../packages/core/core
       '@efkit/http':
         specifier: workspace:*
-        version: link:../../packages/http
+        version: link:../../packages/http/http
       '@efkit/http-uws':
         specifier: workspace:*
-        version: link:../../packages/http-uws
+        version: link:../../packages/http/http-uws
       '@efkit/messaging':
         specifier: workspace:*
-        version: link:../../packages/messaging
+        version: link:../../packages/messaging/messaging
       '@efkit/messaging-ws':
         specifier: workspace:*
-        version: link:../../packages/messaging-ws
+        version: link:../../packages/websockets/messaging-ws
       '@efkit/schema':
         specifier: workspace:*
-        version: link:../../packages/schema
+        version: link:../../packages/schemas/schema
       '@efkit/schema-cli':
         specifier: workspace:*
-        version: link:../../packages/schema-cli
+        version: link:../../packages/extensions/schema-cli
       effect:
         specifier: 4.2.0
         version: 4.2.0
     devDependencies:
       '@efkit/compiler':
         specifier: workspace:*
-        version: link:../../packages/compiler
+        version: link:../../packages/core/compiler
       '@efkit/config':
         specifier: workspace:*
-        version: link:../../packages/config
+        version: link:../../packages/core/config
       '@efkit/events':
         specifier: workspace:*
-        version: link:../../packages/events
+        version: link:../../packages/core/events
 
-  packages/apidocs:
+  packages/cli/cli:
     devDependencies:
       '@effect/platform-node':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.0)(redis@6.3.1)
       '@efkit/app':
         specifier: workspace:*
-        version: link:../app
-      '@efkit/cli':
-        specifier: workspace:*
-        version: link:../cli
+        version: link:../../core/app
       '@efkit/core':
         specifier: workspace:*
-        version: link:../core
+        version: link:../../core/core
       '@efkit/events':
         specifier: workspace:*
-        version: link:../events
-      '@efkit/http':
-        specifier: workspace:*
-        version: link:../http
-      '@efkit/messaging':
-        specifier: workspace:*
-        version: link:../messaging
-      '@efkit/schema':
-        specifier: workspace:*
-        version: link:../schema
-      '@efkit/schema-cli':
-        specifier: workspace:*
-        version: link:../schema-cli
+        version: link:../../core/events
       effect:
         specifier: 4.2.0
         version: 4.2.0
 
-  packages/app:
+  packages/core/app:
     devDependencies:
       '@efkit/core':
         specifier: workspace:*
@@ -907,194 +892,7 @@ importers:
         specifier: 4.2.0
         version: 4.2.0
 
-  packages/cache:
-    devDependencies:
-      '@effect/vitest':
-        specifier: 4.2.0
-        version: 4.2.0(effect@4.2.0)(vitest@5.1.0(@types/node@24.10.1)(jsdom@31.0.1)(vite@8.3.8(@types/node@24.10.1)(esbuild@0.27.7)(jiti@2.7.0)(yaml@2.9.1)))
-      '@efkit/app':
-        specifier: workspace:*
-        version: link:../app
-      '@efkit/core':
-        specifier: workspace:*
-        version: link:../core
-      '@efkit/retry':
-        specifier: workspace:*
-        version: link:../retry
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-
-  packages/cache-redis:
-    devDependencies:
-      '@effect/platform-node':
-        specifier: 4.2.0
-        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
-      '@efkit/app':
-        specifier: workspace:*
-        version: link:../app
-      '@efkit/cache':
-        specifier: workspace:*
-        version: link:../cache
-      '@efkit/core':
-        specifier: workspace:*
-        version: link:../core
-      '@types/node':
-        specifier: 24.10.1
-        version: 24.10.1
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-      redis:
-        specifier: 6.3.1
-        version: 6.3.1
-
-  packages/change-tracker:
-    devDependencies:
-      '@efkit/app':
-        specifier: workspace:*
-        version: link:../app
-      '@efkit/core':
-        specifier: workspace:*
-        version: link:../core
-      '@efkit/events':
-        specifier: workspace:*
-        version: link:../events
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-
-  packages/cli:
-    devDependencies:
-      '@effect/platform-node':
-        specifier: 4.2.0
-        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
-      '@efkit/app':
-        specifier: workspace:*
-        version: link:../app
-      '@efkit/core':
-        specifier: workspace:*
-        version: link:../core
-      '@efkit/events':
-        specifier: workspace:*
-        version: link:../events
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-
-  packages/client:
-    devDependencies:
-      '@efkit/app':
-        specifier: workspace:*
-        version: link:../app
-      '@efkit/core':
-        specifier: workspace:*
-        version: link:../core
-      '@efkit/events':
-        specifier: workspace:*
-        version: link:../events
-      '@efkit/utils':
-        specifier: workspace:*
-        version: link:../utils
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-
-  packages/client-fetch:
-    devDependencies:
-      '@efkit/app':
-        specifier: workspace:*
-        version: link:../app
-      '@efkit/client':
-        specifier: workspace:*
-        version: link:../client
-      '@efkit/core':
-        specifier: workspace:*
-        version: link:../core
-      '@efkit/events':
-        specifier: workspace:*
-        version: link:../events
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-
-  packages/client-grpc:
-    devDependencies:
-      '@efkit/app':
-        specifier: workspace:*
-        version: link:../app
-      '@efkit/client':
-        specifier: workspace:*
-        version: link:../client
-      '@efkit/core':
-        specifier: workspace:*
-        version: link:../core
-      '@efkit/events':
-        specifier: workspace:*
-        version: link:../events
-      '@grpc/grpc-js':
-        specifier: 1.14.7
-        version: 1.14.7
-      '@grpc/proto-loader':
-        specifier: 0.8.1
-        version: 0.8.1
-      '@types/node':
-        specifier: 24.10.1
-        version: 24.10.1
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-
-  packages/client-kafka:
-    devDependencies:
-      '@efkit/app':
-        specifier: workspace:*
-        version: link:../app
-      '@efkit/client':
-        specifier: workspace:*
-        version: link:../client
-      '@efkit/core':
-        specifier: workspace:*
-        version: link:../core
-      '@efkit/events':
-        specifier: workspace:*
-        version: link:../events
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-      kafkajs:
-        specifier: 2.2.4
-        version: 2.2.4
-
-  packages/client-mailer:
-    dependencies:
-      '@types/nodemailer':
-        specifier: 8.0.2
-        version: 8.0.2
-    devDependencies:
-      '@efkit/app':
-        specifier: workspace:*
-        version: link:../app
-      '@efkit/client':
-        specifier: workspace:*
-        version: link:../client
-      '@efkit/core':
-        specifier: workspace:*
-        version: link:../core
-      '@efkit/events':
-        specifier: workspace:*
-        version: link:../events
-      '@types/node':
-        specifier: 24.10.1
-        version: 24.10.1
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-      nodemailer:
-        specifier: 10.6.4
-        version: 10.6.4
-
-  packages/compiler:
+  packages/core/compiler:
     dependencies:
       magic-string:
         specifier: 1.4.5
@@ -1110,7 +908,7 @@ importers:
         specifier: 1.3.2
         version: 1.3.2
 
-  packages/config:
+  packages/core/config:
     dependencies:
       '@efkit/oxlint-plugin':
         specifier: workspace:*
@@ -1120,7 +918,7 @@ importers:
         specifier: 1.93.0
         version: 1.93.0(oxlint-tsgolint@7.0.2007)
 
-  packages/core:
+  packages/core/core:
     dependencies:
       '@efkit/utils':
         specifier: workspace:*
@@ -1130,7 +928,7 @@ importers:
         specifier: 4.2.0
         version: 4.2.0
 
-  packages/drizzle:
+  packages/core/events:
     devDependencies:
       '@efkit/app':
         specifier: workspace:*
@@ -1138,9 +936,207 @@ importers:
       '@efkit/core':
         specifier: workspace:*
         version: link:../core
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+
+  packages/core/oxlint-plugin:
+    dependencies:
+      '@oxlint/plugins':
+        specifier: 1.93.0
+        version: 1.93.0
+      get-tsconfig:
+        specifier: 4.14.3
+        version: 4.14.3
+    devDependencies:
+      oxlint:
+        specifier: 1.93.0
+        version: 1.93.0(oxlint-tsgolint@7.0.2007)
+
+  packages/core/utils:
+    dependencies:
+      es-toolkit:
+        specifier: 1.53.2
+        version: 1.53.2
+      jmespath:
+        specifier: 0.16.0
+        version: 0.16.0
+    devDependencies:
+      '@types/jmespath':
+        specifier: 0.15.2
+        version: 0.15.2
+
+  packages/extensions/apidocs:
+    devDependencies:
+      '@effect/platform-node':
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
+      '@efkit/app':
+        specifier: workspace:*
+        version: link:../../core/app
+      '@efkit/cli':
+        specifier: workspace:*
+        version: link:../../cli/cli
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../../core/core
       '@efkit/events':
         specifier: workspace:*
-        version: link:../events
+        version: link:../../core/events
+      '@efkit/http':
+        specifier: workspace:*
+        version: link:../../http/http
+      '@efkit/messaging':
+        specifier: workspace:*
+        version: link:../../messaging/messaging
+      '@efkit/schema':
+        specifier: workspace:*
+        version: link:../../schemas/schema
+      '@efkit/schema-cli':
+        specifier: workspace:*
+        version: link:../schema-cli
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+
+  packages/extensions/change-tracker:
+    devDependencies:
+      '@efkit/app':
+        specifier: workspace:*
+        version: link:../../core/app
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../../core/core
+      '@efkit/events':
+        specifier: workspace:*
+        version: link:../../core/events
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+
+  packages/extensions/client:
+    devDependencies:
+      '@efkit/app':
+        specifier: workspace:*
+        version: link:../../core/app
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../../core/core
+      '@efkit/events':
+        specifier: workspace:*
+        version: link:../../core/events
+      '@efkit/utils':
+        specifier: workspace:*
+        version: link:../../core/utils
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+
+  packages/extensions/client-fetch:
+    devDependencies:
+      '@efkit/app':
+        specifier: workspace:*
+        version: link:../../core/app
+      '@efkit/client':
+        specifier: workspace:*
+        version: link:../client
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../../core/core
+      '@efkit/events':
+        specifier: workspace:*
+        version: link:../../core/events
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+
+  packages/extensions/client-grpc:
+    devDependencies:
+      '@efkit/app':
+        specifier: workspace:*
+        version: link:../../core/app
+      '@efkit/client':
+        specifier: workspace:*
+        version: link:../client
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../../core/core
+      '@efkit/events':
+        specifier: workspace:*
+        version: link:../../core/events
+      '@grpc/grpc-js':
+        specifier: 1.14.7
+        version: 1.14.7
+      '@grpc/proto-loader':
+        specifier: 0.8.1
+        version: 0.8.1
+      '@types/node':
+        specifier: 24.10.1
+        version: 24.10.1
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+
+  packages/extensions/client-kafka:
+    devDependencies:
+      '@efkit/app':
+        specifier: workspace:*
+        version: link:../../core/app
+      '@efkit/client':
+        specifier: workspace:*
+        version: link:../client
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../../core/core
+      '@efkit/events':
+        specifier: workspace:*
+        version: link:../../core/events
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+      kafkajs:
+        specifier: 2.2.4
+        version: 2.2.4
+
+  packages/extensions/client-mailer:
+    dependencies:
+      '@types/nodemailer':
+        specifier: 8.0.2
+        version: 8.0.2
+    devDependencies:
+      '@efkit/app':
+        specifier: workspace:*
+        version: link:../../core/app
+      '@efkit/client':
+        specifier: workspace:*
+        version: link:../client
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../../core/core
+      '@efkit/events':
+        specifier: workspace:*
+        version: link:../../core/events
+      '@types/node':
+        specifier: 24.10.1
+        version: 24.10.1
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+      nodemailer:
+        specifier: 10.6.4
+        version: 10.6.4
+
+  packages/extensions/drizzle:
+    devDependencies:
+      '@efkit/app':
+        specifier: workspace:*
+        version: link:../../core/app
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../../core/core
+      '@efkit/events':
+        specifier: workspace:*
+        version: link:../../core/events
       '@electric-sql/pglite':
         specifier: 0.6.1
         version: 0.6.1
@@ -1151,29 +1147,17 @@ importers:
         specifier: 4.2.0
         version: 4.2.0
 
-  packages/events:
+  packages/extensions/feature:
     devDependencies:
       '@efkit/app':
         specifier: workspace:*
-        version: link:../app
+        version: link:../../core/app
       '@efkit/core':
         specifier: workspace:*
-        version: link:../core
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-
-  packages/feature:
-    devDependencies:
-      '@efkit/app':
-        specifier: workspace:*
-        version: link:../app
-      '@efkit/core':
-        specifier: workspace:*
-        version: link:../core
+        version: link:../../core/core
       '@efkit/events':
         specifier: workspace:*
-        version: link:../events
+        version: link:../../core/events
       '@efkit/mikro-orm':
         specifier: workspace:*
         version: link:../mikro-orm
@@ -1187,17 +1171,17 @@ importers:
         specifier: 4.2.0
         version: 4.2.0
 
-  packages/feature-launchdarkly:
+  packages/extensions/feature-launchdarkly:
     devDependencies:
       '@efkit/app':
         specifier: workspace:*
-        version: link:../app
+        version: link:../../core/app
       '@efkit/core':
         specifier: workspace:*
-        version: link:../core
+        version: link:../../core/core
       '@efkit/events':
         specifier: workspace:*
-        version: link:../events
+        version: link:../../core/events
       '@efkit/feature':
         specifier: workspace:*
         version: link:../feature
@@ -1211,17 +1195,17 @@ importers:
         specifier: 4.2.0
         version: 4.2.0
 
-  packages/feature-unleash:
+  packages/extensions/feature-unleash:
     devDependencies:
       '@efkit/app':
         specifier: workspace:*
-        version: link:../app
+        version: link:../../core/app
       '@efkit/core':
         specifier: workspace:*
-        version: link:../core
+        version: link:../../core/core
       '@efkit/events':
         specifier: workspace:*
-        version: link:../events
+        version: link:../../core/events
       '@efkit/feature':
         specifier: workspace:*
         version: link:../feature
@@ -1235,343 +1219,17 @@ importers:
         specifier: 6.12.2
         version: 6.12.2(supports-color@7.2.0)
 
-  packages/graphql:
-    dependencies:
-      '@graphql-tools/utils':
-        specifier: 13.2.3
-        version: 13.2.3(graphql@16.15.0)
+  packages/extensions/mikro-orm:
     devDependencies:
+      '@efkit/app':
+        specifier: workspace:*
+        version: link:../../core/app
       '@efkit/core':
         specifier: workspace:*
-        version: link:../core
+        version: link:../../core/core
       '@efkit/events':
         specifier: workspace:*
-        version: link:../events
-      '@efkit/rpc':
-        specifier: workspace:*
-        version: link:../rpc
-      '@efkit/schema':
-        specifier: workspace:*
-        version: link:../schema
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-      graphql:
-        specifier: 16.15.0
-        version: 16.15.0
-
-  packages/graphql-apollo:
-    dependencies:
-      '@apollo/server':
-        specifier: 5.5.2
-        version: 5.5.2(graphql@16.15.0)(supports-color@7.2.0)
-    devDependencies:
-      '@efkit/core':
-        specifier: workspace:*
-        version: link:../core
-      '@efkit/events':
-        specifier: workspace:*
-        version: link:../events
-      '@efkit/graphql':
-        specifier: workspace:*
-        version: link:../graphql
-      '@efkit/http':
-        specifier: workspace:*
-        version: link:../http
-      '@efkit/rpc':
-        specifier: workspace:*
-        version: link:../rpc
-      '@types/node':
-        specifier: 24.10.1
-        version: 24.10.1
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-      graphql:
-        specifier: 16.15.0
-        version: 16.15.0
-
-  packages/graphql-yoga:
-    dependencies:
-      graphql-yoga:
-        specifier: 6.1.1
-        version: 6.1.1(graphql@16.15.0)(pino@10.3.1)
-    devDependencies:
-      '@effect/platform-node':
-        specifier: 4.2.0
-        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
-      '@efkit/app':
-        specifier: workspace:*
-        version: link:../app
-      '@efkit/core':
-        specifier: workspace:*
-        version: link:../core
-      '@efkit/events':
-        specifier: workspace:*
-        version: link:../events
-      '@efkit/graphql':
-        specifier: workspace:*
-        version: link:../graphql
-      '@efkit/graphql-apollo':
-        specifier: workspace:*
-        version: link:../graphql-apollo
-      '@efkit/http':
-        specifier: workspace:*
-        version: link:../http
-      '@efkit/http-uws':
-        specifier: workspace:*
-        version: link:../http-uws
-      '@efkit/rpc':
-        specifier: workspace:*
-        version: link:../rpc
-      '@efkit/rpc-trpc':
-        specifier: workspace:*
-        version: link:../rpc-trpc
-      '@trpc/client':
-        specifier: 11.7.2
-        version: 11.7.2(@trpc/server@11.7.2(typescript@7.1.0-beta))(typescript@7.1.0-beta)
-      '@types/node':
-        specifier: 24.10.1
-        version: 24.10.1
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-      graphql:
-        specifier: 16.15.0
-        version: 16.15.0
-      graphql-scalars:
-        specifier: 1.25.0
-        version: 1.25.0(graphql@16.15.0)
-      type-graphql:
-        specifier: 2.0.0-rc.3
-        version: 2.0.0-rc.3(class-validator@0.15.1)(graphql-scalars@1.25.0(graphql@16.15.0))(graphql@16.15.0)
-
-  packages/health:
-    devDependencies:
-      '@efkit/app':
-        specifier: workspace:*
-        version: link:../app
-      '@efkit/core':
-        specifier: workspace:*
-        version: link:../core
-      '@efkit/http':
-        specifier: workspace:*
-        version: link:../http
-      '@efkit/http-uws':
-        specifier: workspace:*
-        version: link:../http-uws
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-
-  packages/http:
-    dependencies:
-      file-type:
-        specifier: 22.3.0
-        version: 22.3.0(supports-color@7.2.0)
-    devDependencies:
-      '@effect/platform-node':
-        specifier: 4.2.0
-        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
-      '@efkit/app':
-        specifier: workspace:*
-        version: link:../app
-      '@efkit/core':
-        specifier: workspace:*
-        version: link:../core
-      '@efkit/events':
-        specifier: workspace:*
-        version: link:../events
-      '@efkit/storage':
-        specifier: workspace:*
-        version: link:../storage
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-
-  packages/http-uws:
-    dependencies:
-      uWebSockets.js:
-        specifier: github:uNetworking/uWebSockets.js#v20.70.0
-        version: https://codeload.github.com/uNetworking/uWebSockets.js/tar.gz/b1092c70692ddbcc87464a77da44848614f6342a
-    devDependencies:
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-
-  packages/logger:
-    devDependencies:
-      '@efkit/app':
-        specifier: workspace:*
-        version: link:../app
-      '@efkit/core':
-        specifier: workspace:*
-        version: link:../core
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-
-  packages/logger-consola:
-    devDependencies:
-      '@efkit/app':
-        specifier: workspace:*
-        version: link:../app
-      '@efkit/core':
-        specifier: workspace:*
-        version: link:../core
-      '@efkit/logger':
-        specifier: workspace:*
-        version: link:../logger
-      consola:
-        specifier: 3.4.2
-        version: 3.4.2
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-
-  packages/logger-pino:
-    devDependencies:
-      '@efkit/app':
-        specifier: workspace:*
-        version: link:../app
-      '@efkit/core':
-        specifier: workspace:*
-        version: link:../core
-      '@efkit/logger':
-        specifier: workspace:*
-        version: link:../logger
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-      pino:
-        specifier: 10.3.1
-        version: 10.3.1
-
-  packages/messaging:
-    devDependencies:
-      '@efkit/app':
-        specifier: workspace:*
-        version: link:../app
-      '@efkit/client':
-        specifier: workspace:*
-        version: link:../client
-      '@efkit/core':
-        specifier: workspace:*
-        version: link:../core
-      '@efkit/events':
-        specifier: workspace:*
-        version: link:../events
-      '@efkit/http':
-        specifier: workspace:*
-        version: link:../http
-      '@efkit/retry':
-        specifier: workspace:*
-        version: link:../retry
-      '@efkit/utils':
-        specifier: workspace:*
-        version: link:../utils
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-
-  packages/messaging-kafka:
-    devDependencies:
-      '@efkit/app':
-        specifier: workspace:*
-        version: link:../app
-      '@efkit/client':
-        specifier: workspace:*
-        version: link:../client
-      '@efkit/client-kafka':
-        specifier: workspace:*
-        version: link:../client-kafka
-      '@efkit/core':
-        specifier: workspace:*
-        version: link:../core
-      '@efkit/events':
-        specifier: workspace:*
-        version: link:../events
-      '@efkit/messaging':
-        specifier: workspace:*
-        version: link:../messaging
-      '@efkit/utils':
-        specifier: workspace:*
-        version: link:../utils
-      '@types/node':
-        specifier: 24.10.1
-        version: 24.10.1
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-      kafkajs:
-        specifier: 2.2.4
-        version: 2.2.4
-
-  packages/messaging-socketio:
-    devDependencies:
-      '@efkit/app':
-        specifier: workspace:*
-        version: link:../app
-      '@efkit/core':
-        specifier: workspace:*
-        version: link:../core
-      '@efkit/messaging':
-        specifier: workspace:*
-        version: link:../messaging
-      '@efkit/utils':
-        specifier: workspace:*
-        version: link:../utils
-      '@types/node':
-        specifier: 24.10.1
-        version: 24.10.1
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-      socket.io:
-        specifier: 4.8.1
-        version: 4.8.1(supports-color@7.2.0)
-      socket.io-client:
-        specifier: 4.8.1
-        version: 4.8.1(supports-color@7.2.0)
-
-  packages/messaging-ws:
-    devDependencies:
-      '@effect/platform-node':
-        specifier: 4.2.0
-        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
-      '@efkit/app':
-        specifier: workspace:*
-        version: link:../app
-      '@efkit/core':
-        specifier: workspace:*
-        version: link:../core
-      '@efkit/events':
-        specifier: workspace:*
-        version: link:../events
-      '@efkit/http':
-        specifier: workspace:*
-        version: link:../http
-      '@efkit/http-uws':
-        specifier: workspace:*
-        version: link:../http-uws
-      '@efkit/messaging':
-        specifier: workspace:*
-        version: link:../messaging
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-
-  packages/mikro-orm:
-    devDependencies:
-      '@efkit/app':
-        specifier: workspace:*
-        version: link:../app
-      '@efkit/core':
-        specifier: workspace:*
-        version: link:../core
-      '@efkit/events':
-        specifier: workspace:*
-        version: link:../events
+        version: link:../../core/events
       '@mikro-orm/core':
         specifier: 7.2.13
         version: 7.2.13
@@ -1582,83 +1240,16 @@ importers:
         specifier: 4.2.0
         version: 4.2.0
 
-  packages/oxlint-plugin:
-    dependencies:
-      '@oxlint/plugins':
-        specifier: 1.93.0
-        version: 1.93.0
-      get-tsconfig:
-        specifier: 4.14.3
-        version: 4.14.3
+  packages/extensions/renderer:
     devDependencies:
-      oxlint:
-        specifier: 1.93.0
-        version: 1.93.0(oxlint-tsgolint@7.0.2007)
-
-  packages/rate-limit:
-    devDependencies:
-      '@effect/platform-node':
-        specifier: 4.2.0
-        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
-      '@effect/vitest':
-        specifier: 4.2.0
-        version: 4.2.0(effect@4.2.0)(vitest@5.1.0(@types/node@24.10.1)(jsdom@31.0.1)(vite@8.3.8(@types/node@24.10.1)(esbuild@0.27.7)(jiti@2.7.0)(yaml@2.9.1)))
-      '@efkit/app':
-        specifier: workspace:*
-        version: link:../app
-      '@efkit/client':
-        specifier: workspace:*
-        version: link:../client
       '@efkit/core':
         specifier: workspace:*
-        version: link:../core
-      '@efkit/events':
-        specifier: workspace:*
-        version: link:../events
-      '@efkit/http':
-        specifier: workspace:*
-        version: link:../http
-      '@efkit/messaging':
-        specifier: workspace:*
-        version: link:../messaging
-      '@efkit/rpc':
-        specifier: workspace:*
-        version: link:../rpc
-      '@efkit/rpc-grpc':
-        specifier: workspace:*
-        version: link:../rpc-grpc
-      '@efkit/rpc-trpc':
-        specifier: workspace:*
-        version: link:../rpc-trpc
-      '@efkit/schema':
-        specifier: workspace:*
-        version: link:../schema
-      '@efkit/tasks':
-        specifier: workspace:*
-        version: link:../tasks
-      '@grpc/grpc-js':
-        specifier: 1.14.7
-        version: 1.14.7
-      '@trpc/client':
-        specifier: 11.7.2
-        version: 11.7.2(@trpc/server@11.7.2(typescript@7.1.0-beta))(typescript@7.1.0-beta)
-      '@types/node':
-        specifier: 24.10.1
-        version: 24.10.1
+        version: link:../../core/core
       effect:
         specifier: 4.2.0
         version: 4.2.0
 
-  packages/renderer:
-    devDependencies:
-      '@efkit/core':
-        specifier: workspace:*
-        version: link:../core
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-
-  packages/renderer-jsx:
+  packages/extensions/renderer-jsx:
     dependencies:
       '@tailwindcss/node':
         specifier: 4.3.5
@@ -1693,10 +1284,10 @@ importers:
         version: 4.2.0(effect@4.2.0)(redis@6.3.1)
       '@efkit/app':
         specifier: workspace:*
-        version: link:../app
+        version: link:../../core/app
       '@efkit/core':
         specifier: workspace:*
-        version: link:../core
+        version: link:../../core/core
       '@efkit/renderer':
         specifier: workspace:*
         version: link:../renderer
@@ -1710,7 +1301,7 @@ importers:
         specifier: 4.2.0
         version: 4.2.0
 
-  packages/rest:
+  packages/extensions/rest:
     dependencies:
       faster-qs:
         specifier: 0.3.0
@@ -1718,156 +1309,34 @@ importers:
     devDependencies:
       '@efkit/app':
         specifier: workspace:*
-        version: link:../app
+        version: link:../../core/app
       '@efkit/core':
         specifier: workspace:*
-        version: link:../core
+        version: link:../../core/core
       '@efkit/events':
         specifier: workspace:*
-        version: link:../events
+        version: link:../../core/events
       '@efkit/http':
         specifier: workspace:*
-        version: link:../http
+        version: link:../../http/http
       '@efkit/schema':
         specifier: workspace:*
-        version: link:../schema
+        version: link:../../schemas/schema
       effect:
         specifier: 4.2.0
         version: 4.2.0
 
-  packages/retry:
-    devDependencies:
-      '@efkit/app':
-        specifier: workspace:*
-        version: link:../app
-      '@efkit/core':
-        specifier: workspace:*
-        version: link:../core
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-
-  packages/rpc:
-    devDependencies:
-      '@efkit/app':
-        specifier: workspace:*
-        version: link:../app
-      '@efkit/core':
-        specifier: workspace:*
-        version: link:../core
-      '@efkit/events':
-        specifier: workspace:*
-        version: link:../events
-      '@types/node':
-        specifier: 24.10.1
-        version: 24.10.1
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-
-  packages/rpc-grpc:
-    devDependencies:
-      '@efkit/core':
-        specifier: workspace:*
-        version: link:../core
-      '@efkit/events':
-        specifier: workspace:*
-        version: link:../events
-      '@efkit/rpc':
-        specifier: workspace:*
-        version: link:../rpc
-      '@grpc/grpc-js':
-        specifier: 1.14.7
-        version: 1.14.7
-      '@types/node':
-        specifier: 24.10.1
-        version: 24.10.1
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-
-  packages/rpc-trpc:
-    dependencies:
-      '@trpc/server':
-        specifier: 11.7.2
-        version: 11.7.2(typescript@7.1.0-beta)
+  packages/extensions/schema-cli:
     devDependencies:
       '@effect/platform-node':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.0)(redis@6.3.1)
       '@efkit/app':
         specifier: workspace:*
-        version: link:../app
-      '@efkit/core':
-        specifier: workspace:*
-        version: link:../core
-      '@efkit/events':
-        specifier: workspace:*
-        version: link:../events
-      '@efkit/http':
-        specifier: workspace:*
-        version: link:../http
-      '@efkit/rpc':
-        specifier: workspace:*
-        version: link:../rpc
-      '@trpc/client':
-        specifier: 11.7.2
-        version: 11.7.2(@trpc/server@11.7.2(typescript@7.1.0-beta))(typescript@7.1.0-beta)
-      '@types/node':
-        specifier: 24.10.1
-        version: 24.10.1
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-
-  packages/schema:
-    dependencies:
-      openapi-types:
-        specifier: 12.1.3
-        version: 12.1.3
-    devDependencies:
+        version: link:../../core/app
       '@efkit/cli':
         specifier: workspace:*
-        version: link:../cli
-      '@efkit/core':
-        specifier: workspace:*
-        version: link:../core
-      '@efkit/events':
-        specifier: workspace:*
-        version: link:../events
-      '@efkit/http':
-        specifier: workspace:*
-        version: link:../http
-      '@efkit/messaging':
-        specifier: workspace:*
-        version: link:../messaging
-      '@efkit/messaging-ws':
-        specifier: workspace:*
-        version: link:../messaging-ws
-      '@efkit/rpc':
-        specifier: workspace:*
-        version: link:../rpc
-      '@efkit/rpc-grpc':
-        specifier: workspace:*
-        version: link:../rpc-grpc
-      '@efkit/tasks':
-        specifier: workspace:*
-        version: link:../tasks
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-
-  packages/schema-cli:
-    devDependencies:
-      '@effect/platform-node':
-        specifier: 4.2.0
-        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
-      '@efkit/app':
-        specifier: workspace:*
-        version: link:../app
-      '@efkit/cli':
-        specifier: workspace:*
-        version: link:../cli
+        version: link:../../cli/cli
       '@efkit/client':
         specifier: workspace:*
         version: link:../client
@@ -1876,40 +1345,40 @@ importers:
         version: link:../client-fetch
       '@efkit/core':
         specifier: workspace:*
-        version: link:../core
+        version: link:../../core/core
       '@efkit/events':
         specifier: workspace:*
-        version: link:../events
+        version: link:../../core/events
       '@efkit/graphql':
         specifier: workspace:*
-        version: link:../graphql
+        version: link:../../graphql/graphql
       '@efkit/graphql-yoga':
         specifier: workspace:*
-        version: link:../graphql-yoga
+        version: link:../../graphql/graphql-yoga
       '@efkit/http':
         specifier: workspace:*
-        version: link:../http
+        version: link:../../http/http
       '@efkit/messaging':
         specifier: workspace:*
-        version: link:../messaging
+        version: link:../../messaging/messaging
       '@efkit/rest':
         specifier: workspace:*
         version: link:../rest
       '@efkit/rpc':
         specifier: workspace:*
-        version: link:../rpc
+        version: link:../../rpc/rpc
       '@efkit/rpc-grpc':
         specifier: workspace:*
-        version: link:../rpc-grpc
+        version: link:../../rpc/rpc-grpc
       '@efkit/rpc-trpc':
         specifier: workspace:*
-        version: link:../rpc-trpc
+        version: link:../../rpc/rpc-trpc
       '@efkit/schema':
         specifier: workspace:*
-        version: link:../schema
+        version: link:../../schemas/schema
       '@efkit/storage':
         specifier: workspace:*
-        version: link:../storage
+        version: link:../../file-storage/storage
       '@grpc/grpc-js':
         specifier: 1.14.7
         version: 1.14.7
@@ -1935,25 +1404,76 @@ importers:
         specifier: 2.9.1
         version: 2.9.1
 
-  packages/state-machine:
+  packages/extensions/state-machine:
     devDependencies:
       '@efkit/app':
         specifier: workspace:*
-        version: link:../app
+        version: link:../../core/app
       '@efkit/change-tracker':
         specifier: workspace:*
         version: link:../change-tracker
       '@efkit/core':
         specifier: workspace:*
-        version: link:../core
+        version: link:../../core/core
       '@efkit/events':
         specifier: workspace:*
-        version: link:../events
+        version: link:../../core/events
       effect:
         specifier: 4.2.0
         version: 4.2.0
 
-  packages/storage:
+  packages/extensions/typeorm:
+    devDependencies:
+      '@efkit/app':
+        specifier: workspace:*
+        version: link:../../core/app
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../../core/core
+      '@efkit/events':
+        specifier: workspace:*
+        version: link:../../core/events
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+      reflect-metadata:
+        specifier: 0.2.2
+        version: 0.2.2
+      sql.js:
+        specifier: 1.17.0
+        version: 1.17.0
+      typeorm:
+        specifier: 1.1.4
+        version: 1.1.4(better-sqlite3@13.2.0)(ioredis@6.1.0(supports-color@7.2.0))(mongodb@7.9.1(socks@2.8.11))(redis@6.3.1)(sql.js@1.17.0)(supports-color@7.2.0)(ts-node@10.9.2(@types/node@24.10.1)(typescript@7.1.0-beta))
+
+  packages/extensions/upload:
+    devDependencies:
+      '@effect/platform-node':
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
+      '@efkit/app':
+        specifier: workspace:*
+        version: link:../../core/app
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../../core/core
+      '@efkit/events':
+        specifier: workspace:*
+        version: link:../../core/events
+      '@efkit/http':
+        specifier: workspace:*
+        version: link:../../http/http
+      '@efkit/schema':
+        specifier: workspace:*
+        version: link:../../schemas/schema
+      '@efkit/storage':
+        specifier: workspace:*
+        version: link:../../file-storage/storage
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+
+  packages/file-storage/storage:
     devDependencies:
       '@effect/platform-node':
         specifier: 4.2.0
@@ -1962,35 +1482,552 @@ importers:
         specifier: 4.2.0
         version: 4.2.0
 
-  packages/tasks:
+  packages/graphql/graphql:
+    dependencies:
+      '@graphql-tools/utils':
+        specifier: 13.2.3
+        version: 13.2.3(graphql@16.15.0)
     devDependencies:
-      '@efkit/app':
-        specifier: workspace:*
-        version: link:../app
       '@efkit/core':
         specifier: workspace:*
-        version: link:../core
+        version: link:../../core/core
       '@efkit/events':
         specifier: workspace:*
-        version: link:../events
+        version: link:../../core/events
+      '@efkit/rpc':
+        specifier: workspace:*
+        version: link:../../rpc/rpc
+      '@efkit/schema':
+        specifier: workspace:*
+        version: link:../../schemas/schema
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+      graphql:
+        specifier: 16.15.0
+        version: 16.15.0
+
+  packages/graphql/graphql-apollo:
+    dependencies:
+      '@apollo/server':
+        specifier: 5.5.2
+        version: 5.5.2(graphql@16.15.0)(supports-color@7.2.0)
+    devDependencies:
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../../core/core
+      '@efkit/events':
+        specifier: workspace:*
+        version: link:../../core/events
+      '@efkit/graphql':
+        specifier: workspace:*
+        version: link:../graphql
+      '@efkit/http':
+        specifier: workspace:*
+        version: link:../../http/http
+      '@efkit/rpc':
+        specifier: workspace:*
+        version: link:../../rpc/rpc
+      '@types/node':
+        specifier: 24.10.1
+        version: 24.10.1
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+      graphql:
+        specifier: 16.15.0
+        version: 16.15.0
+
+  packages/graphql/graphql-yoga:
+    dependencies:
+      graphql-yoga:
+        specifier: 6.1.1
+        version: 6.1.1(graphql@16.15.0)(pino@10.3.1)
+    devDependencies:
+      '@effect/platform-node':
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
+      '@efkit/app':
+        specifier: workspace:*
+        version: link:../../core/app
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../../core/core
+      '@efkit/events':
+        specifier: workspace:*
+        version: link:../../core/events
+      '@efkit/graphql':
+        specifier: workspace:*
+        version: link:../graphql
+      '@efkit/graphql-apollo':
+        specifier: workspace:*
+        version: link:../graphql-apollo
+      '@efkit/http':
+        specifier: workspace:*
+        version: link:../../http/http
+      '@efkit/http-uws':
+        specifier: workspace:*
+        version: link:../../http/http-uws
+      '@efkit/rpc':
+        specifier: workspace:*
+        version: link:../../rpc/rpc
+      '@efkit/rpc-trpc':
+        specifier: workspace:*
+        version: link:../../rpc/rpc-trpc
+      '@trpc/client':
+        specifier: 11.7.2
+        version: 11.7.2(@trpc/server@11.7.2(typescript@7.1.0-beta))(typescript@7.1.0-beta)
+      '@types/node':
+        specifier: 24.10.1
+        version: 24.10.1
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+      graphql:
+        specifier: 16.15.0
+        version: 16.15.0
+      graphql-scalars:
+        specifier: 1.25.0
+        version: 1.25.0(graphql@16.15.0)
+      type-graphql:
+        specifier: 2.0.0-rc.3
+        version: 2.0.0-rc.3(class-validator@0.15.1)(graphql-scalars@1.25.0(graphql@16.15.0))(graphql@16.15.0)
+
+  packages/http/http:
+    dependencies:
+      file-type:
+        specifier: 22.3.0
+        version: 22.3.0(supports-color@7.2.0)
+    devDependencies:
+      '@effect/platform-node':
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
+      '@efkit/app':
+        specifier: workspace:*
+        version: link:../../core/app
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../../core/core
+      '@efkit/events':
+        specifier: workspace:*
+        version: link:../../core/events
+      '@efkit/storage':
+        specifier: workspace:*
+        version: link:../../file-storage/storage
       effect:
         specifier: 4.2.0
         version: 4.2.0
 
-  packages/tasks-agenda:
+  packages/http/http-uws:
+    dependencies:
+      uWebSockets.js:
+        specifier: github:uNetworking/uWebSockets.js#v20.70.0
+        version: https://codeload.github.com/uNetworking/uWebSockets.js/tar.gz/b1092c70692ddbcc87464a77da44848614f6342a
+    devDependencies:
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+
+  packages/messaging/messaging:
+    devDependencies:
+      '@efkit/app':
+        specifier: workspace:*
+        version: link:../../core/app
+      '@efkit/client':
+        specifier: workspace:*
+        version: link:../../extensions/client
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../../core/core
+      '@efkit/events':
+        specifier: workspace:*
+        version: link:../../core/events
+      '@efkit/http':
+        specifier: workspace:*
+        version: link:../../http/http
+      '@efkit/retry':
+        specifier: workspace:*
+        version: link:../../resilience/retry
+      '@efkit/utils':
+        specifier: workspace:*
+        version: link:../../core/utils
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+
+  packages/messaging/messaging-kafka:
+    devDependencies:
+      '@efkit/app':
+        specifier: workspace:*
+        version: link:../../core/app
+      '@efkit/client':
+        specifier: workspace:*
+        version: link:../../extensions/client
+      '@efkit/client-kafka':
+        specifier: workspace:*
+        version: link:../../extensions/client-kafka
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../../core/core
+      '@efkit/events':
+        specifier: workspace:*
+        version: link:../../core/events
+      '@efkit/messaging':
+        specifier: workspace:*
+        version: link:../messaging
+      '@efkit/utils':
+        specifier: workspace:*
+        version: link:../../core/utils
+      '@types/node':
+        specifier: 24.10.1
+        version: 24.10.1
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+      kafkajs:
+        specifier: 2.2.4
+        version: 2.2.4
+
+  packages/messaging/messaging-socketio:
+    devDependencies:
+      '@efkit/app':
+        specifier: workspace:*
+        version: link:../../core/app
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../../core/core
+      '@efkit/messaging':
+        specifier: workspace:*
+        version: link:../messaging
+      '@efkit/utils':
+        specifier: workspace:*
+        version: link:../../core/utils
+      '@types/node':
+        specifier: 24.10.1
+        version: 24.10.1
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+      socket.io:
+        specifier: 4.8.1
+        version: 4.8.1(supports-color@7.2.0)
+      socket.io-client:
+        specifier: 4.8.1
+        version: 4.8.1(supports-color@7.2.0)
+
+  packages/observability/health:
+    devDependencies:
+      '@efkit/app':
+        specifier: workspace:*
+        version: link:../../core/app
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../../core/core
+      '@efkit/http':
+        specifier: workspace:*
+        version: link:../../http/http
+      '@efkit/http-uws':
+        specifier: workspace:*
+        version: link:../../http/http-uws
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+
+  packages/observability/logger:
+    devDependencies:
+      '@efkit/app':
+        specifier: workspace:*
+        version: link:../../core/app
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../../core/core
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+
+  packages/observability/logger-consola:
+    devDependencies:
+      '@efkit/app':
+        specifier: workspace:*
+        version: link:../../core/app
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../../core/core
+      '@efkit/logger':
+        specifier: workspace:*
+        version: link:../logger
+      consola:
+        specifier: 3.4.2
+        version: 3.4.2
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+
+  packages/observability/logger-pino:
+    devDependencies:
+      '@efkit/app':
+        specifier: workspace:*
+        version: link:../../core/app
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../../core/core
+      '@efkit/logger':
+        specifier: workspace:*
+        version: link:../logger
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+      pino:
+        specifier: 10.3.1
+        version: 10.3.1
+
+  packages/resilience/cache:
+    devDependencies:
+      '@effect/vitest':
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(vitest@5.1.0(@types/node@24.10.1)(jsdom@31.0.1)(vite@8.3.8(@types/node@24.10.1)(esbuild@0.27.7)(jiti@2.7.0)(yaml@2.9.1)))
+      '@efkit/app':
+        specifier: workspace:*
+        version: link:../../core/app
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../../core/core
+      '@efkit/retry':
+        specifier: workspace:*
+        version: link:../retry
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+
+  packages/resilience/cache-redis:
+    devDependencies:
+      '@effect/platform-node':
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
+      '@efkit/app':
+        specifier: workspace:*
+        version: link:../../core/app
+      '@efkit/cache':
+        specifier: workspace:*
+        version: link:../cache
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../../core/core
+      '@types/node':
+        specifier: 24.10.1
+        version: 24.10.1
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+      redis:
+        specifier: 6.3.1
+        version: 6.3.1
+
+  packages/resilience/rate-limit:
+    devDependencies:
+      '@effect/platform-node':
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
+      '@effect/vitest':
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(vitest@5.1.0(@types/node@24.10.1)(jsdom@31.0.1)(vite@8.3.8(@types/node@24.10.1)(esbuild@0.27.7)(jiti@2.7.0)(yaml@2.9.1)))
+      '@efkit/app':
+        specifier: workspace:*
+        version: link:../../core/app
+      '@efkit/client':
+        specifier: workspace:*
+        version: link:../../extensions/client
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../../core/core
+      '@efkit/events':
+        specifier: workspace:*
+        version: link:../../core/events
+      '@efkit/http':
+        specifier: workspace:*
+        version: link:../../http/http
+      '@efkit/messaging':
+        specifier: workspace:*
+        version: link:../../messaging/messaging
+      '@efkit/rpc':
+        specifier: workspace:*
+        version: link:../../rpc/rpc
+      '@efkit/rpc-grpc':
+        specifier: workspace:*
+        version: link:../../rpc/rpc-grpc
+      '@efkit/rpc-trpc':
+        specifier: workspace:*
+        version: link:../../rpc/rpc-trpc
+      '@efkit/schema':
+        specifier: workspace:*
+        version: link:../../schemas/schema
+      '@efkit/tasks':
+        specifier: workspace:*
+        version: link:../../tasks/tasks
+      '@grpc/grpc-js':
+        specifier: 1.14.7
+        version: 1.14.7
+      '@trpc/client':
+        specifier: 11.7.2
+        version: 11.7.2(@trpc/server@11.7.2(typescript@7.1.0-beta))(typescript@7.1.0-beta)
+      '@types/node':
+        specifier: 24.10.1
+        version: 24.10.1
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+
+  packages/resilience/retry:
+    devDependencies:
+      '@efkit/app':
+        specifier: workspace:*
+        version: link:../../core/app
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../../core/core
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+
+  packages/rpc/rpc:
+    devDependencies:
+      '@efkit/app':
+        specifier: workspace:*
+        version: link:../../core/app
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../../core/core
+      '@efkit/events':
+        specifier: workspace:*
+        version: link:../../core/events
+      '@types/node':
+        specifier: 24.10.1
+        version: 24.10.1
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+
+  packages/rpc/rpc-grpc:
+    devDependencies:
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../../core/core
+      '@efkit/events':
+        specifier: workspace:*
+        version: link:../../core/events
+      '@efkit/rpc':
+        specifier: workspace:*
+        version: link:../rpc
+      '@grpc/grpc-js':
+        specifier: 1.14.7
+        version: 1.14.7
+      '@types/node':
+        specifier: 24.10.1
+        version: 24.10.1
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+
+  packages/rpc/rpc-trpc:
+    dependencies:
+      '@trpc/server':
+        specifier: 11.7.2
+        version: 11.7.2(typescript@7.1.0-beta)
+    devDependencies:
+      '@effect/platform-node':
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
+      '@efkit/app':
+        specifier: workspace:*
+        version: link:../../core/app
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../../core/core
+      '@efkit/events':
+        specifier: workspace:*
+        version: link:../../core/events
+      '@efkit/http':
+        specifier: workspace:*
+        version: link:../../http/http
+      '@efkit/rpc':
+        specifier: workspace:*
+        version: link:../rpc
+      '@trpc/client':
+        specifier: 11.7.2
+        version: 11.7.2(@trpc/server@11.7.2(typescript@7.1.0-beta))(typescript@7.1.0-beta)
+      '@types/node':
+        specifier: 24.10.1
+        version: 24.10.1
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+
+  packages/schemas/schema:
+    dependencies:
+      openapi-types:
+        specifier: 12.1.3
+        version: 12.1.3
+    devDependencies:
+      '@efkit/cli':
+        specifier: workspace:*
+        version: link:../../cli/cli
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../../core/core
+      '@efkit/events':
+        specifier: workspace:*
+        version: link:../../core/events
+      '@efkit/http':
+        specifier: workspace:*
+        version: link:../../http/http
+      '@efkit/messaging':
+        specifier: workspace:*
+        version: link:../../messaging/messaging
+      '@efkit/messaging-ws':
+        specifier: workspace:*
+        version: link:../../websockets/messaging-ws
+      '@efkit/rpc':
+        specifier: workspace:*
+        version: link:../../rpc/rpc
+      '@efkit/rpc-grpc':
+        specifier: workspace:*
+        version: link:../../rpc/rpc-grpc
+      '@efkit/tasks':
+        specifier: workspace:*
+        version: link:../../tasks/tasks
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+
+  packages/tasks/tasks:
+    devDependencies:
+      '@efkit/app':
+        specifier: workspace:*
+        version: link:../../core/app
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../../core/core
+      '@efkit/events':
+        specifier: workspace:*
+        version: link:../../core/events
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+
+  packages/tasks/tasks-agenda:
     devDependencies:
       '@agendajs/mongo-backend':
         specifier: 4.0.5
         version: 4.0.5(agenda@6.2.8(supports-color@7.2.0))(mongodb@7.9.1(socks@2.8.11))(supports-color@7.2.0)
       '@efkit/app':
         specifier: workspace:*
-        version: link:../app
+        version: link:../../core/app
       '@efkit/core':
         specifier: workspace:*
-        version: link:../core
+        version: link:../../core/core
       '@efkit/events':
         specifier: workspace:*
-        version: link:../events
+        version: link:../../core/events
       '@efkit/tasks':
         specifier: workspace:*
         version: link:../tasks
@@ -2007,17 +2044,17 @@ importers:
         specifier: 7.9.1
         version: 7.9.1(socks@2.8.11)
 
-  packages/tasks-bullmq:
+  packages/tasks/tasks-bullmq:
     devDependencies:
       '@efkit/app':
         specifier: workspace:*
-        version: link:../app
+        version: link:../../core/app
       '@efkit/core':
         specifier: workspace:*
-        version: link:../core
+        version: link:../../core/core
       '@efkit/events':
         specifier: workspace:*
-        version: link:../events
+        version: link:../../core/events
       '@efkit/tasks':
         specifier: workspace:*
         version: link:../tasks
@@ -2034,69 +2071,32 @@ importers:
         specifier: 6.1.0
         version: 6.1.0(supports-color@7.2.0)
 
-  packages/typeorm:
-    devDependencies:
-      '@efkit/app':
-        specifier: workspace:*
-        version: link:../app
-      '@efkit/core':
-        specifier: workspace:*
-        version: link:../core
-      '@efkit/events':
-        specifier: workspace:*
-        version: link:../events
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-      reflect-metadata:
-        specifier: 0.2.2
-        version: 0.2.2
-      sql.js:
-        specifier: 1.17.0
-        version: 1.17.0
-      typeorm:
-        specifier: 1.1.4
-        version: 1.1.4(better-sqlite3@13.2.0)(ioredis@6.1.0(supports-color@7.2.0))(mongodb@7.9.1(socks@2.8.11))(redis@6.3.1)(sql.js@1.17.0)(supports-color@7.2.0)(ts-node@10.9.2(@types/node@24.10.1)(typescript@7.1.0-beta))
-
-  packages/upload:
+  packages/websockets/messaging-ws:
     devDependencies:
       '@effect/platform-node':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.0)(redis@6.3.1)
       '@efkit/app':
         specifier: workspace:*
-        version: link:../app
+        version: link:../../core/app
       '@efkit/core':
         specifier: workspace:*
-        version: link:../core
+        version: link:../../core/core
       '@efkit/events':
         specifier: workspace:*
-        version: link:../events
+        version: link:../../core/events
       '@efkit/http':
         specifier: workspace:*
-        version: link:../http
-      '@efkit/schema':
+        version: link:../../http/http
+      '@efkit/http-uws':
         specifier: workspace:*
-        version: link:../schema
-      '@efkit/storage':
+        version: link:../../http/http-uws
+      '@efkit/messaging':
         specifier: workspace:*
-        version: link:../storage
+        version: link:../../messaging/messaging
       effect:
         specifier: 4.2.0
         version: 4.2.0
-
-  packages/utils:
-    dependencies:
-      es-toolkit:
-        specifier: 1.53.2
-        version: 1.53.2
-      jmespath:
-        specifier: 0.16.0
-        version: 0.16.0
-    devDependencies:
-      '@types/jmespath':
-        specifier: 0.15.2
-        version: 0.15.2
 
 packages:
 

@@ -10,6 +10,7 @@ const openingPattern =
 // Root files a backticked path may name without a directory prefix.
 const rootFiles = new Set([
   "AGENTS.md",
+  "CONTRIBUTING.md",
   "GLOSSARY.md",
   "README.md",
   "package.json",

@@ -81,9 +81,9 @@ await test("main accepts only higher v2 patches of documentation changes", () =>
     () =>
       releaseModel.assertNewRelease({
         ...docs,
-        changedPaths: [...docs.changedPaths, "packages/core/src/index.ts"],
+        changedPaths: [...docs.changedPaths, "packages/core/core/src/index.ts"],
       }),
-    /documentation-only.*packages\/core\/src\/index\.ts/,
+    /documentation-only.*packages\/core\/core\/src\/index\.ts/,
   );
   assert.equal(releaseModel.automaticVersion({ ...docs, releasable: true }), "2.0.2");
   assert.equal(
@@ -106,7 +106,7 @@ await test("release preparation applies automatic versioning and exact overrides
     HUSKY: "0",
   };
   try {
-    await mkdir(path.join(root, "packages/core"), { recursive: true });
+    await mkdir(path.join(root, "packages/core/core"), { recursive: true });
     await mkdir(path.join(root, "apps/efkit"), { recursive: true });
     const git = (...args) =>
       execFileSync("git", args, { cwd: root, env, encoding: "utf8", stdio: "pipe" }).trim();
@@ -121,7 +121,7 @@ await test("release preparation applies automatic versioning and exact overrides
       return git("rev-parse", "HEAD");
     };
     await write(
-      "packages/core/package.json",
+      "packages/core/core/package.json",
       JSON.stringify({ name: "@efkit/core", version: "2.0.0-alpha.2" }),
     );
     await write("apps/efkit/package.json", JSON.stringify({ private: true }));

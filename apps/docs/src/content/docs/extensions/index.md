@@ -18,6 +18,8 @@ core mechanisms. Install only the packages an application uses:
   for an event, with adapters for a database,
   [LaunchDarkly](/extensions/feature-launchdarkly/) and
   [Unleash](/extensions/feature-unleash/).
+- [Database integrations](/extensions/databases/) manage MikroORM, Drizzle and
+  TypeORM connections.
 - [API documents](/extensions/api-documents/) serve generated OpenAPI and
   AsyncAPI documents.
 - [Renderer](/extensions/renderer/), the

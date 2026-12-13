@@ -134,6 +134,10 @@ try {
 
   await themeSwitch.focus();
   await page.keyboard.press("Space");
+  assert.equal(
+    await themeSwitch.evaluate((element) => getComputedStyle(element).outlineStyle),
+    "none",
+  );
   await page.waitForFunction(
     () =>
       [
@@ -156,6 +160,19 @@ try {
   await fallback.waitForFunction(() => document.documentElement.dataset.theme === "light");
   assert.equal(await fallback.locator("html").getAttribute("data-theme"), "light");
   await fallback.close();
+
+  const database = await browser.newPage();
+  await database.goto(`${server.url}/capabilities/databases/`);
+  await database.waitForURL("**/extensions/databases/");
+  assert.equal(await database.getByRole("heading", { name: "Databases", level: 1 }).count(), 1);
+  assert.equal(
+    await database
+      .locator('header.header nav[aria-label="Site sections"]')
+      .getByRole("link", { name: "Extensions" })
+      .getAttribute("aria-current"),
+    "true",
+  );
+  await database.close();
 
   const top = page.locator("#starlight__sidebar .top-level");
   assert.equal(await top.locator(":scope > li > a[data-nav-icon]").count(), 5);
@@ -389,6 +406,35 @@ try {
     await setTheme(page, theme);
     assert.equal(await page.locator("html").getAttribute("data-theme"), theme);
     await assertSurfaceColors(page, theme);
+    const palette = await page.evaluate(() => {
+      const probe = document.createElement("span");
+      probe.className = "bg-primary";
+      document.body.append(probe);
+      const primary = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      const current = document.querySelector('#starlight__sidebar a[aria-current="page"]');
+      const icon = document.querySelector("#starlight__sidebar a[data-nav-icon]");
+      const link = document.querySelector("main .sl-markdown-content a");
+      const section = document.querySelector(
+        'header nav[aria-label="Site sections"] a[data-active]',
+      );
+      if (!current || !icon || !link || !section) {
+        throw new Error("Missing primary-color test elements");
+      }
+      return {
+        primary,
+        icon: getComputedStyle(icon, "::before").backgroundColor,
+        link: getComputedStyle(link).color,
+        active: getComputedStyle(current).color,
+        section: getComputedStyle(section).color,
+      };
+    });
+    const textAccent = theme === "light" ? "rgb(79, 70, 229)" : "rgb(165, 180, 252)";
+    assert.equal(palette.primary, "rgb(99, 102, 241)");
+    assert.equal(palette.icon, palette.primary);
+    assert.equal(palette.link, textAccent);
+    assert.equal(palette.active, textAccent);
+    assert.equal(palette.section, textAccent);
     const activeBackground = await page
       .locator('#starlight__sidebar a[aria-current="page"]')
       .evaluate((element) => getComputedStyle(element).backgroundColor);

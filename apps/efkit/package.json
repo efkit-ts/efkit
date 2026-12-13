@@ -1,6 +1,7 @@
 {
   "name": "@efkit/create",
   "version": "1.0.0-alpha.0",
+  "license": "MIT",
   "bin": {
     "create": "dist/create.js",
     "efkit": "dist/index.js"

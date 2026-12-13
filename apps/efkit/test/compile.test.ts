@@ -199,7 +199,7 @@ describe("generated capability matrix", () => {
       await rm(temporary, { recursive: true, force: true });
     }
     // The host augmentation reaches a consumer through the public entrypoint's emitted types.
-    const types = join(root, "packages/app/dist");
+    const types = join(root, "packages/core/app/dist");
     expect(await readFile(join(types, "index.d.ts"), "utf8")).toContain(
       'from "./services/application-config.js"',
     );
@@ -276,7 +276,7 @@ describe("generated capability matrix", () => {
             await run(
               new DefaultTypeGenerator(schemaSource(), files, platformPath()).generate({
                 type: "protobuf",
-                schema: join(root, "packages/client-grpc/test/greeter.proto"),
+                schema: join(root, "packages/extensions/client-grpc/test/greeter.proto"),
                 force: false,
               }),
             );

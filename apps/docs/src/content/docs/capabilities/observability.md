@@ -136,6 +136,6 @@ In a start or execute hook, `module.get(HealthProbes).add(probe)` registers a
 probe for that application, and `module.get(HealthProbes).check()` returns an
 Effect of the aggregate report.
 
-The [health guide](https://github.com/efkit-ts/efkit/tree/main/packages/health)
+The [health guide](https://github.com/efkit-ts/efkit/tree/main/packages/observability/health)
 shows service and route registration. See the
 [`@efkit/health` reference](/api/health/).

@@ -121,7 +121,7 @@ Run them from the repository root.
   `@efkit/config/oxlint/base`, which loads the `efkit` plugin from `@efkit/oxlint-plugin`, so the
   command builds that package first.
 - tsrs owns service-key analysis, standard decorator lowering and declaration emission.
-  `tsrsTransform()` in `packages/compiler/src/compiler/tsrs-transform.ts` is the plugin that
+  `tsrsTransform()` in `packages/core/compiler/src/compiler/tsrs-transform.ts` is the plugin that
   lowers decorators for the tsdown build and for Vitest. tsdown bundles on Rolldown.
 - `@effect/tsgo`, TypeScript, Oxlint and `oxlint-tsgolint` are pinned to a combination that
   `@effect/tsgo` supports. The `effect-tsgo` wrappers run the packaged Effect binaries without
@@ -192,4 +192,4 @@ TypeScript consumers can extend `@efkit/config/ts-config.json`,
 packages use `@efkit/config/ts-config.tooling.json`. The Oxlint exports are `@efkit/config/oxlint`,
 `@efkit/config/oxlint/base`, `@efkit/config/oxlint/package`, `@efkit/config/oxlint/module`,
 `@efkit/config/oxlint/app` and `@efkit/config/oxlint/tooling`. The JSON and config assets need no
-build. [packages/config/README.md](../packages/config/README.md) describes each profile.
+build. [packages/core/config/README.md](../packages/core/config/README.md) describes each profile.

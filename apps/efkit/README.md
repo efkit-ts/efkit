@@ -1,5 +1,8 @@
 # @efkit/create
 
+[![npm](https://img.shields.io/npm/v/@efkit/create/alpha)](https://www.npmjs.com/package/@efkit/create)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/apps/efkit)
+
 The Efkit scaffolder is an Efkit CLI application. It has two executables:
 `create`, for creating a project, and `efkit`, for all four commands. The
 package is not published yet.

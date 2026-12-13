@@ -9,5 +9,5 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["../../packages/*/dist/**/*.d.ts", "../../packages/config/*.d.ts"]
+  "include": ["../../packages/*/*/dist/**/*.d.ts", "../../packages/core/config/*.d.ts"]
 }

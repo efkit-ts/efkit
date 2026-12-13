@@ -103,7 +103,7 @@ mismatched key, and a query combining allowed and denied fields.
 **Effect adoption.** Reuse `HttpRouter` for serving, `Scope` for the adapter
 lifetime, `HttpClient` for backend check-ins, and `Jwt`, `Jwks`, and
 `Schema` for verifying and decoding claims. Use `Persistence` and `Duration`
-through the [Redis cache adapter](../packages/cache-redis/README.md) for
+through the [Redis cache adapter](../packages/resilience/cache-redis/README.md) for
 expiring snapshots (all in use). `ProtobufReader` and `ProtobufWriter`
 (approved) are for low-level wire work only if `ProtobufMessage` cannot cover it.
 

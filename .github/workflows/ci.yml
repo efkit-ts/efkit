@@ -136,10 +136,10 @@ jobs:
           EFKIT_TEST_MONGODB_URI: "mongodb://127.0.0.1:${{ job.services.mongo.ports['27017'] }}/"
         run: >-
           node scripts/run-annotated.mjs pnpm exec vitest run
-          packages/cache-redis/test
-          packages/tasks-bullmq/test/live.test.ts
-          packages/tasks-agenda/test/live.test.ts
-          packages/messaging-kafka/test/broker.test.ts
+          packages/resilience/cache-redis/test
+          packages/tasks/tasks-bullmq/test/live.test.ts
+          packages/tasks/tasks-agenda/test/live.test.ts
+          packages/messaging/messaging-kafka/test/broker.test.ts
       - run: node scripts/run-annotated.mjs pnpm --filter @efkit/docs check:kafka-example
 
   # Runs on Bun, with Bun's platform services in place of Node's, the packages that never name an

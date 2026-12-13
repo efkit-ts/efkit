@@ -6,6 +6,8 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
+import { formatMarkdown } from "./format-markdown.mjs";
+import { packageDirectories } from "./package-directories.mjs";
 
 const root = execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim();
 const documentPath = join(root, "docs/effect-adoption.md");
@@ -172,11 +174,16 @@ function usage(known) {
     files.add(relative(root, file));
     used.set(key, files);
   };
-  const roots = ["packages", "apps", "examples"].flatMap((group) =>
-    readdirSync(join(root, group), { withFileTypes: true })
-      .filter((entry) => entry.isDirectory() && existsSync(join(root, group, entry.name, "src")))
-      .map((entry) => join(root, group, entry.name, "src")),
-  );
+  const roots = [
+    ...Object.values(packageDirectories(join(root, "packages")))
+      .map((directory) => join(root, "packages", directory, "src"))
+      .filter((source) => existsSync(source)),
+    ...["apps", "examples"].flatMap((group) =>
+      readdirSync(join(root, group), { withFileTypes: true })
+        .filter((entry) => entry.isDirectory() && existsSync(join(root, group, entry.name, "src")))
+        .map((entry) => join(root, group, entry.name, "src")),
+    ),
+  ];
   const statement = /(?:import|export)\s+(?:type\s+)?([\s\S]*?)\s+from\s+["']([^"']+)["']/g;
   for (const file of roots.flatMap(sourceFiles)) {
     for (const [, clause, specifier] of readFileSync(file, "utf8").matchAll(statement)) {
@@ -196,19 +203,6 @@ function usage(known) {
     }
   }
   return used;
-}
-
-function format(markdown) {
-  const directory = mkdtempSync(join(tmpdir(), "effect-api-format-"));
-  scratch.push(directory);
-  const file = join(directory, "table.md");
-  writeFileSync(file, markdown);
-  execFileSync(
-    join(root, "node_modules/.bin/oxfmt"),
-    ["--config", join(root, ".oxfmtrc.json"), file],
-    { cwd: root, stdio: "ignore" },
-  );
-  return readFileSync(file, "utf8");
 }
 
 function cell(value) {
@@ -393,10 +387,10 @@ async function main() {
   );
   const head = `${document.slice(0, primary.from)}${mainBlock}${document.slice(primary.to, low.from)}`;
   const next = includeUnlikely
-    ? format(
+    ? formatMarkdown(
         `${head}${renderBlock(blocks.unlikely, lowGroups, `Generated for ${stamp}. ${lowCount} modules in ${[...unlikelyGroups].join(", ")}.`)}${document.slice(low.to)}`,
       )
-    : `${format(head)}\n${document.slice(low.from)}`;
+    : `${formatMarkdown(head)}\n${document.slice(low.from)}`;
   const scope = includeUnlikely ? "including the unlikely section" : "unlikely section untouched";
   console.log(`${mainCount} main + ${lowCount} unlikely modules (${scope}); ${stamp}.`);
   if (check) {

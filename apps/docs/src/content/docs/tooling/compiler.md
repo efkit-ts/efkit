@@ -83,4 +83,4 @@ Efkit uses standard decorators. Its own execution does not require
 `reflect-metadata`.
 
 See the [`efkitCompiler` reference](/api/compiler/functions/efkitcompiler/)
-and the [compiler tests](https://github.com/efkit-ts/efkit/blob/main/packages/compiler/test/compiler.test.ts).
+and the [compiler tests](https://github.com/efkit-ts/efkit/blob/main/packages/core/compiler/test/compiler.test.ts).

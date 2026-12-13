@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { valid } from "semver";
+import { packageDirectories } from "../../../scripts/package-directories.mjs";
 import { validateCheckout } from "./validate-checkout.mjs";
 import { verifyPackedPackages } from "./verify-packed-packages.mjs";
 
@@ -24,6 +25,7 @@ export async function verifyReleaseSnapshot(root, version, directory, references
   }
   const tag = `v${version}`;
   validateCheckout(root, tag);
+  const directories = packageDirectories(path.join(root, "packages"));
   const plan = JSON.parse(await readFile(path.join(directory, "publish-plan.json"), "utf8"));
   if (!Array.isArray(plan.plan) || !plan.plan.every(Array.isArray) || plan.release !== version) {
     throw new Error("The release plan does not match the documentation version");
@@ -64,7 +66,7 @@ export async function verifyReleaseSnapshot(root, version, directory, references
     const packageRoot =
       reference.name === "@efkit/create"
         ? path.join(root, "apps/efkit")
-        : path.join(root, "packages", reference.name.slice(7));
+        : path.join(root, "packages", directories[reference.name.slice(7)]);
     for (const name of declarations) {
       const packed = execFileSync("tar", ["-xOf", tarball, `package/${name}`]);
       const built = await readFile(path.join(packageRoot, name));

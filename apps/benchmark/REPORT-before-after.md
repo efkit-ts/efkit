@@ -113,7 +113,7 @@ The dispatch code changed in two places: `EventBus` now reads an optional
 sees Effect-key providers before projecting the owner's context. Four
 measurements locate the cost of those changes:
 
-- Same checkout, `packages/events/src` at the before commit and at the after
+- Same checkout, `packages/core/events/src` at the before commit and at the after
   commit, 9 interleaved pairs: every dispatch case within 1.6% (`pre-bound
   literal dispatch` -1.2%, `generic literal dispatch` -1.6%, `registered plain
   dispatch` +2.6%).
