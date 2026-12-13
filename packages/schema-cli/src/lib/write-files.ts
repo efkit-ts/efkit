@@ -1,58 +1,71 @@
-import { Result } from "effect";
+import { Effect, FileSystem, Option, Path, Result } from "effect";
 import { Yaml } from "effect/encoding";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 
 type GeneratedFile =
   | { readonly kind: "text"; readonly path: string; readonly content: string }
   | { readonly kind: "document"; readonly path: string; readonly document: unknown };
 
-export async function writeFiles(
+type Missing = { readonly _tag: "Missing" };
+
+const Missing: Missing = { _tag: "Missing" };
+
+// Only an absent file reads as missing; any other failure, such as a permission
+// error or a directory in place of a file, propagates.
+function readExisting(fs: FileSystem.FileSystem, path: string) {
+  return Effect.catchIf(
+    fs.readFileString(path),
+    (error) => error.reason._tag === "NotFound",
+    () => Effect.succeed(Missing),
+  );
+}
+
+export function writeFiles(
   directory: string,
   files: readonly GeneratedFile[],
   format: "json" | "yaml",
-): Promise<readonly string[]> {
-  const root = resolve(directory);
-  const outputs = new Map<string, string>();
-  for (const file of files) {
-    const path = resolve(root, file.kind === "document" ? `${file.path}.${format}` : file.path);
-    const inside = relative(root, path);
-    if (inside === "" || inside === ".." || inside.startsWith(`..${sep}`) || isAbsolute(inside)) {
-      throw new Error(`Invalid generated file path ${file.path}`);
+): Effect.Effect<readonly string[], unknown, FileSystem.FileSystem | Path.Path> {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const root = path.resolve(directory);
+    const outputs = new Map<string, string>();
+    for (const file of files) {
+      // resolveWithin rejects an absolute path and one that climbs out of the root.
+      const target = Option.getOrUndefined(
+        path.resolveWithin(root, file.kind === "document" ? `${file.path}.${format}` : file.path),
+      );
+      if (target === undefined || target === root) {
+        throw new Error(`Invalid generated file path ${file.path}`);
+      }
+      if (outputs.has(target)) {
+        throw new Error(`Duplicate generated file ${target}`);
+      }
+      outputs.set(
+        target,
+        file.kind === "text"
+          ? file.content
+          : format === "json"
+            ? `${JSON.stringify(file.document, null, 2)}\n`
+            : Result.getOrThrowWith(
+                Yaml.stringify(file.document, { indent: 2 }),
+                (cause) =>
+                  new Error(`Cannot write generated YAML file ${target}: ${cause.message}`, {
+                    cause,
+                  }),
+              ),
+      );
     }
-    if (outputs.has(path)) {
-      throw new Error(`Duplicate generated file ${path}`);
-    }
-    outputs.set(
-      path,
-      file.kind === "text"
-        ? file.content
-        : format === "json"
-          ? `${JSON.stringify(file.document, null, 2)}\n`
-          : Result.getOrThrowWith(
-              Yaml.stringify(file.document, { indent: 2 }),
-              (cause) =>
-                new Error(`Cannot write generated YAML file ${path}: ${cause.message}`, { cause }),
-            ),
-    );
-  }
-  const lines: string[] = [];
-  for (const [path, content] of outputs) {
-    let existing: string | undefined;
-    try {
-      existing = await readFile(path, "utf8");
-    } catch (error) {
-      if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) {
-        throw error;
+    const lines: string[] = [];
+    for (const [target, content] of outputs) {
+      const existing = yield* readExisting(fs, target);
+      if (existing === content) {
+        lines.push(`unchanged ${target}`);
+      } else {
+        yield* fs.makeDirectory(path.dirname(target), { recursive: true });
+        yield* fs.writeFileString(target, content);
+        lines.push(`wrote ${target}`);
       }
     }
-    if (existing === content) {
-      lines.push(`unchanged ${path}`);
-    } else {
-      await mkdir(dirname(path), { recursive: true });
-      await writeFile(path, content);
-      lines.push(`wrote ${path}`);
-    }
-  }
-  return lines;
+    return lines;
+  });
 }

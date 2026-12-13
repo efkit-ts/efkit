@@ -1,3 +1,4 @@
+import { NodeServices } from "@effect/platform-node";
 import { generateApiPaths } from "@efkit/client-fetch";
 import { Module, createToken, serviceKey } from "@efkit/core";
 import { metadata } from "@efkit/core/extension";
@@ -8,13 +9,17 @@ import { Operation } from "@efkit/schema";
 import { httpOpenApiGenerator } from "@efkit/schema/generators/documents";
 import { Payload, Response } from "@efkit/schema/http";
 import { createConfig, lintFromString } from "@redocly/openapi-core";
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { parse } from "yaml";
 import { writeFiles } from "../src/lib/write-files.js";
+
+// `writeFiles` is an Effect over the platform's FileSystem and Path.
+const write = (...args: Parameters<typeof writeFiles>) =>
+  Effect.runPromise(Effect.provide(writeFiles(...args), NodeServices.layer));
 
 it("emits declared routes, parameters, bodies and responses with their server prefix", async () => {
   const User = Schema.Struct({ name: Schema.String });
@@ -49,10 +54,10 @@ it("emits declared routes, parameters, bodies and responses with their server pr
   const directory = await mkdtemp(join(tmpdir(), "efkit-http-schema-"));
   const config = await createConfig({ extends: ["minimal"] });
   try {
-    await writeFiles(directory, [file], "yaml");
+    await write(directory, [file], "yaml");
     const yaml = await readFile(join(directory, "http.openapi.yaml"), "utf8");
     expect(parse(yaml)).toEqual(expected);
-    await writeFiles(directory, [file], "json");
+    await write(directory, [file], "json");
     expect(parse(yaml)).toEqual(
       JSON.parse(await readFile(join(directory, "http.openapi.json"), "utf8")),
     );

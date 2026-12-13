@@ -1,7 +1,10 @@
 import { once } from "node:events";
+import { mkdtemp, rm, writeFile, mkdir } from "node:fs/promises";
 import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { NodeSchemaSource } from "../src/infrastructure/schemas/services/node-schema-source.service.js";
+import { schemaSource } from "./support/schema-source.js";
 
 describe("schema source", () => {
   it("downloads bounded content, handles redirects, errors, timeouts and headers", async () => {
@@ -41,7 +44,7 @@ describe("schema source", () => {
       throw new Error("Missing test server address");
     }
     const base = `http://127.0.0.1:${address.port}`;
-    const source = new NodeSchemaSource(5_000);
+    const source = schemaSource(5_000);
     try {
       expect(await source.read(`${base}/json`)).toBe('{"ok":true}');
       expect(await source.read(`${base}/yaml`)).toBe("ok: true\n");
@@ -51,9 +54,7 @@ describe("schema source", () => {
       await expect(source.read(`${base}/missing`)).rejects.toThrow("HTTP 404");
       await expect(source.read(`${base}/large`)).rejects.toThrow("larger than 10 MiB");
       await expect(source.read(`${base}/large-stream`)).rejects.toThrow("larger than 10 MiB");
-      await expect(new NodeSchemaSource(50).read(`${base}/timeout`)).rejects.toThrow(
-        "cannot download",
-      );
+      await expect(schemaSource(50).read(`${base}/timeout`)).rejects.toThrow("cannot download");
       await expect(source.read(`${base}/json`, "invalid")).rejects.toThrow("--header must look");
       await expect(source.read(`${base}/json`, "Authorization: secret\nbad")).rejects.toThrow(
         "Invalid --header name or value",
@@ -66,6 +67,29 @@ describe("schema source", () => {
       await new Promise<void>((resolve, reject) =>
         server.close((error) => (error ? reject(error) : resolve())),
       );
+    }
+  });
+  it("reads a local schema and reports a missing file or a directory as unreadable", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "efkit-schema-source-"));
+    try {
+      const file = join(directory, "schema.graphql");
+      await writeFile(file, "type Query { hello: String }");
+      await mkdir(join(directory, "folder"));
+      expect(await schemaSource().read(file)).toBe("type Query { hello: String }");
+      for (const location of [join(directory, "missing.graphql"), join(directory, "folder")]) {
+        const error = await schemaSource()
+          .read(location)
+          .then(
+            () => undefined,
+            (cause: unknown) => cause,
+          );
+        expect(error).toBeInstanceOf(Error);
+        expect((error as Error).message).toBe(`cannot read ${location}`);
+        // The platform error is kept as the cause, so callers can tell absent from unreadable.
+        expect((error as Error).cause).toMatchObject({ reason: expect.anything() });
+      }
+    } finally {
+      await rm(directory, { recursive: true, force: true });
     }
   });
 });

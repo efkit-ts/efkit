@@ -16,6 +16,8 @@ in your project, the equivalent subcommand is `pnpm exec efkit create --name <na
 
 Choose `--runtime node` or `--runtime bun` and `--package-manager pnpm`,
 `npm`, `yarn`, or `bun`. Omit those choices to pick them interactively.
+The entrypoints run through the platform package of the chosen runtime:
+`@effect/platform-node` for Node and `@effect/platform-bun` for Bun.
 Pass `--cli` to scaffold a CLI application with Consola logging.
 
 ## Add a module

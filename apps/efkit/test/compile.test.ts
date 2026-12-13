@@ -1,20 +1,20 @@
-import type { FileSystem } from "effect";
 import { NodeServices } from "@effect/platform-node";
-import { Effect } from "effect";
+import { Effect, FileSystem } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { capabilities } from "../src/contracts/consts/capabilities.js";
-import { NodeFileWriter } from "../src/infrastructure/filesystem/services/node-file-writer.service.js";
 import { PackageInstaller } from "../src/infrastructure/filesystem/services/package-installer.service.js";
 import { TemplateModuleScaffolder } from "../src/infrastructure/scaffolding/services/module-scaffolder.service.js";
 import { DefaultTypeGenerator } from "../src/infrastructure/schemas/services/default-type-generator.service.js";
-import { NodeSchemaSource } from "../src/infrastructure/schemas/services/node-schema-source.service.js";
-import { PlopRenderer } from "../src/infrastructure/templates/services/plop-renderer.service.js";
 import { CreateService } from "../src/modules/create/application/services/create.service.js";
-
+import { fileWriter } from "./support/file-writer.js";
+import { pathResolver } from "./support/path-resolver.js";
+import { platformPath } from "./support/platform-path.js";
+import { schemaSource } from "./support/schema-source.js";
+import { templateRenderer } from "./support/template-renderer.js";
 const run = (
   effect: Effect.Effect<
     void,
@@ -35,7 +35,7 @@ const smokeSources = {
 import { invoke } from "@efkit/core";
 import type { ModuleContext } from "@efkit/core";
 import { MikroOrmDatabase } from "@efkit/mikro-orm";
-import { Effect } from "effect";
+import { Effect, FileSystem } from "effect";
 import { People } from "./infrastructure/database/schemas/people.schemas.js";
 import { PeopleRepository } from "./modules/people/infrastructure/repositories/people.repositories.js";
 
@@ -54,7 +54,7 @@ export function executeSmoke(module: ModuleContext) {
 import { invoke } from "@efkit/core";
 import type { ModuleContext } from "@efkit/core";
 import { dataSource } from "@efkit/typeorm";
-import { Effect } from "effect";
+import { Effect, FileSystem } from "effect";
 import { PeopleSchema } from "./infrastructure/database/schemas/people.schemas.js";
 import { PeopleRepository } from "./modules/people/infrastructure/repositories/people.repositories.js";
 
@@ -74,7 +74,7 @@ import type { ModuleContext } from "@efkit/core";
 import { drizzleDatabase } from "@efkit/drizzle";
 import { sql } from "drizzle-orm";
 import type { PgliteDatabase } from "drizzle-orm/pglite";
-import { Effect } from "effect";
+import { Effect, FileSystem } from "effect";
 import { peopleTable } from "./infrastructure/database/schemas/people.schemas.js";
 import { PeopleRepository } from "./modules/people/infrastructure/repositories/people.repositories.js";
 
@@ -138,10 +138,10 @@ describe("generated capability matrix", () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     try {
       process.chdir(temporary);
-      const files = new NodeFileWriter();
-      const renderer = new PlopRenderer();
+      const files = fileWriter();
+      const renderer = templateRenderer();
       const installer = new PackageInstaller();
-      await new CreateService(files, renderer).run({
+      await new CreateService(files, pathResolver(), renderer).run({
         name: "shared",
         cli: false,
         runtime: "node",
@@ -151,7 +151,7 @@ describe("generated capability matrix", () => {
         force: false,
       });
       process.chdir(join(temporary, "shared"));
-      const scaffolder = new TemplateModuleScaffolder(files, renderer, installer);
+      const scaffolder = new TemplateModuleScaffolder(files, pathResolver(), renderer, installer);
       const spec = (capability: string, adapter: string) =>
         capabilities.find(
           (candidate) =>
@@ -216,11 +216,11 @@ describe("generated capability matrix", () => {
       const log = vi.spyOn(console, "log").mockImplementation(() => {});
       try {
         process.chdir(temporary);
-        const files = new NodeFileWriter();
-        const renderer = new PlopRenderer();
+        const files = fileWriter();
+        const renderer = templateRenderer();
         const installer = new PackageInstaller();
-        const creator = new CreateService(files, renderer);
-        const scaffolder = new TemplateModuleScaffolder(files, renderer, installer);
+        const creator = new CreateService(files, pathResolver(), renderer);
+        const scaffolder = new TemplateModuleScaffolder(files, pathResolver(), renderer, installer);
         for (const mode of spec.addable ? ["module", "feature"] : ["module"]) {
           process.chdir(temporary);
           await creator.run({
@@ -274,7 +274,7 @@ describe("generated capability matrix", () => {
               "node_modules/.bin/proto-loader-gen-types",
             );
             await run(
-              new DefaultTypeGenerator(new NodeSchemaSource(), files).generate({
+              new DefaultTypeGenerator(schemaSource(), files, platformPath()).generate({
                 type: "protobuf",
                 schema: join(root, "packages/client-grpc/test/greeter.proto"),
                 force: false,
@@ -313,10 +313,10 @@ describe("generated capability matrix", () => {
       const log = vi.spyOn(console, "log").mockImplementation(() => {});
       try {
         process.chdir(temporary);
-        const files = new NodeFileWriter();
-        const renderer = new PlopRenderer();
+        const files = fileWriter();
+        const renderer = templateRenderer();
         const installer = new PackageInstaller();
-        await new CreateService(files, renderer).run({
+        await new CreateService(files, pathResolver(), renderer).run({
           name: "database",
           cli: false,
           runtime: "node",
@@ -326,7 +326,7 @@ describe("generated capability matrix", () => {
           force: false,
         });
         process.chdir(join(temporary, "database"));
-        const scaffolder = new TemplateModuleScaffolder(files, renderer, installer);
+        const scaffolder = new TemplateModuleScaffolder(files, pathResolver(), renderer, installer);
         const plain = capabilities.find((spec) => spec.capability === "plain")!;
         await run(
           scaffolder.addModule({
@@ -365,10 +365,10 @@ describe("generated capability matrix", () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     try {
       process.chdir(temporary);
-      const files = new NodeFileWriter();
-      const renderer = new PlopRenderer();
+      const files = fileWriter();
+      const renderer = templateRenderer();
       const installer = new PackageInstaller();
-      await new CreateService(files, renderer).run({
+      await new CreateService(files, pathResolver(), renderer).run({
         name: "mixed",
         cli: false,
         runtime: "node",
@@ -378,7 +378,7 @@ describe("generated capability matrix", () => {
         force: false,
       });
       process.chdir(join(temporary, "mixed"));
-      const scaffolder = new TemplateModuleScaffolder(files, renderer, installer);
+      const scaffolder = new TemplateModuleScaffolder(files, pathResolver(), renderer, installer);
       const messaging = capabilities.find((spec) => spec.capability === "messaging")!;
       const rpc = capabilities.find((spec) => spec.capability === "rpc")!;
       await run(
@@ -420,11 +420,11 @@ describe("generated capability matrix", () => {
       const log = vi.spyOn(console, "log").mockImplementation(() => {});
       try {
         process.chdir(temporary);
-        const files = new NodeFileWriter();
+        const files = fileWriter();
         for (const cli of [false, true]) {
           process.chdir(temporary);
           const name = cli ? "bun-cli" : "bun-app";
-          await new CreateService(files, new PlopRenderer()).run({
+          await new CreateService(files, pathResolver(), templateRenderer()).run({
             name,
             cli,
             runtime: "bun",
@@ -458,10 +458,10 @@ describe("generated capability matrix", () => {
       const log = vi.spyOn(console, "log").mockImplementation(() => {});
       try {
         process.chdir(temporary);
-        const files = new NodeFileWriter();
-        const renderer = new PlopRenderer();
+        const files = fileWriter();
+        const renderer = templateRenderer();
         const installer = new PackageInstaller();
-        await new CreateService(files, renderer).run({
+        await new CreateService(files, pathResolver(), renderer).run({
           name: "smoke",
           cli: false,
           runtime: "node",
@@ -471,7 +471,7 @@ describe("generated capability matrix", () => {
           force: false,
         });
         process.chdir(join(temporary, "smoke"));
-        const scaffolder = new TemplateModuleScaffolder(files, renderer, installer);
+        const scaffolder = new TemplateModuleScaffolder(files, pathResolver(), renderer, installer);
         const plain = capabilities.find((spec) => spec.capability === "plain")!;
         await run(
           scaffolder.addModule({
@@ -513,7 +513,7 @@ describe("generated capability matrix", () => {
         await writeFile("src/smoke-action.ts", smokeSources[orm]);
         await writeFile(
           "src/smoke.ts",
-          'import { createApplication } from "@efkit/app";\nimport { Effect } from "effect";\nimport { AppModule } from "./app.js";\nawait Effect.runPromise(createApplication(AppModule));\n',
+          'import { createApplication } from "@efkit/app";\nimport { Effect, FileSystem } from "effect";\nimport { AppModule } from "./app.js";\nawait Effect.runPromise(createApplication(AppModule));\n',
         );
         execFileSync("pnpm", ["exec", "tsdown", "--config", "tsdown.smoke.config.ts"], {
           stdio: "pipe",

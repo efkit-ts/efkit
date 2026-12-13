@@ -64,12 +64,12 @@ const forbidden = [
     to: { dependencyTypes: ["core"] },
   },
   {
-    name: "http-no-node-builtins",
+    name: "portable-no-node-builtins",
     severity: "error",
     comment:
-      "Http and http-uws reach the runtime through Effect's platform, so an application can swap " +
-      "the Node adapter for the Bun one.",
-    from: { path: "^packages/(?:http|http-uws)/src/" },
+      "Http, http-uws and schema-cli reach the runtime only through Effect's platform, so an " +
+      "application can supply the Bun adapter in place of the Node one.",
+    from: { path: "^packages/(?:http|http-uws|schema-cli)/src/" },
     to: { dependencyTypes: ["core"] },
   },
   {

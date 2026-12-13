@@ -22,13 +22,11 @@ import { ModuleScaffolder } from "../src/contracts/abstracts/module-scaffolder.a
 import { Prompter } from "../src/contracts/abstracts/prompter.abstract.js";
 import { capabilities } from "../src/contracts/consts/capabilities.js";
 import { versions } from "../src/contracts/consts/versions.js";
-import { NodeFileWriter } from "../src/infrastructure/filesystem/services/node-file-writer.service.js";
 import { PackageInstaller } from "../src/infrastructure/filesystem/services/package-installer.service.js";
 import { TerminalCapabilitySelector } from "../src/infrastructure/prompts/services/capability-selector.service.js";
 import { TerminalPrompter } from "../src/infrastructure/prompts/services/choose.service.js";
 import { SourceConnectionCatalog } from "../src/infrastructure/scaffolding/services/connection-catalog.service.js";
 import { TemplateModuleScaffolder } from "../src/infrastructure/scaffolding/services/module-scaffolder.service.js";
-import { PlopRenderer } from "../src/infrastructure/templates/services/plop-renderer.service.js";
 import { addArrayEntry } from "../src/lib/add-array-entry.lib.js";
 import { moduleName } from "../src/lib/module-name.lib.js";
 import { declareModuleSettings } from "../src/lib/module-settings.lib.js";
@@ -38,7 +36,9 @@ import { ModuleAddHandler } from "../src/modules/module-add/presentation/handler
 import { ResolveDatabaseOptions } from "../src/modules/module-add/presentation/handlers/resolve-database-options.handlers.js";
 import { ResolveModuleOptions } from "../src/modules/module-add/presentation/handlers/resolve-module-options.handlers.js";
 import { ScaffoldModule } from "../src/modules/module-add/presentation/handlers/scaffold-module.handlers.js";
-
+import { fileWriter } from "./support/file-writer.js";
+import { pathResolver } from "./support/path-resolver.js";
+import { templateRenderer } from "./support/template-renderer.js";
 const scaffold = (effect: Effect.Effect<void, Error, ChildProcessSpawner.ChildProcessSpawner>) =>
   Effect.runPromise(effect.pipe(Effect.provide(NodeServices.layer)));
 
@@ -121,10 +121,10 @@ describe("scaffolding", () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     try {
       process.chdir(directory);
-      const files = new NodeFileWriter();
-      const templates = new PlopRenderer();
+      const files = fileWriter();
+      const templates = templateRenderer();
       const installer = new PackageInstaller();
-      const create = new CreateService(files, templates);
+      const create = new CreateService(files, pathResolver(), templates);
       await create.run({
         name: "demo",
         cli: false,
@@ -154,7 +154,7 @@ describe("scaffolding", () => {
       });
       expect(await readFile(join(directory, "demo/src/app.ts"), "utf8")).toContain("AppModule");
       process.chdir(join(directory, "demo"));
-      const scaffolder = new TemplateModuleScaffolder(files, templates, installer);
+      const scaffolder = new TemplateModuleScaffolder(files, pathResolver(), templates, installer);
       const plain = capabilities.find((spec) => spec.capability === "plain")!;
       const http = capabilities.find((spec) => spec.capability === "http")!;
       const events = capabilities.find((spec) => spec.capability === "events")!;
@@ -469,10 +469,10 @@ describe("scaffolding", () => {
 /** A fresh project in a temporary directory, with the helpers its tests need. */
 async function project(prefix: string) {
   const directory = await mkdtemp(join(tmpdir(), prefix));
-  const files = new NodeFileWriter();
-  const templates = new PlopRenderer();
+  const files = fileWriter();
+  const templates = templateRenderer();
   process.chdir(directory);
-  await new CreateService(files, templates).run({
+  await new CreateService(files, pathResolver(), templates).run({
     name: "demo",
     cli: false,
     runtime: "node",
@@ -484,7 +484,12 @@ async function project(prefix: string) {
   return {
     directory,
     files,
-    scaffolder: new TemplateModuleScaffolder(files, templates, new PackageInstaller()),
+    scaffolder: new TemplateModuleScaffolder(
+      files,
+      pathResolver(),
+      templates,
+      new PackageInstaller(),
+    ),
   };
 }
 
@@ -562,9 +567,11 @@ describe("database scaffolding", () => {
         );
       const read = (path: string) => readFile(path, "utf8");
       const once = ["src/infrastructure/database/database.module.ts", "src/app.ts", ".env.example"];
-      expect(await Effect.runPromise(new SourceConnectionCatalog(files).list("mikro-orm"))).toEqual(
-        [],
-      );
+      expect(
+        await Effect.runPromise(
+          new SourceConnectionCatalog(files, pathResolver()).list("mikro-orm"),
+        ),
+      ).toEqual([]);
 
       await add("user", mikroOrm("people"));
       const database = await read("src/infrastructure/database/database.module.ts");
@@ -635,9 +642,11 @@ describe("database scaffolding", () => {
       expect(await read(".env.example")).toBe(
         "PEOPLE_DATABASE_URL=people.sqlite\nAUDIT_DATABASE_URL=audit.sqlite\n",
       );
-      expect(await Effect.runPromise(new SourceConnectionCatalog(files).list("mikro-orm"))).toEqual(
-        ["people", "audit"],
-      );
+      expect(
+        await Effect.runPromise(
+          new SourceConnectionCatalog(files, pathResolver()).list("mikro-orm"),
+        ),
+      ).toEqual(["people", "audit"]);
 
       // A conflict is reported before anything is written.
       await writeFile("src/infrastructure/database/schemas/ghost.schemas.ts", "stale\n");
@@ -888,7 +897,7 @@ describe("database choices in module:add", () => {
               ),
               Effect.provideService(
                 serviceKey(ConnectionCatalog),
-                new SourceConnectionCatalog(files),
+                new SourceConnectionCatalog(files, pathResolver()),
               ),
               Effect.provideService(serviceKey(ModuleScaffolder), scaffolder),
             );
@@ -1023,10 +1032,9 @@ describe("TypeORM and Drizzle scaffolds", () => {
         expect(await read(".env.example")).toBe(
           `${starter.env}\n${starter.env.replace("PEOPLE", "AUDIT").replace("people", "audit")}\n`,
         );
-        expect(await Effect.runPromise(new SourceConnectionCatalog(files).list(orm))).toEqual([
-          "people",
-          "audit",
-        ]);
+        expect(
+          await Effect.runPromise(new SourceConnectionCatalog(files, pathResolver()).list(orm)),
+        ).toEqual(["people", "audit"]);
       } finally {
         process.chdir(previous);
         log.mockRestore();
@@ -1058,7 +1066,7 @@ describe("TypeORM and Drizzle scaffolds", () => {
         );
       }
       const prompter = new TerminalPrompter();
-      const catalog = new SourceConnectionCatalog(files);
+      const catalog = new SourceConnectionCatalog(files, pathResolver());
       await expect(
         resolveFlags(prompter, catalog, { database: "typeorm", connection: "people" }),
       ).rejects.toThrow('Connection "people" already uses mikro-orm');

@@ -13,6 +13,10 @@ import { UseSchemaCli } from "../src/index.js";
 import { writeFiles } from "../src/lib/write-files.js";
 import { generators } from "../src/services/generators.js";
 
+// `writeFiles` is an Effect over the platform's FileSystem and Path.
+const write = (...args: Parameters<typeof writeFiles>) =>
+  Effect.runPromise(Effect.provide(writeFiles(...args), NodeServices.layer));
+
 function run(root: ModuleClass, args: readonly string[]) {
   return Effect.runPromise(
     createApplication(root, { app: { logger: { level: "None" } } }).pipe(
@@ -89,17 +93,33 @@ describe("schema command", () => {
     }
   });
 
+  it("rejects a path that resolves to the output root or an absolute path", async () => {
+    const out = await mkdtemp(join(tmpdir(), "efkit-schema-root-"));
+    try {
+      // Each of these resolves to `out` itself; resolveWithin accepts them, so they are guarded.
+      for (const path of ["", ".", "a/..", "./"]) {
+        await expect(write(out, [{ kind: "text", path, content: "x" }], "json")).rejects.toThrow(
+          "Invalid generated file path",
+        );
+      }
+      await expect(
+        write(out, [{ kind: "text", path: join(out, "elsewhere.json"), content: "x" }], "json"),
+      ).rejects.toThrow("Invalid generated file path");
+      expect(await readdir(out)).toEqual([]);
+    } finally {
+      await rm(out, { recursive: true, force: true });
+    }
+  });
+
   it("rejects duplicate and escaping output paths before writing", async () => {
     const out = await mkdtemp(join(tmpdir(), "efkit-schema-write-"));
     try {
       const file = { kind: "text" as const, path: "same.proto", content: 'syntax = "proto3";' };
-      await expect(writeFiles(out, [file, file], "json")).rejects.toThrow(
-        "Duplicate generated file",
+      await expect(write(out, [file, file], "json")).rejects.toThrow("Duplicate generated file");
+      await expect(write(out, [{ ...file, path: "../outside.proto" }], "json")).rejects.toThrow(
+        "Invalid generated file path",
       );
-      await expect(
-        writeFiles(out, [{ ...file, path: "../outside.proto" }], "json"),
-      ).rejects.toThrow("Invalid generated file path");
-      expect(await writeFiles(out, [file], "yaml")).toEqual([expect.stringContaining("wrote")]);
+      expect(await write(out, [file], "yaml")).toEqual([expect.stringContaining("wrote")]);
       expect(await readFile(join(out, "same.proto"), "utf8")).toBe(file.content);
     } finally {
       await rm(out, { recursive: true, force: true });
@@ -152,7 +172,7 @@ describe("schema command", () => {
     const out = await mkdtemp(join(tmpdir(), "efkit-schema-yaml-"));
     const file = { kind: "document" as const, path: "round-trip", document };
     try {
-      expect(await writeFiles(out, [file], "yaml")).toEqual([expect.stringContaining("wrote")]);
+      expect(await write(out, [file], "yaml")).toEqual([expect.stringContaining("wrote")]);
       const yaml = await readFile(join(out, "round-trip.yaml"), "utf8");
       const lines = yaml.split("\n").map((line) => line.trim());
       for (const literal of literals) {
@@ -161,9 +181,9 @@ describe("schema command", () => {
       }
       expect(lines).toContain('"<<": <<');
       expect(parse(yaml)).toEqual(document);
-      expect(await writeFiles(out, [file], "yaml")).toEqual([expect.stringContaining("unchanged")]);
+      expect(await write(out, [file], "yaml")).toEqual([expect.stringContaining("unchanged")]);
       expect(await readFile(join(out, "round-trip.yaml"), "utf8")).toBe(yaml);
-      await writeFiles(out, [file], "json");
+      await write(out, [file], "json");
       expect(JSON.parse(await readFile(join(out, "round-trip.json"), "utf8"))).toEqual(document);
     } finally {
       await rm(out, { recursive: true, force: true });
@@ -179,9 +199,9 @@ describe("schema command", () => {
     };
     try {
       await writeFile(join(out, "layout.yaml"), "asyncapi: 3.0.0\nchannel: on\nkeys:\n  yes: no\n");
-      expect(await writeFiles(out, [file], "yaml")).toEqual([expect.stringContaining("wrote")]);
+      expect(await write(out, [file], "yaml")).toEqual([expect.stringContaining("wrote")]);
       expect(parse(await readFile(join(out, "layout.yaml"), "utf8"))).toEqual(file.document);
-      expect(await writeFiles(out, [file], "yaml")).toEqual([expect.stringContaining("unchanged")]);
+      expect(await write(out, [file], "yaml")).toEqual([expect.stringContaining("unchanged")]);
     } finally {
       await rm(out, { recursive: true, force: true });
     }
@@ -208,7 +228,7 @@ describe("schema command", () => {
         { kind: "document" as const, path: "batch/bad", document },
       ];
       try {
-        const error = await writeFiles(out, files, "yaml").then(
+        const error = await write(out, files, "yaml").then(
           () => undefined,
           (error: Error) => error,
         );

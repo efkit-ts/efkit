@@ -1,9 +1,14 @@
-import { readFile } from "node:fs/promises";
+import type { FileSystem } from "effect";
+import { Effect } from "effect";
 import { schemaLimits } from "../../../config/schema-limits.js";
 import { SchemaSource } from "../../../contracts/abstracts/schema-source.abstract.js";
 
-export class NodeSchemaSource extends SchemaSource {
-  constructor(private readonly timeout: number = schemaLimits.timeout) {
+/** Reads a schema from an HTTP URL or from the platform's `FileSystem`. */
+export class PlatformSchemaSource extends SchemaSource {
+  constructor(
+    private readonly fs: FileSystem.FileSystem,
+    private readonly timeout: number = schemaLimits.timeout,
+  ) {
     super();
   }
 
@@ -21,7 +26,7 @@ export class NodeSchemaSource extends SchemaSource {
       throw new Error(`unsupported schema location "${location}"`);
     }
     try {
-      return await readFile(location, "utf8");
+      return await this.fs.readFileString(location).pipe(Effect.runPromise);
     } catch (cause) {
       throw new Error(`cannot read ${location}`, { cause });
     }
