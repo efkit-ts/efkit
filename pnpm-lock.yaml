@@ -534,7 +534,7 @@ importers:
         version: link:../../packages/core/core
       '@efkit/drizzle':
         specifier: workspace:*
-        version: link:../../packages/databases/drizzle
+        version: link:../../packages/extensions/drizzle
       '@efkit/events':
         specifier: workspace:*
         version: link:../../packages/core/events
@@ -570,7 +570,7 @@ importers:
         version: link:../../packages/messaging/messaging-socketio
       '@efkit/mikro-orm':
         specifier: workspace:*
-        version: link:../../packages/databases/mikro-orm
+        version: link:../../packages/extensions/mikro-orm
       '@efkit/rpc':
         specifier: workspace:*
         version: link:../../packages/rpc/rpc
@@ -597,7 +597,7 @@ importers:
         version: link:../../packages/tasks/tasks-bullmq
       '@efkit/typeorm':
         specifier: workspace:*
-        version: link:../../packages/databases/typeorm
+        version: link:../../packages/extensions/typeorm
       '@electric-sql/pglite':
         specifier: 0.6.1
         version: 0.6.1
@@ -966,72 +966,6 @@ importers:
         specifier: 0.15.2
         version: 0.15.2
 
-  packages/databases/drizzle:
-    devDependencies:
-      '@efkit/app':
-        specifier: workspace:*
-        version: link:../../core/app
-      '@efkit/core':
-        specifier: workspace:*
-        version: link:../../core/core
-      '@efkit/events':
-        specifier: workspace:*
-        version: link:../../core/events
-      '@electric-sql/pglite':
-        specifier: 0.6.1
-        version: 0.6.1
-      drizzle-orm:
-        specifier: 0.45.4
-        version: 0.45.4(@electric-sql/pglite@0.6.1)(better-sqlite3@13.2.0)(bun-types@1.4.5)(kysely@0.29.9)(sql.js@1.17.0)
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-
-  packages/databases/mikro-orm:
-    devDependencies:
-      '@efkit/app':
-        specifier: workspace:*
-        version: link:../../core/app
-      '@efkit/core':
-        specifier: workspace:*
-        version: link:../../core/core
-      '@efkit/events':
-        specifier: workspace:*
-        version: link:../../core/events
-      '@mikro-orm/core':
-        specifier: 7.2.13
-        version: 7.2.13
-      '@mikro-orm/sqlite':
-        specifier: 7.2.13
-        version: 7.2.13(@mikro-orm/core@7.2.13)
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-
-  packages/databases/typeorm:
-    devDependencies:
-      '@efkit/app':
-        specifier: workspace:*
-        version: link:../../core/app
-      '@efkit/core':
-        specifier: workspace:*
-        version: link:../../core/core
-      '@efkit/events':
-        specifier: workspace:*
-        version: link:../../core/events
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-      reflect-metadata:
-        specifier: 0.2.2
-        version: 0.2.2
-      sql.js:
-        specifier: 1.17.0
-        version: 1.17.0
-      typeorm:
-        specifier: 1.1.4
-        version: 1.1.4(better-sqlite3@13.2.0)(ioredis@6.1.0(supports-color@7.2.0))(mongodb@7.9.1(socks@2.8.11))(redis@6.3.1)(sql.js@1.17.0)(supports-color@7.2.0)(ts-node@10.9.2(@types/node@24.10.1)(typescript@7.1.0-beta))
-
   packages/extensions/apidocs:
     devDependencies:
       '@effect/platform-node':
@@ -1192,6 +1126,27 @@ importers:
         specifier: 10.6.4
         version: 10.6.4
 
+  packages/extensions/drizzle:
+    devDependencies:
+      '@efkit/app':
+        specifier: workspace:*
+        version: link:../../core/app
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../../core/core
+      '@efkit/events':
+        specifier: workspace:*
+        version: link:../../core/events
+      '@electric-sql/pglite':
+        specifier: 0.6.1
+        version: 0.6.1
+      drizzle-orm:
+        specifier: 0.45.4
+        version: 0.45.4(@electric-sql/pglite@0.6.1)(better-sqlite3@13.2.0)(bun-types@1.4.5)(kysely@0.29.9)(sql.js@1.17.0)
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+
   packages/extensions/feature:
     devDependencies:
       '@efkit/app':
@@ -1205,7 +1160,7 @@ importers:
         version: link:../../core/events
       '@efkit/mikro-orm':
         specifier: workspace:*
-        version: link:../../databases/mikro-orm
+        version: link:../mikro-orm
       '@mikro-orm/core':
         specifier: 7.2.13
         version: 7.2.13
@@ -1263,6 +1218,27 @@ importers:
       unleash-client:
         specifier: 6.12.2
         version: 6.12.2(supports-color@7.2.0)
+
+  packages/extensions/mikro-orm:
+    devDependencies:
+      '@efkit/app':
+        specifier: workspace:*
+        version: link:../../core/app
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../../core/core
+      '@efkit/events':
+        specifier: workspace:*
+        version: link:../../core/events
+      '@mikro-orm/core':
+        specifier: 7.2.13
+        version: 7.2.13
+      '@mikro-orm/sqlite':
+        specifier: 7.2.13
+        version: 7.2.13(@mikro-orm/core@7.2.13)
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
 
   packages/extensions/renderer:
     devDependencies:
@@ -1445,6 +1421,30 @@ importers:
       effect:
         specifier: 4.2.0
         version: 4.2.0
+
+  packages/extensions/typeorm:
+    devDependencies:
+      '@efkit/app':
+        specifier: workspace:*
+        version: link:../../core/app
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../../core/core
+      '@efkit/events':
+        specifier: workspace:*
+        version: link:../../core/events
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+      reflect-metadata:
+        specifier: 0.2.2
+        version: 0.2.2
+      sql.js:
+        specifier: 1.17.0
+        version: 1.17.0
+      typeorm:
+        specifier: 1.1.4
+        version: 1.1.4(better-sqlite3@13.2.0)(ioredis@6.1.0(supports-color@7.2.0))(mongodb@7.9.1(socks@2.8.11))(redis@6.3.1)(sql.js@1.17.0)(supports-color@7.2.0)(ts-node@10.9.2(@types/node@24.10.1)(typescript@7.1.0-beta))
 
   packages/extensions/upload:
     devDependencies:

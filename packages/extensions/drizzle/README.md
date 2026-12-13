@@ -1,7 +1,7 @@
 # @efkit/drizzle
 
 [![npm](https://img.shields.io/npm/v/@efkit/drizzle/alpha)](https://www.npmjs.com/package/@efkit/drizzle)
-[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/databases/drizzle)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/extensions/drizzle)
 
 Named Drizzle connections. The host builds the Drizzle database with the
 driver of its choice; Efkit acquires it at startup, injects it as-is and

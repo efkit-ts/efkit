@@ -5,13 +5,20 @@ import type {
   Token,
 } from "@efkit/core/contracts";
 import { createApplication } from "@efkit/app";
-import { DIContainer, invoke, Module, serviceKey, UseLayer } from "@efkit/core";
+import { DIContainer, invoke, Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
 import { EventBus, On, UseEvents } from "@efkit/events";
 import { EntityManager, EntityRepository, MikroORM, defineEntity, p } from "@mikro-orm/core";
 import { SqliteDriver } from "@mikro-orm/sqlite";
 import { Cause, Effect, Exit } from "effect";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
-import { entityManager, MikroOrmDatabase, repository, UseMikroOrm } from "../src/index.js";
+import {
+  entityManager,
+  MikroOrmDatabase,
+  repository,
+  repositoryKey,
+  UseMikroOrm,
+  UseRepository,
+} from "../src/index.js";
 
 class PersonRepository extends EntityRepository<Person> {}
 const personSchema = defineEntity({
@@ -155,7 +162,7 @@ function openedConnections(work: typeof execute) {
       for (const name of ["people", "audit"]) {
         yield* Effect.promise(() => module.get(MikroOrmDatabase.key(name)).orm.schema.create());
       }
-      yield* Effect.promise(() => module.get(MikroORM).schema.create());
+      yield* Effect.promise(() => module.get(MikroOrmDatabase).orm.schema.create());
       yield* work(module);
     }),
   );
@@ -292,18 +299,14 @@ describe("named MikroORM connections", () => {
 
   it("closes the first connection when a later one fails to initialize", async () => {
     const close = vi.spyOn(MikroORM.prototype, "close");
-    const failure = new Error("second connection failed");
     @Module()
     @UseMikroOrm(peopleOptions, { name: "people" })
-    @UseMikroOrm(
-      function* () {
-        throw failure;
-      },
-      { name: "audit" },
-    )
+    @UseMikroOrm({ ...auditOptions, entities: [] }, { name: "audit" })
     class Broken {}
     try {
-      await expect(Effect.runPromise(createApplication(Broken))).rejects.toBe(failure);
+      await expect(Effect.runPromise(createApplication(Broken))).rejects.toThrow(
+        "No entities found",
+      );
       expect(close).toHaveBeenCalledTimes(1);
     } finally {
       close.mockRestore();
@@ -326,6 +329,172 @@ describe("named MikroORM connections", () => {
         expect(contexts).not.toContain(people);
       }),
     );
+  });
+});
+
+const persons = repositoryKey(Person);
+
+@Module()
+@UseMikroOrm(peopleOptions)
+class PeopleDatabase {
+  *onStartupStart(module: ModuleContext) {
+    yield* Effect.promise(() => module.get(MikroOrmDatabase).orm.schema.create());
+  }
+}
+
+class Orders {
+  *add(name: string) {
+    const people = yield* serviceKey(persons, this);
+    people.create({ name });
+    return yield* Effect.promise(() => people.getEntityManager().flush());
+  }
+
+  *count() {
+    const people = yield* serviceKey(persons, this);
+    return yield* Effect.promise(() => people.count());
+  }
+}
+facts(Orders, persons);
+
+class Billing {
+  *count() {
+    const people = yield* serviceKey(persons, this);
+    return yield* Effect.promise(() => people.count());
+  }
+}
+facts(Billing, persons);
+
+/** Reads the repository from a module that imports a declarer without declaring it. */
+class Reader {
+  *count() {
+    const people = yield* serviceKey(persons, this);
+    return yield* Effect.promise(() => people.count());
+  }
+}
+facts(Reader, persons);
+
+describe("repository modules", () => {
+  it("registers one repository per entity and connection under repositoryKey", async () => {
+    const named = repositoryKey(Person, "people");
+    expect(named).toBe(repositoryKey(Person, "people"));
+    expect(named).not.toBe(persons);
+    @Module()
+    @UseMikroOrm(peopleOptions, { name: "people" })
+    @UseMikroOrm(peopleOptions)
+    @UseRepository(Person, "people")
+    @UseRepository(Person)
+    class Both extends TestExecution {}
+    await runApplication(Both, (module) =>
+      Effect.gen(function* () {
+        for (const database of [
+          module.get(MikroOrmDatabase.key("people")),
+          module.get(MikroOrmDatabase),
+        ]) {
+          yield* Effect.promise(() => database.orm.schema.create());
+        }
+        const container = module.get(DIContainer);
+        const people = yield* container.resolve(named);
+        const fallback = yield* container.resolve(persons);
+        expect(people).toBeInstanceOf(PersonRepository);
+        expect(people.getEntityManager()).toBe(yield* entityManager("people"));
+        expect(fallback.getEntityManager()).toBe(yield* container.resolve(EntityManager));
+        people.create({ name: "Ada" });
+        yield* Effect.promise(() => people.getEntityManager().flush());
+        expect(yield* Effect.promise(() => people.count())).toBe(1);
+        expect(yield* Effect.promise(() => fallback.count())).toBe(0);
+      }),
+    );
+  });
+
+  it("rejects an invalid connection name at decoration and an unregistered connection at startup", async () => {
+    expect(() => UseRepository(Person, "1bad")).toThrow(
+      new TypeError("Invalid mikro-orm connection name: 1bad"),
+    );
+    @Module()
+    @UseRepository(Person, "nope")
+    class Unregistered {}
+    await expect(Effect.runPromise(createApplication(Unregistered))).rejects.toThrow(
+      "No UseMikroOrm registers the mikro-orm connection: nope",
+    );
+  });
+
+  it("lets every module that declares a repository read it, and nothing else", async () => {
+    @Module()
+    @UseRepository(Person)
+    @UseLayer(Orders)
+    class Ordering {
+      onApplicationExecute(module: ModuleContext) {
+        // A declarer sees the repository, not the connection.
+        expect(() => module.get(MikroOrmDatabase.key("default"))).toThrow(/cannot access provider/);
+      }
+    }
+
+    @Module()
+    @UseRepository(Person)
+    @UseLayer(Billing)
+    class Invoicing {}
+
+    @Module()
+    @UseModule(PeopleDatabase)
+    @UseModule(Ordering)
+    @UseModule(Invoicing)
+    class Declarers extends TestExecution {}
+    await runApplication(Declarers, (module) =>
+      Effect.gen(function* () {
+        yield* invoke(() => module.get(Orders).add("Ada"));
+        expect(yield* invoke(() => module.get(Orders).count())).toBe(1);
+        expect(yield* invoke(() => module.get(Billing).count())).toBe(1);
+      }),
+    );
+
+    @Module()
+    @UseModule(PeopleDatabase)
+    @UseModule(Ordering)
+    @UseLayer(Reader)
+    class Borrower {}
+    await expect(Effect.runPromise(createApplication(Borrower))).rejects.toThrow(
+      "Borrower cannot access provider: Symbol(efkit/mikro-orm/repository/default/Person)",
+    );
+  });
+
+  it("shows a connection to the registering module and its importers only", async () => {
+    const seen: Record<string, unknown> = {};
+    /** Records whether its own module resolves the default connection. */
+    const seeing = (label: string) =>
+      class {
+        onApplicationExecute(module: ModuleContext) {
+          try {
+            seen[label] = module.get(MikroOrmDatabase.key("default")).name;
+          } catch (error) {
+            seen[label] = String(error);
+          }
+        }
+      };
+    @Module()
+    class Child extends seeing("child") {}
+    @Module()
+    class Stranger extends seeing("stranger") {}
+    @Module()
+    @UseMikroOrm(peopleOptions)
+    @UseModule(Child)
+    class Registrant extends seeing("registrant") {}
+    @Module()
+    @UseModule(Registrant)
+    class Importer extends seeing("importer") {}
+    @Module()
+    @UseModule(Registrant)
+    @UseModule(Importer)
+    @UseModule(Child)
+    @UseModule(Stranger)
+    class Composed {}
+    await Effect.runPromise(createApplication(Composed));
+    const denied = "cannot access provider: efkit/mikro-orm/connection/default";
+    expect(seen).toEqual({
+      registrant: "default",
+      importer: "default",
+      child: expect.stringContaining(denied),
+      stranger: expect.stringContaining(denied),
+    });
   });
 });
 
@@ -442,7 +611,7 @@ facts(ShareRepository, OperationEntityManager, Middle);
 class OperationRoot extends TestExecution {
   *onStartupStart(_config: unknown, context: ApplicationHookContext) {
     const bus = context.get(EventBus);
-    yield* Effect.promise(() => context.get(MikroORM).schema.create());
+    yield* Effect.promise(() => context.get(MikroOrmDatabase).orm.schema.create());
     // Each top-level dispatch is one operation; startup hooks have none, so the two
     // dispatches run in separate operations.
     yield* bus.dispatchEffect("operation:share");

@@ -28,9 +28,10 @@
 @theme inline {
   --color-brand: var(--sl-color-accent);
   --color-background: var(--sl-color-bg);
-  --color-primary: var(--sl-color-white);
+  --color-primary: var(--sl-color-accent);
+  --color-primary-foreground: #000;
   --color-input: var(--sl-color-gray-5);
-  --color-ring: var(--sl-color-gray-3);
+  --color-ring: var(--sl-color-accent);
 }
 
 :root {
@@ -42,9 +43,12 @@
   --sl-color-gray-5: #383838;
   --sl-color-gray-6: #1b1b1b;
   --sl-color-black: #000;
-  --sl-color-accent-low: #303030;
-  --sl-color-accent: #fff;
-  --sl-color-accent-high: #fff;
+  --sl-color-accent-low: #1e1b4b;
+  --sl-color-accent: #6366f1;
+  --sl-color-accent-high: #a5b4fc;
+  --sl-color-text-accent: #a5b4fc;
+  --sl-color-text-invert: #000;
+  --sl-color-bg-accent: var(--sl-color-text-accent);
   --sl-color-bg: #000;
   --sl-color-bg-nav: var(--sl-color-bg);
   --sl-color-bg-sidebar: var(--sl-color-bg);
@@ -84,9 +88,11 @@ samp,
   --sl-color-gray-6: #ededed;
   --sl-color-gray-7: #f7f7f7;
   --sl-color-black: #fff;
-  --sl-color-accent-low: #ededed;
-  --sl-color-accent: #111;
-  --sl-color-accent-high: #111;
+  --sl-color-accent-low: #eef2ff;
+  --sl-color-accent-high: #4f46e5;
+  --sl-color-text-accent: #4f46e5;
+  --sl-color-text-invert: #fff;
+  --sl-color-bg-accent: var(--sl-color-text-accent);
   --sl-color-bg: #fff;
   --sl-color-backdrop-overlay: rgb(0 0 0 / 55%);
 }
@@ -142,7 +148,8 @@ samp,
 @layer components {
   .site-title,
   .hero h1 {
-    @apply font-mono font-bold tracking-[-0.04em] text-brand;
+    @apply font-mono font-bold tracking-[-0.04em];
+    color: var(--sl-color-text-accent);
   }
 
   .efkit-logo,
@@ -153,6 +160,7 @@ samp,
 
   .site-title::before {
     @apply size-8;
+    background-color: var(--sl-color-accent);
     content: "";
   }
 }
@@ -200,7 +208,7 @@ samp,
 }
 
 #starlight__sidebar a[aria-current="page"] {
-  color: var(--sl-color-white);
+  color: var(--sl-color-text-accent);
   background: var(--sl-color-gray-6);
   font-weight: 600;
 }
@@ -221,7 +229,7 @@ samp,
   width: 1.1rem;
   height: 1.1rem;
   flex: none;
-  background: currentColor;
+  background: var(--sl-color-accent);
   mask: var(--nav-icon) center / contain no-repeat;
   content: "";
 }
@@ -265,6 +273,10 @@ samp,
   align-items: center;
   gap: 1rem;
   height: 100%;
+}
+
+.docs-header svg {
+  color: var(--sl-color-accent);
 }
 
 .title-wrapper {
@@ -392,7 +404,7 @@ samp,
 
 .docs-version-option {
   display: grid;
-  grid-template-columns: auto auto 1fr auto 1rem;
+  grid-template-columns: minmax(0, 1fr) auto auto 1rem;
   align-items: center;
   gap: 0.5rem;
   padding: 0.4rem 0.5rem;
@@ -401,7 +413,17 @@ samp,
 }
 
 .docs-version-option .docs-version-channel {
+  grid-column: 2;
   margin-inline-start: 0;
+}
+
+.docs-version-option .docs-version-availability {
+  grid-column: 3;
+}
+
+.docs-version-option > svg {
+  grid-column: 4;
+  justify-self: end;
 }
 
 .development-status,
@@ -482,6 +504,7 @@ samp,
   width: 1.1rem;
   height: 1.1rem;
   border: 1px solid currentColor;
+  color: var(--sl-color-accent);
   font: 700 0.65rem var(--sl-font-mono);
   content: attr(data-api-symbol) / "";
 }
@@ -508,6 +531,23 @@ samp,
 :focus-visible {
   outline: 3px solid var(--sl-color-accent);
   outline-offset: 3px;
+}
+
+.docs-version-trigger:focus-visible,
+.docs-version-menu:focus-visible,
+.docs-version-option:focus-visible,
+.theme-toggle .switch-track:focus-visible {
+  outline: none;
+}
+
+.docs-version-trigger:focus-visible,
+.docs-version-menu:focus-visible,
+.theme-toggle .switch-track:focus-visible {
+  border-color: var(--sl-color-accent);
+}
+
+.docs-version-option:focus-visible {
+  background: var(--sl-color-gray-6);
 }
 
 @media (prefers-reduced-motion: reduce) {

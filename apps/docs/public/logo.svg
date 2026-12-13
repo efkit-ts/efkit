@@ -2,5 +2,5 @@
   <title>Efkit</title>
   <desc>A square grid of modules, with one module assembled from four smaller pieces.</desc>
   <path d="M16 16h64v64H16ZM96 16h64v64H96ZM176 16h64v64h-64ZM16 96h64v64H16ZM96 96h64v64H96ZM16 176h64v64H16ZM96 176h64v64H96ZM176 176h64v64h-64Z"/>
-  <path d="M176 96h24v24h-24ZM216 96h24v24h-24ZM176 136h24v24h-24ZM216 136h24v24h-24Z"/>
+  <path d="M176 96h26v26h-26ZM214 96h26v26h-26ZM176 134h26v26h-26ZM214 134h26v26h-26Z"/>
 </svg>

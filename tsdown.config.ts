@@ -101,16 +101,16 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
     outDir: "packages/resilience/cache-redis/dist",
   },
   {
-    entry: { index: "packages/databases/mikro-orm/src/index.ts" },
-    outDir: "packages/databases/mikro-orm/dist",
+    entry: { index: "packages/extensions/mikro-orm/src/index.ts" },
+    outDir: "packages/extensions/mikro-orm/dist",
   },
   {
-    entry: { index: "packages/databases/typeorm/src/index.ts" },
-    outDir: "packages/databases/typeorm/dist",
+    entry: { index: "packages/extensions/typeorm/src/index.ts" },
+    outDir: "packages/extensions/typeorm/dist",
   },
   {
-    entry: { index: "packages/databases/drizzle/src/index.ts" },
-    outDir: "packages/databases/drizzle/dist",
+    entry: { index: "packages/extensions/drizzle/src/index.ts" },
+    outDir: "packages/extensions/drizzle/dist",
   },
   {
     entry: { index: "packages/observability/health/src/index.ts" },

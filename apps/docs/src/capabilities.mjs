@@ -11,7 +11,6 @@ const entries = [
   ["messaging", "Messaging consumers"],
   ["schemas", "Schemas and validation"],
   ["file-storage", "File storage"],
-  ["databases", "Databases"],
   ["resilience", "Cache, retry, and rate limiting"],
   ["tasks", "Background tasks"],
   ["observability", "Logging and health"],

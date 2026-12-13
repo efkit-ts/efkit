@@ -4,7 +4,7 @@ import { Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
 import { createToken } from "@efkit/core/extension";
 import { EventBus, On, UseEvents } from "@efkit/events";
 import { MikroOrmDatabase, UseMikroOrm } from "@efkit/mikro-orm";
-import { MikroORM, defineEntity, p } from "@mikro-orm/core";
+import { defineEntity, p } from "@mikro-orm/core";
 import { SqliteDriver } from "@mikro-orm/sqlite";
 import { Effect } from "effect";
 import { describe, expect, it, vi } from "vitest";
@@ -42,9 +42,8 @@ const Seeded = createToken<object>("test/seeded");
 @UseLayer({
   token: Seeded,
   *use() {
-    const orm = yield* serviceKey(MikroORM);
     const database = yield* serviceKey(MikroOrmDatabase);
-    yield* Effect.promise(() => orm.schema.create());
+    yield* Effect.promise(() => database.orm.schema.create());
     yield* database.fork((em) =>
       em.insert(FeatureFlag, { key: "checkout.experiment", value: "pilot" }),
     );

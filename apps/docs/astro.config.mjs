@@ -73,6 +73,9 @@ for (const { group, sidebar } of references) {
 export default defineConfig({
   site,
   base,
+  redirects: {
+    "/capabilities/databases/": `${base ?? "/"}extensions/databases/`,
+  },
   markdown: {
     rehypePlugins: [
       [
@@ -207,6 +210,10 @@ export default defineConfig({
             { label: "LaunchDarkly adapter", link: "/extensions/feature-launchdarkly/" },
             { label: "Unleash adapter", link: "/extensions/feature-unleash/" },
           ],
+        },
+        {
+          label: "Databases",
+          items: [{ label: "Database integrations", link: "/extensions/databases/" }],
         },
         {
           label: "Schemas",

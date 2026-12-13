@@ -899,6 +899,45 @@ class Root {
     );
   });
 
+  it("binds a module-level typed token that a factory created", async () => {
+    await build(
+      `
+      import { Module, UseLayer, createToken, invoke, serviceKey } from "@efkit/core";
+      import type { TypedToken } from "@efkit/core";
+      import { createApplication } from "@efkit/app";
+      import { Effect } from "effect";
+      import { Repository } from "./tokens.js";
+      function key<T>(name: string): TypedToken<T> {
+        return createToken<T>(\`efkit/test/\${name}\`);
+      }
+      const Store = key<Repository>("store");
+      class SqlRepository implements Repository { read() { return "factory token"; } }
+      class Service {
+        *read() { return (yield* serviceKey(Store)).read(); }
+      }
+      let result: string;
+      @Module()
+      @UseLayer({ token: Store, use: new SqlRepository() })
+      @UseLayer(Service)
+      class Root {
+        onApplicationExecute(module: import("@efkit/core").ModuleContext) {
+          return invoke(() => module.get(Service).read()).pipe(Effect.tap(value => Effect.sync(() => { result = value; })));
+        }
+      }
+      export async function run() {
+        await Effect.runPromise(createApplication(Root));
+        return result;
+      }
+      `,
+      async (exports) => {
+        if (typeof exports.run !== "function") {
+          throw new Error("Missing compiled entry");
+        }
+        expect(await exports.run()).toBe("factory token");
+      },
+    );
+  });
+
   it("binds class providers and preserves value-bound handlers using UseLayer", async () => {
     await build(
       `import { Middleware } from "@efkit/events";

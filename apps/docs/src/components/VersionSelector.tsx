@@ -142,7 +142,7 @@ export default function VersionSelector({ options: initialOptions }: Props) {
             <ChevronDown aria-hidden className="size-3.5" />
           </DropdownMenuTrigger>
           <DropdownMenuContent
-            className="border-[var(--sl-color-gray-5)] bg-[var(--sl-color-bg-nav)] text-[var(--sl-color-text)]"
+            className="docs-version-menu border-[var(--sl-color-gray-5)] bg-[var(--sl-color-bg-nav)] text-[var(--sl-color-text)]"
             align="end"
             aria-label="Documentation versions"
           >
@@ -152,10 +152,15 @@ export default function VersionSelector({ options: initialOptions }: Props) {
                 key={option.href}
                 asChild
               >
-                <a className="docs-version-option" href={option.href} title={titleOf(option)}>
+                <a
+                  className="docs-version-option"
+                  href={option.href}
+                  title={titleOf(option)}
+                  aria-current={option.current ? "page" : undefined}
+                >
                   {label(option)}
                   <span className="docs-version-availability">
-                    {option.available ? "Available" : "Unavailable"}
+                    {option.available ? "" : "Unavailable"}
                   </span>
                   {option.current && <Check aria-hidden className="size-3.5" />}
                 </a>

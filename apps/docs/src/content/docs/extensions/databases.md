@@ -27,9 +27,9 @@ covers entities, mapping, queries, and migrations.
 defaults to `"default"` and must match `^[A-Za-z][A-Za-z0-9_-]*$`. Each
 connection acquires its own `MikroORM` instance when its provider is acquired
 and closes it at shutdown. `MikroOrmDatabase.key(name)` is the Effect key of a
-connection. The default connection also provides the `MikroOrmDatabase`,
-`MikroORM`, and `EntityManager` class tokens. Pass the name through this
-option, never through MikroORM's `contextName`.
+connection. The default connection also provides the `MikroOrmDatabase` and
+`EntityManager` class tokens; its ORM instance is `MikroOrmDatabase.orm`. Pass
+the name through this option, never through MikroORM's `contextName`.
 
 With your `Person` entity defined, register a named SQLite connection and read
 it from a service:
@@ -57,9 +57,10 @@ class People {
 class PeopleDatabaseModule {}
 ```
 
-A duplicate or unknown name fails startup with the key id, for example
-`Duplicate provider: efkit/mikro-orm/manager/people`. Entities are known to
-the ORM through its own `entities` option; no Efkit registration adds them.
+The connection's providers belong to the declaring module, so the modules that
+import it read the connection. A second `UseMikroOrm` for the same name fails
+startup with `Duplicate provider: efkit/mikro-orm/manager/people`. Entities are known to the
+ORM through its own `entities` option; no Efkit registration adds them.
 
 ### The request-scoped manager
 
@@ -128,28 +129,68 @@ closes the ORM exactly once.
 
 ### Repository shorthands
 
-`UseRepository(entity, token)` registers the default connection's repository
-as a request-scoped provider, so services inject it with `serviceKey(token)`.
-The class token must be the repository class configured on the entity; an
-incompatible class fails on the first read. Generic type arguments do not
-create runtime tokens: use a distinct class or symbol per entity. The
-repository's type comes from the entity's `repository` option:
-`yield* repository(Person)` returns the configured repository class, and an
-entity without one gets `EntityRepository<Entity>`.
+`repository(entity, connection?)` reads an entity's repository from a
+connection's request-scoped manager and registers nothing. The repository's
+type comes from the entity's `repository` option: `yield* repository(Person)`
+returns the configured repository class, and an entity without one gets
+`EntityRepository<Entity>`.
+
+`UseRepository(entity, connection?)` imports the entity's repository module,
+which registers the repository as a request-scoped provider under the token
+`repositoryKey(entity, connection?)` returns, so a class lists it as a
+dependency. Name the token once at module level and read it in a class method
+with `serviceKey`; `connection` defaults to `"default"`. Put `UseRepository` on
+every module whose classes read the token: any number of modules can declare
+the same repository, and a class reads it only from a module that declared it.
+`UseRepository` grants the repository only. In this layout `OrdersModule` and
+`BillingModule` declare the repository, and both see the connection through the
+app module's shared import of `DatabaseModule`:
+
+```ts
+import { Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
+import { repositoryKey, UseRepository } from "@efkit/mikro-orm";
+import { Effect } from "effect";
+import { Person } from "./person.js";
+
+const PersonRepository = repositoryKey(Person);
+
+class Orders {
+  *count(name: string) {
+    const people = yield* serviceKey(PersonRepository);
+    return yield* Effect.promise(() => people.count({ name }));
+  }
+}
+
+@Module()
+@UseRepository(Person)
+@UseLayer(Orders)
+class OrdersModule {}
+
+@Module()
+@UseRepository(Person)
+@UseLayer(Billing)
+class BillingModule {}
+
+@Module()
+@UseModule(DatabaseModule, { shared: true })
+@UseModule(OrdersModule)
+@UseModule(BillingModule)
+class AppModule {}
+```
 
 The package uses MikroORM 7's schema-based entity definitions and does not
 require `reflect-metadata`. Applications may use the entity-definition
 mechanism supported by their chosen MikroORM packages.
 
 See the [`@efkit/mikro-orm` reference](/api/mikro-orm/) and the
-[MikroORM guide](https://github.com/efkit-ts/efkit/tree/main/packages/databases/mikro-orm)
+[MikroORM guide](https://github.com/efkit-ts/efkit/tree/main/packages/extensions/mikro-orm)
 for the full API.
 
 ## Drizzle
 
 `@efkit/drizzle` receives the host-created database and injects it unchanged.
 When the options include `close`, Efkit calls it on shutdown. The
-[Drizzle guide](https://github.com/efkit-ts/efkit/tree/main/packages/databases/drizzle)
+[Drizzle guide](https://github.com/efkit-ts/efkit/tree/main/packages/extensions/drizzle)
 uses PGlite and shows a named connection. See the
 [`@efkit/drizzle` reference](/api/drizzle/).
 
@@ -200,7 +241,7 @@ migration tooling.
 
 `@efkit/typeorm` initializes and destroys data sources it opens. A data source
 already initialized by the host remains the host's responsibility. The
-[TypeORM guide](https://github.com/efkit-ts/efkit/tree/main/packages/databases/typeorm)
+[TypeORM guide](https://github.com/efkit-ts/efkit/tree/main/packages/extensions/typeorm)
 uses `sql.js` and explains TypeORM's host-side `reflect-metadata` requirement.
 Efkit itself does not require that dependency. See the
 [`@efkit/typeorm` reference](/api/typeorm/).

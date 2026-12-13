@@ -765,60 +765,63 @@ Tests: `packages/resilience/cache-redis/test`.
 
 Purpose: scoped MikroORM acquisition, named connections, forked units of work, transactions and repository shorthands.
 
-Band: Capabilities
+Band: Extensions
 
 Entrypoints: `.`.
 
 Key files:
 
-- `packages/databases/mikro-orm/src/decorators/use-mikro-orm.ts` registers lazy configuration and the scoped ORM.
-- `packages/databases/mikro-orm/src/decorators/use-repository.ts` binds an entity repository to a token.
-- `packages/databases/mikro-orm/src/services/mikro-orm-database.ts` owns work boundaries and shutdown draining.
-- `packages/databases/mikro-orm/src/runtime/connection-key.ts` mints one Effect key per connection name.
-- `packages/databases/mikro-orm/src/runtime/entity-manager.ts` reads a connection's context-aware manager.
-- `packages/databases/mikro-orm/src/runtime/repository.ts` reads an entity's repository from a manager.
+- `packages/extensions/mikro-orm/src/connection.module.ts` creates the connection module that exposes the request-scoped manager to repository modules.
+- `packages/extensions/mikro-orm/src/repository.module.ts` creates the repository module that owns an entity's repository provider.
+- `packages/extensions/mikro-orm/src/decorators/use-mikro-orm.ts` registers lazy configuration and the scoped ORM, and configures one connection module per name.
+- `packages/extensions/mikro-orm/src/decorators/use-repository.ts` imports an entity's repository module.
+- `packages/extensions/mikro-orm/src/services/mikro-orm-database.ts` owns work boundaries and shutdown draining.
+- `packages/extensions/mikro-orm/src/runtime/connection-key.ts` mints one Effect key per connection name.
+- `packages/extensions/mikro-orm/src/runtime/entity-manager.ts` reads a connection's context-aware manager.
+- `packages/extensions/mikro-orm/src/runtime/repository.ts` reads an entity's repository from a manager.
+- `packages/extensions/mikro-orm/src/runtime/repository-key.ts` mints one typed token per entity and connection.
 
-Exports: `UseMikroOrm`, `UseRepository`, `MikroOrmDatabase`, `entityManager`, and `repository`.
+Exports: `UseMikroOrm`, `UseRepository`, `MikroOrmDatabase`, `entityManager`, `repository`, `repositoryKey`, and the `MikroOrmOptions` and `MikroOrmStatics` types.
 
-Tests: `packages/databases/mikro-orm/test`.
+Tests: `packages/extensions/mikro-orm/test`.
 
 ## @efkit/typeorm
 
 Purpose: named TypeORM data sources whose lifetime Efkit owns when it initializes them, and a repository shorthand over TypeORM's own `getRepository`.
 
-Band: Capabilities
+Band: Extensions
 
 Entrypoints: `.`.
 
 Key files:
 
-- `packages/databases/typeorm/src/decorators/use-typeorm.ts` acquires the host's `DataSource` for one name.
-- `packages/databases/typeorm/src/runtime/data-source.ts` is the Effect key of a named connection.
-- `packages/databases/typeorm/src/runtime/repository.ts` reads an entity's repository from a manager.
-- `packages/databases/typeorm/src/runtime/connection-key.ts` mints one Effect key per connection name.
+- `packages/extensions/typeorm/src/decorators/use-typeorm.ts` acquires the host's `DataSource` for one name.
+- `packages/extensions/typeorm/src/runtime/data-source.ts` is the Effect key of a named connection.
+- `packages/extensions/typeorm/src/runtime/repository.ts` reads an entity's repository from a manager.
+- `packages/extensions/typeorm/src/runtime/connection-key.ts` mints one Effect key per connection name.
 
 Exports: `UseTypeOrm`, `dataSource`, and `repository`.
 
-Tests: `packages/databases/typeorm/test`.
+Tests: `packages/extensions/typeorm/test`.
 
 ## @efkit/drizzle
 
 Purpose: named Drizzle connections. The host builds the database; Efkit acquires it at bootstrap, injects it as-is and closes the driver client at shutdown when the options supply `close`.
 
-Band: Capabilities
+Band: Extensions
 
 Entrypoints: `.`.
 
 Key files:
 
-- `packages/databases/drizzle/src/decorators/use-drizzle.ts` registers each connection's provider over its options.
-- `packages/databases/drizzle/src/runtime/drizzle-database.ts` is the Effect key of a named connection.
-- `packages/databases/drizzle/src/runtime/connection-key.ts` mints one Effect key per connection name.
-- `packages/databases/drizzle/src/types/drizzle.ts` declares the database and `close` options.
+- `packages/extensions/drizzle/src/decorators/use-drizzle.ts` registers each connection's provider over its options.
+- `packages/extensions/drizzle/src/runtime/drizzle-database.ts` is the Effect key of a named connection.
+- `packages/extensions/drizzle/src/runtime/connection-key.ts` mints one Effect key per connection name.
+- `packages/extensions/drizzle/src/types/drizzle.ts` declares the database and `close` options.
 
 Exports: `UseDrizzle`, `drizzleDatabase`, and the `DrizzleOptions` type.
 
-Tests: `packages/databases/drizzle/test`.
+Tests: `packages/extensions/drizzle/test`.
 
 ## @efkit/messaging
 

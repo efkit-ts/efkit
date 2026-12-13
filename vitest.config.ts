@@ -153,19 +153,19 @@ export default defineConfig({
       {
         find: "@efkit/mikro-orm",
         replacement: fileURLToPath(
-          new URL("./packages/databases/mikro-orm/src/index.ts", import.meta.url),
+          new URL("./packages/extensions/mikro-orm/src/index.ts", import.meta.url),
         ),
       },
       {
         find: "@efkit/typeorm",
         replacement: fileURLToPath(
-          new URL("./packages/databases/typeorm/src/index.ts", import.meta.url),
+          new URL("./packages/extensions/typeorm/src/index.ts", import.meta.url),
         ),
       },
       {
         find: "@efkit/drizzle",
         replacement: fileURLToPath(
-          new URL("./packages/databases/drizzle/src/index.ts", import.meta.url),
+          new URL("./packages/extensions/drizzle/src/index.ts", import.meta.url),
         ),
       },
       {

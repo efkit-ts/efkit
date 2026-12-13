@@ -36,9 +36,9 @@ the generated [API reference](https://efkit-ts.github.io/efkit/reference/package
 | [`@efkit/feature`](./packages/extensions/feature/README.md)                           | Typed feature flags an event reads once per operation, with the database adapter        |
 | [`@efkit/feature-launchdarkly`](./packages/extensions/feature-launchdarkly/README.md) | LaunchDarkly adapter for feature flags                                                  |
 | [`@efkit/feature-unleash`](./packages/extensions/feature-unleash/README.md)           | Unleash adapter for feature flags                                                       |
-| [`@efkit/mikro-orm`](./packages/databases/mikro-orm/README.md)                        | Named MikroORM connections, isolated units of work and repository shorthands            |
-| [`@efkit/typeorm`](./packages/databases/typeorm/README.md)                            | Named TypeORM data sources with owned shutdown and a repository shorthand               |
-| [`@efkit/drizzle`](./packages/databases/drizzle/README.md)                            | Named Drizzle connections: the host builds each database and Efkit injects it as-is     |
+| [`@efkit/mikro-orm`](./packages/extensions/mikro-orm/README.md)                       | Named MikroORM connections, isolated units of work and repository shorthands            |
+| [`@efkit/typeorm`](./packages/extensions/typeorm/README.md)                           | Named TypeORM data sources with owned shutdown and a repository shorthand               |
+| [`@efkit/drizzle`](./packages/extensions/drizzle/README.md)                           | Named Drizzle connections: the host builds each database and Efkit injects it as-is     |
 | [`@efkit/schema`](./packages/schemas/schema/README.md)                                | Native Effect models, JSON Schema extraction and OpenAPI operation/response metadata    |
 | [`@efkit/http`](./packages/http/http/README.md)                                       | Transport-independent HTTP module and class route decorators using event dispatch       |
 | [`@efkit/storage`](./packages/file-storage/storage/README.md)                         | Scoped streaming file storage with a local filesystem implementation                    |

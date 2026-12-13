@@ -21,9 +21,8 @@ These examples are decorative; keep a visible name or accessible label beside
 the mark. An external SVG loaded through `<img>` does not inherit its parent's
 text color.
 
-The [SVG favicon](./public/favicon.svg) uses the same geometry and the brand
-colors for the browser's light or dark color scheme. Keep its colors aligned
-with the theme accents when changing the palette.
+The [SVG favicon](./public/favicon.svg) uses the same geometry and the primary
+color in both light and dark themes. Text uses contrast-adjusted indigo shades.
 
 The wordmark uses **IBM Plex Mono Bold (700)**, licensed under the
 SIL Open Font License 1.1. Its fixed-width letters echo the logo's regular grid.

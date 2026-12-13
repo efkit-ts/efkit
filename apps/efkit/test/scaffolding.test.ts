@@ -110,7 +110,9 @@ describe("scaffolding", () => {
     };
     expect(versions["@grpc/grpc-js"]).toBe(grpc.devDependencies["@grpc/grpc-js"]);
     expect(versions["@grpc/proto-loader"]).toBe(grpc.devDependencies["@grpc/proto-loader"]);
-    const orm = JSON.parse(await readFile("packages/databases/mikro-orm/package.json", "utf8")) as {
+    const orm = JSON.parse(
+      await readFile("packages/extensions/mikro-orm/package.json", "utf8"),
+    ) as {
       devDependencies: Record<string, string>;
     };
     expect(versions["@mikro-orm/core"]).toBe(orm.devDependencies["@mikro-orm/core"]);
