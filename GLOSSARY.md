@@ -102,4 +102,4 @@ What a **feature** resolves to: the token of a singleton provider, a generator t
 The **adapter**'s evaluation of a **feature** for the **subject** of one DI operation. Every reader in that operation shares the selected **branch**.
 
 **Subject**:
-What an **adapter** evaluates a **feature** for: the CloudEvents attributes of the **event** without `data`, and its `actor`.
+What an **adapter** evaluates a **feature** for: the `id`, `source`, `type`, `subject` and `time` of the **event**, its extension attributes and its `actor`.

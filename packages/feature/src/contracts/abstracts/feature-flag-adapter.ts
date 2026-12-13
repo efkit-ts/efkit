@@ -1,11 +1,11 @@
 import type { InvocationResult } from "@efkit/core/contracts";
 import type { FeatureSubject } from "../../types/feature.js";
 
-/** The flag service an application evaluates its features with; one serves the whole application. */
+/** The flag service an application evaluates its features with. One serves the whole application. */
 export abstract class FeatureFlagAdapter {
   /**
-   * Decides the branch of `key` for `subject`: a string, a number or a boolean names the branch
-   * of that value. A failure or any other value selects the feature's default.
+   * The value the flag service holds for `key` for `subject`: a boolean for a switch, a branch
+   * name for a variant. It may answer a value, a Promise, an Effect or a generator.
    */
   abstract evaluate(key: string, subject: FeatureSubject): InvocationResult<unknown>;
 }

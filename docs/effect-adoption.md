@@ -135,10 +135,11 @@ dates by time itself.
 
 - **Feature flags:** `@efkit/feature` turns a failed evaluation into the
   feature's default with `Effect.exit`, reads the running lifecycle context from
-  the fiber context, and measures a refresh with `Clock.Clock`, converting the
-  interval with `Duration.fromInput` and `Duration.toMillis`. Its database
-  adapter forks the background read into the provider's scope with
-  `Effect.forkIn`. The adapter packages await their SDK's startup with
+  the fiber context, and measures a refresh with `Date.now`, converting the
+  interval with `Duration.toMillis`. Its database adapter runs the background
+  read with the services of the evaluation that started it, captured with
+  `Effect.context` and run with `Effect.runPromiseWith`. The adapter packages
+  await their SDK's startup with
   `Effect.tryPromise`. Re-evaluating the unhelpful rows for the three feature
   packages found no fit: none speaks an Effect HTTP API, RPC or worker
   contract, and `Effectable` is unnecessary for a provider factory. The

@@ -12,7 +12,7 @@ export const Checkout = Feature.variant("checkout.experiment", {
     redesigned: function* () {
       return yield* serviceKey(CheckoutV2);
     },
-    pilot: Effect.succeed(new PilotCheckout()),
+    pilot: Effect.sync(() => new PilotCheckout()),
   },
   default: "control",
 });

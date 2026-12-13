@@ -1,18 +1,17 @@
-import type { AdapterDefinition } from "@efkit/core/extension";
 import { Context, Predicate } from "effect";
-import type { FeatureFlagAdapter } from "../contracts/abstracts/feature-flag-adapter.js";
+import type { FeatureFlagsModuleOptions } from "../types/feature-flags.js";
 
-/** Whether `value` is an adapter instance or the definition an adapter function returns. */
+/** Whether `value` is an adapter instance, or the definition a prebuilt adapter returns. */
 export function isFeatureFlagAdapter(
   value: unknown,
-): value is FeatureFlagAdapter | AdapterDefinition<FeatureFlagAdapter> {
+): value is FeatureFlagsModuleOptions["adapter"] {
   if (!Predicate.isObject(value)) {
     return false;
   }
   const candidate = value as {
     readonly evaluate?: unknown;
     readonly token?: unknown;
-    readonly provider?: { readonly use?: unknown };
+    readonly provider?: unknown;
   };
   if (Predicate.isFunction(candidate.evaluate)) {
     return true;

@@ -83,16 +83,14 @@ describe("UseFeatureFlags", () => {
     @UseModule(Billing)
     @UseModule(PaymentModule)
     class Root {}
-    await expect(booting(Root)).rejects.toThrow("UseFeatureFlags is declared more than once");
+    await expect(booting(Root)).rejects.toThrow("Feature flags are configured more than once");
   });
 
   it("requires an adapter when the module is imported without UseFeatureFlags", async () => {
     @Module()
     @UseModule(FeatureFlagsModule)
     class Root {}
-    await expect(booting(Root)).rejects.toThrow(
-      "FeatureFlagsModule requires an adapter: declare it with UseFeatureFlags",
-    );
+    await expect(booting(Root)).rejects.toThrow("UseFeatureFlags requires an adapter");
   });
 
   it("reads a generator's options in the declaring module's scope", async () => {
@@ -151,9 +149,7 @@ describe("UseFeatureFlags", () => {
       "Root failed resolving configuration factory for FeatureFlagsModule",
     );
     expect(failure?.cause).toBeInstanceOf(TypeError);
-    expect(String(failure?.cause)).toContain(
-      "UseFeatureFlags requires a FeatureFlagAdapter instance or the definition an adapter function returns",
-    );
+    expect(String(failure?.cause)).toContain("UseFeatureFlags requires an adapter");
   });
 });
 
@@ -168,6 +164,38 @@ describe("UseFeatures", () => {
     @UseModule(Another)
     class Root {}
     await expect(booting(Root)).rejects.toThrow("Duplicate provider");
+  });
+
+  it("fails startup when a module lists one feature twice", async () => {
+    @Module()
+    @UseFeatures({ features: [Checkout, Checkout] })
+    class Twice {}
+    @Module()
+    @UseFeatureFlags({ adapter: new StandIn() })
+    @UseModule(Twice)
+    class Root {}
+    await expect(booting(Root)).rejects.toThrow("Duplicate provider");
+  });
+
+  it("fails startup when a branch that is never selected fails to build", async () => {
+    const Flaky = Feature.variant("checkout.flaky", {
+      variants: {
+        control: CheckoutV1,
+        broken: function* () {
+          throw new Error("branch factory failed");
+        },
+      },
+      default: "control",
+    });
+    @Module()
+    @UseLayer(CheckoutV1)
+    @UseFeatures({ features: [Flaky] })
+    class Flags {}
+    @Module()
+    @UseFeatureFlags({ adapter: new StandIn("control") })
+    @UseModule(Flags)
+    class Root {}
+    await expect(booting(Root)).rejects.toThrow("branch factory failed");
   });
 
   it("fails startup when a token branch names a request provider", async () => {
@@ -215,6 +243,10 @@ describe("declarations", () => {
   class On {}
   const variant = Feature.variant as (...args: unknown[]) => unknown;
 
+  it("creates a token named by the key", () => {
+    expect(String(Checkout)).toBe("Symbol(checkout.experiment)");
+  });
+
   it.each([
     ["an empty key", ["", { variants: { on: On }, default: "on" }]],
     ["a key that is not a string", [42, { variants: { on: On }, default: "on" }]],
@@ -231,25 +263,24 @@ describe("declarations", () => {
     expect(() => variant(...args)).toThrow(TypeError);
   });
 
-  it("rejects options that declare no features", () => {
-    expect(() => UseFeatures()).toThrow("UseFeatures requires options");
-    expect(() => UseFeatures({} as never)).toThrow("UseFeatures requires an array of features");
-    expect(() => UseFeatures({ features: [Symbol("nope")] })).toThrow("is not a feature");
-    expect(() => UseFeatures({ features: [Checkout, Checkout] })).toThrow(
-      "UseFeatures lists Symbol(feature:checkout.experiment) twice",
+  it("rejects statics that declare no features", () => {
+    expect(() => UseFeatures(undefined as never)).toThrow(
+      "UseFeatures requires an array of features",
     );
-    expect(() =>
-      UseFeatures(function* () {
-        return { features: [Checkout] };
-      }),
-    ).toThrow("UseFeatures takes plain options");
+    expect(() => UseFeatures({} as never)).toThrow("UseFeatures requires an array of features");
+    expect(() => UseFeatures({ features: "Checkout" } as never)).toThrow(
+      "UseFeatures requires an array of features",
+    );
+    expect(() => UseFeatures({ features: [Symbol("nope")] })).toThrow(
+      "Symbol(nope) is not a feature: declare it with Feature.enable or Feature.variant",
+    );
   });
 
   it("rejects options that declare no adapter", () => {
     expect(() => UseFeatureFlags()).toThrow("UseFeatureFlags requires options");
     for (const options of [{}, { adapter: null }, { adapter: { token: Symbol("x") } }]) {
       expect(() => UseFeatureFlags(options as never)).toThrow(
-        "UseFeatureFlags requires a FeatureFlagAdapter instance or the definition an adapter function returns",
+        "UseFeatureFlags requires an adapter",
       );
     }
   });

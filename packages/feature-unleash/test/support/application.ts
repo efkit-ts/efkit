@@ -1,5 +1,5 @@
 import type { ModuleContext } from "@efkit/core";
-import type { UseFeatureFlagsOptions } from "@efkit/feature";
+import type { FeatureFlagsModuleOptions } from "@efkit/feature";
 import { Module, UseLayer, UseModule } from "@efkit/core";
 import { UseEvents } from "@efkit/events";
 import { UseFeatureFlags, UseFeatures } from "@efkit/feature";
@@ -21,7 +21,7 @@ class PaymentModule {}
 
 /** An application with `adapter` and one handler that reads both flags. */
 export function application(
-  adapter: UseFeatureFlagsOptions["adapter"],
+  adapter: FeatureFlagsModuleOptions["adapter"],
   execute: (module: ModuleContext) => unknown,
 ): new () => unknown {
   @Module()

@@ -1,5 +1,4 @@
-import type { FeatureFlagRow } from "@efkit/feature";
-import type { UseFeatureFlagsOptions } from "@efkit/feature";
+import type { FeatureFlagsModuleOptions } from "@efkit/feature";
 import { createToken } from "@efkit/core/extension";
 import { it } from "vitest";
 import {
@@ -40,8 +39,8 @@ it("infers the branch a feature resolves to from its declaration", () => {
     }
   }
   serviceFacts(Service, Checkout, Enabled, Mixed);
-  const flags: UseFeatureFlagsOptions = {
-    adapter: databaseFeatureFlags({ load: () => [] as FeatureFlagRow[] }),
+  const flags: FeatureFlagsModuleOptions = {
+    adapter: databaseFeatureFlags({ load: () => ({ flag: true }) }),
   };
   const declarations = [
     UseFeatures({ features: [Checkout, Enabled, Mixed] }),

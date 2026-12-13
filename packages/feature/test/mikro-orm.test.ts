@@ -6,14 +6,15 @@ import { EventBus, On, UseEvents } from "@efkit/events";
 import { MikroOrmDatabase, UseMikroOrm } from "@efkit/mikro-orm";
 import { MikroORM, defineEntity, p } from "@mikro-orm/core";
 import { SqliteDriver } from "@mikro-orm/sqlite";
-import { Clock, Effect } from "effect";
+import { Effect } from "effect";
 import { describe, expect, it, vi } from "vitest";
 import { databaseFeatureFlags, UseFeatureFlags, UseFeatures } from "../src/index.js";
 import { CheckoutService } from "./support/checkout-service.js";
 import { CheckoutV1 } from "./support/checkout-v1.js";
 import { CheckoutV2 } from "./support/checkout-v2.js";
 import { Checkout } from "./support/checkout.js";
-import { manualClock } from "./support/clock.js";
+import { manualTime } from "./support/clock.js";
+import { toFlags } from "./support/flag-rows.js";
 import { serviceFacts } from "./support/service-facts.js";
 
 const flagSchema = defineEntity({
@@ -45,7 +46,7 @@ const Seeded = createToken<object>("test/seeded");
     const database = yield* serviceKey(MikroOrmDatabase);
     yield* Effect.promise(() => orm.schema.create());
     yield* database.fork((em) =>
-      em.insert(FeatureFlag, { key: "checkout.experiment", value: "control" }),
+      em.insert(FeatureFlag, { key: "checkout.experiment", value: "pilot" }),
     );
     return {};
   },
@@ -58,7 +59,7 @@ class PaymentModule {}
 
 describe("databaseFeatureFlags with MikroORM", () => {
   it("loads the rows an entity stores and reads them again once refresh has elapsed", async () => {
-    const clock = manualClock();
+    const time = manualTime();
     let loads = 0;
     @Module()
     @UseFeatureFlags(function* () {
@@ -68,7 +69,7 @@ describe("databaseFeatureFlags with MikroORM", () => {
         adapter: databaseFeatureFlags({
           load: () => {
             loads++;
-            return database.fork((em) => em.findAll(FeatureFlag));
+            return database.fork((em) => em.findAll(FeatureFlag).then(toFlags));
           },
           refresh: "30 seconds",
         }),
@@ -79,24 +80,24 @@ describe("databaseFeatureFlags with MikroORM", () => {
     class Root {
       async onApplicationExecute(module: ModuleContext) {
         const bus = module.get(EventBus);
-        expect(loads).toBe(1);
+        // The first evaluation answers the default while the first read runs.
         expect(await bus.dispatch("checkout:quote")).toBe("control");
+        await vi.waitFor(async () => expect(await bus.dispatch("checkout:quote")).toBe("pilot"));
         await Effect.runPromise(
           module
             .get(MikroOrmDatabase)
             .fork((em) =>
-              em.nativeUpdate(FeatureFlag, { key: "checkout.experiment" }, { value: "pilot" }),
+              em.nativeUpdate(FeatureFlag, { key: "checkout.experiment" }, { value: "control" }),
             ),
         );
-        clock.advance(30_000);
-        // Stale: this evaluation starts a read and still answers from the rows it has.
-        expect(await bus.dispatch("checkout:quote")).toBe("control");
-        await vi.waitFor(() => expect(loads).toBe(2));
+        time.advance(30_000);
+        // Stale: this evaluation starts a read and still answers from the flags it holds.
         expect(await bus.dispatch("checkout:quote")).toBe("pilot");
+        await vi.waitFor(() => expect(loads).toBe(2));
+        await vi.waitFor(async () => expect(await bus.dispatch("checkout:quote")).toBe("control"));
       }
     }
-    await Effect.runPromise(
-      Effect.provideService(createApplication(Root), Clock.Clock, clock.clock),
-    );
+    await Effect.runPromise(createApplication(Root));
+    vi.restoreAllMocks();
   });
 });

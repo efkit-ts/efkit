@@ -53,7 +53,11 @@ describe("UnleashAdapter", () => {
   it("keys the context by the event's chain without an actor, and by no one in particular without either", () => {
     const { client, getVariant } = standIn(none(false));
     const adapter = new UnleashAdapter(client);
-    adapter.evaluate("flag", { correlationid: "chain-7", tenantid: "acme", data: {} });
+    adapter.evaluate("flag", {
+      correlationid: "chain-7",
+      tenantid: "acme",
+      nested: { tenant: "acme" } as never,
+    });
     adapter.evaluate("flag", {});
     // Only the attributes Unleash can constrain become properties.
     expect(getVariant.mock.calls.map((call) => call[1])).toEqual([

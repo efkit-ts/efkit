@@ -1,7 +1,7 @@
 import type { ModuleContext } from "@efkit/core";
 import type { EventContext } from "@efkit/events";
 import { createApplication } from "@efkit/app";
-import { DIContainer, invoke, Module, serviceKey, UseModule } from "@efkit/core";
+import { DIContainer, invoke, Module, OperationScope, serviceKey, UseModule } from "@efkit/core";
 import { EventBus, On, UseMiddleware } from "@efkit/events";
 import { UseFeatureFlags } from "@efkit/feature";
 import { Effect } from "effect";
@@ -34,7 +34,6 @@ describe("the subject of a decision", () => {
     const [evaluation] = adapter.evaluations;
     expect(evaluation?.key).toBe("checkout.experiment");
     expect(evaluation?.subject).toEqual({
-      specversion: "1.0",
       id: expect.any(String),
       source: "EventModule",
       subject: "checkout:quote",
@@ -142,6 +141,41 @@ describe("the subject of a decision", () => {
     expect(adapter.evaluations).toHaveLength(1);
     expect(adapter.evaluations[0]?.subject).toMatchObject({ subject: "checkout:parent" });
   });
+
+  it("reads it outside an event under OperationScope.run", async () => {
+    const adapter = new StandIn("pilot");
+    @Module()
+    @UseFeatureFlags({ adapter })
+    @UseModule(PaymentModule)
+    class Root {
+      async onStartupStart(module: ModuleContext) {
+        const scope = module.get(OperationScope);
+        const quote = await Effect.runPromise(
+          scope.run(invoke(() => module.get(CheckoutService).quote())),
+        );
+        expect(quote).toBe("pilot");
+      }
+    }
+    await boot(Root);
+    expect(adapter.evaluations).toEqual([{ key: "checkout.experiment", subject: {} }]);
+  });
+
+  it.each(["onStartupStart", "onStartupReady"] as const)(
+    "cannot be read in the %s hook",
+    async (hook) => {
+      @Module()
+      @UseFeatureFlags({ adapter: new StandIn(true) })
+      @UseModule(PaymentModule)
+      class Root {
+        [hook](module: ModuleContext) {
+          return invoke(() => module.get(CheckoutService).quote());
+        }
+      }
+      await expect(booting(Root)).rejects.toThrow(
+        "has request lifetime and needs an active operation",
+      );
+    },
+  );
 
   it("cannot be read where no operation runs", async () => {
     @Module()

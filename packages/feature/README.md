@@ -104,34 +104,69 @@ module's providers, and they name one of two things:
   application acquires it, and its `dispose` runs at shutdown.
 
 ```ts
+/** Each row as a flag: its key with its boolean or branch name. */
+const toFlags = (rows: FeatureFlag[]) =>
+  Object.fromEntries(rows.map(({ key, value }) => [key, value]));
+
 @UseFeatureFlags(function* () {
   const database = yield* serviceKey(MikroOrmDatabase);
   return {
     adapter: databaseFeatureFlags({
-      load: () => database.fork((em) => em.findAll(FeatureFlag)),
+      load: () => database.fork((em) => em.findAll(FeatureFlag).then(toFlags)),
       refresh: "30 seconds",
     }),
   };
 })
 ```
 
+## Write an adapter
+
+Extend `FeatureFlagAdapter`. `evaluate(key, subject)` reads the flag service
+and answers a boolean for a switch or a branch name for a variant, as a value, a
+Promise, an Effect or a generator. It cannot read tokens, so an adapter closes
+over its client. Pass an instance to `UseFeatureFlags`, or return an
+`AdapterDefinition` whose provider creates the client when it acquires and
+closes it in `dispose`, as `launchDarkly` does.
+
+```ts
+import type { FeatureSubject } from "@efkit/feature";
+import { FeatureFlagAdapter } from "@efkit/feature";
+
+class FileFlags extends FeatureFlagAdapter {
+  constructor(private readonly flags: Readonly<Record<string, boolean | string>>) {
+    super();
+  }
+
+  evaluate(key: string, subject: FeatureSubject) {
+    return this.flags[key];
+  }
+}
+
+@UseFeatureFlags({ adapter: new FileFlags(flags) })
+```
+
 ## The subject
 
 The adapter evaluates each feature for the event the decision is made for. A
-subject is the event's CloudEvents attributes without `data`, and its `actor`:
+subject is the event's `id`, `source`, `type`, `subject` and `time`, its
+extension attributes such as `correlationid`, and its `actor`:
 `{ id, displayname? }`, which the stage that authenticates stores on the
-context as the validate stage stores `payload`. A child dispatch inherits the
-actor of its parent, and an operation without an event, such as an `execute`
-hook, gives the actor alone.
+context as the validate stage stores `payload`. The envelope's `specversion`,
+media types and `data` are left out. A child dispatch inherits the actor of its
+parent, and an operation without an event, such as an `execute` hook, gives the
+actor alone.
 
 ## Database adapter
 
-`databaseFeatureFlags({ load, refresh })` reads each flag as a key with a
-boolean or a branch name. `load` is written with the application's ORM and
-answers a value, a Promise, an Effect or a generator. The rows are read once
-before the application serves and again in the background once `refresh` has
-elapsed, measured with `Clock`, so an evaluation never answers a query with a
-wait. A read that fails keeps the rows it has. Omitted, `refresh` reads once.
+`databaseFeatureFlags({ load, refresh })` returns an adapter that keeps the
+flags of `load`: a record of a key with a boolean or a branch name, read with
+the application's ORM as a value, a Promise, an Effect or a generator. An
+evaluation never waits for a query. It answers from the flags it holds: the
+first evaluation starts the first read in the background, so the operations
+until it answers select the default branch, and each evaluation after `refresh`
+has elapsed reads again the same way. A read that fails, or answers a flag that
+is neither a boolean nor a branch name, keeps the flags it has. Omitted,
+`refresh` reads once.
 
 ```ts
 @Module()

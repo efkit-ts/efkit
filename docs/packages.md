@@ -317,16 +317,17 @@ Entrypoints: `.`.
 
 Key files:
 
-- `packages/feature/src/services/feature.ts` is `Feature`: it checks a declaration, gives each generator or Effect branch a provider of its own, and returns the feature's token.
-- `packages/feature/src/runtime/feature-plans.ts` records what each feature token declares.
-- `packages/feature/src/services/feature-reader.ts` builds the providers `UseFeatures` declares: the branches, the singleton that reads the adapter and every branch when the application starts, and the feature's `request` provider that evaluates once per operation.
-- `packages/feature/src/runtime/subject.ts` builds the subject of a decision from the running lifecycle context.
+- `packages/feature/src/services/feature.ts` is `Feature`: it checks a declaration and returns the feature's token, named by its key.
+- `packages/feature/src/services/feature-declarations.ts` records what each feature token declares.
+- `packages/feature/src/services/feature-providers.ts` builds the providers `UseFeatures` declares: a singleton per branch, the handoff that reads the adapter, and the feature's `request` provider that evaluates once per operation.
+- `packages/feature/src/services/feature-subject.ts` projects the subject of a decision from the running lifecycle context.
 - `packages/feature/src/feature-flags.module.ts` binds the application's one `FeatureFlagAdapter`, the contract of `packages/feature/src/contracts/abstracts/feature-flag-adapter.ts`.
-- `packages/feature/src/services/database-feature-flags.ts` is `databaseFeatureFlags`: it reads the rows through a `load` once before the application serves and again in the background once `refresh` has elapsed.
+- `packages/feature/src/adapters/database-feature-flags.ts` is `databaseFeatureFlags`: an adapter that answers from the flags of its `load` and reads again in the background once `refresh` has elapsed.
+- `packages/feature/src/runtime/feature-key.ts` is `featureKey`, the `serviceKey` alias a read goes through.
 
-Exports: `Feature`, `featureKey`, `UseFeatures`, `UseFeatureFlags`, `FeatureFlagsModule`, `FeatureFlagAdapter`, `databaseFeatureFlags`, and their option, row and branch types.
+Exports: `Feature`, `featureKey`, `UseFeatures`, `UseFeatureFlags`, `FeatureFlagsModule`, `FeatureFlagAdapter`, `databaseFeatureFlags`, and their option, subject and branch types.
 
-Tests: `packages/feature/test`. `mikro-orm.test.ts` loads the rows an entity stores through `@efkit/mikro-orm`.
+Tests: `packages/feature/test`. `mikro-orm.test.ts` loads the flags an entity stores through `@efkit/mikro-orm`.
 
 ## @efkit/feature-launchdarkly
 

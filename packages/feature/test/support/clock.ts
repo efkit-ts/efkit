@@ -1,22 +1,15 @@
-import { Clock, Effect } from "effect";
+import { vi } from "vitest";
 
-/** A clock the test sets by hand; sleeping and the monotonic time stay live. */
-export function manualClock(start = 1_000_000) {
-  const live = Clock.Clock.defaultValue();
+/** The wall clock the adapter reads, set by hand. `restore` gives the real one back. */
+export function manualTime(start = 1_000_000) {
   let now = start;
-  const clock: Clock.Clock = {
-    currentTimeMillisUnsafe: () => now,
-    currentTimeMillis: Effect.sync(() => now),
-    currentTimeNanosUnsafe: () => live.currentTimeNanosUnsafe(),
-    currentTimeNanos: live.currentTimeNanos,
-    monotonicTimeNanosUnsafe: () => live.monotonicTimeNanosUnsafe(),
-    monotonicTimeNanos: live.monotonicTimeNanos,
-    sleep: (duration) => live.sleep(duration),
-  };
+  vi.spyOn(Date, "now").mockImplementation(() => now);
   return {
-    clock,
     advance(millis: number) {
       now += millis;
+    },
+    restore() {
+      vi.restoreAllMocks();
     },
   };
 }

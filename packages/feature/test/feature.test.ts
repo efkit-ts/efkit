@@ -1,6 +1,7 @@
 import type { ModuleContext } from "@efkit/core";
 import { createApplication } from "@efkit/app";
 import { Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
+import { createToken } from "@efkit/core/extension";
 import { EventBus, On, UseEvents } from "@efkit/events";
 import { Feature, featureKey, UseFeatureFlags, UseFeatures } from "@efkit/feature";
 import { Effect } from "effect";
@@ -36,9 +37,64 @@ async function branchesWith(adapter: StandIn, answers: readonly unknown[]): Prom
 beforeEach(() => {
   CheckoutV1.built = 0;
   CheckoutV2.built = 0;
+  PilotCheckout.built = 0;
 });
 
 describe("Feature", () => {
+  it("resolves a feature with featureKey, which is serviceKey", () => {
+    expect(featureKey).toBe(serviceKey);
+  });
+
+  it("resolves a token branch to the provider behind the token", async () => {
+    const Pilot = createToken<PilotCheckout>("pilot-checkout");
+    const TokenBranch = Feature.variant("checkout.token", {
+      variants: { pilot: Pilot, control: CheckoutV1 },
+      default: "control",
+    });
+    class TokenService {
+      *read() {
+        return yield* featureKey(TokenBranch, this);
+      }
+    }
+    serviceFacts(TokenService, TokenBranch);
+    @On("checkout:token")
+    class Read {
+      *handle() {
+        const service = yield* serviceKey(TokenService, this);
+        return yield* service.read();
+      }
+    }
+    serviceFacts(Read, TokenService);
+    @Module()
+    @UseLayer(CheckoutV1)
+    @UseLayer({
+      token: Pilot,
+      *use() {
+        return new PilotCheckout();
+      },
+    })
+    @UseLayer(TokenService)
+    @UseFeatures({ features: [TokenBranch] })
+    class Tokens {}
+    const adapter = new StandIn("pilot");
+    @Module()
+    @UseFeatureFlags({ adapter })
+    @UseModule(Tokens)
+    @UseEvents({ handlers: [Read] })
+    class Root {
+      async onApplicationExecute(module: ModuleContext) {
+        const bus = module.get(EventBus);
+        const first = await bus.dispatch("checkout:token");
+        const second = await bus.dispatch("checkout:token");
+        // One provider serves the token and the branch: both operations see its one instance.
+        expect(first).toBe(module.get(Pilot));
+        expect(second).toBe(first);
+        expect(first).toBeInstanceOf(PilotCheckout);
+      }
+    }
+    await boot(Root);
+  });
+
   it("selects the branch each form declares and builds every branch once", async () => {
     const adapter = new StandIn("redesigned");
     const Root = application(adapter, [Quote], async (module) => {
@@ -50,11 +106,13 @@ describe("Feature", () => {
       const control = await read("control");
       const pilot = await read("pilot");
       const redesigned = await read("redesigned");
+      // Two operations that select one branch resolve its one instance.
       expect([await read("control"), await read("pilot"), await read("redesigned")]).toEqual([
         control,
         pilot,
         redesigned,
       ]);
+      expect(await read("pilot")).toBe(pilot);
       expect([control.branch, pilot.branch, redesigned.branch]).toEqual([
         "control",
         "pilot",

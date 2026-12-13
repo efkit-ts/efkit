@@ -1,33 +1,35 @@
+import type { ModuleClass } from "@efkit/core/contracts";
 import { UseLayer } from "@efkit/core";
 import { createDecorator } from "@efkit/core/extension";
-import type { UseFeaturesOptions } from "../types/feature.js";
-import { featurePlans } from "../runtime/feature-plans.js";
-import { featureProviders } from "../services/feature-reader.js";
+import type { UseFeaturesStatics } from "../types/use-features.js";
+import { featureDeclarations } from "../services/feature-declarations.js";
+import { featureProviders } from "../services/feature-providers.js";
 
-function check({ features }: UseFeaturesOptions): UseFeaturesOptions {
-  if (!Array.isArray(features)) {
-    throw new TypeError("UseFeatures requires an array of features");
-  }
-  const seen = new Set<symbol>();
-  for (const feature of features) {
-    if (!featurePlans(feature)) {
-      throw new TypeError(
-        `${String(feature)} is not a feature: declare it with Feature.enable or Feature.variant`,
-      );
+const useFeatures = createDecorator<object, UseFeaturesStatics>({
+  name: "UseFeatures",
+  input: "statics-first",
+  defaults: {},
+  decorate: (_options, statics) => {
+    if (!statics || !Array.isArray(statics.features)) {
+      throw new TypeError("UseFeatures requires an array of features");
     }
-    if (seen.has(feature)) {
-      throw new TypeError(`UseFeatures lists ${String(feature)} twice`);
-    }
-    seen.add(feature);
-  }
-  return { features: [...features] };
-}
+    return statics.features.flatMap((feature) => {
+      const declaration = featureDeclarations(feature);
+      if (!declaration) {
+        throw new TypeError(
+          `${String(feature)} is not a feature: declare it with Feature.enable or Feature.variant`,
+        );
+      }
+      return featureProviders(feature, declaration).map((provider) => UseLayer(provider));
+    });
+  },
+});
 
 /**
- * Registers features on their module and builds their branches there, once, when the
- * application starts. A token branch names a provider of this module; a generator branch reads
- * this module's providers. Resolve a feature anywhere the module's services reach with
- * `yield* featureKey(MyFeature)`.
+ * Registers features on the module that declares them and builds their branches there once,
+ * when the application starts. A token branch names a provider of this module; a generator
+ * branch reads this module's providers. Resolve a feature anywhere the module's services reach
+ * with `yield* featureKey(MyFeature)`.
  *
  * @example
  * @Module()
@@ -35,18 +37,6 @@ function check({ features }: UseFeaturesOptions): UseFeaturesOptions {
  * @UseFeatures({ features: [Checkout, FastRefunds] })
  * class PaymentModule {}
  */
-export const UseFeatures = createDecorator<UseFeaturesOptions, undefined>({
-  name: "UseFeatures",
-  input: "options-first",
-  check,
-  decorate: (options) => {
-    if (!options.known) {
-      throw new TypeError(
-        "UseFeatures takes plain options: it declares its providers when it is decorated",
-      );
-    }
-    return options.known.value.features.flatMap((feature) =>
-      featureProviders(featurePlans(feature)!).map((provider) => UseLayer(provider)),
-    );
-  },
-});
+export function UseFeatures(statics: UseFeaturesStatics): (target: ModuleClass) => void {
+  return useFeatures(statics);
+}
