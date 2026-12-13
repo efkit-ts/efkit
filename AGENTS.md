@@ -203,6 +203,7 @@ which carries the where-to-look table.
 - [Core](./packages/core/AGENTS.md)
 - [Application host](./packages/app/AGENTS.md)
 - [Events and middleware](./packages/events/AGENTS.md)
+- [Feature flags](./packages/feature/AGENTS.md)
 - [Compiler](./packages/compiler/AGENTS.md)
 - [Utilities](./packages/utils/AGENTS.md)
 - [Shared configuration](./packages/config/AGENTS.md)

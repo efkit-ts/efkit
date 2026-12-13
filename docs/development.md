@@ -149,6 +149,13 @@ to produce warnings.
   `*.integration.test.ts`.
 - `pnpm test:integration` sets `EFKIT_TEST_INTEGRATION=1` and runs only
   `packages/**/*.integration.test.ts`: the tests that listen on or connect to a port.
+- The live test of `@efkit/feature-launchdarkly` starts `ldcli dev-server`, the local server the
+  LaunchDarkly CLI ships for testing flags. `EFKIT_TEST_LDCLI` names that binary; it is `ldcli`
+  on the path when unset, and the test is skipped when the CLI is absent. CI's `node` job
+  installs it from its release.
+- `pnpm test:bun` runs the unit tests of `@efkit/feature` on Bun too: the package names no
+  platform adapter. The LaunchDarkly and Unleash adapters wrap Node SDKs, so their unit tests
+  run on Node alone.
 - `vitest.config.ts` loads `tsrsTransform()` as a plugin and maps each `@efkit/*` package to its
   source.
 - `@effect/vitest` provides scoped Effect tests. `it.effect` runs a test with the test clock and
