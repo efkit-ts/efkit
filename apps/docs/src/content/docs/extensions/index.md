@@ -16,8 +16,9 @@ core mechanisms. Install only the packages an application uses:
   tracked copy and notifies the handlers of each transition.
 - [API documents](/extensions/api-documents/) serve generated OpenAPI and
   AsyncAPI documents.
-- [Renderer](/extensions/renderer/) and
-  [React renderer](/extensions/renderer-react/) add injectable HTML rendering.
+- [Renderer](/extensions/renderer/), the
+  [JSX renderer](/extensions/renderer-jsx/) and
+  [Email components](/extensions/email/) add injectable HTML and email rendering.
 - [Outbound clients](/extensions/client/) add HTTP, gRPC, Kafka, and mail
   facades.
 - [Schema generation](/extensions/schema-generation/) writes protocol

@@ -19,7 +19,7 @@ export default defineConfig({
   ],
   env: { node: true },
   overrides: [
-    { files: ["packages/*/src/**/*.ts"], rules: packages.rules },
+    { files: ["packages/*/src/**/*.{ts,tsx}"], rules: packages.rules },
     {
       files: ["apps/*/src/**/*.ts"],
       rules: app.rules,

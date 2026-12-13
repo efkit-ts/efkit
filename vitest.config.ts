@@ -14,6 +14,12 @@ export default defineConfig({
           new URL("./packages/graphql/node_modules/graphql/index.js", import.meta.url),
         ),
       },
+      {
+        find: /^@efkit\/renderer-jsx\/email$/,
+        replacement: fileURLToPath(
+          new URL("./packages/renderer-jsx/src/email/index.ts", import.meta.url),
+        ),
+      },
       ...[
         "client-fetch",
         "client-grpc",
@@ -26,7 +32,7 @@ export default defineConfig({
         "rpc-trpc",
         "rpc",
         "messaging-socketio",
-        "renderer-react",
+        "renderer-jsx",
         "renderer",
       ].map((name) => ({
         find: `@efkit/${name}`,
@@ -232,7 +238,7 @@ export default defineConfig({
     include: integration
       ? ["packages/**/*.integration.test.ts"]
       : [
-          "packages/**/*.test.ts",
+          "packages/**/*.test.{ts,tsx}",
           "apps/efkit/test/**/*.test.ts",
           "examples/example-*/test/**/*.test.ts",
         ],

@@ -43,7 +43,7 @@ class DeliveryModule {}
 ```
 
 The example sends plain text over SMTP. HTML is the default; prepare or
-[render](/extensions/renderer-react/) the HTML before creating the draft.
+[render](/extensions/email/) the HTML before creating the draft.
 `to`, `cc`, and `bcc` accept Nodemailer's address formats. `send` yields the
 transport's result and propagates send failures. Every bundled transport sets
 `envelope` and `messageId`; the SMTP transports add the `accepted` and `rejected`

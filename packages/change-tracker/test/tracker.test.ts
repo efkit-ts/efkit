@@ -255,6 +255,7 @@ describe("ChangeTrackerService", () => {
     const seen: { email: string | undefined; store: unknown; actor: string }[] = [];
     const release = Deferred.makeUnsafe<void, never>();
     const entered = Deferred.makeUnsafe<void, never>();
+    const reentered = Deferred.makeUnsafe<void, never>();
 
     @OnChange(UserEmailChanged)
     class EmailChanged implements ChangeHandler<User, Audit> {
@@ -266,7 +267,7 @@ describe("ChangeTrackerService", () => {
         });
         // The first handler run waits: the second batch starts while it is suspended.
         return seen.length > 1
-          ? Effect.void
+          ? Deferred.succeed(reentered, undefined)
           : Effect.andThen(Deferred.succeed(entered, undefined), () => Deferred.await(release));
       }
     }
@@ -286,7 +287,7 @@ describe("ChangeTrackerService", () => {
         // The batch is taken and its handler suspended: this write is not seen.
         first.email = "unseen@example.com";
         const two = yield* Effect.forkChild(tracker.notifyEffect([second], { actor: "two" }));
-        yield* Effect.sleep(1);
+        yield* Deferred.await(reentered);
         expect(seen).toHaveLength(2);
         yield* Deferred.succeed(release, undefined);
         yield* Fiber.await(one);
@@ -356,12 +357,14 @@ describe("ChangeTrackerService", () => {
 
   it("interrupts the running handler and skips the rest of the batch", async () => {
     const events: string[] = [];
+    const waiting = Deferred.makeUnsafe<void, never>();
 
     @OnChange(UserEmailChanged)
     class Waiting implements ChangeHandler<User, Audit> {
       handle() {
         events.push("waiting");
-        return Effect.onExit(Effect.never, () => Effect.sync(() => events.push("closed")));
+        const never = Effect.andThen(Deferred.succeed(waiting, undefined), Effect.never);
+        return Effect.onExit(never, () => Effect.sync(() => events.push("closed")));
       }
     }
 
@@ -377,7 +380,7 @@ describe("ChangeTrackerService", () => {
         const user = tracker.track(new User("u1", "old@example.com"));
         user.email = "new@example.com";
         const fiber = yield* Effect.forkChild(tracker.notifyEffect([user], audit));
-        yield* Effect.sleep(1);
+        yield* Deferred.await(waiting);
         yield* Fiber.interrupt(fiber);
         expect(events).toEqual(["waiting", "closed"]);
       }),

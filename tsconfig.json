@@ -144,12 +144,15 @@
       }
     ],
     "types": ["node"],
+    "jsx": "react-jsx",
+    "jsxImportSource": "@kitajs/html",
     "paths": {
       "@efkit/messaging-socketio": ["./packages/messaging-socketio/src/index.ts"],
       "@efkit/rpc-trpc": ["./packages/rpc-trpc/src/index.ts"],
       "@efkit/client": ["./packages/client/src/index.ts"],
       "@efkit/renderer": ["./packages/renderer/src/index.ts"],
-      "@efkit/renderer-react": ["./packages/renderer-react/src/index.ts"],
+      "@efkit/renderer-jsx": ["./packages/renderer-jsx/src/index.ts"],
+      "@efkit/renderer-jsx/email": ["./packages/renderer-jsx/src/email/index.ts"],
       "@efkit/client-fetch": ["./packages/client-fetch/src/index.ts"],
       "@efkit/client-grpc": ["./packages/client-grpc/src/index.ts"],
       "@efkit/client-kafka": ["./packages/client-kafka/src/index.ts"],
@@ -212,6 +215,6 @@
       "@efkit/tasks-agenda": ["./packages/tasks-agenda/src/index.ts"]
     }
   },
-  "include": ["packages/**/*.ts", "apps/**/*.ts", "*.config.ts"],
+  "include": ["packages/**/*.ts", "packages/**/*.tsx", "apps/**/*.ts", "*.config.ts"],
   "exclude": [".agents/**"]
 }

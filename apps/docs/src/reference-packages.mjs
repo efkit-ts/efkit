@@ -20,7 +20,7 @@ const groups = [
   ["RPC and GraphQL", ["rpc", "rpc-grpc", "rpc-trpc", "graphql", "graphql-apollo", "graphql-yoga"]],
   ["Messaging", ["messaging", "messaging-kafka", "messaging-socketio"]],
   ["Outbound clients", ["client", "client-fetch", "client-grpc", "client-kafka", "client-mailer"]],
-  ["Rendering", ["renderer", "renderer-react"]],
+  ["Rendering", ["renderer", "renderer-jsx"]],
   ["Schemas", ["schema", "apidocs"]],
   ["Databases", ["drizzle", "mikro-orm", "typeorm"]],
   ["Change tracking", ["change-tracker", "state-machine"]],

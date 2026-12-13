@@ -9,21 +9,24 @@ definition containing its provider.
 
 ```ts
 import type { Renderer } from "@efkit/renderer";
-import type { ReactElement } from "react";
+import type { Component } from "@kitajs/html";
 import { createToken, Module } from "@efkit/core";
 import { UseRenderer } from "@efkit/renderer";
-import { reactRenderer } from "@efkit/renderer-react";
+import { jsxRenderer } from "@efkit/renderer-jsx";
 
-const ViewRenderer = createToken<Renderer<ReactElement>>("view-renderer");
+type GreetingProps = { name: string };
+
+const ViewRenderer =
+  createToken<Renderer<Component<GreetingProps>, [GreetingProps]>>("view-renderer");
 
 @Module()
-@UseRenderer({ token: ViewRenderer, adapter: reactRenderer() })
+@UseRenderer({ token: ViewRenderer, adapter: jsxRenderer() })
 class ViewsModule {}
 ```
 
 Resolve `ViewRenderer` with `serviceKey` in a service owned by the module.
-The React adapter also supports components with props; see
-[@efkit/renderer-react](../renderer-react/README.md).
+The JSX adapter takes a component with its props; see
+[@efkit/renderer-jsx](../renderer-jsx/README.md).
 
 Register an adapter definition only once in an application. To select an
 already registered adapter, pass its token instead of its definition.
