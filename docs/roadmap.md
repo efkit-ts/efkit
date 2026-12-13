@@ -371,7 +371,7 @@ Pointer. Resolving returns every setting that applies to a scope and its
 ancestors, each with the scope and entity it came from. REST, GraphQL and
 gRPC expose the same services.
 
-**Build.** Follow `.references/personalization/SPEC.md`.
+**Build.** Follow the spec, [#95](https://github.com/efkit-ts/efkit/issues/95).
 
 The module owns the domain, the validation, the resolution and the UI
 description. The application supplies persistence: repository contracts
