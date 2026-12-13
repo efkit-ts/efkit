@@ -8,10 +8,11 @@ Efkit releases all publishable packages at one shared version. Follow the
 ## Automatic releases
 
 When Release is enabled, successful push CI on `main` or `next` can start a
-release. A Conventional Commit that changes documentation on `main` can
-advance the v2 patch. On `next`, a releasable commit starts `3.0.0-alpha.0` or
-increments the latest v3 prerelease number. The planner uses published tags
-from both branches to validate that the selected version advances its channel.
+release. On `main`, the highest Conventional Commit impact since the last
+stable release selects a major, minor or patch version. On `next`, a
+releasable commit advances the alpha sequence; after a stable release, the
+next automatic alpha starts at least at the next minor version. The planner
+uses published tags from both branches to validate the selected version.
 
 ## Run a release manually
 
@@ -19,19 +20,17 @@ from both branches to validate that the selected version advances its channel.
    `next`.
 2. Leave **version** blank to use automatic selection, or enter the complete
    npm version without a `v` prefix. For example, enter
-   `2.0.2` for a docs-only patch after `2.0.1` on `main`, or `3.0.0-alpha.0`
-   to start the v3 alpha line on `next`.
+   `3.0.0` on `main`, or `3.1.0-alpha.0` on `next`.
 3. Check that the selected commit passes push CI. Release waits for CI on
    that exact commit before preparing artifacts.
 
 If you enter a version, the workflow publishes exactly that version or fails
 validation.
-On `main`, the version must advance the patch within the current v2 minor,
-and the source must contain documentation changes without runtime changes.
-On `next`, the v3 alpha must be newer than the existing stable and alpha tags,
-even when the stable source is on a different branch. Stable releases use
-npm's `latest` tag; prereleases use `alpha`. Conventional commits supply
-release notes.
+On `main`, the stable version must be newer than the previous stable release.
+On `next`, the exact `-alpha.N` version must be newer than both the existing
+stable and alpha tags, even when the stable source is on a different branch.
+Stable releases use npm's `latest` tag; prereleases use `alpha`. Conventional
+commits supply release notes.
 
 Release builds and checks the package tarballs and documentation, publishes
 the packages to npm, and creates a Git tag and GitHub Release. The tag points
@@ -43,29 +42,28 @@ The workflow builds documentation from the release tag and verifies the
 documented package set and declaration files against the packed tarballs. The
 resulting snapshot is attached to the GitHub Release. After publication, the
 Release workflow dispatches the Docs workflow on `main`; the `github-pages`
-environment only accepts `main`. A successful CI push run on `next` also starts
-Docs, which builds that commit and publishes it as `/vN-alpha/` without
-waiting for a release, where `N` is the major of the newest alpha release.
-The Docs workflow assembles the latest stable snapshot for each retained
-major and the alpha documentation into one GitHub Pages deployment:
+environment only accepts `main`. A successful CI push on `main` or `next`
+also starts Docs independently of publication. Docs assembles published
+release snapshots; it does not deploy a live branch build:
 
 | Site path    | Contents                                             |
 | ------------ | ---------------------------------------------------- |
 | `/`          | Current stable, or alpha if no stable release exists |
 | `/v1/`       | Latest retained v1 release                           |
 | `/v2/`       | Latest retained v2 release                           |
-| `/v2-alpha/` | Latest retained v2 alpha, or the `next` branch build |
+| `/v3/`       | Latest retained v3 release                           |
+| `/v3-alpha/` | Latest retained v3 alpha release                     |
 
-Snapshots are published exactly as built. The assembly writes `versions.json`
-at the site root, listing each snapshot's slug, version, channel and pages; the
-version selector reads it at runtime. CI runs the same assembly against the
-published releases and the freshly built documentation.
+Assembly retains snapshot pages and updates historical version menus. It
+writes `versions.json` at the site root, listing each snapshot's slug, version,
+channel and pages; the version selector reads it at runtime and lists only the
+latest stable release. CI runs the same assembly against published releases.
 
-Paths are relative to the GitHub Pages project base. Older majors remain
-visible until their numbers are added to
-[docs-archive.json](../.github/docs-archive.json). The current stable major
-cannot be excluded. Release assets remain on GitHub when a major is excluded
-from the site.
+Paths are relative to the GitHub Pages project base. Historical snapshots stay
+accessible by URL even though they are not listed in the selector. Stable
+majors may be explicitly excluded in [docs-archive.json](../.github/docs-archive.json);
+the current stable major cannot be excluded. Release assets remain on GitHub
+when a major is excluded from the site.
 
 ## Recovery
 
@@ -84,15 +82,14 @@ channel is rejected.
 
 ## One-time setup
 
-1. After this setup is merged, create `next` from `main`. Protect both branches
-   with pull requests and the `ci` check. Allow release automation to create
-   the release tags.
+1. Protect `main` and `next` with pull requests and the `ci` check. Allow
+   release automation to create the release tags.
 2. Set `NPM_TOKEN` as a secret in the GitHub `npm` environment. The npm token
    must allow publishing and dist-tag management for the release packages and
    satisfy npm's publishing and two-factor authentication policies. Rotate it
    before it expires.
 3. Configure GitHub Pages to use GitHub Actions. Allow the `github-pages`
-   environment to deploy from both release branches.
+   environment to deploy from `main`.
 
 GitHub and npm settings, permissions, and live publication must be verified
 in their respective services; local checks cannot certify them.

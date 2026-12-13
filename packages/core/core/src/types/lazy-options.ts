@@ -1,6 +1,10 @@
 import type { LazyGenerator } from "./core.js";
 
-/** Options as given to a decorator; `yield* options` inside a factory gives the resolved value. */
+/**
+ * Options as given to a decorator; `yield* options` inside a factory gives the resolved value.
+ *
+ * @typeParam T - The resolved option value type, whether supplied directly or by a generator.
+ */
 export interface Lazy<T> extends Iterable<unknown, T, unknown> {
   /** The value when the input was a plain value; undefined for a generator. */
   readonly known: { readonly value: T } | undefined;

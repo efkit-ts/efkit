@@ -2,8 +2,6 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   // A system binary that the http-uws TLS test shells out to.
   "ignoreBinaries": ["openssl"],
-  // Resolve nothing through build output: a stale dist would report its own stale imports.
-  "ignore": ["**/dist/**"],
   // The name of the plugin options block that effect-tsgo reads from tsconfig; nothing installs it.
   "ignoreDependencies": ["@effect/language-service"],
   "workspaces": {

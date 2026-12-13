@@ -1,4 +1,6 @@
-import { Alert } from "./ui/alert";
+import { Info } from "lucide-react";
+import { cn } from "../lib/utils";
+import { Alert, AlertDescription } from "./ui/alert";
 
 interface Props {
   className?: string;
@@ -18,14 +20,17 @@ export default function StatusNotice({
   trailing,
 }: Props) {
   return (
-    <Alert className={className} data-pagefind-ignore>
-      {message}
-      {sourceTag && <code>{sourceTag}</code>}
-      {trailing}{" "}
-      <a className="font-bold text-inherit underline" href={linkHref}>
-        {linkLabel}
-      </a>
-      .
+    <Alert className={cn("border-border", className)} data-pagefind-ignore>
+      <Info className="size-4 -translate-y-1" aria-hidden />
+      <AlertDescription>
+        {message}
+        {sourceTag && <code>{sourceTag}</code>}
+        {trailing}{" "}
+        <a className="font-bold text-inherit underline" href={linkHref}>
+          {linkLabel}
+        </a>
+        .
+      </AlertDescription>
     </Alert>
   );
 }

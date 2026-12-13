@@ -17,7 +17,7 @@ function selectTheme(theme: Theme) {
 }
 
 export default function ThemeToggle() {
-  const [theme, setTheme] = useState<Theme>("light");
+  const [theme, setTheme] = useState<Theme | null>(null);
 
   useEffect(() => {
     const update = () => setTheme(currentTheme());
@@ -28,7 +28,7 @@ export default function ThemeToggle() {
 
   const dark = theme === "dark";
   return (
-    <span className="theme-toggle">
+    <span className="theme-toggle" data-ready={theme !== null}>
       <Switch
         className="switch-track"
         aria-label="Dark mode"

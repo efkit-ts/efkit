@@ -2,7 +2,7 @@
 
 > For contributors changing core, the application host or the event engine. Kind: reference.
 
-Efkit turns decorators, modules and ordinary TypeScript services into scoped Effect execution. This document describes that mechanism. The [README](../README.md) documents the API behavior a user observes, [AGENTS.md](../AGENTS.md) holds the rules, [packages.md](./packages.md) maps every package and [lifecycles.md](./lifecycles.md) gives the stage table of each transport. Terms follow [GLOSSARY.md](../GLOSSARY.md).
+Efkit turns decorators, modules and ordinary TypeScript services into scoped Effect execution. This document describes that mechanism. The [documentation site](https://efkit-ts.github.io/efkit/) describes the public API, [AGENTS.md](../AGENTS.md) holds the rules, [packages.md](./packages.md) maps every package and [lifecycles.md](./lifecycles.md) gives the stage table of each transport. Terms follow [GLOSSARY.md](../GLOSSARY.md).
 
 ## The model in one page
 

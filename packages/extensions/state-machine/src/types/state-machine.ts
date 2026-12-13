@@ -13,7 +13,12 @@ import type { Effect } from "effect";
 /** The states a machine's field can hold: the value of its entity at the state field. */
 export type StateOf<T, F extends JsonPointer<T>> = NonNullable<PointerValue<T, F>>;
 
-/** One command of a machine: where it starts, where it ends and what must hold. */
+/**
+ * One command of a machine: where it starts, where it ends and what must hold.
+ *
+ * @typeParam T - The entity type inspected by the guard.
+ * @typeParam State - The value type of the entity's state field.
+ */
 export interface Transition<T, State, Input = unknown> {
   /** The state, or one of the states, the command leaves. */
   readonly from: State | readonly State[];

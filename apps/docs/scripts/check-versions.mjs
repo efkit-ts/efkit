@@ -25,7 +25,7 @@ async function write(path, content) {
   await writeFile(target, content);
 }
 
-function runBuild(promoted, baseline) {
+function runBuild(promoted, baseline, release) {
   const output = join(fixture, "dist");
   if (baseline !== output) {
     rmSync(output, { recursive: true, force: true });
@@ -38,13 +38,14 @@ function runBuild(promoted, baseline) {
       ASTRO_TELEMETRY_DISABLED: "1",
       EFKIT_DOCS_PROMOTE: promoted ?? "",
       EFKIT_DOCS_PROMOTION_BASELINE: baseline ?? "",
+      EFKIT_DOCS_RELEASE: release ?? "",
     },
     maxBuffer: 20 * 1024 * 1024,
   });
 }
 
-function build(promoted, baseline) {
-  const result = runBuild(promoted, baseline);
+function build(promoted, baseline, release) {
+  const result = runBuild(promoted, baseline, release);
   if (result.error) {
     throw result.error;
   }
@@ -102,7 +103,6 @@ try {
     "StatusNotice.tsx",
     "ThemeProvider.astro",
     "ThemeSelect.astro",
-    "ThemeState.tsx",
     "ThemeToggle.tsx",
     "VersionSelector.tsx",
     "PageTitle.astro",
@@ -124,7 +124,12 @@ try {
   }
   await copyFile(join(root, "src/lib/utils.ts"), join(fixture, "src/lib/utils.ts"));
   await copyFile(join(root, "src/styles/site.css"), join(fixture, "src/styles/site.css"));
-  for (const module of ["rehype-base.mjs", "section-base.mjs", "site-sections.mjs"]) {
+  for (const module of [
+    "rehype-api-reference.mjs",
+    "rehype-base.mjs",
+    "section-base.mjs",
+    "site-sections.mjs",
+  ]) {
     await copyFile(join(root, "src", module), join(fixture, "src", module));
   }
   await copyFile(join(root, "ec.config.mjs"), join(fixture, "ec.config.mjs"));
@@ -437,6 +442,28 @@ export const collections = {
       .click();
     await page.waitForURL("**/v1/?page-unavailable=1");
     await page.getByRole("status").filter({ hasText: "The page is not available" }).waitFor();
+    await page.route("**/versions.json", (route) =>
+      route.fulfill({
+        json: {
+          schema: 1,
+          versions: [
+            { slug: "v1", version: "1.0.0", channel: "latest", pages: [""] },
+            { slug: "v2", version: "2.0.0-alpha.0", channel: "alpha", pages: ["", "new-page/"] },
+          ],
+        },
+      }),
+    );
+    await page.goto(`${server.url}/v2/new-page/`);
+    const assembledSelector = page.getByRole("button", { name: "Documentation version" }).first();
+    await page.waitForFunction(
+      () =>
+        document.querySelector(".docs-version-trigger .docs-version-channel")?.textContent ===
+        "alpha",
+    );
+    await assembledSelector.click();
+    assert.deepEqual(await page.getByRole("menuitem").allTextContents(), ["v1latestUnavailable"]);
+    await page.getByRole("menuitem").click();
+    await page.waitForURL("**/v1/?page-unavailable=1");
   } finally {
     if (browser) {
       await browser.close();
@@ -474,6 +501,18 @@ export const collections = {
     () => verifyPromotionOutput(baseline, join(fixture, "dist"), "v2"),
     /changed snapshot content/,
   );
+  for (const [version, channel] of [
+    ["3.0.0", "latest"],
+    ["3.1.0-alpha.0", "alpha"],
+  ]) {
+    build(undefined, undefined, version);
+    const html = await page("");
+    const current = options(html).find((option) => option.current);
+    assert.equal(current.label, "v3");
+    assert.equal(current.version, version);
+    assert.equal(current.channel, channel);
+    assert.match(html, /aria-label="Documentation version"/);
+  }
   console.log("Verified two snapshots, version switching, filtered search, and promotion output.");
 } finally {
   await rm(fixture, { recursive: true, force: true });

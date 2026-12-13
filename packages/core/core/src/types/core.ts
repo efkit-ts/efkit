@@ -16,6 +16,11 @@ import type { LazyOptions } from "./lazy-options.js";
 export type { Awaitable, Class, ServiceClass } from "@efkit/utils";
 
 export type InjectionToken<T> = TypedToken<T>;
+/**
+ * A class, typed symbol, or Effect key that identifies a registered value.
+ *
+ * @typeParam T - The value type returned when the token is resolved.
+ */
 export type Token<T = unknown> = Class<T> | InjectionToken<T> | Context.Key<unknown, T>;
 
 interface ProviderLifecycle<T> {
@@ -94,7 +99,11 @@ export interface ModuleRegistration {
   readonly visibility?: ModuleVisibility;
 }
 
-/** One `@UseModule(...)` of a module: who used it, and with which options. */
+/**
+ * One `@UseModule(...)` of a module: who used it, and with which options.
+ *
+ * @typeParam Options - The configuration value supplied for this registration.
+ */
 export interface ModuleUse<Options = unknown> extends ModuleRegistration {
   readonly owner: ModuleClass;
   readonly options?: Options;
@@ -147,7 +156,18 @@ export type LifecycleExecution<C extends LifecycleContext> = (
 export interface ApplicationContext extends LifecycleContext {
   /** Host settings; a module reads its own settings through the keyed readers. */
   readonly config: ApplicationHostConfig;
+  /**
+   * Read a service by its Effect key.
+   *
+   * @typeParam I - The identifier type that distinguishes the service in the Effect context.
+   * @typeParam S - The type of the service value returned by the lookup.
+   */
   get<I, S>(token: Context.Key<I, S>): S;
+  /**
+   * Read the value registered for a token.
+   *
+   * @typeParam T - The value type carried by the token and returned by the lookup.
+   */
   get<T>(token: Token<T>): T;
 }
 
@@ -168,6 +188,8 @@ interface ModuleLayers<Options> {
 /**
  * What a module knows about itself in a lifecycle hook. `useLayer` is valid only during init.
  * `registrations` is a transitional alias of `uses` for hooks still written as `(config, context)`.
+ *
+ * @typeParam Options - The option type shared by the module's registrations.
  */
 export interface ModuleContext<Options = unknown>
   extends ModuleConfig<Options>, ModuleLayers<Options> {

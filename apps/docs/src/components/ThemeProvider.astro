@@ -1,5 +1,15 @@
----
-import ThemeState from "./ThemeState";
----
-
-<ThemeState client:load />
+<script is:inline>
+  (() => {
+    const storedTheme = localStorage.getItem("starlight-theme");
+    const theme =
+      storedTheme === "light" || storedTheme === "dark"
+        ? storedTheme
+        : typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches
+          ? "dark"
+          : "light";
+    document.documentElement.dataset.theme = theme;
+    if (storedTheme !== "light" && storedTheme !== "dark") {
+      localStorage.setItem("starlight-theme", theme);
+    }
+  })();
+</script>

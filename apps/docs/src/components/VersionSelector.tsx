@@ -103,6 +103,7 @@ function newestFirst(options: VersionOption[]) {
 
 export default function VersionSelector({ options: initialOptions }: Props) {
   const [options, setOptions] = useState(initialOptions);
+  const [assembled, setAssembled] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -112,6 +113,7 @@ export default function VersionSelector({ options: initialOptions }: Props) {
         const fromSite = manifest && fromManifest(manifest, siteRoot());
         if (fromSite) {
           setOptions(fromSite);
+          setAssembled(true);
         }
       })
       .catch(() => undefined);
@@ -122,6 +124,12 @@ export default function VersionSelector({ options: initialOptions }: Props) {
   }, []);
 
   const current = options.find((option) => option.current) ?? options[0];
+  const listed = assembled
+    ? options.filter((option) => option.channel === "latest").slice(0, 1)
+    : newestFirst(options);
+  if (assembled && listed.length === 0) {
+    listed.push(...newestFirst(options.filter((option) => option.channel === "alpha")).slice(0, 1));
+  }
   return (
     <div
       className="docs-version"
@@ -129,9 +137,7 @@ export default function VersionSelector({ options: initialOptions }: Props) {
       data-options={JSON.stringify(initialOptions)}
       data-pagefind-ignore
     >
-      {options.length < 2 ? (
-        <span>{current?.label ?? "Development"}</span>
-      ) : (
+      {!assembled && options.length < 2 && (!current || !majorOf(current)) ? null : (
         <DropdownMenu>
           <DropdownMenuTrigger
             className="docs-version-trigger"
@@ -146,7 +152,7 @@ export default function VersionSelector({ options: initialOptions }: Props) {
             align="end"
             aria-label="Documentation versions"
           >
-            {newestFirst(options).map((option) => (
+            {listed.map((option) => (
               <DropdownMenuItem
                 className="focus:bg-[var(--sl-color-gray-6)] focus:text-[var(--sl-color-text)]"
                 key={option.href}

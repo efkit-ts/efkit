@@ -19,7 +19,11 @@ export interface ChangeEvent<T = unknown> {
   predicate(change: ChangeSet<T>): boolean;
 }
 
-/** What a `ChangeHandler` receives: the event that matched, its change set and the caller's notify context. */
+/**
+ * What a `ChangeHandler` receives: the event that matched, its change set and the caller's notify context.
+ *
+ * @typeParam T - The tracked entity described by the change set.
+ */
 export interface ChangeContext<T, C = unknown> extends EventContext<ChangeSet<T>> {
   /** The event whose predicate accepted the change: which of the handler's events raised it. */
   readonly matched: ChangeEvent<T>;
@@ -29,7 +33,11 @@ export interface ChangeContext<T, C = unknown> extends EventContext<ChangeSet<T>
   readonly context: C;
 }
 
-/** A handler of one or more change events. It runs once for each event that matched. */
+/**
+ * A handler of one or more change events. It runs once for each event that matched.
+ *
+ * @typeParam T - The entity type whose changes the handler receives.
+ */
 export interface ChangeHandler<T, C = unknown> extends EventHandler<ChangeContext<T, C>, void> {}
 
 /** What a `CompositeChangeHandler` receives: the matched change sets and the caller's notify context. */

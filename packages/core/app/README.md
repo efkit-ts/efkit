@@ -236,7 +236,7 @@ export class GreetingModule {
 
 A package declares its own key the same way: `@efkit/events` owns `events`,
 whose `timeout` is described under
-[Execution budgets](../../../README.md#execution-budgets).
+[Execution budgets](https://github.com/efkit-ts/efkit/blob/main/apps/docs/src/content/docs/fundamentals/events.md#execution-budgets).
 
 ```ts
 createApplication(AppModule, { events: { timeout: "30 seconds" } });

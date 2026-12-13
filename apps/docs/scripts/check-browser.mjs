@@ -14,29 +14,24 @@ const executablePath =
     : "/usr/bin/chromium");
 
 let browser;
-async function assertSquare(locator) {
-  await locator.first().waitFor({ state: "visible" });
-  const radii = await locator.first().evaluate((element) => {
-    const style = getComputedStyle(element);
-    return [
-      style.borderTopLeftRadius,
-      style.borderTopRightRadius,
-      style.borderBottomRightRadius,
-      style.borderBottomLeftRadius,
-    ];
-  });
-  assert.deepEqual(radii, ["0px", "0px", "0px", "0px"]);
-}
 
 async function setTheme(page, theme) {
   await page.waitForFunction(() => {
+    const control = document.querySelector('[role="switch"][aria-label="Dark mode"]');
+    if (!control || control.closest("astro-island")?.hasAttribute("ssr")) {
+      return false;
+    }
     const stored = localStorage.getItem("starlight-theme");
     if (stored === "light" || stored === "dark") {
-      return true;
+      return (
+        document.documentElement.dataset.theme === stored &&
+        control.getAttribute("aria-checked") === String(stored === "dark")
+      );
     }
+    const theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
     return (
-      document.documentElement.dataset.theme ===
-      (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+      document.documentElement.dataset.theme === theme &&
+      control.getAttribute("aria-checked") === String(theme === "dark")
     );
   });
   if ((await page.locator("html").getAttribute("data-theme")) !== theme) {
@@ -46,7 +41,7 @@ async function setTheme(page, theme) {
 }
 
 async function assertSurfaceColors(page, theme) {
-  const expected = theme === "dark" ? "rgb(0, 0, 0)" : "rgb(255, 255, 255)";
+  const expected = theme === "dark" ? "rgb(15, 23, 42)" : "rgb(255, 255, 255)";
   const result = await page.waitForFunction((expected) => {
     const selectors = ["body", "header.header", "#starlight__sidebar", "main"];
     if (document.querySelector(".expressive-code pre")) {
@@ -71,8 +66,29 @@ async function assertSurfaceColors(page, theme) {
   const surfaces = await result.jsonValue();
   await result.dispose();
   for (const { selector, color } of surfaces) {
-    assert.equal(color, expected, `${selector} must have a pure ${theme} background`);
+    assert.equal(color, expected, `${selector} must use the ${theme} background`);
   }
+}
+
+async function assertFigureContrast(page, selector) {
+  const root = page.locator("html");
+  const originalTheme = await root.getAttribute("data-theme");
+  assert.ok(originalTheme);
+  await page.addScriptTag({ content: axe.source });
+  for (const theme of ["light", "dark"]) {
+    await root.evaluate((element, value) => element.setAttribute("data-theme", value), theme);
+    const violations = await page.locator(selector).evaluate(async (element) => {
+      const results = await globalThis.axe.run(element, {
+        runOnly: { type: "rule", values: ["color-contrast"] },
+      });
+      return results.violations.map(({ id, nodes }) => ({
+        id,
+        targets: nodes.map((node) => node.target),
+      }));
+    });
+    assert.deepEqual(violations, [], `${selector} contrast violations in ${theme} theme`);
+  }
+  await root.evaluate((element, value) => element.setAttribute("data-theme", value), originalTheme);
 }
 
 async function assertHighlightedCode(page, theme) {
@@ -118,6 +134,28 @@ async function assertHighlightedCode(page, theme) {
 
 try {
   browser = await chromium.launch({ executablePath, headless: true });
+  const beforeHydration = await browser.newPage();
+  await beforeHydration.addInitScript(() => {
+    localStorage.setItem("starlight-theme", "dark");
+    const original = window.matchMedia.bind(window);
+    window.matchMedia = (query) => {
+      if (query === "(prefers-color-scheme: dark)") {
+        throw new Error("System theme must not be checked when a preference exists");
+      }
+      return original(query);
+    };
+  });
+  await beforeHydration.route("**/_astro/*.js", (route) => route.abort());
+  await beforeHydration.goto(server.url);
+  assert.equal(await beforeHydration.locator("html").getAttribute("data-theme"), "dark");
+  assert.equal(
+    await beforeHydration
+      .locator(".theme-toggle")
+      .first()
+      .evaluate((element) => getComputedStyle(element).visibility),
+    "hidden",
+  );
+  await beforeHydration.close();
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto(server.url);
@@ -206,9 +244,10 @@ try {
 
   const search = await page.getByRole("button", { name: "Search", exact: true }).boundingBox();
   const rightGroup = await page.locator(".header .right-group").boundingBox();
-  await page.locator("header.header [data-efkit-version-selector]").waitFor({ state: "visible" });
+  assert.equal(await page.locator("header.header [data-efkit-version-selector]").textContent(), "");
   assert.ok(search && rightGroup);
-  assert.ok(search.width <= 192, "The search box must fit the narrower header area");
+  assert.ok(Math.abs(search.width - 128) < 1, "The search box must be two-thirds of 192px");
+  assert.ok(Math.abs(search.height - 32) < 1, "The search box height must stay unchanged");
   assert.ok(
     rightGroup.x - (search.x + search.width) < 32 && search.x > 1280 / 3,
     "The search box must align with the right-hand controls",
@@ -217,10 +256,40 @@ try {
     await page.getByRole("heading", { name: "Introduction", exact: true, level: 1 }).count(),
     1,
   );
+  const headings = await page.evaluate(() => {
+    const content = document.querySelector("main .sl-markdown-content");
+    const elements = Array.from({ length: 6 }, (_, index) =>
+      document.createElement(`h${index + 1}`),
+    );
+    content.append(...elements);
+    const sizes = elements.map((element) => Number.parseFloat(getComputedStyle(element).fontSize));
+    elements.forEach((element) => element.remove());
+    return {
+      body: Number.parseFloat(getComputedStyle(document.body).fontSize),
+      title: Number.parseFloat(getComputedStyle(document.querySelector("main h1")).fontSize),
+      sizes,
+    };
+  });
+  assert.equal(headings.sizes[3], headings.body);
+  assert.equal(headings.title, headings.sizes[0]);
+  assert.ok(headings.sizes.every((size, index) => index === 0 || size < headings.sizes[index - 1]));
   assert.equal(await page.locator(".hero").count(), 0);
   assert.equal(
     (await page.locator('#starlight__sidebar a[aria-current="page"]').textContent())?.trim(),
     "Introduction",
+  );
+  assert.equal(
+    await top
+      .locator(':scope > li > a[data-nav-icon][aria-current="page"]')
+      .evaluate((element) => getComputedStyle(element).fontWeight),
+    "700",
+  );
+  assert.equal(
+    await top
+      .locator(":scope > li > a[data-nav-icon]:not([aria-current])")
+      .first()
+      .evaluate((element) => getComputedStyle(element).fontWeight),
+    "400",
   );
   assert.equal(
     await page.locator('.pagination-links a[rel="next"]').getAttribute("href"),
@@ -235,19 +304,18 @@ try {
     return {
       wordmarks: [...document.querySelectorAll(".site-title")].map((element) => {
         const style = getComputedStyle(element);
-        return { family: style.fontFamily, weight: style.fontWeight };
+        return {
+          family: style.fontFamily,
+          weight: style.fontWeight,
+          tracking: Number.parseFloat(style.letterSpacing) / Number.parseFloat(style.fontSize),
+        };
       }),
-      loaded: [...document.fonts].some(
-        (font) =>
-          font.family.includes("IBM Plex Mono") &&
-          font.weight === "700" &&
-          font.status === "loaded",
-      ),
       body: getComputedStyle(document.body).fontFamily,
       size: getComputedStyle(document.body).fontSize,
       variations: getComputedStyle(document.body).fontVariationSettings,
       features: getComputedStyle(document.body).fontFeatureSettings,
-      monoFeatures: getComputedStyle(document.querySelector(".site-title")).fontFeatureSettings,
+      monoFeatures: getComputedStyle(document.querySelector("code")).fontFeatureSettings,
+      monoFamily: getComputedStyle(document.querySelector("code")).fontFamily,
       interLoaded: [...document.fonts].some(
         (font) =>
           font.family.includes("Inter Variable") &&
@@ -266,10 +334,11 @@ try {
   });
   assert.equal(brandingFonts.wordmarks.length, 1);
   for (const wordmark of brandingFonts.wordmarks) {
-    assert.match(wordmark.family, /^"?IBM Plex Mono"?/);
+    assert.match(wordmark.family, /Inter Variable/);
     assert.equal(wordmark.weight, "700");
+    assert.ok(Math.abs(wordmark.tracking + 0.06) < 0.002);
   }
-  assert.equal(brandingFonts.loaded, true, "The self-hosted wordmark font did not load");
+  assert.match(brandingFonts.monoFamily, /IBM Plex Mono/);
   assert.match(brandingFonts.body, /Inter Variable/);
   assert.equal(brandingFonts.size, "14px");
   assert.equal(brandingFonts.variations, "normal");
@@ -285,23 +354,35 @@ try {
   for (const feature of ["ss02", "zero"]) {
     assert.match(brandingFonts.monoFeatures, new RegExp(feature));
   }
-  const customLogoColors = await page.evaluate((source) => {
-    const wrapper = document.createElement("div");
-    wrapper.style.color = "rgb(124, 58, 237)";
-    wrapper.innerHTML = source;
-    document.body.append(wrapper);
-    const svg = wrapper.querySelector("svg");
-    const colors = () =>
-      [...svg.querySelectorAll("path")].map((path) => getComputedStyle(path).fill);
-    const inherited = colors();
-    svg.style.color = "rgb(14, 116, 144)";
-    const overridden = colors();
-    wrapper.remove();
-    return { inherited, overridden };
+  const logo = await page.evaluate(async (source) => {
+    const svg = new DOMParser().parseFromString(source, "image/svg+xml").documentElement;
+    const image = new Image();
+    image.src = `data:image/svg+xml,${encodeURIComponent(source)}`;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 920;
+    const context = canvas.getContext("2d");
+    if (!context) {
+      throw new Error("Cannot render logo for verification");
+    }
+    context.drawImage(image, 0, 0, 920, 920);
+    return {
+      text: svg.querySelectorAll("text").length,
+      colors: [...svg.querySelectorAll("stop")].map((stop) => stop.getAttribute("stop-color")),
+      seam: [2, 5, 10, 15, 18].map(
+        (x) =>
+          context.getImageData(Math.floor((x + 28) * 4), Math.floor((125.5 - 0.65 * x) * 4), 1, 1)
+            .data[3],
+      ),
+    };
   }, canonicalLogo);
-  assert.ok(customLogoColors.inherited.length > 0);
-  assert.ok(customLogoColors.inherited.every((color) => color === "rgb(124, 58, 237)"));
-  assert.ok(customLogoColors.overridden.every((color) => color === "rgb(14, 116, 144)"));
+  assert.equal(logo.text, 0);
+  assert.ok(logo.colors.includes("#2563eb"));
+  assert.ok(logo.colors.includes("#60a5fa"));
+  assert.ok(
+    logo.seam.every((alpha) => alpha === 255),
+    "The light fold must meet the upper ribbon",
+  );
 
   const fundamentals = top.locator(":scope > li").filter({
     has: page.getByText("Fundamentals", { exact: true }),
@@ -318,6 +399,32 @@ try {
     "Adapters",
   ]);
   assert.match(await buildingBlocks.locator(".base").textContent(), /^Effect\b/);
+  const blockBoxes = await buildingBlocks.locator(".blocks > li").all();
+  const blockPositions = await Promise.all(blockBoxes.map((block) => block.boundingBox()));
+  assert.ok(blockPositions.every((box) => box && Math.abs(box.y - blockPositions[0].y) < 1));
+  const frame = buildingBlocks.locator(".block-frame");
+  const framePosition = await frame.boundingBox();
+  const basePosition = await frame.locator(".base").boundingBox();
+  assert.ok(basePosition && Math.abs(basePosition.x - blockPositions[0].x) < 1);
+  assert.ok(
+    framePosition && basePosition.y + basePosition.height < framePosition.y + framePosition.height,
+  );
+  assert.ok(
+    Math.abs(basePosition.x + basePosition.width - blockPositions[2].x - blockPositions[2].width) <
+      1,
+  );
+  for (const theme of ["light", "dark"]) {
+    await setTheme(page, theme);
+    const styles = await buildingBlocks.locator(".blocks > li, .base").evaluateAll((elements) =>
+      elements.map((element) => {
+        const style = getComputedStyle(element);
+        return { background: style.backgroundColor, radius: Number.parseFloat(style.borderRadius) };
+      }),
+    );
+    assert.equal(new Set(styles.slice(0, 3).map((style) => style.background)).size, 3);
+    assert.ok(styles.every((style) => style.radius > 0));
+  }
+  await assertFigureContrast(page, "figure.building-blocks");
 
   await sections.getByRole("link", { name: "Extensions" }).click();
   assert.equal(new URL(page.url()).pathname, "/extensions/");
@@ -332,6 +439,13 @@ try {
     "true",
   );
   assert.equal(await page.locator('#starlight__sidebar .top-level a[href="/"]').count(), 0);
+  assert.equal(
+    await page
+      .locator("#starlight__sidebar .top-level.api-nav .group-label")
+      .first()
+      .evaluate((element) => getComputedStyle(element).fontWeight),
+    "700",
+  );
   await page.locator('a[data-api-package][href="/api/core/"]').click();
   assert.equal(new URL(page.url()).pathname, "/api/core/");
   assert.equal(
@@ -389,6 +503,81 @@ try {
       );
     }
   }
+  await page.goto(`${server.url}/api/core--contracts/interfaces/modulecontext/`);
+  const signature = page.locator("main blockquote p").filter({ hasText: "uses:" }).first();
+  assert.equal(
+    (await signature.textContent()).trim(),
+    "readonly uses: readonly (ModuleUse<Options> & object)[]",
+  );
+  assert.equal(await signature.locator('a[href$="/moduleuse/"]').count(), 1);
+  const generic = await signature.evaluate((element) => {
+    const option = [...element.querySelectorAll("code")].find(
+      (item) => item.textContent === "Options",
+    );
+    const before = option.previousSibling;
+    const after = option.nextSibling;
+    const char = (node, index) => {
+      const range = document.createRange();
+      range.setStart(node, index);
+      range.setEnd(node, index + 1);
+      return range.getBoundingClientRect();
+    };
+    const optionRange = document.createRange();
+    optionRange.selectNodeContents(option);
+    const text = optionRange.getBoundingClientRect();
+    return {
+      family: getComputedStyle(element).fontFamily,
+      size: getComputedStyle(element).fontSize,
+      optionSize: getComputedStyle(option).fontSize,
+      leftGap: text.left - char(before, before.textContent.lastIndexOf("<")).right,
+      rightGap: char(after, after.textContent.indexOf(">")).left - text.right,
+    };
+  });
+  assert.match(generic.family, /IBM Plex Mono/);
+  assert.equal(generic.size, generic.optionSize);
+  assert.ok(Math.abs(generic.leftGap) < 1 && Math.abs(generic.rightGap) < 1);
+  assert.equal(await page.getByRole("heading", { name: "I", exact: true }).count(), 0);
+  assert.equal(
+    await page
+      .locator("main p")
+      .filter({ hasText: /^Options = unknown$/ })
+      .count(),
+    1,
+  );
+  await page.goto(`${server.url}/api/core--contracts/interfaces/applicationcontext/`);
+  const parameterTypes = page.locator("main .sl-markdown-content > p > code");
+  assert.equal(await parameterTypes.filter({ hasText: /^Key<I, S>$/ }).count(), 1);
+  assert.match(
+    await parameterTypes
+      .filter({ hasText: /^Token<T>$/ })
+      .getByRole("link", { name: "Token", exact: true })
+      .getAttribute("href"),
+    /\/type-aliases\/token\/$/,
+  );
+  assert.equal(
+    await page
+      .getByText("The identifier type that distinguishes the service in the Effect context.")
+      .count(),
+    1,
+  );
+  assert.equal(await parameterTypes.filter({ hasText: /^I$/ }).count(), 0);
+  await page.goto(`${server.url}/api/http/classes/bodyparser/`);
+  assert.equal(
+    await page
+      .locator("main blockquote p")
+      .filter({
+        hasText: /^abstract parse\(request: HttpServerRequest\): Effect<unknown, unknown>$/,
+      })
+      .count(),
+    1,
+  );
+  assert.equal(
+    await page
+      .locator("main .sl-markdown-content > p > code")
+      .filter({ hasText: /^Effect<unknown, unknown>$/ })
+      .count(),
+    1,
+  );
   await page.goto(`${server.url}/artifacts/greeter/`);
   assert.match(await page.locator("pre code").first().textContent(), /rpc SayHello/);
   await page.goto(`${server.url}/artifacts/trpc/`);
@@ -427,27 +616,61 @@ try {
         link: getComputedStyle(link).color,
         active: getComputedStyle(current).color,
         section: getComputedStyle(section).color,
+        secondary: getComputedStyle(document.documentElement)
+          .getPropertyValue("--sl-color-gray-2")
+          .trim(),
+        border: getComputedStyle(document.documentElement)
+          .getPropertyValue("--sl-color-gray-5")
+          .trim(),
+        hairline: getComputedStyle(document.querySelector("#starlight__sidebar ul ul > li"))
+          .borderInlineStartColor,
       };
     });
-    const textAccent = theme === "light" ? "rgb(79, 70, 229)" : "rgb(165, 180, 252)";
-    assert.equal(palette.primary, "rgb(99, 102, 241)");
+    const textAccent = theme === "light" ? "rgb(43, 107, 234)" : "rgb(96, 165, 250)";
+    assert.equal(palette.primary, textAccent);
     assert.equal(palette.icon, palette.primary);
     assert.equal(palette.link, textAccent);
-    assert.equal(palette.active, textAccent);
+    assert.equal(palette.active, theme === "light" ? "rgb(29, 78, 216)" : "rgb(191, 219, 254)");
     assert.equal(palette.section, textAccent);
+    if (theme === "light") {
+      assert.equal(palette.secondary, "#64748b");
+      assert.equal(palette.border, "#e2e8f0");
+    }
+    assert.equal(palette.hairline, theme === "light" ? "rgb(226, 232, 240)" : "rgb(51, 65, 85)");
+    const inlineCodeBackground = await page
+      .locator("main .sl-markdown-content p code")
+      .first()
+      .evaluate((element) => getComputedStyle(element).backgroundColor);
+    assert.equal(
+      inlineCodeBackground,
+      theme === "light" ? "rgb(239, 246, 255)" : "rgb(30, 41, 59)",
+    );
+    const notice = page.locator(".development-status");
+    const noticeStyle = await notice.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return { border: style.borderColor, radius: Number.parseFloat(style.borderRadius) };
+    });
+    assert.equal(noticeStyle.border, palette.hairline);
+    assert.ok(noticeStyle.radius > 0, "The shadcn alert must retain its default rounded corners");
+    const noticeIcon = await notice.locator("svg.lucide-info").boundingBox();
+    const noticeText = await notice.locator("svg + div").boundingBox();
+    assert.ok(noticeIcon && noticeIcon.width === 16 && noticeIcon.height === 16);
+    assert.ok(
+      noticeText &&
+        Math.abs(noticeIcon.y + noticeIcon.height / 2 - (noticeText.y + noticeText.height / 2)) <=
+          1,
+      "The alert icon must align with its description",
+    );
     const activeBackground = await page
       .locator('#starlight__sidebar a[aria-current="page"]')
       .evaluate((element) => getComputedStyle(element).backgroundColor);
-    const activeChannels = activeBackground.match(/\d+/g)?.slice(0, 3).map(Number);
+    assert.equal(activeBackground, theme === "light" ? "rgb(239, 246, 255)" : "rgb(30, 41, 59)");
     assert.ok(
-      activeChannels?.length === 3 &&
-        activeChannels[0] === activeChannels[1] &&
-        activeChannels[1] === activeChannels[2] &&
-        activeChannels[0] > 0 &&
-        activeChannels[0] < 255,
-      `The ${theme} navigation highlight must be gray`,
+      await page
+        .locator('.pagination-links a[rel="next"]')
+        .evaluate((element) => Number.parseFloat(getComputedStyle(element).borderRadius) > 0),
+      "Starlight pagination must retain its default rounded corners",
     );
-    await assertSquare(page.locator('.pagination-links a[rel="next"]'));
     const shortcut = await page
       .getByRole("button", { name: "Search", exact: true })
       .evaluate((button) => {
@@ -494,38 +717,32 @@ try {
       });
       return { colors, shadows: shadows.map((element) => element.tagName) };
     });
-    for (const color of appearance.colors) {
-      const channels = color.match(/\d+/g)?.slice(0, 3).map(Number);
-      assert.ok(
-        channels?.length === 3 && channels[0] === channels[1] && channels[1] === channels[2],
-      );
-    }
+    assert.deepEqual(
+      appearance.colors,
+      theme === "light"
+        ? ["rgb(15, 23, 42)", "rgb(255, 255, 255)"]
+        : ["rgb(248, 250, 252)", "rgb(15, 23, 42)"],
+    );
     assert.deepEqual(appearance.shadows, []);
     const logos = await page.evaluate(
       async ({ canonicalLogo, favicon }) => {
-        const probe = document.createElement("span");
-        probe.style.color = "var(--sl-color-accent)";
-        document.body.append(probe);
-        const brandColor = getComputedStyle(probe).color;
-        probe.remove();
         const marks = [getComputedStyle(document.querySelector(".site-title"), "::before")];
-        const masks = marks.map((style) => {
-          const match = /^url\("(.+)"\)$/.exec(style.maskImage);
+        const images = marks.map((style) => {
+          const match = /^url\("(.+)"\)$/.exec(style.backgroundImage);
           if (!match) {
-            throw new Error("The Pieces logo mask is missing");
+            throw new Error("The Efkit logo image is missing");
           }
           return {
             src: match[1],
-            color: style.backgroundColor,
             width: Number.parseFloat(style.width),
             height: Number.parseFloat(style.height),
           };
         });
         const sources = [
-          ...[...new Set(masks.map((mask) => mask.src))].map((src) => ({ src, ink: "#000" })),
-          { src: new URL(favicon, location.href).href, ink: brandColor },
+          ...new Set(images.map((image) => image.src)),
+          new URL(favicon, location.href).href,
         ];
-        const svg = new DOMParser().parseFromString(canonicalLogo, "image/svg+xml").documentElement;
+        const reference = `data:image/svg+xml,${encodeURIComponent(canonicalLogo)}`;
         const matches = [];
         for (const size of [16, 32]) {
           async function pixels(src) {
@@ -541,9 +758,7 @@ try {
             context.drawImage(image, 0, 0, size, size);
             return context.getImageData(0, 0, size, size).data;
           }
-          for (const { src, ink } of sources) {
-            svg.setAttribute("fill", ink);
-            const reference = `data:image/svg+xml,${encodeURIComponent(new XMLSerializer().serializeToString(svg))}`;
+          for (const src of sources) {
             const expected = await pixels(reference);
             const actual = await pixels(src);
             matches.push({
@@ -553,17 +768,16 @@ try {
             });
           }
         }
-        return { masks, brandColor, matches };
+        return { images, matches };
       },
       { canonicalLogo, favicon },
     );
-    for (const mask of logos.masks) {
-      assert.ok(mask.width > 0 && mask.height > 0 && Math.abs(mask.width - mask.height) < 1);
-      assert.equal(mask.color, logos.brandColor, `Logo must follow the brand accent in ${theme}`);
+    for (const image of logos.images) {
+      assert.ok(image.width > 0 && image.height > 0 && Math.abs(image.width - image.height) < 1);
     }
     assert.ok(
       logos.matches.every((logo) => logo.matches),
-      `Pieces logo mismatch in ${theme}: ${JSON.stringify(logos.matches)}`,
+      `Logo mismatch in ${theme}: ${JSON.stringify(logos.matches)}`,
     );
     await page.addScriptTag({ content: axe.source });
     const results = await page.evaluate(() =>
@@ -583,8 +797,16 @@ try {
   }
 
   await page.getByRole("button", { name: "Search", exact: true }).click();
-  await assertSquare(page.locator("dialog[open]"));
-  await page.locator(".pagefind-ui__search-input").fill("serviceKey");
+  await page.locator("dialog[open]").waitFor({ state: "visible" });
+  const searchInput = page.locator(".pagefind-ui__search-input");
+  await searchInput.focus();
+  const searchFocus = await searchInput.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { outline: style.outlineStyle, border: style.borderColor };
+  });
+  assert.equal(searchFocus.outline, "none");
+  assert.equal(searchFocus.border, "rgb(96, 165, 250)");
+  await searchInput.fill("serviceKey");
   await page
     .getByRole("link", { name: /serviceKey/i })
     .first()
@@ -625,12 +847,14 @@ try {
     "/get-started/installation/",
     "/get-started/first-application/",
     "/get-started/first-http/",
+    "/fundamentals/effect/",
     "/capabilities/http/",
     "/guides/cache/",
     "/guides/configuration/",
     "/guides/dependency-injection/",
     "/guides/in-process-task/",
     "/guides/http-client/",
+    "/api/core--contracts/interfaces/modulecontext/",
   ]) {
     await page.goto(`${server.url}${path}`);
     assert.equal(
@@ -643,13 +867,51 @@ try {
     assert.equal(await page.getByRole("heading", { level: 1 }).count(), 1);
   }
   await page.goto(`${server.url}/fundamentals/lifecycle/`);
-  await assertSquare(page.locator(".lifecycle .phase"));
+  assert.deepEqual(await page.locator(".lifecycle .phase-heading strong").allTextContents(), [
+    "Startup",
+    "Execution",
+    "Shutdown",
+  ]);
+  const phaseBoxes = await page.locator(".lifecycle .phase").all();
+  const phasePositions = await Promise.all(phaseBoxes.map((phase) => phase.boundingBox()));
+  assert.ok(
+    phasePositions.every(
+      (box, index) => box && (index === 0 || box.y > phasePositions[index - 1].y),
+    ),
+  );
+  await assertFigureContrast(page, "figure.lifecycle");
   await page.setViewportSize({ width: 1280, height: 800 });
   const syntaxColors = [];
   for (const theme of ["light", "dark"]) {
     await page.goto(`${server.url}/get-started/first-http/`);
     await setTheme(page, theme);
     await assertSurfaceColors(page, theme);
+    const codeBlock = page.locator(".expressive-code pre").first();
+    assert.equal(
+      await codeBlock.evaluate((element) => getComputedStyle(element).borderBottomColor),
+      theme === "light" ? "rgb(203, 213, 225)" : "rgb(71, 85, 105)",
+    );
+    assert.equal(
+      await codeBlock
+        .locator("code")
+        .evaluate((element) => getComputedStyle(element).backgroundColor),
+      "rgba(0, 0, 0, 0)",
+    );
+    const copyButton = page.locator(".expressive-code .copy button").first();
+    const copySize = await copyButton.boundingBox();
+    assert.ok(copySize && copySize.width === 28 && copySize.height === 28);
+    if (theme === "light") {
+      const expectedCopy = (await copyButton.getAttribute("data-code")).replaceAll("\x7f", "\n");
+      await page.context().grantPermissions(["clipboard-read", "clipboard-write"], {
+        origin: server.url,
+      });
+      await page.locator(".expressive-code .frame").first().hover();
+      await copyButton.click();
+      await page.waitForFunction(
+        async (expected) => (await navigator.clipboard.readText()) === expected,
+        expectedCopy,
+      );
+    }
     await page.waitForFunction((selected) => {
       const span = document.querySelector('pre[data-language="ts"] span[style*="--1:"]');
       if (!(span instanceof HTMLElement)) {

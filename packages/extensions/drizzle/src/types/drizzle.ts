@@ -1,3 +1,4 @@
+/** @typeParam Db - The type of the host-supplied Drizzle database. */
 export interface DrizzleOptions<Db> {
   /** The Drizzle database, injected as-is. */
   readonly database: Db;

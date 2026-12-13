@@ -11,6 +11,7 @@ export interface UploadLimits {
   readonly allowedMimeTypes?: readonly string[];
 }
 
+/** @typeParam R - The Effect services required by the file storage backend. */
 export interface MultipartUploadOptions<R> {
   readonly parts: Stream.Stream<Multipart.Part, Multipart.MultipartError>;
   readonly storage: FileStorage<R>;
