@@ -194,7 +194,7 @@ it("documents an explicit response when a REST handler opts out of the default e
   const Receipt = Schema.Struct({ accepted: Schema.Boolean });
 
   @ReadOne(Room, { response: false })
-  @Response(202, Receipt)
+  @Response(Receipt, { status: 202 })
   class GetRoom {
     handle() {
       return { accepted: true };

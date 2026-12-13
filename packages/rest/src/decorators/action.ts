@@ -1,9 +1,11 @@
 import { applyDecorators } from "@efkit/core/extension";
 import { On, UseMiddleware } from "@efkit/events";
-import { Payload, Response } from "@efkit/schema/http";
+import { BaseResponse } from "@efkit/schema";
+import { Payload } from "@efkit/schema/http";
 import { Schema } from "effect";
 import type { ResourceDefinition } from "../schemas/resource.js";
 import { RestResponseEnvelopeMiddleware } from "../middleware/envelope.js";
+import { RestResponseMiddleware } from "../middleware/serialization.js";
 import { bracketedQuery } from "../schemas/bracket-query.js";
 import { listQueries } from "../schemas/list-queries.js";
 
@@ -65,7 +67,11 @@ export function action(resource: ResourceDefinition, options: Action) {
     return base;
   }
   if (status === 204) {
-    return applyDecorators(base, Response(status, Schema.Undefined, { model: Schema.Undefined }));
+    return applyDecorators(
+      base,
+      BaseResponse({ status, model: Schema.Undefined }),
+      UseMiddleware(RestResponseMiddleware, { status, model: Schema.Undefined }),
+    );
   }
   const many = method === "GET" && options.collection;
   const data = many ? Schema.Array(resource.schema) : resource.schema;
@@ -76,15 +82,8 @@ export function action(resource: ResourceDefinition, options: Action) {
   });
   return applyDecorators(
     base,
-    Response(status, wire, {
-      model: result,
-      onSerialized(context, response, value) {
-        context.store.set(RestResponseEnvelopeMiddleware.serialized, {
-          response,
-          encoded: value as { readonly data: unknown; readonly total?: number },
-        });
-      },
-    }),
+    BaseResponse({ status, model: wire }),
+    UseMiddleware(RestResponseMiddleware, { status, model: result }),
     UseMiddleware(RestResponseEnvelopeMiddleware, predefined),
   );
 }

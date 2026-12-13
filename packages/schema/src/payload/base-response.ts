@@ -1,48 +1,38 @@
 import type { Class } from "@efkit/core/contracts";
 import { metadata } from "@efkit/core/extension";
-import { Schema } from "effect";
 import type { DeclaredResponse } from "../types/schema.js";
 import { schemaMetadata } from "../metadata/metadata-keys.js";
 
-function declare(definition: DeclaredResponse) {
+/**
+ * `@BaseResponse({ model, status, contentType })` declares one response on a
+ * handler or a module: its model and the metadata that says when a transport
+ * selects it and how it writes it. It describes the response only; a transport
+ * validates, encodes or serializes the result.
+ */
+export function BaseResponse(definition: DeclaredResponse): (target: Class) => void {
+  if (typeof definition !== "object" || definition === null || !("model" in definition)) {
+    throw new TypeError("Response declaration requires a model");
+  }
+  const { status, contentType } = definition;
+  if (status !== undefined && (!Number.isInteger(status) || status < 100 || status > 599)) {
+    throw new TypeError("Response status must be an HTTP status code");
+  }
+  if (contentType !== undefined && (typeof contentType !== "string" || contentType === "")) {
+    throw new TypeError("Response content type must be a non-empty media type");
+  }
+  const declared = Object.freeze({ ...definition });
   return (target: Class): void => {
     if (
       metadata
         .get(schemaMetadata.responses, target)
-        ?.some((item) => item.status === definition.status)
+        ?.some((item) => item.status === declared.status)
     ) {
       throw new Error(
-        definition.status === undefined
+        declared.status === undefined
           ? "Response already declared"
-          : `Response already declared for status ${definition.status}`,
+          : `Response already declared for status ${declared.status}`,
       );
     }
-    metadata.add(schemaMetadata.responses, target, Object.freeze(definition), true);
+    metadata.add(schemaMetadata.responses, target, declared, true);
   };
-}
-
-/**
- * Declares a response model, optionally with an HTTP status.
- */
-export function BaseResponse(model: unknown): (target: Class) => void;
-export function BaseResponse(status: number, model: Schema.Constraint): (target: Class) => void;
-export function BaseResponse(statusOrModel: unknown, model?: Schema.Constraint) {
-  if (arguments.length === 2) {
-    if (
-      typeof statusOrModel !== "number" ||
-      !Number.isInteger(statusOrModel) ||
-      statusOrModel < 100 ||
-      statusOrModel > 599
-    ) {
-      throw new TypeError("Response status must be an HTTP status code");
-    }
-    if (!Schema.isSchema(model)) {
-      throw new TypeError("Response model must be an Effect schema");
-    }
-    return declare({ status: statusOrModel, model });
-  }
-  if (statusOrModel === undefined || statusOrModel === null) {
-    throw new TypeError("Response model is required");
-  }
-  return declare({ model: statusOrModel });
 }

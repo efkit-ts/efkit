@@ -1,5 +1,8 @@
+import type { DeclaredResponse } from "@efkit/core/contracts";
 import type { Schema } from "effect";
 import type { OpenAPIV3_1 } from "openapi-types";
+
+export type { DeclaredResponse };
 
 /**
  * Documentation metadata: the OpenAPI operation fields that do not define the
@@ -21,17 +24,11 @@ export type OperationOptions = Readonly<
   readonly [key: `x-${string}`]: unknown;
 };
 
-export interface ResponseDefinition {
-  readonly status: number;
-  readonly model: Schema.Constraint;
-}
+/** A declared response a transport selects by its status code. */
+export type ResponseDefinition = DeclaredResponse & { readonly status: number };
 
-export interface ModelResponseDefinition {
-  readonly model: unknown;
-  readonly status?: never;
-}
-
-export type DeclaredResponse = ResponseDefinition | ModelResponseDefinition;
+/** A declared response that carries no status code. */
+export type ModelResponseDefinition = DeclaredResponse & { readonly status?: never };
 
 export interface JsonSchemaOptions extends Schema.ToJsonSchemaOptions {
   readonly side?: "encoded" | "type";

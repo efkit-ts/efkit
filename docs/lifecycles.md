@@ -8,7 +8,7 @@ Every transport and outbound extension runs its work as one event on one engine.
 
 Every transport below brings the **event** of [GLOSSARY.md](../GLOSSARY.md) to one engine: an HTTP request, a gRPC call, a CLI command, a WebSocket frame, a broker record or a task run. Each one is dispatched by `EventBus` (packages/events/src/services/event-bus.ts) and runs through a `LifecycleRunner` in a fresh scope and store.
 
-- **Declaration.** `@On(name, options?)` takes a non-empty string, optionally in `${namespace}:${event}` form. The namespace is a plain identifier such as `chat` or `orders.v1`. An event part with `{name}` or `*` is a pattern, unless it contains `/`, which makes it an exact, path-shaped key whose parameters belong to the router. `@On` records a unique symbol key, a matcher and an order; with `timeout`, a budget in milliseconds.
+- **Declaration.** `@On(name, options?)` takes a non-empty string, optionally in `${namespace}:${event}` form. The namespace is a plain identifier such as `chat` or `orders.v1`. An event part with `{name}` or `*` is a pattern, unless it contains `/`, which makes it an exact, path-shaped key whose parameters belong to the router. `@On` records one declaration: a unique symbol key, a matcher and an order, and with `timeout` a budget in milliseconds.
 - **Selection.** A string matches a literal or pattern declaration, a symbol matches by identity, and an object matches the route keyed by its constructor. Group selection tries priorities highest first. Within a priority, an exact name beats a pattern; two handlers with the same exact name and priority fail with `Multiple handlers match the event`. No match fails with `No handler registered for <event>`.
 - **Patterns.** A pattern match adds a frozen `params` object to the context, one entry per `{name}` segment. Within a priority, patterns compile into one trie per namespace that tries a static segment before the parameter child before the wildcard child, so the first terminal reached is the most specific match. Two declarations with the same shape in one trie fail with `Ambiguous event patterns`.
 - **Envelope handlers.** A handler without `@On` is keyed by its class and is never selected by a group. HTTP and CLI use such handlers for their request and invocation envelopes.
@@ -23,16 +23,18 @@ An `EventLifecycle` names its `before` and `after` stages. Stage names must be n
 
 A module registers handlers with a lifecycle. A registration that declares a `lifecycle` without `handlers` declares the fallback for handlers whose registration names none; two different fallbacks fail with `Conflicting EventModule lifecycle declarations`. One handler registered with two lifecycles fails with `Conflicting event lifecycles for <handler>`.
 
-| Lifecycle             | Constant                 | Before                         | After                |
-| --------------------- | ------------------------ | ------------------------------ | -------------------- |
-| Local dispatcher      | `DispatcherLifecycle`    | `validate`                     | —                    |
-| HTTP                  | `HttpRequestLifecycle`   | `request`, `guard`, `validate` | `result`, `response` |
-| RPC                   | `RpcLifecycle`           | `guard`, `validate`            | `result`             |
-| CLI invocation        | `CliInvocationLifecycle` | `command`                      | `out`                |
-| CLI command           | `CommandLifecycle`       | `validate`                     | `result`             |
-| WebSocket, messaging  | `MessageLifecycle`       | `validate`                     | `result`             |
-| Task                  | `TaskLifecycle`          | `validate`                     | `result`             |
-| Extension client call | `ClientLifecycle`        | `auth`, `envelope`             | `result`             |
+| Lifecycle             | Constant                 | Before                         | After                  |
+| --------------------- | ------------------------ | ------------------------------ | ---------------------- |
+| Local dispatcher      | `DispatcherLifecycle`    | `validate`                     | —                      |
+| HTTP                  | `HttpRequestLifecycle`   | `request`, `guard`, `validate` | `result`, `response`   |
+| RPC                   | `RpcLifecycle`           | `guard`, `validate`            | `result`               |
+| CLI invocation        | `CliInvocationLifecycle` | `command`                      | `out`                  |
+| CLI command           | `CommandLifecycle`       | `validate`                     | `result`               |
+| WebSocket, messaging  | `MessageLifecycle`       | `validate`                     | `result`               |
+| Task                  | `TaskLifecycle`          | `validate`                     | `result`               |
+| Extension client call | `ClientLifecycle`        | `auth`, `envelope`             | `result`               |
+| Uploaded file         | `UploadLifecycle`        | `file-name`                    | `uploaded`, `response` |
+| Notified change       | `ChangeLifecycle`        | `match`                        | `notified`             |
 
 gRPC, tRPC and GraphQL handlers all use `RpcLifecycle`. `ClientLifecycle` (packages/client/src/events/client-lifecycle.ts) is the outbound lifecycle of a client call that `UseClient` runs through its `middleware`.
 `UseDispatcher` registers schema validation at `validate`; a custom dispatcher lifecycle must include that before stage.
@@ -90,6 +92,7 @@ An error handler is a handler registered in a module's `errorHandlers`. It runs 
 | WebSocket | `ws`        | `ws.decode`, `ws.dispatch`, `ws.encode` for a frame; `ws.prepare`, `ws.upgrade`, `ws.reader`, `ws.writer`, `ws.read`, `ws.write`, `ws.cleanup` for the connection |
 | Messaging | `messaging` | `message.ready`, `message.decode`, `message.dispatch`, `message.commit`                                                                                           |
 | Tasks     | `tasks`     | `task.handle`, `task.schedule` for a run; `task.worker`, `task.worker.error` for the adapter                                                                      |
+| Changes   | `change`    | `change.handle` for a notified handler                                                                                                                            |
 
 ## Execution budgets
 
@@ -146,13 +149,14 @@ flowchart TD
 | `result`   | Hooks that turn the handler's value into a response: `HttpResponseSerializationMiddleware` (packages/schema/src/events/http/response-serialization-middleware.ts) and `HttpSseMiddleware` (packages/http/src/middleware/sse.ts). |
 | `response` | `HttpResponseMiddleware` (packages/http/src/middleware/response.ts) runs with `EventPriority.LAST` and requires an `HttpServerResponse` in `context.result`.                                                                     |
 
-`@Payload` from `@efkit/schema/http` attaches `HttpPayloadMiddleware`. `@Response(status, Model)` attaches `HttpResponseSerializationMiddleware`, which validates plain data against `Model` and writes it as JSON with that status; an `HttpServerResponse` passes through untouched.
+`@Payload` from `@efkit/schema/http` attaches `HttpPayloadMiddleware`. `@Response(Model, { status, contentType })` attaches `HttpResponseSerializationMiddleware`, which validates plain data against `Model` and writes it as JSON with that status, or writes a string, bytes or a byte stream as it is when the content type is not JSON; an `HttpServerResponse` passes through untouched.
 
-REST decorators reuse both middleware classes. At `result`, the serializer
-encodes the handler's result with its codec, which is separate from the OpenAPI
-wire declaration. At `response`, the REST envelope runs with
-`EventPriority.FIRST`, using the decoded query and a receipt in the current
-lifecycle store. Later response hooks see the final body before the HTTP
+REST decorators reuse the payload middleware and add
+`RestResponseMiddleware` (packages/rest/src/middleware/serialization.ts). At
+`result`, it encodes the handler's result with its codec, which is separate
+from the OpenAPI wire declaration, and leaves the encoded value in the current
+lifecycle store. At `response`, the REST envelope runs with
+`EventPriority.FIRST`, using the decoded query and that value. Later response hooks see the final body before the HTTP
 response check. Native responses never receive a receipt and retain their
 original status, headers and body.
 

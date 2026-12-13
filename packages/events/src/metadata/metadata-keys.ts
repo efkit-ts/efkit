@@ -1,18 +1,15 @@
 import { createToken } from "@efkit/core/contracts";
 import type {
-  EventKey,
+  EventDeclaration,
   EventLifecycle,
-  EventMatcher,
   EventOrder,
   MiddlewareRegistration,
 } from "../types/events.js";
 
 export const eventMetadata = {
   middleware: createToken<boolean>("events:middleware"),
-  event: createToken<EventKey>("events:handler"),
-  matcher: createToken<EventMatcher>("events:matcher"),
-  order: createToken<EventOrder>("events:order"),
-  timeout: createToken<number>("events:timeout"),
+  /** What `@On` declared for a handler: its key, matcher and order, and with `timeout` its budget. */
+  declaration: createToken<EventDeclaration>("events:declaration"),
   errorMatch: createToken<import("../decorators/on-error.js").ErrorMatch>("events:error-match"),
   methods:
     createToken<

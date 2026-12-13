@@ -1,8 +1,7 @@
-import { SetMetadata, applyDecorators } from "@efkit/core/extension";
 import { On } from "@efkit/events";
 import type { GraphqlOperationOptions } from "../types/graphql.js";
-import { graphqlDeclaration } from "../metadata/declarations.js";
 
+/** Declare the `graphql:<kind>.<name>` event of a query, mutation or subscription. */
 export function GraphqlOperation(options: GraphqlOperationOptions) {
   if (
     !options ||
@@ -12,8 +11,5 @@ export function GraphqlOperation(options: GraphqlOperationOptions) {
   ) {
     throw new TypeError("Invalid GraphQL operation declaration");
   }
-  return applyDecorators(
-    On(`graphql:${options.kind}.${options.name}`),
-    SetMetadata(graphqlDeclaration, Object.freeze({ ...options })),
-  );
+  return On(`graphql:${options.kind}.${options.name}`);
 }

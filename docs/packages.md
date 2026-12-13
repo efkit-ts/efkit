@@ -40,6 +40,7 @@ Key files:
 - `packages/core/src/decorators/module.ts` declares `@Module`.
 - `packages/core/src/decorators/use-module.ts` and `packages/core/src/decorators/use-layer.ts` declare composition and providers.
 - `packages/core/src/metadata/declarations.ts` owns declaration storage and revision snapshots, and `packages/core/src/services/metadata-registry.ts` is the per-application registry.
+- `packages/core/src/metadata/documentation.ts` holds the declaration keys more than one package reads: `operation`, `payload` and `responses`.
 - `packages/core/src/services/effect-di-container.ts` is the `DIContainer` the runtime attaches, and `packages/core/src/services/effect-runtime-session.ts` holds and resolves its bindings.
 - `packages/core/src/services/effect-runtime-resources.ts` plans and acquires providers in the application scope.
 - `packages/core/src/decorators/use-config.ts` declares `@UseConfig` on the root, `packages/core/src/modules/config.module.ts` carries its declaration, and `packages/core/src/configuration/resolve-settings.ts` loads, validates and derives the settings at bootstrap. `packages/core/src/contracts/abstracts/config-adapter.ts`, `packages/core/src/services/dotenv-config-adapter.ts` and `packages/core/src/services/loaded-config.ts` hold the adapter contract, the builtin adapter and the values a `use` generator reads.
@@ -50,7 +51,7 @@ Key files:
 - `packages/core/src/runtime/service-key.ts` exports `serviceKey`, and `packages/core/src/runtime/service-bindings.ts` holds the class services bound to Efkit-constructed instances.
 - `packages/core/src/providers/create-provider-plan.ts` reads method bindings and `serviceKey` facts and binds their values when a class is constructed.
 
-Exports: from `.`: `Module`, `UseModule`, `UseLayer`, `ModuleInfo`, `ConfigService` (`SettingsService`), `DIContainer`, `OperationScope`, `ModuleEffectContext`, `MetadataRegistry`, `SetMetadata`, `GetMetadata`, `invoke`, `serviceKey`, `createModuleRuntime` (`createModuleCoordinator`), `runLifecycle`, `moduleLayer`, `CurrentLifecycle`, `LoggingService`, `ApplicationConfig`, `UseConfig`, `ConfigAdapter`, `DotenvConfigAdapter`, `LoadedConfig`, and the core types. `./extension` adds `metadata`, `createDecorator`, `lazy`, `resolveAdapter`, `BackgroundWork`, `ApplicationReadiness` and the adapter types. `./runtime` adds `snapshotConfig`, `inspectModuleGraph`, `prepareTrace` and `CurrentLifecycleContext`. `./contracts` holds the abstract contracts and their types.
+Exports: from `.`: `Module`, `UseModule`, `UseLayer`, `ModuleInfo`, `ConfigService` (`SettingsService`), `DIContainer`, `OperationScope`, `documentation`, `ModuleEffectContext`, `MetadataRegistry`, `SetMetadata`, `GetMetadata`, `invoke`, `serviceKey`, `createModuleRuntime` (`createModuleCoordinator`), `runLifecycle`, `moduleLayer`, `CurrentLifecycle`, `LoggingService`, `ApplicationConfig`, `UseConfig`, `ConfigAdapter`, `DotenvConfigAdapter`, `LoadedConfig`, and the core types. `./extension` adds `metadata`, `createDecorator`, `lazy`, `resolveAdapter`, `BackgroundWork`, `ApplicationReadiness` and the adapter types. `./runtime` adds `snapshotConfig`, `inspectModuleGraph`, `prepareTrace` and `CurrentLifecycleContext`. `./contracts` holds the abstract contracts and their types.
 
 Tests: `packages/core/test`.
 
@@ -240,6 +241,71 @@ Band: Extensions
 Entrypoints: `.`. See [REST resource handlers](../packages/http/README.md#rest-resource-handlers).
 
 Tests: `packages/rest/test` and `packages/schema-cli/test/rest-open-api.test.ts`.
+
+## @efkit/upload
+
+Purpose: the prebuilt upload route. `UseUpload` streams each multipart file of a field through `UploadLifecycle` into storage and answers with the stored files.
+
+Band: Extensions
+
+Entrypoints: `.`.
+
+Key files:
+
+- `packages/upload/src/decorators/use-upload.ts` is the `UseUpload` shorthand: it generates the POST route and the storage handler, registers both, and applies the response the module declares below it.
+- `packages/upload/src/upload.module.ts` binds the adapter, the storage handler and a dispatcher for each declaring module, and connects the dispatcher to the event bus in start.
+- `packages/upload/src/services/upload-route.ts` is the generated route's base: it runs `MultipartUploads` over the request and answers `201`, `400`, `413` or `415`.
+- `packages/upload/src/services/upload-request.ts` is the storage `MultipartUploads` calls; it dispatches one `UploadLifecycle` event per file in the request scope.
+- `packages/upload/src/services/local-upload-storage.ts` is the local adapter; `packages/upload/src/services/upload-storage.ts` adapts any `FileStorage`.
+- `packages/upload/src/lib/file-name.ts` reduces an untrusted name to a plain file name.
+
+Exports: `UseUpload`, `UploadModule`, `UploadLifecycle`, `UploadRoute`, `UploadStorageHandler`, `LocalUploadStorage`, and the upload types.
+
+Tests: `packages/upload/test`.
+
+## @efkit/change-tracker
+
+Purpose: change tracking. `ChangeTrackerService` wraps an object in a working copy, diffs the copy against the original as a JSON Patch, and notifies the handlers whose change events matched.
+
+Band: Extensions
+
+Entrypoints: `.`.
+
+Key files:
+
+- `packages/change-tracker/src/services/track.ts` is `track()`: the proxy that records every write of the working copy and exposes the `$` methods.
+- `packages/change-tracker/src/services/change.ts` is `Change`: the original snapshot, the working copy and the cached patch between them.
+- `packages/change-tracker/src/services/change-set.ts` is `ChangeSet`: the operation, the two snapshots and the queries a handler reads.
+- `packages/change-tracker/src/lib/diff.ts` and `packages/change-tracker/src/lib/apply-in-place.ts` compute the JSON Patch and apply one operation where the copy stands.
+- `packages/change-tracker/src/decorators/use-change-tracker.ts` is the `UseChangeTracker` shorthand: it registers the handlers through `EventModule` and `ChangeTrackerModule`.
+- `packages/change-tracker/src/change-tracker.module.ts` binds the application's tracker and each tracker a registration names with a token, and connects them to the event bus in start.
+- `packages/change-tracker/src/services/change-tracker.ts` is `ChangeTrackerService`: `track`, `notifyEffect`, and the sequential batch over the handler routes bound at start.
+
+Exports: `ChangeTrackerService`, `ChangeTrackerModule`, `UseChangeTracker`, `createChangeEvent`, `OnChange`, `OnAllOf`, `Change`, `ChangeSet`, `EventChangeSets`, `ChangeLifecycle`, and the change-tracker types.
+
+Tests: `packages/change-tracker/test`.
+
+## @efkit/state-machine
+
+Purpose: state machines. A definition turns a table of commands into a machine whose dispatch checks the state and a guard, writes the state field of a tracked copy, and notifies the registration's handlers of that transition.
+
+Band: Extensions
+
+Entrypoints: `.`.
+
+Key files:
+
+- `packages/state-machine/src/decorators/define-state-machine.ts` is `defineStateMachine`: it compiles the commands and returns their token, with the event of each command.
+- `packages/state-machine/src/services/compile-transitions.ts` validates a table and derives each command's states, guard and change event.
+- `packages/state-machine/src/services/dispatch-transition.ts` runs one command: state, guard, write, notification of the transition alone.
+- `packages/state-machine/src/services/verify-change.ts` is `verifyChange`: whether a notified change moved a state field along the declared commands.
+- `packages/state-machine/src/middleware/verify-transitions.ts` is the `ChangeLifecycle` middleware that `verify: true` attaches to the module's tracker handlers.
+- `packages/state-machine/src/decorators/use-state-machine.ts` is the `UseStateMachine` shorthand: it registers the machines and their handlers, on a tracker of their own.
+- `packages/state-machine/src/state-machine.module.ts` builds each machine in the scope of the module that registered it.
+
+Exports: `StateMachineModule`, `UseStateMachine`, `defineStateMachine`, `verifyChange`, `VerifyTransitions`, `UnknownCommand`, `IllegalTransition`, `GuardRejected`, `ReentrantTransition`, and the state-machine types.
+
+Tests: `packages/state-machine/test`.
 
 ## @efkit/http-uws
 
@@ -503,11 +569,11 @@ Entrypoints: `.`.
 
 Key files:
 
-- `packages/rpc-trpc/src/decorators/procedure.ts` declares `Procedure`, `packages/rpc-trpc/src/metadata/declarations.ts` holds the procedure, payload and response declaration tokens, and `packages/rpc-trpc/src/decorators/use-trpc.ts` is the shorthand for `UseRpc` with `trpcServer`.
+- `packages/rpc-trpc/src/decorators/procedure.ts` declares `Procedure` as the `trpc:<type>.<name>` event, `packages/rpc-trpc/src/services/trpc-methods.ts` reads each procedure and its type back from that event and its schemas from `documentation`, and `packages/rpc-trpc/src/decorators/use-trpc.ts` is the shorthand for `UseRpc` with `trpcServer`.
 - `packages/rpc-trpc/src/services/trpc-server.ts` builds the adapter definition and `packages/rpc-trpc/src/services/trpc-adapter.ts` is the adapter.
 - `packages/rpc-trpc/src/services/trpc-methods.ts` lists the declared procedures, `packages/rpc-trpc/src/services/trpc-call.ts` builds one method's dispatch, and `packages/rpc-trpc/src/services/trpc-http-handlers.ts` builds the HTTP handlers that route requests to the adapter.
 
-Exports: `UseTrpc`, `Procedure`, `TrpcAdapter`, `trpcServer`, `trpcMethods`, `trpcDeclarations`, and the tRPC types.
+Exports: `UseTrpc`, `Procedure`, `TrpcAdapter`, `trpcServer`, `trpcMethods`, and the tRPC types.
 
 Tests: `packages/rpc-trpc/test`.
 

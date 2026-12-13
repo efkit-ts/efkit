@@ -232,7 +232,7 @@ class RoomName {
 ```
 
 For a different JSON status or schema, use `{ response: false }` with
-`@Response(status, schema)` from `@efkit/schema/http` and return the value
+`@Response(schema, { status })` from `@efkit/schema/http` and return the value
 that schema describes. See [API documents](/extensions/api-documents/) to serve
 OpenAPI from the route declarations.
 

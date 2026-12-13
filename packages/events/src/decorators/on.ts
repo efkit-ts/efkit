@@ -38,16 +38,13 @@ export function On(event: string, options: EventOptions = {}) {
   // Every declaration gets a unique identity; the symbol description carries
   // the declared name so `event.subject` stays the routed identity.
   const key: EventKey = pattern ? Symbol(pattern.source) : Symbol(event);
-  const set = SetMetadata(eventMetadata.event, key);
   return (target: HandlerClass): void => {
-    if (metadata.has(eventMetadata.event, target)) {
+    if (metadata.has(eventMetadata.declaration, target)) {
       throw new Error(`${target.name} already has an @On declaration`);
     }
-    set(target);
-    SetMetadata(eventMetadata.order, order)(target);
-    SetMetadata(eventMetadata.matcher, matcher)(target);
-    if (timeout !== undefined) {
-      SetMetadata(eventMetadata.timeout, timeout)(target);
-    }
+    SetMetadata(
+      eventMetadata.declaration,
+      Object.freeze({ key, matcher, order, ...(timeout === undefined ? {} : { timeout }) }),
+    )(target);
   };
 }

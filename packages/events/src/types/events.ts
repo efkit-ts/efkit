@@ -23,6 +23,17 @@ export interface EventOptions extends EventOrder {
   /** Execution budget for the handler's middleware and work; a caller may shorten it, never extend it. */
   readonly timeout?: Duration.Input;
 }
+/** What `@On` declares once for a handler: how a dispatch selects it and how it runs. */
+export interface EventDeclaration {
+  /** A unique identity for the declared event; its description is the declared name. */
+  readonly key: EventKey;
+  /** How a dispatched value selects the handler. */
+  readonly matcher: EventMatcher;
+  /** Where the handler sorts among those of one event. */
+  readonly order: EventOrder;
+  /** The handler's execution budget in milliseconds; absent without `timeout`. */
+  readonly timeout?: number | undefined;
+}
 
 export type EventMatcher =
   | { readonly kind: "text"; readonly text: string }

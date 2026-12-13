@@ -13,7 +13,7 @@ const input = { body: { model: GreetingBody, contentType: "application/json" } }
 @Post("/")
 @Payload(input)
 @Operation({ operationId: "postGreeting", summary: "Greet a name from a JSON body" })
-@Response(200, GreetingResponse)
+@Response(GreetingResponse)
 export class PostGreetingHandler implements HttpEventHandler<
   HttpPayloadContext<typeof input>,
   HttpServerResponse.HttpServerResponse

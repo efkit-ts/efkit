@@ -17,7 +17,6 @@ import {
   Command,
   CommandLifecycle,
   commandFlags,
-  declarations,
   Optional,
   Switch,
   UseCli,
@@ -41,11 +40,11 @@ function run(root: ModuleClass, args: readonly string[]) {
 }
 
 const Payload = <const Fields extends CommandFields>(fields: Fields) => {
-  const { flags, decode } = commandFlags(fields);
+  const { decode } = commandFlags(fields);
   return applyDecorators(
     UseMiddleware(CliPayloadMiddleware, { decode }, { id: CliMiddlewareId.payload }),
     (target: Class) => {
-      metadata.set(declarations.payload, target, flags);
+      SetMetadata(documentation.payload, fields)(target);
     },
   );
 };

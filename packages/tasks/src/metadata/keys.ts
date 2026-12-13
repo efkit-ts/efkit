@@ -1,4 +1,3 @@
-import type { Schema } from "effect";
 import type * as Cron from "effect/Cron";
 import { createToken } from "@efkit/core/contracts";
 
@@ -9,9 +8,7 @@ export interface ScheduleDeclaration {
   readonly startFrom?: number | undefined;
 }
 
-/** One typed token per declaration a handler carries; `payload` is the model `@efkit/schema/tasks` recorded. */
+/** What a scheduled handler carries beyond its `task:schedule:<id>` event. A task's payload is `@efkit/schema`'s own `@Payload` declaration. */
 export const taskMetadata = Object.freeze({
-  task: createToken<string>("tasks:task"),
-  schedule: createToken<ScheduleDeclaration & { readonly id: string }>("tasks:schedule"),
-  payload: createToken<Schema.Constraint>("tasks:payload"),
+  schedule: createToken<ScheduleDeclaration>("tasks:schedule"),
 });

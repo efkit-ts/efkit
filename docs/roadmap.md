@@ -15,12 +15,16 @@ Update the issue whenever this file changes.
 
 ## Release milestones
 
-4. **File and change-tracking modules (25, 30, 31).** Release the
-   prebuilt upload, change-tracking, and state-machine modules as they
-   become ready.
-5. **Gateway and serverless (17, 26-29).** Release the GraphQL gateway and
-   serverless integrations for Azure, Web Fetch hosts, AWS, and Google Cloud.
-   Validate HTTP, gRPC, and GraphQL upstreams using an existing identity provider.
+4. **Extensions (32).** Add feature flags as a standalone module with
+   database, LaunchDarkly and Upstash adapters: one adapter for the
+   application, a decision per event, and branches that are ordinary services.
+
+5. **Gateway and personalization (17, 33).** Release the GraphQL gateway and
+   the personalization module. Validate HTTP, gRPC, and GraphQL upstreams
+   using an existing identity provider.
+
+6. **Cloud platforms (26-29).** Release the serverless integrations for
+   Azure, Web Fetch hosts, AWS, and Google Cloud on one trigger mapping.
 
 ## Dependency graph
 
@@ -29,557 +33,172 @@ dependencies between roadmap items are shown.
 
 ```mermaid
 flowchart LR
-    subgraph files["M4: File and change-tracking modules"]
-        n25["25 Upload module"]
-        n30["30 Change tracker"]
-        n31["31 State machine"]
+    subgraph extensions["M4: Extensions"]
+        n32["32 Feature flags"]
     end
 
-    subgraph gateway["M5: Gateway and serverless"]
+    subgraph gateway["M5: Gateway and personalization"]
         n17["17 GraphQL gateway"]
+        n33["33 Personalization"]
+    end
+
+    subgraph platforms["M6: Cloud platforms"]
         n26["26 Azure Functions platform"]
         n27["27 Web Fetch hosts"]
         n28["28 AWS Lambda platform"]
         n29["29 Google Cloud platforms"]
     end
 
-    n30 --> n31
 ```
 
-## Milestone 4: File and change-tracking modules
+## Milestone 4: Extensions
 
-### 25. Upload module
+### 32. Feature flags
 
-**Concept.** A prebuilt upload module registers an HTTP route and handles
-multipart file uploads with a separate per-file lifecycle. Applications can
-choose storage and attach middleware to name files and react to saved uploads.
+**Concept.** `@efkit/feature` turns a flag service into services an
+application already knows how to read. A feature is a typed token:
+`Feature.enable` and `Feature.variant` declare it, `@UseFeatures` registers
+it on a module, and `yield* featureKey(MyFeature)` reads the branch the
+adapter selects. One adapter serves the application, a decision holds for
+one event, and an adapter failure or an unknown value selects the default.
 
-**Build.** `UseUpload` composes `UseHttp`, `MultipartUploads`, and file storage
-with built-in route handling. Process files from the configured multipart field
-after HTTP guards, streaming each file to storage. Default `field` to `files`
-and `maxFileSize` to 10 MiB; exceeding the limit returns 413.
-Default `allowedMimeTypes` to an empty list, meaning no MIME restriction. When
-the list is nonempty, detect file types from content and return 415 for
-unknown or disallowed types. An unrestricted upload does not establish that
-the file is safe; applications should configure an allowlist where appropriate.
-Translate the empty list when calling `MultipartUploads`, whose existing empty
-allowlist rejects every file.
+**Build.** A branch is a token, a generator that reads what it needs, or an
+Effect. Each is a singleton built once at startup in the module's scope, so
+a wiring mistake fails before any hook runs, and a token branch names a
+singleton provider. The keys of `variants` are the allowed values: they
+already list what a schema would repeat.
 
-Run `UploadLifecycle` for each file: `file-name` before storage, then the
-storage handler, then `uploaded` with the saved result, then `response` for
-middleware that prepares the HTTP response. The initial name comes from the
-multipart part and middleware can change it. Pass the selected name to the
-storage adapter without treating an untrusted name as a filesystem path; local
-storage must prevent traversal and collisions. Adapt the `FileStorage` contract
-for names without breaking `save(stream)` callers. Resolve the
-configured adapter token from the declaring module; when no binding is supplied,
-use local file storage in a trusted, configured directory. Do not expose local
-filesystem paths in the HTTP response.
+A feature has the `request` lifetime: it is evaluated once per DI operation
+and every reader in that operation shares the branch. A dispatched event and
+each module's `execute` hook are operations; the start and ready hooks are
+not. The adapter's `evaluate(key, subject)` may return a value, a Promise,
+an Effect or a generator, and `Effect.exit` turns a failure into the default.
+A string, a number or a boolean selects the branch of that name; anything
+else selects `default`. `Feature.enable(key, on, off)` is
+`Feature.variant(key, { variants: { true: on, false: off }, default: "false" })`.
 
-Keep the uploaded file and response stream available until the response is
-consumed, with scoped cleanup on completion, failure, or interruption, including
-failures in `uploaded`, `response`, and multipart processing. Preserve the
-existing `MultipartUploads.process` behavior for its callers. Define the
-response shape, including how multiple files contribute to it, and handling of
-other multipart fields before implementation. Test the route, field selection,
-middleware order and name changes, adapter selection, limits, MIME rejection,
-stream lifetime, and cleanup.
+`UseFeatureFlags(options)` registers `FeatureFlagsModule`, a global module
+admitted once per application. Its options are `LazyOptions`, so a generator
+reads the declaring module's providers. The module binds `FeatureFlagAdapter`
+in its own scope, which every module reaches, so a module with features
+imports nothing. `UseFeatureFlags` takes an adapter instance or an
+`AdapterDefinition`, the token and the provider that builds and closes one. It
+builds a definition in the declaring module's scope and hands the built adapter
+to the module, as `HealthModule` builds the services a registration names.
+`UseFeatures` composes `UseLayer` decorators on its module
+and reads the adapter through a singleton, so an application without
+`UseFeatureFlags` fails at startup with `Missing provider: FeatureFlagAdapter`.
+`featureKey` is `serviceKey` re-exported: the compiler gives its calls their
+receiver because it resolves `serviceKey` by symbol identity through any
+alias.
 
-**HTTP response decorator.** Change the HTTP
-[`Response`](../packages/schema/src/events/http/response.ts) decorator to
-support `@Response(Model, { status, contentType })`. `UseUpload` must apply a
-module's response declaration to its generated handler, including the status
-and content type, and return streamed content without JSON serialization.
-Preserve existing `Response(status, model)` callers. Test both forms and
-streamed responses from the upload route.
+The subject is the event a decision is made for. A request factory reads the
+running lifecycle context through `CurrentLifecycleContext`
+(`@efkit/core/runtime`). A child dispatch inherits the parent context through
+its prototype and shares its operation, so a chain resolves with the subject
+of the event that started it. The subject is the event's CloudEvents
+attributes and its `actor`, without `data`.
 
-**Effect adoption.** Reuse `Multipart`, `Stream`, `Scope`, `FileSystem`, and
-`Path` through the existing HTTP and storage integrations (all in use).
+`EventContext` gains `actor?: EventActor`, `{ id, displayname? }`, which the
+stage that authenticates writes as validation middleware writes `payload`.
+The actor belongs on the context, not on the CloudEvent:
+
+1. A guard runs after the dispatch bound `context.event`, and that property
+   is non-writable.
+2. A child event copies extension attributes only from a received envelope,
+   while a child context inherits the properties of its parent.
+3. The CloudEvents JSON format maps attributes to booleans, integers and
+   strings, so a structured actor could not cross a broker without an
+   extension mapping of its own.
+
+A publisher that needs the actor on the wire copies it into the outbound
+envelope.
+
+Three adapters ship prebuilt. A flag row is a key and a boolean or a
+branch name.
+
+- `databaseFeatureFlags({ load, refresh })` reads the rows through a `load`
+  written with the application's ORM, as a Promise, an Effect or a generator.
+- `launchDarkly(sdkKey)` wraps `@launchdarkly/node-server-sdk`. The evaluation
+  is `variation(key, context, default)`. The context key is `actor.id`, or the
+  event's `correlationid` when the event has no actor.
+- `upstashFeatureFlags({ url, token, refresh })` reads one Redis hash through
+  `@upstash/redis`, an HTTP client, so it also runs where a host cannot open
+  a socket.
+
+The two storage adapters keep the rows and read again once `refresh` has
+elapsed, measured with `Clock`, so an evaluation never waits for a query. The
+LaunchDarkly and Upstash adapters are packages of their own,
+`@efkit/feature-launchdarkly` and `@efkit/feature-upstash`, each with its SDK
+as a peer dependency. Neither SDK requires `reflect-metadata`. Their provider
+creates the client when it acquires, waits for LaunchDarkly's initialization,
+and its `dispose` closes the client at shutdown.
 
 ```ts
-@Middleware()
-class UploadMiddleware {
-  @OnStage(UploadLifecycle, "file-name")
-  *nameFile(ctx: UploadContext) {
-    // Change the selected filename here if needed.
-  }
+// features.ts
+import { serviceKey } from "@efkit/core";
+import { Feature } from "@efkit/feature";
+import { Effect } from "effect";
 
-  @OnStage(UploadLifecycle, "uploaded")
-  *uploaded(ctx: UploadContext) {
-    // Save the uploaded result here if needed.
-  }
-}
+const FastRefunds = Feature.enable("payments.fast-refunds", FastRefundService, SlowRefundService);
 
-@Module()
-@UseLayer({
-  token: FileStorage,
-  *use() {
-    return new S3FileStorage(withConfig);
+const Checkout = Feature.variant("checkout.experiment", {
+  variants: {
+    control: CheckoutV1,
+    redesigned: function* () {
+      return yield* serviceKey(CheckoutV2);
+    },
+    pilot: Effect.succeed(new PilotCheckout()),
   },
-})
-@UseUpload("/uploads", {
-  field: "files",
-  maxFileSize: 1_000_000,
-  allowedMimeTypes: [],
-  middleware: [UploadMiddleware],
-  adapter: FileStorage,
-})
-class MyModule {}
-```
-
-For local storage, bind a configured adapter instead:
-
-```ts
-@Module()
-@UseLayer({
-  token: FileStorage,
-  *use() {
-    return new LocalFileStorage("/tmp/uploads");
-  },
-})
-@UseUpload("/uploads", { adapter: FileStorage })
-class LocalUploadModule {}
-```
-
-### 30. Change tracker module
-
-**Concept.** Track changes to application-owned objects, inspect their
-before/after values and patches, and notify registered handlers when named
-change predicates match. A batch can combine changes to different entity types
-and trigger a handler only when all of its declared events match in that batch.
-Tracking and notification are explicit; the caller owns persistence and chooses
-when to notify.
-
-**Reuse.** The reference in `.references/change-tracker` separates portable
-tracking and change-set logic from Nest integration. Reuse or copy its
-framework-agnostic `Change`, `ChangeSet`, `EventChangeSets`, nested-proxy
-utilities, event definitions, and relevant tests directly where their
-dependencies and licensing allow. Adapt its external utility types and
-JSON Patch dependency to the workspace rather than copying the Nest module,
-discovery service, or event bus. Review the existing tests against the source
-where they disagree.
-
-**Tracking API.** `ChangeTrackerService.track(entity, { ignore? })` returns a
-`Tracked<T>` working copy. Passing `null` starts a pending creation; `$create`
-supplies the entity and its runtime type. The original and working values are
-separate snapshots. Direct property, nested-object, and array mutations affect
-the working copy, not the original. The tracked proxy provides:
-
-| API                            | Purpose                                                                            |
-| ------------------------------ | ---------------------------------------------------------------------------------- |
-| `$merge(partial)`              | Deep-merge fields into the working copy.                                           |
-| `$replace(path, value)`        | Replace an existing value at a typed JSON Pointer.                                 |
-| `$add(path, value)`            | Add a property or array element at a typed JSON Pointer.                           |
-| `$remove(path)`                | Remove a property or array element at a typed JSON Pointer.                        |
-| `$create(entity)`              | Set the value of a pending creation.                                               |
-| `$delete()`                    | Mark the entity deleted; later mutations fail.                                     |
-| `$change` / `$isDirty`         | Inspect the underlying change and whether it has effective changes.                |
-| `$snapshot()` / `$serialize()` | Read the current copy or serialize `{ op, before, after, patches }` for later use. |
-
-Reject invalid state transitions and paths. Ignore paths and descendants in the
-diff without discarding the values from the working copy; unchanged updates do
-not notify. Do not notify a pending creation before `$create`.
-
-`ChangeSet<T>` exposes `op`, `before`, `after`, and JSON Patch operations.
-`has(path)` checks a path or descendant; `changedTo`, `changedFrom`, and
-`transtition` compare typed values across snapshots. `toJson({ removedAs })` returns
-changed fields, using `null` by default for removals and supporting `keep`
-(`undefined`) and `omit`. Creation returns the full new object; deletion returns
-`null`. Support reconstituting a change set from its serialized form. Preserve
-the reference's create/delete semantics, ignored paths, nested changes, and
-cache invalidation; define and validate the supported object values and JSON
-Pointer escaping.
-
-For example, given an existing user with an inactive status, an old email, and
-a profile nickname:
-
-```ts
-const user = tracker.track(existingUser, { ignore: ["/updatedAt"] });
-user.email = "new@example.com";
-user.$merge({ profile: { city: "Tokyo" } });
-user.$replace("/isActive", true);
-user.$remove("/profile/nickname");
-
-const snapshot = user.$snapshot();
-const serialized = user.$serialize();
-const change = new ChangeSet(serialized);
-change.has("/profile");
-change.changedFrom("/email", "old@example.com");
-change.changedTo("/isActive", true);
-change.transtition("/isActive", false, true);
-change.toJson({ removedAs: "null" });
-```
-
-For an update, `toJson()` includes changed fields only; its default removal
-mode emits `null`. For example, removing `profile.nickname` produces
-`{ profile: { nickname: null } }`. The `keep` mode uses an explicitly present
-`undefined`; `omit` leaves the removed field out. `has("/profile")` also
-matches changes below that path. `changedTo` checks the value at the exact
-changed path, while `changedFrom` checks its previous value when that path or
-its descendants changed. On creation the previous entity is `null`; on deletion
-the next entity is `null`.
-
-Creation and deletion use the same tracked API:
-
-```ts
-const created = tracker.track<User>(null);
-created.$create(new User("u1", "new@example.com"));
-created.$serialize(); // create: before is null, after is the new user
-
-const removed = tracker.track(existingUser);
-removed.$delete();
-removed.$serialize(); // delete: before is the original user, after is null
-```
-
-Tracking does not save either object. `$snapshot()` and `$serialize()` do not
-reset the baseline; repeat notification of the same tracked change can fire the
-same events again.
-
-**Events and Efkit integration.** `createChangeEvent(Entity, predicate)`
-creates a typed event token scoped to the entity class. `@OnChange(token)`
-declares a handler for a matching event; multiple handlers may subscribe to one
-token and a handler may declare multiple tokens, including with stacked
-decorators. `@OnAllOf(a, b, ...)` takes at least two tokens and declares a
-composite handler that runs once when every token matches in the same notify
-batch. Its typed event collection supports `get(token)`, `has(token)`, `size`,
-and `keys()`; `get` fails when a token is absent. Match tokens by entity type
-and predicate. As in the reference, each token matches at most once per batch:
-the first matching change supplies its change set. Separate calls never combine
-their matches.
-
-`ChangeHandler<T, C = unknown>` is a generic interface extending Efkit's
-`EventHandler<ChangeContext<T, C>, void>`. Its event context exposes the typed
-change set and caller-supplied context alongside the normal event metadata and
-store. `CompositeChangeHandler<C = unknown>` uses the same event interface with
-a context containing the typed event collection. Handlers return `void`, or a
-Promise, generator, or Effect producing `void`, through Efkit's existing
-invocation contract. The proposed context and interface shapes are:
-
-```ts
-interface ChangeContext<T, C = unknown> extends EventContext<IChangeSet<T>> {
-  readonly change: IChangeSet<T>;
-  readonly context: C;
-}
-
-interface ChangeHandler<T, C = unknown> extends EventHandler<ChangeContext<T, C>, void> {}
-
-interface CompositeChangeContext<C = unknown> extends EventContext<IEventChangeSets> {
-  readonly changes: IEventChangeSets;
-  readonly context: C;
-}
-
-interface CompositeChangeHandler<C = unknown> extends EventHandler<
-  CompositeChangeContext<C>,
-  void
-> {}
-```
-
-For individual events, `input` and `change` expose the matched change set.
-For composites, `input` and `changes` expose the matched collection. `context`
-is the caller's application data; `metadata` and `store` are the normal
-per-event Efkit context.
-
-`@UseChangeTracker({ handlers, middleware?, errorHandlers? })` explicitly
-registers handlers in their owning module through `EventModule`. Each handler
-runs as an event under a proposed `ChangeLifecycle` with `@Middleware()` and
-`@OnStage(ChangeLifecycle, stage)`,
-using the existing event engine, lifecycle scopes, error handling, and
-owner-scoped DI rather than scanning global providers or adding a second event
-engine. Fan out using the registered handler identities:
-ordinary named event selection chooses one handler, so it cannot broadcast a
-token to multiple subscribers. Keep the existing compiled event dispatch path
-unchanged.
-
-`notifyEffect(tracked, context)` snapshots the batch when its Effect runs;
-`notify(tracked, context)` is the Promise-facing boundary adapter. Await
-individual and composite handlers and route errors through the registered error
-handlers while preserving the original failure. This intentionally replaces
-the reference's fire-and-forget, logged-only failure behavior. Keep the
-caller-supplied context and each batch's snapshots isolated across concurrent
-notifications. Define handler ordering and cancellation before implementation.
-Do not treat notification as a database transaction or assume persistence
-succeeded.
-
-**Expected usage.** The following names and options are sketches, not a final
-API. The application defines change events and registers their handlers:
-
-```ts
-type AuditContext = { actor: string };
-
-const UserEmailChanged = createChangeEvent(User, (change) => change.has("/email"));
-const OrderCancelled = createChangeEvent(Order, (change) =>
-  change.changedTo("/status", "cancelled"),
-);
-
-@OnChange(UserEmailChanged)
-class EmailChanged implements ChangeHandler<User, AuditContext> {
-  handle(context: ChangeContext<User, AuditContext>) {
-    return auditEmailChange(context.context.actor, context.change.before, context.change.after);
-  }
-}
-
-@OnAllOf(UserEmailChanged, OrderCancelled)
-class EmailChangedAndOrderCancelled implements CompositeChangeHandler<AuditContext> {
-  handle(context: CompositeChangeContext<AuditContext>) {
-    return review(context.changes.get(UserEmailChanged), context.changes.get(OrderCancelled));
-  }
-}
-
-class UpdateUser {
-  *execute(original: User, order: Order, email: string, actor: string) {
-    const tracker = yield* serviceKey(ChangeTrackerService);
-    const user = tracker.track(original, { ignore: ["/updatedAt"] });
-    const changedOrder = tracker.track(order);
-    user.email = email;
-    changedOrder.status = "cancelled";
-    yield* tracker.notifyEffect([user, changedOrder], { actor });
-  }
-}
-
-@Module()
-@UseLayer(UpdateUser)
-@UseChangeTracker({ handlers: [EmailChanged, EmailChangedAndOrderCancelled] })
-class OrdersModule {}
-```
-
-The application service tracks both entities and notifies them in one batch.
-When both predicates match, `EmailChanged` receives the user change and
-`EmailChangedAndOrderCancelled` receives both typed change sets. The caller
-chooses whether to persist their snapshots before notification. A notification
-failure is observable by the caller; it does not automatically roll back an
-already committed database change.
-
-Test create, update and delete; nested mutations, escaped paths, arrays,
-ignored paths and serialization; multiple handlers, first match per token,
-cross-entity composites, batch isolation, failures, interruption, and cleanup.
-Benchmark if the implementation changes shared dispatch or lifecycle code.
-
-**Effect adoption.** Reuse `Effect`, `Equal`, and `Scope` (in use) for
-execution, structural comparison where its semantics match, and cleanup.
-Evaluate `Differ` (undecided) against the reference's JSON Patch behavior before
-choosing a diff implementation or adding a dependency.
-
-### 31. State machine module
-
-**Concept.** A state machine for an entity field validates a command before
-mutation and stamps the field after the command's guard passes. Machines work
-on Change Tracker working copies, and the transition itself is a change:
-`{ from, to }` compiles into a change event, so the machine's dispatch is
-guard, change, notify — and its handlers are ordinary `@OnChange` handlers
-running through the existing event engine. The module adds no execution
-engine and no handler mechanism of its own.
-
-**Machine definition.** `defineStateMachine(Entity, field, transitions)`
-compiles a stateless machine from a plain spec. The field is a JSON Pointer
-naming the entity's state field. Each command is a keyed transition with its
-legal source states, target state, and an optional pure guard.
-
-```ts
-const orderFlow = defineStateMachine(Order, "/status", {
-  submit: { from: "draft", to: "pending" },
-  pay: { from: "pending", to: "paid", guard: (order, input) => order.reserved >= input.amount },
-  cancel: { from: ["pending", "paid"], to: "cancelled", guard: (order) => !order.shipped },
-  complete: { from: "paid", to: "completed" },
+  default: "control",
 });
-```
 
-A guard is a pure synchronous predicate `(entity, input) => boolean`: no
-services, no async work, no writes. Its signature enforces the split: anything
-needing dependencies or effects belongs in a change handler. Guards may
-compare any entity fields against command input, not only the state field.
+// payment.module.ts
+@Module()
+@UseLayer(CheckoutV1)
+@UseFeatures({ features: [Checkout, FastRefunds] })
+class PaymentModule {}
 
-**Compiled events.** At init, each transition's `{ from, to }` pair becomes a
-change event exactly as `createChangeEvent` defines one: the machine generates
-a token per command whose predicate matches
-`transtition(field, from, to)`. The machine exposes these tokens
-(`orderFlow.pay`, `orderFlow.cancel`, ...), so every transition is observable
-and verifiable through the Change Tracker without a second event vocabulary.
+// app.module.ts
+@Module()
+@UseFeatureFlags({
+  adapter: launchDarkly(sdkKey),
+  // or databaseFeatureFlags({ load: () => orm.find(FeatureFlag).then(toFlags), refresh: "30 seconds" })
+  // or upstashFeatureFlags({ url, token, refresh: "30 seconds" })
+})
+@UseModule(PaymentModule)
+class AppModule {}
 
-**Dispatch.** The machine is a service resolved with `serviceKey`. Its single
-dispatch path takes the command as a string literal union and the per-command
-input as a discriminated type, so command typos fail the build. The entity is
-the caller's tracked working copy.
+// The stage that authenticates
+@OnStage(HttpRequestLifecycle, "guard")
+class Authenticate {
+  authenticate(context: RequestContext) {
+    context.actor = { id: user.id, displayname: user.name };
+  }
+}
 
-```ts
-const flow = yield * serviceKey(orderFlow);
-yield * flow.transition("pay", tracked, { amount: 100 });
-```
-
-Each dispatch runs four steps: 1) verify the current state with `Equal.equals`
-against the command's `from` values and run the guard; 2) write `to` on the
-tracked working copy, making the change; 3) notify the tracked change, passing
-the command input as the notify context; 4) the machine's registered handlers
-run. Steps 2 through 4 are the Change Tracker's mechanism — the machine calls
-its notify effect, not a parallel dispatch. A guard or state failure precedes
-all mutation and leaves the tracked copy untouched, surfacing as
-`UnknownCommand`, `IllegalTransition`, or `GuardRejected` through the
-enclosing event's error handlers.
-
-**Handlers.** A machine-scoped handler is a change handler on the compiled
-token: `@OnChange(orderFlow.pay)` declares a `ChangeHandler<Order, PayData>`
-whose context exposes the typed change set and the command input as the
-caller context. Multiple handlers may subscribe to one token, and `@OnAllOf`
-composites may combine several transitions. Register them with
-`@UseStateMachine({ handlers })`.
-
-```ts
-const OrderPaid = orderFlow.pay;
-
-@OnChange(OrderPaid)
-class ChargePayments implements ChangeHandler<Order, { amount: number }> {
-  constructor(readonly payments: PaymentService) {}
-  handle(context: ChangeContext<Order, { amount: number }>) {
-    return this.payments.charge(context.change.after.id, context.context.amount);
+class CheckoutService {
+  *quote(cart: Cart) {
+    const checkout = yield* featureKey(Checkout);
+    return checkout.quote(cart);
   }
 }
 ```
 
-The handler reacts to the notified change like any `@OnChange` handler:
-external effects and cross-aggregate work run here, while derived-field writes
-on the subject stay with the caller's tracked copy.
+Test declaration validation and branch inference; the three branch forms;
+one evaluation per operation and per dispatched event; the default on each
+failure form and on an unknown value; startup failures for a missing adapter,
+a second `UseFeatureFlags`, a feature on two modules and a token branch that
+names a request provider; options that read the declaring module's
+providers; the subject a child dispatch inherits and the subject without an
+actor; each storage adapter's cache and refresh; and the LaunchDarkly and
+Upstash adapters against stand-ins for their clients, with live cases as
+integration tests.
 
-**Registration split.** The machine and the tracker register two disjoint
-handler sets. `@UseStateMachine({ machines: [orderFlow], handlers: [
-ChargePayments] })` registers the machine and its compiled events, and
-depends on the Change Tracker module for its machinery — track, change sets,
-fan-out identity, and the Change Lifecycle — without joining the tracker's
-public registration. A dispatched transition notifies only the machine's own
-handler set; `@UseChangeTracker({ handlers })` handlers observe only the
-changes the caller notifies through the tracker.
+**Effect adoption.** Reuse `Effect`, `Exit`, `Duration` and `Clock` (all in
+use).
 
-```ts
-@Module()
-@UseStateMachine({ machines: [orderFlow], handlers: [ChargePayments] })
-@UseChangeTracker({ handlers: [OrderAudit] })
-class OrdersModule {}
-```
-
-The split is truthfulness, not convenience: a change set records the
-`from` to `to` pair, not the guard's verdict, and the verifier replays only
-pairs. A tracker handler fires on any notified pair, guarded or not — the
-caller may track, mutate `/status` directly, and notify, and the tracker
-handler must observe it. A machine handler runs only after its guard passed
-inside dispatch, so process work such as charging is bound to the verdict.
-That is the difference between the options: machine handlers trigger only
-for dispatched, guarded transitions; tracker handlers trigger for any change
-the caller notifies, whatever produced it.
-
-**Entity consistency.** One entity's changes stay consistent: the tracked
-working copy is mutated only by its dispatch, never by concurrent handlers.
-`transition` awaits its notify effect, and notify awaits individual and
-composite handlers per item 30, so a dispatch returns only after its fan-out
-completes — no second transition and no handler can interleave with the same
-Order copy while the first batch's handlers are running. Within a batch, the
-machine's state write is the only `/status` write: handlers react to the
-frozen change set and never write the subject, so the change set notified is
-exactly the change made. Chained transitions on one entity are therefore a
-strict sequence of batches. Reentrant dispatch on the same tracked copy from
-inside a handler is rejected as `ReentrantTransition`: a handler needing a
-follow-up transition on the same entity must run it on a fresh tracked copy
-in its own notify batch. Handler ordering within one batch follows item 30's
-defined order, which must be fixed before implementation.
-
-**Scope rules.** A machine decides about one subject: the entity owning the
-state field. Guards and handlers may read other entities through injected
-services or command input, but must not write them outside the Change Tracker
-channel — such writes would be invisible to change events and the verifier.
-Cross-aggregate work is `@OnChange` reactions on the same notify batch. The
-machine is not a workflow orchestrator: a transition belongs to an entity's
-machine only when the guard's evidence comes from the subject's own fields. If
-a flow still reads completely without the subject's state — payment approval
-followed by inventory reservation, with the status a mere stamp — model it as
-change-event reactions, not as that entity's state machine.
-
-**Verification.** The compiled tokens already define the legal pairs, so
-dispatch produces only graph-legal notified changes. With `verify: true`,
-`@UseStateMachine` installs an internal middleware on the Change Lifecycle
-that rejects a notify batch containing a state-field change whose
-`transtition(field, from, to)` pair matches no declared transition, catching
-mutations that bypass dispatch; failures route through the change event's
-error handlers. Guards are not replayed at notify time, so the guarantee is
-honest: every notified state change is graph-legal, and guards are enforced at
-dispatch time. A pure `verifyChange(changes, machines)` helper exports the
-same check for callers that do not notify. `@efkit/state-machine` depends on
-`@efkit/change-tracker`; build it after item 30 fixes the Change Lifecycle
-stage names.
-
-**Failure semantics.** The machine guarantees exactly one atomic result: the
-subject's state write follows a successful guard. Three failure zones have
-distinct owners: subject writes roll back by discarding the working copy; a
-handler's external effects are its own composition to compensate; notify-time
-reaction failures after a committed save do not roll it back, per the
-tracker's semantics.
-
-Test pure guards and predicates, guard rejection leaving the copy untouched,
-compiled event matching, handler fan-out and composites, multiple source
-states, error identities, sync/async/generator/Effect handlers, chained
-transition ordering, reentrant dispatch rejection, the verifier's legal and
-illegal pairs, and batch isolation.
-
-**Effect adoption.** Reuse `Equal` (in use) for state comparison and the
-Change Tracker's notify effect for dispatch. No new Effect modules.
-
-## Milestone 5: Gateway and serverless
-
-### Serverless trigger mapping
-
-The serverless platforms in this milestone adapt triggers to three existing
-Efkit concepts: HTTP handlers, triggered or scheduled task handlers, and
-message handlers. Each selected handler becomes its own function or Worker.
-The following are candidate mappings for platform-native triggers, not current
-implementations or a claim that every combination is equivalent:
-
-| Platform   | HTTP                                             | Triggered task                                  | Scheduled task                                     | Messaging                                                    |
-| ---------- | ------------------------------------------------ | ----------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------ |
-| Azure      | HTTP trigger                                     | Queue Storage or Service Bus queue              | Timer; scheduled Service Bus messages              | Queue Storage, Service Bus queue/topic, Event Grid           |
-| AWS        | API Gateway HTTP API or function URL             | SQS or direct Lambda invocation                 | EventBridge rule or Scheduler                      | SQS, SNS, EventBridge event bus, S3 notifications            |
-| Cloudflare | Worker `fetch`                                   | Queues consumer                                 | Worker `scheduled`; delayed queue messages         | Queues, including R2 notifications delivered through a queue |
-| Vercel     | Function `fetch`                                 | Queues callback                                 | Schedules function, path, or queue target          | Queues callback                                              |
-| Google     | Cloud Run function HTTP or service HTTP endpoint | Cloud Tasks HTTP target or Pub/Sub via Eventarc | Cloud Scheduler HTTP target; scheduled Cloud Tasks | Pub/Sub and Cloud Storage events via Eventarc                |
-
-These are examples, not exhaustive provider catalogs. Classify additional
-platform-native triggers by their actual input and delivery contract. Storage
-notifications can be messages when an adapter maps their event identity and
-payload without losing required semantics. A platform's request/response,
-session, checkpoint, or stateful trigger that cannot be represented by an HTTP
-handler, task, or message is outside these adapters.
-
-See the provider references for [Azure bindings](https://learn.microsoft.com/en-us/azure/azure-functions/functions-triggers-bindings),
-[AWS Lambda event sources](https://docs.aws.amazon.com/lambda/latest/dg/lambda-services.html),
-[Cloudflare Worker handlers](https://developers.cloudflare.com/workers/runtime-apis/handlers/),
-[Vercel Queues](https://vercel.com/docs/queues),
-[Vercel Schedules](https://vercel.com/docs/schedules), and
-[Google Eventarc events](https://docs.cloud.google.com/eventarc/docs/reference/supported-events).
-
-Vercel Queues and Schedules are beta. Cloud Run services may instead run an
-ordinary HTTP server with multiple Efkit routes.
-
-A CloudEvents-native trigger (Event Grid, Pub/Sub, Eventarc, Knative) is decoded once with
-`CloudEventCodec` from `@efkit/events`: `decode` for the structured encoding, `decodeBinary` for the
-HTTP binary encoding, then `toDispatch` maps the envelope onto the internal event. The adapter
-supplies the application's prefix with `eventPrefix(app.name)`.
-
-A queue or topic can carry either task input or a message, but deployment
-configuration must explicitly select the handler and concept. A triggered
-`@OnTask` receives its named task input and schema validation; an `@OnSchedule`
-handler receives no task input. A scheduled queue message can carry a named
-`@OnTask` input; a timer can invoke an `@OnSchedule` handler. Messaging must preserve the declared message
-identity, decoding, and lifecycle. Do not infer the concept or event name from
-the transport alone. Scheduled or queue delivery is not an ordinary HTTP
-handler merely because a provider delivers it over HTTP.
-
-Platform adapters and `@efkit/schema-cli` generation must require the trigger,
-destination, schedule, and authorization settings needed by the chosen mapping.
-Preserve delivery acknowledgement, failure and retry semantics, payloads,
-timing, and per-invocation cleanup. Reject unsupported, ambiguous, or
-unrepresentable triggers and schedules; triggers that do not fit these three
-concepts are not supported. Support runtime task submission or schedule changes
-only where an adapter can honor the existing task API, and report unsupported
-operations explicitly. Check provider-specific runtime, hosting-plan and
-extension requirements, subscription topology, batching, ordering,
-checkpoints, retries, and schedule limitations for each mapping. A handler per
-function does not itself guarantee message fan-out: configure the provider's
-subscriptions or queues to preserve the intended delivery.
+## Milestone 5: Gateway and personalization
 
 ### 17. GraphQL API gateway
 
@@ -739,6 +358,162 @@ const catalogHandlers = [ListProducts];
 )
 class CatalogModule {}
 ```
+
+### 33. Personalization
+
+**Concept.** `@efkit/personalization` stores and resolves personalized
+settings. A hierarchy is a tree of scopes kept in the database, such as
+`global`, `region`, `org` and `user`; the application names its scopes and
+resolves who the current subject is at each one. A template describes a
+setting with a JSON Schema. A setting is a values instance of a template, or
+a group that organizes settings, and a setting item is one value at a JSON
+Pointer. Resolving returns every setting that applies to a scope and its
+ancestors, each with the scope and entity it came from. REST, GraphQL and
+gRPC expose the same services.
+
+**Build.** Follow the spec, [#95](https://github.com/efkit-ts/efkit/issues/95).
+
+The module owns the domain, the validation, the resolution and the UI
+description. The application supplies persistence: repository contracts
+cover the five records, group traversal, applicable-setting lookup,
+pagination, filtering and transactions, and a MikroORM adapter implements
+them. The module never imports an entity or an `EntityManager`.
+
+- **Hierarchies and scopes.** Both are database records, not decorator
+  options. A scope belongs to one hierarchy and has at most one parent, from
+  the same hierarchy. A hierarchy has no cycles, and ancestors are derived
+  from the parent pointers.
+- **Resolution.** `GET /personalization/{scope}/{entityId}` names a scope
+  and the entity to resolve. The module walks that scope's ancestors in every
+  hierarchy that has it, unless the request sets `hierarchy=false`, which
+  returns only the named scope. The ancestors' identifiers come from trusted
+  context, the `EventContext` and application services, never from the
+  client, and whether a caller may read an entity is the application's
+  authorization. The module returns the applicable settings with their origin
+  and does not merge them.
+- **Validation.** A template's JSON Schema becomes a validating schema, and
+  the reconstructed complete value is validated when a values setting is
+  created and when an item is set, replaced or migrated.
+- **Versioning.** Each template has a version, and each values setting
+  records the version it was validated against. A compatible change
+  reconciles the stored values. An incompatible one needs a migration the
+  application registers, which runs when the setting is next accessed. A
+  failed migration keeps the stored values.
+- **Groups.** A second tree, independent of the scope hierarchy. A cycle is
+  rejected, and so is deleting a group that still has children.
+- **UI description.** A framework-independent description built from the
+  template schema, the template's `ui` metadata, the group tree and the
+  stored values. A `component` is a renderer key the frontend maps.
+- **Presets and saves.** Templates, settings, groups, hierarchies and scopes
+  are presets the application defines through the domain services. Over a
+  transport a client reads and saves setting items only: `PUT` on the
+  `name=` request replaces one setting's items after validation. A save is
+  refused unless the registration names the scope in `selfService` and the
+  path's entity is the event's `actor.id`, or an application guard stored the
+  scope in the lifecycle store and the path's entity is the caller's own
+  identifier at that scope. The module declares `PersonalizationLifecycle`
+  for handlers that run inside the selected transport's route, as
+  `@efkit/upload` runs a storage handler inside its HTTP route. Its child
+  context shares the store of the request, so a guard reads the principal as
+  any handler does. It keeps its two guards in order:
+  `guard` is permission, where it checks a save and an application's guard
+  hooks once for every transport, and `validate` is the schema validation of
+  the saved value. An application grants a scope by role with its own guard
+  middleware, as `HttpJwtBearerMiddleware` stores a principal.
+
+```ts
+@Module()
+@UsePersonalization({
+  adapter: mikroOrmAdapter,
+  interface: "rest", // or "graphql" or "grpc"
+  migrations: {
+    subscribe_newsletter: { 1: (old) => ({ enabled: old, frequency: "weekly" }) },
+  },
+})
+class PersonalizationModule {}
+```
+
+`GET /personalization/user/user-123` answers with the settings of `user`,
+`department`, `org`, `region` and `global`. `GET /personalization/global`
+answers with the root of every hierarchy. `?hierarchy=false` returns only the
+named scope, for a form where a user edits their own settings. With it,
+`group=<name>` narrows the answer to a group and its subgroups, and
+`name=<template code>` to one setting and its nested paths. The two are
+rejected together and without `hierarchy=false`. GraphQL and gRPC take the
+same scope and entity as arguments.
+
+Test hierarchy traversal and the independence of two hierarchies; each
+integrity constraint; resolution over both routes, with ancestors from
+trusted context, `hierarchy=false` returning the named scope alone, the two
+filters and what they reject, and each setting's origin kept; validation of the reconstructed value; a refused save, a self-service save and a granted
+save; reconciliation, a registered migration and a failed migration; group cycles
+and deletion with children; the UI description; and equal results over the
+three transports.
+
+**Effect adoption.** Reuse `Effect`, `Schema`, `JsonSchema`,
+`SchemaRepresentation` and `JsonPointer` (all in use).
+
+## Milestone 6: Cloud platforms
+
+### Serverless trigger mapping
+
+The serverless platforms in this milestone adapt triggers to three existing
+Efkit concepts: HTTP handlers, triggered or scheduled task handlers, and
+message handlers. Each selected handler becomes its own function or Worker.
+The following are candidate mappings for platform-native triggers, not current
+implementations or a claim that every combination is equivalent:
+
+| Platform   | HTTP                                             | Triggered task                                  | Scheduled task                                     | Messaging                                                    |
+| ---------- | ------------------------------------------------ | ----------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------ |
+| Azure      | HTTP trigger                                     | Queue Storage or Service Bus queue              | Timer; scheduled Service Bus messages              | Queue Storage, Service Bus queue/topic, Event Grid           |
+| AWS        | API Gateway HTTP API or function URL             | SQS or direct Lambda invocation                 | EventBridge rule or Scheduler                      | SQS, SNS, EventBridge event bus, S3 notifications            |
+| Cloudflare | Worker `fetch`                                   | Queues consumer                                 | Worker `scheduled`; delayed queue messages         | Queues, including R2 notifications delivered through a queue |
+| Vercel     | Function `fetch`                                 | Queues callback                                 | Schedules function, path, or queue target          | Queues callback                                              |
+| Google     | Cloud Run function HTTP or service HTTP endpoint | Cloud Tasks HTTP target or Pub/Sub via Eventarc | Cloud Scheduler HTTP target; scheduled Cloud Tasks | Pub/Sub and Cloud Storage events via Eventarc                |
+
+These are examples, not exhaustive provider catalogs. Classify additional
+platform-native triggers by their actual input and delivery contract. Storage
+notifications can be messages when an adapter maps their event identity and
+payload without losing required semantics. A platform's request/response,
+session, checkpoint, or stateful trigger that cannot be represented by an HTTP
+handler, task, or message is outside these adapters.
+
+See the provider references for [Azure bindings](https://learn.microsoft.com/en-us/azure/azure-functions/functions-triggers-bindings),
+[AWS Lambda event sources](https://docs.aws.amazon.com/lambda/latest/dg/lambda-services.html),
+[Cloudflare Worker handlers](https://developers.cloudflare.com/workers/runtime-apis/handlers/),
+[Vercel Queues](https://vercel.com/docs/queues),
+[Vercel Schedules](https://vercel.com/docs/schedules), and
+[Google Eventarc events](https://docs.cloud.google.com/eventarc/docs/reference/supported-events).
+
+Vercel Queues and Schedules are beta. Cloud Run services may instead run an
+ordinary HTTP server with multiple Efkit routes.
+
+A CloudEvents-native trigger (Event Grid, Pub/Sub, Eventarc, Knative) is decoded once with
+`CloudEventCodec` from `@efkit/events`: `decode` for the structured encoding, `decodeBinary` for the
+HTTP binary encoding, then `toDispatch` maps the envelope onto the internal event. The adapter
+supplies the application's prefix with `eventPrefix(app.name)`.
+
+A queue or topic can carry either task input or a message, but deployment
+configuration must explicitly select the handler and concept. A triggered
+`@OnTask` receives its named task input and schema validation; an `@OnSchedule`
+handler receives no task input. A scheduled queue message can carry a named
+`@OnTask` input; a timer can invoke an `@OnSchedule` handler. Messaging must preserve the declared message
+identity, decoding, and lifecycle. Do not infer the concept or event name from
+the transport alone. Scheduled or queue delivery is not an ordinary HTTP
+handler merely because a provider delivers it over HTTP.
+
+Platform adapters and `@efkit/schema-cli` generation must require the trigger,
+destination, schedule, and authorization settings needed by the chosen mapping.
+Preserve delivery acknowledgement, failure and retry semantics, payloads,
+timing, and per-invocation cleanup. Reject unsupported, ambiguous, or
+unrepresentable triggers and schedules; triggers that do not fit these three
+concepts are not supported. Support runtime task submission or schedule changes
+only where an adapter can honor the existing task API, and report unsupported
+operations explicitly. Check provider-specific runtime, hosting-plan and
+extension requirements, subscription topology, batching, ordering,
+checkpoints, retries, and schedule limitations for each mapping. A handler per
+function does not itself guarantee message fan-out: configure the provider's
+subscriptions or queues to preserve the intended delivery.
 
 ### 26. Azure Functions platform
 

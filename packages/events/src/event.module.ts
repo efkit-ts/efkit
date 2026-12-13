@@ -56,11 +56,11 @@ export class EventModule implements ModuleLifecycle<EventModuleOptions> {
   }
 
   static getMatcher(target: Class, reader: MetadataReader = metadata) {
-    return reader.get(eventMetadata.matcher, target);
+    return reader.get(eventMetadata.declaration, target)?.matcher;
   }
 
   static getEvent(target: Class, reader: MetadataReader = metadata) {
-    return reader.get(eventMetadata.event, target);
+    return reader.get(eventMetadata.declaration, target)?.key;
   }
 
   onStartupInit(module: ModuleContext<EventModuleOptions>, app: ApplicationHookContext) {

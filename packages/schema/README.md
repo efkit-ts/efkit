@@ -1,8 +1,8 @@
 # @efkit/schema
 
 `BasePayload` records one payload declaration per handler and rejects duplicates.
-`BaseResponse(model)` records a protocol-neutral response; HTTP can instead use
-`BaseResponse(status, model)` for status-specific responses.
+`BaseResponse({ model })` records a response; `status` and `contentType` add the
+metadata a transport selects it and writes it with.
 
 Native Effect models, decoding, JSON Schema extraction and handler documentation
 metadata. Requires Effect 4.2.0.
@@ -75,7 +75,7 @@ import { BaseResponse, Operation } from "@efkit/schema";
   description: "Returns the user's public profile.",
   tags: ["users"],
 })
-@BaseResponse(200, User)
+@BaseResponse({ status: 200, model: User })
 class GetUserHandler {
   // Declare the HTTP route and implement handle(context) normally.
 }
@@ -91,18 +91,22 @@ metadata into OpenAPI operations, copy `summary` and `description` into AsyncAPI
 operations, and keep `operationId` when one is declared. The gRPC proto export
 writes `summary` and `description` as the RPC comment, and the
 [`@efkit/cli`](../cli/README.md) help shows `description` or, when absent,
-`summary`. `BaseResponse(status, model)` declares an integer HTTP
-status from 100 through 599 and an Effect schema. The generator describes these
-responses as `application/json`. Duplicate operation declarations or response
-statuses fail explicitly.
+`summary`. `BaseResponse({ model, status, contentType })` declares one response:
+`model` is its schema, `status` an integer HTTP status from 100 through 599 and
+`contentType` the media type a transport writes it with. The generator describes
+these responses as `application/json`. Duplicate operation declarations or
+response statuses fail explicitly.
 
 These decorators only describe a handler. They do not validate, encode or
 serialize its result, change HTTP status codes or turn failures into responses.
 
-For HTTP response serialization, use `Response(status, model)` from
-`@efkit/schema/http`. It combines `BaseResponse` with result-stage middleware
-that validates plain handler data and creates a JSON response with that status.
-Native `HttpServerResponse` results pass through unchanged.
+For HTTP response serialization, use `Response(Model, { status, contentType })`
+from `@efkit/schema/http`. It combines `BaseResponse` with result-stage
+middleware that validates plain handler data against the model and writes it as
+JSON with that status. A content type that is not JSON writes a string, bytes or
+a byte stream as it is. Native `HttpServerResponse` results pass through
+unchanged. On a module, `Response(Model, options)` declares the response that a
+capability's generated handler applies.
 
 `@efkit/schema/trpc` declares a tRPC procedure's Effect schemas:
 `Payload(model)` is the input decoded into `context.payload`, and

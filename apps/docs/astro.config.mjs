@@ -200,7 +200,17 @@ export default defineConfig({
         },
         {
           label: "HTTP and WebSockets",
-          items: [{ label: "REST resources", link: "/extensions/rest/" }],
+          items: [
+            { label: "REST resources", link: "/extensions/rest/" },
+            { label: "File uploads", link: "/extensions/upload/" },
+          ],
+        },
+        {
+          label: "Change tracking",
+          items: [
+            { label: "Change tracker", link: "/extensions/change-tracker/" },
+            { label: "State machine", link: "/extensions/state-machine/" },
+          ],
         },
         {
           label: "Schemas",

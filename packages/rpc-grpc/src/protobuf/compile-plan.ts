@@ -5,10 +5,23 @@ import { documentation } from "@efkit/core";
 import { EventModule, eventName } from "@efkit/events";
 import { Predicate, Result } from "effect";
 import { ProtobufDescriptor, ProtobufMessage } from "effect/protobuf";
+import type { GrpcMessage } from "../types/message.js";
 import type { GrpcBinding, GrpcPlan, GrpcRpc } from "../types/plan.js";
 import { grpcDeclarations } from "../metadata/declarations.js";
+import { defineMessage } from "./define-message.js";
 import { emitProto } from "./emit-proto.js";
 import { isProtoIdentifier } from "./identifier.js";
+
+/** The message a handler declared, validated; undefined when it declared none. */
+function messageOf(model: unknown): GrpcMessage | undefined {
+  if (typeof model !== "object" || model === null) {
+    return undefined;
+  }
+  const { name, fields } = model as Partial<GrpcMessage>;
+  return typeof name === "string" && typeof fields === "object" && fields !== null
+    ? defineMessage(model as GrpcMessage)
+    : undefined;
+}
 
 /** The RPC comment: the operation's summary, then its description. */
 function operationDoc(
@@ -32,8 +45,9 @@ function compileHandler(
   const event =
     identity === undefined || separator === -1 ? undefined : identity.slice(separator + 1);
   const rpcSeparator = event === undefined ? -1 : event.lastIndexOf(".");
-  const request = metadata.get(grpcDeclarations.payload, handler);
-  const response = metadata.get(grpcDeclarations.response, handler);
+  // `@efkit/schema/grpc` declares the validated message once; the plan reads it back.
+  const request = messageOf(metadata.get(documentation.payload, handler));
+  const response = messageOf(metadata.get(documentation.responses, handler)?.[0]?.model);
   if (declared === undefined || separator === -1 || rpcSeparator === -1 || !request || !response) {
     throw new Error(
       `${handler.name} must be a registered gRPC handler with @Unary or @Stream, @Payload and @Response`,

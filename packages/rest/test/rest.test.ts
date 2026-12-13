@@ -478,7 +478,7 @@ describe("REST resources over HTTP", () => {
     const created = vi.fn<(capacity: number) => void>();
     const reply = Schema.Struct({ accepted: Schema.Boolean });
     @Create(Rooms, RoomBody, { response: false })
-    @JsonResponse(202, reply)
+    @JsonResponse(reply, { status: 202 })
     class CustomCreateRoom {
       handle({ payload }: CreateContext<typeof Rooms, typeof RoomBody>) {
         created(payload.body.capacity);
@@ -492,7 +492,7 @@ describe("REST resources over HTTP", () => {
       }
     }
     @Get("/ordinary")
-    @JsonResponse(200, reply)
+    @JsonResponse(reply)
     class OrdinaryHandler {
       handle() {
         return { accepted: false };

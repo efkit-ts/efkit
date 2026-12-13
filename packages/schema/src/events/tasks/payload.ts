@@ -1,8 +1,8 @@
 import type { ServiceClass } from "@efkit/core/contracts";
 import type { TaskContext } from "@efkit/tasks";
-import { applyDecorators, SetMetadata } from "@efkit/core/extension";
+import { applyDecorators } from "@efkit/core/extension";
 import { UseMiddleware } from "@efkit/events";
-import { TaskPayloadMiddleware, taskMetadata } from "@efkit/tasks";
+import { TaskPayloadMiddleware } from "@efkit/tasks";
 import { Schema } from "effect";
 import { BasePayload } from "../../payload/base-payload.js";
 
@@ -20,9 +20,9 @@ type ExactContext<C, S extends Schema.Constraint> = [TaskContext<S>] extends [C]
  * of the task, and the handler's `handle` must take exactly that model's `TaskContext`.
  */
 export function Payload<const S extends Schema.Constraint>(model: S) {
-  return applyDecorators(
-    BasePayload(model),
-    SetMetadata(taskMetadata.payload, model),
-    UseMiddleware(TaskPayloadMiddleware, { model }),
-  ) as <C>(target: ServiceClass<{ handle: (context: C) => unknown } & ExactContext<C, S>>) => void;
+  return applyDecorators(BasePayload(model), UseMiddleware(TaskPayloadMiddleware, { model })) as <
+    C,
+  >(
+    target: ServiceClass<{ handle: (context: C) => unknown } & ExactContext<C, S>>,
+  ) => void;
 }
