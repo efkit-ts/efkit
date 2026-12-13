@@ -148,21 +148,15 @@ if (recovery) {
   notes = section;
 } else {
   const previousSource = channelSource ?? sourceOf(`v${previous}`);
-  const changedPaths =
-    mode === "latest"
-      ? git("diff", "--name-only", "--no-renames", "-z", previousSource, head)
-          .split("\0")
-          .filter(Boolean)
-      : [];
-  const entries = commits(previousSource, head).map(releaseModel.note).filter(Boolean);
+  const messages = commits(previousSource, head);
+  const entries = messages.map(releaseModel.note).filter(Boolean);
   version =
     requested ||
     releaseModel.automaticVersion({
       mode,
       latestStable,
       latestAlpha,
-      changedPaths,
-      releasable: entries.length > 0,
+      messages,
     });
   if (!version) {
     await skipRelease(
@@ -174,7 +168,7 @@ if (recovery) {
   if (allVersions.includes(version)) {
     throw new Error(`Release tag v${version} already exists`);
   }
-  releaseModel.assertNewRelease({ mode, version, latestStable, latestAlpha, changedPaths });
+  releaseModel.assertNewRelease({ mode, version, latestStable, latestAlpha });
   notes = entries.join("\n") || `Release ${version}`;
 }
 
@@ -205,22 +199,27 @@ for (const file of files) {
   };
   await writeFile(file, `${JSON.stringify(manifest, null, 2)}\n`);
   const changelog = path.join(path.dirname(file), "CHANGELOG.md");
-  const exists = spawnSync("git", ["cat-file", "-e", `v${previous}:${changelog}`]);
-  if (exists.error) {
-    throw exists.error;
+  const legacy = path.join("packages", manifest.name.replace(/^@efkit\//, ""), "CHANGELOG.md");
+  let prior;
+  for (const candidate of new Set([changelog, legacy])) {
+    const exists = spawnSync("git", ["cat-file", "-e", `v${previous}:${candidate}`]);
+    if (exists.error) {
+      throw exists.error;
+    }
+    if (exists.status !== 0 && exists.status !== 1 && exists.status !== 128) {
+      throw new Error(`Could not check previous changelog for ${manifest.name}`);
+    }
+    if (exists.status === 0) {
+      prior = git("show", `v${previous}:${candidate}`);
+      break;
+    }
   }
-  if (exists.status !== 0 && exists.status !== 1 && exists.status !== 128) {
-    throw new Error(`Could not check previous changelog for ${manifest.name}`);
-  }
-  const prior =
-    exists.status === 0
-      ? git("show", `v${previous}:${changelog}`)
-      : await readFile(changelog, "utf8").catch((error) => {
-          if (error.code === "ENOENT") {
-            return `# ${manifest.name}\n`;
-          }
-          throw error;
-        });
+  prior ??= await readFile(changelog, "utf8").catch((error) => {
+    if (error.code === "ENOENT") {
+      return `# ${manifest.name}\n`;
+    }
+    throw error;
+  });
   const heading = `# ${manifest.name}`;
   if (!prior.startsWith(`${heading}\n`)) {
     throw new Error(`Invalid changelog heading for ${manifest.name}`);

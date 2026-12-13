@@ -156,11 +156,11 @@ Commands and tooling: see [Development](./docs/development.md).
 
 ## Release channels
 
-- Keep `main` on stable v2. Limit changes there to documentation and supporting
-  docs or release tooling. Only documentation changes can publish a stable
-  patch; do not promote a prerelease or add runtime changes to `main`.
-- Develop on `next`. Start its prerelease line at `3.0.0-alpha.0` and publish
-  development releases as v3 alphas.
+- `main` publishes stable versions. `next` publishes alpha prereleases; after
+  a stable release, automatic prereleases advance to the next minor without
+  going backwards relative to published versions.
+- The documentation selector lists only the latest stable version. Preserve
+  historical documentation URLs, but do not deploy live `next` documentation.
 - Preserve automatic version selection and the manual version override on
   `main` and `next`. A supplied version must be published exactly as entered,
   including the `-alpha.N` suffix for `next`, or rejected. CI and Docs stay

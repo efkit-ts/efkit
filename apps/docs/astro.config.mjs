@@ -13,6 +13,7 @@ import { verifyPublication } from "./scripts/verify-publication.mjs";
 import { verifyReleaseSnapshot } from "./scripts/verify-release-snapshot.mjs";
 import { capabilities } from "./src/capabilities.mjs";
 import { referencePackages } from "./src/reference-packages.mjs";
+import { rehypeApiReference } from "./src/rehype-api-reference.mjs";
 import { rehypeBase } from "./src/rehype-base.mjs";
 import { versions } from "./src/versions.mjs";
 
@@ -56,7 +57,7 @@ const references = referencePackages
         entryPoints: [entry.declaration],
         output: `api/${entry.output}`,
         tsconfig: "./tsconfig.json",
-        typeDoc: { entryFileName: "index.md" },
+        typeDoc: { entryFileName: "index.md", expandParameters: true },
         sidebar: { label: entry.label },
       }),
       group: entry.group,
@@ -78,6 +79,7 @@ export default defineConfig({
   },
   markdown: {
     rehypePlugins: [
+      rehypeApiReference,
       [
         rehypeBase,
         {

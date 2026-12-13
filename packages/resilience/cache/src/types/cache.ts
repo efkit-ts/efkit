@@ -8,6 +8,7 @@ export interface CacheAdapter {
 
 export type CacheKind = "effect" | "promise";
 
+/** @typeParam A - The cached value after decoding with `schema`. */
 export interface CacheConfiguration<Args extends readonly unknown[], A> {
   readonly namespace: string;
   readonly ttl: number;
@@ -17,6 +18,7 @@ export interface CacheConfiguration<Args extends readonly unknown[], A> {
   readonly localTtl?: number;
 }
 
+/** @typeParam A - The value returned by `get`. */
 export interface CacheHandle<Args extends readonly unknown[], A, E = never, R = never> {
   readonly get: (...args: Args) => Effect.Effect<A, E | CacheError, R>;
   readonly invalidate: (...args: Args) => Effect.Effect<void, CacheError>;
@@ -24,6 +26,7 @@ export interface CacheHandle<Args extends readonly unknown[], A, E = never, R = 
 
 declare const cachePolicyType: unique symbol;
 
+/** @typeParam A - The result type of the operation this policy caches. */
 export interface CachePolicy<
   Args extends readonly unknown[],
   A,
@@ -41,6 +44,11 @@ export interface CachePolicy<
   };
 }
 
+/**
+ * @typeParam A - The value produced by `load` on a cache miss.
+ * @typeParam E - The error type of `load`.
+ * @typeParam R - The Effect services required by `load`.
+ */
 export interface CacheOptions<Args extends readonly unknown[], A, E, R> {
   readonly adapter: CacheAdapter;
   readonly policy: CacheConfiguration<Args, A>;

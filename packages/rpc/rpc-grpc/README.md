@@ -189,4 +189,4 @@ contract in CI (for example with `buf breaking`).
 ## Middleware replacement
 
 `GrpcMiddlewareId.payload` identifies the middleware attached by `@Payload`.
-See [replacing middleware](../../../README.md#replacing-middleware).
+See [replacing middleware](https://github.com/efkit-ts/efkit/blob/main/apps/docs/src/content/docs/fundamentals/events.md#replacing-middleware).

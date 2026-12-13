@@ -56,7 +56,7 @@ const forbidden = [
       path: [
         "^(?:packages/(?!core/utils/)|apps/|examples/|scripts/)",
         "^node_modules/(?:effect|@effect|@efkit)/",
-        "^node_modules/\\.pnpm/[^/]+/node_modules/(?:effect|@effect|@efkit)/",
+        String.raw`^node_modules/\.pnpm/[^/]+/node_modules/(?:effect|@effect|@efkit)/`,
       ],
     },
   },
@@ -73,7 +73,9 @@ const forbidden = [
     comment:
       "Http, http-uws and schema-cli reach the runtime only through Effect's platform, so an " +
       "application can supply the Bun adapter in place of the Node one.",
-    from: { path: "^packages/(?:http/(?:http|http-uws)|extensions/schema-cli)/src/" },
+    from: {
+      path: "^packages/(?:http/(?:http|http-uws)|extensions/schema-cli)/src/",
+    },
     to: { dependencyTypes: ["core"] },
   },
   {
@@ -109,7 +111,9 @@ const forbidden = [
     severity: "error",
     comment: "@efkit/messaging is consume-only, so a publish-only app never installs it.",
     from: { path: "^packages/extensions/client[^/]*/src/" },
-    to: { path: "^packages/(?:messaging/messaging|websockets/messaging-ws)(?:-|/)" },
+    to: {
+      path: "^packages/(?:messaging/messaging|websockets/messaging-ws)(?:-|/)",
+    },
   },
   {
     name: "types-and-contracts-are-type-only",
@@ -123,35 +127,41 @@ const forbidden = [
 for (const name of packages) {
   const directory = `packages/${directories[name]}`;
   const entries = publicEntries(name);
-  const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  forbidden.push({
-    name: `no-private-import-of-${name}`,
-    severity: "error",
-    comment: "Across package boundaries, import the public entrypoints only.",
-    from: { pathNot: `^${directory}/` },
-    to: {
-      path: `^${directory}/`,
-      pathNot:
-        entries.length === 0 ? `^${directory}/$` : entries.map((entry) => `^${escape(entry)}$`),
+  const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+  forbidden.push(
+    {
+      name: `no-private-import-of-${name}`,
+      severity: "error",
+      comment: "Across package boundaries, import the public entrypoints only.",
+      from: { pathNot: `^${directory}/` },
+      to: {
+        path: `^${directory}/`,
+        pathNot:
+          entries.length === 0 ? `^${directory}/$` : entries.map((entry) => `^${escape(entry)}$`),
+      },
     },
-  });
-  forbidden.push({
-    name: `no-self-import-of-${name}`,
-    severity: "error",
-    comment: "A package reaches its own modules through relative imports.",
-    from: { path: `^${directory}/src/` },
-    to: {
-      path: entries.map((entry) => `^${escape(entry)}$`),
-      dependencyTypes: ["aliased-tsconfig"],
+    {
+      name: `no-self-import-of-${name}`,
+      severity: "error",
+      comment: "A package reaches its own modules through relative imports.",
+      from: { path: `^${directory}/src/` },
+      to: {
+        path: entries.map((entry) => `^${escape(entry)}$`),
+        dependencyTypes: ["aliased-tsconfig"],
+      },
     },
-  });
-  forbidden.push({
-    name: `lib-of-${name}-stays-local`,
-    severity: "error",
-    comment: "lib is general-purpose code and must not run the rest of the package.",
-    from: { path: `^${directory}/src/lib/` },
-    to: { path: "^packages/", pathNot: `^${directory}/src/lib/`, preCompilationOnly: false },
-  });
+    {
+      name: `lib-of-${name}-stays-local`,
+      severity: "error",
+      comment: "lib is general-purpose code and must not run the rest of the package.",
+      from: { path: `^${directory}/src/lib/` },
+      to: {
+        path: "^packages/",
+        pathNot: `^${directory}/src/lib/`,
+        preCompilationOnly: false,
+      },
+    },
+  );
 }
 
 for (const name of [...apps, ...examples]) {
@@ -172,11 +182,12 @@ const config = {
     doNotFollow: { path: "node_modules" },
     exclude: {
       path: [
-        "\\.d\\.ts$",
+        String.raw`\.d\.ts$`,
+        "^packages/[^/]+/dist/",
         "^(?:packages/[^/]+/[^/]+|apps/[^/]+|examples/[^/]+)/dist/",
-        "(^|/)\\.astro/",
+        String.raw`(^|/)\.astro/`,
         "/test/(fixtures|generated)/",
-        "/\\.generated-[^/]*/",
+        String.raw`/\.generated-[^/]*/`,
         "^apps/docs/src/content/docs/api/",
         "^apps/docs/examples/",
       ],

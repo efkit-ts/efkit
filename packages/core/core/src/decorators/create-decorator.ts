@@ -6,7 +6,13 @@ import { lazy } from "../runtime/lazy.js";
 
 type ModuleDecorator = (target: ModuleClass) => void;
 
-/** How a capability decorator takes its static part and its options. */
+/**
+ * How a capability decorator takes its static part and its options.
+ *
+ * @typeParam Options - The options type callers supply before validation.
+ * @typeParam Statics - The static argument available when the decorator runs.
+ * @typeParam Resolved - The normalized options type passed to `decorate`.
+ */
 export interface DecoratorDefinition<Options, Statics, Resolved> {
   /** Used in error messages, for example "UseRetry". */
   readonly name: string;

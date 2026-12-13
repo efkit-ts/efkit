@@ -3,7 +3,11 @@ import type { AdapterDefinition, LazyOptions } from "@efkit/core/extension";
 import type { MiddlewareEntry } from "@efkit/events";
 import type { ClientIntercept } from "./call.js";
 
-/** A scoped outbound facade, with declared owner-visible dependencies. */
+/**
+ * A scoped outbound facade, with declared owner-visible dependencies.
+ *
+ * @typeParam T - The facade acquired by the definition and exposed to callers.
+ */
 export interface ClientDefinition<T> {
   /** The facade, or a generator that returns it, reading what it needs and acquiring what it must release. */
   readonly acquire: LazyOptions<T>;
@@ -26,12 +30,17 @@ export interface ClientMiddlewareOptions {
   readonly middleware?: readonly MiddlewareEntry[];
 }
 
+/** @typeParam T - The facade type registered under `token`. */
 export interface UseClientOptions<T> extends ClientMiddlewareOptions {
   readonly token: Token<T>;
   readonly client: ClientDefinition<NoInfer<T>>;
 }
 
-/** Registers `adapter.client` under `token`. Pass a definition to provide the adapter here too. */
+/**
+ * Registers `adapter.client` under `token`. Pass a definition to provide the adapter here too.
+ *
+ * @typeParam T - The adapter's outbound facade type, not the type of the adapter itself.
+ */
 export interface UseClientAdapterOptions<T> extends ClientMiddlewareOptions {
   readonly token: Token<T>;
   readonly adapter: Token<ClientAdapter<T>> | AdapterDefinition<ClientAdapter<T>>;

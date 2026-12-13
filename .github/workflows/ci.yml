@@ -208,13 +208,11 @@ jobs:
           done
           exit $status
       - name: Assemble the site from the published releases
-        # The same assembly the Docs workflow deploys, using this build as the alpha
-        # snapshot, so a break shows up here instead of at deployment.
+        # Exercise the same published-snapshot assembly that Docs deploys.
         env:
           GITHUB_TOKEN: ${{ github.token }}
           EFKIT_DOCS_BASE: /efkit
           DOCS_OUTPUT: ${{ runner.temp }}/efkit-site
-          DOCS_NEXT_DIR: apps/docs/dist
         run: node scripts/assemble-docs.mjs
 
   ci:

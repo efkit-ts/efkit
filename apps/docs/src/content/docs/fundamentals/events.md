@@ -153,3 +153,34 @@ and [middleware ordering tests](https://github.com/efkit-ts/efkit/tree/main/pack
 The [`OnStage` reference](/api/events/functions/onstage/) lists its options.
 Run the [middleware example](/guides/middleware-errors/) to observe stage
 order and error reporting.
+
+## Replacing middleware
+
+Give an attachment a stable ID to replace its slot with another middleware:
+`@UseMiddleware(CustomAudit, undefined, { id: "myapp.audit", replace: true })`.
+The third argument holds attachment options; the second holds middleware
+parameters. For module registrations, use
+`{ middleware: CustomAudit, id: "myapp.audit", replace: true }`.
+
+A module or handler can replace an app-wide slot or one in its own scope,
+but not a more specific slot. The replacement keeps the original slot's
+scope and position; its own `@OnStage` priorities apply. Its parameters are
+not inherited. Duplicate IDs, missing targets and invalid replacements fail
+during initialization.
+
+Built-in attachments expose IDs including `HttpMiddlewareId.payload`,
+`HttpMiddlewareId.response`, `CliMiddlewareId.payload` and
+`GrpcMiddlewareId.payload`. Replacing a response hook does not disable HTTP
+boundary or transport response validation.
+
+## Execution budgets
+
+Dispatch runs without a budget unless one is configured. A dispatch's
+`timeout`, a handler's `@On(event, { timeout })`, or the application setting
+`events.timeout` accepts an Effect duration input, such as `"1 second"`.
+Handler timeouts cover middleware and handler work and are validated when the
+handler is declared.
+
+When a budget expires, Efkit interrupts the work, waits for scoped cleanup and
+fails with `EventTimeoutError`. Nested dispatches use the earliest deadline:
+a child can shorten a budget, never extend it.

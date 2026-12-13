@@ -196,7 +196,7 @@ dates by time itself.
   module and binds them at construction. Bound `yield*` reads reuse a
   synchronous iterable that returns the value without yielding an Effect,
   so `Effectable` does not help this path. See the
-  [class-service documentation](../README.md#class-services-with-servicekey).
+  [class-service documentation](../apps/docs/src/content/docs/guides/dependency-injection.mdx#a-class-under-its-own-token).
 - **Unified Effect inputs:** provider factories are generators. Core drives them
   itself; each yielded `Context` key is resolved by acquiring that provider on
   demand, in the owner module's `Context` and the provider's `Scope`. Dispatch
