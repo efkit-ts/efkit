@@ -1,7 +1,12 @@
 {
   "name": "@efkit/http",
-  "version": "1.0.0-alpha.0",
+  "version": "3.1.0",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/efkit-ts/efkit.git",
+    "directory": "packages/http/http"
+  },
   "files": [
     "dist"
   ],
