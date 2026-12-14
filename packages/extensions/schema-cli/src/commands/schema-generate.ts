@@ -42,9 +42,15 @@ export function schemaGenerateCommand(options: UseSchemaCliOptions) {
   class SchemaGenerateHandler {
     handle(context: CommandContext<{ type: string; module?: string; format?: string }>) {
       const { type, module = "all", format = "json" } = context.payload;
-      if (type !== "openapi" && type !== "proto" && type !== "asyncapi" && type !== "graphql") {
+      if (
+        type !== "openapi" &&
+        type !== "proto" &&
+        type !== "asyncapi" &&
+        type !== "graphql" &&
+        type !== "openrpc"
+      ) {
         throw new Error(
-          `Unknown schema type "${type}"; supported: openapi, proto, asyncapi, graphql`,
+          `Unknown schema type "${type}"; supported: openapi, proto, asyncapi, graphql, openrpc`,
         );
       }
       if (format !== "json" && format !== "yaml") {
@@ -71,9 +77,9 @@ export function schemaGenerateCommand(options: UseSchemaCliOptions) {
         }
         const files = generate(type)(installed);
         if (files.length === 0) {
-          const available = (["openapi", "proto", "asyncapi", "graphql"] as const).filter(
-            (candidate) => generate(candidate)(installed).length > 0,
-          );
+          const available = (
+            ["openapi", "proto", "asyncapi", "graphql", "openrpc"] as const
+          ).filter((candidate) => generate(candidate)(installed).length > 0);
           return yield* Effect.fail(
             new NothingToGenerateError({
               message: `${owner?.name ?? graph.root.name} declares nothing that can produce ${type}; it can generate: ${available.join(", ") || "none"}`,

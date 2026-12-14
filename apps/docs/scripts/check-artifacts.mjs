@@ -15,6 +15,7 @@ try {
   for (const [example, type] of [
     ["example-grpc", "proto"],
     ["example-protocols", "openapi"],
+    ["example-protocols", "openrpc"],
   ]) {
     const result = spawnSync(
       process.execPath,
@@ -46,6 +47,14 @@ try {
   const trpc = JSON.parse(await readFile(join(directory, "schemas/all/trpc.openapi.json"), "utf8"));
   assert.equal(trpc.openapi, "3.1.0");
   assert.equal(trpc.paths["/hello"].get.operationId, "hello");
+  const jsonrpc = JSON.parse(
+    await readFile(join(directory, "schemas/all/jsonrpc.openrpc.json"), "utf8"),
+  );
+  assert.equal(jsonrpc.openrpc, "1.3.2");
+  assert.deepEqual(
+    jsonrpc.methods.map((method) => [method.name, method.paramStructure]),
+    [["hello", "by-name"]],
+  );
   const artifacts = [
     {
       path: "greeter.md",
@@ -58,6 +67,12 @@ try {
       title: "tRPC OpenAPI description",
       language: "json",
       content: await readFile(join(directory, "schemas/all/trpc.openapi.json"), "utf8"),
+    },
+    {
+      path: "jsonrpc.md",
+      title: "JSON-RPC OpenRPC description",
+      language: "json",
+      content: await readFile(join(directory, "schemas/all/jsonrpc.openrpc.json"), "utf8"),
     },
   ];
   const output = resolve("src/content/docs/artifacts");
@@ -84,7 +99,9 @@ ${fence}
       assert.equal(await readFile(target, "utf8"), page, `${artifact.title} is out of date`);
     }
   }
-  console.log("Verified generated gRPC and tRPC artifacts with no skipped registrations.");
+  console.log(
+    "Verified generated gRPC, tRPC and JSON-RPC artifacts with no skipped registrations.",
+  );
 } finally {
   await rm(directory, { recursive: true, force: true });
 }

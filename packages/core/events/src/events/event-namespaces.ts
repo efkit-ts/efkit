@@ -6,6 +6,7 @@ export const eventNamespaces: readonly string[] = Object.freeze([
   "tasks",
   "grpc",
   "trpc",
+  "jsonrpc",
   "graphql",
   "cli",
 ]);

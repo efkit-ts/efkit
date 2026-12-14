@@ -134,6 +134,17 @@ try {
       });
       assert.equal(response.status, 200);
       assert.deepEqual(await response.json(), { result: { data: { greeting: "Hello Ada" } } });
+      const rpc = await fetch(`http://127.0.0.1:${trpcPort}/jsonrpc`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: '{"jsonrpc":"2.0","method":"hello","params":{"name":"Ada"},"id":1}',
+        signal: AbortSignal.timeout(5000),
+      });
+      assert.deepEqual(await rpc.json(), {
+        jsonrpc: "2.0",
+        result: { greeting: "Hello Ada" },
+        id: 1,
+      });
       const socket = io(`http://127.0.0.1:${socketPort}`, {
         transports: ["websocket"],
         reconnection: false,
@@ -154,7 +165,7 @@ try {
   );
   await checkReleased(trpcPort);
   await checkReleased(socketPort);
-  console.log("Verified live gRPC, tRPC, Socket.IO, and listener cleanup examples.");
+  console.log("Verified live gRPC, tRPC, JSON-RPC, Socket.IO, and listener cleanup examples.");
 } finally {
   await rm(directory, { recursive: true, force: true });
 }

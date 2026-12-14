@@ -36,7 +36,7 @@ A module registers handlers with a lifecycle. A registration that declares a `li
 | Uploaded file         | `UploadLifecycle`        | `file-name`                    | `uploaded`, `response` |
 | Notified change       | `ChangeLifecycle`        | `match`                        | `notified`             |
 
-gRPC, tRPC and GraphQL handlers all use `RpcLifecycle`. `ClientLifecycle` (packages/extensions/client/src/events/client-lifecycle.ts) is the outbound lifecycle of a client call that `UseClient` runs through its `middleware`.
+gRPC, tRPC, JSON-RPC and GraphQL handlers all use `RpcLifecycle`. `ClientLifecycle` (packages/extensions/client/src/events/client-lifecycle.ts) is the outbound lifecycle of a client call that `UseClient` runs through its `middleware`.
 `UseDispatcher` registers schema validation at `validate`; a custom dispatcher lifecycle must include that before stage.
 
 A stage that Debug logging or a tracer observes opens the span `efkit.lifecycle.stage` and logs its start and its outcome at Debug level. A lifecycle opens the span `efkit.lifecycle` and a dispatch the span `efkit.event.dispatch`. Spans record neither results nor original errors; a failed span reports `Efkit operation failed`.
@@ -88,6 +88,7 @@ An error handler is a handler registered in a module's `errorHandlers`. It runs 
 | --------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | HTTP      | `http`      | `route` before dispatch, `dispatch` for a matched route or request envelope, `response` for response handling, and uWebSockets.js `write` or `cleanup`            |
 | gRPC      | `grpc`      | `grpc.request` for the call, `grpc.encode` for reply encoding                                                                                                     |
+| JSON-RPC  | `jsonrpc`   | `rpc.request` for the call                                                                                                                                        |
 | CLI       | `cli`       | `cli.invocation` outside a command, `cli.command` inside one                                                                                                      |
 | WebSocket | `ws`        | `ws.decode`, `ws.dispatch`, `ws.encode` for a frame; `ws.prepare`, `ws.upgrade`, `ws.reader`, `ws.writer`, `ws.read`, `ws.write`, `ws.cleanup` for the connection |
 | Messaging | `messaging` | `message.ready`, `message.decode`, `message.dispatch`, `message.commit`                                                                                           |

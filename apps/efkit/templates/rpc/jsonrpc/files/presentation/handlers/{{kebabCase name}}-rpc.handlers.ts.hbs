@@ -1,0 +1,11 @@
+import { JsonRpcMethod } from "@efkit/rpc-jsonrpc";
+import { Payload, Response } from "@efkit/schema/jsonrpc";
+import { Schema } from "effect";
+
+const Input = Schema.Struct({ name: Schema.String });
+@JsonRpcMethod("{{kebabCase name}}.hello")
+@Payload(Input)
+@Response(Input)
+export class {{pascalCase name}}RpcHandler {
+  handle() { return { name: "{{kebabCase name}}" }; }
+}

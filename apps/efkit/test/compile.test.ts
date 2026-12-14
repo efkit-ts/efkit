@@ -366,58 +366,64 @@ describe("generated capability matrix", () => {
     expect(new Set(capabilities.map((spec) => spec.capability)).size).toBe(capabilities.length);
   });
 
-  it("compiles a module combining Socket.IO and tRPC", async () => {
-    const temporary = await generatedRoot();
-    const previous = process.cwd();
-    const log = vi.spyOn(console, "log").mockImplementation(() => {});
-    try {
-      process.chdir(temporary);
-      const files = fileWriter();
-      const renderer = templateRenderer();
-      const installer = new PackageInstaller();
-      await new CreateService(files, pathResolver(), renderer).run({
-        name: "mixed",
-        cli: false,
-        runtime: "node",
-        packageManager: "pnpm",
-        efkitSource: root,
-        install: false,
-        force: false,
-      });
-      process.chdir(join(temporary, "mixed"));
-      const scaffolder = new TemplateModuleScaffolder(files, pathResolver(), renderer, installer);
-      const messaging = capabilities.find((spec) => spec.capability === "messaging")!;
-      const rpc = capabilities.find((spec) => spec.capability === "rpc")!;
-      await run(
-        scaffolder.addModule({
-          name: "sample",
-          spec: messaging,
-          adapter: "socketio",
+  it.each(["trpc", "jsonrpc"])(
+    "compiles a module combining Socket.IO and %s",
+    async (adapter) => {
+      const temporary = await generatedRoot();
+      const previous = process.cwd();
+      const log = vi.spyOn(console, "log").mockImplementation(() => {});
+      try {
+        process.chdir(temporary);
+        const files = fileWriter();
+        const renderer = templateRenderer();
+        const installer = new PackageInstaller();
+        await new CreateService(files, pathResolver(), renderer).run({
+          name: "mixed",
+          cli: false,
+          runtime: "node",
+          packageManager: "pnpm",
           efkitSource: root,
           install: false,
           force: false,
-        }),
-      );
-      await run(
-        scaffolder.addFeature({
-          name: "sample",
-          spec: rpc,
-          adapter: "trpc",
-          efkitSource: root,
-          install: false,
-          force: false,
-        }),
-      );
-      execFileSync("pnpm", ["exec", "effect-tsgo", "tsc", "--noEmit", "-p", "tsconfig.json"], {
-        stdio: "inherit",
-      });
-      execFileSync("pnpm", ["exec", "oxlint", "-c", "oxlint.config.ts", "src"], { stdio: "pipe" });
-    } finally {
-      process.chdir(previous);
-      log.mockRestore();
-      await rm(temporary, { recursive: true, force: true });
-    }
-  }, 120_000);
+        });
+        process.chdir(join(temporary, "mixed"));
+        const scaffolder = new TemplateModuleScaffolder(files, pathResolver(), renderer, installer);
+        const messaging = capabilities.find((spec) => spec.capability === "messaging")!;
+        const rpc = capabilities.find((spec) => spec.capability === "rpc")!;
+        await run(
+          scaffolder.addModule({
+            name: "sample",
+            spec: messaging,
+            adapter: "socketio",
+            efkitSource: root,
+            install: false,
+            force: false,
+          }),
+        );
+        await run(
+          scaffolder.addFeature({
+            name: "sample",
+            spec: rpc,
+            adapter,
+            efkitSource: root,
+            install: false,
+            force: false,
+          }),
+        );
+        execFileSync("pnpm", ["exec", "effect-tsgo", "tsc", "--noEmit", "-p", "tsconfig.json"], {
+          stdio: "inherit",
+        });
+        execFileSync("pnpm", ["exec", "oxlint", "-c", "oxlint.config.ts", "src"], {
+          stdio: "pipe",
+        });
+      } finally {
+        process.chdir(previous);
+        log.mockRestore();
+        await rm(temporary, { recursive: true, force: true });
+      }
+    },
+    120_000,
+  );
 
   it.skipIf(spawnSync("bun", ["--version"]).status !== 0)(
     "starts a linked Bun project and its schema CLI",

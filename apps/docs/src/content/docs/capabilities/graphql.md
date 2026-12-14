@@ -35,8 +35,8 @@ The resulting `hello` field accepts an `input` argument. Choose `yoga` from
 can also be passed to either adapter.
 
 A custom GraphQL transport implements the same `RpcAdapter` contract that
-gRPC and tRPC use; see [A custom adapter](/capabilities/rpc/#a-custom-adapter)
-on the gRPC and tRPC page. `UseGraphql` composes `UseRpc`, so the
+gRPC, tRPC and JSON-RPC use; see [A custom adapter](/capabilities/rpc/#a-custom-adapter)
+on the RPC page. `UseGraphql` composes `UseRpc`, so the
 registration shape is the same.
 
 ## Stream results with Yoga

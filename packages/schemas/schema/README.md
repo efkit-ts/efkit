@@ -111,9 +111,11 @@ a byte stream as it is. Native `HttpServerResponse` results pass through
 unchanged. On a module, `Response(Model, options)` declares the response that a
 capability's generated handler applies.
 
-`@efkit/schema/trpc` declares a tRPC procedure's Effect schemas:
-`Payload(model)` is the input decoded into `context.payload`, and
-`Response(model)` encodes the handler's result.
+`@efkit/schema/trpc` declares a tRPC procedure's Effect schemas, and
+`@efkit/schema/jsonrpc` a JSON-RPC method's: `Payload(model)` is the input
+decoded into `context.payload`, and `Response(model)` encodes the handler's
+result. For JSON-RPC, `Payload` takes a struct for by-name params or a tuple
+for by-position params.
 
 Documentation consumers read core's definition metadata, including a graph's
 revision snapshot, without constructing handlers:
@@ -136,7 +138,7 @@ const routes = HttpModule.getRoutes(graph);
 binds schemas to it. The models and their annotations remain transport-independent.
 
 `@efkit/schema/generators` exports declaration readers and the OpenAPI,
-AsyncAPI, protobuf, GraphQL SDL, and tRPC OpenAPI generators.
+AsyncAPI, protobuf, GraphQL SDL, tRPC OpenAPI, and JSON-RPC OpenRPC generators.
 `@efkit/schema/generators/documents` loads only the HTTP and messaging
 generators; `@efkit/schema/generators/rpc` loads the RPC generators.
 [`@efkit/schema-cli`](../../extensions/schema-cli/README.md) writes their output without

@@ -1,9 +1,9 @@
 import type { MetadataReader } from "@efkit/core/contracts";
 import type { RpcRegistration } from "@efkit/rpc";
-import { documentation } from "@efkit/core";
 import type { TrpcMethod } from "./build-trpc-open-api.js";
 import type { SchemaGenerator } from "./types.js";
 import { trpcOpenApi } from "./build-trpc-open-api.js";
+import { rpcOperations } from "./rpc-operations.js";
 import { rpcRegistrations } from "./rpc-registrations.js";
 
 interface TrpcGenerator {
@@ -36,19 +36,12 @@ export const trpcOpenApiGenerator = {
       )
       .map(({ definition, registrations }, index) => {
         const basePath = definition.settings?.["basePath"];
-        const operations = new Map(
-          registrations.flatMap(({ handlers }) =>
-            handlers.map(
-              (handler) => [handler, graph.metadata.get(documentation.operation, handler)] as const,
-            ),
-          ),
-        );
         return {
           kind: "document" as const,
           path: index === 0 ? "trpc.openapi" : `trpc.${index + 1}.openapi`,
           document: trpcOpenApi(
             trpcGenerator(definition.generator).methods(registrations, graph.metadata),
-            operations,
+            rpcOperations(graph, registrations),
             typeof basePath === "string" ? basePath : undefined,
           ),
         };
