@@ -1,7 +1,7 @@
-# tRPC and Socket.IO
+# tRPC, JSON-RPC and Socket.IO
 
-The example provides a Node Effect HTTP server for tRPC and a separate
-Socket.IO server. Protocol packages use real tRPC and Socket.IO
+The example provides a Node Effect HTTP server for tRPC and JSON-RPC and a
+separate Socket.IO server. Protocol packages use real tRPC and Socket.IO
 implementations.
 
 ```sh
@@ -16,6 +16,16 @@ tRPC query on port 3001:
 curl -G http://127.0.0.1:3001/hello --data-urlencode 'input={"name":"Ada"}'
 # {"result":{"data":{"greeting":"Hello Ada"}}}
 ```
+
+JSON-RPC 2.0 is served by the same HTTP server at `/jsonrpc`:
+
+```sh
+curl -X POST http://127.0.0.1:3001/jsonrpc -H 'content-type: application/json' \
+  --data '{"jsonrpc":"2.0","method":"hello","params":{"name":"Ada"},"id":1}'
+# {"jsonrpc":"2.0","result":{"greeting":"Hello Ada"},"id":1}
+```
+
+The method `rpc.discover` answers the OpenRPC document of the declared methods.
 
 Connect an official Socket.IO client to port 3003 and
 `emitWithAck("hello", { name: "Ada" })`. The handler logs the message and replies
@@ -37,3 +47,5 @@ pnpm --filter @efkit/example-protocols schema
 
 The tRPC document is written to `schemas/all/trpc.openapi.json`; the mounted
 `/{procedure}` routes are also written to `schemas/all/http.openapi.json`.
+Pass `--type openrpc` to write the JSON-RPC document to
+`schemas/all/jsonrpc.openrpc.json` instead.

@@ -15,17 +15,20 @@ const create = (route: string, source: string | undefined, appName: string | und
 describe("DispatchEvent", () => {
   it.each([
     ["an HTTP route", "GET:/users/{id}", "http", "com.acme.http.get_users_id"],
-    ["a task", "task:send-notification", "tasks", "com.acme.tasks.send-notification"],
-    ["a scheduled task", "task:schedule:Weekly", "tasks", "com.acme.tasks.schedule_weekly"],
+    ["a task", "task:send-notification", "tasks", "com.acme.task.send-notification"],
+    ["a scheduled task", "task:schedule:Weekly", "tasks", "com.acme.task.schedule_weekly"],
     ["a message", "messaging:created", "orders:service", "com.acme.messaging.created"],
     ["an event of another source", "Query", "events", "com.acme.events.query"],
-  ])("builds the type of %s from its routed identity", (_, route, source, type) => {
-    const event = create(route, source);
-    expect(event.type).toBe(type);
-    // The exact routed identity is the subject.
-    expect(event.subject).toBe(route);
-    expect(event.specversion).toBe("1.0");
-  });
+  ])(
+    "builds the type of %s from its identity's own namespace, or its source",
+    (_, route, source, type) => {
+      const event = create(route, source);
+      expect(event.type).toBe(type);
+      // The exact routed identity is the subject.
+      expect(event.subject).toBe(route);
+      expect(event.specversion).toBe("1.0");
+    },
+  );
 
   it("names the module as the source of a built event and keeps the transport in the type", () => {
     class OrdersModule {}
@@ -44,10 +47,10 @@ describe("DispatchEvent", () => {
   });
 
   it("takes the prefix from the application name and falls back to efkit", () => {
-    expect(create("task:run", "tasks", "My App").type).toBe("com.my_app.tasks.run");
+    expect(create("task:run", "tasks", "My App").type).toBe("com.my_app.task.run");
     expect(
       DispatchEvent.create("evt-1", "task:run", { source: "tasks" }, undefined, 0, undefined).type,
-    ).toBe("com.efkit.tasks.run");
+    ).toBe("com.efkit.task.run");
   });
 
   it("enumerates its CloudEvents attributes alone, keeping the state of its dispatch out", () => {

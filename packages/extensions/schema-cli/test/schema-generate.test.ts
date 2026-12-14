@@ -58,7 +58,9 @@ describe("schema command", () => {
     });
     const uninstalled = () =>
       Promise.reject(Object.assign(new Error("not installed"), { code: "ERR_MODULE_NOT_FOUND" }));
-    generators.push(generator, uninstalled);
+    // A type only a registered generator names: the command lists the registered types.
+    const novel = async () => ({ type: "fake" as never, generate: () => [] });
+    generators.push(generator, uninstalled, novel);
     try {
       const args = ["schema:generate", "--type=openapi", "--module=all"];
       await run(Cli, args);
@@ -74,7 +76,10 @@ describe("schema command", () => {
       expect(warn).toHaveBeenCalledWith(expect.stringContaining("injected options"));
       expect(calls).toBe(0);
       await expect(run(Cli, ["schema:generate", "--type=bad"])).rejects.toThrow(
-        "Unknown schema type",
+        'Unknown schema type "bad"; supported: asyncapi, proto, graphql, openapi, openrpc, fake',
+      );
+      await expect(run(Cli, ["schema:generate", "--type=fake"])).rejects.toThrow(
+        "declares nothing that can produce fake; it can generate: openapi",
       );
       await expect(run(Cli, ["schema:generate", "--type=openapi", "--format=bad"])).rejects.toThrow(
         "Unknown format",
@@ -86,7 +91,7 @@ describe("schema command", () => {
         run(Cli, ["schema:generate", "--type=openapi", "--module=missing"]),
       ).rejects.toThrow("Unknown module");
     } finally {
-      generators.splice(generators.indexOf(generator), 2);
+      generators.splice(generators.indexOf(generator), 3);
       log.mockRestore();
       warn.mockRestore();
       await rm(out, { recursive: true, force: true });

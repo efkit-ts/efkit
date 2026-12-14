@@ -1,16 +1,27 @@
+import type { GeneratedFile } from "@efkit/schema/generators";
 import { Module, createToken, serviceKey, UseModule } from "@efkit/core";
 import { metadata } from "@efkit/core/extension";
 import { inspectModuleGraph } from "@efkit/core/runtime";
 import { UseRpc } from "@efkit/rpc";
 import { Unary, defineMessage, grpcServer } from "@efkit/rpc-grpc";
+import { JsonRpcMethod, jsonRpcServer } from "@efkit/rpc-jsonrpc";
 import { Procedure, trpcServer } from "@efkit/rpc-trpc";
 import { Operation } from "@efkit/schema";
-import { grpcProtoGenerator, trpcOpenApiGenerator } from "@efkit/schema/generators/rpc";
+import {
+  grpcProtoGenerator,
+  jsonRpcOpenRpcGenerator,
+  trpcOpenApiGenerator,
+} from "@efkit/schema/generators/rpc";
 import { Payload, Response } from "@efkit/schema/grpc";
+import { Payload as JsonRpcPayload, Response as JsonRpcResponse } from "@efkit/schema/jsonrpc";
 import { Payload as TrpcPayload, Response as TrpcResponse } from "@efkit/schema/trpc";
 import { ServerCredentials } from "@grpc/grpc-js";
 import { Schema } from "effect";
 import { expect, it } from "vitest";
+
+/** The documents a generator wrote, without their file names. */
+const documents = (files: readonly GeneratedFile[]) =>
+  files.flatMap((file) => (file.kind === "document" ? [file.document] : []));
 
 it("preserves gRPC proto output from declared handlers", () => {
   const Message = defineMessage({
@@ -177,4 +188,158 @@ it("describes a document whose base path a generator returns without reading any
   expect(trpcOpenApiGenerator.generate(deferred, undefined)).toMatchObject([
     { kind: "document", document: { paths: { "/one": {} } } },
   ]);
+});
+
+it("documents JSON-RPC methods with their parameter structure, operation metadata and server", () => {
+  @JsonRpcMethod("user.get")
+  @Operation({ summary: "Get a user", description: "Returns one user by id." })
+  @JsonRpcPayload(Schema.Struct({ id: Schema.String }))
+  @JsonRpcResponse(Schema.Struct({ id: Schema.String }))
+  class GetUser {
+    handle() {
+      return { id: "u1" };
+    }
+  }
+  @JsonRpcMethod("subtract")
+  @JsonRpcPayload(Schema.Tuple([Schema.Number, Schema.Number]))
+  @JsonRpcResponse(Schema.Number)
+  class Subtract {
+    handle() {
+      return 1;
+    }
+  }
+  @Module()
+  @UseRpc({ adapter: jsonRpcServer({ path: "/rpc" }), handlers: [GetUser, Subtract] })
+  class Root {}
+  const graph = inspectModuleGraph(Root, metadata.fork());
+  expect(jsonRpcOpenRpcGenerator.generate(graph, undefined)).toMatchObject([
+    {
+      kind: "document",
+      path: "jsonrpc.openrpc",
+      document: {
+        openrpc: "1.3.2",
+        info: { title: "JSON-RPC", version: "1.0.0" },
+        servers: [{ name: "default", url: "/rpc" }],
+        methods: [
+          {
+            name: "user.get",
+            paramStructure: "by-name",
+            params: [{ name: "id", required: true, schema: { type: "string" } }],
+            result: { name: "result", schema: { type: "object" } },
+            summary: "Get a user",
+            description: "Returns one user by id.",
+            "x-effect-params-schema": { type: "object" },
+          },
+          {
+            name: "subtract",
+            paramStructure: "by-position",
+            params: [{ name: "0" }, { name: "1" }],
+          },
+        ],
+      },
+    },
+  ]);
+});
+
+it("preserves JSON-RPC documents and groups a shared adapter before filtering by owner", () => {
+  const input = Schema.Struct({ value: Schema.Number });
+  @JsonRpcMethod("one")
+  @JsonRpcPayload(input)
+  @JsonRpcResponse(input)
+  class One {
+    handle() {}
+  }
+  @JsonRpcMethod("two")
+  @JsonRpcPayload(input)
+  @JsonRpcResponse(input)
+  class Two {
+    handle() {}
+  }
+  const shared = jsonRpcServer({ path: "/api/" });
+  @Module()
+  @UseRpc({ adapter: shared, handlers: [] })
+  class Listener {}
+  @Module()
+  @UseModule(Listener)
+  @UseRpc({ adapter: shared.token, handlers: [One] })
+  class First {}
+  @Module()
+  @UseModule(Listener)
+  @UseRpc({ adapter: shared.token, handlers: [Two] })
+  class Second {}
+  @Module()
+  @UseModule(First)
+  @UseModule(Second)
+  class Root {}
+  const graph = inspectModuleGraph(Root, metadata.fork());
+  expect(documents(jsonRpcOpenRpcGenerator.generate(graph, undefined))).toMatchObject([
+    { methods: [{ name: "one" }, { name: "two" }] },
+  ]);
+  expect(documents(jsonRpcOpenRpcGenerator.generate(graph, First))).toMatchObject([
+    { methods: [{ name: "one" }] },
+  ]);
+  expect(JSON.stringify(documents(jsonRpcOpenRpcGenerator.generate(graph, First)))).not.toContain(
+    '"two"',
+  );
+  // A tRPC document stays a separate generator and a separate file.
+  expect(trpcOpenApiGenerator.generate(graph, undefined)).toEqual([]);
+});
+
+it("names separate JSON-RPC adapter documents in registration order", () => {
+  const input = Schema.Struct({ value: Schema.Number });
+  @JsonRpcMethod("one")
+  @JsonRpcPayload(input)
+  @JsonRpcResponse(input)
+  class One {
+    handle() {}
+  }
+  @JsonRpcMethod("two")
+  @JsonRpcPayload(input)
+  @JsonRpcResponse(input)
+  class Two {
+    handle() {}
+  }
+  @Module()
+  @UseRpc({ adapter: jsonRpcServer(), handlers: [One] })
+  @UseRpc({ adapter: jsonRpcServer(), handlers: [Two] })
+  class Root {}
+  const graph = inspectModuleGraph(Root, metadata.fork());
+  expect(jsonRpcOpenRpcGenerator.generate(graph, undefined).map(({ path }) => path)).toEqual([
+    "jsonrpc.openrpc",
+    "jsonrpc.2.openrpc",
+  ]);
+});
+
+it("describes a server for a path a generator returns without reading anything, never for a deferred one", () => {
+  @JsonRpcMethod("one")
+  @JsonRpcPayload(Schema.Struct({}))
+  @JsonRpcResponse(Schema.Void)
+  class One {
+    handle() {}
+  }
+  const shared = jsonRpcServer(function* () {
+    return { path: "/generated/" };
+  });
+  @Module()
+  @UseRpc({ adapter: shared, handlers: [One] })
+  class Root {}
+  expect(
+    documents(
+      jsonRpcOpenRpcGenerator.generate(inspectModuleGraph(Root, metadata.fork()), undefined),
+    ),
+  ).toMatchObject([{ servers: [{ name: "default", url: "/generated/" }] }]);
+  const Settings = createToken<{ readonly path: string }>("settings");
+  @Module()
+  @UseRpc({
+    adapter: jsonRpcServer(function* () {
+      return { path: (yield* serviceKey(Settings)).path };
+    }),
+    handlers: [One],
+  })
+  class Deferred {}
+  const deferred = inspectModuleGraph(Deferred, metadata.fork(), [], { deferInjected: true });
+  expect(documents(jsonRpcOpenRpcGenerator.generate(deferred, undefined))).toMatchObject([{}]);
+  expect(
+    JSON.stringify(documents(jsonRpcOpenRpcGenerator.generate(deferred, undefined))),
+  ).not.toContain("servers");
 });

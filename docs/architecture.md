@@ -32,7 +32,7 @@ Efkit turns decorators, modules and ordinary TypeScript services into scoped Eff
 | ----------------- | ------------------------------------------------------------------------------- |
 | `http`            | `@efkit/http`, `@efkit/http-uws`                                                |
 | `websockets`      | `@efkit/messaging-ws`                                                           |
-| `rpc`             | `@efkit/rpc`, `@efkit/rpc-grpc`, `@efkit/rpc-trpc`                              |
+| `rpc`             | `@efkit/rpc`, `@efkit/rpc-grpc`, `@efkit/rpc-trpc`, `@efkit/rpc-jsonrpc`        |
 | `graphql`         | `@efkit/graphql`, `@efkit/graphql-yoga`, `@efkit/graphql-apollo`                |
 | `messaging`       | `@efkit/messaging`, `@efkit/messaging-kafka`, `@efkit/messaging-socketio`       |
 | `schemas`         | `@efkit/schema`                                                                 |
@@ -242,14 +242,14 @@ A capability is one package with the same four parts:
 3. **A module** with `deps: [EventModule]`. Its init hook reads `module.uses`, builds a plan and stages the classes the plan needs. Its start hook starts serving work through `BackgroundWork`, gated on `ApplicationReadiness.ready`. Work that must wait for every module to be ready starts in `onApplicationExecute` instead.
 4. **Registration handoff.** A capability cannot read its importer's providers. `module.useLayer(class, registration)` builds a class in the registration owner's scope and hands the built instance to the capability.
 
-| Capability | Decorator                                               | Lifecycle                                    | Starts work in                                               |
-| ---------- | ------------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------ |
-| HTTP       | `UseHttp`                                               | `HttpRequestLifecycle`                       | `HttpModule.onStartupStart`                                  |
-| RPC        | `UseRpc`; `UseGrpc`, `UseTrpc` and `UseGraphql` call it | `RpcLifecycle`                               | `RpcModule.onStartupStart`                                   |
-| CLI        | `UseCli`                                                | `CliInvocationLifecycle`, `CommandLifecycle` | `CliModule.onApplicationExecute`                             |
-| Messaging  | `UseMessaging`; `UseWS` calls it                        | `MessageLifecycle`                           | `MessagingModule.onStartupStart`                             |
-| Tasks      | `UseTasks`                                              | `TaskLifecycle`                              | `TaskModule.onStartupStart`                                  |
-| Client     | `UseClient`                                             | `ClientLifecycle`                            | None: `middleware` is optional and registers no serving work |
+| Capability | Decorator                                                             | Lifecycle                                    | Starts work in                                               |
+| ---------- | --------------------------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------ |
+| HTTP       | `UseHttp`                                                             | `HttpRequestLifecycle`                       | `HttpModule.onStartupStart`                                  |
+| RPC        | `UseRpc`; `UseGrpc`, `UseTrpc`, `UseJsonRpc` and `UseGraphql` call it | `RpcLifecycle`                               | `RpcModule.onStartupStart`                                   |
+| CLI        | `UseCli`                                                              | `CliInvocationLifecycle`, `CommandLifecycle` | `CliModule.onApplicationExecute`                             |
+| Messaging  | `UseMessaging`; `UseWS` calls it                                      | `MessageLifecycle`                           | `MessagingModule.onStartupStart`                             |
+| Tasks      | `UseTasks`                                                            | `TaskLifecycle`                              | `TaskModule.onStartupStart`                                  |
+| Client     | `UseClient`                                                           | `ClientLifecycle`                            | None: `middleware` is optional and registers no serving work |
 
 **Adapters.** A module that drives an external client takes an `adapter` token in its options (`Adapter`, packages/core/core/src/types/adapter.ts). A transport's shorthand returns an `AdapterDefinition`: a token and its provider. In its init hook the module calls `resolveAdapter(module, use)` (packages/core/core/src/providers/resolve-adapter.ts), which stages a provider that reads the adapter in the using module's scope and returns a fresh token the module reads with `module.get`. A use without an adapter throws `must select an adapter for <module>`. The steps for writing a capability are in [module-authoring.md](./module-authoring.md).
 

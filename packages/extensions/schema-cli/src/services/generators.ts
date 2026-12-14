@@ -7,4 +7,5 @@ export const generators: (() => Promise<SchemaGenerator>)[] = [
   async () => (await import("@efkit/schema/generators/rpc")).graphqlSdlGenerator,
   async () => (await import("@efkit/schema/generators/documents")).httpOpenApiGenerator,
   async () => (await import("@efkit/schema/generators/rpc")).trpcOpenApiGenerator,
+  async () => (await import("@efkit/schema/generators/rpc")).jsonRpcOpenRpcGenerator,
 ];

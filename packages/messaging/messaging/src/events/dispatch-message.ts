@@ -49,14 +49,17 @@ export function dispatchMessage(
           try: () => CloudEventCodec.decodeValue(decode(record.value)),
           catch: (error) => error,
         });
-        // An event for another application, or for another transport, is not ours.
-        const type = parseEventType(envelope.type);
-        if (type?.prefix !== options.prefix || type.namespace !== "messaging") {
+        // An event for another application is not ours; any other is routed by its event.
+        const type = parseEventType(envelope.type, options.prefix);
+        if (type === undefined) {
           throw new TypeError(
-            `CloudEvents type "${envelope.type}" is not a messaging event of "${options.prefix}"`,
+            `CloudEvents type "${envelope.type}" is not an event of "${options.prefix}"`,
           );
         }
-        const { event: internal, options: tracing } = CloudEventCodec.toDispatch(envelope);
+        const { event: internal, options: tracing } = CloudEventCodec.toDispatch(
+          envelope,
+          options.prefix,
+        );
         // From here the failure belongs to the event: report it with the envelope's source.
         processing.step = "message.dispatch";
         processing.envelope = envelope;

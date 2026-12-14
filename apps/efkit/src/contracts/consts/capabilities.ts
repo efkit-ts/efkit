@@ -22,9 +22,9 @@ export const capabilities: readonly CapabilitySpec[] = [
   },
   {
     capability: "rpc",
-    adapters: ["grpc", "trpc", "custom"],
+    adapters: ["grpc", "trpc", "jsonrpc", "custom"],
     addable: true,
-    detect: /@Use(Rpc|Grpc|Trpc)\(/,
+    detect: /@Use(Rpc|Grpc|Trpc|JsonRpc)\(/,
     settings: { grpc: "rpc-grpc" },
   },
   {

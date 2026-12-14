@@ -1,6 +1,6 @@
 import type { ModuleClass, ModuleGraph } from "@efkit/core/contracts";
 
-export type SchemaType = "openapi" | "proto" | "asyncapi" | "graphql";
+export type SchemaType = "openapi" | "proto" | "asyncapi" | "graphql" | "openrpc";
 
 export type GeneratedFile =
   | { readonly kind: "text"; readonly path: string; readonly content: string }

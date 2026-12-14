@@ -89,9 +89,10 @@ to `/echo`. `@OnMessage("ping")` declares `messaging:ping`, exactly the same ide
 Socket.IO, and custom messaging consumers; the prefix and the `ws` namespace never appear in a
 handler declaration. The endpoint's configured `handlers` choose the destination module, not a
 transport-specific event namespace. The envelope's `data` is the handler's `input`, `message` and
-`payload`; the envelope is the context's `event`, so its `source` is `event.source`. An envelope that is malformed, belongs to
-another application or names another transport fails at `ws.decode` and closes the connection
-with code 1011; so does a frame that is not an envelope, such as a bare string.
+`payload`; the envelope is the context's `event`, so its `source` is `event.source`. An envelope that is malformed or belongs to
+another application fails at `ws.decode` and closes the connection with code 1011; so does a
+frame that is not an envelope, such as a bare string. The namespace is not checked: a frame is
+routed by its event, and one no handler declares closes the connection the same way.
 Groups using only `On("name")` keep their routed names.
 
 A reply is also an envelope: its `type` is `<prefix>.ws.<event>.reply`, its `data` is the handler's
