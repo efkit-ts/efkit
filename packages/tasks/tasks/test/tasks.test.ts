@@ -126,10 +126,10 @@ describe("tasks with the in-process adapter", () => {
               expect(contexts[0]?.event.id).not.toBe(contexts[1]?.event.id);
               // The task run is a CloudEvent built from the trigger's data.
               expect(contexts[0]?.event).toMatchObject({
-                // The source is the module that owns the task; the transport is the type's namespace.
+                // The source is the module that owns the task; the identity names the type's namespace.
                 source: "Root",
                 subject: "task:order",
-                type: "com.efkit.tasks.order",
+                type: "com.efkit.task.order",
               });
               expect(seen).toEqual(["2:hi", "2:hi"]);
               settle(completed, undefined);

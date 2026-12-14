@@ -1,5 +1,5 @@
 import type { CommandContext } from "@efkit/cli";
-import type { SchemaGenerator, SchemaType } from "@efkit/schema/generators";
+import type { SchemaGenerator } from "@efkit/schema/generators";
 import { Command, Optional } from "@efkit/cli";
 import { metadata } from "@efkit/core/extension";
 import { inspectModuleGraph } from "@efkit/core/runtime";
@@ -13,6 +13,11 @@ import { generators } from "../services/generators.js";
 
 class NothingToGenerateError extends Schema.TaggedError<NothingToGenerateError>()(
   "NothingToGenerateError",
+  { message: Schema.String },
+) {}
+
+class UnknownSchemaTypeError extends Schema.TaggedError<UnknownSchemaTypeError>()(
+  "UnknownSchemaTypeError",
   { message: Schema.String },
 ) {}
 
@@ -42,17 +47,6 @@ export function schemaGenerateCommand(options: UseSchemaCliOptions) {
   class SchemaGenerateHandler {
     handle(context: CommandContext<{ type: string; module?: string; format?: string }>) {
       const { type, module = "all", format = "json" } = context.payload;
-      if (
-        type !== "openapi" &&
-        type !== "proto" &&
-        type !== "asyncapi" &&
-        type !== "graphql" &&
-        type !== "openrpc"
-      ) {
-        throw new Error(
-          `Unknown schema type "${type}"; supported: openapi, proto, asyncapi, graphql, openrpc`,
-        );
-      }
       if (format !== "json" && format !== "yaml") {
         throw new Error(`Unknown format "${format}"; supported: json, yaml`);
       }
@@ -61,13 +55,22 @@ export function schemaGenerateCommand(options: UseSchemaCliOptions) {
       }
       const graph = inspectModuleGraph(options.root, metadata.fork(), [], { deferInjected: true });
       const owner = module === "all" ? undefined : matchModule(graph.modules, module);
-      const generate = (selected: SchemaType) => (installed: readonly SchemaGenerator[]) =>
+      const generate = (selected: string, installed: readonly SchemaGenerator[]) =>
         installed
           .filter((generator) => generator.type === selected)
           .flatMap((generator) => generator.generate(graph, owner));
       return Effect.gen(function* () {
         const path = yield* Path.Path;
         const installed = yield* Effect.tryPromise(() => installedGenerators());
+        // The registered generators name the types; one that is not installed names none.
+        const types = [...new Set<string>(installed.map((generator) => generator.type))];
+        if (!types.includes(type)) {
+          return yield* Effect.fail(
+            new UnknownSchemaTypeError({
+              message: `Unknown schema type "${type}"; supported: ${types.join(", ") || "none"}`,
+            }),
+          );
+        }
         for (const use of graph.uses) {
           if (use.deferred) {
             console.warn(
@@ -75,11 +78,9 @@ export function schemaGenerateCommand(options: UseSchemaCliOptions) {
             );
           }
         }
-        const files = generate(type)(installed);
+        const files = generate(type, installed);
         if (files.length === 0) {
-          const available = (
-            ["openapi", "proto", "asyncapi", "graphql", "openrpc"] as const
-          ).filter((candidate) => generate(candidate)(installed).length > 0);
+          const available = types.filter((candidate) => generate(candidate, installed).length > 0);
           return yield* Effect.fail(
             new NothingToGenerateError({
               message: `${owner?.name ?? graph.root.name} declares nothing that can produce ${type}; it can generate: ${available.join(", ") || "none"}`,

@@ -1,6 +1,6 @@
 import type { EventContext, EventErrorContext } from "@efkit/events";
 import { Module } from "@efkit/core";
-import { EventPriority, Middleware, OnError, OnStage, parseEventType } from "@efkit/events";
+import { EventPriority, Middleware, OnError, OnStage } from "@efkit/events";
 import { RpcLifecycle } from "@efkit/rpc";
 import { Cause, Schema } from "effect";
 import { describe, expect, it } from "vitest";
@@ -206,8 +206,6 @@ describe("JSON-RPC protocol", () => {
       expect(JSON.parse(body)).toEqual(result({ count: "43" }, 1));
     });
     expect(stages).toEqual(["guard", "result"]);
-    expect(types.map(parseEventType)).toEqual([
-      { prefix: "com.efkit", namespace: "jsonrpc", event: "convert" },
-    ]);
+    expect(types).toEqual(["com.efkit.jsonrpc.convert"]);
   });
 });
