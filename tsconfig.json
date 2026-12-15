@@ -232,5 +232,5 @@
     }
   },
   "include": ["packages/**/*.ts", "packages/**/*.tsx", "apps/**/*.ts", "*.config.ts"],
-  "exclude": [".agents/**"]
+  "exclude": [".agents/**", "packages/ui/ui-platform-ripple/**"]
 }
