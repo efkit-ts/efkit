@@ -1201,3 +1201,22 @@ Key files:
 Exports: none.
 
 Tests: `examples/example-uws/test`.
+
+## examples/example-ui
+
+Purpose: a server-rendered application of pages, layouts and slots, with Ripple components, over `@efkit/ui-platform`.
+
+Band: Application
+
+Entrypoints: none.
+
+Key files:
+
+- `examples/example-ui/src/main.ts` and `examples/example-ui/src/app.ts` are the entrypoint and composition root; `app.ts` lists the routes once with `UseUi`.
+- `examples/example-ui/serve.mjs` runs the entrypoint through Vite, which compiles the `.tsrx` components.
+- `examples/example-ui/src/modules/users/users.module.ts` composes the users pages, the section layout and the detail slot.
+- `examples/example-ui/src/modules/site/site.module.ts` and `examples/example-ui/src/modules/dashboard/dashboard.module.ts` compose the shell and the Effect-backed dashboard.
+
+Exports: none.
+
+Tests: `examples/example-ui/test`, run by the `ui-ripple-server` Vitest project.

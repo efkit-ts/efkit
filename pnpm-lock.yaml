@@ -822,6 +822,49 @@ importers:
         specifier: workspace:*
         version: link:../../packages/http/http
 
+  examples/example-ui:
+    dependencies:
+      '@effect/platform-node':
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
+      '@efkit/app':
+        specifier: workspace:*
+        version: link:../../packages/core/app
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../../packages/core/core
+      '@efkit/http':
+        specifier: workspace:*
+        version: link:../../packages/http/http
+      '@efkit/ui-platform':
+        specifier: workspace:*
+        version: link:../../packages/ui/ui-platform
+      '@efkit/ui-platform-ripple':
+        specifier: workspace:*
+        version: link:../../packages/ui/ui-platform-ripple
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+      ripple:
+        specifier: 0.6.1
+        version: 0.6.1(typescript@7.1.0-beta)
+    devDependencies:
+      '@efkit/compiler':
+        specifier: workspace:*
+        version: link:../../packages/core/compiler
+      '@efkit/config':
+        specifier: workspace:*
+        version: link:../../packages/core/config
+      '@efkit/events':
+        specifier: workspace:*
+        version: link:../../packages/core/events
+      '@ripple-ts/vite-plugin':
+        specifier: 0.6.1
+        version: 0.6.1(typescript@7.1.0-beta)
+      vite:
+        specifier: 8.3.8
+        version: 8.3.8(@types/node@24.10.1)(esbuild@0.27.7)(jiti@2.7.0)(yaml@2.9.1)
+
   examples/example-uws:
     dependencies:
       '@effect/platform-node':

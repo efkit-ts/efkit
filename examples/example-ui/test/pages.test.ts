@@ -1,0 +1,73 @@
+import { RippleUiPlatform } from "@efkit/ui-platform-ripple";
+import { afterEach, describe, expect, it } from "vitest";
+import type { Serving } from "./server.test-helper.js";
+import { AppModule } from "../src/app.js";
+import { serve } from "./server.test-helper.js";
+
+let app: Serving | undefined;
+const page = (path: string) => {
+  app ??= serve(AppModule, RippleUiPlatform.layer());
+  return app.get(path);
+};
+
+/** The visible text of a page: markup, styles, scripts and hydration comments removed. */
+const text = (html: string) =>
+  html
+    .slice(html.indexOf("<body>"))
+    .replace(/<(style|script)[^>]*>.*?<\/\1>/gs, "")
+    .replace(/<!--.*?-->/gs, "")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ");
+
+afterEach(async () => {
+  await app?.close();
+  app = undefined;
+});
+
+describe("the UI example", () => {
+  it("wraps the home page in the app shell and the exact hero, and no other page in the hero", async () => {
+    const home = await page("/");
+    expect(home.status).toBe(200);
+    expect(text(home.body)).toContain("Pages, layouts and slots");
+    expect(text((await page("/users")).body)).not.toContain("Pages, layouts and slots");
+  });
+
+  it("renders the users section with the layout's own data and no detail", async () => {
+    const response = await page("/users");
+    expect(response.status).toBe(200);
+    expect(text(response.body)).toContain("Users 4 in this section");
+    expect(text(response.body)).toContain("Ada Lovelace");
+    expect(response.body).not.toContain('role="dialog"');
+  });
+
+  it("shows the detail slot over the list when the route has an id", async () => {
+    const response = await page("/users/2");
+    expect(response.status).toBe(200);
+    expect(response.body).toContain('role="dialog"');
+    expect(text(response.body)).toContain("Rear admiral · New York");
+    // The list is still there: the detail is a slot of the same page.
+    expect(text(response.body)).toContain("Katherine Johnson");
+  });
+
+  it("answers an unknown id from the slot's own load", async () => {
+    const response = await page("/users/99");
+    expect(text(response.body)).toContain("No such user");
+  });
+
+  it("runs an Effect query in the page's module scope and reads the request's query", async () => {
+    const response = await page("/dashboard?range=week");
+    expect(response.status).toBe(200);
+    expect(text(response.body)).toContain("Range: week");
+    expect(text(response.body)).toContain(`Node ${process.version}`);
+  });
+
+  it("counts visits in one service shared by every request", async () => {
+    const first = text((await page("/")).body).match(/Visit #(\d+)/)?.[1];
+    const second = text((await page("/")).body).match(/Visit #(\d+)/)?.[1];
+    expect(Number(second)).toBe(Number(first) + 1);
+  });
+
+  it("answers 404 outside the routes", async () => {
+    expect((await page("/nowhere")).status).toBe(404);
+  });
+});

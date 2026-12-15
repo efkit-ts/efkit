@@ -109,13 +109,13 @@ NodeRuntime.runMain(
 ```tsrx
 export function UserList({ data, params, slots }) @{
 	<ul>
-		{#each data as user}
+		@for (const user of data; key user.id) {
 			<li><a href={`/users/${user.id}`}>{user.name}</a></li>
-		{/each}
+		}
 	</ul>
-	{#if params.id}
+	@if (params.id) {
 		<div class="modal">{slots.UserDetailSlot}</div>
-	{/if}
+	}
 }
 ```
 

@@ -102,6 +102,11 @@ describe("Ripple routes", () => {
     expect(section).toBeLessThan(user);
     expect(user).toBeLessThan(modal);
     expect(response.body).toContain("section:Dashboard:/users/:id?");
+    // Each layout renders with its own data, not the page's: the section heading is the layout's.
+    expect(/<h2[^>]*>(?:<!--\[-->)?section:Dashboard:\/users\/:id\?/.test(response.body)).toBe(
+      true,
+    );
+    expect(/<h1[^>]*>Users (?:<!--\[-->)?app/.test(response.body)).toBe(true);
     expect(response.body).toContain("user:42");
     expect(/<p class="query">(?:<!--\[-->)?x/.test(response.body)).toBe(true);
     // The slot rendered where the page wrote it, with its own load()'s data.

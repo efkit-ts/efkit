@@ -328,6 +328,7 @@ export default defineConfig({
                 "**/*.integration.test.ts",
                 // The Ripple proofs compile `.tsrx` with the Ripple plugin, in the projects below.
                 "packages/ui/ui-platform-ripple/test/{server,client}/**",
+                "examples/example-ui/test/**",
               ],
         },
       },
@@ -336,7 +337,10 @@ export default defineConfig({
         resolve: { alias, conditions: ["node"] },
         test: {
           name: "ui-ripple-server",
-          include: ["packages/ui/ui-platform-ripple/test/server/**/*.test.ts"],
+          include: [
+            "packages/ui/ui-platform-ripple/test/server/**/*.test.ts",
+            "examples/example-ui/test/**/*.test.ts",
+          ],
           environment: "node",
         },
       },
