@@ -73,6 +73,39 @@ const allVersions = git("tag", "--list", "v*")
   .sort(semver.rcompare);
 const latestAlpha = allVersions.find((version) => semver.prerelease(version)?.[0] === "alpha");
 const latestStable = allVersions.find((version) => !semver.prerelease(version));
+if (
+  process.env.CI_PLAN_ONLY === "true" &&
+  (!process.env.CI_PUSH_RANGE || !process.env.GITHUB_OUTPUT)
+) {
+  throw new Error("A CI push range and output are required to classify a push");
+}
+if (process.env.CI_PUSH_RANGE) {
+  const lines = (await readFile(process.env.CI_PUSH_RANGE, "utf8")).trim().split("\n");
+  const [before, after] = lines;
+  if (
+    lines.length !== 2 ||
+    !/^[a-f0-9]{40}$/.test(before) ||
+    after !== head ||
+    !isAncestor(before, head)
+  ) {
+    throw new Error("The triggering CI push range does not match the release source");
+  }
+  const releasable = Boolean(
+    releaseModel.automaticVersion({
+      mode,
+      latestStable,
+      latestAlpha,
+      messages: commits(before, head),
+    }),
+  );
+  if (process.env.CI_PLAN_ONLY === "true") {
+    await writeFile(process.env.GITHUB_OUTPUT, `release=${releasable}\n`, { flag: "a" });
+    process.exit(0);
+  }
+  if (!releasable) {
+    await skipRelease("The triggering push has no releasable conventional commits");
+  }
+}
 const channelLatest = mode === "alpha" ? latestAlpha : latestStable;
 const channelSource = channelLatest && sourceOf(`v${channelLatest}`);
 if (channelSource && !isAncestor(channelSource, head)) {
@@ -160,9 +193,7 @@ if (recovery) {
     });
   if (!version) {
     await skipRelease(
-      mode === "latest"
-        ? "No releasable documentation changes on main"
-        : "No releasable conventional commits on next",
+      `No releasable conventional commits on ${mode === "latest" ? "main" : "next"}`,
     );
   }
   if (allVersions.includes(version)) {

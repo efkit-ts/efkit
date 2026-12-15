@@ -51,17 +51,20 @@ function assertNewRelease({ mode, version, latestStable, latestAlpha }) {
 }
 
 function impact(message) {
-  const { type, subject, breaking, notes } = parser.parse(message);
+  const { type, scope, subject, breaking, notes } = parser.parse(message);
   if (!type || !subject) {
     return undefined;
   }
   if (breaking || notes.length) {
     return "major";
   }
+  if (["docs", "ci"].includes(scope?.toLowerCase())) {
+    return undefined;
+  }
   if (type.toLowerCase() === "feat") {
     return "minor";
   }
-  if (["fix", "perf", "docs"].includes(type.toLowerCase())) {
+  if (["fix", "perf"].includes(type.toLowerCase())) {
     return "patch";
   }
 }

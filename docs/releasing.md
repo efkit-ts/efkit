@@ -13,6 +13,11 @@ stable release selects a major, minor or patch version. On `next`, a
 releasable commit advances the alpha sequence; after a stable release, the
 next automatic alpha starts at least at the next minor version. The planner
 uses published tags from both branches to validate the selected version.
+An automatic release requires a releasable commit in the push that passed CI.
+Non-breaking commits of type `docs`, `chore`, or `ci`, or scoped to `docs` or
+`ci`, do not trigger a release, even when earlier feature or fix commits remain
+unreleased. A release still uses all unreleased commits to select its version
+and notes.
 
 ## Run a release manually
 
@@ -41,10 +46,12 @@ to the generated version commit, which records the CI-verified source.
 The workflow builds documentation from the release tag and verifies the
 documented package set and declaration files against the packed tarballs. The
 resulting snapshot is attached to the GitHub Release. After publication, the
-Release workflow dispatches the Docs workflow on `main`; the `github-pages`
-environment only accepts `main`. A successful CI push on `main` or `next`
-also starts Docs independently of publication. Docs assembles published
-release snapshots; it does not deploy a live branch build:
+Release workflow dispatches the Docs workflow on `main` once after a successful
+channel CI, whether or not a package release was needed. Failed CI and pull
+request runs do not publish or deploy. If planning or publication fails, Docs
+still assembles the existing published snapshots. The `github-pages`
+environment only accepts `main`. Docs does not deploy a live branch build, so
+documentation content changes appear in the next published snapshot:
 
 | Site path    | Contents                                             |
 | ------------ | ---------------------------------------------------- |
