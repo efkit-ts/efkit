@@ -1,5 +1,5 @@
 ---
-title: gRPC and tRPC
+title: gRPC, tRPC and JSON-RPC
 description: Declare code-first RPC handlers and choose a transport.
 ---
 
@@ -13,6 +13,8 @@ adapter requires.
   its `UseGrpc` shorthand.
 - **tRPC:** `trpcServer` from [`@efkit/rpc-trpc`](/api/rpc-trpc/), or its
   `UseTrpc` shorthand.
+- **JSON-RPC 2.0:** `jsonRpcServer` from [`@efkit/rpc-jsonrpc`](/api/rpc-jsonrpc/),
+  or its `UseJsonRpc` shorthand.
 - **GraphQL:** the [`@efkit/graphql`](/capabilities/graphql/) adapters compose
   `RpcAdapter` too.
 
@@ -176,8 +178,50 @@ class GreeterModule {}
 a gRPC method. The tRPC adapter decodes the input before the handler and encodes
 the result afterward.
 
-The [tRPC and Socket.IO example](https://github.com/efkit-ts/efkit/tree/main/examples/example-protocols)
+The [protocols example](https://github.com/efkit-ts/efkit/tree/main/examples/example-protocols)
 contains a runnable host. A `basePath` read from an injected provider is
 resolved at startup and omitted from the generated OpenAPI description.
+
+## JSON-RPC
+
+`@efkit/rpc-jsonrpc` serves [JSON-RPC 2.0](https://www.jsonrpc.org/specification)
+through the host's Effect HTTP server. Register methods with `UseJsonRpc`;
+`JsonRpcMethod(name)` declares each method, and `@Payload` and `@Response` from
+`@efkit/schema/jsonrpc` declare its Effect schemas.
+
+```ts
+import type { EventContext } from "@efkit/events";
+import { Module } from "@efkit/core";
+import { JsonRpcMethod, UseJsonRpc } from "@efkit/rpc-jsonrpc";
+import { Payload, Response } from "@efkit/schema/jsonrpc";
+import { Schema } from "effect";
+
+const GreetingInput = Schema.Struct({ name: Schema.String });
+
+@JsonRpcMethod("hello")
+@Payload(GreetingInput)
+@Response(Schema.Struct({ greeting: Schema.String }))
+class Hello {
+  handle(context: EventContext<unknown, typeof GreetingInput.Type>) {
+    return { greeting: `Hello, ${context.payload!.name}!` };
+  }
+}
+
+@Module()
+@UseJsonRpc({ handlers: [Hello] }, { path: "/jsonrpc" })
+class GreeterModule {}
+```
+
+`@Payload` takes a struct for by-name params or a tuple for by-position params.
+The endpoint answers `POST` with a single request or a batch, and a notification
+runs without a response. A failure answers a fixed JSON-RPC error and is
+reported to the module's error handlers.
+
+The same declarations produce an [OpenRPC](https://www.open-rpc.org/docs)
+document: the method `rpc.discover` answers it at runtime, and
+`@efkit/schema-cli` writes it with
+[`--type openrpc`](/extensions/schema-generation/). The protocols example
+serves the `hello` method above; its document is the
+[JSON-RPC OpenRPC description](/artifacts/jsonrpc/).
 
 See [GraphQL](/capabilities/graphql/) for GraphQL operations and adapters.

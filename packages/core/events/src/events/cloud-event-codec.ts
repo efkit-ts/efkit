@@ -172,11 +172,17 @@ export const CloudEventCodec = {
     return JSON.stringify(CloudEventCodec.toWire(event));
   },
 
-  /** Maps a decoded CloudEvent onto the internal event and dispatch options. */
-  toDispatch(event: CloudEvent): CloudEventDispatch {
-    const type = parseEventType(event.type);
+  /**
+   * Maps a decoded CloudEvent of the application `prefix` onto the internal event and
+   * dispatch options. The event's namespace is kept as the handler sees it; any handler
+   * of the application may declare it.
+   */
+  toDispatch(event: CloudEvent, prefix: string): CloudEventDispatch {
+    const type = parseEventType(event.type, prefix);
     if (type === undefined) {
-      reject(`CloudEvents type "${event.type}" must be <prefix>.<namespace>.<event>`);
+      reject(
+        `CloudEvents type "${event.type}" must be <prefix>.<namespace>.<event> with the prefix "${prefix}"`,
+      );
     }
     // Handlers declare the internal identity, `<namespace>:<event>`; the
     // application's prefix never reaches a handler.

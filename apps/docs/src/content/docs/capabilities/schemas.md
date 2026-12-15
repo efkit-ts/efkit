@@ -4,8 +4,8 @@ description: Describe payloads and validate data with Effect Schema.
 ---
 
 `@efkit/schema` provides model and metadata helpers over Effect Schema.
-`Model` is Effect's `Schema.Class`. The decorators in `@efkit/schema/http`
-and `@efkit/schema/trpc` accept native Effect schemas. In `@efkit/schema/grpc`,
+`Model` is Effect's `Schema.Class`. The decorators in `@efkit/schema/http`,
+`@efkit/schema/trpc` and `@efkit/schema/jsonrpc` accept native Effect schemas. In `@efkit/schema/grpc`,
 `@Payload` and `@Response` take protobuf message declarations from
 `defineMessage` in `@efkit/rpc-grpc`.
 
@@ -37,7 +37,8 @@ application declarations; it does not generate package API references.
 
 See the [`@efkit/schema` reference](/api/schema/), the
 [`@efkit/schema/http` reference](/api/schema--http/), the
-[`@efkit/schema/trpc` reference](/api/schema--trpc/), and
+[`@efkit/schema/trpc` reference](/api/schema--trpc/), the
+[`@efkit/schema/jsonrpc` reference](/api/schema--jsonrpc/), and
 [schema generation extension](/extensions/schema-generation/).
 
 ## Serve API documents

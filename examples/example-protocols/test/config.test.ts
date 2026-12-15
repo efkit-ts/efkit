@@ -13,6 +13,7 @@ import { Server } from "socket.io";
 import { describe, expect, it } from "vitest";
 import { createAppModule } from "../src/app.js";
 import { protocols } from "../src/config/protocols.js";
+import { JsonRpcHelloHandler } from "../src/modules/greeter/presentation/handlers/jsonrpc-hello.handlers.js";
 import { SocketHelloHandler } from "../src/modules/greeter/presentation/handlers/socket-hello.handlers.js";
 import { TrpcHelloHandler } from "../src/modules/greeter/presentation/handlers/trpc-hello.handlers.js";
 
@@ -23,7 +24,7 @@ const read = (env: Record<string, unknown>) =>
     protocols.parse(ConfigProvider.fromUnknown(env, { preserveEmptyStrings: true })),
   );
 
-describe("tRPC and Socket.IO settings", () => {
+describe("tRPC, JSON-RPC and Socket.IO settings", () => {
   it("defaults to the Socket.IO and tRPC ports", async () => {
     await expect(read({})).resolves.toEqual(defaults);
   });
@@ -53,7 +54,7 @@ describe("tRPC and Socket.IO settings", () => {
     await expect(read({ [name]: value })).rejects.toThrow(new RegExp(name));
   });
 
-  it("keeps the Socket.IO adapter definition, its channel and the separate tRPC host", async () => {
+  it("keeps the adapter definitions, their channels and routes and the separate HTTP host", async () => {
     const root = createAppModule(defaults);
     const reader = metadata.fork();
     const graph = inspectModuleGraph(root, reader, [], { deferInjected: true });
@@ -74,16 +75,19 @@ describe("tRPC and Socket.IO settings", () => {
       { handlers: [SocketHelloHandler], channels: ["hello"] },
     ]);
     expect(greeter && reader.get(rpcDeclarations, greeter)).toMatchObject([
+      {
+        handlers: [JsonRpcHelloHandler],
+        definition: { protocol: "jsonrpc", settings: { path: "/jsonrpc" } },
+      },
       { handlers: [TrpcHelloHandler], definition: { protocol: "trpc" } },
     ]);
     expect(eventName(EventModule.getEvent(TrpcHelloHandler, reader))).toBe("trpc:query.hello");
-    expect(routes).toEqual(
-      ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "TRACE"].map((method) => [
-        method,
-        "/:procedure",
-        "TrpcHttpHandler",
-      ]),
-    );
+    expect(eventName(EventModule.getEvent(JsonRpcHelloHandler, reader))).toBe("jsonrpc:hello");
+    const methods = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "TRACE"];
+    expect(routes).toEqual([
+      ...methods.map((method) => [method, "/:procedure", "TrpcHttpHandler"]),
+      ...methods.map((method) => [method, "/jsonrpc", "JsonRpcHttpHandler"]),
+    ]);
 
     const { providers } = createModuleRuntime().composer.compose(root, reader);
     const provider = providers.find((plan) => plan.provider.token === token)?.provider;

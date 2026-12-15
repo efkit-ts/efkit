@@ -35,6 +35,10 @@
       "types": "./dist/events/trpc/index.d.ts",
       "import": "./dist/trpc.js"
     },
+    "./jsonrpc": {
+      "types": "./dist/events/jsonrpc/index.d.ts",
+      "import": "./dist/jsonrpc.js"
+    },
     "./tasks": {
       "types": "./dist/events/tasks/index.d.ts",
       "import": "./dist/tasks.js"

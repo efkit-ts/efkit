@@ -8,5 +8,6 @@ export { httpOpenApiGenerator } from "./http-open-api.js";
 export { readHttpDeclarations } from "./read-http-declarations.js";
 export { readMessageDeclarations } from "./read-message-declarations.js";
 export { trpcOpenApiGenerator } from "./trpc-open-api.js";
+export { jsonRpcOpenRpcGenerator } from "./json-rpc-open-rpc.js";
 export type { HttpDeclaration, MessageDeclaration } from "./declarations.js";
 export type { GeneratedFile, SchemaGenerator, SchemaType } from "./types.js";

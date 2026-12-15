@@ -323,15 +323,13 @@ describe("messaging modules", () => {
           yield* adapter.dispatch!(
             eventRecord("created", {}, { type: "com.acme.messaging.created" }),
           );
-          for (const type of [
-            "com.efkit.messaging.created", // another application's prefix
-            "com.acme.ws.created", // another transport's namespace
-          ]) {
-            const exit = yield* Effect.exit(
-              adapter.dispatch!(eventRecord("created", {}, { type })),
-            );
-            expect(Exit.isFailure(exit)).toBe(true);
-          }
+          // Another application's prefix is not ours.
+          const foreign = yield* Effect.exit(
+            adapter.dispatch!(eventRecord("created", {}, { type: "com.efkit.messaging.created" })),
+          );
+          expect(Exit.isFailure(foreign)).toBe(true);
+          // The namespace is not checked: an event of another namespace is routed by its event.
+          yield* adapter.dispatch!(eventRecord("created", {}, { type: "com.acme.ws.created" }));
           yield* Deferred.succeed(done, undefined);
         });
       }
@@ -339,8 +337,8 @@ describe("messaging modules", () => {
     await Effect.runPromise(
       runApplication(createApplication(Root, { app: { name: "acme" } }), done),
     );
-    expect(seen).toEqual(["created"]);
-    expect(reports.map(({ step }) => step)).toEqual(["message.decode", "message.decode"]);
+    expect(seen).toEqual(["created", "created"]);
+    expect(reports.map(({ step }) => step)).toEqual(["message.decode"]);
   });
 
   it("publishes under the application's prefix", async () => {

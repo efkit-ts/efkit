@@ -157,7 +157,6 @@ describe("CloudEventCodec rejects malformed envelopes", () => {
     ["an empty type", { type: "" }, "dotted event type"],
     ["a type without a prefix", { type: "messaging.order_paid" }, "dotted event type"],
     ["a type without a namespace", { type: "com.acme.order_paid" }, "dotted event type"],
-    ["a type with an unknown namespace", { type: "com.acme.orders.paid" }, "dotted event type"],
     ["a bare event name as the type", { type: "order_paid" }, "dotted event type"],
     ["an uppercase type segment", { type: "com.acme.messaging.Paid" }, "dotted event type"],
     ["an empty type segment", { type: "com.acme..messaging.paid" }, "dotted event type"],
@@ -251,7 +250,7 @@ describe("CloudEventCodec boundary dispatch", () => {
       },
       bytes('{"orderId":"o-1","amount":100}'),
     );
-    const { event: internal, options } = CloudEventCodec.toDispatch(event);
+    const { event: internal, options } = CloudEventCodec.toDispatch(event, "com.acme");
     // The prefix and namespace become the handler's internal identity.
     expect(internal).toEqual({
       eventName: "messaging:order_paid",
@@ -292,10 +291,16 @@ describe("CloudEventCodec boundary dispatch", () => {
     ]);
   });
 
-  it("rejects a type that is not <prefix>.<namespace>.<event>", () => {
-    expect(() => CloudEventCodec.toDispatch({ ...orderPaid, type: "order_paid" })).toThrow(
-      "must be <prefix>.<namespace>.<event>",
-    );
+  it("rejects a type that is not <prefix>.<namespace>.<event> of the application", () => {
+    expect(() =>
+      CloudEventCodec.toDispatch({ ...orderPaid, type: "order_paid" }, "com.acme"),
+    ).toThrow('must be <prefix>.<namespace>.<event> with the prefix "com.acme"');
+    expect(() =>
+      CloudEventCodec.toDispatch(
+        { ...orderPaid, type: "io.other.messaging.order_paid" },
+        "com.acme",
+      ),
+    ).toThrow('with the prefix "com.acme"');
   });
 });
 
@@ -360,13 +365,20 @@ describe("event type helpers", () => {
     expect(eventPrefix(name)).toBe(prefix);
   });
 
-  it("splits a type at its namespace", () => {
-    expect(parseEventType("com.acme.messaging.order.42")).toEqual({
+  it("splits a type of the application's prefix at its namespace", () => {
+    expect(parseEventType("com.acme.messaging.order.42", "com.acme")).toEqual({
       prefix: "com.acme",
       namespace: "messaging",
       event: "order.42",
     });
-    expect(parseEventType("io.github.efkit.ws.ping")?.prefix).toBe("io.github.efkit");
-    expect(parseEventType("com.acme.orders.paid")).toBeUndefined();
+    expect(parseEventType("io.github.efkit.ws.ping", "io.github.efkit")?.namespace).toBe("ws");
+    // The namespace is whatever the type declares; a handler decides whether it is ours.
+    expect(parseEventType("com.acme.orders.paid", "com.acme")).toEqual({
+      prefix: "com.acme",
+      namespace: "orders",
+      event: "paid",
+    });
+    expect(parseEventType("com.efkit.messaging.created", "com.acme")).toBeUndefined();
+    expect(parseEventType("com.acme.order_paid", "com.acme")).toBeUndefined();
   });
 });

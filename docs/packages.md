@@ -640,6 +640,24 @@ Exports: `UseTrpc`, `Procedure`, `TrpcAdapter`, `trpcServer`, `trpcMethods`, and
 
 Tests: `packages/rpc/rpc-trpc/test`.
 
+## @efkit/rpc-jsonrpc
+
+Purpose: JSON-RPC 2.0 method handlers served through an Effect HTTP server, with the OpenRPC document the declarations produce.
+
+Band: Capabilities
+
+Entrypoints: `.`.
+
+Key files:
+
+- `packages/rpc/rpc-jsonrpc/src/decorators/json-rpc-method.ts` declares `JsonRpcMethod` as the `jsonrpc:<name>` event, `packages/rpc/rpc-jsonrpc/src/services/json-rpc-methods.ts` reads each name back from that event and its schemas from `documentation`, and `packages/rpc/rpc-jsonrpc/src/decorators/use-json-rpc.ts` is the shorthand for `UseRpc` with `jsonRpcServer`.
+- `packages/rpc/rpc-jsonrpc/src/services/json-rpc-server.ts` builds the adapter definition and `packages/rpc/rpc-jsonrpc/src/services/json-rpc-adapter.ts` is the adapter, which decodes and encodes through Effect's `RpcSerialization.jsonRpc`.
+- `packages/rpc/rpc-jsonrpc/src/services/json-rpc-call.ts` builds one method's dispatch, `packages/rpc/rpc-jsonrpc/src/services/json-rpc-open-rpc.ts` builds the OpenRPC document with Effect's `OpenRpc`, and `packages/rpc/rpc-jsonrpc/src/services/json-rpc-http-handlers.ts` builds the HTTP handlers that route requests to the adapter.
+
+Exports: `UseJsonRpc`, `JsonRpcMethod`, `JsonRpcAdapter`, `jsonRpcServer`, `jsonRpcMethods`, `jsonRpcOpenRpc`, and the JSON-RPC types.
+
+Tests: `packages/rpc/rpc-jsonrpc/test`.
+
 ## @efkit/cli
 
 Purpose: decorated commands with schema-backed flags and scoped event dispatch.
@@ -667,7 +685,7 @@ Purpose: native Effect models, JSON Schema extraction, OpenAPI metadata, and per
 Band: Capabilities
 
 Entrypoints: `.`, `./http`, `./ws`, `./messaging`, `./cli`, `./grpc`,
-`./tasks`, `./trpc`, `./generators`.
+`./tasks`, `./trpc`, `./jsonrpc`, `./generators`.
 
 Key files:
 
@@ -675,13 +693,13 @@ Key files:
 - `packages/schemas/schema/src/payload/base-payload.ts` and `packages/schemas/schema/src/payload/base-response.ts` implement payload and response declaration.
 - `packages/schemas/schema/src/schemas/to-json-schema.ts` extracts JSON Schema.
 - `packages/schemas/schema/src/generators/` reads declarations and generates OpenAPI,
-  AsyncAPI, protobuf, GraphQL SDL, and tRPC OpenAPI output.
+  AsyncAPI, protobuf, GraphQL SDL, tRPC OpenAPI, and JSON-RPC OpenRPC output.
 - `packages/schemas/schema/src/events/http/payload.ts` and `packages/schemas/schema/src/events/http/response.ts` implement HTTP payload and response decorators.
 - `packages/schemas/schema/src/events/grpc/payload.ts`, `packages/schemas/schema/src/events/grpc/response.ts`, and `packages/schemas/schema/src/events/grpc/schema-to-protobuf.ts` implement gRPC metadata.
-- `packages/schemas/schema/src/events/trpc/payload.ts` and `packages/schemas/schema/src/events/trpc/response.ts` implement the tRPC payload and response declarations.
+- `packages/schemas/schema/src/events/trpc/payload.ts` and `packages/schemas/schema/src/events/trpc/response.ts` implement the tRPC payload and response declarations, and `packages/schemas/schema/src/events/jsonrpc/payload.ts` and `packages/schemas/schema/src/events/jsonrpc/response.ts` the JSON-RPC ones.
 - `packages/schemas/schema/src/events/cli/payload.ts`, `packages/schemas/schema/src/events/ws/payload.ts`, `packages/schemas/schema/src/events/messaging/payload.ts`, and `packages/schemas/schema/src/events/tasks/payload.ts` implement the remaining transport payloads.
 
-Exports: from `.`: `Model` and `decode`, re-exported from `effect/Schema` as `Class` and `decodeUnknownEffect`; `Operation`, `BasePayload`, `BaseResponse`, `schemaMetadata`, `toJsonSchema`, `toJsonSchemas`, `DocumentAdapter`, and the declaration types. `./http` exports `Payload`, `Response` and `HttpResponseSerializationMiddleware`; `./ws` exports `Payload` and `WsPayloadMiddleware`; `./messaging` exports `Payload` and `MessagingPayloadMiddleware`; `./grpc` exports `Payload`, `Response` and `schemaToProtobuf`; `./trpc` exports `Payload` and `Response`; `./cli` and `./tasks` export `Payload`.
+Exports: from `.`: `Model` and `decode`, re-exported from `effect/Schema` as `Class` and `decodeUnknownEffect`; `Operation`, `BasePayload`, `BaseResponse`, `schemaMetadata`, `toJsonSchema`, `toJsonSchemas`, `DocumentAdapter`, and the declaration types. `./http` exports `Payload`, `Response` and `HttpResponseSerializationMiddleware`; `./ws` exports `Payload` and `WsPayloadMiddleware`; `./messaging` exports `Payload` and `MessagingPayloadMiddleware`; `./grpc` exports `Payload`, `Response` and `schemaToProtobuf`; `./trpc` and `./jsonrpc` export `Payload` and `Response`; `./cli` and `./tasks` export `Payload`.
 
 `./generators` exports the declaration readers, document converters, generator
 objects, `httpOpenApiAdapter`, and their types.
@@ -934,7 +952,7 @@ Tests: `packages/tasks/tasks-agenda/test`; the live tests need `EFKIT_TEST_MONGO
 
 ## @efkit/schema-cli
 
-Purpose: headless CLI generation of HTTP and tRPC OpenAPI, gRPC proto, messaging AsyncAPI and GraphQL SDL.
+Purpose: headless CLI generation of HTTP and tRPC OpenAPI, gRPC proto, messaging AsyncAPI, GraphQL SDL and JSON-RPC OpenRPC.
 
 Band: Extensions
 
@@ -1057,12 +1075,12 @@ Key files:
 - `apps/docs/astro.config.mjs` configures Starlight, the TypeDoc reference plugins and the version checks.
 - `apps/docs/src/content/docs/` holds the site's pages.
 - `apps/docs/examples/` holds the runnable examples the pages include.
-- `apps/docs/scripts/build.mjs` builds the site; the `check-*.mjs` scripts beside it run the documentation checks.
+- `apps/docs/scripts/build.mjs` builds the site, `apps/docs/scripts/check-site.mjs` runs the build and every check in order, and the other `check-*.mjs` scripts beside them run one documentation check each.
 - `apps/docs/src/versions.mjs` lists the documented release snapshots.
 
 Exports: none.
 
-Tests: no test directory. The `check:*` scripts of `apps/docs/package.json` run the site's checks, and the root `docs:site:check` script runs them together.
+Tests: no test directory. The `check:*` scripts of `apps/docs/package.json` run the site's checks, and its `check` script runs them together for the root `docs:site:check`.
 
 ## examples/example-cli
 
@@ -1124,7 +1142,7 @@ Tests: `examples/example-kafka/test`.
 
 ## examples/example-protocols
 
-Purpose: a tRPC server and a Socket.IO server in one application.
+Purpose: a tRPC server, a JSON-RPC server and a Socket.IO server in one application.
 
 Band: Application
 
@@ -1135,7 +1153,7 @@ Key files:
 - `examples/example-protocols/src/main.ts` and `examples/example-protocols/src/app.ts` are the entrypoint and composition root.
 - `examples/example-protocols/src/cli.ts` runs `UseSchemaCli`, and `examples/example-protocols/src/config/protocols.ts` supplies the ports.
 - `examples/example-protocols/src/modules/greeter/greeter.module.ts` composes the feature.
-- `examples/example-protocols/src/modules/greeter/presentation/handlers/trpc-hello.handlers.ts` and `examples/example-protocols/src/modules/greeter/presentation/handlers/socket-hello.handlers.ts` declare the handlers.
+- `examples/example-protocols/src/modules/greeter/presentation/handlers/trpc-hello.handlers.ts`, `examples/example-protocols/src/modules/greeter/presentation/handlers/jsonrpc-hello.handlers.ts`, and `examples/example-protocols/src/modules/greeter/presentation/handlers/socket-hello.handlers.ts` declare the handlers.
 
 Exports: none.
 

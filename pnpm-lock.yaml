@@ -577,6 +577,9 @@ importers:
       '@efkit/rpc-grpc':
         specifier: workspace:*
         version: link:../../packages/rpc/rpc-grpc
+      '@efkit/rpc-jsonrpc':
+        specifier: workspace:*
+        version: link:../../packages/rpc/rpc-jsonrpc
       '@efkit/rpc-trpc':
         specifier: workspace:*
         version: link:../../packages/rpc/rpc-trpc
@@ -793,6 +796,9 @@ importers:
       '@efkit/rpc':
         specifier: workspace:*
         version: link:../../packages/rpc/rpc
+      '@efkit/rpc-jsonrpc':
+        specifier: workspace:*
+        version: link:../../packages/rpc/rpc-jsonrpc
       '@efkit/rpc-trpc':
         specifier: workspace:*
         version: link:../../packages/rpc/rpc-trpc
@@ -1370,6 +1376,9 @@ importers:
       '@efkit/rpc-grpc':
         specifier: workspace:*
         version: link:../../rpc/rpc-grpc
+      '@efkit/rpc-jsonrpc':
+        specifier: workspace:*
+        version: link:../../rpc/rpc-jsonrpc
       '@efkit/rpc-trpc':
         specifier: workspace:*
         version: link:../../rpc/rpc-trpc
@@ -1924,6 +1933,45 @@ importers:
       '@types/node':
         specifier: 24.10.1
         version: 24.10.1
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+
+  packages/rpc/rpc-jsonrpc:
+    devDependencies:
+      '@effect/platform-node':
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
+      '@efkit/app':
+        specifier: workspace:*
+        version: link:../../core/app
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../../core/core
+      '@efkit/events':
+        specifier: workspace:*
+        version: link:../../core/events
+      '@efkit/http':
+        specifier: workspace:*
+        version: link:../../http/http
+      '@efkit/rpc':
+        specifier: workspace:*
+        version: link:../rpc
+      '@json-schema-tools/meta-schema':
+        specifier: 1.8.3
+        version: 1.8.3
+      '@open-rpc/client-js':
+        specifier: 2.1.0
+        version: 2.1.0
+      '@open-rpc/meta-schema':
+        specifier: 1.14.9
+        version: 1.14.9
+      '@types/node':
+        specifier: 24.10.1
+        version: 24.10.1
+      ajv:
+        specifier: 8.20.0
+        version: 8.20.0
       effect:
         specifier: 4.2.0
         version: 4.2.0
@@ -3287,6 +3335,9 @@ packages:
     peerDependencies:
       jsep: ^0.4.0||^1.0.0
 
+  '@json-schema-tools/meta-schema@1.8.3':
+    resolution: {integrity: sha512-YfiOLIOq3YV83mqppXg7K4RFvHcajcr/ZlrCX33VcReoVoLJxZbn4UQT5jldwEi8oQBETL+BrotBgOQ4S0JaKg==}
+
   '@kitajs/html@4.2.13':
     resolution: {integrity: sha512-o+8e61EsoLDPTP7rsPkYolca1YFybHuxU2Lr5fWDZCUkYT/6uBlVkvnZUdCXMQKentJL9dxwpR8/xK2Q+U4LhA==}
     engines: {node: '>=12'}
@@ -3502,6 +3553,12 @@ packages:
   '@npmcli/redact@4.0.0':
     resolution: {integrity: sha512-gOBg5YHMfZy+TfHArfVogwgfBeQnKbbGo3pSUyK/gSI0AVu+pEiDVcKlQb0D8Mg1LNRZILZ6XG8I5dJ4KuAd9Q==}
     engines: {node: ^20.17.0 || >=22.9.0}
+
+  '@open-rpc/client-js@2.1.0':
+    resolution: {integrity: sha512-Rvk8rKHRfQhIAWjnkz2BxssYbffkTnIboN9txfAmoQxfiVWrsThRDIaC8QF3AhDuc0NXvxuFnQlKhTad7Pn0yw==}
+
+  '@open-rpc/meta-schema@1.14.9':
+    resolution: {integrity: sha512-2/CbDzOVpcaSnMs28TsRv8MKJwJi0TTYFlQ6q6qobAH26oIuhYgcZooKf4l71emgntU6MMcFQCA0h4mJ4dBCdA==}
 
   '@openapi-contrib/openapi-schema-to-json-schema@3.2.0':
     resolution: {integrity: sha512-Gj6C0JwCr8arj0sYuslWXUBSP/KnUlEGnPW4qxlXvAl543oaNQgMgIgkQUA6vs5BCCvwTEiL8m/wdWzfl4UvSw==}
@@ -7211,6 +7268,11 @@ packages:
     resolution: {integrity: sha512-gnWD14Jh3FzS3CPhF0AxNOJ8CxqeblPTADzI38r0wt8ZyQl5edpy75myt08EG2oKvpyiqSqsx+Wkz9vtkbTqYQ==}
     engines: {node: '>= 18.0.0'}
 
+  isomorphic-ws@5.0.0:
+    resolution: {integrity: sha512-muId7Zzn9ywDsyXgTIafTry2sV3nySZeUDe6YedVd1Hvuuep5AsIlqK+XefWpYTyJG5e503F2xIuT2lcU6rCSw==}
+    peerDependencies:
+      ws: '*'
+
   iterare@1.2.1:
     resolution: {integrity: sha512-RKYVTCjAnRthyJes037NX/IiqeidgN1xc3j1RjFfECFp28A1GVwK9nA+i0rJPaHqSZwygLzRnFlzUuHFoWWy+Q==}
     engines: {node: '>=6'}
@@ -8820,6 +8882,9 @@ packages:
     resolution: {integrity: sha512-Mcc5wHehp9aXz1ax6bZUyY5afg9u2rv5cqQI3mRrYkGC8rW2hM02jWuwjtL++LS5qinSyhj2QfLyNsuc+VsExg==}
     engines: {node: '>=10.0.0'}
 
+  strict-event-emitter-types@2.0.0:
+    resolution: {integrity: sha512-Nk/brWYpD85WlOgzw5h173aci0Teyv8YdIAEtV+N88nDB0dLlazZyJMIsN6eo1/AR61l+p6CJTG1JIyFaoNEEA==}
+
   string-argv@0.4.0:
     resolution: {integrity: sha512-UOtaksJ3SK3KLHba2i9I27fvuZNfBlImDP5wKsCOxCDMRDNxlipCe8rmnUAaDpqlQ93upnA0SzF2pjWhttozSA==}
     engines: {node: '>=16.20.0'}
@@ -9656,6 +9721,18 @@ packages:
 
   wrappy@1.0.2:
     resolution: {integrity: sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ==}
+
+  ws@8.18.3:
+    resolution: {integrity: sha512-PEIGCY5tSlUt50cqyMXfCzX+oOPqN0vuGqWzbcJ2xvnkzkq46oOpz7dQaTDBdfICb4N14+GARUDw2XV2N4tvzg==}
+    engines: {node: '>=10.0.0'}
+    peerDependencies:
+      bufferutil: ^4.0.1
+      utf-8-validate: '>=5.0.2'
+    peerDependenciesMeta:
+      bufferutil:
+        optional: true
+      utf-8-validate:
+        optional: true
 
   ws@8.21.3:
     resolution: {integrity: sha512-201TZ/kPWxoPr/OKWjquZR1SWKXcvxdH+e1xrx89b3YbmzLMFCLfnaG1HFIgWzJOEWZ7MvpK++odZufgYR50Rw==}
@@ -11165,6 +11242,8 @@ snapshots:
     dependencies:
       jsep: 1.6.0
 
+  '@json-schema-tools/meta-schema@1.8.3': {}
+
   '@kitajs/html@4.2.13':
     dependencies:
       csstype: 3.2.4
@@ -11392,6 +11471,17 @@ snapshots:
       semver: 7.8.6
 
   '@npmcli/redact@4.0.0': {}
+
+  '@open-rpc/client-js@2.1.0':
+    dependencies:
+      isomorphic-ws: 5.0.0(ws@8.18.3)
+      strict-event-emitter-types: 2.0.0
+      ws: 8.18.3
+    transitivePeerDependencies:
+      - bufferutil
+      - utf-8-validate
+
+  '@open-rpc/meta-schema@1.14.9': {}
 
   '@openapi-contrib/openapi-schema-to-json-schema@3.2.0':
     dependencies:
@@ -14880,6 +14970,10 @@ snapshots:
 
   isbinaryfile@5.0.7: {}
 
+  isomorphic-ws@5.0.0(ws@8.18.3):
+    dependencies:
+      ws: 8.18.3
+
   iterare@1.2.1: {}
 
   jiti@2.7.0: {}
@@ -17073,6 +17167,8 @@ snapshots:
 
   streamsearch@1.1.0: {}
 
+  strict-event-emitter-types@2.0.0: {}
+
   string-argv@0.4.0: {}
 
   string-width@4.2.3:
@@ -17867,6 +17963,8 @@ snapshots:
       strip-ansi: 7.2.0
 
   wrappy@1.0.2: {}
+
+  ws@8.18.3: {}
 
   ws@8.21.3: {}
 
