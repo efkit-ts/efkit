@@ -5,6 +5,7 @@ import { DIContainer } from "@efkit/core/contracts";
 import { createDecorator, metadata, methodDependency } from "@efkit/core/extension";
 import { Get, UseHttp } from "@efkit/http";
 import type { UiOptions, UiPageModule } from "../types/ui.js";
+import { UiActionsHandler } from "../services/ui-actions-handler.js";
 import { uiMetadata } from "../services/ui-metadata.js";
 import { UiRouteHandler } from "../services/ui-route-handler.js";
 import { UiModule } from "../ui.module.js";
@@ -38,7 +39,8 @@ const routeHandler = (page: ModuleClass): HandlerClass => {
 
 /**
  * Mounts pages in the application module: imports each page module and serves each with one
- * `UseHttp`, a `@Get` handler per page, under `path`.
+ * `UseHttp`, a `@Get` handler per page under `path`, beside the route of the runtime's server
+ * actions.
  */
 export const UseUi = createDecorator<UiOptions>({
   name: "UseUi",
@@ -63,7 +65,7 @@ export const UseUi = createDecorator<UiOptions>({
     return [
       ...pages.map((page) => UseModule(page)),
       UseModule(UiModule.configure({ pages, path: known.path ?? "/" })),
-      UseHttp({ handlers: pages.map(routeHandler) }),
+      UseHttp({ handlers: [...pages.map(routeHandler), UiActionsHandler] }),
     ];
   },
 });

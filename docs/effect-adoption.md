@@ -76,7 +76,7 @@ strings for mail, and `effect/http/Template` builds HTTP responses rather than
 strings.
 
 `@efkit/ui-platform` serves pages as HTTP routes through `@efkit/http` and
-exposes `UiServer` and `UiRenderer` as `Context.Service` keys; no new Effect
+exposes `UiPlatform`, `UiServer` as `Context.Service` keys; no new Effect
 module is imported. The `unhelpful` rows were re-evaluated for it: none serves
 a page over HTTP. Ripple is the first renderer by decision, so the `effect/ui`
 group stays in the unlikely section.

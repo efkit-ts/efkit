@@ -6,7 +6,7 @@ import type {
   UiEnvironment,
   UiPageInput,
   UiPageModule,
-  UiRendererContract,
+  UiPlatformContract,
   UiViewComponent,
 } from "../types/ui.js";
 import type { UiRouteHandler } from "./ui-route-handler.js";
@@ -54,7 +54,7 @@ function* resolveChain(
 export function createUiServer(
   plan: UiPlan,
   container: DIContainer,
-  renderer: UiRendererContract,
+  renderer: UiPlatformContract,
   operations: OperationScope,
 ): UiServer["Service"] {
   const routes = createUiRoutes(plan.routes);

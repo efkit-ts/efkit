@@ -1,7 +1,7 @@
 import type { ModuleClass } from "@efkit/core/contracts";
 import type { Scope } from "effect";
 import { createApplication } from "@efkit/app";
-import { Deferred, Effect, Exit, Fiber } from "effect";
+import { Deferred, Effect, Exit, Fiber, Layer } from "effect";
 import { HttpEffect, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
 
@@ -31,12 +31,15 @@ export interface Serving {
  * `toHandled` answers a failed request with 500 and a miss with 404, as the server does, so no
  * test binds a socket.
  */
-export function serve(root: ModuleClass): Serving {
+export function serve(root: ModuleClass, layer?: Layer.Layer<never, unknown, never>): Serving {
   const served = Deferred.makeUnsafe<HttpApp, unknown>();
   const server = HttpServer.make({
     address: NetAddress.inetAddressFromIpStringUnsafe("127.0.0.1", 3000),
     serve: (app) => Deferred.succeed(served, app),
   });
+  // The host runs the application and its served app inside its own layers; so does the harness.
+  const http = Layer.succeed(HttpServer.HttpServer, server);
+  const host = layer === undefined ? http : Layer.mergeAll(http, layer);
   let fiber: Fiber.Fiber<void, unknown> | undefined;
   const close = async () => {
     if (fiber) {
@@ -47,7 +50,7 @@ export function serve(root: ModuleClass): Serving {
   const start = async (): Promise<void> => {
     fiber ??= Effect.runFork(
       createApplication(root).pipe(
-        Effect.provideService(HttpServer.HttpServer, server),
+        Effect.provide(host),
         Effect.onExit((exit) =>
           Exit.isFailure(exit) ? Deferred.failCause(served, exit.cause) : Effect.void,
         ),
@@ -71,6 +74,7 @@ export function serve(root: ModuleClass): Serving {
                 HttpServerRequest.HttpServerRequest,
                 HttpServerRequest.fromWeb(request),
               ),
+              Effect.provide(host),
             ),
           );
           const result = yield* Deferred.await(response);

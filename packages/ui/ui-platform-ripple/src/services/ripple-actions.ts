@@ -1,53 +1,48 @@
-import type { HttpEventContext } from "@efkit/http";
-import type { HandleRpcOptions } from "@ripple-ts/adapter/rpc";
-import { Post } from "@efkit/http";
-import { UiServer } from "@efkit/ui-platform";
-import { handle_rpc_request } from "@ripple-ts/adapter/rpc";
-import { Effect } from "effect";
-import { HttpServerRequest, HttpServerResponse } from "effect/http";
+import type { UiPlatformContract, UiWork } from "@efkit/ui-platform";
+import type {
+  AsyncContext,
+  HandleRpcOptions,
+  RpcEntry,
+  RuntimePrimitives,
+} from "@ripple-ts/adapter/rpc";
+import { runtime as node } from "@ripple-ts/adapter-node";
+import { build_rpc_lookup, handle_rpc_request } from "@ripple-ts/adapter/rpc";
 import { executeServerFunction } from "ripple/server";
 import { rippleRpcPath } from "../lib/ripple-rpc-path.js";
-import { uiPageHeader } from "../lib/ui-page-header.js";
-import { RippleRpc } from "./ripple-rpc.js";
 
 type ServerFunction = (...args: never[]) => unknown;
 
-/** The `_$_server_$_` exports of the `.tsrx` modules with `module server`, by root-relative path. */
+/** The `_$_server_$_` export of each `.tsrx` module with `module server`, by root-relative path. */
 export type RippleServerFunctions = Record<string, Record<string, ServerFunction>>;
 
-/**
- * Serves Ripple's server functions over HTTP. Each call runs in the environment of the page the
- * browser names; a call that names no page, or a function nobody declared, is not found.
- */
-export class RippleActions {
-  handle(
-    context: HttpEventContext,
-  ): Effect.Effect<HttpServerResponse.HttpServerResponse, unknown, unknown> {
-    return Effect.gen(function* () {
-      const { lookup, asyncContext } = yield* Effect.service(RippleRpc);
-      const web = yield* HttpServerRequest.toWeb(context.request);
-      const page = web.headers.get(uiPageHeader);
-      const server = page ? yield* Effect.service(UiServer) : undefined;
-      const environment = server
-        ? yield* server.scope(new URL(page!, "http://localhost").pathname)
-        : undefined;
-      const options: HandleRpcOptions = {
-        resolveFunction: (hash) => {
-          const entry = lookup.get(hash);
-          const fn = entry?.serverObj[entry.funcName];
-          return typeof fn === "function" && environment
-            ? (...args: unknown[]) => environment.run(() => fn(...args))
-            : null;
-        },
-        executeServerFunction: executeServerFunction as HandleRpcOptions["executeServerFunction"],
-        asyncContext,
-        trustProxy: false,
-      };
-      return HttpServerResponse.fromWeb(
-        yield* Effect.promise(() => handle_rpc_request(web, options)),
-      );
-    });
-  }
-}
+type Call = NonNullable<UiPlatformContract["call"]>;
 
-Post(`${rippleRpcPath}:hash`)(RippleActions);
+/**
+ * Serves Ripple's server functions: the functions indexed by the hash Ripple's compiler gives
+ * them, each call decoded by Ripple and run in the environment of the page the browser named.
+ * A call that names no page, or a function nobody declared, is not found.
+ */
+export function rippleActions(
+  serverFunctions: RippleServerFunctions,
+  runtime: RuntimePrimitives = node,
+): Call {
+  const lookup: Map<string, RpcEntry> = build_rpc_lookup(serverFunctions, runtime.hash);
+  const asyncContext: AsyncContext = runtime.createAsyncContext();
+  return (hash, request, environment) => {
+    // Ripple's handler reads the hash from its own path; the request keeps its body and headers.
+    const web = new Request(new URL(`${rippleRpcPath}${hash}`, request.url), request);
+    const options: HandleRpcOptions = {
+      resolveFunction: (hash) => {
+        const entry = lookup.get(hash);
+        const fn = entry?.serverObj[entry.funcName];
+        return typeof fn === "function" && environment
+          ? (...args: unknown[]) => environment.run(() => fn(...args) as UiWork<unknown>)
+          : null;
+      },
+      executeServerFunction: executeServerFunction as HandleRpcOptions["executeServerFunction"],
+      asyncContext,
+      trustProxy: false,
+    };
+    return handle_rpc_request(web, options);
+  };
+}

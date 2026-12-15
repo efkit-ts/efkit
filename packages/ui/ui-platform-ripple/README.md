@@ -13,17 +13,33 @@ renderer every page route reads, and serves the server functions it is
 configured with.
 
 ```ts
-import { Module, UseModule } from "@efkit/core";
+import { Module } from "@efkit/core";
 import { UseUi } from "@efkit/ui-platform";
-import { RipplePlatform } from "@efkit/ui-platform-ripple";
-import * as actions from "./counter.tsrx";
 
 @Module()
-@UseModule(
-  RipplePlatform.configure({ serverFunctions: { "/src/counter.tsrx": actions._$_server_$_ } }),
-)
 @UseUi({ path: "/", pages: [DashboardModule] })
 class AppModule {}
+```
+
+The server entry provides the runtime beside the HTTP server's layer, as it
+provides `HttpServer` for `UseHttp`:
+
+```ts
+import { createApplication } from "@efkit/app";
+import { RippleUiPlatform } from "@efkit/ui-platform-ripple";
+import * as actions from "./counter.tsrx";
+import { NodeRuntime } from "@effect/platform-node";
+import { Effect } from "effect";
+
+NodeRuntime.runMain(
+  createApplication(AppModule).pipe(
+    Effect.provide([
+      NodeServices.layer,
+      NodeHttpServer.layer(createServer(...)),
+      RippleUiPlatform.layer({ serverFunctions: { "/src/counter.tsrx": actions._$_server_$_ } }),
+    ]),
+  ),
+);
 ```
 
 ## Components
@@ -58,11 +74,12 @@ releases what they acquired.
 
 ## Server functions
 
-A server function is a `module server` export. In the browser it posts to the
-hash Ripple gives it, tagged with the page the browser is on; the platform
-serves each call in that page's environment, so it sees the page's services and
-no other module's. Pass the `_$_server_$_` export of each module, keyed by its
-root-relative path, to `RipplePlatform.configure`.
+A server function is a `module server` export. The browser entry routes the
+call to the UI platform's route and tags it with the page the browser is on;
+the platform serves each call in that page's environment, so it sees the page's
+services and no other module's, and refuses a cross-origin call. Pass the
+`_$_server_$_` export of each module, keyed by its root-relative path, to
+`RippleUiPlatform.layer`.
 
 ## Browser entry
 
@@ -82,5 +99,5 @@ const unmount = await mountUi(
 );
 ```
 
-`trackUiPage` patches `fetch` to tag Ripple's server-function calls with the
-current page; call it before mounting.
+`trackUiPage` patches `fetch` to route Ripple's server-function calls to the
+platform's route and tag them with the current page; call it before mounting.

@@ -4,7 +4,10 @@ export { Layout } from "./decorators/layout.js";
 export { UiModule } from "./ui.module.js";
 export { UiRouteHandler } from "./services/ui-route-handler.js";
 export { UiPageEnvironment } from "./services/page-environment.js";
-export { UiRenderer } from "./services/ui-renderer.js";
+export { UiPlatform } from "./services/ui-platform.js";
+export { UiActionsHandler } from "./services/ui-actions-handler.js";
+export { uiActionsPath } from "./lib/ui-actions-path.js";
+export { uiPageHeader } from "./lib/ui-page-header.js";
 export { UiServer } from "./services/ui-server.js";
 export { uiMetadata } from "./services/ui-metadata.js";
 export { uiPayloadId } from "./lib/ui-payload-id.js";
@@ -29,7 +32,7 @@ export type {
   UiPageOptions,
   UiPageProps,
   UiOptions,
-  UiRendererContract,
+  UiPlatformContract,
   UiRoute,
   UiRouteMatch,
   UiRouteSource,

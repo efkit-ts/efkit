@@ -1021,10 +1021,10 @@ Key files:
 - `packages/ui/ui-platform/src/decorators/use-ui.ts` is `@UseUi`: applied once to the root module, it imports the pages and registers each with one `@Get` handler through a single `UseHttp`.
 - `packages/ui/ui-platform/src/services/ui-module-view.ts` binds a page or layout module's own container view, which its `load()` reads through.
 - `packages/ui/ui-platform/src/services/render-page.ts` is the page pipeline: parents' `load()`, the page's `load()`, the layouts, the render and the document.
-- `packages/ui/ui-platform/src/services/ui-server.ts` is the `UiServer` key the route handlers read, `packages/ui/ui-platform/src/ui.module.ts` builds it, and `packages/ui/ui-platform/src/services/ui-renderer.ts` is the renderer key a renderer package provides.
+- `packages/ui/ui-platform/src/services/ui-platform.ts` is the runtime contract the host provides, `packages/ui/ui-platform/src/services/ui-server.ts` the `UiServer` key the route handlers read, `packages/ui/ui-platform/src/ui.module.ts` builds it, and `packages/ui/ui-platform/src/services/ui-actions-handler.ts` serves the runtime's server actions.
 - `packages/ui/ui-platform/src/lib/create-ui-routes.ts`, `packages/ui/ui-platform/src/lib/match-ui-route.ts`, `packages/ui/ui-platform/src/lib/ui-layouts.ts` and `packages/ui/ui-platform/src/lib/ui-parents.ts` index and match routes and nesting chains.
 
-Exports: `UseUi`, `Page`, `Layout`, `UiModule`, `UiRouteHandler`, `UiRenderer`, `UiServer`, `UiPageEnvironment`, `uiMetadata`, `uiPlan`, `createUiRoutes`, `matchUiRoute`, `joinUiPath`, `uiLayouts`, `uiParents`, `uiPayloadId`, `uiRootId`, and the UI types.
+Exports: `UseUi`, `Page`, `Layout`, `UiModule`, `UiRouteHandler`, `UiActionsHandler`, `UiPlatform`, `uiActionsPath`, `uiPageHeader`, `UiServer`, `UiPageEnvironment`, `uiMetadata`, `uiPlan`, `createUiRoutes`, `matchUiRoute`, `joinUiPath`, `uiLayouts`, `uiParents`, `uiPayloadId`, `uiRootId`, and the UI types.
 
 Tests: `packages/ui/ui-platform/test/ui.test.ts` serves pages in process with a stub renderer.
 
@@ -1039,12 +1039,12 @@ Entrypoints: `.`, `./client`.
 
 Key files:
 
-- `packages/ui/ui-platform-ripple/src/services/ripple-platform.ts` is the global module that provides the renderer and serves the server functions, `packages/ui/ui-platform-ripple/src/services/ripple-renderer.ts` renders with `ripple/server`, and `packages/ui/ui-platform-ripple/src/services/ripple-root.ts` composes layouts and the page into one root component.
-- `packages/ui/ui-platform-ripple/src/services/ripple-actions.ts` is the `@Post` handler for Ripple's server functions, and `packages/ui/ui-platform-ripple/src/services/ripple-rpc.ts` indexes them by Ripple's hash.
+- `packages/ui/ui-platform-ripple/src/services/ripple-ui-platform.ts` is the host layer that provides the runtime, `packages/ui/ui-platform-ripple/src/services/ripple-renderer.ts` renders with `ripple/server` and serves the server functions, and `packages/ui/ui-platform-ripple/src/services/ripple-root.ts` composes layouts and the page into one root component.
+- `packages/ui/ui-platform-ripple/src/services/ripple-actions.ts` indexes the server functions by Ripple's hash and runs each call through Ripple's own handler.
 - `packages/ui/ui-platform-ripple/src/services/use-effect-query.ts` and `packages/ui/ui-platform-ripple/src/services/use-effect-callback.ts` run a component's work in the page's environment.
-- `packages/ui/ui-platform-ripple/src/client/mount-ui.ts` mounts or hydrates the page a browser is on, and `packages/ui/ui-platform-ripple/src/client/track-ui-page.ts` tags server-function calls with that page.
+- `packages/ui/ui-platform-ripple/src/client/mount-ui.ts` mounts or hydrates the page a browser is on, and `packages/ui/ui-platform-ripple/src/client/track-ui-page.ts` routes server-function calls to the platform's route, tagged with that page.
 
-Exports: `RipplePlatform`, `RippleRenderer`, `RippleUiEnvironment`, `rippleRoot`, `useEffectQuery`, `useEffectCallback`, and the renderer option types; `./client` exports `mountUi`, `hydrate`, `createUiClientEnvironment`, `trackUiPage` and `uiPageHeader`.
+Exports: `RippleUiPlatform`, `rippleUiPlatform`, `RippleUiEnvironment`, `rippleRoot`, `useEffectQuery`, `useEffectCallback`, and the platform option types; `./client` exports `mountUi`, `hydrate`, `createUiClientEnvironment`, `trackUiPage` and `uiPageHeader`.
 
 Tests: `packages/ui/ui-platform-ripple/test/server` serves pages through `createApplication` in process, and `packages/ui/ui-platform-ripple/test/client` mounts components in jsdom.
 

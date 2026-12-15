@@ -28,14 +28,27 @@ class UserModule implements UiPageModule<User> {
 
 @Module()
 @UseModule(UserApiModule)
-@UseModule(RipplePlatform.configure({ serverFunctions }))
 @UseUi({ path: "/", pages: [UsersModule, UserModule] })
 class AppModule {}
 ```
 
 The module declares; the platform serves. The page's `@Get` route, the
 pipeline that runs each `load()` and the document around the render belong to
-the platform, and the component stays native to Ripple.
+the platform, and the component stays native to Ripple. The server entry
+provides the runtime beside the HTTP server's layer, as it provides
+`HttpServer` for `UseHttp`:
+
+```ts
+NodeRuntime.runMain(
+  createApplication(AppModule).pipe(
+    Effect.provide([
+      NodeServices.layer,
+      NodeHttpServer.layer(server),
+      RippleUiPlatform.layer({ serverFunctions }),
+    ]),
+  ),
+);
+```
 
 ## Facts
 
@@ -102,14 +115,25 @@ the platform, and the component stays native to Ripple.
   the compute and the component writes `trackAsync(useEffectQuery(...))`.
   An `@try` block must be a component's single output; inside a fragment it
   loops as well.
+- The runtime is a host service, not a module. `UiPlatform`
+  (`packages/ui/ui-platform/src/services/ui-platform.ts`) is the contract: how
+  a runtime renders a page and serves its server actions. `RippleUiPlatform.layer`
+  (`packages/ui/ui-platform-ripple/src/services/ripple-ui-platform.ts`)
+  provides it beside the HTTP server's layer, and `UiModule` reads it through
+  `serviceKey`, as `HttpModule` reads `HttpServer`. The module path (a renderer
+  adapter registered by `@UseUi`) was tried and set aside: a runtime needs no
+  lifecycle or injection, and a module for it only moved the registration.
 - A server function is a `module server` export whose client stub posts a
   devalue body to `/_$_ripple_rpc_$_/<hash>`, the hash of the root-relative
-  file path and the function name. `RippleActions` in
-  `packages/ui/ui-platform-ripple/src/services/ripple-actions.ts` is a
-  `@Post` handler on `RipplePlatform`, which has its own `UseHttp` for it: it
-  indexes the declared functions with `build_rpc_lookup` and runs each call in
-  the environment of the page the browser names in the `x-efkit-page` header,
-  through `UiServer.scope`.
+  file path and the function name. The browser entry
+  (`packages/ui/ui-platform-ripple/src/client/track-ui-page.ts`) routes that
+  call to the platform's route `/_$_efkit_ui_$_/actions/<hash>` and tags it
+  with the page in the `x-efkit-page` header. `UiActionsHandler`
+  (`packages/ui/ui-platform/src/services/ui-actions-handler.ts`) is registered
+  by `@UseUi` beside the pages, refuses a cross-origin POST as Waku's request
+  handler does, and hands the call to the runtime's `call`, which indexes the
+  declared functions with `build_rpc_lookup` and runs each in the environment
+  of the named page through `UiServer.scope`.
 - The browser entry (`@efkit/ui-platform-ripple/client`) reads the payload
   the server wrote into `packages/ui/ui-platform/src/lib/ui-document.ts`,
   builds one environment from the application's Layer, and mounts or
@@ -169,11 +193,12 @@ in the repository, not a mock.
    module by hand. The glob runs in the Vite transform; the decorator keeps
    receiving an array.
 
-4. **Run the application.** `RipplePlatform.runMain` creates the application,
-   provides the host's `HttpServer`, and serves the built assets. Evaluate
-   `effect/Runtime` (`makeRunMain`) for it, as the adoption tracker plans,
-   and `@ripple-ts/adapter` for Bun. `RipplePlatform.configure` takes the
-   server functions the build indexes.
+4. **Run the application.** The server entry provides the host layers, the
+   HTTP server's and `RippleUiPlatform.layer`, around `createApplication`.
+   Evaluate `effect/Runtime` (`makeRunMain`) for `runMain`, as the adoption
+   tracker plans, and `@ripple-ts/adapter` for Bun. The build indexes the
+   server functions the layer takes; the dev server and the built assets are
+   host layers too.
 
 5. **Document the integration.** The UI page under Capabilities describes the
    decorators, the lifecycle boundaries proven above and the limitations

@@ -1,7 +1,7 @@
 import type { UiPageModule } from "@efkit/ui-platform";
 import { Module, UseLayer, UseModule, serviceKey } from "@efkit/core";
-import { Page, UseUi } from "@efkit/ui-platform";
-import { RipplePlatform } from "@efkit/ui-platform-ripple";
+import { Page, UseUi, uiActionsPath } from "@efkit/ui-platform";
+import { RippleUiPlatform } from "@efkit/ui-platform-ripple";
 import { runtime } from "@ripple-ts/adapter-node";
 import { parse, stringify } from "devalue";
 import { describe, expect, it } from "vitest";
@@ -33,20 +33,22 @@ class CounterModule implements UiPageModule<number> {
 class ElsewhereModule {}
 
 @Module()
-@UseModule(RipplePlatform.configure({ serverFunctions: { [entry]: actions._$_server_$_ } }))
 @UseUi({ pages: [CounterModule, ElsewhereModule] })
 class AppModule {}
 
-/** Posts one server-function call as Ripple's client does: devalue arguments, the page in a header. */
+/** The host layer carrying the server functions, as the server entry provides it. */
+const layer = RippleUiPlatform.layer({ serverFunctions: { [entry]: actions._$_server_$_ } });
+
+/** Posts one server-function call as the browser entry does: to the platform's route, devalue arguments, the page in a header. */
 const call = (app: Serving, name: string, args: unknown[], page?: string) =>
-  app.post(`/_$_ripple_rpc_$_/${runtime.hash(`${entry}#${name}`)}`, stringify(args), {
+  app.post(`${uiActionsPath}${runtime.hash(`${entry}#${name}`)}`, stringify(args), {
     "content-type": "application/json",
     ...(page ? { "x-efkit-page": page } : {}),
   });
 
 describe("Ripple server functions", () => {
   it("serve a page whose server function the renderer registered", async () => {
-    const app = serve(AppModule);
+    const app = serve(AppModule, layer);
     try {
       const response = await app.get("/counter");
       expect(response.status).toBe(200);
@@ -57,7 +59,7 @@ describe("Ripple server functions", () => {
   });
 
   it("run in the page's environment and reuse the application's service across calls", async () => {
-    const app = serve(AppModule);
+    const app = serve(AppModule, layer);
     try {
       const first = await call(app, "bump", [-2], "/counter");
       expect(first.status).toBe(200);
@@ -72,7 +74,7 @@ describe("Ripple server functions", () => {
   });
 
   it("fail when the page's module cannot see the service the function reads", async () => {
-    const app = serve(AppModule);
+    const app = serve(AppModule, layer);
     try {
       const response = await call(app, "bump", [1], "/elsewhere");
       expect(response.status).toBe(500);
@@ -83,10 +85,35 @@ describe("Ripple server functions", () => {
   });
 
   it("answer 404 for a call that names no page or no declared function", async () => {
-    const app = serve(AppModule);
+    const app = serve(AppModule, layer);
     try {
       expect((await call(app, "bump", [1])).status).toBe(404);
       expect((await call(app, "missing", [], "/counter")).status).toBe(404);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("refuse a cross-origin call before any function runs", async () => {
+    const app = serve(AppModule, layer);
+    try {
+      const path = `${uiActionsPath}${runtime.hash(`${entry}#bump`)}`;
+      const cross = await app.post(path, stringify([1]), {
+        "content-type": "application/json",
+        "x-efkit-page": "/counter",
+        origin: "https://elsewhere.example",
+      });
+      expect(cross.status).toBe(403);
+      const same = await app.post(path, stringify([1]), {
+        "content-type": "application/json",
+        "x-efkit-page": "/counter",
+        origin: "http://localhost",
+      });
+      expect(same.status).toBe(200);
+      // One bump ran: the refused call never reached the function.
+      expect(parse((await call(app, "stats", [], "/counter")).body)).toEqual({
+        value: "counter is 101",
+      });
     } finally {
       await app.close();
     }

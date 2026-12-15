@@ -1,7 +1,7 @@
 import type { UiPageInput, UiPageModule } from "@efkit/ui-platform";
 import { Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
 import { Layout, Page, UseUi } from "@efkit/ui-platform";
-import { RipplePlatform } from "@efkit/ui-platform-ripple";
+import { RippleUiPlatform } from "@efkit/ui-platform-ripple";
 import { describe, expect, it } from "vitest";
 import { AppLayout, DashboardPage, UserLayout, UserPage } from "../fixtures/app.tsrx";
 import { DashboardService } from "../fixtures/dashboard-service";
@@ -57,13 +57,12 @@ class HiddenModule implements UiPageModule<string> {
 }
 
 @Module()
-@UseModule(RipplePlatform)
 @UseUi({ path: "/", pages: [UsersModule, UserModule, DashboardModule, HiddenModule] })
 class AppModule {}
 
 describe("Ripple pages", () => {
   it("server-renders a page inside its layout, with what load() read from the page's services", async () => {
-    const response = await serve(AppModule).get("/dashboard");
+    const response = await serve(AppModule, RippleUiPlatform.layer()).get("/dashboard");
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toContain("text/html");
     const app = response.body.indexOf('class="app"');
@@ -77,7 +76,7 @@ describe("Ripple pages", () => {
 
   it("nests a page under its parent's route and layout, running each load() in its module", async () => {
     record.length = 0;
-    const response = await serve(AppModule).get("/users/42");
+    const response = await serve(AppModule, RippleUiPlatform.layer()).get("/users/42");
     expect(response.status).toBe(200);
     const app = response.body.indexOf('class="app"');
     const section = response.body.indexOf('class="users"');
@@ -90,7 +89,7 @@ describe("Ripple pages", () => {
   });
 
   it("serializes the route, params and data into the hydration payload", async () => {
-    const response = await serve(AppModule).get("/users/42");
+    const response = await serve(AppModule, RippleUiPlatform.layer()).get("/users/42");
     const payload = /<script id="__efkit_ui__" type="application\/json">([^<]*)<\/script>/.exec(
       response.body,
     )!;
@@ -103,12 +102,12 @@ describe("Ripple pages", () => {
   });
 
   it("answers 500 when a page's load() reads a service its module cannot see", async () => {
-    const response = await serve(AppModule).get("/hidden");
+    const response = await serve(AppModule, RippleUiPlatform.layer()).get("/hidden");
     expect(response.status).toBe(500);
   });
 
   it("answers 404 outside the pages", async () => {
-    const response = await serve(AppModule).get("/nowhere");
+    const response = await serve(AppModule, RippleUiPlatform.layer()).get("/nowhere");
     expect(response.status).toBe(404);
   });
 });

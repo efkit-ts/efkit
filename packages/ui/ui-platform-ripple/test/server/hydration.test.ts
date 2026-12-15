@@ -1,7 +1,7 @@
 import type { UiPageModule } from "@efkit/ui-platform";
-import { Module, UseLayer, UseModule } from "@efkit/core";
+import { Module, UseLayer } from "@efkit/core";
 import { Layout, Page, UseUi } from "@efkit/ui-platform";
-import { RipplePlatform } from "@efkit/ui-platform-ripple";
+import { RippleUiPlatform } from "@efkit/ui-platform-ripple";
 import { readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { AppLayout } from "../fixtures/app.tsrx";
@@ -24,7 +24,6 @@ class HydrateModule implements UiPageModule<number> {
 }
 
 @Module()
-@UseModule(RipplePlatform)
 @UseUi({ pages: [HydrateModule] })
 class AppModule {}
 
@@ -37,7 +36,7 @@ function normalize(html: string): string {
 
 describe("hydration document", () => {
   it("renders the page the client proof hydrates", async () => {
-    const app = serve(AppModule);
+    const app = serve(AppModule, RippleUiPlatform.layer());
     let body = "";
     try {
       const response = await app.get("/hydrate");

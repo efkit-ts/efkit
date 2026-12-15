@@ -52,9 +52,18 @@ export interface UiDocument {
   readonly body: string;
 }
 
-/** What a renderer gives the platform: server rendering. */
-export interface UiRendererContract {
+/**
+ * What a component runtime gives the UI, as the host provides it: how it renders a page, and
+ * how it serves the server actions its browser code calls. Pages, routes, `load()` and nesting
+ * are the UI's own.
+ */
+export interface UiPlatformContract {
   render(view: UiView, signal: AbortSignal): Promise<UiDocument>;
+  /**
+   * Serves one server action: the hash the browser posted, its request, and the environment of
+   * the page the browser is on, when it named one.
+   */
+  call?(hash: string, request: Request, environment: UiEnvironment | undefined): Promise<Response>;
 }
 
 /** What `load()` and the component of one page learn about the request. */

@@ -19,7 +19,6 @@ page with HTTP:
 ```ts
 import { Module, UseModule, serviceKey } from "@efkit/core";
 import { Layout, Page, UseUi, type UiPageInput, type UiPageModule } from "@efkit/ui-platform";
-import { RipplePlatform } from "@efkit/ui-platform-ripple";
 import { UserLayout, UserPage } from "./pages/users.tsrx";
 
 @Layout(AppLayout)
@@ -43,9 +42,29 @@ class UserModule implements UiPageModule<string> {
 }
 
 @Module()
-@UseModule(RipplePlatform.configure({ serverFunctions }))
 @UseUi({ path: "/", pages: [UsersModule, UserModule] })
 class AppModule {}
+```
+
+The server entry provides the component runtime beside the HTTP server's
+layer, as it provides `HttpServer` for `UseHttp`:
+
+```ts
+import { createApplication } from "@efkit/app";
+import { RippleUiPlatform } from "@efkit/ui-platform-ripple";
+import * as actions from "./pages/counter.tsrx";
+
+NodeRuntime.runMain(
+  createApplication(AppModule).pipe(
+    Effect.provide([
+      NodeServices.layer,
+      NodeHttpServer.layer(createServer()),
+      RippleUiPlatform.layer({
+        serverFunctions: { "/src/pages/counter.tsrx": actions._$_server_$_ },
+      }),
+    ]),
+  ),
+);
 ```
 
 - `@Page(Component, path)` or `@Page(Component, { path, layout, parent })`
@@ -98,9 +117,9 @@ component aborts its queries, which releases what they acquired.
 
 A server function is a `module server` export. On the server it is a direct
 call; in the browser it posts to the hash Ripple gives it, tagged with the page
-the browser is on. `RipplePlatform` serves those calls over HTTP, each in the
-environment of the page named in the request, so it sees that page's services
-and no other module's.
+the browser is on. The UI platform serves those calls through one route of
+its own, as a same-origin POST in the environment of the page named in the
+request, so the call sees that page's services and no other module's.
 
 ```tsrx
 import { serviceKey } from "@efkit/core";
@@ -116,7 +135,7 @@ import { bump } from server;
 ```
 
 Pass the `_$_server_$_` export of each `.tsrx` module with `module server` to
-`RipplePlatform.configure({ serverFunctions })`, keyed by root-relative path.
+`RippleUiPlatform.layer({ serverFunctions })`, keyed by root-relative path.
 
 ## Browser entry
 

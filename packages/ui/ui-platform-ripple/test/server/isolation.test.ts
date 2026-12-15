@@ -2,7 +2,7 @@ import type { UiPageModule } from "@efkit/ui-platform";
 import { Module, UseLayer, UseModule, serviceKey } from "@efkit/core";
 import { Get, UseHttp } from "@efkit/http";
 import { Page, UseUi } from "@efkit/ui-platform";
-import { RipplePlatform } from "@efkit/ui-platform-ripple";
+import { RippleUiPlatform } from "@efkit/ui-platform-ripple";
 import { Effect } from "effect";
 import { HttpServerResponse } from "effect/http";
 import { describe, expect, it } from "vitest";
@@ -53,7 +53,6 @@ class BoomModule implements UiPageModule<string> {
 class ApiModule {}
 
 @Module()
-@UseModule(RipplePlatform)
 @UseModule(ApiModule)
 @UseUi({ path: "/", pages: [RequestModule, SlowModule, BoomModule] })
 class AppModule {}
@@ -63,7 +62,7 @@ const counts = () => ({ ...requestResources });
 describe("concurrent page requests", () => {
   it("give concurrent requests their own request-lifetime values and release each", async () => {
     Object.assign(requestResources, { acquired: 0, released: 0, sequence: 0 });
-    const app = serve(AppModule);
+    const app = serve(AppModule, RippleUiPlatform.layer());
     try {
       const [first, second] = await Promise.all([app.get("/request"), app.get("/request")]);
       const fact = (response: { body: string }, name: string) =>
@@ -81,7 +80,7 @@ describe("concurrent page requests", () => {
 
   it("release the request's values when the render fails", async () => {
     Object.assign(requestResources, { acquired: 0, released: 0, sequence: 0 });
-    const app = serve(AppModule);
+    const app = serve(AppModule, RippleUiPlatform.layer());
     try {
       const response = await app.get("/boom");
       expect(response.status).toBe(500);
@@ -93,7 +92,7 @@ describe("concurrent page requests", () => {
 
   it("stop an abandoned request's work and release its values", async () => {
     Object.assign(requestResources, { acquired: 0, released: 0, sequence: 0 });
-    const app = serve(AppModule);
+    const app = serve(AppModule, RippleUiPlatform.layer());
     try {
       await app.abandon("/slow", 50);
       expect(counts()).toMatchObject({ acquired: 1, released: 1 });
@@ -103,7 +102,7 @@ describe("concurrent page requests", () => {
   });
 
   it("serve API handlers and pages from one application", async () => {
-    const app = serve(AppModule);
+    const app = serve(AppModule, RippleUiPlatform.layer());
     try {
       const api = await app.get("/api/users");
       expect(api.status).toBe(200);

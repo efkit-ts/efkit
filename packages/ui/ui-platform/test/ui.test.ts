@@ -4,13 +4,13 @@ import type {
   UiEnvironment,
   UiPageInput,
   UiPageModule,
-  UiRendererContract,
+  UiPlatformContract,
   UiView,
 } from "@efkit/ui-platform";
 import type { Scope } from "effect";
 import { createApplication } from "@efkit/app";
 import { Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
-import { Layout, Page, UiRenderer, UseUi } from "@efkit/ui-platform";
+import { Layout, Page, UiPlatform, UseUi } from "@efkit/ui-platform";
 import { Cause, Context, Deferred, Effect, Exit, Fiber } from "effect";
 import { HttpEffect, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
@@ -35,7 +35,7 @@ interface ViewProps extends Record<string, unknown> {
 }
 
 /** Awaits each component with its props: the layouts outside, the page inside. */
-const stubRenderer: UiRendererContract = {
+const stubRenderer: UiPlatformContract = {
   async render(view: UiView) {
     const render = async (component: UiComponent, props: ViewProps) =>
       String(await component(props as never));
@@ -110,7 +110,7 @@ class FailModule implements UiPageModule<string> {
 }
 
 @Module({ visibility: "global" })
-@UseLayer(UiRenderer, stubRenderer)
+@UseLayer(UiPlatform, stubRenderer)
 class StubRendererModule {}
 
 @Module()
@@ -219,6 +219,6 @@ describe("UI pages", () => {
     @Module()
     @UseUi({ path: "/", pages: [HomeModule] })
     class NoRenderer {}
-    await expect(get(NoRenderer, "/")).rejects.toThrow("Missing provider: efkit/ui/UiRenderer");
+    await expect(get(NoRenderer, "/")).rejects.toThrow("Missing provider: efkit/ui/UiPlatform");
   });
 });

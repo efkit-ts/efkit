@@ -42,7 +42,7 @@ describe("a Ripple server function in the browser", () => {
     }
     const hash = createHash("sha256").update(`${entry}#bump`).digest("hex").slice(0, 8);
     expect(calls).toHaveLength(1);
-    expect(calls[0]!.url).toBe(`/_$_ripple_rpc_$_/${hash}`);
+    expect(calls[0]!.url).toBe(`/_$_efkit_ui_$_/actions/${hash}`);
     expect(calls[0]!.headers.get(uiPageHeader)).toBe("/counter");
     expect(calls[0]!.init?.method).toBe("POST");
     const body = calls[0]!.init?.body;

@@ -9,10 +9,10 @@ import { Module, serviceKey, UseModule } from "@efkit/core";
 import { DIContainer, OperationScope } from "@efkit/core/contracts";
 import { applyDecorators } from "@efkit/core/extension";
 import { EventModule } from "@efkit/events";
-import type { UiModuleOptions, UiRendererContract } from "./types/ui.js";
+import type { UiModuleOptions, UiPlatformContract } from "./types/ui.js";
 import { createUiServer } from "./services/render-page.js";
 import { uiPlan } from "./services/ui-plan.js";
-import { UiRenderer } from "./services/ui-renderer.js";
+import { UiPlatform } from "./services/ui-platform.js";
 import { UiServer } from "./services/ui-server.js";
 
 /**
@@ -41,7 +41,7 @@ export class UiModule implements ModuleLifecycle<UiModuleOptions> {
     module.useLayer({
       token: UiServer,
       *use() {
-        const renderer: UiRendererContract = yield* serviceKey(UiRenderer);
+        const renderer: UiPlatformContract = yield* serviceKey(UiPlatform);
         const operations = yield* serviceKey(OperationScope);
         const container = yield* serviceKey(DIContainer);
         return createUiServer(plan, container, renderer, operations);

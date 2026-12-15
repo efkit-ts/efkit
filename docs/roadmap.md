@@ -346,10 +346,12 @@ discovery by path and `runMain` are the open steps.
 - **Composition.** `@UseUi({ path, pages })` on the root `@Module()` imports
   the pages and registers each with one `@Get` handler through a single
   `UseHttp`, so HTTP keeps its 404 and error semantics. `pages` is an array
-  of page modules, or a string once the Vite plugin discovers them. Renderers
-  plug into the same module graph: `@UseModule(RipplePlatform.configure({
-  serverFunctions }))` provides `RippleRenderer` and serves Ripple's server
-  functions over HTTP, each in the environment of the page the browser names.
+  of page modules, or a string once the Vite plugin discovers them.
+- **Runtime.** The component runtime is a host service, not a module: the
+  server entry provides `RippleUiPlatform.layer` beside the HTTP server's
+  layer, and `@UseUi` reads it as `UseHttp` reads `HttpServer`. The runtime
+  renders the page and serves its server functions through the platform's
+  route, each in the environment of the page the browser names.
 - **Vite.** `@efkit/vite` is the Vite plugin; it runs beside the framework's
   own plugin.
 - **Running.** The UI runs as `createApplication` does. The main API is
@@ -394,7 +396,6 @@ class UserApiModule {}
 
 @Module()
 @UseModule(UserApiModule)
-@UseModule(RipplePlatform.configure({ serverFunctions }))
 @UseUi({ path: "/", pages: [DashboardPageModule, UserLayoutModule, UserDetailModule] })
 class AppModule {}
 ```
