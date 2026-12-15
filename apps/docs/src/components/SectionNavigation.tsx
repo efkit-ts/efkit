@@ -8,7 +8,7 @@ import {
 interface Props {
   base: string;
   className?: string;
-  section: "api" | "documentation" | "extensions";
+  section: "api" | "documentation" | "extensions" | "ui";
 }
 
 export default function SectionNavigation({ base, className, section }: Props) {
@@ -33,6 +33,16 @@ export default function SectionNavigation({ base, className, section }: Props) {
             data-active={section === "extensions" ? "" : undefined}
           >
             Extensions
+          </NavigationMenuLink>
+        </NavigationMenuItem>
+        <NavigationMenuItem>
+          <NavigationMenuLink
+            className="whitespace-nowrap text-[var(--sl-color-gray-2)] no-underline hover:text-[var(--sl-color-white)] data-[active]:font-bold data-[active]:text-[var(--sl-color-text-accent)]"
+            href={`${base}ui/`}
+            aria-current={section === "ui" ? "true" : undefined}
+            data-active={section === "ui" ? "" : undefined}
+          >
+            UI
           </NavigationMenuLink>
         </NavigationMenuItem>
         <NavigationMenuItem>

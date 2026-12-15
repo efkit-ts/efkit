@@ -4,8 +4,8 @@ description: Serve pages and layouts as modules, rendered by Ripple.
 ---
 
 `@efkit/ui-platform` turns a module into a page or a layout and serves it
-over HTTP; a renderer package supplies the component runtime.
-`@efkit/ui-platform-ripple` is the first renderer: it server-renders `.tsrx`
+over HTTP; the host provides the component runtime beside its HTTP server.
+`@efkit/ui-platform-ripple` is the first runtime: it server-renders `.tsrx`
 components, serves Ripple's server functions and hydrates the page in the
 browser. The packages are a proof of concept for the moment: the Vite plugin,
 page discovery by path and `runMain` are still to come.
@@ -87,7 +87,7 @@ A component stays native to the renderer and reaches the module's services
 through two hooks. Ripple's `@try` block gives suspense: `@pending` renders
 until the query settles, `@catch` when it fails.
 
-```tsrx
+```ts
 import { serviceKey } from "@efkit/core";
 import { track, trackAsync } from "ripple";
 import { useEffectQuery } from "@efkit/ui-platform-ripple";
@@ -121,7 +121,7 @@ the browser is on. The UI platform serves those calls through one route of
 its own, as a same-origin POST in the environment of the page named in the
 request, so the call sees that page's services and no other module's.
 
-```tsrx
+```ts
 import { serviceKey } from "@efkit/core";
 
 module server {

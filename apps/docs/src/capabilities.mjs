@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 
 // One entry per capability folder under `packages/`, in sidebar order. A folder's name is its
 // page slug under `capabilities/`, so the sidebar, the pages and the folders cannot drift apart.
+// `core`, `extensions` and `ui` are section folders, not capabilities.
 const entries = [
   ["http", "HTTP"],
   ["websockets", "WebSockets"],
@@ -15,13 +16,12 @@ const entries = [
   ["tasks", "Background tasks"],
   ["observability", "Logging and health"],
   ["cli", "CLI applications"],
-  ["ui", "UI"],
 ];
 
 const packages = fileURLToPath(new URL("../../../packages/", import.meta.url));
 const pages = fileURLToPath(new URL("./content/docs/capabilities/", import.meta.url));
 const folders = readdirSync(packages, { withFileTypes: true })
-  .filter((entry) => entry.isDirectory() && entry.name !== "core" && entry.name !== "extensions")
+  .filter((entry) => entry.isDirectory() && !["core", "extensions", "ui"].includes(entry.name))
   .map((entry) => entry.name);
 const pagesOnDisk = readdirSync(pages)
   .filter((name) => name.endsWith(".md"))

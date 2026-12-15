@@ -6,5 +6,10 @@ export function siteSection(id) {
   if (page.startsWith("api/") || page === "reference/packages") {
     return "api";
   }
-  return page === "extensions" || page.startsWith("extensions/") ? "extensions" : "documentation";
+  for (const section of ["extensions", "ui"]) {
+    if (page === section || page.startsWith(`${section}/`)) {
+      return section;
+    }
+  }
+  return "documentation";
 }

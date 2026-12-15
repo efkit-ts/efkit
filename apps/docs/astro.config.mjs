@@ -192,6 +192,10 @@ export default defineConfig({
           items: [{ label: "Write your extension", link: "/extensions/write-your-extension/" }],
         },
         {
+          label: "UI",
+          items: [{ label: "Pages, layouts and components", link: "/ui/" }],
+        },
+        {
           label: "HTTP and WebSockets",
           items: [
             { label: "REST resources", link: "/extensions/rest/" },

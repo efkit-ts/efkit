@@ -1007,11 +1007,11 @@ Tests: `packages/observability/logger-consola/test`.
 
 ## @efkit/ui-platform
 
-Purpose: pages and layouts as modules, served over HTTP through a renderer
-contract. The platform is renderer-agnostic; a renderer package supplies the
-component runtime.
+Purpose: pages and layouts as modules, served over HTTP. The platform is
+runtime-agnostic: the host provides the component runtime beside its HTTP
+server, and the modules read it as a service.
 
-Band: Capabilities
+Band: UI
 
 Entrypoints: `.`.
 
@@ -1033,7 +1033,7 @@ Tests: `packages/ui/ui-platform/test/ui.test.ts` serves pages in process with a 
 Purpose: the Ripple renderer: server rendering, server functions over HTTP and
 the browser entry that mounts or hydrates a page.
 
-Band: Capabilities
+Band: UI
 
 Entrypoints: `.`, `./client`.
 

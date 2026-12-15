@@ -200,9 +200,10 @@ in the repository, not a mock.
    server functions the layer takes; the dev server and the built assets are
    host layers too.
 
-5. **Document the integration.** The UI page under Capabilities describes the
-   decorators, the lifecycle boundaries proven above and the limitations
-   below; `packages.md` and `architecture.md` already list the packages.
+5. **Document the integration.** The documentation's UI section, its own
+   navigation entry as Extensions is, describes the decorators, the lifecycle
+   boundaries proven above and the limitations below; `packages.md` and
+   `architecture.md` already list the packages under the `ui` band.
 
 6. **Close.** Delete this plan when the item ships, update the roadmap and
    its mirror, #70, in the same change.
