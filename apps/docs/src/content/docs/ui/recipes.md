@@ -111,6 +111,47 @@ Under Vitest, `virtual:efkit/*` modules need aliases to small stand-ins, as the
 repository's `vitest.config.ts` does for the example, and `.tsrx` files need
 the Ripple plugin.
 
+## Share state with Effect's Atom
+
+Efkit ships no state container: a component's own state is Ripple's `track`.
+For state shared by many components, or written from a service, use Effect's
+`Atom`. Import it from `effect/reactivity`; the browser bundle grows only when
+a component uses it (about 25 kB gzip), and an app that never imports it pays
+nothing. The bridge to Ripple is a subscription feeding a tracked value, which
+the component owns and closes when it unmounts:
+
+```ts
+import { effect, track } from "ripple";
+import { Atom, AtomRegistry } from "effect/reactivity";
+
+export const registry = AtomRegistry.make();
+export const count = Atom.make(0);
+export const doubled = Atom.make((get) => get(count) * 2);
+
+export function Counter() @{
+  const value = track(registry.get(count));
+  const twice = track(registry.get(doubled));
+  effect(() => {
+    const stopCount = registry.subscribe(count, (next) => {
+      value.value = next;
+    });
+    const stopDoubled = registry.subscribe(doubled, (next) => {
+      twice.value = next;
+    });
+    return () => {
+      stopCount();
+      stopDoubled();
+    };
+  });
+  <button onClick={() => registry.update(count, (n) => n + 1)}>{`${value.value}/${twice.value}`}</button>
+}
+```
+
+A write from a handler or from any code that holds the registry reaches every
+component that subscribed, and derived atoms recompute. The registry here is
+module-level, so each browser tab has its own; it is not rendered by the
+server, so a page that reads an atom starts from the atom's initial value.
+
 ## Add Tailwind
 
 See [styles and Tailwind](/ui/vite/#styles-and-tailwind).

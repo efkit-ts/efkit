@@ -88,10 +88,16 @@ runtime (`Component`, `Renderer`, `Router`, `View`, the `html/*` host and the
 DOM operations and has no virtual tree. The modules that do not need it moved
 to `helpful` or `unsure`: `ui/Route` (Schema-typed path and search parsing and
 printing that agree), `ui/Head`, `ui/Query` (a keyed cache), `ui/Virtualizer`,
-`ui/Validation`, and the Atom modules for the `atoms` kind. Each needs a spike
-against Ripple before an adoption decision, and the browser bundle cost is part
-of it: the browser carries Effect's core runtime only (58 kB), so a module that
-brings Schema or Stream into the entry chunk must earn it.
+`ui/Validation`, and the Atom modules. `Atom` and `AtomRegistry` are
+`user-side`: a component feeds a registry subscription into a Ripple `track`
+(proved in `packages/ui/ui-platform-ripple/test/client/atom.test.ts` and shown
+in the UI recipes), Efkit ships no bridge, and an import from
+`effect/reactivity` adds nothing to the browser bundle until it is used (measured:
+byte-identical when unused, about 25 kB gzip when used). The same holds for any
+module a user imports from `effect/*`. The others need a spike against Ripple
+before an adoption decision, and the browser bundle cost is part of it: the
+browser carries Effect's core runtime only (58 kB), so a module that brings
+Schema or Stream into the entry chunk must earn it.
 
 `@efkit/rest` reuses `Schema` for request decoding and result encoding,
 `Schema.TaggedError` for opt-in domain errors, and `HttpServerResponse` for
@@ -776,16 +782,16 @@ Generated for effect 4.2.0, @effect/platform-node 4.2.0, @effect/openapi-generat
 
 ### effect/reactivity
 
-| Feature                                                                                      | Brief description                                                                 | Supports                                                         | Use status | Adopt |
-| -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ---------- | ----- |
-| [reactivity/AsyncResult](https://effect.website/docs/v4/api/effect/reactivity/AsyncResult)   | Represents observable state for asynchronous values. _(unstable)_                 | Framework: Shared UI state, the `atoms` kind, with SSR hydration | unsure     | —     |
-| [reactivity/Atom](https://effect.website/docs/v4/api/effect/reactivity/Atom)                 | Reactive state primitives for values managed by an `AtomRegistry`. _(unstable)_   | Framework: Shared UI state, the `atoms` kind, with SSR hydration | unsure     | —     |
-| [reactivity/AtomHttpApi](https://effect.website/docs/v4/api/effect/reactivity/AtomHttpApi)   | Connects typed `HttpApi` clients to atoms. _(unstable)_                           | Frontend reactive state                                          | unhelpful  | —     |
-| [reactivity/AtomRef](https://effect.website/docs/v4/api/effect/reactivity/AtomRef)           | Mutable reactive references for local, in-memory state. _(unstable)_              | Framework: Shared UI state, the `atoms` kind, with SSR hydration | unsure     | —     |
-| [reactivity/AtomRegistry](https://effect.website/docs/v4/api/effect/reactivity/AtomRegistry) | Stores and runs atoms for one reactive runtime. _(unstable)_                      | Framework: Shared UI state, the `atoms` kind, with SSR hydration | unsure     | —     |
-| [reactivity/AtomRpc](https://effect.website/docs/v4/api/effect/reactivity/AtomRpc)           | Connects typed RPC clients to atoms. _(unstable)_                                 | Frontend reactive state                                          | unhelpful  | —     |
-| [reactivity/Hydration](https://effect.website/docs/v4/api/effect/reactivity/Hydration)       | Saves and restores serializable atom state. _(unstable)_                          | Framework: Shared UI state, the `atoms` kind, with SSR hydration | unsure     | —     |
-| [reactivity/Reactivity](https://effect.website/docs/v4/api/effect/reactivity/Reactivity)     | Process-local invalidation for connecting writes to dependent reads. _(unstable)_ | Change notifications for SQL queries                             | unsure     | —     |
+| Feature                                                                                      | Brief description                                                                 | Supports                                                                         | Use status | Adopt     |
+| -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ---------- | --------- |
+| [reactivity/AsyncResult](https://effect.website/docs/v4/api/effect/reactivity/AsyncResult)   | Represents observable state for asynchronous values. _(unstable)_                 | Framework: Shared UI state, the `atoms` kind, with SSR hydration                 | unsure     | —         |
+| [reactivity/Atom](https://effect.website/docs/v4/api/effect/reactivity/Atom)                 | Reactive state primitives for values managed by an `AtomRegistry`. _(unstable)_   | Applications: Shared UI state through a subscription that feeds a Ripple `track` | helpful    | user-side |
+| [reactivity/AtomHttpApi](https://effect.website/docs/v4/api/effect/reactivity/AtomHttpApi)   | Connects typed `HttpApi` clients to atoms. _(unstable)_                           | Frontend reactive state                                                          | unhelpful  | —         |
+| [reactivity/AtomRef](https://effect.website/docs/v4/api/effect/reactivity/AtomRef)           | Mutable reactive references for local, in-memory state. _(unstable)_              | Framework: Shared UI state, the `atoms` kind, with SSR hydration                 | unsure     | —         |
+| [reactivity/AtomRegistry](https://effect.website/docs/v4/api/effect/reactivity/AtomRegistry) | Stores and runs atoms for one reactive runtime. _(unstable)_                      | Applications: Shared UI state through a subscription that feeds a Ripple `track` | helpful    | user-side |
+| [reactivity/AtomRpc](https://effect.website/docs/v4/api/effect/reactivity/AtomRpc)           | Connects typed RPC clients to atoms. _(unstable)_                                 | Frontend reactive state                                                          | unhelpful  | —         |
+| [reactivity/Hydration](https://effect.website/docs/v4/api/effect/reactivity/Hydration)       | Saves and restores serializable atom state. _(unstable)_                          | Framework: Shared UI state, the `atoms` kind, with SSR hydration                 | unsure     | —         |
+| [reactivity/Reactivity](https://effect.website/docs/v4/api/effect/reactivity/Reactivity)     | Process-local invalidation for connecting writes to dependent reads. _(unstable)_ | Change notifications for SQL queries                                             | unsure     | —         |
 
 ### effect/sql
 
