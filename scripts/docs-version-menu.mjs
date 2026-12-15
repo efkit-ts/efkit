@@ -76,6 +76,14 @@ const menuStyle = `<style>
 
 // An open menu closes on Escape or a click elsewhere, as a dropdown does.
 const menuScript = `<script>
+if (new URL(location.href).searchParams.has("page-unavailable")) {
+  const notice = document.querySelector("#page-unavailable") || document.createElement("p");
+  notice.id = "page-unavailable";
+  notice.setAttribute("role", "status");
+  notice.textContent = "The page is not available in this version. You are viewing its index instead.";
+  notice.removeAttribute("hidden");
+  if (!notice.isConnected) document.querySelector("main")?.prepend(notice);
+}
 for (const menu of document.querySelectorAll(".legacy-version-menu")) {
   menu.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
@@ -127,7 +135,7 @@ export function addLegacyVersionMenu(html, base, current, route, snapshots) {
       return `<details class="legacy-version-menu" data-efkit-version-selector data-pagefind-ignore><summary class="docs-version-trigger" aria-label="Documentation version: ${title}" title="${title}"><span class="docs-version-major">${name}</span><span class="docs-version-channel">${channel}</span>${chevron}</summary><div class="docs-version-content">${options.join("")}</div></details>`;
     };
     const replaced = markup.replace(placeholder, render);
-    if (replaced !== markup || docsAssembly.channel(current, snapshots) === "latest") {
+    if (replaced !== markup) {
       return replaced;
     }
     return markup.replace(island, render);
