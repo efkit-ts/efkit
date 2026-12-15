@@ -97,6 +97,18 @@ function major(snapshot) {
   return semver.valid(snapshot.version) ? semver.major(snapshot.version) : Infinity;
 }
 
+// The latest stable release, and the newest alpha when it is a later version.
+function listedSnapshots(snapshots) {
+  const stable = snapshots.find(
+    (snapshot) => docsAssembly.channel(snapshot, snapshots) === "latest",
+  );
+  const alpha = snapshots.find((snapshot) => snapshot.channel === "alpha");
+  if (!stable) {
+    return alpha ? [alpha] : [];
+  }
+  return alpha && semver.gt(alpha.version, stable.version) ? [alpha, stable] : [stable];
+}
+
 export function addLegacyVersionMenu(html, base, current, route, snapshots) {
   const label = (snapshot) =>
     Number.isFinite(major(snapshot)) ? `v${major(snapshot)}` : snapshot.slug;
@@ -106,10 +118,7 @@ export function addLegacyVersionMenu(html, base, current, route, snapshots) {
       const name = label(current);
       const channel = docsAssembly.channel(current, snapshots);
       const title = `${current.slug} ${current.version}`;
-      const latest =
-        snapshots.find((snapshot) => docsAssembly.channel(snapshot, snapshots) === "latest") ??
-        snapshots.find((snapshot) => snapshot.channel === "alpha");
-      const options = [latest].filter(Boolean).map((snapshot) => {
+      const options = listedSnapshots(snapshots).map((snapshot) => {
         const available = route === "" || snapshot.pages.has(route);
         const href = `${base}/${snapshot.slug}/${available ? encoded : "?page-unavailable=1"}`;
         const active = snapshot === current;

@@ -101,6 +101,24 @@ function newestFirst(options: VersionOption[]) {
   );
 }
 
+// An alpha is listed beside the latest stable release only when it is a later version.
+// With equal numbers the alpha is the earlier release, so comparing the numbers is enough.
+function isLater(alpha: VersionOption, stable: VersionOption) {
+  const numbers = (option: VersionOption) => option.version.split("-")[0].split(".").map(Number);
+  const [a, b] = [numbers(alpha), numbers(stable)];
+  const index = a.findIndex((part, position) => part !== b[position]);
+  return index !== -1 && a[index] > b[index];
+}
+
+function assembledOptions(options: VersionOption[]) {
+  const stable = options.find((option) => option.channel === "latest");
+  const alpha = newestFirst(options.filter((option) => option.channel === "alpha"))[0];
+  if (!stable) {
+    return alpha ? [alpha] : [];
+  }
+  return alpha && isLater(alpha, stable) ? [alpha, stable] : [stable];
+}
+
 export default function VersionSelector({ options: initialOptions }: Props) {
   const [options, setOptions] = useState(initialOptions);
   const [assembled, setAssembled] = useState(false);
@@ -124,12 +142,7 @@ export default function VersionSelector({ options: initialOptions }: Props) {
   }, []);
 
   const current = options.find((option) => option.current) ?? options[0];
-  const listed = assembled
-    ? options.filter((option) => option.channel === "latest").slice(0, 1)
-    : newestFirst(options);
-  if (assembled && listed.length === 0) {
-    listed.push(...newestFirst(options.filter((option) => option.channel === "alpha")).slice(0, 1));
-  }
+  const listed = assembled ? assembledOptions(options) : newestFirst(options);
   return (
     <div
       className="docs-version"
