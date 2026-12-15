@@ -1,0 +1,19 @@
+# @efkit/rpc-jsonrpc
+
+## 3.2.0-alpha.2
+
+- feat(docs): list a later alpha beside the latest stable in the version selector (#120)
+
+## 3.2.0-alpha.1
+
+- docs(roadmap): clear the Efkit UI and JSON-RPC items (#119)
+- docs(ui): add the Efkit UI plan and Ripple proof of concept (#116)
+- feat(rpc-jsonrpc): serve JSON-RPC 2.0 with an OpenRPC document (#115)
+- fix(ci): unblock stable release checks (#111)
+- feat(release)!: prepare stable v3 (#110)
+- docs: add the MIT license (#108)
+- feat(docs): label the stable version menu by major and channel (#105)
+- fix(docs): restore version links in legacy snapshots (#87)
+- feat(docs): version alpha snapshots by major instead of next (#84)
+- fix(ci): deploy documentation from a separate job (#76)
+- fix(docs): assemble archives with the hydrated version selector (#75)
