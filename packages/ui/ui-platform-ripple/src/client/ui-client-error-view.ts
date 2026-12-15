@@ -1,7 +1,8 @@
 import type { ModuleClass } from "@efkit/core/contracts";
-import type { UiEnvironment, UiPlan, UiSlotView, UiView } from "@efkit/ui-platform";
+import type { UiEnvironment, UiPlan, UiView } from "@efkit/ui-platform";
 import { uiChains, uiMetadata } from "@efkit/ui-platform";
 import type { UiPayload } from "./ui-payload.js";
+import { uiClientSlots } from "./ui-client-slots.js";
 
 /**
  * The browser's view of an error page the server wrote: the declaration it names, inside as many
@@ -20,20 +21,6 @@ export function uiClientErrorView(
   const chain = (
     uiChains([{ page: root, route: payload.path }], plan.layouts).get(root) ?? []
   ).slice(0, payload.parents.length);
-  const slotsOf = (names: readonly string[]) =>
-    Object.fromEntries(
-      names.map((name) => {
-        const slot = [...plan.slots.values()].find((definition) => definition.name === name)!;
-        return [
-          name,
-          {
-            component: slot.component,
-            environment,
-            props: { params: payload.params, data: payload.slots[name] },
-          } satisfies UiSlotView,
-        ];
-      }),
-    );
   return {
     layouts: chain.map((layout, index) => {
       const definition = plan.layouts.get(layout)!;
@@ -45,7 +32,7 @@ export function uiClientErrorView(
           parents: payload.parents.slice(0, index),
           params: payload.params,
           children: undefined,
-          slots: slotsOf(definition.slots?.map((slot) => plan.slots.get(slot)!.name) ?? []),
+          slots: uiClientSlots(plan, layout, index, payload, environment),
         },
       };
     }),

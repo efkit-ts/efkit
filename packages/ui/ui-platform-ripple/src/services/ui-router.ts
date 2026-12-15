@@ -12,6 +12,11 @@ export interface UiRouter {
    * Resolves once the page has changed.
    */
   navigate(href: string, options?: { readonly replace?: boolean }): Promise<void>;
+  /**
+   * Fetches the page again, as the server renders it now: the page starts over, and a layout whose
+   * data changed does too, while a layout whose data did not keeps its state. Resolves once done.
+   */
+  refresh(): Promise<void>;
   back(): void;
   forward(): void;
 }

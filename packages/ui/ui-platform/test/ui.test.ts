@@ -345,6 +345,8 @@ describe("UI routes", () => {
       parents: ["root:data", "users:data"],
       context: { url: "http://localhost/users/42", query: {} },
       slots: { CounterSlotModule: 7 },
+      // Each host's slot names, in the order it declared them: root layout, users layout, page.
+      slotNames: [[], [], ["CounterSlotModule"]],
     });
   });
 
@@ -471,5 +473,24 @@ describe("a page declared with an effect/ui Route", () => {
     const response = await get(TypedApp, "/items/abc", html);
     expect(response.status).toBe(404);
     expect(response.body).not.toContain("<item");
+  });
+});
+
+describe("the routes @UseUi takes", () => {
+  it("are the pages and layouts a file's namespace exports, and the rest of its exports are ignored", async () => {
+    // What `import * as pages from "./pages"` is: the exports of a file.
+    const namespace = { ItemModule, label: "not a module", helper: () => 1, Plain: class {} };
+    @Module()
+    @UseModule(StubRendererModule)
+    @UseUi({ routes: [namespace] })
+    class NamespaceApp {}
+    const response = await get(NamespaceApp, "/items/7", html);
+    expect(response.status).toBe(200);
+    expect(response.body).toContain('<item id="number:7"');
+  });
+
+  it("given as a glob or a RegExp need the Vite plugin, which lists the files", () => {
+    expect(() => UseUi({ routes: "./pages/*.ts" })(class {} as never)).toThrow("Vite plugin");
+    expect(() => UseUi({ routes: /\.pages\.ts$/ })(class {} as never)).toThrow("Vite plugin");
   });
 });

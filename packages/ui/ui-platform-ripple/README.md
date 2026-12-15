@@ -34,6 +34,11 @@ functions. The runnable
 [UI example](https://github.com/efkit-ts/efkit/tree/next/examples/example-ui)
 uses all of it.
 
+Pages stream with `RippleUiPlatform.layer({ streaming: true })`: the shell goes
+out first and a `@try` block still waiting follows when it settles.
+`useEffectStream(work)` follows an Effect `Stream` in a component, such as one
+a server action returns. The built server runs on Node or Bun.
+
 The [Efkit UI guide](https://github.com/efkit-ts/efkit/tree/next/apps/docs/src/content/docs/ui)
 covers components, `useEffectQuery`, `useEffectCallback`, hydration, server
 actions, and the limits of navigation.

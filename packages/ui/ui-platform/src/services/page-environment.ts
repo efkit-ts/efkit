@@ -50,7 +50,12 @@ export class UiPageEnvironment implements UiEnvironment {
   }
 
   run<A>(work: () => UiWork<A>, signal?: AbortSignal): Promise<A> {
-    const effect = Effect.scoped(this.effect(work)) as Effect.Effect<A, unknown>;
+    // A span, so a tracer such as the Effect devtools shows what a page runs: a query, a callback,
+    // a stream, a server function, a `load()`. Without a tracer it records nothing.
+    const effect = Effect.withSpan(
+      Effect.scoped(this.effect(work)) as Effect.Effect<A, unknown>,
+      "efkit.ui.run",
+    );
     return Effect.runPromise(
       Effect.provideContext(
         this.#operations ? this.#operations.run(effect) : effect,

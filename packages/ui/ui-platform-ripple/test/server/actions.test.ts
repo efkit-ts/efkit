@@ -73,6 +73,20 @@ describe("Ripple server functions", () => {
     }
   });
 
+  it("answer a Stream as a stream: each element, produced with the page's services", async () => {
+    const app = serve(AppModule, layer);
+    try {
+      const response = await call(app, "ticks", [], "/counter");
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toContain("application/x-ripple-stream");
+      expect(response.body).toContain("100");
+      expect(response.body).toContain("101");
+      expect(response.body).toContain("102");
+    } finally {
+      await app.close();
+    }
+  });
+
   it("fail when the page's module cannot see the service the function reads", async () => {
     const app = serve(AppModule, layer);
     try {

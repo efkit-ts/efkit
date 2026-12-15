@@ -3,9 +3,9 @@ import { Layout, Page, UseUi, uiPayloadId, uiRootId } from "@efkit/ui-platform";
 import { Layer } from "effect";
 import { afterEach, describe, expect, it } from "vitest";
 import { mountUi } from "../../src/client/mount-ui.js";
-import { HydrateLayout, RouterOne, RouterTwo } from "../fixtures/hydration.tsrx";
+import { DataShell, RouterOne, RouterTwo } from "../fixtures/hydration.tsrx";
 
-@Layout(HydrateLayout, "/")
+@Layout(DataShell, "/")
 class ShellLayout {}
 
 @Page(RouterOne, "/one")
@@ -20,11 +20,14 @@ class AppModule {}
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
 
+/** What each layout's load() returns, by path: the server's answer to a request, as the test sets it. */
+const layoutData: Record<string, string> = {};
+
 const payload = (path: string, params: Record<string, string> = {}) => ({
   path,
   params,
   data: undefined,
-  parents: [null],
+  parents: [layoutData[path] ?? "v1"],
   context: { url: `http://localhost${path}`, query: {} },
   slots: {},
 });
@@ -33,10 +36,11 @@ const payload = (path: string, params: Record<string, string> = {}) => ({
 const documentOf = (path: string, params?: Record<string, string>) =>
   `<!doctype html><title>${path}</title><script id="${uiPayloadId}" type="application/json">${JSON.stringify(payload(path, params))}</script><div id="${uiRootId}"></div>`;
 
-const pages: Record<string, string> = {
-  "/one": documentOf("/one"),
-  "/two/7": documentOf("/two/7", { id: "7" }),
-  "/two/9": documentOf("/two/9", { id: "9" }),
+/** The document the server writes now: built per request, so the data a test sets is the data sent. */
+const pages: Record<string, () => string> = {
+  "/one": () => documentOf("/one"),
+  "/two/7": () => documentOf("/two/7", { id: "7" }),
+  "/two/9": () => documentOf("/two/9", { id: "9" }),
 };
 const requested: string[] = [];
 const fetcher = (async (input: RequestInfo | URL) => {
@@ -44,7 +48,7 @@ const fetcher = (async (input: RequestInfo | URL) => {
   requested.push(url.pathname + url.search);
   const html = pages[url.pathname];
   return html
-    ? new Response(html, { headers: { "content-type": "text/html" } })
+    ? new Response(html(), { headers: { "content-type": "text/html" } })
     : new Response("missing", { status: 404, headers: { "content-type": "text/html" } });
 }) as typeof fetch;
 
@@ -66,6 +70,9 @@ afterEach(() => {
   unmount = undefined;
   document.body.innerHTML = "";
   requested.length = 0;
+  for (const path of Object.keys(layoutData)) {
+    delete layoutData[path];
+  }
 });
 
 const where = () => document.querySelector(".where")?.textContent;
@@ -82,14 +89,14 @@ describe("the browser router", () => {
 
   it("follows a link without a page load: the next page swaps in under the layout that stays mounted", async () => {
     await start("/one");
-    const shell = document.querySelector(".hydrate");
+    const shell = document.querySelector(".shell");
     click(".to-two");
     await settle();
     expect(requested).toEqual(["/two/7?tab=x"]);
     expect(where()).toBe("two /two/7 7 x");
     expect(location.pathname + location.search).toBe("/two/7?tab=x");
     expect(document.title).toBe("/two/7");
-    expect(document.querySelector(".hydrate")).toBe(shell);
+    expect(document.querySelector(".shell")).toBe(shell);
   });
 
   it("moves the address before the page renders, so its components run as the page they are on", async () => {
@@ -125,5 +132,39 @@ describe("the browser router", () => {
     document.querySelector(".away")!.dispatchEvent(away);
     expect(away.defaultPrevented).toBe(false);
     expect(requested).toEqual([]);
+  });
+
+  it("starts a layout again when its data changed, and keeps it when it did not", async () => {
+    await start("/one");
+    const shell = document.querySelector(".shell");
+    expect(shell?.getAttribute("data-v")).toBe("v1");
+    layoutData["/two/7"] = "v2";
+    click(".to-two");
+    await settle();
+    expect(document.querySelector(".shell")?.getAttribute("data-v")).toBe("v2");
+    expect(document.querySelector(".shell")).not.toBe(shell);
+    // The same data on the next page: the layout stays.
+    const changed = document.querySelector(".shell");
+    layoutData["/two/9"] = "v2";
+    click(".go-nine");
+    await settle();
+    expect(document.querySelector(".shell")).toBe(changed);
+  });
+
+  it("refreshes the page the browser is on: the page starts over, and a layout whose data changed with it", async () => {
+    await start("/two/7");
+    const shell = document.querySelector(".shell");
+    const before = requested.length;
+    // The server's answer is the same: the layout stays.
+    click(".refresh");
+    await settle();
+    expect(requested.length).toBe(before + 1);
+    expect(document.querySelector(".shell")).toBe(shell);
+    // The server's answer changed: the layout starts again with it.
+    layoutData["/two/7"] = "v3";
+    click(".refresh");
+    await settle();
+    expect(document.querySelector(".shell")?.getAttribute("data-v")).toBe("v3");
+    expect(location.pathname).toBe("/two/7");
   });
 });

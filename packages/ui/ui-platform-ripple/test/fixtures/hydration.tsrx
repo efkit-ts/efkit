@@ -55,6 +55,20 @@ export function RouterTwo() @{
 	const address = globalThis.location.pathname;
 	<>
 		<p class="at">{address}</p>
+		<button class="refresh" onClick={() => router.refresh()}>refresh</button>
+		<button class="go-nine" onClick={() => router.navigate("/two/9")}>nine</button>
 		<p class="where">{`two ${router.url.pathname} ${router.params.id ?? "-"} ${router.query.get("tab") ?? "-"}`}</p>
 	</>
+}
+
+export function DataShell({ data, children }) @{
+	<div class="shell" data-v={String(data)}>{children}</div>
+}
+
+export function NoticeHost({ slots, children }) @{
+	<div class="host">{slots.Notice}{children}</div>
+}
+
+export function NoticeText() @{
+	<p class="notice">from the slot</p>
 }

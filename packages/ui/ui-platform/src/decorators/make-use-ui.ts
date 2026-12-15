@@ -1,7 +1,7 @@
 import type { ConfiguredModule, ModuleClass } from "@efkit/core/contracts";
 import { UseModule } from "@efkit/core";
 import { createDecorator, metadata } from "@efkit/core/extension";
-import type { UiModuleOptions, UiOptions } from "../types/ui.js";
+import type { UiModuleOptions, UiOptions, UiRouteNamespace } from "../types/ui.js";
 import { uiMetadata } from "../services/ui-metadata.js";
 
 /** What `@UseUi` is built from: the module that records the routes, and any decorators it adds. */
@@ -18,6 +18,24 @@ export interface UiMount {
 }
 
 const isModule = (value: unknown): value is ModuleClass => typeof value === "function";
+
+const isRouteModule = (value: unknown): value is ModuleClass =>
+  isModule(value) &&
+  (metadata.get(uiMetadata.page, value) !== undefined ||
+    metadata.get(uiMetadata.layout, value) !== undefined);
+
+/** A route given as a module, or as the namespace of a file: the pages and layouts it exports. */
+function expand(route: ModuleClass | UiRouteNamespace): ModuleClass[] {
+  if (isModule(route)) {
+    return [route];
+  }
+  if (typeof route === "object" && route !== null) {
+    return Object.values(route).filter(isRouteModule);
+  }
+  throw new TypeError(
+    "UseUi routes must be page and layout modules, or the namespaces of their files",
+  );
+}
 
 /** Splits the routes into the pages to serve and the layouts they render inside. */
 const served = (routes: readonly ModuleClass[]) => {
@@ -48,8 +66,10 @@ export function makeUseUi(mount: UiMount) {
       if (typeof path !== "string" || !path.startsWith("/")) {
         throw new TypeError("UseUi path must start with /");
       }
-      if (!Array.isArray(routes) && typeof routes !== "string") {
-        throw new TypeError("UseUi routes must be an array of page and layout modules, or a path");
+      if (!Array.isArray(routes) && typeof routes !== "string" && !(routes instanceof RegExp)) {
+        throw new TypeError(
+          "UseUi routes must be an array of page and layout modules, a glob or a RegExp",
+        );
       }
       return { path, routes: Array.isArray(routes) ? [...routes] : routes };
     },
@@ -58,18 +78,18 @@ export function makeUseUi(mount: UiMount) {
       if (!known) {
         throw new TypeError("UseUi takes its routes as an array, not a generator");
       }
-      if (typeof known.routes === "string") {
-        throw new TypeError("UseUi routes by path needs the Vite plugin, which lists the modules");
+      if (typeof known.routes === "string" || known.routes instanceof RegExp) {
+        throw new TypeError(
+          "UseUi routes given as a glob or a RegExp need the Vite plugin, which lists the files",
+        );
       }
-      if (known.routes.some((route) => !isModule(route))) {
-        throw new TypeError("UseUi routes must be an array of page and layout modules");
-      }
-      const { pages, layouts } = served(known.routes);
+      const routes = known.routes.flatMap(expand);
+      const { pages, layouts } = served(routes);
       return [
-        ...known.routes.map((route) => UseModule(route)),
+        ...routes.map((route) => UseModule(route)),
         UseModule(
           mount.module.configure({
-            routes: [...known.routes, ...layouts],
+            routes: [...routes, ...layouts],
             path: known.path ?? "/",
           }),
         ),

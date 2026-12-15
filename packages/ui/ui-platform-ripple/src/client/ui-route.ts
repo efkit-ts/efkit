@@ -52,6 +52,10 @@ export interface UiRoute {
   root(router?: UiRouter): Component;
 }
 
+/** Whether two loads of a layout are the same data: equal values, or the same JSON. */
+const sameData = (a: unknown, b: unknown) =>
+  Object.is(a, b) || JSON.stringify(a) === JSON.stringify(b);
+
 const pageOf = (view: UiView) =>
   rippleElement(() =>
     within(
@@ -103,13 +107,32 @@ export function uiRoute(initial: UiView): UiRoute {
       return current.value;
     },
     set(view: UiView) {
+      // A layout keeps its state across a navigation, unless the data it was given has changed:
+      // then it, and everything inside it, starts again with the new data.
+      const before = current.value.layouts;
+      const changed = view.layouts.findIndex((layout, depth) => {
+        const mounted = before[depth];
+        return (
+          mounted !== undefined &&
+          mounted.component === layout.component &&
+          !sameData(mounted.props.data, layout.props.data)
+        );
+      });
+      if (changed >= 0) {
+        for (const depth of levels.keys()) {
+          if (depth >= changed) {
+            levels.delete(depth);
+          }
+        }
+      }
       current.value = view;
     },
     root: (router) => () => {
       if (router) {
         UiRouterContext.set(router);
       }
-      return level(0) as never;
+      // Followed like the levels inside it, so a first layout that starts again is replaced.
+      return reactiveSlot(() => level(0)) as never;
     },
   };
 }

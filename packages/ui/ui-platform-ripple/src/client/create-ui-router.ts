@@ -113,6 +113,7 @@ export function createUiRouter(options: CreateUiRouterOptions): UiRouter & { dis
       return url.value.searchParams;
     },
     navigate,
+    refresh: () => go(new URL(win.location.href), undefined),
     back: () => win.history.back(),
     forward: () => win.history.forward(),
     dispose() {

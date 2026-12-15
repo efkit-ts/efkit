@@ -12,6 +12,7 @@ export function serverRouter(page: Pick<PageProps, "context" | "params">): UiRou
     params: page.params,
     query: url.searchParams,
     navigate: moves,
+    refresh: moves,
     back: moves,
     forward: moves,
   };

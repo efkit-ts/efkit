@@ -25,11 +25,11 @@ export function ripple(): UiViteRenderer {
         `import { RippleBrowser } from "@efkit/ui-platform-ripple/client";`,
         `import { Effect } from "effect";`,
       ],
-      program: (appExport) =>
-        `RippleBrowser.mount(${appExport}).pipe(Effect.provide(RippleBrowser.layer()))`,
+      program: (appExport, services) =>
+        `RippleBrowser.mount(${appExport}).pipe(Effect.provide(RippleBrowser.layer(${
+          services ? `{ services: ${services} }` : ""
+        })))`,
     },
-    browser: { "@efkit/ui-platform-ripple": "@efkit/ui-platform-ripple/client" },
     dedupe: ["ripple"],
-    serverOnly: ["@ripple-ts/adapter"],
   };
 }

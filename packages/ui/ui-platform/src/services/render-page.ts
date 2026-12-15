@@ -18,6 +18,7 @@ import { errorMatches } from "../lib/error-matches.js";
 import { errorRank } from "../lib/error-rank.js";
 import { failureStatus } from "../lib/failure-status.js";
 import { matchUiRoute } from "../lib/match-ui-route.js";
+import { streamPage } from "../lib/stream-page.js";
 import { uiActionsPath } from "../lib/ui-actions-path.js";
 import { uiChains } from "../lib/ui-chains.js";
 import { uiDocument } from "../lib/ui-document.js";
@@ -152,23 +153,33 @@ export function createUiServer(
           },
         },
       };
-      const document = yield* Effect.tryPromise({
-        try: (signal) => renderer.render(view, signal),
-        catch: (cause) => cause,
-      });
-      const response = HttpServerResponse.html(
-        uiDocument(document, {
-          path: compiled.definition.path,
-          params,
-          ...(search === undefined ? {} : { search }),
-          data,
-          parents,
-          context: chosen,
-          slots: slotData,
-          // The browser finds the page again by its place among the declarations.
-          ...(declaredIndex === undefined ? {} : { error: { status, page: declaredIndex } }),
-        }),
-      );
+      const payload = {
+        path: compiled.definition.path,
+        params,
+        ...(search === undefined ? {} : { search }),
+        data,
+        parents,
+        context: chosen,
+        slots: slotData,
+        // The browser's classes may be renamed by its minifier, so it takes each host's slot
+        // names from here, in the order the host declared them.
+        slotNames: [...compiled.layouts, compiled].map((host) =>
+          host.slots.map((slot) => slot.definition.name),
+        ),
+        // The browser finds the page again by its place among the declarations.
+        ...(declaredIndex === undefined ? {} : { error: { status, page: declaredIndex } }),
+      };
+      const response = renderer.stream
+        ? yield* streamPage(renderer, view, payload)
+        : HttpServerResponse.html(
+            uiDocument(
+              yield* Effect.tryPromise({
+                try: (signal) => renderer.render(view, signal),
+                catch: (cause) => cause,
+              }),
+              payload,
+            ),
+          );
       return status === undefined ? response : HttpServerResponse.setStatus(response, status);
     });
   const page = (context: HttpEventContext, route: UiRouteHandler) =>

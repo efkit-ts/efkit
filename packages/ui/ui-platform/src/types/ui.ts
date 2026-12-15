@@ -127,6 +127,19 @@ export interface UiView {
   };
 }
 
+/** The document around a streamed render: what comes before the head content, between it and the body, and after the body. */
+export interface UiStreamTemplate {
+  readonly before: string;
+  readonly between: string;
+  readonly after: string;
+}
+
+/** A streamed render: the bytes as they are written, and the error the shell failed with, if it did. */
+export interface UiStream {
+  readonly body: ReadableStream<Uint8Array>;
+  readonly error?: unknown;
+}
+
 export interface UiDocument {
   readonly head: string;
   readonly body: string;
@@ -139,6 +152,13 @@ export interface UiDocument {
  */
 export interface UiPlatformContract {
   render(view: UiView, signal: AbortSignal): Promise<UiDocument>;
+  /**
+   * Renders the page as a stream, when the runtime can: the document's frame comes from the
+   * template, the shell is written as soon as it is ready, and what is still pending (a `@try`
+   * block waiting on a query) follows as it settles. Without it the page is `render`ed whole.
+   * `signal` aborts the rendering, which the platform does when the client goes away.
+   */
+  stream?(view: UiView, template: UiStreamTemplate, signal: AbortSignal): Promise<UiStream>;
   /**
    * Serves one server action: the hash the browser posted, its request, and the environment of
    * the page the browser is on, when it named one.
@@ -273,12 +293,21 @@ export interface UiRouteMatch {
 /** A page or a layout: a module with a path, which `@UseUi` serves or mounts. */
 export type UiRouteModule = UiPageModule | UiLayoutModule;
 
+/** The namespace of a file: its exports, from which the pages and layouts are taken. */
+export type UiRouteNamespace = Readonly<Record<string, unknown>>;
+
 /** What `@UseUi` takes: the pages and layouts to serve, and the path every route sits under. */
 export interface UiOptions {
   /** The mount path; `/` when omitted. Each route must be under it. */
   readonly path?: string;
-  /** The pages and layouts, by module; or the folder the Vite plugin discovers them from. */
-  readonly routes: string | readonly ModuleClass[];
+  /**
+   * The pages and layouts: their modules, or the namespaces of the files that export them
+   * (`import * as pages from "./pages"`), where each exported module marked `@Page` or `@Layout` is
+   * taken. A glob string or a `RegExp` is replaced by the Vite plugin with the namespaces of the
+   * files it matches: a glob as `import.meta.glob` reads it, a `RegExp` against each file's path
+   * from the project root, such as `/src/modules/users/pages/users.pages.ts`.
+   */
+  readonly routes: string | RegExp | readonly (ModuleClass | UiRouteNamespace)[];
 }
 
 /** What `@UseUi` registers with `UiModule`: the routes it mounts, under `path`. */
