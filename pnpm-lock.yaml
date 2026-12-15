@@ -2197,6 +2197,9 @@ importers:
       '@ripple-ts/adapter-node':
         specifier: 0.6.1
         version: 0.6.1
+      '@ripple-ts/vite-plugin':
+        specifier: 0.6.1
+        version: 0.6.1(typescript@7.1.0-beta)
     devDependencies:
       '@efkit/app':
         specifier: workspace:*
@@ -2213,6 +2216,9 @@ importers:
       '@efkit/ui-platform':
         specifier: workspace:*
         version: link:../ui-platform
+      '@efkit/vite':
+        specifier: workspace:*
+        version: link:../ui-vite
       devalue:
         specifier: 6.0.4
         version: 6.0.4
@@ -2222,15 +2228,15 @@ importers:
       ripple:
         specifier: 0.6.1
         version: 0.6.1(typescript@7.1.0-beta)
+      vite:
+        specifier: 8.3.8
+        version: 8.3.8(@types/node@24.10.1)(esbuild@0.27.7)(jiti@2.7.0)(yaml@2.9.1)
 
   packages/ui/ui-vite:
     dependencies:
       '@efkit/compiler':
         specifier: workspace:*
         version: link:../../core/compiler
-      '@ripple-ts/vite-plugin':
-        specifier: 0.6.1
-        version: 0.6.1(typescript@7.1.0-beta)
     devDependencies:
       '@effect/platform-browser':
         specifier: 4.2.0

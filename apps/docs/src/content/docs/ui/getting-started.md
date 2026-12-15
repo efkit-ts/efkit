@@ -138,13 +138,14 @@ declare module "virtual:efkit/assets" {
 Create `vite.config.ts`:
 
 ```ts
+import { ripple } from "@efkit/ui-platform-ripple/vite";
 import { efkit } from "@efkit/vite";
 import { defineConfig } from "vite";
 
-export default defineConfig({ plugins: [efkit()] });
+export default defineConfig({ plugins: [efkit({ renderer: ripple() })] });
 ```
 
-`efkit()` compiles `.tsrx` components, lowers Efkit's decorators, runs
+`efkit()` compiles `.tsrx` components through the Ripple renderer, lowers Efkit's decorators, runs
 `src/main.ts` in development, and builds the browser and the server.
 
 ### Write a component

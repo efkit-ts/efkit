@@ -16,8 +16,7 @@
     "build:types": "tsrs -p tsconfig.build.json"
   },
   "dependencies": {
-    "@efkit/compiler": "workspace:*",
-    "@ripple-ts/vite-plugin": "0.6.1"
+    "@efkit/compiler": "workspace:*"
   },
   "devDependencies": {
     "@effect/platform-browser": "4.2.0",

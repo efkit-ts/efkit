@@ -1,5 +1,6 @@
 import type { ChildProcess } from "node:child_process";
 import { execFile, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { createServer } from "node:net";
@@ -59,6 +60,19 @@ const bump = (base: string) =>
     headers: { "content-type": "application/json", "x-efkit-page": "/counter" },
     body: "[[1],1]",
   });
+/** Posts the inline `"use server"` function of the counter component, which doubles the count. */
+const hash = (path: string, name: string) =>
+  createHash("sha256").update(`${path}#${name}`).digest("hex").slice(0, 8);
+const double = (base: string) =>
+  text(
+    base,
+    `/_$_efkit_ui_$_/actions/${hash("/src/modules/counter/presentation/components/counter.tsrx", "__efkitInline0")}`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-efkit-page": "/counter" },
+      body: "[[],1]",
+    },
+  );
 const visits = (html: string) => Number(/Visit #(\d+)/.exec(html)?.[1]);
 
 afterAll(async () => {
@@ -95,6 +109,8 @@ describe("@efkit/vite on the UI example", () => {
     const called = await bump(base);
     expect(called.status).toBe(200);
     expect(called.body).toContain("101");
+    // The count is 101 and the inline function, which only the server holds, doubles it.
+    expect((await double(base)).body).toContain("202");
   }, 180_000);
 
   it("serves the browser through Vite and the application through the proxy, and restarts on a change", async () => {
@@ -116,6 +132,13 @@ describe("@efkit/vite on the UI example", () => {
     expect(stub.body).not.toContain("serviceKey");
 
     expect((await bump(base)).body).toContain("101");
+    expect((await double(base)).body).toContain("202");
+    const inline = await text(
+      base,
+      "/src/modules/counter/presentation/components/counter.tsrx?import",
+    );
+    expect(inline.body).toContain("tryPromise");
+    expect(inline.body).not.toContain("CounterService");
 
     const before = visits((await text(base, "/")).body);
     expect(before).toBeGreaterThan(1);

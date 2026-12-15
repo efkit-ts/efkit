@@ -1,8 +1,6 @@
 import { parseAst } from "vite";
 import { describe, expect, it } from "vitest";
 import { actionExports } from "../src/lib/action-exports.js";
-import { actionHash } from "../src/lib/action-hash.js";
-import { actionStubs } from "../src/lib/action-stubs.js";
 
 const read = (source: string) => actionExports(parseAst(source) as never);
 
@@ -31,20 +29,5 @@ export default function () {}
 export * from "./other";
 export { x } from "./other";`);
     expect(exports.unsupported).toEqual(["export default", "export *", "export … from"]);
-  });
-});
-
-describe("an action stub", () => {
-  it("hashes a function as Ripple's runtime does", () => {
-    // sha256("/src/bump.action.ts#bump"), first eight hex digits
-    expect(actionHash("/src/bump.action.ts", "bump")).toBe("dd71c50a");
-  });
-
-  it("calls the function's route as an Effect and carries no server code", () => {
-    const stub = actionStubs("/src/bump.action.ts", ["bump", "stats"]);
-    expect(stub).toContain(`rpc("dd71c50a", args`);
-    expect(stub).toContain(`export const stats = `);
-    expect(stub).toContain("Effect.tryPromise");
-    expect(stub).not.toContain("serviceKey");
   });
 });

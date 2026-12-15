@@ -24,9 +24,12 @@ NodeRuntime.runMain(
 );
 ```
 
-`@efkit/vite` compiles the components, generates the browser entry that runs
-`RippleBrowser.mount` from `@efkit/ui-platform-ripple/client`, and registers `"use server"`
-action modules with `registerServerFunctions`, so the host passes no server
+`@efkit/vite` builds and runs the application, and this package is its renderer:
+`efkit({ renderer: ripple() })` in `vite.config.ts`, with `ripple` from
+`@efkit/ui-platform-ripple/vite`, compiles the components, keeps `"use server"`
+functions on the server, and generates the browser entry that runs
+`RippleBrowser.mount` from `@efkit/ui-platform-ripple/client`. The action modules
+are registered with `registerServerFunctions`, so the host passes no server
 functions. The runnable
 [UI example](https://github.com/efkit-ts/efkit/tree/next/examples/example-ui)
 uses all of it.

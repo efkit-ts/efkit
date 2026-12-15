@@ -221,14 +221,19 @@ Accepted, and built unless the entry says otherwise.
   as it reads the server's function; the plugin registers the modules, and
   the `module server` functions of `.tsrx` components, with the runtime from
   the server entry (`registerServerFunctions`), so `main.ts` names none. The
-  inline form is accepted and not built: a function body that starts with
-  `"use server"` inside `useEffectCallback` or `useEffectQuery` moves, in the
-  browser build, into a generated action module and becomes the same Effect call;
-  a `.tsrx` pre-transform in `@efkit/vite` parses the component with Ripple's
-  parser, re-imports the module-level and imported bindings the body uses, and
-  rejects a captured component variable such as `count.value`, which the body
-  takes as an argument instead. Imports only the body uses leave the browser
-  module. There is no automatic split: the boundary is always written.
+  inline form is built: a function expression whose body starts with
+  `"use server"`, inside a component, stays in the server module, exported
+  as `__efkitInline<n>` for the runtime to register, and the browser module
+  calls it by the hash of that name. The transform parses the component with
+  Ripple's parser, rejects a captured component variable such as
+  `count.value` (the body takes it as an argument), and drops the imports only
+  the body used. There is no automatic split: the boundary is always written.
+- **The plugin is renderer-neutral.** `efkit({ renderer })` in `@efkit/vite`
+  takes a `UiViteRenderer`: the renderer's compiler plugins, the component
+  extension, the browser mount, the server-action calls and the server
+  functions a component declares. `ripple()` from
+  `@efkit/ui-platform-ripple/vite` is the first; the plugin names no renderer,
+  and its unit tests run it with another.
 - **Scaffolder.** `efkit create --name <name> --ui ripple` generates a
   Vite-started application on Node. `--runtime bun` and `--cli` are refused.
 - **Layout.** The scaffold and the example keep `src/main.ts`, `src/app.ts`,
@@ -331,7 +336,7 @@ Accepted, and built unless the entry says otherwise.
    has no control flow in `<head>`, and gives the browser the whole module
    graph. A compiler of our own for `.tsrx` would remove the layout's
    `innerHTML` workaround, strip server-only providers from the browser
-   bundle, and extract an inline `"use server"` body. Evaluate it against the
+   bundle. Evaluate it against the
    cost of tracking Ripple.
 
 8. **Close.** Delete this plan when the last step ships.
@@ -340,9 +345,9 @@ Accepted, and built unless the entry says otherwise.
 
 - Discovery by path, the typed router, client navigation and a `/router`
   namespace (steps 2 and 6).
-- The inline `"use server"` form, and keeping server-only providers out of the
-  browser bundle: the browser entry mounts the root module's graph, so every
-  module a page imports is bundled (step 7).
+- Keeping server-only providers out of the browser bundle: the browser entry
+  mounts the root module's graph, so every module a page imports is bundled
+  (step 7).
 - A UI application on Bun: the scaffold and the plugin run on Node.
 - The flatter module layout: it needs a UI variant of `appArchitecture`.
 - Streaming SSR: `render` returns a whole document.

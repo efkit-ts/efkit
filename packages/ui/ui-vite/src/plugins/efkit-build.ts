@@ -13,11 +13,12 @@ export function efkitBuild(options: ResolvedEfkitOptions): Plugin {
     name: "efkit:build",
     config(user) {
       const root = user.root ?? process.cwd();
+      const serverOnly = options.renderer.serverOnly ?? [];
       return {
         appType: "custom",
         ssr: { noExternal: [/^@efkit\//] },
         // One runtime of each, the application's: the packages it links must not bring their own.
-        resolve: { dedupe: ["ripple", "effect"] },
+        resolve: { dedupe: ["effect", ...(options.renderer.dedupe ?? [])] },
         builder: {
           async buildApp(builder) {
             await builder.build(builder.environments.client!);
@@ -36,9 +37,12 @@ export function efkitBuild(options: ResolvedEfkitOptions): Plugin {
                     : virtualIds.client,
                 },
                 // The server half of a package a component imports for its hooks stays out of the bundle.
-                external: [/^@ripple-ts\/adapter/],
+                external: serverOnly.map((name) => new RegExp(`^${name.replace("/", "\\/")}`)),
                 treeshake: {
-                  moduleSideEffects: [{ test: /@ripple-ts[\\/]adapter/, sideEffects: false }],
+                  moduleSideEffects: serverOnly.map((name) => ({
+                    test: new RegExp(name.replace("/", "[\\\\/]")),
+                    sideEffects: false,
+                  })),
                 },
               },
             },

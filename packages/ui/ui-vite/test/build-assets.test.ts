@@ -1,7 +1,22 @@
 import { describe, expect, it } from "vitest";
+import type { UiViteRenderer } from "../src/types/ui-vite-renderer.js";
 import { assetsModule } from "../src/lib/assets-module.js";
+import { clientEntry } from "../src/lib/client-entry.js";
 import { manifestAssets } from "../src/lib/manifest-assets.js";
 import { resolveOptions } from "../src/lib/resolve-options.js";
+
+/** A renderer other than Ripple: the plugin names none of its packages. */
+const renderer: UiViteRenderer = {
+  plugins: [],
+  extension: "vue",
+  runtime: "@acme/ui-runtime",
+  componentFunctions: "() => ({})",
+  stubs: () => "",
+  mount: {
+    imports: [`import { Acme } from "@acme/ui/client";`],
+    program: (appExport) => `Acme.mount(${appExport})`,
+  },
+};
 
 const manifest = {
   "virtual:efkit/client": {
@@ -45,15 +60,29 @@ describe("virtual:efkit/assets", () => {
 
 describe("the options", () => {
   it("default to the conventional layout and take root-relative paths", () => {
-    expect(resolveOptions()).toEqual({
+    expect(resolveOptions({ renderer })).toEqual({
+      renderer,
       main: "/src/main.ts",
       app: "/src/app.ts",
       appExport: "AppModule",
       client: undefined,
       styles: [],
     });
-    expect(resolveOptions({ main: "./server.ts", styles: ["src/a.css", "./b.css"] })).toMatchObject(
-      { main: "/server.ts", styles: ["/src/a.css", "/b.css"] },
-    );
+    expect(
+      resolveOptions({ renderer, main: "./server.ts", styles: ["src/a.css", "./b.css"] }),
+    ).toMatchObject({ main: "/server.ts", styles: ["/src/a.css", "/b.css"] });
+  });
+});
+
+describe("the browser entry", () => {
+  it("imports the styles and the root module, and runs what the renderer mounts", () => {
+    const entry = clientEntry(resolveOptions({ renderer, styles: ["src/a.css"] }));
+    expect(entry.split("\n")).toEqual([
+      'import "/src/a.css";',
+      'import { BrowserRuntime } from "@effect/platform-browser";',
+      'import { Acme } from "@acme/ui/client";',
+      'import { AppModule } from "/src/app.ts";',
+      "BrowserRuntime.runMain(Acme.mount(AppModule));",
+    ]);
   });
 });

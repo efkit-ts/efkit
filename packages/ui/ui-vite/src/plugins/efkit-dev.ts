@@ -6,14 +6,13 @@ import { proxyRequest } from "../lib/proxy-request.js";
 import { proxyUpgrade } from "../lib/proxy-upgrade.js";
 import { startWorker } from "../lib/start-worker.js";
 
-const serverSources = /\.(?:[cm]?[jt]sx?|tsrx|json)$/;
-
 /**
  * Development: Vite serves the browser's modules, assets and hot updates; every other request
  * goes to the Efkit application, which runs `main` in a child process. A change to a source file
  * restarts that process, and the browser reloads once the page it would see is the new one.
  */
 export function efkitDev(options: ResolvedEfkitOptions): Plugin {
+  const serverSources = new RegExp(`\\.(?:[cm]?[jt]sx?|${options.renderer.extension}|json)$`);
   return {
     name: "efkit:dev",
     apply: "serve",

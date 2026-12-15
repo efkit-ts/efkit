@@ -2,24 +2,27 @@ import type { Plugin, ResolvedConfig } from "vite";
 import { join, relative, sep } from "node:path";
 import type { ResolvedEfkitOptions } from "../types/efkit-options.js";
 import { actionExports } from "../lib/action-exports.js";
-import { actionStubs } from "../lib/action-stubs.js";
 import { virtualIds } from "../lib/virtual-ids.js";
 
-const registration = [
-  `import { registerServerFunctions as __efkitRegister } from "@efkit/ui-platform-ripple";`,
-  `import { serverFunctions as __efkitServerFunctions } from "${virtualIds.actions}";`,
-  `__efkitRegister(__efkitServerFunctions);`,
-  "",
-].join("\n");
+const registration = (options: ResolvedEfkitOptions) =>
+  [
+    `import { registerServerFunctions as __efkitRegister } from "${options.renderer.runtime}";`,
+    `import { serverFunctions as __efkitServerFunctions } from "${virtualIds.actions}";`,
+    `__efkitRegister(__efkitServerFunctions);`,
+    "",
+  ].join("\n");
 
-const actionsModule = `const actions = import.meta.glob("/src/**/*.{action,actions}.{ts,js,mts,mjs}", { eager: true });
-const components = import.meta.glob("/src/**/*.tsrx", { eager: true });
+const actionsModule = (
+  options: ResolvedEfkitOptions,
+) => `const actions = import.meta.glob("/src/**/*.{action,actions}.{ts,js,mts,mjs}", { eager: true });
+const components = import.meta.glob("/src/**/*.${options.renderer.extension}", { eager: true });
+const declared = ${options.renderer.componentFunctions};
 export const serverFunctions = {
   ...actions,
   ...Object.fromEntries(
     Object.entries(components)
-      .filter(([, module]) => module._$_server_$_)
-      .map(([path, module]) => [path, module._$_server_$_]),
+      .map(([path, module]) => [path, declared(module)])
+      .filter(([, functions]) => Object.keys(functions).length > 0),
   ),
 };`;
 
@@ -28,8 +31,7 @@ const actionFile = /\.actions?\.[cm]?[jt]s$/;
 /**
  * Server actions: a module that starts with `"use server"` is the server's own, and the browser is
  * given a call to each export in its place, so what the file imports never leaves the server.
- * `virtual:efkit/actions` gathers every action module, and the `module server` functions of every
- * component, and the server entry registers them with the runtime.
+ * `virtual:efkit/actions` gathers every action module, and the server functions every component declares, and the server entry registers them with the runtime.
  */
 export function efkitActions(options: ResolvedEfkitOptions): Plugin {
   let config: ResolvedConfig;
@@ -42,7 +44,7 @@ export function efkitActions(options: ResolvedEfkitOptions): Plugin {
       return id === virtualIds.actions ? id : undefined;
     },
     load(id) {
-      return id === virtualIds.actions ? actionsModule : undefined;
+      return id === virtualIds.actions ? actionsModule(options) : undefined;
     },
     transform: {
       filter: { id: { include: /\.[cm]?[jt]sx?$/, exclude: [/node_modules/, /\.d\.[cm]?ts$/] } },
@@ -51,7 +53,7 @@ export function efkitActions(options: ResolvedEfkitOptions): Plugin {
           this.environment.config.consumer !== "client" &&
           id === join(config.root, options.main)
         ) {
-          return { code: registration + code, map: { mappings: "" } };
+          return { code: registration(options) + code, map: { mappings: "" } };
         }
         if (!code.includes("use server")) {
           return null;
@@ -74,7 +76,7 @@ export function efkitActions(options: ResolvedEfkitOptions): Plugin {
           return null;
         }
         const path = `/${relative(config.root, id).split(sep).join("/")}`;
-        return { code: actionStubs(path, exports.names), map: null };
+        return { code: options.renderer.stubs(path, exports.names), map: null };
       },
     },
   };

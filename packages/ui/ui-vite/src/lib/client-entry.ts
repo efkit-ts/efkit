@@ -6,9 +6,8 @@ export function clientEntry(options: ResolvedEfkitOptions): string {
   return [
     ...styles,
     `import { BrowserRuntime } from "@effect/platform-browser";`,
-    `import { RippleBrowser } from "@efkit/ui-platform-ripple/client";`,
-    `import { Effect } from "effect";`,
+    ...options.renderer.mount.imports,
     `import { ${options.appExport} } from ${JSON.stringify(options.app)};`,
-    `BrowserRuntime.runMain(RippleBrowser.mount(${options.appExport}).pipe(Effect.provide(RippleBrowser.layer())));`,
+    `BrowserRuntime.runMain(${options.renderer.mount.program(options.appExport)});`,
   ].join("\n");
 }

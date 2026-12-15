@@ -141,6 +141,33 @@ How it works:
   application's access policy before performing a mutation. The page header
   used for module visibility comes from the request and is not an identity.
 
+### Inline server functions
+
+A function in a component whose body starts with `"use server"` stays on the
+server too, and the browser calls it as an action:
+
+```ts
+import { serviceKey } from "@efkit/core";
+import { useEffectCallback } from "@efkit/ui-platform-ripple";
+import { CounterService } from "../services/counter.service";
+
+export function Counter() @{
+  const double = useEffectCallback(function* () {
+    "use server";
+    const counter = yield* serviceKey(CounterService);
+    return counter.bump(counter.value);
+  });
+  <button onClick={() => double()}>Double</button>
+}
+```
+
+The browser module keeps a call in place of the body and drops the imports
+only the body used, so `CounterService` never reaches the browser. The body
+runs on the server and cannot read the component's variables, such as a
+tracked `count`: pass them as arguments instead, and the build reports an
+error naming the variable it finds. The function must be a function
+expression.
+
 A component can also declare server functions with Ripple's `module server`
 block and `import { fn } from server`. The plugin registers those too. An
 application that builds its own pipeline passes functions to

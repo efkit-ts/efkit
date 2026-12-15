@@ -14,6 +14,10 @@
     "./client": {
       "types": "./dist/client/index.d.ts",
       "import": "./dist/client.js"
+    },
+    "./vite": {
+      "types": "./dist/vite/index.d.ts",
+      "import": "./dist/vite.js"
     }
   },
   "scripts": {
@@ -21,7 +25,8 @@
   },
   "dependencies": {
     "@ripple-ts/adapter": "0.6.1",
-    "@ripple-ts/adapter-node": "0.6.1"
+    "@ripple-ts/adapter-node": "0.6.1",
+    "@ripple-ts/vite-plugin": "0.6.1"
   },
   "devDependencies": {
     "@efkit/app": "workspace:*",
@@ -29,16 +34,28 @@
     "@efkit/events": "workspace:*",
     "@efkit/http": "workspace:*",
     "@efkit/ui-platform": "workspace:*",
+    "@efkit/vite": "workspace:*",
     "devalue": "6.0.4",
     "effect": "4.2.0",
-    "ripple": "0.6.1"
+    "ripple": "0.6.1",
+    "vite": "8.3.8"
   },
   "peerDependencies": {
     "@efkit/core": "workspace:^",
     "@efkit/events": "workspace:^",
     "@efkit/http": "workspace:^",
     "@efkit/ui-platform": "workspace:^",
+    "@efkit/vite": "workspace:^",
     "effect": "^4.2.0",
-    "ripple": "^0.6.1"
+    "ripple": "^0.6.1",
+    "vite": "^8.3.8"
+  },
+  "peerDependenciesMeta": {
+    "@efkit/vite": {
+      "optional": true
+    },
+    "vite": {
+      "optional": true
+    }
   }
 }

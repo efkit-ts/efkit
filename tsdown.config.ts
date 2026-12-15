@@ -216,6 +216,7 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
     entry: {
       index: "packages/ui/ui-platform-ripple/src/index.ts",
       client: "packages/ui/ui-platform-ripple/src/client/index.ts",
+      vite: "packages/ui/ui-platform-ripple/src/vite/index.ts",
     },
     outDir: "packages/ui/ui-platform-ripple/dist",
   },

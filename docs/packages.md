@@ -1052,22 +1052,23 @@ platform's route, the client route and the browser entry.
 
 Band: UI
 
-Entrypoints: `.`, `./client`.
+Entrypoints: `.`, `./client`, `./vite`.
 
 Key files:
 
+- `packages/ui/ui-platform-ripple/src/vite/ripple.ts` is the renderer `efkit({ renderer: ripple() })` takes: Ripple's compiler, the browser mount and the server-action calls; `packages/ui/ui-platform-ripple/src/vite/inline-actions.ts` keeps a component's `"use server"` functions on the server and calls them from the browser.
 - `packages/ui/ui-platform-ripple/src/services/ripple-ui-platform.ts` is the host layer that provides the runtime, `packages/ui/ui-platform-ripple/src/services/ripple-renderer.ts` renders with `ripple/server` and serves the server functions, and `packages/ui/ui-platform-ripple/src/services/ripple-root.ts` composes the layouts, the page and the slots into one root component.
 - `packages/ui/ui-platform-ripple/src/services/ripple-actions.ts` indexes the server functions by Ripple's hash and runs each call through Ripple's own handler; `packages/ui/ui-platform-ripple/src/services/register-server-functions.ts` lets the build hand it the functions it found.
 - `packages/ui/ui-platform-ripple/src/services/use-effect-query.ts` and `packages/ui/ui-platform-ripple/src/services/use-effect-callback.ts` run a component's work in its environment.
 - `packages/ui/ui-platform-ripple/src/client/mount-ui.ts` mounts or hydrates the page a browser is on, `packages/ui/ui-platform-ripple/src/client/ripple-browser.ts` is the browser host and the program that hydrates the page, `packages/ui/ui-platform-ripple/src/client/ui-browser.ts` its service key, `packages/ui/ui-platform-ripple/src/client/ui-route.ts` is the client route whose shared layouts persist across navigations, and `packages/ui/ui-platform-ripple/src/client/track-ui-page.ts` routes server-action calls to the platform's route, tagged with the page.
 
-Exports: `RippleUiPlatform`, `rippleUiPlatform`, `registerServerFunctions`, `RippleUiEnvironment`, `rippleRoot`, `useEffectQuery`, `useEffectCallback`, and the platform option types; `./client` exports `RippleBrowser`, `UiBrowser`, `mountUi`, `hydrate`, `createUiClientEnvironment`, `trackUiPage`, `uiRoute` and `uiPageHeader`.
+Exports: `RippleUiPlatform`, `rippleUiPlatform`, `registerServerFunctions`, `RippleUiEnvironment`, `rippleRoot`, `useEffectQuery`, `useEffectCallback`, and the platform option types; `./client` exports `RippleBrowser`, `UiBrowser`, `mountUi`, `hydrate`, `createUiClientEnvironment`, `trackUiPage`, `uiRoute` and `uiPageHeader`; `./vite` exports `ripple`.
 
-Tests: `packages/ui/ui-platform-ripple/test/server` serves routes through `createApplication` in process, and `packages/ui/ui-platform-ripple/test/client` mounts components and navigates in jsdom.
+Tests: `packages/ui/ui-platform-ripple/test/vite` runs the `"use server"` transform and the action stubs, `packages/ui/ui-platform-ripple/test/server` serves routes through `createApplication` in process, and `packages/ui/ui-platform-ripple/test/client` mounts components and navigates in jsdom.
 
 ## @efkit/vite
 
-Purpose: the Vite plugin of an Efkit UI application: it compiles `.tsrx` and the decorators, runs `main` in development behind Vite's dev server, generates the browser entry, the document's asset tags and the server-action registry, and builds the browser and the server.
+Purpose: the renderer-neutral Vite plugin of an Efkit UI application: it lowers the decorators, takes its renderer's compiler through the `renderer` option, runs `main` in development behind Vite's dev server, generates the browser entry, the document's asset tags and the server-action registry, and builds the browser and the server.
 
 Band: UI
 
@@ -1075,12 +1076,12 @@ Entrypoints: `.`.
 
 Key files:
 
-- `packages/ui/ui-vite/src/plugins/efkit.ts` composes the plugins; `packages/ui/ui-vite/src/plugins/efkit-build.ts` configures the browser and server builds, `packages/ui/ui-vite/src/plugins/efkit-dev.ts` runs and proxies the application in development, `packages/ui/ui-vite/src/plugins/efkit-modules.ts` generates the browser entry and `virtual:efkit/assets`, and `packages/ui/ui-vite/src/plugins/efkit-actions.ts` turns `"use server"` modules into browser calls and registers them from the server entry.
+- `packages/ui/ui-vite/src/plugins/efkit.ts` composes the plugins; `packages/ui/ui-vite/src/plugins/efkit-build.ts` configures the browser and server builds, `packages/ui/ui-vite/src/plugins/efkit-dev.ts` runs and proxies the application in development, `packages/ui/ui-vite/src/plugins/efkit-modules.ts` generates the browser entry and `virtual:efkit/assets`, and `packages/ui/ui-vite/src/plugins/efkit-actions.ts` gives the browser the renderer's calls in place of `"use server"` modules and registers every server function from the server entry. `packages/ui/ui-vite/src/types/ui-vite-renderer.ts` is what a renderer provides.
 - `packages/ui/ui-vite/src/lib/start-worker.ts` starts the development child process and `packages/ui/ui-vite/src/services/dev-worker.ts` is the script it runs.
 
-Exports: `efkit` and its option type.
+Exports: `efkit`, its option type and `UiViteRenderer`.
 
-Tests: `packages/ui/ui-vite/test` holds unit tests of the generated code and `vite.integration.test.ts`, which builds and runs the example through the plugin.
+Tests: `packages/ui/ui-vite/test` holds unit tests of the generated code, with a renderer other than Ripple, and `vite.integration.test.ts`, which builds and runs the example through the plugin.
 
 ## apps/efkit
 
@@ -1248,7 +1249,7 @@ Entrypoints: none.
 Key files:
 
 - `examples/example-ui/src/main.ts` and `examples/example-ui/src/app.ts` are the entrypoint and composition root; `app.ts` lists the routes once with `UseUi`.
-- `examples/example-ui/vite.config.ts` applies `@efkit/vite` and Tailwind; `examples/example-ui/src/modules/counter` has a `"use server"` action behind a button.
+- `examples/example-ui/vite.config.ts` applies `@efkit/vite` with the Ripple renderer and Tailwind; `examples/example-ui/src/modules/counter` has a `"use server"` action file and an inline `"use server"` function behind two buttons.
 - `examples/example-ui/src/modules/users/users.module.ts` composes the users pages, the section layout and the detail slot.
 - `examples/example-ui/src/modules/site/site.module.ts` and `examples/example-ui/src/modules/dashboard/dashboard.module.ts` compose the shell and the Effect-backed dashboard.
 

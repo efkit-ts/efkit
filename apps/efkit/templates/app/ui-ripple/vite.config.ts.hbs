@@ -1,4 +1,5 @@
+import { ripple } from "@efkit/ui-platform-ripple/vite";
 import { efkit } from "@efkit/vite";
 import { defineConfig } from "vite";
 
-export default defineConfig({ plugins: [efkit({ styles: ["src/styles.css"] })] });
+export default defineConfig({ plugins: [efkit({ renderer: ripple(), styles: ["src/styles.css"] })] });

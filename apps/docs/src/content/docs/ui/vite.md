@@ -8,17 +8,23 @@ application with `vite`, build it with `vite build`, and write no server
 script of your own.
 
 ```ts
+import { ripple } from "@efkit/ui-platform-ripple/vite";
 import { efkit } from "@efkit/vite";
 import { defineConfig } from "vite";
 
-export default defineConfig({ plugins: [efkit()] });
+export default defineConfig({ plugins: [efkit({ renderer: ripple() })] });
 ```
+
+The renderer is the package that compiles your components. `ripple()` from
+`@efkit/ui-platform-ripple/vite` gives the plugin Ripple's compiler, the code
+that mounts the application in the browser and the calls that stand in for
+server actions; `@efkit/vite` itself names no renderer.
 
 The generated browser entry imports `@effect/platform-browser`, so the application
 depends on it; the scaffold adds it. `efkit()` returns the plugins that:
 
-- compile `.tsrx` components with Ripple's compiler, for the server and for
-  the browser;
+- compile the renderer's components (`.tsrx` for Ripple), for the server and
+  for the browser;
 - lower Efkit's decorators and service-key reads, as `pnpm build` does for
   Efkit's own packages;
 - run `src/main.ts` in development and forward requests to it;
@@ -32,6 +38,7 @@ Every path is relative to the Vite root.
 
 | Option      | Default       | Meaning                                                                           |
 | ----------- | ------------- | --------------------------------------------------------------------------------- |
+| `renderer`  | required      | The renderer's plugin set, such as `ripple()`.                                    |
 | `main`      | `src/main.ts` | The server entry that creates and runs the application.                           |
 | `app`       | `src/app.ts`  | The module that exports the root module, which the browser entry mounts.          |
 | `appExport` | `AppModule`   | The root module's export name.                                                    |
@@ -144,12 +151,13 @@ List global stylesheets in `styles`. Each is linked in the page's `<head>` and
 imported by the browser entry, which is what makes hot replacement work:
 
 ```ts
+import { ripple } from "@efkit/ui-platform-ripple/vite";
 import { efkit } from "@efkit/vite";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 
 export default defineConfig({
-  plugins: [efkit({ styles: ["src/styles.css"] }), tailwindcss()],
+  plugins: [efkit({ renderer: ripple(), styles: ["src/styles.css"] }), tailwindcss()],
 });
 ```
 

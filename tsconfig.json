@@ -229,6 +229,7 @@
       "@efkit/ui-platform": ["./packages/ui/ui-platform/src/index.ts"],
       "@efkit/ui-platform-ripple": ["./packages/ui/ui-platform-ripple/src/index.ts"],
       "@efkit/ui-platform-ripple/client": ["./packages/ui/ui-platform-ripple/src/client/index.ts"],
+      "@efkit/ui-platform-ripple/vite": ["./packages/ui/ui-platform-ripple/src/vite/index.ts"],
       "@efkit/vite": ["./packages/ui/ui-vite/src/index.ts"]
     }
   },
