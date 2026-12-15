@@ -54,7 +54,7 @@ release snapshots; it does not deploy a live branch build:
 | `/v3/`       | Latest retained v3 release                           |
 | `/v3-alpha/` | Latest retained v3 alpha release                     |
 
-Assembly retains snapshot pages and updates historical version menus. It
+Assembly retains snapshot pages and updates their version menus. It
 writes `versions.json` at the site root, listing each snapshot's slug, version,
 channel and pages; the version selector reads it at runtime and lists the
 latest stable release, plus the newest alpha when that alpha is a later version. CI runs the same assembly against published releases.
