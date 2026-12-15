@@ -1,10 +1,9 @@
-import type { SourceEdit } from "./source-edit.js";
-import type { SyntaxNode } from "./syntax-node.js";
+import type { SourceEdit, SyntaxNode } from "@efkit/vite/syntax";
+import { pruneImports } from "@efkit/vite/syntax";
 import { actionHash } from "./action-hash.js";
 import { capturedNames } from "./captured-names.js";
 import { inlineActionPrefix } from "./inline-action-name.js";
 import { inlineActionSites } from "./inline-action-sites.js";
-import { pruneImports } from "./prune-imports.js";
 
 export interface InlineActionsInput {
   readonly source: string;

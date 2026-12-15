@@ -66,6 +66,7 @@ describe("the options", () => {
       app: "/src/app.ts",
       appExport: "AppModule",
       client: undefined,
+      serverOnly: [],
       styles: [],
     });
     expect(

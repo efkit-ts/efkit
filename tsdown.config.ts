@@ -211,6 +211,7 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
   {
     entry: {
       index: "packages/ui/ui-platform/src/index.ts",
+      client: "packages/ui/ui-platform/src/client/index.ts",
       router: "packages/ui/ui-platform/src/router/index.ts",
     },
     outDir: "packages/ui/ui-platform/dist",
@@ -227,6 +228,7 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
   {
     entry: {
       index: "packages/ui/ui-vite/src/index.ts",
+      syntax: "packages/ui/ui-vite/src/syntax/index.ts",
       worker: "packages/ui/ui-vite/src/services/dev-worker.ts",
     },
     outDir: "packages/ui/ui-vite/dist",

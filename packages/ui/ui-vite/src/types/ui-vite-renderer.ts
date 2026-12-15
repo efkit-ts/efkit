@@ -24,6 +24,11 @@ export interface UiViteRenderer {
     readonly imports: readonly string[];
     readonly program: (appExport: string) => string;
   };
+  /**
+   * The browser's entry for each package of the renderer whose main entry also holds its server,
+   * such as `"@efkit/ui-platform-ripple": "@efkit/ui-platform-ripple/client"`.
+   */
+  readonly browser?: Readonly<Record<string, string>>;
   /** Packages the application's linked packages must not duplicate. */
   readonly dedupe?: readonly string[];
   /** Packages whose server half a component may import for its hooks; the browser leaves them out. */

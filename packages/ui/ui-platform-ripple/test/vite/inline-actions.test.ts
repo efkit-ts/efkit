@@ -1,6 +1,6 @@
+import type { SyntaxNode } from "@efkit/vite/syntax";
 import { parse } from "ripple/compiler";
 import { describe, expect, it } from "vitest";
-import type { SyntaxNode } from "../../src/vite/syntax-node.js";
 import { actionHash } from "../../src/vite/action-hash.js";
 import { inlineActions } from "../../src/vite/inline-actions.js";
 

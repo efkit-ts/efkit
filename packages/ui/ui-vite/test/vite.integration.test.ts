@@ -105,6 +105,11 @@ describe("@efkit/vite on the UI example", () => {
     expect(script.status).toBe(200);
     expect(script.type).toContain("javascript");
     expect((await text(base, "/missing")).status).toBe(404);
+    // The browser reads the pages' module graph and serves nothing: the server's wiring stays out.
+    for (const server of ["HttpRouter", "UseHttp", "OnHttpError", "jmespath", "EventBus"]) {
+      expect(script.body, server).not.toContain(server);
+    }
+    expect(script.body.length).toBeLessThan(260_000);
     // The build registered the action module with the runtime: the host names no functions.
     const called = await bump(base);
     expect(called.status).toBe(200);

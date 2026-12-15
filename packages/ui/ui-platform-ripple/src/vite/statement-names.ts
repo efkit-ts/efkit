@@ -1,4 +1,4 @@
-import type { SyntaxNode } from "./syntax-node.js";
+import type { SyntaxNode } from "@efkit/vite/syntax";
 import { patternNames } from "./pattern-names.js";
 
 /** The names a statement declares in the scope that holds it. */

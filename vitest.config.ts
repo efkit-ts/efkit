@@ -287,6 +287,18 @@ const alias = [
     replacement: fileURLToPath(new URL("./packages/http/http-uws/src/index.ts", import.meta.url)),
   },
   {
+    find: /^@efkit\/vite\/syntax$/,
+    replacement: fileURLToPath(
+      new URL("./packages/ui/ui-vite/src/syntax/index.ts", import.meta.url),
+    ),
+  },
+  {
+    find: /^@efkit\/ui-platform\/client$/,
+    replacement: fileURLToPath(
+      new URL("./packages/ui/ui-platform/src/client/index.ts", import.meta.url),
+    ),
+  },
+  {
     find: /^@efkit\/ui-platform\/router$/,
     replacement: fileURLToPath(
       new URL("./packages/ui/ui-platform/src/router/index.ts", import.meta.url),

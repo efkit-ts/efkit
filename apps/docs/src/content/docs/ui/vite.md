@@ -36,14 +36,15 @@ depends on it; the scaffold adds it. `efkit()` returns the plugins that:
 
 Every path is relative to the Vite root.
 
-| Option      | Default       | Meaning                                                                           |
-| ----------- | ------------- | --------------------------------------------------------------------------------- |
-| `renderer`  | required      | The renderer's plugin set, such as `ripple()`.                                    |
-| `main`      | `src/main.ts` | The server entry that creates and runs the application.                           |
-| `app`       | `src/app.ts`  | The module that exports the root module, which the browser entry mounts.          |
-| `appExport` | `AppModule`   | The root module's export name.                                                    |
-| `client`    | generated     | Your own browser entry, when the generated one is not enough.                     |
-| `styles`    | none          | Global stylesheets, such as Tailwind's entry; see [styles](#styles-and-tailwind). |
+| Option       | Default       | Meaning                                                                                             |
+| ------------ | ------------- | --------------------------------------------------------------------------------------------------- |
+| `renderer`   | required      | The renderer's plugin set, such as `ripple()`.                                                      |
+| `main`       | `src/main.ts` | The server entry that creates and runs the application.                                             |
+| `app`        | `src/app.ts`  | The module that exports the root module, which the browser entry mounts.                            |
+| `appExport`  | `AppModule`   | The root module's export name.                                                                      |
+| `client`     | generated     | Your own browser entry, when the generated one is not enough.                                       |
+| `serverOnly` | none          | More packages whose decorators the browser build removes, beside `@efkit/http` and `@efkit/events`. |
+| `styles`     | none          | Global stylesheets, such as Tailwind's entry; see [styles](#styles-and-tailwind).                   |
 
 ## Development
 
@@ -176,11 +177,25 @@ stylesheet for the browser.
 
 The browser entry mounts the pages of the root module, so the browser bundle
 contains the modules the root module imports: pages, layouts, slots, their
-components and the providers those modules declare. Keep code that must stay
-on the server, such as database clients, behind a
-[server action](/ui/server-and-browser/#server-actions): the build replaces
-an action module with calls to the server, and its imports never reach the
-browser.
+components and the providers those modules declare.
+
+The browser build removes the server's wiring from them:
+
+- `@efkit/ui-platform` and the renderer's package resolve to their browser
+  entries (`@efkit/ui-platform/client`, `@efkit/ui-platform-ripple/client`),
+  whose `@UseUi` records the routes and serves nothing;
+- a decorator imported from `@efkit/http` or `@efkit/events`, such as
+  `@UseHttp(...)`, is removed from your files, with the imports only it used,
+  so the handlers behind it and what they import stay out of the bundle. The
+  `serverOnly` option adds packages to that list.
+
+What is left is your pages and their imports, the Effect runtime, the renderer
+and `@efkit/core`'s module graph. In the example this is 185 kB (59 kB gzip),
+of which Effect is 58 kB: its core runtime only. Keep code that must stay on
+the server, such as database clients, in a module that only `load()`, an
+[action](/ui/server-and-browser/#server-actions) or a decorator from a
+server-only package imports: the build replaces an action module with calls to
+the server, and its imports never reach the browser.
 
 ## Types
 

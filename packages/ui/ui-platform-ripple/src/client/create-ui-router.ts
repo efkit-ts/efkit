@@ -27,8 +27,8 @@ export function createUiRouter(options: CreateUiRouterOptions): UiRouter & { dis
   const params = tracked(options.initial.params);
   let pending: AbortController | undefined;
 
-  /** Swaps in the page at `target`; `false` when only a full load can show it. */
-  async function show(target: URL, signal: AbortSignal): Promise<boolean> {
+  /** Fetches the page at `target`: the swap to run once the address has moved, or `undefined` when only a full load can show it. */
+  async function load(target: URL, signal: AbortSignal): Promise<(() => void) | undefined> {
     const fetcher = options.fetch ?? globalThis.fetch;
     const response = await fetcher(target, {
       headers: { accept: "text/html" },
@@ -36,37 +36,40 @@ export function createUiRouter(options: CreateUiRouterOptions): UiRouter & { dis
       signal,
     });
     if (!response.ok || !(response.headers.get("content-type") ?? "").includes("text/html")) {
-      return false;
+      return undefined;
     }
     const page = new win.DOMParser().parseFromString(await response.text(), "text/html");
     const payload = readUiPayload(page);
     const match = payload.error ? undefined : matchUiRoute(routes, payload.path);
-    if (!match || signal.aborted) {
-      return signal.aborted;
+    if (!match) {
+      return undefined;
     }
-    route.set(uiClientView(plan, match, payload, environment));
-    params.value = payload.params;
-    win.document.title = page.title;
-    return true;
+    return () => {
+      route.set(uiClientView(plan, match, payload, environment));
+      params.value = payload.params;
+      win.document.title = page.title;
+    };
   }
 
   async function go(target: URL, change: ((target: URL) => void) | undefined): Promise<void> {
     pending?.abort();
     const controller = (pending = new AbortController());
-    let shown = false;
+    let swap: (() => void) | undefined;
     try {
-      shown = await show(target, controller.signal);
+      swap = await load(target, controller.signal);
     } catch {
-      shown = false;
+      swap = undefined;
     }
     if (controller.signal.aborted) {
       return;
     }
-    if (!shown) {
+    if (!swap) {
       win.location.assign(target);
       return;
     }
+    // The address moves first: the page's components read it as the page they run in.
     change?.(target);
+    swap();
     url.value = target;
   }
 

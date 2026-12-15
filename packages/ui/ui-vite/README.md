@@ -29,9 +29,11 @@ mount and the calls for server actions; the plugin itself names no renderer.
 - generates the browser entry that hydrates the root module's pages,
   `virtual:efkit/assets` (the document's head tags, and the built files for
   `UseHttp({ static })`), and the registry of `"use server"` action modules;
-- builds the browser bundle, then the server, with `vite build`.
+- builds the browser bundle, then the server, with `vite build`; the browser build
+  resolves the platform to its browser entries and removes the decorators of
+  `@efkit/http` and `@efkit/events` from your files, so the server's wiring stays out.
 
-Options (`renderer`, `main`, `app`, `appExport`, `client`, `styles`) and the document,
+Options (`renderer`, `main`, `app`, `appExport`, `client`, `serverOnly`, `styles`) and the document,
 styles and build behavior are in the
 [Vite and assets guide](https://github.com/efkit-ts/efkit/blob/next/apps/docs/src/content/docs/ui/vite.md).
 With Ripple, an `env.d.ts` declares `.tsrx` imports and `virtual:efkit/assets`; the guide shows it.

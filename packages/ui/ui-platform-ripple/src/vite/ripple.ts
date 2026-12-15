@@ -28,6 +28,7 @@ export function ripple(): UiViteRenderer {
       program: (appExport) =>
         `RippleBrowser.mount(${appExport}).pipe(Effect.provide(RippleBrowser.layer()))`,
     },
+    browser: { "@efkit/ui-platform-ripple": "@efkit/ui-platform-ripple/client" },
     dedupe: ["ripple"],
     serverOnly: ["@ripple-ts/adapter"],
   };

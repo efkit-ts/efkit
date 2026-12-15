@@ -59,7 +59,9 @@ Under Vitest, alias it to a stand-in as the [recipe](/ui/recipes/#test-a-page-wi
 A module reachable from the root module imports server-only code. The browser
 bundle contains what the root module imports, so move that code behind a
 [server action](/ui/server-and-browser/#server-actions): the build replaces an
-action module with calls, and its imports stay on the server.
+action module with calls, and its imports stay on the server. If the code is
+only used by a decorator from another server-only package, list the package in
+the plugin's `serverOnly` option.
 
 ## A rebuilt application shows old assets, or `404` for a script
 

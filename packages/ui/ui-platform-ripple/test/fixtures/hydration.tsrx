@@ -51,5 +51,10 @@ export function RouterOne() @{
 
 export function RouterTwo() @{
 	const router = useRouter();
-	<p class="where">{`two ${router.url.pathname} ${router.params.id ?? "-"} ${router.query.get("tab") ?? "-"}`}</p>
+	// Read while the page renders: the address a component sees as it starts, as a query's page header does.
+	const address = globalThis.location.pathname;
+	<>
+		<p class="at">{address}</p>
+		<p class="where">{`two ${router.url.pathname} ${router.params.id ?? "-"} ${router.query.get("tab") ?? "-"}`}</p>
+	</>
 }

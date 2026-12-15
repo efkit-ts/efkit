@@ -19,9 +19,12 @@ shows what `vite` and `vite build` do differently.
 
 The server runs the whole application. The browser runs the components of the
 page it shows, with the [Layer you give the browser host](/ui/server-and-browser/#hydration).
-The browser bundle contains the modules the root module imports
-(see [what the browser receives](/ui/vite/#what-the-browser-receives)), but only
+The browser bundle contains the modules the root module imports, without the
+decorators of the HTTP and event packages
+(see [what the browser receives](/ui/vite/#what-the-browser-receives)). Only
 `"use server"` modules are replaced by calls, so keep server-only code there.
+A component's query runs in the browser's Layer on a client navigation, so it
+reaches a module's service through a server action.
 
 ## One request
 

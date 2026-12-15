@@ -1,5 +1,5 @@
-import type { SyntaxNode } from "./syntax-node.js";
-import { walk } from "./syntax-node.js";
+import type { SyntaxNode } from "@efkit/vite/syntax";
+import { walk } from "@efkit/vite/syntax";
 
 const functions = new Set(["FunctionExpression", "ArrowFunctionExpression", "FunctionDeclaration"]);
 

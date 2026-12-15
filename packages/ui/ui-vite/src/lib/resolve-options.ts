@@ -10,6 +10,7 @@ export function resolveOptions(options: EfkitOptions): ResolvedEfkitOptions {
     app: rootUrl(options.app ?? "src/app.ts"),
     appExport: options.appExport ?? "AppModule",
     client: options.client === undefined ? undefined : rootUrl(options.client),
+    serverOnly: options.serverOnly ?? [],
     styles: (options.styles ?? []).map(rootUrl),
   };
 }

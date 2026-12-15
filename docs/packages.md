@@ -1030,7 +1030,7 @@ runtime the host provides. The platform is runtime-agnostic.
 
 Band: UI
 
-Entrypoints: `.`, `./router`.
+Entrypoints: `.`, `./client`, `./router`.
 
 Key files:
 
@@ -1043,7 +1043,7 @@ Key files:
 
 Exports: `UseUi`, `Page`, `Layout`, `Slot`, `ErrorPage`, `UiModule`, `UiRouteHandler`, `UiActionsHandler`, `UiPlatform`, `uiActionsPath`, `uiPageHeader`, `UiServer`, `UiPageEnvironment`, `uiMetadata`, `uiPlan`, `uiPageContext`, `createUiRoutes`, `matchUiRoute`, `uiPayloadId`, `uiRootId`, and the UI types.
 
-`./router` exports `href` and its parameter types (`packages/ui/ui-platform/src/router/href.ts`).
+`./client` is the browser's entry, without the server (`UseUi`, the decorators and the helpers the browser reads; `packages/ui/ui-platform/src/client/index.ts`); `./router` exports `href` and its parameter types (`packages/ui/ui-platform/src/router/href.ts`).
 
 Tests: `packages/ui/ui-platform/test/ui.test.ts` serves routes in process with a stub runtime; `packages/ui/ui-platform/test/router.test.ts` covers `href`.
 
@@ -1074,14 +1074,14 @@ Purpose: the renderer-neutral Vite plugin of an Efkit UI application: it lowers 
 
 Band: UI
 
-Entrypoints: `.`.
+Entrypoints: `.`, `./syntax`.
 
 Key files:
 
-- `packages/ui/ui-vite/src/plugins/efkit.ts` composes the plugins; `packages/ui/ui-vite/src/plugins/efkit-build.ts` configures the browser and server builds, `packages/ui/ui-vite/src/plugins/efkit-dev.ts` runs and proxies the application in development, `packages/ui/ui-vite/src/plugins/efkit-modules.ts` generates the browser entry and `virtual:efkit/assets`, and `packages/ui/ui-vite/src/plugins/efkit-actions.ts` gives the browser the renderer's calls in place of `"use server"` modules and registers every server function from the server entry. `packages/ui/ui-vite/src/types/ui-vite-renderer.ts` is what a renderer provides.
+- `packages/ui/ui-vite/src/plugins/efkit.ts` composes the plugins; `packages/ui/ui-vite/src/plugins/efkit-build.ts` configures the browser and server builds, `packages/ui/ui-vite/src/plugins/efkit-dev.ts` runs and proxies the application in development, `packages/ui/ui-vite/src/plugins/efkit-modules.ts` generates the browser entry and `virtual:efkit/assets`, and `packages/ui/ui-vite/src/plugins/efkit-actions.ts` gives the browser the renderer's calls in place of `"use server"` modules and registers every server function from the server entry. `packages/ui/ui-vite/src/types/ui-vite-renderer.ts` is what a renderer provides, `packages/ui/ui-vite/src/plugins/efkit-browser.ts` keeps the server's wiring out of the browser build (`packages/ui/ui-vite/src/services/strip-server-decorators.ts`), and `packages/ui/ui-vite/src/syntax` holds the AST helpers renderers share.
 - `packages/ui/ui-vite/src/lib/start-worker.ts` starts the development child process and `packages/ui/ui-vite/src/services/dev-worker.ts` is the script it runs.
 
-Exports: `efkit`, its option type and `UiViteRenderer`.
+Exports: `efkit`, its option type and `UiViteRenderer`; `./syntax` exports `walk`, `references` and `pruneImports`.
 
 Tests: `packages/ui/ui-vite/test` holds unit tests of the generated code, with a renderer other than Ripple, and `vite.integration.test.ts`, which builds and runs the example through the plugin.
 

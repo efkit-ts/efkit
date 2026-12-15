@@ -1,15 +1,13 @@
-import { serviceKey } from "@efkit/core";
 import { useEffectQuery } from "@efkit/ui-platform-ripple";
 import { trackAsync } from "ripple";
-import { DashboardService } from "../services/dashboard.service.js";
+import { stats as readStats } from "../actions/stats.actions";
 
 /** The `@try` block is this component's one output: Ripple stamps the query it holds. */
 function Stats() @{
 	@try {
 		const stats = trackAsync(
 			useEffectQuery(function* () {
-				const dashboard = yield* serviceKey(DashboardService);
-				return dashboard.stats();
+				return yield* readStats();
 			}),
 		);
 		<dl>

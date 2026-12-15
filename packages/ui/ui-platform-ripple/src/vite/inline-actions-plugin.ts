@@ -1,7 +1,7 @@
+import type { SyntaxNode } from "@efkit/vite/syntax";
 import type { Plugin, ResolvedConfig } from "vite";
 import { relative, sep } from "node:path";
 import { parse } from "ripple/compiler";
-import type { SyntaxNode } from "./syntax-node.js";
 import { inlineActions } from "./inline-actions.js";
 
 /**

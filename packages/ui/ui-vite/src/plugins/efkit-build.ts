@@ -39,10 +39,14 @@ export function efkitBuild(options: ResolvedEfkitOptions): Plugin {
                 // The server half of a package a component imports for its hooks stays out of the bundle.
                 external: serverOnly.map((name) => new RegExp(`^${name.replace("/", "\\/")}`)),
                 treeshake: {
-                  moduleSideEffects: serverOnly.map((name) => ({
-                    test: new RegExp(name.replace("/", "[\\\\/]")),
-                    sideEffects: false,
-                  })),
+                  moduleSideEffects: [
+                    ...serverOnly.map((name) => ({
+                      test: new RegExp(name.replace("/", "[\\\\/]")),
+                      sideEffects: false,
+                    })),
+                    // Pure CommonJS that `@efkit/utils` imports for `format`, which the browser leaves unused.
+                    { test: /node_modules[\\/]jmespath[\\/]/, sideEffects: false },
+                  ],
                 },
               },
             },

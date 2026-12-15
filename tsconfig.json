@@ -227,12 +227,14 @@
       "@efkit/tasks-bullmq": ["./packages/tasks/tasks-bullmq/src/index.ts"],
       "@efkit/tasks-agenda": ["./packages/tasks/tasks-agenda/src/index.ts"],
       "@efkit/ui-platform": ["./packages/ui/ui-platform/src/index.ts"],
+      "@efkit/ui-platform/client": ["./packages/ui/ui-platform/src/client/index.ts"],
       "@efkit/ui-platform/router": ["./packages/ui/ui-platform/src/router/index.ts"],
       "@efkit/ui-platform-ripple": ["./packages/ui/ui-platform-ripple/src/index.ts"],
       "@efkit/ui-platform-ripple/client": ["./packages/ui/ui-platform-ripple/src/client/index.ts"],
       "@efkit/ui-platform-ripple/router": ["./packages/ui/ui-platform-ripple/src/router/index.ts"],
       "@efkit/ui-platform-ripple/vite": ["./packages/ui/ui-platform-ripple/src/vite/index.ts"],
-      "@efkit/vite": ["./packages/ui/ui-vite/src/index.ts"]
+      "@efkit/vite": ["./packages/ui/ui-vite/src/index.ts"],
+      "@efkit/vite/syntax": ["./packages/ui/ui-vite/src/syntax/index.ts"]
     }
   },
   "include": ["packages/**/*.ts", "packages/**/*.tsx", "apps/**/*.ts", "*.config.ts"],

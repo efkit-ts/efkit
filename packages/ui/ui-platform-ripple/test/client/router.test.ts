@@ -92,6 +92,13 @@ describe("the browser router", () => {
     expect(document.querySelector(".hydrate")).toBe(shell);
   });
 
+  it("moves the address before the page renders, so its components run as the page they are on", async () => {
+    await start("/one");
+    click(".to-two");
+    await settle();
+    expect(document.querySelector(".at")?.textContent).toBe("/two/7");
+  });
+
   it("navigates from code, and back returns to the page it came from", async () => {
     await start("/one");
     click(".go");

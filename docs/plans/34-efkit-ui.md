@@ -234,6 +234,23 @@ Accepted, and built unless the entry says otherwise.
   functions a component declares. `ripple()` from
   `@efkit/ui-platform-ripple/vite` is the first; the plugin names no renderer,
   and its unit tests run it with another.
+- **The browser bundle carries no server wiring.** The browser reads the pages'
+  module graph and serves nothing, so the browser build (a) resolves
+  `@efkit/ui-platform` and the renderer's package to browser entries
+  (`@efkit/ui-platform/client`, whose `@UseUi` records the routes with a
+  `UiClientModule`; a renderer names its own in `UiViteRenderer.browser`),
+  (b) removes the decorators imported from `@efkit/http`, `@efkit/events` and
+  the `serverOnly` option's packages from the application's files, with the
+  imports only they used, and (c) marks `jmespath`, which `@efkit/utils`
+  imports for `format`, as free of side effects. Measured on
+  `examples/example-ui`: the browser script went from 424 kB (135 kB gzip) to
+  185 kB (59 kB gzip). What is left, from the sourcemap: Effect 58 kB (its core
+  runtime: `Effect`, `Layer`, `Context`, `Scope`, `ManagedRuntime`, `Fiber`;
+  no Schema, Stream or platform modules, and one version), Ripple 43 kB,
+  `@efkit/core` 24 kB, `devalue` 11 kB, the platform and renderer 14 kB. A
+  client navigation mounts the page in the browser, where a component's
+  query has the browser's Layer only, so it reaches a module's service through
+  a server action. The example's Dashboard does.
 - **Scaffolder.** `efkit create --name <name> --ui ripple` generates a
   Vite-started application on Node. `--runtime bun` and `--cli` are refused.
 - **Layout.** The scaffold and the example keep `src/main.ts`, `src/app.ts`,
@@ -255,8 +272,8 @@ Accepted, and built unless the entry says otherwise.
   others) that `services` takes. `RippleBrowser.mount` hydrates the page, routes server
   actions, and unmounts when interrupted; it is the only way in, and the function
   it calls to mount is internal. The literal Efkit form, `createApplication(ClientModule)` in the browser,
-  needs the server-only modules out of the browser graph first; it replaces this
-  entry when the compiler step below strips them. Proven in jsdom
+  is not planned: `@efkit/app` is server-shaped and would bring back what the
+  browser build removes. Proven in jsdom
   (`test/client/browser.test.ts`) and in a real browser.
   The host holds the browser's Layer in a `ManagedRuntime`, built once and
   disposed with the page: `Effect.scoped(Layer.build(layer))` released a
@@ -341,23 +358,14 @@ Accepted, and built unless the entry says otherwise.
 7. **Compile ourselves where Ripple stops.** Ripple 0.6.1 renders no `<html>`,
    has no control flow in `<head>`, and gives the browser the whole module
    graph. A compiler of our own for `.tsrx` would remove the layout's
-   `innerHTML` workaround, strip server-only providers from the browser
-   bundle. Evaluate it against the
-   cost of tracking Ripple.
+   `innerHTML` workaround. The browser bundle strip is built (see Decisions);
+   evaluate the rest against the cost of tracking Ripple.
 
 8. **Close.** Delete this plan when the last step ships.
 
 ## Not proven
 
 - Discovery by path, and the generated route table (steps 2 and 6).
-- Keeping server-only providers out of the browser bundle: the browser entry
-  mounts the root module's graph, so every module a page imports is bundled
-  (step 7). Measured on `examples/example-ui`: the browser script is 424 kB
-  (135 kB gzip), of which `@efkit/http`, `@efkit/events` and its `jmespath`,
-  and the server half of `@efkit/ui-platform` are the Efkit-owned server code;
-  `effect` and `ripple` are the rest. Removing it needs a compile step for the
-  browser build that drops the server decorators (`@UseHttp`, and `@UseUi`'s
-  own HTTP registration) and a browser-safe entry of `@efkit/ui-platform`.
 - A UI application on Bun: the scaffold and the plugin run on Node.
 - Streaming SSR: `render` returns a whole document.
 - Bun: the server functions use `@ripple-ts/adapter-node`'s hash and async

@@ -12,6 +12,8 @@ export interface EfkitOptions {
   readonly appExport?: string;
   /** The browser entry; by default one is generated, mounting the root module's pages. */
   readonly client?: string;
+  /** Packages whose decorators the browser build removes, besides `@efkit/http` and `@efkit/events`. */
+  readonly serverOnly?: readonly string[];
   /** Global stylesheets, such as Tailwind's entry, linked by the page and imported by the browser. */
   readonly styles?: readonly string[];
 }
@@ -22,5 +24,6 @@ export interface ResolvedEfkitOptions {
   readonly app: string;
   readonly appExport: string;
   readonly client: string | undefined;
+  readonly serverOnly: readonly string[];
   readonly styles: readonly string[];
 }

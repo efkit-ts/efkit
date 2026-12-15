@@ -1,9 +1,8 @@
+import type { SyntaxNode } from "@efkit/vite/syntax";
+import { references, walk } from "@efkit/vite/syntax";
 import type { InlineActionSite } from "./inline-action-sites.js";
-import type { SyntaxNode } from "./syntax-node.js";
 import { patternNames } from "./pattern-names.js";
-import { references } from "./references.js";
 import { statementNames } from "./statement-names.js";
-import { walk } from "./syntax-node.js";
 
 /** What the function declares itself, wherever it nests: its own names shadow the component's. */
 function localNames(site: SyntaxNode): Set<string> {
