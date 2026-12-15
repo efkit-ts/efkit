@@ -352,7 +352,12 @@ Accepted, and built unless the entry says otherwise.
 - Discovery by path, and the generated route table (steps 2 and 6).
 - Keeping server-only providers out of the browser bundle: the browser entry
   mounts the root module's graph, so every module a page imports is bundled
-  (step 7).
+  (step 7). Measured on `examples/example-ui`: the browser script is 424 kB
+  (135 kB gzip), of which `@efkit/http`, `@efkit/events` and its `jmespath`,
+  and the server half of `@efkit/ui-platform` are the Efkit-owned server code;
+  `effect` and `ripple` are the rest. Removing it needs a compile step for the
+  browser build that drops the server decorators (`@UseHttp`, and `@UseUi`'s
+  own HTTP registration) and a browser-safe entry of `@efkit/ui-platform`.
 - A UI application on Bun: the scaffold and the plugin run on Node.
 - Streaming SSR: `render` returns a whole document.
 - Bun: the server functions use `@ripple-ts/adapter-node`'s hash and async
