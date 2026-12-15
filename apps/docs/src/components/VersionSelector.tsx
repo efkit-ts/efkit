@@ -70,21 +70,22 @@ function showUnavailableNotice() {
   document.querySelector("main")?.prepend(notice);
 }
 
-// A version reads `v<major>`. A development build has no major and keeps its label.
 function majorOf(option: VersionOption) {
   return /^v?(\d+)/.exec(option.version)?.[1] ?? /^v(\d+)/.exec(option.label)?.[1];
 }
 
-// The exact version stays available as a tooltip.
 function titleOf(option: VersionOption) {
   return option.label === option.version ? option.label : `${option.label} ${option.version}`;
 }
 
 function label(option: VersionOption) {
   const major = majorOf(option);
+  const version = /^v?\d/.test(option.version) ? option.version : option.label;
   return (
     <>
-      <span className="docs-version-major">{major ? `v${major}` : option.label}</span>
+      <span className="docs-version-major">
+        {major && !version.startsWith("v") ? `v${version}` : version}
+      </span>
       {major && <span className="docs-version-channel">{option.channel}</span>}
     </>
   );
