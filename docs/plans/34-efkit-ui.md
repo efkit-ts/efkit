@@ -253,7 +253,13 @@ Accepted, and built unless the entry says otherwise.
   a server action. The example's Dashboard does.
 - **Effect's own modules are the user's to import.** The browser bundle pays for
   an `effect/*` module only when code reaches it, so Efkit does not wrap or
-  re-export them. State shared between components is Effect's `Atom`, fed to a
+  re-export them. What Efkit itself considers is the root `effect` import (the
+  subpaths `effect/reactivity`, `effect/ui`, `effect/devtools` and
+  `effect/encoding` are the user's): `Schema` stays available to users in the
+  browser, `Stream` is what a stream hook adapts to Ripple's `trackAsync`,
+  `SubscriptionRef` holds server state a page streams live, and `Request`,
+  `RequestResolver`, `Resource` and `Cache` are the candidates for batching
+  loads and for a `router.refresh()`. State shared between components is Effect's `Atom`, fed to a
   Ripple `track` by a subscription the application writes; Efkit ships no
   `useAtom` and no `atoms` entry (proved in jsdom, shown in the recipes). Only
   what joins Effect to Ripple or to the build belongs in Efkit.
