@@ -1,10 +1,9 @@
 # Efkit UI plan
 
-> For the agent shipping roadmap item 34. Kind: procedure.
+> For the agent shipping the Efkit UI. Kind: procedure.
 
 Ship the Efkit UI foundation with Ripple as its first runtime, from the proof of
-concept that `packages/ui` holds. The roadmap item is
-[34. Efkit UI](../roadmap.md); the spec is
+concept that `packages/ui` holds. The spec is
 [#114](https://github.com/efkit-ts/efkit/issues/114). Ripple is the first
 runtime by decision; React and Vue follow the same contract.
 
@@ -229,8 +228,7 @@ in the repository, not a mock.
    boundaries proven above and the limitations below; `packages.md` and
    `architecture.md` already list the packages under the `ui` band.
 
-5. **Close.** Delete this plan when the item ships, update the roadmap and
-   its mirror, #70, in the same change.
+5. **Close.** Delete this plan when the last step ships.
 
 ## Not proven
 
