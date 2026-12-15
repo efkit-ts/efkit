@@ -54,14 +54,15 @@ Choose `--type` to match the declarations:
 | `proto`    | gRPC messages and RPCs | `.proto` files                             |
 | `asyncapi` | Messaging consumers    | AsyncAPI document                          |
 | `graphql`  | GraphQL operations     | GraphQL SDL                                |
+| `openrpc`  | JSON-RPC methods       | `jsonrpc.openrpc` document                 |
 
 `--module` defaults to `all`. Names match without case or a `Module` suffix.
 JSON documents default to JSON and support `--format yaml`. Protobuf and
 GraphQL SDL are always text. Files go under `schemas/<module>/` by default,
 or under the directory you supply as `out`; unchanged files are not rewritten.
 
-The following steps use the workspace's gRPC and tRPC examples. Install the
-development workspace dependencies first.
+The following steps use the workspace's gRPC, tRPC and JSON-RPC examples.
+Install the development workspace dependencies first.
 
 ## Generate the example documents
 
@@ -80,15 +81,18 @@ mkdir -p "$HOME/efkit-artifacts"
 cd "$HOME/efkit-artifacts"
 node "$efkit_source/examples/example-grpc/dist/cli.js" schema:generate --type proto --module all
 node "$efkit_source/examples/example-protocols/dist/cli.js" schema:generate --type openapi --module all
+node "$efkit_source/examples/example-protocols/dist/cli.js" schema:generate --type openrpc --module all
 ```
 
 The commands write `schemas/all/greeter.v1.proto`,
-`schemas/all/http.openapi.json`, and `schemas/all/trpc.openapi.json`. The
-gRPC document declares `Greeter.SayHello`. The tRPC document describes the
-`/hello` query.
+`schemas/all/http.openapi.json`, `schemas/all/trpc.openapi.json`, and
+`schemas/all/jsonrpc.openrpc.json`. The gRPC document declares
+`Greeter.SayHello`. The tRPC document describes the `/hello` query. The
+JSON-RPC document describes the `hello` method of the `/jsonrpc` endpoint.
 
-The site also contains the generated [gRPC protocol](/artifacts/greeter/) and
-[tRPC OpenAPI description](/artifacts/trpc/) for this documentation version.
+The site also contains the generated [gRPC protocol](/artifacts/greeter/),
+[tRPC OpenAPI description](/artifacts/trpc/), and
+[JSON-RPC OpenRPC description](/artifacts/jsonrpc/) for this documentation version.
 
 ## Review skipped registrations
 

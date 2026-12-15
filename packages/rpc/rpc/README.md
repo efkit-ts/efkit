@@ -17,9 +17,10 @@ class GreeterModule {}
 `adapter` is a token the module provides, or the definition a protocol returns, whose provider
 `UseRpc` registers on the module. The protocols are
 [`@efkit/rpc-grpc`](../rpc-grpc/README.md) (`grpcServer`),
-[`@efkit/rpc-trpc`](../rpc-trpc/README.md) (`trpcServer`), and the
-[`@efkit/graphql`](../../graphql/graphql/README.md) Yoga and Apollo adapters. The gRPC and tRPC packages have shorthands that take the
-server options and the handlers together: `UseGrpc`, `UseTrpc`.
+[`@efkit/rpc-trpc`](../rpc-trpc/README.md) (`trpcServer`),
+[`@efkit/rpc-jsonrpc`](../rpc-jsonrpc/README.md) (`jsonRpcServer`), and the
+[`@efkit/graphql`](../../graphql/graphql/README.md) Yoga and Apollo adapters. The gRPC, tRPC and JSON-RPC packages have shorthands that take the
+server options and the handlers together: `UseGrpc`, `UseTrpc`, `UseJsonRpc`.
 
 `RpcLifecycle` is fixed: `guard → validate → handle → result`. Hook its stages with middleware,
 the same concept as in HTTP, messaging and clients: a `@Middleware()` class with
@@ -32,8 +33,9 @@ capabilities. Each handler must be a registered handler of the module that lists
 adapter on one listener, and each handler keeps its owner. Provide the adapter in a module they all
 import (`UseRpc({ adapter: definition, handlers: [] })` does that), then select `definition.token`.
 
-[`@efkit/schema-cli`](../../extensions/schema-cli/README.md) generates gRPC proto and tRPC
-OpenAPI documents from declarations without starting a listener or mounting a UI.
+[`@efkit/schema-cli`](../../extensions/schema-cli/README.md) generates gRPC proto, tRPC
+OpenAPI and JSON-RPC OpenRPC documents from declarations without starting a listener or
+mounting a UI.
 
 ## Writing an adapter
 

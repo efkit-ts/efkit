@@ -45,13 +45,13 @@ The CLI patches the module and shows the diff. `--module` accepts names such
 as `user`, `user.module`, and `UserModule`. For adapter-based capabilities,
 pass `--adapter` or choose one when prompted:
 
-| Capability                                          | `--adapter` choices                |
-| --------------------------------------------------- | ---------------------------------- |
-| [RPC](/capabilities/rpc/) (`rpc`)                   | `grpc`, `trpc`, `custom`           |
-| [GraphQL](/capabilities/graphql/) (`graphql`)       | `yoga`, `apollo`                   |
-| [Messaging](/capabilities/messaging/) (`messaging`) | `socketio`, `kafka`, `custom`      |
-| [Outbound clients](/extensions/client/) (`client`)  | `fetch`, `grpc`, `kafka`, `custom` |
-| [Background tasks](/capabilities/tasks/) (`tasks`)  | `in-process`, `bullmq`, `agenda`   |
+| Capability                                          | `--adapter` choices                 |
+| --------------------------------------------------- | ----------------------------------- |
+| [RPC](/capabilities/rpc/) (`rpc`)                   | `grpc`, `trpc`, `jsonrpc`, `custom` |
+| [GraphQL](/capabilities/graphql/) (`graphql`)       | `yoga`, `apollo`                    |
+| [Messaging](/capabilities/messaging/) (`messaging`) | `socketio`, `kafka`, `custom`       |
+| [Outbound clients](/extensions/client/) (`client`)  | `fetch`, `grpc`, `kafka`, `custom`  |
+| [Background tasks](/capabilities/tasks/) (`tasks`)  | `in-process`, `bullmq`, `agenda`    |
 
 `module:add --capability` takes the same choices. `http`, `events`, `health`,
 and `cli` take no adapter. `plain` is for `module:add` only. The `custom`

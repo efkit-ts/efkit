@@ -127,6 +127,12 @@
           "effect/process/ChildProcess#make",
           "effect/process/ChildProcessSpawner#ChildProcessSpawner",
           "effect/process/CommandLine#display",
+          "effect/rpc/OpenRpc#annotations",
+          "effect/rpc/OpenRpc#fromRpcGroup",
+          "effect/rpc/Rpc#make",
+          "effect/rpc/RpcGroup#make",
+          "effect/rpc/RpcSerialization#JsonRpcDecodeError",
+          "effect/rpc/RpcSerialization#jsonRpc",
           "effect/socket/Socket",
           "effect/socket/SocketServer#SocketServer"
         ],
@@ -149,6 +155,7 @@
     "paths": {
       "@efkit/messaging-socketio": ["./packages/messaging/messaging-socketio/src/index.ts"],
       "@efkit/rpc-trpc": ["./packages/rpc/rpc-trpc/src/index.ts"],
+      "@efkit/rpc-jsonrpc": ["./packages/rpc/rpc-jsonrpc/src/index.ts"],
       "@efkit/client": ["./packages/extensions/client/src/index.ts"],
       "@efkit/renderer": ["./packages/extensions/renderer/src/index.ts"],
       "@efkit/renderer-jsx": ["./packages/extensions/renderer-jsx/src/index.ts"],
@@ -204,6 +211,7 @@
       "@efkit/schema/grpc": ["./packages/schemas/schema/src/events/grpc/index.ts"],
       "@efkit/schema/tasks": ["./packages/schemas/schema/src/events/tasks/index.ts"],
       "@efkit/schema/trpc": ["./packages/schemas/schema/src/events/trpc/index.ts"],
+      "@efkit/schema/jsonrpc": ["./packages/schemas/schema/src/events/jsonrpc/index.ts"],
       "@efkit/http": ["./packages/http/http/src/index.ts"],
       "@efkit/rpc-grpc": ["./packages/rpc/rpc-grpc/src/index.ts"],
       "@efkit/cli": ["./packages/cli/cli/src/index.ts"],

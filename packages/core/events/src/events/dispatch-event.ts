@@ -1,6 +1,5 @@
 import type { CloudEvent } from "../types/cloudevent.js";
 import type { EventDispatchOptions } from "../types/events.js";
-import { eventNamespaces } from "./event-namespaces.js";
 import { eventPrefix } from "./event-prefix.js";
 
 const identifier = /^([a-z][a-z0-9_-]*):(.+)$/;
@@ -47,9 +46,9 @@ function segment(text: string): string {
  * A built event's `source` is the name of the module it belongs to (`events` when no module is
  * named). `type` and `time` are derived when read, so a dispatch that never reads them pays
  * nothing. `type` is `<prefix>.<namespace>.<event>`: a routed identity `<namespace>:<event>`
- * supplies the event, the namespace is the dispatch `source` option (the transport: `http`,
- * `tasks`, ...) when it names one and the identity's own otherwise, and an identity of another
- * form, such as the HTTP route `GET:/users/{id}`, becomes a sanitized event. `subject` is the
+ * supplies the namespace and the event, an identity of another form, such as the HTTP route
+ * `GET:/users/{id}`, takes the dispatch `source` option (the transport: `http`, `tasks`, ...)
+ * as its namespace and becomes a sanitized event. `subject` is the
  * exact routed identity. `data` is the bound context's current `input`.
  */
 export class DispatchEvent<T = unknown> implements CloudEvent<T> {
@@ -130,8 +129,7 @@ export class DispatchEvent<T = unknown> implements CloudEvent<T> {
       return received.type;
     }
     const match = identifier.exec(this.subject);
-    const namespace = this[namespaceKey];
-    const space = eventNamespaces.includes(namespace) ? namespace : (match?.[1] ?? namespace);
+    const space = match?.[1] ?? this[namespaceKey];
     return `${eventPrefix(this[appNameKey])}.${space}.${segment(match ? match[2]! : this.subject)}`;
   }
 

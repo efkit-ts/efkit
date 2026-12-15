@@ -16,6 +16,7 @@
     "@efkit/messaging": "workspace:*",
     "@efkit/messaging-socketio": "workspace:*",
     "@efkit/rpc": "workspace:*",
+    "@efkit/rpc-jsonrpc": "workspace:*",
     "@efkit/rpc-trpc": "workspace:*",
     "@efkit/schema": "workspace:*",
     "@efkit/schema-cli": "workspace:*",

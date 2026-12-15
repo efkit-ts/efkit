@@ -38,6 +38,7 @@
     "@efkit/rest": "workspace:*",
     "@efkit/rpc": "workspace:*",
     "@efkit/rpc-grpc": "workspace:*",
+    "@efkit/rpc-jsonrpc": "workspace:*",
     "@efkit/rpc-trpc": "workspace:*",
     "@efkit/schema": "workspace:*",
     "@efkit/storage": "workspace:*",
@@ -59,6 +60,7 @@
     "@efkit/messaging": "workspace:^",
     "@efkit/rpc": "workspace:^",
     "@efkit/rpc-grpc": "workspace:^",
+    "@efkit/rpc-jsonrpc": "workspace:^",
     "@efkit/rpc-trpc": "workspace:^",
     "@efkit/schema": "workspace:^",
     "effect": "^4.2.0"
@@ -80,6 +82,9 @@
       "optional": true
     },
     "@efkit/rpc-grpc": {
+      "optional": true
+    },
+    "@efkit/rpc-jsonrpc": {
       "optional": true
     },
     "@efkit/rpc-trpc": {

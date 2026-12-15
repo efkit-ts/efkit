@@ -23,9 +23,10 @@ node dist/cli.js schema:generate --type openapi --module orders --format yaml
 node dist/cli.js schema:generate --type asyncapi
 node dist/cli.js schema:generate --type proto
 node dist/cli.js schema:generate --type graphql --module orders
+node dist/cli.js schema:generate --type openrpc
 ```
 
-`--type` is required (`openapi`, `proto`, `asyncapi`, or `graphql`); `--module` defaults
+`--type` is required (`openapi`, `proto`, `asyncapi`, `graphql`, or `openrpc`); `--module` defaults
 to `all` and matches module class names without case or a `Module` suffix.
 `--format` defaults to `json` and accepts `yaml`; proto and GraphQL SDL output
 are always text. GraphQL output is derived from Effect schema declarations or

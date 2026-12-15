@@ -57,14 +57,12 @@ export function prepareFrameDispatch(
           try: () => CloudEventCodec.decodeValue(decode(rawMessage)),
           catch: (error) => error,
         });
-        // An event for another application, or for another transport, is not ours.
-        const type = parseEventType(envelope.type);
-        if (type?.prefix !== prefix || type.namespace !== "ws") {
-          throw new TypeError(
-            `CloudEvents type "${envelope.type}" is not a WebSocket event of "${prefix}"`,
-          );
+        // An event for another application is not ours; any other is routed by its event.
+        const type = parseEventType(envelope.type, prefix);
+        if (type === undefined) {
+          throw new TypeError(`CloudEvents type "${envelope.type}" is not an event of "${prefix}"`);
         }
-        const { event: internal, options: tracing } = CloudEventCodec.toDispatch(envelope);
+        const { event: internal, options: tracing } = CloudEventCodec.toDispatch(envelope, prefix);
         processing.step = "ws.dispatch";
         processing.envelope = envelope;
         const result = yield* bus.dispatchMessageContextEffect<
