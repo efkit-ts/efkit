@@ -26,8 +26,8 @@ class Echo {
 export class AppModule {}
 ```
 
-Run the application with an HTTP server that supports upgrades, such as
-uWebSockets.js:
+On Node, run the application with an HTTP server that supports upgrades,
+such as uWebSockets.js:
 
 ```ts
 import { NodeRuntime, NodeServices } from "@effect/platform-node";

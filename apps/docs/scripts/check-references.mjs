@@ -76,6 +76,8 @@ try {
     assert.equal((await row.locator("td").nth(1).textContent())?.trim(), reference.version);
     if (reference.experimental) {
       assert.match(await row.textContent(), /experimental/i);
+    } else {
+      assert.doesNotMatch(await row.textContent(), /experimental/i);
     }
     for (const entry of reference.entrypoints) {
       assert.equal(

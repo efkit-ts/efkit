@@ -1,0 +1,153 @@
+---
+title: Pages and layouts
+description: Declare routes and compose pages with path-based layouts.
+---
+
+A page answers a URL. A layout wraps pages whose declared routes are under
+its path. Register both in `@UseUi`; neither needs to import the other.
+
+## Create a page
+
+Pair a component with an absolute path using `@Page`:
+
+```ts
+import { Page } from "@efkit/ui-platform";
+import { Home } from "./home.tsrx";
+
+@Page(Home, "/")
+export class HomePage {}
+```
+
+`@Page` makes the class an Efkit module. Its optional `load()` can give the
+component data; see [Data and services](/ui/data-and-services/). Add the page
+module to the application:
+
+```ts
+import { Module } from "@efkit/core";
+import { UseUi } from "@efkit/ui-platform";
+import { HomePage } from "./home-page.js";
+
+@Module()
+@UseUi({ routes: [HomePage] })
+export class AppModule {}
+```
+
+`@UseUi` creates HTTP GET handlers for its pages. Routes that do not match
+continue through normal HTTP routing and can produce a 404.
+
+## Route parameters
+
+Page paths use absolute HTTP route patterns:
+
+| Declaration   | Example                | Use                          |
+| ------------- | ---------------------- | ---------------------------- |
+| `/users`      | `/users`               | A fixed page.                |
+| `/users/:id`  | `/users/2`             | A required named parameter.  |
+| `/users/:id?` | `/users` or `/users/2` | An optional named parameter. |
+
+Use the matched `params` in the page's `load()` or component. Route values are
+strings; when an optional parameter is absent, its key is absent. Do not
+assume an incoming parameter is a valid database identifier without
+validating it for your application.
+
+For a list with an optional detail:
+
+```ts
+@Page(UsersList, { path: "/users/:id?", slots: [UserDetailSlot] })
+class UsersPage {}
+```
+
+`/users` and `/users/2` use the same page. The slot belongs to that page and
+does not add another route. [Slots](/ui/slots/) builds the complete example.
+
+## Wrap pages in a layout
+
+A layout component receives `children`, the page or the next layout inside
+it. For example, a Ripple shell:
+
+```ts
+export function AppShell({ children }) @{
+  <div>
+    <header><a href="/">My application</a></header>
+    <main>{children}</main>
+  </div>
+}
+```
+
+Declare the layout and list it alongside the pages:
+
+```ts
+@Layout(AppShell, "/")
+class AppLayout {}
+
+@Layout(UsersShell, "/users")
+class UsersLayout {}
+
+@Module()
+@UseUi({ routes: [AppLayout, UsersLayout, HomePage, UsersPage] })
+class AppModule {}
+```
+
+The class and components in this fragment are the ones declared in your
+application. Import `Layout` from `@efkit/ui-platform` and `Module` from
+`@efkit/core`, as in the [example application](https://github.com/efkit-ts/efkit/tree/main/examples/example-ui).
+
+For `/users/2`, the result is:
+
+```text
+AppShell (/)
+└── UsersShell (/users)
+    └── UsersList (/users/:id?)
+```
+
+Layouts are selected using the **declared page route**, not a dynamically
+constructed component tree. Prefix matching uses path-segment boundaries:
+`/users` wraps `/users/2`, not `/users-old`. Paths for layouts are static;
+they cannot contain route parameters.
+
+## Exact layouts
+
+Use `exact: true` when a shell belongs only to a page at that path:
+
+```ts
+@Layout(AppShell, "/")
+class AppLayout {}
+
+@Layout(HomeHero, { path: "/", exact: true })
+class HomeLayout {}
+```
+
+Register `AppLayout` before `HomeLayout` in `routes`. The home page renders
+inside both; a `/users` page renders inside `AppLayout` but not `HomeLayout`.
+For an exact layout at `/users`, a page declared as `/users/:id?` still
+matches, because removing the trailing optional parameter leaves `/users`.
+
+Layouts at shorter paths wrap longer paths. When two layouts have the same
+path, their order in `routes` determines their nesting.
+
+## Mount under a path
+
+`@UseUi({ path, routes })` can constrain a group of pages to a mount path:
+
+```ts
+@Page(Settings, "/admin/settings")
+class SettingsPage {}
+
+@Module()
+@UseUi({ path: "/admin", routes: [SettingsPage] })
+class AppModule {}
+```
+
+The page declares the full `/admin/settings` route; `path` is not prepended
+to it. A page outside the mount path is rejected. When `path` is omitted it
+defaults to `/`.
+
+Pass the page and layout modules as an array. A string route-discovery path
+is not available in the current proof of concept.
+
+## Add APIs
+
+Pages use the HTTP capability rather than a separate listener. Register
+ordinary HTTP handlers through `@UseHttp` in your application as well; the
+host supplies one HTTP server. See [HTTP](/capabilities/http/) for routes,
+validation, middleware, and error handling.

@@ -367,7 +367,7 @@ Tests: `packages/extensions/feature-unleash/test`. `unleash.integration.test.ts`
 
 ## @efkit/http-uws
 
-Purpose: experimental uWebSockets.js replacement for `NodeHttpServer`; it provides Effect's `HttpServer` without Efkit packages.
+Purpose: uWebSockets.js replacement for `NodeHttpServer`; it provides Effect's `HttpServer` without Efkit packages.
 
 Band: Capabilities
 

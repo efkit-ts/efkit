@@ -24,8 +24,8 @@ const folders = readdirSync(packages, { withFileTypes: true })
   .filter((entry) => entry.isDirectory() && !["core", "extensions", "ui"].includes(entry.name))
   .map((entry) => entry.name);
 const pagesOnDisk = readdirSync(pages)
-  .filter((name) => name.endsWith(".md"))
-  .map((name) => name.slice(0, -".md".length));
+  .filter((name) => /\.mdx?$/.test(name))
+  .map((name) => name.replace(/\.mdx?$/, ""));
 const problems = [
   ...folders
     .filter((folder) => !entries.some(([name]) => name === folder))
@@ -35,10 +35,10 @@ const problems = [
     .map(([name]) => `Docs capability has no package folder: ${name}`),
   ...entries
     .filter(([name]) => !pagesOnDisk.includes(name))
-    .map(([name]) => `Capability page is missing: capabilities/${name}.md`),
+    .map(([name]) => `Capability page is missing: capabilities/${name}.md or .mdx`),
   ...pagesOnDisk
     .filter((name) => !entries.some(([entry]) => entry === name))
-    .map((name) => `Capability page has no docs entry: capabilities/${name}.md`),
+    .map((name) => `Capability page has no docs entry: capabilities/${name} (.md or .mdx)`),
 ];
 if (problems.length > 0) {
   throw new Error(problems.join("; "));

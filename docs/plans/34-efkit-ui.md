@@ -226,7 +226,10 @@ in the repository, not a mock.
 4. **Document the integration.** The documentation's UI section, its own
    navigation entry as Extensions is, describes the decorators, the lifecycle
    boundaries proven above and the limitations below; `packages.md` and
-   `architecture.md` already list the packages under the `ui` band.
+   `architecture.md` already list the packages under the `ui` band. When React
+   or Vue support is implemented, add verified renderer-specific examples in
+   synchronized code tabs that remember the selection across pages; leave
+   shared examples untabbed.
 
 5. **Close.** Delete this plan when the last step ships.
 

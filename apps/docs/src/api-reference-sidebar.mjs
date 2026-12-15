@@ -64,5 +64,9 @@ export const onRequest = defineRouteMiddleware(async ({ locals }, next) => {
         entry.type === "group" &&
         entry.entries.some((item) => item.type === "link" && item.href.includes(`/${name}/`)),
     );
-  route.sidebar = guides.filter((entry) => (sectionOf(entry) ?? "documentation") === section);
+  const selected = guides.filter((entry) => (sectionOf(entry) ?? "documentation") === section);
+  route.sidebar =
+    section === "ui"
+      ? selected.flatMap((entry) => (entry.type === "group" ? entry.entries : [entry]))
+      : selected;
 });

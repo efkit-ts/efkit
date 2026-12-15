@@ -193,7 +193,15 @@ export default defineConfig({
         },
         {
           label: "UI",
-          items: [{ label: "Pages, layouts and components", link: "/ui/" }],
+          items: [
+            { label: "Overview", link: "/ui/" },
+            { label: "Get started", link: "/ui/getting-started/" },
+            { label: "Pages and layouts", link: "/ui/pages-and-layouts/" },
+            { label: "Slots and detail views", link: "/ui/slots/" },
+            { label: "Data and services", link: "/ui/data-and-services/" },
+            { label: "Components and effects", link: "/ui/components/" },
+            { label: "Server and browser", link: "/ui/server-and-browser/" },
+          ],
         },
         {
           label: "HTTP and WebSockets",

@@ -4,9 +4,9 @@ description: Give the host control of the server and shutdown.
 ---
 
 Build the application with `efkitCompiler()` before deploying it. The
-[HTTP tutorial](/get-started/first-http/) shows a complete Node host that
-provides the uWebSockets.js layer and runs the application with
-`NodeRuntime.runMain`.
+[HTTP tutorial](/get-started/first-http/) shows a Node host with uWebSockets.js
+and a Bun host with `BunHttpServer`. Each supplies its server layer and runs
+the application with its runtime.
 
 Choose a listen address and port for your environment. The tutorial binds to
 `127.0.0.1`; an external proxy or a different explicit host configuration is

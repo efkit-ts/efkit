@@ -100,7 +100,7 @@ export const referencePackages = groups
       name: manifest.name,
       version: manifest.version,
       group,
-      experimental: directory === "http-uws",
+      experimental: false,
       entrypoints,
     };
   })
