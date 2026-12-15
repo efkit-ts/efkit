@@ -1,0 +1,30 @@
+# @efkit/feature-unleash
+
+## 3.2.0-alpha.1
+
+- docs(roadmap): clear the Efkit UI and JSON-RPC items (#119)
+- docs(ui): add the Efkit UI plan and Ripple proof of concept (#116)
+- feat(rpc-jsonrpc): serve JSON-RPC 2.0 with an OpenRPC document (#115)
+- fix(ci): unblock stable release checks (#111)
+- feat(release)!: prepare stable v3 (#110)
+- docs: add the MIT license (#108)
+- feat(docs): label the stable version menu by major and channel (#105)
+- fix(docs): restore version links in legacy snapshots (#87)
+- feat(docs): version alpha snapshots by major instead of next (#84)
+- fix(ci): deploy documentation from a separate job (#76)
+- fix(docs): assemble archives with the hydrated version selector (#75)
+
+## 3.0.0-alpha.0
+
+- refactor(mikro-orm)!: scope repositories by module (#109)
+- feat(docs): label the version selector by major and channel (#103)
+- docs(effect-adoption): leave out modules missing from the installed Effect (#104)
+- refactor(renderer-jsx)!: name a CSS file in UseEmailRenderer (#107)
+- feat(feature): add feature flags with database, LaunchDarkly and Unleash adapters (#101)
+- feat(renderer-jsx)!: render Kita JSX and email documents (#99)
+- refactor(state-machine)!: register one machine per decorator (#97)
+- refactor(client-mailer)!: send through a configured Nodemailer transport (#96)
+- docs(roadmap): plan milestones 4 to 6 (#94)
+- docs(roadmap): remove thumbnail generator (#92)
+- refactor(storage)!: rename the file storage package and classes (#91)
+- docs(site): expand the extension guides and render architecture (#88)
