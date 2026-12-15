@@ -56,8 +56,8 @@ release snapshots; it does not deploy a live branch build:
 
 Assembly retains snapshot pages and updates historical version menus. It
 writes `versions.json` at the site root, listing each snapshot's slug, version,
-channel and pages; the version selector reads it at runtime and lists only the
-latest stable release. CI runs the same assembly against published releases.
+channel and pages; the version selector reads it at runtime and lists the
+latest stable release, plus the newest alpha when that alpha is a later version. CI runs the same assembly against published releases.
 
 Paths are relative to the GitHub Pages project base. Historical snapshots stay
 accessible by URL even though they are not listed in the selector. Stable

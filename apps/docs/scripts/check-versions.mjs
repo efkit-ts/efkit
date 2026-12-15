@@ -461,8 +461,11 @@ export const collections = {
         "alpha",
     );
     await assembledSelector.click();
-    assert.deepEqual(await page.getByRole("menuitem").allTextContents(), ["v1latestUnavailable"]);
-    await page.getByRole("menuitem").click();
+    assert.deepEqual(await page.getByRole("menuitem").allTextContents(), [
+      "v2alpha",
+      "v1latestUnavailable",
+    ]);
+    await page.getByRole("menuitem").nth(1).click();
     await page.waitForURL("**/v1/?page-unavailable=1");
   } finally {
     if (browser) {

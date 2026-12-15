@@ -159,7 +159,8 @@ Commands and tooling: see [Development](./docs/development.md).
 - `main` publishes stable versions. `next` publishes alpha prereleases; after
   a stable release, automatic prereleases advance to the next minor without
   going backwards relative to published versions.
-- The documentation selector lists only the latest stable version. Preserve
+- The documentation selector lists the latest stable version, and the newest
+  alpha when it is a later version. Preserve
   historical documentation URLs, but do not deploy live `next` documentation.
 - Preserve automatic version selection and the manual version override on
   `main` and `next`. A supplied version must be published exactly as entered,
