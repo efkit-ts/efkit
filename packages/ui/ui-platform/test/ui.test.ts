@@ -28,6 +28,7 @@ class Greeting {
 
 class Title extends Context.Service<Title, string>()("test/Title") {}
 class SectionTitle extends Context.Service<SectionTitle, string>()("test/SectionTitle") {}
+class HomeTitle extends Context.Service<HomeTitle, string>()("test/HomeTitle") {}
 
 const record: string[] = [];
 
@@ -86,6 +87,13 @@ async function SectionLayoutComponent(props: ShellProps) {
   return `<layout title="${title}" data="${props.data}">${String(props.children)}</layout>`;
 }
 
+async function HomeLayoutComponent(props: ShellProps) {
+  const title = await props.environment.run(function* () {
+    return yield* HomeTitle;
+  });
+  return `<home title="${title}">${String(props.children)}</home>`;
+}
+
 /** A slot as the stub renders it: its component with its props, under its name. */
 const text = (value: unknown) => (typeof value === "string" ? value : JSON.stringify(value));
 
@@ -119,6 +127,11 @@ class UsersLayoutModule implements UiPageModule<string> {
     return "users:data";
   }
 }
+
+/** A shell for the home page alone: `exact` keeps it off the pages under `/`. */
+@Layout(HomeLayoutComponent, { path: "/", exact: true })
+@UseLayer(HomeTitle, "Home")
+class HomeLayoutModule {}
 
 @Page(PageComponent, "/")
 class HomeModule {}
@@ -166,7 +179,15 @@ class StubRendererModule {}
 @UseModule(StubRendererModule)
 @UseUi({
   path: "/",
-  routes: [RootLayoutModule, UsersLayoutModule, HomeModule, UsersModule, HiddenModule, FailModule],
+  routes: [
+    RootLayoutModule,
+    HomeLayoutModule,
+    UsersLayoutModule,
+    HomeModule,
+    UsersModule,
+    HiddenModule,
+    FailModule,
+  ],
 })
 class AppModule {}
 
@@ -249,6 +270,13 @@ describe("UI routes", () => {
         'slot:CounterSlotModule:<counter params={"id":"42"}>7</counter></page></layout></layout>',
     );
     expect(record).toEqual(["root", "users", "page", "counter"]);
+  });
+
+  it("wraps only the pages at an exact layout's path, trailing optional params aside", async () => {
+    const home = await get(AppModule, "/");
+    expect(home.body).toContain('<home title="Home">');
+    const users = await get(AppModule, "/users");
+    expect(users.body).not.toContain("<home");
   });
 
   it("matches the same page without its optional param", async () => {

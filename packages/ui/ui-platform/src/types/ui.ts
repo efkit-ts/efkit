@@ -177,6 +177,11 @@ export interface UiPageDefinition extends UiPageOptions {
 export interface UiLayoutOptions {
   /** The route prefix: a static absolute path. Every page whose route sits under it renders inside. */
   readonly path: string;
+  /**
+   * Wraps only the pages whose route is `path` itself, trailing optional params aside, not the
+   * pages under it: a shell for one page, or one page with its optional variants.
+   */
+  readonly exact?: boolean;
   /** The slots the layout renders, by module. */
   readonly slots?: readonly ModuleClass[];
 }

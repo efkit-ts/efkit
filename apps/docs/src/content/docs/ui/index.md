@@ -87,7 +87,9 @@ NodeRuntime.runMain(
   cover `/users` and `/users/42`: the list, with the detail over it.
 - `@Layout(Component, "/prefix")` is a shell over a route prefix. A page
   renders inside every layout whose path is a prefix of its route, outermost
-  first; layouts and pages do not import each other.
+  first; layouts and pages do not import each other. `{ path, exact: true }`
+  wraps only the pages whose route is that path, trailing optional params
+  aside: a shell for one page, or for a page and its optional variants.
 - `@Slot(Component)` is an island. Its host (a page or a layout) lists it in
   `slots` and renders `slots.UserDetailSlot` where it wants it; the slot's
   `load()` and services are its own, and it is shown only where the host is.

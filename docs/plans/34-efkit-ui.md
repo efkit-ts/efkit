@@ -65,7 +65,9 @@ NodeRuntime.runMain(
 - `@Layout(Component, path | { path, slots? })` in
   `packages/ui/ui-platform/src/decorators/layout.ts` declares a shell over a
   static route prefix, with an optional `load()`. A page renders inside every
-  layout whose path is a prefix of its route, outermost first. Layouts and
+  layout whose path is a prefix of its route, outermost first; with
+  `exact: true`, only the pages whose route is that path, trailing optional
+  params aside (`packages/ui/ui-platform/src/lib/ui-chains.ts`). Layouts and
   pages do not import each other; a section's shared services come from an
   ordinary module each page imports.
 - `@Slot(Component, { name? })` in

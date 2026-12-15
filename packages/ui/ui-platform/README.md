@@ -45,9 +45,8 @@ class DashboardModule implements UiPageModule<string> {
 class AppModule {}
 ```
 
-`:name` is a route param and `:name?` an optional one, so a page can cover a
-list and the detail shown over it. Components are typed with
-`PageProps<Data, Slots, Parents>`, `LayoutProps` and `SlotProps`.
+:name`is a route param and`:name?`an optional one, so a page can cover a
+list and the detail shown over it. A layout wraps every page under its path;`{ path, exact: true }`wraps only the pages whose route is that path. Components are typed with`PageProps<Data, Slots, Parents>`, `LayoutProps`and`SlotProps`.
 
 ## Runtime
 

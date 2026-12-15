@@ -50,8 +50,8 @@ export function uiPlan(
         routes.push({ page: module, route: page.path });
         indexSlots(page);
       } else if (layout) {
-        for (const [other, { path: otherPath }] of layouts) {
-          if (otherPath === layout.path && other !== module) {
+        for (const [other, { path: otherPath, exact: otherExact }] of layouts) {
+          if (otherPath === layout.path && otherExact === layout.exact && other !== module) {
             throw new Error(`${other.name} and ${module.name} are both layouts of ${layout.path}`);
           }
         }

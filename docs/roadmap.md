@@ -331,8 +331,9 @@ discovery by path and `runMain` are the open steps.
   can cover a list and the detail shown over it.
 - **Layouts.** `@Layout(Component, "/prefix")` is a shell over a route prefix
   with an optional `load()`. A page renders inside every layout its route sits
-  under, outermost first, and the layouts' data reaches the page as `parents`.
-  Layouts and pages do not import each other.
+  under, outermost first, and the layouts' data reaches the page as `parents`;
+  `exact: true` keeps a layout to the pages at its own path. Layouts and pages
+  do not import each other.
 - **Slots.** `@Slot(Component)` is an island its host renders under the
   module's name, with its own `load()` and services; the host (a page or a
   layout) lists it in `slots`, which gates it by the host's path.
