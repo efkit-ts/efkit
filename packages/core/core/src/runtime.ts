@@ -6,6 +6,8 @@ export { snapshotConfig } from "./configuration/snapshot-config.js";
 export { moduleLayer } from "./runtime/module-layer.js";
 export { runLifecycle } from "./runtime/run-lifecycle.js";
 export { invoke } from "./runtime/invoke.js";
+export { runFactory } from "./runtime/run-factory.js";
+export type { FactoryHost } from "./runtime/run-factory.js";
 export { inspectModuleGraph } from "./runtime/inspect-module-graph.js";
 export type { InvocationResult, InvocationValue } from "./types/invocation.js";
 export { CurrentLifecycle } from "./services/current-lifecycle.js";

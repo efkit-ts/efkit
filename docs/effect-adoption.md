@@ -75,6 +75,12 @@ The `unhelpful` rows were re-evaluated for these packages: none renders HTML
 strings for mail, and `effect/http/Template` builds HTTP responses rather than
 strings.
 
+`@efkit/ui-platform` serves pages as HTTP routes through `@efkit/http` and
+exposes `UiPlatform`, `UiServer` as `Context.Service` keys; no new Effect
+module is imported. The `unhelpful` rows were re-evaluated for it: none serves
+a page over HTTP. Ripple is the first renderer by decision, so the `effect/ui`
+group stays in the unlikely section.
+
 `@efkit/rest` reuses `Schema` for request decoding and result encoding,
 `Schema.TaggedError` for opt-in domain errors, and `HttpServerResponse` for
 the HTTP response. Re-evaluating the `unhelpful` rows for this package did
@@ -252,6 +258,12 @@ dates by time itself.
 
 Generated from the API indexes and module sources for effect 4.2.0, @effect/platform-node 4.2.0, @effect/openapi-generator 4.2.0. 393 modules.
 
+### Planned
+
+| Feature                                                             | Brief description                                                                   | Supports                                          | Use status | Adopt   |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------- | ---------- | ------- |
+| [effect/Runtime](https://effect.website/docs/v4/api/effect/Runtime) | Helpers for turning an `Effect` program into a host application's main entry point. | Framework: Core runtime (DI, lifecycle, dispatch) | helpful    | planned |
+
 ### Approved
 
 | Feature                                                                                             | Brief description                                                                                                        | Supports                                           | Use status | Adopt    |
@@ -335,7 +347,6 @@ Generated from the API indexes and module sources for effect 4.2.0, @effect/plat
 | [effect/Request](https://effect.website/docs/v4/api/effect/Request)                                                       | Typed request values for data loading with `Effect.request`.                                                                                                                           | Framework: Request batching (data loaders, GraphQL resolvers)                            | helpful    | —     |
 | [effect/RequestResolver](https://effect.website/docs/v4/api/effect/RequestResolver)                                       | Resolves data requests made with `Effect.request`.                                                                                                                                     | Framework: Request batching (data loaders, GraphQL resolvers)                            | helpful    | —     |
 | [effect/Resource](https://effect.website/docs/v4/api/effect/Resource)                                                     | Stores refreshable scoped values.                                                                                                                                                      | Framework: Resource lifecycle and sharing                                                | helpful    | —     |
-| [effect/Runtime](https://effect.website/docs/v4/api/effect/Runtime)                                                       | Helpers for turning an `Effect` program into a host application's main entry point.                                                                                                    | Framework: Core runtime (DI, lifecycle, dispatch)                                        | helpful    | —     |
 | [effect/Scheduler](https://effect.website/docs/v4/api/effect/Scheduler)                                                   | Controls how runnable Effect fiber tasks are dispatched.                                                                                                                               | Framework: Core runtime (DI, lifecycle, dispatch)                                        | helpful    | —     |
 | [effect/schema/Model](https://effect.website/docs/v4/api/effect/schema/Model)                                             | Defines schema-backed domain models with separate database and JSON shapes. _(unstable)_                                                                                               | Framework: Database capability (model variants)                                          | helpful    | —     |
 | [effect/SchemaAST](https://effect.website/docs/v4/api/effect/SchemaAST)                                                   | Represents Effect schemas as runtime trees.                                                                                                                                            | Framework: Schema validation and payload models                                          | helpful    | —     |

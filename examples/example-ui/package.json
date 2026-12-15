@@ -1,0 +1,25 @@
+{
+  "name": "@efkit/example-ui",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node serve.mjs"
+  },
+  "dependencies": {
+    "@effect/platform-node": "4.2.0",
+    "@efkit/app": "workspace:*",
+    "@efkit/core": "workspace:*",
+    "@efkit/http": "workspace:*",
+    "@efkit/ui-platform": "workspace:*",
+    "@efkit/ui-platform-ripple": "workspace:*",
+    "effect": "4.2.0",
+    "ripple": "0.6.1"
+  },
+  "devDependencies": {
+    "@efkit/compiler": "workspace:*",
+    "@efkit/config": "workspace:*",
+    "@efkit/events": "workspace:*",
+    "@ripple-ts/vite-plugin": "0.6.1",
+    "vite": "8.3.8"
+  }
+}

@@ -61,7 +61,7 @@ Run these from the repository root. Each is a script in `package.json`.
 | Script                      | What it does                                                                                                                                                                                   |
 | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `pnpm build`                | Bundles the workspace packages with tsdown from `tsdown.config.ts`, then runs `build:types` in every package that declares it.                                                                 |
-| `pnpm typecheck`            | Runs `effect-tsgo tsc --noEmit`.                                                                                                                                                               |
+| `pnpm typecheck`            | Runs `effect-tsgo tsc --noEmit`, then once more for `packages/ui/ui-platform-ripple`, whose Ripple types declare a global `JSX` that conflicts with the workspace's.                           |
 | `pnpm lint`                 | Builds `@efkit/oxlint-plugin`, then runs `effect-tsgo oxlint --type-aware --fix`.                                                                                                              |
 | `pnpm lint:fix`             | Runs the `pnpm lint` steps with `--fix-suggestions` in place of `--fix`.                                                                                                                       |
 | `pnpm knip`                 | Reports unused files, exports and dependencies from `knip.jsonc`.                                                                                                                              |
@@ -80,6 +80,7 @@ Run these from the repository root. Each is a script in `package.json`.
 | `pnpm example:cli`          | Builds the workspace and the CLI example, then starts it.                                                                                                                                      |
 | `pnpm example:grpc`         | Builds the workspace and the gRPC example, then starts the server.                                                                                                                             |
 | `pnpm example:uws`          | Builds the workspace and the uWebSockets.js example, then starts the server.                                                                                                                   |
+| `pnpm example:ui`           | Builds the workspace and the UI example, then starts the server-rendered pages.                                                                                                                |
 
 [releasing.md](./releasing.md) has the release procedure. [performance.md](./performance.md)
 describes the two benchmark commands.
@@ -101,6 +102,10 @@ Run them from the repository root.
   signal-aware shutdown on `http://127.0.0.1:3000`. The
   [uWebSockets.js example README](../examples/example-uws/README.md) has its routes, `HOST`, `PORT`,
   WebSockets and schema generation.
+- **UI.** `pnpm example:ui` serves pages, layouts and slots rendered by Ripple on
+  `http://127.0.0.1:3000`: `/`, `/users`, `/users/2` (the detail as a slot over the list) and
+  `/dashboard?range=week`. The [UI example README](../examples/example-ui/README.md) has the
+  layout of its modules and what it does not do yet.
 - **Kafka.** The [Kafka example README](../examples/example-kafka/README.md) documents its own
   commands: create two topics on a local broker, then run `pnpm build`,
   `pnpm --filter @efkit/example-kafka build` and

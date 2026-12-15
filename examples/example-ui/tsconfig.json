@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "includeSuggestionsInTsc": false,
+        "ignoreEffectWarningsInTscExitCode": true,
+        "noExternal": true
+      }
+    ]
+  },
+  "extends": "@efkit/config/ts-config.app.json",
+  "include": ["src/**/*.ts", "test/**/*.ts"]
+}

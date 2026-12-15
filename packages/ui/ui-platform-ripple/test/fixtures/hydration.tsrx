@@ -1,0 +1,35 @@
+import { track, trackAsync } from "ripple";
+import { useEffectCallback, useEffectQuery } from "@efkit/ui-platform-ripple";
+import { Greeter } from "./greeter";
+
+export function Greeting({ name }) @{
+	@try {
+		const text = trackAsync(
+			useEffectQuery(function* () {
+				const greeter = yield* Greeter;
+				return greeter.hello(name);
+			}),
+		);
+		<h1 class="greeting">{text.value}</h1>
+	} @pending {
+		<h1 class="greeting">pending</h1>
+	} @catch (error) {
+		<h1 class="greeting error">{error.message}</h1>
+	}
+}
+
+export function HydrateLayout({ children }) @{
+	<div class="hydrate"><nav>Hydrate</nav>{children}</div>
+}
+
+export function HydratePage({ data }) @{
+	const count = track(data);
+	const increment = useEffectCallback(function* () {
+		count.value = count.value + 1;
+		return count.value;
+	});
+	<>
+		<Greeting name="world" />
+		<button class="count" onClick={() => increment()}>{count.value}</button>
+	</>
+}

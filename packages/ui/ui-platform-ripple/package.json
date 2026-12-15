@@ -1,0 +1,44 @@
+{
+  "name": "@efkit/ui-platform-ripple",
+  "version": "1.0.0-alpha.0",
+  "license": "MIT",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./client": {
+      "types": "./dist/client/index.d.ts",
+      "import": "./dist/client.js"
+    }
+  },
+  "scripts": {
+    "build:types": "tsrs -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@ripple-ts/adapter": "0.6.1",
+    "@ripple-ts/adapter-node": "0.6.1"
+  },
+  "devDependencies": {
+    "@efkit/app": "workspace:*",
+    "@efkit/core": "workspace:*",
+    "@efkit/events": "workspace:*",
+    "@efkit/http": "workspace:*",
+    "@efkit/ui-platform": "workspace:*",
+    "devalue": "6.0.4",
+    "effect": "4.2.0",
+    "ripple": "0.6.1"
+  },
+  "peerDependencies": {
+    "@efkit/core": "workspace:^",
+    "@efkit/events": "workspace:^",
+    "@efkit/http": "workspace:^",
+    "@efkit/ui-platform": "workspace:^",
+    "effect": "^4.2.0",
+    "ripple": "^0.6.1"
+  }
+}

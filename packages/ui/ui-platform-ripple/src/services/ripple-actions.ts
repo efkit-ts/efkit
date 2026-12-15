@@ -1,0 +1,48 @@
+import type { UiPlatformContract, UiWork } from "@efkit/ui-platform";
+import type {
+  AsyncContext,
+  HandleRpcOptions,
+  RpcEntry,
+  RuntimePrimitives,
+} from "@ripple-ts/adapter/rpc";
+import { runtime as node } from "@ripple-ts/adapter-node";
+import { build_rpc_lookup, handle_rpc_request } from "@ripple-ts/adapter/rpc";
+import { executeServerFunction } from "ripple/server";
+import { rippleRpcPath } from "../lib/ripple-rpc-path.js";
+
+type ServerFunction = (...args: never[]) => unknown;
+
+/** The `_$_server_$_` export of each `.tsrx` module with `module server`, by root-relative path. */
+export type RippleServerFunctions = Record<string, Record<string, ServerFunction>>;
+
+type Call = NonNullable<UiPlatformContract["call"]>;
+
+/**
+ * Serves Ripple's server functions: the functions indexed by the hash Ripple's compiler gives
+ * them, each call decoded by Ripple and run in the environment of the page the browser named.
+ * A call that names no page, or a function nobody declared, is not found.
+ */
+export function rippleActions(
+  serverFunctions: RippleServerFunctions,
+  runtime: RuntimePrimitives = node,
+): Call {
+  const lookup: Map<string, RpcEntry> = build_rpc_lookup(serverFunctions, runtime.hash);
+  const asyncContext: AsyncContext = runtime.createAsyncContext();
+  return (hash, request, environment) => {
+    // Ripple's handler reads the hash from its own path; the request keeps its body and headers.
+    const web = new Request(new URL(`${rippleRpcPath}${hash}`, request.url), request);
+    const options: HandleRpcOptions = {
+      resolveFunction: (hash) => {
+        const entry = lookup.get(hash);
+        const fn = entry?.serverObj[entry.funcName];
+        return typeof fn === "function" && environment
+          ? (...args: unknown[]) => environment.run(() => fn(...args) as UiWork<unknown>)
+          : null;
+      },
+      executeServerFunction: executeServerFunction as HandleRpcOptions["executeServerFunction"],
+      asyncContext,
+      trustProxy: false,
+    };
+    return handle_rpc_request(web, options);
+  };
+}

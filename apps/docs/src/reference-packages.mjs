@@ -26,6 +26,7 @@ const groups = [
   ["Messaging", ["messaging", "messaging-kafka", "messaging-socketio"]],
   ["Outbound clients", ["client", "client-fetch", "client-grpc", "client-kafka", "client-mailer"]],
   ["Rendering", ["renderer", "renderer-jsx"]],
+  ["UI", ["ui-platform", "ui-platform-ripple"]],
   ["Schemas", ["schema", "apidocs"]],
   ["Databases", ["drizzle", "mikro-orm", "typeorm"]],
   ["Change tracking", ["change-tracker", "state-machine"]],
