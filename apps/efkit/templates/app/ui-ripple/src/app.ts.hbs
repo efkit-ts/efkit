@@ -1,8 +1,10 @@
 import { Module } from "@efkit/core";
 import { UseHttp } from "@efkit/http";
-import { UseUi } from "@efkit/ui-platform";
+import { ErrorPage, UseUi } from "@efkit/ui-platform";
 import { files } from "virtual:efkit/assets";
 import { CounterPage } from "./modules/counter/presentation/pages/counter.pages.js";
+import { NotFound } from "./modules/site/presentation/components/not-found.tsrx";
+import { ServerError } from "./modules/site/presentation/components/server-error.tsrx";
 import { AppLayout } from "./modules/site/presentation/layouts/app.layouts.js";
 import { HomePage } from "./modules/site/presentation/pages/home.pages.js";
 
@@ -11,4 +13,6 @@ import { HomePage } from "./modules/site/presentation/pages/home.pages.js";
 // The built browser files, served by the application itself; absent while Vite serves them.
 @UseHttp({ handlers: [] }, { static: files })
 @UseUi({ routes: [AppLayout, HomePage, CounterPage] })
+@ErrorPage(NotFound, 404)
+@ErrorPage(ServerError, "5xx")
 export class AppModule {}

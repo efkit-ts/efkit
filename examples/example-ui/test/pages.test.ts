@@ -77,4 +77,17 @@ describe("the UI example", () => {
     expect(text(response.body)).toContain("Server counter");
     expect(response.body).toMatch(/class="count"[^>]*>(<!--.*?-->)*100</s);
   });
+
+  it("answers a path no page matches with the 404 page, inside the shell, for a browser only", async () => {
+    app ??= serve(AppModule, RippleUiPlatform.layer());
+    const missing = await app.get("/nothing/here", { accept: "text/html" });
+    expect(missing.status).toBe(404);
+    expect(text(missing.body)).toContain("404: nothing here");
+    expect(text(missing.body)).toContain("No page answers /nothing/here.");
+    // The shell wraps it: the app layout's navigation is there.
+    expect(text(missing.body)).toContain("Home Users Dashboard");
+    const data = await app.get("/nothing/here", { accept: "application/json" });
+    expect(data.status).toBe(404);
+    expect(data.body).not.toContain("nothing here");
+  });
 });

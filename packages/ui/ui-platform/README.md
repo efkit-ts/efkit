@@ -24,7 +24,8 @@ export class AppModule {}
 `@Page` pairs a component and a route. `@Layout` wraps pages under a static
 path, and `@Slot` supplies content hosted by a page or layout. Each can
 define a server-side `load()`; the component receives its result as `data`.
-`@UseUi` registers the page and layout modules with HTTP.
+`@UseUi` registers the page and layout modules with HTTP. `@ErrorPage(Component, matcher?)`
+on the same class renders a failure (a status, `"4xx"`/`"5xx"`, an error class, or any) inside the matching layouts.
 
 The host provides `RippleUiPlatform.layer()` from
 `@efkit/ui-platform-ripple` alongside an Effect HTTP server layer. See the

@@ -1,6 +1,7 @@
 import type { ModuleClass } from "@efkit/core/contracts";
 import type {
   LayoutProps,
+  ErrorPageProps,
   PageProps,
   SlotProps,
   UiComponent,
@@ -14,7 +15,7 @@ import type {
 import type { Scope } from "effect";
 import { createApplication } from "@efkit/app";
 import { Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
-import { Layout, Page, Slot, UiPlatform, UseUi } from "@efkit/ui-platform";
+import { ErrorPage, Layout, Page, Slot, UiPlatform, UseUi } from "@efkit/ui-platform";
 import { Cause, Context, Deferred, Effect, Exit, Fiber } from "effect";
 import { HttpEffect, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
@@ -196,6 +197,48 @@ class AppModule {}
 @UseUi({ path: "/", routes: [HomeModule] })
 class NoRenderer {}
 
+/** An error a domain raises, with a page of its own. */
+class TeapotError extends Error {}
+
+const errorPage = (name: string) => (props: ErrorPageProps) =>
+  `<${name} status="${props.status}" path="${props.context.url}"/>`;
+
+@Page(PageComponent, "/teapot")
+class TeapotModule implements UiPageModule<string> {
+  *load(): Generator<unknown, string, unknown> {
+    throw new TeapotError("short and stout");
+  }
+}
+
+/** A layout that cannot load for a request must not hide the error page. */
+@Layout((props: ShellProps) => `<broken>${String(props.children)}</broken>`, "/broken")
+class BrokenLayoutModule implements UiPageModule<string> {
+  *load(): Generator<unknown, string, unknown> {
+    throw new Error("layout failed");
+  }
+}
+
+@Module()
+@UseModule(StubRendererModule)
+@UseUi({
+  path: "/",
+  routes: [
+    RootLayoutModule,
+    UsersLayoutModule,
+    BrokenLayoutModule,
+    HomeModule,
+    FailModule,
+    TeapotModule,
+  ],
+})
+@ErrorPage(errorPage("unexpected"))
+@ErrorPage(errorPage("teapot"), TeapotError, { status: 418 })
+@ErrorPage(errorPage("server-error"), "5xx")
+@ErrorPage(errorPage("not-found"), 404)
+class ErrorsApp {}
+
+const html = { accept: "text/html,application/xhtml+xml" };
+
 type HttpApp = Effect.Effect<
   HttpServerResponse.HttpServerResponse,
   unknown,
@@ -223,13 +266,17 @@ const runUntil = Effect.fnUntraced(function* (
 }, Effect.scoped);
 
 /** Serves one application in process, sends one request, and returns the status and body. */
-function get(root: ModuleClass, path: string): Promise<{ status: number; body: string }> {
+function get(
+  root: ModuleClass,
+  path: string,
+  headers: Record<string, string> = {},
+): Promise<{ status: number; body: string }> {
   const served = Deferred.makeUnsafe<HttpApp, unknown>();
   const server = HttpServer.make({
     address: NetAddress.inetAddressFromIpStringUnsafe("127.0.0.1", 3000),
     serve: (app) => Deferred.succeed(served, app),
   });
-  const request = HttpServerRequest.fromWeb(new Request(`http://localhost${path}`));
+  const request = HttpServerRequest.fromWeb(new Request(`http://localhost${path}`, { headers }));
   const send = Effect.flatMap(Deferred.await(served), (app) =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -321,5 +368,54 @@ describe("UI routes", () => {
       Page(PageComponent, { path: "/x", slots: [Plain as ModuleClass] })(class {}),
     ).toThrow("Plain must be marked with @Slot()");
     expect(() => Layout(RootLayoutComponent, "/x/:id")(class {})).toThrow("static absolute path");
+  });
+
+  describe("error pages", () => {
+    it("write the page of a status inside the layouts above the request's path", async () => {
+      const root = await get(ErrorsApp, "/nothing/here", html);
+      expect(root.status).toBe(404);
+      expect(root.body).toContain('<layout title="Efkit" data="root:data">');
+      expect(root.body).toContain('<not-found status="404" path="http://localhost/nothing/here"/>');
+      const section = await get(ErrorsApp, "/users/a/b", html);
+      expect(section.status).toBe(404);
+      expect(section.body).toContain('<layout title="Users" data="users:data">');
+    });
+
+    it("leave a request that does not ask for HTML, and a server action, with the plain response", async () => {
+      const data = await get(ErrorsApp, "/nothing/here", { accept: "application/json" });
+      expect(data.status).toBe(404);
+      expect(data.body).not.toContain("not-found");
+      const action = await get(ErrorsApp, "/_$_efkit_ui_$_/actions/aaaaaaaa", html);
+      expect(action.body).not.toContain("not-found");
+    });
+
+    it("answer a failure with the most specific page, and a failure nothing names with the catch-all", async () => {
+      const failed = await get(ErrorsApp, "/fail", html);
+      expect(failed.status).toBe(500);
+      expect(failed.body).toContain('<unexpected status="500"');
+      expect(failed.body).not.toContain("load failed");
+      const teapot = await get(ErrorsApp, "/teapot", html);
+      expect(teapot.status).toBe(418);
+      expect(teapot.body).toContain('<teapot status="418"');
+    });
+
+    it("render alone when a layout above the request cannot load", async () => {
+      const response = await get(ErrorsApp, "/broken/x", html);
+      expect(response.status).toBe(404);
+      expect(response.body).toContain('<not-found status="404"');
+      expect(response.body).not.toContain("<broken>");
+    });
+
+    it("do nothing when no page answers", async () => {
+      const response = await get(AppModule, "/nothing/here", html);
+      expect(response.status).toBe(404);
+      expect(response.body).not.toContain("not-found");
+    });
+
+    it("reject a matcher that is not a status, a class of statuses, or an error class", () => {
+      expect(() => ErrorPage(errorPage("x"), 200)).toThrow("400 to 599");
+      expect(() => ErrorPage(errorPage("x"), "3xx" as never)).toThrow("4xx");
+      expect(() => ErrorPage(errorPage("x"), 404, { status: 200 })).toThrow("400 to 599");
+    });
   });
 });

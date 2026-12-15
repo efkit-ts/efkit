@@ -33,3 +33,7 @@ export function HydratePage({ data }) @{
 		<button class="count" onClick={() => increment()}>{count.value}</button>
 	</>
 }
+
+export function ErrorFixture({ status }) @{
+	<p class="error-page">{`Error ${status}`}</p>
+}

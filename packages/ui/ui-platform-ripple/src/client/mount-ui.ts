@@ -5,6 +5,7 @@ import { createUiRoutes, matchUiRoute, uiPlan, type UiModuleOptions } from "@efk
 import { mount } from "ripple";
 import { rippleRoot } from "../services/ripple-root.js";
 import { createUiClientEnvironment } from "./ui-client-environment.js";
+import { uiClientErrorView } from "./ui-client-error-view.js";
 import { uiClientView } from "./ui-client-view.js";
 import { readUiPayload, type HydrateUiOptions } from "./ui-payload.js";
 
@@ -23,11 +24,15 @@ export async function mountUi(
     graph.metadata,
   );
   const match = matchUiRoute(createUiRoutes(plan.routes), payload.path);
-  if (!match) {
+  if (!match && !payload.error) {
     throw new Error(`No page matches ${payload.path}`);
   }
   const environment = await createUiClientEnvironment(options.layer);
-  const unmount = render(rippleRoot(uiClientView(plan, match, payload, environment)), {
+  // An error page is the root's own declaration at the path of a request no page matched.
+  const view = payload.error
+    ? uiClientErrorView(plan, root, { ...payload, error: payload.error }, environment)
+    : uiClientView(plan, match!, payload, environment);
+  const unmount = render(rippleRoot(view), {
     target: options.target,
   });
   return () => {

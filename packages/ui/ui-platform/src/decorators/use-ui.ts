@@ -6,6 +6,7 @@ import { createDecorator, metadata, methodDependency } from "@efkit/core/extensi
 import { Get, UseHttp } from "@efkit/http";
 import type { UiOptions, UiPageModule } from "../types/ui.js";
 import { UiActionsHandler } from "../services/ui-actions-handler.js";
+import { uiErrorHandler } from "../services/ui-error-handler.js";
 import { uiMetadata } from "../services/ui-metadata.js";
 import { UiRouteHandler } from "../services/ui-route-handler.js";
 import { UiModule } from "../ui.module.js";
@@ -93,7 +94,11 @@ export const UseUi = createDecorator<UiOptions>({
       UseModule(
         UiModule.configure({ routes: [...known.routes, ...layouts], path: known.path ?? "/" }),
       ),
-      UseHttp({ handlers: [...pages.map(routeHandler), UiActionsHandler] }),
+      (target: ModuleClass) =>
+        UseHttp({
+          handlers: [...pages.map(routeHandler), UiActionsHandler],
+          errorHandlers: [uiErrorHandler(target)],
+        })(target),
     ];
   },
 });

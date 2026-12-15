@@ -145,6 +145,29 @@ defaults to `/`.
 Pass the page and layout modules as an array. A string route-discovery path
 is not available in the current proof of concept.
 
+## Error pages
+
+Declare an error page on the class that carries `@UseUi`. A page answers a
+status, a class of statuses, an error class, or any failure:
+
+```ts
+@UseUi({ routes: [HomePage] })
+@ErrorPage(NotFound, 404)
+@ErrorPage(ServerError, "5xx")
+@ErrorPage(Unexpected)
+export class AppModule {}
+```
+
+The most specific declaration wins: a status, then an error class, then a
+`"4xx"`/`"5xx"` range, then a catch-all; source order breaks ties. The
+component receives a page's usual props and the `status` it is written with.
+It renders inside the layouts whose path prefixes the request, and hydrates
+like any page. A declaration that matches by error class takes its status from
+the failure, or from `{ status }` in the third argument.
+
+Only a request that accepts `text/html` gets an error page; other requests,
+and server-action calls, keep the plain error response.
+
 ## Add APIs
 
 Pages use the HTTP capability rather than a separate listener. Register

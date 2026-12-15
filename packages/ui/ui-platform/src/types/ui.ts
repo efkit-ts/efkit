@@ -168,6 +168,26 @@ export interface UiPageOptions {
   readonly slots?: readonly ModuleClass[];
 }
 
+/** What an error page's component receives: a page's usual props, and the status it shows. */
+export interface ErrorPageProps extends PageProps<undefined> {
+  /** The response status the page is written with. */
+  readonly status: number;
+}
+
+/** What an error page answers: a status, every status of a class (`4xx`), an error class, or all. */
+export type UiErrorMatch =
+  | { readonly kind: "status"; readonly status: number }
+  | { readonly kind: "range"; readonly first: number }
+  | { readonly kind: "type"; readonly type: abstract new (...args: never[]) => unknown }
+  | { readonly kind: "any" };
+
+/** An error page: its component, what it answers, and the status it writes when it names one. */
+export interface UiErrorPageDefinition {
+  readonly component: UiComponent;
+  readonly match: UiErrorMatch;
+  readonly status?: number | undefined;
+}
+
 export interface UiPageDefinition extends UiPageOptions {
   readonly component: UiComponent;
   /** The page module's own container view; Efkit binds it when it constructs the page. */

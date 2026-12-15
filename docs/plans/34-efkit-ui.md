@@ -272,15 +272,16 @@ Accepted, and built unless the entry says otherwise.
   helps only a fourth runtime built on `Component`, with `HtmlServer`,
   `HtmlHydrate` and `BrowserHost` for rendering and hydration. The adoption
   tracker's `ui` rows stay `unsure` until you decide.
-- **Error pages are error handlers.** `@OnHttpError(404)` already matches the
-  router's `RouteNotFound` (`packages/http/http/src/decorators/server-status.ts`)
-  and error handlers register only in `UseHttp({ errorHandlers })`, so an
-  error page is a handler class with a component: `@ErrorPage(NotFound)` beside
-  `@OnHttpError(404)` (or `@OnError(MyError)` for any other failure) renders
-  the component inside the layouts whose path prefixes the request's, with
-  `{ status, error, context }` as props and the failure's status on the
-  response. A request that does not accept HTML, and the server-action route,
-  keep their plain responses. No default page and no `UseUi` option. Not built.
+- **Error pages are root declarations.** `@ErrorPage(Component, matcher?,
+  { status? })` stacks on the class that carries `@UseUi`; the matcher is a
+  status, `"4xx"`/`"5xx"`, an error class, or nothing. Specificity picks the
+  page (status, error class, range, any), not order. `@UseUi` registers one
+  generated error handler in `UseHttp({ errorHandlers })`, which renders the
+  component inside the layouts whose path prefixes the request, with the
+  page's props and `status`, and writes the failure's status. A request that
+  does not accept HTML, and the server-action route, keep their plain
+  responses. The payload carries `error: { status, page }` so the browser
+  hydrates the same declaration. Built; the example has a 404 and a 5xx page.
 - **A router namespace.** Each renderer package exports the type-safe router
   from `/router`: path building from the route table (`/users/:id/posts` with
   `{ id: 1, page: 2 }` gives `/users/1/posts?page=2`), `navigate`, and the
@@ -333,11 +334,7 @@ Accepted, and built unless the entry says otherwise.
    bundle, and extract an inline `"use server"` body. Evaluate it against the
    cost of tracking Ripple.
 
-8. **Build error pages.** `ErrorPage` in `@efkit/ui-platform`, rendering
-   through the page pipeline of the layouts matching the request path, and an
-   example `NotFound` and a 500 page in the scaffold.
-
-9. **Close.** Delete this plan when the last step ships.
+8. **Close.** Delete this plan when the last step ships.
 
 ## Not proven
 

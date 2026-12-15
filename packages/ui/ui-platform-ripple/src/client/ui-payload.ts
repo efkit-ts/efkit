@@ -11,6 +11,8 @@ export interface UiPayload {
   readonly context: UiPageContext;
   /** What each slot's `load()` returned, by name. */
   readonly slots: Readonly<Record<string, unknown>>;
+  /** Present on an error page: its status, and its place among the root's `@ErrorPage` declarations. */
+  readonly error?: { readonly status: number; readonly page: number };
 }
 
 export interface HydrateUiOptions {
