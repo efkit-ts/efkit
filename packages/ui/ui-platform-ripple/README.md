@@ -17,7 +17,7 @@ import { Module } from "@efkit/core";
 import { UseUi } from "@efkit/ui-platform";
 
 @Module()
-@UseUi({ path: "/", pages: [DashboardModule] })
+@UseUi({ path: "/", routes: [AppLayoutModule, DashboardModule] })
 class AppModule {}
 ```
 
@@ -85,7 +85,9 @@ services and no other module's, and refuses a cross-origin call. Pass the
 
 `@efkit/ui-platform-ripple/client` exports `mountUi`: it reads the payload the
 server wrote into the document and mounts or hydrates the page the browser is
-on, with one environment built from a Layer.
+on, with one environment built from a Layer. `uiRoute` renders a view the
+client can change: a navigation keeps the layouts it shares mounted, with
+their state and queries, and swaps the page.
 
 ```ts
 import { mountUi } from "@efkit/ui-platform-ripple/client";

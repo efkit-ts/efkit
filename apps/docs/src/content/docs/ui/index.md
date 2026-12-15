@@ -1,48 +1,63 @@
 ---
 title: UI
-description: Serve pages and layouts as modules, rendered by Ripple.
+description: Serve pages, layouts and slots as modules, rendered by Ripple.
 ---
 
-`@efkit/ui-platform` turns a module into a page or a layout and serves it
-over HTTP; the host provides the component runtime beside its HTTP server.
+`@efkit/ui-platform` turns a module into a page, a layout or a slot and serves
+the pages over HTTP; the host provides the component runtime beside its HTTP
+server.
 `@efkit/ui-platform-ripple` is the first runtime: it server-renders `.tsrx`
 components, serves Ripple's server functions and hydrates the page in the
 browser. The packages are a proof of concept for the moment: the Vite plugin,
 page discovery by path and `runMain` are still to come.
 
-## Pages and layouts
+## Pages, layouts and slots
 
-A page or a layout is a module. It owns its component, its route and its
-dependencies, and `@UseUi`, applied once to the root module, registers every
-page with HTTP:
+Routing is flat and the path decides; composition is declared by the host. A
+page has a URL, a layout is a shell over a route prefix, and a slot is an
+island its host renders. `@UseUi`, applied once to the root module, serves
+every page with HTTP:
 
 ```ts
 import { Module, UseModule, serviceKey } from "@efkit/core";
-import { Layout, Page, UseUi, type UiPageInput, type UiPageModule } from "@efkit/ui-platform";
-import { UserLayout, UserPage } from "./pages/users.tsrx";
+import {
+  Layout,
+  Page,
+  Slot,
+  UseUi,
+  type UiPageModule,
+  type UiSlotModule,
+} from "@efkit/ui-platform";
+import { UserLayout, UserList, UserDetail } from "./pages/users.tsrx";
 
-@Layout(AppLayout)
+@Layout(AppLayout, "/") // every page renders inside it
 class AppLayoutModule {}
 
-@Page(UserLayout, "/users")
-@UseModule(ServicesModule)
-class UsersModule implements UiPageModule<string> {
-  *load(input: UiPageInput) {
-    const users = yield* serviceKey(UserService);
-    return users.section(input.path);
+@Layout(UserLayout, "/users") // the pages under /users render inside it
+class UserLayoutModule implements UiPageModule<UsersData> {
+  *load() {
+    /* the section's shared data */
   }
 }
 
-@Page(UserPage, { path: "/:id", parent: UsersModule, layout: AppLayoutModule })
-@UseModule(ServicesModule)
-class UserModule implements UiPageModule<string> {
-  *load({ params, parents }) {
-    return `${parents[0]}:${params.id}`;
+@Slot(UserDetail) // an island, with its own load()
+class UserDetailSlot implements UiSlotModule<User> {
+  *load({ params }) {
+    /* the user the route names */
+  }
+}
+
+@Page(UserList, { path: "/users/:id?", slots: [UserDetailSlot] })
+@UseModule(UsersApiModule)
+class UsersPage implements UiPageModule<User[]> {
+  *load() {
+    /* the list */
   }
 }
 
 @Module()
-@UseUi({ path: "/", pages: [UsersModule, UserModule] })
+@UseModule(UsersApiModule)
+@UseUi({ path: "/", routes: [AppLayoutModule, UserLayoutModule, UsersPage] })
 class AppModule {}
 ```
 
@@ -67,19 +82,40 @@ NodeRuntime.runMain(
 );
 ```
 
-- `@Page(Component, path)` or `@Page(Component, { path, layout, parent })`
-  declares a page. With a `parent`, the path extends the parent's route and
-  the parent's `load()` runs first; its result is the first entry of `parents`.
-- `@Layout(Component, { parent })` declares a shell; layouts nest through
-  `parent`, and the page's `layout` is the innermost one.
-- `load()` is an optional generator method. It runs on the server before the
-  render, and what it returns is rendered and serialized into the document for
-  hydration. A `load()` reads through its page's own visibility: a service the
-  page's module cannot see fails the request.
-- `@UseUi({ path, pages })` imports the pages and registers one `@Get` handler
-  per page through a single `UseHttp`, so pages and API handlers share one
-  application, one router and its 404 and error handling. Each page's route
-  must sit under `path`.
+- `@Page(Component, "/path")` or `@Page(Component, { path, slots })` serves a
+  route. `:name` is a param and `:name?` an optional one, so one page can
+  cover `/users` and `/users/42`: the list, with the detail over it.
+- `@Layout(Component, "/prefix")` is a shell over a route prefix. A page
+  renders inside every layout whose path is a prefix of its route, outermost
+  first; layouts and pages do not import each other.
+- `@Slot(Component)` is an island. Its host (a page or a layout) lists it in
+  `slots` and renders `slots.UserDetailSlot` where it wants it; the slot's
+  `load()` and services are its own, and it is shown only where the host is.
+- `load()` is an optional generator method on any of the three. It runs on the
+  server, outermost layout first, then the page, then the slots, and what it
+  returns is rendered and serialized into the document for hydration. A
+  `load()` reads through its module's own visibility: a service the module
+  cannot see fails the request.
+- Components are typed with `PageProps<Data, Slots, Parents>`
+  (`{ params, data, parents, context, slots }`), `LayoutProps` (which adds
+  `children`) and `SlotProps` (`{ data, params }`); `context` is the request's
+  URL and query, the same on the server and in the browser.
+- `@UseUi({ path, routes })` lists the pages and layouts flat, and registers
+  one `@Get` handler per page through a single `UseHttp`, so pages and API
+  handlers share one application, one router and its 404 and error handling.
+
+```tsrx
+export function UserList({ data, params, slots }) @{
+	<ul>
+		{#each data as user}
+			<li><a href={`/users/${user.id}`}>{user.name}</a></li>
+		{/each}
+	</ul>
+	{#if params.id}
+		<div class="modal">{slots.UserDetailSlot}</div>
+	{/if}
+}
+```
 
 ## Components and effects
 
@@ -157,9 +193,30 @@ mountUi(
 );
 ```
 
+## Client navigation
+
+`uiRoute` keeps the layouts a navigation shares mounted, with their state and
+their queries, and swaps only the page:
+
+```ts
+import { uiRoute } from "@efkit/ui-platform-ripple/client";
+
+const route = uiRoute(view);
+mount(route.root(), { target });
+route.set(nextView); // the shared layouts stay; the page, and what differs below them, swaps
+```
+
+Leaving a page aborts its queries, which releases what they acquired.
+
 ## Limits
 
-- `load()` reads class providers through its page; an Effect key a page module
+- A `load()` reads class providers through its module; an Effect key a module
   registers in a hook is not projected into `load()`.
 - Read a class service in the outer generator of a `load()` or a server
   function; a nested generator runs without the module's view.
+- A slot's `load()` runs for its host on every request, including one where
+  the host hides the slot; a slot whose load is expensive returns early when
+  its gating param is absent.
+- A shared layout keeps the props of the view that mounted it; refreshing a
+  layout's data on navigation is not there yet, and hydrating into a client
+  route is not proven: the proof mounts without server markup.

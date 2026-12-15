@@ -54,7 +54,7 @@ class ApiModule {}
 
 @Module()
 @UseModule(ApiModule)
-@UseUi({ path: "/", pages: [RequestModule, SlowModule, BoomModule] })
+@UseUi({ path: "/", routes: [RequestModule, SlowModule, BoomModule] })
 class AppModule {}
 
 const counts = () => ({ ...requestResources });

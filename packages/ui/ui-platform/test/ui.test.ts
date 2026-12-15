@@ -1,16 +1,20 @@
 import type { ModuleClass } from "@efkit/core/contracts";
 import type {
+  LayoutProps,
+  PageProps,
+  SlotProps,
   UiComponent,
   UiEnvironment,
   UiPageInput,
   UiPageModule,
   UiPlatformContract,
+  UiSlotModule,
   UiView,
 } from "@efkit/ui-platform";
 import type { Scope } from "effect";
 import { createApplication } from "@efkit/app";
 import { Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
-import { Layout, Page, UiPlatform, UseUi } from "@efkit/ui-platform";
+import { Layout, Page, Slot, UiPlatform, UseUi } from "@efkit/ui-platform";
 import { Cause, Context, Deferred, Effect, Exit, Fiber } from "effect";
 import { HttpEffect, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
@@ -23,73 +27,118 @@ class Greeting {
 }
 
 class Title extends Context.Service<Title, string>()("test/Title") {}
+class SectionTitle extends Context.Service<SectionTitle, string>()("test/SectionTitle") {}
 
 const record: string[] = [];
 
-interface ViewProps extends Record<string, unknown> {
-  readonly children?: unknown;
-  readonly environment: UiEnvironment;
-  readonly params: Readonly<Record<string, string>>;
-  readonly data: unknown;
-  readonly parents: readonly unknown[];
+/** Renders a component to a string with what a renderer gives it: the props, and its children. */
+async function render(component: UiComponent, props: Record<string, unknown>, children?: unknown) {
+  return String(await component({ ...props, ...(children ? { children } : {}) } as never));
 }
 
-/** Awaits each component with its props: the layouts outside, the page inside. */
+/** Awaits each level outside in: the layouts, the page, and each slot the markup asks for. */
 const stubRenderer: UiPlatformContract = {
   async render(view: UiView) {
-    const render = async (component: UiComponent, props: ViewProps) =>
-      String(await component(props as never));
-    let body = await render(view.page.component, view.page.props as ViewProps);
-    for (const { component, environment } of view.layouts.toReversed()) {
-      body = await render(component, {
+    type Slots = Record<string, { component: UiComponent; props: unknown }>;
+    // A slot as the stub renders it: its component with its props, under its name.
+    const rendered = async (slots: Slots) =>
+      Object.fromEntries(
+        await Promise.all(
+          Object.entries(slots).map(async ([name, entry]) => [
+            name,
+            `slot:${name}:${await render(entry.component, entry.props as never)}`,
+          ]),
+        ),
+      );
+    const { slots, ...page } = view.page.props;
+    let body = await render(view.page.component, {
+      ...page,
+      environment: view.page.environment,
+      slots: await rendered(slots as Slots),
+    });
+    for (const layout of view.layouts.toReversed()) {
+      const { slots, children: _children, ...props } = layout.props;
+      body = await render(layout.component, {
+        ...props,
+        environment: layout.environment,
         children: body,
-        environment,
-        params: view.page.props.params,
-        data: view.page.props.data,
-        parents: view.page.props.parents,
+        slots: await rendered(slots as Slots),
       });
     }
     return { head: "", body };
   },
 };
 
-async function LayoutComponent(props: ViewProps) {
+type ShellProps = LayoutProps<string, never, []> & { readonly environment: UiEnvironment };
+
+/** A layout's component reads its own module's services through its environment. */
+async function RootLayoutComponent(props: ShellProps) {
   const title = await props.environment.run(function* () {
     return yield* Title;
   });
-  return `<layout title="${title}">${String(props.children)}</layout>`;
+  return `<layout title="${title}" data="${props.data}">${String(props.children)}</layout>`;
 }
 
-function PageComponent(props: ViewProps) {
-  const data = JSON.stringify(props.data);
-  const parents = JSON.stringify(props.parents);
-  const params = JSON.stringify(props.params);
-  return `<page params=${params} data=${data} parents=${parents}/>`;
+async function SectionLayoutComponent(props: ShellProps) {
+  const title = await props.environment.run(function* () {
+    return yield* SectionTitle;
+  });
+  return `<layout title="${title}" data="${props.data}">${String(props.children)}</layout>`;
 }
 
-@Layout(LayoutComponent)
+/** A slot as the stub renders it: its component with its props, under its name. */
+const text = (value: unknown) => (typeof value === "string" ? value : JSON.stringify(value));
+
+/** A page's component: its props as the platform types them, and its slots under their names. */
+function PageComponent(
+  props: PageProps<string, "CounterSlotModule", [string | undefined, string | undefined]>,
+) {
+  const counter = props.slots.CounterSlotModule;
+  return `<page params=${JSON.stringify(props.params)} data=${JSON.stringify(props.data)} parents=${JSON.stringify(props.parents)} query=${JSON.stringify(props.context.query)}>${counter === undefined ? "" : text(counter)}</page>`;
+}
+
+function SlotComponent(props: SlotProps<number>) {
+  return `<counter params=${JSON.stringify(props.params)}>${props.data}</counter>`;
+}
+
+@Layout(RootLayoutComponent, "/")
 @UseLayer(Title, "Efkit")
-class AppLayoutModule {}
-
-@Page(PageComponent, { path: "/", layout: AppLayoutModule })
-class HomeModule {}
-
-@Page(PageComponent, "/users")
-@UseLayer(Greeting)
-class UsersModule implements UiPageModule<string> {
-  *load(input: UiPageInput) {
-    record.push("users");
-    const greeting = yield* serviceKey(Greeting);
-    return `users:${greeting.hello(input.path)}`;
+class RootLayoutModule implements UiPageModule<string> {
+  *load() {
+    record.push("root");
+    return "root:data";
   }
 }
 
-@Page(PageComponent, { path: "/:id", parent: UsersModule })
-class UserModule implements UiPageModule<string> {
+/** Layouts do not import each other: a nested layout provides what its component reads itself. */
+@Layout(SectionLayoutComponent, "/users")
+@UseLayer(SectionTitle, "Users")
+class UsersLayoutModule implements UiPageModule<string> {
+  *load() {
+    record.push("users");
+    return "users:data";
+  }
+}
+
+@Page(PageComponent, "/")
+class HomeModule {}
+
+@Slot(SlotComponent)
+class CounterSlotModule implements UiSlotModule<number> {
+  *load() {
+    record.push("counter");
+    return 7;
+  }
+}
+
+/** The list, with the detail as a slot: `/users` shows the list, `/users/:id` the list with it. */
+@Page(PageComponent, { path: "/users/:id?", slots: [CounterSlotModule] })
+@UseLayer(Greeting)
+class UsersModule implements UiPageModule<string> {
   *load(input: UiPageInput) {
-    record.push("user");
+    record.push("page");
     const greeting = yield* serviceKey(Greeting);
-    return `${String(input.parents[0])}|user:${greeting.hello(input.params.id ?? "")}`;
+    return `users:${greeting.hello(input.params.id ?? "all")}`;
   }
 }
 
@@ -115,8 +164,16 @@ class StubRendererModule {}
 
 @Module()
 @UseModule(StubRendererModule)
-@UseUi({ path: "/", pages: [HomeModule, UsersModule, UserModule, HiddenModule, FailModule] })
+@UseUi({
+  path: "/",
+  routes: [RootLayoutModule, UsersLayoutModule, HomeModule, UsersModule, HiddenModule, FailModule],
+})
 class AppModule {}
+
+@Module()
+@UseModule(UsersLayoutModule)
+@UseUi({ path: "/", routes: [HomeModule] })
+class NoRenderer {}
 
 type HttpApp = Effect.Effect<
   HttpServerResponse.HttpServerResponse,
@@ -181,44 +238,60 @@ function get(root: ModuleClass, path: string): Promise<{ status: number; body: s
   );
 }
 
-describe("UI pages", () => {
-  it("serves a page's @Get route inside its layout, each reading its module's services", async () => {
-    const response = await get(AppModule, "/");
-    expect(response.status).toBe(200);
-    expect(response.body).toContain(
-      '<layout title="Efkit"><page params={} data=undefined parents=[]/></layout>',
-    );
-  });
-
-  it("nests a page's route under its parent page's and runs each load() in order", async () => {
+describe("UI routes", () => {
+  it("renders a page inside the layouts its route sits under, each load() in its module", async () => {
     record.length = 0;
-    const response = await get(AppModule, "/users/42");
+    const response = await get(AppModule, "/users/42?x=1");
     expect(response.status).toBe(200);
     expect(response.body).toContain(
-      'params={"id":"42"} data="users:Hello /users/:id|user:Hello 42"',
+      '<layout title="Efkit" data="root:data"><layout title="Users" data="users:data">' +
+        '<page params={"id":"42"} data="users:Hello 42" parents=["root:data","users:data"] query={"x":"1"}>' +
+        'slot:CounterSlotModule:<counter params={"id":"42"}>7</counter></page></layout></layout>',
     );
-    expect(record).toEqual(["users", "user"]);
+    expect(record).toEqual(["root", "users", "page", "counter"]);
   });
 
-  it("fails a page whose load() reads a service its module cannot see", async () => {
-    const response = await get(AppModule, "/hidden");
-    expect(response.status).toBe(500);
+  it("matches the same page without its optional param", async () => {
+    const response = await get(AppModule, "/users");
+    expect(response.body).toContain('params={} data="users:Hello all"');
   });
 
-  it("fails a page whose load() fails", async () => {
-    const response = await get(AppModule, "/fail");
-    expect(response.status).toBe(500);
+  it("serializes the route, params, data, layouts, context and slots into the hydration payload", async () => {
+    const body = (await get(AppModule, "/users/42")).body;
+    const payload = /<script id="__efkit_ui__" type="application\/json">([^<]*)<\/script>/.exec(
+      body,
+    )!;
+    expect(JSON.parse(payload[1]!)).toEqual({
+      path: "/users/:id?",
+      params: { id: "42" },
+      data: "users:Hello 42",
+      parents: ["root:data", "users:data"],
+      context: { url: "http://localhost/users/42", query: {} },
+      slots: { CounterSlotModule: 7 },
+    });
   });
 
-  it("answers 404 outside the pages, as HTTP does", async () => {
-    const response = await get(AppModule, "/nowhere");
-    expect(response.status).toBe(404);
+  it("answers 500 when a page's load() reads a service its module cannot see, or fails", async () => {
+    expect((await get(AppModule, "/hidden")).status).toBe(500);
+    expect((await get(AppModule, "/fail")).status).toBe(500);
   });
 
-  it("fails startup when no module provides a renderer", async () => {
-    @Module()
-    @UseUi({ path: "/", pages: [HomeModule] })
-    class NoRenderer {}
+  it("answers 404 outside the pages", async () => {
+    expect((await get(AppModule, "/nowhere")).status).toBe(404);
+  });
+
+  it("fails startup when nothing provides a runtime", async () => {
     await expect(get(NoRenderer, "/")).rejects.toThrow("Missing provider: efkit/ui/UiPlatform");
+  });
+
+  it("rejects a route that is neither a page nor a layout, and a slot that is not a slot", () => {
+    class Plain {}
+    expect(() => UseUi({ routes: [Plain] })(class {})).toThrow(
+      "must be marked with @Page() or @Layout()",
+    );
+    expect(() =>
+      Page(PageComponent, { path: "/x", slots: [Plain as ModuleClass] })(class {}),
+    ).toThrow("Plain must be marked with @Slot()");
+    expect(() => Layout(RootLayoutComponent, "/x/:id")(class {})).toThrow("static absolute path");
   });
 });

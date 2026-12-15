@@ -8,8 +8,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { hydrate } from "ripple";
 import { afterEach, describe, expect, it } from "vitest";
-import { AppLayout } from "../fixtures/app.tsrx";
 import { Greeter } from "../fixtures/greeter";
+import { HydrateLayout } from "../fixtures/hydration.tsrx";
 import { HydratePage } from "../fixtures/hydration.tsrx";
 
 /** The document `test/server/hydration.test.ts` keeps in step with the server render. */
@@ -18,10 +18,10 @@ const document_ = readFileSync(
   "utf8",
 );
 
-@Layout(AppLayout)
-class AppLayoutModule {}
+@Layout(HydrateLayout, "/")
+class HydrateLayoutModule {}
 
-@Page(HydratePage, { path: "/hydrate", layout: AppLayoutModule })
+@Page(HydratePage, "/hydrate")
 @UseLayer(Greeter, { hello: (name: string) => `Hi ${name}` })
 class HydrateModule implements UiPageModule<number> {
   *load() {
@@ -30,7 +30,7 @@ class HydrateModule implements UiPageModule<number> {
 }
 
 @Module()
-@UseUi({ path: "/", pages: [HydrateModule] })
+@UseUi({ path: "/", routes: [HydrateLayoutModule, HydrateModule] })
 class AppModule {}
 
 /** Lets Ripple flush its effects. */

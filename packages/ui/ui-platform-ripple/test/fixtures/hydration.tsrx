@@ -18,6 +18,10 @@ export function Greeting({ name }) @{
 	}
 }
 
+export function HydrateLayout({ children }) @{
+	<div class="hydrate"><nav>Hydrate</nav>{children}</div>
+}
+
 export function HydratePage({ data }) @{
 	const count = track(data);
 	const increment = useEffectCallback(function* () {

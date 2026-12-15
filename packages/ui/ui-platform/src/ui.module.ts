@@ -24,16 +24,16 @@ import { UiServer } from "./services/ui-server.js";
 @UseModule(EventModule.configure({}))
 export class UiModule implements ModuleLifecycle<UiModuleOptions> {
   static configure({
-    pages = [],
+    routes,
     ...options
   }: UiModuleOptions): ConfiguredModule<typeof UiModule, UiModuleOptions> {
     class Configured extends UiModule {}
     applyDecorators(
       Module({ visibility: "global" }),
       UseModule(EventModule.configure({})),
-      ...pages.map((page: ModuleClass) => UseModule(page)),
+      ...routes.map((route: ModuleClass) => UseModule(route)),
     )(Configured);
-    return { module: Configured, options: { ...options, pages } };
+    return { module: Configured, options: { ...options, routes } };
   }
 
   onStartupInit(module: ModuleContext<UiModuleOptions>, app: ApplicationHookContext) {

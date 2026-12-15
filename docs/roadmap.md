@@ -303,123 +303,108 @@ three transports.
 
 ### 34. Efkit UI
 
-**Concept.** A module is a layout or a page, not a component. `@Layout` and
-`@Page` pair a module with one framework-agnostic component and the module
-declares its route, its dependencies and its server-side `load()`. Components
-stay native to the renderer (React, Vue or Ripple) and reach the module's
-services through Effect hooks. `@UseUi`, applied once to the root module,
-registers every page with one `@UseHttp`, so one Efkit application serves the
-API and the frontend.
+**Concept.** A module is a page, a layout or a slot, not a component. `@Page`,
+`@Layout` and `@Slot` pair a module with one framework-agnostic component, and
+the module declares its route and owns its dependencies and its server-side
+`load()`. Routing is flat and the path decides; composition is declared by the
+host. Components stay native to the runtime (React, Vue or Ripple) and reach
+their module's services through Effect hooks. `@UseUi`, applied once to the
+root module, serves every page with one `@UseHttp`, so one Efkit application
+serves the API and the frontend.
 
 Packages live in `packages/ui/*`: `@efkit/ui-platform` holds the decorators,
-the route tree and the page pipeline, and one renderer package sits beside it
-for each framework. Ripple is the first renderer
-(`@efkit/ui-platform-ripple`); the documentation navigation entry is "UI".
+the route patterns and the page pipeline, and one runtime package sits beside
+it for each framework. Ripple is the first runtime
+(`@efkit/ui-platform-ripple`); the documentation has a UI section of its own.
 
 **Build.** Follow the spec, [#114](https://github.com/efkit-ts/efkit/issues/114)
 and [the plan](./plans/34-efkit-ui.md). The Ripple proof of concept in
-`packages/ui` passes the spec's gates 1 to 5 with thirty tests: module
-visibility per page and layout, nested layouts and parent paths, the `load()`
-chain for SSR, queries, server functions and their cleanup, concurrent request
-isolation, and API handlers beside pages. `@efkit/vite` (gate 6), page
+`packages/ui` passes the spec's gates 1 to 5 with thirty-five tests: module
+visibility per page, layout and slot, layouts by path with the `load()` chain,
+slots in their own scope, queries, server functions and their cleanup,
+concurrent request isolation, API handlers beside pages, and a client
+navigation that keeps the shared layouts mounted. `@efkit/vite` (gate 6),
 discovery by path and `runMain` are the open steps.
 
-- **Layouts and pages.** `@Layout(Component, { parent })` nests layouts.
-  `@Page(Component, { path, layout })` or `@Page(Component, "/path")` mounts a
-  page. A page can name a `parent` page, and its path is relative to that
-  parent's, so a parent page's `load()` supplies the section's shared data.
-  Both are modules: they take `@UseLayer` and `@UseModule`, and `@Page`
-  registers no HTTP. A page's `load()` reads through the page's own
-  container view, which Efkit binds when it constructs the module.
-- **`load()`.** An optional generator method on a page module implementing
-  `UiPageModule<Data>`. It runs on the server and returns the page data for
-  SSR or a server component, with suspense built in. It serves the role of the
-  server data function that Remix, TanStack Start and Next.js export, as a class
-  method; its result is serialized into the SSR payload for hydration.
-- **Dependencies.** A layout or page module takes `@UseLayer` and `@UseModule`
-  like any module; its component reads them through hooks.
-- **Components.** The module declares the page; the component inside it is
-  native to the framework and does not find its module. `useEffectQuery` runs
-  a browser-side query in the page's environment. `useEffectCallback` with
-  `"use server"` runs the Effect on the server; it follows Waku's server
-  functions.
-- **Composition.** `@UseUi({ path, pages })` on the root `@Module()` imports
-  the pages and registers each with one `@Get` handler through a single
-  `UseHttp`, so HTTP keeps its 404 and error semantics. `pages` is an array
-  of page modules, or a string once the Vite plugin discovers them.
-- **Runtime.** The component runtime is a host service, not a module: the
-  server entry provides `RippleUiPlatform.layer` beside the HTTP server's
-  layer, and `@UseUi` reads it as `UseHttp` reads `HttpServer`. The runtime
-  renders the page and serves its server functions through the platform's
-  route, each in the environment of the page the browser names.
-- **Vite.** `@efkit/vite` is the Vite plugin; it runs beside the framework's
-  own plugin.
+- **Pages.** `@Page(Component, "/path")` or `@Page(Component, { path, slots })`
+  serves a route. `:name` is a param and `:name?` an optional one, so one page
+  can cover a list and the detail shown over it.
+- **Layouts.** `@Layout(Component, "/prefix")` is a shell over a route prefix
+  with an optional `load()`. A page renders inside every layout its route sits
+  under, outermost first, and the layouts' data reaches the page as `parents`.
+  Layouts and pages do not import each other.
+- **Slots.** `@Slot(Component)` is an island its host renders under the
+  module's name, with its own `load()` and services; the host (a page or a
+  layout) lists it in `slots`, which gates it by the host's path.
+- **`load()`.** An optional generator method on a page, layout or slot module.
+  It runs on the server, outermost layout first, and what it returns is
+  rendered and serialized for hydration, with suspense built in.
+- **Props.** `PageProps<Data, Slots, Parents>` is
+  `{ params, data, parents, context, slots }`, `LayoutProps` adds `children`,
+  `SlotProps` is `{ data, params }`; `context` is the request's URL and query.
+- **Runtime.** The runtime is a host service, not a module: the server entry
+  provides `RippleUiPlatform.layer` beside the HTTP server's layer, and
+  `@UseUi` reads it as `UseHttp` reads `HttpServer`. Server actions take the
+  platform's route as a same-origin POST, each in the environment of the page
+  the browser names.
+- **Composition.** `@UseUi({ path, routes })` on the root `@Module()` lists the
+  pages and layouts flat, or the folder the Vite plugin discovers them from.
+- **Vite.** `@efkit/vite` compiles `.tsrx`, lists discovered routes and
+  generates the typed router from the decorators, as TanStack Router generates
+  its route tree.
 - **Running.** The UI runs as `createApplication` does. The main API is
   `{Node|Bun}Platform.runMain`, built on `Runtime`, with the application
-  provided the framework's platform layer (`ReactPlatform.layer`,
-  `VuePlatform.layer` or `RipplePlatform.layer`). `ReactRuntime.runMain`,
+  provided the runtime's platform layer. `ReactRuntime.runMain`,
   `VueRuntime.runMain` and `RippleRuntime.runMain` are shorthand utilities
   over it. The platform layer's contents are not concluded.
 
 ```ts
-@Layout(AppLayout)
+@Layout(AppLayout, "/")
 class AppLayoutModule {}
 
-@Layout(AdminLayout, { parent: AppLayoutModule })
-class AdminLayoutModule {}
-
-@Page(DashboardPage, { path: "/dashboard", layout: AdminLayoutModule })
-@UseLayer(DashboardLayer)
-class DashboardPageModule implements UiPageModule<Data> {
+@Layout(UserLayout, "/users")
+class UserLayoutModule implements UiPageModule<string> {
   *load() {
-    // Server-side query for SSR or a server component; returns Data
+    // The section's shared data
   }
 }
 
-@Page(UserLayout, "/users")
-class UserLayoutModule {
-  *load() {
-    // Shared user-section data
+@Slot(UserDetail)
+class UserDetailSlot implements UiSlotModule<User> {
+  *load({ params }) {
+    // The user the route names
   }
 }
 
-@Page(UserDetail, { path: "/:id", parent: UserLayoutModule })
-class UserDetailModule {
+@Page(UserList, { path: "/users/:id?", slots: [UserDetailSlot] })
+class UsersPageModule implements UiPageModule<User[]> {
   *load() {
-    // User-specific data
+    // The list; /users shows it, /users/:id the list with the detail over it
   }
 }
 
 @Module()
-@UseHttp({ server: { url: "/api" }, handlers: [...ApiHandlers] })
-class UserApiModule {}
-
-@Module()
-@UseModule(UserApiModule)
-@UseUi({ path: "/", pages: [DashboardPageModule, UserLayoutModule, UserDetailModule] })
+@UseUi({ path: "/", routes: [AppLayoutModule, UserLayoutModule, UsersPageModule] })
 class AppModule {}
 ```
 
-Components are framework-agnostic; React is a conceptual example. With
-Ripple the query is `trackAsync(useEffectQuery(...))` inside an `@try` block,
-and a server function is a `module server` export instead of `"use server"`:
+Components are framework-agnostic; React is a conceptual example:
 
 ```tsx
-function DashboardPage() {
-  const data = useEffectQuery(function* () {
-    // Browser-side query
-    const dashboard = yield* DashboardService;
-    return yield* dashboard.get();
-  });
-
+function UserList({ data, params, slots }: PageProps<User[], "UserDetailSlot">) {
   const refresh = useEffectCallback(function* () {
     "use server"; // Calls a server-side action
 
-    const dashboard = yield* DashboardService;
-    return yield* dashboard.refresh();
+    const users = yield* UserService;
+    return yield* users.refresh();
   });
 
-  return <DashboardView data={data} onRefresh={refresh} />;
+  return (
+    <>
+      <ListView users={data} onRefresh={refresh} />
+      {params.id && <Modal>{slots.UserDetailSlot}</Modal>}
+    </>
+  );
 }
 ```
 

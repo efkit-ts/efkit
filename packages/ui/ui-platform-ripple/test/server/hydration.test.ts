@@ -4,18 +4,18 @@ import { Layout, Page, UseUi } from "@efkit/ui-platform";
 import { RippleUiPlatform } from "@efkit/ui-platform-ripple";
 import { readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { AppLayout } from "../fixtures/app.tsrx";
 import { Greeter } from "../fixtures/greeter";
+import { HydrateLayout } from "../fixtures/hydration.tsrx";
 import { HydratePage } from "../fixtures/hydration.tsrx";
 import { serve } from "./serve";
 
 /** The document the client proof hydrates; this test keeps it in step with the server render. */
 const fixture = new URL("../fixtures/hydration/dashboard.html", import.meta.url);
 
-@Layout(AppLayout)
-class AppLayoutModule {}
+@Layout(HydrateLayout, "/")
+class HydrateLayoutModule {}
 
-@Page(HydratePage, { path: "/hydrate", layout: AppLayoutModule })
+@Page(HydratePage, "/hydrate")
 @UseLayer(Greeter, { hello: (name: string) => `Hi ${name}` })
 class HydrateModule implements UiPageModule<number> {
   *load() {
@@ -24,7 +24,7 @@ class HydrateModule implements UiPageModule<number> {
 }
 
 @Module()
-@UseUi({ pages: [HydrateModule] })
+@UseUi({ routes: [HydrateLayoutModule, HydrateModule] })
 class AppModule {}
 
 /** Ripple marks each render with random ids; the hydration markers' shape is what stays. */

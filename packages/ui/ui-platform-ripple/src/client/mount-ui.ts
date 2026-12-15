@@ -18,7 +18,7 @@ export async function mountUi(
   const graph = inspectModuleGraph(root, metadata.snapshot());
   const plan = uiPlan(
     graph.uses.filter((use): use is ModuleUse<UiModuleOptions> =>
-      Array.isArray((use.options as UiModuleOptions | undefined)?.pages),
+      Array.isArray((use.options as UiModuleOptions | undefined)?.routes),
     ),
     graph.metadata,
   );

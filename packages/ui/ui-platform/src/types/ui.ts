@@ -4,6 +4,7 @@ import type {
   ModuleClass,
   ModuleLifecycle,
 } from "@efkit/core/contracts";
+import type { HttpEventContext } from "@efkit/http";
 import type { Effect } from "effect";
 
 /**
@@ -25,26 +26,88 @@ export interface UiEnvironment {
   run<A>(work: () => UiWork<A>, signal?: AbortSignal): Promise<A>;
 }
 
-/** A component native to the renderer; `@Page` and `@Layout` pair its module with it. */
+/** A component native to the renderer; `@Page`, `@Layout` and `@Slot` pair their module with it. */
 export type UiComponent = (props: never) => unknown;
 
+/** What the runtime renders a level with: the component and the environment it runs in. */
 export interface UiViewComponent {
   readonly component: UiComponent;
   readonly environment: UiEnvironment;
 }
 
-export interface UiPageProps<Data = unknown> {
+/** What a slot's component receives: its own data and the host's params. */
+export interface SlotProps<Data = unknown> {
+  readonly data: Data;
+  readonly params: Readonly<Record<string, string>>;
+}
+
+/** A slot the renderer renders for its host: its component, its environment and its props. */
+export type UiSlotView = UiViewComponent & { readonly props: SlotProps };
+
+/** Each slot of a host by name; the renderer turns each into what its markup renders. */
+export type SlotsOf<Names extends string> = { readonly [K in Names]: unknown };
+
+/**
+ * A page's component: its data, the route's params, the layouts' data, and its slots. `Slots`
+ * names the slots the page declares, `Parents` the data of the layouts it renders inside.
+ */
+/**
+ * What a page's component learns about the request beyond its params, the same on the server
+ * and in the browser: the request's URL and its query. Anything else a `load()` needs from the
+ * handler's context stays on the server, through `event`.
+ */
+export interface UiPageContext {
+  /** The request's absolute URL. */
+  readonly url: string;
+  /** The query string, each name once; the last value of a repeated name wins. */
+  readonly query: Readonly<Record<string, string>>;
+}
+
+export interface PageProps<
+  Data = unknown,
+  Slots extends string = never,
+  Parents extends readonly unknown[] = [],
+> {
   readonly params: Readonly<Record<string, string>>;
   /** What this page's `load()` returned. */
   readonly data: Data;
-  /** What each parent page's `load()` returned, outermost page first. */
-  readonly parents: readonly unknown[];
+  /** What each layout's `load()` returned, outermost layout first. */
+  readonly parents: Parents;
+  readonly context: UiPageContext;
+  readonly slots: SlotsOf<Slots>;
 }
 
-/** One matched page, ready for the renderer: its layouts outermost first, then the page. */
+/**
+ * A layout's component: its own data, the outer layouts', the route's params, the level inside
+ * it, and its slots.
+ */
+export interface LayoutProps<
+  Data = unknown,
+  Slots extends string = never,
+  Parents extends readonly unknown[] = [],
+> {
+  /** What this layout's `load()` returned. */
+  readonly data: Data;
+  /** What each outer layout's `load()` returned, outermost first. */
+  readonly parents: Parents;
+  readonly params: Readonly<Record<string, string>>;
+  /** The page, or the layout inside this one; the runtime renders it. */
+  readonly children: unknown;
+  readonly slots: SlotsOf<Slots>;
+}
+
+/** One matched page, ready for the renderer: the layouts its route sits under, then the page. */
 export interface UiView {
-  readonly layouts: readonly UiViewComponent[];
-  readonly page: UiViewComponent & { readonly props: UiPageProps };
+  readonly layouts: readonly (UiViewComponent & {
+    readonly props: Omit<LayoutProps<unknown, never, readonly unknown[]>, "slots"> & {
+      readonly slots: Readonly<Record<string, UiSlotView>>;
+    };
+  })[];
+  readonly page: UiViewComponent & {
+    readonly props: Omit<PageProps<unknown, never, readonly unknown[]>, "slots"> & {
+      readonly slots: Readonly<Record<string, UiSlotView>>;
+    };
+  };
 }
 
 export interface UiDocument {
@@ -66,14 +129,23 @@ export interface UiPlatformContract {
   call?(hash: string, request: Request, environment: UiEnvironment | undefined): Promise<Response>;
 }
 
-/** What `load()` and the component of one page learn about the request. */
+/** What the `load()` of a page or a layout learns about the request. */
 export interface UiPageInput {
   /** The page's route, as declared. */
   readonly path: string;
   readonly params: Readonly<Record<string, string>>;
   readonly request: Request;
-  /** What each parent page's `load()` returned, outermost page first. */
+  /** The handler's context, on the server only: the event, what middleware set, the store. */
+  readonly event: HttpEventContext;
+  /** What each outer layout's `load()` returned, outermost first; undefined for one without. */
   readonly parents: readonly unknown[];
+}
+
+/** What a slot's `load()` learns: the host's params, the request, and the handler's context. */
+export interface UiSlotInput {
+  readonly params: Readonly<Record<string, string>>;
+  readonly request: Request;
+  readonly event: HttpEventContext;
 }
 
 /** A page module: a module that pairs one component with a route and an optional server-side `load()`. */
@@ -81,40 +153,61 @@ export interface UiPageModule<Data = unknown> extends ModuleLifecycle {
   load?(input: UiPageInput): InvocationResult<Data>;
 }
 
+/** A layout module: a module that pairs one component with a route prefix and an optional `load()`. */
+export type UiLayoutModule<Data = unknown> = UiPageModule<Data>;
+
+/** A slot module: a module that pairs one component with an optional `load()`, rendered by its host. */
+export interface UiSlotModule<Data = unknown> extends ModuleLifecycle {
+  load?(input: UiSlotInput): InvocationResult<Data>;
+}
+
 export interface UiPageOptions {
-  /** The route, as `@Get` takes it; under the `parent` page's route when `parent` is given. */
+  /** The route, as `@Get` takes it; `:name?` makes a param optional. */
   readonly path: string;
-  readonly layout?: ModuleClass;
-  /** The page whose route this page's route extends and whose `load()` runs first. */
-  readonly parent?: ModuleClass;
+  /** The slots the page renders, by module. */
+  readonly slots?: readonly ModuleClass[];
 }
 
 export interface UiPageDefinition extends UiPageOptions {
   readonly component: UiComponent;
-  /** The route `@UseUi` serves the page on. */
-  readonly route: string;
   /** The page module's own container view; Efkit binds it when it constructs the page. */
   readonly container: (page: UiPageModule) => DIContainer;
 }
 
 export interface UiLayoutOptions {
-  readonly parent?: ModuleClass;
+  /** The route prefix: a static absolute path. Every page whose route sits under it renders inside. */
+  readonly path: string;
+  /** The slots the layout renders, by module. */
+  readonly slots?: readonly ModuleClass[];
 }
 
 export interface UiLayoutDefinition extends UiLayoutOptions {
   readonly component: UiComponent;
   /** The layout module's own container view; Efkit binds it when it constructs the layout. */
-  readonly container: (layout: object) => DIContainer;
+  readonly container: (layout: UiPageModule) => DIContainer;
 }
 
-/** A page to mount: its module and its full route. */
+export interface UiSlotOptions {
+  /** The name the host renders the slot under; the module's name when omitted. */
+  readonly name?: string;
+}
+
+export interface UiSlotDefinition {
+  /** The name the host renders the slot under. */
+  readonly name: string;
+  readonly component: UiComponent;
+  /** The slot module's own container view; Efkit binds it when it constructs the slot. */
+  readonly container: (slot: UiSlotModule) => DIContainer;
+}
+
+/** A page to serve: its module and its route. */
 export interface UiRouteSource {
   readonly page: ModuleClass;
   readonly route: string;
 }
 
 export interface UiRoute {
-  /** The full route: each parent page's path, then the page's own. */
+  /** The page's route. */
   readonly path: string;
   readonly pattern: RegExp;
   readonly keys: readonly string[];
@@ -127,15 +220,19 @@ export interface UiRouteMatch {
   readonly params: Readonly<Record<string, string>>;
 }
 
-/** What `@UseUi` takes: the pages to mount, and the path every page's route sits under. */
+/** A page or a layout: a module with a path, which `@UseUi` serves or mounts. */
+export type UiRouteModule = UiPageModule | UiLayoutModule;
+
+/** What `@UseUi` takes: the pages and layouts to serve, and the path every route sits under. */
 export interface UiOptions {
-  /** The mount path; `/` when omitted. Each page's route must be under it. */
+  /** The mount path; `/` when omitted. Each route must be under it. */
   readonly path?: string;
-  readonly pages: readonly ModuleClass[];
+  /** The pages and layouts, by module; or the folder the Vite plugin discovers them from. */
+  readonly routes: string | readonly ModuleClass[];
 }
 
-/** What `@UseUi` registers with `UiModule`: the pages it mounts, under `path`. */
+/** What `@UseUi` registers with `UiModule`: the routes it mounts, under `path`. */
 export interface UiModuleOptions {
   readonly path?: string;
-  readonly pages?: readonly ModuleClass[];
+  readonly routes: readonly ModuleClass[];
 }

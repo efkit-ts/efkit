@@ -33,7 +33,7 @@ class CounterModule implements UiPageModule<number> {
 class ElsewhereModule {}
 
 @Module()
-@UseUi({ pages: [CounterModule, ElsewhereModule] })
+@UseUi({ routes: [CounterModule, ElsewhereModule] })
 class AppModule {}
 
 /** The host layer carrying the server functions, as the server entry provides it. */

@@ -1,41 +1,33 @@
-import type { MetadataReader, ModuleClass, ModuleUse, TypedToken } from "@efkit/core/contracts";
+import type { MetadataReader, ModuleClass, ModuleUse } from "@efkit/core/contracts";
 import type {
   UiLayoutDefinition,
   UiModuleOptions,
   UiPageDefinition,
   UiRouteSource,
+  UiSlotDefinition,
 } from "../types/ui.js";
 import type { UiPlan } from "./ui-server.js";
+import { uiChains } from "../lib/ui-chains.js";
 import { uiMetadata } from "./ui-metadata.js";
 
-/** Indexes a module and each one it nests inside, as the routes name them. */
-function index<Definition extends { readonly parent?: ModuleClass }>(
-  start: ModuleClass | undefined,
-  definitions: Map<ModuleClass, Definition>,
-  metadata: MetadataReader,
-  key: TypedToken<Definition>,
-  decorator: string,
-): void {
-  for (let module = start; module !== undefined; module = definitions.get(module)?.parent) {
-    if (definitions.has(module)) {
-      return;
-    }
-    const definition = metadata.get(key, module);
-    if (!definition) {
-      throw new TypeError(`${module.name} must be marked with ${decorator}`);
-    }
-    definitions.set(module, definition);
-  }
-}
-
-/** What `@UseUi` mounts: each page, the parents and layouts they name. */
+/** What `@UseUi` mounts: each page and layout by module, each host's slots, and every page's layouts. */
 export function uiPlan(
   uses: readonly ModuleUse<UiModuleOptions>[],
   metadata: MetadataReader,
 ): UiPlan {
   const pages = new Map<ModuleClass, UiPageDefinition>();
   const layouts = new Map<ModuleClass, UiLayoutDefinition>();
+  const slots = new Map<ModuleClass, UiSlotDefinition>();
   const routes: UiRouteSource[] = [];
+  const indexSlots = (host: UiPageDefinition | UiLayoutDefinition) => {
+    for (const slot of host.slots ?? []) {
+      const definition = metadata.get(uiMetadata.slot, slot);
+      if (!definition) {
+        throw new TypeError(`${slot.name} must be marked with @Slot()`);
+      }
+      slots.set(slot, definition);
+    }
+  };
   for (const { options } of uses) {
     if (options === undefined) {
       continue;
@@ -43,30 +35,32 @@ export function uiPlan(
     if (typeof options !== "object" || options === null) {
       throw new TypeError("UiModule options must be an object");
     }
-    const { path = "/", pages: mounted } = options;
+    const { path = "/", routes: mounted } = options;
     if (typeof path !== "string" || !path.startsWith("/")) {
       throw new TypeError("UiModule path must start with /");
     }
-    for (const page of mounted ?? []) {
-      const definition = metadata.get(uiMetadata.page, page);
-      if (!definition) {
-        throw new TypeError(`${page.name} must be marked with @Page()`);
+    for (const module of mounted ?? []) {
+      const page = metadata.get(uiMetadata.page, module);
+      const layout = metadata.get(uiMetadata.layout, module);
+      if (page) {
+        if (page.path !== path && !page.path.startsWith(path === "/" ? "/" : `${path}/`)) {
+          throw new Error(`${module.name} is mounted under ${path} but its route is ${page.path}`);
+        }
+        pages.set(module, page);
+        routes.push({ page: module, route: page.path });
+        indexSlots(page);
+      } else if (layout) {
+        for (const [other, { path: otherPath }] of layouts) {
+          if (otherPath === layout.path && other !== module) {
+            throw new Error(`${other.name} and ${module.name} are both layouts of ${layout.path}`);
+          }
+        }
+        layouts.set(module, layout);
+        indexSlots(layout);
+      } else {
+        throw new TypeError(`${module.name} must be marked with @Page() or @Layout()`);
       }
-      if (
-        definition.route !== path &&
-        !definition.route.startsWith(path === "/" ? "/" : `${path}/`)
-      ) {
-        throw new Error(
-          `${page.name} is mounted under ${path} but its route is ${definition.route}`,
-        );
-      }
-      routes.push({ page, route: definition.route });
-      index(page, pages, metadata, uiMetadata.page, "@Page()");
-      index(definition.layout, layouts, metadata, uiMetadata.layout, "@Layout()");
     }
   }
-  for (const definition of pages.values()) {
-    index(definition.layout, layouts, metadata, uiMetadata.layout, "@Layout()");
-  }
-  return { pages, layouts, routes, metadata };
+  return { pages, layouts, slots, chains: uiChains(routes, layouts), routes, metadata };
 }

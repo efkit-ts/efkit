@@ -1,3 +1,4 @@
+import type { UiPageContext } from "@efkit/ui-platform";
 import type { Layer } from "effect";
 import { uiPayloadId } from "@efkit/ui-platform";
 
@@ -7,6 +8,9 @@ export interface UiPayload {
   readonly params: Readonly<Record<string, string>>;
   readonly data: unknown;
   readonly parents: readonly unknown[];
+  readonly context: UiPageContext;
+  /** What each slot's `load()` returned, by name. */
+  readonly slots: Readonly<Record<string, unknown>>;
 }
 
 export interface HydrateUiOptions {

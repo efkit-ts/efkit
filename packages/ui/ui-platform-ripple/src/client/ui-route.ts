@@ -1,0 +1,108 @@
+import type { UiView } from "@efkit/ui-platform";
+import type { Component } from "ripple";
+import {
+  UNINITIALIZED,
+  branch,
+  destroy_block,
+  render,
+  render_tsrx_element,
+  tracked,
+} from "ripple/internal/client";
+import { rippleElement } from "../lib/ripple-element.js";
+import { slotsOf } from "../services/slots-of.js";
+import { within } from "../services/within.js";
+
+const RIPPLE_ELEMENT = Symbol.for("ripple.element");
+
+/**
+ * A children slot that follows `get()`, while the component around it stays mounted: the same
+ * blocks the runtime's compiler emits for `{value}`, driven by what the route reads.
+ */
+function reactiveSlot(get: () => unknown): object {
+  return {
+    [RIPPLE_ELEMENT]: true,
+    render(anchor: ChildNode, block: unknown) {
+      let child: object | null = null;
+      let last: unknown = UNINITIALIZED;
+      render(() => {
+        const next = get();
+        if (next === last) {
+          return;
+        }
+        last = next;
+        if (child) {
+          destroy_block(child);
+          child = null;
+        }
+        child = branch(() => render_tsrx_element(next, anchor, block));
+      });
+    },
+  };
+}
+
+/** The client's route: the view the browser is on, and the root that renders it. */
+export interface UiRoute {
+  /** The view the browser is on. */
+  readonly view: UiView;
+  /** Moves to a view: every layout the two views share stays mounted; the rest is swapped. */
+  set(view: UiView): void;
+  /** The root component: the layouts outermost first, the page in the innermost slot. */
+  root(): Component;
+}
+
+const pageOf = (view: UiView) =>
+  rippleElement(() =>
+    within(
+      view.page.component,
+      view.page.environment,
+    )({
+      ...view.page.props,
+      slots: slotsOf(view.page.props.slots),
+    }),
+  );
+
+/**
+ * A client route over views. The layouts of the first view are mounted once; a later view that
+ * keeps a layout at the same depth keeps that instance, with its state and its queries, and only
+ * what differs below it is swapped. A layout's props stay those of the view that mounted it.
+ */
+export function uiRoute(initial: UiView): UiRoute {
+  const current = tracked(initial);
+  const levels = new Map<number, Map<unknown, object>>();
+  const level = (depth: number): unknown => {
+    const view = current.value;
+    const layout = view.layouts[depth];
+    if (!layout) {
+      return pageOf(view);
+    }
+    let byComponent = levels.get(depth);
+    if (!byComponent) {
+      byComponent = new Map();
+      levels.set(depth, byComponent);
+    }
+    let element = byComponent.get(layout.component);
+    if (!element) {
+      element = rippleElement(() =>
+        within(
+          layout.component,
+          layout.environment,
+        )({
+          ...layout.props,
+          slots: slotsOf(layout.props.slots),
+          children: reactiveSlot(() => level(depth + 1)),
+        }),
+      );
+      byComponent.set(layout.component, element);
+    }
+    return element;
+  };
+  return {
+    get view() {
+      return current.value;
+    },
+    set(view: UiView) {
+      current.value = view;
+    },
+    root: () => () => level(0) as never,
+  };
+}

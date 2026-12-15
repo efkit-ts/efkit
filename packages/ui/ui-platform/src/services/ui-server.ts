@@ -8,16 +8,21 @@ import type {
   UiLayoutDefinition,
   UiPageDefinition,
   UiRouteSource,
+  UiSlotDefinition,
 } from "../types/ui.js";
 import type { UiRouteHandler } from "./ui-route-handler.js";
 
-/** What `UiModule` builds from the pages `@UseUi` mounts. */
+/** What `UiModule` builds from the routes `@UseUi` mounts. */
 export interface UiPlan {
-  /** Every registered page, and each parent page they name, by module. */
+  /** Every mounted page, by module. */
   readonly pages: ReadonlyMap<ModuleClass, UiPageDefinition>;
-  /** Every layout the pages name, by module. */
+  /** Every mounted layout, by module. */
   readonly layouts: ReadonlyMap<ModuleClass, UiLayoutDefinition>;
-  /** The registered pages, for matching a pathname. */
+  /** Every slot a mounted page or layout renders, by module. */
+  readonly slots: ReadonlyMap<ModuleClass, UiSlotDefinition>;
+  /** Every page's layouts, outermost first: those whose path is a prefix of the page's route. */
+  readonly chains: ReadonlyMap<ModuleClass, readonly ModuleClass[]>;
+  /** The mounted pages, for matching a pathname. */
   readonly routes: readonly UiRouteSource[];
   readonly metadata: MetadataReader;
 }
@@ -26,7 +31,7 @@ export interface UiPlan {
 export class UiServer extends Context.Service<
   UiServer,
   {
-    /** Renders one mounted page: each `load()` reading through its module's own view. */
+    /** Renders one matched page: each `load()` reading through its module's own view. */
     page(
       context: HttpEventContext,
       route: UiRouteHandler,
