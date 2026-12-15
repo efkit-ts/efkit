@@ -1004,8 +1004,102 @@ try {
     1,
   );
   assert.equal(await page.getByRole("row").filter({ hasText: "app.shutdown.timeout" }).count(), 1);
+  const expectSelected = async (tabs, label, count) => {
+    assert.equal(await tabs.count(), count);
+    for (const group of await tabs.all()) {
+      assert.equal(
+        await group.getByRole("tab", { name: label, exact: true }).getAttribute("aria-selected"),
+        "true",
+      );
+    }
+  };
+  await page.goto(`${server.url}/get-started/installation/`);
+  const runtimeTabs = () => page.locator('starlight-tabs[data-sync-key="efkit-code-runtime"]');
+  await expectSelected(runtimeTabs(), "Node", 1);
+  const codeFrame = await runtimeTabs()
+    .first()
+    .evaluate((element) => {
+      const tabs = element.querySelector(".tablist-wrapper").getBoundingClientRect();
+      const code = element
+        .querySelector('[role="tabpanel"]:not([hidden]) .frame')
+        .getBoundingClientRect();
+      const pre = element.querySelector('[role="tabpanel"]:not([hidden]) pre');
+      return { gap: code.top - tabs.bottom, language: getComputedStyle(pre, "::before").content };
+    });
+  assert.ok(Math.abs(codeFrame.gap) <= 1, "The tabs and code must form one frame");
+  assert.equal(codeFrame.language, '"bash"');
+  await runtimeTabs().first().getByRole("tab", { name: "Node", exact: true }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expectSelected(runtimeTabs(), "Bun", 1);
+  assert.equal(
+    await page.evaluate(() => localStorage.getItem("starlight-synced-tabs__efkit-code-runtime")),
+    "Bun",
+  );
+  await page.reload();
+  await expectSelected(runtimeTabs(), "Bun", 1);
+  await page.goto(`${server.url}/get-started/first-application/`);
+  await expectSelected(runtimeTabs(), "Bun", 2);
+  const fileTabs = page.locator(".code-tabs-with-file").first();
+  assert.equal(await fileTabs.locator(".code-tabs-filename").textContent(), "src/main.ts");
+  assert.equal(await fileTabs.locator(".code-tabs-filename").getAttribute("role"), null);
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    const positions = await fileTabs.evaluate((element) => {
+      const file = element.querySelector(".code-tabs-filename").getBoundingClientRect();
+      const tab = element.querySelector('[role="tab"]').getBoundingClientRect();
+      const frame = element.getBoundingClientRect();
+      return { fileRight: file.right, tabLeft: tab.left, frameRight: frame.right };
+    });
+    assert.ok(
+      positions.fileRight <= positions.tabLeft,
+      "The filename must not overlap runtime tabs",
+    );
+    assert.ok(positions.frameRight <= width, "The code frame must fit the viewport");
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await runtimeTabs().first().getByRole("tab", { name: "Node", exact: true }).click();
+  await expectSelected(runtimeTabs(), "Node", 2);
+  await runtimeTabs().last().getByRole("tab", { name: "Bun", exact: true }).click();
+  await expectSelected(runtimeTabs(), "Bun", 2);
+  await page.goto(`${server.url}/get-started/first-http/`);
+  await expectSelected(runtimeTabs(), "Bun", 3);
+  for (const tabs of await runtimeTabs().all()) {
+    const active = tabs.locator('[role="tabpanel"]:not([hidden])');
+    assert.doesNotMatch(await active.textContent(), /@efkit\/http-uws|UwsHttpServer/);
+  }
+  await page.goto(`${server.url}/capabilities/cli/`);
+  await expectSelected(runtimeTabs(), "Bun", 2);
+  assert.match(
+    await runtimeTabs().first().locator('[role="tabpanel"]:not([hidden])').textContent(),
+    /BunRuntime/,
+  );
+  await page.goto(`${server.url}/tooling/scaffolding/`);
+  await expectSelected(runtimeTabs(), "Bun", 1);
+  assert.match(
+    await runtimeTabs().first().locator('[role="tabpanel"]:not([hidden])').textContent(),
+    /--runtime bun/,
+  );
+  await page.goto(`${server.url}/ui/pages-and-layouts/`);
+  const uiSidebar = page.locator("#starlight__sidebar .top-level");
+  assert.deepEqual(
+    (await uiSidebar.locator(":scope > li > a").allTextContents()).map((text) => text.trim()),
+    [
+      "Overview",
+      "Get started",
+      "Pages and layouts",
+      "Slots and detail views",
+      "Data and services",
+      "Components and effects",
+      "Server and browser",
+    ],
+  );
+  assert.equal(await uiSidebar.locator(".group-label").count(), 0);
+  assert.equal(
+    (await uiSidebar.locator('a[aria-current="page"]').textContent()).trim(),
+    "Pages and layouts",
+  );
   console.log(
-    "Verified fonts, theme switching, syntax colors, navigation, search, mobile layout, and WCAG checks in both themes.",
+    "Verified fonts, themes, navigation, synchronized code tabs, mobile layout, and WCAG checks.",
   );
 } finally {
   if (browser) {

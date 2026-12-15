@@ -3,9 +3,9 @@
 [![npm](https://img.shields.io/npm/v/@efkit/http-uws/alpha)](https://www.npmjs.com/package/@efkit/http-uws)
 [![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/http/http-uws)
 
-Experimental HTTP transport for Effect 4.2.0 on uWebSockets.js. This package
-provides Effect's existing `HttpServer` service as a replacement for
-`NodeHttpServer`; any Effect HTTP application can use either server unchanged.
+An Efkit HTTP transport for Node using uWebSockets.js. This package provides
+Effect's existing `HttpServer` service as an alternative to `NodeHttpServer`;
+applications choose which compatible server to provide.
 
 For a complete decorated application with service keys and signal-aware
 shutdown, see the [runnable example](../../../examples/example-uws/README.md).

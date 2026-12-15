@@ -5,7 +5,7 @@ description: Validate requests, handle uploads, and configure HTTP.
 
 HTTP routes use `@efkit/http`, `@efkit/events`, and a host-provided Effect
 `HttpServer`. The [first HTTP route](/get-started/first-http/) builds a route
-with request validation on uWebSockets.js.
+with request validation on Node or Bun.
 
 ## Routes and middleware
 
@@ -239,12 +239,15 @@ for streaming and security options.
 
 ## Servers and WebSockets
 
-The host supplies an Effect `HttpServer` layer. Choose either:
+The host supplies an Effect `HttpServer` layer. We encourage the uWebSockets.js
+transport on Node, while leaving the server choice to the application:
 
-- **uWebSockets.js (experimental):** `layer` from
+- **uWebSockets.js on Node:** `layer` from
   [`@efkit/http-uws`](/api/http-uws/), used in the [HTTP tutorial](/get-started/first-http/).
 - **Node HTTP:** `NodeHttpServer.layer` from `@effect/platform-node`, shown
   as the [alternative](/get-started/first-http/#use-node-http-instead).
+- **Bun HTTP:** `BunHttpServer.layer` from `@effect/platform-bun`, shown in
+  the Bun tab of the [HTTP tutorial](/get-started/first-http/).
 
 The uWebSockets.js platform requirements and GitHub-pinned native dependency
 are described in the

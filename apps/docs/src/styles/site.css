@@ -175,6 +175,104 @@ body:has(#starlight__sidebar .api-nav) .sl-markdown-content blockquote > p code 
   overflow-x: auto;
 }
 
+starlight-tabs[data-sync-key^="efkit-code-"] {
+  display: block;
+  overflow: hidden;
+  border: 1px solid var(--efkit-code-border);
+  border-radius: 0.5rem;
+  background: var(--sl-color-bg);
+}
+
+starlight-tabs[data-sync-key^="efkit-code-"] > .tablist-wrapper {
+  overflow-x: auto;
+  border-bottom: 1px solid var(--efkit-code-border);
+}
+
+starlight-tabs[data-sync-key^="efkit-code-"] [role="tablist"] {
+  margin: 0;
+  padding: 0 0.75rem;
+  border: 0;
+}
+
+starlight-tabs[data-sync-key^="efkit-code-"] [role="tab"] {
+  padding: 0.7rem 0.75rem;
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+}
+
+starlight-tabs[data-sync-key^="efkit-code-"] [role="tab"][aria-selected="true"] {
+  border-bottom-color: var(--sl-color-accent);
+}
+
+.code-tabs-with-file {
+  position: relative;
+}
+
+.code-tabs-with-file > starlight-tabs {
+  margin-top: 0;
+}
+
+.code-tabs-filename {
+  position: absolute;
+  z-index: 1;
+  inset: 0 auto auto 0.75rem;
+  max-width: calc(100% - 10rem);
+  overflow: hidden;
+  padding: 0.7rem 0.75rem;
+  border-bottom: 2px solid transparent;
+  color: var(--sl-color-text);
+  font: var(--sl-text-sm) / var(--sl-line-height-headings) var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.code-tabs-with-file starlight-tabs[data-sync-key^="efkit-code-"] [role="tablist"] {
+  justify-content: flex-end;
+  padding-inline-start: 40%;
+}
+
+starlight-tabs[data-sync-key^="efkit-code-"] > [role="tabpanel"] {
+  margin-top: 0;
+}
+
+starlight-tabs[data-sync-key^="efkit-code-"] .expressive-code {
+  margin: 0;
+}
+
+starlight-tabs[data-sync-key^="efkit-code-"] .expressive-code .frame {
+  position: relative;
+  border: 0;
+  border-radius: 0;
+}
+
+starlight-tabs[data-sync-key^="efkit-code-"] .expressive-code .frame > .header {
+  display: none;
+}
+
+starlight-tabs[data-sync-key^="efkit-code-"] .expressive-code pre {
+  padding-top: 1.25rem;
+}
+
+starlight-tabs[data-sync-key^="efkit-code-"] .expressive-code pre::before {
+  position: absolute;
+  inset: 0.3rem 0.75rem auto auto;
+  color: var(--sl-color-gray-3);
+  font: 0.75rem var(--font-sans);
+  content: attr(data-language);
+}
+
+starlight-tabs[data-sync-key^="efkit-code-"] .expressive-code pre[data-language="sh"]::before {
+  content: "bash";
+}
+
+starlight-tabs[data-sync-key^="efkit-code-"]
+  .expressive-code
+  .frame:is(:hover, :focus-within)
+  pre::before {
+  visibility: hidden;
+}
+
 .expressive-code .frame .copy button {
   width: 2rem;
   height: 2rem;
