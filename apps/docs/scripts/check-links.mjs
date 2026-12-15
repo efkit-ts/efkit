@@ -51,6 +51,13 @@ for (const [file, html] of pages) {
       errors.push(`${relative(root, file)}: ${href} escapes the output directory`);
       continue;
     }
+    // A plain-text file, such as `llms.txt`, is a link to a file, not to a page.
+    if (pathname.endsWith(".txt")) {
+      if (!existsSync(path) || !statSync(path).isFile()) {
+        errors.push(`${relative(root, file)}: missing ${href}`);
+      }
+      continue;
+    }
     if (pathname.endsWith("/")) {
       path = join(path, "index.html");
     } else if (!path.endsWith(".html")) {
