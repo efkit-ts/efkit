@@ -33,6 +33,11 @@ export default defineConfig({
       rules: { "efkit/architecture": "off" },
     },
     {
+      // An Astro endpoint exports `prerender` and its HTTP method.
+      files: ["apps/docs/src/pages/**"],
+      rules: { "efkit/one-export-per-file": "off" },
+    },
+    {
       files: ["apps/efkit/src/**/*.ts"],
       rules: {
         ...app.rules,

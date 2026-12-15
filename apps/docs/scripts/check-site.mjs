@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 /** The `@efkit/docs` checks `pnpm docs:site:check` runs after `build`, in order. */
 export const checks = Object.freeze([
   "check:links",
+  "check:llms",
   "check:references",
   "check:versions",
   "check:snapshot-manifest",
