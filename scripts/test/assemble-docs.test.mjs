@@ -16,7 +16,13 @@ function document(header, content) {
   return `<html><head></head><body><header>${header}</header><main>${content}</main></body></html>`;
 }
 
-async function exercise({ corrupt = false, link = false, alpha = "3.0.0-alpha.1" } = {}) {
+async function exercise({
+  corrupt = false,
+  link = false,
+  alpha = "3.0.0-alpha.1",
+  stableHydrated = false,
+  alphaHasGuide = true,
+} = {}) {
   const temporary = await mkdtemp(path.join(tmpdir(), "efkit-docs-test-"));
   try {
     const releases = [];
@@ -28,9 +34,10 @@ async function exercise({ corrupt = false, link = false, alpha = "3.0.0-alpha.1"
     ]) {
       const source = path.join(temporary, version);
       await mkdir(source);
-      const header = version === "1.2.0" ? "" : prerelease ? hydratedHeader : legacyHeader;
+      const header =
+        version === "1.2.0" ? "" : prerelease || stableHydrated ? hydratedHeader : legacyHeader;
       await writeFile(path.join(source, "index.html"), document(header, version));
-      if (header) {
+      if (header && (!prerelease || alphaHasGuide)) {
         await mkdir(path.join(source, "guide"));
         await writeFile(path.join(source, "guide/index.html"), document(header, "Guide"));
       }
@@ -142,8 +149,25 @@ await test("lists the latest stable and a later alpha in legacy and archived hyd
   );
 });
 
+await test("updates the hydrated latest stable selector, including unavailable alpha pages", async () => {
+  const { result, page, guide } = await exercise({
+    stableHydrated: true,
+    alphaHasGuide: false,
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(page, /href="\/efkit\/v3-alpha\/"/);
+  assert.match(page, /href="\/efkit\/v2\/" aria-current="page"/);
+  assert.doesNotMatch(page, /<astro-island/);
+  assert.match(guide, /href="\/efkit\/v3-alpha\/\?page-unavailable=1"/);
+  assert.match(guide, /docs-version-availability">Unavailable/);
+  assert.match(page, /The page is not available in this version/);
+});
+
 await test("hides an alpha that is not a later version than the latest stable", async () => {
-  const { result, page, next } = await exercise({ alpha: "2.0.0-alpha.1" });
+  const { result, page, next } = await exercise({
+    alpha: "2.0.0-alpha.1",
+    stableHydrated: true,
+  });
   assert.equal(result.status, 0, result.stderr);
   assert.doesNotMatch(page, /href="\/efkit\/v2-alpha\/"/);
   assert.match(next, /href="\/efkit\/v2\/"/);
