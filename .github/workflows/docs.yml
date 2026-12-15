@@ -1,11 +1,7 @@
 name: Docs
 
-# Successful CI and release publication can independently trigger assembly.
+# Release dispatches assembly after a successful channel CI, with or without publication.
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
-    branches: [main, next]
   workflow_dispatch:
 
 permissions:
@@ -20,11 +16,6 @@ concurrency:
 
 jobs:
   build:
-    if: >-
-      ${{ github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.head_repository.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
