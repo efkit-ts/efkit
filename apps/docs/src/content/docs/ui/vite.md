@@ -50,6 +50,9 @@ routes, go to that process:
 - **Server code** runs in the child process. When a source file changes the
   plugin restarts that process, and the browser reloads once the page it
   would see is the new one.
+- **WebSockets** your application serves, such as a `@UseWS` endpoint, are
+  forwarded to the child process; only Vite's own hot-update channel stays
+  with Vite.
 - **`PORT`** is set by the plugin for the child process, so a `main.ts` that
   reads `process.env.PORT` needs no change. The address you open is Vite's.
 

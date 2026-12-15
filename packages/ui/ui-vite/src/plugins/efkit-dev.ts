@@ -3,6 +3,7 @@ import { sep } from "node:path";
 import type { Worker } from "../lib/start-worker.js";
 import type { ResolvedEfkitOptions } from "../types/efkit-options.js";
 import { proxyRequest } from "../lib/proxy-request.js";
+import { proxyUpgrade } from "../lib/proxy-upgrade.js";
 import { startWorker } from "../lib/start-worker.js";
 
 const serverSources = /\.(?:[cm]?[jt]sx?|tsrx|json)$/;
@@ -54,6 +55,22 @@ export function efkitDev(options: ResolvedEfkitOptions): Plugin {
       };
       server.watcher.on("change", changed).on("add", changed).on("unlink", changed);
       server.httpServer?.once("close", () => void current.then((worker) => worker.stop()));
+
+      // Vite answers the upgrades of its own hot-update channel; every other one is the application's.
+      server.httpServer?.on("upgrade", async (incoming, socket, head) => {
+        const protocol = incoming.headers["sec-websocket-protocol"] ?? "";
+        if (/\bvite-(?:hmr|ping)\b/.test(protocol)) {
+          return;
+        }
+        try {
+          await restarting;
+          const worker = await current;
+          await worker.ready;
+          proxyUpgrade(worker.port, incoming, socket, head);
+        } catch {
+          socket.destroy();
+        }
+      });
 
       return () => {
         server.middlewares.use(async (incoming, outgoing) => {
