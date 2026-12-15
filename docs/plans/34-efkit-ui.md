@@ -264,6 +264,18 @@ Accepted, and built unless the entry says otherwise.
   Ripple's `trackAsync`; `SubscriptionRef` holds server state a page streams
   live; `Request`, `RequestResolver`, `Resource` and `Cache` are the candidates
   for batching loads and for a `router.refresh()`.
+- **Typed routes use `effect/ui/Route`.** `@Page(Component, route)` takes a `Route`
+  (`Route.make(path, { params, search })`, from a `Route.union` the application
+  also uses for `href`). The server matches the route's path as before, decodes
+  `params` and `search` with the route's own parser (a decode failure is a
+  `RouteNotFound`, so a 404 and the matching error page), and passes them to
+  `load()`, the component and the payload, so the browser reads decoded values
+  and needs no Schema for them. `PageRouteProps<Route>` types the component.
+  The example's Dashboard declares `range` this way. Built; proven in
+  `packages/ui/ui-platform/test/ui.test.ts` and in a real browser (hard load
+  and client navigation). The browser bundle with `Route` and `Schema` grew
+  from 185 kB to 239 kB (59 to 76 kB gzip). Not built: a route table generated
+  from the decorators, and an optional `:id?` param (Route has none).
 - **Scaffolder.** `efkit create --name <name> --ui ripple` generates a
   Vite-started application on Node. `--runtime bun` and `--cli` are refused.
 - **Layout.** The scaffold and the example keep `src/main.ts`, `src/app.ts`,
@@ -378,7 +390,7 @@ Accepted, and built unless the entry says otherwise.
 
 ## Not proven
 
-- Discovery by path, and the generated route table (steps 2 and 6).
+- Discovery by path, and a route table generated from the decorators (steps 2 and 6).
 - A UI application on Bun: the scaffold and the plugin run on Node.
 - Streaming SSR: `render` returns a whole document.
 - Bun: the server functions use `@ripple-ts/adapter-node`'s hash and async

@@ -46,6 +46,7 @@ export function uiClientView(
       environment,
       props: {
         params: payload.params,
+        ...(payload.search === undefined ? {} : { search: payload.search }),
         data: payload.data,
         parents: payload.parents,
         context: payload.context,

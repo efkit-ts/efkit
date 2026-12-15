@@ -5,7 +5,8 @@ import type {
   ModuleLifecycle,
 } from "@efkit/core/contracts";
 import type { HttpEventContext } from "@efkit/http";
-import type { Effect } from "effect";
+import type { Effect, Schema } from "effect";
+import type { Any as AnyRoute, ParamFields, SearchFields } from "effect/ui/Route";
 
 /**
  * What runs as one operation: an Effect, a generator that yields what it reads, or a promise
@@ -63,6 +64,20 @@ export interface UiPageContext {
   readonly query: Readonly<Record<string, string>>;
 }
 
+/**
+ * A page's props when its route is an `effect/ui` `Route`: `params` and `search` are what the
+ * route's Schemas decode, and `load()` reads them the same way.
+ */
+export type PageRouteProps<
+  Route extends AnyRoute,
+  Data = unknown,
+  Slots extends string = never,
+  Parents extends readonly unknown[] = [],
+> = Omit<PageProps<Data, Slots, Parents>, "params" | "search"> & {
+  readonly params: Schema.Struct.Type<ParamFields<Route>>;
+  readonly search: Schema.Struct.Type<SearchFields<Route>>;
+};
+
 export interface PageProps<
   Data = unknown,
   Slots extends string = never,
@@ -74,6 +89,8 @@ export interface PageProps<
   /** What each layout's `load()` returned, outermost layout first. */
   readonly parents: Parents;
   readonly context: UiPageContext;
+  /** What the route's Schemas decode from the query, when the page's route is an `effect/ui` `Route`. */
+  readonly search?: Readonly<Record<string, unknown>>;
   readonly slots: SlotsOf<Slots>;
 }
 
@@ -133,7 +150,10 @@ export interface UiPlatformContract {
 export interface UiPageInput {
   /** The page's route, as declared. */
   readonly path: string;
+  /** The route's params: strings, or what its Schemas decode when it is an `effect/ui` `Route`. */
   readonly params: Readonly<Record<string, string>>;
+  /** What the route's Schemas decode from the query; absent for a route given as a path. */
+  readonly search?: Readonly<Record<string, unknown>>;
   readonly request: Request;
   /** The handler's context, on the server only: the event, what middleware set, the store. */
   readonly event: HttpEventContext;
@@ -161,9 +181,14 @@ export interface UiSlotModule<Data = unknown> extends ModuleLifecycle {
   load?(input: UiSlotInput): InvocationResult<Data>;
 }
 
+/** An `effect/ui` `Route`: a path template and the Schemas of its params and search. */
+export type UiRouteDefinition = AnyRoute;
+
 export interface UiPageOptions {
   /** The route, as `@Get` takes it; `:name?` makes a param optional. */
   readonly path: string;
+  /** The route's Schemas, when the page was declared with an `effect/ui` `Route`. */
+  readonly route?: AnyRoute;
   /** The slots the page renders, by module. */
   readonly slots?: readonly ModuleClass[];
 }

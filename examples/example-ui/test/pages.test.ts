@@ -58,6 +58,9 @@ describe("the UI example", () => {
     const response = await page("/dashboard?range=week");
     expect(response.status).toBe(200);
     expect(text(response.body)).toContain("Range: week");
+    // The query is typed by the route's Schemas: absent, or not one of the three, is `day`.
+    expect(text((await page("/dashboard")).body)).toContain("Range: day");
+    expect(text((await page("/dashboard?range=year")).body)).toContain("Range: day");
     expect(text(response.body)).toContain(`Node ${process.version}`);
   });
 

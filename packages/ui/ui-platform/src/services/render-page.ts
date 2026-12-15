@@ -22,6 +22,7 @@ import { uiActionsPath } from "../lib/ui-actions-path.js";
 import { uiChains } from "../lib/ui-chains.js";
 import { uiDocument } from "../lib/ui-document.js";
 import { compileUi } from "./compile-ui.js";
+import { decodeRoute } from "./decode-route.js";
 import { UiPageEnvironment } from "./page-environment.js";
 import { uiHost } from "./ui-host.js";
 import { uiMetadata } from "./ui-metadata.js";
@@ -73,6 +74,7 @@ export function createUiServer(
     params: Record<string, string>,
     status?: number,
     declaredIndex?: number,
+    search?: Readonly<Record<string, unknown>>,
   ) =>
     Effect.gen(function* () {
       const projected = yield* Effect.context<never>();
@@ -81,6 +83,7 @@ export function createUiServer(
       const input = (): UiPageInput => ({
         path: compiled.definition.path,
         params,
+        ...(search === undefined ? {} : { search }),
         request,
         event: context,
         parents: Object.freeze([...parents]),
@@ -140,6 +143,7 @@ export function createUiServer(
           environment: environment(compiled.module, compiled.view),
           props: {
             params,
+            ...(search === undefined ? {} : { search }),
             data,
             parents: Object.freeze([...parents]) as never,
             context: chosen,
@@ -156,6 +160,7 @@ export function createUiServer(
         uiDocument(document, {
           path: compiled.definition.path,
           params,
+          ...(search === undefined ? {} : { search }),
           data,
           parents,
           context: chosen,
@@ -175,7 +180,27 @@ export function createUiServer(
       }
       const params = (yield* HttpRouter.params) as Record<string, string>;
       const request = yield* HttpServerRequest.toWeb(context.request);
-      return yield* renderCompiled(context, request, found, params);
+      const schemas = found.definition.route;
+      if (!schemas) {
+        return yield* renderCompiled(context, request, found, params);
+      }
+      // An `effect/ui` Route decodes the params and the query; what it cannot decode is a miss.
+      const { pathname, search } = new URL(request.url);
+      const decoded = decodeRoute(schemas, pathname + search);
+      if (Option.isNone(decoded)) {
+        return yield* new HttpServerError.HttpServerError({
+          reason: new HttpServerError.RouteNotFound({ request: context.request }),
+        });
+      }
+      return yield* renderCompiled(
+        context,
+        request,
+        found,
+        decoded.value.params as Record<string, string>,
+        undefined,
+        undefined,
+        decoded.value.search,
+      );
     });
   /** The page `@ErrorPage` declares for a failure: inside the layouts above the request's path, or alone when they fail. */
   const error = (root: ModuleClass, failure: unknown) =>

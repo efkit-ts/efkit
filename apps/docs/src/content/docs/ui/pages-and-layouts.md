@@ -60,6 +60,45 @@ class UsersPage {}
 `/users` and `/users/2` use the same page. The slot belongs to that page and
 does not add another route. [Slots](/ui/slots/) builds the complete example.
 
+## Typed params and query with a Route
+
+A path gives strings. To receive numbers, enums or defaults, declare the page
+with an `effect/ui` `Route`, which pairs a path template with the Schemas of
+its params and query:
+
+```ts
+import { Effect, Schema } from "effect";
+import { Route } from "effect/ui";
+
+export const DashboardRoute = Route.union({
+  Dashboard: Route.make("/dashboard", {
+    search: {
+      range: Schema.Literals(["day", "week", "month"]).pipe(
+        Schema.withDecodingDefaultKey(Effect.succeed("day" as const)),
+      ),
+    },
+  }),
+});
+
+@Page(Dashboard, DashboardRoute.routes.Dashboard)
+class DashboardPage {}
+```
+
+The page's `params` and `search`, in its component and in `load()`, are what
+the Schemas decode: here `search.range` is one of the three values, and `day`
+when the query has none or has another value. A param its Schema cannot
+decode, or a required query field that fails, is a page that does not exist:
+the request answers 404 and the matching [error page](#error-pages) renders.
+Type the component's props with `PageRouteProps<typeof DashboardRoute.routes.Dashboard>`.
+
+Build links from the same union, so they are typed too:
+`DashboardRoute.Dashboard.href({ search: { range: "week" } })`. The server
+decodes, and the browser receives the decoded values in the page payload, so
+params and query must be JSON values. A `Route` optional param is not
+available (`:id?` is a path pattern); declare the optional variant as a
+second route. Importing `Route` and `Schema` adds them to the browser bundle
+(about 54 kB, 18 kB gzip).
+
 ## Wrap pages in a layout
 
 A layout component receives `children`, the page or the next layout inside

@@ -23,6 +23,7 @@ export type { UiPlan } from "./services/ui-server.js";
 export type { UiErrorMatcher } from "./lib/error-match.js";
 export type {
   ErrorPageProps,
+  PageRouteProps,
   LayoutProps,
   PageProps,
   SlotProps,

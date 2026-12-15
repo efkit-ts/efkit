@@ -3,6 +3,7 @@ import type {
   LayoutProps,
   ErrorPageProps,
   PageProps,
+  PageRouteProps,
   SlotProps,
   UiComponent,
   UiEnvironment,
@@ -16,9 +17,10 @@ import type { Scope } from "effect";
 import { createApplication } from "@efkit/app";
 import { Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
 import { ErrorPage, Layout, Page, Slot, UiPlatform, UseUi } from "@efkit/ui-platform";
-import { Cause, Context, Deferred, Effect, Exit, Fiber } from "effect";
+import { Cause, Context, Deferred, Effect, Exit, Fiber, Schema } from "effect";
 import { HttpEffect, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
+import { Route } from "effect/ui";
 import { describe, expect, it } from "vitest";
 
 class Greeting {
@@ -417,5 +419,57 @@ describe("UI routes", () => {
       expect(() => ErrorPage(errorPage("x"), "3xx" as never)).toThrow("4xx");
       expect(() => ErrorPage(errorPage("x"), 404, { status: 200 })).toThrow("400 to 599");
     });
+  });
+});
+
+/** A route whose params and search are typed by Schemas, as the application declares it. */
+const AppRoute = Route.union({
+  Item: Route.make("/items/:id", {
+    params: { id: Schema.Number },
+    search: {
+      page: Schema.Number.pipe(Schema.withDecodingDefaultKey(Effect.succeed(1))),
+      tab: Schema.optional(Schema.String),
+    },
+  }),
+});
+
+type ItemProps = PageRouteProps<typeof AppRoute.routes.Item, string>;
+
+function ItemComponent({ params, search, data }: ItemProps) {
+  return `<item id="${typeof params.id}:${params.id}" page="${typeof search.page}:${search.page}" tab="${search.tab}" data="${data}"/>`;
+}
+
+@Page(ItemComponent, AppRoute.routes.Item)
+class ItemModule implements UiPageModule<string> {
+  *load(input: UiPageInput) {
+    return `${typeof input.params.id}:${input.params.id}/${JSON.stringify(input.search)}`;
+  }
+}
+
+@Module()
+@UseModule(StubRendererModule)
+@UseUi({ routes: [ItemModule] })
+class TypedApp {}
+
+describe("a page declared with an effect/ui Route", () => {
+  it("receives the params and the query as its Schemas decode them, and load() reads the same", async () => {
+    const response = await get(TypedApp, "/items/7?tab=posts&page=3", html);
+    expect(response.status).toBe(200);
+    expect(response.body).toContain('<item id="number:7" page="number:3" tab="posts"');
+    expect(response.body).toContain('data="number:7/{"page":3,"tab":"posts"}"');
+    // The payload carries the decoded values, so the browser needs no Schema to read them.
+    expect(response.body).toContain('"params":{"id":7}');
+    expect(response.body).toContain('"search":{"page":3,"tab":"posts"}');
+  });
+
+  it("fills a default for an absent search field and leaves an optional one out", async () => {
+    const response = await get(TypedApp, "/items/7", html);
+    expect(response.body).toContain('page="number:1" tab="undefined"');
+  });
+
+  it("answers a param its Schema cannot decode as a page that does not exist", async () => {
+    const response = await get(TypedApp, "/items/abc", html);
+    expect(response.status).toBe(404);
+    expect(response.body).not.toContain("<item");
   });
 });

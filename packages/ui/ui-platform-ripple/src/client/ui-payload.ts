@@ -6,6 +6,8 @@ import { uiPayloadId } from "@efkit/ui-platform";
 export interface UiPayload {
   readonly path: string;
   readonly params: Readonly<Record<string, string>>;
+  /** What an `effect/ui` Route decoded from the query, when the page's route is one. */
+  readonly search?: Readonly<Record<string, unknown>>;
   readonly data: unknown;
   readonly parents: readonly unknown[];
   readonly context: UiPageContext;

@@ -23,11 +23,11 @@ function Stats() @{
 	}
 }
 
-export function Dashboard({ context }) @{
+export function Dashboard({ search }) @{
 	<>
 		<section>
 			<h2>Dashboard</h2>
-			<p class="range">{`Range: ${context.query.range ?? 'day'} (from the request's query)`}</p>
+			<p class="range">{`Range: ${search.range} (from the request's query)`}</p>
 			<Stats />
 		</section>
 		<style>
