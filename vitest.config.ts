@@ -35,7 +35,7 @@ const alias = [
         ],
       ],
       ["graphql", ["graphql-yoga", "graphql-apollo", "graphql"]],
-      ["rpc", ["rpc-trpc", "rpc"]],
+      ["rpc", ["rpc-trpc", "rpc-jsonrpc", "rpc"]],
       ["messaging", ["messaging-socketio"]],
     ] as [string, string[]][]
   ).flatMap(([group, names]) =>
@@ -183,7 +183,7 @@ const alias = [
     replacement: fileURLToPath(new URL("./packages/core/events/src/index.ts", import.meta.url)),
   },
   {
-    find: /^@efkit\/schema\/(http|ws|messaging|cli|grpc|tasks|trpc)$/,
+    find: /^@efkit\/schema\/(http|ws|messaging|cli|grpc|tasks|trpc|jsonrpc)$/,
     replacement: fileURLToPath(
       new URL("./packages/schemas/schema/src/events/$1/index.ts", import.meta.url),
     ),

@@ -71,5 +71,6 @@ response; the middleware does not map statuses automatically. Without one,
 HTTP exhaustion returns 500; an application handler can return 429 and
 `Retry-After`. A handled 429 retains configured CORS headers. Routed HTTP
 handlers are charged; misses, static files and manual routes are not. tRPC
-reports exhaustion as `INTERNAL_SERVER_ERROR`; gRPC uses `INTERNAL`. Messaging
-deliveries and in-process tasks follow their normal failure paths.
+reports exhaustion as `INTERNAL_SERVER_ERROR`, JSON-RPC as `-32603 Internal error`,
+and gRPC as `INTERNAL`. Messaging deliveries and in-process tasks follow their
+normal failure paths.

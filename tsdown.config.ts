@@ -9,7 +9,7 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
         ["client", "client-fetch", "client-grpc", "client-kafka", "client-mailer", "renderer"],
       ],
       ["graphql", ["graphql", "graphql-yoga", "graphql-apollo"]],
-      ["rpc", ["rpc", "rpc-trpc"]],
+      ["rpc", ["rpc", "rpc-trpc", "rpc-jsonrpc"]],
       ["messaging", ["messaging-socketio"]],
     ] as [string, string[]][]
   ).flatMap(([group, names]) =>
@@ -133,6 +133,7 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
       grpc: "packages/schemas/schema/src/events/grpc/index.ts",
       tasks: "packages/schemas/schema/src/events/tasks/index.ts",
       trpc: "packages/schemas/schema/src/events/trpc/index.ts",
+      jsonrpc: "packages/schemas/schema/src/events/jsonrpc/index.ts",
       generators: "packages/schemas/schema/src/generators/index.ts",
       "generator-documents": "packages/schemas/schema/src/generators/documents.ts",
       "generator-rpc": "packages/schemas/schema/src/generators/rpc.ts",

@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
+    "check": "node scripts/check-site.mjs",
     "check:artifacts": "pnpm --dir ../.. --filter @efkit/example-grpc --filter @efkit/example-protocols -r build && node scripts/check-artifacts.mjs && pnpm --dir ../.. exec vitest run packages/extensions/schema-cli/test/schema-generate.test.ts packages/extensions/schema-cli/test/http-open-api.test.ts packages/extensions/schema-cli/test/rpc.test.ts",
     "check:base": "node scripts/check-base.mjs dist \"$EFKIT_DOCS_BASE\"",
     "check:browser": "node scripts/check-browser.mjs",

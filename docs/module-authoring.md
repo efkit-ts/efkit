@@ -179,7 +179,9 @@ return applyDecorators(declareGrpcMethod(method), SetMetadata(grpcDeclarations.s
 
 A declaration the event name already carries is not written a second time: `Procedure` in
 `packages/rpc/rpc-trpc/src/decorators/procedure.ts` declares `trpc:<type>.<name>`, and the tRPC
-methods read the procedure and its type back from that name.
+methods read the procedure and its type back from that name. `JsonRpcMethod` in
+`packages/rpc/rpc-jsonrpc/src/decorators/json-rpc-method.ts` declares `jsonrpc:<name>` the
+same way.
 
 ### Register the handlers through EventModule
 
@@ -349,9 +351,10 @@ is yielded.
 
 ## RPC servers
 
-`UseGrpc` and `UseTrpc` are the RPC server shorthands for `UseRpc`. Both are `statics-first`: the
-handlers come first and the server options second, and the options are `LazyOptions`. The static
-part is `RpcShorthandOptions`: `handlers`, with optional `middleware` and `errorHandlers`.
+`UseGrpc`, `UseTrpc` and `UseJsonRpc` are the RPC server shorthands for `UseRpc`. All are
+`statics-first`: the handlers come first and the server options second, and the options are
+`LazyOptions`. The static part is `RpcShorthandOptions`: `handlers`, with optional `middleware` and
+`errorHandlers`.
 
 ```ts
 @UseGrpc(
@@ -359,14 +362,17 @@ part is `RpcShorthandOptions`: `handlers`, with optional `middleware` and `error
   { address: "127.0.0.1:50051", credentials: ServerCredentials.createInsecure() },
 )
 @UseTrpc({ handlers: [TrpcHelloHandler] })
+@UseJsonRpc({ handlers: [JsonRpcHelloHandler] }, { path: "/jsonrpc" })
 ```
 
-| Call                               | Result                                                                                                                                            | Options                                                                                                  |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `UseGrpc(statics, options)`        | `UseRpc({ adapter: grpcServer(options), handlers, ... })`                                                                                         | `GrpcServerOptions`: `address`, `credentials` and an optional `connection`, a server or a token for one. |
-| `UseTrpc(statics, options)`        | `UseRpc({ adapter: trpcServer(options), handlers, ... })`                                                                                         | `TrpcServerOptions`: an optional `basePath`. Omitted options default to `{}`.                            |
-| `grpcServer(options, token?)`      | An `RpcAdapterDefinition` with `protocol: "grpc"` and a provider that reads the options when it acquires.                                         | The same options as `UseGrpc`.                                                                           |
-| `trpcServer(options = {}, token?)` | An `RpcAdapterDefinition` with `protocol: "trpc"`, `settings`, a provider and a `mount` that registers its HTTP handlers on the declaring module. | The same options as `UseTrpc`.                                                                           |
+| Call                                  | Result                                                                                                                                                              | Options                                                                                                  |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `UseGrpc(statics, options)`           | `UseRpc({ adapter: grpcServer(options), handlers, ... })`                                                                                                           | `GrpcServerOptions`: `address`, `credentials` and an optional `connection`, a server or a token for one. |
+| `UseTrpc(statics, options)`           | `UseRpc({ adapter: trpcServer(options), handlers, ... })`                                                                                                           | `TrpcServerOptions`: an optional `basePath`. Omitted options default to `{}`.                            |
+| `UseJsonRpc(statics, options)`        | `UseRpc({ adapter: jsonRpcServer(options), handlers, ... })`                                                                                                        | `JsonRpcServerOptions`: an optional `path`. Omitted options default to `{}`.                             |
+| `grpcServer(options, token?)`         | An `RpcAdapterDefinition` with `protocol: "grpc"` and a provider that reads the options when it acquires.                                                           | The same options as `UseGrpc`.                                                                           |
+| `trpcServer(options = {}, token?)`    | An `RpcAdapterDefinition` with `protocol: "trpc"`, `settings`, a provider and a `mount` that registers its HTTP handlers on the declaring module.                   | The same options as `UseTrpc`.                                                                           |
+| `jsonRpcServer(options = {}, token?)` | An `RpcAdapterDefinition` with `protocol: "jsonrpc"`, `settings`, a `generator`, a provider and a `mount` that registers its HTTP handlers on the declaring module. | The same options as `UseJsonRpc`.                                                                        |
 
 `token` names the adapter for injection. Each server generates one when it is omitted.
 
@@ -380,6 +386,10 @@ The definition then mounts the exact route `<basePath>/:procedure` and records
 When the generator reads a provider, `basePath` is known only at bootstrap. The definition then
 mounts the wildcard route `*`. The adapter checks each request path against the resolved base path
 and answers 404 outside it. The OpenAPI document lists the procedures without the prefix.
+
+`jsonRpcServer` reads `path` the same way. A path known at declaration mounts the exact route and
+records `settings.path`, which the schema CLI reads for the OpenRPC document; a path read at
+bootstrap mounts the wildcard route and is left out of that document.
 
 ## Adapters
 

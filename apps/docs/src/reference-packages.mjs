@@ -19,7 +19,10 @@ if (
 const groups = [
   ["Foundation", ["core", "app", "utils", "events"]],
   ["HTTP and WebSockets", ["http", "rest", "upload", "storage", "http-uws", "messaging-ws"]],
-  ["RPC and GraphQL", ["rpc", "rpc-grpc", "rpc-trpc", "graphql", "graphql-apollo", "graphql-yoga"]],
+  [
+    "RPC and GraphQL",
+    ["rpc", "rpc-grpc", "rpc-trpc", "rpc-jsonrpc", "graphql", "graphql-apollo", "graphql-yoga"],
+  ],
   ["Messaging", ["messaging", "messaging-kafka", "messaging-socketio"]],
   ["Outbound clients", ["client", "client-fetch", "client-grpc", "client-kafka", "client-mailer"]],
   ["Rendering", ["renderer", "renderer-jsx"]],

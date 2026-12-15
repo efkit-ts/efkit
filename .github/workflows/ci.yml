@@ -198,9 +198,8 @@ jobs:
         run: |
           pnpm --filter @efkit/docs build
           status=0
-          for check in $(node -e '
-            const script = require("./package.json").scripts["docs:site:check"];
-            for (const [, name] of script.matchAll(/--filter @efkit\/docs (check:[\w-]+)/g)) console.log(name);
+          for check in $(node --input-type=module -e '
+            console.log((await import("./apps/docs/scripts/check-site.mjs")).checks.join(" "));
           '); do
             echo "::group::$check"
             node scripts/run-annotated.mjs pnpm --filter @efkit/docs "$check" || status=1

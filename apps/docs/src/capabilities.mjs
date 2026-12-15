@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const entries = [
   ["http", "HTTP"],
   ["websockets", "WebSockets"],
-  ["rpc", "gRPC and tRPC"],
+  ["rpc", "gRPC, tRPC and JSON-RPC"],
   ["graphql", "GraphQL"],
   ["messaging", "Messaging consumers"],
   ["schemas", "Schemas and validation"],

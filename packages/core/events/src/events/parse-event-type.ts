@@ -1,5 +1,3 @@
-import { eventNamespaces } from "./event-namespaces.js";
-
 /** The parts of a wire `type`: `<prefix>.<namespace>.<event>`. */
 export interface EventType {
   readonly prefix: string;
@@ -7,23 +5,17 @@ export interface EventType {
   readonly event: string;
 }
 
-/** The prefix: dot-separated segments, each a letter then letters, digits, hyphens or underscores. */
-const prefixPattern = /^[a-z][a-z0-9_-]*(?:\.[a-z][a-z0-9_-]*)+$/;
-
 /**
- * Splits a wire `type` at its namespace, the first segment after the first that names one.
+ * Splits a wire `type` that carries `prefix` into the namespace after it and the event.
  * `undefined` when the type is not `<prefix>.<namespace>.<event>`.
  */
-export function parseEventType(type: string): EventType | undefined {
-  const parts = type.split(".");
-  const at = parts.findIndex((part, index) => index > 0 && eventNamespaces.includes(part));
-  if (at < 1) {
+export function parseEventType(type: string, prefix: string): EventType | undefined {
+  if (!type.startsWith(`${prefix}.`)) {
     return undefined;
   }
-  const prefix = parts.slice(0, at).join(".");
-  const event = parts.slice(at + 1).join(".");
-  return prefixPattern.test(prefix) && event !== ""
-    ? // `at >= 1` and `at < parts.length`: the namespace segment exists.
-      { prefix, namespace: parts[at]!, event }
+  const rest = type.slice(prefix.length + 1);
+  const at = rest.indexOf(".");
+  return at > 0 && at < rest.length - 1
+    ? { prefix, namespace: rest.slice(0, at), event: rest.slice(at + 1) }
     : undefined;
 }

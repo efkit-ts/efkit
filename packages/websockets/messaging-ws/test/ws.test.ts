@@ -304,15 +304,17 @@ describe("@efkit/messaging-ws", () => {
             reopened.send("{invalid");
             expect((await malformed).code).toBe(1011);
 
-            // An event of another application, or of another transport, is not ours.
+            // An event of another application is not ours.
             const foreign = await connect(`${wsUrl}/json`);
             const foreignClose = closed(foreign);
             foreign.send(frame("ping", {}, "com.other.ws.ping"));
             expect((await foreignClose).code).toBe(1011);
-            const wrongNamespace = await connect(`${wsUrl}/json`);
-            const wrongNamespaceClose = closed(wrongNamespace);
-            wrongNamespace.send(frame("ping", {}, "com.efkit.messaging.ping"));
-            expect((await wrongNamespaceClose).code).toBe(1011);
+            // The namespace is not checked: an event of another namespace is routed by its event.
+            const otherNamespace = await connect(`${wsUrl}/json`);
+            const otherReply = receive(otherNamespace);
+            otherNamespace.send(frame("ping", {}, "com.efkit.messaging.ping"));
+            expect(envelopeOf(await otherReply).data).toBe("pong");
+            otherNamespace.close(1000);
 
             const echo = await connect(`${wsUrl}/echo`);
             // Name-routed transports cannot match unnamed binary frames;
@@ -349,7 +351,6 @@ describe("@efkit/messaging-ws", () => {
               "ws.decode", // a bare string is not an envelope
               "ws.decode", // malformed JSON
               "ws.decode", // another application's prefix
-              "ws.decode", // another transport's namespace
               "ws.decode", // an unnamed binary frame
               "ws.decode", // a binary codec given text
               "ws.encode",

@@ -58,8 +58,8 @@ efkit module:add --name orders --capability messaging --adapter kafka
 
 `--name` is required. `--capability` accepts `plain`, `http`, `events`,
 `messaging`, `rpc`, `client`, `cli`, `health`, `graphql`, or `tasks`. Messaging adapters are
-`socketio`, `kafka`, and `custom`; RPC adapters are `grpc`, `trpc`, and
-`custom`; client adapters are `fetch`, `grpc`, `kafka`, and `custom`.
+`socketio`, `kafka`, and `custom`; RPC adapters are `grpc`, `trpc`, `jsonrpc`,
+and `custom`; client adapters are `fetch`, `grpc`, `kafka`, and `custom`.
 GraphQL adapters are `yoga` and `apollo`. Task adapters are `in-process`,
 `bullmq`, and `agenda`.
 `--adapter` selects the adapter. `--efkit-source`, `--install`, and `--force`
@@ -162,7 +162,7 @@ The gRPC client scaffold expects `greeter.proto` and the generated greeter
 types. Run `efkit type:generate --type protobuf --schema greeter.proto` and
 adapt the names to the actual service.
 
-HTTP, health, tRPC and GraphQL scaffolds declare routes but do not choose a server. Supply an
+HTTP, health, tRPC, JSON-RPC and GraphQL scaffolds declare routes but do not choose a server. Supply an
 `HttpServer` layer in the application host, as in the
 [uWebSockets example](../../examples/example-uws/README.md), before starting those modules.
 

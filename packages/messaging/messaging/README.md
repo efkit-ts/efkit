@@ -29,9 +29,10 @@ Messages on the wire are [CloudEvents](https://github.com/cloudevents/spec/blob/
 declares only the event, `@OnMessage("created")`: the prefix is the application's concern and
 appears only on the wire. The envelope's `data` is the handler's `input`, `message` and
 `payload`; the envelope itself is the context's `event`, keeping its `id`, `type`, `time`, `source`,
-`correlationid` and `causationid`. An envelope
-that is malformed, belongs to another application or names another transport is a decode
-failure. WebSocket, Kafka, Socket.IO, and custom consumers share the same event identity.
+`correlationid` and `causationid`. An envelope that is malformed or belongs to another
+application is a decode failure. The namespace is not checked: an envelope is routed by its
+event, and one no handler declares fails selection. WebSocket, Kafka, Socket.IO, and custom
+consumers share the same event identity.
 Each registration selects only its configured `handlers`, so separate modules can handle the
 same name without cross-dispatch.
 
