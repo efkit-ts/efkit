@@ -1090,7 +1090,7 @@ try {
     ["Build", "Run", "Help"],
   );
   assert.deepEqual(
-    (await uiSidebar.locator("ul ul a").allTextContents()).map((text) => text.trim()),
+    (await uiSidebar.locator(":scope ul a").allTextContents()).map((text) => text.trim()),
     [
       "Vite and assets",
       "Pages and layouts",
