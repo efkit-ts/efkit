@@ -16,7 +16,7 @@ function document(header, content) {
   return `<html><head></head><body><header>${header}</header><main>${content}</main></body></html>`;
 }
 
-async function exercise({ corrupt = false, link = false } = {}) {
+async function exercise({ corrupt = false, link = false, alpha = "3.0.0-alpha.1" } = {}) {
   const temporary = await mkdtemp(path.join(tmpdir(), "efkit-docs-test-"));
   try {
     const releases = [];
@@ -24,7 +24,7 @@ async function exercise({ corrupt = false, link = false } = {}) {
     for (const [version, prerelease] of [
       ["1.2.0", false],
       ["2.0.0", false],
-      ["3.0.0-alpha.1", true],
+      [alpha, true],
     ]) {
       const source = path.join(temporary, version);
       await mkdir(source);
@@ -93,7 +93,7 @@ async function exercise({ corrupt = false, link = false } = {}) {
         "v2/guide/index.html",
         "v1/index.html",
         "index.html",
-        "v3-alpha/index.html",
+        `v${alpha.split(".")[0]}-alpha/index.html`,
         "versions.json",
       ].map(read),
     );
@@ -103,7 +103,7 @@ async function exercise({ corrupt = false, link = false } = {}) {
   }
 }
 
-await test("lists only the latest stable in legacy and archived hydrated selectors", async () => {
+await test("lists the latest stable and a later alpha in legacy and archived hydrated selectors", async () => {
   const { result, page, guide, v1, root, next, manifest } = await exercise();
   assert.equal(result.status, 0, result.stderr);
   assert.match(page, /<details[^>]*data-efkit-version-selector/);
@@ -119,11 +119,12 @@ await test("lists only the latest stable in legacy and archived hydrated selecto
     ].map((match) => [match[1], match[2]]),
     [
       ["v2", "latest"],
+      ["v3", "alpha"],
       ["v2", "latest"],
     ],
   );
   assert.match(page, /href="\/efkit\/v2\/" aria-current="page"/);
-  assert.doesNotMatch(page, /href="\/efkit\/v3-alpha\/"/);
+  assert.match(page, /href="\/efkit\/v3-alpha\/"/);
   assert.ok(!page.includes(legacyHeader));
   assert.match(guide, /href="\/efkit\/v2\/guide\/"/);
   assert.equal(v1, document("", "1.2.0"));
@@ -139,6 +140,13 @@ await test("lists only the latest stable in legacy and archived hydrated selecto
       ["v3-alpha", "3.0.0-alpha.1", "alpha", ["", "guide/"]],
     ],
   );
+});
+
+await test("hides an alpha that is not a later version than the latest stable", async () => {
+  const { result, page, next } = await exercise({ alpha: "2.0.0-alpha.1" });
+  assert.equal(result.status, 0, result.stderr);
+  assert.doesNotMatch(page, /href="\/efkit\/v2-alpha\/"/);
+  assert.match(next, /href="\/efkit\/v2\/"/);
 });
 
 await test("rejects a damaged snapshot", async () => {
