@@ -221,8 +221,14 @@ Accepted, and built unless the entry says otherwise.
   as it reads the server's function; the plugin registers the modules, and
   the `module server` functions of `.tsrx` components, with the runtime from
   the server entry (`registerServerFunctions`), so `main.ts` names none. The
-  inline form inside `useEffectCallback` is not built; it needs closure
-  extraction and a rule that the body captures no client locals.
+  inline form is accepted and not built: a function body that starts with
+  `"use server"` inside `useEffectCallback` or `useEffectQuery` moves, in the
+  browser build, into a generated action module and becomes the same Effect call;
+  a `.tsrx` pre-transform in `@efkit/vite` parses the component with Ripple's
+  parser, re-imports the module-level and imported bindings the body uses, and
+  rejects a captured component variable such as `count.value`, which the body
+  takes as an argument instead. Imports only the body uses leave the browser
+  module. There is no automatic split: the boundary is always written.
 - **Scaffolder.** `efkit create --name <name> --ui ripple` generates a
   Vite-started application on Node. `--runtime bun` and `--cli` are refused.
 - **Layout.** The scaffold and the example keep `src/main.ts`, `src/app.ts`,
@@ -241,7 +247,10 @@ Accepted, and built unless the entry says otherwise.
   services (`BrowserKeyValueStore`, `BrowserHttpClient`, `IndexedDb` and
   others) that `services` takes. `RippleBrowser.mount` hydrates the page, routes server
   actions, and unmounts when interrupted. `mountUi` stays as the lower-level
-  call. Proven in jsdom (`test/client/browser.test.ts`) and in a real browser.
+  call. The literal Efkit form, `createApplication(ClientModule)` in the browser,
+  needs the server-only modules out of the browser graph first; it replaces this
+  entry when the compiler step below strips them. Proven in jsdom
+  (`test/client/browser.test.ts`) and in a real browser.
   The host holds the browser's Layer in a `ManagedRuntime`, built once and
   disposed with the page: `Effect.scoped(Layer.build(layer))` released a
   resource the Layer acquired as soon as it was built.
