@@ -130,7 +130,7 @@ export function addLegacyVersionMenu(html, base, current, route, snapshots) {
         const available = route === "" || snapshot.pages.has(route);
         const href = `${base}/${snapshot.slug}/${available ? encoded : "?page-unavailable=1"}`;
         const active = snapshot === current;
-        return `<a class="docs-version-option" href="${href}"${active ? ' aria-current="page"' : ""} title="${snapshot.slug} ${snapshot.version}"><span class="docs-version-major">${label(snapshot)}</span><span class="docs-version-channel">${docsAssembly.channel(snapshot, snapshots)}</span><span class="docs-version-availability">${available ? "Available" : "Unavailable"}</span>${active ? check : ""}</a>`;
+        return `<a class="docs-version-option" href="${href}"${active ? ' aria-current="page"' : ""} title="${snapshot.slug} ${snapshot.version}"><span class="docs-version-major">${label(snapshot)}</span><span class="docs-version-channel">${docsAssembly.channel(snapshot, snapshots)}</span><span class="docs-version-availability">${available ? "" : "Unavailable"}</span>${active ? check : ""}</a>`;
       });
       return `<details class="legacy-version-menu" data-efkit-version-selector data-pagefind-ignore><summary class="docs-version-trigger" aria-label="Documentation version: ${title}" title="${title}"><span class="docs-version-major">${name}</span><span class="docs-version-channel">${channel}</span>${chevron}</summary><div class="docs-version-content">${options.join("")}</div></details>`;
     };

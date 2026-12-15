@@ -132,11 +132,13 @@ await test("lists the latest stable and a later alpha in legacy and archived hyd
   );
   assert.match(page, /href="\/efkit\/v2\/" aria-current="page"/);
   assert.match(page, /href="\/efkit\/v3-alpha\/"/);
+  assert.doesNotMatch(page, />Available</);
   assert.ok(!page.includes(legacyHeader));
   assert.match(guide, /href="\/efkit\/v2\/guide\/"/);
   assert.equal(v1, document("", "1.2.0"));
   assert.match(next, /aria-label="Documentation version: v3-alpha 3\.0\.0-alpha\.1"/);
   assert.match(next, /href="\/efkit\/v2\/"/);
+  assert.doesNotMatch(next, />Available</);
   assert.doesNotMatch(next, /<astro-island/);
   assert.match(root, /url=\/efkit\/v2\//);
   assert.deepEqual(
@@ -157,6 +159,7 @@ await test("updates the hydrated latest stable selector, including unavailable a
   assert.equal(result.status, 0, result.stderr);
   assert.match(page, /href="\/efkit\/v3-alpha\/"/);
   assert.match(page, /href="\/efkit\/v2\/" aria-current="page"/);
+  assert.doesNotMatch(page, />Available</);
   assert.doesNotMatch(page, /<astro-island/);
   assert.match(guide, /href="\/efkit\/v3-alpha\/\?page-unavailable=1"/);
   assert.match(guide, /docs-version-availability">Unavailable/);
