@@ -33,6 +33,19 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
         run: node scripts/changed-areas.mjs "$BASE" | tee -a "$GITHUB_OUTPUT"
+      - name: Record channel push range
+        if: github.event_name == 'push'
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: printf '%s\n%s\n' "$BEFORE" "$AFTER" > "$RUNNER_TEMP/ci-push-range.txt"
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'push'
+        with:
+          name: ci-push-range
+          path: ${{ runner.temp }}/ci-push-range.txt
+          if-no-files-found: error
+          retention-days: 30
 
   # Static checks only. Tests run in the node and bun jobs, so they are not repeated here.
   check:
