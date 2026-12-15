@@ -447,8 +447,8 @@ export const collections = {
         json: {
           schema: 1,
           versions: [
-            { slug: "v1", version: "1.0.0", channel: "latest", pages: [""] },
-            { slug: "v2", version: "2.0.0-alpha.0", channel: "alpha", pages: ["", "new-page/"] },
+            { slug: "v1", version: "3.1.0", channel: "latest", pages: [""] },
+            { slug: "v2", version: "3.2.0-alpha.2", channel: "alpha", pages: ["", "new-page/"] },
           ],
         },
       }),
@@ -460,9 +460,35 @@ export const collections = {
         document.querySelector(".docs-version-trigger .docs-version-channel")?.textContent ===
         "alpha",
     );
+    assert.equal(
+      await assembledSelector.locator(".docs-version-major").textContent(),
+      "v3.2.0-alpha.2",
+    );
+    await page.setViewportSize({ width: 320, height: 800 });
+    const mobile = await assembledSelector.evaluate((trigger) => {
+      const bounds = trigger.getBoundingClientRect();
+      const version = trigger.querySelector(".docs-version-major").getBoundingClientRect();
+      const channel = trigger.querySelector(".docs-version-channel");
+      const icon = trigger.querySelector("svg").getBoundingClientRect();
+      return {
+        right: bounds.right,
+        viewport: window.innerWidth,
+        versionRight: version.right,
+        iconLeft: icon.left,
+        iconRight: icon.right,
+        channelDisplay: getComputedStyle(channel).display,
+      };
+    });
+    assert.ok(mobile.right <= mobile.viewport, "The version selector must fit on mobile");
+    assert.ok(mobile.versionRight <= mobile.iconLeft, "The full version must not overlap the icon");
+    assert.ok(mobile.iconRight <= mobile.right, "The icon must fit inside the selector");
+    assert.equal(mobile.channelDisplay, "none");
     await assembledSelector.click();
-    assert.deepEqual(await page.getByRole("menuitem").allTextContents(), ["v1latestUnavailable"]);
-    await page.getByRole("menuitem").click();
+    assert.deepEqual(await page.getByRole("menuitem").allTextContents(), [
+      "v3.2.0-alpha.2alpha",
+      "v3.1.0latestUnavailable",
+    ]);
+    await page.getByRole("menuitem").nth(1).click();
     await page.waitForURL("**/v1/?page-unavailable=1");
   } finally {
     if (browser) {

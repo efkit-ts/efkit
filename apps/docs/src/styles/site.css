@@ -441,6 +441,7 @@ body:has(#starlight__sidebar .api-nav) .sl-markdown-content blockquote > p code 
 
 .docs-version-major {
   font-weight: 500;
+  white-space: nowrap;
 }
 
 .docs-version-channel,
@@ -455,6 +456,12 @@ body:has(#starlight__sidebar .api-nav) .sl-markdown-content blockquote > p code 
   color: var(--sl-color-accent-high);
   background: var(--sl-color-gray-6);
   line-height: 1.5;
+}
+
+@media (max-width: 40rem) {
+  .docs-version-trigger .docs-version-channel {
+    display: none;
+  }
 }
 
 .docs-version-trigger svg {

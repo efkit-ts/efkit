@@ -30,7 +30,7 @@ const menuStyle = `<style>
   list-style: none;
 }
 .docs-version-trigger::-webkit-details-marker { display: none; }
-.docs-version-major { font-weight: 500; }
+.docs-version-major { font-weight: 500; white-space: nowrap; }
 .docs-version-channel,
 .docs-version-availability {
   margin-inline-start: auto;
@@ -42,6 +42,9 @@ const menuStyle = `<style>
   color: var(--sl-color-gray-2);
   background: var(--sl-color-gray-6);
   line-height: 1.5;
+}
+@media (max-width: 40rem) {
+  .docs-version-trigger .docs-version-channel { display: none; }
 }
 .docs-version-trigger svg,
 .docs-version-option svg { width: 0.875rem; height: 0.875rem; flex: none; }
@@ -99,12 +102,6 @@ for (const menu of document.querySelectorAll(".legacy-version-menu")) {
 }
 </script>`;
 
-// A snapshot reads `v<major>`; one built without a release keeps its slug. The newest major
-// comes first.
-function major(snapshot) {
-  return semver.valid(snapshot.version) ? semver.major(snapshot.version) : Infinity;
-}
-
 // The latest stable release, and the newest alpha when it is a later version.
 function listedSnapshots(snapshots) {
   const stable = snapshots.find(
@@ -119,7 +116,7 @@ function listedSnapshots(snapshots) {
 
 export function addLegacyVersionMenu(html, base, current, route, snapshots) {
   const label = (snapshot) =>
-    Number.isFinite(major(snapshot)) ? `v${major(snapshot)}` : snapshot.slug;
+    semver.valid(snapshot.version) ? `v${snapshot.version}` : snapshot.slug;
   const updated = html.replace(header, (markup) => {
     const render = () => {
       const encoded = route.split("/").map(encodeURIComponent).join("/");
@@ -130,7 +127,7 @@ export function addLegacyVersionMenu(html, base, current, route, snapshots) {
         const available = route === "" || snapshot.pages.has(route);
         const href = `${base}/${snapshot.slug}/${available ? encoded : "?page-unavailable=1"}`;
         const active = snapshot === current;
-        return `<a class="docs-version-option" href="${href}"${active ? ' aria-current="page"' : ""} title="${snapshot.slug} ${snapshot.version}"><span class="docs-version-major">${label(snapshot)}</span><span class="docs-version-channel">${docsAssembly.channel(snapshot, snapshots)}</span><span class="docs-version-availability">${available ? "Available" : "Unavailable"}</span>${active ? check : ""}</a>`;
+        return `<a class="docs-version-option" href="${href}"${active ? ' aria-current="page"' : ""} title="${snapshot.slug} ${snapshot.version}"><span class="docs-version-major">${label(snapshot)}</span><span class="docs-version-channel">${docsAssembly.channel(snapshot, snapshots)}</span><span class="docs-version-availability">${available ? "" : "Unavailable"}</span>${active ? check : ""}</a>`;
       });
       return `<details class="legacy-version-menu" data-efkit-version-selector data-pagefind-ignore><summary class="docs-version-trigger" aria-label="Documentation version: ${title}" title="${title}"><span class="docs-version-major">${name}</span><span class="docs-version-channel">${channel}</span>${chevron}</summary><div class="docs-version-content">${options.join("")}</div></details>`;
     };
