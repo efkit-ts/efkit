@@ -251,18 +251,19 @@ Accepted, and built unless the entry says otherwise.
   client navigation mounts the page in the browser, where a component's
   query has the browser's Layer only, so it reaches a module's service through
   a server action. The example's Dashboard does.
-- **Effect's own modules are the user's to import.** The browser bundle pays for
-  an `effect/*` module only when code reaches it, so Efkit does not wrap or
-  re-export them. What Efkit itself considers is the root `effect` import (the
-  subpaths `effect/reactivity`, `effect/ui`, `effect/devtools` and
-  `effect/encoding` are the user's): `Schema` stays available to users in the
-  browser, `Stream` is what a stream hook adapts to Ripple's `trackAsync`,
-  `SubscriptionRef` holds server state a page streams live, and `Request`,
-  `RequestResolver`, `Resource` and `Cache` are the candidates for batching
-  loads and for a `router.refresh()`. State shared between components is Effect's `Atom`, fed to a
-  Ripple `track` by a subscription the application writes; Efkit ships no
-  `useAtom` and no `atoms` entry (proved in jsdom, shown in the recipes). Only
-  what joins Effect to Ripple or to the build belongs in Efkit.
+- **Effect modules: the root import is tracked, the subpaths are not.** Bundle
+  size and tree-shaking are watched for what the browser takes from the root
+  `effect` import (Effect's core runtime is 58 kB today; `Schema` adds 41 kB,
+  `Stream` and `Sse` 34 kB, `SubscriptionRef` 14 kB, measured). The
+  `effect/<name>` subpaths (`effect/ui`, `effect/reactivity`, `effect/devtools`,
+  `effect/encoding`) are not tracked: Efkit imports one where a feature needs it,
+  such as `effect/ui/Route` for the router. State shared between components is
+  Effect's `Atom`, fed to a Ripple `track` by a subscription the application
+  writes; Efkit ships no `useAtom` because the users who want atoms know Effect
+  (proved in jsdom, shown in the recipes). A stream hook adapts a `Stream` to
+  Ripple's `trackAsync`; `SubscriptionRef` holds server state a page streams
+  live; `Request`, `RequestResolver`, `Resource` and `Cache` are the candidates
+  for batching loads and for a `router.refresh()`.
 - **Scaffolder.** `efkit create --name <name> --ui ripple` generates a
   Vite-started application on Node. `--runtime bun` and `--cli` are refused.
 - **Layout.** The scaffold and the example keep `src/main.ts`, `src/app.ts`,
