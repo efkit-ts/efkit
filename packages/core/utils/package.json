@@ -21,5 +21,11 @@
   },
   "devDependencies": {
     "@types/jmespath": "0.15.2"
+  },
+  "efkit": {
+    "browser": true,
+    "pure": [
+      "jmespath"
+    ]
   }
 }

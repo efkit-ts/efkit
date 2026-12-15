@@ -2,6 +2,10 @@ import { ripple } from "@ripple-ts/vite-plugin";
 import { fileURLToPath } from "node:url";
 import { configDefaults, defineConfig } from "vitest/config";
 import { tsrsTransform } from "./packages/core/compiler/src/compiler/tsrs-transform.js";
+import { ripple as rippleRenderer } from "./packages/ui/ui-platform-ripple/src/vite/ripple.js";
+import { resolveOptions } from "./packages/ui/ui-vite/src/lib/resolve-options.js";
+import { efkitActions } from "./packages/ui/ui-vite/src/plugins/efkit-actions.js";
+import { efkitRoutes } from "./packages/ui/ui-vite/src/plugins/efkit-routes.js";
 
 const integration = process.env.EFKIT_TEST_INTEGRATION === "1";
 
@@ -363,7 +367,13 @@ export default defineConfig({
         },
       },
       {
-        plugins: [...ripple({ ...rippleOptions, ssr: true }), tsrsTransform()],
+        plugins: [
+          // The plugins of `@efkit/vite` that find what the application holds, as the build does.
+          efkitRoutes(),
+          efkitActions(resolveOptions({ renderer: rippleRenderer() })),
+          ...ripple({ ...rippleOptions, ssr: true }),
+          tsrsTransform(),
+        ],
         resolve: {
           alias: [
             // The generated modules of `@efkit/vite`, as the example's tests need them.
@@ -371,12 +381,6 @@ export default defineConfig({
               find: "virtual:efkit/assets",
               replacement: fileURLToPath(
                 new URL("./examples/example-ui/test/virtual/assets.ts", import.meta.url),
-              ),
-            },
-            {
-              find: "virtual:efkit/actions",
-              replacement: fileURLToPath(
-                new URL("./examples/example-ui/test/virtual/actions.ts", import.meta.url),
               ),
             },
             ...alias,

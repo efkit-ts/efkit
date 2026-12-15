@@ -12,8 +12,19 @@ export interface EfkitOptions {
   readonly appExport?: string;
   /** The browser entry; by default one is generated, mounting the root module's pages. */
   readonly client?: string;
-  /** Packages whose decorators the browser build removes, besides `@efkit/http` and `@efkit/events`. */
+  /**
+   * Packages whose decorators the browser build removes, besides the `@efkit/*` packages that do
+   * not say they run in the browser, which it removes without being told.
+   */
   readonly serverOnly?: readonly string[];
+  /** Packages whose decorators the browser build keeps, though it would remove them. */
+  readonly browserSafe?: readonly string[];
+  /**
+   * Streams the browser runtime's spans and metrics to the Effect devtools while `vite` serves the
+   * application, to `ws://localhost:34437` or the URL given. Not part of `vite build`. The server's
+   * runtime connects from `main` with `DevTools.layer()`.
+   */
+  readonly devtools?: boolean | { readonly url?: string };
   /** Global stylesheets, such as Tailwind's entry, linked by the page and imported by the browser. */
   readonly styles?: readonly string[];
 }
@@ -25,5 +36,7 @@ export interface ResolvedEfkitOptions {
   readonly appExport: string;
   readonly client: string | undefined;
   readonly serverOnly: readonly string[];
+  readonly browserSafe: readonly string[];
+  readonly devtools: string | undefined;
   readonly styles: readonly string[];
 }

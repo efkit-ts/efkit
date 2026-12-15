@@ -26,7 +26,7 @@ export function efkitModules(options: ResolvedEfkitOptions): Plugin {
     },
     load(id) {
       if (id === virtualIds.client) {
-        return clientEntry(options);
+        return clientEntry(options, config.command === "serve");
       }
       if (id !== virtualIds.assets) {
         return undefined;

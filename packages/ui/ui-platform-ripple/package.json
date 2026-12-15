@@ -61,5 +61,8 @@
     "vite": {
       "optional": true
     }
+  },
+  "efkit": {
+    "browser": "./client"
   }
 }

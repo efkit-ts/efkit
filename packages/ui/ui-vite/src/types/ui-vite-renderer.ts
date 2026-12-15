@@ -22,15 +22,12 @@ export interface UiViteRenderer {
   /** The browser entry's imports, and the Effect that mounts the root module's pages. */
   readonly mount: {
     readonly imports: readonly string[];
-    readonly program: (appExport: string) => string;
+    /**
+     * `services` is the source of an extra `Layer` for the browser's services, which the host
+     * provides to every component's Effects, such as the devtools' tracer.
+     */
+    readonly program: (appExport: string, services?: string) => string;
   };
-  /**
-   * The browser's entry for each package of the renderer whose main entry also holds its server,
-   * such as `"@efkit/ui-platform-ripple": "@efkit/ui-platform-ripple/client"`.
-   */
-  readonly browser?: Readonly<Record<string, string>>;
   /** Packages the application's linked packages must not duplicate. */
   readonly dedupe?: readonly string[];
-  /** Packages whose server half a component may import for its hooks; the browser leaves them out. */
-  readonly serverOnly?: readonly string[];
 }

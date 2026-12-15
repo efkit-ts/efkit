@@ -13,7 +13,6 @@ export function efkitBuild(options: ResolvedEfkitOptions): Plugin {
     name: "efkit:build",
     config(user) {
       const root = user.root ?? process.cwd();
-      const serverOnly = options.renderer.serverOnly ?? [];
       return {
         appType: "custom",
         ssr: { noExternal: [/^@efkit\//] },
@@ -35,18 +34,6 @@ export function efkitBuild(options: ResolvedEfkitOptions): Plugin {
                   client: options.client
                     ? resolve(root, options.client.slice(1))
                     : virtualIds.client,
-                },
-                // The server half of a package a component imports for its hooks stays out of the bundle.
-                external: serverOnly.map((name) => new RegExp(`^${name.replace("/", "\\/")}`)),
-                treeshake: {
-                  moduleSideEffects: [
-                    ...serverOnly.map((name) => ({
-                      test: new RegExp(name.replace("/", "[\\\\/]")),
-                      sideEffects: false,
-                    })),
-                    // Pure CommonJS that `@efkit/utils` imports for `format`, which the browser leaves unused.
-                    { test: /node_modules[\\/]jmespath[\\/]/, sideEffects: false },
-                  ],
                 },
               },
             },

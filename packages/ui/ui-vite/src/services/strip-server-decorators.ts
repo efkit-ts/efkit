@@ -1,60 +1,31 @@
 import type { SourceEdit, SyntaxNode } from "../syntax/index.js";
 import { pruneImports, walk } from "../syntax/index.js";
-
-/** The name a decorator calls, `Get` for `@Get("/")` and `Http` for `@Http.get("/")`. */
-function rootName(expression: SyntaxNode): string | undefined {
-  let node: SyntaxNode | undefined = expression;
-  while (node) {
-    if (node.type === "Identifier") {
-      return node.name;
-    }
-    node =
-      node.type === "CallExpression"
-        ? node.callee
-        : node.type === "MemberExpression"
-          ? node.object
-          : undefined;
-  }
-  return undefined;
-}
-
-/** The local names each import brings, by the module it comes from. */
-function importedFrom(program: SyntaxNode): Map<string, string> {
-  const sources = new Map<string, string>();
-  for (const statement of program.body as SyntaxNode[]) {
-    if (statement.type === "ImportDeclaration" && statement.importKind !== "type") {
-      for (const specifier of statement.specifiers as SyntaxNode[]) {
-        sources.set(specifier.local.name, statement.source.value);
-      }
-    }
-  }
-  return sources;
-}
-
-const isServerOnly = (source: string | undefined, packages: readonly string[]) =>
-  source !== undefined && packages.some((name) => source === name || source.startsWith(`${name}/`));
+import { decoratorName } from "./decorator-name.js";
+import { importedFrom } from "./imported-from.js";
 
 /**
- * The browser builds a module graph for the pages and never serves one, so a decorator from a
- * server-only package, such as `@UseHttp`, has nothing to do there. Removes each of them and the
- * imports only they used, so the server's handlers and what they import leave the bundle.
- * Returns `undefined` when the file has none.
+ * The browser builds a module graph for the pages and never serves one, so a decorator imported
+ * from a server-only module, such as `@UseHttp`, has nothing to do there. Removes each of them and
+ * the imports only they used, so the server's handlers and what they import leave the bundle.
+ * `isServerOnly` says which import specifiers are server-only. Returns `undefined` when the file
+ * has no such decorator.
  */
 export function stripServerDecorators(
   source: string,
   program: SyntaxNode,
-  serverOnly: readonly string[],
+  isServerOnly: (specifier: string) => boolean,
 ): string | undefined {
   const names = importedFrom(program);
   const removed: SyntaxNode[] = [];
   walk(program, (node) => {
-    if (
-      node.type === "Decorator" &&
-      isServerOnly(names.get(rootName(node.expression) ?? ""), serverOnly)
-    ) {
-      removed.push(node);
-      return false;
+    if (node.type !== "Decorator") {
+      return;
     }
+    const origin = names.get(decoratorName(node.expression) ?? "");
+    if (origin !== undefined && isServerOnly(origin)) {
+      removed.push(node);
+    }
+    return false;
   });
   if (removed.length === 0) {
     return undefined;

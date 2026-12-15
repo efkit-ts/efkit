@@ -7,6 +7,7 @@ import { efkitBrowser } from "./efkit-browser.js";
 import { efkitBuild } from "./efkit-build.js";
 import { efkitDev } from "./efkit-dev.js";
 import { efkitModules } from "./efkit-modules.js";
+import { efkitRoutes } from "./efkit-routes.js";
 
 /**
  * The Vite plugins of an Efkit UI application: the renderer's compiler for its components, Efkit's
@@ -16,6 +17,7 @@ export function efkit(options: EfkitOptions): PluginOption[] {
   const resolved = resolveOptions(options);
   return [
     efkitBuild(resolved),
+    efkitRoutes(),
     efkitBrowser(resolved),
     efkitModules(resolved),
     efkitActions(resolved),

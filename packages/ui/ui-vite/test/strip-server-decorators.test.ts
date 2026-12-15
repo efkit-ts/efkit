@@ -7,7 +7,7 @@ const strip = (source: string, packages = ["@efkit/http", "@efkit/events"]) =>
   stripServerDecorators(
     source,
     parseAst(source, { lang: "ts" }) as unknown as SyntaxNode,
-    packages,
+    (specifier) => packages.includes(specifier),
   );
 
 describe("the browser's copy of a module", () => {

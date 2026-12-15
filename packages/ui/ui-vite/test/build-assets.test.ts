@@ -14,7 +14,8 @@ const renderer: UiViteRenderer = {
   stubs: () => "",
   mount: {
     imports: [`import { Acme } from "@acme/ui/client";`],
-    program: (appExport) => `Acme.mount(${appExport})`,
+    program: (appExport, services) =>
+      services ? `Acme.mount(${appExport}, ${services})` : `Acme.mount(${appExport})`,
   },
 };
 
@@ -67,6 +68,8 @@ describe("the options", () => {
       appExport: "AppModule",
       client: undefined,
       serverOnly: [],
+      browserSafe: [],
+      devtools: undefined,
       styles: [],
     });
     expect(
@@ -85,5 +88,26 @@ describe("the browser entry", () => {
       'import { AppModule } from "/src/app.ts";',
       "BrowserRuntime.runMain(Acme.mount(AppModule));",
     ]);
+  });
+
+  it("adds the devtools layer to the browser's runtime in development, and never to a build", () => {
+    const options = resolveOptions({ renderer, devtools: true });
+    expect(options.devtools).toBe("ws://localhost:34437");
+    const development = clientEntry(options, true).split("\n");
+    expect(development).toContain('import { DevTools } from "effect/devtools";');
+    expect(development.at(-1)).toBe(
+      'BrowserRuntime.runMain(Acme.mount(AppModule, DevTools.layer("ws://localhost:34437")));',
+    );
+    const build = clientEntry(options, false);
+    expect(build).not.toContain("DevTools");
+    expect(clientEntry(resolveOptions({ renderer }), true)).not.toContain("DevTools");
+  });
+
+  it("takes the devtools' address when it is given", () => {
+    expect(resolveOptions({ renderer, devtools: { url: "ws://devtools.local:1" } }).devtools).toBe(
+      "ws://devtools.local:1",
+    );
+    expect(resolveOptions({ renderer, devtools: {} }).devtools).toBe("ws://localhost:34437");
+    expect(resolveOptions({ renderer, devtools: false }).devtools).toBeUndefined();
   });
 });

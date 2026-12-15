@@ -81,6 +81,7 @@ afterAll(async () => {
   }
   await new Promise((resolve) => setTimeout(resolve, 1000));
   rmSync(join(example, "src/restart-probe.ts"), { force: true });
+  rmSync(join(example, "src/modules/counter/pages/added.pages.ts"), { force: true });
 });
 
 describe("@efkit/vite on the UI example", () => {
@@ -109,7 +110,8 @@ describe("@efkit/vite on the UI example", () => {
     for (const server of ["HttpRouter", "UseHttp", "OnHttpError", "jmespath", "EventBus"]) {
       expect(script.body, server).not.toContain(server);
     }
-    expect(script.body.length).toBeLessThan(260_000);
+    // Effect's core, Schema, `Route`, `Stream` and `SubscriptionRef` for the live counter: about 262 kB.
+    expect(script.body.length).toBeLessThan(270_000);
     // The build registered the action module with the runtime: the host names no functions.
     const called = await bump(base);
     expect(called.status).toBe(200);
@@ -141,6 +143,26 @@ describe("@efkit/vite on the UI example", () => {
     const inline = await text(base, "/src/modules/counter/components/counter.tsrx?import");
     expect(inline.body).toContain("tryPromise");
     expect(inline.body).not.toContain("CounterService");
+
+    // A page file added while `vite` serves is found by the app's glob: no list names it.
+    expect((await text(base, "/added")).status).toBe(404);
+    writeFileSync(
+      join(example, "src/modules/counter/pages/added.pages.ts"),
+      `import { Page } from "@efkit/ui-platform";
+import { Counter } from "../components/counter.tsrx";
+import { CounterModule } from "../counter.module.js";
+import { UseModule } from "@efkit/core";
+
+@Page(Counter, "/added")
+@UseModule(CounterModule)
+export class AddedPage {}
+`,
+    );
+    const added = await until(async () => {
+      const response = await text(base, "/added");
+      return response.status === 200 ? response : undefined;
+    });
+    expect(added.body).toContain("Server counter");
 
     const before = visits((await text(base, "/")).body);
     expect(before).toBeGreaterThan(1);

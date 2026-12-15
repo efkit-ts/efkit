@@ -36,5 +36,8 @@
   },
   "peerDependencies": {
     "effect": "^4.2.0"
+  },
+  "efkit": {
+    "browser": true
   }
 }

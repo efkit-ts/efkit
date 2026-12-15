@@ -35,5 +35,8 @@
     "@efkit/events": "workspace:^",
     "@efkit/http": "workspace:^",
     "effect": "^4.2.0"
+  },
+  "efkit": {
+    "browser": "./client"
   }
 }
