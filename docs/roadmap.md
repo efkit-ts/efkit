@@ -15,9 +15,10 @@ Update the issue whenever this file changes.
 
 ## Release milestones
 
-5. **Gateway and personalization (17, 33).** Release the GraphQL gateway and
-   the personalization module. Validate HTTP, gRPC, and GraphQL upstreams
-   using an existing identity provider.
+5. **Gateway, personalization, UI and JSON-RPC (17, 33-35).** Release the
+   GraphQL gateway, the personalization module, the Efkit UI foundation and
+   the JSON-RPC protocol with its OpenRPC document. Validate HTTP, gRPC, and
+   GraphQL upstreams using an existing identity provider.
 
 6. **Cloud platforms (26-29).** Release the serverless integrations for
    Azure, Web Fetch hosts, AWS, and Google Cloud on one trigger mapping.
@@ -29,9 +30,11 @@ dependencies between roadmap items are shown.
 
 ```mermaid
 flowchart LR
-    subgraph gateway["M5: Gateway and personalization"]
+    subgraph gateway["M5: Gateway, personalization, UI and JSON-RPC"]
         n17["17 GraphQL gateway"]
         n33["33 Personalization"]
+        n34["34 Efkit UI"]
+        n35["35 JSON-RPC and OpenRPC"]
     end
 
     subgraph platforms["M6: Cloud platforms"]
@@ -43,7 +46,7 @@ flowchart LR
 
 ```
 
-## Milestone 5: Gateway and personalization
+## Milestone 5: Gateway, personalization, UI and JSON-RPC
 
 ### 17. GraphQL API gateway
 
@@ -297,6 +300,267 @@ three transports.
 
 **Effect adoption.** Reuse `Effect`, `Schema`, `JsonSchema`,
 `SchemaRepresentation` and `JsonPointer` (all in use).
+
+### 34. Efkit UI
+
+**Concept.** A module is a layout or a page, not a component. `@Layout` and
+`@Page` pair a module with one framework-agnostic component and the module
+declares its route, its dependencies and its server-side `load()`. Components
+stay native to the renderer (React, Vue or Ripple) and reach the module's
+services through Effect hooks. `@UseUi`, applied once to the root module,
+registers every page with one `@UseHttp`, so one Efkit application serves the
+API and the frontend.
+
+Packages live in `packages/ui/*`: `@efkit/ui-platform` holds the decorators,
+the route tree and the page pipeline, and one renderer package sits beside it
+for each framework. Ripple is the first renderer
+(`@efkit/ui-platform-ripple`); the documentation navigation entry is "UI".
+
+**Build.** Follow the spec, [#114](https://github.com/efkit-ts/efkit/issues/114)
+and [the plan](./plans/34-efkit-ui.md). The Ripple proof of concept in
+`packages/ui` passes the spec's gates 1 to 5 with thirty tests: module
+visibility per page and layout, nested layouts and parent paths, the `load()`
+chain for SSR, queries, server functions and their cleanup, concurrent request
+isolation, and API handlers beside pages. `@efkit/vite` (gate 6), page
+discovery by path and `runMain` are the open steps.
+
+- **Layouts and pages.** `@Layout(Component, { parent })` nests layouts.
+  `@Page(Component, { path, layout })` or `@Page(Component, "/path")` mounts a
+  page. A page can name a `parent` page, and its path is relative to that
+  parent's, so a parent page's `load()` supplies the section's shared data.
+  Both are modules: they take `@UseLayer` and `@UseModule`, and `@Page`
+  registers no HTTP. A page's `load()` reads through the page's own
+  container view, which Efkit binds when it constructs the module.
+- **`load()`.** An optional generator method on a page module implementing
+  `UiPageModule<Data>`. It runs on the server and returns the page data for
+  SSR or a server component, with suspense built in. It serves the role of the
+  server data function that Remix, TanStack Start and Next.js export, as a class
+  method; its result is serialized into the SSR payload for hydration.
+- **Dependencies.** A layout or page module takes `@UseLayer` and `@UseModule`
+  like any module; its component reads them through hooks.
+- **Components.** The module declares the page; the component inside it is
+  native to the framework and does not find its module. `useEffectQuery` runs
+  a browser-side query in the page's environment. `useEffectCallback` with
+  `"use server"` runs the Effect on the server; it follows Waku's server
+  functions.
+- **Composition.** `@UseUi({ path, pages })` on the root `@Module()` imports
+  the pages and registers each with one `@Get` handler through a single
+  `UseHttp`, so HTTP keeps its 404 and error semantics. `pages` is an array
+  of page modules, or a string once the Vite plugin discovers them. Renderers
+  plug into the same module graph: `@UseModule(RipplePlatform.configure({
+  serverFunctions }))` provides `RippleRenderer` and serves Ripple's server
+  functions over HTTP, each in the environment of the page the browser names.
+- **Vite.** `@efkit/vite` is the Vite plugin; it runs beside the framework's
+  own plugin.
+- **Running.** The UI runs as `createApplication` does. The main API is
+  `{Node|Bun}Platform.runMain`, built on `Runtime`, with the application
+  provided the framework's platform layer (`ReactPlatform.layer`,
+  `VuePlatform.layer` or `RipplePlatform.layer`). `ReactRuntime.runMain`,
+  `VueRuntime.runMain` and `RippleRuntime.runMain` are shorthand utilities
+  over it. The platform layer's contents are not concluded.
+
+```ts
+@Layout(AppLayout)
+class AppLayoutModule {}
+
+@Layout(AdminLayout, { parent: AppLayoutModule })
+class AdminLayoutModule {}
+
+@Page(DashboardPage, { path: "/dashboard", layout: AdminLayoutModule })
+@UseLayer(DashboardLayer)
+class DashboardPageModule implements UiPageModule<Data> {
+  *load() {
+    // Server-side query for SSR or a server component; returns Data
+  }
+}
+
+@Page(UserLayout, "/users")
+class UserLayoutModule {
+  *load() {
+    // Shared user-section data
+  }
+}
+
+@Page(UserDetail, { path: "/:id", parent: UserLayoutModule })
+class UserDetailModule {
+  *load() {
+    // User-specific data
+  }
+}
+
+@Module()
+@UseHttp({ server: { url: "/api" }, handlers: [...ApiHandlers] })
+class UserApiModule {}
+
+@Module()
+@UseModule(UserApiModule)
+@UseModule(RipplePlatform.configure({ serverFunctions }))
+@UseUi({ path: "/", pages: [DashboardPageModule, UserLayoutModule, UserDetailModule] })
+class AppModule {}
+```
+
+Components are framework-agnostic; React is a conceptual example. With
+Ripple the query is `trackAsync(useEffectQuery(...))` inside an `@try` block,
+and a server function is a `module server` export instead of `"use server"`:
+
+```tsx
+function DashboardPage() {
+  const data = useEffectQuery(function* () {
+    // Browser-side query
+    const dashboard = yield* DashboardService;
+    return yield* dashboard.get();
+  });
+
+  const refresh = useEffectCallback(function* () {
+    "use server"; // Calls a server-side action
+
+    const dashboard = yield* DashboardService;
+    return yield* dashboard.refresh();
+  });
+
+  return <DashboardView data={data} onRefresh={refresh} />;
+}
+```
+
+Entry points:
+
+```ts
+// vite.config.ts
+export default defineConfig({ plugins: [efkit(), react()] });
+
+// main.ts
+const app = createApplication(AppModule);
+
+NodePlatform.runMain(app.pipe(Effect.provide(ReactPlatform.layer)));
+
+// Shorthand utility
+ReactRuntime.runMain(createApplication(AppModule));
+
+const ReactPlatform = Layer.mergeAll(ReactRenderer.layer, ReactSSR.layer, ReactDevServer.layer);
+```
+
+**Effect adoption.** Reuse `Effect`, `Layer`, `Context` and `Scope` (all in
+use). Build `runMain` on `Runtime` (planned).
+
+### 35. JSON-RPC and OpenRPC
+
+**Concept.** `@efkit/rpc-jsonrpc` serves [JSON-RPC 2.0](https://www.jsonrpc.org/specification)
+as another `@efkit/rpc` protocol, shaped exactly like `@efkit/rpc-trpc`: a
+method decorator that declares the handler's event, `@Payload` and `@Response`
+from `@efkit/schema/jsonrpc` that declare its Effect schemas, a `jsonRpcServer`
+adapter definition and a `UseJsonRpc` shorthand for `UseRpc`. The same
+declarations produce an [OpenRPC](https://www.open-rpc.org/docs) document, which
+the server answers through `rpc.discover` and `@efkit/schema-cli` writes
+without listening, as it writes tRPC's OpenAPI document.
+
+**Build.** No separate spec: this item is the spec. The package mirrors
+`@efkit/rpc-trpc` file for file. Effect supplies the protocol, as `@trpc/server`
+does for tRPC: `RpcSerialization.jsonRpc` decodes requests, notifications and
+batches and encodes the responses, and `OpenRpc.fromRpcGroup` generates the
+document from `Rpc` contracts built from the declared schemas. Dispatch stays
+with Efkit's bus and `RpcLifecycle`; no Effect RPC server runs.
+
+- **Declaration.** `JsonRpcMethod(name)` is `On("jsonrpc:<name>")`, as
+  `Procedure` is `On("trpc:<type>.<name>")`; `jsonRpcMethods` reads the name
+  back from the event and the schemas from `documentation.payload` and
+  `documentation.responses`. `jsonrpc` joins `eventNamespaces` in
+  `@efkit/events`. A handler needs `JsonRpcMethod`, `@Payload` and `@Response`,
+  and names are unique across the adapter's registrations, as tRPC requires.
+  JSON-RPC reserves the `rpc.` prefix, so a name may not start with it.
+  `@Payload` takes a struct for by-name params or a tuple for by-position
+  params, the two forms JSON-RPC allows and `OpenRpc` documents.
+- **Adapter.** `jsonRpcServer(options?, token?)` returns an
+  `RpcAdapterDefinition` with `protocol: "jsonrpc"`, a `generator` and a
+  `mount` that registers HTTP handlers on the shared `HttpModule` with
+  `UseHttp`, so the host provides the Effect `HttpServer`. `JsonRpcAdapter`
+  serves through `FetchHandler` and `HostCalls` and aborts running calls when
+  it closes. Each request body goes through
+  `RpcSerialization.jsonRpc({ controlMessages: false })`, which makes the
+  decoded `Request` messages Efkit calls and encodes each call's `Exit`.
+  `@efkit/rpc` supplies registration, grouping by adapter token,
+  `RpcLifecycle`, owner-scoped dispatch, middleware and error handlers.
+- **Call.** A call dispatches through `bus.prepareContextDispatch` with source
+  `jsonrpc`, as `trpcCall` does: the `guard` hook decodes `params` with the
+  `@Payload` schema into `context.payload`, and the `result` hook encodes the
+  value with the `@Response` schema. A decode failure is an
+  `InvalidJsonRpcParams`, as gRPC's is an `InvalidGrpcPayload`.
+- **Errors.** The adapter builds the failed `Exit` itself, because the
+  serializer copies the failure's `message` and its whole cause into the
+  response. An `InvalidJsonRpcParams` answers `-32602` and any other failure
+  `-32603`, each with a fixed message, as gRPC answers `INVALID_ARGUMENT` or
+  `INTERNAL` with fixed details. A method no handler declares answers
+  `-32601`. A body that is not JSON answers `-32700`. The serializer drops an
+  item that is not a request and reports it to `onDecodeError`; the adapter
+  answers each with `-32600` and a null `id`. A failure goes to
+  `bus.reportError` with source `jsonrpc` and step `rpc.request`. Error
+  handlers register only in `errorHandlers` and report, as for every RPC
+  protocol.
+- **Endpoint.** `JsonRpcServerOptions` is `{ path? }`, a value or a generator,
+  with the semantics of tRPC's `basePath`: a path known at declaration mounts
+  the exact route and is recorded in `settings`; a path read from a provider at
+  bootstrap mounts `*` and the adapter answers 404 outside it. The route takes
+  every HTTP method, as tRPC's does, and the adapter answers 405 to any but
+  POST. A request with no `id` is a notification and runs without a response,
+  and a body whose requests are all notifications answers `204`.
+- **OpenRPC document.** `jsonRpcOpenRpc(methods, operations)` builds an
+  `RpcGroup` of `Rpc.make(name, { payload, success })` contracts, annotates
+  each with `OpenRpc.Summary` and `OpenRpc.Description` from
+  `documentation.operation`, and returns `OpenRpc.fromRpcGroup` with the info
+  `{ title: "JSON-RPC", version: "1.0.0" }` and, when the path is known, a
+  server at it. The document is OpenRPC 1.3.2 with Effect's `x-effect-*`
+  extensions, whatever `OpenRpc` produces. The adapter's `generator` holds
+  `jsonRpcMethods` and `jsonRpcOpenRpc`, so the schema package reads them from
+  the definition as it reads tRPC's methods, and the adapter calls the same
+  function.
+- **Discovery.** The adapter answers `rpc.discover`, the method the OpenRPC
+  specification names for service discovery, with that document, built once
+  when the adapter starts. It is not a declared handler and takes no part in
+  the lifecycle.
+- **CLI.** `jsonRpcOpenRpcGenerator` joins `trpcOpenApiGenerator` in
+  `@efkit/schema/generators/rpc` and is added to the generators
+  `@efkit/schema-cli` loads. `SchemaType` gains `"openrpc"`, so the command
+  takes `--type openrpc` and writes a `jsonrpc.openrpc` document per adapter,
+  as it writes `trpc.openapi`.
+- **Packaging.** The package lives in the `packages/rpc` folder and depends on
+  `@efkit/rpc`, `@efkit/events`, `@efkit/http` and `effect`, like tRPC. Add
+  the `@efkit/schema/jsonrpc` entrypoint beside `@efkit/schema/trpc`, and the
+  `tsconfig` and `tsdown` entries tRPC has. Update `@efkit/rpc`'s README and
+  the RPC guide in `docs/module-authoring.md`, the lifecycle sources table in
+  `docs/lifecycles.md`, `docs/architecture.md` and `docs/packages.md`, the RPC
+  page of the documentation site, `apps/docs/src/reference-packages.mjs`, the
+  rate-limit README's list of protocol failures, and the scaffolder template
+  beside the tRPC one. Add a handler to the protocol example.
+
+```ts
+@Module()
+@UseJsonRpc({ handlers: [GetUser] }, { path: "/rpc" })
+class UsersModule {}
+
+const GetUserInput = Schema.Struct({ id: Schema.String });
+
+@JsonRpcMethod("user.get")
+@Payload(GetUserInput)
+@Response(User)
+class GetUser {
+  handle(context: EventContext<unknown, typeof GetUserInput.Type>) {
+    return users.find(context.payload!.id);
+  }
+}
+```
+
+Prove with tests: the specification's examples (named and positional params,
+notification, batch with mixed results and errors, a batch of one, every
+standard error code), including the cases where the serializer deviates, such
+as a request that is not valid JSON-RPC and a null `id`; that no failure
+message or cause reaches the wire; `rpc.discover`; owner-scoped providers and a
+shared adapter token across modules; cancellation when the HTTP request
+aborts; a live proof with an off-the-shelf client, named
+`*.integration.test.ts` because it listens on a port; and the generated
+document validated against the OpenRPC meta-schema.
+
+**Effect adoption.** Reuse `Effect`, `Schema` and `effect/http` (all in use).
+`RpcSerialization`, `OpenRpc`, `Rpc` and `RpcGroup` from `effect/rpc` are
+planned for this item.
 
 ## Milestone 6: Cloud platforms
 

@@ -40,6 +40,7 @@ Efkit turns decorators, modules and ordinary TypeScript services into scoped Eff
 | `resilience`      | `@efkit/retry`, `@efkit/rate-limit`, `@efkit/cache`, `@efkit/cache-redis`       |
 | `tasks`           | `@efkit/tasks`, `@efkit/tasks-bullmq`, `@efkit/tasks-agenda`                    |
 | `observability`   | `@efkit/logger`, `@efkit/logger-pino`, `@efkit/logger-consola`, `@efkit/health` |
+| `ui`              | `@efkit/ui-platform`, `@efkit/ui-platform-ripple`                               |
 | `cli`             | `@efkit/cli`                                                                    |
 
 The event engine, `@efkit/events`, is a capability by role that every other capability builds on, so it lives beside the foundations.

@@ -75,6 +75,12 @@ The `unhelpful` rows were re-evaluated for these packages: none renders HTML
 strings for mail, and `effect/http/Template` builds HTTP responses rather than
 strings.
 
+`@efkit/ui-platform` serves pages as HTTP routes through `@efkit/http` and
+exposes `UiServer` and `UiRenderer` as `Context.Service` keys; no new Effect
+module is imported. The `unhelpful` rows were re-evaluated for it: none serves
+a page over HTTP. Ripple is the first renderer by decision, so the `effect/ui`
+group stays in the unlikely section.
+
 `@efkit/rest` reuses `Schema` for request decoding and result encoding,
 `Schema.TaggedError` for opt-in domain errors, and `HttpServerResponse` for
 the HTTP response. Re-evaluating the `unhelpful` rows for this package did
@@ -120,6 +126,10 @@ dates by time itself.
   owner reads none and whose caller carries none keep the existing path.
 - **`rpc/*`:** Effect RPC has its own wire protocol and can't speak gRPC or
   tRPC, so it can't be the base of [@efkit/rpc](../packages/rpc/rpc/src/types/rpc.ts).
+  `RpcSerialization` (its JSON-RPC 2.0 serializer), `OpenRpc`, `Rpc` and
+  `RpcGroup` are adopted only for the JSON-RPC protocol: the serializer is the
+  wire codec and `OpenRpc` generates the document from contracts built from
+  declared schemas. No Effect RPC server or client runs.
 - **`workers/*` and Node workers:** task handlers run in-process under
   [BackgroundWork](../packages/core/core/src/services/background-work.ts).
   Workers can't share the app's services or connection pools and add
@@ -248,6 +258,16 @@ dates by time itself.
 
 Generated from the API indexes and module sources for effect 4.2.0, @effect/platform-node 4.2.0, @effect/openapi-generator 4.2.0. 393 modules.
 
+### Planned
+
+| Feature                                                                                       | Brief description                                                                                       | Supports                                          | Use status | Adopt   |
+| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------- | ---------- | ------- |
+| [effect/rpc/OpenRpc](https://effect.website/docs/v4/api/effect/rpc/OpenRpc)                   | Generates OpenRPC 1.3.2 documents for Effect RPC contracts using the canonical JSON codec. _(unstable)_ | Framework: RPC capability (@efkit/rpc)            | helpful    | planned |
+| [effect/rpc/Rpc](https://effect.website/docs/v4/api/effect/rpc/Rpc)                           | Defines schema-backed contracts for individual RPC procedures. _(unstable)_                             | Framework: RPC capability (@efkit/rpc)            | helpful    | planned |
+| [effect/rpc/RpcGroup](https://effect.website/docs/v4/api/effect/rpc/RpcGroup)                 | Collects typed RPC definitions and server handlers. _(unstable)_                                        | Framework: RPC capability (@efkit/rpc)            | helpful    | planned |
+| [effect/rpc/RpcSerialization](https://effect.website/docs/v4/api/effect/rpc/RpcSerialization) | Serializes RPC protocol messages for transports. _(unstable)_                                           | Framework: RPC capability (@efkit/rpc)            | helpful    | planned |
+| [effect/Runtime](https://effect.website/docs/v4/api/effect/Runtime)                           | Helpers for turning an `Effect` program into a host application's main entry point.                     | Framework: Core runtime (DI, lifecycle, dispatch) | helpful    | planned |
+
 ### Approved
 
 | Feature                                                                                             | Brief description                                                                                                        | Supports                                           | Use status | Adopt    |
@@ -331,7 +351,6 @@ Generated from the API indexes and module sources for effect 4.2.0, @effect/plat
 | [effect/Request](https://effect.website/docs/v4/api/effect/Request)                                                       | Typed request values for data loading with `Effect.request`.                                                                                                                           | Framework: Request batching (data loaders, GraphQL resolvers)                            | helpful    | —     |
 | [effect/RequestResolver](https://effect.website/docs/v4/api/effect/RequestResolver)                                       | Resolves data requests made with `Effect.request`.                                                                                                                                     | Framework: Request batching (data loaders, GraphQL resolvers)                            | helpful    | —     |
 | [effect/Resource](https://effect.website/docs/v4/api/effect/Resource)                                                     | Stores refreshable scoped values.                                                                                                                                                      | Framework: Resource lifecycle and sharing                                                | helpful    | —     |
-| [effect/Runtime](https://effect.website/docs/v4/api/effect/Runtime)                                                       | Helpers for turning an `Effect` program into a host application's main entry point.                                                                                                    | Framework: Core runtime (DI, lifecycle, dispatch)                                        | helpful    | —     |
 | [effect/Scheduler](https://effect.website/docs/v4/api/effect/Scheduler)                                                   | Controls how runnable Effect fiber tasks are dispatched.                                                                                                                               | Framework: Core runtime (DI, lifecycle, dispatch)                                        | helpful    | —     |
 | [effect/schema/Model](https://effect.website/docs/v4/api/effect/schema/Model)                                             | Defines schema-backed domain models with separate database and JSON shapes. _(unstable)_                                                                                               | Framework: Database capability (model variants)                                          | helpful    | —     |
 | [effect/SchemaAST](https://effect.website/docs/v4/api/effect/SchemaAST)                                                   | Represents Effect schemas as runtime trees.                                                                                                                                            | Framework: Schema validation and payload models                                          | helpful    | —     |
@@ -499,15 +518,11 @@ Generated from the API indexes and module sources for effect 4.2.0, @effect/plat
 | [effect/http-api/HttpApiSwagger](https://effect.website/docs/v4/api/effect/http-api/HttpApiSwagger)                     | Swagger documentation UI for declarative `HttpApi` contracts. _(unstable)_                                        | Framework: Schema-first HTTP API contracts, OpenAPI, typed clients | unhelpful  | rejected |
 | [effect/http-api/HttpApiTest](https://effect.website/docs/v4/api/effect/http-api/HttpApiTest)                           | Tests `HttpApi` implementations through an in-memory generated client. _(unstable)_                               | Framework: Schema-first HTTP API contracts, OpenAPI, typed clients | unhelpful  | rejected |
 | [effect/http-api/OpenApi](https://effect.website/docs/v4/api/effect/http-api/OpenApi)                                   | Generates OpenAPI 3.1 documents from declarative `HttpApi` contracts. _(unstable)_                                | Framework: Schema-first HTTP API contracts, OpenAPI, typed clients | unhelpful  | rejected |
-| [effect/rpc/OpenRpc](https://effect.website/docs/v4/api/effect/rpc/OpenRpc)                                             | Generates OpenRPC 1.3.2 documents for Effect RPC contracts using the canonical JSON codec. _(unstable)_           | Framework: RPC capability (@efkit/rpc)                             | unhelpful  | rejected |
-| [effect/rpc/Rpc](https://effect.website/docs/v4/api/effect/rpc/Rpc)                                                     | Defines schema-backed contracts for individual RPC procedures. _(unstable)_                                       | Framework: RPC capability (@efkit/rpc)                             | unhelpful  | rejected |
 | [effect/rpc/RpcClient](https://effect.website/docs/v4/api/effect/rpc/RpcClient)                                         | Runs typed RPC calls from the client side. _(unstable)_                                                           | Framework: RPC capability (@efkit/rpc)                             | unhelpful  | rejected |
 | [effect/rpc/RpcClientError](https://effect.website/docs/v4/api/effect/rpc/RpcClientError)                               | Client-side protocol failures reported by unstable RPC transports. _(unstable)_                                   | Framework: RPC capability (@efkit/rpc)                             | unhelpful  | rejected |
-| [effect/rpc/RpcGroup](https://effect.website/docs/v4/api/effect/rpc/RpcGroup)                                           | Collects typed RPC definitions and server handlers. _(unstable)_                                                  | Framework: RPC capability (@efkit/rpc)                             | unhelpful  | rejected |
 | [effect/rpc/RpcMessage](https://effect.website/docs/v4/api/effect/rpc/RpcMessage)                                       | Message envelopes shared by unstable RPC clients, servers, serializers, and transports. _(unstable)_              | Framework: RPC capability (@efkit/rpc)                             | unhelpful  | rejected |
 | [effect/rpc/RpcMiddleware](https://effect.website/docs/v4/api/effect/rpc/RpcMiddleware)                                 | Middleware services for the unstable RPC runtime. _(unstable)_                                                    | Framework: RPC capability (@efkit/rpc)                             | unhelpful  | rejected |
 | [effect/rpc/RpcSchema](https://effect.website/docs/v4/api/effect/rpc/RpcSchema)                                         | RPC schema markers and interruption annotations. _(unstable)_                                                     | Framework: RPC capability (@efkit/rpc)                             | unhelpful  | rejected |
-| [effect/rpc/RpcSerialization](https://effect.website/docs/v4/api/effect/rpc/RpcSerialization)                           | Serializes RPC protocol messages for transports. _(unstable)_                                                     | Framework: RPC capability (@efkit/rpc)                             | unhelpful  | rejected |
 | [effect/rpc/RpcServer](https://effect.website/docs/v4/api/effect/rpc/RpcServer)                                         | Runs server-side handlers for RPC groups. _(unstable)_                                                            | Framework: RPC capability (@efkit/rpc)                             | unhelpful  | rejected |
 | [effect/rpc/RpcTest](https://effect.website/docs/v4/api/effect/rpc/RpcTest)                                             | In-memory test harness for RPC groups. _(unstable)_                                                               | Framework: RPC capability (@efkit/rpc)                             | unhelpful  | rejected |
 | [effect/rpc/RpcWorker](https://effect.website/docs/v4/api/effect/rpc/RpcWorker)                                         | Initial messages for worker-backed RPC protocols. _(unstable)_                                                    | Framework: RPC capability (@efkit/rpc)                             | unhelpful  | rejected |

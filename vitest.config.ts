@@ -1,315 +1,354 @@
+import { ripple } from "@ripple-ts/vite-plugin";
 import { fileURLToPath } from "node:url";
 import { configDefaults, defineConfig } from "vitest/config";
 import { tsrsTransform } from "./packages/core/compiler/src/compiler/tsrs-transform.js";
 
 const integration = process.env.EFKIT_TEST_INTEGRATION === "1";
 
-export default defineConfig({
-  plugins: [tsrsTransform()],
-  resolve: {
-    alias: [
-      {
-        find: /^graphql$/,
-        replacement: fileURLToPath(
-          new URL("./packages/graphql/graphql/node_modules/graphql/index.js", import.meta.url),
-        ),
-      },
-      {
-        find: /^@efkit\/renderer-jsx\/email$/,
-        replacement: fileURLToPath(
-          new URL("./packages/extensions/renderer-jsx/src/email/index.ts", import.meta.url),
-        ),
-      },
-      ...(
+const rippleOptions = { excludeRippleExternalModules: true } as const;
+
+const alias = [
+  {
+    find: /^graphql$/,
+    replacement: fileURLToPath(
+      new URL("./packages/graphql/graphql/node_modules/graphql/index.js", import.meta.url),
+    ),
+  },
+  {
+    find: /^@efkit\/renderer-jsx\/email$/,
+    replacement: fileURLToPath(
+      new URL("./packages/extensions/renderer-jsx/src/email/index.ts", import.meta.url),
+    ),
+  },
+  ...(
+    [
+      [
+        "extensions",
         [
-          [
-            "extensions",
-            [
-              "client-fetch",
-              "client-grpc",
-              "client-kafka",
-              "client-mailer",
-              "client",
-              "renderer-jsx",
-              "renderer",
-            ],
-          ],
-          ["graphql", ["graphql-yoga", "graphql-apollo", "graphql"]],
-          ["rpc", ["rpc-trpc", "rpc"]],
-          ["messaging", ["messaging-socketio"]],
-        ] as [string, string[]][]
-      ).flatMap(([group, names]) =>
-        names.map((name) => ({
-          find: `@efkit/${name}`,
-          replacement: fileURLToPath(
-            new URL(`./packages/${group}/${name}/src/index.ts`, import.meta.url),
-          ),
-        })),
+          "client-fetch",
+          "client-grpc",
+          "client-kafka",
+          "client-mailer",
+          "client",
+          "renderer-jsx",
+          "renderer",
+        ],
+      ],
+      ["graphql", ["graphql-yoga", "graphql-apollo", "graphql"]],
+      ["rpc", ["rpc-trpc", "rpc"]],
+      ["messaging", ["messaging-socketio"]],
+    ] as [string, string[]][]
+  ).flatMap(([group, names]) =>
+    names.map((name) => ({
+      find: `@efkit/${name}`,
+      replacement: fileURLToPath(
+        new URL(`./packages/${group}/${name}/src/index.ts`, import.meta.url),
       ),
+    })),
+  ),
+  {
+    find: "@efkit/utils",
+    replacement: fileURLToPath(new URL("./packages/core/utils/src/index.ts", import.meta.url)),
+  },
+  {
+    find: /^@efkit\/app\/(.+)$/,
+    replacement: fileURLToPath(new URL("./packages/core/app/src/$1.ts", import.meta.url)),
+  },
+  {
+    find: "@efkit/app",
+    replacement: fileURLToPath(new URL("./packages/core/app/src/index.ts", import.meta.url)),
+  },
+  {
+    find: /^@efkit\/core\/(.+)$/,
+    replacement: fileURLToPath(new URL("./packages/core/core/src/$1.ts", import.meta.url)),
+  },
+  {
+    find: "@efkit/core",
+    replacement: fileURLToPath(new URL("./packages/core/core/src/index.ts", import.meta.url)),
+  },
+  {
+    find: "@efkit/logger-pino",
+    replacement: fileURLToPath(
+      new URL("./packages/observability/logger-pino/src/index.ts", import.meta.url),
+    ),
+  },
+  {
+    find: "@efkit/logger-consola",
+    replacement: fileURLToPath(
+      new URL("./packages/observability/logger-consola/src/index.ts", import.meta.url),
+    ),
+  },
+  {
+    find: "@efkit/logger",
+    replacement: fileURLToPath(
+      new URL("./packages/observability/logger/src/index.ts", import.meta.url),
+    ),
+  },
+  {
+    find: "@efkit/retry",
+    replacement: fileURLToPath(
+      new URL("./packages/resilience/retry/src/index.ts", import.meta.url),
+    ),
+  },
+  {
+    find: "@efkit/rate-limit",
+    replacement: fileURLToPath(
+      new URL("./packages/resilience/rate-limit/src/index.ts", import.meta.url),
+    ),
+  },
+  {
+    find: "@efkit/cache-redis",
+    replacement: fileURLToPath(
+      new URL("./packages/resilience/cache-redis/src/index.ts", import.meta.url),
+    ),
+  },
+  {
+    find: "@efkit/storage",
+    replacement: fileURLToPath(
+      new URL("./packages/file-storage/storage/src/index.ts", import.meta.url),
+    ),
+  },
+  {
+    find: "@efkit/upload",
+    replacement: fileURLToPath(
+      new URL("./packages/extensions/upload/src/index.ts", import.meta.url),
+    ),
+  },
+  {
+    find: "@efkit/change-tracker",
+    replacement: fileURLToPath(
+      new URL("./packages/extensions/change-tracker/src/index.ts", import.meta.url),
+    ),
+  },
+  {
+    find: "@efkit/state-machine",
+    replacement: fileURLToPath(
+      new URL("./packages/extensions/state-machine/src/index.ts", import.meta.url),
+    ),
+  },
+  {
+    find: "@efkit/feature-launchdarkly",
+    replacement: fileURLToPath(
+      new URL("./packages/extensions/feature-launchdarkly/src/index.ts", import.meta.url),
+    ),
+  },
+  {
+    find: "@efkit/feature-unleash",
+    replacement: fileURLToPath(
+      new URL("./packages/extensions/feature-unleash/src/index.ts", import.meta.url),
+    ),
+  },
+  {
+    find: "@efkit/feature",
+    replacement: fileURLToPath(
+      new URL("./packages/extensions/feature/src/index.ts", import.meta.url),
+    ),
+  },
+  {
+    find: "@efkit/cache",
+    replacement: fileURLToPath(
+      new URL("./packages/resilience/cache/src/index.ts", import.meta.url),
+    ),
+  },
+  {
+    find: "@efkit/mikro-orm",
+    replacement: fileURLToPath(
+      new URL("./packages/extensions/mikro-orm/src/index.ts", import.meta.url),
+    ),
+  },
+  {
+    find: "@efkit/typeorm",
+    replacement: fileURLToPath(
+      new URL("./packages/extensions/typeorm/src/index.ts", import.meta.url),
+    ),
+  },
+  {
+    find: "@efkit/drizzle",
+    replacement: fileURLToPath(
+      new URL("./packages/extensions/drizzle/src/index.ts", import.meta.url),
+    ),
+  },
+  {
+    find: "@efkit/health",
+    replacement: fileURLToPath(
+      new URL("./packages/observability/health/src/index.ts", import.meta.url),
+    ),
+  },
+  {
+    find: "@efkit/events/chain",
+    replacement: fileURLToPath(new URL("./packages/core/events/src/chain.ts", import.meta.url)),
+  },
+  {
+    find: "@efkit/events",
+    replacement: fileURLToPath(new URL("./packages/core/events/src/index.ts", import.meta.url)),
+  },
+  {
+    find: /^@efkit\/schema\/(http|ws|messaging|cli|grpc|tasks|trpc)$/,
+    replacement: fileURLToPath(
+      new URL("./packages/schemas/schema/src/events/$1/index.ts", import.meta.url),
+    ),
+  },
+  {
+    find: /^@efkit\/schema\/generators\/(documents|rpc)$/,
+    replacement: fileURLToPath(
+      new URL("./packages/schemas/schema/src/generators/$1.ts", import.meta.url),
+    ),
+  },
+  {
+    find: "@efkit/schema/generators",
+    replacement: fileURLToPath(
+      new URL("./packages/schemas/schema/src/generators/index.ts", import.meta.url),
+    ),
+  },
+  {
+    find: "@efkit/schema",
+    replacement: fileURLToPath(new URL("./packages/schemas/schema/src/index.ts", import.meta.url)),
+  },
+  {
+    find: "@efkit/schema-cli/openapi",
+    replacement: fileURLToPath(
+      new URL("./packages/extensions/schema-cli/src/openapi.ts", import.meta.url),
+    ),
+  },
+  {
+    find: "@efkit/schema-cli/asyncapi",
+    replacement: fileURLToPath(
+      new URL("./packages/extensions/schema-cli/src/asyncapi.ts", import.meta.url),
+    ),
+  },
+  {
+    find: "@efkit/schema-cli",
+    replacement: fileURLToPath(
+      new URL("./packages/extensions/schema-cli/src/index.ts", import.meta.url),
+    ),
+  },
+  {
+    find: /^@efkit\/apidocs\/(openapi|asyncapi)$/,
+    replacement: fileURLToPath(new URL("./packages/extensions/apidocs/src/$1.ts", import.meta.url)),
+  },
+  {
+    find: "@efkit/apidocs",
+    replacement: fileURLToPath(
+      new URL("./packages/extensions/apidocs/src/index.ts", import.meta.url),
+    ),
+  },
+  {
+    find: "@efkit/rest",
+    replacement: fileURLToPath(new URL("./packages/extensions/rest/src/index.ts", import.meta.url)),
+  },
+  {
+    find: "@efkit/http",
+    replacement: fileURLToPath(new URL("./packages/http/http/src/index.ts", import.meta.url)),
+  },
+  {
+    find: "@efkit/rpc-grpc",
+    replacement: fileURLToPath(new URL("./packages/rpc/rpc-grpc/src/index.ts", import.meta.url)),
+  },
+  {
+    find: "@efkit/cli",
+    replacement: fileURLToPath(new URL("./packages/cli/cli/src/index.ts", import.meta.url)),
+  },
+  {
+    find: "@efkit/tasks-bullmq",
+    replacement: fileURLToPath(
+      new URL("./packages/tasks/tasks-bullmq/src/index.ts", import.meta.url),
+    ),
+  },
+  {
+    find: "@efkit/tasks-agenda",
+    replacement: fileURLToPath(
+      new URL("./packages/tasks/tasks-agenda/src/index.ts", import.meta.url),
+    ),
+  },
+  {
+    find: "@efkit/tasks",
+    replacement: fileURLToPath(new URL("./packages/tasks/tasks/src/index.ts", import.meta.url)),
+  },
+  {
+    find: "@efkit/messaging-ws",
+    replacement: fileURLToPath(
+      new URL("./packages/websockets/messaging-ws/src/index.ts", import.meta.url),
+    ),
+  },
+  {
+    find: "@efkit/messaging-kafka",
+    replacement: fileURLToPath(
+      new URL("./packages/messaging/messaging-kafka/src/index.ts", import.meta.url),
+    ),
+  },
+  {
+    find: "@efkit/messaging",
+    replacement: fileURLToPath(
+      new URL("./packages/messaging/messaging/src/index.ts", import.meta.url),
+    ),
+  },
+  {
+    find: "@efkit/http-uws",
+    replacement: fileURLToPath(new URL("./packages/http/http-uws/src/index.ts", import.meta.url)),
+  },
+  {
+    find: /^@efkit\/ui-platform-ripple\/client$/,
+    replacement: fileURLToPath(
+      new URL("./packages/ui/ui-platform-ripple/src/client/index.ts", import.meta.url),
+    ),
+  },
+  {
+    find: /^@efkit\/ui-platform-ripple$/,
+    replacement: fileURLToPath(
+      new URL("./packages/ui/ui-platform-ripple/src/index.ts", import.meta.url),
+    ),
+  },
+  {
+    find: /^@efkit\/ui-platform$/,
+    replacement: fileURLToPath(new URL("./packages/ui/ui-platform/src/index.ts", import.meta.url)),
+  },
+];
+
+export default defineConfig({
+  test: {
+    projects: [
       {
-        find: "@efkit/utils",
-        replacement: fileURLToPath(new URL("./packages/core/utils/src/index.ts", import.meta.url)),
+        plugins: [tsrsTransform()],
+        resolve: { alias },
+        test: {
+          name: "unit",
+          // Tests that bind real sockets are `*.integration.test.ts`; `pnpm test:integration`
+          // runs only those, `pnpm test` runs everything else.
+          include: integration
+            ? ["packages/**/*.integration.test.ts"]
+            : [
+                "packages/**/*.test.{ts,tsx}",
+                "apps/efkit/test/**/*.test.ts",
+                "examples/example-*/test/**/*.test.ts",
+              ],
+          exclude: integration
+            ? configDefaults.exclude
+            : [
+                ...configDefaults.exclude,
+                "**/*.integration.test.ts",
+                // The Ripple proofs compile `.tsrx` with the Ripple plugin, in the projects below.
+                "packages/ui/ui-platform-ripple/test/{server,client}/**",
+              ],
+        },
       },
       {
-        find: /^@efkit\/app\/(.+)$/,
-        replacement: fileURLToPath(new URL("./packages/core/app/src/$1.ts", import.meta.url)),
+        plugins: [...ripple({ ...rippleOptions, ssr: true }), tsrsTransform()],
+        resolve: { alias, conditions: ["node"] },
+        test: {
+          name: "ui-ripple-server",
+          include: ["packages/ui/ui-platform-ripple/test/server/**/*.test.ts"],
+          environment: "node",
+        },
       },
       {
-        find: "@efkit/app",
-        replacement: fileURLToPath(new URL("./packages/core/app/src/index.ts", import.meta.url)),
-      },
-      {
-        find: /^@efkit\/core\/(.+)$/,
-        replacement: fileURLToPath(new URL("./packages/core/core/src/$1.ts", import.meta.url)),
-      },
-      {
-        find: "@efkit/core",
-        replacement: fileURLToPath(new URL("./packages/core/core/src/index.ts", import.meta.url)),
-      },
-      {
-        find: "@efkit/logger-pino",
-        replacement: fileURLToPath(
-          new URL("./packages/observability/logger-pino/src/index.ts", import.meta.url),
-        ),
-      },
-      {
-        find: "@efkit/logger-consola",
-        replacement: fileURLToPath(
-          new URL("./packages/observability/logger-consola/src/index.ts", import.meta.url),
-        ),
-      },
-      {
-        find: "@efkit/logger",
-        replacement: fileURLToPath(
-          new URL("./packages/observability/logger/src/index.ts", import.meta.url),
-        ),
-      },
-      {
-        find: "@efkit/retry",
-        replacement: fileURLToPath(
-          new URL("./packages/resilience/retry/src/index.ts", import.meta.url),
-        ),
-      },
-      {
-        find: "@efkit/rate-limit",
-        replacement: fileURLToPath(
-          new URL("./packages/resilience/rate-limit/src/index.ts", import.meta.url),
-        ),
-      },
-      {
-        find: "@efkit/cache-redis",
-        replacement: fileURLToPath(
-          new URL("./packages/resilience/cache-redis/src/index.ts", import.meta.url),
-        ),
-      },
-      {
-        find: "@efkit/storage",
-        replacement: fileURLToPath(
-          new URL("./packages/file-storage/storage/src/index.ts", import.meta.url),
-        ),
-      },
-      {
-        find: "@efkit/upload",
-        replacement: fileURLToPath(
-          new URL("./packages/extensions/upload/src/index.ts", import.meta.url),
-        ),
-      },
-      {
-        find: "@efkit/change-tracker",
-        replacement: fileURLToPath(
-          new URL("./packages/extensions/change-tracker/src/index.ts", import.meta.url),
-        ),
-      },
-      {
-        find: "@efkit/state-machine",
-        replacement: fileURLToPath(
-          new URL("./packages/extensions/state-machine/src/index.ts", import.meta.url),
-        ),
-      },
-      {
-        find: "@efkit/feature-launchdarkly",
-        replacement: fileURLToPath(
-          new URL("./packages/extensions/feature-launchdarkly/src/index.ts", import.meta.url),
-        ),
-      },
-      {
-        find: "@efkit/feature-unleash",
-        replacement: fileURLToPath(
-          new URL("./packages/extensions/feature-unleash/src/index.ts", import.meta.url),
-        ),
-      },
-      {
-        find: "@efkit/feature",
-        replacement: fileURLToPath(
-          new URL("./packages/extensions/feature/src/index.ts", import.meta.url),
-        ),
-      },
-      {
-        find: "@efkit/cache",
-        replacement: fileURLToPath(
-          new URL("./packages/resilience/cache/src/index.ts", import.meta.url),
-        ),
-      },
-      {
-        find: "@efkit/mikro-orm",
-        replacement: fileURLToPath(
-          new URL("./packages/extensions/mikro-orm/src/index.ts", import.meta.url),
-        ),
-      },
-      {
-        find: "@efkit/typeorm",
-        replacement: fileURLToPath(
-          new URL("./packages/extensions/typeorm/src/index.ts", import.meta.url),
-        ),
-      },
-      {
-        find: "@efkit/drizzle",
-        replacement: fileURLToPath(
-          new URL("./packages/extensions/drizzle/src/index.ts", import.meta.url),
-        ),
-      },
-      {
-        find: "@efkit/health",
-        replacement: fileURLToPath(
-          new URL("./packages/observability/health/src/index.ts", import.meta.url),
-        ),
-      },
-      {
-        find: "@efkit/events/chain",
-        replacement: fileURLToPath(new URL("./packages/core/events/src/chain.ts", import.meta.url)),
-      },
-      {
-        find: "@efkit/events",
-        replacement: fileURLToPath(new URL("./packages/core/events/src/index.ts", import.meta.url)),
-      },
-      {
-        find: /^@efkit\/schema\/(http|ws|messaging|cli|grpc|tasks|trpc)$/,
-        replacement: fileURLToPath(
-          new URL("./packages/schemas/schema/src/events/$1/index.ts", import.meta.url),
-        ),
-      },
-      {
-        find: /^@efkit\/schema\/generators\/(documents|rpc)$/,
-        replacement: fileURLToPath(
-          new URL("./packages/schemas/schema/src/generators/$1.ts", import.meta.url),
-        ),
-      },
-      {
-        find: "@efkit/schema/generators",
-        replacement: fileURLToPath(
-          new URL("./packages/schemas/schema/src/generators/index.ts", import.meta.url),
-        ),
-      },
-      {
-        find: "@efkit/schema",
-        replacement: fileURLToPath(
-          new URL("./packages/schemas/schema/src/index.ts", import.meta.url),
-        ),
-      },
-      {
-        find: "@efkit/schema-cli/openapi",
-        replacement: fileURLToPath(
-          new URL("./packages/extensions/schema-cli/src/openapi.ts", import.meta.url),
-        ),
-      },
-      {
-        find: "@efkit/schema-cli/asyncapi",
-        replacement: fileURLToPath(
-          new URL("./packages/extensions/schema-cli/src/asyncapi.ts", import.meta.url),
-        ),
-      },
-      {
-        find: "@efkit/schema-cli",
-        replacement: fileURLToPath(
-          new URL("./packages/extensions/schema-cli/src/index.ts", import.meta.url),
-        ),
-      },
-      {
-        find: /^@efkit\/apidocs\/(openapi|asyncapi)$/,
-        replacement: fileURLToPath(
-          new URL("./packages/extensions/apidocs/src/$1.ts", import.meta.url),
-        ),
-      },
-      {
-        find: "@efkit/apidocs",
-        replacement: fileURLToPath(
-          new URL("./packages/extensions/apidocs/src/index.ts", import.meta.url),
-        ),
-      },
-      {
-        find: "@efkit/rest",
-        replacement: fileURLToPath(
-          new URL("./packages/extensions/rest/src/index.ts", import.meta.url),
-        ),
-      },
-      {
-        find: "@efkit/http",
-        replacement: fileURLToPath(new URL("./packages/http/http/src/index.ts", import.meta.url)),
-      },
-      {
-        find: "@efkit/rpc-grpc",
-        replacement: fileURLToPath(
-          new URL("./packages/rpc/rpc-grpc/src/index.ts", import.meta.url),
-        ),
-      },
-      {
-        find: "@efkit/cli",
-        replacement: fileURLToPath(new URL("./packages/cli/cli/src/index.ts", import.meta.url)),
-      },
-      {
-        find: "@efkit/tasks-bullmq",
-        replacement: fileURLToPath(
-          new URL("./packages/tasks/tasks-bullmq/src/index.ts", import.meta.url),
-        ),
-      },
-      {
-        find: "@efkit/tasks-agenda",
-        replacement: fileURLToPath(
-          new URL("./packages/tasks/tasks-agenda/src/index.ts", import.meta.url),
-        ),
-      },
-      {
-        find: "@efkit/tasks",
-        replacement: fileURLToPath(new URL("./packages/tasks/tasks/src/index.ts", import.meta.url)),
-      },
-      {
-        find: "@efkit/messaging-ws",
-        replacement: fileURLToPath(
-          new URL("./packages/websockets/messaging-ws/src/index.ts", import.meta.url),
-        ),
-      },
-      {
-        find: "@efkit/messaging-kafka",
-        replacement: fileURLToPath(
-          new URL("./packages/messaging/messaging-kafka/src/index.ts", import.meta.url),
-        ),
-      },
-      {
-        find: "@efkit/messaging",
-        replacement: fileURLToPath(
-          new URL("./packages/messaging/messaging/src/index.ts", import.meta.url),
-        ),
-      },
-      {
-        find: "@efkit/http-uws",
-        replacement: fileURLToPath(
-          new URL("./packages/http/http-uws/src/index.ts", import.meta.url),
-        ),
+        plugins: [...ripple(rippleOptions), tsrsTransform()],
+        resolve: { alias, conditions: ["browser"] },
+        test: {
+          name: "ui-ripple-client",
+          include: ["packages/ui/ui-platform-ripple/test/client/**/*.test.ts"],
+          environment: "jsdom",
+        },
       },
     ],
-  },
-  test: {
-    // Tests that bind real sockets are `*.integration.test.ts`; `pnpm test:integration`
-    // runs only those, `pnpm test` runs everything else.
-    include: integration
-      ? ["packages/**/*.integration.test.ts"]
-      : [
-          "packages/**/*.test.{ts,tsx}",
-          "apps/efkit/test/**/*.test.ts",
-          "examples/example-*/test/**/*.test.ts",
-        ],
-    exclude: integration
-      ? configDefaults.exclude
-      : [...configDefaults.exclude, "**/*.integration.test.ts"],
   },
 });

@@ -14,7 +14,8 @@
     "packages/extensions/client-grpc/test/generated/**",
     "packages/extensions/client-fetch/test/generated/**",
     "apps/efkit/test/fixtures/generated/**",
-    "apps/efkit/templates/**"
+    "apps/efkit/templates/**",
+    "packages/ui/ui-platform-ripple/test/fixtures/hydration/**"
   ],
   "sortImports": {
     "newlinesBetween": false,

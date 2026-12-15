@@ -15,6 +15,7 @@ const entries = [
   ["tasks", "Background tasks"],
   ["observability", "Logging and health"],
   ["cli", "CLI applications"],
+  ["ui", "UI"],
 ];
 
 const packages = fileURLToPath(new URL("../../../packages/", import.meta.url));

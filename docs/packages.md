@@ -1005,6 +1005,49 @@ Exports: `consolaAdapter`, `makeConsolaLogger`, and the `ConsolaAdapterOptions` 
 
 Tests: `packages/observability/logger-consola/test`.
 
+## @efkit/ui-platform
+
+Purpose: pages and layouts as modules, served over HTTP through a renderer
+contract. The platform is renderer-agnostic; a renderer package supplies the
+component runtime.
+
+Band: Capabilities
+
+Entrypoints: `.`.
+
+Key files:
+
+- `packages/ui/ui-platform/src/decorators/page.ts` and `packages/ui/ui-platform/src/decorators/layout.ts` declare a page or a layout: a module with its component, route and nesting, importing the layout and parent it names.
+- `packages/ui/ui-platform/src/decorators/use-ui.ts` is `@UseUi`: applied once to the root module, it imports the pages and registers each with one `@Get` handler through a single `UseHttp`.
+- `packages/ui/ui-platform/src/services/ui-module-view.ts` binds a page or layout module's own container view, which its `load()` reads through.
+- `packages/ui/ui-platform/src/services/render-page.ts` is the page pipeline: parents' `load()`, the page's `load()`, the layouts, the render and the document.
+- `packages/ui/ui-platform/src/services/ui-server.ts` is the `UiServer` key the route handlers read, `packages/ui/ui-platform/src/ui.module.ts` builds it, and `packages/ui/ui-platform/src/services/ui-renderer.ts` is the renderer key a renderer package provides.
+- `packages/ui/ui-platform/src/lib/create-ui-routes.ts`, `packages/ui/ui-platform/src/lib/match-ui-route.ts`, `packages/ui/ui-platform/src/lib/ui-layouts.ts` and `packages/ui/ui-platform/src/lib/ui-parents.ts` index and match routes and nesting chains.
+
+Exports: `UseUi`, `Page`, `Layout`, `UiModule`, `UiRouteHandler`, `UiRenderer`, `UiServer`, `UiPageEnvironment`, `uiMetadata`, `uiPlan`, `createUiRoutes`, `matchUiRoute`, `joinUiPath`, `uiLayouts`, `uiParents`, `uiPayloadId`, `uiRootId`, and the UI types.
+
+Tests: `packages/ui/ui-platform/test/ui.test.ts` serves pages in process with a stub renderer.
+
+## @efkit/ui-platform-ripple
+
+Purpose: the Ripple renderer: server rendering, server functions over HTTP and
+the browser entry that mounts or hydrates a page.
+
+Band: Capabilities
+
+Entrypoints: `.`, `./client`.
+
+Key files:
+
+- `packages/ui/ui-platform-ripple/src/services/ripple-platform.ts` is the global module that provides the renderer and serves the server functions, `packages/ui/ui-platform-ripple/src/services/ripple-renderer.ts` renders with `ripple/server`, and `packages/ui/ui-platform-ripple/src/services/ripple-root.ts` composes layouts and the page into one root component.
+- `packages/ui/ui-platform-ripple/src/services/ripple-actions.ts` is the `@Post` handler for Ripple's server functions, and `packages/ui/ui-platform-ripple/src/services/ripple-rpc.ts` indexes them by Ripple's hash.
+- `packages/ui/ui-platform-ripple/src/services/use-effect-query.ts` and `packages/ui/ui-platform-ripple/src/services/use-effect-callback.ts` run a component's work in the page's environment.
+- `packages/ui/ui-platform-ripple/src/client/mount-ui.ts` mounts or hydrates the page a browser is on, and `packages/ui/ui-platform-ripple/src/client/track-ui-page.ts` tags server-function calls with that page.
+
+Exports: `RipplePlatform`, `RippleRenderer`, `RippleUiEnvironment`, `rippleRoot`, `useEffectQuery`, `useEffectCallback`, and the renderer option types; `./client` exports `mountUi`, `hydrate`, `createUiClientEnvironment`, `trackUiPage` and `uiPageHeader`.
+
+Tests: `packages/ui/ui-platform-ripple/test/server` serves pages through `createApplication` in process, and `packages/ui/ui-platform-ripple/test/client` mounts components in jsdom.
+
 ## apps/efkit
 
 Purpose: the `@efkit/create` scaffolding application and client type generator: an Efkit CLI application with the commands `create`, `module:add`, `feature:add` and `type:generate`. See `apps/efkit/README.md` for local binaries, templates and commands.

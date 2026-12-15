@@ -207,6 +207,17 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
     entry: { index: "packages/core/oxlint-plugin/src/index.ts" },
     outDir: "packages/core/oxlint-plugin/dist",
   },
+  {
+    entry: { index: "packages/ui/ui-platform/src/index.ts" },
+    outDir: "packages/ui/ui-platform/dist",
+  },
+  {
+    entry: {
+      index: "packages/ui/ui-platform-ripple/src/index.ts",
+      client: "packages/ui/ui-platform-ripple/src/client/index.ts",
+    },
+    outDir: "packages/ui/ui-platform-ripple/dist",
+  },
 ];
 
 export default defineConfig(
