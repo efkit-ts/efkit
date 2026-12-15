@@ -215,8 +215,8 @@ Accepted, and built unless the entry says otherwise.
   renders `<head>` with the generated tags through `Fragment innerHTML`. The
   guide and the scaffold show that layout; the platform adds nothing to it.
 - **`"use server"`, file first.** A module whose first statement is
-  `"use server"`, named `*.action.ts` or `*.actions.ts`, exports server
-  functions. The browser gets calls to the hashed
+  `"use server"`, in a file of any name and place (the plugin finds it by the
+  directive), exports server functions. The browser gets calls to the hashed
   `/_$_efkit_ui_$_/actions/<hash>` route, as Effects so `yield*` reads them
   as it reads the server's function; the plugin registers the modules, and
   the `module server` functions of `.tsrx` components, with the runtime from
@@ -238,11 +238,14 @@ Accepted, and built unless the entry says otherwise.
   module graph and serves nothing, so the browser build (a) resolves
   `@efkit/ui-platform` and the renderer's package to browser entries
   (`@efkit/ui-platform/client`, whose `@UseUi` records the routes with a
-  `UiClientModule`; a renderer names its own in `UiViteRenderer.browser`),
-  (b) removes the decorators imported from `@efkit/http`, `@efkit/events` and
-  the `serverOnly` option's packages from the application's files, with the
-  imports only they used, and (c) marks `jmespath`, which `@efkit/utils`
-  imports for `format`, as free of side effects. Measured on
+  `UiClientModule`), (b) removes the decorators imported from server-only
+  packages (and the `serverOnly` option's) from the application's files, with
+  the imports only they used, and (c) marks `jmespath`, which `@efkit/utils`
+  imports for `format`, as free of side effects. No list in the plugin names
+  them: each package's `efkit` field in its `package.json` says it. A package
+  with `efkit.browser` (`true` for its own entry, or the subpath of a browser
+  entry) is safe in the browser; every other `@efkit/*` package is server-only;
+  `efkit.pure` lists the dependencies that have no side effects. Measured on
   `examples/example-ui`: the browser script went from 424 kB (135 kB gzip) to
   185 kB (59 kB gzip). What is left, from the sourcemap: Effect 58 kB (its core
   runtime: `Effect`, `Layer`, `Context`, `Scope`, `ManagedRuntime`, `Fiber`;
@@ -263,7 +266,39 @@ Accepted, and built unless the entry says otherwise.
   (proved in jsdom, shown in the recipes). A stream hook adapts a `Stream` to
   Ripple's `trackAsync`; `SubscriptionRef` holds server state a page streams
   live; `Request`, `RequestResolver`, `Resource` and `Cache` are the candidates
-  for batching loads and for a `router.refresh()`.
+  for batching loads.
+- **The routes are found by their files.** `@UseUi({ routes })` takes modules,
+  the namespaces of files (`import * as pages from "./pages"`), a glob string
+  or a `RegExp` (`/\/pages\/.*\.ts$/`). The plugin replaces a glob with
+  `import.meta.glob(…, { eager: true })` and a `RegExp` with the imports of
+  the project's files whose root-relative path it matches (a scan that skips
+  `node_modules`, `dist` and dot folders; the module is invalidated when a
+  file is added or removed in development). Each namespace's exports marked
+  `@Page` or `@Layout` are the routes. Without the plugin a glob or `RegExp`
+  throws.
+- **Server actions are found by `"use server"`.** A file whose first statement is
+  the directive is an action module, whatever its name or place; the plugin
+  scans for them and generates `virtual:efkit/actions` with explicit imports.
+- **Data stays fresh.** `router.refresh()` loads the current URL again; a
+  navigation clears the layout levels from the first one whose data changed,
+  so a shared layout shows what its `load()` returned last.
+- **Streams.** A server action may return an Effect `Stream`, which Ripple's
+  RPC streams as `application/x-ripple-stream`; `useEffectStream(work)` feeds
+  it to `trackAsync`, and the stream's finalizer runs when the component is
+  gone. `SubscriptionRef.changes` is the server state the example follows live.
+- **Pages stream when asked to.** `RippleUiPlatform.layer({ streaming: true })`
+  renders with `ripple/server`'s `createStream`: the document's frame comes
+  from a template, the shell goes out at once and a `@try` block still waiting
+  follows when its query settles. A shell that throws is caught before the
+  first byte (the render's `rootBoundary.catch` records it), so the error page
+  and status still apply; a client that goes away aborts the render and
+  releases the request's values. Off by default, since a page that streams
+  sends the fallback of a pending block first.
+- **Slot names come from the server.** The payload lists each host's slot names,
+  because the browser's minified class names are not them.
+- **The Effect devtools are a dev option.** `efkit({ renderer, devtools: true |
+  { url } })` provides `DevTools.layer(url)` to the browser's Layer in
+  development only; every page run is a span named `efkit.ui.run`.
 - **Typed routes use `effect/ui/Route`.** `@Page(Component, route)` takes a `Route`
   (`Route.make(path, { params, search })`, from a `Route.union` the application
   also uses for `href`). The server matches the route's path as before, decodes
@@ -277,7 +312,12 @@ Accepted, and built unless the entry says otherwise.
   from 185 kB to 239 kB (59 to 76 kB gzip). Not built: a route table generated
   from the decorators, and an optional `:id?` param (Route has none).
 - **Scaffolder.** `efkit create --name <name> --ui ripple` generates a
-  Vite-started application on Node. `--runtime bun` and `--cli` are refused.
+  Vite-started application. `--cli` is refused. With `--runtime bun` Vite
+  builds and serves in development on Node (`tsrs`'s compiler client needs
+  Node's process pipes) and `start` runs `bun dist/server/main.js`; the same
+  server entry, with `NodeHttpServer`, runs on Bun, and so does one written
+  with `BunHttpServer` (both proven on `examples/example-ui`: pages, the 404,
+  streamed chunks, server actions, hydration).
 - **Layout.** The scaffold and the example keep `src/main.ts`, `src/app.ts`,
   `src/styles.css`, `public/` and modules under `src/modules/<name>/<kind>/`:
   one folder per kind, no layers and no nesting. The renderer decides which
@@ -357,17 +397,14 @@ Accepted, and built unless the entry says otherwise.
 2. **Build `@efkit/vite`.** Done: the plugin (`packages/ui/ui-vite`) compiles
    `.tsrx` and the decorators, runs `main` in development, generates the
    browser entry, the asset tags and the action registry, and builds the
-   browser and the server. Left: `routes: "./pages"` discovery through
-   `import.meta.glob`, and the route table generated from the decorators, as
-   TanStack Router generates `routeTree.gen.ts`. Decorator-declared paths
-   cannot be inferred by TypeScript, which is why the table is generated;
-   `PageProps` typing is local and inferred.
+   browser and the server, and finds the routes by glob or `RegExp`. The route
+   table is a `Route` union, not generated code.
 
 3. **Run the application.** Done: `src/main.ts` runs the application with
    `NodeRuntime.runMain`, provides the host's `HttpServer` and the runtime
-   layer, and `UseHttp({ static })` serves the built assets. Evaluate
-   `effect/Runtime` (`makeRunMain`) for it, as the adoption tracker plans, and
-   `@ripple-ts/adapter` for Bun.
+   layer, and `UseHttp({ static })` serves the built assets. The same entry runs on Bun.
+   Evaluate `effect/Runtime` (`makeRunMain`) for it, as the adoption tracker
+   plans.
 
 4. **Scaffold it.** Done: `efkit create --name <name> --ui ripple`.
 
@@ -378,7 +415,7 @@ Accepted, and built unless the entry says otherwise.
    shared examples untabbed.
 
 6. **Build the router.** Done: `href`, `useRouter` and client navigation, as
-   described in Decisions. Left: the generated route table.
+   described in Decisions; the route table is a `Route` union.
 
 7. **Compile ourselves where Ripple stops.** Ripple 0.6.1 renders no `<html>`,
    has no control flow in `<head>`, and gives the browser the whole module
@@ -390,15 +427,10 @@ Accepted, and built unless the entry says otherwise.
 
 ## Not proven
 
-- Discovery by path, and a route table generated from the decorators (steps 2 and 6).
-- A UI application on Bun: the scaffold and the plugin run on Node.
-- Streaming SSR: `render` returns a whole document.
-- Bun: the server functions use `@ripple-ts/adapter-node`'s hash and async
-  context; `@ripple-ts/adapter` defines the primitives Bun needs.
+- A route table generated from the decorators: `effect/ui/Route` unions give
+  typed `href`s instead.
+- Vite itself on Bun: the development server and the build need Node.
 - `runMain` on `effect/Runtime`.
-- A client navigation keeps a shared layout mounted with the props of the view
-  that mounted it; refreshing a layout's data on navigation is a policy the
-  client route does not have yet.
 - A slot's `load()` runs for its host on every request, including one where
   the host hides the slot; a slot whose load is expensive returns early when
   its gating param is absent.

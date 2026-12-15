@@ -177,9 +177,9 @@ describe("scaffolding", () => {
       expect(files.some((file) => file.includes("logging"))).toBe(false);
       expect(await readFile("site/src/main.ts", "utf8")).toContain("RippleUiPlatform.layer()");
       expect(await readFile("site/src/config/env.d.ts", "utf8")).toContain("virtual:efkit/assets");
-      await expect(
-        create.run({ ...base, name: "bun", runtime: "bun", ui: "ripple" }),
-      ).rejects.toThrow("--runtime node");
+      await create.run({ ...base, name: "bun-site", runtime: "bun", ui: "ripple" });
+      const bunManifest = JSON.parse(await readFile("bun-site/package.json", "utf8"));
+      expect(bunManifest.scripts).toMatchObject({ dev: "vite", start: "bun dist/server/main.js" });
       await expect(create.run({ ...base, name: "cli", cli: true, ui: "ripple" })).rejects.toThrow(
         "--cli",
       );

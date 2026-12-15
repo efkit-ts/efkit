@@ -2,17 +2,14 @@ import { Module } from "@efkit/core";
 import { UseHttp } from "@efkit/http";
 import { ErrorPage, UseUi } from "@efkit/ui-platform";
 import { files } from "virtual:efkit/assets";
-import { CounterPage } from "./modules/counter/pages/counter.pages.js";
 import { NotFound } from "./modules/site/components/not-found.tsrx";
 import { ServerError } from "./modules/site/components/server-error.tsrx";
-import { AppLayout } from "./modules/site/layouts/app.layouts.js";
-import { HomePage } from "./modules/site/pages/home.pages.js";
 
-/** The routes, flat: pages and layouts are matched by path. */
+/** The pages and layouts are found by their folders, and matched by path. */
 @Module()
 // The built browser files, served by the application itself; absent while Vite serves them.
 @UseHttp({ handlers: [] }, { static: files })
-@UseUi({ routes: [AppLayout, HomePage, CounterPage] })
+@UseUi({ routes: "./modules/*/{pages,layouts}/*.ts" })
 @ErrorPage(NotFound, 404)
 @ErrorPage(ServerError, "5xx")
 export class AppModule {}

@@ -5,12 +5,12 @@ import { Visitors } from "../components/visitors.tsrx";
 import { VisitorsService } from "../services/visitors.service.js";
 import { SiteModule } from "../site.module.js";
 
-/** An island in the footer: its own module, its own service, on every page. */
+/** An island in the footer: its own module, its own service, on every page. Each render is a visit. */
 @Slot(Visitors)
 @UseModule(SiteModule)
 export class VisitorsSlot implements UiSlotModule<number> {
   *load() {
     const visitors = yield* serviceKey(VisitorsService);
-    return visitors.next();
+    return yield* visitors.next();
   }
 }

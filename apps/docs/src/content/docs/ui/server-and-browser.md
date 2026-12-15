@@ -17,8 +17,19 @@ executes their `load()` methods and slots, then asks the host-provided
 - A root element for the UI.
 - A JSON payload with the route, parameters, loaded data, and page context.
 
-The current Ripple runtime returns the whole document; it does not stream
-HTML.
+By default the document is sent once every `@try` block has settled. Pass
+`streaming: true` to the platform and the page streams:
+
+```ts
+RippleUiPlatform.layer({ streaming: true });
+```
+
+The shell, with each pending block's fallback, is sent as soon as it is built;
+a block still waiting on a query follows in a later chunk when it settles, and
+swaps itself in without the application's JavaScript. A component that throws
+while the shell is built still gets the error page and its status, because
+nothing has been sent yet. A request the client abandons stops the render and
+releases the request's values.
 
 ## Hydration
 
@@ -88,7 +99,8 @@ component interrupts it.
 
 A **server action** is a function that runs on the server and that a
 component calls like any other. Put it in a module whose first statement is
-`"use server"`, and name the file `*.action.ts` or `*.actions.ts`:
+`"use server"`. The plugin finds action modules by that directive, so the file
+can be called anything and live anywhere in the project:
 
 ```ts
 "use server";
@@ -174,6 +186,55 @@ application that builds its own pipeline passes functions to
 `RippleUiPlatform.layer({ serverFunctions })` or calls
 `registerServerFunctions` before providing the runtime.
 
+### Streams
+
+A server action can return an Effect `Stream`. The browser reads each element
+as the server produces it, so a page can follow data that changes. Return the
+stream from the action; the server runs it with the services of the page the
+call came from, and stops it when the page goes away:
+
+```ts
+"use server";
+
+import { serviceKey } from "@efkit/core";
+import { VisitorsService } from "./visitors.service";
+
+export function* visitors() {
+  const service = yield* serviceKey(VisitorsService);
+  return service.visits; // a Stream<number>, such as SubscriptionRef.changes
+}
+```
+
+Follow it in a component with `useEffectStream`, inside a `@try` block as a
+query is. Each element replaces the tracked value, and unmounting stops the
+stream:
+
+```ts
+import { trackAsync } from "ripple";
+import { useEffectStream } from "@efkit/ui-platform-ripple";
+import { visitors } from "./visitors.actions";
+
+export function Visitors() @{
+  @try {
+    const count = trackAsync(
+      useEffectStream(function* () {
+        return yield* visitors();
+      }),
+    );
+    <p>{`Visit #${count.value}`}</p>
+  } @pending {
+    <p>Counting</p>
+  }
+}
+```
+
+The server renders the first element and the browser then follows the rest. On
+the server the same call gives the `Stream` itself, so a service the page owns
+(a `SubscriptionRef`, a `Queue`, a `PubSub`) is read where the component runs.
+The elements and the stream's failures travel as the action's results do.
+Importing `Stream` and `SubscriptionRef` from `effect` adds them to the browser
+only where they are used.
+
 ## Navigation
 
 The browser follows links of your own origin without a page load. A click on
@@ -206,7 +267,13 @@ resolves once the page has changed. On the server `useRouter` reports the
 request and cannot move. `href` builds an address from a route path as a page
 declares it: `:id` is required, `:id?` optional, `*rest` takes the remaining
 segments, each is encoded, and TypeScript reads the parameters from the literal
-path. A layout's data is not refetched when a navigation keeps it mounted.
+path. A navigation fetches the page as the server renders it, so each layout's
+`load()` runs again. A layout whose data is the same keeps its state; one whose
+data changed starts again with the new data, with everything inside it.
+`router.refresh()` does the same for the page the browser is on, with no change
+of address: it fetches the page again, the page starts over, and a layout whose
+data changed starts over too. Use it after a server action changed what a
+layout shows.
 
 ## Testing
 

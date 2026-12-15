@@ -181,8 +181,32 @@ The page declares the full `/admin/settings` route; `path` is not prepended
 to it. A page outside the mount path is rejected. When `path` is omitted it
 defaults to `/`.
 
-Pass the page and layout modules as an array. A string route-discovery path
-is not available in the current proof of concept.
+Pass the page and layout modules as an array, or let the plugin find them.
+
+## Find the routes by their folders
+
+`routes` takes a glob string or a regular expression instead of a list, so
+adding a page is adding a file:
+
+```ts
+// A glob, read as Vite reads `import.meta.glob`: relative to this file, or from
+// the project root with a leading `/`.
+@UseUi({ routes: "./modules/*/{pages,layouts}/*.ts" })
+
+// A RegExp, tested against each file's path from the project root.
+@UseUi({ routes: /\/modules\/[^/]+\/(pages|layouts)\/[^/]+\.ts$/ })
+
+// A `new RegExp("...")` with literal arguments works the same.
+```
+
+Every module a matching file exports that is marked `@Page` or `@Layout` is
+taken, and the rest of its exports are ignored. The plugin resolves the files
+when it builds and when `vite` serves, in the server and in the browser; in
+`vite`, adding or removing a file is enough. The same option takes modules or
+the namespaces of files, as in `routes: [pages]` with
+`import * as pages from "./pages"`. A glob or a RegExp needs the Vite plugin: the
+rest of the application, such as a unit test, sees the list it produced, or the
+plugin in its test configuration.
 
 ## Error pages
 

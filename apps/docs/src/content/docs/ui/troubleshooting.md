@@ -32,16 +32,12 @@ rendered by Efkit UI, or `RippleBrowser.layer({ target })` names another element
 
 The server could not find the function for that page. Check that:
 
-- the file's first statement is `"use server"` and its name ends in `.action.ts`
-  or `.actions.ts`;
+- the file's first statement is `"use server"` (comments may come first); the
+  plugin finds action modules by that directive, wherever they are and
+  whatever they are called;
 - the page the browser is on is one `@UseUi` lists, because an action runs in
   the page's module scope;
 - the server was restarted after you added the file (`vite` does it for you).
-
-## `starts with "use server" and must be named *.action.ts or *.actions.ts`
-
-The plugin finds action modules by name. Rename the file, or remove the
-directive if it is not an action.
 
 ## `a "use server" module exports named functions only`
 

@@ -69,9 +69,6 @@ export class CreateService {
     if (input.ui !== "ripple") {
       throw new Error(`Unknown UI runtime "${input.ui}"; use ripple`);
     }
-    if (input.runtime !== "node") {
-      throw new Error("--ui needs --runtime node: the UI platform is proven on Node");
-    }
     if (input.cli) {
       throw new Error("--ui and --cli cannot be combined");
     }
@@ -165,7 +162,8 @@ export class CreateService {
     return this.manifest(input, devDependencies, dependencies, {
       dev: "vite",
       build: "vite build",
-      start: "node dist/server/main.js",
+      // Vite builds and serves in development on Node; the built server runs on the chosen runtime.
+      start: `${input.runtime} dist/server/main.js`,
     });
   }
 

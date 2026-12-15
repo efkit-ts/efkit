@@ -152,6 +152,67 @@ component that subscribed, and derived atoms recompute. The registry here is
 module-level, so each browser tab has its own; it is not rendered by the
 server, so a page that reads an atom starts from the atom's initial value.
 
+## Follow data that changes
+
+A service holds a `SubscriptionRef`; its `changes` is a `Stream` that gives the
+current value and then each update. An action returns it, and a component follows
+it with `useEffectStream`, so every open page shows the change as it happens:
+
+```ts
+// visitors.service.ts: a service of the module
+import { Effect, SubscriptionRef } from "effect";
+
+export class VisitorsService {
+  readonly #visits = Effect.runSync(SubscriptionRef.make(0));
+  next() {
+    return SubscriptionRef.updateAndGet(this.#visits, (visits) => visits + 1);
+  }
+  get visits() {
+    return SubscriptionRef.changes(this.#visits);
+  }
+}
+```
+
+The module is `visibility: "global"` when a page other than its own calls the
+action. [Server and browser](/ui/server-and-browser/#streams) shows the action and
+the component.
+
+## Watch the runtime in the Effect devtools
+
+Efkit opens a span for the lifecycle stages of the server and for the work a page
+runs, so the Effect devtools show a request from the server to the browser's
+queries, callbacks and streams. Connect the server from `main`:
+
+```ts
+import { DevTools } from "effect/devtools";
+
+NodeRuntime.runMain(
+  createApplication(AppModule).pipe(
+    Effect.provide([NodeHttpServer.layer(createServer, { port }), RippleUiPlatform.layer()]),
+    Effect.provide(DevTools.layer()),
+  ),
+);
+```
+
+and the browser from `vite.config.ts`, for `vite` only; `vite build` never adds it:
+
+```ts
+efkit({ renderer: ripple(), devtools: true }); // or devtools: { url: "ws://localhost:34437" }
+```
+
+Both connect to the address the devtools listen on, `ws://localhost:34437` by
+default, and retry until they are there.
+
+## Run the server on Bun
+
+Vite builds and serves in development on Node. The built server is plain
+JavaScript for Node or Bun: `bun dist/server/main.js` runs the same
+`src/main.ts` that uses `NodeHttpServer`. A server entry may also use
+`BunHttpServer.layer({ port })` and `BunRuntime.runMain` from
+`@effect/platform-bun`, but then `pnpm dev` cannot start it, since development
+runs on Node. `efkit create --ui ripple --runtime bun` sets `start` to the Bun
+command.
+
 ## Add Tailwind
 
 See [styles and Tailwind](/ui/vite/#styles-and-tailwind).

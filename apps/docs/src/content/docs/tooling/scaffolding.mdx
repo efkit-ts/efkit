@@ -23,7 +23,8 @@ The entrypoints run through the platform package of the chosen runtime:
 Pass `--cli` to scaffold a CLI application with Consola logging. Pass
 `--ui ripple` to scaffold a [UI application](/ui/getting-started/): pages,
 a layout, a server action and a Vite configuration, started with `pnpm dev`.
-`--ui` needs `--runtime node` and cannot be combined with `--cli`.
+`--ui` cannot be combined with `--cli`. With `--runtime bun` Vite still builds and
+serves in development on Node, and `pnpm start` runs the built server with Bun.
 
 ## Add a module
 

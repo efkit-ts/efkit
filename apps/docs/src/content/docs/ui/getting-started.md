@@ -9,7 +9,7 @@ uses Ripple, the currently supported renderer.
 ## Create an application
 
 The Efkit CLI scaffolds a UI application. Use Node.js 24.11 or later in the
-24.x line, or Node.js 26 or later (UI applications run on Node), and pnpm
+24.x line, or Node.js 26 or later (Vite runs on Node; with `--runtime bun` the built server runs on Bun), and pnpm
 12.23.0:
 
 ```sh
@@ -28,7 +28,7 @@ For production:
 
 ```sh
 pnpm build   # vite build: the browser bundle, then the server in dist/server
-pnpm start   # node dist/server/main.js; PORT chooses the port
+pnpm start   # node dist/server/main.js (bun with --runtime bun); PORT chooses the port
 ```
 
 The scaffold is described in [the project layout](#the-project-layout). The
