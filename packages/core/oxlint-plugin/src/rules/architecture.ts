@@ -28,6 +28,9 @@ function preparePolicies<T extends DependencyPolicy>(
       return [];
     }
     const compile = (pattern: string) => compilePattern(pattern, captures);
+    if ((rule.ignore ?? []).some((pattern) => compile(pattern).match(path))) {
+      return [];
+    }
     return [
       {
         rule,

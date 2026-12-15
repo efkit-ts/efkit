@@ -33,6 +33,7 @@ export function defineArchitecture(
     const source = compilePattern(rule.from);
     const values = Object.fromEntries([...source.names].map((name) => [name, name]));
     for (const target of [
+      ...(rule.ignore ?? []),
       ...(rule.allow ?? []),
       ...(rule.allowTypeOnly ?? []),
       ...(rule.deny ?? []),

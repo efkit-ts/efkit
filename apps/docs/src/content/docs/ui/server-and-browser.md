@@ -176,14 +176,37 @@ application that builds its own pipeline passes functions to
 
 ## Navigation
 
-Links are full page loads. The low-level `uiRoute(initialView)` proof can
-replace a `UiView`: layouts shared at the same depth stay mounted, with their
-state and queries, and the changing page is replaced. This is not yet a
-complete application router: it has no generated typed router, no automatic
-browser navigation, and no layout-data refresh on navigation. Hydration into
-`uiRoute` is not proven. The
-[navigation test](https://github.com/efkit-ts/efkit/blob/next/packages/ui/ui-platform-ripple/test/client/navigation.test.ts)
-exercises the lower-level behavior.
+The browser follows links of your own origin without a page load. A click on
+an `<a href>` fetches the page, swaps it in under the layouts it shares with
+the page shown, which stay mounted with their state, and updates the address
+and the title. Back and forward do the same. The browser keeps what it handles
+better: a link to another origin, `target`, `download`, `rel="external"`,
+`data-efkit-reload`, a modified click, and a hash on the page already shown.
+A path no page matches, an error response, or a failed fetch becomes a full
+page load, so the server's error page is what the visitor sees.
+
+`useRouter` from `@efkit/ui-platform-ripple/router` reads and moves the page:
+
+```ts
+import { href } from "@efkit/ui-platform/router";
+import { useRouter } from "@efkit/ui-platform-ripple/router";
+
+export function Nav() @{
+  const router = useRouter();
+  <>
+    <a href={href("/users/:id", { id: 7 }, { query: { tab: "posts" } })}>Ada</a>
+    <button onClick={() => router.navigate("/users")}>{router.url.pathname}</button>
+  </>
+}
+```
+
+`router.url`, `router.params` and `router.query` update when the page changes,
+so a component that reads them re-renders. `router.navigate(href, { replace })`
+resolves once the page has changed. On the server `useRouter` reports the
+request and cannot move. `href` builds an address from a route path as a page
+declares it: `:id` is required, `:id?` optional, `*rest` takes the remaining
+segments, each is encoded, and TypeScript reads the parameters from the literal
+path. A layout's data is not refetched when a navigation keeps it mounted.
 
 ## Testing
 

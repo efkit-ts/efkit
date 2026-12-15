@@ -92,6 +92,8 @@
       "project": ["src/**/*.ts", "test/**/*.{ts,mjs}"],
     },
     "examples/example-ui": {
+      // `@efkit/vite` finds the action modules by name, and components import them from `.tsrx`, which knip does not read.
+      "entry": ["src/main.ts", "src/**/*.actions.ts", "test/**/*.test.ts"],
       // `vite.config.ts` names the stylesheet, and the stylesheet imports Tailwind by name; knip follows neither.
       "ignore": ["src/styles.css"],
       "ignoreDependencies": ["tailwindcss"],

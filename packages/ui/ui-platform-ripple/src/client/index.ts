@@ -1,5 +1,4 @@
 export { hydrate } from "ripple";
-export { mountUi } from "./mount-ui.js";
 export { RippleBrowser } from "./ripple-browser.js";
 export { UiBrowser } from "./ui-browser.js";
 export { createUiClientEnvironment } from "./ui-client-environment.js";

@@ -1,5 +1,6 @@
 import { track, trackAsync } from "ripple";
 import { useEffectCallback, useEffectQuery } from "@efkit/ui-platform-ripple";
+import { useRouter } from "@efkit/ui-platform-ripple/router";
 import { Greeter } from "./greeter";
 
 export function Greeting({ name }) @{
@@ -36,4 +37,19 @@ export function HydratePage({ data }) @{
 
 export function ErrorFixture({ status }) @{
 	<p class="error-page">{`Error ${status}`}</p>
+}
+
+export function RouterOne() @{
+	const router = useRouter();
+	<>
+		<p class="where">{`one ${router.url.pathname} ${router.params.id ?? "-"} ${router.query.get("tab") ?? "-"}`}</p>
+		<a class="to-two" href="/two/7?tab=x">two</a>
+		<a class="away" href="https://example.com/">away</a>
+		<button class="go" onClick={() => router.navigate("/two/9")}>go</button>
+	</>
+}
+
+export function RouterTwo() @{
+	const router = useRouter();
+	<p class="where">{`two ${router.url.pathname} ${router.params.id ?? "-"} ${router.query.get("tab") ?? "-"}`}</p>
 }

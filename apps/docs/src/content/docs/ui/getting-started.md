@@ -69,13 +69,18 @@ src/
   styles.css                 global styles, linked by the page
   modules/<name>/
     <name>.module.ts         providers, when the module has any
-    application/services/    services the pages read
-    presentation/
-      pages/ layouts/        route modules
-      components/            .tsrx components
-      actions/               "use server" modules
+    pages/ layouts/ slots/   route modules
+    components/              .tsrx components
+    services/ actions/       plain code: services, and "use server" modules
 vite.config.ts               efkit() and any other Vite plugin
 ```
+
+A module has one folder per kind and no folders inside them. The kinds written
+for the renderer, which for Ripple are `components`, `pages`, `layouts`,
+`slots`, `hooks`, `tracks` and `atoms`, may use the module's other kinds. The
+rest, such as `services` and `actions`, can use Efkit and Effect but not the
+renderer, so any renderer can wire them. `@efkit/config/oxlint/ripple` checks
+this.
 
 Efkit finds nothing by folder name except the files you list: the routes are
 the page and layout modules `@UseUi` lists, and the plugin finds `main.ts`,
@@ -121,7 +126,7 @@ dependencies and other fields. Create `tsconfig.json`:
 }
 ```
 
-Create `src/env.d.ts` so TypeScript knows `.tsrx` imports and the module the
+Create `src/config/env.d.ts` so TypeScript knows `.tsrx` imports and the module the
 plugin generates:
 
 ```ts

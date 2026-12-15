@@ -18,6 +18,8 @@ export interface UiPayload {
 export interface HydrateUiOptions {
   readonly target: HTMLElement;
   readonly layer: Layer.Layer<never, unknown, never>;
+  /** Fetches the pages a navigation shows; by default the browser's `fetch`. */
+  readonly fetch?: typeof globalThis.fetch;
 }
 
 export function readUiPayload(target: ParentNode = document): UiPayload {

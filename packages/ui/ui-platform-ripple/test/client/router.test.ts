@@ -1,0 +1,122 @@
+import { Module } from "@efkit/core";
+import { Layout, Page, UseUi, uiPayloadId, uiRootId } from "@efkit/ui-platform";
+import { Layer } from "effect";
+import { afterEach, describe, expect, it } from "vitest";
+import { mountUi } from "../../src/client/mount-ui.js";
+import { HydrateLayout, RouterOne, RouterTwo } from "../fixtures/hydration.tsrx";
+
+@Layout(HydrateLayout, "/")
+class ShellLayout {}
+
+@Page(RouterOne, "/one")
+class OnePage {}
+
+@Page(RouterTwo, "/two/:id")
+class TwoPage {}
+
+@Module()
+@UseUi({ path: "/", routes: [ShellLayout, OnePage, TwoPage] })
+class AppModule {}
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
+
+const payload = (path: string, params: Record<string, string> = {}) => ({
+  path,
+  params,
+  data: undefined,
+  parents: [null],
+  context: { url: `http://localhost${path}`, query: {} },
+  slots: {},
+});
+
+/** The document the server writes for a page. */
+const documentOf = (path: string, params?: Record<string, string>) =>
+  `<!doctype html><title>${path}</title><script id="${uiPayloadId}" type="application/json">${JSON.stringify(payload(path, params))}</script><div id="${uiRootId}"></div>`;
+
+const pages: Record<string, string> = {
+  "/one": documentOf("/one"),
+  "/two/7": documentOf("/two/7", { id: "7" }),
+  "/two/9": documentOf("/two/9", { id: "9" }),
+};
+const requested: string[] = [];
+const fetcher = (async (input: RequestInfo | URL) => {
+  const url = new URL(input instanceof Request ? input.url : String(input));
+  requested.push(url.pathname + url.search);
+  const html = pages[url.pathname];
+  return html
+    ? new Response(html, { headers: { "content-type": "text/html" } })
+    : new Response("missing", { status: 404, headers: { "content-type": "text/html" } });
+}) as typeof fetch;
+
+let unmount: (() => void) | undefined;
+
+async function start(path: string) {
+  history.replaceState(null, "", path);
+  document.body.innerHTML = documentOf(path.split("?")[0]!).replace(/^.*<script/, "<script");
+  unmount = await mountUi(AppModule, {
+    target: document.getElementById(uiRootId)!,
+    layer: Layer.empty,
+    fetch: fetcher,
+  });
+  await settle();
+}
+
+afterEach(() => {
+  unmount?.();
+  unmount = undefined;
+  document.body.innerHTML = "";
+  requested.length = 0;
+});
+
+const where = () => document.querySelector(".where")?.textContent;
+const click = (selector: string) =>
+  document
+    .querySelector(selector)!
+    .dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
+
+describe("the browser router", () => {
+  it("reads where the server rendered the page", async () => {
+    await start("/one?tab=a");
+    expect(where()).toBe("one /one - a");
+  });
+
+  it("follows a link without a page load: the next page swaps in under the layout that stays mounted", async () => {
+    await start("/one");
+    const shell = document.querySelector(".hydrate");
+    click(".to-two");
+    await settle();
+    expect(requested).toEqual(["/two/7?tab=x"]);
+    expect(where()).toBe("two /two/7 7 x");
+    expect(location.pathname + location.search).toBe("/two/7?tab=x");
+    expect(document.title).toBe("/two/7");
+    expect(document.querySelector(".hydrate")).toBe(shell);
+  });
+
+  it("navigates from code, and back returns to the page it came from", async () => {
+    await start("/one");
+    click(".go");
+    await settle();
+    expect(where()).toBe("two /two/9 9 -");
+    history.back();
+    await settle();
+    expect(where()).toBe("one /one - -");
+    expect(location.pathname).toBe("/one");
+  });
+
+  it("leaves what the browser must handle to the browser", async () => {
+    await start("/one");
+    const modified = new MouseEvent("click", {
+      bubbles: true,
+      cancelable: true,
+      button: 0,
+      ctrlKey: true,
+    });
+    document.querySelector(".to-two")!.dispatchEvent(modified);
+    expect(modified.defaultPrevented).toBe(false);
+    // Another origin is not the router's.
+    const away = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
+    document.querySelector(".away")!.dispatchEvent(away);
+    expect(away.defaultPrevented).toBe(false);
+    expect(requested).toEqual([]);
+  });
+});

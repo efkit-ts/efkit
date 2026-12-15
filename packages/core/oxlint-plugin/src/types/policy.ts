@@ -17,6 +17,8 @@ export type DeclarationPolicy = {
 
 export type DependencyPolicy = {
   readonly from: string;
+  /** Files `from` selects that the policy leaves alone. */
+  readonly ignore?: string[];
   readonly allow?: string[];
   readonly allowTypeOnly?: string[];
   readonly deny?: string[];

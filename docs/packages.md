@@ -1030,7 +1030,7 @@ runtime the host provides. The platform is runtime-agnostic.
 
 Band: UI
 
-Entrypoints: `.`.
+Entrypoints: `.`, `./router`.
 
 Key files:
 
@@ -1041,9 +1041,11 @@ Key files:
 - `packages/ui/ui-platform/src/services/compile-ui.ts` resolves every page, layout and slot once, and `packages/ui/ui-platform/src/services/render-page.ts` is the page pipeline: the layouts' `load()`, the page's, the slots', the render and the document.
 - `packages/ui/ui-platform/src/services/ui-platform.ts` is the runtime contract the host provides, `packages/ui/ui-platform/src/services/ui-server.ts` the `UiServer` key the route handlers read, `packages/ui/ui-platform/src/ui.module.ts` builds it, and `packages/ui/ui-platform/src/services/ui-actions-handler.ts` serves the runtime's server actions.
 
-Exports: `UseUi`, `Page`, `Layout`, `Slot`, `UiModule`, `UiRouteHandler`, `UiActionsHandler`, `UiPlatform`, `uiActionsPath`, `uiPageHeader`, `UiServer`, `UiPageEnvironment`, `uiMetadata`, `uiPlan`, `uiPageContext`, `createUiRoutes`, `matchUiRoute`, `uiPayloadId`, `uiRootId`, and the UI types.
+Exports: `UseUi`, `Page`, `Layout`, `Slot`, `ErrorPage`, `UiModule`, `UiRouteHandler`, `UiActionsHandler`, `UiPlatform`, `uiActionsPath`, `uiPageHeader`, `UiServer`, `UiPageEnvironment`, `uiMetadata`, `uiPlan`, `uiPageContext`, `createUiRoutes`, `matchUiRoute`, `uiPayloadId`, `uiRootId`, and the UI types.
 
-Tests: `packages/ui/ui-platform/test/ui.test.ts` serves routes in process with a stub runtime.
+`./router` exports `href` and its parameter types (`packages/ui/ui-platform/src/router/href.ts`).
+
+Tests: `packages/ui/ui-platform/test/ui.test.ts` serves routes in process with a stub runtime; `packages/ui/ui-platform/test/router.test.ts` covers `href`.
 
 ## @efkit/ui-platform-ripple
 
@@ -1052,7 +1054,7 @@ platform's route, the client route and the browser entry.
 
 Band: UI
 
-Entrypoints: `.`, `./client`, `./vite`.
+Entrypoints: `.`, `./client`, `./router`, `./vite`.
 
 Key files:
 
@@ -1060,9 +1062,9 @@ Key files:
 - `packages/ui/ui-platform-ripple/src/services/ripple-ui-platform.ts` is the host layer that provides the runtime, `packages/ui/ui-platform-ripple/src/services/ripple-renderer.ts` renders with `ripple/server` and serves the server functions, and `packages/ui/ui-platform-ripple/src/services/ripple-root.ts` composes the layouts, the page and the slots into one root component.
 - `packages/ui/ui-platform-ripple/src/services/ripple-actions.ts` indexes the server functions by Ripple's hash and runs each call through Ripple's own handler; `packages/ui/ui-platform-ripple/src/services/register-server-functions.ts` lets the build hand it the functions it found.
 - `packages/ui/ui-platform-ripple/src/services/use-effect-query.ts` and `packages/ui/ui-platform-ripple/src/services/use-effect-callback.ts` run a component's work in its environment.
-- `packages/ui/ui-platform-ripple/src/client/mount-ui.ts` mounts or hydrates the page a browser is on, `packages/ui/ui-platform-ripple/src/client/ripple-browser.ts` is the browser host and the program that hydrates the page, `packages/ui/ui-platform-ripple/src/client/ui-browser.ts` its service key, `packages/ui/ui-platform-ripple/src/client/ui-route.ts` is the client route whose shared layouts persist across navigations, and `packages/ui/ui-platform-ripple/src/client/track-ui-page.ts` routes server-action calls to the platform's route, tagged with the page.
+- `packages/ui/ui-platform-ripple/src/client/mount-ui.ts` mounts or hydrates the page a browser is on, `packages/ui/ui-platform-ripple/src/client/create-ui-router.ts` follows links, `navigate` and history over it, `packages/ui/ui-platform-ripple/src/client/ripple-browser.ts` is the browser host and the program that hydrates the page, `packages/ui/ui-platform-ripple/src/client/ui-browser.ts` its service key, `packages/ui/ui-platform-ripple/src/client/ui-route.ts` is the client route whose shared layouts persist across navigations, and `packages/ui/ui-platform-ripple/src/client/track-ui-page.ts` routes server-action calls to the platform's route, tagged with the page.
 
-Exports: `RippleUiPlatform`, `rippleUiPlatform`, `registerServerFunctions`, `RippleUiEnvironment`, `rippleRoot`, `useEffectQuery`, `useEffectCallback`, and the platform option types; `./client` exports `RippleBrowser`, `UiBrowser`, `mountUi`, `hydrate`, `createUiClientEnvironment`, `trackUiPage`, `uiRoute` and `uiPageHeader`; `./vite` exports `ripple`.
+Exports: `RippleUiPlatform`, `rippleUiPlatform`, `registerServerFunctions`, `RippleUiEnvironment`, `rippleRoot`, `useEffectQuery`, `useEffectCallback`, and the platform option types; `./client` exports `RippleBrowser`, `UiBrowser`, `hydrate`, `createUiClientEnvironment`, `trackUiPage`, `uiRoute` and `uiPageHeader`; `./router` exports `useRouter` and `href`; `./vite` exports `ripple`.
 
 Tests: `packages/ui/ui-platform-ripple/test/vite` runs the `"use server"` transform and the action stubs, `packages/ui/ui-platform-ripple/test/server` serves routes through `createApplication` in process, and `packages/ui/ui-platform-ripple/test/client` mounts components and navigates in jsdom.
 

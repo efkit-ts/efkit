@@ -186,4 +186,4 @@ browser.
 
 TypeScript needs one declaration file for `.tsrx` imports and for the module the
 plugin generates; the [get started](/ui/getting-started/) guide shows
-`src/env.d.ts`, and the scaffold writes it.
+`src/config/env.d.ts`, and the scaffold writes it.

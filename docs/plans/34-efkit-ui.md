@@ -237,12 +237,14 @@ Accepted, and built unless the entry says otherwise.
 - **Scaffolder.** `efkit create --name <name> --ui ripple` generates a
   Vite-started application on Node. `--runtime bun` and `--cli` are refused.
 - **Layout.** The scaffold and the example keep `src/main.ts`, `src/app.ts`,
-  `src/styles.css`, `public/` and modules under `src/modules/<name>/` with
-  `application/` and `presentation/{pages,layouts,components,actions}`, the
-  layers the application architecture configures. The flatter layout of
-  `pages/`, `layouts/`, `components/` and `actions/` at the module root, an
-  `index.ts` per module and a `src/shared/` layer needs a UI variant of
-  `appArchitecture` in `@efkit/config` first, and is not built.
+  `src/styles.css`, `public/` and modules under `src/modules/<name>/<kind>/`:
+  one folder per kind, no layers and no nesting. The renderer decides which
+  kinds are its own, in `uiArchitecture(framework)` in `@efkit/config` (Ripple:
+  `components`, `pages`, `layouts`, `slots`, `hooks`, `tracks`, `atoms`); they
+  may use the module's other kinds. Every other kind (`services`, `actions`,
+  `contracts`, ...) may use Efkit and Effect but not the renderer's packages
+  or the renderer's kinds. `@efkit/config/oxlint/ripple` is the lint profile;
+  `@efkit/oxlint-plugin` dependency policies gained `ignore` to express it.
 - **The browser entry is an Effect program on a host layer.** The server's
   `main.ts` provides `RippleUiPlatform.layer()` beside the HTTP server and runs
   with `NodeRuntime.runMain`; the browser entry provides `RippleBrowser.layer()`
@@ -251,8 +253,8 @@ Accepted, and built unless the entry says otherwise.
   on `pagehide`. `@effect/platform-browser` also has the layers for browser
   services (`BrowserKeyValueStore`, `BrowserHttpClient`, `IndexedDb` and
   others) that `services` takes. `RippleBrowser.mount` hydrates the page, routes server
-  actions, and unmounts when interrupted. `mountUi` stays as the lower-level
-  call. The literal Efkit form, `createApplication(ClientModule)` in the browser,
+  actions, and unmounts when interrupted; it is the only way in, and the function
+  it calls to mount is internal. The literal Efkit form, `createApplication(ClientModule)` in the browser,
   needs the server-only modules out of the browser graph first; it replaces this
   entry when the compiler step below strips them. Proven in jsdom
   (`test/client/browser.test.ts`) and in a real browser.
@@ -287,12 +289,18 @@ Accepted, and built unless the entry says otherwise.
   does not accept HTML, and the server-action route, keep their plain
   responses. The payload carries `error: { status, page }` so the browser
   hydrates the same declaration. Built; the example has a 404 and a 5xx page.
-- **A router namespace.** Each renderer package exports the type-safe router
-  from `/router`: path building from the route table (`/users/:id/posts` with
-  `{ id: 1, page: 2 }` gives `/users/1/posts?page=2`), `navigate`, and the
-  route, params, query and URL of the page a component renders in. The page
-  context lives there too, not in a separate namespace. The route table is
-  generated from the decorators for autocompletion. Not built.
+- **A router namespace.** `@efkit/ui-platform/router` exports `href`, which builds
+  an address from a route path (`href("/users/:id", { id: 1 }, { query })`), with
+  the parameters typed from the literal path. `@efkit/ui-platform-ripple/router`
+  exports `useRouter`: the `url`, `params` and `query` of the page (reactive),
+  `navigate`, `back` and `forward`. The page context stays in the page's props.
+  The browser's `mountUi` builds the router over `uiRoute`: a click on a
+  same-origin link, `navigate` and popstate fetch the page, read its payload,
+  swap the view and update the address and title, with the shared layouts kept
+  mounted; anything it cannot show (another origin, an error, no match) is a
+  full load. Built and proven in jsdom (`test/client/router.test.ts`) and in a
+  real browser on the example. A generated route table, for autocompletion of
+  the paths a project has, is not built.
 
 ## Steps
 
@@ -327,10 +335,8 @@ Accepted, and built unless the entry says otherwise.
    synchronized code tabs that remember the selection across pages; leave
    shared examples untabbed.
 
-6. **Build the router.** The `/router` namespace of each renderer package,
-   over `effect/ui/Route` if adopted, and client navigation under it: `navigate` fetches the next page's payload,
-   hydrates into `uiRoute`, and keeps the shared layouts mounted. This needs the
-   route table of step 2 for type-safe paths.
+6. **Build the router.** Done: `href`, `useRouter` and client navigation, as
+   described in Decisions. Left: the generated route table.
 
 7. **Compile ourselves where Ripple stops.** Ripple 0.6.1 renders no `<html>`,
    has no control flow in `<head>`, and gives the browser the whole module
@@ -343,21 +349,18 @@ Accepted, and built unless the entry says otherwise.
 
 ## Not proven
 
-- Discovery by path, the typed router, client navigation and a `/router`
-  namespace (steps 2 and 6).
+- Discovery by path, and the generated route table (steps 2 and 6).
 - Keeping server-only providers out of the browser bundle: the browser entry
   mounts the root module's graph, so every module a page imports is bundled
   (step 7).
 - A UI application on Bun: the scaffold and the plugin run on Node.
-- The flatter module layout: it needs a UI variant of `appArchitecture`.
 - Streaming SSR: `render` returns a whole document.
 - Bun: the server functions use `@ripple-ts/adapter-node`'s hash and async
   context; `@ripple-ts/adapter` defines the primitives Bun needs.
 - `runMain` on `effect/Runtime`.
 - A client navigation keeps a shared layout mounted with the props of the view
   that mounted it; refreshing a layout's data on navigation is a policy the
-  client route does not have yet, and hydrating into a reactive route is not
-  proven either: the persistence proof mounts without server markup.
+  client route does not have yet.
 - A slot's `load()` runs for its host on every request, including one where
   the host hides the slot; a slot whose load is expensive returns early when
   its gating param is absent.

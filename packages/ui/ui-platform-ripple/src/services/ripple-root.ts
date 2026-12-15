@@ -1,7 +1,9 @@
 import type { UiView } from "@efkit/ui-platform";
 import type { Component, Renderable } from "ripple";
 import { rippleElement } from "../lib/ripple-element.js";
+import { serverRouter } from "./server-router.js";
 import { slotsOf } from "./slots-of.js";
+import { UiRouterContext } from "./ui-router-context.js";
 import { within } from "./within.js";
 
 /**
@@ -29,5 +31,8 @@ export function rippleRoot(view: UiView): Component {
       }),
     page,
   );
-  return () => chain() as Renderable | void;
+  return () => {
+    UiRouterContext.set(serverRouter(view.page.props));
+    return chain() as Renderable | void;
+  };
 }

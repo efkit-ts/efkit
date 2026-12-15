@@ -55,7 +55,7 @@ const text = (base: string, path: string, init?: RequestInit) =>
   }));
 /** Posts the counter's `bump(1)` as the browser's stub does: devalue arguments, the page in a header. */
 const bump = (base: string) =>
-  text(base, `/_$_efkit_ui_$_/actions/318415b1`, {
+  text(base, `/_$_efkit_ui_$_/actions/bada23f8`, {
     method: "POST",
     headers: { "content-type": "application/json", "x-efkit-page": "/counter" },
     body: "[[1],1]",
@@ -66,7 +66,7 @@ const hash = (path: string, name: string) =>
 const double = (base: string) =>
   text(
     base,
-    `/_$_efkit_ui_$_/actions/${hash("/src/modules/counter/presentation/components/counter.tsrx", "__efkitInline0")}`,
+    `/_$_efkit_ui_$_/actions/${hash("/src/modules/counter/components/counter.tsrx", "__efkitInline0")}`,
     {
       method: "POST",
       headers: { "content-type": "application/json", "x-efkit-page": "/counter" },
@@ -127,16 +127,13 @@ describe("@efkit/vite on the UI example", () => {
     const client = await text(base, "/@id/virtual:efkit/client");
     expect(client.type).toContain("javascript");
     expect(client.body).toContain("BrowserRuntime.runMain(RippleBrowser.mount(AppModule)");
-    const stub = await text(base, "/src/modules/counter/presentation/actions/bump.action.ts");
+    const stub = await text(base, "/src/modules/counter/actions/bump.actions.ts");
     expect(stub.body).toContain("rpc(");
     expect(stub.body).not.toContain("serviceKey");
 
     expect((await bump(base)).body).toContain("101");
     expect((await double(base)).body).toContain("202");
-    const inline = await text(
-      base,
-      "/src/modules/counter/presentation/components/counter.tsrx?import",
-    );
+    const inline = await text(base, "/src/modules/counter/components/counter.tsrx?import");
     expect(inline.body).toContain("tryPromise");
     expect(inline.body).not.toContain("CounterService");
 

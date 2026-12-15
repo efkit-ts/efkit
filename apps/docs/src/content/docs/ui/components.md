@@ -69,7 +69,7 @@ export function Stats() @{
 
 In this form the `@try` block is the component's single output. Its pending
 and error branches are Ripple UI, not HTTP error handlers. The
-[example dashboard](https://github.com/efkit-ts/efkit/blob/main/examples/example-ui/src/modules/dashboard/presentation/components/dashboard.tsrx)
+[example dashboard](https://github.com/efkit-ts/efkit/blob/main/examples/example-ui/src/modules/dashboard/components/dashboard.tsrx)
 uses this pattern.
 
 On the server, work runs in the owning module's environment. In the browser,

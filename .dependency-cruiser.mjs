@@ -134,7 +134,8 @@ for (const name of packages) {
       name: `no-private-import-of-${name}`,
       severity: "error",
       comment: "Across package boundaries, import the public entrypoints only.",
-      from: { pathNot: `^${directory}/` },
+      // A lint config loads the config package's profiles by their exported names.
+      from: { pathNot: [`^${directory}/`, String.raw`(?:^|/)oxlint\.config\.ts$`] },
       to: {
         path: `^${directory}/`,
         pathNot:

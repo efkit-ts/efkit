@@ -3,6 +3,7 @@ const kinds = { enum: ["type", "const", "enum", "abstract", "class", "function"]
 const disabled = { const: false };
 const direction = {
   from: { type: "string" },
+  ignore: strings,
   allow: strings,
   allowTypeOnly: strings,
   deny: strings,

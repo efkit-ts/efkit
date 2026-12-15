@@ -3,11 +3,12 @@ import { metadata } from "@efkit/core/extension";
 import { inspectModuleGraph } from "@efkit/core/runtime";
 import { createUiRoutes, matchUiRoute, uiPlan, type UiModuleOptions } from "@efkit/ui-platform";
 import { mount } from "ripple";
-import { rippleRoot } from "../services/ripple-root.js";
+import { createUiRouter } from "./create-ui-router.js";
 import { createUiClientEnvironment } from "./ui-client-environment.js";
 import { uiClientErrorView } from "./ui-client-error-view.js";
 import { uiClientView } from "./ui-client-view.js";
 import { readUiPayload, type HydrateUiOptions } from "./ui-payload.js";
+import { uiRoute } from "./ui-route.js";
 
 /** Mounts, or with `hydrate` adopts, the page a browser is on; returns what unmounts it. */
 export async function mountUi(
@@ -32,10 +33,18 @@ export async function mountUi(
   const view = payload.error
     ? uiClientErrorView(plan, root, { ...payload, error: payload.error }, environment)
     : uiClientView(plan, match!, payload, environment);
-  const unmount = render(rippleRoot(view), {
-    target: options.target,
+  const route = uiRoute(view);
+  const router = createUiRouter({
+    plan,
+    route,
+    environment,
+    initial: payload,
+    window: options.target.ownerDocument.defaultView ?? window,
+    fetch: options.fetch,
   });
+  const unmount = render(route.root(router), { target: options.target });
   return () => {
+    router.dispose();
     unmount();
     void environment.dispose();
   };

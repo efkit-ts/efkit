@@ -8,8 +8,10 @@ import {
   render_tsrx_element,
   tracked,
 } from "ripple/internal/client";
+import type { UiRouter } from "../services/ui-router.js";
 import { rippleElement } from "../lib/ripple-element.js";
 import { slotsOf } from "../services/slots-of.js";
+import { UiRouterContext } from "../services/ui-router-context.js";
 import { within } from "../services/within.js";
 
 const RIPPLE_ELEMENT = Symbol.for("ripple.element");
@@ -47,7 +49,7 @@ export interface UiRoute {
   /** Moves to a view: every layout the two views share stays mounted; the rest is swapped. */
   set(view: UiView): void;
   /** The root component: the layouts outermost first, the page in the innermost slot. */
-  root(): Component;
+  root(router?: UiRouter): Component;
 }
 
 const pageOf = (view: UiView) =>
@@ -103,6 +105,11 @@ export function uiRoute(initial: UiView): UiRoute {
     set(view: UiView) {
       current.value = view;
     },
-    root: () => () => level(0) as never,
+    root: (router) => () => {
+      if (router) {
+        UiRouterContext.set(router);
+      }
+      return level(0) as never;
+    },
   };
 }

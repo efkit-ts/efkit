@@ -166,8 +166,8 @@ describe("scaffolding", () => {
         "vite.config.ts",
         "src/main.ts",
         "src/styles.css",
-        "src/modules/site/presentation/components/app-shell.tsrx",
-        "src/modules/counter/presentation/actions/bump.actions.ts",
+        "src/modules/site/components/app-shell.tsrx",
+        "src/modules/counter/actions/bump.actions.ts",
         "public/robots.txt",
       ]) {
         expect(files).toContain(file);

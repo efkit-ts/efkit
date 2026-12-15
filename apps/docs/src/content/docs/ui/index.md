@@ -62,7 +62,7 @@ starts. Try `/users`, `/users/2`, `/users/99`, `/dashboard?range=week` and
 `/counter`.
 
 The example server-renders HTML and hydrates it in the browser. Its links
-perform full page loads; see [Server and browser](/ui/server-and-browser/)
+navigate in the browser; see [Server and browser](/ui/server-and-browser/)
 for what navigation covers.
 
 Efkit UI builds on the same module and service rules as the rest of Efkit.

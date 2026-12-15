@@ -1,8 +1,8 @@
 import { Module } from "@efkit/core";
 import { ErrorPage, Layout, Page, UseUi, uiPayloadId, uiRootId } from "@efkit/ui-platform";
-import { mountUi } from "@efkit/ui-platform-ripple/client";
 import { Layer } from "effect";
 import { afterEach, describe, expect, it } from "vitest";
+import { mountUi } from "../../src/client/mount-ui.js";
 import { ErrorFixture, HydrateLayout, HydratePage } from "../fixtures/hydration.tsrx";
 
 @Layout(HydrateLayout, "/")

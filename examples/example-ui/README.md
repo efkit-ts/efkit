@@ -27,9 +27,9 @@ The footer on every page is a slot of the app layout: a visit counter owned by i
 
 - `vite.config.ts` applies `@efkit/vite` and Tailwind; `src/styles.css` is the global stylesheet.
 - `src/app.ts` lists the routes flat: pages and layouts matched by path, with slots coming from their host. It also serves the built browser files.
-- `src/modules/site/presentation/components/app-shell.tsrx` writes the document's `<head>`, with the generated asset tags.
-- `src/modules/users/presentation` has the layout, the page and the slot of one section; the components beside them are the `.tsrx` files.
-- `src/modules/counter` has a server action (`presentation/actions/bump.action.ts`) behind a button.
+- `src/modules/site/components/app-shell.tsrx` writes the document's `<head>`, with the generated asset tags.
+- `src/modules/users` has the layout, the page and the slot of one section; the components beside them are the `.tsrx` files.
+- `src/modules/counter` has a server action (`actions/bump.actions.ts`) behind a button.
 - `src/main.ts` is the server entry: the HTTP server and `RippleUiPlatform.layer()` are provided side by side, as the application's host. `vite` runs it through `@efkit/vite`.
 
-Links are full page loads: client-side navigation and the typed router are not built yet.
+Links navigate in the browser: the shared layouts stay mounted and the active link follows `useRouter()`.
