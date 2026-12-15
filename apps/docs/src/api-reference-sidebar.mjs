@@ -57,13 +57,16 @@ export const onRequest = defineRouteMiddleware(async ({ locals }, next) => {
     return;
   }
   const guides = route.sidebar.slice(0, index);
-  // A group belongs to the section its links live under; the others are Documentation.
+  // A group belongs to the section its links live under, however deeply nested; the others are
+  // Documentation.
+  const linksUnder = (entry, name) =>
+    entry.type === "link"
+      ? entry.href.includes(`/${name}/`)
+      : entry.entries.some((item) => linksUnder(item, name));
   const sectionOf = (entry) =>
-    ["extensions", "ui"].find(
-      (name) =>
-        entry.type === "group" &&
-        entry.entries.some((item) => item.type === "link" && item.href.includes(`/${name}/`)),
-    );
+    entry.type === "group"
+      ? ["extensions", "ui"].find((name) => linksUnder(entry, name))
+      : undefined;
   const selected = guides.filter((entry) => (sectionOf(entry) ?? "documentation") === section);
   route.sidebar =
     section === "ui"

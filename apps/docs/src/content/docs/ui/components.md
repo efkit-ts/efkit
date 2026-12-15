@@ -22,9 +22,9 @@ export function Counter() @{
 }
 ```
 
-Client events require a browser entry and a mounted or hydrated component.
-The [getting-started](/ui/getting-started/) application sends HTML only, so its
-buttons do not become interactive by themselves.
+Client events work once the browser has hydrated the page. The plugin's
+generated browser entry does that, as
+[Server and browser](/ui/server-and-browser/#hydration) describes.
 
 ## Render data
 
@@ -73,8 +73,9 @@ and error branches are Ripple UI, not HTTP error handlers. The
 uses this pattern.
 
 On the server, work runs in the owning module's environment. In the browser,
-the low-level mount API uses the Layer provided by the browser host. An
-in-flight query is aborted when its component unmounts.
+it runs in the Layer the browser entry provides. A query that the server
+already answered is not run again in the browser. An in-flight query is
+aborted when its component unmounts.
 
 ## Run work from a callback
 
@@ -95,6 +96,8 @@ export function Counter() @{
 }
 ```
 
-Handle failures from application work in the callback or its caller. For
-server functions, browser mounting, and the proof's current limits, continue
-to [Server and browser](/ui/server-and-browser/).
+Handle failures from application work in the callback or its caller. To run
+work on the server from an event, call a
+[server action](/ui/server-and-browser/#server-actions). For hydration and the
+current limits of navigation, continue to
+[Server and browser](/ui/server-and-browser/).

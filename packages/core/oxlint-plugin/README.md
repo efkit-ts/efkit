@@ -97,6 +97,8 @@ When `imports.declaredDependencies` is enabled, `imports.bundledDependencies`
 may list exact names from the package's `devDependencies` that its build embeds
 into the distributed output. Verify the bundle separately; unlisted development
 dependencies and names absent from the manifest remain disallowed.
+`imports.generatedModules` lists specifier prefixes of modules a build tool
+generates, such as `virtual:efkit/`; those imports are not resolved or checked.
 
 ### JSON rules
 

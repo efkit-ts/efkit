@@ -334,7 +334,25 @@ export default defineConfig({
       },
       {
         plugins: [...ripple({ ...rippleOptions, ssr: true }), tsrsTransform()],
-        resolve: { alias, conditions: ["node"] },
+        resolve: {
+          alias: [
+            // The generated modules of `@efkit/vite`, as the example's tests need them.
+            {
+              find: "virtual:efkit/assets",
+              replacement: fileURLToPath(
+                new URL("./examples/example-ui/test/virtual/assets.ts", import.meta.url),
+              ),
+            },
+            {
+              find: "virtual:efkit/actions",
+              replacement: fileURLToPath(
+                new URL("./examples/example-ui/test/virtual/actions.ts", import.meta.url),
+              ),
+            },
+            ...alias,
+          ],
+          conditions: ["node"],
+        },
         test: {
           name: "ui-ripple-server",
           include: [

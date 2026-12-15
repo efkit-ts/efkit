@@ -141,6 +141,9 @@ export default defineRule({
         return;
       }
       const imports = options.imports || {};
+      if (imports.generatedModules?.some((prefix) => specifier.startsWith(prefix))) {
+        return;
+      }
       const packageName = specifier.startsWith("@")
         ? specifier.split("/").slice(0, 2).join("/")
         : specifier.split("/")[0];

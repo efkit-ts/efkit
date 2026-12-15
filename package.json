@@ -12,7 +12,7 @@
     "docs:site:check": "pnpm --filter @efkit/docs check",
     "example:cli": "pnpm build && pnpm --filter @efkit/example-cli build && pnpm --filter @efkit/example-cli start",
     "example:grpc": "pnpm build && pnpm --filter @efkit/example-grpc build && pnpm --filter @efkit/example-grpc start",
-    "example:ui": "pnpm build && pnpm --filter @efkit/example-ui start",
+    "example:ui": "pnpm build && pnpm --filter @efkit/example-ui dev",
     "example:uws": "pnpm build && pnpm --filter @efkit/example-uws build && pnpm --filter @efkit/example-uws start",
     "format": "oxfmt",
     "format:check": "oxfmt --check",

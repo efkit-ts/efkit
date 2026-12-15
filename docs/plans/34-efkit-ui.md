@@ -42,11 +42,7 @@ provides `HttpServer` for `UseHttp`:
 ```ts
 NodeRuntime.runMain(
   createApplication(AppModule).pipe(
-    Effect.provide([
-      NodeServices.layer,
-      NodeHttpServer.layer(server),
-      RippleUiPlatform.layer({ serverFunctions }),
-    ]),
+    Effect.provide([NodeServices.layer, NodeHttpServer.layer(server), RippleUiPlatform.layer()]),
   ),
 );
 ```
@@ -184,17 +180,104 @@ main match.
 The proof of concept holds the gates of #114 for Ripple. Each line is a test
 in the repository, not a mock.
 
-| Gate                                                       | Proof                                                                                                                                                                                                                                                                                                                                                                                                            |
-| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. A native component consumes Effect from a Layer         | `packages/ui/ui-platform-ripple/test/client/mount.test.ts`: resolves an Effect service, runs an Effect from an event handler repeatedly, renders the result.                                                                                                                                                                                                                                                     |
-| 2. Module visibility through `createApplication`           | `packages/ui/ui-platform/test/ui.test.ts` and `packages/ui/ui-platform-ripple/test/server/pages.test.ts`: a page reads its module's services; a page whose `load()` reads a service its module cannot see fails with 500.                                                                                                                                                                                        |
-| 3. Layouts by path, the `load()` chain, slots              | `ui.test.ts` and `pages.test.ts`: a page renders inside every layout its route sits under, each `load()` in its module, outermost first; a slot renders where the page writes it with its own data.                                                                                                                                                                                                              |
-| 4. Queries, callbacks and server actions                   | `mount.test.ts`: a failing query shows its catch branch, an unmounted query is aborted and releases its resource, concurrent queries stay isolated, one environment serves repeated work. `packages/ui/ui-platform-ripple/test/server/actions.test.ts`: a server function runs in the page's environment and reuses the application's service; a cross-origin call is refused.                                   |
-| 5. Concurrent SSR, mixed API and pages, persistent layouts | `packages/ui/ui-platform-ripple/test/server/isolation.test.ts`: concurrent requests keep their own request-lifetime values, released on success, failure and abandonment; API handlers and pages run in one application. `packages/ui/ui-platform-ripple/test/client/navigation.test.ts`: a navigation keeps the shared layouts mounted with their state, swaps the page, and releases the old page's resources. |
-| Hydration and the modal                                    | `packages/ui/ui-platform-ripple/test/server/hydration.test.ts` and `packages/ui/ui-platform-ripple/test/client/hydrate.test.ts`; `pages.test.ts` for `/users` and `/users/:id`.                                                                                                                                                                                                                                  |
-| 6. The `@efkit/vite` plugin                                | Not proven; step 2 below.                                                                                                                                                                                                                                                                                                                                                                                        |
+| Gate                                                       | Proof                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1. A native component consumes Effect from a Layer         | `packages/ui/ui-platform-ripple/test/client/mount.test.ts`: resolves an Effect service, runs an Effect from an event handler repeatedly, renders the result.                                                                                                                                                                                                                                                             |
+| 2. Module visibility through `createApplication`           | `packages/ui/ui-platform/test/ui.test.ts` and `packages/ui/ui-platform-ripple/test/server/pages.test.ts`: a page reads its module's services; a page whose `load()` reads a service its module cannot see fails with 500.                                                                                                                                                                                                |
+| 3. Layouts by path, the `load()` chain, slots              | `ui.test.ts` and `pages.test.ts`: a page renders inside every layout its route sits under, each `load()` in its module, outermost first; a slot renders where the page writes it with its own data.                                                                                                                                                                                                                      |
+| 4. Queries, callbacks and server actions                   | `mount.test.ts`: a failing query shows its catch branch, an unmounted query is aborted and releases its resource, concurrent queries stay isolated, one environment serves repeated work. `packages/ui/ui-platform-ripple/test/server/actions.test.ts`: a server function runs in the page's environment and reuses the application's service; a cross-origin call is refused.                                           |
+| 5. Concurrent SSR, mixed API and pages, persistent layouts | `packages/ui/ui-platform-ripple/test/server/isolation.test.ts`: concurrent requests keep their own request-lifetime values, released on success, failure and abandonment; API handlers and pages run in one application. `packages/ui/ui-platform-ripple/test/client/navigation.test.ts`: a navigation keeps the shared layouts mounted with their state, swaps the page, and releases the old page's resources.         |
+| Hydration and the modal                                    | `packages/ui/ui-platform-ripple/test/server/hydration.test.ts` and `packages/ui/ui-platform-ripple/test/client/hydrate.test.ts`; `pages.test.ts` for `/users` and `/users/:id`.                                                                                                                                                                                                                                          |
+| 6. The `@efkit/vite` plugin                                | `packages/ui/ui-vite/test/vite.integration.test.ts`: `vite build` builds the browser and the server and the built application serves pages, hashed assets and a server action; `vite` serves the browser through Vite, the application through its proxy, the same action, and restarts on a change. `examples/example-ui` ran in a real browser in both modes: hydration, a client callback, a server action, Tailwind. |
 
-`pnpm vitest run packages/ui` runs the thirty-five tests.
+`pnpm vitest run packages/ui` runs the unit tests; `pnpm test:integration` runs gate 6.
+
+## Decisions
+
+Accepted, and built unless the entry says otherwise.
+
+- **Start with `vite`.** `@efkit/vite` takes `src/main.ts` as its entry. In
+  development Vite serves the browser's modules, assets and hot updates, and
+  the plugin runs `main` in a child process on a free `PORT` and forwards
+  every request Vite does not serve to it; a source change restarts the
+  child. Production is `vite build`, then `node dist/server/main.js`. Hot
+  replacement is development only. Proven in a real browser and by
+  `packages/ui/ui-vite/test/vite.integration.test.ts`.
+- **Assets and CSS through Vite.** Tailwind, PostCSS and Sass run as Vite
+  configuration; the `styles` option links a stylesheet in the page and imports
+  it in the browser entry. The plugin generates `virtual:efkit/assets`: `head`,
+  the tags of the page's script and stylesheets (Vite's client in development,
+  the manifest's hashed files in production), and `files`, the built folder
+  for `UseHttp({ static })`. `public/` is copied into the browser build.
+- **The layout writes the `<head>`.** Ripple 0.6.1 renders neither `<html>`
+  nor `<body>` from a component, and template control flow does not work
+  inside `<head>`, so `uiDocument` keeps the outer document and a root layout
+  renders `<head>` with the generated tags through `Fragment innerHTML`. The
+  guide and the scaffold show that layout; the platform adds nothing to it.
+- **`"use server"`, file first.** A module whose first statement is
+  `"use server"`, named `*.action.ts` or `*.actions.ts`, exports server
+  functions. The browser gets calls to the hashed
+  `/_$_efkit_ui_$_/actions/<hash>` route, as Effects so `yield*` reads them
+  as it reads the server's function; the plugin registers the modules, and
+  the `module server` functions of `.tsrx` components, with the runtime from
+  the server entry (`registerServerFunctions`), so `main.ts` names none. The
+  inline form inside `useEffectCallback` is not built; it needs closure
+  extraction and a rule that the body captures no client locals.
+- **Scaffolder.** `efkit create --name <name> --ui ripple` generates a
+  Vite-started application on Node. `--runtime bun` and `--cli` are refused.
+- **Layout.** The scaffold and the example keep `src/main.ts`, `src/app.ts`,
+  `src/styles.css`, `public/` and modules under `src/modules/<name>/` with
+  `application/` and `presentation/{pages,layouts,components,actions}`, the
+  layers the application architecture configures. The flatter layout of
+  `pages/`, `layouts/`, `components/` and `actions/` at the module root, an
+  `index.ts` per module and a `src/shared/` layer needs a UI variant of
+  `appArchitecture` in `@efkit/config` first, and is not built.
+- **The browser entry is an Effect program on a host layer.** The server's
+  `main.ts` provides `RippleUiPlatform.layer()` beside the HTTP server and runs
+  with `NodeRuntime.runMain`; the browser entry provides `RippleBrowser.layer()`
+  and runs `RippleBrowser.mount(AppModule)` with `@effect/platform-browser`'s
+  `BrowserRuntime.runMain`, which reports a failure and interrupts the program
+  on `pagehide`. `@effect/platform-browser` also has the layers for browser
+  services (`BrowserKeyValueStore`, `BrowserHttpClient`, `IndexedDb` and
+  others) that `services` takes. `RippleBrowser.mount` hydrates the page, routes server
+  actions, and unmounts when interrupted. `mountUi` stays as the lower-level
+  call. Proven in jsdom (`test/client/browser.test.ts`) and in a real browser.
+  The host holds the browser's Layer in a `ManagedRuntime`, built once and
+  disposed with the page: `Effect.scoped(Layer.build(layer))` released a
+  resource the Layer acquired as soon as it was built.
+- **`effect/ui`, proposed, not adopted.** It is a full Elm-style runtime
+  (`Component` with Model, update and view, a virtual-DOM `Renderer`, `html/*`
+  hosts), unstable in 4.2.0. It cannot render Ripple's components, so it is a
+  candidate fourth runtime, not a part of the Ripple one. Four of its modules
+  stand apart from `Component`: `Route` (typed route unions with Schema params
+  and search, `parse` and `print`, a base path, a `*` rest and a 404 catch-all)
+  covers the router's path building without `fast-qs`; `Query` (a keyed cache
+  with freshness, shared in-flight fetches and server dehydration, usable from
+  plain Effect with `Query.layer()`) could back `useEffectQuery` and replace
+  the browser re-running a query the server answered; `Atom` with
+  `AtomRegistry` (not `UiAtom`, which needs a `Component`) could feed a Ripple
+  `track` through a small hook; `Router` and `Command` need `Component`. The
+  `Renderer` mounts `Component` trees through a public `Host<Node>` (create,
+  set attribute, insert, remove, events), diffing a virtual DOM per component;
+  Ripple compiles to direct DOM operations and has no such tree, so `Renderer`
+  helps only a fourth runtime built on `Component`, with `HtmlServer`,
+  `HtmlHydrate` and `BrowserHost` for rendering and hydration. The adoption
+  tracker's `ui` rows stay `unsure` until you decide.
+- **Error pages are error handlers.** `@OnHttpError(404)` already matches the
+  router's `RouteNotFound` (`packages/http/http/src/decorators/server-status.ts`)
+  and error handlers register only in `UseHttp({ errorHandlers })`, so an
+  error page is a handler class with a component: `@ErrorPage(NotFound)` beside
+  `@OnHttpError(404)` (or `@OnError(MyError)` for any other failure) renders
+  the component inside the layouts whose path prefixes the request's, with
+  `{ status, error, context }` as props and the failure's status on the
+  response. A request that does not accept HTML, and the server-action route,
+  keep their plain responses. No default page and no `UseUi` option. Not built.
+- **A router namespace.** Each renderer package exports the type-safe router
+  from `/router`: path building from the route table (`/users/:id/posts` with
+  `{ id: 1, page: 2 }` gives `/users/1/posts?page=2`), `navigate`, and the
+  route, params, query and URL of the page a component renders in. The page
+  context lives there too, not in a separate namespace. The route table is
+  generated from the decorators for autocompletion. Not built.
 
 ## Steps
 
@@ -206,37 +289,58 @@ in the repository, not a mock.
    Review the public surface in `packages/ui/ui-platform/src/index.ts` and
    `packages/ui/ui-platform-ripple/src/index.ts` before the first release.
 
-2. **Build `@efkit/vite`.** A Vite plugin that runs Ripple's compiler through
-   `@ripple-ts/vite-plugin` and Efkit's compiler through the same transform
-   `pnpm build` uses, so `.tsrx` pages keep their `serviceKey` bindings in
-   the browser bundle; that lists discovered routes for `routes: "./pages"`
-   through `import.meta.glob`; and that generates the typed router from the
-   decorators, as TanStack Router generates `routeTree.gen.ts`: the route
-   table, `UiParams<R>`, and typed `Link`, `navigate` and `useParams`.
-   Decorator-declared paths cannot be inferred by TypeScript, which is why the
-   table is generated; `PageProps` typing is local and inferred. Prove the
-   plugin with the hydration fixture served by Vite's dev server, then with a
-   production build.
+2. **Build `@efkit/vite`.** Done: the plugin (`packages/ui/ui-vite`) compiles
+   `.tsrx` and the decorators, runs `main` in development, generates the
+   browser entry, the asset tags and the action registry, and builds the
+   browser and the server. Left: `routes: "./pages"` discovery through
+   `import.meta.glob`, and the route table generated from the decorators, as
+   TanStack Router generates `routeTree.gen.ts`. Decorator-declared paths
+   cannot be inferred by TypeScript, which is why the table is generated;
+   `PageProps` typing is local and inferred.
 
-3. **Run the application.** `RippleRuntime.runMain` creates the application,
-   provides the host's `HttpServer` and the runtime layer, and serves the
-   built assets. Evaluate `effect/Runtime` (`makeRunMain`) for it, as the
-   adoption tracker plans, and `@ripple-ts/adapter` for Bun.
+3. **Run the application.** Done: `src/main.ts` runs the application with
+   `NodeRuntime.runMain`, provides the host's `HttpServer` and the runtime
+   layer, and `UseHttp({ static })` serves the built assets. Evaluate
+   `effect/Runtime` (`makeRunMain`) for it, as the adoption tracker plans, and
+   `@ripple-ts/adapter` for Bun.
 
-4. **Document the integration.** The documentation's UI section, its own
-   navigation entry as Extensions is, describes the decorators, the lifecycle
-   boundaries proven above and the limitations below; `packages.md` and
-   `architecture.md` already list the packages under the `ui` band. When React
-   or Vue support is implemented, add verified renderer-specific examples in
+4. **Scaffold it.** Done: `efkit create --name <name> --ui ripple`.
+
+5. **Document the integration.** Done: the documentation's UI section, the
+   package READMEs, `packages.md` and `architecture.md`. When React or Vue
+   support is implemented, add verified renderer-specific examples in
    synchronized code tabs that remember the selection across pages; leave
    shared examples untabbed.
 
-5. **Close.** Delete this plan when the last step ships.
+6. **Build the router.** The `/router` namespace of each renderer package,
+   over `effect/ui/Route` if adopted, and client navigation under it: `navigate` fetches the next page's payload,
+   hydrates into `uiRoute`, and keeps the shared layouts mounted. This needs the
+   route table of step 2 for type-safe paths.
+
+7. **Compile ourselves where Ripple stops.** Ripple 0.6.1 renders no `<html>`,
+   has no control flow in `<head>`, and gives the browser the whole module
+   graph. A compiler of our own for `.tsrx` would remove the layout's
+   `innerHTML` workaround, strip server-only providers from the browser
+   bundle, and extract an inline `"use server"` body. Evaluate it against the
+   cost of tracking Ripple.
+
+8. **Build error pages.** `ErrorPage` in `@efkit/ui-platform`, rendering
+   through the page pipeline of the layouts matching the request path, and an
+   example `NotFound` and a 500 page in the scaffold.
+
+9. **Close.** Delete this plan when the last step ships.
 
 ## Not proven
 
-- The Vite plugin, the asset pipeline, discovery by path and the typed router
-  (steps 2 and 3).
+- Discovery by path, the typed router, client navigation and a `/router`
+  namespace (steps 2 and 6).
+- The inline `"use server"` form, and keeping server-only providers out of the
+  browser bundle: the browser entry mounts the root module's graph, so every
+  module a page imports is bundled (step 7).
+- WebSocket upgrades through the development proxy: only HTTP is forwarded;
+  a WebSocket server of the application listens on its own port.
+- A UI application on Bun: the scaffold and the plugin run on Node.
+- The flatter module layout: it needs a UI variant of `appArchitecture`.
 - Streaming SSR: `render` returns a whole document.
 - Bun: the server functions use `@ripple-ts/adapter-node`'s hash and async
   context; `@ripple-ts/adapter` defines the primitives Bun needs.

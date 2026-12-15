@@ -99,6 +99,7 @@ export const policySchema = {
             outsideRoot: { enum: ["allow", "deny"] },
             declaredDependencies: { type: "boolean" },
             bundledDependencies: { type: "array", items: { type: "string" } },
+            generatedModules: { type: "array", items: { type: "string" } },
             noSelfImport: { type: "boolean" },
           },
         },

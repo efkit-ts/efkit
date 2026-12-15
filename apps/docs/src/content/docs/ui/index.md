@@ -5,22 +5,26 @@ description: Build server-rendered pages with Efkit modules and UI components.
 
 Efkit UI is a way to build an application with pages, layouts, and slots.
 You write components in a UI renderer and use Efkit modules to give them
-routes, data, and access to services. The same application can also serve
-HTTP APIs.
+routes, data, and access to services. Pages render on the server and
+hydrate in the browser, and components call server code through server
+actions. The same application can also serve HTTP APIs.
 
 The current UI packages are a **proof of concept**. Ripple is the supported
 component runtime; the page, layout, and slot model is renderer-independent.
 
 ## Start here
 
-1. [Get started](/ui/getting-started/) with a small page and run the complete
-   example application.
-2. [Build pages and layouts](/ui/pages-and-layouts/), and compose a
+1. [Get started](/ui/getting-started/): scaffold an application, or build one
+   by hand, and run the complete example.
+2. [Run and build with Vite](/ui/vite/), and add styles such as Tailwind.
+3. [Build pages and layouts](/ui/pages-and-layouts/), and compose a
    path-based detail view with [slots](/ui/slots/).
-3. [Load data and use services](/ui/data-and-services/) on the server.
-4. [Write components](/ui/components/) and use Ripple's Effect hooks.
-5. Explore [server functions and browser mounting](/ui/server-and-browser/)
-   and their current boundaries.
+4. [Load data and use services](/ui/data-and-services/) on the server.
+5. [Write components](/ui/components/) and use Ripple's Effect hooks.
+6. Learn [hydration and server actions](/ui/server-and-browser/) and the
+   current limits of navigation.
+7. See [how it works](/ui/how-it-works/), follow the [recipes](/ui/recipes/),
+   and find a message in [troubleshooting](/ui/troubleshooting/).
 
 The [CLI tutorials](/get-started/installation/) offer Node and Bun examples
 where the runtime changes the code. Your selection is remembered across pages.
@@ -53,14 +57,13 @@ pnpm install
 pnpm example:ui
 ```
 
-Open [http://127.0.0.1:3000/](http://127.0.0.1:3000/) after the application
-starts. Try `/users`, `/users/2`, `/users/99`, and
-`/dashboard?range=week`. Set `PORT` to choose another port.
+Open [http://localhost:5173/](http://localhost:5173/) after the application
+starts. Try `/users`, `/users/2`, `/users/99`, `/dashboard?range=week` and
+`/counter`.
 
-The example server-renders HTML. Its links perform full page loads: the
-example does not ship a browser entry. See
-[Server and browser](/ui/server-and-browser/) for what the lower-level
-hydration and navigation proofs cover.
+The example server-renders HTML and hydrates it in the browser. Its links
+perform full page loads; see [Server and browser](/ui/server-and-browser/)
+for what navigation covers.
 
 Efkit UI builds on the same module and service rules as the rest of Efkit.
 For those foundations, see [Modules and providers](/fundamentals/modules/)

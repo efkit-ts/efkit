@@ -196,11 +196,30 @@ export default defineConfig({
           items: [
             { label: "Overview", link: "/ui/" },
             { label: "Get started", link: "/ui/getting-started/" },
-            { label: "Pages and layouts", link: "/ui/pages-and-layouts/" },
-            { label: "Slots and detail views", link: "/ui/slots/" },
-            { label: "Data and services", link: "/ui/data-and-services/" },
-            { label: "Components and effects", link: "/ui/components/" },
-            { label: "Server and browser", link: "/ui/server-and-browser/" },
+            {
+              label: "Build",
+              items: [
+                { label: "Vite and assets", link: "/ui/vite/" },
+                { label: "Pages and layouts", link: "/ui/pages-and-layouts/" },
+                { label: "Slots and detail views", link: "/ui/slots/" },
+                { label: "Data and services", link: "/ui/data-and-services/" },
+                { label: "Components and effects", link: "/ui/components/" },
+              ],
+            },
+            {
+              label: "Run",
+              items: [
+                { label: "Server and browser", link: "/ui/server-and-browser/" },
+                { label: "How it works", link: "/ui/how-it-works/" },
+              ],
+            },
+            {
+              label: "Help",
+              items: [
+                { label: "Recipes", link: "/ui/recipes/" },
+                { label: "Troubleshooting", link: "/ui/troubleshooting/" },
+              ],
+            },
           ],
         },
         {

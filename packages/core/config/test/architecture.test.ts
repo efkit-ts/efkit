@@ -180,6 +180,11 @@ tester.run("architecture", architecture, {
       options: [{ imports: { declaredDependencies: true, bundledDependencies: ["vitest"] } }],
     },
     {
+      filename: file("src/app.ts"),
+      code: 'import { files } from "virtual:efkit/assets";',
+      options: [appArchitecture()],
+    },
+    {
       filename: file("src/types/symbol.types.ts"),
       code: "declare const brand: unique symbol; export type Branded = { [brand]: string };",
       options: [packageArchitecture()],

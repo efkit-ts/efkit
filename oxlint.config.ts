@@ -62,7 +62,10 @@ export default defineConfig({
       rules: tooling.rules,
     },
     {
-      files: ["packages/core/compiler/test/fixtures/**/*.ts"],
+      files: [
+        "packages/core/compiler/test/fixtures/**/*.ts",
+        "examples/example-ui/test/virtual/**/*.ts",
+      ],
       rules: { "efkit/one-export-per-file": "off" },
     },
   ],

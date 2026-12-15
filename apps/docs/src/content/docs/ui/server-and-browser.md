@@ -1,11 +1,11 @@
 ---
 title: Server and browser
-description: Understand server rendering, server functions, and the browser proof of concept.
+description: How a page renders on the server, hydrates in the browser, and calls server actions.
 ---
 
-Efkit UI currently renders a complete HTML document on the server. It also
-has lower-level Ripple APIs for server functions and browser mounting. This
-page distinguishes the running server example from the browser proofs.
+An Efkit UI page is rendered on the server and then **hydrated** in the
+browser: the browser adopts the server's markup instead of drawing it again,
+and the page's event handlers start working.
 
 ## What a request does
 
@@ -13,34 +13,101 @@ For a page request, Efkit finds the page and its path-matched layouts,
 executes their `load()` methods and slots, then asks the host-provided
 `UiPlatform` to render the resulting view. The document contains:
 
-- The renderer's HTML and styles.
+- The renderer's HTML and styles, and the layouts' `<head>`.
 - A root element for the UI.
 - A JSON payload with the route, parameters, loaded data, and page context.
 
 The current Ripple runtime returns the whole document; it does not stream
-HTML. The [example application](/ui/getting-started/#try-the-complete-example)
-ends here: navigation uses ordinary links and full page loads.
+HTML.
 
-## Server functions in Ripple
+## Hydration
 
-Ripple supports `module server` functions. This component follows the
-server-function proof:
+`@efkit/vite` generates the browser entry, so an application has no client
+file to write. It is the browser's counterpart of `src/main.ts`: the host
+provides the runtime and a program runs on it.
+
+```ts
+import { AppModule } from "/src/app.ts";
+import { RippleBrowser } from "@efkit/ui-platform-ripple/client";
+import { Effect } from "effect";
+
+Effect.runFork(RippleBrowser.mount(AppModule).pipe(Effect.provide(RippleBrowser.layer())));
+```
+
+`RippleBrowser.layer()` is the host: it finds the element the server rendered
+the page into and provides the browser's services. `RippleBrowser.mount`
+reads the server's payload, builds the page's components for the browser,
+hydrates the element, and routes [server action](#server-actions) calls to
+the platform, tagged with the current page. It runs until it is interrupted,
+and interrupting it unmounts the page and releases the services' resources.
+`BrowserRuntime.runMain`, from `@effect/platform-browser`, reports a failure of
+the program and interrupts it when the document is discarded, as
+`NodeRuntime.runMain` does for the server; a page restored from the browser's
+back-forward cache is not interrupted.
+
+When the browser needs services of its own, write the entry yourself, name
+it in the plugin's `client` option, import your stylesheets there, and give the
+host an Effect Layer:
+
+```ts
+import { RippleBrowser } from "@efkit/ui-platform-ripple/client";
+import { Effect, Layer } from "effect";
+import { Analytics } from "./analytics.js";
+import { AppModule } from "./app.js";
+
+const host = RippleBrowser.layer({ services: Layer.succeed(Analytics, new Analytics()) });
+
+Effect.runFork(RippleBrowser.mount(AppModule).pipe(Effect.provide(host)));
+```
+
+`RippleBrowser.layer({ target })` hydrates another element than the UI's root.
+
+### Client functions
+
+`useEffectCallback` runs an event handler's work in the page's environment.
+In the browser that environment is that Layer:
 
 ```ts
 import { track } from "ripple";
 import { useEffectCallback } from "@efkit/ui-platform-ripple";
 
-module server {
-  import { serviceKey } from "@efkit/core";
-  import { CounterService } from "./counter-service";
-
-  export function* bump(delta) {
-    const counter = yield* serviceKey(CounterService);
-    return counter.bump(delta);
-  }
+export function Clicks() @{
+  const clicks = track(0);
+  const click = useEffectCallback(function* () {
+    clicks.value = clicks.value + 1;
+  });
+  <button onClick={() => click()}>{`Clicked ${clicks.value} times`}</button>
 }
+```
 
-import { bump } from server;
+The callback may return an Effect, a generator, a promise or a value.
+`useEffectQuery` does the same for a `trackAsync` query, and unmounting the
+component interrupts it.
+
+## Server actions
+
+A **server action** is a function that runs on the server and that a
+component calls like any other. Put it in a module whose first statement is
+`"use server"`, and name the file `*.action.ts` or `*.actions.ts`:
+
+```ts
+"use server";
+
+import { serviceKey } from "@efkit/core";
+import { CounterService } from "./counter-service";
+
+export function* bump(delta: number) {
+  const counter = yield* serviceKey(CounterService);
+  return counter.bump(delta);
+}
+```
+
+Call it from a component's callback or query, with `yield*`:
+
+```ts
+import { track } from "ripple";
+import { useEffectCallback } from "@efkit/ui-platform-ripple";
+import { bump } from "./bump.action";
 
 export function CounterButton({ data }) @{
   const count = track(data);
@@ -51,74 +118,57 @@ export function CounterButton({ data }) @{
 }
 ```
 
-The page hosting this component must be able to see `CounterService`. Read
-class services in the server function's outer generator. On the server,
-Ripple can call a server function directly; a browser call is routed to an
-Efkit UI POST endpoint.
+On the server the call is a direct call. In the browser the build replaces
+the module with a call to the platform's route: the function's body, and
+everything the module imports, stay on the server. The `yield*` form works
+on both sides, because the browser's call is an Effect.
 
-Register each source module's `_$_server_$_` export when providing the
-runtime. The key is the root-relative source path used by Ripple's compiler:
+How it works:
 
-```ts
-import { RippleUiPlatform } from "@efkit/ui-platform-ripple";
-import * as counter from "./counter.tsrx";
+- The plugin finds the action modules, registers them with the runtime, and
+  gives each exported function the id Ripple's runtime derives from its path
+  and name. You add nothing to `main.ts`.
+- An action runs in the module scope of the page the browser is on, so it
+  reads the services that page's module can see. Read a class service in the
+  action's outer generator, as above.
+- An action module exports named functions only; a default export, `export *`
+  and re-exports are errors, and so is a `"use server"` file with another
+  name.
+- Arguments and results travel with `devalue`, so they may be anything it
+  serializes, which includes dates, maps and sets, but not functions.
+- The route accepts same-origin POST requests only. This is not
+  authentication or authorization: validate input and enforce your
+  application's access policy before performing a mutation. The page header
+  used for module visibility comes from the request and is not an identity.
 
-const ui = RippleUiPlatform.layer({
-  serverFunctions: { "/src/counter.tsrx": counter._$_server_$_ },
-});
-```
-
-Provide `ui` beside the HTTP server layer at the application host. The
-[server-function test](https://github.com/efkit-ts/efkit/blob/main/packages/ui/ui-platform-ripple/test/server/actions.test.ts)
-shows the page, service, registration, and requests together.
-
-The endpoint rejects requests marked cross-site or with a different origin.
-This is not authentication or authorization: validate input and enforce
-your application's access policy before performing a mutation. The page
-header used for module visibility comes from the request and is not an
-identity.
-
-## Browser mounting
-
-`@efkit/ui-platform-ripple/client` exposes `mountUi`. It reads the server
-payload and mounts a page with a browser-provided Effect Layer. Passing
-Ripple's `hydrate` function adopts matching server markup; omitting it
-mounts into an empty root.
-
-The [hydration test](https://github.com/efkit-ts/efkit/blob/main/packages/ui/ui-platform-ripple/test/client/hydrate.test.ts)
-shows both forms. It uses a browser-like test environment, not the
-getting-started application's server-only setup.
-
-For server functions, `trackUiPage()` rewrites Ripple's RPC fetches to the
-Efkit UI endpoint and tags them with the current page. Call it before the
-browser makes those calls; its return value restores the previous `fetch`.
-
-The client entry must be built and delivered by the application. The current
-proof does not provide an end-to-end browser bundling and hydration setup.
-Do not add `mountUi` to the server-only example and expect event handlers to
-start working without that entry.
+A component can also declare server functions with Ripple's `module server`
+block and `import { fn } from server`. The plugin registers those too. An
+application that builds its own pipeline passes functions to
+`RippleUiPlatform.layer({ serverFunctions })` or calls
+`registerServerFunctions` before providing the runtime.
 
 ## Navigation
 
-The low-level `uiRoute(initialView)` proof can replace a `UiView`. Layouts
-shared at the same depth stay mounted, with their state and queries; the
-changing page is replaced. A retained layout keeps the props from the view
-that mounted it.
-
-This is not yet a complete application router: the proof does not provide a
-generated typed router, automatic browser navigation, or layout-data refresh
-on navigation. Hydration into `uiRoute` is not proven. The
-[navigation test](https://github.com/efkit-ts/efkit/blob/main/packages/ui/ui-platform-ripple/test/client/navigation.test.ts)
+Links are full page loads. The low-level `uiRoute(initialView)` proof can
+replace a `UiView`: layouts shared at the same depth stay mounted, with their
+state and queries, and the changing page is replaced. This is not yet a
+complete application router: it has no generated typed router, no automatic
+browser navigation, and no layout-data refresh on navigation. Hydration into
+`uiRoute` is not proven. The
+[navigation test](https://github.com/efkit-ts/efkit/blob/next/packages/ui/ui-platform-ripple/test/client/navigation.test.ts)
 exercises the lower-level behavior.
 
 ## Testing
 
-Run the existing proof and example from a checkout:
+Run the existing proofs and the example from a checkout:
 
 ```sh
 pnpm vitest run packages/ui examples/example-ui
+pnpm test:integration
 ```
 
-The tests cover page and layout loading, slot data, service visibility,
-server functions, concurrent requests, and browser-like mounting. The
-example's tests serve requests in process rather than binding a socket.
+The unit tests cover page and layout loading, slot data, service visibility,
+server actions, concurrent requests, and browser-like mounting. The
+integration test runs `vite build` and `vite` over the example and calls
+the built and the proxied application. The example's page tests serve
+requests in process rather than binding a socket.

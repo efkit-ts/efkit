@@ -49,6 +49,8 @@ export type ArchitectureOptions = {
         readonly declaredDependencies?: boolean;
         /** Exact development dependencies embedded into the built output. */
         readonly bundledDependencies?: string[];
+        /** Specifier prefixes of modules the build generates, such as `virtual:efkit/`; they are not checked. */
+        readonly generatedModules?: string[];
         readonly noSelfImport?: boolean;
       };
 };

@@ -70,4 +70,11 @@ describe("the UI example", () => {
   it("answers 404 outside the routes", async () => {
     expect((await page("/nowhere")).status).toBe(404);
   });
+
+  it("loads the server counter from its service for a page whose button calls a server action", async () => {
+    const response = await page("/counter");
+    expect(response.status).toBe(200);
+    expect(text(response.body)).toContain("Server counter");
+    expect(response.body).toMatch(/class="count"[^>]*>(<!--.*?-->)*100</s);
+  });
 });

@@ -1,5 +1,14 @@
+import { Fragment } from "ripple";
+import { head as assets } from "virtual:efkit/assets";
+
 export function AppShell({ children, slots }) @{
 	<>
+		<head>
+			<meta charset="utf-8" />
+			<meta name="viewport" content="width=device-width, initial-scale=1" />
+			<title>Efkit UI</title>
+			<Fragment innerHTML={assets} />
+		</head>
 		<div class="shell">
 			<header>
 				<a class="brand" href="/">Efkit UI</a>
@@ -7,6 +16,7 @@ export function AppShell({ children, slots }) @{
 					<a href="/">Home</a>
 					<a href="/users">Users</a>
 					<a href="/dashboard">Dashboard</a>
+					<a href="/counter">Counter</a>
 				</nav>
 			</header>
 			<main>{children}</main>

@@ -1,7 +1,7 @@
 import type { UiPageModule } from "@efkit/ui-platform";
 import { Module, UseLayer, UseModule, serviceKey } from "@efkit/core";
 import { Page, UseUi, uiActionsPath } from "@efkit/ui-platform";
-import { RippleUiPlatform } from "@efkit/ui-platform-ripple";
+import { RippleUiPlatform, registerServerFunctions } from "@efkit/ui-platform-ripple";
 import { runtime } from "@ripple-ts/adapter-node";
 import { parse, stringify } from "devalue";
 import { describe, expect, it } from "vitest";
@@ -114,6 +114,19 @@ describe("Ripple server functions", () => {
       expect(parse((await call(app, "stats", [], "/counter")).body)).toEqual({
         value: "counter is 101",
       });
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("serve the functions the build registered when the host names none", async () => {
+    // The build registers them from the server entry, before the host provides the platform.
+    registerServerFunctions({ [entry]: actions._$_server_$_ });
+    const app = serve(AppModule, RippleUiPlatform.layer());
+    try {
+      const response = await call(app, "bump", [1], "/counter");
+      expect(response.status).toBe(200);
+      expect(parse(response.body)).toEqual({ value: 101 });
     } finally {
       await app.close();
     }

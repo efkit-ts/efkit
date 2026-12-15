@@ -3,10 +3,11 @@ import { getCss, render } from "ripple/server";
 import type { RippleServerFunctions } from "./ripple-actions.js";
 import { rippleActions } from "./ripple-actions.js";
 import { rippleRoot } from "./ripple-root.js";
+import { serverFunctionRegistry } from "./server-function-registry.js";
 
-/** What the Ripple platform takes: the server functions the application's components call. */
+/** What the Ripple platform takes, beside the server functions the build registered. */
 export interface RippleUiPlatformOptions {
-  /** The `_$_server_$_` export of each `.tsrx` module with `module server`, by root-relative path. */
+  /** More server functions, by root-relative path: `_$_server_$_` of a `.tsrx` module with `module server`, or an action module. */
   readonly serverFunctions?: RippleServerFunctions;
 }
 
@@ -28,6 +29,6 @@ export function rippleUiPlatform(options: RippleUiPlatformOptions = {}): UiPlatf
         };
       });
     },
-    call: rippleActions(options.serverFunctions ?? {}),
+    call: rippleActions({ ...serverFunctionRegistry.all(), ...options.serverFunctions }),
   };
 }

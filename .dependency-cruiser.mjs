@@ -43,9 +43,10 @@ const forbidden = [
   {
     name: "not-to-unresolvable",
     severity: "error",
-    comment: "The docs app imports Astro's virtual modules and keeps illustrative snippets.",
+    comment:
+      "The docs app imports Astro's virtual modules and keeps illustrative snippets; applications import the modules `@efkit/vite` generates.",
     from: { pathNot: "^apps/docs/" },
-    to: { couldNotResolve: true },
+    to: { couldNotResolve: true, pathNot: "^virtual:efkit/" },
   },
   {
     name: "utils-is-self-contained",

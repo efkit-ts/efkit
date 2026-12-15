@@ -830,6 +830,9 @@ importers:
 
   examples/example-ui:
     dependencies:
+      '@effect/platform-browser':
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)
       '@effect/platform-node':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.0)(redis@6.3.1)
@@ -848,6 +851,9 @@ importers:
       '@efkit/ui-platform-ripple':
         specifier: workspace:*
         version: link:../../packages/ui/ui-platform-ripple
+      '@efkit/vite':
+        specifier: workspace:*
+        version: link:../../packages/ui/ui-vite
       effect:
         specifier: 4.2.0
         version: 4.2.0
@@ -855,18 +861,18 @@ importers:
         specifier: 0.6.1
         version: 0.6.1(typescript@7.1.0-beta)
     devDependencies:
-      '@efkit/compiler':
-        specifier: workspace:*
-        version: link:../../packages/core/compiler
       '@efkit/config':
         specifier: workspace:*
         version: link:../../packages/core/config
       '@efkit/events':
         specifier: workspace:*
         version: link:../../packages/core/events
-      '@ripple-ts/vite-plugin':
-        specifier: 0.6.1
-        version: 0.6.1(typescript@7.1.0-beta)
+      '@tailwindcss/vite':
+        specifier: 4.3.5
+        version: 4.3.5(vite@8.3.8(@types/node@24.10.1)(esbuild@0.27.7)(jiti@2.7.0)(yaml@2.9.1))
+      tailwindcss:
+        specifier: 4.3.5
+        version: 4.3.5
       vite:
         specifier: 8.3.8
         version: 8.3.8(@types/node@24.10.1)(esbuild@0.27.7)(jiti@2.7.0)(yaml@2.9.1)
@@ -2217,6 +2223,22 @@ importers:
         specifier: 0.6.1
         version: 0.6.1(typescript@7.1.0-beta)
 
+  packages/ui/ui-vite:
+    dependencies:
+      '@efkit/compiler':
+        specifier: workspace:*
+        version: link:../../core/compiler
+      '@ripple-ts/vite-plugin':
+        specifier: 0.6.1
+        version: 0.6.1(typescript@7.1.0-beta)
+    devDependencies:
+      '@effect/platform-browser':
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)
+      vite:
+        specifier: 8.3.8
+        version: 8.3.8(@types/node@24.10.1)(esbuild@0.27.7)(jiti@2.7.0)(yaml@2.9.1)
+
   packages/websockets/messaging-ws:
     devDependencies:
       '@effect/platform-node':
@@ -2717,6 +2739,11 @@ packages:
   '@ctrl/tinycolor@4.3.2':
     resolution: {integrity: sha512-2UDbkHfMvSXVPLkj7VEwS9NMtu/miOOwkHGn7loA8zxUROlwpJF1UYqXfaIHIaHD4o5a80ouir6QyXbimLk9fg==}
     engines: {node: '>=14'}
+
+  '@effect/platform-browser@4.2.0':
+    resolution: {integrity: sha512-9rU28t5eEv7tJR+NMIZc6NlrCTtflaKtK2Jnfffkz7LU10Z0ZSI204q3O4R8lyLjRl3OmIyz7g+xXSoM1TcglQ==}
+    peerDependencies:
+      effect: ^4.2.0
 
   '@effect/platform-bun@4.2.0':
     resolution: {integrity: sha512-cfkZD1TAMFbLqujyMjTrMKiawBS3I6Yaf8piaGXdZvGSyMXYjnGoQaqxi0RB8BG53MWnGnEgprWgQUm/8Rzd9w==}
@@ -10740,6 +10767,10 @@ snapshots:
       '@jridgewell/trace-mapping': 0.3.9
 
   '@ctrl/tinycolor@4.3.2': {}
+
+  '@effect/platform-browser@4.2.0(effect@4.2.0)':
+    dependencies:
+      effect: 4.2.0
 
   '@effect/platform-bun@4.2.0(effect@4.2.0)':
     dependencies:

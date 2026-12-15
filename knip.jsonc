@@ -33,6 +33,10 @@
         "*.js",
       ],
     },
+    "packages/ui/ui-vite": {
+      // The generated browser entry imports `@effect/platform-browser`, which no source file does.
+      "ignoreDependencies": ["@effect/platform-browser"],
+    },
     "apps/benchmark": {
       "entry": ["bench/{profile,selector,stage,temps}.ts", "suite/{run,worker}.ts"],
       "project": ["{bench,suite}/**/*.ts"],
@@ -86,6 +90,11 @@
     "examples/*": {
       "entry": ["src/{main,cli}.ts", "test/**/*.test.ts"],
       "project": ["src/**/*.ts", "test/**/*.{ts,mjs}"],
+    },
+    "examples/example-ui": {
+      // `vite.config.ts` names the stylesheet, and the stylesheet imports Tailwind by name; knip follows neither.
+      "ignore": ["src/styles.css"],
+      "ignoreDependencies": ["tailwindcss"],
     },
   },
 }

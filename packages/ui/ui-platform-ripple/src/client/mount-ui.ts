@@ -27,7 +27,11 @@ export async function mountUi(
     throw new Error(`No page matches ${payload.path}`);
   }
   const environment = await createUiClientEnvironment(options.layer);
-  return render(rippleRoot(uiClientView(plan, match, payload, environment)), {
+  const unmount = render(rippleRoot(uiClientView(plan, match, payload, environment)), {
     target: options.target,
   });
+  return () => {
+    unmount();
+    void environment.dispose();
+  };
 }

@@ -219,6 +219,13 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
     },
     outDir: "packages/ui/ui-platform-ripple/dist",
   },
+  {
+    entry: {
+      index: "packages/ui/ui-vite/src/index.ts",
+      worker: "packages/ui/ui-vite/src/services/dev-worker.ts",
+    },
+    outDir: "packages/ui/ui-vite/dist",
+  },
 ];
 
 export default defineConfig(
