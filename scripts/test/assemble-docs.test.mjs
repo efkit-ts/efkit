@@ -116,18 +116,18 @@ await test("lists the latest stable and a later alpha in legacy and archived hyd
   assert.match(page, /<details[^>]*data-efkit-version-selector/);
   assert.match(
     page,
-    /aria-label="Documentation version: v2 2\.0\.0"[^>]*><span class="docs-version-major">v2<\/span><span class="docs-version-channel">latest<\/span>/,
+    /aria-label="Documentation version: v2 2\.0\.0"[^>]*><span class="docs-version-major">v2\.0\.0<\/span><span class="docs-version-channel">latest<\/span>/,
   );
   assert.deepEqual(
     [
       ...page.matchAll(
-        /docs-version-major">(v\d)<\/span><span class="docs-version-channel">(\w+)<\/span>/g,
+        /docs-version-major">(v[^<]+)<\/span><span class="docs-version-channel">(\w+)<\/span>/g,
       ),
     ].map((match) => [match[1], match[2]]),
     [
-      ["v2", "latest"],
-      ["v3", "alpha"],
-      ["v2", "latest"],
+      ["v2.0.0", "latest"],
+      ["v3.0.0-alpha.1", "alpha"],
+      ["v2.0.0", "latest"],
     ],
   );
   assert.match(page, /href="\/efkit\/v2\/" aria-current="page"/);
@@ -164,6 +164,17 @@ await test("updates the hydrated latest stable selector, including unavailable a
   assert.match(guide, /href="\/efkit\/v3-alpha\/\?page-unavailable=1"/);
   assert.match(guide, /docs-version-availability">Unavailable/);
   assert.match(page, /The page is not available in this version/);
+});
+
+await test("distinguishes stable and newer alpha in the same major", async () => {
+  const { result, page } = await exercise({
+    alpha: "2.1.0-alpha.1",
+    stableHydrated: true,
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(page, /docs-version-major">v2\.0\.0<\/span>/);
+  assert.match(page, /docs-version-major">v2\.1\.0-alpha\.1<\/span>/);
+  assert.doesNotMatch(page, />Available</);
 });
 
 await test("hides an alpha that is not a later version than the latest stable", async () => {

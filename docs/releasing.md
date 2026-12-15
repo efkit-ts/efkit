@@ -63,9 +63,9 @@ documentation content changes appear in the next published snapshot:
 
 Assembly retains snapshot pages and updates their version menus. It
 writes `versions.json` at the site root, listing each snapshot's slug, version,
-channel and pages; the version selector lists the latest stable release and
-the newest alpha when it is a later version. CI runs the same assembly against
-published releases.
+channel and pages; the version selector lists the full latest stable version,
+plus the full newest alpha version when it is later. CI runs the same assembly
+against published releases.
 
 Paths are relative to the GitHub Pages project base. Historical snapshots stay
 accessible by URL even though they are not listed in the selector. Stable
