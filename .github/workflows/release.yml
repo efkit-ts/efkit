@@ -24,7 +24,9 @@ concurrency:
 
 jobs:
   verify:
-    if: github.event_name == 'workflow_dispatch'
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' &&
+      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/next') }}
     runs-on: ubuntu-latest
     timeout-minutes: 50
     permissions:
@@ -40,14 +42,68 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/wait-for-ci.mjs
 
-  release:
+  plan:
     needs: verify
     if: >-
       ${{ !cancelled() &&
       ((github.event_name == 'workflow_dispatch' && needs.verify.result == 'success') ||
-      (github.event.workflow_run.conclusion == 'success' &&
+      (github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
+      (github.event.workflow_run.head_branch == 'main' ||
+       github.event.workflow_run.head_branch == 'next') &&
       github.event.workflow_run.head_repository.full_name == github.repository)) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BRANCH: ${{ github.event.workflow_run.head_branch || github.ref_name }}
+      RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      release: ${{ steps.classify.outputs.release }}
+    steps:
+      - uses: actions/checkout@v7
+        if: github.event_name == 'workflow_run'
+        with:
+          ref: ${{ env.RELEASE_SHA }}
+          fetch-depth: 0
+      - name: Read the triggering CI push range
+        if: github.event_name == 'workflow_run'
+        uses: actions/download-artifact@v8
+        with:
+          name: ci-push-range
+          path: ${{ runner.temp }}/ci-push
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - uses: pnpm/action-setup@v6
+        if: github.event_name == 'workflow_run'
+      - uses: actions/setup-node@v7
+        if: github.event_name == 'workflow_run'
+        with:
+          node-version: 24.17.0
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+        if: github.event_name == 'workflow_run'
+      - name: Classify the triggering push
+        id: classify
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          MODE: ${{ env.BRANCH == 'next' && 'alpha' || 'latest' }}
+          CI_PUSH_RANGE: ${{ runner.temp }}/ci-push/ci-push-range.txt
+          RELEASE_OUTPUT: ${{ runner.temp }}/efkit-release
+          CI_PLAN_ONLY: "true"
+        run: |
+          if [[ "$EVENT_NAME" == workflow_dispatch ]]; then
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          else
+            node scripts/prepare-release.mjs "$MODE"
+          fi
+
+  release:
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.release == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     environment: npm
@@ -55,6 +111,7 @@ jobs:
       BRANCH: ${{ github.event.workflow_run.head_branch || github.ref_name }}
       RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     permissions:
+      actions: read
       contents: write
       id-token: write
     outputs:
@@ -64,6 +121,14 @@ jobs:
         with:
           ref: ${{ env.RELEASE_SHA }}
           fetch-depth: 0
+      - name: Read the triggering CI push range
+        if: github.event_name == 'workflow_run'
+        uses: actions/download-artifact@v8
+        with:
+          name: ci-push-range
+          path: ${{ runner.temp }}/ci-push
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -85,6 +150,7 @@ jobs:
           MODE: ${{ env.BRANCH == 'next' && 'alpha' || 'latest' }}
           VERSION: ${{ inputs.version }}
           GITHUB_TOKEN: ${{ github.token }}
+          CI_PUSH_RANGE: ${{ github.event_name == 'workflow_run' && format('{0}/ci-push/ci-push-range.txt', runner.temp) || '' }}
         run: node scripts/prepare-release.mjs "$MODE" "$VERSION"
       - name: Verify the packed release
         if: steps.prepare.outputs.ready == 'true'
@@ -145,8 +211,14 @@ jobs:
           files: ${{ env.RELEASE_OUTPUT }}/docs-v${{ steps.prepare.outputs.version }}.tar.gz
 
   docs:
-    if: ${{ !cancelled() && needs.release.result == 'success' && needs.release.outputs.ready == 'true' }}
-    needs: release
+    if: >-
+      ${{ !cancelled() &&
+      ((needs.plan.result == 'failure' && needs.release.result == 'skipped') ||
+      (needs.plan.result == 'success' && needs.plan.outputs.release == 'false' &&
+       needs.release.result == 'skipped') ||
+      (needs.plan.result == 'success' && needs.plan.outputs.release == 'true' &&
+       (needs.release.result == 'success' || needs.release.result == 'failure'))) }}
+    needs: [plan, release]
     runs-on: ubuntu-latest
     permissions:
       actions: write

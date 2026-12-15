@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { runInNewContext } from "node:vm";
 import { releaseModel } from "../release-model.mjs";
 
 await test("commitlint accepts conventional messages and rejects nonconventional messages", () => {
@@ -126,6 +127,106 @@ await test("automatic versions follow commit impact and advance alpha after stab
   );
 });
 
+await test("docs, chore and CI commits do not select a release on either channel", () => {
+  for (const mode of ["latest", "alpha"]) {
+    const options = { mode, latestStable: "3.0.0", latestAlpha: "3.1.0-alpha.2" };
+    for (const messages of [
+      ["docs: update the guide"],
+      ["chore: update tooling", "ci: change the pipeline"],
+      ["docs: update the guide", "chore: update tooling", "ci: change the pipeline"],
+      ["feat(docs): update the site", "fix(ci): repair the pipeline"],
+    ]) {
+      assert.equal(releaseModel.automaticVersion({ ...options, messages }), null);
+    }
+    assert.equal(
+      releaseModel.automaticVersion({ ...options, messages: ["docs: update", "fix: repair"] }),
+      mode === "latest" ? "3.0.1" : "3.1.0-alpha.3",
+    );
+    assert.equal(
+      releaseModel.automaticVersion({ ...options, messages: ["chore!: remove a public API"] }),
+      mode === "latest" ? "4.0.0" : "3.1.0-alpha.3",
+    );
+  }
+});
+
+await test("workflow routes only successful channel pushes or verified manual releases", async () => {
+  const workflow = await readFile(
+    new URL("../../.github/workflows/release.yml", import.meta.url),
+    "utf8",
+  );
+  const condition = (job) => {
+    const section = workflow.match(
+      new RegExp(`^  ${job}:\\n([\\s\\S]*?)(?=^  \\w+:|$(?![\\s\\S]))`, "m"),
+    );
+    assert.ok(section, `missing ${job} job`);
+    const match = section[1].match(/    if: >-\n((?: {6,}.*\n)+)|    if: (.+)/);
+    assert.ok(match, `missing ${job} condition`);
+    return (match[1] ?? match[2]).trim().replace(/^\$\{\{\s*|\s*\}\}$/g, "");
+  };
+  const evaluate = (job, github, needs) =>
+    runInNewContext(condition(job), { github, needs, cancelled: () => false });
+  const needs = { verify: { result: "skipped" } };
+  const run = {
+    conclusion: "success",
+    event: "push",
+    head_branch: "next",
+    head_repository: { full_name: "efkit-ts/efkit" },
+  };
+  const github = {
+    event_name: "workflow_run",
+    repository: "efkit-ts/efkit",
+    event: { workflow_run: run },
+  };
+  assert.equal(evaluate("plan", github, needs), true);
+  for (const change of [
+    { conclusion: "failure" },
+    { conclusion: "cancelled" },
+    { event: "pull_request" },
+    { head_branch: "feature" },
+    { head_repository: { full_name: "other/fork" } },
+  ]) {
+    assert.equal(
+      evaluate("plan", { ...github, event: { workflow_run: { ...run, ...change } } }, needs),
+      false,
+    );
+  }
+  const manual = { event_name: "workflow_dispatch", ref: "refs/heads/main", event: {} };
+  assert.equal(evaluate("verify", manual, needs), true);
+  assert.equal(evaluate("plan", manual, { verify: { result: "success" } }), true);
+  assert.equal(evaluate("plan", manual, { verify: { result: "failure" } }), false);
+  assert.equal(evaluate("verify", { ...manual, ref: "refs/heads/feature" }, needs), false);
+
+  const planned = (release, result) => ({
+    plan: { result: "success", outputs: { release } },
+    release: { result },
+  });
+  assert.equal(evaluate("release", github, planned("false", "skipped")), false);
+  assert.equal(evaluate("docs", github, planned("false", "skipped")), true);
+  assert.equal(evaluate("release", github, planned("true", "success")), true);
+  assert.equal(evaluate("docs", github, planned("true", "success")), true);
+  assert.equal(evaluate("docs", github, planned("true", "failure")), true);
+  assert.equal(
+    evaluate("docs", github, {
+      plan: { result: "failure" },
+      release: { result: "skipped" },
+    }),
+    true,
+  );
+  assert.equal(
+    evaluate("docs", github, {
+      plan: { result: "skipped" },
+      release: { result: "skipped" },
+    }),
+    false,
+  );
+  const docs = await readFile(new URL("../../.github/workflows/docs.yml", import.meta.url), "utf8");
+  assert.doesNotMatch(docs, /workflow_run:/);
+  assert.equal((workflow.match(/actions\/workflows\/docs\.yml\/dispatches/g) ?? []).length, 1);
+  const ci = await readFile(new URL("../../.github/workflows/ci.yml", import.meta.url), "utf8");
+  assert.match(ci, /push:\s*\n\s+branches: \[main, next\]/);
+  assert.match(ci, /name: Record channel push range[\s\S]*?if: github\.event_name == 'push'/);
+});
+
 await test("release preparation applies automatic versioning and exact overrides on both channels", async () => {
   const temporary = await mkdtemp(path.join(tmpdir(), "efkit-release-manual-"));
   const root = path.join(temporary, "repo");
@@ -192,13 +293,13 @@ await test("release preparation applies automatic versioning and exact overrides
 
     git("switch", "next");
     await write("README.md", "# Alpha documentation\n");
-    await prepare("alpha", "", "3.0.0-alpha.0", commit("docs: alpha update"));
+    await prepare("alpha", "", "3.0.0-alpha.0", commit("fix: alpha update"));
     git("switch", "next");
     await write("README.md", "# Updated alpha documentation\n");
     await prepare("alpha", "3.0.0-alpha.4", "3.0.0-alpha.4", commit("docs: updated alpha"));
     git("switch", "next");
     await write("README.md", "# Later alpha documentation\n");
-    await prepare("alpha", "", "3.0.0-alpha.5", commit("docs: later alpha"));
+    await prepare("alpha", "", "3.0.0-alpha.5", commit("fix: later alpha"));
     git("switch", "main");
     git("rm", "packages/core/CHANGELOG.md");
     await write("README.md", "# Update stable documentation URLs\n");
@@ -212,7 +313,102 @@ await test("release preparation applies automatic versioning and exact overrides
     await prepare("latest", "3.0.2", "3.0.2", commit("docs: stable update"));
     git("switch", "next");
     await write("README.md", "# Documentation after the stable release\n");
-    await prepare("alpha", "", "3.1.0-alpha.0", commit("docs: prepare the next minor"));
+    await prepare("alpha", "", "3.1.0-alpha.0", commit("fix: prepare the next minor"));
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+});
+
+await test("automatic releases use the triggering push, not older unreleased commits", async () => {
+  const temporary = await mkdtemp(path.join(tmpdir(), "efkit-release-push-"));
+  const root = path.join(temporary, "repo");
+  const env = {
+    ...process.env,
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    HUSKY: "0",
+  };
+  try {
+    await mkdir(path.join(root, "packages/core/core"), { recursive: true });
+    await mkdir(path.join(root, "apps/efkit"), { recursive: true });
+    const git = (...args) =>
+      execFileSync("git", args, { cwd: root, env, encoding: "utf8", stdio: "pipe" }).trim();
+    git("init", "-q", "-b", "main");
+    git("config", "user.name", "Efkit Test");
+    git("config", "user.email", "efkit-test@example.invalid");
+    git("config", "commit.gpgsign", "false");
+    const commit = (subject) => {
+      git("add", ".");
+      git("commit", "--allow-empty", "-qm", subject);
+      return git("rev-parse", "HEAD");
+    };
+    await writeFile(
+      path.join(root, "packages/core/core/package.json"),
+      JSON.stringify({ name: "@efkit/core", version: "2.0.0" }),
+    );
+    await writeFile(path.join(root, "apps/efkit/package.json"), JSON.stringify({ private: true }));
+    commit("feat: published");
+    git("tag", "v2.0.0");
+    const pending = commit("feat: previously unreleased");
+    const docs = commit("docs: update the guide");
+    const range = path.join(temporary, "range");
+    const output = path.join(temporary, "outputs");
+    const run = (planOnly = false) =>
+      spawnSync(
+        process.execPath,
+        [
+          "--import",
+          fileURLToPath(new URL("./prepare-preload.mjs", import.meta.url)),
+          fileURLToPath(new URL("../prepare-release.mjs", import.meta.url)),
+          "latest",
+        ],
+        {
+          cwd: root,
+          env: {
+            ...env,
+            CI_PUSH_RANGE: range,
+            GITHUB_OUTPUT: planOnly ? `${output}-plan` : output,
+            RELEASE_OUTPUT: path.join(temporary, "release"),
+            CI_PLAN_ONLY: planOnly ? "true" : "",
+          },
+          encoding: "utf8",
+        },
+      );
+    await writeFile(range, `${pending}\n${docs}\n`);
+    const docsPlan = run(true);
+    assert.equal(docsPlan.status, 0, docsPlan.stderr);
+    assert.equal(await readFile(`${output}-plan`, "utf8"), "release=false\n");
+    const skipped = run();
+    assert.equal(skipped.status, 0, skipped.stderr);
+    assert.match(skipped.stdout, /triggering push has no releasable/);
+    assert.equal(await readFile(output, "utf8"), "ready=false\n");
+
+    await writeFile(range, `${pending}\n${pending}\n`);
+    const mismatched = run();
+    assert.notEqual(mismatched.status, 0);
+    assert.match(mismatched.stderr, /push range does not match/);
+
+    const ci = commit("ci: update workflow");
+    await writeFile(range, `${docs}\n${ci}\n`);
+    const ciPlan = run(true);
+    assert.equal(ciPlan.status, 0, ciPlan.stderr);
+    assert.equal(await readFile(`${output}-plan`, "utf8"), "release=false\nrelease=false\n");
+    commit("fix: repair behavior");
+    const chore = commit("ci: update workflow");
+    await writeFile(range, `${ci}\n${chore}\n`);
+    const releasePlan = run(true);
+    assert.equal(releasePlan.status, 0, releasePlan.stderr);
+    assert.equal(
+      await readFile(`${output}-plan`, "utf8"),
+      "release=false\nrelease=false\nrelease=true\n",
+    );
+    const prepared = run();
+    assert.equal(prepared.status, 0, prepared.stderr);
+    const plan = JSON.parse(
+      await readFile(path.join(temporary, "release/publish-plan.json"), "utf8"),
+    );
+    assert.equal(plan.release, "2.1.0");
+    assert.equal(plan.source, chore);
   } finally {
     await rm(temporary, { recursive: true, force: true });
   }
