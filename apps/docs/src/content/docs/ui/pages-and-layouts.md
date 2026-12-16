@@ -200,10 +200,13 @@ adding a page is adding a file:
 ```
 
 A glob may start with an alias such as `@modules`. A RegExp only ever finds
-scripts of the application: never a dot folder, `node_modules`, `dist`, `build`,
-`out`, `coverage` or a test folder, nor a declaration, test, spec or config file
-(`*.d.ts`, `*.test.ts`, `vite.config.ts`), nor a file that is not code (`.env`,
-keys, JSON), nor the root module and the server entry.
+scripts of the application, and leaves out what git ignores: the `.gitignore` at
+the root, which starts from `node_modules`, `dist`, `build`, `out`, `coverage` and
+`.git` whether or not the project lists them, and any `.gitignore` in a folder,
+which judges its own folder. It also leaves out dot folders and files, test
+folders, declarations, test, spec and config files (`*.d.ts`, `*.test.ts`,
+`vite.config.ts`), files that are not code (`.env`, keys, JSON), and the root
+module and the server entry.
 
 Every module a matching file exports that is marked `@Page` or `@Layout` is
 taken, and the rest of its exports are ignored. The plugin resolves the files

@@ -2240,6 +2240,9 @@ importers:
       '@efkit/compiler':
         specifier: workspace:*
         version: link:../../core/compiler
+      ignore:
+        specifier: 7.0.16
+        version: 7.0.16
     devDependencies:
       '@effect/platform-browser':
         specifier: 4.2.0

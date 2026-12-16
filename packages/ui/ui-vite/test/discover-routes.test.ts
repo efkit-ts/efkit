@@ -82,15 +82,26 @@ describe("listing the files of a project", () => {
     "src/a/.env.ts",
     "src/a/secrets.json",
     "src/a/key.pem",
+    "src/generated/g.pages.ts",
+    "src/b/draft.pages.ts",
+    "src/b/keep.pages.ts",
+    "src/c/c.pages.ts",
+    "src/c/skip/s.pages.ts",
+    "out/o.pages.ts",
   ]) {
     mkdirSync(join(root, file, ".."), { recursive: true });
     writeFileSync(join(root, file), "");
   }
 
+  writeFileSync(join(root, ".gitignore"), "generated/\nout/\n*draft*\n!keep.pages.ts\n");
+  writeFileSync(join(root, "src/c/.gitignore"), "skip/\n");
+
   it("are the ones whose path from the root the pattern matches, sorted, outside dependencies and builds", () => {
     expect(listSourceFiles(root, /\.pages\.ts$/)).toEqual([
       "/src/a/a.pages.ts",
       "/src/b/b.pages.ts",
+      "/src/b/keep.pages.ts",
+      "/src/c/c.pages.ts",
     ]);
     expect(listSourceFiles(root, /^\/src\/a\//)).toEqual([
       "/src/a/a.pages.ts",
@@ -98,16 +109,43 @@ describe("listing the files of a project", () => {
     ]);
   });
 
+  it("leave out what a .gitignore ignores: the root's, a folder's, and a negated pattern re-includes", () => {
+    // The root ignores the generated folder and out/, and every draft but keep; src/c ignores skip/.
+    const found = listSourceFiles(root, /\.pages\.ts$/);
+    expect(found).not.toContain("/src/generated/g.pages.ts");
+    expect(found).not.toContain("/out/o.pages.ts");
+    expect(found).not.toContain("/src/b/draft.pages.ts");
+    expect(found).toContain("/src/b/keep.pages.ts");
+    expect(found).not.toContain("/src/c/skip/s.pages.ts");
+  });
+
+  it("leave out dependencies and build output even with no .gitignore at all", () => {
+    const bare = mkdtempSync(join(tmpdir(), "efkit-bare-"));
+    for (const file of [
+      "src/a.pages.ts",
+      "node_modules/x/x.pages.ts",
+      "dist/y.pages.ts",
+      "coverage/z.pages.ts",
+    ]) {
+      mkdirSync(join(bare, file, ".."), { recursive: true });
+      writeFileSync(join(bare, file), "");
+    }
+    expect(listSourceFiles(bare, /\.pages\.ts$/)).toEqual(["/src/a.pages.ts"]);
+    rmSync(bare, { recursive: true, force: true });
+  });
+
   it("never include what a pattern that matches everything must not bundle", () => {
     expect(listSourceFiles(root, /.*/)).toEqual([
       "/src/a/a.pages.ts",
       "/src/a/a.service.ts",
       "/src/b/b.pages.ts",
+      "/src/b/keep.pages.ts",
+      "/src/c/c.pages.ts",
     ]);
   });
 
   it("do not depend on where a global pattern stopped", () => {
-    expect(listSourceFiles(root, /\.pages\.ts$/g)).toHaveLength(2);
+    expect(listSourceFiles(root, /\.pages\.ts$/g)).toHaveLength(4);
   });
 });
 
