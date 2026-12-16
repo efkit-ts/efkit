@@ -220,8 +220,21 @@ tester.run("architecture", architecture, {
       code: 'import { Effect } from "effect"; import { Cart } from "./cart.service";',
       options: [ui],
     },
+    {
+      // What several modules use sits in src/shared, under the same names as a module's kinds.
+      filename: file("src/modules/shop/services/total.service.ts"),
+      code: 'import { Money } from "../../../shared/lib/money.lib";',
+      options: [ui],
+    },
   ],
   invalid: [
+    {
+      // Shared code serves the modules; it does not depend on one.
+      filename: file("src/shared/lib/money.lib.ts"),
+      code: 'import { Cart } from "../../modules/shop/services/cart.service";',
+      options: [ui],
+      errors: [{ messageId: "dependency" }],
+    },
     {
       filename: file("src/modules/shop/services/total.service.ts"),
       code: 'import { Cart } from "../components/cart";',

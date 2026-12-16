@@ -30,6 +30,19 @@ Install the package and Oxlint, then add this to `.oxlintrc.json`:
 Run `pnpm exec oxlint`. To use another configuration filename, pass
 `--config path/to/config.json` explicitly.
 
+## relative-module-imports
+
+Warns when a file in `<root>/<modules>/<name>/` imports another file of the same
+module through an alias (`@modules/users/services/users.service`) instead of a
+relative path (`../services/users.service`). The alias stays for other modules
+and shared code. Options: `root` (default `src`) and `modules` (default
+`modules`). It resolves `paths` of the nearest `tsconfig.json`, and checks
+`import`, `export ... from` and `import()` with a literal specifier.
+
+```json
+"efkit/relative-module-imports": ["warn", { "root": "src", "modules": "modules" }]
+```
+
 ## one-export-per-file
 
 Allows **at most one exported value name** per file. Zero exports are valid.

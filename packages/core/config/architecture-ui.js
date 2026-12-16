@@ -29,6 +29,12 @@ export function uiArchitecture(framework, overrides = {}) {
   const boundaries = appBoundaries();
   const own = owned.kinds.map((kind) => `modules/{module}/${kind}/**`);
   const plain = { from: "modules/{module}/**", ignore: [...own, "modules/{module}/*.ts"] };
+  // What several modules use, written for the framework or not: shared kinds follow the same names.
+  const shared = boundaries.dependencies.map((dependency) =>
+    dependency.from === "modules/{module}/**"
+      ? { ...dependency, allow: [...dependency.allow, "shared/**"] }
+      : dependency,
+  );
   return defineArchitecture({
     root: "src",
     locations: {
@@ -41,6 +47,9 @@ export function uiArchitecture(framework, overrides = {}) {
         "generated/**",
         "lib/**",
         "infrastructure/*/**",
+        // What several modules use, and the files an import names: styles, images, icons.
+        "shared/**",
+        "assets/**",
         "modules/*/*.module.ts",
         "modules/*/index.ts",
         "modules/*/contracts/**",
@@ -52,11 +61,17 @@ export function uiArchitecture(framework, overrides = {}) {
     naming: [
       { files: "modules/{module}/*.ts", match: "{module}.module.ts", allowBarrels: true },
       { files: "lib/**/*.ts", match: "*.lib.ts", allowBarrels: true },
+      { files: "shared/lib/**/*.ts", match: "*.lib.ts", allowBarrels: true },
       ...conventions.naming("modules/{module}/"),
+      ...conventions.naming("shared/"),
       ...conventions.naming().filter((rule) => rule.files.includes("/contracts/")),
     ],
     declarations: conventions.declarations(),
-    dependencies: [...boundaries.dependencies, { ...plain, deny: own }],
+    dependencies: [
+      ...shared,
+      { from: "shared/**", allow: ["shared/**", "config/**", "lib/**", "contracts/**"] },
+      { ...plain, deny: own },
+    ],
     imports: {
       ...boundaries.imports,
       rules: [...boundaries.imports.rules, { ...plain, deny: owned.packages }],
