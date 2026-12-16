@@ -1,0 +1,6 @@
+/* Global rules the stylesheet entry does not carry: `import "@assets/base.css"` writes them to the head. */
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}

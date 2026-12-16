@@ -1,5 +1,5 @@
 import { Module } from "@efkit/core";
-import { Layout, Page, Slot, UseUi, uiPayloadId, uiRootId } from "@efkit/ui-platform";
+import { Layout, Page, Slot, UseUi, payloadId, rootId } from "@efkit/ui-platform";
 import { Layer } from "effect";
 import { afterEach, describe, expect, it } from "vitest";
 import { mountUi } from "../../src/client/mount-ui.js";
@@ -38,9 +38,9 @@ describe("a slot in a browser whose class names were renamed", () => {
       slots: { Notice: "n" },
       slotNames: [["Notice"], []],
     };
-    document.body.innerHTML = `<script id="${uiPayloadId}" type="application/json">${JSON.stringify(payload)}</script><div id="${uiRootId}"></div>`;
+    document.body.innerHTML = `<script id="${payloadId}" type="application/json">${JSON.stringify(payload)}</script><div id="${rootId}"></div>`;
     const unmount = await mountUi(AppModule, {
-      target: document.getElementById(uiRootId)!,
+      target: document.getElementById(rootId)!,
       layer: Layer.empty,
     });
     await new Promise((resolve) => setTimeout(resolve, 30));

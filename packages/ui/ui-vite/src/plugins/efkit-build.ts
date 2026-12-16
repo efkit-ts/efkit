@@ -2,6 +2,7 @@ import type { Plugin } from "vite";
 import { resolve } from "node:path";
 import type { ResolvedEfkitOptions } from "../types/efkit-options.js";
 import { outDirs } from "../lib/out-dirs.js";
+import { sourceAliases } from "../lib/source-aliases.js";
 import { virtualIds } from "../lib/virtual-ids.js";
 
 /**
@@ -15,9 +16,14 @@ export function efkitBuild(options: ResolvedEfkitOptions): Plugin {
       const root = user.root ?? process.cwd();
       return {
         appType: "custom",
+        // Every imported file is a file in the build, as an image written as a path expects.
+        ...(user.build?.assetsInlineLimit === undefined ? { build: { assetsInlineLimit: 0 } } : {}),
         ssr: { noExternal: [/^@efkit\//] },
         // One runtime of each, the application's: the packages it links must not bring their own.
-        resolve: { dedupe: ["effect", ...(options.renderer.dedupe ?? [])] },
+        resolve: {
+          dedupe: ["effect", ...(options.renderer.dedupe ?? [])],
+          alias: sourceAliases(root, options.app),
+        },
         builder: {
           async buildApp(builder) {
             await builder.build(builder.environments.client!);

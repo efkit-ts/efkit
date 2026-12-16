@@ -3,10 +3,10 @@ import type { HandlerClass } from "@efkit/events";
 import { DIContainer } from "@efkit/core/contracts";
 import { metadata, methodDependency } from "@efkit/core/extension";
 import { Get, UseHttp } from "@efkit/http";
-import type { UiPageModule } from "../types/ui.js";
+import type { PageModule } from "../types/ui.js";
 import { UiActionsHandler } from "../services/ui-actions-handler.js";
 import { uiErrorHandler } from "../services/ui-error-handler.js";
-import { uiMetadata } from "../services/ui-metadata.js";
+import { metadataTokens } from "../services/ui-metadata.js";
 import { UiRouteHandler } from "../services/ui-route-handler.js";
 import { UiModule } from "../ui.module.js";
 import { makeUseUi } from "./make-use-ui.js";
@@ -19,19 +19,19 @@ const bind = <T>(klass: { prototype: object }, name: string, token: Token<T>) =>
 
 /** One page's HTTP handler: `@Get` on the page's route, doing the prebuilt work of every page. */
 const routeHandler = (page: ModuleClass): HandlerClass => {
-  const definition = metadata.get(uiMetadata.page, page);
+  const definition = metadata.get(metadataTokens.page, page);
   if (!definition) {
     throw new TypeError(`${page.name} must be marked with @Page()`);
   }
   class Route extends UiRouteHandler {
-    override page(): UiPageModule {
+    override page(): PageModule {
       return readPage(this);
     }
     override container(): DIContainer {
       return readContainer(this);
     }
   }
-  const readPage = bind(Route, "page", page as Token<UiPageModule>);
+  const readPage = bind(Route, "page", page as Token<PageModule>);
   const readContainer = bind(Route, "container", DIContainer);
   Object.defineProperty(Route, "name", { value: `${page.name}Route` });
   Get(definition.path as Parameters<typeof Get>[0])(Route as Handler);

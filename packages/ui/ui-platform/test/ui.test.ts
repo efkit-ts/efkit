@@ -6,11 +6,11 @@ import type {
   PageRouteProps,
   SlotProps,
   UiComponent,
-  UiEnvironment,
-  UiPageInput,
-  UiPageModule,
+  Environment,
+  PageInput,
+  PageModule,
   UiPlatformContract,
-  UiSlotModule,
+  SlotModule,
   UiView,
 } from "@efkit/ui-platform";
 import type { Scope } from "effect";
@@ -73,7 +73,7 @@ const stubRenderer: UiPlatformContract = {
   },
 };
 
-type ShellProps = LayoutProps<string, never, []> & { readonly environment: UiEnvironment };
+type ShellProps = LayoutProps<string, never, []> & { readonly environment: Environment };
 
 /** A layout's component reads its own module's services through its environment. */
 async function RootLayoutComponent(props: ShellProps) {
@@ -114,7 +114,7 @@ function SlotComponent(props: SlotProps<number>) {
 
 @Layout(RootLayoutComponent, "/")
 @UseLayer(Title, "Efkit")
-class RootLayoutModule implements UiPageModule<string> {
+class RootLayoutModule implements PageModule<string> {
   *load() {
     record.push("root");
     return "root:data";
@@ -124,7 +124,7 @@ class RootLayoutModule implements UiPageModule<string> {
 /** Layouts do not import each other: a nested layout provides what its component reads itself. */
 @Layout(SectionLayoutComponent, "/users")
 @UseLayer(SectionTitle, "Users")
-class UsersLayoutModule implements UiPageModule<string> {
+class UsersLayoutModule implements PageModule<string> {
   *load() {
     record.push("users");
     return "users:data";
@@ -140,7 +140,7 @@ class HomeLayoutModule {}
 class HomeModule {}
 
 @Slot(SlotComponent)
-class CounterSlotModule implements UiSlotModule<number> {
+class CounterSlotModule implements SlotModule<number> {
   *load() {
     record.push("counter");
     return 7;
@@ -150,8 +150,8 @@ class CounterSlotModule implements UiSlotModule<number> {
 /** The list, with the detail as a slot: `/users` shows the list, `/users/:id` the list with it. */
 @Page(PageComponent, { path: "/users/:id?", slots: [CounterSlotModule] })
 @UseLayer(Greeting)
-class UsersModule implements UiPageModule<string> {
-  *load(input: UiPageInput) {
+class UsersModule implements PageModule<string> {
+  *load(input: PageInput) {
     record.push("page");
     const greeting = yield* serviceKey(Greeting);
     return `users:${greeting.hello(input.params.id ?? "all")}`;
@@ -160,7 +160,7 @@ class UsersModule implements UiPageModule<string> {
 
 /** Reads a service its module cannot see. */
 @Page(PageComponent, "/hidden")
-class HiddenModule implements UiPageModule<string> {
+class HiddenModule implements PageModule<string> {
   *load() {
     yield* serviceKey(Title);
     return "hidden";
@@ -168,7 +168,7 @@ class HiddenModule implements UiPageModule<string> {
 }
 
 @Page(PageComponent, "/fail")
-class FailModule implements UiPageModule<string> {
+class FailModule implements PageModule<string> {
   *load(): Generator<unknown, string, unknown> {
     throw new Error("load failed");
   }
@@ -206,7 +206,7 @@ const errorPage = (name: string) => (props: ErrorPageProps) =>
   `<${name} status="${props.status}" path="${props.context.url}"/>`;
 
 @Page(PageComponent, "/teapot")
-class TeapotModule implements UiPageModule<string> {
+class TeapotModule implements PageModule<string> {
   *load(): Generator<unknown, string, unknown> {
     throw new TeapotError("short and stout");
   }
@@ -214,7 +214,7 @@ class TeapotModule implements UiPageModule<string> {
 
 /** A layout that cannot load for a request must not hide the error page. */
 @Layout((props: ShellProps) => `<broken>${String(props.children)}</broken>`, "/broken")
-class BrokenLayoutModule implements UiPageModule<string> {
+class BrokenLayoutModule implements PageModule<string> {
   *load(): Generator<unknown, string, unknown> {
     throw new Error("layout failed");
   }
@@ -442,8 +442,8 @@ function ItemComponent({ params, search, data }: ItemProps) {
 }
 
 @Page(ItemComponent, AppRoute.routes.Item)
-class ItemModule implements UiPageModule<string> {
-  *load(input: UiPageInput) {
+class ItemModule implements PageModule<string> {
+  *load(input: PageInput) {
     return `${typeof input.params.id}:${input.params.id}/${JSON.stringify(input.search)}`;
   }
 }

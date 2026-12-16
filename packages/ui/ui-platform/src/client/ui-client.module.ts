@@ -8,12 +8,12 @@ import type { UiModuleOptions } from "../types/ui.js";
  * find the page it is on. It serves nothing, so it brings no HTTP or event machinery.
  */
 @Module({ visibility: "global" })
-export class UiClientModule {
+export class ClientModule {
   static configure({
     routes,
     ...options
-  }: UiModuleOptions): ConfiguredModule<typeof UiClientModule, UiModuleOptions> {
-    class Configured extends UiClientModule {}
+  }: UiModuleOptions): ConfiguredModule<typeof ClientModule, UiModuleOptions> {
+    class Configured extends ClientModule {}
     applyDecorators(
       Module({ visibility: "global" }),
       ...routes.map((route: ModuleClass) => UseModule(route)),

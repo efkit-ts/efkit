@@ -1,9 +1,9 @@
 import type { ModuleClass } from "@efkit/core/contracts";
 import { metadata } from "@efkit/core/extension";
-import type { UiErrorMatcher } from "../lib/error-match.js";
+import type { ErrorMatcher } from "../lib/error-match.js";
 import type { UiComponent } from "../types/ui.js";
 import { parseErrorMatcher } from "../lib/error-match.js";
-import { uiMetadata } from "../services/ui-metadata.js";
+import { metadataTokens } from "../services/ui-metadata.js";
 
 /**
  * Declares a page for a failure, on the class that carries `@UseUi`, the application's root:
@@ -18,7 +18,7 @@ import { uiMetadata } from "../services/ui-metadata.js";
  */
 export function ErrorPage(
   component: UiComponent,
-  matcher?: UiErrorMatcher,
+  matcher?: ErrorMatcher,
   options: { readonly status?: number } = {},
 ): (target: ModuleClass) => void {
   const match = parseErrorMatcher(matcher);
@@ -31,7 +31,7 @@ export function ErrorPage(
   return (target) => {
     // Class decorators run bottom up, so each prepends and the array reads as the source does.
     metadata.add(
-      uiMetadata.errorPages,
+      metadataTokens.errorPages,
       target,
       Object.freeze({ component, match, status: options.status ?? undefined }),
       true,

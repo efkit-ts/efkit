@@ -230,6 +230,7 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
       index: "packages/ui/ui-vite/src/index.ts",
       syntax: "packages/ui/ui-vite/src/syntax/index.ts",
       worker: "packages/ui/ui-vite/src/services/dev-worker.ts",
+      "routes-cli": "packages/ui/ui-vite/src/services/routes-cli.ts",
     },
     outDir: "packages/ui/ui-vite/dist",
   },

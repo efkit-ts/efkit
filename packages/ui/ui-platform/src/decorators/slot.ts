@@ -1,8 +1,8 @@
 import type { ModuleClass } from "@efkit/core/contracts";
 import { Module, SetMetadata } from "@efkit/core";
 import { applyDecorators } from "@efkit/core/extension";
-import type { UiComponent, UiSlotOptions } from "../types/ui.js";
-import { uiMetadata } from "../services/ui-metadata.js";
+import type { UiComponent, SlotOptions } from "../types/ui.js";
+import { metadataTokens } from "../services/ui-metadata.js";
 import { uiModuleView } from "../services/ui-module-view.js";
 
 /**
@@ -11,13 +11,13 @@ import { uiModuleView } from "../services/ui-module-view.js";
  */
 export function Slot(
   component: UiComponent,
-  options: UiSlotOptions = {},
+  options: SlotOptions = {},
 ): (target: ModuleClass) => void {
   return (target: ModuleClass): void => {
     applyDecorators(
       Module(),
       SetMetadata(
-        uiMetadata.slot,
+        metadataTokens.slot,
         Object.freeze({
           name: options.name ?? target.name,
           component,

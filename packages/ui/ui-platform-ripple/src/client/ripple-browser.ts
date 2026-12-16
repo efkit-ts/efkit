@@ -1,10 +1,10 @@
 import type { ModuleClass } from "@efkit/core/contracts";
-import { uiRootId } from "@efkit/ui-platform";
+import { rootId } from "@efkit/ui-platform";
 import { Effect, Layer } from "effect";
 import { hydrate } from "ripple";
 import { mountUi } from "./mount-ui.js";
-import { trackUiPage } from "./track-ui-page.js";
-import { UiBrowser } from "./ui-browser.js";
+import { trackPage } from "./track-ui-page.js";
+import { Browser } from "./ui-browser.js";
 
 /** What the browser host takes. */
 export interface RippleBrowserOptions {
@@ -21,10 +21,10 @@ export interface RippleBrowserOptions {
  */
 export const RippleBrowser = {
   layer(options: RippleBrowserOptions = {}) {
-    return Layer.sync(UiBrowser, () => {
-      const target = options.target ?? document.getElementById(uiRootId);
+    return Layer.sync(Browser, () => {
+      const target = options.target ?? document.getElementById(rootId);
       if (!target) {
-        throw new Error(`The page has no #${uiRootId} element to mount into`);
+        throw new Error(`The page has no #${rootId} element to mount into`);
       }
       return { target, layer: options.services ?? Layer.empty };
     });
@@ -33,8 +33,8 @@ export const RippleBrowser = {
   mount(root: ModuleClass) {
     return Effect.scoped(
       Effect.gen(function* () {
-        const { target, layer } = yield* UiBrowser;
-        const restore = trackUiPage();
+        const { target, layer } = yield* Browser;
+        const restore = trackPage();
         yield* Effect.addFinalizer(() => Effect.sync(restore));
         const unmount = yield* Effect.tryPromise({
           try: () => mountUi(root, { target, layer }, hydrate),

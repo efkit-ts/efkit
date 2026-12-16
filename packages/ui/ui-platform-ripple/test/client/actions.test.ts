@@ -1,4 +1,4 @@
-import { trackUiPage, uiPageHeader } from "@efkit/ui-platform-ripple/client";
+import { trackPage, pageHeader } from "@efkit/ui-platform-ripple/client";
 import { parse, stringify } from "devalue";
 import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
@@ -31,7 +31,7 @@ describe("a Ripple server function in the browser", () => {
         headers: { "content-type": "application/json" },
       });
     }) as typeof fetch;
-    const restore = trackUiPage();
+    const restore = trackPage();
     try {
       const history = globalThis.history;
       history.replaceState(null, "", "/counter");
@@ -43,7 +43,7 @@ describe("a Ripple server function in the browser", () => {
     const hash = createHash("sha256").update(`${entry}#bump`).digest("hex").slice(0, 8);
     expect(calls).toHaveLength(1);
     expect(calls[0]!.url).toBe(`/_$_efkit_ui_$_/actions/${hash}`);
-    expect(calls[0]!.headers.get(uiPageHeader)).toBe("/counter");
+    expect(calls[0]!.headers.get(pageHeader)).toBe("/counter");
     expect(calls[0]!.init?.method).toBe("POST");
     const body = calls[0]!.init?.body;
     expect(parse(typeof body === "string" ? body : "")).toEqual([1]);
@@ -55,7 +55,7 @@ describe("a Ripple server function in the browser", () => {
       seen.push(urlOf(input));
       return new Response("");
     }) as typeof fetch;
-    const restore = trackUiPage();
+    const restore = trackPage();
     try {
       void globalThis.fetch("/api/users");
     } finally {

@@ -129,7 +129,7 @@ Entrypoints: `.`.
 Key files:
 
 - `packages/core/oxlint-plugin/src/plugins/plugin.ts` registers the rules.
-- `packages/core/oxlint-plugin/src/rules/architecture.ts`, `packages/core/oxlint-plugin/src/rules/clean-architecture.ts`, `packages/core/oxlint-plugin/src/rules/folder-convention.ts`, and `packages/core/oxlint-plugin/src/rules/one-export-per-file.ts` implement the rules.
+- `packages/core/oxlint-plugin/src/rules/architecture.ts`, `packages/core/oxlint-plugin/src/rules/clean-architecture.ts`, `packages/core/oxlint-plugin/src/rules/folder-convention.ts`, `packages/core/oxlint-plugin/src/rules/relative-module-imports.ts` and `packages/core/oxlint-plugin/src/rules/one-export-per-file.ts` implement the rules.
 - `packages/core/oxlint-plugin/src/architecture/define-architecture.ts`, `packages/core/oxlint-plugin/src/architecture/check-dependency.ts`, and `packages/core/oxlint-plugin/src/architecture/resolve-import.ts` implement the policy engine.
 - `packages/core/oxlint-plugin/src/contracts/consts/policy-schema.ts` declares the policy schema.
 
@@ -1043,9 +1043,9 @@ Key files:
 
 Package manifest: the `efkit` field of `package.json` tells `@efkit/vite` whether a package may run in the browser (`browser`) and which dependencies have no side effects (`pure`); `@efkit/core`, `@efkit/utils`, `@efkit/ui-platform` and `@efkit/ui-platform-ripple` carry it.
 
-Exports: `UseUi`, `Page`, `Layout`, `Slot`, `ErrorPage`, `UiModule`, `UiRouteHandler`, `UiActionsHandler`, `UiPlatform`, `uiActionsPath`, `uiPageHeader`, `UiServer`, `UiPageEnvironment`, `uiMetadata`, `uiPlan`, `uiPageContext`, `createUiRoutes`, `matchUiRoute`, `uiPayloadId`, `uiRootId`, and the UI types.
+Exports: `UseUi`, `Page`, `Layout`, `Slot`, `ErrorPage`, `UiModule`, `UiRouteHandler`, `UiActionsHandler`, `UiPlatform`, `actionsPath`, `pageHeader`, `UiServer`, `PageEnvironment`, `metadataTokens`, `readPlan`, `pageContext`, `createRoutes`, `matchRoute`, `payloadId`, `rootId`, and the UI types.
 
-`./client` is the browser's entry, without the server (`UseUi`, the decorators and the helpers the browser reads; `packages/ui/ui-platform/src/client/index.ts`); `./router` exports `href` and its parameter types (`packages/ui/ui-platform/src/router/href.ts`).
+`./client` is the browser's entry, without the server (`UseUi`, the decorators and the helpers the browser reads; `packages/ui/ui-platform/src/client/index.ts`); `./router` exports `href` and its `Href` and `PathParams` types (`packages/ui/ui-platform/src/router/href.ts`).
 
 Tests: `packages/ui/ui-platform/test/ui.test.ts` serves routes in process with a stub runtime; `packages/ui/ui-platform/test/router.test.ts` covers `href`.
 
@@ -1060,13 +1060,13 @@ Entrypoints: `.`, `./client`, `./router`, `./vite`.
 
 Key files:
 
-- `packages/ui/ui-platform-ripple/src/vite/ripple.ts` is the renderer `efkit({ renderer: ripple() })` takes: Ripple's compiler, the browser mount and the server-action calls; `packages/ui/ui-platform-ripple/src/vite/inline-actions.ts` keeps a component's `"use server"` functions on the server and calls them from the browser.
+- `packages/ui/ui-platform-ripple/src/vite/ripple.ts` is the renderer `efkit({ renderer: ripple() })` takes: Ripple's compiler, the browser mount and the server-action calls; `packages/ui/ui-platform-ripple/src/vite/svg-components-plugin.ts` makes a component of a plain `.svg` import over Vite's `?raw`; `packages/ui/ui-platform-ripple/src/vite/inline-actions.ts` keeps a component's `"use server"` functions on the server and calls them from the browser.
 - `packages/ui/ui-platform-ripple/src/services/ripple-ui-platform.ts` is the host layer that provides the runtime, `packages/ui/ui-platform-ripple/src/services/ripple-renderer.ts` renders with `ripple/server` and serves the server functions, and `packages/ui/ui-platform-ripple/src/services/ripple-root.ts` composes the layouts, the page and the slots into one root component.
 - `packages/ui/ui-platform-ripple/src/services/ripple-actions.ts` indexes the server functions by Ripple's hash and runs each call through Ripple's own handler; `packages/ui/ui-platform-ripple/src/services/register-server-functions.ts` lets the build hand it the functions it found.
 - `packages/ui/ui-platform-ripple/src/services/use-effect-query.ts`, `packages/ui/ui-platform-ripple/src/services/use-effect-callback.ts` and `packages/ui/ui-platform-ripple/src/services/use-effect-stream.ts` run a component's work in its environment, the last following an Effect `Stream`; `packages/ui/ui-platform-ripple/src/services/ripple-stream.ts` renders a page as a stream when `RippleUiPlatform.layer({ streaming: true })` asks.
 - `packages/ui/ui-platform-ripple/src/client/mount-ui.ts` mounts or hydrates the page a browser is on, `packages/ui/ui-platform-ripple/src/client/create-ui-router.ts` follows links, `navigate` and history over it, `packages/ui/ui-platform-ripple/src/client/ripple-browser.ts` is the browser host and the program that hydrates the page, `packages/ui/ui-platform-ripple/src/client/ui-browser.ts` its service key, `packages/ui/ui-platform-ripple/src/client/ui-route.ts` is the client route whose shared layouts persist across navigations, and `packages/ui/ui-platform-ripple/src/client/track-ui-page.ts` routes server-action calls to the platform's route, tagged with the page.
 
-Exports: `RippleUiPlatform`, `rippleUiPlatform`, `registerServerFunctions`, `RippleUiEnvironment`, `rippleRoot`, `useEffectQuery`, `useEffectCallback`, `useEffectStream`, and the platform option types; `./client` exports `RippleBrowser`, `UiBrowser`, `hydrate`, `createUiClientEnvironment`, `trackUiPage`, `uiRoute` and `uiPageHeader`; `./router` exports `useRouter` and `href`; `./vite` exports `ripple`.
+Exports: `RippleUiPlatform`, `rippleUiPlatform`, `registerServerFunctions`, `RippleUiEnvironment`, `rippleRoot`, `useEffectQuery`, `useEffectCallback`, `useEffectStream`, and the platform option types; `./client` exports `RippleBrowser`, `Browser`, `hydrate`, `createClientEnvironment`, `trackPage`, `mountedRoute` and `pageHeader`; `./router` exports `useRouter`, `href` and the `Router`, `Route`, `Register`, `RegisteredRoute`, `RouteOf`, `Href`, `PathParams` and `NavigateOptions` types; `./vite` exports `ripple`.
 
 Tests: `packages/ui/ui-platform-ripple/test/vite` runs the `"use server"` transform and the action stubs, `packages/ui/ui-platform-ripple/test/server` serves routes through `createApplication` in process, and `packages/ui/ui-platform-ripple/test/client` mounts components and navigates in jsdom.
 
@@ -1076,12 +1076,12 @@ Purpose: the renderer-neutral Vite plugin of an Efkit UI application: it lowers 
 
 Band: UI
 
-Entrypoints: `.`, `./syntax`.
+Entrypoints: `.`, `./syntax`. The `efkit-routes` binary writes the route types.
 
 Key files:
 
-- `packages/ui/ui-vite/src/plugins/efkit.ts` composes the plugins; `packages/ui/ui-vite/src/plugins/efkit-build.ts` configures the browser and server builds, `packages/ui/ui-vite/src/plugins/efkit-dev.ts` runs and proxies the application in development, `packages/ui/ui-vite/src/plugins/efkit-modules.ts` generates the browser entry and `virtual:efkit/assets`, and `packages/ui/ui-vite/src/plugins/efkit-actions.ts` gives the browser the renderer's calls in place of `"use server"` modules and registers every server function from the server entry; it finds the action modules by their `"use server"` directive (`packages/ui/ui-vite/src/lib/list-action-files.ts`). `packages/ui/ui-vite/src/types/ui-vite-renderer.ts` is what a renderer provides, `packages/ui/ui-vite/src/plugins/efkit-browser.ts` keeps the server's wiring out of the browser build, as each package's `efkit` manifest field says (`packages/ui/ui-vite/src/lib/package-manifest.ts`, `packages/ui/ui-vite/src/services/strip-server-decorators.ts`), `packages/ui/ui-vite/src/plugins/efkit-routes.ts` expands a glob or `RegExp` of `@UseUi` routes into the files' namespaces (`packages/ui/ui-vite/src/services/discover-routes.ts`), and `packages/ui/ui-vite/src/syntax` holds the AST helpers renderers share.
-- `packages/ui/ui-vite/src/lib/start-worker.ts` starts the development child process and `packages/ui/ui-vite/src/services/dev-worker.ts` is the script it runs.
+- `packages/ui/ui-vite/src/plugins/efkit.ts` composes the plugins; `packages/ui/ui-vite/src/plugins/efkit-build.ts` configures the browser and server builds, `packages/ui/ui-vite/src/plugins/efkit-dev.ts` runs and proxies the application in development, `packages/ui/ui-vite/src/plugins/efkit-modules.ts` generates the browser entry and `virtual:efkit/assets`, and `packages/ui/ui-vite/src/plugins/efkit-actions.ts` gives the browser the renderer's calls in place of `"use server"` modules and registers every server function from the server entry; it finds the action modules by their `"use server"` directive (`packages/ui/ui-vite/src/lib/list-action-files.ts`). `packages/ui/ui-vite/src/types/ui-vite-renderer.ts` is what a renderer provides, `packages/ui/ui-vite/src/plugins/efkit-browser.ts` keeps the server's wiring out of the browser build, as each package's `efkit` manifest field says (`packages/ui/ui-vite/src/lib/package-manifest.ts`, `packages/ui/ui-vite/src/services/strip-server-decorators.ts`), `packages/ui/ui-vite/src/plugins/efkit-route-types.ts` writes the declaration file that registers the pages' routes with the router (`packages/ui/ui-vite/src/services/page-routes.ts`, `packages/ui/ui-vite/src/services/route-types.ts`), `packages/ui/ui-vite/src/plugins/efkit-routes.ts` expands a glob or `RegExp` of `@UseUi` routes into the files' namespaces (`packages/ui/ui-vite/src/services/discover-routes.ts`), and `packages/ui/ui-vite/src/syntax` holds the AST helpers renderers share.
+- `packages/ui/ui-vite/src/lib/start-worker.ts` starts the development child process and `packages/ui/ui-vite/src/services/dev-worker.ts` is the script it runs. `packages/ui/ui-vite/src/services/routes-cli.ts` is the `efkit-routes` command, which writes the route types without the dev server.
 
 Exports: `efkit`, its option type and `UiViteRenderer`; `./syntax` exports `walk`, `references` and `pruneImports`.
 

@@ -11,7 +11,7 @@ import { applyDecorators } from "@efkit/core/extension";
 import { EventModule } from "@efkit/events";
 import type { UiModuleOptions, UiPlatformContract } from "./types/ui.js";
 import { createUiServer } from "./services/render-page.js";
-import { uiPlan } from "./services/ui-plan.js";
+import { readPlan } from "./services/ui-plan.js";
 import { UiPlatform } from "./services/ui-platform.js";
 import { UiServer } from "./services/ui-server.js";
 
@@ -37,7 +37,7 @@ export class UiModule implements ModuleLifecycle<UiModuleOptions> {
   }
 
   onStartupInit(module: ModuleContext<UiModuleOptions>, app: ApplicationHookContext) {
-    const plan = uiPlan(module.uses, app.metadata);
+    const plan = readPlan(module.uses, app.metadata);
     module.useLayer({
       token: UiServer,
       *use() {

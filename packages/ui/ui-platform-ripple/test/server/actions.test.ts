@@ -1,6 +1,6 @@
-import type { UiPageModule } from "@efkit/ui-platform";
+import type { PageModule } from "@efkit/ui-platform";
 import { Module, UseLayer, UseModule, serviceKey } from "@efkit/core";
-import { Page, UseUi, uiActionsPath } from "@efkit/ui-platform";
+import { Page, UseUi, actionsPath } from "@efkit/ui-platform";
 import { RippleUiPlatform, registerServerFunctions } from "@efkit/ui-platform-ripple";
 import { runtime } from "@ripple-ts/adapter-node";
 import { parse, stringify } from "devalue";
@@ -21,7 +21,7 @@ class CounterServices {}
 /** A page whose module sees `CounterService`. */
 @Page(CounterButton, "/counter")
 @UseModule(CounterServices)
-class CounterModule implements UiPageModule<number> {
+class CounterModule implements PageModule<number> {
   *load() {
     const counter = yield* serviceKey(CounterService);
     return counter.value;
@@ -41,7 +41,7 @@ const layer = RippleUiPlatform.layer({ serverFunctions: { [entry]: actions._$_se
 
 /** Posts one server-function call as the browser entry does: to the platform's route, devalue arguments, the page in a header. */
 const call = (app: Serving, name: string, args: unknown[], page?: string) =>
-  app.post(`${uiActionsPath}${runtime.hash(`${entry}#${name}`)}`, stringify(args), {
+  app.post(`${actionsPath}${runtime.hash(`${entry}#${name}`)}`, stringify(args), {
     "content-type": "application/json",
     ...(page ? { "x-efkit-page": page } : {}),
   });
@@ -111,7 +111,7 @@ describe("Ripple server functions", () => {
   it("refuse a cross-origin call before any function runs", async () => {
     const app = serve(AppModule, layer);
     try {
-      const path = `${uiActionsPath}${runtime.hash(`${entry}#bump`)}`;
+      const path = `${actionsPath}${runtime.hash(`${entry}#bump`)}`;
       const cross = await app.post(path, stringify([1]), {
         "content-type": "application/json",
         "x-efkit-page": "/counter",

@@ -1,6 +1,6 @@
-import type { UiComponent, UiEnvironment } from "@efkit/ui-platform";
+import type { UiComponent, Environment } from "@efkit/ui-platform";
 import { RippleUiEnvironment } from "@efkit/ui-platform-ripple";
-import { createUiClientEnvironment } from "@efkit/ui-platform-ripple/client";
+import { createClientEnvironment } from "@efkit/ui-platform-ripple/client";
 import { Effect, Layer } from "effect";
 import { mount } from "ripple";
 import { afterEach, describe, expect, it } from "vitest";
@@ -11,14 +11,10 @@ import { resources } from "../fixtures/resources";
 const greeter = (hello: (name: string) => string) => Layer.succeed(Greeter, { hello });
 
 /** The environment of the browser: one Layer, built once, as the client entry builds it. */
-const client = (layer: Layer.Layer<never, never, never>) => createUiClientEnvironment(layer);
+const client = (layer: Layer.Layer<never, never, never>) => createClientEnvironment(layer);
 
 /** What the adapter's root does: sets the environment, then renders the component. */
-function rooted(
-  component: UiComponent,
-  environment: UiEnvironment,
-  props: Record<string, unknown>,
-) {
+function rooted(component: UiComponent, environment: Environment, props: Record<string, unknown>) {
   return () => {
     RippleUiEnvironment.set(environment);
     return component(props as never);
@@ -35,11 +31,7 @@ function target(): HTMLElement {
   return element;
 }
 
-function mountIn(
-  component: UiComponent,
-  environment: UiEnvironment,
-  props: Record<string, unknown>,
-) {
+function mountIn(component: UiComponent, environment: Environment, props: Record<string, unknown>) {
   const unmount = mount(rooted(component, environment, props) as Parameters<typeof mount>[0], {
     target: target(),
   });

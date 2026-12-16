@@ -1,30 +1,44 @@
-import type { UiEnvironment, UiPlan } from "@efkit/ui-platform";
-import { createUiRoutes, matchUiRoute } from "@efkit/ui-platform";
+import type { Environment, UiPlan } from "@efkit/ui-platform";
+import { createRoutes, matchRoute } from "@efkit/ui-platform";
 import { tracked } from "ripple/internal/client";
-import type { UiRouter } from "../services/ui-router.js";
-import type { UiRoute } from "./ui-route.js";
+import type { NavigateOptions, Route, Router } from "../services/ui-router.js";
+import type { MountedRoute } from "./ui-route.js";
+import { isCurrent } from "../services/is-current.js";
 import { linkTarget } from "./link-target.js";
-import { uiClientView } from "./ui-client-view.js";
-import { readUiPayload, type UiPayload } from "./ui-payload.js";
+import { clientView } from "./ui-client-view.js";
+import { readUiPayload, type Payload } from "./ui-payload.js";
 
 export interface CreateUiRouterOptions {
   readonly plan: UiPlan;
-  readonly route: UiRoute;
-  readonly environment: UiEnvironment;
+  readonly route: MountedRoute;
+  readonly environment: Environment;
   /** What the server rendered into the page the router starts on. */
-  readonly initial: UiPayload;
+  readonly initial: Payload;
   readonly window?: Window & typeof globalThis;
   /** Fetches another page; by default the browser's `fetch`, looked up per call. */
   readonly fetch?: typeof globalThis.fetch | undefined;
 }
 
+/** What a payload says about its page's route, as decoded on the server; nothing for an error page. */
+const shownOf = (payload: Payload) =>
+  payload.error
+    ? undefined
+    : {
+        path: payload.path,
+        params: payload.params,
+        search: payload.search ?? {},
+      };
+
 /** A router over a mounted route, and the function that detaches its listeners. */
-export function createUiRouter(options: CreateUiRouterOptions): UiRouter & { dispose(): void } {
+export function createUiRouter(
+  options: CreateUiRouterOptions,
+): Router<Route> & { dispose(): void } {
   const { plan, route, environment } = options;
   const win = options.window ?? window;
-  const routes = createUiRoutes(plan.routes);
+  const routes = createRoutes(plan.routes);
   const url = tracked(new URL(win.location.href));
-  const params = tracked(options.initial.params);
+  // The route of the page shown, with what it decoded; an error page has none.
+  const shown = tracked(shownOf(options.initial));
   let pending: AbortController | undefined;
 
   /** Fetches the page at `target`: the swap to run once the address has moved, or `undefined` when only a full load can show it. */
@@ -40,13 +54,13 @@ export function createUiRouter(options: CreateUiRouterOptions): UiRouter & { dis
     }
     const page = new win.DOMParser().parseFromString(await response.text(), "text/html");
     const payload = readUiPayload(page);
-    const match = payload.error ? undefined : matchUiRoute(routes, payload.path);
+    const match = payload.error ? undefined : matchRoute(routes, payload.path);
     if (!match) {
       return undefined;
     }
     return () => {
-      route.set(uiClientView(plan, match, payload, environment));
-      params.value = payload.params;
+      route.set(clientView(plan, match, payload, environment));
+      shown.value = shownOf(payload);
       win.document.title = page.title;
     };
   }
@@ -84,7 +98,19 @@ export function createUiRouter(options: CreateUiRouterOptions): UiRouter & { dis
   win.document.addEventListener("click", onClick);
   win.addEventListener("popstate", onPop);
 
-  async function navigate(href: string, navigation: { replace?: boolean } = {}): Promise<void> {
+  /** A link's address, an `href` built from a path, or a route constructor and its argument. */
+  async function move(
+    to: string | { href(args?: never): string },
+    ...rest: unknown[]
+  ): Promise<void> {
+    const [args, navigation] = (typeof to === "string" ? [undefined, rest[0]] : rest) as [
+      never,
+      NavigateOptions | undefined,
+    ];
+    await navigate(typeof to === "string" ? to : to.href(args), navigation);
+  }
+
+  async function navigate(href: string, navigation: NavigateOptions = {}): Promise<void> {
     const target = new URL(href, win.location.href);
     if (target.origin !== win.location.origin) {
       win.location.assign(target);
@@ -106,13 +132,12 @@ export function createUiRouter(options: CreateUiRouterOptions): UiRouter & { dis
     get url() {
       return url.value;
     },
-    get params() {
-      return params.value;
+    get route() {
+      const page = shown.value;
+      return page && { ...page, pathname: url.value.pathname };
     },
-    get query() {
-      return url.value.searchParams;
-    },
-    navigate,
+    isCurrent: (path) => isCurrent(url.value.pathname, path),
+    navigate: move as Router<Route>["navigate"],
     refresh: () => go(new URL(win.location.href), undefined),
     back: () => win.history.back(),
     forward: () => win.history.forward(),

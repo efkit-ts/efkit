@@ -12,19 +12,19 @@ import type { Any as AnyRoute, ParamFields, SearchFields } from "effect/ui/Route
  * What runs as one operation: an Effect, a generator that yields what it reads, or a promise
  * or value that settles as it is.
  */
-export type UiWork<A> =
+export type Work<A> =
   | Effect.Effect<A, unknown, unknown>
   | Generator<unknown, A, unknown>
   | PromiseLike<A>
   | A;
 
 /** Where a component runs Effects: its module's environment on the server, a Layer in the browser. */
-export interface UiEnvironment {
+export interface Environment {
   /**
    * Runs one piece of work as one operation. A generator reads with `yield*`, an Effect reads the
    * services the owner can see. The scope closes when the call settles or `signal` aborts.
    */
-  run<A>(work: () => UiWork<A>, signal?: AbortSignal): Promise<A>;
+  run<A>(work: () => Work<A>, signal?: AbortSignal): Promise<A>;
 }
 
 /** A component native to the renderer; `@Page`, `@Layout` and `@Slot` pair their module with it. */
@@ -33,7 +33,7 @@ export type UiComponent = (props: never) => unknown;
 /** What the runtime renders a level with: the component and the environment it runs in. */
 export interface UiViewComponent {
   readonly component: UiComponent;
-  readonly environment: UiEnvironment;
+  readonly environment: Environment;
 }
 
 /** What a slot's component receives: its own data and the host's params. */
@@ -57,7 +57,7 @@ export type SlotsOf<Names extends string> = { readonly [K in Names]: unknown };
  * and in the browser: the request's URL and its query. Anything else a `load()` needs from the
  * handler's context stays on the server, through `event`.
  */
-export interface UiPageContext {
+export interface PageContext {
   /** The request's absolute URL. */
   readonly url: string;
   /** The query string, each name once; the last value of a repeated name wins. */
@@ -88,7 +88,7 @@ export interface PageProps<
   readonly data: Data;
   /** What each layout's `load()` returned, outermost layout first. */
   readonly parents: Parents;
-  readonly context: UiPageContext;
+  readonly context: PageContext;
   /** What the route's Schemas decode from the query, when the page's route is an `effect/ui` `Route`. */
   readonly search?: Readonly<Record<string, unknown>>;
   readonly slots: SlotsOf<Slots>;
@@ -115,6 +115,8 @@ export interface LayoutProps<
 
 /** One matched page, ready for the renderer: the layouts its route sits under, then the page. */
 export interface UiView {
+  /** The page's declared route; absent for an error page. */
+  readonly route?: string;
   readonly layouts: readonly (UiViewComponent & {
     readonly props: Omit<LayoutProps<unknown, never, readonly unknown[]>, "slots"> & {
       readonly slots: Readonly<Record<string, UiSlotView>>;
@@ -163,11 +165,11 @@ export interface UiPlatformContract {
    * Serves one server action: the hash the browser posted, its request, and the environment of
    * the page the browser is on, when it named one.
    */
-  call?(hash: string, request: Request, environment: UiEnvironment | undefined): Promise<Response>;
+  call?(hash: string, request: Request, environment: Environment | undefined): Promise<Response>;
 }
 
 /** What the `load()` of a page or a layout learns about the request. */
-export interface UiPageInput {
+export interface PageInput {
   /** The page's route, as declared. */
   readonly path: string;
   /** The route's params: strings, or what its Schemas decode when it is an `effect/ui` `Route`. */
@@ -182,29 +184,29 @@ export interface UiPageInput {
 }
 
 /** What a slot's `load()` learns: the host's params, the request, and the handler's context. */
-export interface UiSlotInput {
+export interface SlotInput {
   readonly params: Readonly<Record<string, string>>;
   readonly request: Request;
   readonly event: HttpEventContext;
 }
 
 /** A page module: a module that pairs one component with a route and an optional server-side `load()`. */
-export interface UiPageModule<Data = unknown> extends ModuleLifecycle {
-  load?(input: UiPageInput): InvocationResult<Data>;
+export interface PageModule<Data = unknown> extends ModuleLifecycle {
+  load?(input: PageInput): InvocationResult<Data>;
 }
 
 /** A layout module: a module that pairs one component with a route prefix and an optional `load()`. */
-export type UiLayoutModule<Data = unknown> = UiPageModule<Data>;
+export type LayoutModule<Data = unknown> = PageModule<Data>;
 
 /** A slot module: a module that pairs one component with an optional `load()`, rendered by its host. */
-export interface UiSlotModule<Data = unknown> extends ModuleLifecycle {
-  load?(input: UiSlotInput): InvocationResult<Data>;
+export interface SlotModule<Data = unknown> extends ModuleLifecycle {
+  load?(input: SlotInput): InvocationResult<Data>;
 }
 
 /** An `effect/ui` `Route`: a path template and the Schemas of its params and search. */
-export type UiRouteDefinition = AnyRoute;
+export type RouteDefinition = AnyRoute;
 
-export interface UiPageOptions {
+export interface PageOptions {
   /** The route, as `@Get` takes it; `:name?` makes a param optional. */
   readonly path: string;
   /** The route's Schemas, when the page was declared with an `effect/ui` `Route`. */
@@ -220,7 +222,7 @@ export interface ErrorPageProps extends PageProps<undefined> {
 }
 
 /** What an error page answers: a status, every status of a class (`4xx`), an error class, or all. */
-export type UiErrorMatch =
+export type ErrorMatch =
   | { readonly kind: "status"; readonly status: number }
   | { readonly kind: "range"; readonly first: number }
   | { readonly kind: "type"; readonly type: abstract new (...args: never[]) => unknown }
@@ -229,17 +231,17 @@ export type UiErrorMatch =
 /** An error page: its component, what it answers, and the status it writes when it names one. */
 export interface UiErrorPageDefinition {
   readonly component: UiComponent;
-  readonly match: UiErrorMatch;
+  readonly match: ErrorMatch;
   readonly status?: number | undefined;
 }
 
-export interface UiPageDefinition extends UiPageOptions {
+export interface UiPageDefinition extends PageOptions {
   readonly component: UiComponent;
   /** The page module's own container view; Efkit binds it when it constructs the page. */
-  readonly container: (page: UiPageModule) => DIContainer;
+  readonly container: (page: PageModule) => DIContainer;
 }
 
-export interface UiLayoutOptions {
+export interface LayoutOptions {
   /** The route prefix: a static absolute path. Every page whose route sits under it renders inside. */
   readonly path: string;
   /**
@@ -251,13 +253,13 @@ export interface UiLayoutOptions {
   readonly slots?: readonly ModuleClass[];
 }
 
-export interface UiLayoutDefinition extends UiLayoutOptions {
+export interface UiLayoutDefinition extends LayoutOptions {
   readonly component: UiComponent;
   /** The layout module's own container view; Efkit binds it when it constructs the layout. */
-  readonly container: (layout: UiPageModule) => DIContainer;
+  readonly container: (layout: PageModule) => DIContainer;
 }
 
-export interface UiSlotOptions {
+export interface SlotOptions {
   /** The name the host renders the slot under; the module's name when omitted. */
   readonly name?: string;
 }
@@ -267,7 +269,7 @@ export interface UiSlotDefinition {
   readonly name: string;
   readonly component: UiComponent;
   /** The slot module's own container view; Efkit binds it when it constructs the slot. */
-  readonly container: (slot: UiSlotModule) => DIContainer;
+  readonly container: (slot: SlotModule) => DIContainer;
 }
 
 /** A page to serve: its module and its route. */
@@ -291,7 +293,7 @@ export interface UiRouteMatch {
 }
 
 /** A page or a layout: a module with a path, which `@UseUi` serves or mounts. */
-export type UiRouteModule = UiPageModule | UiLayoutModule;
+export type UiRouteModule = PageModule | LayoutModule;
 
 /** The namespace of a file: its exports, from which the pages and layouts are taken. */
 export type UiRouteNamespace = Readonly<Record<string, unknown>>;

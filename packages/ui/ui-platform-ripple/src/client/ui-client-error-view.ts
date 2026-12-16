@@ -1,25 +1,25 @@
 import type { ModuleClass } from "@efkit/core/contracts";
-import type { UiEnvironment, UiPlan, UiView } from "@efkit/ui-platform";
-import { uiChains, uiMetadata } from "@efkit/ui-platform";
-import type { UiPayload } from "./ui-payload.js";
-import { uiClientSlots } from "./ui-client-slots.js";
+import type { Environment, UiPlan, UiView } from "@efkit/ui-platform";
+import { layoutChains, metadataTokens } from "@efkit/ui-platform";
+import type { Payload } from "./ui-payload.js";
+import { clientSlots } from "./ui-client-slots.js";
 
 /**
  * The browser's view of an error page the server wrote: the declaration it names, inside as many
  * of the layouts above the path as the server could load, in the one client environment.
  */
-export function uiClientErrorView(
+export function clientErrorView(
   plan: UiPlan,
   root: ModuleClass,
-  payload: UiPayload & { readonly error: NonNullable<UiPayload["error"]> },
-  environment: UiEnvironment,
+  payload: Payload & { readonly error: NonNullable<Payload["error"]> },
+  environment: Environment,
 ): UiView {
-  const declared = plan.metadata.get(uiMetadata.errorPages, root)?.[payload.error.page];
+  const declared = plan.metadata.get(metadataTokens.errorPages, root)?.[payload.error.page];
   if (!declared) {
     throw new Error(`The page has no error page ${payload.error.page} to hydrate`);
   }
   const chain = (
-    uiChains([{ page: root, route: payload.path }], plan.layouts).get(root) ?? []
+    layoutChains([{ page: root, route: payload.path }], plan.layouts).get(root) ?? []
   ).slice(0, payload.parents.length);
   return {
     layouts: chain.map((layout, index) => {
@@ -32,7 +32,7 @@ export function uiClientErrorView(
           parents: payload.parents.slice(0, index),
           params: payload.params,
           children: undefined,
-          slots: uiClientSlots(plan, layout, index, payload, environment),
+          slots: clientSlots(plan, layout, index, payload, environment),
         },
       };
     }),

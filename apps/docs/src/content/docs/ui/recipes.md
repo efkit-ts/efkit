@@ -28,13 +28,13 @@ page.
 `load()` receives the request:
 
 ```ts
-import type { UiPageInput, UiPageModule } from "@efkit/ui-platform";
+import type { PageInput, PageModule } from "@efkit/ui-platform";
 import { Page } from "@efkit/ui-platform";
-import { Account } from "../components/account.tsrx";
+import { Account } from "@modules/accounts/components/account.tsrx";
 
 @Page(Account, "/account")
-export class AccountPage implements UiPageModule<{ theme: string }> {
-  load({ request }: UiPageInput) {
+export class AccountPage implements PageModule<{ theme: string }> {
+  load({ request }: PageInput) {
     const cookies = request.headers.get("cookie") ?? "";
     return { theme: /(?:^|; )theme=(\w+)/.exec(cookies)?.[1] ?? "light" };
   }

@@ -8,10 +8,10 @@ import {
   render_tsrx_element,
   tracked,
 } from "ripple/internal/client";
-import type { UiRouter } from "../services/ui-router.js";
+import type { Router } from "../services/ui-router.js";
 import { rippleElement } from "../lib/ripple-element.js";
 import { slotsOf } from "../services/slots-of.js";
-import { UiRouterContext } from "../services/ui-router-context.js";
+import { RouterContext } from "../services/ui-router-context.js";
 import { within } from "../services/within.js";
 
 const RIPPLE_ELEMENT = Symbol.for("ripple.element");
@@ -43,13 +43,13 @@ function reactiveSlot(get: () => unknown): object {
 }
 
 /** The client's route: the view the browser is on, and the root that renders it. */
-export interface UiRoute {
+export interface MountedRoute {
   /** The view the browser is on. */
   readonly view: UiView;
   /** Moves to a view: every layout the two views share stays mounted; the rest is swapped. */
   set(view: UiView): void;
   /** The root component: the layouts outermost first, the page in the innermost slot. */
-  root(router?: UiRouter): Component;
+  root(router?: Router): Component;
 }
 
 /** Whether two loads of a layout are the same data: equal values, or the same JSON. */
@@ -72,7 +72,7 @@ const pageOf = (view: UiView) =>
  * keeps a layout at the same depth keeps that instance, with its state and its queries, and only
  * what differs below it is swapped. A layout's props stay those of the view that mounted it.
  */
-export function uiRoute(initial: UiView): UiRoute {
+export function mountedRoute(initial: UiView): MountedRoute {
   const current = tracked(initial);
   const levels = new Map<number, Map<unknown, object>>();
   const level = (depth: number): unknown => {
@@ -129,7 +129,7 @@ export function uiRoute(initial: UiView): UiRoute {
     },
     root: (router) => () => {
       if (router) {
-        UiRouterContext.set(router);
+        RouterContext.set(router);
       }
       // Followed like the levels inside it, so a first layout that starts again is replaced.
       return reactiveSlot(() => level(0)) as never;

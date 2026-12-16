@@ -17,7 +17,10 @@ const registration = (options: ResolvedEfkitOptions) =>
 /** Every action module and every component, imported by name: what the project holds now. */
 function actionsModule(options: ResolvedEfkitOptions, root: string): string {
   const actions = listActionFiles(root);
-  const components = listSourceFiles(root, new RegExp(`\\.${options.renderer.extension}$`));
+  const components = listSourceFiles(root, /./, {
+    extensions: [options.renderer.extension],
+    tests: true,
+  });
   const imports = [...actions, ...components].map(
     (file, index) => `import * as __module${index} from ${JSON.stringify(file)};`,
   );

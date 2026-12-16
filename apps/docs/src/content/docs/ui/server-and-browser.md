@@ -249,25 +249,81 @@ page load, so the server's error page is what the visitor sees.
 `useRouter` from `@efkit/ui-platform-ripple/router` reads and moves the page:
 
 ```ts
-import { href } from "@efkit/ui-platform/router";
-import { useRouter } from "@efkit/ui-platform-ripple/router";
+import { href, useRouter } from "@efkit/ui-platform-ripple/router";
 
 export function Nav() @{
   const router = useRouter();
   <>
     <a href={href("/users/:id", { id: 7 }, { query: { tab: "posts" } })}>Ada</a>
-    <button onClick={() => router.navigate("/users")}>{router.url.pathname}</button>
+    <button onClick={() => router.navigate(href("/users"))}>{router.url.pathname}</button>
   </>
 }
 ```
 
-`router.url`, `router.params` and `router.query` update when the page changes,
-so a component that reads them re-renders. `router.navigate(href, { replace })`
-resolves once the page has changed. On the server `useRouter` reports the
-request and cannot move. `href` builds an address from a route path as a page
-declares it: `:id` is required, `:id?` optional, `*rest` takes the remaining
-segments, each is encoded, and TypeScript reads the parameters from the literal
-path. A navigation fetches the page as the server renders it, so each layout's
+Routes are typed by inference, with no generated file. A route is either a
+path, built with `href` (`:id` is required, `:id?` optional, `*rest` takes the
+remaining segments, each is encoded, and TypeScript reads the parameters from
+the literal path), or an `effect/ui` `Route`, whose union gives a constructor
+per route:
+
+```ts
+router.navigate(href("/users/:id", { id: 7 }));
+router.navigate(AppRoute.Dashboard, { search: { range: "week" } }, { replace: true });
+router.isCurrent(href("/users")); // the page is at /users or under it
+router.isCurrent(AppRoute.routes.Dashboard); // the page's path matches the route
+```
+
+`navigate` and `isCurrent` take nothing else, so a mistyped route or a missing
+parameter is a type error; a link to another origin is a plain `<a href>`.
+`isCurrent` is what a navigation link marks, and the root is current only at
+itself: `aria-current={router.isCurrent(href("/users")) ? "page" : undefined}`.
+
+Routes are registered once, by a file `@efkit/vite` writes. When the build or
+`vite` starts, and when a file changes, it reads the files `@UseUi({ routes })`
+finds and the route of each `@Page` (a path, the `path` of its options, or the
+`effect/ui` Route it names and imports) and writes `src/routes.gen.ts`:
+
+```ts
+declare module "@efkit/ui-platform-ripple/router" {
+  interface Register {
+    readonly routes: readonly ["/", "/counter", "/users/:id?", typeof route0.routes.Dashboard];
+  }
+}
+```
+
+Commit it, as it is read by the editor and by `tsc` before anything runs. While
+`vite` runs, saving a page file updates it and the editor follows. Without the dev
+server, `efkit-routes` writes it from `vite.config.ts`, and `efkit-routes --check`
+writes nothing and exits with 1 when it is out of date, for CI and hooks. The
+scaffold adds `pnpm routes`. Then a
+plain `useRouter()` is typed with no type argument: `router.route` is the union of
+the registered routes, and checking `route.path` narrows `params` and `search`:
+
+```ts
+const { route } = useRouter();
+if (route?.path === "/dashboard") {
+  route.search.range; // "day" | "week" | "month", as the Route's Schemas decode it
+} else if (route?.path === "/users/:id?") {
+  route.params.id; // string | undefined, read from the path
+}
+```
+
+It is generated because a glob or a RegExp does not tell TypeScript which files
+match, and a decorator cannot add a type to its class. A route a page defines
+inside its own file cannot be named from another file and is not registered.
+`useRouter<typeof AppRoute.routes.Dashboard>()` or `useRouter<"/users/:id">()`
+names one route directly.
+
+`router.url` and `router.route` update when the page changes, so a component
+that reads them re-renders. `router.route` is the page's route as declared, with
+what it parsed from the address: `{ path: "/users/:id", pathname: "/users/42",
+params: { id: "42" }, search: {} }`. For a page whose route is an `effect/ui`
+`Route`, `params` and `search` are the types its Schemas decode, not raw text. The route is
+`undefined` on an error page. The raw address is `router.url`, as in
+`router.url.searchParams.get("tab")`. `navigate` resolves once the page has
+changed. On the server `useRouter` reports the request and cannot move.
+
+A navigation fetches the page as the server renders it, so each layout's
 `load()` runs again. A layout whose data is the same keeps its state; one whose
 data changed starts again with the new data, with everything inside it.
 `router.refresh()` does the same for the page the browser is on, with no change

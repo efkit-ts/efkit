@@ -3,6 +3,7 @@ import { ripple as rippleCompiler } from "@ripple-ts/vite-plugin";
 import { actionStubs } from "./action-stubs.js";
 import { inlineActionPrefix } from "./inline-action-name.js";
 import { inlineActionsPlugin } from "./inline-actions-plugin.js";
+import { svgComponentsPlugin } from "./svg-components-plugin.js";
 
 /**
  * Ripple as the renderer of an Efkit UI application: `efkit({ renderer: ripple() })` in
@@ -11,7 +12,11 @@ import { inlineActionsPlugin } from "./inline-actions-plugin.js";
  */
 export function ripple(): UiViteRenderer {
   return {
-    plugins: [inlineActionsPlugin(), ...rippleCompiler({ excludeRippleExternalModules: true })],
+    plugins: [
+      inlineActionsPlugin(),
+      svgComponentsPlugin(),
+      ...rippleCompiler({ excludeRippleExternalModules: true }),
+    ],
     extension: "tsrx",
     runtime: "@efkit/ui-platform-ripple",
     // Ripple's `module server` functions, and the functions `"use server"` took out of a component.

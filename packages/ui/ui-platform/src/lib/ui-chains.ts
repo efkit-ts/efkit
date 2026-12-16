@@ -1,4 +1,4 @@
-import type { UiLayoutOptions, UiRouteSource } from "../types/ui.js";
+import type { LayoutOptions, UiRouteSource } from "../types/ui.js";
 
 /** A route without its trailing optional params: what a page's route is when they are absent. */
 function withoutOptional(route: string): string {
@@ -24,9 +24,9 @@ function wraps(route: string, page: string, exact: boolean | undefined): boolean
  * Every page's layout chain, outermost first: the layouts that wrap the page, shortest path
  * first, so a layout renders inside the one it sits under.
  */
-export function uiChains(
+export function layoutChains(
   pages: readonly UiRouteSource[],
-  layouts: ReadonlyMap<UiRouteSource["page"], UiLayoutOptions>,
+  layouts: ReadonlyMap<UiRouteSource["page"], LayoutOptions>,
 ): ReadonlyMap<UiRouteSource["page"], readonly UiRouteSource["page"][]> {
   const ordered = [...layouts].map(([module, { path, exact }]) => ({ module, path, exact }));
   return new Map(

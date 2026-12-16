@@ -1,4 +1,4 @@
-import type { UserDto } from "../../../contracts/dtos/user.dto.js";
+import type { UserDto } from "@shared/contracts/dtos/user.dto.js";
 
 const users: readonly UserDto[] = [
   { id: "1", name: "Ada Lovelace", role: "Mathematician", city: "London" },

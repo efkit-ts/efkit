@@ -70,6 +70,7 @@ describe("the options", () => {
       serverOnly: [],
       browserSafe: [],
       devtools: undefined,
+      routeTypes: "/src/routes.gen.ts",
       styles: [],
     });
     expect(

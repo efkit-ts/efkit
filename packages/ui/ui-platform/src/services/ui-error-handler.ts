@@ -4,7 +4,7 @@ import { SetMetadata, metadata } from "@efkit/core/extension";
 import { eventMetadata } from "@efkit/events";
 import { Effect } from "effect";
 import { errorMatches } from "../lib/error-matches.js";
-import { uiMetadata } from "./ui-metadata.js";
+import { metadataTokens } from "./ui-metadata.js";
 import { UiServer } from "./ui-server.js";
 
 /**
@@ -21,7 +21,7 @@ export function uiErrorHandler(root: ModuleClass): HandlerClass {
   const handler = UiErrorHandler as unknown as HandlerClass;
   SetMetadata(eventMetadata.errorMatch, {
     matches: (failure: unknown) =>
-      (metadata.get(uiMetadata.errorPages, root) ?? []).some(({ match }) =>
+      (metadata.get(metadataTokens.errorPages, root) ?? []).some(({ match }) =>
         errorMatches(match, failure),
       ),
   })(handler);

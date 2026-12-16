@@ -1,5 +1,5 @@
-import type { UiComponent, UiEnvironment, UiView } from "@efkit/ui-platform";
-import { createUiClientEnvironment, uiRoute } from "@efkit/ui-platform-ripple/client";
+import type { UiComponent, Environment, UiView } from "@efkit/ui-platform";
+import { createClientEnvironment, mountedRoute } from "@efkit/ui-platform-ripple/client";
 import { Layer } from "effect";
 import { mount } from "ripple";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -19,10 +19,10 @@ function target(): HTMLElement {
   return element;
 }
 
-let environment: UiEnvironment;
+let environment: Environment;
 
 beforeAll(async () => {
-  environment = await createUiClientEnvironment(Layer.empty);
+  environment = await createClientEnvironment(Layer.empty);
 });
 
 afterEach(() => {
@@ -60,7 +60,7 @@ function view(page: UiComponent, layouts: readonly UiComponent[] = [Shell]): UiV
 
 describe("a client route", () => {
   it("keeps the layouts a navigation shares mounted, with their state, and swaps the page", async () => {
-    const route = uiRoute(view(PageA));
+    const route = mountedRoute(view(PageA));
     unmounts.push(mount(route.root(), { target: target() }));
     await settle();
     const shell = document.querySelector(".shell");
@@ -87,7 +87,7 @@ describe("a client route", () => {
   });
 
   it("mounts a deeper layout inside the shared one, and removes it when a view goes without it", async () => {
-    const route = uiRoute(view(PageB));
+    const route = mountedRoute(view(PageB));
     unmounts.push(mount(route.root(), { target: target() }));
     await settle();
     const shell = document.querySelector(".shell");

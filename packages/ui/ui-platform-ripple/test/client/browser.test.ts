@@ -1,6 +1,6 @@
-import type { UiPageModule } from "@efkit/ui-platform";
+import type { PageModule } from "@efkit/ui-platform";
 import { Module, UseLayer } from "@efkit/core";
-import { Layout, Page, UseUi, uiRootId } from "@efkit/ui-platform";
+import { Layout, Page, UseUi, rootId } from "@efkit/ui-platform";
 import { RippleBrowser } from "@efkit/ui-platform-ripple/client";
 import { Cause, Effect, Exit, Fiber, Layer } from "effect";
 import { readFileSync } from "node:fs";
@@ -20,7 +20,7 @@ class BrowserLayoutModule {}
 
 @Page(HydratePage, "/hydrate")
 @UseLayer(Greeter, { hello: (name: string) => `Hi ${name}` })
-class BrowserPageModule implements UiPageModule<number> {
+class BrowserPageModule implements PageModule<number> {
   *load() {
     return 0;
   }
@@ -96,6 +96,6 @@ describe("the browser host", () => {
     const exit = await Effect.runPromiseExit(
       Effect.void.pipe(Effect.provide(RippleBrowser.layer())),
     );
-    expect(Exit.isFailure(exit) && Cause.pretty(exit.cause)).toContain(`#${uiRootId}`);
+    expect(Exit.isFailure(exit) && Cause.pretty(exit.cause)).toContain(`#${rootId}`);
   });
 });

@@ -32,7 +32,7 @@ Declare the slot:
 
 ```ts
 import { serviceKey, UseModule } from "@efkit/core";
-import { Slot, type UiSlotInput, type UiSlotModule } from "@efkit/ui-platform";
+import { Slot, type SlotInput, type SlotModule } from "@efkit/ui-platform";
 import type { UserDto } from "./user.dto.js";
 import { UserDetail } from "./user-detail.tsrx";
 import { UsersModule } from "./users.module.js";
@@ -40,8 +40,8 @@ import { UsersService } from "./users.service.js";
 
 @Slot(UserDetail)
 @UseModule(UsersModule)
-export class UserDetailSlot implements UiSlotModule<UserDto | undefined> {
-  *load({ params }: UiSlotInput) {
+export class UserDetailSlot implements SlotModule<UserDto | undefined> {
+  *load({ params }: SlotInput) {
     if (!params.id) return undefined;
     const users = yield* serviceKey(UsersService);
     return users.find(params.id);
@@ -58,7 +58,7 @@ Declare the page and list the slot in its options:
 
 ```ts
 import { serviceKey, UseModule } from "@efkit/core";
-import { Page, type UiPageModule } from "@efkit/ui-platform";
+import { Page, type PageModule } from "@efkit/ui-platform";
 import type { UserDto } from "./user.dto.js";
 import { UserDetailSlot } from "./user-detail-slot.js";
 import { UsersList } from "./users-list.tsrx";
@@ -67,7 +67,7 @@ import { UsersService } from "./users.service.js";
 
 @Page(UsersList, { path: "/users/:id?", slots: [UserDetailSlot] })
 @UseModule(UsersModule)
-export class UsersPage implements UiPageModule<readonly UserDto[]> {
+export class UsersPage implements PageModule<readonly UserDto[]> {
   *load() {
     const users = yield* serviceKey(UsersService);
     return users.list();

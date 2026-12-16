@@ -7,20 +7,21 @@ export { UiModule } from "./ui.module.js";
 export { UiRouteHandler } from "./services/ui-route-handler.js";
 export { UiActionsHandler } from "./services/ui-actions-handler.js";
 export { UiPlatform } from "./services/ui-platform.js";
-export { uiActionsPath } from "./lib/ui-actions-path.js";
-export { uiPageHeader } from "./lib/ui-page-header.js";
-export { UiPageEnvironment } from "./services/page-environment.js";
+export { actionsPath } from "./lib/ui-actions-path.js";
+export { pageHeader } from "./lib/ui-page-header.js";
+export { PageEnvironment } from "./services/page-environment.js";
 export { UiServer } from "./services/ui-server.js";
-export { uiMetadata } from "./services/ui-metadata.js";
-export { uiPayloadId } from "./lib/ui-payload-id.js";
-export { uiRootId } from "./lib/ui-root-id.js";
-export { createUiRoutes } from "./lib/create-ui-routes.js";
-export { matchUiRoute } from "./lib/match-ui-route.js";
-export { uiPlan } from "./services/ui-plan.js";
-export { uiChains } from "./lib/ui-chains.js";
-export { uiPageContext } from "./services/ui-page-context.js";
+export { metadataTokens } from "./services/ui-metadata.js";
+export { payloadId } from "./lib/ui-payload-id.js";
+export { rootId } from "./lib/ui-root-id.js";
+export { createRoutes } from "./lib/create-ui-routes.js";
+export { matchRoute } from "./lib/match-ui-route.js";
+export { routePattern } from "./lib/ui-route-pattern.js";
+export { readPlan } from "./services/ui-plan.js";
+export { layoutChains } from "./lib/ui-chains.js";
+export { pageContext } from "./services/ui-page-context.js";
 export type { UiPlan } from "./services/ui-server.js";
-export type { UiErrorMatcher } from "./lib/error-match.js";
+export type { ErrorMatcher } from "./lib/error-match.js";
 export type {
   ErrorPageProps,
   PageRouteProps,
@@ -30,18 +31,18 @@ export type {
   SlotsOf,
   UiComponent,
   UiDocument,
-  UiEnvironment,
+  Environment,
   UiLayoutDefinition,
-  UiLayoutModule,
-  UiLayoutOptions,
+  LayoutModule,
+  LayoutOptions,
   UiModuleOptions,
   UiRouteModule,
   UiOptions,
   UiPageDefinition,
-  UiPageContext,
-  UiPageInput,
-  UiPageModule,
-  UiPageOptions,
+  PageContext,
+  PageInput,
+  PageModule,
+  PageOptions,
   UiPlatformContract,
   UiRoute,
   UiRouteMatch,
@@ -50,11 +51,11 @@ export type {
   UiStreamTemplate,
   UiRouteSource,
   UiSlotDefinition,
-  UiSlotInput,
-  UiSlotModule,
-  UiSlotOptions,
+  SlotInput,
+  SlotModule,
+  SlotOptions,
   UiSlotView,
   UiView,
   UiViewComponent,
-  UiWork,
+  Work,
 } from "./types/ui.js";

@@ -1,6 +1,6 @@
 import type { ModuleClass } from "@efkit/core/contracts";
-import type { UiEnvironment, UiPlan, UiSlotView } from "@efkit/ui-platform";
-import type { UiPayload } from "./ui-payload.js";
+import type { Environment, UiPlan, UiSlotView } from "@efkit/ui-platform";
+import type { Payload } from "./ui-payload.js";
 
 /**
  * The slots of the host at `index` among the page's hosts (the layouts outermost first, then the
@@ -8,12 +8,12 @@ import type { UiPayload } from "./ui-payload.js";
  * names the server gave them: the browser's own class names may have been renamed by its
  * minifier, so a name is never read from one.
  */
-export function uiClientSlots(
+export function clientSlots(
   plan: UiPlan,
   host: ModuleClass,
   index: number,
-  payload: UiPayload,
-  environment: UiEnvironment,
+  payload: Payload,
+  environment: Environment,
 ): Record<string, UiSlotView> {
   const modules = (plan.layouts.get(host) ?? plan.pages.get(host))?.slots ?? [];
   const names = payload.slotNames?.[index] ?? modules.map((module) => plan.slots.get(module)!.name);

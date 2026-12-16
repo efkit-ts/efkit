@@ -3,7 +3,7 @@ import type { Component, Renderable } from "ripple";
 import { rippleElement } from "../lib/ripple-element.js";
 import { serverRouter } from "./server-router.js";
 import { slotsOf } from "./slots-of.js";
-import { UiRouterContext } from "./ui-router-context.js";
+import { RouterContext } from "./ui-router-context.js";
 import { within } from "./within.js";
 
 /**
@@ -32,7 +32,7 @@ export function rippleRoot(view: UiView): Component {
     page,
   );
   return () => {
-    UiRouterContext.set(serverRouter(view.page.props));
+    RouterContext.set(serverRouter(view));
     return chain() as Renderable | void;
   };
 }

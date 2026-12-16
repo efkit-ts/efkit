@@ -36,17 +36,18 @@ depends on it; the scaffold adds it. `efkit()` returns the plugins that:
 
 Every path is relative to the Vite root.
 
-| Option        | Default       | Meaning                                                                                                                                                              |
-| ------------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `renderer`    | required      | The renderer's plugin set, such as `ripple()`.                                                                                                                       |
-| `main`        | `src/main.ts` | The server entry that creates and runs the application.                                                                                                              |
-| `app`         | `src/app.ts`  | The module that exports the root module, which the browser entry mounts.                                                                                             |
-| `appExport`   | `AppModule`   | The root module's export name.                                                                                                                                       |
-| `client`      | generated     | Your own browser entry, when the generated one is not enough.                                                                                                        |
-| `serverOnly`  | none          | More packages whose decorators the browser build removes, beside the `@efkit/*` server packages.                                                                     |
-| `browserSafe` | none          | Packages whose decorators the browser build keeps, though it would remove them.                                                                                      |
-| `devtools`    | off           | Streams the browser runtime's spans and metrics to the Effect devtools while `vite` serves; see [the recipe](/ui/recipes/#watch-the-runtime-in-the-effect-devtools). |
-| `styles`      | none          | Global stylesheets, such as Tailwind's entry; see [styles](#styles-and-tailwind).                                                                                    |
+| Option        | Default         | Meaning                                                                                                                                                                                    |
+| ------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `renderer`    | required        | The renderer's plugin set, such as `ripple()`.                                                                                                                                             |
+| `main`        | `src/main.ts`   | The server entry that creates and runs the application.                                                                                                                                    |
+| `app`         | `src/app.ts`    | The module that exports the root module, which the browser entry mounts.                                                                                                                   |
+| `appExport`   | `AppModule`     | The root module's export name.                                                                                                                                                             |
+| `client`      | generated       | Your own browser entry, when the generated one is not enough.                                                                                                                              |
+| `serverOnly`  | none            | More packages whose decorators the browser build removes, beside the `@efkit/*` server packages.                                                                                           |
+| `browserSafe` | none            | Packages whose decorators the browser build keeps, though it would remove them.                                                                                                            |
+| `devtools`    | off             | Streams the browser runtime's spans and metrics to the Effect devtools while `vite` serves; see [the recipe](/ui/recipes/#watch-the-runtime-in-the-effect-devtools).                       |
+| `routeTypes`  | `routes.gen.ts` | Where the declaration file that registers the pages' routes with the router is written, beside the root module; `false` writes none. See [the router](/ui/server-and-browser/#navigation). |
+| `styles`      | none            | Global stylesheets, such as Tailwind's entry; see [styles](#styles-and-tailwind).                                                                                                          |
 
 ## Development
 
@@ -160,7 +161,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 
 export default defineConfig({
-  plugins: [efkit({ renderer: ripple(), styles: ["src/styles.css"] }), tailwindcss()],
+  plugins: [efkit({ renderer: ripple(), styles: ["src/assets/styles.css"] }), tailwindcss()],
 });
 ```
 
@@ -216,6 +217,29 @@ the server, such as database clients, in a module that only `load()`, an
 [action](/ui/server-and-browser/#server-actions) or a decorator from a
 server-only package imports: the build replaces an action module with calls to
 the server, and its imports never reach the browser.
+
+## Assets and aliases
+
+`@modules`, `@assets` and `@shared` resolve to the folders beside the root
+module (`src/modules`, `src/assets`, `src/shared`), in every environment.
+`src/assets` holds what an import names, and Vite loads it:
+
+```ts
+import intro from "@assets/img/intro.png"; // the path of the file, copied to the build
+import "@assets/base.css"; // the stylesheet is written to the page's head
+import Logo from "@assets/logo.svg"; // Ripple: the markup as a component, <Logo />
+import text from "@assets/notes.txt?raw"; // the text
+```
+
+Efkit adds nothing to Vite's loading, so every other kind of file is a Vite
+plugin in `vite.config.ts`, as in any Vite application: `?url`, `?raw`,
+`?inline`, `?worker`, CSS, JSON and WebAssembly are Vite's own, and plugins such
+as `vite-plugin-svgo` (optimizes SVG), `unplugin-icons` and `vite-plugin-wasm`
+add more. No file is inlined as a data URL: each image or font is a file in
+`dist/client`, and the import is its path. The one loader Efkit's renderer adds
+is Ripple's: a plain `.svg` import is a component whose markup is the file's
+`?raw` text, so an SVG plugin applies to it; write `?url` for its path.
+Declare the types of the imports you use in `src/config/env.d.ts`.
 
 ## Types
 

@@ -4,7 +4,7 @@ import type { Effect } from "effect";
 import { Context } from "effect";
 import { HttpServerResponse } from "effect/http";
 import type {
-  UiEnvironment,
+  Environment,
   UiLayoutDefinition,
   UiPageDefinition,
   UiRouteSource,
@@ -40,7 +40,7 @@ export class UiServer extends Context.Service<
      * The environment of the page a pathname matches, for work the browser asks the server for;
      * undefined when no page matches.
      */
-    scope(pathname: string): Effect.Effect<UiEnvironment | undefined, unknown, unknown>;
+    scope(pathname: string): Effect.Effect<Environment | undefined, unknown, unknown>;
     /**
      * The page the `@ErrorPage` declarations of a root module choose for a failure; undefined
      * when none answers it, the request does not ask for HTML, or the page cannot be written.

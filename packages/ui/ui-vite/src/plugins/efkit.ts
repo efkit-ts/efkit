@@ -7,6 +7,7 @@ import { efkitBrowser } from "./efkit-browser.js";
 import { efkitBuild } from "./efkit-build.js";
 import { efkitDev } from "./efkit-dev.js";
 import { efkitModules } from "./efkit-modules.js";
+import { efkitRouteTypes } from "./efkit-route-types.js";
 import { efkitRoutes } from "./efkit-routes.js";
 
 /**
@@ -17,7 +18,8 @@ export function efkit(options: EfkitOptions): PluginOption[] {
   const resolved = resolveOptions(options);
   return [
     efkitBuild(resolved),
-    efkitRoutes(),
+    efkitRoutes(resolved),
+    efkitRouteTypes(resolved),
     efkitBrowser(resolved),
     efkitModules(resolved),
     efkitActions(resolved),

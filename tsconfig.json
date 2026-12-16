@@ -153,6 +153,9 @@
     "jsx": "react-jsx",
     "jsxImportSource": "@kitajs/html",
     "paths": {
+      "@modules/*": ["./examples/example-ui/src/modules/*"],
+      "@assets/*": ["./examples/example-ui/src/assets/*"],
+      "@shared/*": ["./examples/example-ui/src/shared/*"],
       "@efkit/messaging-socketio": ["./packages/messaging/messaging-socketio/src/index.ts"],
       "@efkit/rpc-trpc": ["./packages/rpc/rpc-trpc/src/index.ts"],
       "@efkit/rpc-jsonrpc": ["./packages/rpc/rpc-jsonrpc/src/index.ts"],

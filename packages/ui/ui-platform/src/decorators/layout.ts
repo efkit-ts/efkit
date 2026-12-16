@@ -1,9 +1,9 @@
 import type { ModuleClass } from "@efkit/core/contracts";
 import { Module, SetMetadata, UseModule } from "@efkit/core";
 import { applyDecorators } from "@efkit/core/extension";
-import type { UiComponent, UiLayoutOptions } from "../types/ui.js";
+import type { UiComponent, LayoutOptions } from "../types/ui.js";
 import { uiLayoutPath } from "../lib/ui-layout-path.js";
-import { uiMetadata } from "../services/ui-metadata.js";
+import { metadataTokens } from "../services/ui-metadata.js";
 import { uiModuleView } from "../services/ui-module-view.js";
 import { hostSlots } from "./slots.js";
 
@@ -14,7 +14,7 @@ import { hostSlots } from "./slots.js";
  */
 export function Layout(
   component: UiComponent,
-  path: string | UiLayoutOptions,
+  path: string | LayoutOptions,
 ): (target: ModuleClass) => void {
   const options = typeof path === "string" ? { path } : path;
   if (typeof options?.path !== "string" || !options.path.startsWith("/")) {
@@ -24,7 +24,7 @@ export function Layout(
     applyDecorators(
       Module(),
       SetMetadata(
-        uiMetadata.layout,
+        metadataTokens.layout,
         Object.freeze({
           ...options,
           path: uiLayoutPath(options.path),

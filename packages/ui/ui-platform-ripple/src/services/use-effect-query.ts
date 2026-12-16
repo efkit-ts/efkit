@@ -1,4 +1,4 @@
-import type { UiWork } from "@efkit/ui-platform";
+import type { Work } from "@efkit/ui-platform";
 import type { AsyncResult } from "ripple";
 import { RippleUiEnvironment } from "./ripple-environment.js";
 
@@ -9,7 +9,7 @@ import { RippleUiEnvironment } from "./ripple-environment.js";
  * `trackAsync(useEffectQuery(function* () { ... }))`. Unmounting aborts the work.
  */
 export function useEffectQuery<A>(
-  work: () => UiWork<A>,
+  work: () => Work<A>,
 ): (previous: A | undefined) => AsyncResult<A> {
   const environment = RippleUiEnvironment.get();
   return () => {

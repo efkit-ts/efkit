@@ -6,6 +6,11 @@ export function uiProfile(framework) {
   return {
     ...base,
     env: { node: true },
-    rules: { ...base.rules, "efkit/architecture": ["error", uiArchitecture(framework)] },
+    rules: {
+      ...base.rules,
+      "efkit/architecture": ["error", uiArchitecture(framework)],
+      // A module imports its own files with a relative path; the alias is for the rest.
+      "efkit/relative-module-imports": ["warn", { root: "src", modules: "modules" }],
+    },
   };
 }

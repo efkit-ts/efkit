@@ -2,7 +2,7 @@ import type { LazyGenerator } from "@efkit/core/contracts";
 import type { FactoryHost } from "@efkit/core/runtime";
 import { invoke, runFactory } from "@efkit/core/runtime";
 import { Effect, Predicate } from "effect";
-import type { UiWork } from "../types/ui.js";
+import type { Work } from "../types/ui.js";
 
 function isGenerator(value: unknown): value is Generator<unknown, unknown, unknown> {
   return Predicate.isIterable(value) && typeof Reflect.get(value, "return") === "function";
@@ -14,7 +14,7 @@ function isGenerator(value: unknown): value is Generator<unknown, unknown, unkno
  * value settles as it is.
  */
 export function uiWork<A>(
-  work: () => UiWork<A>,
+  work: () => Work<A>,
   host?: FactoryHost,
 ): Effect.Effect<A, unknown, unknown> {
   return Effect.suspend(() => {

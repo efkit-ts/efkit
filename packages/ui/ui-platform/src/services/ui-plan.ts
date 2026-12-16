@@ -7,11 +7,11 @@ import type {
   UiSlotDefinition,
 } from "../types/ui.js";
 import type { UiPlan } from "./ui-server.js";
-import { uiChains } from "../lib/ui-chains.js";
-import { uiMetadata } from "./ui-metadata.js";
+import { layoutChains } from "../lib/ui-chains.js";
+import { metadataTokens } from "./ui-metadata.js";
 
 /** What `@UseUi` mounts: each page and layout by module, each host's slots, and every page's layouts. */
-export function uiPlan(
+export function readPlan(
   uses: readonly ModuleUse<UiModuleOptions>[],
   metadata: MetadataReader,
 ): UiPlan {
@@ -21,7 +21,7 @@ export function uiPlan(
   const routes: UiRouteSource[] = [];
   const indexSlots = (host: UiPageDefinition | UiLayoutDefinition) => {
     for (const slot of host.slots ?? []) {
-      const definition = metadata.get(uiMetadata.slot, slot);
+      const definition = metadata.get(metadataTokens.slot, slot);
       if (!definition) {
         throw new TypeError(`${slot.name} must be marked with @Slot()`);
       }
@@ -40,8 +40,8 @@ export function uiPlan(
       throw new TypeError("UiModule path must start with /");
     }
     for (const module of mounted ?? []) {
-      const page = metadata.get(uiMetadata.page, module);
-      const layout = metadata.get(uiMetadata.layout, module);
+      const page = metadata.get(metadataTokens.page, module);
+      const layout = metadata.get(metadataTokens.layout, module);
       if (page) {
         if (page.path !== path && !page.path.startsWith(path === "/" ? "/" : `${path}/`)) {
           throw new Error(`${module.name} is mounted under ${path} but its route is ${page.path}`);
@@ -62,5 +62,5 @@ export function uiPlan(
       }
     }
   }
-  return { pages, layouts, slots, chains: uiChains(routes, layouts), routes, metadata };
+  return { pages, layouts, slots, chains: layoutChains(routes, layouts), routes, metadata };
 }

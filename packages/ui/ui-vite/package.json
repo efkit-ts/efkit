@@ -2,6 +2,9 @@
   "name": "@efkit/vite",
   "version": "1.0.0-alpha.0",
   "license": "MIT",
+  "bin": {
+    "efkit-routes": "dist/routes-cli.js"
+  },
   "files": [
     "dist"
   ],
@@ -20,7 +23,8 @@
     "build:types": "tsrs -p tsconfig.build.json"
   },
   "dependencies": {
-    "@efkit/compiler": "workspace:*"
+    "@efkit/compiler": "workspace:*",
+    "ignore": "7.0.16"
   },
   "devDependencies": {
     "@effect/platform-browser": "4.2.0",

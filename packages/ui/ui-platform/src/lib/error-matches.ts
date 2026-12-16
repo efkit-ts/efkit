@@ -1,8 +1,8 @@
-import type { UiErrorMatch } from "../types/ui.js";
+import type { ErrorMatch } from "../types/ui.js";
 import { failureStatus } from "./failure-status.js";
 
 /** Whether the failure is one the match answers. */
-export function errorMatches(match: UiErrorMatch, failure: unknown): boolean {
+export function errorMatches(match: ErrorMatch, failure: unknown): boolean {
   switch (match.kind) {
     case "any":
       return true;

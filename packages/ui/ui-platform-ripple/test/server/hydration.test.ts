@@ -1,4 +1,4 @@
-import type { UiPageModule } from "@efkit/ui-platform";
+import type { PageModule } from "@efkit/ui-platform";
 import { Module, UseLayer } from "@efkit/core";
 import { Layout, Page, UseUi } from "@efkit/ui-platform";
 import { RippleUiPlatform } from "@efkit/ui-platform-ripple";
@@ -17,7 +17,7 @@ class HydrateLayoutModule {}
 
 @Page(HydratePage, "/hydrate")
 @UseLayer(Greeter, { hello: (name: string) => `Hi ${name}` })
-class HydrateModule implements UiPageModule<number> {
+class HydrateModule implements PageModule<number> {
   *load() {
     return 0;
   }

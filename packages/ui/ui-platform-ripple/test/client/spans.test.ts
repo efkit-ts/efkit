@@ -1,4 +1,4 @@
-import { createUiClientEnvironment } from "@efkit/ui-platform-ripple/client";
+import { createClientEnvironment } from "@efkit/ui-platform-ripple/client";
 import { Effect, Layer, Tracer } from "effect";
 import { describe, expect, it } from "vitest";
 
@@ -17,7 +17,7 @@ const recording = (names: string[]) =>
 describe("what a page runs, to a tracer", () => {
   it("is a span of the browser's environment, so the Effect devtools show a callback, a query or a stream", async () => {
     const names: string[] = [];
-    const environment = await createUiClientEnvironment(recording(names));
+    const environment = await createClientEnvironment(recording(names));
     await environment.run(function* () {
       yield* Effect.sleep(1);
       return "done";
@@ -27,7 +27,7 @@ describe("what a page runs, to a tracer", () => {
   });
 
   it("records nothing when no tracer asks", async () => {
-    const environment = await createUiClientEnvironment(Layer.empty);
+    const environment = await createClientEnvironment(Layer.empty);
     await expect(environment.run(() => Effect.succeed(1))).resolves.toBe(1);
     await environment.dispose();
   });

@@ -1,4 +1,4 @@
-import type { UiPageInput, UiPageModule, UiSlotInput, UiSlotModule } from "@efkit/ui-platform";
+import type { PageInput, PageModule, SlotInput, SlotModule } from "@efkit/ui-platform";
 import { Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
 import { Layout, Page, Slot, UseUi } from "@efkit/ui-platform";
 import { RippleUiPlatform } from "@efkit/ui-platform-ripple";
@@ -14,7 +14,7 @@ const record: string[] = [];
 class ServicesModule {}
 
 @Layout(AppLayout, "/")
-class AppLayoutModule implements UiPageModule<string> {
+class AppLayoutModule implements PageModule<string> {
   *load() {
     record.push("app");
     return "app";
@@ -23,8 +23,8 @@ class AppLayoutModule implements UiPageModule<string> {
 
 @Layout(UserLayout, "/users")
 @UseModule(ServicesModule)
-class UserLayoutModule implements UiPageModule<string> {
-  *load(input: UiPageInput) {
+class UserLayoutModule implements PageModule<string> {
+  *load(input: PageInput) {
     record.push("users");
     const dashboard = yield* serviceKey(DashboardService);
     return `section:${dashboard.title()}:${input.path}`;
@@ -32,8 +32,8 @@ class UserLayoutModule implements UiPageModule<string> {
 }
 
 @Slot(UserDetail)
-class UserDetailSlot implements UiSlotModule<string> {
-  *load({ params }: UiSlotInput) {
+class UserDetailSlot implements SlotModule<string> {
+  *load({ params }: SlotInput) {
     record.push("detail");
     return `detail:${params.id}`;
   }
@@ -42,8 +42,8 @@ class UserDetailSlot implements UiSlotModule<string> {
 /** The list, with the detail as a slot: `/users` shows the list, `/users/:id` the list with it. */
 @Page(UserPage, { path: "/users/:id?", slots: [UserDetailSlot] })
 @UseModule(ServicesModule)
-class UsersModule implements UiPageModule<string> {
-  *load(input: UiPageInput) {
+class UsersModule implements PageModule<string> {
+  *load(input: PageInput) {
     record.push("page");
     return `user:${input.params.id ?? "all"}`;
   }
@@ -51,7 +51,7 @@ class UsersModule implements UiPageModule<string> {
 
 @Page(DashboardPage, "/dashboard")
 @UseModule(ServicesModule)
-class DashboardModule implements UiPageModule<string> {
+class DashboardModule implements PageModule<string> {
   *load() {
     const dashboard = yield* serviceKey(DashboardService);
     return dashboard.title();
@@ -60,7 +60,7 @@ class DashboardModule implements UiPageModule<string> {
 
 /** Reads a service its module cannot see. */
 @Page(UserPage, "/hidden")
-class HiddenModule implements UiPageModule<string> {
+class HiddenModule implements PageModule<string> {
   *load() {
     yield* serviceKey(DashboardService);
     return "hidden";
