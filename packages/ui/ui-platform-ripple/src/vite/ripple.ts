@@ -3,6 +3,7 @@ import { ripple as rippleCompiler } from "@ripple-ts/vite-plugin";
 import { actionStubs } from "./action-stubs.js";
 import { inlineActionPrefix } from "./inline-action-name.js";
 import { inlineActionsPlugin } from "./inline-actions-plugin.js";
+import { lazyPropsPlugin } from "./lazy-props-plugin.js";
 import { svgComponentsPlugin } from "./svg-components-plugin.js";
 
 /**
@@ -14,6 +15,7 @@ export function ripple(): UiViteRenderer {
   return {
     plugins: [
       inlineActionsPlugin(),
+      lazyPropsPlugin(),
       svgComponentsPlugin(),
       ...rippleCompiler({ excludeRippleExternalModules: true }),
     ],

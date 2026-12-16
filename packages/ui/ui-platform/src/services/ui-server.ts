@@ -9,6 +9,7 @@ import type {
   UiPageDefinition,
   UiRouteSource,
   UiSlotDefinition,
+  UiSlotHost,
 } from "../types/ui.js";
 import type { UiRouteHandler } from "./ui-route-handler.js";
 
@@ -22,6 +23,8 @@ export interface UiPlan {
   readonly slots: ReadonlyMap<ModuleClass, UiSlotDefinition>;
   /** Every page's layouts, outermost first: those whose path is a prefix of the page's route. */
   readonly chains: ReadonlyMap<ModuleClass, readonly ModuleClass[]>;
+  /** The host of every slot page. */
+  readonly hosts: ReadonlyMap<ModuleClass, UiSlotHost>;
   /** The mounted pages, for matching a pathname. */
   readonly routes: readonly UiRouteSource[];
   readonly metadata: MetadataReader;

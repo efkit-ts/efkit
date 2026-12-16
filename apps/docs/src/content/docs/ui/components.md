@@ -29,7 +29,7 @@ generated browser entry does that, as
 ## Render data
 
 Use the props supplied by the page, layout, or slot. The
-[list and detail example](/ui/slots/#render-the-slot) renders a list and a
+[list and detail example](/ui/slots/#render-a-slot-page) renders a list and a
 named slot.
 
 In Ripple, the component body is inside `@{ ... }`. A component has one output

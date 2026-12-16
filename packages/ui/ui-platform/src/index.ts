@@ -9,6 +9,10 @@ export { UiActionsHandler } from "./services/ui-actions-handler.js";
 export { UiPlatform } from "./services/ui-platform.js";
 export { actionsPath } from "./lib/ui-actions-path.js";
 export { navigationHeader } from "./lib/navigation-header.js";
+export { reuseHeader } from "./lib/reuse-header.js";
+export { levelKey } from "./lib/level-key.js";
+export { ownParams } from "./lib/own-params.js";
+export { writeReuseKeys } from "./lib/write-reuse-keys.js";
 export { payloadNavigation } from "./lib/payload-navigation.js";
 export { pageHeader } from "./lib/ui-page-header.js";
 export { PageEnvironment } from "./services/page-environment.js";
@@ -57,6 +61,9 @@ export type {
   SlotInput,
   SlotModule,
   SlotOptions,
+  UiPageView,
+  UiSlotHost,
+  UiSlottedPage,
   UiSlotView,
   UiView,
   UiViewComponent,

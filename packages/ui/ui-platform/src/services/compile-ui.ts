@@ -35,6 +35,10 @@ export interface CompiledPage {
   readonly view: DIContainer;
   readonly slots: readonly CompiledSlot[];
   readonly layouts: readonly CompiledLayout[];
+  /** The page or layout this page renders inside, as the slot of its own name; absent for a regular page. */
+  readonly host?:
+    | { readonly kind: "page"; readonly page: CompiledPage }
+    | { readonly kind: "layout"; readonly layout: CompiledLayout };
 }
 
 function* compileSlots(
@@ -88,6 +92,16 @@ export function compileUi(plan: UiPlan, container: DIContainer) {
         slots: yield* compileSlots(definition.slots, view, plan.slots),
         layouts: (plan.chains.get(page) ?? []).map((layout) => layouts.get(layout)!),
       });
+    }
+    // A host is itself compiled, so the links are made once every page exists.
+    for (const [page, compiled] of pages) {
+      const host = plan.hosts.get(page);
+      if (host) {
+        (compiled as { host?: CompiledPage["host"] }).host =
+          host.kind === "page"
+            ? { kind: "page", page: pages.get(host.module)! }
+            : { kind: "layout", layout: layouts.get(host.module)! };
+      }
     }
     return { pages, layouts };
   });

@@ -31,7 +31,7 @@ export function clientErrorView(
           data: payload.parents[index],
           parents: payload.parents.slice(0, index),
           children: undefined,
-          slots: clientSlots(plan, layout, index, payload, environment),
+          slots: clientSlots(plan, layout, index, {}, payload, environment),
         },
       };
     }),

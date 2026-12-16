@@ -54,10 +54,11 @@ const stubRenderer: UiPlatformContract = {
           ]),
         ),
       );
-    const { slots, ...page } = view.page.props;
-    let body = await render(view.page.component, {
+    const matched = view.page!;
+    const { slots, ...page } = matched.props;
+    let body = await render(matched.component, {
       ...page,
-      environment: view.page.environment,
+      environment: matched.environment,
       slots: await rendered(slots as Slots),
     });
     for (const layout of view.layouts.toReversed()) {

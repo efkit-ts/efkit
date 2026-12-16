@@ -8,6 +8,7 @@ import type {
   PageInput,
   SlotInput,
   UiPlatformContract,
+  UiPageView,
   UiSlotView,
   UiView,
 } from "../types/ui.js";
@@ -19,10 +20,16 @@ import { createRoutes } from "../lib/create-ui-routes.js";
 import { errorMatches } from "../lib/error-matches.js";
 import { errorRank } from "../lib/error-rank.js";
 import { failureStatus } from "../lib/failure-status.js";
+import { fillPath } from "../lib/fill-path.js";
+import { levelKey } from "../lib/level-key.js";
 import { matchRoute } from "../lib/match-ui-route.js";
 import { navigationHeader } from "../lib/navigation-header.js";
+import { ownParams } from "../lib/own-params.js";
 import { payloadNavigation } from "../lib/payload-navigation.js";
+import { readReuseKeys } from "../lib/read-reuse-keys.js";
+import { reuseHeader } from "../lib/reuse-header.js";
 import { streamPage } from "../lib/stream-page.js";
+import { trackReads } from "../lib/track-reads.js";
 import { actionsPath } from "../lib/ui-actions-path.js";
 import { layoutChains } from "../lib/ui-chains.js";
 import { uiDocument } from "../lib/ui-document.js";
@@ -49,6 +56,37 @@ const loadOf = (
     ),
   );
 
+/** What a render is told about the route it serves. */
+interface RenderRoute {
+  /** The page's params: strings, or what its Schemas decode. */
+  readonly params: Readonly<Record<string, string>>;
+  /** The params as the router read them from the address, for the host of a slot page. */
+  readonly raw: Readonly<Record<string, string>>;
+  readonly search?: Readonly<Record<string, unknown>> | undefined;
+  readonly status?: number | undefined;
+  readonly declaredIndex?: number | undefined;
+}
+
+/** One page rendered: what it reads of the route, and whether the browser holds its data. */
+interface PageLevel {
+  readonly level: CompiledPage;
+  readonly params: Readonly<Record<string, string>>;
+  readonly search: Readonly<Record<string, unknown>> | undefined;
+  readonly key: string;
+  readonly reused: boolean;
+}
+
+const pageLevel = (
+  level: CompiledPage,
+  params: Readonly<Record<string, string>>,
+  search: Readonly<Record<string, unknown>> | undefined,
+  queryString: string,
+  held: ReadonlySet<string>,
+): PageLevel => {
+  const key = levelKey(level.definition.path, params, queryString);
+  return { level, params, search, key, reused: held.has(key) };
+};
+
 /**
  * The serving side, over the plan compiled at startup: a request reads its page's entry, runs
  * each `load()` through its module's view, renders, and writes the document.
@@ -69,22 +107,27 @@ export function createUiServer(
         : Effect.map(compileUi(plan, container), (result) => (compiled = result)),
     );
   /**
-   * Renders one compiled page, with the layouts above it: each `load()`, the slots, the view,
-   * the document. `status` is the response's.
+   * Renders one compiled page, with the layouts above it and its host when it is a slot page: each
+   * `load()`, the slots, the view, the document. `status` is the response's.
    */
   const renderCompiled = (
     context: HttpEventContext,
     request: Request,
     compiled: CompiledPage,
-    params: Record<string, string>,
-    status?: number,
-    declaredIndex?: number,
-    search?: Readonly<Record<string, unknown>>,
+    route: RenderRoute,
   ) =>
     Effect.gen(function* () {
+      const { params, status, declaredIndex, search } = route;
       const projected = yield* Effect.context<never>();
       const environment = (owner: ModuleClass, view: DIContainer): Environment =>
         PageEnvironment.server({ context: projected, container: view }, operations, owner.name);
+      const queryString = new URL(request.url).search;
+      // A browser that renders the page itself names the pages it holds, whose loads are skipped.
+      const payloadOnly =
+        status === undefined && request.headers.get(navigationHeader) === payloadNavigation;
+      const held = payloadOnly
+        ? readReuseKeys(request.headers.get(reuseHeader))
+        : new Set<string>();
       const parents: unknown[] = [];
       // A layout is shared by every page under its path: it learns the request and what the
       // layouts above it loaded, and no page's params.
@@ -105,45 +148,99 @@ export function createUiServer(
             : undefined,
         );
       }
-      const final: PageInput = {
-        path: compiled.definition.path,
-        params,
-        ...(search === undefined ? {} : { search }),
-        request,
-        event: context,
-        parents: Object.freeze([...parents]),
-      };
+      // The pages the route renders: a slot page's host, then the slot page; else the page alone.
+      // Each reads the params of its own route.
+      const levels: PageLevel[] = [];
+      if (compiled.host?.kind === "page") {
+        const host = compiled.host.page;
+        const own = ownParams(host.definition.path, route.raw);
+        const decoded: Option.Option<{
+          readonly params: Readonly<Record<string, unknown>>;
+          readonly search?: Readonly<Record<string, unknown>> | undefined;
+        }> = host.definition.route
+          ? decodeRoute(host.definition.route, fillPath(host.definition.path, own) + queryString)
+          : Option.some({ params: own });
+        if (Option.isNone(decoded)) {
+          return yield* new HttpServerError.HttpServerError({
+            reason: new HttpServerError.RouteNotFound({ request: context.request }),
+          });
+        }
+        levels.push(
+          pageLevel(
+            host,
+            decoded.value.params as Record<string, string>,
+            decoded.value.search,
+            queryString,
+            held,
+          ),
+        );
+      }
+      levels.push(pageLevel(compiled, params, search, queryString, held));
+      // A load that reads the request or the handler's context is not the same load for the next
+      // request, so the browser is told not to hold what it returned.
+      const volatile = new Set<string>();
+      const reading = <Input extends object>(input: Input, key: string | undefined): Input =>
+        key === undefined
+          ? input
+          : trackReads(input, ["request", "event"], () => volatile.add(key));
+      const inputOf = ({ level, params, search, key }: PageLevel): PageInput =>
+        reading(
+          {
+            path: level.definition.path,
+            params,
+            ...(search === undefined ? {} : { search }),
+            request,
+            event: context,
+            parents: Object.freeze([...parents]),
+          },
+          key,
+        );
       // Each slot loads with the params of the page that hosts it; a layout's slot has none.
-      const slotInput = (host: CompiledPage | CompiledLayout): SlotInput => ({
-        params: host === compiled ? params : {},
-        request,
-        event: context,
-      });
-      const active = [...compiled.layouts, compiled].flatMap((host) =>
-        host.slots.map((slot) => ({ host, slot })),
-      );
-      // The page and its slots do not depend on one another, so they load together.
-      const [data, ...loaded] = yield* Effect.all(
+      const slotInput = (params: Readonly<Record<string, string>>, key?: string): SlotInput =>
+        reading({ params, request, event: context }, key);
+      const hosts: {
+        readonly host: CompiledPage | CompiledLayout;
+        readonly params: Readonly<Record<string, string>>;
+        readonly key?: string;
+        readonly reused: boolean;
+      }[] = [
+        ...compiled.layouts.map((host) => ({ host, params: {}, reused: false })),
+        ...levels.map(({ level, params, key, reused }) => ({ host: level, params, key, reused })),
+      ];
+      const active = hosts.flatMap((owner) => owner.host.slots.map((slot) => ({ ...owner, slot })));
+      // The pages and their slots do not depend on one another, so they load together.
+      const loaded = yield* Effect.all(
         [
-          compiled.instance.load
-            ? loadOf(compiled.instance, compiled.view, final, `${compiled.module.name}.load`)
-            : Effect.succeed(undefined),
-          ...active.map(({ host, slot }) =>
-            slot.instance.load
-              ? loadOf(slot.instance, slot.view, slotInput(host), `${slot.module.name}.load`)
+          ...levels.map((entry) =>
+            entry.level.instance.load && !entry.reused
+              ? loadOf(
+                  entry.level.instance,
+                  entry.level.view,
+                  inputOf(entry),
+                  `${entry.level.module.name}.load`,
+                )
+              : Effect.succeed(undefined),
+          ),
+          ...active.map(({ params, key, reused, slot }) =>
+            slot.instance.load && !reused
+              ? loadOf(slot.instance, slot.view, slotInput(params, key), `${slot.module.name}.load`)
               : Effect.succeed(undefined),
           ),
         ],
         { concurrency: "unbounded" },
       );
-      const slotViews = new Map<ModuleClass, UiSlotView>();
+      const data = loaded.slice(0, levels.length);
       const slotData: Record<string, unknown> = {};
-      active.forEach(({ host, slot }, index) => {
-        slotData[slot.definition.name] = loaded[index];
+      const slotViews = new Map<ModuleClass, UiSlotView>();
+      active.forEach(({ params, reused, slot }, index) => {
+        const value = loaded[levels.length + index];
+        if (!reused) {
+          slotData[slot.definition.name] = value;
+        }
         slotViews.set(slot.module, {
           component: slot.definition.component,
           environment: environment(slot.module, slot.view),
-          props: { params: slotInput(host).params, data: loaded[index] as never },
+          props: { params, data: value as never },
         });
       });
       const slotsOf = (slots: readonly CompiledSlot[]) =>
@@ -151,6 +248,22 @@ export function createUiServer(
           slots.map((slot) => [slot.definition.name, slotViews.get(slot.module)!]),
         );
       const chosen = pageContext(request.url);
+      const viewOf = ({ level, params, search }: PageLevel, index: number): UiPageView => ({
+        component: level.definition.component,
+        environment: environment(level.module, level.view),
+        props: {
+          params,
+          ...(search === undefined ? {} : { search }),
+          data: data[index],
+          parents: Object.freeze([...parents]) as never,
+          context: chosen,
+          slots: slotsOf(level.slots),
+          ...(level === compiled && status !== undefined ? { status } : {}),
+        },
+      });
+      const views = levels.map(viewOf);
+      const matched = views.at(-1)!;
+      const slot = compiled.definition.slot;
       const view: UiView = {
         ...(declaredIndex === undefined ? { route: compiled.definition.path } : {}),
         layouts: compiled.layouts.map((layout, index) => ({
@@ -163,42 +276,47 @@ export function createUiServer(
             slots: slotsOf(layout.slots),
           },
         })),
-        page: {
-          component: compiled.definition.component,
-          environment: environment(compiled.module, compiled.view),
-          props: {
-            params,
-            ...(search === undefined ? {} : { search }),
-            data,
-            parents: Object.freeze([...parents]) as never,
-            context: chosen,
-            slots: slotsOf(compiled.slots),
-            ...(status === undefined ? {} : { status }),
-          },
-        },
+        ...(slot !== undefined && compiled.host?.kind === "layout"
+          ? { slotted: { name: slot, page: matched, layout: compiled.layouts.length - 1 } }
+          : slot !== undefined && compiled.host
+            ? { page: views[0]!, slotted: { name: slot, page: matched } }
+            : { page: matched }),
       };
+      const [host] = compiled.host?.kind === "page" ? levels : [];
       const payload = {
         path: compiled.definition.path,
         params,
         ...(search === undefined ? {} : { search }),
-        data,
+        data: data.at(-1),
         parents,
+        ...(host === undefined
+          ? {}
+          : {
+              host: {
+                path: host.level.definition.path,
+                params: host.params,
+                ...(host.search === undefined ? {} : { search: host.search }),
+                data: data[0],
+              },
+            }),
+        ...(levels.some((entry) => entry.reused)
+          ? { reused: levels.filter((entry) => entry.reused).map((entry) => entry.key) }
+          : {}),
+        ...(volatile.size === 0 ? {} : { volatile: [...volatile] }),
         context: chosen,
         slots: slotData,
         // The browser's classes may be renamed by its minifier, so it takes each host's slot
         // names from here, in the order the host declared them.
-        slotNames: [...compiled.layouts, compiled].map((host) =>
-          host.slots.map((slot) => slot.definition.name),
-        ),
+        slotNames: hosts.map(({ host }) => host.slots.map((slot) => slot.definition.name)),
         // The browser finds the page again by its place among the declarations.
         ...(declaredIndex === undefined ? {} : { error: { status, page: declaredIndex } }),
       };
       // A browser that runs the application renders the page itself: it is sent the payload alone.
-      if (status === undefined && request.headers.get(navigationHeader) === payloadNavigation) {
+      if (payloadOnly) {
         return HttpServerResponse.setHeader(
           HttpServerResponse.jsonUnsafe(payload),
           "vary",
-          navigationHeader,
+          `${navigationHeader}, ${reuseHeader}`,
         );
       }
       const response = renderer.stream
@@ -226,7 +344,7 @@ export function createUiServer(
       const request = yield* HttpServerRequest.toWeb(context.request);
       const schemas = found.definition.route;
       if (!schemas) {
-        return yield* renderCompiled(context, request, found, params);
+        return yield* renderCompiled(context, request, found, { params, raw: params });
       }
       // An `effect/ui` Route decodes the params and the query; what it cannot decode is a miss.
       const { pathname, search } = new URL(request.url);
@@ -236,15 +354,11 @@ export function createUiServer(
           reason: new HttpServerError.RouteNotFound({ request: context.request }),
         });
       }
-      return yield* renderCompiled(
-        context,
-        request,
-        found,
-        decoded.value.params as Record<string, string>,
-        undefined,
-        undefined,
-        decoded.value.search,
-      );
+      return yield* renderCompiled(context, request, found, {
+        params: decoded.value.params as Record<string, string>,
+        raw: params,
+        search: decoded.value.search,
+      });
     });
   /** The page `@ErrorPage` declares for a failure: inside the layouts above the request's path, or alone when they fail. */
   const error = (root: ModuleClass, failure: unknown) =>
@@ -291,14 +405,12 @@ export function createUiServer(
         layouts: (chain.get(root) ?? []).map((layout) => compiledUi.layouts.get(layout)!),
       };
       const render = (compiled: CompiledPage) =>
-        renderCompiled(
-          failure as HttpEventContext,
-          request,
-          compiled,
-          {},
+        renderCompiled(failure as HttpEventContext, request, compiled, {
+          params: {},
+          raw: {},
           status,
-          all.indexOf(declared),
-        );
+          declaredIndex: all.indexOf(declared),
+        });
       return yield* render(synthetic).pipe(
         // A layout that cannot load for this request must not hide the error page.
         Effect.catch(() => render({ ...synthetic, layouts: [] })),

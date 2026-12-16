@@ -12,13 +12,12 @@ export function clientSlots(
   plan: UiPlan,
   host: ModuleClass,
   index: number,
+  params: Readonly<Record<string, string>>,
   payload: Payload,
   environment: Environment,
 ): Record<string, UiSlotView> {
   const modules = (plan.layouts.get(host) ?? plan.pages.get(host))?.slots ?? [];
   const names = payload.slotNames?.[index] ?? modules.map((module) => plan.slots.get(module)!.name);
-  // A layout is shared by every page under it, so its slots are given no page's params.
-  const params = plan.layouts.has(host) ? {} : payload.params;
   return Object.fromEntries(
     modules.map((module, position) => {
       const name = names[position]!;

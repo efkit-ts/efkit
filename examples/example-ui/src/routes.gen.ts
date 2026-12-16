@@ -8,7 +8,8 @@ declare module "@efkit/ui-platform-ripple/router" {
     readonly routes: readonly [
       "/",
       "/counter",
-      "/users/:id?",
+      "/users",
+      "/users/:id",
       typeof route0.routes.Dashboard,
     ];
   }

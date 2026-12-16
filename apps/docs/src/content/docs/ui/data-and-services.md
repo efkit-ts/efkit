@@ -97,17 +97,13 @@ Use the public prop types to describe the data you expect:
 
 `Slots` is a union of slot **names**, and `Parents` is a readonly tuple of
 layout data, outermost first. For example, if the only layout around a page
-loads `{ total: number }` and the page hosts `UserDetailSlot`:
+loads `{ total: number }` and the page declares the slot `details`:
 
 ```ts
 import type { PageProps } from "@efkit/ui-platform";
 import type { UserDto } from "./user.dto.js";
 
-export type UsersProps = PageProps<
-  readonly UserDto[],
-  "UserDetailSlot",
-  readonly [{ total: number }]
->;
+export type UsersProps = PageProps<readonly UserDto[], "details", readonly [{ total: number }]>;
 ```
 
 In Ripple, a component can use that type on its props:
@@ -115,11 +111,11 @@ In Ripple, a component can use that type on its props:
 ```ts
 import type { UsersProps } from "./users-props.js";
 
-export function UsersList({ data, params, slots }: UsersProps) @{
+export function UsersList({ data, slots }: UsersProps) @{
   <>
     <p>{`${data.length} users`}</p>
-    @if (params.id) {
-      <div>{slots.UserDetailSlot}</div>
+    @if (slots.details) {
+      <div>{slots.details}</div>
     }
   </>
 }

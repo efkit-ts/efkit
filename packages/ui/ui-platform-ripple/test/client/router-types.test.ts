@@ -42,6 +42,9 @@ describe("the route the router reports", () => {
       // @ts-expect-error the argument is what the route's Schemas take: `id` is a string to decode
       void router.navigate(People.Person, { params: { id: {} } });
       router.isCurrent("/users");
+      router.isCurrent("/users", { exact: true });
+      router.isCurrent(href("/users"), { exact: true });
+      router.isCurrent(People.routes.Person, { exact: true });
     };
     expectTypeOf(check).toBeFunction();
   });

@@ -7,6 +7,7 @@ import type {
   UiSlotDefinition,
 } from "../types/ui.js";
 import type { UiPlan } from "./ui-server.js";
+import { slotHosts } from "../lib/slot-hosts.js";
 import { layoutChains } from "../lib/ui-chains.js";
 import { metadataTokens } from "./ui-metadata.js";
 
@@ -62,5 +63,16 @@ export function readPlan(
       }
     }
   }
-  return { pages, layouts, slots, chains: layoutChains(routes, layouts), routes, metadata };
+  const chains = layoutChains(routes, layouts);
+  const hosts = slotHosts(pages, chains);
+  for (const [module, host] of hosts) {
+    const name = pages.get(module)!.slot!;
+    const declared = (host.kind === "page" ? pages : layouts).get(host.module)?.slots ?? [];
+    if (declared.some((slot) => slots.get(slot)?.name === name)) {
+      throw new Error(
+        `${host.module.name} already has a slot named ${name}, and so does ${module.name}`,
+      );
+    }
+  }
+  return { pages, layouts, slots, chains, hosts, routes, metadata };
 }

@@ -2,6 +2,7 @@ import { ripple } from "@ripple-ts/vite-plugin";
 import { fileURLToPath } from "node:url";
 import { configDefaults, defineConfig } from "vitest/config";
 import { tsrsTransform } from "./packages/core/compiler/src/compiler/tsrs-transform.js";
+import { lazyPropsPlugin } from "./packages/ui/ui-platform-ripple/src/vite/lazy-props-plugin.js";
 import { ripple as rippleRenderer } from "./packages/ui/ui-platform-ripple/src/vite/ripple.js";
 import { svgComponentsPlugin } from "./packages/ui/ui-platform-ripple/src/vite/svg-components-plugin.js";
 import { resolveOptions } from "./packages/ui/ui-vite/src/lib/resolve-options.js";
@@ -378,6 +379,7 @@ export default defineConfig({
           efkitRoutes(uiOptions),
           efkitActions(uiOptions),
           svgComponentsPlugin(),
+          lazyPropsPlugin(),
           ...ripple({ ...rippleOptions, ssr: true }),
           tsrsTransform(),
         ],
@@ -410,7 +412,7 @@ export default defineConfig({
         },
       },
       {
-        plugins: [...ripple(rippleOptions), tsrsTransform()],
+        plugins: [lazyPropsPlugin(), ...ripple(rippleOptions), tsrsTransform()],
         resolve: { alias, conditions: ["browser"] },
         test: {
           name: "ui-ripple-client",

@@ -113,20 +113,45 @@ export interface LayoutProps<
   readonly slots: SlotsOf<Slots>;
 }
 
-/** One matched page, ready for the renderer: the layouts its route sits under, then the page. */
+/** A page's level as the renderer renders it: the component, its environment and its props. */
+export type UiPageView = UiViewComponent & {
+  readonly props: Omit<PageProps<unknown, never, readonly unknown[]>, "slots"> & {
+    readonly slots: Readonly<Record<string, UiSlotView>>;
+  };
+};
+
+/** What hosts a slot page: the nearest page whose route is a prefix of its own, or else a layout. */
+export interface UiSlotHost {
+  readonly kind: "page" | "layout";
+  readonly module: ModuleClass;
+}
+
+/** A page that renders as a named slot of its host, as the renderer renders it. */
+export interface UiSlottedPage {
+  /** The slot of the host the page fills. */
+  readonly name: string;
+  /** The page, with its own props. */
+  readonly page: UiPageView;
+  /** The depth of the layout that hosts the page; absent when the page's host is `UiView.page`. */
+  readonly layout?: number;
+}
+
+/**
+ * One matched page, ready for the renderer: the layouts its route sits under, and the page. A
+ * slot page's view is its host as `page` (or the last layout, when a layout hosts it) with the
+ * slot page in `slotted`.
+ */
 export interface UiView {
-  /** The page's declared route; absent for an error page. */
+  /** The matched page's declared route; absent for an error page. */
   readonly route?: string;
   readonly layouts: readonly (UiViewComponent & {
     readonly props: Omit<LayoutProps<unknown, never, readonly unknown[]>, "slots"> & {
       readonly slots: Readonly<Record<string, UiSlotView>>;
     };
   })[];
-  readonly page: UiViewComponent & {
-    readonly props: Omit<PageProps<unknown, never, readonly unknown[]>, "slots"> & {
-      readonly slots: Readonly<Record<string, UiSlotView>>;
-    };
-  };
+  /** The page the route renders; absent when a layout hosts the matched slot page. */
+  readonly page?: UiPageView;
+  readonly slotted?: UiSlottedPage;
 }
 
 /** The document around a streamed render: what comes before the head content, between it and the body, and after the body. */
@@ -229,6 +254,11 @@ export interface PageOptions {
   readonly route?: AnyRoute;
   /** The slots the page renders, by module. */
   readonly slots?: readonly ModuleClass[];
+  /**
+   * Makes the page a slot page: it renders as the slot of this name of its host, the nearest
+   * page whose route is a prefix of its own (or the innermost layout above it when none is).
+   */
+  readonly slot?: string;
 }
 
 /** What an error page's component receives: a page's usual props, and the status it shows. */

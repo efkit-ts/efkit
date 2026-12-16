@@ -1254,7 +1254,7 @@ Key files:
 
 - `examples/example-ui/src/main.ts` and `examples/example-ui/src/app.ts` are the entrypoint and composition root; `app.ts` lists the routes once with `UseUi`.
 - `examples/example-ui/vite.config.ts` applies `@efkit/vite` with the Ripple renderer and Tailwind; `examples/example-ui/src/modules/counter` has a `"use server"` action file and an inline `"use server"` function behind two buttons.
-- `examples/example-ui/src/modules/users/users.module.ts` composes the users pages, the section layout and the detail slot.
+- `examples/example-ui/src/modules/users/users.module.ts` composes the users pages, the section layout and the user detail slot page.
 - `examples/example-ui/src/modules/site/site.module.ts` and `examples/example-ui/src/modules/dashboard/dashboard.module.ts` compose the shell and the Effect-backed dashboard.
 
 Exports: none.

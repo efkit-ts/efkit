@@ -52,16 +52,16 @@ describe("the UI example", () => {
     expect(response.body).not.toContain('role="dialog"');
   });
 
-  it("shows the detail slot over the list when the route has an id", async () => {
+  it("shows the user's page over the list when the route has an id", async () => {
     const response = await page("/users/2");
     expect(response.status).toBe(200);
     expect(response.body).toContain('role="dialog"');
     expect(text(response.body)).toContain("Rear admiral · New York");
-    // The list is still there: the detail is a slot of the same page.
+    // The list is still there: the detail is a page nested over it.
     expect(text(response.body)).toContain("Katherine Johnson");
   });
 
-  it("answers an unknown id from the slot's own load", async () => {
+  it("answers an unknown id from the nested page's own load", async () => {
     const response = await page("/users/99");
     expect(text(response.body)).toContain("No such user");
   });

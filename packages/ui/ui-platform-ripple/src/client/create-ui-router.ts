@@ -1,15 +1,24 @@
 import type { Environment, UiPlan } from "@efkit/ui-platform";
 import type { RouteOptions } from "@efkit/ui-platform/router";
 import type { Any as AnyRoute } from "effect/ui/Route";
-import { createRoutes, matchRoute, navigationHeader, payloadNavigation } from "@efkit/ui-platform";
+import {
+  createRoutes,
+  matchRoute,
+  navigationHeader,
+  payloadNavigation,
+  reuseHeader,
+  writeReuseKeys,
+} from "@efkit/ui-platform";
 import { tracked } from "ripple/internal/client";
-import type { NavigateOptions, Route, Router } from "../services/ui-router.js";
+import type { CurrentOptions, NavigateOptions, Route, Router } from "../services/ui-router.js";
 import type { MountedRoute } from "./ui-route.js";
 import { isCurrent } from "../services/is-current.js";
 import { targetHref } from "../services/target-href.js";
 import { linkTarget } from "./link-target.js";
 import { clientView } from "./ui-client-view.js";
+import { heldLevels } from "./ui-held-levels.js";
 import { readUiPayload, type Payload } from "./ui-payload.js";
+import { reusedPayload } from "./ui-reused-payload.js";
 
 export interface CreateUiRouterOptions {
   readonly plan: UiPlan;
@@ -43,14 +52,25 @@ export function createUiRouter(
   // The route of the page shown, with what it decoded; an error page has none.
   const shown = tracked(shownOf(options.initial));
   let pending: AbortController | undefined;
+  // What the browser shows, with the data of every page in it: the pages a navigation keeps are not loaded again.
+  let shownPayload = options.initial;
 
   /** Fetches the page at `target`: the swap to run once the address has moved, or `undefined` when only a full load can show it. */
-  async function load(target: URL, signal: AbortSignal): Promise<(() => void) | undefined> {
+  async function load(
+    target: URL,
+    signal: AbortSignal,
+    reuse: boolean,
+  ): Promise<(() => void) | undefined> {
     const fetcher = options.fetch ?? globalThis.fetch;
+    const held = reuse ? [...heldLevels(shownPayload).keys()] : [];
     // The browser renders the page itself, so it asks for the payload alone; a server that answers
     // with the whole document is read as before.
     const response = await fetcher(target, {
-      headers: { accept: "text/html", [navigationHeader]: payloadNavigation },
+      headers: {
+        accept: "text/html",
+        [navigationHeader]: payloadNavigation,
+        ...(held.length === 0 ? {} : { [reuseHeader]: writeReuseKeys(held) }),
+      },
       credentials: "same-origin",
       signal,
     });
@@ -61,7 +81,7 @@ export function createUiRouter(
     let payload: Payload;
     let title: string | undefined;
     if (type.includes("application/json")) {
-      payload = (await response.json()) as Payload;
+      payload = reusedPayload((await response.json()) as Payload, heldLevels(shownPayload));
     } else {
       const page = new win.DOMParser().parseFromString(await response.text(), "text/html");
       payload = readUiPayload(page);
@@ -72,6 +92,7 @@ export function createUiRouter(
       return undefined;
     }
     return () => {
+      shownPayload = payload;
       route.set(clientView(plan, match, payload, environment));
       shown.value = shownOf(payload);
       // The page's own `<head>` sets the title when the browser renders it.
@@ -81,12 +102,16 @@ export function createUiRouter(
     };
   }
 
-  async function go(target: URL, change: ((target: URL) => void) | undefined): Promise<void> {
+  async function go(
+    target: URL,
+    change: ((target: URL) => void) | undefined,
+    reuse = true,
+  ): Promise<void> {
     pending?.abort();
     const controller = (pending = new AbortController());
     let swap: (() => void) | undefined;
     try {
-      swap = await load(target, controller.signal);
+      swap = await load(target, controller.signal, reuse);
     } catch {
       swap = undefined;
     }
@@ -154,10 +179,10 @@ export function createUiRouter(
       const page = shown.value;
       return page && { ...page, pathname: url.value.pathname };
     },
-    isCurrent: (path: string | AnyRoute, options?: RouteOptions<string>) =>
+    isCurrent: (path: string | AnyRoute, options?: RouteOptions<string> & CurrentOptions) =>
       isCurrent(url.value.pathname, path, options),
     navigate: move as Router<Route>["navigate"],
-    refresh: () => go(new URL(win.location.href), undefined),
+    refresh: () => go(new URL(win.location.href), undefined, false),
     back: () => win.history.back(),
     forward: () => win.history.forward(),
     dispose() {
