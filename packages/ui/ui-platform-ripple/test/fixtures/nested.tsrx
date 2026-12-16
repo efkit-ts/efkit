@@ -10,6 +10,7 @@ export function ListHost({ data, slots }) @{
 		<p class="rows">{data}</p>
 		<a class="to-two" href="/list/2">two</a>
 		<button class="refresh" onClick={() => router.refresh()}>refresh</button>
+		<span class="route">{JSON.stringify([router.route, router.isCurrent("/list"), router.isCurrent("/list", { exact: true })])}</span>
 		@if (slots.detail) {
 			<div class="modal">{slots.detail}</div>
 		}

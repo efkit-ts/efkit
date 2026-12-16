@@ -202,4 +202,22 @@ describe("a slot page", () => {
     expect(document.querySelector(".dialog")).toBeNull();
     expect(text(".board-count")).toBe("1");
   });
+
+  it("reports the slot page's route to the router, and the page behind it as current", async () => {
+    await start("/list", listPage());
+    const route = () => JSON.parse(text(".route")!);
+    expect(route()).toEqual([
+      { path: "/list", pathname: "/list", params: {}, search: {} },
+      true,
+      true,
+    ]);
+    click(".to-two");
+    await settle();
+    // The matched page is the slot page; its route is registered and typed like any other.
+    expect(route()).toEqual([
+      { path: "/list/:id", pathname: "/list/2", params: { id: "2" }, search: {} },
+      true,
+      false,
+    ]);
+  });
 });
