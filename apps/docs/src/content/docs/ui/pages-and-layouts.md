@@ -144,6 +144,27 @@ constructed component tree. Prefix matching uses path-segment boundaries:
 `/users` wraps `/users/2`, not `/users-old`. Paths for layouts are static;
 they cannot contain route parameters.
 
+## What a layout loads, and when
+
+A layout stays mounted while the pages under it change, with its state. Its
+`load()` runs for each request by default, so a navigation shows what the server
+holds now. The layout begins again, with everything inside it, when its own data
+changed or when it is given other slots; a slot whose data changed shows the new
+data in place, and the layout around it stays.
+
+A layout whose data is costly and rarely changes can load once:
+
+```ts
+@Layout(AppShell, { path: "/", reload: "once" })
+class AppLayout {}
+```
+
+The layout and its slots then load when the browser first gets the layout and
+for `router.refresh()`. A navigation that keeps the layout mounted does not
+load it, so its data is what it was and `parents` is `undefined` for it in the
+`load()` of the pages inside it. A layout is not a guard: a page checks what it
+needs itself, because a page can be requested without the layout loading.
+
 ## Exact layouts
 
 Use `exact: true` when a shell belongs only to a page at that path:

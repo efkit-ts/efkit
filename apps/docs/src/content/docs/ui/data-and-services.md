@@ -71,24 +71,29 @@ class UsersLayout implements LayoutModule<{ total: number }> {
 }
 ```
 
-For a request, Efkit loads outer layouts first, then the page, then the slots
-of those hosts. A page receives the layout results as `parents`, outermost
-first. A layout receives only its outer layouts' results as `parents`.
-A layout without `load()` contributes `undefined` on the server.
+For a request, Efkit loads the outer layouts first, one after another, then the
+page and the active slots of all the hosts together. A page receives the layout
+results as `parents`, outermost first. A layout receives only its outer
+layouts' results as `parents`. A layout without `load()` contributes `undefined`
+on the server.
 
-The layout component gets its own `data`, `params`, `parents`, `children`,
-and `slots`. Unlike `PageProps`, `LayoutProps` does not expose `context`.
-Use the layout's server-side `load()` if it needs the request.
+A layout is shared by every page under its path, so its `load()` takes a
+`LayoutInput`: its own `path`, the `request`, the `event` and `parents`, and no
+page's `params`. The layout component gets its own `data`, `parents`,
+`children`, and `slots`. Read the page it is on with `useRouter()`, which is
+reactive: a layout that kept its place across a navigation sees the new page.
+Unlike `PageProps`, `LayoutProps` does not expose `context`; use the layout's
+server-side `load()` if it needs the request.
 
 ## Page, layout, and slot props
 
 Use the public prop types to describe the data you expect:
 
-| Type                                | Fields                                           |
-| ----------------------------------- | ------------------------------------------------ |
-| `PageProps<Data, Slots, Parents>`   | `data`, `params`, `parents`, `context`, `slots`  |
-| `LayoutProps<Data, Slots, Parents>` | `data`, `params`, `parents`, `children`, `slots` |
-| `SlotProps<Data>`                   | `data`, `params`                                 |
+| Type                                | Fields                                          |
+| ----------------------------------- | ----------------------------------------------- |
+| `PageProps<Data, Slots, Parents>`   | `data`, `params`, `parents`, `context`, `slots` |
+| `LayoutProps<Data, Slots, Parents>` | `data`, `parents`, `children`, `slots`          |
+| `SlotProps<Data>`                   | `data`, `params`                                |
 
 `Slots` is a union of slot **names**, and `Parents` is a readonly tuple of
 layout data, outermost first. For example, if the only layout around a page

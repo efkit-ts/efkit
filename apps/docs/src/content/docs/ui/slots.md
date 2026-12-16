@@ -38,13 +38,12 @@ import { UserDetail } from "./user-detail.tsrx";
 import { UsersModule } from "./users.module.js";
 import { UsersService } from "./users.service.js";
 
-@Slot(UserDetail)
+@Slot(UserDetail, { when: ({ params }) => params.id !== undefined })
 @UseModule(UsersModule)
 export class UserDetailSlot implements SlotModule<UserDto | undefined> {
   *load({ params }: SlotInput) {
-    if (!params.id) return undefined;
     const users = yield* serviceKey(UsersService);
-    return users.find(params.id);
+    return users.find(params.id!);
   }
 }
 ```
@@ -102,9 +101,13 @@ The detail can be styled as a modal. A complete modal also needs accessible
 dialog behavior such as focus management and a way to close it. The example
 uses a close link to `/users`; its slot is not a complete modal component.
 
-The slot's `load()` runs for the host even when the component hides the slot.
-That is why the example returns early if `params.id` is absent. Slot data is
-included in the serialized page payload; do not return secrets.
+A slot is active unless its `when` says otherwise. `when` takes the same
+`SlotInput` as `load()` and decides before anything runs: an inactive slot is
+not loaded, `slots.UserDetailSlot` is `undefined` for its host, and the browser
+does not make it. A host that merely hides a slot in its own component cannot
+spare the load, because the server does not see that, so gate such a slot with
+`when`. The page's `load()` and the loads of its active slots run together.
+Slot data is included in the serialized page payload; do not return secrets.
 
 ## Slots on layouts
 
@@ -117,7 +120,8 @@ class AppLayout {}
 
 `AppShell` can render `slots.VisitorsSlot` in its footer. Every page wrapped
 by the layout gets that slot. A layout can be exact if the slot and shell
-belong only to one route.
+belong only to one route. A slot of a layout is shared by every page under the
+layout, so its `params` is empty; read the page with `useRouter()`.
 
 The host chooses when to render a slot; the slot itself owns its data and the
 services it reads. Import the service module on the slot if its `load()`

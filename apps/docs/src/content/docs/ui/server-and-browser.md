@@ -10,8 +10,8 @@ and the page's event handlers start working.
 ## What a request does
 
 For a page request, Efkit finds the page and its path-matched layouts,
-executes their `load()` methods and slots, then asks the host-provided
-`UiPlatform` to render the resulting view. The document contains:
+executes their `load()` methods and the loads of the active slots, then asks the
+host-provided `UiPlatform` to render the resulting view. The document contains:
 
 - The renderer's HTML and styles, and the layouts' `<head>`.
 - A root element for the UI.
@@ -238,7 +238,11 @@ only where they are used.
 ## Navigation
 
 The browser follows links of your own origin without a page load. A click on
-an `<a href>` fetches the page, swaps it in under the layouts it shares with
+an `<a href>` asks the server for the page's payload alone, with the
+`x-efkit-navigation: payload` header, and renders the page itself; the server
+runs the `load()` methods and does not render the page. The response varies by
+that header. A server that answers with the whole document is read as before.
+The page is swapped in under the layouts it shares with
 the page shown, which stay mounted with their state, and updates the address
 and the title. Back and forward do the same. The browser keeps what it handles
 better: a link to another origin, `target`, `download`, `rel="external"`,
