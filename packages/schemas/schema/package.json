@@ -1,7 +1,12 @@
 {
   "name": "@efkit/schema",
-  "version": "1.0.0-alpha.0",
+  "version": "3.2.0-alpha.3",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/efkit-ts/efkit.git",
+    "directory": "packages/schemas/schema"
+  },
   "files": [
     "dist"
   ],
