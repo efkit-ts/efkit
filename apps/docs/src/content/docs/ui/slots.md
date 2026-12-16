@@ -62,9 +62,10 @@ A URL matches one page. `/users` is `UsersPage` and `/users/2` is
 `UserDetailPage`, the deeper and clearer match. Because `UserDetailPage` is a
 slot page, it renders in the slot named `details` of the first page or layout
 that lists the name, looking from the nearest page whose route is a prefix of its
-own, then outward through the layouts above it. That page, when there is one,
-stays on screen behind it. The slot page does not name its owner; the owner names
-the slot.
+own, then outward through the layouts above it. When several list the name, the
+nearest renders the slot page and the others get nothing for that URL. That page,
+when there is one, stays on screen behind it. The slot page does not name its
+owner; the owner names the slot.
 
 On `/users` only `UsersPage.load()` runs; `UserDetailPage.load()` runs only when
 the URL is a user's.
@@ -107,12 +108,13 @@ page follows its new params in place.
 Startup reports these mistakes:
 
 - a name listed that nothing provides;
-- a slot page that no page or layout above it lists, or that two of them list;
+- a slot page that no page or layout above it lists;
 - a slot page whose nearest prefix page is itself a slot page, whose behind page
   ends in an optional parameter, or whose behind page sits under different
   layouts;
-- two components that render together listing the same name;
-- a slot page whose name is also a `@Slot`, and two `@Slot`s with one name.
+- a slot page whose name is also a `@Slot`, and two `@Slot`s with one name;
+- two components that render together listing the same `@Slot`, whose data
+  travels under its name.
 
 ## A `@Slot` module
 

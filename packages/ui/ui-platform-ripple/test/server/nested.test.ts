@@ -219,7 +219,7 @@ describe("the slots a plan accepts", () => {
     return serve(App, RippleUiPlatform.layer()).get("/");
   };
 
-  it("needs an owner that lists the name, once, behind a regular page under the same layouts", async () => {
+  it("needs an owner that lists the name, behind a regular page under the same layouts", async () => {
     @Page(Dialog, { path: "/orphan", asSlot: "dialog" })
     class Orphan {}
     await expect(start(Orphan)).rejects.toThrow(/no page or layout above \/orphan lists it/);
@@ -243,10 +243,22 @@ describe("the slots a plan accepts", () => {
     await expect(start(ExactLayout, ListPage, DetailPage)).rejects.toThrow(
       /must sit under the same layouts/,
     );
+  });
 
+  it("lets the nearest owner render a slot page that an outer layout lists too", async () => {
     @Layout(DialogShell, { path: "/", slots: ["detail"] })
-    class Both {}
-    await expect(start(Both, ListPage, DetailPage)).rejects.toThrow(/both list/);
+    class Outer {}
+    @Module()
+    @UseUi({ path: "/", routes: [Outer, ListPage, DetailPage] })
+    class Shadowed {}
+    const app = serve(Shadowed, RippleUiPlatform.layer());
+    try {
+      const page = (await app.get("/list/2")).body;
+      expect(page.match(/class="modal"/g)).toHaveLength(1);
+      expect(page).toMatch(/class="host"[\s\S]*class="modal"[\s\S]*detail 2/);
+    } finally {
+      await app.close();
+    }
   });
 
   it("needs every listed name provided, and a name that is a @Slot not to be a slot page", async () => {

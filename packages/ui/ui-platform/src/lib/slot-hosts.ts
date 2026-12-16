@@ -19,8 +19,8 @@ function isPrefix(host: string, path: string): boolean {
 /**
  * Where each slot page renders. The page behind it is the nearest regular page whose route is a
  * prefix of its own, if there is one. The owner is the first of that page and the layouts above
- * the slot page, innermost first, that lists the slot's name; none or two of them is an error.
- * All of it is found at startup.
+ * the slot page, innermost first, that lists the slot's name, so the nearest one renders it; none
+ * of them listing it is an error. All of it is found at startup.
  */
 export function slotHosts(
   pages: ReadonlyMap<ModuleClass, UiPageDefinition>,
@@ -71,17 +71,13 @@ export function slotHosts(
         ? [{ kind: "page" as const, module: background }]
         : []),
       ...chain
+        .toReversed()
         .filter((layout) => layouts.get(layout)?.slots?.includes(name))
         .map((layout) => ({ kind: "layout" as const, module: layout })),
     ];
     if (owners.length === 0) {
       throw new Error(
         `${module.name} is the slot "${name}", but no page or layout above ${definition.path} lists it in slots`,
-      );
-    }
-    if (owners.length > 1) {
-      throw new Error(
-        `${module.name} is the slot "${name}", which ${owners.map((owner) => owner.module.name).join(" and ")} both list`,
       );
     }
     hosts.set(module, { ...(background ? { background } : {}), owner: owners[0]! });

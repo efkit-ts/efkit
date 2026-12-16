@@ -18,8 +18,8 @@ interface Mounted {
 
 /**
  * Checks, at startup, that every name a page or layout lists is provided by a `@Slot` or by a
- * slot page it owns, that no slot page takes the name of a `@Slot`, and that no two of the
- * components that render together list the same name.
+ * slot page it could own, that no slot page takes the name of a `@Slot`, and that no two of the
+ * components that render together list the same `@Slot`, whose data travels under its name.
  */
 export function checkSlots({ pages, layouts, slots, chains, hosts }: Mounted): void {
   const provided = new Map<ModuleClass, Set<string>>();
@@ -31,8 +31,14 @@ export function checkSlots({ pages, layouts, slots, chains, hosts }: Mounted): v
     if (slots.has(name)) {
       throw new Error(`${module.name} is the slot "${name}", which is also a @Slot`);
     }
-    const owner = hosts.get(module)!.owner.module;
-    provided.set(owner, (provided.get(owner) ?? new Set()).add(name));
+    // Every page or layout that lists the name can own it for some route, the nearest renders it.
+    const background = hosts.get(module)?.background;
+    for (const candidate of [...(background ? [background] : []), ...(chains.get(module) ?? [])]) {
+      const names = (pages.get(candidate) ?? layouts.get(candidate))?.slots;
+      if (names?.includes(name)) {
+        provided.set(candidate, (provided.get(candidate) ?? new Set()).add(name));
+      }
+    }
   }
   const check = (module: ModuleClass, names: readonly string[] | undefined) => {
     for (const name of names ?? []) {
@@ -47,25 +53,14 @@ export function checkSlots({ pages, layouts, slots, chains, hosts }: Mounted): v
   for (const [module, definition] of layouts) {
     check(module, definition.slots);
   }
-  // A slot's data travels under its name, so a name is listed once by what renders together.
   for (const [module, definition] of pages) {
-    const together = [
-      ...(chains.get(module) ?? []).map((layout) => [layout, layouts.get(layout)?.slots] as const),
-      [module, definition.slots] as const,
-      ...(hosts.get(module)?.background
-        ? [
-            [
-              hosts.get(module)!.background!,
-              pages.get(hosts.get(module)!.background!)?.slots,
-            ] as const,
-          ]
-        : []),
-    ];
+    const background = hosts.get(module)?.background;
+    const together = [...(chains.get(module) ?? []), module, ...(background ? [background] : [])];
     const seen = new Map<string, ModuleClass>();
-    for (const [owner, names] of together) {
-      for (const name of names ?? []) {
+    for (const owner of together) {
+      for (const name of (pages.get(owner) ?? layouts.get(owner))?.slots ?? []) {
         const other = seen.get(name);
-        if (other) {
+        if (other && slots.has(name)) {
           throw new Error(
             `${other.name} and ${owner.name} both list the slot "${name}" on ${definition.path}`,
           );
