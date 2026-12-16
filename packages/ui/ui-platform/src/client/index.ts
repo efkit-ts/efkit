@@ -7,17 +7,37 @@ export { Page } from "../decorators/page.js";
 export { Layout } from "../decorators/layout.js";
 export { Slot } from "../decorators/slot.js";
 export { ErrorPage } from "../decorators/error-page.js";
-export { uiActionsPath } from "../lib/ui-actions-path.js";
-export { uiPageHeader } from "../lib/ui-page-header.js";
-export { UiPageEnvironment } from "../services/page-environment.js";
-export { uiMetadata } from "../services/ui-metadata.js";
-export { uiPayloadId } from "../lib/ui-payload-id.js";
-export { uiRootId } from "../lib/ui-root-id.js";
-export { createUiRoutes } from "../lib/create-ui-routes.js";
-export { matchUiRoute } from "../lib/match-ui-route.js";
-export { uiPlan } from "../services/ui-plan.js";
-export { uiChains } from "../lib/ui-chains.js";
-export { uiPageContext } from "../services/ui-page-context.js";
-export type { UiErrorMatcher } from "../lib/error-match.js";
-export type * from "../types/ui.js";
+export { actionsPath } from "../lib/ui-actions-path.js";
+export { pageHeader } from "../lib/ui-page-header.js";
+export { PageEnvironment } from "../services/page-environment.js";
+export { metadataTokens } from "../services/ui-metadata.js";
+export { payloadId } from "../lib/ui-payload-id.js";
+export { rootId } from "../lib/ui-root-id.js";
+export { createRoutes } from "../lib/create-ui-routes.js";
+export { matchRoute } from "../lib/match-ui-route.js";
+export { routePattern } from "../lib/ui-route-pattern.js";
+export { readPlan } from "../services/ui-plan.js";
+export { layoutChains } from "../lib/ui-chains.js";
+export { pageContext } from "../services/ui-page-context.js";
+export type { ErrorMatcher } from "../lib/error-match.js";
+export type {
+  ErrorMatch,
+  ErrorPageProps,
+  Environment,
+  LayoutModule,
+  LayoutOptions,
+  LayoutProps,
+  PageContext,
+  PageInput,
+  PageModule,
+  PageOptions,
+  PageProps,
+  PageRouteProps,
+  SlotInput,
+  SlotModule,
+  SlotOptions,
+  SlotProps,
+  SlotsOf,
+  Work,
+} from "../types/ui.js";
 export type { UiPlan } from "../services/ui-server.js";

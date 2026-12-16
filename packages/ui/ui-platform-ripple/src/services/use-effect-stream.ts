@@ -1,4 +1,4 @@
-import type { UiWork } from "@efkit/ui-platform";
+import type { Work } from "@efkit/ui-platform";
 import type { AsyncResult } from "ripple";
 import { Stream } from "effect";
 import { RippleUiEnvironment } from "./ripple-environment.js";
@@ -13,7 +13,7 @@ import { RippleUiEnvironment } from "./ripple-environment.js";
  * `trackAsync(useEffectStream(function* () { return yield* visitors(); }))`
  */
 export function useEffectStream<A>(
-  work: () => UiWork<Stream.Stream<A, unknown, unknown> | AsyncIterable<A>>,
+  work: () => Work<Stream.Stream<A, unknown, unknown> | AsyncIterable<A>>,
 ): (previous: A | undefined) => AsyncResult<A> {
   const environment = RippleUiEnvironment.get();
   return () => {
@@ -26,7 +26,7 @@ export function useEffectStream<A>(
       .then((value) =>
         Stream.isStream(value)
           ? environment.run(
-              () => Stream.toAsyncIterableEffect(value) as UiWork<AsyncIterable<A>>,
+              () => Stream.toAsyncIterableEffect(value) as Work<AsyncIterable<A>>,
               signal,
             )
           : value,

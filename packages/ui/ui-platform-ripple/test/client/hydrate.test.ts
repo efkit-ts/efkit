@@ -1,6 +1,6 @@
-import type { UiPageModule } from "@efkit/ui-platform";
+import type { PageModule } from "@efkit/ui-platform";
 import { Module, UseLayer } from "@efkit/core";
-import { uiRootId } from "@efkit/ui-platform";
+import { rootId } from "@efkit/ui-platform";
 import { Layout, Page, UseUi } from "@efkit/ui-platform";
 import { Layer } from "effect";
 import { readFileSync } from "node:fs";
@@ -23,7 +23,7 @@ class HydrateLayoutModule {}
 
 @Page(HydratePage, "/hydrate")
 @UseLayer(Greeter, { hello: (name: string) => `Hi ${name}` })
-class HydrateModule implements UiPageModule<number> {
+class HydrateModule implements PageModule<number> {
   *load() {
     return 0;
   }
@@ -53,7 +53,7 @@ describe("hydrating a server-rendered page", () => {
     const unmount = await mountUi(
       AppModule,
       {
-        target: document.getElementById(uiRootId)!,
+        target: document.getElementById(rootId)!,
         layer: Layer.succeed(Greeter, { hello: (name: string) => `Hi ${name}` }),
       },
       hydrate,
@@ -73,9 +73,9 @@ describe("hydrating a server-rendered page", () => {
 
   it("is optional: without server markup, the same page mounts into an empty root", async () => {
     document.head.innerHTML = /<head>([\s\S]*?)<\/head>/.exec(document_)![1]!;
-    document.body.innerHTML = `<div id="${uiRootId}"></div>`;
+    document.body.innerHTML = `<div id="${rootId}"></div>`;
     const unmount = await mountUi(AppModule, {
-      target: document.getElementById(uiRootId)!,
+      target: document.getElementById(rootId)!,
       layer: Layer.succeed(Greeter, { hello: (name: string) => `Hi ${name}` }),
     });
     try {

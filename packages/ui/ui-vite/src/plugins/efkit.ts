@@ -17,7 +17,7 @@ export function efkit(options: EfkitOptions): PluginOption[] {
   const resolved = resolveOptions(options);
   return [
     efkitBuild(resolved),
-    efkitRoutes(),
+    efkitRoutes(resolved),
     efkitBrowser(resolved),
     efkitModules(resolved),
     efkitActions(resolved),

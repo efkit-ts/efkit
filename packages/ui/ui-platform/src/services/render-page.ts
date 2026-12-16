@@ -3,8 +3,8 @@ import type { HttpEventContext } from "@efkit/http";
 import { Cause, Effect, Option } from "effect";
 import { HttpRouter, HttpServerError, HttpServerRequest, HttpServerResponse } from "effect/http";
 import type {
-  UiEnvironment,
-  UiPageInput,
+  Environment,
+  PageInput,
   UiPlatformContract,
   UiSlotView,
   UiView,
@@ -13,21 +13,21 @@ import type { CompiledPage, CompiledSlot, CompiledUi } from "./compile-ui.js";
 import type { UiRouteHandler } from "./ui-route-handler.js";
 import type { UiPlan } from "./ui-server.js";
 import { acceptsHtml } from "../lib/accepts-html.js";
-import { createUiRoutes } from "../lib/create-ui-routes.js";
+import { createRoutes } from "../lib/create-ui-routes.js";
 import { errorMatches } from "../lib/error-matches.js";
 import { errorRank } from "../lib/error-rank.js";
 import { failureStatus } from "../lib/failure-status.js";
-import { matchUiRoute } from "../lib/match-ui-route.js";
+import { matchRoute } from "../lib/match-ui-route.js";
 import { streamPage } from "../lib/stream-page.js";
-import { uiActionsPath } from "../lib/ui-actions-path.js";
-import { uiChains } from "../lib/ui-chains.js";
+import { actionsPath } from "../lib/ui-actions-path.js";
+import { layoutChains } from "../lib/ui-chains.js";
 import { uiDocument } from "../lib/ui-document.js";
 import { compileUi } from "./compile-ui.js";
 import { decodeRoute } from "./decode-route.js";
-import { UiPageEnvironment } from "./page-environment.js";
+import { PageEnvironment } from "./page-environment.js";
 import { uiHost } from "./ui-host.js";
-import { uiMetadata } from "./ui-metadata.js";
-import { uiPageContext } from "./ui-page-context.js";
+import { metadataTokens } from "./ui-metadata.js";
+import { pageContext } from "./ui-page-context.js";
 import { UiServer } from "./ui-server.js";
 import { uiWork } from "./ui-work.js";
 
@@ -55,7 +55,7 @@ export function createUiServer(
   renderer: UiPlatformContract,
   operations: OperationScope,
 ): UiServer["Service"] {
-  const routes = createUiRoutes(plan.routes);
+  const routes = createRoutes(plan.routes);
   // Module instances exist only after init, so the plan is compiled by the first request, once.
   let compiled: CompiledUi | undefined;
   const pages = () =>
@@ -79,9 +79,9 @@ export function createUiServer(
   ) =>
     Effect.gen(function* () {
       const projected = yield* Effect.context<never>();
-      const environment = (owner: ModuleClass, view: DIContainer): UiEnvironment =>
-        UiPageEnvironment.server({ context: projected, container: view }, operations, owner.name);
-      const input = (): UiPageInput => ({
+      const environment = (owner: ModuleClass, view: DIContainer): Environment =>
+        PageEnvironment.server({ context: projected, container: view }, operations, owner.name);
+      const input = (): PageInput => ({
         path: compiled.definition.path,
         params,
         ...(search === undefined ? {} : { search }),
@@ -126,8 +126,9 @@ export function createUiServer(
         Object.fromEntries(
           slots.map((slot) => [slot.definition.name, slotViews.get(slot.module)!]),
         );
-      const chosen = uiPageContext(request.url);
+      const chosen = pageContext(request.url);
       const view: UiView = {
+        ...(declaredIndex === undefined ? { route: compiled.definition.path } : {}),
         layouts: compiled.layouts.map((layout, index) => ({
           component: layout.definition.component,
           environment: environment(layout.module, layout.view),
@@ -218,7 +219,7 @@ export function createUiServer(
     Effect.gen(function* () {
       const context = failure as { readonly cause: Cause.Cause<unknown> };
       const error = Cause.squash(context.cause);
-      const all = plan.metadata.get(uiMetadata.errorPages, root) ?? [];
+      const all = plan.metadata.get(metadataTokens.errorPages, root) ?? [];
       const declared = all
         .filter(({ match }) => errorMatches(match, error))
         .sort((a, b) => errorRank(a.match) - errorRank(b.match))[0];
@@ -239,7 +240,7 @@ export function createUiServer(
         return undefined;
       }
       const { pathname } = new URL(request.url);
-      if (pathname.startsWith(uiActionsPath)) {
+      if (pathname.startsWith(actionsPath)) {
         return undefined;
       }
       const status =
@@ -248,7 +249,7 @@ export function createUiServer(
         failureStatus(error) ??
         500;
       const compiledUi = yield* pages();
-      const chain = uiChains([{ page: root, route: pathname }], plan.layouts);
+      const chain = layoutChains([{ page: root, route: pathname }], plan.layouts);
       const synthetic: CompiledPage = {
         module: root,
         definition: { path: pathname, component: declared.component, container: () => container },
@@ -274,13 +275,13 @@ export function createUiServer(
     });
   const scope = (pathname: string) =>
     Effect.gen(function* () {
-      const match = matchUiRoute(routes, pathname);
+      const match = matchRoute(routes, pathname);
       const compiled = match && (yield* pages()).pages.get(match.route.page);
       if (!match || !compiled) {
         return undefined;
       }
       const projected = yield* Effect.context<never>();
-      return UiPageEnvironment.server(
+      return PageEnvironment.server(
         { context: projected, container: compiled.view },
         operations,
         compiled.module.name,

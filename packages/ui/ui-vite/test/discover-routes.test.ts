@@ -74,6 +74,14 @@ describe("listing the files of a project", () => {
     "node_modules/x/x.pages.ts",
     "dist/y.pages.ts",
     ".hidden/z.pages.ts",
+    "test/t.pages.ts",
+    "src/a/a.test.ts",
+    "src/a/a.spec.ts",
+    "vite.config.ts",
+    "src/a/a.d.ts",
+    "src/a/.env.ts",
+    "src/a/secrets.json",
+    "src/a/key.pem",
   ]) {
     mkdirSync(join(root, file, ".."), { recursive: true });
     writeFileSync(join(root, file), "");
@@ -87,6 +95,14 @@ describe("listing the files of a project", () => {
     expect(listSourceFiles(root, /^\/src\/a\//)).toEqual([
       "/src/a/a.pages.ts",
       "/src/a/a.service.ts",
+    ]);
+  });
+
+  it("never include what a pattern that matches everything must not bundle", () => {
+    expect(listSourceFiles(root, /.*/)).toEqual([
+      "/src/a/a.pages.ts",
+      "/src/a/a.service.ts",
+      "/src/b/b.pages.ts",
     ]);
   });
 

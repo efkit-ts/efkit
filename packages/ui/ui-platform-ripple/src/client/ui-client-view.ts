@@ -1,13 +1,13 @@
-import type { UiEnvironment, UiPlan, UiRouteMatch, UiView } from "@efkit/ui-platform";
-import type { UiPayload } from "./ui-payload.js";
-import { uiClientSlots } from "./ui-client-slots.js";
+import type { Environment, UiPlan, UiRouteMatch, UiView } from "@efkit/ui-platform";
+import type { Payload } from "./ui-payload.js";
+import { clientSlots } from "./ui-client-slots.js";
 
 /** The browser's view of one route: every component reads the one client environment. */
-export function uiClientView(
+export function clientView(
   plan: UiPlan,
   match: UiRouteMatch,
-  payload: UiPayload,
-  environment: UiEnvironment,
+  payload: Payload,
+  environment: Environment,
 ): UiView {
   const definition = plan.pages.get(match.route.page)!;
   const hosts = [...(plan.chains.get(match.route.page) ?? []), match.route.page];
@@ -20,7 +20,7 @@ export function uiClientView(
         parents: payload.parents.slice(0, index),
         params: payload.params,
         children: undefined,
-        slots: uiClientSlots(plan, layout, index, payload, environment),
+        slots: clientSlots(plan, layout, index, payload, environment),
       },
     })),
     page: {
@@ -32,7 +32,7 @@ export function uiClientView(
         data: payload.data,
         parents: payload.parents,
         context: payload.context,
-        slots: uiClientSlots(plan, match.route.page, hosts.length - 1, payload, environment),
+        slots: clientSlots(plan, match.route.page, hosts.length - 1, payload, environment),
       },
     },
   };

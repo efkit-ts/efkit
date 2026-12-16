@@ -1,4 +1,4 @@
-import type { UiEnvironment, UiPlatformContract, UiWork } from "@efkit/ui-platform";
+import type { Environment, UiPlatformContract, Work } from "@efkit/ui-platform";
 import type {
   AsyncContext,
   HandleRpcOptions,
@@ -24,10 +24,10 @@ type Call = NonNullable<UiPlatformContract["call"]>;
  * The stream runs with the services of the page the call came from, and ends when the browser
  * stops reading or the request is aborted.
  */
-async function streamed(environment: UiEnvironment, call: () => unknown): Promise<unknown> {
-  const result = await environment.run(call as () => UiWork<unknown>);
+async function streamed(environment: Environment, call: () => unknown): Promise<unknown> {
+  const result = await environment.run(call as () => Work<unknown>);
   return Stream.isStream(result)
-    ? environment.run(() => Stream.toAsyncIterableEffect(result) as UiWork<unknown>)
+    ? environment.run(() => Stream.toAsyncIterableEffect(result) as Work<unknown>)
     : result;
 }
 

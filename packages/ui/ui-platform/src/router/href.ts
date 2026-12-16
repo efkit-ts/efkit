@@ -1,11 +1,12 @@
 import type { HrefOptions } from "./href-options.js";
-import type { UiPathParams } from "./ui-path-params.js";
+import type { Href } from "./ui-href.js";
+import type { PathParams } from "./ui-path-params.js";
 
-type HrefArguments<Path extends string> = [keyof UiPathParams<Path>] extends [never]
+type HrefArguments<Path extends string> = [keyof PathParams<Path>] extends [never]
   ? [params?: undefined, options?: HrefOptions]
-  : {} extends UiPathParams<Path>
-    ? [params?: UiPathParams<Path>, options?: HrefOptions]
-    : [params: UiPathParams<Path>, options?: HrefOptions];
+  : {} extends PathParams<Path>
+    ? [params?: PathParams<Path>, options?: HrefOptions]
+    : [params: PathParams<Path>, options?: HrefOptions];
 
 const encode = (value: string | number) => encodeURIComponent(String(value));
 
@@ -17,7 +18,7 @@ const encode = (value: string | number) => encodeURIComponent(String(value));
 export function href<const Path extends string>(
   path: Path,
   ...[params, options]: HrefArguments<Path>
-): string {
+): Href {
   const values = (params ?? {}) as Readonly<Record<string, string | number | undefined>>;
   const segments: string[] = [];
   for (const segment of path.split("/").slice(1)) {
@@ -48,5 +49,5 @@ export function href<const Path extends string>(
   }
   const query = search.size > 0 ? `?${search}` : "";
   const hash = options?.hash ? `#${options.hash}` : "";
-  return `/${segments.join("/")}${query}${hash}`;
+  return `/${segments.join("/")}${query}${hash}` as Href;
 }

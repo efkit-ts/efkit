@@ -1,10 +1,7 @@
 import type { UiRoute, UiRouteMatch } from "../types/ui.js";
 
 /** The first route a pathname matches, with its decoded parameters. */
-export function matchUiRoute(
-  routes: readonly UiRoute[],
-  pathname: string,
-): UiRouteMatch | undefined {
+export function matchRoute(routes: readonly UiRoute[], pathname: string): UiRouteMatch | undefined {
   for (const route of routes) {
     const match = route.pattern.exec(pathname);
     if (!match) {

@@ -1,5 +1,5 @@
 import { Module } from "@efkit/core";
-import { Layout, Page, UseUi, uiPayloadId, uiRootId } from "@efkit/ui-platform";
+import { Layout, Page, UseUi, payloadId, rootId } from "@efkit/ui-platform";
 import { Layer } from "effect";
 import { afterEach, describe, expect, it } from "vitest";
 import { mountUi } from "../../src/client/mount-ui.js";
@@ -24,7 +24,8 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
 const layoutData: Record<string, string> = {};
 
 const payload = (path: string, params: Record<string, string> = {}) => ({
-  path,
+  // The server sends the route as declared, not the address it matched.
+  path: params.id ? "/two/:id" : path,
   params,
   data: undefined,
   parents: [layoutData[path] ?? "v1"],
@@ -34,7 +35,7 @@ const payload = (path: string, params: Record<string, string> = {}) => ({
 
 /** The document the server writes for a page. */
 const documentOf = (path: string, params?: Record<string, string>) =>
-  `<!doctype html><title>${path}</title><script id="${uiPayloadId}" type="application/json">${JSON.stringify(payload(path, params))}</script><div id="${uiRootId}"></div>`;
+  `<!doctype html><title>${path}</title><script id="${payloadId}" type="application/json">${JSON.stringify(payload(path, params))}</script><div id="${rootId}"></div>`;
 
 /** The document the server writes now: built per request, so the data a test sets is the data sent. */
 const pages: Record<string, () => string> = {
@@ -58,7 +59,7 @@ async function start(path: string) {
   history.replaceState(null, "", path);
   document.body.innerHTML = documentOf(path.split("?")[0]!).replace(/^.*<script/, "<script");
   unmount = await mountUi(AppModule, {
-    target: document.getElementById(uiRootId)!,
+    target: document.getElementById(rootId)!,
     layer: Layer.empty,
     fetch: fetcher,
   });
@@ -85,6 +86,38 @@ describe("the browser router", () => {
   it("reads where the server rendered the page", async () => {
     await start("/one?tab=a");
     expect(where()).toBe("one /one - a");
+  });
+
+  it("reports the route of the page with the values it parsed, and which links are current", async () => {
+    await start("/one");
+    const current = () => JSON.parse(document.querySelector(".current")!.textContent!);
+    // "/one" is the page, "/" matches only itself and "/tw" is a prefix of the name, not the path.
+    expect(current()).toEqual([
+      { path: "/one", pathname: "/one", params: {}, search: {} },
+      true,
+      false,
+      false,
+    ]);
+    click(".to-two");
+    await settle();
+    // At "/two/7": "/two" is above the page, "/two/7" is the page, "/two/9" is another page.
+    expect(current()).toEqual([
+      { path: "/two/:id", pathname: "/two/7", params: { id: "7" }, search: {} },
+      true,
+      true,
+      false,
+      true,
+    ]);
+  });
+
+  it("navigates to a route constructor with the argument it takes, replacing the history entry", async () => {
+    await start("/one");
+    const length = history.length;
+    click(".go-route");
+    await settle();
+    expect(requested).toEqual(["/two/7"]);
+    expect(location.pathname).toBe("/two/7");
+    expect(history.length).toBe(length);
   });
 
   it("follows a link without a page load: the next page swaps in under the layout that stays mounted", async () => {

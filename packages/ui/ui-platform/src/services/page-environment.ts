@@ -2,7 +2,7 @@ import type { DIContainer, OperationScope } from "@efkit/core/contracts";
 import type { FactoryHost } from "@efkit/core/runtime";
 import type { Context } from "effect";
 import { Effect } from "effect";
-import type { UiEnvironment, UiWork } from "../types/ui.js";
+import type { Environment, Work } from "../types/ui.js";
 import { uiHost } from "./ui-host.js";
 import { uiWork } from "./ui-work.js";
 
@@ -16,7 +16,7 @@ export interface UiModuleScope {
  * Where a component's Effects run. On the server it is one page or layout module's environment;
  * in the browser it is the Layer the client entry builds, with no container.
  */
-export class UiPageEnvironment implements UiEnvironment {
+export class PageEnvironment implements Environment {
   readonly #context: Context.Context<never>;
   readonly #host: FactoryHost | undefined;
   readonly #operations: OperationScope | undefined;
@@ -36,20 +36,20 @@ export class UiPageEnvironment implements UiEnvironment {
     scope: UiModuleScope,
     operations: OperationScope,
     subject: string,
-  ): UiPageEnvironment {
-    return new UiPageEnvironment(scope.context, uiHost(scope.container, subject), operations);
+  ): PageEnvironment {
+    return new PageEnvironment(scope.context, uiHost(scope.container, subject), operations);
   }
 
   /** The browser's environment: one built Layer, whose services are Effect keys. */
-  static client(context: Context.Context<never>): UiPageEnvironment {
-    return new UiPageEnvironment(context, undefined, undefined);
+  static client(context: Context.Context<never>): PageEnvironment {
+    return new PageEnvironment(context, undefined, undefined);
   }
 
-  effect<A>(work: () => UiWork<A>): Effect.Effect<A, unknown, unknown> {
+  effect<A>(work: () => Work<A>): Effect.Effect<A, unknown, unknown> {
     return uiWork(work, this.#host);
   }
 
-  run<A>(work: () => UiWork<A>, signal?: AbortSignal): Promise<A> {
+  run<A>(work: () => Work<A>, signal?: AbortSignal): Promise<A> {
     // A span, so a tracer such as the Effect devtools shows what a page runs: a query, a callback,
     // a stream, a server function, a `load()`. Without a tracer it records nothing.
     const effect = Effect.withSpan(

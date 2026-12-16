@@ -1,13 +1,16 @@
 import type { Plugin, ResolvedConfig, ViteDevServer } from "vite";
 import type { SyntaxNode } from "../syntax/index.js";
+import type { ResolvedEfkitOptions } from "../types/efkit-options.js";
 import { listSourceFiles } from "../lib/list-source-files.js";
+import { rootUrl } from "../lib/root-url.js";
 import { discoverRoutes } from "../services/discover-routes.js";
 
 /**
  * Finds the pages and layouts for `@UseUi({ routes: "./pages/**" })` and `@UseUi({ routes: /\.pages\.ts$/ })`,
- * in the server and in the browser build alike, so the root module lists nothing by hand.
+ * in the server and in the browser build alike, so the root module lists nothing by hand. A RegExp
+ * never finds the module that holds it, the server entry or the application's root module.
  */
-export function efkitRoutes(): Plugin {
+export function efkitRoutes(options: Pick<ResolvedEfkitOptions, "main" | "app">): Plugin {
   let config: ResolvedConfig;
   /** The modules whose result lists files by a RegExp: a file added or removed changes them. */
   const listing = new Set<string>();
@@ -40,7 +43,10 @@ export function efkitRoutes(): Plugin {
           const found = discoverRoutes({
             source: code,
             program: this.parse(code, { lang: "ts" }) as unknown as SyntaxNode,
-            files: (pattern) => listSourceFiles(config.root, pattern),
+            files: (pattern) => {
+              const own = new Set([options.main, options.app, rootUrl(config.root, id)]);
+              return listSourceFiles(config.root, pattern).filter((file) => !own.has(file));
+            },
           });
           if (!found) {
             return null;

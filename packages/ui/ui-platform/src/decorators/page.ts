@@ -1,13 +1,13 @@
 import type { ModuleClass } from "@efkit/core/contracts";
 import { Module, SetMetadata, UseModule } from "@efkit/core";
 import { applyDecorators } from "@efkit/core/extension";
-import type { UiComponent, UiPageOptions, UiRouteDefinition } from "../types/ui.js";
-import { uiMetadata } from "../services/ui-metadata.js";
+import type { UiComponent, PageOptions, RouteDefinition } from "../types/ui.js";
+import { metadataTokens } from "../services/ui-metadata.js";
 import { uiModuleView } from "../services/ui-module-view.js";
 import { hostSlots } from "./slots.js";
 
 /** An `effect/ui` `Route` is marked by its type id, which is compared here without importing it. */
-const isRoute = (value: unknown): value is UiRouteDefinition =>
+const isRoute = (value: unknown): value is RouteDefinition =>
   typeof value === "object" &&
   value !== null &&
   (value as Record<string, unknown>)["~effect/ui/Route"] === "~effect/ui/Route";
@@ -18,7 +18,7 @@ const isRoute = (value: unknown): value is UiRouteDefinition =>
  */
 export function Page(
   component: UiComponent,
-  path: string | UiPageOptions | UiRouteDefinition,
+  path: string | PageOptions | RouteDefinition,
 ): (target: ModuleClass) => void {
   const options =
     typeof path === "string" ? { path } : isRoute(path) ? { path: path.path, route: path } : path;
@@ -29,7 +29,7 @@ export function Page(
     applyDecorators(
       Module(),
       SetMetadata(
-        uiMetadata.page,
+        metadataTokens.page,
         Object.freeze({
           ...options,
           path: options.path,

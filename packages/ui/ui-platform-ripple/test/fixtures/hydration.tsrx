@@ -1,6 +1,8 @@
+import { Schema } from "effect";
+import { Route } from "effect/ui";
 import { track, trackAsync } from "ripple";
 import { useEffectCallback, useEffectQuery } from "@efkit/ui-platform-ripple";
-import { useRouter } from "@efkit/ui-platform-ripple/router";
+import { href, useRouter } from "@efkit/ui-platform-ripple/router";
 import { Greeter } from "./greeter";
 
 export function Greeting({ name }) @{
@@ -39,13 +41,19 @@ export function ErrorFixture({ status }) @{
 	<p class="error-page">{`Error ${status}`}</p>
 }
 
+export const PeopleRoute = Route.union({
+	Person: Route.make("/two/:id", { params: { id: Schema.NumberFromString } }),
+});
+
 export function RouterOne() @{
 	const router = useRouter();
 	<>
-		<p class="where">{`one ${router.url.pathname} ${router.params.id ?? "-"} ${router.query.get("tab") ?? "-"}`}</p>
+		<p class="where">{`one ${router.url.pathname} ${router.route?.params.id ?? "-"} ${router.url.searchParams.get("tab") ?? "-"}`}</p>
+		<p class="current">{JSON.stringify([router.route, router.isCurrent(href("/one")), router.isCurrent(href("/")), router.isCurrent(href("/tw"))])}</p>
 		<a class="to-two" href="/two/7?tab=x">two</a>
 		<a class="away" href="https://example.com/">away</a>
-		<button class="go" onClick={() => router.navigate("/two/9")}>go</button>
+		<button class="go" onClick={() => router.navigate(href("/two/:id", { id: 9 }))}>go</button>
+		<button class="go-route" onClick={() => router.navigate(PeopleRoute.Person, { params: { id: 7 } }, { replace: true })}>route</button>
 	</>
 }
 
@@ -56,8 +64,9 @@ export function RouterTwo() @{
 	<>
 		<p class="at">{address}</p>
 		<button class="refresh" onClick={() => router.refresh()}>refresh</button>
-		<button class="go-nine" onClick={() => router.navigate("/two/9")}>nine</button>
-		<p class="where">{`two ${router.url.pathname} ${router.params.id ?? "-"} ${router.query.get("tab") ?? "-"}`}</p>
+		<button class="go-nine" onClick={() => router.navigate(href("/two/:id", { id: 9 }))}>nine</button>
+		<p class="current">{JSON.stringify([router.route, router.isCurrent(href("/two")), router.isCurrent(href("/two/:id", { id: 7 })), router.isCurrent(href("/two/:id", { id: 9 })), router.isCurrent(PeopleRoute.routes.Person)])}</p>
+		<p class="where">{`two ${router.url.pathname} ${router.route?.params.id ?? "-"} ${router.url.searchParams.get("tab") ?? "-"}`}</p>
 	</>
 }
 

@@ -6,7 +6,7 @@ import type {
   UiSlotDefinition,
 } from "../types/ui.js";
 
-export const uiMetadata = {
+export const metadataTokens = {
   page: createToken<UiPageDefinition>("ui:page"),
   layout: createToken<UiLayoutDefinition>("ui:layout"),
   slot: createToken<UiSlotDefinition>("ui:slot"),

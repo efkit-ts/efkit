@@ -3,11 +3,17 @@ import { fileURLToPath } from "node:url";
 import { configDefaults, defineConfig } from "vitest/config";
 import { tsrsTransform } from "./packages/core/compiler/src/compiler/tsrs-transform.js";
 import { ripple as rippleRenderer } from "./packages/ui/ui-platform-ripple/src/vite/ripple.js";
+import { svgComponentsPlugin } from "./packages/ui/ui-platform-ripple/src/vite/svg-components-plugin.js";
 import { resolveOptions } from "./packages/ui/ui-vite/src/lib/resolve-options.js";
+import { sourceAliases } from "./packages/ui/ui-vite/src/lib/source-aliases.js";
 import { efkitActions } from "./packages/ui/ui-vite/src/plugins/efkit-actions.js";
 import { efkitRoutes } from "./packages/ui/ui-vite/src/plugins/efkit-routes.js";
 
 const integration = process.env.EFKIT_TEST_INTEGRATION === "1";
+
+// The options `@efkit/vite` resolves for the UI example, which its tests run as the build does.
+const uiOptions = resolveOptions({ renderer: rippleRenderer() });
+const exampleRoot = fileURLToPath(new URL("./examples/example-ui", import.meta.url));
 
 const rippleOptions = { excludeRippleExternalModules: true } as const;
 
@@ -369,13 +375,20 @@ export default defineConfig({
       {
         plugins: [
           // The plugins of `@efkit/vite` that find what the application holds, as the build does.
-          efkitRoutes(),
-          efkitActions(resolveOptions({ renderer: rippleRenderer() })),
+          efkitRoutes(uiOptions),
+          efkitActions(uiOptions),
+          svgComponentsPlugin(),
           ...ripple({ ...rippleOptions, ssr: true }),
           tsrsTransform(),
         ],
         resolve: {
           alias: [
+            ...Object.entries(sourceAliases(exampleRoot, uiOptions.app)).map(
+              ([find, replacement]) => ({
+                find,
+                replacement,
+              }),
+            ),
             // The generated modules of `@efkit/vite`, as the example's tests need them.
             {
               find: "virtual:efkit/assets",

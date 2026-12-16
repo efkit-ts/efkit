@@ -1,6 +1,6 @@
-import type { UiComponent, UiEnvironment } from "@efkit/ui-platform";
+import type { UiComponent, Environment } from "@efkit/ui-platform";
 import { RippleUiEnvironment } from "@efkit/ui-platform-ripple";
-import { createUiClientEnvironment } from "@efkit/ui-platform-ripple/client";
+import { createClientEnvironment } from "@efkit/ui-platform-ripple/client";
 import { Effect, Layer, SubscriptionRef } from "effect";
 import { mount } from "ripple";
 import { afterEach, describe, expect, it } from "vitest";
@@ -9,7 +9,7 @@ import { Live } from "../fixtures/stream.tsrx";
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
 
-const rooted = (component: UiComponent, environment: UiEnvironment) => () => {
+const rooted = (component: UiComponent, environment: Environment) => () => {
   RippleUiEnvironment.set(environment);
   return component({} as never);
 };
@@ -24,7 +24,7 @@ afterEach(async () => {
 });
 
 async function start() {
-  const environment = await createUiClientEnvironment(Layer.empty);
+  const environment = await createClientEnvironment(Layer.empty);
   const target = document.body.appendChild(document.createElement("div"));
   unmount = mount(rooted(Live, environment) as Parameters<typeof mount>[0], { target });
   await settle();

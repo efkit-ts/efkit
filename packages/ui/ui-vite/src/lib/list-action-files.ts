@@ -10,7 +10,7 @@ const directive = /^(?:\s|\/\/[^\n]*\n|\/\*[\s\S]*?\*\/)*(["'])use server\1/;
  * own modules, found by what they say and not by what they are called or where they are.
  */
 export function listActionFiles(root: string): string[] {
-  return listSourceFiles(root, /\.[cm]?[jt]sx?$/).filter(
+  return listSourceFiles(root, /./, { tests: true }).filter(
     (file) =>
       !/\.d\.[cm]?ts$/.test(file) &&
       directive.test(readFileSync(join(root, file), "utf8").slice(0, 2048)),

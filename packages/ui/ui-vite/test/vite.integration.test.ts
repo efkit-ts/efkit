@@ -129,7 +129,7 @@ describe("@efkit/vite on the UI example", () => {
       return response.status === 200 ? response : undefined;
     });
     expect(page.body).toContain('<script type="module" src="/@vite/client">');
-    expect(page.body).toContain('<link rel="stylesheet" href="/src/styles.css">');
+    expect(page.body).toContain('<link rel="stylesheet" href="/src/assets/styles.css">');
 
     const client = await text(base, "/@id/virtual:efkit/client");
     expect(client.type).toContain("javascript");

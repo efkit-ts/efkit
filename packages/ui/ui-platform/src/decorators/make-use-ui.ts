@@ -2,7 +2,7 @@ import type { ConfiguredModule, ModuleClass } from "@efkit/core/contracts";
 import { UseModule } from "@efkit/core";
 import { createDecorator, metadata } from "@efkit/core/extension";
 import type { UiModuleOptions, UiOptions, UiRouteNamespace } from "../types/ui.js";
-import { uiMetadata } from "../services/ui-metadata.js";
+import { metadataTokens } from "../services/ui-metadata.js";
 
 /** What `@UseUi` is built from: the module that records the routes, and any decorators it adds. */
 export interface UiMount {
@@ -21,8 +21,8 @@ const isModule = (value: unknown): value is ModuleClass => typeof value === "fun
 
 const isRouteModule = (value: unknown): value is ModuleClass =>
   isModule(value) &&
-  (metadata.get(uiMetadata.page, value) !== undefined ||
-    metadata.get(uiMetadata.layout, value) !== undefined);
+  (metadata.get(metadataTokens.page, value) !== undefined ||
+    metadata.get(metadataTokens.layout, value) !== undefined);
 
 /** A route given as a module, or as the namespace of a file: the pages and layouts it exports. */
 function expand(route: ModuleClass | UiRouteNamespace): ModuleClass[] {
@@ -42,9 +42,9 @@ const served = (routes: readonly ModuleClass[]) => {
   const pages: ModuleClass[] = [];
   const layouts: ModuleClass[] = [];
   for (const route of routes) {
-    if (metadata.get(uiMetadata.page, route)) {
+    if (metadata.get(metadataTokens.page, route)) {
       pages.push(route);
-    } else if (metadata.get(uiMetadata.layout, route)) {
+    } else if (metadata.get(metadataTokens.layout, route)) {
       layouts.push(route);
     } else {
       throw new TypeError(

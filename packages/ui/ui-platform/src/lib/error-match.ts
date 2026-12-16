@@ -1,13 +1,13 @@
-import type { UiErrorMatch } from "../types/ui.js";
+import type { ErrorMatch } from "../types/ui.js";
 
 /** What `@ErrorPage` answers: a status, a class of statuses (`"4xx"`), an error class, or, omitted, any failure. */
-export type UiErrorMatcher =
+export type ErrorMatcher =
   | number
   | `${4 | 5}xx`
   | (abstract new (...args: never[]) => unknown)
   | undefined;
 
-export function parseErrorMatcher(matcher: UiErrorMatcher): UiErrorMatch {
+export function parseErrorMatcher(matcher: ErrorMatcher): ErrorMatch {
   if (matcher === undefined) {
     return { kind: "any" };
   }

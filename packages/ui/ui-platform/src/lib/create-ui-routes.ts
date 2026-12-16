@@ -1,11 +1,11 @@
 import type { UiRoute, UiRouteSource } from "../types/ui.js";
-import { uiRoutePattern } from "./ui-route-pattern.js";
+import { routePattern } from "./ui-route-pattern.js";
 
 /** Indexes the pages; a more specific route matches before a less specific one. */
-export function createUiRoutes(sources: readonly UiRouteSource[]): readonly UiRoute[] {
+export function createRoutes(sources: readonly UiRouteSource[]): readonly UiRoute[] {
   const routes = sources.map((source, index) => ({
     path: source.route,
-    ...uiRoutePattern(source.route),
+    ...routePattern(source.route),
     page: source.page,
     index,
   }));

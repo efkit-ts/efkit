@@ -1,4 +1,4 @@
-import type { UiPageModule } from "@efkit/ui-platform";
+import type { PageModule } from "@efkit/ui-platform";
 import { Module, UseLayer, UseModule, serviceKey } from "@efkit/core";
 import { Page, UseUi } from "@efkit/ui-platform";
 import { RippleUiPlatform } from "@efkit/ui-platform-ripple";
@@ -11,7 +11,7 @@ import { serve } from "./serve";
 
 @Page(Late, "/late")
 @UseLayer(requestUser)
-class LateModule implements UiPageModule<string> {
+class LateModule implements PageModule<string> {
   *load() {
     yield* serviceKey(RequestUser);
     return "late";
@@ -20,7 +20,7 @@ class LateModule implements UiPageModule<string> {
 
 @Page(Boom, "/boom")
 @UseModule(LateModule)
-class BoomModule implements UiPageModule<string> {
+class BoomModule implements PageModule<string> {
   *load() {
     yield* serviceKey(RequestUser);
     return "never rendered";

@@ -3,9 +3,9 @@ import { Effect } from "effect";
 import type {
   UiLayoutDefinition,
   UiPageDefinition,
-  UiPageModule,
+  PageModule,
   UiSlotDefinition,
-  UiSlotModule,
+  SlotModule,
 } from "../types/ui.js";
 import type { UiPlan } from "./ui-server.js";
 
@@ -13,7 +13,7 @@ import type { UiPlan } from "./ui-server.js";
 export interface CompiledSlot {
   readonly module: ModuleClass;
   readonly definition: UiSlotDefinition;
-  readonly instance: UiSlotModule;
+  readonly instance: SlotModule;
   readonly view: DIContainer;
 }
 
@@ -21,7 +21,7 @@ export interface CompiledSlot {
 export interface CompiledLayout {
   readonly module: ModuleClass;
   readonly definition: UiLayoutDefinition;
-  readonly instance: UiPageModule;
+  readonly instance: PageModule;
   readonly view: DIContainer;
   readonly slots: readonly CompiledSlot[];
 }
@@ -30,7 +30,7 @@ export interface CompiledLayout {
 export interface CompiledPage {
   readonly module: ModuleClass;
   readonly definition: UiPageDefinition;
-  readonly instance: UiPageModule;
+  readonly instance: PageModule;
   readonly view: DIContainer;
   readonly slots: readonly CompiledSlot[];
   readonly layouts: readonly CompiledLayout[];
@@ -44,7 +44,7 @@ function* compileSlots(
   const compiled: CompiledSlot[] = [];
   for (const module of slots ?? []) {
     const definition = definitions.get(module)!;
-    const instance = (yield* view.resolve(module)) as UiSlotModule;
+    const instance = (yield* view.resolve(module)) as SlotModule;
     compiled.push({ module, definition, instance, view: definition.container(instance) });
   }
   return compiled;
@@ -64,7 +64,7 @@ export function compileUi(plan: UiPlan, container: DIContainer) {
   return Effect.gen(function* (): Generator<Effect.Effect<unknown, unknown, unknown>, CompiledUi> {
     const layouts = new Map<ModuleClass, CompiledLayout>();
     for (const [module, definition] of plan.layouts) {
-      const instance = (yield* container.resolve(module)) as UiPageModule;
+      const instance = (yield* container.resolve(module)) as PageModule;
       const view = definition.container(instance);
       layouts.set(module, {
         module,
@@ -77,7 +77,7 @@ export function compileUi(plan: UiPlan, container: DIContainer) {
     const pages = new Map<ModuleClass, CompiledPage>();
     for (const { page } of plan.routes) {
       const definition = plan.pages.get(page)!;
-      const instance = (yield* container.resolve(page)) as UiPageModule;
+      const instance = (yield* container.resolve(page)) as PageModule;
       const view = definition.container(instance);
       pages.set(page, {
         module: page,

@@ -2,7 +2,7 @@ import type { DIContainer } from "@efkit/core/contracts";
 import type { HttpEventContext } from "@efkit/http";
 import type { HttpServerResponse } from "effect/http";
 import { Effect } from "effect";
-import type { UiPageModule } from "../types/ui.js";
+import type { PageModule } from "../types/ui.js";
 import { UiServer } from "./ui-server.js";
 
 /**
@@ -11,7 +11,7 @@ import { UiServer } from "./ui-server.js";
  * prebuilt pipeline of every page.
  */
 export abstract class UiRouteHandler {
-  abstract page(): UiPageModule;
+  abstract page(): PageModule;
 
   container(): DIContainer {
     throw new Error(`${this.constructor.name} is not bound to a module`);

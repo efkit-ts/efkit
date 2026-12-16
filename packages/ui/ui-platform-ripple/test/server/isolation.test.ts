@@ -1,4 +1,4 @@
-import type { UiPageModule } from "@efkit/ui-platform";
+import type { PageModule } from "@efkit/ui-platform";
 import { Module, UseLayer, UseModule, serviceKey } from "@efkit/core";
 import { Get, UseHttp } from "@efkit/http";
 import { Page, UseUi } from "@efkit/ui-platform";
@@ -21,7 +21,7 @@ class ListUsers {
 
 @Page(RequestFacts, "/request")
 @UseLayer(requestUser)
-class RequestModule implements UiPageModule<string> {
+class RequestModule implements PageModule<string> {
   *load() {
     const user = yield* serviceKey(RequestUser);
     return `load:user-${user.id}`;
@@ -30,7 +30,7 @@ class RequestModule implements UiPageModule<string> {
 
 @Page(RequestFacts, "/slow")
 @UseModule(RequestModule)
-class SlowModule implements UiPageModule<string> {
+class SlowModule implements PageModule<string> {
   *load() {
     yield* serviceKey(RequestUser);
     yield* Effect.sleep(2000);
@@ -41,7 +41,7 @@ class SlowModule implements UiPageModule<string> {
 /** Acquires a request value, then its component fails the render. */
 @Page(Boom, "/boom")
 @UseModule(RequestModule)
-class BoomModule implements UiPageModule<string> {
+class BoomModule implements PageModule<string> {
   *load() {
     yield* serviceKey(RequestUser);
     return "never rendered";

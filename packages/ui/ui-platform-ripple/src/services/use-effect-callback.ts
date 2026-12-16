@@ -1,4 +1,4 @@
-import type { UiEnvironment, UiWork } from "@efkit/ui-platform";
+import type { Environment, Work } from "@efkit/ui-platform";
 import { RippleUiEnvironment } from "./ripple-environment.js";
 
 /**
@@ -6,8 +6,8 @@ import { RippleUiEnvironment } from "./ripple-environment.js";
  * environment; a promise it returns, such as a Ripple server function on the client, is awaited.
  */
 export function useEffectCallback<Arguments extends readonly unknown[], Result>(
-  callback: (...args: Arguments) => UiWork<Result> | PromiseLike<Result>,
+  callback: (...args: Arguments) => Work<Result> | PromiseLike<Result>,
 ): (...args: Arguments) => Promise<Result> {
-  const environment: UiEnvironment = RippleUiEnvironment.get();
-  return (...args) => environment.run(() => callback(...args) as UiWork<Result>);
+  const environment: Environment = RippleUiEnvironment.get();
+  return (...args) => environment.run(() => callback(...args) as Work<Result>);
 }

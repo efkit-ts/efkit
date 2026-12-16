@@ -2,8 +2,8 @@ import type { HttpEventContext } from "@efkit/http";
 import { Post } from "@efkit/http";
 import { Effect } from "effect";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
-import { uiActionsPath } from "../lib/ui-actions-path.js";
-import { uiPageHeader } from "../lib/ui-page-header.js";
+import { actionsPath } from "../lib/ui-actions-path.js";
+import { pageHeader } from "../lib/ui-page-header.js";
 import { UiPlatform } from "./ui-platform.js";
 import { UiServer } from "./ui-server.js";
 
@@ -54,7 +54,7 @@ export class UiActionsHandler {
       if (!platform.call || hash === undefined) {
         return HttpServerResponse.empty({ status: 404 });
       }
-      const page = request.headers.get(uiPageHeader);
+      const page = request.headers.get(pageHeader);
       const server = page ? yield* Effect.service(UiServer) : undefined;
       const environment = server
         ? yield* server.scope(new URL(page!, "http://localhost").pathname)
@@ -65,4 +65,4 @@ export class UiActionsHandler {
   }
 }
 
-Post(`${uiActionsPath}:hash`)(UiActionsHandler);
+Post(`${actionsPath}:hash`)(UiActionsHandler);
